@@ -65,6 +65,7 @@
   "Apply to all {n} remaining conflict": {
     "other": "应用于剩余全部 {n} 个冲突"
   },
+  "Apps": "应用",
   "Archives": "归档",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "归档——“压缩”打包 TAR 的方式：每个压缩程序的级别和线程数、头格式、每个文件存储的信息以及排除的名称。",
   "As the system says": "跟随系统",
@@ -115,6 +116,7 @@
   "Computer: drives and main folders": "计算机：驱动器和主要文件夹",
   "Configuration": "配置",
   "Configure drive": "配置驱动器",
+  "Connection log": "连接日志",
   "Connection log - every step of the connections to the drives": "连接日志 - 连接到驱动器的每一步",
   "Connection log - remote drives": "连接日志 - 远程驱动器",
   "Connection log...": "连接日志…",
@@ -204,6 +206,7 @@
   "Files app": "“文件”App",
   "Files in use": "正在使用的文件",
   "Filter / Search": "筛选 / 搜索",
+  "filtered by \"{0}\"": "按“{0}”筛选",
   "Find files in this folder and its sub folders that contain:": "在此文件夹及其子文件夹中查找包含以下内容的文件：",
   "Find text": "查找文本",
   "Find text searches local folders only.": "“查找文本”仅搜索本地文件夹。",
@@ -224,6 +227,7 @@
   "Folder tree: ": "文件夹树： ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "文件夹视图是指每个文件夹上次查看时所用的视图类型和排序方式。清除后，每个文件夹都会重新以当前视图打开。",
   "Folder views cleared - every folder opens with the current view again.": "文件夹视图已清除——每个文件夹都会重新以当前视图打开。",
+  "folder|Home": "主文件夹",
   "Force remove": "强制移除",
   "Forget every connection logged so far": "清除迄今记录的所有连接",
   "Forget passwords after:": "在此时间后忘记密码：",
@@ -572,10 +576,12 @@
   "{0} - not supported by this build": "{0} - 此版本不支持",
   "{0} can be pulled out now": "现在可以拔出 {0}",
   "{0} could not be started: {1}": "无法启动 {0}：{1}",
+  "{0} free of {1} in total": "共 {1}，可用 {0}",
   "{0} is free now.": "{0} 现已可用。",
   "{0} is still in use": "{0} 仍在使用中",
   "{0} is still in use and cannot be removed yet.": "{0} 仍在使用中，暂时无法移除。",
   "{0} items": "{0} 个项目",
+  "{0} of {1} selected": "已选择 {0} 项，共 {1} 项",
   "{0} was not removed": "{0} 未被移除",
   "{0}, {1} (room for {2})": "{0}，{1}（可容纳 {2}）",
   "{n} download is still running or waiting — quit anyway?": {
@@ -586,6 +592,9 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "{n} 个下载仍在等待。仍要退出吗？"
+  },
+  "{n} drive": {
+    "other": "{n} 个驱动器"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} 个文件包含“{0}”{1} - {2}"

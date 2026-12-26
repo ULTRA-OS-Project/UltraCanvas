@@ -347,6 +347,7 @@
   "Link": "Link",
   "Links need a public URL that serves the same folder as the DAV root.": "Os links precisam de uma URL pública que sirva a mesma pasta que a raiz DAV.",
   "Loading": "Carregando",
+  "Loading folder...": "Carregando a pasta…",
   "Loading {0}…": "Carregando {0}…",
   "Location": "Local",
   "Location: {0}": "Local: {0}",

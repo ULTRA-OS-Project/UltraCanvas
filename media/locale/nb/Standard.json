@@ -1267,6 +1267,7 @@
   "List the metadata this image carries": "Vis metadataene i dette bildet",
   "Loading": "Laster inn",
   "loading": "laster inn",
+  "Loading folder...": "Laster inn mappe...",
   "Loading {0}…": "Laster inn {0}…",
   "Location": "Plassering",
   "Location: {0}": "Plassering: {0}",
@@ -2077,6 +2078,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: celleverdi ikke mellom {1} og {2}",
   "{0}: cell value not equal to {1}": "{0}: celleverdi ikke lik {1}",
   "{0} Total": "{0} totalt",
+  "{0} total": "{0} totalt",
   "{0}: moved from {1} into the application in every language": "{0}: flyttet fra {1} til programmet på alle språk",
   "{0}: moved into {1} in every language": "{0}: flyttet til {1} på alle språk",
   "{0}: nothing of the application's to move into {1}": "{0}: programmet har ingenting å flytte til {1}",
@@ -2150,6 +2152,10 @@
   "{n} item moved to \"{0}\"": {
     "one": "{n} element flyttet til «{0}»",
     "other": "{n} elementer flyttet til «{0}»"
+  },
+  "{n} item selected": {
+    "one": "{n} element valgt",
+    "other": "{n} elementer valgt"
   },
   "{n} line": {
     "one": "{n} linje",

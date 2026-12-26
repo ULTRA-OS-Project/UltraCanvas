@@ -67,6 +67,7 @@
     "one": "Applica al {n} conflitto rimanente",
     "other": "Applica a tutti i {n} conflitti rimanenti"
   },
+  "Apps": "App",
   "Archives": "Archivi",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Archivi - come Comprimi crea un TAR: livello e thread di ogni compressore, formato dell'intestazione, cosa viene memorizzato di ogni file e i nomi esclusi.",
   "As the system says": "Come indica il sistema",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "Computer: unità e cartelle principali",
   "Configuration": "Configurazione",
   "Configure drive": "Configura unità",
+  "Connection log": "Registro connessioni",
   "Connection log - every step of the connections to the drives": "Registro connessioni - ogni passo delle connessioni alle unità",
   "Connection log - remote drives": "Registro connessioni - unità remote",
   "Connection log...": "Registro connessioni…",
@@ -208,6 +210,7 @@
   "Files app": "App File",
   "Files in use": "File in uso",
   "Filter / Search": "Filtra / Cerca",
+  "filtered by \"{0}\"": "filtrato per «{0}»",
   "Find files in this folder and its sub folders that contain:": "Trova i file in questa cartella e nelle sue sottocartelle che contengono:",
   "Find text": "Trova testo",
   "Find text searches local folders only.": "Trova testo cerca solo nelle cartelle locali.",
@@ -228,6 +231,7 @@
   "Folder tree: ": "Albero delle cartelle: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Le viste cartelle sono il tipo di vista e l'ordinamento con cui ogni cartella è stata guardata l'ultima volta. Una volta cancellate, ogni cartella si apre di nuovo con la vista corrente.",
   "Folder views cleared - every folder opens with the current view again.": "Viste cartelle cancellate - ogni cartella si apre di nuovo con la vista corrente.",
+  "folder|Home": "Home",
   "Force remove": "Rimuovi comunque",
   "Forget every connection logged so far": "Dimentica tutte le connessioni registrate finora",
   "Forget passwords after:": "Dimentica le password dopo:",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0} - non supportato da questa build",
   "{0} can be pulled out now": "Ora puoi scollegare {0}",
   "{0} could not be started: {1}": "Impossibile avviare {0}: {1}",
+  "{0} free of {1} in total": "{0} liberi su {1} in totale",
   "{0} is free now.": "{0} è ora libero.",
   "{0} is still in use": "{0} è ancora in uso",
   "{0} is still in use and cannot be removed yet.": "{0} è ancora in uso e non si può ancora rimuovere.",
   "{0} items": "{0} elementi",
+  "{0} of {1} selected": "Selezionati: {0} di {1}",
   "{0} was not removed": "Impossibile rimuovere {0}",
   "{0}, {1} (room for {2})": "{0}, {1} (spazio per {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} download è ancora in attesa — uscire comunque?",
     "other": "{n} download sono ancora in attesa — uscire comunque?"
+  },
+  "{n} drive": {
+    "one": "{n} unità",
+    "other": "{n} unità"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} file contiene «{0}»{1} - {2}",

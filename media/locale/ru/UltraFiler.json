@@ -69,6 +69,7 @@
     "few": "Применить ко всем {n} оставшимся конфликтам",
     "many": "Применить ко всем {n} оставшимся конфликтам"
   },
+  "Apps": "Приложения",
   "Archives": "Архивы",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Архивы — как «Сжать» упаковывает TAR: уровень и потоки каждого компрессора, формат заголовка, что сохраняется о каждом файле и какие имена пропускаются.",
   "As the system says": "Как в системе",
@@ -123,6 +124,7 @@
   "Computer: drives and main folders": "Компьютер: диски и основные папки",
   "Configuration": "Конфигурация",
   "Configure drive": "Настроить диск",
+  "Connection log": "Журнал подключений",
   "Connection log - every step of the connections to the drives": "Журнал подключений — каждый шаг подключения к дискам",
   "Connection log - remote drives": "Журнал подключений — удалённые диски",
   "Connection log...": "Журнал подключений...",
@@ -212,6 +214,7 @@
   "Files app": "Приложение «Файлы»",
   "Files in use": "Используемые файлы",
   "Filter / Search": "Фильтр / Поиск",
+  "filtered by \"{0}\"": "фильтр: «{0}»",
   "Find files in this folder and its sub folders that contain:": "Найти файлы в этой папке и её подпапках, содержащие:",
   "Find text": "Найти текст",
   "Find text searches local folders only.": "Поиск текста работает только в локальных папках.",
@@ -232,6 +235,7 @@
   "Folder tree: ": "Дерево папок: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Виды папок — это тип вида и порядок сортировки, с которыми каждая папка просматривалась в последний раз. После очистки каждая папка снова открывается в текущем виде.",
   "Folder views cleared - every folder opens with the current view again.": "Виды папок очищены — каждая папка снова открывается в текущем виде.",
+  "folder|Home": "Домашняя папка",
   "Force remove": "Извлечь принудительно",
   "Forget every connection logged so far": "Забыть все записанные до сих пор подключения",
   "Forget passwords after:": "Забывать пароли через:",
@@ -582,10 +586,12 @@
   "{0} - not supported by this build": "{0} — не поддерживается этой сборкой",
   "{0} can be pulled out now": "{0}: теперь можно извлечь",
   "{0} could not be started: {1}": "Не удалось запустить {0}: {1}",
+  "{0} free of {1} in total": "всего свободно {0} из {1}",
   "{0} is free now.": "{0} теперь свободен.",
   "{0} is still in use": "{0}: всё ещё используется",
   "{0} is still in use and cannot be removed yet.": "{0}: устройство всё ещё используется, и его пока нельзя извлечь.",
   "{0} items": "Элементов: {0}",
+  "{0} of {1} selected": "Выбрано {0} из {1}",
   "{0} was not removed": "{0}: не извлечено",
   "{0}, {1} (room for {2})": "{0}, {1} (лимит {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -602,6 +608,11 @@
     "one": "{n} скачивание ещё ожидает в очереди — всё равно выйти?",
     "few": "{n} скачивания ещё ожидают в очереди — всё равно выйти?",
     "many": "{n} скачиваний ещё ожидают в очереди — всё равно выйти?"
+  },
+  "{n} drive": {
+    "one": "{n} диск",
+    "few": "{n} диска",
+    "many": "{n} дисков"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} файл содержит «{0}»{1} — {2}",

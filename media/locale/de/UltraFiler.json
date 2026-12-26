@@ -67,6 +67,7 @@
     "one": "Auf alle {n} übrigen Konflikt anwenden",
     "other": "Auf alle {n} übrigen Konflikte anwenden"
   },
+  "Apps": "Apps",
   "Archives": "Archive",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Archive – wie „Komprimieren“ ein TAR packt: Stufe und Threads jedes Kompressors, das Header-Format, was von jeder Datei gespeichert wird, und die ausgelassenen Namen.",
   "As the system says": "Wie das System",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "Computer: Laufwerke und Hauptordner",
   "Configuration": "Konfiguration",
   "Configure drive": "Laufwerk konfigurieren",
+  "Connection log": "Verbindungsprotokoll",
   "Connection log - every step of the connections to the drives": "Verbindungsprotokoll – jeder Schritt der Verbindungen zu den Laufwerken",
   "Connection log - remote drives": "Verbindungsprotokoll – Netzlaufwerke",
   "Connection log...": "Verbindungsprotokoll …",
@@ -208,6 +210,7 @@
   "Files app": "Dateien-App",
   "Files in use": "Verwendete Dateien",
   "Filter / Search": "Filtern / Suchen",
+  "filtered by \"{0}\"": "gefiltert nach „{0}“",
   "Find files in this folder and its sub folders that contain:": "Dateien in diesem Ordner und seinen Unterordnern suchen, die Folgendes enthalten:",
   "Find text": "Text suchen",
   "Find text searches local folders only.": "„Text suchen“ durchsucht nur lokale Ordner.",
@@ -228,6 +231,7 @@
   "Folder tree: ": "Ordnerbaum: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Ordneransichten sind der Ansichtstyp und die Sortierreihenfolge, mit denen jeder Ordner zuletzt angesehen wurde. Nach dem Leeren öffnet sich jeder Ordner wieder mit der aktuellen Ansicht.",
   "Folder views cleared - every folder opens with the current view again.": "Ordneransichten geleert – jeder Ordner öffnet sich wieder mit der aktuellen Ansicht.",
+  "folder|Home": "Home",
   "Force remove": "Entfernen erzwingen",
   "Forget every connection logged so far": "Alle bisher protokollierten Verbindungen vergessen",
   "Forget passwords after:": "Passwörter vergessen nach:",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0} – von diesem Build nicht unterstützt",
   "{0} can be pulled out now": "{0} kann jetzt entfernt werden",
   "{0} could not be started: {1}": "{0} konnte nicht gestartet werden: {1}",
+  "{0} free of {1} in total": "{0} von insgesamt {1} frei",
   "{0} is free now.": "{0} sind derzeit frei.",
   "{0} is still in use": "{0} wird noch verwendet",
   "{0} is still in use and cannot be removed yet.": "{0} wird noch verwendet und kann noch nicht entfernt werden.",
   "{0} items": "{0} Elemente",
+  "{0} of {1} selected": "{0} von {1} ausgewählt",
   "{0} was not removed": "{0} wurde nicht entfernt",
   "{0}, {1} (room for {2})": "{0}, {1} (Platz für {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} Download wartet noch – trotzdem beenden?",
     "other": "{n} Downloads warten noch – trotzdem beenden?"
+  },
+  "{n} drive": {
+    "one": "{n} Laufwerk",
+    "other": "{n} Laufwerke"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} Datei enthält „{0}“{1} – {2}",

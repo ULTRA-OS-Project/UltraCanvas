@@ -1267,6 +1267,7 @@
   "List the metadata this image carries": "A kép metaadatainak listázása",
   "Loading": "Betöltés",
   "loading": "betöltés",
+  "Loading folder...": "Mappa betöltése...",
   "Loading {0}…": "Betöltés: {0}…",
   "Location": "Hely",
   "Location: {0}": "Hely: {0}",
@@ -2077,6 +2078,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: a cellaérték nem {1} és {2} között",
   "{0}: cell value not equal to {1}": "{0}: a cellaérték nem egyenlő ezzel: {1}",
   "{0} Total": "{0} összesen",
+  "{0} total": "összesen {0}",
   "{0}: moved from {1} into the application in every language": "{0}: áthelyezve innen: {1}, az alkalmazásba, minden nyelven",
   "{0}: moved into {1} in every language": "{0}: áthelyezve ide: {1}, minden nyelven",
   "{0}: nothing of the application's to move into {1}": "{0}: az alkalmazásnak nincs saját szövege, amelyet ide lehetne áthelyezni: {1}",
@@ -2150,6 +2152,10 @@
   "{n} item moved to \"{0}\"": {
     "one": "{n} elem áthelyezve ide: „{0}”",
     "other": "{n} elem áthelyezve ide: „{0}”"
+  },
+  "{n} item selected": {
+    "one": "{n} elem kijelölve",
+    "other": "{n} elem kijelölve"
   },
   "{n} line": {
     "one": "{n} sor",

@@ -67,6 +67,7 @@
     "one": "शेष {n} विरोध पर लागू करें",
     "other": "शेष सभी {n} विरोधों पर लागू करें"
   },
+  "Apps": "ऐप्स",
   "Archives": "आर्काइव",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "आर्काइव - संपीड़ित करें TAR को कैसे पैक करता है: हर कंप्रेसर का स्तर और थ्रेड, हेडर फ़ॉर्मेट, हर फ़ाइल का क्या संग्रहीत होता है, और छोड़े गए नाम।",
   "As the system says": "जैसा सिस्टम कहे",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "कंप्यूटर: ड्राइव और मुख्य फ़ोल्डर",
   "Configuration": "कॉन्फ़िगरेशन",
   "Configure drive": "ड्राइव कॉन्फ़िगर करें",
+  "Connection log": "कनेक्शन लॉग",
   "Connection log - every step of the connections to the drives": "कनेक्शन लॉग - ड्राइव से कनेक्शन का हर चरण",
   "Connection log - remote drives": "कनेक्शन लॉग - रिमोट ड्राइव",
   "Connection log...": "कनेक्शन लॉग...",
@@ -208,6 +210,7 @@
   "Files app": "फ़ाइलें ऐप",
   "Files in use": "उपयोग में फ़ाइलें",
   "Filter / Search": "फ़िल्टर / खोज",
+  "filtered by \"{0}\"": "“{0}” से फ़िल्टर किया गया",
   "Find files in this folder and its sub folders that contain:": "इस फ़ोल्डर और इसके सब फ़ोल्डरों में ऐसी फ़ाइलें ढूँढें जिनमें यह हो:",
   "Find text": "टेक्स्ट ढूँढें",
   "Find text searches local folders only.": "टेक्स्ट ढूँढें केवल लोकल फ़ोल्डरों में खोजता है।",
@@ -228,6 +231,7 @@
   "Folder tree: ": "फ़ोल्डर ट्री: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "फ़ोल्डर दृश्य वह दृश्य प्रकार और क्रम हैं जिनसे हर फ़ोल्डर को पिछली बार देखा गया था। साफ़ करने पर, हर फ़ोल्डर फिर से वर्तमान दृश्य में खुलता है।",
   "Folder views cleared - every folder opens with the current view again.": "फ़ोल्डर दृश्य साफ़ किए गए - हर फ़ोल्डर फिर से वर्तमान दृश्य में खुलता है।",
+  "folder|Home": "होम",
   "Force remove": "बलपूर्वक हटाएँ",
   "Forget every connection logged so far": "अब तक लॉग किए गए सभी कनेक्शन भूल जाएँ",
   "Forget passwords after:": "पासवर्ड इतने समय बाद भूल जाएँ:",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0} - यह बिल्ड समर्थित नहीं करता",
   "{0} can be pulled out now": "{0} को अब निकाला जा सकता है",
   "{0} could not be started: {1}": "{0} शुरू नहीं किया जा सका: {1}",
+  "{0} free of {1} in total": "कुल {1} में से {0} खाली",
   "{0} is free now.": "{0} अब खाली है।",
   "{0} is still in use": "{0} अब भी उपयोग में है",
   "{0} is still in use and cannot be removed yet.": "{0} अब भी उपयोग में है और अभी हटाया नहीं जा सकता।",
   "{0} items": "{0} आइटम",
+  "{0} of {1} selected": "{1} में से {0} चयनित",
   "{0} was not removed": "{0} हटाया नहीं गया",
   "{0}, {1} (room for {2})": "{0}, {1} ({2} की जगह)",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} डाउनलोड अभी भी प्रतीक्षा में है — फिर भी बाहर निकलें?",
     "other": "{n} डाउनलोड अभी भी प्रतीक्षा में हैं — फिर भी बाहर निकलें?"
+  },
+  "{n} drive": {
+    "one": "{n} ड्राइव",
+    "other": "{n} ड्राइव"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} फ़ाइल में “{0}” है{1} - {2}",

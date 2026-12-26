@@ -1267,6 +1267,7 @@
   "List the metadata this image carries": "इस छवि में मौजूद मेटाडेटा की सूची दिखाएँ",
   "Loading": "लोड हो रहा है",
   "loading": "लोड हो रहा है",
+  "Loading folder...": "फ़ोल्डर लोड हो रहा है...",
   "Loading {0}…": "{0} लोड हो रहा है…",
   "Location": "स्थान",
   "Location: {0}": "स्थान: {0}",
@@ -2077,6 +2078,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: सेल का मान {1} और {2} के बीच नहीं",
   "{0}: cell value not equal to {1}": "{0}: सेल का मान {1} के बराबर नहीं",
   "{0} Total": "{0} योग",
+  "{0} total": "कुल {0}",
   "{0}: moved from {1} into the application in every language": "{0}: हर भाषा में {1} से ऐप्लिकेशन में ले जाया गया",
   "{0}: moved into {1} in every language": "{0}: हर भाषा में {1} में ले जाया गया",
   "{0}: nothing of the application's to move into {1}": "{0}: {1} में ले जाने के लिए ऐप्लिकेशन का कुछ नहीं है",
@@ -2150,6 +2152,10 @@
   "{n} item moved to \"{0}\"": {
     "one": "{n} आइटम “{0}” में ले जाया गया",
     "other": "{n} आइटम “{0}” में ले जाए गए"
+  },
+  "{n} item selected": {
+    "one": "{n} आइटम चयनित",
+    "other": "{n} आइटम चयनित"
   },
   "{n} line": {
     "one": "{n} पंक्ति",

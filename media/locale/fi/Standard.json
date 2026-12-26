@@ -1267,6 +1267,7 @@
   "List the metadata this image carries": "Luettele tämän kuvan metatiedot",
   "Loading": "Ladataan",
   "loading": "ladataan",
+  "Loading folder...": "Ladataan kansiota...",
   "Loading {0}…": "Ladataan {0}…",
   "Location": "Sijainti",
   "Location: {0}": "Sijainti: {0}",
@@ -2077,6 +2078,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: solun arvo ei ole välillä {1} ja {2}",
   "{0}: cell value not equal to {1}": "{0}: solun arvo on eri suuri kuin {1}",
   "{0} Total": "{0} yhteensä",
+  "{0} total": "yhteensä {0}",
   "{0}: moved from {1} into the application in every language": "{0}: siirretty kokoelmasta {1} sovellukseen kaikilla kielillä",
   "{0}: moved into {1} in every language": "{0}: siirretty kokoelmaan {1} kaikilla kielillä",
   "{0}: nothing of the application's to move into {1}": "{0}: sovelluksella ei ole mitään siirrettävää kokoelmaan {1}",
@@ -2150,6 +2152,10 @@
   "{n} item moved to \"{0}\"": {
     "one": "{n} kohde siirrettiin kansioon ”{0}”",
     "other": "{n} kohdetta siirrettiin kansioon ”{0}”"
+  },
+  "{n} item selected": {
+    "one": "{n} kohde valittu",
+    "other": "{n} kohdetta valittu"
   },
   "{n} line": {
     "one": "{n} rivi",

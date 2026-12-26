@@ -1283,6 +1283,7 @@
   "List the metadata this image carries": "Wyświetl listę metadanych tego obrazu",
   "Loading": "Wczytywanie",
   "loading": "wczytywanie",
+  "Loading folder...": "Wczytywanie folderu...",
   "Loading {0}…": "Wczytywanie {0}…",
   "Location": "Lokalizacja",
   "Location: {0}": "Lokalizacja: {0}",
@@ -2106,6 +2107,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: wartość komórki nie jest między {1} a {2}",
   "{0}: cell value not equal to {1}": "{0}: wartość komórki jest różna od {1}",
   "{0} Total": "{0} suma",
+  "{0} total": "łącznie {0}",
   "{0}: moved from {1} into the application in every language": "{0}: przeniesiono z {1} do aplikacji we wszystkich językach",
   "{0}: moved into {1} in every language": "{0}: przeniesiono do {1} we wszystkich językach",
   "{0}: nothing of the application's to move into {1}": "{0}: aplikacja nie ma własnego tekstu do przeniesienia do {1}",
@@ -2196,6 +2198,11 @@
     "one": "Przeniesiono {n} element do folderu „{0}”",
     "few": "Przeniesiono {n} elementy do folderu „{0}”",
     "many": "Przeniesiono {n} elementów do folderu „{0}”"
+  },
+  "{n} item selected": {
+    "one": "Zaznaczono {n} element",
+    "few": "Zaznaczono {n} elementy",
+    "many": "Zaznaczono {n} elementów"
   },
   "{n} line": {
     "one": "{n} wiersz",

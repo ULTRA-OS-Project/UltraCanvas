@@ -69,6 +69,7 @@
     "few": "Застосувати до всіх {n} конфліктів, що залишилися",
     "many": "Застосувати до всіх {n} конфліктів, що залишилися"
   },
+  "Apps": "Застосунки",
   "Archives": "Архіви",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Архіви — як «Стиснути» пакує TAR: рівень і потоки кожного компресора, формат заголовка, що зберігається про кожен файл і які назви пропускаються.",
   "As the system says": "Як у системі",
@@ -123,6 +124,7 @@
   "Computer: drives and main folders": "Комп'ютер: диски й основні папки",
   "Configuration": "Конфігурація",
   "Configure drive": "Налаштувати диск",
+  "Connection log": "Журнал підключень",
   "Connection log - every step of the connections to the drives": "Журнал підключень — кожен крок підключення до дисків",
   "Connection log - remote drives": "Журнал підключень — віддалені диски",
   "Connection log...": "Журнал підключень...",
@@ -212,6 +214,7 @@
   "Files app": "Застосунок «Файли»",
   "Files in use": "Файли, що використовуються",
   "Filter / Search": "Фільтр / Пошук",
+  "filtered by \"{0}\"": "фільтр: «{0}»",
   "Find files in this folder and its sub folders that contain:": "Знайти файли в цій папці та її підпапках, що містять:",
   "Find text": "Знайти текст",
   "Find text searches local folders only.": "Пошук тексту працює лише в локальних папках.",
@@ -232,6 +235,7 @@
   "Folder tree: ": "Дерево папок: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Вигляди папок — це тип вигляду й порядок сортування, з якими кожну папку переглядали востаннє. Після очищення кожна папка знову відкривається в поточному вигляді.",
   "Folder views cleared - every folder opens with the current view again.": "Вигляди папок очищено — кожна папка знову відкривається в поточному вигляді.",
+  "folder|Home": "Домашня папка",
   "Force remove": "Примусово вилучити",
   "Forget every connection logged so far": "Забути всі записані досі підключення",
   "Forget passwords after:": "Забувати паролі через:",
@@ -582,10 +586,12 @@
   "{0} - not supported by this build": "{0} — не підтримується цією збіркою",
   "{0} can be pulled out now": "Тепер {0} можна від'єднати",
   "{0} could not be started: {1}": "Не вдалося запустити {0}: {1}",
+  "{0} free of {1} in total": "усього вільно {0} з {1}",
   "{0} is free now.": "{0} тепер вільний.",
   "{0} is still in use": "{0} досі використовується",
   "{0} is still in use and cannot be removed yet.": "{0} досі використовується, і його поки не можна вилучити.",
   "{0} items": "Елементів: {0}",
+  "{0} of {1} selected": "Вибрано {0} з {1}",
   "{0} was not removed": "{0} не вилучено",
   "{0}, {1} (room for {2})": "{0}, {1} (ліміт {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -602,6 +608,11 @@
     "one": "{n} завантаження ще чекає в черзі — все одно вийти?",
     "few": "{n} завантаження ще чекають у черзі — все одно вийти?",
     "many": "{n} завантажень ще чекають у черзі — все одно вийти?"
+  },
+  "{n} drive": {
+    "one": "{n} диск",
+    "few": "{n} диски",
+    "many": "{n} дисків"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} файл містить «{0}»{1} — {2}",

@@ -65,6 +65,7 @@
   "Apply to all {n} remaining conflict": {
     "other": "Terapkan ke semua {n} konflik yang tersisa"
   },
+  "Apps": "Aplikasi",
   "Archives": "Arsip",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Arsip - cara Kompres mengemas TAR: level dan thread setiap kompresor, format header, apa yang disimpan dari setiap file, dan nama yang disisihkan.",
   "As the system says": "Sesuai sistem",
@@ -115,6 +116,7 @@
   "Computer: drives and main folders": "Komputer: drive dan folder utama",
   "Configuration": "Konfigurasi",
   "Configure drive": "Konfigurasi drive",
+  "Connection log": "Log koneksi",
   "Connection log - every step of the connections to the drives": "Log koneksi - setiap langkah koneksi ke drive",
   "Connection log - remote drives": "Log koneksi - drive jarak jauh",
   "Connection log...": "Log koneksi...",
@@ -204,6 +206,7 @@
   "Files app": "App File",
   "Files in use": "File yang sedang digunakan",
   "Filter / Search": "Filter / Cari",
+  "filtered by \"{0}\"": "difilter dengan \"{0}\"",
   "Find files in this folder and its sub folders that contain:": "Cari file di folder ini dan subfoldernya yang berisi:",
   "Find text": "Cari teks",
   "Find text searches local folders only.": "Cari teks hanya mencari di folder lokal.",
@@ -224,6 +227,7 @@
   "Folder tree: ": "Pohon folder: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Tampilan folder adalah jenis tampilan dan urutan sortir yang terakhir dipakai untuk melihat setiap folder. Jika dibersihkan, setiap folder kembali terbuka dengan tampilan saat ini.",
   "Folder views cleared - every folder opens with the current view again.": "Tampilan folder dibersihkan - setiap folder kembali terbuka dengan tampilan saat ini.",
+  "folder|Home": "Beranda",
   "Force remove": "Paksa lepaskan",
   "Forget every connection logged so far": "Lupakan setiap koneksi yang tercatat sejauh ini",
   "Forget passwords after:": "Lupakan kata sandi setelah:",
@@ -572,10 +576,12 @@
   "{0} - not supported by this build": "{0} - tidak didukung oleh build ini",
   "{0} can be pulled out now": "{0} sekarang dapat dicabut",
   "{0} could not be started: {1}": "{0} tidak dapat dijalankan: {1}",
+  "{0} free of {1} in total": "{0} kosong dari total {1}",
   "{0} is free now.": "{0} sekarang bebas.",
   "{0} is still in use": "{0} masih digunakan",
   "{0} is still in use and cannot be removed yet.": "{0} masih digunakan dan belum dapat dilepaskan.",
   "{0} items": "{0} item",
+  "{0} of {1} selected": "{0} dari {1} dipilih",
   "{0} was not removed": "{0} tidak dilepaskan",
   "{0}, {1} (room for {2})": "{0}, {1} (kapasitas {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -586,6 +592,9 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "{n} unduhan masih menunggu — tetap keluar?"
+  },
+  "{n} drive": {
+    "other": "{n} drive"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} file berisi \"{0}\"{1} - {2}"

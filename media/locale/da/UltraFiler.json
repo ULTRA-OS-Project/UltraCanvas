@@ -67,6 +67,7 @@
     "one": "Anvend på den {n} resterende konflikt",
     "other": "Anvend på alle {n} resterende konflikter"
   },
+  "Apps": "Apps",
   "Archives": "Arkiver",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Arkiver – hvordan Komprimér pakker en TAR: hver komprimeringsmetodes niveau og tråde, headerformatet, hvad der gemmes for hver fil, og de navne, der udelades.",
   "As the system says": "Som systemet angiver",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "Computer: drev og hovedmapper",
   "Configuration": "Konfiguration",
   "Configure drive": "Konfigurér drev",
+  "Connection log": "Forbindelseslog",
   "Connection log - every step of the connections to the drives": "Forbindelseslog – hvert trin i forbindelserne til drevene",
   "Connection log - remote drives": "Forbindelseslog – fjerndrev",
   "Connection log...": "Forbindelseslog...",
@@ -208,6 +210,7 @@
   "Files app": "Appen Arkiver",
   "Files in use": "Filer i brug",
   "Filter / Search": "Filtrér / søg",
+  "filtered by \"{0}\"": "filtreret efter »{0}«",
   "Find files in this folder and its sub folders that contain:": "Find filer i denne mappe og dens undermapper, der indeholder:",
   "Find text": "Find tekst",
   "Find text searches local folders only.": "Find tekst søger kun i lokale mapper.",
@@ -228,6 +231,7 @@
   "Folder tree: ": "Mappetræ: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Mappevisninger er den visningstype og sorteringsrækkefølge, hver mappe sidst blev set med. Ryddes de, åbnes hver mappe med den aktuelle visning igen.",
   "Folder views cleared - every folder opens with the current view again.": "Mappevisninger ryddet – hver mappe åbnes med den aktuelle visning igen.",
+  "folder|Home": "Hjemmemappe",
   "Force remove": "Gennemtving fjernelse",
   "Forget every connection logged so far": "Glem alle forbindelser, der er logget indtil nu",
   "Forget passwords after:": "Glem adgangskoder efter:",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0} – understøttes ikke af denne udgave",
   "{0} can be pulled out now": "{0} kan tages ud nu",
   "{0} could not be started: {1}": "{0} kunne ikke startes: {1}",
+  "{0} free of {1} in total": "{0} ledig af {1} i alt",
   "{0} is free now.": "{0} er ledig nu.",
   "{0} is still in use": "{0} er stadig i brug",
   "{0} is still in use and cannot be removed yet.": "{0} er stadig i brug og kan ikke fjernes endnu.",
   "{0} items": "{0} elementer",
+  "{0} of {1} selected": "{0} af {1} valgt",
   "{0} was not removed": "{0} blev ikke fjernet",
   "{0}, {1} (room for {2})": "{0}, {1} (plads til {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} download venter stadig — afslut alligevel?",
     "other": "{n} downloads venter stadig — afslut alligevel?"
+  },
+  "{n} drive": {
+    "one": "{n} drev",
+    "other": "{n} drev"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fil indeholder »{0}«{1} – {2}",

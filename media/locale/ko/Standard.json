@@ -1251,6 +1251,7 @@
   "List the metadata this image carries": "이 이미지에 포함된 메타데이터 목록 표시",
   "Loading": "로드 중",
   "loading": "로드 중",
+  "Loading folder...": "폴더 불러오는 중...",
   "Loading {0}…": "{0} 로드 중…",
   "Location": "위치",
   "Location: {0}": "위치: {0}",
@@ -2048,6 +2049,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: 셀 값이 {1}과(와) {2} 사이가 아님",
   "{0}: cell value not equal to {1}": "{0}: 셀 값이 {1}과(와) 같지 않음",
   "{0} Total": "{0} 요약",
+  "{0} total": "총 {0}",
   "{0}: moved from {1} into the application in every language": "{0}: 모든 언어에서 {1}에서 애플리케이션으로 이동했습니다",
   "{0}: moved into {1} in every language": "{0}: 모든 언어에서 {1}(으)로 이동했습니다",
   "{0}: nothing of the application's to move into {1}": "{0}: {1}(으)로 이동할 애플리케이션 텍스트가 없습니다",
@@ -2105,6 +2107,9 @@
   },
   "{n} item moved to \"{0}\"": {
     "other": "항목 {n}개를 \"{0}\"(으)로 이동했습니다"
+  },
+  "{n} item selected": {
+    "other": "{n}개 항목 선택됨"
   },
   "{n} line": {
     "other": "{n}줄"

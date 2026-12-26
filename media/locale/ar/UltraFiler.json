@@ -75,6 +75,7 @@
     "many": "تطبيق على كل التعارضات المتبقية ({n})",
     "other": "تطبيق على كل التعارضات المتبقية ({n})"
   },
+  "Apps": "التطبيقات",
   "Archives": "الأرشيفات",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "الأرشيفات - كيف يضغط «ضغط» ملف TAR: مستوى كل أداة ضغط وخيوط معالجتها، وتنسيق الترويسة، وما يُخزَّن من كل ملف، والأسماء المستبعدة.",
   "As the system says": "كما يحدد النظام",
@@ -135,6 +136,7 @@
   "Computer: drives and main folders": "الكمبيوتر: محركات الأقراص والمجلدات الرئيسية",
   "Configuration": "التكوين",
   "Configure drive": "إعداد المحرك",
+  "Connection log": "سجل الاتصال",
   "Connection log - every step of the connections to the drives": "سجل الاتصال - كل خطوة من خطوات الاتصال بمحركات الأقراص",
   "Connection log - remote drives": "سجل الاتصال - محركات الأقراص البعيدة",
   "Connection log...": "سجل الاتصال...",
@@ -224,6 +226,7 @@
   "Files app": "تطبيق الملفات",
   "Files in use": "الملفات قيد الاستخدام",
   "Filter / Search": "تصفية / بحث",
+  "filtered by \"{0}\"": "مصفّى حسب «{0}»",
   "Find files in this folder and its sub folders that contain:": "البحث في هذا المجلد ومجلداته الفرعية عن الملفات التي تحتوي على:",
   "Find text": "البحث عن نص",
   "Find text searches local folders only.": "يبحث «البحث عن نص» في المجلدات المحلية فقط.",
@@ -244,6 +247,7 @@
   "Folder tree: ": "شجرة المجلدات: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "عروض المجلدات هي نوع العرض وترتيب الفرز اللذان عُرض بهما كل مجلد آخر مرة. بعد مسحها، يُفتح كل مجلد بالعرض الحالي من جديد.",
   "Folder views cleared - every folder opens with the current view again.": "تم مسح عروض المجلدات - يُفتح كل مجلد بالعرض الحالي من جديد.",
+  "folder|Home": "المجلد الرئيسي",
   "Force remove": "إزالة قسرية",
   "Forget every connection logged so far": "نسيان كل الاتصالات المسجلة حتى الآن",
   "Forget passwords after:": "نسيان كلمات المرور بعد:",
@@ -597,10 +601,12 @@
   "{0} - not supported by this build": "{0} - غير مدعوم في هذا الإصدار",
   "{0} can be pulled out now": "يمكن نزع {0} الآن",
   "{0} could not be started: {1}": "تعذّر تشغيل {0}: {1}",
+  "{0} free of {1} in total": "{0} متاح من إجمالي {1}",
   "{0} is free now.": "{0} متاح الآن.",
   "{0} is still in use": "{0} ما زال قيد الاستخدام",
   "{0} is still in use and cannot be removed yet.": "{0} ما زال قيد الاستخدام ولا يمكن إزالته بعد.",
   "{0} items": "{0} عناصر",
+  "{0} of {1} selected": "تم تحديد {0} من {1}",
   "{0} was not removed": "لم تتم إزالة {0}",
   "{0}, {1} (room for {2})": "{0}، {1} (يتسع لـ {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -626,6 +632,14 @@
     "few": "لا تزال {n} عمليات تنزيل في الانتظار — هل تريد الإنهاء على أي حال؟",
     "many": "لا تزال {n} عملية تنزيل في الانتظار — هل تريد الإنهاء على أي حال؟",
     "other": "لا تزال {n} عملية تنزيل في الانتظار — هل تريد الإنهاء على أي حال؟"
+  },
+  "{n} drive": {
+    "zero": "{n} محرك أقراص",
+    "one": "{n} محرك أقراص",
+    "two": "{n} محركا أقراص",
+    "few": "{n} محركات أقراص",
+    "many": "{n} محرك أقراص",
+    "other": "{n} محرك أقراص"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "zero": "{n} ملف يحتوي على «{0}»{1} - {2}",

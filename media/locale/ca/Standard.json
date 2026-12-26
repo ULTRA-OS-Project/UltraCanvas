@@ -1267,6 +1267,7 @@
   "List the metadata this image carries": "Mostra les metadades d'aquesta imatge",
   "Loading": "S'està carregant",
   "loading": "s'està carregant",
+  "Loading folder...": "S'està carregant la carpeta…",
   "Loading {0}…": "S'està carregant {0}…",
   "Location": "Ubicació",
   "Location: {0}": "Ubicació: {0}",
@@ -2077,6 +2078,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: valor de la cel·la no comprès entre {1} i {2}",
   "{0}: cell value not equal to {1}": "{0}: valor de la cel·la diferent de {1}",
   "{0} Total": "Total {0}",
+  "{0} total": "{0} en total",
   "{0}: moved from {1} into the application in every language": "{0}: s'ha mogut de {1} a l'aplicació en totes les llengües",
   "{0}: moved into {1} in every language": "{0}: s'ha mogut a {1} en totes les llengües",
   "{0}: nothing of the application's to move into {1}": "{0}: no hi ha res propi de l'aplicació per moure a {1}",
@@ -2150,6 +2152,10 @@
   "{n} item moved to \"{0}\"": {
     "one": "{n} element mogut a «{0}»",
     "other": "{n} elements moguts a «{0}»"
+  },
+  "{n} item selected": {
+    "one": "{n} element seleccionat",
+    "other": "{n} elements seleccionats"
   },
   "{n} line": {
     "one": "{n} línia",

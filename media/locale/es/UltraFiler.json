@@ -67,6 +67,7 @@
     "one": "Aplicar al {n} conflicto restante",
     "other": "Aplicar a los {n} conflictos restantes"
   },
+  "Apps": "Aplicaciones",
   "Archives": "Archivos comprimidos",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Archivos comprimidos: cómo empaqueta Comprimir un TAR: el nivel y los hilos de cada compresor, el formato de cabecera, lo que se guarda de cada archivo y los nombres que se omiten.",
   "As the system says": "Según el sistema",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "Equipo: unidades y carpetas principales",
   "Configuration": "Configuración",
   "Configure drive": "Configurar unidad",
+  "Connection log": "Registro de conexiones",
   "Connection log - every step of the connections to the drives": "Registro de conexiones: cada paso de las conexiones con las unidades",
   "Connection log - remote drives": "Registro de conexiones: unidades remotas",
   "Connection log...": "Registro de conexiones…",
@@ -208,6 +210,7 @@
   "Files app": "App Archivos",
   "Files in use": "Archivos en uso",
   "Filter / Search": "Filtrar / Buscar",
+  "filtered by \"{0}\"": "filtrado por «{0}»",
   "Find files in this folder and its sub folders that contain:": "Buscar archivos en esta carpeta y sus subcarpetas que contengan:",
   "Find text": "Buscar texto",
   "Find text searches local folders only.": "Buscar texto solo busca en carpetas locales.",
@@ -228,6 +231,7 @@
   "Folder tree: ": "Árbol de carpetas: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Las vistas de carpeta son el tipo de vista y el orden con los que se vio cada carpeta por última vez. Una vez borradas, todas las carpetas se vuelven a abrir con la vista actual.",
   "Folder views cleared - every folder opens with the current view again.": "Vistas de carpeta borradas: todas las carpetas se abren de nuevo con la vista actual.",
+  "folder|Home": "Carpeta personal",
   "Force remove": "Forzar extracción",
   "Forget every connection logged so far": "Olvidar todas las conexiones registradas hasta ahora",
   "Forget passwords after:": "Olvidar las contraseñas tras:",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0}: no compatible con esta compilación",
   "{0} can be pulled out now": "Ya se puede extraer {0}",
   "{0} could not be started: {1}": "No se pudo iniciar {0}: {1}",
+  "{0} free of {1} in total": "{0} libres de {1} en total",
   "{0} is free now.": "{0} ya está libre.",
   "{0} is still in use": "{0} todavía está en uso",
   "{0} is still in use and cannot be removed yet.": "{0} todavía está en uso y aún no se puede extraer.",
   "{0} items": "{0} elementos",
+  "{0} of {1} selected": "Selección: {0} de {1}",
   "{0} was not removed": "No se extrajo {0}",
   "{0}, {1} (room for {2})": "{0}, {1} (espacio para {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} descarga sigue en espera: ¿salir de todos modos?",
     "other": "{n} descargas siguen en espera: ¿salir de todos modos?"
+  },
+  "{n} drive": {
+    "one": "{n} unidad",
+    "other": "{n} unidades"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} archivo contiene «{0}»{1}: {2}",

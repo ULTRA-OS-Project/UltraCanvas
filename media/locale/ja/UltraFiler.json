@@ -65,6 +65,7 @@
   "Apply to all {n} remaining conflict": {
     "other": "残りの {n} 件の競合すべてに適用"
   },
+  "Apps": "アプリ",
   "Archives": "アーカイブ",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "アーカイブ - 「圧縮」で TAR を作成する方法: 各圧縮プログラムのレベルとスレッド数、ヘッダー形式、各ファイルについて保存する情報、除外する名前。",
   "As the system says": "システムに合わせる",
@@ -115,6 +116,7 @@
   "Computer: drives and main folders": "コンピューター: ドライブと主なフォルダー",
   "Configuration": "構成",
   "Configure drive": "ドライブを設定",
+  "Connection log": "接続ログ",
   "Connection log - every step of the connections to the drives": "接続ログ - ドライブへの接続のすべてのステップ",
   "Connection log - remote drives": "接続ログ - リモートドライブ",
   "Connection log...": "接続ログ…",
@@ -204,6 +206,7 @@
   "Files app": "ファイル App",
   "Files in use": "使用中のファイル",
   "Filter / Search": "フィルター / 検索",
+  "filtered by \"{0}\"": "「{0}」で絞り込み",
   "Find files in this folder and its sub folders that contain:": "このフォルダーとサブフォルダーで、次のテキストを含むファイルを検索:",
   "Find text": "テキスト検索",
   "Find text searches local folders only.": "テキスト検索はローカルフォルダーのみを対象とします。",
@@ -224,6 +227,7 @@
   "Folder tree: ": "フォルダーツリー: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "フォルダービューとは、各フォルダーを最後に表示したときのビューの種類と並べ替え順です。消去すると、すべてのフォルダーが再び現在のビューで開きます。",
   "Folder views cleared - every folder opens with the current view again.": "フォルダービューを消去しました。すべてのフォルダーが再び現在のビューで開きます。",
+  "folder|Home": "ホーム",
   "Force remove": "強制的に取り外す",
   "Forget every connection logged so far": "これまでに記録したすべての接続を消去",
   "Forget passwords after:": "パスワードを忘れるまでの時間:",
@@ -572,10 +576,12 @@
   "{0} - not supported by this build": "{0} - このビルドではサポートされていません",
   "{0} can be pulled out now": "{0} を取り外せます",
   "{0} could not be started: {1}": "{0} を起動できませんでした: {1}",
+  "{0} free of {1} in total": "合計 {1} 中 {0} 空き",
   "{0} is free now.": "{0} が空きました。",
   "{0} is still in use": "{0} はまだ使用中です",
   "{0} is still in use and cannot be removed yet.": "{0} はまだ使用中のため、取り外せません。",
   "{0} items": "{0} 個の項目",
+  "{0} of {1} selected": "{1} 個中 {0} 個を選択",
   "{0} was not removed": "{0} は取り外されませんでした",
   "{0}, {1} (room for {2})": "{0}、{1} (容量 {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -586,6 +592,9 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "{n} 件のダウンロードがまだ待機中です。それでも終了しますか？"
+  },
+  "{n} drive": {
+    "other": "{n} 台のドライブ"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} 個のファイルに「{0}」が含まれています{1} - {2}"

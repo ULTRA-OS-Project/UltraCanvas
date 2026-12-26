@@ -66,6 +66,8 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.68.2 - the home folder's name, the status bar's counts, the History and Favorites tabs
+//                  and the connection log button's hover are in the user's language
 // Version: 1.68.1 - Extras > Open location (its entries, the System heading, the hover of a folder
 //                  that is not there) and the New folder, Drive and Preview buttons go through Tr;
 //                  New folder is as wide as its text
@@ -1310,12 +1312,17 @@ namespace {
         return data;
     }
 
+    // The home folder's name in the tree, on the tabs and on the Computer
+    // page. In a context of its own: "Home" alone is a home page in many
+    // languages' catalogues.
+    std::string HomeFolderName() { return TrC("folder", "Home"); }
+
     // What the tab bar calls a folder. The home folder is "Home", not the
     // account name the folder happens to be named after: a tab says which
     // folder it holds, and "Home" is what the tree row, the Computer page's
     // tile and every command that leads there already call it.
     std::string TabTitleForPath(const std::string& path) {
-        if (IsUserHomeDir(path)) return "Home";
+        if (IsUserHomeDir(path)) return HomeFolderName();
         const std::string name = PathToUtf8(PathFromUtf8(path).filename());
         return name.empty() ? (path.empty() ? Tr("New tab") : path) : name;
     }
@@ -1348,7 +1355,13 @@ namespace {
     // ===== HISTORY =====
 
     // Tab captions of the History view, in HistoryTab order.
-    constexpr const char* kHistoryTabTitles[] = {"Files", "Folders", "Apps"};
+    std::string HistoryTabTitle(int index) {
+        switch (index) {
+            case 0:  return Tr("Files");
+            case 1:  return Tr("Folders");
+            default: return Tr("Apps");
+        }
+    }
     // The recorded list behind each of the History view's pages.
     constexpr FilerHistoryKind kHistoryKinds[] = {
         FilerHistoryKind::File, FilerHistoryKind::Folder, FilerHistoryKind::App};
@@ -1520,14 +1533,14 @@ namespace {
     // display — the status bar text of both the folder and the History views.
     std::string DescribeFilerContent(const UltraCanvasFilerWidget* f) {
         const size_t total = f->GetEntries().size();
-        std::string text = std::to_string(total) + (total == 1 ? " item" : " items");
+        std::string text = TrN("{n} item", "{n} items", static_cast<long long>(total));
         const std::vector<FilerEntry> sel = f->GetSelectedEntries();
         if (!sel.empty()) {
             uint64_t bytes = 0;
             for (const FilerEntry& e : sel)
                 if (!e.isDirectory) bytes += e.size;
-            text += "    |    " + std::to_string(sel.size())
-                  + (sel.size() == 1 ? " item selected" : " items selected");
+            text += "    |    " + TrN("{n} item selected", "{n} items selected",
+                                      static_cast<long long>(sel.size()));
             // The widget's own formatting, so the status bar and the info bar
             // under the files never round one selection two ways.
             if (bytes > 0)
@@ -3323,7 +3336,7 @@ std::string UltraFilerWindow::PinnedTreeLabel(const std::string& path) const {
     // System", a drive's volume name, a localised user folder ("Bilder").
     if (TreeNode* row = folderTree ? folderTree->FindNode(path) : nullptr)
         if (!row->data.text.empty()) return row->data.text;
-    if (IsUserHomeDir(path)) return "Home";   // what the Home row is called
+    if (IsUserHomeDir(path)) return HomeFolderName();   // what the Home row is called
     if (path == "/") return Tr("File System");
     std::string label = PathToUtf8(PathFromUtf8(path).filename());
     return label.empty() ? path : label;      // another filesystem root ("C:\")
@@ -5553,7 +5566,7 @@ void UltraFilerWindow::BuildFolderTree() {
 
     const std::string home = UserHomeDir();
     if (!home.empty()) {
-        AddTreeFolderNode(kComputerNodeId, home, "Home", "home-user.svg");
+        AddTreeFolderNode(kComputerNodeId, home, HomeFolderName(), "home-user.svg");
         SyncPinnedTreeRows();   // the Pinned section was filled before Home had its row
     }
 
@@ -8121,7 +8134,7 @@ UltraFilerWindow::CreateFolderDisplayState(const std::string& suffix) {
             "ufl-connection-log-" + suffix, kConnectionLogButtonSize,
             kConnectionLogButtonInset, state->filer);
     StyleFloatingRoundButton(*logButton, "network.svg", kConnectionLogButtonSize,
-                             "Connection log", [this]() { OpenConnectionLog(); });
+                             Tr("Connection log"), [this]() { OpenConnectionLog(); });
     state->connectionLogButton = logButton;
     // Over the entries, not behind them.
     state->connectionLogButton->SetZIndex(OverlayZOrder::Overlays);
@@ -8728,7 +8741,7 @@ void UltraFilerWindow::BuildHistoryView() {
 
         page->AddChild(histFiler);
         historyFilers[i] = histFiler;
-        historyTabs->AddTab(kHistoryTabTitles[i], page);
+        historyTabs->AddTab(HistoryTabTitle(i), page);
     }
     historyTabs->SetActiveTab(HistoryFiles);
 
@@ -9142,7 +9155,7 @@ void UltraFilerWindow::BuildFavoritesView() {
 
         page->AddChild(favFiler);
         favoritesFilers[i] = favFiler;
-        favoritesTabs->AddTab(kHistoryTabTitles[i], page);
+        favoritesTabs->AddTab(HistoryTabTitle(i), page);
     }
     favoritesTabs->SetActiveTab(HistoryFiles);
 
@@ -9284,7 +9297,7 @@ void UltraFilerWindow::BuildComputerPage() {
     // ... and the home folder is labelled the way the tree row and the folder
     // tab label it, instead of by the account the folder is named after.
     computerFolders->displayNameProvider = [](const FilerEntry& entry) -> std::string {
-        return IsUserHomeDir(entry.path) ? std::string("Home") : std::string();
+        return IsUserHomeDir(entry.path) ? HomeFolderName() : std::string();
     };
     computerFolders->folderIconProvider = [this](const FilerEntry& entry) -> std::string {
         if (!entry.isDirectory) return {};
@@ -10485,7 +10498,7 @@ void UltraFilerWindow::FillRemoteBreadcrumb(
     std::string accountId, remote;
     if (!SplitRemoteFilerPath(path, accountId, remote)) return;
 
-    BreadcrumbItem computer("__computer__", "Computer");
+    BreadcrumbItem computer("__computer__", Tr("Computer"));
     computer.tooltip = Tr("Computer - show all drives");
     computer.onClick = [this]() { SetComputerPageVisible(true); };
     computer.hasDropdown = true;
@@ -10541,7 +10554,7 @@ void UltraFilerWindow::ShowComputerBreadcrumb() {
 
 void UltraFilerWindow::FillComputerBreadcrumb(UltraCanvasBreadcrumb* crumb) {
     if (!crumb) return;
-    BreadcrumbItem computer("__computer__", "Computer");
+    BreadcrumbItem computer("__computer__", Tr("Computer"));
     computer.tooltip = Tr("Computer");
     // The drives stay one click away, as they are on every other strip.
     computer.hasDropdown = true;
@@ -11240,17 +11253,17 @@ void UltraFilerWindow::UpdateStatusBar() {
         const UltraCanvasTabbedContainer* tabs = historyShown ? historyTabs.get()
                                                               : favoritesTabs.get();
         const int index = tabs ? tabs->GetActiveTab() : -1;
-        std::string title = historyShown ? "History" : "Favorites";
+        std::string title = historyShown ? Tr("History") : Tr("Favorites");
         if (index >= 0 && index < HistoryTabCount)
-            title += " - " + std::string(kHistoryTabTitles[index]);
+            title += " - " + HistoryTabTitle(index);
         const UltraCanvasFilerWidget* shown = historyShown ? ActiveHistoryFiler()
                                                            : ActiveFavoritesFiler();
         info = StatusInfoMarkup(title, shown ? DescribeFilerContent(shown) : std::string());
     } else if (computerShown) {
         // The drives in one line: how many, and how much is free of how much
         // in total over the ones whose sizes are known.
-        std::string text = std::to_string(computerDriveCards.size()) +
-                (computerDriveCards.size() == 1 ? " drive" : " drives");
+        std::string text = TrN("{n} drive", "{n} drives",
+                               static_cast<long long>(computerDriveCards.size()));
         VolumeSpace sum;
         for (const ComputerDriveCard& card : computerDriveCards) {
             auto it = volumeSpaces.find(card.path);
@@ -11259,10 +11272,12 @@ void UltraFilerWindow::UpdateStatusBar() {
             sum.totalBytes += it->second.totalBytes;
             sum.freeBytes  += it->second.freeBytes;
         }
-        if (sum.known) text += ", " + DescribeVolumeSpace(sum) + " in total";
+        if (sum.known)
+            text += ", " + TrF("{0} free of {1} in total", FormatVolumeBytes(sum.freeBytes),
+                               FormatVolumeBytes(sum.totalBytes));
         if (computerFolders)
             text += "  ·  " + DescribeFilerContent(computerFolders.get());
-        info = StatusInfoMarkup("Computer", text);
+        info = StatusInfoMarkup(Tr("Computer"), text);
     } else if (filer) {
         // A folder on a drive that could not be listed: the reason stays on
         // the status line, with where to read the rest, rather than giving
@@ -11284,14 +11299,14 @@ void UltraFilerWindow::UpdateStatusBar() {
         const size_t picked = filer->GetSelectionIndices().size();
         if (picked > 1) {
             // "3 items selected" says the count; "of 404" keeps the folder's.
-            primary = std::to_string(picked) + " of " + std::to_string(total) + " selected";
+            primary = TrF("{0} of {1} selected", picked, total);
         } else if (picked == 1) {
-            selection = "1 of " + std::to_string(total) + " selected";
+            selection = TrF("{0} of {1} selected", picked, total);
         }
         // A live filter changes what the counts describe - say so.
         if (!filer->GetNameFilter().empty())
             secondary += (secondary.empty() ? "" : "  ·  ") +
-                         std::string("filtered by \"") + filer->GetNameFilter() + "\"";
+                         TrF("filtered by \"{0}\"", filer->GetNameFilter());
         info = StatusInfoMarkup(primary, secondary);
         // What it shows is being fetched (again).
         if (!pending.empty() && !pendingSaid)
@@ -11312,11 +11327,11 @@ void UltraFilerWindow::UpdateWindowTitle() {
     if (!window) return;
     std::string title = "UltraFiler " ULTRAFILER_VERSION;
     if (historyShown) {
-        title += " - History";
+        title += " - " + Tr("History");
     } else if (favoritesShown) {
-        title += " - Favorites";
+        title += " - " + Tr("Favorites");
     } else if (computerShown) {
-        title += " - Computer";
+        title += " - " + Tr("Computer");
     } else if (filer && !filer->GetPath().empty()) {
         title += " - " + filer->GetPath();
     }

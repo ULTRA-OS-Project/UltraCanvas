@@ -1251,6 +1251,7 @@
   "List the metadata this image carries": "Liệt kê siêu dữ liệu có trong ảnh này",
   "Loading": "Đang tải",
   "loading": "đang tải",
+  "Loading folder...": "Đang tải thư mục...",
   "Loading {0}…": "Đang tải {0}…",
   "Location": "Vị trí",
   "Location: {0}": "Vị trí: {0}",
@@ -2048,6 +2049,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: giá trị ô không trong khoảng {1} đến {2}",
   "{0}: cell value not equal to {1}": "{0}: giá trị ô khác {1}",
   "{0} Total": "Tổng {0}",
+  "{0} total": "tổng cộng {0}",
   "{0}: moved from {1} into the application in every language": "{0}: đã chuyển từ {1} vào ứng dụng trong mọi ngôn ngữ",
   "{0}: moved into {1} in every language": "{0}: đã chuyển vào {1} trong mọi ngôn ngữ",
   "{0}: nothing of the application's to move into {1}": "{0}: ứng dụng không có gì để chuyển vào {1}",
@@ -2105,6 +2107,9 @@
   },
   "{n} item moved to \"{0}\"": {
     "other": "Đã di chuyển {n} mục vào “{0}”"
+  },
+  "{n} item selected": {
+    "other": "Đã chọn {n} mục"
   },
   "{n} line": {
     "other": "{n} dòng"

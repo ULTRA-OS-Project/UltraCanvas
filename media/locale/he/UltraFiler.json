@@ -71,6 +71,7 @@
     "many": "החלה על כל {n} ההתנגשויות הנותרות",
     "other": "החלה על כל {n} ההתנגשויות הנותרות"
   },
+  "Apps": "אפליקציות",
   "Archives": "ארכיונים",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "ארכיונים - כיצד \"דחיסה\" אורזת TAR: הרמה והתהליכונים של כל דוחס, פורמט הכותרת, מה נשמר מכל קובץ, והשמות המושמטים.",
   "As the system says": "לפי המערכת",
@@ -127,6 +128,7 @@
   "Computer: drives and main folders": "מחשב: כוננים ותיקיות ראשיות",
   "Configuration": "תצורה",
   "Configure drive": "הגדרת כונן",
+  "Connection log": "יומן חיבורים",
   "Connection log - every step of the connections to the drives": "יומן חיבורים - כל שלב בחיבורים לכוננים",
   "Connection log - remote drives": "יומן חיבורים - כוננים מרוחקים",
   "Connection log...": "יומן חיבורים...",
@@ -216,6 +218,7 @@
   "Files app": "היישום \"קבצים\"",
   "Files in use": "קבצים בשימוש",
   "Filter / Search": "סינון / חיפוש",
+  "filtered by \"{0}\"": "מסונן לפי \"{0}\"",
   "Find files in this folder and its sub folders that contain:": "חיפוש קבצים בתיקייה זו ובתיקיות המשנה שלה שמכילים:",
   "Find text": "חיפוש טקסט",
   "Find text searches local folders only.": "\"חיפוש טקסט\" מחפש בתיקיות מקומיות בלבד.",
@@ -236,6 +239,7 @@
   "Folder tree: ": "עץ התיקיות: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "תצוגות תיקיות הן סוג התצוגה וסדר המיון שבהם כל תיקייה נצפתה לאחרונה. לאחר הניקוי, כל תיקייה נפתחת שוב בתצוגה הנוכחית.",
   "Folder views cleared - every folder opens with the current view again.": "תצוגות התיקיות נוקו - כל תיקייה נפתחת שוב בתצוגה הנוכחית.",
+  "folder|Home": "תיקיית הבית",
   "Force remove": "הסרה כפויה",
   "Forget every connection logged so far": "שכחת כל החיבורים שנרשמו עד כה",
   "Forget passwords after:": "שכחת הסיסמאות אחרי:",
@@ -587,10 +591,12 @@
   "{0} - not supported by this build": "{0} - לא נתמך בגרסה זו",
   "{0} can be pulled out now": "כעת אפשר לנתק את {0}",
   "{0} could not be started: {1}": "לא ניתן היה להפעיל את {0}: {1}",
+  "{0} free of {1} in total": "{0} פנויים מתוך {1} בסך הכול",
   "{0} is free now.": "{0} פנוי עכשיו.",
   "{0} is still in use": "{0} עדיין בשימוש",
   "{0} is still in use and cannot be removed yet.": "{0} עדיין בשימוש ועדיין לא ניתן להסיר אותו.",
   "{0} items": "{0} פריטים",
+  "{0} of {1} selected": "נבחרו {0} מתוך {1}",
   "{0} was not removed": "{0} לא הוסר",
   "{0}, {1} (room for {2})": "{0}, {1} (מקום ל-{2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -610,6 +616,12 @@
     "two": "{n} הורדות עדיין ממתינות — לצאת בכל זאת?",
     "many": "{n} הורדות עדיין ממתינות — לצאת בכל זאת?",
     "other": "{n} הורדות עדיין ממתינות — לצאת בכל זאת?"
+  },
+  "{n} drive": {
+    "one": "כונן {n}",
+    "two": "{n} כוננים",
+    "many": "{n} כוננים",
+    "other": "{n} כוננים"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} קובץ מכיל את \"{0}\"{1} - {2}",

@@ -67,6 +67,7 @@
     "one": "Bruk for den {n} gjenværende konflikten",
     "other": "Bruk for alle de {n} gjenværende konfliktene"
   },
+  "Apps": "Apper",
   "Archives": "Arkiver",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Arkiver – hvordan Komprimer pakker en TAR: hver komprimeringsmetodes nivå og tråder, headerformatet, hva som lagres for hver fil, og navnene som utelates.",
   "As the system says": "Slik systemet sier",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "Datamaskin: stasjoner og hovedmapper",
   "Configuration": "Konfigurasjon",
   "Configure drive": "Konfigurer stasjon",
+  "Connection log": "Tilkoblingslogg",
   "Connection log - every step of the connections to the drives": "Tilkoblingslogg – hvert trinn i tilkoblingene til stasjonene",
   "Connection log - remote drives": "Tilkoblingslogg – eksterne stasjoner",
   "Connection log...": "Tilkoblingslogg...",
@@ -208,6 +210,7 @@
   "Files app": "Filer-appen",
   "Files in use": "Filer i bruk",
   "Filter / Search": "Filtrer / søk",
+  "filtered by \"{0}\"": "filtrert etter «{0}»",
   "Find files in this folder and its sub folders that contain:": "Finn filer i denne mappen og undermappene som inneholder:",
   "Find text": "Finn tekst",
   "Find text searches local folders only.": "Finn tekst søker bare i lokale mapper.",
@@ -228,6 +231,7 @@
   "Folder tree: ": "Mappetre: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Mappevisninger er visningstypen og sorteringsrekkefølgen hver mappe sist ble vist med. Når de tømmes, åpnes hver mappe med gjeldende visning igjen.",
   "Folder views cleared - every folder opens with the current view again.": "Mappevisninger tømt – hver mappe åpnes med gjeldende visning igjen.",
+  "folder|Home": "Hjemmemappe",
   "Force remove": "Tving fjerning",
   "Forget every connection logged so far": "Glem alle tilkoblinger som er logget så langt",
   "Forget passwords after:": "Glem passord etter:",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0} – støttes ikke av denne utgaven",
   "{0} can be pulled out now": "{0} kan trygt kobles fra nå",
   "{0} could not be started: {1}": "Kunne ikke starte {0}: {1}",
+  "{0} free of {1} in total": "{0} ledig av totalt {1}",
   "{0} is free now.": "{0} er ledig nå",
   "{0} is still in use": "{0} er fortsatt i bruk",
   "{0} is still in use and cannot be removed yet.": "{0} er fortsatt i bruk og kan ikke fjernes ennå.",
   "{0} items": "{0} elementer",
+  "{0} of {1} selected": "{0} av {1} valgt",
   "{0} was not removed": "{0} ble ikke fjernet",
   "{0}, {1} (room for {2})": "{0}, {1} (plass til {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} nedlasting venter fortsatt — avslutte likevel?",
     "other": "{n} nedlastinger venter fortsatt — avslutte likevel?"
+  },
+  "{n} drive": {
+    "one": "{n} stasjon",
+    "other": "{n} stasjoner"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fil inneholder «{0}»{1} – {2}",

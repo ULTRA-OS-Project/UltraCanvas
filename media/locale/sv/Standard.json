@@ -1267,6 +1267,7 @@
   "List the metadata this image carries": "Visa den metadata som bilden innehåller",
   "Loading": "Läser in",
   "loading": "läser in",
+  "Loading folder...": "Läser in mapp...",
   "Loading {0}…": "Läser in {0}…",
   "Location": "Plats",
   "Location: {0}": "Plats: {0}",
@@ -2077,6 +2078,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: cellvärde inte mellan {1} och {2}",
   "{0}: cell value not equal to {1}": "{0}: cellvärde inte lika med {1}",
   "{0} Total": "{0} summa",
+  "{0} total": "{0} totalt",
   "{0}: moved from {1} into the application in every language": "{0}: flyttad från {1} till applikationen på alla språk",
   "{0}: moved into {1} in every language": "{0}: flyttad till {1} på alla språk",
   "{0}: nothing of the application's to move into {1}": "{0}: applikationen har inget att flytta till {1}",
@@ -2150,6 +2152,10 @@
   "{n} item moved to \"{0}\"": {
     "one": "{n} objekt flyttades till ”{0}”",
     "other": "{n} objekt flyttades till ”{0}”"
+  },
+  "{n} item selected": {
+    "one": "{n} objekt markerat",
+    "other": "{n} objekt markerade"
   },
   "{n} line": {
     "one": "{n} rad",

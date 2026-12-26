@@ -51,6 +51,7 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.75.3 - the info bar's counts ("12 items", "3 items selected") are in the user's language
 // Version: 1.75.2 - RenderFileThumbnail: a text page is the page alone, without the box's empty sides
 // Version: 1.75.1 - a spreadsheet preview leaves out a row with nothing in the columns it has
 //                  room for (a lone value in column F of a three-column tile drew an empty row);
@@ -17924,10 +17925,10 @@ namespace UltraCanvas {
         auto countsText = [](uint64_t files, uint64_t folders) {
             std::string s;
             if (files)
-                s += std::to_string(files) + (files == 1 ? " file" : " files");
+                s += TrN("{n} file", "{n} files", static_cast<long long>(files));
             if (folders) {
                 if (!s.empty()) s += ", ";
-                s += std::to_string(folders) + (folders == 1 ? " folder" : " folders");
+                s += TrN("{n} folder", "{n} folders", static_cast<long long>(folders));
             }
             return s;
         };
@@ -17943,7 +17944,7 @@ namespace UltraCanvas {
         if (sel.empty()) {
             // A remote folder of which nothing is in yet: not "0 items".
             if (entries.empty() && !listingPendingStatus.empty()) {
-                addPart("Loading folder...");
+                addPart(Tr("Loading folder..."));
                 return;
             }
             // Folder summary: entry counts + non-recursive size of its files.
@@ -17952,8 +17953,7 @@ namespace UltraCanvas {
                 if (e.isDirectory) ++folders;
                 else { ++files; bytes += e.size; }
             }
-            addPart(std::to_string(entries.size())
-                    + (entries.size() == 1 ? " item" : " items"));
+            addPart(TrN("{n} item", "{n} items", static_cast<long long>(entries.size())));
             if (files && folders) addPart(countsText(files, folders));
             if (files) addPart(FormatSize(bytes));
             return;
@@ -18006,9 +18006,9 @@ namespace UltraCanvas {
                 bytes += e.size;
             }
         }
-        primary = std::to_string(sel.size()) + " items selected";
+        primary = TrN("{n} item selected", "{n} items selected", static_cast<long long>(sel.size()));
         addPart(countsText(files, folders));
-        addPart(std::string(capped ? "≥ " : "") + FormatSize(bytes) + " total");
+        addPart(TrF("{0} total", std::string(capped ? "≥ " : "") + FormatSize(bytes)));
     }
 
     void UltraCanvasFilerWidget::DrawSelectionInfoBar(IRenderContext* ctx,

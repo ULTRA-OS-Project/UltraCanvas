@@ -67,6 +67,7 @@
     "one": "Aplica al {n} conflicte restant",
     "other": "Aplica a tots els {n} conflictes restants"
   },
+  "Apps": "Aplicacions",
   "Archives": "Arxius",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Arxius - com empaqueta un TAR Comprimeix: el nivell i els fils de cada compressor, el format de capçalera, què es desa de cada fitxer i els noms que queden fora.",
   "As the system says": "Com indiqui el sistema",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "Ordinador: unitats i carpetes principals",
   "Configuration": "Fitxers de configuració",
   "Configure drive": "Configura la unitat",
+  "Connection log": "Registre de connexions",
   "Connection log - every step of the connections to the drives": "Registre de connexions - cada pas de les connexions a les unitats",
   "Connection log - remote drives": "Registre de connexions - unitats remotes",
   "Connection log...": "Registre de connexions…",
@@ -208,6 +210,7 @@
   "Files app": "App Fitxers",
   "Files in use": "Fitxers en ús",
   "Filter / Search": "Filtra / Cerca",
+  "filtered by \"{0}\"": "filtrat per «{0}»",
   "Find files in this folder and its sub folders that contain:": "Cerca els fitxers d'aquesta carpeta i les seves subcarpetes que continguin:",
   "Find text": "Cerca text",
   "Find text searches local folders only.": "Cerca text només cerca en carpetes locals.",
@@ -228,6 +231,7 @@
   "Folder tree: ": "Arbre de carpetes: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Les vistes de carpeta són el tipus de vista i l'ordenació amb què es va veure cada carpeta per última vegada. Si es netegen, cada carpeta s'obre de nou amb la vista actual.",
   "Folder views cleared - every folder opens with the current view again.": "S'han netejat les vistes de carpeta - cada carpeta s'obre de nou amb la vista actual.",
+  "folder|Home": "Carpeta personal",
   "Force remove": "Força l'extracció",
   "Forget every connection logged so far": "Oblida totes les connexions registrades fins ara",
   "Forget passwords after:": "Oblida les contrasenyes després de:",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0} - no compatible amb aquesta compilació",
   "{0} can be pulled out now": "Ja podeu desconnectar {0}",
   "{0} could not be started: {1}": "No s'ha pogut iniciar {0}: {1}",
+  "{0} free of {1} in total": "{0} lliures de {1} en total",
   "{0} is free now.": "{0} és lliure ara.",
   "{0} is still in use": "{0} encara està en ús",
   "{0} is still in use and cannot be removed yet.": "{0} encara està en ús i encara no es pot extreure.",
   "{0} items": "{0} elements",
+  "{0} of {1} selected": "Selecció: {0} de {1}",
   "{0} was not removed": "No s'ha extret {0}",
   "{0}, {1} (room for {2})": "{0}, {1} (espai per a {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} baixada encara està en espera — voleu sortir igualment?",
     "other": "{n} baixades encara estan en espera — voleu sortir igualment?"
+  },
+  "{n} drive": {
+    "one": "{n} unitat",
+    "other": "{n} unitats"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fitxer conté «{0}»{1} - {2}",

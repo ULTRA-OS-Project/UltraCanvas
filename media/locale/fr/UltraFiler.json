@@ -67,6 +67,7 @@
     "one": "Appliquer au {n} conflit restant",
     "other": "Appliquer aux {n} conflits restants"
   },
+  "Apps": "Applications",
   "Archives": "Archives",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Archives - la façon dont Compresser crée un TAR : le niveau et les threads de chaque compresseur, le format d'en-tête, ce qui est enregistré pour chaque fichier et les noms exclus.",
   "As the system says": "Comme le système",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "Ordinateur : lecteurs et dossiers principaux",
   "Configuration": "Configuration",
   "Configure drive": "Configurer le lecteur",
+  "Connection log": "Journal des connexions",
   "Connection log - every step of the connections to the drives": "Journal des connexions - chaque étape des connexions aux lecteurs",
   "Connection log - remote drives": "Journal des connexions - lecteurs distants",
   "Connection log...": "Journal des connexions…",
@@ -208,6 +210,7 @@
   "Files app": "App Fichiers",
   "Files in use": "Fichiers en cours d'utilisation",
   "Filter / Search": "Filtrer / Rechercher",
+  "filtered by \"{0}\"": "filtré par « {0} »",
   "Find files in this folder and its sub folders that contain:": "Rechercher les fichiers de ce dossier et de ses sous-dossiers qui contiennent :",
   "Find text": "Rechercher du texte",
   "Find text searches local folders only.": "La recherche de texte ne fonctionne que dans les dossiers locaux.",
@@ -228,6 +231,7 @@
   "Folder tree: ": "Arborescence des dossiers : ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Les vues de dossier sont le type d'affichage et l'ordre de tri avec lesquels chaque dossier a été consulté pour la dernière fois. Une fois qu'elles sont effacées, chaque dossier s'ouvre de nouveau avec la vue actuelle.",
   "Folder views cleared - every folder opens with the current view again.": "Vues de dossier effacées - chaque dossier s'ouvre de nouveau avec la vue actuelle.",
+  "folder|Home": "Dossier personnel",
   "Force remove": "Forcer le retrait",
   "Forget every connection logged so far": "Oublier toutes les connexions journalisées jusqu'ici",
   "Forget passwords after:": "Oublier les mots de passe après :",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0} - non pris en charge par cette version",
   "{0} can be pulled out now": "{0} peut maintenant être retiré",
   "{0} could not be started: {1}": "Impossible de démarrer {0} : {1}",
+  "{0} free of {1} in total": "{0} libres sur {1} au total",
   "{0} is free now.": "{0} est maintenant libre.",
   "{0} is still in use": "{0} est encore utilisé",
   "{0} is still in use and cannot be removed yet.": "{0} est encore utilisé et ne peut pas encore être retiré.",
   "{0} items": "{0} éléments",
+  "{0} of {1} selected": "Sélection : {0} sur {1}",
   "{0} was not removed": "{0} n'a pas été retiré",
   "{0}, {1} (room for {2})": "{0}, {1} (place pour {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} téléchargement est toujours en attente — quitter quand même ?",
     "other": "{n} téléchargements sont toujours en attente — quitter quand même ?"
+  },
+  "{n} drive": {
+    "one": "{n} lecteur",
+    "other": "{n} lecteurs"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fichier contient « {0} »{1} - {2}",

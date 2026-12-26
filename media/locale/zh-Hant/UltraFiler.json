@@ -65,6 +65,7 @@
   "Apply to all {n} remaining conflict": {
     "other": "套用至其餘全部 {n} 個衝突"
   },
+  "Apps": "應用程式",
   "Archives": "壓縮檔",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "壓縮檔 - 「壓縮」如何打包 TAR：各壓縮程式的等級與執行緒、標頭格式、每個檔案儲存的內容，以及排除的名稱。",
   "As the system says": "跟隨系統",
@@ -115,6 +116,7 @@
   "Computer: drives and main folders": "電腦：磁碟機和主要資料夾",
   "Configuration": "組態",
   "Configure drive": "設定磁碟機",
+  "Connection log": "連線記錄",
   "Connection log - every step of the connections to the drives": "連線記錄 - 與磁碟機連線的每個步驟",
   "Connection log - remote drives": "連線記錄 - 遠端磁碟機",
   "Connection log...": "連線記錄...",
@@ -204,6 +206,7 @@
   "Files app": "「檔案」App",
   "Files in use": "使用中的檔案",
   "Filter / Search": "篩選 / 搜尋",
+  "filtered by \"{0}\"": "依「{0}」篩選",
   "Find files in this folder and its sub folders that contain:": "在此資料夾及其子資料夾中尋找包含以下內容的檔案：",
   "Find text": "尋找文字",
   "Find text searches local folders only.": "「尋找文字」僅搜尋本機資料夾。",
@@ -224,6 +227,7 @@
   "Folder tree: ": "資料夾樹狀結構： ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "資料夾檢視是每個資料夾上次查看時所用的檢視類型和排序方式。清除後，每個資料夾都會再以目前的檢視開啟。",
   "Folder views cleared - every folder opens with the current view again.": "已清除資料夾檢視 - 每個資料夾都會再以目前的檢視開啟。",
+  "folder|Home": "主資料夾",
   "Force remove": "強制移除",
   "Forget every connection logged so far": "忘記目前記錄的所有連線",
   "Forget passwords after:": "多久後忘記密碼：",
@@ -572,10 +576,12 @@
   "{0} - not supported by this build": "{0} - 此版本不支援",
   "{0} can be pulled out now": "現在可以拔除 {0}",
   "{0} could not be started: {1}": "無法啟動 {0}：{1}",
+  "{0} free of {1} in total": "共 {1}，可用 {0}",
   "{0} is free now.": "{0} 現在可用。",
   "{0} is still in use": "{0} 仍在使用中",
   "{0} is still in use and cannot be removed yet.": "{0} 仍在使用中，暫時無法移除。",
   "{0} items": "{0} 個項目",
+  "{0} of {1} selected": "已選取 {0} 項，共 {1} 項",
   "{0} was not removed": "未移除 {0}",
   "{0}, {1} (room for {2})": "{0}，{1}（可容納 {2}）",
   "{n} download is still running or waiting — quit anyway?": {
@@ -586,6 +592,9 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "{n} 項下載仍在等待。仍要結束嗎？"
+  },
+  "{n} drive": {
+    "other": "{n} 個磁碟機"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} 個檔案包含「{0}」{1} - {2}"

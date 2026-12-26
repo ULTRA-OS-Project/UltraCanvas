@@ -1251,6 +1251,7 @@
   "List the metadata this image carries": "列出此影像包含的中繼資料",
   "Loading": "載入中",
   "loading": "載入中",
+  "Loading folder...": "正在載入資料夾...",
   "Loading {0}…": "正在載入 {0}…",
   "Location": "位置",
   "Location: {0}": "位置：{0}",
@@ -2048,6 +2049,7 @@
   "{0}: cell value not between {1} and {2}": "{0}：儲存格值不介於 {1} 與 {2} 之間",
   "{0}: cell value not equal to {1}": "{0}：儲存格值不等於 {1}",
   "{0} Total": "{0} 合計",
+  "{0} total": "共 {0}",
   "{0}: moved from {1} into the application in every language": "{0}：已在所有語言中從 {1} 移至應用程式",
   "{0}: moved into {1} in every language": "{0}：已在所有語言中移至 {1}",
   "{0}: nothing of the application's to move into {1}": "{0}：應用程式沒有可移至 {1} 的內容",
@@ -2105,6 +2107,9 @@
   },
   "{n} item moved to \"{0}\"": {
     "other": "已將 {n} 個項目移動到「{0}」"
+  },
+  "{n} item selected": {
+    "other": "已選取 {n} 個項目"
   },
   "{n} line": {
     "other": "{n} 行"

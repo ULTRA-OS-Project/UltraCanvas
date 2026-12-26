@@ -1283,6 +1283,7 @@
   "List the metadata this image carries": "Afișarea metadatelor conținute în această imagine",
   "Loading": "Se încarcă",
   "loading": "se încarcă",
+  "Loading folder...": "Se încarcă dosarul...",
   "Loading {0}…": "Se deschide {0}…",
   "Location": "Locație",
   "Location: {0}": "Locație: {0}",
@@ -2106,6 +2107,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: valoarea celulei nu este între {1} și {2}",
   "{0}: cell value not equal to {1}": "{0}: valoarea celulei este diferită de {1}",
   "{0} Total": "Total {0}",
+  "{0} total": "{0} în total",
   "{0}: moved from {1} into the application in every language": "{0}: mutat din {1} în aplicație în toate limbile",
   "{0}: moved into {1} in every language": "{0}: mutat în {1} în toate limbile",
   "{0}: nothing of the application's to move into {1}": "{0}: nimic propriu aplicației de mutat în {1}",
@@ -2195,6 +2197,11 @@
     "one": "{n} element a fost mutat în „{0}”",
     "few": "{n} elemente au fost mutate în „{0}”",
     "other": "{n} de elemente au fost mutate în „{0}”"
+  },
+  "{n} item selected": {
+    "one": "{n} element selectat",
+    "few": "{n} elemente selectate",
+    "other": "{n} de elemente selectate"
   },
   "{n} line": {
     "one": "{n} rând",

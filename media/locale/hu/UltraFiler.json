@@ -67,6 +67,7 @@
     "one": "Alkalmazás a hátralévő {n} ütközésre",
     "other": "Alkalmazás az összes hátralévő {n} ütközésre"
   },
+  "Apps": "Alkalmazások",
   "Archives": "Archívumok",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Archívumok – hogyan csomagol TAR-t a Tömörítés: az egyes tömörítők szintje és szálai, a fejlécformátum, mi tárolódik az egyes fájlokról, és a kihagyott nevek.",
   "As the system says": "A rendszer szerint",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "Számítógép: meghajtók és fő mappák",
   "Configuration": "Konfiguráció",
   "Configure drive": "Meghajtó beállítása",
+  "Connection log": "Kapcsolati napló",
   "Connection log - every step of the connections to the drives": "Kapcsolati napló – a meghajtókhoz való kapcsolódás minden lépése",
   "Connection log - remote drives": "Kapcsolati napló – távoli meghajtók",
   "Connection log...": "Kapcsolati napló...",
@@ -208,6 +210,7 @@
   "Files app": "Fájlok alkalmazás",
   "Files in use": "Használatban lévő fájlok",
   "Filter / Search": "Szűrés / keresés",
+  "filtered by \"{0}\"": "szűrve erre: „{0}”",
   "Find files in this folder and its sub folders that contain:": "Azon fájlok keresése ebben a mappában és almappáiban, amelyek ezt tartalmazzák:",
   "Find text": "Szöveg keresése",
   "Find text searches local folders only.": "A Szöveg keresése csak helyi mappákban keres.",
@@ -228,6 +231,7 @@
   "Folder tree: ": "Mappafa: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "A mappanézetek azt a nézettípust és rendezési sorrendet jelentik, amellyel az egyes mappákat legutóbb megtekintették. Törlés után minden mappa ismét az aktuális nézettel nyílik meg.",
   "Folder views cleared - every folder opens with the current view again.": "Mappanézetek törölve – minden mappa ismét az aktuális nézettel nyílik meg.",
+  "folder|Home": "Kezdőmappa",
   "Force remove": "Eltávolítás kényszerítése",
   "Forget every connection logged so far": "Az eddig naplózott összes kapcsolat elfelejtése",
   "Forget passwords after:": "Jelszavak elfelejtése ennyi idő után:",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0} – ez a kiadás nem támogatja",
   "{0} can be pulled out now": "{0} most már kihúzható",
   "{0} could not be started: {1}": "{0} nem indítható el: {1}",
+  "{0} free of {1} in total": "összesen {1}, ebből {0} szabad",
   "{0} is free now.": "A(z) {0} most szabad.",
   "{0} is still in use": "{0} még használatban van",
   "{0} is still in use and cannot be removed yet.": "{0} még használatban van, ezért még nem távolítható el.",
   "{0} items": "{0} elem",
+  "{0} of {1} selected": "{0} / {1} kijelölve",
   "{0} was not removed": "Nem sikerült eltávolítani: {0}",
   "{0}, {1} (room for {2})": "{0}, {1} (hely: {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} letöltés még várakozik — mégis kilép?",
     "other": "{n} letöltés még várakozik — mégis kilép?"
+  },
+  "{n} drive": {
+    "one": "{n} meghajtó",
+    "other": "{n} meghajtó"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fájl tartalmazza ezt: „{0}”{1} – {2}",

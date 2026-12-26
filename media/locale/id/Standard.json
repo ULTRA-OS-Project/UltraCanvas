@@ -1251,6 +1251,7 @@
   "List the metadata this image carries": "Tampilkan daftar metadata yang dimuat gambar ini",
   "Loading": "Memuat",
   "loading": "memuat",
+  "Loading folder...": "Memuat folder...",
   "Loading {0}…": "Memuat {0}…",
   "Location": "Lokasi",
   "Location: {0}": "Lokasi: {0}",
@@ -2048,6 +2049,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: nilai sel tidak di antara {1} dan {2}",
   "{0}: cell value not equal to {1}": "{0}: nilai sel tidak sama dengan {1}",
   "{0} Total": "Total {0}",
+  "{0} total": "total {0}",
   "{0}: moved from {1} into the application in every language": "{0}: dipindahkan dari {1} ke aplikasi dalam semua bahasa",
   "{0}: moved into {1} in every language": "{0}: dipindahkan ke {1} dalam semua bahasa",
   "{0}: nothing of the application's to move into {1}": "{0}: tidak ada milik aplikasi yang dapat dipindahkan ke {1}",
@@ -2105,6 +2107,9 @@
   },
   "{n} item moved to \"{0}\"": {
     "other": "{n} item dipindahkan ke \"{0}\""
+  },
+  "{n} item selected": {
+    "other": "{n} item dipilih"
   },
   "{n} line": {
     "other": "{n} baris"

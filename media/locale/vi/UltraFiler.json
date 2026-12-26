@@ -65,6 +65,7 @@
   "Apply to all {n} remaining conflict": {
     "other": "Áp dụng cho tất cả {n} xung đột còn lại"
   },
+  "Apps": "Ứng dụng",
   "Archives": "Tệp nén",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Tệp nén - cách Nén đóng gói TAR: mức nén và số luồng của từng trình nén, định dạng tiêu đề, những gì được lưu của mỗi tệp và các tên bị loại ra.",
   "As the system says": "Theo hệ thống",
@@ -115,6 +116,7 @@
   "Computer: drives and main folders": "Máy tính: ổ đĩa và các thư mục cơ bản",
   "Configuration": "Cấu hình",
   "Configure drive": "Cấu hình ổ đĩa",
+  "Connection log": "Nhật ký kết nối",
   "Connection log - every step of the connections to the drives": "Nhật ký kết nối - mọi bước kết nối đến các ổ đĩa",
   "Connection log - remote drives": "Nhật ký kết nối - ổ đĩa từ xa",
   "Connection log...": "Nhật ký kết nối...",
@@ -204,6 +206,7 @@
   "Files app": "Ứng dụng Tệp",
   "Files in use": "Tệp đang được sử dụng",
   "Filter / Search": "Lọc / Tìm kiếm",
+  "filtered by \"{0}\"": "lọc theo “{0}”",
   "Find files in this folder and its sub folders that contain:": "Tìm các tệp trong thư mục này và các thư mục con có chứa:",
   "Find text": "Tìm văn bản",
   "Find text searches local folders only.": "Tìm văn bản chỉ tìm trong các thư mục cục bộ.",
@@ -224,6 +227,7 @@
   "Folder tree: ": "Cây thư mục: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Dạng xem thư mục là kiểu xem và thứ tự sắp xếp mà mỗi thư mục được xem lần gần nhất. Khi xóa, mọi thư mục sẽ mở lại với dạng xem hiện tại.",
   "Folder views cleared - every folder opens with the current view again.": "Đã xóa dạng xem thư mục - mọi thư mục sẽ mở lại với dạng xem hiện tại.",
+  "folder|Home": "Thư mục chính",
   "Force remove": "Buộc gỡ",
   "Forget every connection logged so far": "Quên mọi kết nối đã ghi nhật ký đến nay",
   "Forget passwords after:": "Quên mật khẩu sau:",
@@ -572,10 +576,12 @@
   "{0} - not supported by this build": "{0} - bản dựng này không hỗ trợ",
   "{0} can be pulled out now": "Giờ có thể rút {0} ra",
   "{0} could not be started: {1}": "Không thể khởi động {0}: {1}",
+  "{0} free of {1} in total": "còn trống {0} trên tổng số {1}",
   "{0} is free now.": "{0} đã trống.",
   "{0} is still in use": "{0} vẫn đang được sử dụng",
   "{0} is still in use and cannot be removed yet.": "{0} vẫn đang được sử dụng nên chưa thể gỡ.",
   "{0} items": "{0} mục",
+  "{0} of {1} selected": "Đã chọn {0}/{1}",
   "{0} was not removed": "Chưa gỡ {0}",
   "{0}, {1} (room for {2})": "{0}, {1} (sức chứa {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -586,6 +592,9 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "{n} lượt tải xuống vẫn đang chờ — vẫn thoát?"
+  },
+  "{n} drive": {
+    "other": "{n} ổ đĩa"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} tệp chứa “{0}”{1} - {2}"

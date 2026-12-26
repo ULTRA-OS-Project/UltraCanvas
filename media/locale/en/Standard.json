@@ -1057,6 +1057,7 @@
   "List the metadata this image carries": "List the metadata this image carries",
   "Loading": "Loading",
   "loading": "loading",
+  "Loading folder...": "Loading folder...",
   "Loading {0}…": "Loading {0}…",
   "Location": "Location",
   "Location: {0}": "Location: {0}",
@@ -2126,6 +2127,7 @@
   "{0} taken; {1} rows now duplicate a base's text and can be dropped": "{0} taken; {1} rows now duplicate a base's text and can be dropped",
   "{0} Text": "{0} Text",
   "{0} Total": "{0} Total",
+  "{0} total": "{0} total",
   "{0} Vector": "{0} Vector",
   "{0} Video": "{0} Video",
   "{0} × {1} table": "{0} × {1} table",
@@ -2211,6 +2213,10 @@
   "{n} item moved to \"{0}\"": {
     "one": "{n} item moved to \"{0}\"",
     "other": "{n} items moved to \"{0}\""
+  },
+  "{n} item selected": {
+    "one": "{n} item selected",
+    "other": "{n} items selected"
   },
   "{n} line": {
     "one": "{n} line",

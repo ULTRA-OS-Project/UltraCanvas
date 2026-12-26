@@ -1251,6 +1251,7 @@
   "List the metadata this image carries": "この画像に含まれるメタデータを一覧表示",
   "Loading": "読み込み中",
   "loading": "読み込み中",
+  "Loading folder...": "フォルダーを読み込み中…",
   "Loading {0}…": "{0} を読み込んでいます…",
   "Location": "場所",
   "Location: {0}": "場所: {0}",
@@ -2048,6 +2049,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: セルの値が {1} と {2} の間以外",
   "{0}: cell value not equal to {1}": "{0}: セルの値が {1} に等しくない",
   "{0} Total": "{0} 集計",
+  "{0} total": "合計 {0}",
   "{0}: moved from {1} into the application in every language": "{0}: すべての言語で {1} からアプリケーションに移動しました",
   "{0}: moved into {1} in every language": "{0}: すべての言語で {1} に移動しました",
   "{0}: nothing of the application's to move into {1}": "{0}: {1} に移動するアプリケーションのテキストがありません",
@@ -2105,6 +2107,9 @@
   },
   "{n} item moved to \"{0}\"": {
     "other": "{n} 個の項目を「{0}」に移動しました"
+  },
+  "{n} item selected": {
+    "other": "{n} 個の項目を選択中"
   },
   "{n} line": {
     "other": "{n} 行"

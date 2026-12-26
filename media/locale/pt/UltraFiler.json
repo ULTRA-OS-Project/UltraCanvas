@@ -67,6 +67,7 @@
     "one": "Aplicar ao {n} conflito restante",
     "other": "Aplicar a todos os {n} conflitos restantes"
   },
+  "Apps": "Aplicações",
   "Archives": "Arquivos",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Arquivos: como Comprimir compacta um TAR: o nível e as threads de cada compressor, o formato do cabeçalho, o que é guardado de cada ficheiro e os nomes deixados de fora.",
   "As the system says": "Conforme o sistema",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "Computador: unidades e pastas principais",
   "Configuration": "Configuração",
   "Configure drive": "Configurar unidade",
+  "Connection log": "Registo de ligações",
   "Connection log - every step of the connections to the drives": "Registo de ligações - cada passo das ligações às unidades",
   "Connection log - remote drives": "Registo de ligações - unidades remotas",
   "Connection log...": "Registo de ligações…",
@@ -208,6 +210,7 @@
   "Files app": "Aplicação Ficheiros",
   "Files in use": "Ficheiros em uso",
   "Filter / Search": "Filtrar / Pesquisar",
+  "filtered by \"{0}\"": "filtrado por \"{0}\"",
   "Find files in this folder and its sub folders that contain:": "Localizar ficheiros nesta pasta e nas suas subpastas que contenham:",
   "Find text": "Localizar texto",
   "Find text searches local folders only.": "Localizar texto só pesquisa pastas locais.",
@@ -228,6 +231,7 @@
   "Folder tree: ": "Árvore de pastas: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "As vistas de pasta são o tipo de vista e a ordenação com que cada pasta foi vista pela última vez. Depois de limpas, todas as pastas voltam a abrir com a vista atual.",
   "Folder views cleared - every folder opens with the current view again.": "Vistas de pasta limpas - todas as pastas voltam a abrir com a vista atual.",
+  "folder|Home": "Pasta pessoal",
   "Force remove": "Forçar remoção",
   "Forget every connection logged so far": "Esquecer todas as ligações registadas até agora",
   "Forget passwords after:": "Esquecer as palavras-passe após:",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0} - não suportado por esta compilação",
   "{0} can be pulled out now": "Já é seguro retirar {0}",
   "{0} could not be started: {1}": "Não foi possível iniciar o {0}: {1}",
+  "{0} free of {1} in total": "{0} livres de {1} no total",
   "{0} is free now.": "{0} está livre agora.",
   "{0} is still in use": "{0} ainda está em utilização",
   "{0} is still in use and cannot be removed yet.": "{0} ainda está em utilização; ainda não é possível remover a unidade.",
   "{0} items": "{0} itens",
+  "{0} of {1} selected": "Seleção: {0} de {1}",
   "{0} was not removed": "Não foi possível remover {0}",
   "{0}, {1} (room for {2})": "{0}, {1} (espaço para {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} transferência ainda está em espera — sair mesmo assim?",
     "other": "{n} transferências ainda estão em espera — sair mesmo assim?"
+  },
+  "{n} drive": {
+    "one": "{n} unidade",
+    "other": "{n} unidades"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} ficheiro contém \"{0}\"{1} - {2}",

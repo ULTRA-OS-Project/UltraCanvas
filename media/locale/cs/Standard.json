@@ -1283,6 +1283,7 @@
   "List the metadata this image carries": "Zobrazit seznam metadat tohoto obrázku",
   "Loading": "Načítání",
   "loading": "načítání",
+  "Loading folder...": "Načítání složky...",
   "Loading {0}…": "Načítání {0}…",
   "Location": "Umístění",
   "Location: {0}": "Umístění: {0}",
@@ -2106,6 +2107,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: hodnota buňky není mezi {1} a {2}",
   "{0}: cell value not equal to {1}": "{0}: hodnota buňky není rovna {1}",
   "{0} Total": "{0} celkem",
+  "{0} total": "celkem {0}",
   "{0}: moved from {1} into the application in every language": "{0}: přesunuto z {1} do aplikace ve všech jazycích",
   "{0}: moved into {1} in every language": "{0}: přesunuto do {1} ve všech jazycích",
   "{0}: nothing of the application's to move into {1}": "{0}: aplikace nemá vlastní text, který by šlo přesunout do {1}",
@@ -2196,6 +2198,11 @@
     "one": "{n} položka přesunuta do složky „{0}“",
     "few": "{n} položky přesunuty do složky „{0}“",
     "other": "{n} položek přesunuto do složky „{0}“"
+  },
+  "{n} item selected": {
+    "one": "{n} vybraná položka",
+    "few": "{n} vybrané položky",
+    "other": "{n} vybraných položek"
   },
   "{n} line": {
     "one": "{n} řádek",

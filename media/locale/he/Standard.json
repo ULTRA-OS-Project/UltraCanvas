@@ -1299,6 +1299,7 @@
   "List the metadata this image carries": "הצגת המטא-נתונים שבתמונה זו",
   "Loading": "בטעינה",
   "loading": "בטעינה",
+  "Loading folder...": "התיקייה נטענת...",
   "Loading {0}…": "טעינת {0}…",
   "Location": "מיקום",
   "Location: {0}": "מיקום: {0}",
@@ -2135,6 +2136,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: ערך התא לא בין {1} ל-{2}",
   "{0}: cell value not equal to {1}": "{0}: ערך התא לא שווה ל-{1}",
   "{0} Total": "סה״כ {0}",
+  "{0} total": "{0} בסך הכול",
   "{0}: moved from {1} into the application in every language": "{0}: הועבר מ-{1} אל היישום בכל השפות",
   "{0}: moved into {1} in every language": "{0}: הועבר אל {1} בכל השפות",
   "{0}: nothing of the application's to move into {1}": "{0}: אין ליישום מה להעביר אל {1}",
@@ -2240,6 +2242,12 @@
     "two": "{n} פריטים הועברו אל \"{0}\"",
     "many": "{n} פריטים הועברו אל \"{0}\"",
     "other": "{n} פריטים הועברו אל \"{0}\""
+  },
+  "{n} item selected": {
+    "one": "{n} פריט נבחר",
+    "two": "{n} פריטים נבחרו",
+    "many": "{n} פריטים נבחרו",
+    "other": "{n} פריטים נבחרו"
   },
   "{n} line": {
     "one": "{n} שורה",

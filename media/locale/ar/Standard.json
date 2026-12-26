@@ -1331,6 +1331,7 @@
   "List the metadata this image carries": "عرض البيانات الوصفية التي تحملها هذه الصورة",
   "Loading": "جارٍ التحميل",
   "loading": "جارٍ التحميل",
+  "Loading folder...": "جارٍ تحميل المجلد...",
   "Loading {0}…": "جارٍ تحميل {0}…",
   "Location": "الموقع",
   "Location: {0}": "الموقع: {0}",
@@ -2193,6 +2194,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: قيمة الخلية ليست بين {1} و{2}",
   "{0}: cell value not equal to {1}": "{0}: قيمة الخلية لا تساوي {1}",
   "{0} Total": "إجمالي {0}",
+  "{0} total": "الإجمالي {0}",
   "{0}: moved from {1} into the application in every language": "{0}: نُقل من {1} إلى التطبيق في كل اللغات",
   "{0}: moved into {1} in every language": "{0}: نُقل إلى {1} في كل اللغات",
   "{0}: nothing of the application's to move into {1}": "{0}: لا يوجد للتطبيق ما يُنقل إلى {1}",
@@ -2330,6 +2332,14 @@
     "few": "تم نقل {n} عناصر إلى «{0}»",
     "many": "تم نقل {n} عنصرًا إلى «{0}»",
     "other": "تم نقل {n} عنصر إلى «{0}»"
+  },
+  "{n} item selected": {
+    "zero": "{n} عنصر محدد",
+    "one": "{n} عنصر محدد",
+    "two": "{n} عنصران محددان",
+    "few": "{n} عناصر محددة",
+    "many": "{n} عنصرًا محددًا",
+    "other": "{n} عنصر محدد"
   },
   "{n} line": {
     "zero": "{n} سطر",

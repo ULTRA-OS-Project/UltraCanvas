@@ -69,6 +69,7 @@
     "few": "Použít pro všechny {n} zbývající konflikty",
     "other": "Použít pro všech {n} zbývajících konfliktů"
   },
+  "Apps": "Aplikace",
   "Archives": "Archivy",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Archivy – jak Komprimovat balí TAR: úroveň a vlákna každého kompresoru, formát hlavičky, co se u každého souboru ukládá a vynechávané názvy.",
   "As the system says": "Podle systému",
@@ -123,6 +124,7 @@
   "Computer: drives and main folders": "Počítač: jednotky a hlavní složky",
   "Configuration": "Konfigurace",
   "Configure drive": "Nastavit jednotku",
+  "Connection log": "Protokol připojení",
   "Connection log - every step of the connections to the drives": "Protokol připojení – každý krok připojení k jednotkám",
   "Connection log - remote drives": "Protokol připojení – vzdálené jednotky",
   "Connection log...": "Protokol připojení...",
@@ -212,6 +214,7 @@
   "Files app": "Aplikace Soubory",
   "Files in use": "Používané soubory",
   "Filter / Search": "Filtr / hledání",
+  "filtered by \"{0}\"": "filtrováno podle „{0}“",
   "Find files in this folder and its sub folders that contain:": "Najít soubory v této složce a jejích podsložkách, které obsahují:",
   "Find text": "Najít text",
   "Find text searches local folders only.": "Najít text prohledává pouze místní složky.",
@@ -232,6 +235,7 @@
   "Folder tree: ": "Strom složek: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Zobrazení složek jsou typ zobrazení a pořadí řazení, se kterými byla každá složka naposledy zobrazena. Po vymazání se každá složka znovu otevře s aktuálním zobrazením.",
   "Folder views cleared - every folder opens with the current view again.": "Zobrazení složek vymazána – každá složka se znovu otevře s aktuálním zobrazením.",
+  "folder|Home": "Domovská složka",
   "Force remove": "Vynutit odebrání",
   "Forget every connection logged so far": "Zapomenout všechna dosud zaznamenaná připojení",
   "Forget passwords after:": "Zapomenout hesla po:",
@@ -582,10 +586,12 @@
   "{0} - not supported by this build": "{0} – toto sestavení nepodporuje",
   "{0} can be pulled out now": "Jednotku {0} teď můžete vytáhnout",
   "{0} could not be started: {1}": "{0} nelze spustit: {1}",
+  "{0} free of {1} in total": "celkem volných {0} z {1}",
   "{0} is free now.": "{0} je nyní volný.",
   "{0} is still in use": "Jednotka {0} se stále používá",
   "{0} is still in use and cannot be removed yet.": "Jednotka {0} se stále používá a zatím ji nelze odebrat.",
   "{0} items": "Položek: {0}",
+  "{0} of {1} selected": "Vybráno {0} z {1}",
   "{0} was not removed": "Jednotka {0} nebyla odebrána",
   "{0}, {1} (room for {2})": "{0}, {1} (místo pro {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -602,6 +608,11 @@
     "one": "{n} stahování stále čeká ve frontě — přesto ukončit?",
     "few": "{n} stahování stále čekají ve frontě — přesto ukončit?",
     "other": "{n} stahování stále čeká ve frontě — přesto ukončit?"
+  },
+  "{n} drive": {
+    "one": "{n} jednotka",
+    "few": "{n} jednotky",
+    "other": "{n} jednotek"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} soubor obsahuje „{0}“{1} – {2}",

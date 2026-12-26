@@ -67,6 +67,7 @@
     "one": "Käytä {n} jäljellä olevaan ristiriitaan",
     "other": "Käytä kaikkiin {n} jäljellä olevaan ristiriitaan"
   },
+  "Apps": "Sovellukset",
   "Archives": "Arkistot",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Arkistot – miten Pakkaa pakkaa TAR-arkiston: kunkin pakkausmenetelmän taso ja säikeet, otsakemuoto, mitä kustakin tiedostosta tallennetaan ja pois jätettävät nimet.",
   "As the system says": "Järjestelmän mukaan",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "Tietokone: asemat ja pääkansiot",
   "Configuration": "Määritykset",
   "Configure drive": "Määritä asema",
+  "Connection log": "Yhteysloki",
   "Connection log - every step of the connections to the drives": "Yhteysloki – asemien yhteyksien jokainen vaihe",
   "Connection log - remote drives": "Yhteysloki – etäasemat",
   "Connection log...": "Yhteysloki...",
@@ -208,6 +210,7 @@
   "Files app": "Tiedostot-sovellus",
   "Files in use": "Käytössä olevat tiedostot",
   "Filter / Search": "Suodata / hae",
+  "filtered by \"{0}\"": "suodatettu: ”{0}”",
   "Find files in this folder and its sub folders that contain:": "Etsi tästä kansiosta ja sen alikansioista tiedostot, jotka sisältävät:",
   "Find text": "Etsi tekstiä",
   "Find text searches local folders only.": "Etsi tekstiä hakee vain paikallisista kansioista.",
@@ -228,6 +231,7 @@
   "Folder tree: ": "Kansiopuu: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Kansionäkymät ovat näkymätyyppi ja lajittelujärjestys, joilla kutakin kansiota viimeksi katsottiin. Kun ne tyhjennetään, jokainen kansio avautuu taas nykyisellä näkymällä.",
   "Folder views cleared - every folder opens with the current view again.": "Kansionäkymät tyhjennetty – jokainen kansio avautuu taas nykyisellä näkymällä.",
+  "folder|Home": "Kotikansio",
   "Force remove": "Pakota poisto",
   "Forget every connection logged so far": "Unohda kaikki tähän mennessä kirjatut yhteydet",
   "Forget passwords after:": "Unohda salasanat, kun on kulunut:",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0} – ei tuettu tässä versiossa",
   "{0} can be pulled out now": "{0} voidaan nyt irrottaa",
   "{0} could not be started: {1}": "Ohjelmaa {0} ei voitu käynnistää: {1}",
+  "{0} free of {1} in total": "vapaana {0}, yhteensä {1}",
   "{0} is free now.": "{0} on nyt vapaa.",
   "{0} is still in use": "{0} on yhä käytössä",
   "{0} is still in use and cannot be removed yet.": "{0} on yhä käytössä, eikä sitä voi vielä poistaa.",
   "{0} items": "{0} kohdetta",
+  "{0} of {1} selected": "{0}/{1} valittu",
   "{0} was not removed": "Kohdetta {0} ei poistettu",
   "{0}, {1} (room for {2})": "{0}, {1} (tilaa {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} lataus odottaa yhä — lopetetaanko silti?",
     "other": "{n} latausta odottaa yhä — lopetetaanko silti?"
+  },
+  "{n} drive": {
+    "one": "{n} asema",
+    "other": "{n} asemaa"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} tiedosto sisältää ”{0}”{1} – {2}",

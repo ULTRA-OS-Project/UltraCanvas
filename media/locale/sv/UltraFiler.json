@@ -67,6 +67,7 @@
     "one": "Tillämpa på den {n} återstående konflikten",
     "other": "Tillämpa på alla {n} återstående konflikter"
   },
+  "Apps": "Appar",
   "Archives": "Arkiv",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Arkiv – hur Komprimera packar en TAR: varje komprimerares nivå och trådar, huvudformatet, vad som lagras för varje fil och de namn som utelämnas.",
   "As the system says": "Som systemet säger",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "Dator: enheter och huvudmappar",
   "Configuration": "Konfiguration",
   "Configure drive": "Konfigurera enhet",
+  "Connection log": "Anslutningslogg",
   "Connection log - every step of the connections to the drives": "Anslutningslogg - varje steg i anslutningarna till enheterna",
   "Connection log - remote drives": "Anslutningslogg - nätverksenheter",
   "Connection log...": "Anslutningslogg...",
@@ -208,6 +210,7 @@
   "Files app": "Appen Filer",
   "Files in use": "Filer som används",
   "Filter / Search": "Filtrera / Sök",
+  "filtered by \"{0}\"": "filtrerat efter ”{0}”",
   "Find files in this folder and its sub folders that contain:": "Sök efter filer i den här mappen och dess undermappar som innehåller:",
   "Find text": "Sök text",
   "Find text searches local folders only.": "Sök text söker endast i lokala mappar.",
@@ -228,6 +231,7 @@
   "Folder tree: ": "Mappträd: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Mappvyer är den vytyp och sorteringsordning som varje mapp senast visades med. När de rensas öppnas varje mapp med den aktuella vyn igen.",
   "Folder views cleared - every folder opens with the current view again.": "Mappvyerna har rensats - varje mapp öppnas med den aktuella vyn igen.",
+  "folder|Home": "Hemmapp",
   "Force remove": "Tvinga borttagning",
   "Forget every connection logged so far": "Glöm alla anslutningar som loggats hittills",
   "Forget passwords after:": "Glöm lösenord efter:",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0} - stöds inte av den här versionen",
   "{0} can be pulled out now": "{0} kan dras ut nu",
   "{0} could not be started: {1}": "{0} kunde inte startas: {1}",
+  "{0} free of {1} in total": "{0} ledigt av totalt {1}",
   "{0} is free now.": "{0} är ledigt nu.",
   "{0} is still in use": "{0} används fortfarande",
   "{0} is still in use and cannot be removed yet.": "{0} används fortfarande och kan inte tas bort än.",
   "{0} items": "{0} objekt",
+  "{0} of {1} selected": "{0} av {1} markerade",
   "{0} was not removed": "{0} togs inte bort",
   "{0}, {1} (room for {2})": "{0}, {1} (plats för {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} nedladdning väntar fortfarande — avsluta ändå?",
     "other": "{n} nedladdningar väntar fortfarande — avsluta ändå?"
+  },
+  "{n} drive": {
+    "one": "{n} enhet",
+    "other": "{n} enheter"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fil innehåller ”{0}”{1} - {2}",

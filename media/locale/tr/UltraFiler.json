@@ -67,6 +67,7 @@
     "one": "Kalan {n} çakışmaya uygula",
     "other": "Kalan {n} çakışmanın tümüne uygula"
   },
+  "Apps": "Uygulamalar",
   "Archives": "Arşivler",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Arşivler - Sıkıştır'ın bir TAR'ı nasıl paketlediği: her sıkıştırıcının düzeyi ve iş parçacıkları, üstbilgi biçimi, her dosyadan neyin saklandığı ve dışarıda bırakılan adlar.",
   "As the system says": "Sistemin dediği gibi",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "Bilgisayar: sürücüler ve ana klasörler",
   "Configuration": "Yapılandırma",
   "Configure drive": "Sürücüyü yapılandır",
+  "Connection log": "Bağlantı günlüğü",
   "Connection log - every step of the connections to the drives": "Bağlantı günlüğü - sürücülere yapılan bağlantıların her adımı",
   "Connection log - remote drives": "Bağlantı günlüğü - uzak sürücüler",
   "Connection log...": "Bağlantı günlüğü...",
@@ -208,6 +210,7 @@
   "Files app": "Dosyalar uygulaması",
   "Files in use": "Kullanımdaki dosyalar",
   "Filter / Search": "Filtre / Arama",
+  "filtered by \"{0}\"": "filtre: “{0}”",
   "Find files in this folder and its sub folders that contain:": "Bu klasörde ve alt klasörlerinde şunu içeren dosyaları bul:",
   "Find text": "Metin bul",
   "Find text searches local folders only.": "“Metin bul” yalnızca yerel klasörlerde arar.",
@@ -228,6 +231,7 @@
   "Folder tree: ": "Klasör ağacı: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Klasör görünümleri, her klasöre en son bakıldığı görünüm türü ve sıralama düzenidir. Temizlendiğinde her klasör yeniden geçerli görünümle açılır.",
   "Folder views cleared - every folder opens with the current view again.": "Klasör görünümleri temizlendi - her klasör yeniden geçerli görünümle açılır.",
+  "folder|Home": "Kişisel klasör",
   "Force remove": "Zorla çıkar",
   "Forget every connection logged so far": "Şimdiye kadar kaydedilen tüm bağlantıları unut",
   "Forget passwords after:": "Parolaları şu süreden sonra unut:",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0} - bu derleme tarafından desteklenmiyor",
   "{0} can be pulled out now": "{0} artık çıkarılabilir",
   "{0} could not be started: {1}": "{0} başlatılamadı: {1}",
+  "{0} free of {1} in total": "toplam {1} alanın {0} kadarı boş",
   "{0} is free now.": "{0} artık boş.",
   "{0} is still in use": "{0} hâlâ kullanımda",
   "{0} is still in use and cannot be removed yet.": "{0} hâlâ kullanımda ve henüz çıkarılamaz.",
   "{0} items": "{0} öğe",
+  "{0} of {1} selected": "{0}/{1} seçildi",
   "{0} was not removed": "{0} çıkarılmadı",
   "{0}, {1} (room for {2})": "{0}, {1} ({2} yer var)",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} indirme işlemi hâlâ bekliyor — yine de çıkılsın mı?",
     "other": "{n} indirme işlemi hâlâ bekliyor — yine de çıkılsın mı?"
+  },
+  "{n} drive": {
+    "one": "{n} sürücü",
+    "other": "{n} sürücü"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} dosya “{0}” metnini içeriyor{1} - {2}",

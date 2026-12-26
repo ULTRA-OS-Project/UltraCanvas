@@ -67,6 +67,7 @@
     "one": "Εφαρμογή στην {n} υπόλοιπη διένεξη",
     "other": "Εφαρμογή και στις {n} υπόλοιπες διενέξεις"
   },
+  "Apps": "Εφαρμογές",
   "Archives": "Αρχεία συμπίεσης",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Αρχεία συμπίεσης - πώς πακετάρει η Συμπίεση ένα TAR: το επίπεδο και τα νήματα κάθε συμπιεστή, η μορφή κεφαλίδας, τι αποθηκεύεται από κάθε αρχείο και τα ονόματα που παραλείπονται.",
   "As the system says": "Όπως ορίζει το σύστημα",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "Υπολογιστής: μονάδες δίσκου και κύριοι φάκελοι",
   "Configuration": "Διαμόρφωση",
   "Configure drive": "Ρύθμιση μονάδας δίσκου",
+  "Connection log": "Αρχείο καταγραφής συνδέσεων",
   "Connection log - every step of the connections to the drives": "Αρχείο καταγραφής συνδέσεων - κάθε βήμα των συνδέσεων με τις μονάδες δίσκου",
   "Connection log - remote drives": "Αρχείο καταγραφής συνδέσεων - απομακρυσμένες μονάδες δίσκου",
   "Connection log...": "Αρχείο καταγραφής συνδέσεων...",
@@ -208,6 +210,7 @@
   "Files app": "Εφαρμογή Αρχεία",
   "Files in use": "Αρχεία σε χρήση",
   "Filter / Search": "Φίλτρο / Αναζήτηση",
+  "filtered by \"{0}\"": "φιλτράρισμα με «{0}»",
   "Find files in this folder and its sub folders that contain:": "Εύρεση αρχείων σε αυτόν τον φάκελο και στους υποφακέλους του που περιέχουν:",
   "Find text": "Εύρεση κειμένου",
   "Find text searches local folders only.": "Η «Εύρεση κειμένου» αναζητά μόνο σε τοπικούς φακέλους.",
@@ -228,6 +231,7 @@
   "Folder tree: ": "Δέντρο φακέλων: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Οι προβολές φακέλων είναι ο τύπος προβολής και η σειρά ταξινόμησης με τα οποία προβλήθηκε τελευταία φορά κάθε φάκελος. Μετά την εκκαθάριση, κάθε φάκελος ανοίγει ξανά με την τρέχουσα προβολή.",
   "Folder views cleared - every folder opens with the current view again.": "Οι προβολές φακέλων εκκαθαρίστηκαν - κάθε φάκελος ανοίγει ξανά με την τρέχουσα προβολή.",
+  "folder|Home": "Προσωπικός φάκελος",
   "Force remove": "Αναγκαστική αφαίρεση",
   "Forget every connection logged so far": "Απαλοιφή όλων των συνδέσεων που έχουν καταγραφεί μέχρι τώρα",
   "Forget passwords after:": "Απαλοιφή κωδικών πρόσβασης μετά από:",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0} - δεν υποστηρίζεται από αυτή την έκδοση",
   "{0} can be pulled out now": "Η μονάδα {0} μπορεί να αφαιρεθεί τώρα",
   "{0} could not be started: {1}": "Δεν ήταν δυνατή η εκκίνηση του {0}: {1}",
+  "{0} free of {1} in total": "{0} ελεύθερα από {1} συνολικά",
   "{0} is free now.": "Το {0} είναι τώρα ελεύθερο.",
   "{0} is still in use": "Η μονάδα {0} χρησιμοποιείται ακόμη",
   "{0} is still in use and cannot be removed yet.": "Η μονάδα {0} χρησιμοποιείται ακόμη και δεν μπορεί να αφαιρεθεί ακόμα.",
   "{0} items": "{0} στοιχεία",
+  "{0} of {1} selected": "Επιλεγμένα: {0} από {1}",
   "{0} was not removed": "Η μονάδα {0} δεν αφαιρέθηκε",
   "{0}, {1} (room for {2})": "{0}, {1} (χώρος για {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} λήψη περιμένει ακόμη — έξοδος ούτως ή άλλως;",
     "other": "{n} λήψεις περιμένουν ακόμη — έξοδος ούτως ή άλλως;"
+  },
+  "{n} drive": {
+    "one": "{n} μονάδα δίσκου",
+    "other": "{n} μονάδες δίσκου"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} αρχείο περιέχει «{0}»{1} - {2}",

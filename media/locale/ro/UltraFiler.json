@@ -69,6 +69,7 @@
     "few": "Aplicare pentru toate cele {n} conflicte rămase",
     "other": "Aplicare pentru toate cele {n} de conflicte rămase"
   },
+  "Apps": "Aplicații",
   "Archives": "Arhive",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Arhive - cum împachetează Comprimare un TAR: nivelul și firele de execuție ale fiecărui compresor, formatul antetului, ce se stochează din fiecare fișier și numele omise.",
   "As the system says": "Conform sistemului",
@@ -123,6 +124,7 @@
   "Computer: drives and main folders": "Computer: unități și dosare principale",
   "Configuration": "Configurație",
   "Configure drive": "Configurare unitate",
+  "Connection log": "Jurnal de conexiune",
   "Connection log - every step of the connections to the drives": "Jurnal de conexiune - fiecare pas al conexiunilor la unități",
   "Connection log - remote drives": "Jurnal de conexiune - unități la distanță",
   "Connection log...": "Jurnal de conexiune...",
@@ -212,6 +214,7 @@
   "Files app": "Aplicația Fișiere",
   "Files in use": "Fișiere în uz",
   "Filter / Search": "Filtrare / Căutare",
+  "filtered by \"{0}\"": "filtrat după „{0}”",
   "Find files in this folder and its sub folders that contain:": "Găsiți fișierele din acest dosar și din subdosarele sale care conțin:",
   "Find text": "Găsire text",
   "Find text searches local folders only.": "„Găsire text” caută numai în dosarele locale.",
@@ -232,6 +235,7 @@
   "Folder tree: ": "Arbore de dosare: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Vizualizările dosarelor sunt tipul de vizualizare și ordinea de sortare cu care a fost privit ultima dată fiecare dosar. După golire, fiecare dosar se deschide din nou cu vizualizarea curentă.",
   "Folder views cleared - every folder opens with the current view again.": "Vizualizările dosarelor au fost golite - fiecare dosar se deschide din nou cu vizualizarea curentă.",
+  "folder|Home": "Dosar personal",
   "Force remove": "Eliminare forțată",
   "Forget every connection logged so far": "Uitarea tuturor conexiunilor înregistrate până acum",
   "Forget passwords after:": "Uitare parole după:",
@@ -582,10 +586,12 @@
   "{0} - not supported by this build": "{0} - neacceptat de această versiune",
   "{0} can be pulled out now": "Unitatea {0} poate fi scoasă acum",
   "{0} could not be started: {1}": "{0} nu a putut fi pornit: {1}",
+  "{0} free of {1} in total": "{0} liberi din {1} în total",
   "{0} is free now.": "{0} este acum liber.",
   "{0} is still in use": "Unitatea {0} este încă în uz",
   "{0} is still in use and cannot be removed yet.": "Unitatea {0} este încă în uz și nu poate fi eliminată încă.",
   "{0} items": "{0} elemente",
+  "{0} of {1} selected": "Selectate: {0} din {1}",
   "{0} was not removed": "Unitatea {0} nu a fost eliminată",
   "{0}, {1} (room for {2})": "{0}, {1} (loc pentru {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -602,6 +608,11 @@
     "one": "{n} descărcare este încă în așteptare — ieșiți oricum?",
     "few": "{n} descărcări sunt încă în așteptare — ieșiți oricum?",
     "other": "{n} de descărcări sunt încă în așteptare — ieșiți oricum?"
+  },
+  "{n} drive": {
+    "one": "{n} unitate",
+    "few": "{n} unități",
+    "other": "{n} de unități"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fișier conține „{0}”{1} - {2}",

@@ -69,6 +69,7 @@
     "few": "Zastosuj do wszystkich {n} pozostałych konfliktów",
     "many": "Zastosuj do wszystkich {n} pozostałych konfliktów"
   },
+  "Apps": "Aplikacje",
   "Archives": "Archiwa",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Archiwa – jak „Kompresuj” pakuje TAR: poziom i wątki każdego kompresora, format nagłówka, co jest zapisywane o każdym pliku i jakie nazwy są pomijane.",
   "As the system says": "Zgodnie z systemem",
@@ -123,6 +124,7 @@
   "Computer: drives and main folders": "Komputer: dyski i główne foldery",
   "Configuration": "Konfiguracja",
   "Configure drive": "Skonfiguruj dysk",
+  "Connection log": "Dziennik połączeń",
   "Connection log - every step of the connections to the drives": "Dziennik połączeń – każdy krok połączeń z dyskami",
   "Connection log - remote drives": "Dziennik połączeń – dyski zdalne",
   "Connection log...": "Dziennik połączeń...",
@@ -212,6 +214,7 @@
   "Files app": "Aplikacja Pliki",
   "Files in use": "Używane pliki",
   "Filter / Search": "Filtruj / Szukaj",
+  "filtered by \"{0}\"": "filtr: „{0}”",
   "Find files in this folder and its sub folders that contain:": "Znajdź pliki w tym folderze i jego podfolderach, które zawierają:",
   "Find text": "Znajdź tekst",
   "Find text searches local folders only.": "Wyszukiwanie tekstu działa tylko w folderach lokalnych.",
@@ -232,6 +235,7 @@
   "Folder tree: ": "Drzewo folderów: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Widoki folderów to typ widoku i kolejność sortowania, z jakimi każdy folder był ostatnio oglądany. Po wyczyszczeniu każdy folder otwiera się ponownie w bieżącym widoku.",
   "Folder views cleared - every folder opens with the current view again.": "Wyczyszczono widoki folderów – każdy folder otwiera się ponownie w bieżącym widoku.",
+  "folder|Home": "Folder domowy",
   "Force remove": "Wymuś usunięcie",
   "Forget every connection logged so far": "Zapomnij wszystkie dotąd zarejestrowane połączenia",
   "Forget passwords after:": "Zapominaj hasła po:",
@@ -582,10 +586,12 @@
   "{0} - not supported by this build": "{0} – nieobsługiwane w tej kompilacji",
   "{0} can be pulled out now": "Dysk {0} można teraz odłączyć",
   "{0} could not be started: {1}": "Nie można uruchomić {0}: {1}",
+  "{0} free of {1} in total": "wolne {0} z łącznie {1}",
   "{0} is free now.": "Dysk {0} jest teraz wolny.",
   "{0} is still in use": "Dysk {0} jest nadal używany",
   "{0} is still in use and cannot be removed yet.": "Dysk {0} jest nadal używany i nie można go jeszcze usunąć.",
   "{0} items": "Elementy: {0}",
+  "{0} of {1} selected": "Zaznaczono {0} z {1}",
   "{0} was not removed": "Nie usunięto dysku {0}",
   "{0}, {1} (room for {2})": "{0}, {1} (miejsce na {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -602,6 +608,11 @@
     "one": "{n} pobieranie nadal czeka w kolejce – zakończyć mimo to?",
     "few": "{n} pobierania nadal czekają w kolejce – zakończyć mimo to?",
     "many": "{n} pobierań nadal czeka w kolejce – zakończyć mimo to?"
+  },
+  "{n} drive": {
+    "one": "{n} dysk",
+    "few": "{n} dyski",
+    "many": "{n} dysków"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} plik zawiera „{0}”{1} – {2}",

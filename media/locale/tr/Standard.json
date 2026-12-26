@@ -1267,6 +1267,7 @@
   "List the metadata this image carries": "Bu görüntünün içerdiği meta verileri listele",
   "Loading": "Yükleniyor",
   "loading": "yükleniyor",
+  "Loading folder...": "Klasör yükleniyor...",
   "Loading {0}…": "{0} yükleniyor…",
   "Location": "Konum",
   "Location: {0}": "Konum: {0}",
@@ -2077,6 +2078,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: hücre değeri {1} ile {2} arasında değil",
   "{0}: cell value not equal to {1}": "{0}: hücre değeri {1} değerine eşit değil",
   "{0} Total": "{0} Toplamı",
+  "{0} total": "toplam {0}",
   "{0}: moved from {1} into the application in every language": "{0}: her dilde {1} kümesinden uygulamaya taşındı",
   "{0}: moved into {1} in every language": "{0}: her dilde {1} kümesine taşındı",
   "{0}: nothing of the application's to move into {1}": "{0}: uygulamanın {1} kümesine taşınacak bir metni yok",
@@ -2150,6 +2152,10 @@
   "{n} item moved to \"{0}\"": {
     "one": "{n} öğe “{0}” içine taşındı",
     "other": "{n} öğe “{0}” içine taşındı"
+  },
+  "{n} item selected": {
+    "one": "{n} öğe seçildi",
+    "other": "{n} öğe seçildi"
   },
   "{n} line": {
     "one": "{n} satır",

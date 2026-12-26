@@ -89,6 +89,8 @@
     "{n} entry",
     "{n} file",
     "{n} folder",
+    "{n} item",
+    "{n} item selected",
     "{n} line",
     "{n} second"
   ],
@@ -158,6 +160,7 @@
     "one": "Apply to all {n} remaining conflict",
     "other": "Apply to all {n} remaining conflicts"
   },
+  "Apps": "Apps",
   "Archives": "Archives",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.",
   "As the system says": "As the system says",
@@ -210,6 +213,7 @@
   "Computer: drives and main folders": "Computer: drives and main folders",
   "Configuration": "Configuration",
   "Configure drive": "Configure drive",
+  "Connection log": "Connection log",
   "Connection log - every step of the connections to the drives": "Connection log - every step of the connections to the drives",
   "Connection log - remote drives": "Connection log - remote drives",
   "Connection log...": "Connection log...",
@@ -299,6 +303,7 @@
   "Files app": "Files app",
   "Files in use": "Files in use",
   "Filter / Search": "Filter / Search",
+  "filtered by \"{0}\"": "filtered by \"{0}\"",
   "Find files in this folder and its sub folders that contain:": "Find files in this folder and its sub folders that contain:",
   "Find text": "Find text",
   "Find text searches local folders only.": "Find text searches local folders only.",
@@ -319,6 +324,7 @@
   "Folder tree: ": "Folder tree: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.",
   "Folder views cleared - every folder opens with the current view again.": "Folder views cleared - every folder opens with the current view again.",
+  "folder|Home": "Home",
   "Force remove": "Force remove",
   "Forget every connection logged so far": "Forget every connection logged so far",
   "Forget passwords after:": "Forget passwords after:",
@@ -668,10 +674,12 @@
   "{0} - not supported by this build": "{0} - not supported by this build",
   "{0} can be pulled out now": "{0} can be pulled out now",
   "{0} could not be started: {1}": "{0} could not be started: {1}",
+  "{0} free of {1} in total": "{0} free of {1} in total",
   "{0} is free now.": "{0} is free now.",
   "{0} is still in use": "{0} is still in use",
   "{0} is still in use and cannot be removed yet.": "{0} is still in use and cannot be removed yet.",
   "{0} items": "{0} items",
+  "{0} of {1} selected": "{0} of {1} selected",
   "{0} was not removed": "{0} was not removed",
   "{0}, {1} (room for {2})": "{0}, {1} (room for {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -685,6 +693,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} download is still waiting — quit anyway?",
     "other": "{n} downloads are still waiting — quit anyway?"
+  },
+  "{n} drive": {
+    "one": "{n} drive",
+    "other": "{n} drives"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} file contains \"{0}\"{1} - {2}",

@@ -1251,6 +1251,7 @@
   "List the metadata this image carries": "แสดงรายการข้อมูลเมตาที่อยู่ในรูปภาพนี้",
   "Loading": "กำลังโหลด",
   "loading": "กำลังโหลด",
+  "Loading folder...": "กำลังโหลดโฟลเดอร์...",
   "Loading {0}…": "กำลังโหลด {0}…",
   "Location": "ตำแหน่ง",
   "Location: {0}": "ตำแหน่ง: {0}",
@@ -2048,6 +2049,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: ค่าในเซลล์ไม่อยู่ระหว่าง {1} และ {2}",
   "{0}: cell value not equal to {1}": "{0}: ค่าในเซลล์ไม่เท่ากับ {1}",
   "{0} Total": "ผลรวม {0}",
+  "{0} total": "รวม {0}",
   "{0}: moved from {1} into the application in every language": "{0}: ย้ายจาก {1} ไปยังแอปพลิเคชันในทุกภาษาแล้ว",
   "{0}: moved into {1} in every language": "{0}: ย้ายไปยัง {1} ในทุกภาษาแล้ว",
   "{0}: nothing of the application's to move into {1}": "{0}: แอปพลิเคชันไม่มีข้อความที่จะย้ายไปยัง {1}",
@@ -2105,6 +2107,9 @@
   },
   "{n} item moved to \"{0}\"": {
     "other": "ย้าย {n} รายการไปที่ “{0}” แล้ว"
+  },
+  "{n} item selected": {
+    "other": "เลือกอยู่ {n} รายการ"
   },
   "{n} line": {
     "other": "{n} บรรทัด"

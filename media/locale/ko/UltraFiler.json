@@ -65,6 +65,7 @@
   "Apply to all {n} remaining conflict": {
     "other": "나머지 충돌 {n}개 모두에 적용"
   },
+  "Apps": "앱",
   "Archives": "아카이브",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "아카이브 - \"압축\"으로 TAR를 만드는 방식: 각 압축 프로그램의 수준과 스레드, 헤더 형식, 각 파일에 저장하는 정보, 제외하는 이름.",
   "As the system says": "시스템 설정에 따름",
@@ -115,6 +116,7 @@
   "Computer: drives and main folders": "컴퓨터: 드라이브 및 주요 폴더",
   "Configuration": "구성",
   "Configure drive": "드라이브 구성",
+  "Connection log": "연결 로그",
   "Connection log - every step of the connections to the drives": "연결 로그 - 드라이브 연결의 모든 단계",
   "Connection log - remote drives": "연결 로그 - 원격 드라이브",
   "Connection log...": "연결 로그...",
@@ -204,6 +206,7 @@
   "Files app": "파일 앱",
   "Files in use": "사용 중인 파일",
   "Filter / Search": "필터 / 검색",
+  "filtered by \"{0}\"": "\"{0}\"(으)로 필터링됨",
   "Find files in this folder and its sub folders that contain:": "이 폴더와 하위 폴더에서 다음을 포함하는 파일 찾기:",
   "Find text": "텍스트 찾기",
   "Find text searches local folders only.": "텍스트 찾기는 로컬 폴더에서만 검색합니다.",
@@ -224,6 +227,7 @@
   "Folder tree: ": "폴더 트리: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "폴더 보기는 각 폴더를 마지막으로 볼 때 사용한 보기 형식과 정렬 순서입니다. 지우면 모든 폴더가 다시 현재 보기로 열립니다.",
   "Folder views cleared - every folder opens with the current view again.": "폴더 보기를 지웠습니다. 이제 모든 폴더가 현재 보기로 열립니다.",
+  "folder|Home": "홈",
   "Force remove": "강제 제거",
   "Forget every connection logged so far": "지금까지 기록된 모든 연결 지우기",
   "Forget passwords after:": "암호를 잊기까지의 시간:",
@@ -572,10 +576,12 @@
   "{0} - not supported by this build": "{0} - 이 빌드에서는 지원되지 않음",
   "{0} can be pulled out now": "이제 {0}을(를) 뽑아도 됩니다",
   "{0} could not be started: {1}": "{0}을(를) 시작할 수 없습니다: {1}",
+  "{0} free of {1} in total": "총 {1} 중 {0} 사용 가능",
   "{0} is free now.": "{0}을(를) 사용할 수 있습니다.",
   "{0} is still in use": "{0}이(가) 아직 사용 중입니다",
   "{0} is still in use and cannot be removed yet.": "{0}이(가) 사용 중이므로 아직 제거할 수 없습니다.",
   "{0} items": "항목 {0}개",
+  "{0} of {1} selected": "{1}개 중 {0}개 선택됨",
   "{0} was not removed": "{0}을(를) 제거하지 못했습니다",
   "{0}, {1} (room for {2})": "{0}, {1} ({2} 사용 가능)",
   "{n} download is still running or waiting — quit anyway?": {
@@ -586,6 +592,9 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "다운로드 {n}개가 아직 대기 중입니다. 그래도 종료하시겠습니까?"
+  },
+  "{n} drive": {
+    "other": "드라이브 {n}개"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "파일 {n}개에 \"{0}\" 포함{1} - {2}"

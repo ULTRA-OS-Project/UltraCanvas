@@ -65,6 +65,7 @@
   "Apply to all {n} remaining conflict": {
     "other": "ใช้กับความขัดแย้งที่เหลือทั้งหมด {n} รายการ"
   },
+  "Apps": "แอป",
   "Archives": "ไฟล์บีบอัด",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "ไฟล์บีบอัด - วิธีที่บีบอัดสร้าง TAR: ระดับและจำนวนเธรดของตัวบีบอัดแต่ละตัว รูปแบบส่วนหัว สิ่งที่เก็บไว้ของแต่ละไฟล์ และชื่อที่ถูกตัดออก",
   "As the system says": "ตามระบบ",
@@ -115,6 +116,7 @@
   "Computer: drives and main folders": "คอมพิวเตอร์: ไดรฟ์และโฟลเดอร์สำคัญ",
   "Configuration": "การกำหนดค่า",
   "Configure drive": "กำหนดค่าไดรฟ์",
+  "Connection log": "บันทึกการเชื่อมต่อ",
   "Connection log - every step of the connections to the drives": "บันทึกการเชื่อมต่อ - ทุกขั้นตอนของการเชื่อมต่อกับไดรฟ์",
   "Connection log - remote drives": "บันทึกการเชื่อมต่อ - ไดรฟ์ระยะไกล",
   "Connection log...": "บันทึกการเชื่อมต่อ...",
@@ -204,6 +206,7 @@
   "Files app": "แอปไฟล์",
   "Files in use": "ไฟล์ที่กำลังใช้งาน",
   "Filter / Search": "กรอง / ค้นหา",
+  "filtered by \"{0}\"": "กรองด้วย “{0}”",
   "Find files in this folder and its sub folders that contain:": "ค้นหาไฟล์ในโฟลเดอร์นี้และโฟลเดอร์ย่อยที่มีข้อความ:",
   "Find text": "ค้นหาข้อความ",
   "Find text searches local folders only.": "ค้นหาข้อความค้นหาได้เฉพาะโฟลเดอร์ในเครื่องเท่านั้น",
@@ -224,6 +227,7 @@
   "Folder tree: ": "แผนผังโฟลเดอร์: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "มุมมองโฟลเดอร์คือประเภทมุมมองและลำดับการเรียงที่ใช้ดูแต่ละโฟลเดอร์ครั้งล่าสุด เมื่อล้างแล้ว ทุกโฟลเดอร์จะเปิดด้วยมุมมองปัจจุบันอีกครั้ง",
   "Folder views cleared - every folder opens with the current view again.": "ล้างมุมมองโฟลเดอร์แล้ว - ทุกโฟลเดอร์จะเปิดด้วยมุมมองปัจจุบันอีกครั้ง",
+  "folder|Home": "โฟลเดอร์หลัก",
   "Force remove": "บังคับนำออก",
   "Forget every connection logged so far": "ลืมการเชื่อมต่อทั้งหมดที่บันทึกไว้จนถึงตอนนี้",
   "Forget passwords after:": "ลืมรหัสผ่านหลังจาก:",
@@ -572,10 +576,12 @@
   "{0} - not supported by this build": "{0} - บิลด์นี้ไม่รองรับ",
   "{0} can be pulled out now": "ถอด {0} ออกได้แล้ว",
   "{0} could not be started: {1}": "ไม่สามารถเริ่ม {0} ได้: {1}",
+  "{0} free of {1} in total": "ว่าง {0} จากทั้งหมด {1}",
   "{0} is free now.": "{0} ว่างแล้ว",
   "{0} is still in use": "{0} ยังถูกใช้งานอยู่",
   "{0} is still in use and cannot be removed yet.": "{0} ยังถูกใช้งานอยู่ จึงยังนำออกไม่ได้",
   "{0} items": "{0} รายการ",
+  "{0} of {1} selected": "เลือก {0} จาก {1}",
   "{0} was not removed": "ไม่ได้นำ {0} ออก",
   "{0}, {1} (room for {2})": "{0}, {1} (รองรับได้ {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -586,6 +592,9 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "การดาวน์โหลด {n} รายการยังรออยู่ — ออกต่อไปหรือไม่"
+  },
+  "{n} drive": {
+    "other": "{n} ไดรฟ์"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} ไฟล์มี “{0}”{1} - {2}"

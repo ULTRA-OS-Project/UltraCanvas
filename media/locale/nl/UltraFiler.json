@@ -67,6 +67,7 @@
     "one": "Toepassen op alle {n} resterende conflict",
     "other": "Toepassen op alle {n} resterende conflicten"
   },
+  "Apps": "Apps",
   "Archives": "Archieven",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Archieven – hoe Comprimeren een TAR inpakt: het niveau en de threads van elke compressor, de headerindeling, wat er van elk bestand wordt opgeslagen en de weggelaten namen.",
   "As the system says": "Zoals het systeem aangeeft",
@@ -119,6 +120,7 @@
   "Computer: drives and main folders": "Computer: stations en hoofdmappen",
   "Configuration": "Configuratie",
   "Configure drive": "Station configureren",
+  "Connection log": "Verbindingslogboek",
   "Connection log - every step of the connections to the drives": "Verbindingslogboek - elke stap van de verbindingen met de stations",
   "Connection log - remote drives": "Verbindingslogboek - netwerkstations",
   "Connection log...": "Verbindingslogboek…",
@@ -208,6 +210,7 @@
   "Files app": "Bestanden-app",
   "Files in use": "Bestanden in gebruik",
   "Filter / Search": "Filteren / Zoeken",
+  "filtered by \"{0}\"": "gefilterd op '{0}'",
   "Find files in this folder and its sub folders that contain:": "Bestanden in deze map en de submappen zoeken die het volgende bevatten:",
   "Find text": "Tekst zoeken",
   "Find text searches local folders only.": "Tekst zoeken doorzoekt alleen lokale mappen.",
@@ -228,6 +231,7 @@
   "Folder tree: ": "Mappenboom: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Mapweergaven zijn het weergavetype en de sorteervolgorde waarmee elke map het laatst is bekeken. Na wissen opent elke map weer met de huidige weergave.",
   "Folder views cleared - every folder opens with the current view again.": "Mapweergaven gewist - elke map opent weer met de huidige weergave.",
+  "folder|Home": "Persoonlijke map",
   "Force remove": "Geforceerd verwijderen",
   "Forget every connection logged so far": "Alle tot nu toe gelogde verbindingen vergeten",
   "Forget passwords after:": "Wachtwoorden vergeten na:",
@@ -577,10 +581,12 @@
   "{0} - not supported by this build": "{0} - niet ondersteund door deze build",
   "{0} can be pulled out now": "{0} kan nu worden losgekoppeld",
   "{0} could not be started: {1}": "{0} kon niet worden gestart: {1}",
+  "{0} free of {1} in total": "{0} vrij van {1} in totaal",
   "{0} is free now.": "{0} is nu vrij.",
   "{0} is still in use": "{0} is nog in gebruik",
   "{0} is still in use and cannot be removed yet.": "{0} is nog in gebruik en kan nog niet worden verwijderd.",
   "{0} items": "{0} items",
+  "{0} of {1} selected": "{0} van {1} geselecteerd",
   "{0} was not removed": "{0} is niet verwijderd",
   "{0}, {1} (room for {2})": "{0}, {1} (ruimte voor {2})",
   "{n} download is still running or waiting — quit anyway?": {
@@ -594,6 +600,10 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} download wacht nog — toch afsluiten?",
     "other": "{n} downloads wachten nog — toch afsluiten?"
+  },
+  "{n} drive": {
+    "one": "{n} station",
+    "other": "{n} stations"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} bestand bevat '{0}'{1} - {2}",
