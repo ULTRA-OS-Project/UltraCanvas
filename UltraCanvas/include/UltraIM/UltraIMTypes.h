@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.13 - the history from another device of the account: UltraIMHistoryScope, UltraIMHistoryState, the
+//                   HistoryChange event
 // Version: 0.1.12 - UltraIMDeviceSafety: logOutByCode, canSetLogOutCode (a logout confirmed by an authenticator's code)
 // Version: 0.1.26 - a device removed, signed out or logged out, and the spare key: UltraIMDevice::isLoggedOut,
 //                   loggedOutMs and keepsSpareKey; UltraIMDeviceSafety; UltraIMSpareKeyCallback; the AccountGone
@@ -521,6 +523,36 @@ struct UltraIMDeviceSafety {
     std::string spareKeyPendingId;      // main device: the device one is on its way to ("" none)
 };
 
+// The history from another device of the account. A device that was linked
+// has the messages written since; the ones from before are on the devices
+// that were there, and one of those gives them to it - directly, device to
+// device, when both are running (UltraIM_RequestHistory). The service keeps
+// no history, and this does not change that.
+//   Recent      the last 30 days
+//   Everything  all of it
+//   Nothing     none (UltraIM_RequestHistory: called off)
+enum class UltraIMHistoryScope { Nothing, Recent, Everything };
+
+// Where that stands (UltraIM_GetHistoryState; a HistoryChange event says
+// that it changed).
+struct UltraIMHistoryState {
+    bool                supported = false;  // this account is on another device that could give it
+    UltraIMHistoryScope scope = UltraIMHistoryScope::Nothing;     // what was asked for (Nothing: none of it)
+    bool                finished = false;   // all of that is here
+    // Not finished, and no other device of the account can be reached now:
+    // it goes on by itself when one is running (`deviceId`: the one it came
+    // from so far, "" when none did).
+    bool                waiting = false;
+    // A device that was away for longer than its service keeps a message
+    // fetches what it missed from another device, by itself: that is going
+    // on (and `waiting` says when no device is there to give it).
+    bool                catchingUp = false;
+    std::string         deviceId;
+    int                 chatsTotal = 0;     // 0 until the other device has said which chats it has
+    int                 chatsDone = 0;
+    int                 messages = 0;       // messages brought so far
+};
+
 // Linking a device to the account: begun on the new device
 // (UltraIM_StartDeviceLink), which shows a pairing code and a QR code, and
 // joined on the account's main device (UltraIM_JoinDeviceLink) with that
@@ -731,6 +763,9 @@ enum class UltraIMEventType {
                             // fetch them again; contactId names a device that was just linked ("" otherwise);
                             // errorText, when not empty, is something to tell the owner (a spare key the
                             // other device did not take)
+    HistoryChange,          // the history from another device (UltraIM_GetHistoryState): conversationId names
+                            // a conversation that got older messages - fetch them again; "" says that where
+                            // it stands changed (begun, waiting, finished)
     AccountGone             // the account is on this device no more: it was removed on the main device,
                             // replaced as the main device, or signed itself out. errorText says which, as
                             // a sentence; the application is back at its first page

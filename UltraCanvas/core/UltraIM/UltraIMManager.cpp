@@ -1,5 +1,6 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.22 - UltraIM_RequestHistory, _GetHistoryState: the history from another device of the account
 // Version: 0.1.21 - a logout confirmed by an authenticator's code: UltraIM_LogOutDevice and _AskBackIn pass the
 //                   code on; UltraIM_StartLogOutCodeSetup, _FinishLogOutCodeSetup, _RemoveLogOutCode
 // Version: 0.1.20 - UltraIM_GetDeviceSafety, _RemoveDevice, _LeaveDevice, _LogOutDevice, _LetDeviceBackIn,
@@ -1611,6 +1612,17 @@ void UltraIM_RemoveLogOutCode(const std::string& providerId, UltraIMResultCallba
     ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
         p.RemoveLogOutCode(std::move(cb));
     });
+}
+
+void UltraIM_RequestHistory(const std::string& providerId, UltraIMHistoryScope scope, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.RequestHistory(scope, std::move(cb));
+    });
+}
+
+UltraIMHistoryState UltraIM_GetHistoryState(const std::string& providerId) {
+    ProviderPtr provider = FindProvider(providerId);
+    return provider ? provider->GetHistoryState() : UltraIMHistoryState();
 }
 
 void UltraIM_MakeSpareKey(const std::string& providerId, const std::string& deviceId,

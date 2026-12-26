@@ -5,6 +5,7 @@
 // A link is between two devices: `peerId` is a device's address
 // ("<user>/<device>", DirectDevices.h) and so is the local id, which settles
 // who keeps their offer when both offered at once.
+// Version: 0.2.1 - GiveUp: a link that is being built and whose signalling reached nobody
 // Version: 0.2.0 - a link is between two devices: keyed by the device's address
 // Version: 0.1.0
 // Last Modified: 2026-10-21
@@ -45,6 +46,9 @@ public:
     bool Has(const std::string& peerId);
     bool Send(const std::string& peerId, const std::string& text);
     void Close(const std::string& peerId);
+    // A link still being built whose signalling reached nobody: given up
+    // now, not when its time is over (onClosed says so). `session` names it.
+    void GiveUp(const std::string& session);
     void CloseAll();
     // Gives up on links that did not open within timeoutMs (call periodically).
     void ExpireStale(int64_t nowMs, int64_t timeoutMs);

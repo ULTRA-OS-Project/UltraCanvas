@@ -129,6 +129,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.64 - the earlier chats on a device that was linked: AskForHistory, OnHistoryChanged, FetchFailure
 // Version: 0.3.63 - earlier messages come when the reader scrolls up to the oldest ones shown (LoadEarlierMessages)
 // Version: 0.3.62 - the people to tick are a PeoplePicker (PeopleToPick says who): the new group's, and Add
 //                   members' - its own window (ChatCubeAddMembersWindow), the group's network's people not in it
@@ -452,6 +453,12 @@ private:
     // on every device.
     // `note`: something to tell the owner with it ("" nothing).
     void OnDevicesChanged(const std::string& newDeviceId, const std::string& note);
+    // The chats from before this device was linked: the owner is asked once,
+    // after linking, whether one of the other devices is to send them here
+    // (AskForHistory) - and told where that stands (OnHistoryChanged; of a
+    // chat: it got earlier messages).
+    void AskForHistory();
+    void OnHistoryChanged(const std::string& conversationId);
     // The ChatCube ID is on this device no more: the first page again.
     void OnAccountGone(const std::string& why);
     void ShowSignUpStep(int step);     // a new ID's step: 0 the name, 1 the rest
@@ -896,6 +903,10 @@ private:
     // A message's picture on this computer ("" none: not a picture, or not
     // here yet); onto the clipboard as a PNG; a copy of it opened in UltraPaint.
     std::string PictureFile(const UltraIMMessage& m) const;
+    // Why a file could not be fetched, as the status line says it. A file
+    // of an earlier message is on another of the owner's devices: said so
+    // that the owner can do something about it.
+    std::string FetchFailure(const std::string& provider, const std::string& name, const UltraIMResult& r) const;
     void CopyPicture(const UltraIMMessage& m);
     void EditPicture(const UltraIMMessage& m);
     // The copy opened in UltraPaint, watched: saved there, it is offered in
@@ -1168,6 +1179,10 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasQRCode>    linkQr_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     linkHint_;
     bool               linkingDevice_ = false;
+    bool               askHistory_ = false;         // linked just now: the earlier chats are offered
+    std::string        historyStatus_;              // what the status line said of them last
+    bool               historyRunning_ = false;     // seen on their way: "copied" is said when they are here
+    bool               historyWaited_ = false;      // ... or waited for, with nothing asked: that line goes again
     UltraIMDeviceLink  deviceLink_;        // where the pairing stands
     // Making an ID: 0 - the name (Next); 1 - recovery, network and protection
     // (Create my ChatCube ID, Back).

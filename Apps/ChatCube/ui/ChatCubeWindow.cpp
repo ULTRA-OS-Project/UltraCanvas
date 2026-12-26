@@ -1,5 +1,9 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.68 - a device that was linked asks "Copy your chats to this device?" - everything, the last 30
+//                   days, or not now - and says where the copying stands; a chat that is open shows the earlier
+//                   messages it got; a picture of an earlier message is fetched on a click, and a file that
+//                   cannot be fetched says where it is (FetchFailure)
 // Version: 0.3.67 - earlier messages come when the reader scrolls up to the oldest ones shown, a page at a time
 //                   (LoadEarlierMessages), where a chat showed its newest 200 and no more
 // Version: 0.3.66 - no "Edit in UltraPaint" in the macOS App Sandbox (RunsInMacAppSandbox): a program from
@@ -2992,7 +2996,8 @@ void ChatCubeWindow::ToggleLinkForm() {
     signUpStep_ = 0;
     deviceLink_ = UltraIMDeviceLink();
     SetSignInStatus(linkingDevice_ ? Tr("Your ChatCube ID stays on your main device. This device gets a key of its "
-                                        "own and receives your messages from now on - not the earlier ones.")
+                                        "own and receives your messages from now on. The earlier ones can be "
+                                        "copied from another of your devices afterwards.")
                                    : std::string());
     UpdateSignInForm();
     if (linkingDevice_) linkName_->SetFocus(true);
@@ -3041,6 +3046,7 @@ void ChatCubeWindow::OnDeviceLink(const UltraIMDeviceLink& link) {
             // on its list: signed in like any other start.
             linkingDevice_ = false;
             hasIdentity_ = true;
+            askHistory_ = true;         // asked once it is signed in (AskForHistory)
             deviceLink_ = UltraIMDeviceLink();
             linkQr_->SetContent(std::string());
             UpdateSignInForm();
@@ -3084,8 +3090,73 @@ void ChatCubeWindow::OnAccountGone(const std::string& why) {
     UltraCanvasAlert::Info(why, TrC("account", "Devices"), nullptr, window_.get());
 }
 
+void ChatCubeWindow::AskForHistory() {
+    // Once, on the device that was linked just now - when it knows of
+    // another device that could have the chats.
+    if (!askHistory_ || !UltraIM_GetHistoryState(providerId_).supported) return;
+    askHistory_ = false;
+    DialogConfig config;
+    config.title = "ChatCube";
+    config.heading = Tr("Copy your chats to this device?");
+    config.message = Tr("This device receives your messages from now on. The earlier ones are on your other devices, "
+                        "and one of them can send them here - directly from device to device, not through the "
+                        "relay. ChatCube has to be running on both while it copies; after a break it goes on by "
+                        "itself.\n\nYou can start or stop this later in Settings > Networks > Devices.");
+    config.dialogType = DialogType::Question;
+    config.buttons = DialogButtons::NoButtons;
+    config.width = 560;
+    config.height = 320;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(config);
+    if (!dialog) return;
+    dialog->AddCustomButton(TrC("copy chats", "Everything"), DialogResult::Yes, DialogButtonRole::Default);
+    dialog->AddCustomButton(TrC("copy chats", "The last 30 days"), DialogResult::No);
+    dialog->AddCustomButton(Tr("Not now"), DialogResult::Cancel, DialogButtonRole::Cancel);
+    dialog->SetFollowTheme(true);
+    std::weak_ptr<bool> alive = alive_;
+    UltraCanvasDialogManager::ShowDialog(dialog, [this, alive](DialogResult result) {
+        if (auto a = alive.lock(); !a || !*a) return;
+        if (result != DialogResult::Yes && result != DialogResult::No) return;
+        UltraIM_RequestHistory(providerId_,
+                               result == DialogResult::Yes ? UltraIMHistoryScope::Everything : UltraIMHistoryScope::Recent,
+                               [this, alive](const UltraIMResult& r) {
+            if (auto a = alive.lock(); !a || !*a) return;
+            if (!r) SetStatus(r.message);
+        });
+    }, window_.get());
+}
+
+void ChatCubeWindow::OnHistoryChanged(const std::string& conversationId) {
+    if (!conversationId.empty()) {
+        // The chat that is open got earlier messages: shown, where they
+        // belong - unless a search has the list.
+        if (conversationId == activeConversation_ && activeProvider_ == providerId_ && searchText_.empty())
+            LoadMessages();
+        return;
+    }
+    // Where it stands: said when that changes, not with every page. That
+    // it is done is said once, when it was seen going; what a device missed
+    // while it was away comes without a word, unless it has to wait.
+    const UltraIMHistoryState state = UltraIM_GetHistoryState(providerId_);
+    const bool going = state.scope != UltraIMHistoryScope::Nothing && !state.finished;
+    std::string text = historyStatus_;
+    if (going || state.waiting) {
+        (going ? historyRunning_ : historyWaited_) = true;
+        text = ChatCubeSettingsWindow::HistoryText(state);
+    } else if (historyRunning_ || historyWaited_) {
+        // Here now, or called off - or nothing is waited for any more.
+        text = historyRunning_ ? ChatCubeSettingsWindow::HistoryText(state) : std::string();
+        historyRunning_ = historyWaited_ = false;
+    }
+    if (text != historyStatus_) {
+        historyStatus_ = text;
+        SetStatus(text);
+    }
+    if (settingsWindow_) settingsWindow_->RefreshHistory();
+}
+
 void ChatCubeWindow::OnDevicesChanged(const std::string& newDeviceId, const std::string& note) {
     if (settingsWindow_) settingsWindow_->RefreshDevices();
+    AskForHistory();
     // Something the owner is to know - a spare key the other device did not take.
     if (!note.empty()) UltraCanvasAlert::Warning(note, TrC("account", "Devices"), nullptr, window_.get());
     if (newDeviceId.empty()) return;
@@ -6967,22 +7038,35 @@ void ChatCubeWindow::OpenAttachment(const UltraIMMessage& m) {
         ShowAttachment(m.attachment.localPath);
         return;
     }
-    // A picture comes by itself; its box says so meanwhile.
-    if (m.type == UltraIMMessageType::Image || m.type == UltraIMMessageType::Sticker) return;
+    // A picture comes by itself as a rule; its box says so meanwhile. One of
+    // an earlier message, copied from another of the owner's devices, is
+    // fetched from there like a file - when it is asked for.
+    if (m.type == UltraIMMessageType::Sticker) return;
+    if (m.type == UltraIMMessageType::Image && activeProvider_ != providerId_) return;
     if (m.deliveryStatus == UltraIMDeliveryStatus::Sending || m.deliveryStatus == UltraIMDeliveryStatus::Failed) return;
     const std::string name = m.attachment.fileName.empty()
                                  ? (m.type == UltraIMMessageType::Video ? Tr("the video") : Tr("the file"))
                                  : m.attachment.fileName;
     SetStatus(TrF("Fetching {0}\xE2\x80\xA6", name));
-    UltraIM_DownloadAttachment(activeProvider_, m.conversationId, m.messageId,
-                               [this, name](const UltraIMResult& r, const UltraIMAttachment& a) {
+    const std::string provider = activeProvider_;
+    UltraIM_DownloadAttachment(provider, m.conversationId, m.messageId,
+                               [this, name, provider](const UltraIMResult& r, const UltraIMAttachment& a) {
         if (!r) {
-            SetStatus(TrF("Could not fetch {0}: {1}", name, r.message));
+            SetStatus(FetchFailure(provider, name, r));
             return;
         }
         SetStatus("");
         ShowAttachment(a.localPath);
     });
+}
+
+std::string ChatCubeWindow::FetchFailure(const std::string& provider, const std::string& name,
+                                         const UltraIMResult& r) const {
+    if (provider == providerId_ && r.code == UltraIMResultCode::NotConnected)
+        return TrF("Could not fetch {0}: it is on another of your devices. Open ChatCube there.", name);
+    if (provider == providerId_ && r.code == UltraIMResultCode::NotFound)
+        return TrF("Could not fetch {0}: none of your devices that are running ChatCube has it.", name);
+    return TrF("Could not fetch {0}: {1}", name, r.message);
 }
 
 std::string ChatCubeWindow::PictureFile(const UltraIMMessage& m) const {
@@ -7689,10 +7773,16 @@ void ChatCubeWindow::ToggleVoicePlayback(int row) {
     if (!Settled(m)) return;
     SetStatus(Tr("Fetching the voice message\xE2\x80\xA6"));
     const std::string id = m.clientMessageId;
-    UltraIM_DownloadAttachment(activeProvider_, m.conversationId, m.messageId,
-                               [this, id](const UltraIMResult& r, const UltraIMAttachment& a) {
+    const std::string provider = activeProvider_;
+    const std::string name = m.attachment.fileName.empty() ? Tr("the file") : m.attachment.fileName;
+    UltraIM_DownloadAttachment(provider, m.conversationId, m.messageId,
+                               [this, id, provider, name](const UltraIMResult& r, const UltraIMAttachment& a) {
         if (!r) {
-            SetStatus(TrF("Could not fetch the voice message: {0}", r.message));
+            // (On another of the owner's devices, or on none: said in full.)
+            const bool elsewhere = provider == providerId_ && (r.code == UltraIMResultCode::NotConnected ||
+                                                               r.code == UltraIMResultCode::NotFound);
+            SetStatus(elsewhere ? FetchFailure(provider, name, r)
+                                : TrF("Could not fetch the voice message: {0}", r.message));
             return;
         }
         SetStatus("");
@@ -7758,10 +7848,12 @@ void ChatCubeWindow::PlayVideoInChat(const UltraIMMessage& m) {
     SetStatus(TrF("Fetching {0}\xE2\x80\xA6", title));
     const std::string conversation = activeConversation_;
     const std::string clientId = m.clientMessageId;
-    UltraIM_DownloadAttachment(activeProvider_, m.conversationId, m.messageId,
-                               [this, title, conversation, clientId](const UltraIMResult& r, const UltraIMAttachment& a) {
+    const std::string provider = activeProvider_;
+    UltraIM_DownloadAttachment(provider, m.conversationId, m.messageId,
+                               [this, title, conversation, clientId, provider](const UltraIMResult& r,
+                                                                                const UltraIMAttachment& a) {
         if (!r) {
-            SetStatus(TrF("Could not fetch {0}: {1}", title, r.message));
+            SetStatus(FetchFailure(provider, title, r));
             return;
         }
         SetStatus("");
@@ -9292,6 +9384,10 @@ void ChatCubeWindow::OpenSettings() {
             return [done](const UltraIMResult& r) { done(r ? std::string() : r.message); };
         };
         hooks.deviceSafety = [this]() { return UltraIM_GetDeviceSafety(providerId_); };
+        hooks.historyState = [this]() { return UltraIM_GetHistoryState(providerId_); };
+        hooks.requestHistory = [this, told](UltraIMHistoryScope scope, std::function<void(const std::string&)> done) {
+            UltraIM_RequestHistory(providerId_, scope, told(done));
+        };
         hooks.removeDevice = [this, told](const std::string& deviceId, bool erase,
                                           std::function<void(const std::string&)> done) {
             UltraIM_RemoveDevice(providerId_, deviceId, erase, told(done));
@@ -9704,6 +9800,8 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                 case UltraIMConnectionState::Disconnected: SetProviderStatus(providerId_, Tr("signed out")); break;
             }
             UpdateHeader();         // whether a call can be placed follows the connection
+            // (Connected, on a device that was linked just now: whether its chats are to be copied to it.)
+            if (e.connectionState == UltraIMConnectionState::Connected) AskForHistory();
             break;
         case UltraIMEventType::CallReceive:
         case UltraIMEventType::CallStateChange:
@@ -9718,6 +9816,9 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             break;
         case UltraIMEventType::DevicesChange:
             if (e.providerId == providerId_) OnDevicesChanged(e.contactId, e.errorText);
+            break;
+        case UltraIMEventType::HistoryChange:
+            if (e.providerId == providerId_) OnHistoryChanged(e.conversationId);
             break;
         case UltraIMEventType::AccountGone:
             if (e.providerId == providerId_) OnAccountGone(e.errorText);

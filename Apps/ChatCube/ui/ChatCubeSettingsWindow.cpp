@@ -22,6 +22,8 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.16.0 - Networks > Devices: this device's menu copies the earlier chats from another device, and a
+//                   line says where that stands
 // Version: 0.15.0 - Networks > Devices: what confirms a logout - the e-mailed link, or the code of an authenticator
 //                   the main device sets up there; Log out now and Ask to be let back in ask for the code then
 // Version: 0.14.1 - Networks > Devices: a linked device calls and makes groups now, and the note says so
@@ -252,6 +254,10 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     // room for one more button.)
     std::shared_ptr<UltraCanvasContainer> logoutSetup, devicesNotes;
     std::shared_ptr<UltraCanvasLabel>     logoutHow, logoutKey, logoutStatus;
+    // Where the copying of the earlier chats stands, while it is going
+    // (asked for in this device's own "Manage" menu).
+    std::shared_ptr<UltraCanvasLabel>     historyLine;
+    bool                                  historyShown = false;
     std::shared_ptr<UltraCanvasQRCode>    logoutQr;
     std::shared_ptr<UltraCanvasTextInput> logoutCodeInput;
     bool                                  logoutByCode = false;
@@ -1269,6 +1275,7 @@ std::shared_ptr<UltraCanvasContainer> BuildAccountsPage(State* d) {
 
 void ShowLinkStep(State* d, const UltraIMDeviceLink& link);
 void FillDevices(State* d);
+void AskForHistory(State* d, UltraIMHistoryScope scope);
 void ChangeLogoutHow(State* d);
 
 using DeviceRow = ChatCubeSettingsWindow::Device;
@@ -1553,6 +1560,19 @@ void OpenDeviceMenu(State* d, const DeviceRow& device, const UltraIMDeviceSafety
             });
         }
         item(Tr("Rename\xE2\x80\xA6"), [d, device]() { RenameDevice(d, device); });
+        // The chats from before this device was linked: copied from another
+        // of the owner's devices - all of them, or the last 30 days first.
+        if (d->hooks->historyState && d->hooks->requestHistory && !safety.isLoggedOutHere) {
+            const UltraIMHistoryState history = d->hooks->historyState();
+            const bool asked = history.scope != UltraIMHistoryScope::Nothing;
+            if (asked && !history.finished)
+                item(Tr("Stop copying my chats"), [d]() { AskForHistory(d, UltraIMHistoryScope::Nothing); });
+            if (history.supported && history.scope != UltraIMHistoryScope::Everything)
+                item(Tr("Copy all my chats to this device"), [d]() { AskForHistory(d, UltraIMHistoryScope::Everything); });
+            if (history.supported && !asked)
+                item(Tr("Copy my chats of the last 30 days to this device"),
+                     [d]() { AskForHistory(d, UltraIMHistoryScope::Recent); });
+        }
         // What confirms logging a device out is the main device's to choose.
         if (safety.canSetLogOutCode && d->hooks->startLogOutCode) {
             item(safety.logOutByCode ? Tr("Confirm device logouts by e-mail again\xE2\x80\xA6")
@@ -1609,6 +1629,7 @@ std::string KeyOfAuthenticatorLink(const std::string& link) {
 // set up takes the place of "Link a device" and the notes.
 void PlaceDevicesPage(State* d) {
     const bool setup = d->logoutSetup && d->logoutSetup->IsVisible();
+    if (d->historyLine) d->historyLine->SetVisible(d->historyShown && !setup);
     if (d->linkBox) d->linkBox->SetVisible(d->linkShown && !setup);
     if (d->linkOnlyMain) d->linkOnlyMain->SetVisible(d->linkOnlyMainShown && !setup);
     if (d->devicesNotes) d->devicesNotes->SetVisible(!setup);
@@ -1623,6 +1644,26 @@ void CloseLogoutSetup(State* d) {
     d->logoutStatus->SetText(std::string());
     d->logoutSetup->SetVisible(false);
     PlaceDevicesPage(d);
+}
+
+// Where the copying of the earlier chats stands: said while it is going -
+// when it is done, the main window said so.
+void ShowHistory(State* d) {
+    if (!d->historyLine || !d->hooks->historyState) return;
+    const UltraIMHistoryState state = d->hooks->historyState();
+    const std::string text = state.finished && !state.waiting ? std::string() : ChatCubeSettingsWindow::HistoryText(state);
+    if (d->historyLine->GetText() != text) d->historyLine->SetText(text);
+    d->historyShown = !text.empty();
+    PlaceDevicesPage(d);
+}
+
+void AskForHistory(State* d, UltraIMHistoryScope scope) {
+    if (!d->hooks->requestHistory) return;
+    d->hooks->requestHistory(scope, [d](const std::string& why) {
+        if (d->closed) return;
+        if (!why.empty()) UltraCanvasAlert::Error(why, DeviceTitle(), nullptr, d->window.get());
+        ShowHistory(d);
+    });
 }
 
 void ShowLogoutHow(State* d, const UltraIMDeviceSafety& safety, bool listed) {
@@ -1750,6 +1791,7 @@ void FillDevices(State* d) {
         d->linkShown = error.empty() && onMain;
         d->linkOnlyMainShown = error.empty() && !onMain && !devices.empty();
         ShowLogoutHow(d, safety, error.empty() && !devices.empty());
+        ShowHistory(d);
         d->linkProtection = protection;
         if (d->linkPasswordInput) d->linkPasswordInput->SetVisible(UltraIM_ProtectionHasPassword(protection));
         if (d->linkOtpInput) d->linkOtpInput->SetVisible(UltraIM_ProtectionHasCode(protection));
@@ -1841,6 +1883,9 @@ std::shared_ptr<UltraCanvasContainer> BuildDevicesPage(State* d) {
     d->logoutHow = MakeText("cc-set-logout-how", "", kTextWidth, kTextFontSize, &Look::inkMuted);
     d->logoutHow->SetVisible(false);
     parts.body->AddChild(d->logoutHow);
+    d->historyLine = MakeText("cc-set-history", "", kTextWidth, kTextFontSize, &Look::inkMuted);
+    d->historyLine->SetVisible(false);
+    parts.body->AddChild(d->historyLine);
     // The authenticator to add: its QR code, the key for one that types it,
     // and the first code it shows. (It takes the place of what is below it.)
     constexpr int kLogoutQrSide = 150;
@@ -1950,8 +1995,9 @@ std::shared_ptr<UltraCanvasContainer> BuildDevicesPage(State* d) {
             Tr("Your ChatCube ID's key stays on the main device, which links and removes the others. Every device "
                "has a key of its own."));
     AddNote(parts, "cc-set-devices-note2",
-            Tr("A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it "
-               "does what the main device does: it calls, and makes groups and changes them."));
+            Tr("A linked device receives your messages from when it is linked, and copies the earlier ones from "
+               "another of your devices when you ask it to (\"Manage\"). Otherwise it does what the main device "
+               "does: it calls, and makes groups and changes them."));
     AddNote(parts, "cc-set-devices-note3",
             Tr("If the main device is lost, a linked device that keeps a spare key takes its place. Any device has "
                "another logged out at once."));
@@ -2422,6 +2468,27 @@ void ChatCubeSettingsWindow::Show(UltraCanvasWindowBase* parent) {
 
 void ChatCubeSettingsWindow::Close() {
     if (state_ && state_->window && !state_->closed) state_->window->Close();
+}
+
+void ChatCubeSettingsWindow::RefreshHistory() {
+    if (!state_ || !state_->window || state_->closed) return;
+    if (state_->shownPage == kPageDevices) ShowHistory(state_.get());
+}
+
+std::string ChatCubeSettingsWindow::HistoryText(const UltraIMHistoryState& state) {
+    // Nobody is there to give them - the chats that were asked for, or what
+    // this device missed while it was away for long: said, so that the
+    // owner can do something about it.
+    if (state.waiting) return Tr("Open ChatCube on another of your devices to bring your earlier messages here.");
+    if (state.scope == UltraIMHistoryScope::Nothing) return std::string();
+    if (state.finished)
+        return state.scope == UltraIMHistoryScope::Everything
+                   ? Tr("Your chats were copied to this device.")
+                   : Tr("Your chats of the last 30 days were copied to this device.");
+    if (state.chatsTotal > 0)
+        return TrF("Copying your chats to this device: chat {0} of {1}\xE2\x80\xA6",
+                   std::to_string(std::min(state.chatsDone + 1, state.chatsTotal)), std::to_string(state.chatsTotal));
+    return Tr("Copying your chats to this device\xE2\x80\xA6");
 }
 
 void ChatCubeSettingsWindow::RefreshDevices() {
