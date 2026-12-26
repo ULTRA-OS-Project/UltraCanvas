@@ -1,0 +1,610 @@
+// Tests/AudioFXTests.cpp
+// The AudioFX module's effects on sounds whose answer is known: tones,
+// impulses, constant levels and silence. Each effect is checked for what it is
+// for, and all of them for what they share - a refused call leaves the buffer
+// alone, a broken sample does not spread, silence stays silent, channels do not
+// mix - and the chain and the waveform envelope.
+//
+// Self-contained: no test framework, no UI stack, links only AudioFX.
+//
+// Version: 1.0.0
+// Last Modified: 2026-12-26
+// Author: UltraCanvas Framework / ULTRA OS
+#include "AudioFX/AudioFX.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <functional>
+#include <limits>
+#include <numbers>
+#include <string>
+#include <vector>
+
+using namespace UltraCanvas;
+
+static int g_failures = 0;
+
+static void Check(bool ok, const std::string& what) {
+    if (ok) return;
+    ++g_failures;
+    std::printf("FAIL: %s\n", what.c_str());
+}
+
+static void CheckClose(double value, double expected, double tolerance, const std::string& what) {
+    if (std::fabs(value - expected) <= tolerance) return;
+    ++g_failures;
+    std::printf("FAIL: %s: %g, expected %g (+-%g)\n", what.c_str(), value, expected, tolerance);
+}
+
+// ===== SOUNDS AND HOW TO MEASURE THEM =====
+
+static constexpr int Rate = 44100;
+
+static AudioFXBuffer Tone(double hz, double seconds, float amplitude, int channels = 1, int rate = Rate) {
+    AudioFXBuffer buffer{ rate, channels, {} };
+    const size_t frames = static_cast<size_t>(seconds * rate);
+    for (size_t frame = 0; frame < frames; ++frame) {
+        const float value = amplitude * static_cast<float>(
+            std::sin(2.0 * std::numbers::pi * hz * static_cast<double>(frame) / rate));
+        for (int channel = 0; channel < channels; ++channel) buffer.samples.push_back(value);
+    }
+    return buffer;
+}
+
+static AudioFXBuffer Level(float value, size_t frames, int channels = 1) {
+    return { Rate, channels, std::vector<float>(frames * static_cast<size_t>(channels), value) };
+}
+
+static AudioFXBuffer Impulse(size_t frames) {
+    AudioFXBuffer buffer = Level(0.0f, frames);
+    buffer.samples[0] = 1.0f;
+    return buffer;
+}
+
+// The amplitude of one frequency in the middle half of a mono buffer, where an
+// effect has settled and the end does not show.
+static double AmplitudeAt(const AudioFXBuffer& buffer, double hz) {
+    const size_t start = buffer.samples.size() / 4, end = buffer.samples.size() * 3 / 4;
+    double real = 0.0, imaginary = 0.0, weights = 0.0;
+    for (size_t i = start; i < end; ++i) {
+        // A Hann window, so that the other tones do not leak in.
+        const double place = static_cast<double>(i - start) / static_cast<double>(end - start);
+        const double weight = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * place);
+        const double angle = 2.0 * std::numbers::pi * hz * static_cast<double>(i) / buffer.sampleRate;
+        real += weight * buffer.samples[i] * std::cos(angle);
+        imaginary += weight * buffer.samples[i] * std::sin(angle);
+        weights += weight;
+    }
+    return 2.0 * std::hypot(real, imaginary) / weights;
+}
+
+static double Decibels(double ratio) { return 20.0 * std::log10(std::max(ratio, 1e-12)); }
+
+// The mean (RMS) level of a mono buffer between two moments, in seconds.
+static double RmsBetween(const AudioFXBuffer& buffer, double from, double to) {
+    const size_t start = static_cast<size_t>(from * buffer.sampleRate);
+    const size_t end = std::min(buffer.samples.size(), static_cast<size_t>(to * buffer.sampleRate));
+    double sum = 0.0;
+    for (size_t i = start; i < end; ++i) sum += static_cast<double>(buffer.samples[i]) * buffer.samples[i];
+    return std::sqrt(sum / static_cast<double>(end - start));
+}
+
+// ===== WHAT ALL EFFECTS SHARE =====
+
+struct NamedEffect {
+    const char* name;
+    std::function<AudioFXResult(AudioFXBuffer&)> apply;
+};
+
+static std::vector<NamedEffect> AllEffects() {
+    return {
+        { "Gain", [](AudioFXBuffer& b) { return AudioFX_Gain(b, 6.0f); } },
+        { "Normalize", [](AudioFXBuffer& b) { return AudioFX_Normalize(b, -3.0f); } },
+        { "Compress", [](AudioFXBuffer& b) { return AudioFX_Compress(b); } },
+        { "FadeIn", [](AudioFXBuffer& b) { return AudioFX_FadeIn(b, 0.01f); } },
+        { "FadeOut", [](AudioFXBuffer& b) { return AudioFX_FadeOut(b, 0.01f); } },
+        { "LowPass", [](AudioFXBuffer& b) { return AudioFX_LowPass(b, 1200.0f); } },
+        { "HighPass", [](AudioFXBuffer& b) { return AudioFX_HighPass(b, 800.0f); } },
+        { "BandPass", [](AudioFXBuffer& b) { return AudioFX_BandPass(b, 1000.0f, 2.0f); } },
+        { "LowShelf", [](AudioFXBuffer& b) { return AudioFX_LowShelf(b, 200.0f, 9.0f); } },
+        { "Delay", [](AudioFXBuffer& b) { return AudioFX_Delay(b, { .delayMs = 10.0f }); } },
+        { "Reverb", [](AudioFXBuffer& b) { return AudioFX_Reverb(b); } },
+        { "Tremolo", [](AudioFXBuffer& b) { return AudioFX_Tremolo(b, 5.0f, 0.8f); } },
+        { "Flanger", [](AudioFXBuffer& b) { return AudioFX_Flanger(b, 0.5f, 2.0f); } },
+        { "Vibrato", [](AudioFXBuffer& b) { return AudioFX_Vibrato(b, 5.0f, 3.0f); } },
+        { "Saturation", [](AudioFXBuffer& b) { return AudioFX_Saturation(b, 6.0f); } },
+        { "BitCrush", [](AudioFXBuffer& b) { return AudioFX_BitCrush(b, 6, 4); } },
+        { "ChangeSpeed", [](AudioFXBuffer& b) { return AudioFX_ChangeSpeed(b, 1.5f); } },
+        { "Reverse", [](AudioFXBuffer& b) { return AudioFX_Reverse(b); } },
+    };
+}
+
+static void TestEveryEffect() {
+    const float broken[] = { std::numeric_limits<float>::quiet_NaN(),
+                             std::numeric_limits<float>::infinity(),
+                             -std::numeric_limits<float>::infinity() };
+    Check(AllEffects().size() == 18, "eighteen effects");
+    for (const NamedEffect& effect : AllEffects()) {
+        const std::string name = effect.name;
+
+        // No sound: refused, never a crash.
+        AudioFXBuffer empty;
+        Check(effect.apply(empty).code == AudioFXResultCode::EmptyBuffer, name + " refuses an empty buffer");
+        AudioFXBuffer ragged{ Rate, 2, { 0.1f, 0.2f, 0.3f } };
+        Check(!effect.apply(ragged), name + " refuses half a frame");
+        AudioFXBuffer noRate{ 0, 1, { 0.1f, 0.2f } };
+        Check(!effect.apply(noRate), name + " refuses a sample rate of zero");
+
+        // One frame is a sound too.
+        AudioFXBuffer single = Level(0.5f, 1, 2);
+        Check(effect.apply(single) && single.IsValid(), name + " takes a single frame");
+
+        AudioFXBuffer silence = Level(0.0f, 4000, 2);
+        Check(static_cast<bool>(effect.apply(silence)), name + " takes silence");
+        Check(AudioFX_GetPeak(silence) == 0.0f, name + " leaves silence silent");
+
+        // A broken sample at the start is one silent sample, not a ruined track.
+        for (float bad : broken) {
+            AudioFXBuffer damaged = Tone(440.0, 0.1, 0.5f);
+            damaged.samples[10] = bad;
+            AudioFXBuffer mended = Tone(440.0, 0.1, 0.5f);
+            mended.samples[10] = 0.0f;
+            Check(effect.apply(damaged) && effect.apply(mended) && damaged.samples == mended.samples,
+                  name + " treats a broken sample as silence");
+        }
+
+        // Each channel on its own: the right one silent stays silent, the left
+        // one is what it is alone.
+        AudioFXBuffer mono = Tone(440.0, 0.1, 0.5f);
+        AudioFXBuffer stereo{ Rate, 2, {} };
+        for (float sample : mono.samples) { stereo.samples.push_back(sample); stereo.samples.push_back(0.0f); }
+        Check(effect.apply(mono) && effect.apply(stereo), name + " takes one and two channels");
+        bool leftSame = mono.samples.size() * 2 == stereo.samples.size(), rightSilent = true;
+        for (size_t frame = 0; leftSame && frame < mono.samples.size(); ++frame) {
+            leftSame = mono.samples[frame] == stereo.samples[frame * 2];
+            rightSilent = rightSilent && stereo.samples[frame * 2 + 1] == 0.0f;
+        }
+        Check(leftSame, name + " gives the left channel what it gives a mono sound");
+        Check(rightSilent, name + " leaves a silent channel silent");
+
+        // The same input gives the same output: nothing is kept between calls.
+        AudioFXBuffer first = Tone(330.0, 0.1, 0.5f), second = first;
+        Check(effect.apply(first) && effect.apply(second) && first.samples == second.samples,
+              name + " keeps nothing between calls");
+    }
+}
+
+static void TestRefusedParameters() {
+    const float notANumber = std::numeric_limits<float>::quiet_NaN();
+    const float infinite = std::numeric_limits<float>::infinity();
+    const NamedEffect refused[] = {
+        { "gain NaN", [=](AudioFXBuffer& b) { return AudioFX_Gain(b, notANumber); } },
+        { "gain infinite", [=](AudioFXBuffer& b) { return AudioFX_Gain(b, infinite); } },
+        { "normalize above full scale", [](AudioFXBuffer& b) { return AudioFX_Normalize(b, 1.0f); } },
+        { "threshold above full scale", [](AudioFXBuffer& b) { return AudioFX_Compress(b, { .thresholdDb = 3.0f }); } },
+        { "ratio below 1", [](AudioFXBuffer& b) { return AudioFX_Compress(b, { .ratio = 0.5f }); } },
+        { "ratio infinite", [=](AudioFXBuffer& b) { return AudioFX_Compress(b, { .ratio = infinite }); } },
+        { "attack below 0", [](AudioFXBuffer& b) { return AudioFX_Compress(b, { .attackMs = -1.0f }); } },
+        { "fade below 0", [](AudioFXBuffer& b) { return AudioFX_FadeIn(b, -1.0f); } },
+        { "fade NaN", [=](AudioFXBuffer& b) { return AudioFX_FadeOut(b, notANumber); } },
+        { "cutoff 0", [](AudioFXBuffer& b) { return AudioFX_LowPass(b, 0.0f); } },
+        { "cutoff below 0", [](AudioFXBuffer& b) { return AudioFX_HighPass(b, -100.0f); } },
+        { "q 0", [](AudioFXBuffer& b) { return AudioFX_BandPass(b, 1000.0f, 0.0f); } },
+        { "corner NaN", [=](AudioFXBuffer& b) { return AudioFX_LowShelf(b, notANumber, 3.0f); } },
+        { "feedback 1", [](AudioFXBuffer& b) { return AudioFX_Delay(b, { .feedback = 1.0f }); } },
+        { "delay 0", [](AudioFXBuffer& b) { return AudioFX_Delay(b, { .delayMs = 0.0f }); } },
+        { "tail below 0", [](AudioFXBuffer& b) { return AudioFX_Delay(b, { .tailSeconds = -1.0f }); } },
+        { "room above 1", [](AudioFXBuffer& b) { return AudioFX_Reverb(b, { .roomSize = 1.5f }); } },
+        { "tremolo rate 0", [](AudioFXBuffer& b) { return AudioFX_Tremolo(b, 0.0f, 0.5f); } },
+        { "tremolo depth above 1", [](AudioFXBuffer& b) { return AudioFX_Tremolo(b, 5.0f, 2.0f); } },
+        { "flanger depth below 0", [](AudioFXBuffer& b) { return AudioFX_Flanger(b, 1.0f, -1.0f); } },
+        { "vibrato rate infinite", [=](AudioFXBuffer& b) { return AudioFX_Vibrato(b, infinite, 1.0f); } },
+        { "drive 0", [](AudioFXBuffer& b) { return AudioFX_Saturation(b, 0.0f); } },
+        { "one bit", [](AudioFXBuffer& b) { return AudioFX_BitCrush(b, 1); } },
+        { "downsample 0", [](AudioFXBuffer& b) { return AudioFX_BitCrush(b, 8, 0); } },
+        { "speed 0", [](AudioFXBuffer& b) { return AudioFX_ChangeSpeed(b, 0.0f); } },
+        { "speed below 0", [](AudioFXBuffer& b) { return AudioFX_ChangeSpeed(b, -2.0f); } },
+        { "speed NaN", [=](AudioFXBuffer& b) { return AudioFX_ChangeSpeed(b, notANumber); } },
+    };
+    for (const NamedEffect& effect : refused) {
+        const std::string name = effect.name;
+        AudioFXBuffer buffer = Tone(440.0, 0.05, 0.5f);
+        const std::vector<float> before = buffer.samples;
+        const AudioFXResult result = effect.apply(buffer);
+        Check(result.code == AudioFXResultCode::InvalidArgument, name + " is refused");
+        Check(result.message.rfind("AudioFX_", 0) == 0, name + " names the function in its message");
+        Check(buffer.samples == before, name + " leaves the buffer as it was");
+    }
+}
+
+// ===== VOLUME AND DYNAMICS =====
+
+static void TestVolume() {
+    AudioFXBuffer buffer = Level(0.25f, 100);
+    Check(static_cast<bool>(AudioFX_Gain(buffer, 6.0206f)), "gain");
+    CheckClose(buffer.samples[50], 0.5, 1e-5, "+6.02 dB doubles");
+    AudioFX_Gain(buffer, -20.0f);
+    CheckClose(buffer.samples[50], 0.05, 1e-6, "-20 dB is a tenth");
+
+    buffer = Tone(440.0, 0.5, 0.2f);
+    AudioFX_Normalize(buffer, 0.0f);
+    CheckClose(AudioFX_GetPeak(buffer), 1.0, 1e-5, "normalize to full scale");
+    AudioFX_Normalize(buffer, -6.0206f);
+    CheckClose(AudioFX_GetPeak(buffer), 0.5, 1e-5, "normalize to half");
+    buffer = Level(0.0f, 10);
+    buffer.samples[3] = -0.4f;   // the lowest sample counts as well as the highest
+    AudioFX_Normalize(buffer, 0.0f);
+    CheckClose(buffer.samples[3], -1.0, 1e-6, "normalize by a negative peak");
+
+    buffer = Level(1.0f, 1000);
+    AudioFX_FadeIn(buffer, 500.0f / Rate);
+    Check(buffer.samples[0] == 0.0f, "a fade in begins in silence");
+    CheckClose(buffer.samples[250], 0.5, 0.01, "a fade in is half way in the middle");
+    Check(buffer.samples[500] == 1.0f && buffer.samples[999] == 1.0f, "a fade in leaves the rest");
+    buffer = Level(1.0f, 1000);
+    AudioFX_FadeOut(buffer, 500.0f / Rate);
+    Check(buffer.samples[999] == 0.0f, "a fade out ends in silence");
+    Check(buffer.samples[0] == 1.0f && buffer.samples[499] == 1.0f, "a fade out leaves the rest");
+    buffer = Level(1.0f, 1000);
+    Check(static_cast<bool>(AudioFX_FadeOut(buffer, 60.0f)), "a fade longer than the sound");
+    CheckClose(buffer.samples[500], 0.5, 0.01, "... spans all of it");
+    buffer = Level(1.0f, 10);
+    AudioFX_FadeIn(buffer, 0.0f);
+    Check(buffer.samples[0] == 1.0f, "a fade of no length changes nothing");
+}
+
+static void TestCompressor() {
+    // Settled on a constant level: 0 dB is 20 dB over the threshold, 4:1 lets 5
+    // through, so 15 dB go.
+    const AudioFXCompressorParams plain{ .thresholdDb = -20.0f, .ratio = 4.0f, .autoMakeup = false };
+    AudioFXBuffer loud = Level(1.0f, Rate);
+    AudioFX_Compress(loud, plain);
+    CheckClose(Decibels(loud.samples.back()), -15.0, 0.05, "4:1 at 20 dB over");
+    AudioFXBuffer quiet = Level(0.05f, Rate);
+    AudioFX_Compress(quiet, plain);
+    CheckClose(quiet.samples.back(), 0.05, 1e-6, "below the threshold nothing happens");
+
+    AudioFXCompressorParams made = plain;
+    made.makeupGainDb = 6.0f;
+    quiet = Level(0.05f, Rate);
+    AudioFX_Compress(quiet, made);
+    CheckClose(Decibels(quiet.samples.back() / 0.05), 6.0, 0.01, "makeup gain is added");
+    quiet = Level(0.05f, Rate);
+    AudioFX_Compress(quiet, { .thresholdDb = -20.0f, .ratio = 4.0f });
+    CheckClose(Decibels(quiet.samples.back() / 0.05), 7.5, 0.01, "automatic makeup is half of the 15 dB");
+
+    // The attack: the first moment passes, 50 ms later the gain is down.
+    loud = Level(1.0f, Rate);
+    AudioFX_Compress(loud, { .thresholdDb = -20.0f, .ratio = 4.0f, .attackMs = 10.0f, .autoMakeup = false });
+    Check(loud.samples[1] > 0.9f, "the attack lets the first moment through");
+    CheckClose(Decibels(loud.samples[Rate / 20]), -15.0, 0.1, "after five attack times it is settled");
+    loud = Level(1.0f, 100);
+    AudioFX_Compress(loud, { .thresholdDb = -20.0f, .ratio = 4.0f, .attackMs = 0.0f, .autoMakeup = false });
+    CheckClose(Decibels(loud.samples[0]), -15.0, 0.05, "an attack of 0 ms reacts at once");
+
+    // The louder channel sets the gain of both.
+    AudioFXBuffer stereo{ Rate, 2, {} };
+    for (int frame = 0; frame < Rate; ++frame) { stereo.samples.push_back(1.0f); stereo.samples.push_back(0.01f); }
+    AudioFX_Compress(stereo, plain);
+    CheckClose(stereo.samples[stereo.samples.size() - 2] / stereo.samples.back(), 100.0, 0.01,
+               "the channels keep their balance");
+}
+
+// ===== FILTERS =====
+
+static double GainOf(double hz, const std::function<AudioFXResult(AudioFXBuffer&)>& effect, int rate = Rate) {
+    AudioFXBuffer buffer = Tone(hz, 1.0, 0.5f, 1, rate);
+    effect(buffer);
+    return Decibels(AmplitudeAt(buffer, hz) / 0.5);
+}
+
+static void TestFilters() {
+    auto lowPass = [](AudioFXBuffer& b) { return AudioFX_LowPass(b, 1000.0f); };
+    CheckClose(GainOf(100.0, lowPass), 0.0, 0.1, "low-pass 1 kHz at 100 Hz");
+    CheckClose(GainOf(1000.0, lowPass), -3.01, 0.05, "low-pass at its cutoff");
+    CheckClose(GainOf(4000.0, lowPass), -24.4, 0.6, "low-pass two octaves up");
+    auto highPass = [](AudioFXBuffer& b) { return AudioFX_HighPass(b, 1000.0f); };
+    CheckClose(GainOf(8000.0, highPass), 0.0, 0.1, "high-pass 1 kHz at 8 kHz");
+    CheckClose(GainOf(1000.0, highPass), -3.01, 0.05, "high-pass at its cutoff");
+    CheckClose(GainOf(250.0, highPass), -24.1, 0.3, "high-pass two octaves down");
+    auto bandPass = [](AudioFXBuffer& b) { return AudioFX_BandPass(b, 1000.0f, 2.0f); };
+    CheckClose(GainOf(1000.0, bandPass), 0.0, 0.05, "band-pass at its centre");
+    Check(GainOf(200.0, bandPass) < -18.0 && GainOf(5000.0, bandPass) < -18.0, "band-pass outside its band");
+    auto shelf = [](AudioFXBuffer& b) { return AudioFX_LowShelf(b, 200.0f, 9.0f); };
+    CheckClose(GainOf(20.0, shelf), 9.0, 0.1, "low shelf below its corner");
+    CheckClose(GainOf(200.0, shelf), 4.5, 0.1, "low shelf at its corner");
+    CheckClose(GainOf(5000.0, shelf), 0.0, 0.1, "low shelf above its corner");
+
+    // A frequency the sample rate cannot hold: 15 kHz on speech recorded at
+    // 16 kHz. The filter must not start to swing by itself.
+    auto tooHigh = [](AudioFXBuffer& b) { return AudioFX_LowPass(b, 15000.0f); };
+    CheckClose(GainOf(1000.0, tooHigh, 16000), 0.0, 0.1, "a low-pass above half the sample rate passes everything");
+    for (float hz : { 7999.0f, 8000.0f, 8001.0f, 16000.0f, 1e9f }) {
+        const NamedEffect filters[] = {
+            { "low-pass", [=](AudioFXBuffer& b) { return AudioFX_LowPass(b, hz, 0.05f); } },
+            { "low-pass, sharp", [=](AudioFXBuffer& b) { return AudioFX_LowPass(b, hz, 10.0f); } },
+            { "high-pass", [=](AudioFXBuffer& b) { return AudioFX_HighPass(b, hz); } },
+            { "band-pass", [=](AudioFXBuffer& b) { return AudioFX_BandPass(b, hz, 8.0f); } },
+            { "low shelf", [=](AudioFXBuffer& b) { return AudioFX_LowShelf(b, hz, 0.0f); } },
+        };
+        for (const NamedEffect& filter : filters) {
+            AudioFXBuffer speech = Tone(1000.0, 2.0, 0.5f, 1, 16000);
+            Check(static_cast<bool>(filter.apply(speech)), std::string(filter.name) + " at a frequency too high");
+            Check(AudioFX_GetPeak(speech) < 0.75f, std::string(filter.name) + " stays stable at a frequency too high");
+        }
+    }
+}
+
+// ===== DELAY AND REVERB =====
+
+static void TestDelay() {
+    AudioFXBuffer buffer = Impulse(Rate);
+    AudioFX_Delay(buffer, { .delayMs = 100.0f, .feedback = 0.5f, .mix = 0.8f });
+    Check(buffer.samples.size() == static_cast<size_t>(Rate), "an echo keeps the length");
+    Check(buffer.samples[0] == 1.0f, "the sound itself is unchanged");
+    CheckClose(buffer.samples[4410], 0.8, 1e-6, "the first repeat after 100 ms");
+    CheckClose(buffer.samples[8820], 0.4, 1e-6, "the second repeat at half of that");
+    CheckClose(buffer.samples[13230], 0.2, 1e-6, "the third at half again");
+    Check(std::count(buffer.samples.begin(), buffer.samples.end(), 0.0f) == Rate - 10, "and nothing between them");
+
+    buffer = Impulse(1000);
+    AudioFX_Delay(buffer, { .delayMs = 100.0f, .feedback = 0.5f, .mix = 0.5f });
+    Check(buffer.samples == Impulse(1000).samples, "a sound shorter than the delay has no repeat in it");
+    AudioFX_Delay(buffer, { .delayMs = 100.0f, .feedback = 0.5f, .mix = 0.5f, .tailSeconds = 1.0f });
+    Check(buffer.samples.size() == 1000 + static_cast<size_t>(Rate), "the tail is added");
+    CheckClose(buffer.samples[4410], 0.5, 1e-6, "and holds the repeats");
+}
+
+static void TestReverb() {
+    AudioFXBuffer buffer = Tone(440.0, 0.5, 0.5f);
+    const std::vector<float> before = buffer.samples;
+    AudioFX_Reverb(buffer, { .mix = 0.0f });
+    Check(buffer.samples == before, "a reverb with no room in the mix changes nothing");
+
+    // An impulse: the first answer after the shortest comb, then a decay that a
+    // larger room draws out.
+    auto answer = [](float roomSize, float damping) {
+        AudioFXBuffer impulse = Impulse(3 * Rate);
+        AudioFX_Reverb(impulse, { .roomSize = roomSize, .mix = 1.0f, .damping = damping });
+        return impulse;
+    };
+    const AudioFXBuffer little = answer(0.0f, 0.25f), large = answer(1.0f, 0.25f);
+    Check(RmsBetween(large, 0.0, 0.025) == 0.0, "the room answers after 25 ms");
+    Check(RmsBetween(large, 0.025, 0.1) > 0.001, "... and then it does");
+    Check(RmsBetween(large, 0.1, 0.2) > RmsBetween(large, 2.0, 2.1) * 2.0, "the answer fades");
+    Check(RmsBetween(large, 1.0, 1.1) > RmsBetween(little, 1.0, 1.1) * 10.0, "a larger room answers longer");
+    Check(RmsBetween(little, 2.5, 3.0) < 1e-5, "a small room is silent after 2.5 seconds");
+    Check(RmsBetween(answer(0.9f, 0.9f), 0.5, 0.6) < RmsBetween(answer(0.9f, 0.0f), 0.5, 0.6),
+          "damping takes something away");
+
+    buffer = Impulse(100);
+    AudioFX_Reverb(buffer, { .tailSeconds = 1.0f });
+    Check(buffer.samples.size() == 100 + static_cast<size_t>(Rate) && RmsBetween(buffer, 0.1, 0.5) > 0.0,
+          "the tail holds the room");
+    // The longest answer of the largest room must not grow.
+    buffer = Level(0.5f, 10 * Rate);
+    AudioFX_Reverb(buffer, { .roomSize = 1.0f, .mix = 1.0f, .damping = 0.0f });
+    Check(AudioFX_GetPeak(buffer) < 60.0f, "a constant level settles in the largest room");
+    // Each channel gets a room of its own, or the stereo would be flat.
+    AudioFXBuffer stereo = Tone(440.0, 0.5, 0.5f, 2);
+    AudioFX_Reverb(stereo, AudioFXReverbParams::Hall());
+    bool different = false;
+    for (size_t i = 0; i < stereo.samples.size(); i += 2) different |= stereo.samples[i] != stereo.samples[i + 1];
+    Check(different, "the two channels differ");
+}
+
+// ===== MODULATION =====
+
+static void TestModulation() {
+    AudioFXBuffer buffer = Level(1.0f, Rate);
+    AudioFX_Tremolo(buffer, 5.0f, 0.8f);
+    const auto [low, high] = std::minmax_element(buffer.samples.begin(), buffer.samples.end());
+    CheckClose(*low, 0.2, 1e-3, "tremolo goes down by its depth");
+    CheckClose(*high, 1.0, 1e-3, "tremolo comes back up");
+    int crossings = 0;
+    for (size_t i = 1; i < buffer.samples.size(); ++i)
+        crossings += (buffer.samples[i - 1] < 0.6f) != (buffer.samples[i] < 0.6f);
+    Check(crossings >= 9 && crossings <= 11, "tremolo swings five times a second");
+    buffer = Tone(440.0, 0.2, 0.5f);
+    std::vector<float> before = buffer.samples;
+    AudioFX_Tremolo(buffer, 5.0f, 0.0f);
+    Check(buffer.samples == before, "tremolo of no depth changes nothing");
+
+    AudioFX_Vibrato(buffer, 5.0f, 0.0f);
+    Check(buffer.samples == before, "vibrato of no depth changes nothing");
+    // The pitch swing: a delay of depth D at rate R moves the pitch by up to
+    // pi * R * D, here 4.7 % of 1 kHz, so the tone's zero crossings spread.
+    buffer = Tone(1000.0, 1.0, 0.5f);
+    AudioFX_Vibrato(buffer, 5.0f, 3.0f);
+    double shortest = 1e9, longest = 0.0, last = -1.0;
+    for (size_t i = 2000; i < buffer.samples.size(); ++i) {
+        const float a = buffer.samples[i - 1], b = buffer.samples[i];
+        if (!(a < 0.0f && b >= 0.0f)) continue;
+        const double at = static_cast<double>(i - 1) + a / (a - b);
+        if (last > 0.0) { shortest = std::min(shortest, at - last); longest = std::max(longest, at - last); }
+        last = at;
+    }
+    CheckClose(Rate / shortest, 1047.0, 4.0, "vibrato's highest pitch");
+    CheckClose(Rate / longest, 953.0, 4.0, "vibrato's lowest pitch");
+    Check(AudioFX_GetPeak(buffer) <= 0.5f, "vibrato is not louder");
+
+    // The flanger's comb: a tone whose half wave is the delay cancels as the
+    // sweep passes it, and comes back.
+    buffer = Tone(1000.0, 2.0, 0.5f);
+    AudioFX_Flanger(buffer, 0.5f, 2.0f);
+    double least = 1.0, most = 0.0;
+    for (double from = 0.05; from < 1.9; from += 0.01) {
+        const double level = RmsBetween(buffer, from, from + 0.01);
+        least = std::min(least, level);
+        most = std::max(most, level);
+    }
+    Check(least < 0.05 && most > 0.45, "the flanger cancels and doubles a tone in turn");
+}
+
+// ===== DISTORTION =====
+
+static void TestDistortion() {
+    AudioFXBuffer buffer = Tone(441.0, 1.0, 0.5f);
+    AudioFX_Saturation(buffer, 10.0f);
+    CheckClose(AudioFX_GetPeak(buffer), 0.5, 1e-5, "saturation keeps the peak");
+    Check(AmplitudeAt(buffer, 1323.0) > 0.05, "saturation adds the third harmonic");
+    Check(AmplitudeAt(buffer, 882.0) < 1e-4, "and no second: the curve is symmetric");
+    AudioFXBuffer soft = Tone(441.0, 1.0, 0.5f);
+    AudioFX_Saturation(soft, 0.01f);
+    CheckClose(AmplitudeAt(soft, 441.0), 0.5, 1e-4, "next to no drive changes next to nothing");
+
+    buffer = { Rate, 1, { 0.0f, 0.3f, 0.26f, -0.3f, 1.0f, -1.0f, 5.0f, -5.0f } };
+    AudioFX_BitCrush(buffer, 3);
+    const std::vector<float> threeBits = { 0.0f, 0.25f, 0.25f, -0.25f, 0.75f, -1.0f, 0.75f, -1.0f };
+    Check(buffer.samples == threeBits, "three bits are the eight steps from -1 to 0.75");
+    buffer = { Rate, 2, { 0.1f, 0.9f, 0.2f, 0.8f, 0.3f, 0.7f, 0.4f, 0.6f, 0.5f, 0.5f } };
+    AudioFX_BitCrush(buffer, 24, 2);
+    bool held = true;
+    for (size_t frame : { size_t(0), size_t(2) })
+        for (size_t channel : { size_t(0), size_t(1) })
+            held = held && buffer.samples[frame * 2 + channel] == buffer.samples[(frame + 1) * 2 + channel];
+    Check(held, "every value is held for two frames");
+    CheckClose(buffer.samples[8], 0.5, 1e-6, "the last one alone");
+}
+
+// ===== TIME =====
+
+static void TestSpeed() {
+    AudioFXBuffer buffer = Tone(1000.0, 1.0, 0.5f);
+    AudioFX_ChangeSpeed(buffer, 2.0f);
+    CheckClose(static_cast<double>(buffer.GetFrameCount()), Rate / 2.0, 1.0, "twice as fast is half as long");
+    CheckClose(AmplitudeAt(buffer, 2000.0), 0.5, 0.001, "and an octave higher, as loud as before");
+    Check(AmplitudeAt(buffer, 1000.0) < 1e-4, "nothing of the old pitch");
+    buffer = Tone(1000.0, 1.0, 0.5f);
+    AudioFX_ChangeSpeed(buffer, 0.5f);
+    CheckClose(static_cast<double>(buffer.GetFrameCount()), Rate * 2.0, 1.0, "half as fast is twice as long");
+    CheckClose(AmplitudeAt(buffer, 500.0), 0.5, 0.001, "and an octave lower");
+
+    // 15 kHz twice as fast would be 30 kHz, which 44.1 kHz cannot hold: it has
+    // to go, not come back folded as 14.1 kHz.
+    buffer = Tone(15000.0, 1.0, 0.5f);
+    AudioFX_ChangeSpeed(buffer, 2.0f);
+    Check(Decibels(AmplitudeAt(buffer, 14100.0) / 0.5) < -60.0, "treble that no longer fits does not fold back");
+    // Slowed down, a tone gets no mirror image of itself (10 kHz at 0.5: the
+    // image would be at 17.05 kHz).
+    buffer = Tone(10000.0, 1.0, 0.5f);
+    AudioFX_ChangeSpeed(buffer, 0.5f);
+    Check(Decibels(AmplitudeAt(buffer, 17050.0) / 0.5) < -60.0, "a slowed tone has no mirror image");
+    CheckClose(Decibels(AmplitudeAt(buffer, 5000.0) / 0.5), 0.0, 0.1, "and is as loud as before");
+
+    // Every moment stays in its place: a click at frame 1000 is at 1000 / factor.
+    for (float factor : { 0.5f, 0.8f, 1.25f, 2.0f }) {
+        buffer = Level(0.0f, 4000);
+        buffer.samples[1000] = 1.0f;
+        AudioFX_ChangeSpeed(buffer, factor);
+        const auto click = std::max_element(buffer.samples.begin(), buffer.samples.end());
+        Check(click - buffer.samples.begin() == std::lround(1000.0 / factor), "a click stays in its place");
+    }
+
+    buffer = Tone(440.0, 0.1, 0.5f, 2);
+    const std::vector<float> before = buffer.samples;
+    AudioFX_ChangeSpeed(buffer, 1.0f);
+    Check(buffer.samples == before, "the same speed changes nothing");
+    buffer = Level(0.5f, 5000);
+    AudioFX_ChangeSpeed(buffer, 1.3f);
+    CheckClose(buffer.samples[2000], 0.5, 1e-5, "a constant level stays that level");
+    for (float factor : { 0.0625f, 0.3f, 3.0f, 16.0f }) {
+        buffer = Tone(300.0, 0.2, 0.5f, 2);
+        const double frames = static_cast<double>(buffer.GetFrameCount());
+        Check(static_cast<bool>(AudioFX_ChangeSpeed(buffer, factor)), "any speed in the range");
+        CheckClose(static_cast<double>(buffer.GetFrameCount()), frames / factor, 1.0, "has its length");
+        Check(AudioFX_GetPeak(buffer) < 0.62f, "and is no louder than the edge of a sound makes it");
+    }
+
+    buffer = { Rate, 2, { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f } };
+    AudioFX_Reverse(buffer);
+    Check(buffer.samples == std::vector<float>({ 5.0f, 6.0f, 3.0f, 4.0f, 1.0f, 2.0f }),
+          "backwards, with left still left");
+}
+
+// ===== MEASURING AND THE CHAIN =====
+
+static void TestWaveform() {
+    AudioFXWaveformData waveform;
+    AudioFXBuffer buffer = Level(0.5f, 1000);
+    for (size_t i = 500; i < 1000; ++i) buffer.samples[i] = -0.25f;
+    Check(static_cast<bool>(AudioFX_GetWaveform(buffer, waveform, 10)), "a waveform");
+    Check(waveform.totalBlocks == 10 && waveform.samplesPerBlock == 100 && waveform.maxValues.size() == 10 &&
+          waveform.minValues.size() == 10 && waveform.rmsValues.size() == 10, "of ten blocks");
+    CheckClose(waveform.maxValues[0], 0.5, 1e-6, "highest");
+    CheckClose(waveform.minValues[9], -0.25, 1e-6, "lowest");
+    CheckClose(waveform.rmsValues[9], 0.25, 1e-6, "mean");
+    CheckClose(waveform.duration, 1000.0 / Rate, 1e-9, "duration");
+
+    // 3999 frames in at most 2000 blocks: two in each, the last with one - not
+    // 1999 blocks of one frame and half of the sound in the last.
+    buffer = Level(0.1f, 3999);
+    buffer.samples[3998] = 0.9f;
+    AudioFX_GetWaveform(buffer, waveform, 2000);
+    Check(waveform.totalBlocks == 2000 && waveform.samplesPerBlock == 2, "frames are shared out evenly");
+    CheckClose(waveform.maxValues[1998], 0.1, 1e-6, "the last but one");
+    CheckClose(waveform.maxValues[1999], 0.9, 1e-6, "the last");
+    buffer = Level(0.1f, 5);
+    AudioFX_GetWaveform(buffer, waveform, 2000);
+    Check(waveform.totalBlocks == 5, "no more blocks than frames");
+    // Left and right of opposite sign mix to nothing.
+    buffer = { Rate, 2, { 1.0f, -1.0f, 1.0f, -1.0f } };
+    AudioFX_GetWaveform(buffer, waveform, 1);
+    Check(waveform.maxValues[0] == 0.0f && waveform.minValues[0] == 0.0f, "channels are mixed");
+    Check(!AudioFX_GetWaveform(buffer, waveform, 0) && waveform.totalBlocks == 0, "no blocks is refused");
+    Check(!AudioFX_GetWaveform(AudioFXBuffer(), waveform), "no sound is refused");
+
+    Check(AudioFX_GetPeak(AudioFXBuffer()) == 0.0f, "the peak of nothing");
+    buffer = { Rate, 1, { 0.1f, -1.5f, std::numeric_limits<float>::quiet_NaN(), 0.2f } };
+    Check(AudioFX_GetPeak(buffer) == 1.5f, "the peak above full scale, past a broken sample");
+}
+
+static void TestChain() {
+    AudioFXEffectChain chain;
+    AudioFXBuffer buffer = Level(0.1f, 100);
+    Check(chain.Process(buffer) && buffer.samples[0] == 0.1f, "an empty chain changes nothing");
+
+    std::string order;
+    chain.AddEffect([&](AudioFXBuffer& b) { order += "a"; return AudioFX_Gain(b, 6.0206f); });
+    chain.AddEffect([&](AudioFXBuffer& b) { order += "b"; return AudioFX_Reverse(b); });
+    chain.AddEffect([&](AudioFXBuffer& b) { order += "c"; return AudioFX_FadeIn(b, 50.0f / Rate); });
+    Check(chain.GetEffectCount() == 3 && chain.Process(buffer) && order == "abc", "the effects run in order");
+    CheckClose(buffer.samples[99], 0.2, 1e-6, "on each other's result");
+    Check(buffer.samples[0] == 0.0f, "to the last");
+
+    // A step that refuses: nothing of the steps before it stays.
+    chain.AddEffect([](AudioFXBuffer& b) { return AudioFX_LowPass(b, -1.0f); });
+    chain.AddEffect([&](AudioFXBuffer&) { order += "never"; return AudioFXResult::Ok(); });
+    const std::vector<float> before = buffer.samples;
+    order.clear();
+    const AudioFXResult result = chain.Process(buffer);
+    Check(result.code == AudioFXResultCode::InvalidArgument && order == "abc", "a chain stops where an effect refuses");
+    Check(result.message.find("effect 4 of 5") != std::string::npos &&
+          result.message.find("AudioFX_LowPass") != std::string::npos, "and says which: " + result.message);
+    Check(buffer.samples == before, "and leaves the buffer as it was");
+
+    chain.Clear();
+    Check(chain.GetEffectCount() == 0, "a chain is cleared");
+    chain.AddEffect(nullptr);
+    Check(!chain.Process(buffer), "an effect without a function is refused");
+    AudioFXBuffer empty;
+    Check(chain.Process(empty).code == AudioFXResultCode::EmptyBuffer, "a chain refuses an empty buffer");
+}
+
+int main() {
+    TestEveryEffect();
+    TestRefusedParameters();
+    TestVolume();
+    TestCompressor();
+    TestFilters();
+    TestDelay();
+    TestReverb();
+    TestModulation();
+    TestDistortion();
+    TestSpeed();
+    TestWaveform();
+    TestChain();
+    std::printf("=== %s ===\n", g_failures == 0 ? "all tests passed" : "FAILURES");
+    return g_failures == 0 ? 0 : 1;
+}

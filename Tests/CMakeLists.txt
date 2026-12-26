@@ -10485,6 +10485,27 @@ else()
     message(STATUS "  MediaViewerDetailsFactsTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
+# ===== AUDIOFX BRIDGE TEST =====
+# UltraCanvasAudioFXBridge: UCAudio to an AudioFX buffer and back in every
+# sample type, a WAV written and read under a Thai-and-emoji name, and the
+# envelope handed to the waveform element. (The effects themselves are
+# AudioFXTests, in the top-level CMakeLists.txt.)
+if(TARGET UltraCanvas)
+    message(STATUS "  Building AudioFXBridgeTest...")
+    add_executable(AudioFXBridgeTest ${CMAKE_CURRENT_SOURCE_DIR}/AudioFXBridgeTest.cpp)
+    target_include_directories(AudioFXBridgeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(AudioFXBridgeTest PRIVATE cxx_std_20)
+    target_link_libraries(AudioFXBridgeTest PRIVATE UltraCanvas)
+    set_target_properties(AudioFXBridgeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AudioFXBridgeTest COMMAND AudioFXBridgeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: AudioFXBridgeTest")
+else()
+    message(STATUS "  AudioFXBridgeTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== AUDIO FILE INFO TEST =====
 # ReadAudioFileInfo: a sound file's facts and tags from its headers - MP3
 # (ID3v2 / v1, Xing / LAME), FLAC, Ogg Opus / Vorbis, WAVE, AIFF, M4A, ADTS -
