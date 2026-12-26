@@ -1,13 +1,16 @@
 # UltraAI/adapters/marian/CMakeLists.txt
 # Offline translation with small dedicated models (Firefox's). The engine is
-# the C++ below: nothing is fetched and no library linked. Opt-in
-# (ULTRAAI_ADAPTER_MARIAN) while it is a prototype.
+# the C++ below: nothing is fetched at build time and no third-party library
+# linked. Opt-in (ULTRAAI_ADAPTER_MARIAN); an application that offers
+# translation adds this folder for itself, as Apps/ChatCube does.
 
 add_library(UltraAI_AdapterMarian STATIC
     src/MarianClockTimes.cpp
     src/MarianInt8Kernel.cpp
+    src/MarianLanguageGuess.cpp
     src/MarianMessageText.cpp
     src/MarianModelFile.cpp
+    src/MarianModels.cpp
     src/MarianNetwork.cpp
     src/MarianTranslator.cpp
     src/MarianVocabulary.cpp
@@ -19,6 +22,13 @@ target_include_directories(UltraAI_AdapterMarian PUBLIC
 )
 target_link_libraries(UltraAI_AdapterMarian PUBLIC UltraAI)
 target_compile_features(UltraAI_AdapterMarian PUBLIC cxx_std_20)
+# Fetching a language when a user asks for it (UltraAIMarianModels.h):
+# UltraNet for the transfer, UltraCrypt for the SHA-256. Translating needs
+# neither.
+if(TARGET UltraNet AND TARGET UltraCrypt)
+    target_link_libraries(UltraAI_AdapterMarian PRIVATE UltraNet UltraCrypt)
+    target_compile_definitions(UltraAI_AdapterMarian PRIVATE ULTRAAI_MARIAN_HAS_DOWNLOAD=1)
+endif()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT MSVC)
     # The first lets rounding to an integer be one instruction: without it

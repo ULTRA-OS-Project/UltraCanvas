@@ -127,7 +127,7 @@ default, nothing leaves the network.
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads, starts and supervises; nothing to install | `ULTRAAI_LOCAL_RUNTIME` (ON; in-tree only) |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process | `ULTRAAI_ADAPTER_LLAMACPP` (OFF — vendors the engine) |
 | `moonshine` | `ITextToSpeech` | local, in-process (Moonshine Voice: Kokoro and Piper voices, no GPL phonemiser) | `ULTRAAI_ADAPTER_MOONSHINE` (OFF — fetches its prebuilt library) |
-| `marian` | `ITranslator` | local, in-process — small translation models (Firefox's) on UltraAI's own engine; a prototype for German, English, French, Portuguese, Russian and Spanish | `ULTRAAI_ADAPTER_MARIAN` (OFF — prototype) |
+| `marian` | `ITranslator` | local, in-process — small translation models (Firefox's) on UltraAI's own engine, with language detection, for German, English, French, Portuguese, Russian and Spanish; ChatCube's *Translate* | `ULTRAAI_ADAPTER_MARIAN` (OFF; ChatCube builds it for itself) |
 | *text-LLM translator* | `ITranslator` through any `ITextLLM` above, under that provider's id (`anthropic`, `openai`, `qwen`, `llama-cpp`, …) | wherever the LLM runs | always built (`UltraAITextLLMTranslator.h`) |
 
 `Docs/Modules/UltraAI/Adapters.md` documents each adapter's configuration,

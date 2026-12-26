@@ -1,4 +1,4 @@
-- **Offline translation with small models, a prototype.** A new opt-in
+- **Offline translation with small models.** A new opt-in
   provider, `marian` (`ULTRAAI_ADAPTER_MARIAN`), translates between German,
   English, French, Portuguese, Russian and Spanish on the device with the
   models Firefox uses, 32 to 44 MB for one direction, about 20 ms a message: no
@@ -13,5 +13,9 @@
     page has the rule for applications.
   - `scripts/fetch_translation_models.py` fetches the models of the languages
     named, and
-    `ultraai_marian_translate` translates standard input with them. No
-    application uses the provider yet.
+    `ultraai_marian_translate` translates standard input with them.
+  - `GuessMarianLanguage` finds out which language a short message is in, or
+    says that it is not clear; an empty `sourceLanguage` uses it.
+  - `UltraAIMarianModels.h` lets an application fetch and remove a language:
+    a cut-off download goes on where it stopped, and every file is checked.
+  - ChatCube is the first application with it.

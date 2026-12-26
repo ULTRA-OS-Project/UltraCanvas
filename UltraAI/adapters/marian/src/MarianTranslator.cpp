@@ -1,11 +1,14 @@
 // UltraAI/adapters/marian/src/MarianTranslator.cpp
+// Version: 0.2.0 - finds out the source language when none is named
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
+#include "UltraAIMarianModels.h"
 #include "UltraAIMarianTranslator.h"
 
 #include "MarianClockTimes.h"
+#include "MarianLanguageGuess.h"
 #include "MarianMessageText.h"
 #include "MarianModelFile.h"
 #include "MarianNetwork.h"
@@ -33,6 +36,7 @@ constexpr const char* kProviderId = "marian";
 constexpr const char* kBridgeLanguage = "en";
 constexpr const char* kModelFileName = "model.bin";
 constexpr const char* kVocabularyFileName = "vocab.spm";
+constexpr const char* kUnknownLanguage = "unknown-language";
 
 // The models were trained on sentences; a longer one is cut between words.
 constexpr size_t kLongestSentence = 128;
@@ -138,6 +142,7 @@ public:
         info.id = kProviderId;
         info.displayName = "Offline translation";
         info.runsLocally = true;
+        info.supportsAutoDetect = true;
         std::set<std::string> toBridge, fromBridge, languages;
         for (const LanguagePairInfo& pair : ListMarianModels(root_)) {
             languages.insert(pair.source);
@@ -167,21 +172,37 @@ public:
                                        "TranslateRequest::targetLanguage is required");
             return response;
         }
-        if (!IsLanguageCode(source)) {
+        if (!source.empty() && !IsLanguageCode(source)) {
             response.error = MakeError(ErrorCode::InvalidRequest,
-                "The offline translator does not detect languages yet: set "
-                "TranslateRequest::sourceLanguage");
+                                       "TranslateRequest::sourceLanguage is not a language code");
             return response;
         }
 
-        std::vector<std::shared_ptr<Direction>> route;
-        if (source != target && !FindRoute(source, target, route, response.error)) return response;
-
+        // The models of every text before the first is translated: a model
+        // that is missing is an answer at once.
+        struct Task { std::string source; std::vector<std::shared_ptr<Direction>> route; };
+        std::vector<Task> tasks;
         for (const std::string& text : request.texts) {
+            Task task;
+            task.source = source.empty() ? GuessLanguage(text, request.texts) : source;
+            if (task.source.empty() && !HasWordsToTranslate(text)) task.source = target;    // nothing to translate
+            if (task.source.empty()) {
+                response.error = MakeError(ErrorCode::InvalidRequest,
+                    "The language of the text is not clear: set TranslateRequest::sourceLanguage",
+                    kUnknownLanguage);
+                return response;
+            }
+            if (task.source != target && !FindRoute(task.source, target, task.route, response.error)) return response;
+            tasks.push_back(std::move(task));
+        }
+
+        for (size_t i = 0; i < request.texts.size(); ++i) {
+            const std::string& text = request.texts[i];
+            const Task& task = tasks[i];
             TranslateResult result;
-            result.detectedSourceLanguage = source;
+            result.detectedSourceLanguage = task.source;
             result.confidence = 1.0;
-            result.text = route.empty() ? text : TranslateText(text, source, route, result.confidence);
+            result.text = task.route.empty() ? text : TranslateText(text, task.source, task.route, result.confidence);
             response.usage.units += static_cast<int32_t>(text.size());
             response.results.push_back(std::move(result));
         }
@@ -192,10 +213,22 @@ public:
         return std::async(std::launch::async, [this, request]() { return Translate(request); });
     }
 
-    DetectLanguageResponse DetectLanguage(const DetectLanguageRequest&) override {
+    // Every language it knows, whether or not there are models for it. A text
+    // without a word to go by has no guesses.
+    DetectLanguageResponse DetectLanguage(const DetectLanguageRequest& request) override {
         DetectLanguageResponse response;
-        response.error = MakeError(ErrorCode::InvalidRequest,
-                                   "The offline translator does not detect languages yet");
+        for (const std::string& text : request.texts) {
+            const std::vector<LanguageScore> scores = ScoreLanguages(text);
+            // The scores are log probabilities: their shares of the whole.
+            double sum = 0.0;
+            for (const LanguageScore& s : scores) sum += std::exp(s.score - scores.front().score);
+            std::vector<LanguageGuess> guesses;
+            for (const LanguageScore& s : scores) {
+                if (guesses.size() >= static_cast<size_t>(std::max(1, request.topN))) break;
+                guesses.push_back({s.language, std::exp(s.score - scores.front().score) / sum});
+            }
+            response.guesses.push_back(std::move(guesses));
+        }
         return response;
     }
 
@@ -281,21 +314,23 @@ std::vector<LanguagePairInfo> ListMarianModels(const std::string& modelRoot) {
     return pairs;
 }
 
+std::string GuessMarianLanguage(const std::string& text, const std::vector<std::string>& sameWriter) {
+    return GuessLanguage(text, sameWriter);
+}
+
+bool HasWordsToTranslate(const std::string& text) {
+    for (const MessagePart& part : SplitProtected(text))
+        if (part.translate && HasLetters(part.text)) return true;
+    return false;
+}
+
 std::unique_ptr<ITranslator> CreateMarianTranslator(const TranslatorConfig& config, Error* outError) {
     std::string root;
     const auto option = config.providerOptions.find("modelRoot");
     if (option != config.providerOptions.end()) {
         if (const std::string* value = std::get_if<std::string>(&option->second)) root = *value;
     }
-    if (root.empty()) root = UltraCanvas::GetEnvUtf8("ULTRAAI_MARIAN_MODELS");
-    if (root.empty()) {
-        if (outError) {
-            *outError = MakeError(ErrorCode::InvalidRequest,
-                "The offline translator needs the folder with its models: "
-                "providerOptions[\"modelRoot\"] or ULTRAAI_MARIAN_MODELS");
-        }
-        return nullptr;
-    }
+    if (root.empty()) root = MarianModelFolder();
     if (outError) *outError = {};
     return std::make_unique<MarianTranslator>(root);
 }

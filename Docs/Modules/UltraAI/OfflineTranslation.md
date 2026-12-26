@@ -1,11 +1,12 @@
 # Offline translation: the `marian` provider
 
-**Status: prototype (2026-12-25), off by default.** It translates between
+**Status (2026-12-26): used by ChatCube, off by default.** It translates between
 German, English, French, Portuguese, Russian and Spanish on the device, with
 small models made for nothing but translation: no chat model, no server, no
-account, and no text leaves the computer. It was built to find out whether that is good enough for ChatCube.
-[What it does well and what not](#what-it-does-well-and-what-not) has the
-answer so far; ChatCube does not use it yet.
+account, and no text leaves the device. In ChatCube it is *Translate* in a
+message's menu, once turned on in *Settings > Handling > Translation*.
+[What it does well and what not](#what-it-does-well-and-what-not) says how
+good it is.
 
 It is still a neural network, so it is AI in the technical sense. It cannot
 chat, answer or follow instructions.
@@ -16,6 +17,7 @@ chat, answer or follow instructions.
 
 - [Trying it](#trying-it)
 - [Only on request](#only-on-request)
+- [Which language a message is in](#which-language-a-message-is-in)
 - [Using it from code](#using-it-from-code)
 - [The models](#the-models)
 - [Speed and size](#speed-and-size)
@@ -58,6 +60,66 @@ model from the disk only at the first translation that needs it. A model that
 is not there is an error (`ErrorCode::ModelNotFound`), which is the moment to
 ask the user.
 
+ChatCube does it this way: *Settings > Handling > Translation* has the switch,
+off at first, and the languages with their sizes, each with Download or
+Remove; *Translate* in a message's menu asks before it downloads one. The
+translation stands under the message, never in its place.
+
+### Fetching a language
+
+`UltraAIMarianModels.h` has what such an application needs. The languages are
+kept in one folder for all ULTRA OS applications of the user, so a second one
+does not download them again:
+
+```cpp
+const std::string folder = UltraAI::MarianModelFolder();
+if (!UltraAI::HasMarianLanguage(folder, "es")) {
+    // Ask first: it is MarianLanguageBytes("es") from MarianDownloadHost().
+    UltraAI::Error error = UltraAI::InstallMarianLanguage(folder, "es",
+        [](uint64_t done, uint64_t total) { return true; });    // false cancels
+}
+UltraAI::RemoveMarianLanguage(folder, "es");
+```
+
+`InstallMarianLanguage` blocks, so call it off the UI thread. What had come of
+a download that was cancelled or cut off is kept, and the next call goes on
+from there. A file only gets its name once its SHA-256 is right. A server that
+asks to come back later is `ErrorCode::RateLimited`. It needs
+UltraNet and UltraCrypt in the build; without them
+`CanInstallMarianLanguages()` is false. `ULTRAAI_MARIAN_MODELS` names another
+folder and `ULTRAAI_MARIAN_MODEL_URL` another mirror.
+
+## Which language a message is in
+
+A chat does not say it, so `GuessMarianLanguage` finds out, from three things:
+how frequent the message's letter triples are in a language, its everyday
+words, and letters the language does not have. It knows 22 languages, not only
+the six there are models for, so that Italian is not taken for Spanish.
+
+```cpp
+UltraAI::GuessMarianLanguage("Dónde estás?");           // "es"
+UltraAI::GuessMarianLanguage("Hallo");                  // "": German or Dutch
+UltraAI::GuessMarianLanguage("Hallo", {"Wo bist du?"}); // "de": the same person's other messages
+```
+
+Tried on 165 messages of two to five words, written after the word lists were:
+
+| | Right | Not clear | Taken for another of the six |
+|---|---|---|---|
+| 90 in the six languages, each by itself | 78 | 12 | 0 |
+| The same, with three more of the same person | 87 | 3 | 0 |
+
+Of the 75 in five other languages, 3 Bulgarian ones were taken for Russian.
+Where it is not clear, ask: ChatCube's menu then lists the languages. A guess
+takes about 0.1 ms, the first 3 ms.
+
+`Translate` with an empty `sourceLanguage` does the same for each text, and
+`DetectLanguage` gives the likeliest languages with a confidence.
+
+The letter triples (`MarianLanguageProfiles.h`) are counted in this
+repository's own interface translations by
+`scripts/build_language_profiles.py`.
+
 ## Using it from code
 
 The provider implements `ITranslator` (`UltraAITranslator.h`), the interface
@@ -73,7 +135,7 @@ UltraAI::Error error;
 auto translator = UltraAI::CreateTranslator(config, &error);
 
 UltraAI::TranslateRequest request;
-request.sourceLanguage = "de";          // has to be set: nothing detects it yet
+request.sourceLanguage = "de";          // "" finds it out
 request.targetLanguage = "ru";
 request.texts = {"Kommst du heute Abend? 🎉"};
 UltraAI::TranslateResponse response = translator->Translate(request);
@@ -81,7 +143,7 @@ UltraAI::TranslateResponse response = translator->Translate(request);
 
 | Option | Meaning |
 |---|---|
-| `modelRoot` | The folder with the model folders. Without it, the environment variable `ULTRAAI_MARIAN_MODELS`. |
+| `modelRoot` | The folder with the model folders. Without it, `MarianModelFolder()`: the environment variable `ULTRAAI_MARIAN_MODELS`, else `UltraAI/translation` in the user's local data folder. |
 
 `ListMarianModels` (`UltraAIMarianTranslator.h`) says which
 directions are there. A missing one answers `ErrorCode::ModelNotFound` with
@@ -110,8 +172,9 @@ languages; only the ten directions below were tried.
 
 A language and English both ways is 65 MB, Russian 76 MB, all five 335 MB. Two
 languages besides English need both of theirs: German and Spanish is 130 MB.
-`scripts/fetch_translation_models.py` reads them from a mirror on Hugging Face
-and checks each file against the SHA-256 of the one Mozilla publishes.
+`InstallMarianLanguage` and `scripts/fetch_translation_models.py` read them
+from a mirror on Hugging Face and check each file against the SHA-256 of the
+one Mozilla publishes; the one table of files is in `MarianModels.cpp`.
 Mozilla's own host serves Firefox and is not meant for other programs, so **an
 application that ships this needs a mirror of its own**, as FontFinder has for
 fonts.
@@ -258,19 +321,23 @@ A language is two models, to and from English; every pair of languages goes
 through English. The engine read the Spanish, Portuguese and French ones as
 they are. Another one needs:
 
-1. its files and their SHA-256 in `scripts/fetch_translation_models.py`;
+1. its files and their SHA-256 in `MarianModels.cpp`;
 2. its abbreviations in `MarianMessageText`, for where a sentence ends;
 3. its clock times, one function in `MarianClockTimes`, such as "alle sette e
    mezza" for Italian;
-4. the test of this page: chat messages read by somebody who speaks it, and
+4. its everyday words in `MarianLanguageGuess.cpp`, when it is none of the 22
+   there;
+5. the test of this page: chat messages read by somebody who speaks it, and
    times with the answer written down first.
 
 Without 2 and 3 it translates too, with times in words left to the model.
 
 ## Not there yet
 
-- Finding out a message's language. `DetectLanguage` answers an error.
 - "du" or "Sie": `TranslateRequest::formality` is not looked at.
-- Fetching the models from the application when the user asks for them
-  ([Only on request](#only-on-request)), and a mirror to fetch from.
+- A mirror of ULTRA OS's own to fetch the models from: until then they come
+  from somebody else's on Hugging Face, at a fixed revision. Hugging Face
+  limits how much one address may fetch; it answered "too many requests" (429)
+  once in two downloads tried from ChatCube.
+- iPhone and iPad, where ChatCube is built without UltraAI.
 - A reading of the table above by native speakers of the five languages.

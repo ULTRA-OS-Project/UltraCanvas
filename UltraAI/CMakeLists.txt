@@ -29,7 +29,7 @@ option(ULTRAAI_LOCAL_RUNTIME     "Build the local runtime and the local provider
 option(ULTRAAI_ADAPTER_WHISPER   "Build local whisper.cpp STT adapter"    OFF)
 option(ULTRAAI_ADAPTER_PIPER     "Build local Piper TTS adapter"          OFF)
 option(ULTRAAI_ADAPTER_MOONSHINE "Build local Moonshine Voice TTS adapter (fetches its prebuilt library)" OFF)
-option(ULTRAAI_ADAPTER_MARIAN    "Build the offline translator (prototype; own engine, no library)" OFF)
+option(ULTRAAI_ADAPTER_MARIAN    "Build the offline translator (own engine, no library; ChatCube builds it for itself)" OFF)
 option(ULTRAAI_BUILD_TESTS       "Build UltraAI unit tests"               OFF)
 
 # Sibling-module integration (see Docs/UltraNetIntegration.md, Docs/UltraVault.md).

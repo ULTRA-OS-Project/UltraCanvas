@@ -12,8 +12,10 @@
 
 #include "MarianClockTimes.h"
 #include "MarianInt8Kernel.h"
+#include "MarianLanguageGuess.h"
 #include "MarianMessageText.h"
 #include "MarianModelFile.h"
+#include "MarianModels.h"
 #include "MarianNetwork.h"
 #include "MarianVocabulary.h"
 
@@ -184,6 +186,153 @@ TranslateResponse Translate(ITranslator& translator, const std::string& source, 
     request.targetLanguage = target;
     request.texts = {text};
     return translator.Translate(request);
+}
+
+// ===== Which language a message is in =====
+
+void TestLanguageGuess() {
+    // Not the messages the figures in MarianLanguageGuess.cpp were tried on.
+    struct Sample { const char* language; const char* text; };
+    const Sample samples[] = {
+        {"de", "Der Zug fällt aus"}, {"de", "Lass uns telefonieren"}, {"de", "Hast du den Schlüssel?"},
+        {"de", "Vergiss nicht die Tickets"}, {"de", "Feierabend!"}, {"de", "WETTER IST MIES"},
+        {"en", "The train is cancelled"}, {"en", "Can you bring milk?"}, {"en", "Mum arrives at eight"},
+        {"en", "Don\u2019t forget the tickets"}, {"en", "Looking forward to it"},
+        {"es", "¿Puedes traer leche?"}, {"es", "Nos vemos el sábado"}, {"es", "Qué tontería"},
+        {"es", "Han cambiado la reunión"}, {"pt", "Podes trazer leite?"}, {"pt", "Está chovendo aí?"},
+        {"pt", "A reunião foi adiada"}, {"pt", "Mal posso esperar"},
+        {"fr", "Le train est annulé"}, {"fr", "On s'appelle"}, {"fr", "N'importe quoi"},
+        {"fr", "Il pleut chez vous ?"}, {"ru", "Поезд отменили"}, {"ru", "Это было смешно"},
+        {"ru", "НЕ ЗАБУДЬ БИЛЕТЫ"}, {"ru", "Погода ужасная"},
+        {"ru", "Дорогая, я приеду завтра в восемь вечера"},      // "ь" at a word's end: not Bulgarian
+        // Languages without models are themselves, not one of the six.
+        {"it", "Puoi portare il latte?"}, {"nl", "Heb je de sleutel?"}, {"uk", "Мама приїде о восьмій"},
+        {"sv", "Vi ses på lördag"}, {"pl", "Dziękuję, wszystko dobrze"},
+    };
+    for (const Sample& sample : samples) EXPECT_TEXT(GuessLanguage(sample.text), std::string(sample.language));
+
+    // Nothing to go by, or what several languages write.
+    for (const char* text : {"", "ok", "\U0001F602\U0001F44D", "14:30", "https://www.example.com/das-ist-ein-haus",
+                             "@anna", "hahaha", "jajajaja", "kkkkk", "\xFF\xFE", "\u4F60\u597D\u5417",
+                             "\u039A\u03B1\u03BB\u03B7\u03BC\u03AD\u03C1\u03B1"})
+        EXPECT_TEXT(GuessLanguage(text), std::string());
+    // A link says nothing about the words beside it.
+    EXPECT_TEXT(GuessLanguage("Hast du das gesehen? https://example.com/the-best-of-the-year"), std::string("de"));
+
+    EXPECT_TRUE(HasWordsToTranslate("Ja!") && HasWordsToTranslate("\u0414\u0430"));
+    for (const char* text : {"", "14:30", "\U0001F602", "@anna", "https://example.com/haus", "\u4F60\u597D"})
+        EXPECT_TRUE(!HasWordsToTranslate(text));
+
+    // The same person's other messages decide, unless this one is against it.
+    EXPECT_TEXT(GuessLanguage("Hallo"), std::string());
+    EXPECT_TEXT(GuessLanguage("Hallo", {"Wo bist du gerade?", "Ich komme gleich"}), std::string("de"));
+    EXPECT_TEXT(GuessLanguage("Hallo", {"Waar ben je nu?", "Ik kom zo"}), std::string("nl"));
+    EXPECT_TEXT(GuessLanguage("Не забудь билеты", {"Wo bist du gerade?"}), std::string("ru"));
+    EXPECT_TEXT(GuessLanguage("ok", {"\U0001F602", ""}), std::string());
+
+    const std::vector<LanguageScore> scores = ScoreLanguages("Der Zug fällt aus");
+    EXPECT_TRUE(scores.size() == 22 && scores[0].language == "de" && scores[0].score > scores[1].score);
+}
+
+// ===== Fetching a language =====
+
+void TestInstall() {
+    const std::vector<std::string> languages = MarianLanguages();
+    EXPECT_TRUE((languages == std::vector<std::string>{"de", "en", "es", "fr", "pt", "ru"}));
+    EXPECT_TRUE(MarianLanguageBytes("en") == 0 && MarianLanguageBytes("it") == 0);
+    EXPECT_TRUE(MarianLanguageBytes("de") > 60'000'000 && MarianLanguageBytes("de") < 70'000'000);
+
+    const fs::path folder = fs::temp_directory_path() / UltraCanvas::PathFromUtf8("ultraai-marian-modèles");
+    fs::remove_all(folder);
+    const std::string root = UltraCanvas::PathToUtf8(folder);
+    EXPECT_TRUE(HasMarianLanguage(root, "en") && !HasMarianLanguage(root, "de") && !HasMarianLanguage(root, "it"));
+    EXPECT_TRUE(InstallMarianLanguage(root, "it").code == ErrorCode::InvalidRequest);
+    EXPECT_TRUE(InstallMarianLanguage(root, "en").IsOk());
+    EXPECT_TRUE(!fs::exists(folder));           // English needs nothing
+
+    MarianInstallOptions options;
+    options.baseUrl = "https://models.example/translation//";
+    EXPECT_TEXT(MarianDownloadHost(options), std::string("models.example"));
+    if (!CanInstallMarianLanguages()) {
+        std::cout << "SKIP: fetching a language (no UltraNet or no UltraCrypt in this build)" << std::endl;
+        return;
+    }
+
+    // A file of three letters whose SHA-256 is in every textbook.
+    const ModelFileEntry entry{"de-en", "model.bin", "deen/model.bin", 3,
+                               "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"};
+    const fs::path part = folder / "downloads" / "ba7816bf8f01cfea414140de5dae2223.part";
+    const fs::path target = folder / "de-en" / "model.bin";
+    struct Call { std::string url; bool resume; };
+    std::vector<Call> calls;
+    std::vector<std::pair<std::string, Error>> answers;     // what each call appends, and its result
+    const MarianFetchFn fetch = [&](const std::string& url, const std::string& path, bool resume,
+                                    const std::function<bool(uint64_t)>& onProgress) {
+        EXPECT_TRUE(calls.size() < answers.size());
+        const auto& [text, error] = answers[calls.size()];
+        calls.push_back({url, resume});
+        std::ofstream out(UltraCanvas::PathFromUtf8(path), std::ios::binary | (resume ? std::ios::app : std::ios::trunc));
+        out << text;
+        out.close();
+        if (error.IsOk() && !onProgress(text.size())) { Error e; e.code = ErrorCode::Cancelled; return e; }
+        return error;
+    };
+    const auto failing = [](ErrorCode code) { Error e; e.code = code; return e; };
+    const auto install = [&](bool goOn = true) {
+        calls.clear();
+        return InstallModelFile(root, entry, "https://models.example", fetch, [goOn](uint64_t) { return goOn; });
+    };
+
+    // Whole in one go.
+    answers = {{"abc", {}}};
+    EXPECT_TRUE(install().IsOk() && calls.size() == 1 && !calls[0].resume);
+    EXPECT_TEXT(calls[0].url, std::string("https://models.example/deen/model.bin"));
+    EXPECT_TRUE(fs::file_size(target) == 3 && !fs::exists(part));
+    fs::remove(target);
+
+    // The line goes dead: what came is kept, and the next try goes on there.
+    answers = {{"ab", failing(ErrorCode::NetworkError)}};
+    EXPECT_TRUE(install().code == ErrorCode::NetworkError && fs::file_size(part) == 2 && !fs::exists(target));
+    answers = {{"c", {}}};
+    EXPECT_TRUE(install().IsOk() && calls[0].resume && fs::exists(target) && !fs::exists(part));
+    fs::remove(target);
+
+    // Stopped by the user: the same.
+    answers = {{"a", {}}};
+    EXPECT_TRUE(install(false).code == ErrorCode::Cancelled && fs::file_size(part) == 1 && !fs::exists(target));
+    // What was kept does not fit what comes now: once more from the start.
+    answers = {{"xx", {}}, {"abc", {}}};
+    EXPECT_TRUE(install().IsOk() && calls.size() == 2 && calls[0].resume && !calls[1].resume && fs::exists(target));
+    fs::remove(target);
+
+    // Not the file it should be, and a page that says 404: neither is kept.
+    answers = {{"abd", {}}};
+    EXPECT_TRUE(install().code == ErrorCode::ProviderError && !fs::exists(part) && !fs::exists(target));
+    answers = {{"not found", failing(ErrorCode::ProviderError)}};
+    EXPECT_TRUE(install().code == ErrorCode::ProviderError && !fs::exists(part) && !fs::exists(target));
+
+    // Asked to come back later (429): the answer's own words are not kept,
+    // what was there before them is.
+    answers = {{"later", failing(ErrorCode::RateLimited)}};
+    EXPECT_TRUE(install().code == ErrorCode::RateLimited && !fs::exists(part));
+    std::ofstream(part) << "ab";
+    EXPECT_TRUE(install().code == ErrorCode::RateLimited && calls[0].resume && fs::file_size(part) == 2);
+    answers = {{"c", {}}};
+    EXPECT_TRUE(install().IsOk() && calls[0].resume && fs::exists(target) && !fs::exists(part));
+    fs::remove(target);
+
+    // Deleting a language takes its files, and leaves what is not its own.
+    for (const char* direction : {"de-en", "en-de", "fr-en"}) {
+        for (const char* name : {"model.bin", "vocab.spm"}) {
+            fs::create_directories(folder / direction);
+            std::ofstream(folder / direction / name) << "x";
+        }
+    }
+    std::ofstream(folder / "en-de" / "note.txt") << "mine";
+    EXPECT_TRUE(HasMarianLanguage(root, "de") && RemoveMarianLanguage(root, "de") && !HasMarianLanguage(root, "de"));
+    EXPECT_TRUE(!fs::exists(folder / "de-en") && fs::exists(folder / "en-de" / "note.txt"));
+    EXPECT_TRUE(fs::exists(folder / "fr-en" / "model.bin") && RemoveMarianLanguage(root, "de"));
+    fs::remove_all(folder);
 }
 
 // ===== The parts =====
@@ -469,7 +618,25 @@ void TestTranslator() {
 
     r = Translate(*translator, "ru", "de", "ab");
     EXPECT_TRUE(r.error.code == ErrorCode::ModelNotFound && r.error.providerCode == "ru-en");
-    EXPECT_TRUE(Translate(*translator, "", "en", "ab").error.code == ErrorCode::InvalidRequest);
+    // No source language: found out, or an answer that says it is not clear.
+    r = Translate(*translator, "", "en", "Wo bist du gerade?");
+    EXPECT_TRUE(r.error.IsOk() && r.results.at(0).detectedSourceLanguage == "de");
+    r = Translate(*translator, "", "en", "Hallo");
+    EXPECT_TRUE(r.error.code == ErrorCode::InvalidRequest && r.error.providerCode == "unknown-language");
+    r = Translate(*translator, "", "en", "Dove sei?");
+    EXPECT_TRUE(r.error.code == ErrorCode::ModelNotFound && r.error.providerCode == "it-en");
+    EXPECT_TEXT(Translate(*translator, "", "en", "\U0001F602 14:30").results.at(0).text, "\U0001F602 14:30");
+    TranslateRequest mixed;
+    mixed.targetLanguage = "en";
+    mixed.texts = {"Hallo", "Wo bist du gerade?"};
+    EXPECT_TEXT(translator->Translate(mixed).results.at(0).detectedSourceLanguage, "de");
+    DetectLanguageRequest detect;
+    detect.texts = {"Wo bist du gerade?", "\U0001F602"};
+    detect.topN = 3;
+    const DetectLanguageResponse detected = translator->DetectLanguage(detect);
+    EXPECT_TRUE(detected.error.IsOk() && detected.guesses.size() == 2 && detected.guesses[1].empty());
+    EXPECT_TRUE(detected.guesses[0].size() == 3 && detected.guesses[0][0].language == "de");
+    EXPECT_TRUE(detected.guesses[0][0].confidence > 0.9 && detected.guesses[0][0].confidence <= 1.0);
     EXPECT_TRUE(Translate(*translator, "de", "../x", "ab").error.code == ErrorCode::InvalidRequest);
     TranslateRequest many;
     many.sourceLanguage = "de";
@@ -553,7 +720,9 @@ int main() {
     TestSentences();
     TestProtected();
     TestClockTimes();
+    TestLanguageGuess();
     TestTranslator();
+    TestInstall();
     const std::string models = UltraCanvas::GetEnvUtf8("ULTRAAI_TEST_MARIAN_MODELS");
     if (models.empty()) {
         std::cout << "SKIP: the checks on real models (ULTRAAI_TEST_MARIAN_MODELS is not set)" << std::endl;
