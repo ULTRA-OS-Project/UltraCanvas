@@ -25,6 +25,8 @@
 // UltraNet, HTTPS, redirects to https:// only. (The browser sign-in itself
 // listens on a real port and exchanges its code through UltraNet.)
 //
+// Version: 0.4.0 - the sign-in asks for the scope of UltraAffiliates as well
+//                  (`affiliate`).
 // Version: 0.3.0 - the browser sign-in says how it starts (SignInStart): the
 //                  account's chooser - one of the accounts signed in in the
 //                  browser, another, or a new one - or its sign-up page.
@@ -55,9 +57,14 @@ namespace UltraAccount {
 inline constexpr const char* kDefaultServiceUrl = "https://account.ultraos.eu";
 // What the applications here are to the account: one client, registered by
 // the portal itself (identity/migrations/0002_recovery_keys.py), which may
-// ask for the scopes below. One client because the session is shared.
+// ask for the scopes below. One client because the session is shared - and
+// one set of scopes, so that signing in once is enough whichever
+// application the person opens next: `affiliate` is what UltraAffiliates
+// reads and changes with it. An account that does not know a scope leaves it
+// out; a session from before it was asked for is refused by the service
+// ("insufficient_scope"), and the person signs in once more.
 inline constexpr const char* kClientId = "ultraaccount";
-inline constexpr const char* kScopes = "openid profile email offline_access recovery_keys";
+inline constexpr const char* kScopes = "openid profile email offline_access recovery_keys affiliate";
 // The folder under the platform's application data root
 // (UltraCanvasDataFolder.h) that holds the shared session.
 inline constexpr const char* kDataFolderName = "UltraAccount";

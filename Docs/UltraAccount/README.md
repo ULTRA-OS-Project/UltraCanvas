@@ -134,13 +134,19 @@ the client's - `network`, `parse`, `signed_out`, and for the browser
 sign-in `cancelled`, `timeout` and `denied` - and whose `message` is for the
 person. `UltraAccount::Describe(error)` gives one either way.
 
-An application that signs a person in itself (the UltraAccount app does)
+An application that signs a person in itself (the UltraAccount app and
+UltraAffiliates do)
 calls `Client::SignIn` on a worker thread and saves the session it returns;
 `SignInStart::ChooseAccount` (the default, `prompt=select_account`) or
 `SignInStart::CreateAccount` (`prompt=create`) says which page of the
 account the browser opens on.
 The applications share one OpenID Connect client, `ultraaccount`, which the
-portal registers itself (`identity/migrations/0002_recovery_keys.py`).
+portal registers itself (`identity/migrations/0002_recovery_keys.py`), and
+one set of scopes (`kScopes`), so that one sign-in serves them all: beside
+who the person is, `recovery_keys` for UltraAuthenticator and `affiliate`
+for UltraAffiliates. A session from before a scope was asked for is refused
+by that service with `insufficient_scope`; the application asks the person
+to sign in once more, and the new session carries it for all.
 
 Link `UltraAccountCore` (`Apps/UltraAccount/CMakeLists.txt`); it brings the
 framework and UltraNet. `Tests/UltraAccountClientTests.cpp` runs the client
