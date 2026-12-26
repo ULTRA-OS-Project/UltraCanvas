@@ -1,6 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
-// Version: 0.14.1 - a publisher that refuses a news feed is not a wrong key
+// Version: 0.14.1 - a news feed is asked for under UltraDesktop's own name, which publishers answer that refuse
+//                  half a browser's; one that refuses it is not a wrong key
 // Version: 0.14.0 - the daily rates of the European Central Bank and of other central banks; a
 //                  cryptocurrency's change over the last 24 hours
 // Version: 0.13.0 - a currency's day against the close in New York, and each past rate on the day it closed
@@ -1407,8 +1408,13 @@ using Headers = std::vector<std::pair<std::string, std::string>>;
 constexpr int kLargePictureTimeoutMs = 240000;
 constexpr int kLargePictureMegabytes = 24;
 
+// Yahoo answers a request with no browser-like agent with 429. A publisher does the opposite: The Guardian and the
+// New Straits Times refuse (403) a program that half calls itself a browser and answer one that gives its name.
+constexpr const char* kBrowserLikeAgent = "Mozilla/5.0 (compatible; UltraDesktop widgets)";
+constexpr const char* kOwnNameAgent = "UltraDesktop/1.0";
+
 std::string FetchBody(const std::string& url, std::string& error, const Headers& headers = {}, int timeoutMs = 15000,
-                      int megabytes = 4) {
+                      int megabytes = 4, const char* agent = kBrowserLikeAgent) {
 #ifdef ULTRADESKTOP_HAVE_NET
     if (!UltraNet_IsInitialized()) UltraNet_Initialize();
     UltraNetHttpRequest request;
@@ -1417,8 +1423,7 @@ std::string FetchBody(const std::string& url, std::string& error, const Headers&
     request.options.timeoutMs = timeoutMs;
     request.options.httpsOnlyRedirects = false;   // a feed may well move to http
     request.options.maxReceiveSize = int64_t(megabytes) << 20;
-    // Yahoo answers a request with no browser-like agent with 429.
-    request.headers.Set("User-Agent", "Mozilla/5.0 (compatible; UltraDesktop widgets)");
+    request.headers.Set("User-Agent", agent);
     request.headers.Set("Accept", "application/json, application/rss+xml, application/atom+xml, text/xml, */*");
     for (const auto& [name, value] : headers) request.headers.Set(name, value);
     UltraNetResponse response;
@@ -1450,6 +1455,7 @@ std::string FetchBody(const std::string& url, std::string& error, const Headers&
     (void)headers;
     (void)timeoutMs;
     (void)megabytes;
+    (void)agent;
     error = Tr("This build has no network support");
     return {};
 #endif
@@ -1487,7 +1493,7 @@ std::vector<WeatherPlace> SearchWeatherPlaces(const std::string& name, const std
 
 NewsFeed FetchNewsFeed(const std::string& url, size_t maxItems) {
     std::string error;
-    const std::string body = FetchBody(url, error);
+    const std::string body = FetchBody(url, error, {}, 15000, 4, kOwnNameAgent);
     if (!error.empty()) {
         NewsFeed feed;
         feed.error = error;
@@ -1526,7 +1532,7 @@ std::string FetchNewsLogo(const std::string& host) {
         if (std::find(pages.begin(), pages.end(), page) == pages.end()) pages.push_back(page);
     }
     std::vector<uint8_t> logo;
-    if (!UltraNet_FetchSiteIcon(pages, UltraNet_SiteIconFetchers("Mozilla/5.0 (compatible; UltraDesktop widgets)"),
+    if (!UltraNet_FetchSiteIcon(pages, UltraNet_SiteIconFetchers(kBrowserLikeAgent),
                                 logo)) {
         return {};
     }

@@ -21,7 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          sparse-checkout: .github
+          sparse-checkout: |
+            .github
+            Apps/UltraDesktop/ui
       - name: Try each candidate
         env:
           PYTHONIOENCODING: utf-8
@@ -29,4 +31,4 @@ jobs:
       - name: Which part of a request is refused
         run: |
           curl --version | head -1
-          python3 .github/feed-candidates/ways.py .github/feed-candidates/refused.txt
+          python3 .github/feed-candidates/ways.py

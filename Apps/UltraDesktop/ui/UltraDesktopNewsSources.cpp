@@ -486,7 +486,8 @@ const std::vector<NewsCountry>& NewsCountries() {
             {"GT", {
                     {"es", "La Hora", "https://lahora.gt/feed/"},
                     {"es", "Prensa Comunitaria", "https://prensacomunitaria.org/feed/"},
-                    {"es", "República", "https://republica.gt/feed/"}}},
+                    {"es", "República", "https://republica.gt/feed/"},
+                    {"es", "Publinews", "https://www.publinews.gt/arc/outboundfeeds/rss/?outputType=xml"}}},
             {"GW", {
                     {"pt", "O Democrata", "https://www.odemocratagb.com/?feed=rss2"},
                     {"en", "allAfrica - Guinea-Bissau", "https://allafrica.com/tools/headlines/rdf/guineabissau/headlines.rdf"}}},
@@ -879,6 +880,7 @@ const std::vector<NewsCountry>& NewsCountries() {
                     {"fil", "Balita", "https://balita.mb.com.ph/rssFeed/0/"}}},
             {"PK", {
                     {"ur", "بی بی سی اردو", "https://feeds.bbci.co.uk/urdu/rss.xml"},
+                    {"ur", "جنگ", "https://jang.com.pk/rss/1/1"},
                     {"en", "Dawn", "https://www.dawn.com/feeds/home"},
                     {"en", "The Express Tribune", "https://tribune.com.pk/feed/home"},
                     {"en", "Geo News", "https://www.geo.tv/rss/1/1"}}},

@@ -27,6 +27,7 @@ on:
     paths:
       - 'Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp'
       - 'Apps/UltraDesktop/ui/UltraDesktopRadio.cpp'
+      - 'Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp'
       - '.github/workflows/news-feed-check.yml'
   workflow_dispatch:
     inputs:
@@ -91,7 +92,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import concurrent.futures, re, urllib.error, urllib.parse, urllib.request
-          AGENT = "Mozilla/5.0 (compatible; UltraDesktop widgets)"   # as FetchBody sends
+          AGENT = "UltraDesktop/1.0"   # as FetchNewsFeed sends
           def get(url):
               ask = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "*/*"})
               try:

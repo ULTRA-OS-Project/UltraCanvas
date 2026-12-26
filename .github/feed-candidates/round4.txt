@@ -1,0 +1,12 @@
+BD|en|The Daily Star|https://www.thedailystar.net/frontpage/rss.xml
+BD|en|The Daily Star 2|https://www.thedailystar.net/news/bangladesh/rss.xml
+BD|en|bdnews24|https://bdnews24.com/?widgetName=rssfeed&widgetId=1150&getXmlFeed=true
+BD|en|The Business Standard|https://www.tbsnews.net/top-news/rss.xml
+BD|en|New Age|https://www.newagebd.net/feed
+BD|en|Prothom Alo English|https://en.prothomalo.com/stories.rss
+BD|en|Financial Express|https://thefinancialexpress.com.bd/feed
+BD|en|BSS|https://www.bssnews.net/rss/rss.xml
+GW|pt|Voz da América|https://www.voaportugues.com/api/zy-_oemjot
+UG|en|Independent|https://www.independent.co.ug/feed/
+UG|en|Kampala Report|https://thekampalareport.com/feed/
+UG|en|The Ankole Times|https://www.ankoletimes.co.ug/feed/
