@@ -1,5 +1,7 @@
 // core/UltraCanvasSpellChecker.cpp
 // Implementation of the cross-platform spell checking service
+// Version: 1.9.1 - a new text's words are not judged by the check of the text it replaced; the
+//                  neighbours of a misspelled word are found without counting through the text
 // Version: 1.9.0 - a space in the wrong place (SpellCheckSpacing.h): two words corrected together,
 //                  one parted, both offered in the menu
 // Version: 1.8.0 - a hyphenated word keeps its other half: "cross-platfrom" is offered "cross-platform"
@@ -28,6 +30,7 @@
 #include "UltraCanvasDebug.h"
 
 #include <fstream>
+#include <iterator>
 #include <sstream>
 #include <algorithm>
 #include <cctype>
@@ -582,7 +585,9 @@ static void LocateSpan(const std::string& text, WordSpan& span) {
         CountCodepoints(text.substr(lineStart, span.startByte - lineStart)));
 }
 
-bool FindCompletedWord(const std::string& text, size_t caretByte, WordSpan& outWord) {
+// FindCompletedWord without the word's character, line and column: those are
+// counted from the start of the text, too long a way to go for every word of it.
+static bool FindCompletedWordBytes(const std::string& text, size_t caretByte, WordSpan& outWord) {
     if (caretByte == 0 || caretByte > text.size()) return false;
 
     size_t byteCount = 1;
@@ -630,13 +635,20 @@ bool FindCompletedWord(const std::string& text, size_t caretByte, WordSpan& outW
 
     outWord = last;
     outWord.startByte += start;
+    return true;
+}
+
+bool FindCompletedWord(const std::string& text, size_t caretByte, WordSpan& outWord) {
+    if (!FindCompletedWordBytes(text, caretByte, outWord)) return false;
     LocateSpan(text, outWord);
     return true;
 }
 
 // The word in front of `word`, with one space and nothing else between them.
+// Its text and bytes only: LocateSpan adds the rest.
 static bool FindWordBefore(const std::string& text, const WordSpan& word, WordSpan& outBefore) {
-    return word.startByte > 1 && text[word.startByte - 1] == ' ' && FindCompletedWord(text, word.startByte, outBefore) &&
+    return word.startByte > 1 && text[word.startByte - 1] == ' ' &&
+           FindCompletedWordBytes(text, word.startByte, outBefore) &&
            outBefore.startByte + outBefore.byteLength + 1 == word.startByte;
 }
 
@@ -1122,8 +1134,7 @@ bool UltraCanvasSpellChecker::SetLanguage(const std::string& languageCode) {
     {
         std::lock_guard<std::mutex> lock(jobMutex);
         pendingJobs.clear();
-        pendingCorrections.clear();
-        pendingCorrectionCount = 0;
+        ClearCorrectionsLocked();
         checkTallies.clear();   // how the text fared against the other dictionary
     }
 
@@ -1230,8 +1241,7 @@ void UltraCanvasSpellChecker::SetMode(SpellCheckMode newMode) {
     if (newMode == SpellCheckMode::Disabled) {
         std::lock_guard<std::mutex> lock(jobMutex);
         pendingJobs.clear();
-        pendingCorrections.clear();
-        pendingCorrectionCount = 0;
+        ClearCorrectionsLocked();
     }
     if (onSpellModeChange) onSpellModeChange(newMode);
 }
@@ -1518,8 +1528,7 @@ void UltraCanvasSpellChecker::SetAutoCorrectOptions(const SpellAutoCorrectOption
     }
     if (!options.enabled) {
         std::lock_guard<std::mutex> lock(jobMutex);
-        pendingCorrections.clear();
-        pendingCorrectionCount = 0;
+        ClearCorrectionsLocked();
     }
     if (changed && onSpellAutoCorrectChange) onSpellAutoCorrectChange(options.enabled);
 }
@@ -1690,6 +1699,10 @@ std::string UltraCanvasSpellChecker::LookUpSpaceCorrection(const std::string& le
     return repairs.empty() ? std::string() : repairs.front().text;
 }
 
+// A worker held up for long (a dictionary being loaded) comes back to the
+// words still near the caret.
+static constexpr size_t kLongestCorrectionQueue = 8;
+
 bool UltraCanvasSpellChecker::QueueAutoCorrection(
     uint64_t contextId, const std::string& text, size_t caretByte, const SpellCheckOptions& options,
     std::function<void(const SpellAutoCorrection&)> onCorrection) {
@@ -1703,7 +1716,10 @@ bool UltraCanvasSpellChecker::QueueAutoCorrection(
         if (IsWordAcceptable(word.text) || IsAutoCorrectionRejected(word.text)) return false;
         // However short, it may be the rest of the word before it: "recei ve".
         const SpellAutoCorrectOptions autoCorrect = GetAutoCorrectOptions();
-        if (!autoCorrect.correctSpaces || !SpellCheckText::FindWordBefore(text, word, before)) before.text.clear();
+        if (autoCorrect.correctSpaces && SpellCheckText::FindWordBefore(text, word, before))
+            SpellCheckText::LocateSpan(text, before);
+        else
+            before.text.clear();
         if (before.text.empty() && static_cast<int>(word.charLength) < autoCorrect.minimumWordLength) return false;
     }
 
@@ -1719,10 +1735,7 @@ bool UltraCanvasSpellChecker::QueueAutoCorrection(
     {
         std::lock_guard<std::mutex> lock(jobMutex);
         pendingCorrections.push_back(std::move(job));
-        // A worker held up for long (a dictionary being loaded) comes back to
-        // the words still near the caret.
-        constexpr size_t kLongestQueue = 8;
-        while (pendingCorrections.size() > kLongestQueue) pendingCorrections.pop_front();
+        while (pendingCorrections.size() > kLongestCorrectionQueue) pendingCorrections.pop_front();
         pendingCorrectionCount = static_cast<int>(pendingCorrections.size());
     }
     jobSignal.notify_one();
@@ -1736,11 +1749,17 @@ static std::string WithStraightApostrophes(std::string text) {
     return text;
 }
 
+void UltraCanvasSpellChecker::ClearCorrectionsLocked() {
+    pendingCorrections.clear();
+    waitingCorrections.clear();
+    pendingCorrectionCount = 0;
+}
+
 bool UltraCanvasSpellChecker::ServeAutoCorrection() {
     if (pendingCorrectionCount.load() == 0) return false;   // the usual answer, without the lock
 
     AutoCorrectJob job;
-    CheckTally tally;
+    bool isInAnotherLanguage = false;
     LastCorrection last;
     {
         std::lock_guard<std::mutex> lock(jobMutex);
@@ -1749,7 +1768,23 @@ bool UltraCanvasSpellChecker::ServeAutoCorrection() {
         pendingCorrections.pop_front();
         pendingCorrectionCount = static_cast<int>(pendingCorrections.size());
         auto it = checkTallies.find(job.correction.contextId);
-        if (it != checkTallies.end()) tally = it->second;
+        if (it != checkTallies.end()) {
+            // Most words unknown: the text is in another language than the
+            // dictionary, and its words are not slips of the finger.
+            const CheckTally& tally = it->second;
+            isInAnotherLanguage = tally.misspelled >= 3 && tally.misspelled * 2 > tally.checked;
+            // Unless that was another text, replaced since: this one's check
+            // is on its way, and the word waits for it. Once only, or a word
+            // would wait for as long as typing goes on.
+            const auto latest = latestJobPerContext.find(job.correction.contextId);
+            if (isInAnotherLanguage && job.correction.correction.empty() && job.awaitedJobId == 0 &&
+                latest != latestJobPerContext.end() && latest->second > tally.jobId) {
+                job.awaitedJobId = latest->second;
+                waitingCorrections.push_back(std::move(job));
+                if (waitingCorrections.size() > kLongestCorrectionQueue) waitingCorrections.pop_front();
+                return true;
+            }
+        }
         const auto corrected = lastCorrections.find(job.correction.contextId);
         if (corrected != lastCorrections.end()) last = corrected->second;
     }
@@ -1761,9 +1796,7 @@ bool UltraCanvasSpellChecker::ServeAutoCorrection() {
         if (IsAutoCorrectEnabled()) job.onCorrection(job.correction);
         return true;
     }
-    // Most words unknown: the text is in another language than the
-    // dictionary, and its words are not slips of the finger.
-    if (tally.misspelled >= 3 && tally.misspelled * 2 > tally.checked) return true;
+    if (isInAnotherLanguage) return true;
 
     const uint64_t generation = GetDictionaryGeneration();
     // Looked up in a dictionary that has been changed since, or switched off.
@@ -2332,12 +2365,14 @@ void UltraCanvasSpellChecker::CancelContext(uint64_t contextId) {
                                return queued.contextId == contextId;
                            }),
             pendingJobs.end());
-        pendingCorrections.erase(
-            std::remove_if(pendingCorrections.begin(), pendingCorrections.end(),
-                           [contextId](const AutoCorrectJob& queued) {
-                               return queued.correction.contextId == contextId;
-                           }),
-            pendingCorrections.end());
+        for (auto* corrections : {&pendingCorrections, &waitingCorrections}) {
+            corrections->erase(
+                std::remove_if(corrections->begin(), corrections->end(),
+                               [contextId](const AutoCorrectJob& queued) {
+                                   return queued.correction.contextId == contextId;
+                               }),
+                corrections->end());
+        }
         pendingCorrectionCount = static_cast<int>(pendingCorrections.size());
         latestJobPerContext.erase(contextId);
         detectionMemos.erase(contextId);
@@ -2353,7 +2388,7 @@ void UltraCanvasSpellChecker::CancelContext(uint64_t contextId) {
 
 bool UltraCanvasSpellChecker::HasPendingWork() const {
     std::lock_guard<std::mutex> lock(jobMutex);
-    return !pendingJobs.empty() || !pendingCorrections.empty();
+    return !pendingJobs.empty() || !pendingCorrections.empty() || !waitingCorrections.empty();
 }
 
 void UltraCanvasSpellChecker::StartWorker() {
@@ -2374,8 +2409,7 @@ void UltraCanvasSpellChecker::StopWorker() {
 
     std::lock_guard<std::mutex> lock(jobMutex);
     pendingJobs.clear();
-    pendingCorrections.clear();
-    pendingCorrectionCount = 0;
+    ClearCorrectionsLocked();
     latestJobPerContext.clear();
     detectionMemos.clear();
     checkTallies.clear();
@@ -2421,8 +2455,18 @@ void UltraCanvasSpellChecker::WorkerLoop() {
         {
             std::lock_guard<std::mutex> lock(jobMutex);
             if (latestJobPerContext.count(job.contextId) != 0) {
-                checkTallies[job.contextId] = {result.checkedWordCount - fromTheList,
+                checkTallies[job.contextId] = {job.jobId, result.checkedWordCount - fromTheList,
                                                result.misspelledCount - fromTheList};
+                // The words that waited for this check, or for one it replaced:
+                // typed first, they go first.
+                const auto released = std::stable_partition(
+                    waitingCorrections.begin(), waitingCorrections.end(), [&job](const AutoCorrectJob& waiting) {
+                        return waiting.correction.contextId != job.contextId || waiting.awaitedJobId > job.jobId;
+                    });
+                pendingCorrections.insert(pendingCorrections.begin(), std::make_move_iterator(released),
+                                          std::make_move_iterator(waitingCorrections.end()));
+                waitingCorrections.erase(released, waitingCorrections.end());
+                pendingCorrectionCount = static_cast<int>(pendingCorrections.size());
             }
         }
         SuggestLanguageForResult(job, result);

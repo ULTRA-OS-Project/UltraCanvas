@@ -1396,7 +1396,38 @@ int main() {
         settled();
         type("the and the and correct teh ");
         TEST("Text in this one is corrected", settled().size() == 1);
+
+        // The verdict is on the text that was checked. Another one is in its
+        // place, and its first slip is there before it has been looked at: the
+        // worker is still reading a long text, and takes the word in between.
+        std::string longText;
+        for (int i = 0; i < 20000; ++i) longText += "the and correct ";
+        const auto typeUnread = [&](const std::string& last, const std::string& now) {
+            service.QueueCheckText(9001, last, SpellCheckOptions());
+            settled();
+            service.QueueCheckText(9002, longText, SpellCheckOptions());
+            while (service.HasPendingWork()) std::this_thread::yield();   // it has begun
+            service.QueueCheckText(9001, now, SpellCheckOptions());
+            type(now);
+            return settled().size();
+        };
+        TEST("A new text is not judged by the last one", typeUnread("dies sind lauter andere Worte teh", "so teh ") == 1);
+        TEST("Still in another language, it is left alone",
+             typeUnread("dies sind lauter andere Worte teh", "dies sind lauter andere Worte teh ") == 0);
         service.CancelContext(9001);
+        service.CancelContext(9002);
+
+        // A word's neighbours are found from the word, not from the start of
+        // the text: that took minutes for this one.
+        std::string flaggedText;
+        for (int i = 0; i < 40000; ++i) flaggedText += "the xqzzv and ";
+        const auto begun = std::chrono::steady_clock::now();
+        const std::vector<SpellError> flagged = service.CheckText(flaggedText, SpellCheckOptions());
+        const std::chrono::duration<double> took = std::chrono::steady_clock::now() - begun;
+        TEST("A long text full of misspelled words is checked", flagged.size() == 40000 &&
+             flagged.back().wordBefore == "the" && flagged.back().wordAfter == "and");
+        std::cerr << "      in " << took.count() << " s" << std::endl;
+        TEST("And in no time worth speaking of", took.count() < 20.0);
 
         std::vector<MenuItemData> items = UltraCanvasSpellChecker::BuildSpellCheckMenuItems();
         const auto toggle = std::find_if(items.begin(), items.end(), [](const MenuItemData& item) {

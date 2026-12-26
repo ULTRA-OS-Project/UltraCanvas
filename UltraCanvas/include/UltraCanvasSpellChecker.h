@@ -1,5 +1,6 @@
 // include/UltraCanvasSpellChecker.h
 // Cross-platform spell checking service with runtime language switching and menu integration
+// Version: 1.7.1 - a new text's words are not judged by the check of the text it replaced
 // Version: 1.7.0 - a space in the wrong place: "mor eintelligent", "t he", "ofthe" - corrected as
 //                  typed (SpellAutoCorrectOptions::correctSpaces), offered in the menu
 //                  (BuildCorrectionMenuItems); SpellError says which words stand next to it
@@ -578,6 +579,7 @@ private:
         SpellAutoCorrection correction;   // `correction.correction` is empty until looked up, but for a replacement
         SpellCheckOptions options;
         SpellError before;                // the word in front of it, one space between them; or none
+        uint64_t awaitedJobId = 0;        // the check it waited for, once it has (waitingCorrections)
         std::function<void(const SpellAutoCorrection&)> onCorrection;
     };
 
@@ -587,6 +589,8 @@ private:
     // Takes the oldest queued word and answers it. Worker thread only; false
     // when none was queued.
     bool ServeAutoCorrection();
+    // Drops every word waiting to be corrected. With jobMutex held.
+    void ClearCorrectionsLocked();
 
     bool IsWordAcceptable(const std::string& word) const;
     // The backend's suggestions in its own order; for "cross-platfrom" always
@@ -646,8 +650,12 @@ private:
     // three words on, is worse than none.
     std::deque<AutoCorrectJob> pendingCorrections;
     std::atomic<int> pendingCorrectionCount{0};   // of the above, readable without the lock
+    // Taken out of the queue until the check of the text they stand in is done:
+    // the last one was of another text, and found it in another language.
+    std::deque<AutoCorrectJob> waitingCorrections;
     // Per context, how its last check came out. Guarded by jobMutex.
     struct CheckTally {
+        uint64_t jobId = 0;
         int checked = 0;
         int misspelled = 0;
     };
