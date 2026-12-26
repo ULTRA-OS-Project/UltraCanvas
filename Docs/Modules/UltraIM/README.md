@@ -741,11 +741,25 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     checks that the list is that ID's own and names it, keeps it (the vault
     item `linked`), and signs in with its device key.
   - *A linked device* (`IsLinkedDevice`) holds no ID key, so what is signed
-    with it is the main device's to do, and the linked one says so: making a
-    group and changing its members, account recovery, linking another
-    device. It links directly with the devices of the owner's contacts,
-    takes part on the local network, and calls and is called, as the main
-    device does (below).
+    with it is the main device's to do, and the linked one says so: account
+    recovery, linking another device. It links directly with the devices of
+    the owner's contacts, takes part on the local network, calls and is
+    called, and makes groups and changes who is in them, as the main device
+    does (below).
+  - *A group's entry signed by a device* (`DirectRoster.h`; relay 1.14.0).
+    The main device signs a change to a group's member list with the ID's
+    key, as before. A linked device signs it with its own
+    (`SignRosterEntry`): the entry names the device (`device`), carries its
+    key (`dkey`) and the ID's certificate for that key (`cert`), and what is
+    signed is `"chatcube-group-v2\n"`, the fields of the first form, and
+    the device. Whoever follows the list checks that the key is the ID's,
+    the certificate that key's word for the device's key, and that the
+    device's key signed (`ApplyRosterEntry`) - which says the device *was*
+    its actor's. That it still is, the relay asks when the entry comes in:
+    it takes one from that device alone, signed in. A reader of the list
+    cannot ask afterwards - the list has to hold for whoever reads it
+    later. With a relay before 1.14 a linked device says that making and
+    changing groups is its main device's there (`OlderRelayForGroups`).
   - *A direct link is between two devices* (`LinkManager`, keyed by the
     device's address). Signalling is a device's own: signed with its key
     over `"chatcube-signal-v2\n" from \n fromDevice \n to \n toDevice \n
@@ -833,8 +847,7 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     the key's hash is the ID, writes a `main` entry that names this device's
     own key, keeps the ID's key as a main device does and begins its session
     anew as one: the same device to everybody, now the main one.
-  - Still the ID's own: a group's member list. Not yet between devices:
-    the owner's picture, the earlier history.
+  - Not yet between devices: the owner's picture, the earlier history.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is

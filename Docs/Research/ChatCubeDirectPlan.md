@@ -80,8 +80,10 @@ and UltraRTC include no UltraCanvas UI header.
   too (`"chatcube-signal-v2"`, naming both devices; a link is between two
   devices), and so is the local network's handshake (`"chatcube-lan-v2"`:
   the device's key, the ID's certificate for it). A call rings on every
-  device of the person called, and is the first answering device's. Not yet
-  a device's: a group's member list.
+  device of the person called, and is the first answering device's. A
+  group's member list takes an entry from a linked device too, signed with
+  that device's key and carrying the ID's certificate for it
+  (`"chatcube-group-v2"`, relay 1.14).
 - **A device that is out, and the spare key** (`DirectDevicesOut.cpp`,
   `DirectSpareKey.h`; relay 1.13 for the logout): the main device takes a
   device off the list (`remove`, with `erase` to have it delete its chats),

@@ -690,7 +690,7 @@ Phase 2 comes in steps too:
 | 2a | What the owner does to a chat, on all their devices: read, deleted for oneself, a chat deleted, somebody blocked (`state`, §6.5) | done |
 | 2b | Signalling, direct links and the local network per device (§8): a link is between two devices, a linked device links directly and takes part at home, the owner's own devices link to each other there | done |
 | 2c | Calls ring on every device; the first to answer takes the call, the others stop ("answered elsewhere"); a linked device calls | done |
-| 2d | Groups made and changed from any device: an entry signed by the device that makes it (§9) | |
+| 2d | Groups made and changed from any device: an entry signed by the device that makes it (§9; relay 1.14) | done |
 | 2e | The emergency logout confirmed by an authenticator's code (M9) | |
 
 Step 2a, as built, and where it differs from §6.5:
@@ -766,6 +766,28 @@ Step 2c, as built, and where it differs from §8:
   is told in the status line - so there is nothing to pass on yet.
 - **Not handled:** two people calling each other at the same moment from
   different devices; a third device may ring until the ring time is over.
+
+Step 2d, as built, and where it differs from §9:
+
+- **The main device signs as before**, with the ID's key, so its groups
+  need no newer relay. A linked device signs with its own key
+  (`"chatcube-group-v2"`, naming the device, with its key and the ID's
+  certificate for it) and needs relay 1.14; with an older one it says that
+  this is the main device's there.
+- **Who checks that the device is still its owner's: the relay, and only
+  the relay.** §9 has "the relay and every member" check that the list has
+  not removed the device. A member cannot: an entry a device signed while
+  it was its owner's has to hold for whoever reads the group's list later,
+  when the device may long be gone, and nothing in the list says the time
+  - a member that refused such entries would lose every group a removed
+  device ever changed. So a member checks the certificate (the device
+  *was* the ID's), and the relay takes a device's entry from that device
+  alone, signed in - which a device off the list, or logged out, is not.
+  Against a relay working together with a stolen, removed device that is
+  no protection; an entry signed with the ID's key has the same gap when
+  the main device is the stolen one.
+- **A group from before the lists** is still written down (`adopt`) by a
+  main device.
 
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside
 `DirectSessionTests` - two and three devices of one ID against a contact

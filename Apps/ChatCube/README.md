@@ -132,8 +132,9 @@ instead.
    and pass what you write between them without the relay. A call to you
    rings on all your devices: answer on one and the others stop ringing
    (decline on one and they stop too), and you can call from any of them.
-   For now a linked device makes no groups, and does not change a group's
-   members. Your contacts see one
+   A linked device makes groups and changes who is in them like the main
+   one (with a relay older than 1.14 it tells you to do that on the main
+   device). Your contacts see one
    line in their chat with you when you link a device; the name you gave it
    they never see. *Settings > Networks > Devices* lists your devices on
    each of them, and *Manage* beside a device is what you can do about it
