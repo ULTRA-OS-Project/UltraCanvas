@@ -146,7 +146,6 @@
   "Fit to window (Ctrl+0)": "Dopasuj do okna (Ctrl+0)",
   "Flow": "Przepływ",
   "From Layer Alpha": "Z kanału alfa warstwy",
-  "Gamma": "Gamma",
   "Gamma...": "Gamma...",
   "Gaussian Blur...": "Rozmycie gaussowskie...",
   "Grow by (pixels):": "Powiększ o (piksele):",
@@ -377,7 +376,6 @@
   "Top right": "U góry po prawej",
   "Transparency %": "Przezroczystość %",
   "Type a password.": "Wpisz hasło.",
-  "Type the password.": "Wpisz hasło.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Pisanie nowego tekstu: Escape, Ctrl+Enter lub kliknięcie poza nim kończy; Ctrl+Z cofa pisanie",
   "UltraFeedback could not be started.": "Nie udało się uruchomić UltraFeedback.",
   "UltraPaint - Fatal Error": "UltraPaint - Błąd krytyczny",
@@ -389,14 +387,11 @@
   "Unknown exception occurred": "Wystąpił nieznany wyjątek",
   "Unsharp Mask...": "Maska wyostrzająca...",
   "Untitled {0}": "Bez tytułu {0}",
-  "Vector drawing": "Rysunek wektorowy",
   "Vector drawing, {0} at its natural size": "Rysunek wektorowy, {0} w naturalnym rozmiarze",
   "Width:": "Szerokość:",
   "Window size:": "Rozmiar okna:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Przy pasku statycznym przycisk pozostaje podświetlony, gdy używane jest dowolne narzędzie z jego grupy, a pasek oznacza które.",
   "Without a selection the whole layer moves": "Bez zaznaczenia przesuwa się cała warstwa",
-  "Zoom in (+)": "Powiększ (+)",
-  "Zoom out (-)": "Pomniejsz (-)",
   "{0}  [locked]": "{0}  [zablokowana]",
   "{0} and one more file": "{0} i jeszcze 1 plik",
   "{0} and {n} more file": {
@@ -407,11 +402,5 @@
   },
   "{0} could not be applied": "Nie można zastosować {0}",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} warstwa",
-    "few": "{n} warstwy",
-    "many": "{n} warstw",
-    "other": "{n} warstwy"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

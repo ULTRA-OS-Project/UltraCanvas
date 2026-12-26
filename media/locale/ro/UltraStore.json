@@ -149,7 +149,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "Anulat; nu s-a perceput nimic, cu excepția cazului în care serviciul de plată indică altfel",
   "Cancelling…": "Se anulează…",
   "cannot place {0}": "nu se poate plasa {0}",
-  "Cannot read {0}": "Nu se poate citi {0}",
   "cannot replace {0}: {1}": "nu se poate înlocui {0}: {1}",
   "Cannot write {0}": "Nu se poate scrie {0}",
   "cannot write {0}": "nu se poate scrie {0}",

@@ -1,0 +1,77 @@
+name: Locale catalogues - remove duplicate keys
+
+# Two pull requests that each add the same text to a translated catalogue can
+# merge, without a conflict, into a file that holds the key twice: the
+# standard catalogues are not in sorted order, so the two lines need not land
+# next to each other. A JSON parser keeps the later entry and says nothing,
+# and so does UltraLocalisation - the earlier line is a translation nobody
+# sees. On 2026-12-16 that was "Interlaced" and "RLE compression" in 29
+# catalogues, 9 of them with two different translations.
+#
+# check_locale_catalogues.py fails a pull request that holds such a key. But
+# each of the two pull requests is clean; only their meeting on main is not,
+# and nobody is there to repair it. So this job does, the way
+# llms-regenerate.yml and changelog-fold.yml write what a merge leaves
+# behind: after a push to main that touches a catalogue, it runs
+# `locale_gaps.py dedupe` - the earlier entry of each pair goes, the file is
+# otherwise as it was - and commits the result. The Source checks run on main
+# reports such a key as a note meanwhile (--duplicates note), not a failure.
+#
+# The commit is made with GITHUB_TOKEN, so it starts no workflow of its own.
+# If the push is refused (another merge landed), it starts again from the new
+# main, up to three times. Where the two entries differed, the job's log
+# names both texts: the later one, the one the program already showed, stays,
+# and whoever knows the language may want to choose.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'media/locale/**'
+      - 'scripts/locale_gaps.py'
+      - 'scripts/check_locale_catalogues.py'
+      - '.github/workflows/locale-dedupe.yml'
+  workflow_dispatch:
+
+# Never cancel: it commits and pushes. A newer run waits and starts from
+# whatever main is by then.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  dedupe:
+    runs-on: ubuntu-22.04   # the pool the build legs use
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Remove duplicate keys and push
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch --quiet --no-tags --depth 1 origin main
+            git reset --quiet --hard origin/main
+            python3 scripts/locale_gaps.py dedupe | tee dedupe.log
+            git add -A -- media/locale
+            if git diff --cached --quiet; then
+              echo "no catalogue holds a key twice"
+              exit 0
+            fi
+            git diff --cached --stat | tail -1
+            git commit --quiet -m "Locale: remove the keys two merges left twice in a catalogue" \
+                       -m "Written by locale-dedupe.yml (locale_gaps.py dedupe): the later entry, the one the program read, is kept. $(grep -c 'kept ' dedupe.log || true) pair(s) differed - see the job's log."
+            if git push --quiet origin HEAD:main; then
+              echo "pushed $(git rev-parse --short HEAD) (attempt $attempt)"
+              exit 0
+            fi
+            echo "push refused (main moved on); starting again from the new main"
+          done
+          echo "::error::could not push the deduplicated catalogues after three attempts; the next catalogue change on main will try again"
+          exit 1

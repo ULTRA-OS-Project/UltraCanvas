@@ -130,7 +130,6 @@
   "Window: the window you click": "Okno: okno, na které kliknete",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Když jsou obě vypnuté, výstřižek se zobrazí jen v okně, kde zbytek obstarají Uložit jako a Kopírovat. Uložit jako vždy nabízí všechny typy a libovolnou složku bez ohledu na to, co je nastaveno zde.",
   "Write every picture to the folder below": "Zapisovat každý obrázek do složky níže",
-  "{0} fps": "{0} fps",
   "{0} recorded": "Nahráno: {0}",
   "{0} × {1} px": "{0} × {1} px"
 }
