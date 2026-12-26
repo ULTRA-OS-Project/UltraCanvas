@@ -1,5 +1,5 @@
 // Apps/UltraNewsAdmin/ui/NewsAdminWindow.cpp
-// Version: 0.3.0
+// Version: 0.3.1
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewsAdminWindow.h"
 
@@ -27,6 +27,10 @@ namespace UltraNewsAdmin {
 namespace {
 constexpr float kListWidth = 380.0f;
 constexpr float kPreviewWidth = 330.0f;
+// Where the sign-in dialog's help leads: the app's guide, *Signing in* - who
+// may sign in, how an account becomes an operator, what each refusal means.
+constexpr const char* kSignInHelpUrl =
+    "https://github.com/ULTRA-OS-Project/UltraCanvas/blob/main/Docs/UltraNewsAdmin/README.md#signing-in";
 // The width a picture has in the preview's page: the pane less its padding and the page's.
 constexpr float kPreviewPictureWidth = kPreviewWidth - 34.0f;
 constexpr float kThumbWidth = 96.0f, kThumbHeight = 54.0f;
@@ -136,6 +140,11 @@ void SignInDialog(UltraCanvasWindowBase* parent, const NewsAdminSettings& settin
     dialog->AddChild(spacer);
 
     auto buttons = Ui::MakeRow("nsButtons", Ui::kControlHeight + 4);
+    auto help = Ui::MakePill("nsHelp", Tr("Help with signing in"), 170, ButtonVariant::Ghost);
+    help->SetTextColors(Ui::Roles().accent, Ui::Roles().accentHover);   // the accent: it reads as a link
+    help->SetTooltip(Tr("Opens the guide in your web browser: who may sign in and what to do when it is refused."));
+    help->onClick = []() { OpenURL(kSignInHelpUrl); };
+    buttons->AddChild(help);
     buttons->AddStretchSpacer(1);
     auto cancel = Ui::MakePill("nsCancel", Tr("Cancel"), 90);
     cancel->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
