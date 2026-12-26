@@ -386,6 +386,10 @@ public:
     // As if the relay kept no authenticator for logging a device out (false);
     // and as if this device had not heard yet what confirms a logout.
     void SetRelayKeepsLogoutCode(bool keeps) { logoutCodeOffered_ = keeps; }
+    // Whether this ChatCube seals nothing for a device just now (its owner had it logged out).
+    bool SkipsDevice(const std::string& userId, const std::string& deviceId) const {
+        return IsSkipped(userId, deviceId);
+    }
     void AssumeLogoutByCode(bool byCode) { SetLogoutByCode(byCode); }
 
 private:
