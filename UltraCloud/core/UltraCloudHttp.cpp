@@ -1,18 +1,21 @@
 // UltraCloud/core/UltraCloudHttp.cpp
 // Version: 0.9.0 - an upload the account has no room for is StorageFull
 // Version: 0.8.0 - DownloadToFile hands back the answer's headers (`answered`)
+// Version: 0.8.0 - how far a transfer is (SetThreadTransferProgress)
 // Version: 0.7.0 - DownloadToFile continues a partial copy (SetThreadDownloadContinues)
 // Version: 0.6.0 - DownloadToFile: a download is written to disk as it arrives
 // Version: 0.5.0 - a request called off (the thread's abort check) is Cancelled,
 //                  not a network failure
 // Version: 0.4.0 - a throttled request is sent again after the wait the
 //                  service asks for (RateLimitPolicy)
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudHttp.h>
 #include <UltraCloud/UltraCloudLog.h>
 
 #include <UltraCanvasPathUtf8.h>
+
+#include "UltraCloudInternal.h"   // FileSize
 
 #include <algorithm>
 #include <chrono>
@@ -138,6 +141,14 @@ UltraNetResult HttpProviderBase::SendWith(
         request.options.credentials.password = credentials.password;
     }
     if (request.options.timeoutMs == 0) request.options.timeoutMs = 120000;
+    // How far a file's upload is, for whoever asked (SetThreadTransferProgress):
+    // of the whole file, also when this request carries one part of it.
+    if (!request.bodyFilePath.empty() && !request.onUploadProgress && ThreadTransferProgress()) {
+        request.onUploadProgress = [progress = ThreadTransferProgress(), before = request.bodyFileOffset,
+                                    total = internal::FileSize(request.bodyFilePath)](int64_t now, int64_t) {
+            progress(before + now, total);
+        };
+    }
 
     // The method and the URL go to the log; the headers - Authorization among
     // them - and the body do not.
@@ -286,6 +297,11 @@ Result HttpProviderBase::DownloadToFile(const Credentials& credentials,
                           static_cast<std::streamsize>(chunk.size()));
         if (!target->out) target->writeFailed = true;
     };
+    if (!request.onDownloadProgress && ThreadTransferProgress()) {
+        request.onDownloadProgress = [target, progress = ThreadTransferProgress()](int64_t now, int64_t total) {
+            if (target->accepted) progress(now, total > 0 ? total : -1);
+        };
+    }
     // A download is as long as the file is large: no limit on the whole
     // transfer, only on a server that has stopped sending.
     if (request.options.timeoutMs == 0) request.options.timeoutMs = -1;

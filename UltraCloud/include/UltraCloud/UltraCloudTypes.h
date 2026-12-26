@@ -2,12 +2,13 @@
 // Core data types of the UltraCloud module: results, accounts, credentials,
 // remote entries and share links. Provider-independent; every provider and
 // every app-facing call speaks in these.
+// Version: 0.9.0 - StorageUsage::handOverBytes, ResultCode::NotInPlan
 // Version: 0.8.0 - StorageUsage::moreUrl
 // Version: 0.7.0 - StorageUsage, ResultCode::StorageFull
 // Version: 0.6.0 - ProviderCapabilities::partialUploadsRemain
 // Version: 0.5.1 - Credentials::privateKeyFile (SFTP with a key)
 // Version: 0.5.0 - ResultCode::Cancelled
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -33,8 +34,10 @@ enum class ResultCode {
                      // numbers.
     Cancelled,       // the caller called it off - a sign-in whose dialog was
                      // closed (SetThreadSignInCancel). Not a failure to report.
-    StorageFull      // the account has no room for the upload: files have to go,
+    StorageFull,     // the account has no room for the upload: files have to go,
                      // or its storage has to grow. Trying again changes nothing.
+    NotInPlan        // the account's plan does not have it, or not for a file as
+                     // large as this one (IHandOverProvider)
 };
 
 struct Result {
@@ -105,6 +108,9 @@ struct StorageUsage {
     // The service's page to get more storage, to open in the browser; empty
     // when it names none.
     std::string moreUrl;
+    // The largest file the account may hand over to somebody without an
+    // account (IHandOverProvider); 0: none.
+    int64_t handOverBytes = 0;
 
     bool HasLimit() const { return !unlimited && limitBytes >= 0; }
     // What is left; kUnknown without a limit or a used size. 0 for an account

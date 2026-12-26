@@ -1,8 +1,9 @@
 // UltraCloud/core/UltraCloudRegistry.cpp
+// Version: 0.4.0 - SetThreadTransferProgress
 // Version: 0.3.0 - the ULTRA OS Cloud
 // Version: 0.2.0 - SetThreadDownloadContinues / DownloadContinues
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudProvider.h>
 #include <UltraCloud/UltraCloudMemory.h>
@@ -37,6 +38,7 @@ namespace UltraCloud {
 
 namespace {
 thread_local bool t_downloadContinues = false;
+thread_local TransferProgressCallback t_transferProgress;
 } // namespace
 
 bool SetThreadDownloadContinues(bool continues) {
@@ -46,6 +48,14 @@ bool SetThreadDownloadContinues(bool continues) {
 }
 
 bool DownloadContinues() { return t_downloadContinues; }
+
+TransferProgressCallback SetThreadTransferProgress(TransferProgressCallback progress) {
+    TransferProgressCallback previous = std::move(t_transferProgress);
+    t_transferProgress = std::move(progress);
+    return previous;
+}
+
+const TransferProgressCallback& ThreadTransferProgress() { return t_transferProgress; }
 
 namespace {
 std::mutex& RegistryMutex() { static std::mutex m; return m; }

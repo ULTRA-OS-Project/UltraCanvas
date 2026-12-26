@@ -2,11 +2,13 @@
 // The provider interface every cloud storage backend implements, and the
 // process-wide provider registry. Providers are stateless: every call gets
 // the account and the resolved credentials.
+// Version: 0.6.0 - IHandOverProvider: a stored file for somebody without an account;
+//                  SetThreadTransferProgress: how far an upload or a download is
 // Version: 0.5.0 - IStorageUsageProvider: how much an account holds and may hold
 // Version: 0.4.0 - SetThreadDownloadContinues / DownloadContinues: a download that
 //                  continues a partial copy
 // Version: 0.3.0 - SetThreadSignInCancel / SignInCancelled
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -107,6 +109,45 @@ public:
     virtual Result GetUsage(const Account& account, const Credentials& credentials,
                             StorageUsage& out) = 0;
 };
+
+// ---- A stored file for somebody without an account ---------------------------
+// Not a share link (CreateShareLink), which anyone opens in a browser: a
+// **word**, 43 random characters, that an application passes to another copy
+// of itself over a way of its own - ChatCube in an encrypted message - and
+// that only an application can turn into the file. Files that have to stay
+// private are encrypted before they are uploaded, and the key goes with the
+// word: the service keeps neither.
+class IHandOverProvider {
+public:
+    virtual ~IHandOverProvider() = default;
+    // The word for a stored file; asked again, the same. NotInPlan when the
+    // account's plan does not have it for a file of this size
+    // (StorageUsage::handOverBytes).
+    virtual Result HandOver(const Account& account, const Credentials& credentials,
+                            const std::string& remotePath, std::string& word) = 0;
+    // The word opens nothing any more; the file stays. (Deleting the file does
+    // the same to it.)
+    virtual Result TakeBack(const Account& account, const Credentials& credentials,
+                            const std::string& remotePath) = 0;
+    // The file a word stands for, without an account. `expectedBytes` is what
+    // whoever gave the word said its size is: another size is refused before
+    // anything is fetched. Continues a partial copy at `localPath` and leaves
+    // one when it fails, whatever SetThreadDownloadContinues says. NotFound
+    // when there is no such file, or not any more.
+    virtual Result FetchHandedOver(const std::string& word, int64_t expectedBytes,
+                                   const std::string& localPath) = 0;
+};
+
+// ---- How far a transfer is ---------------------------------------------------
+// Told while the calling thread uploads or downloads a file: the bytes that are
+// through and the file's size, -1 when the server does not say it. On the
+// calling thread, several times a second; the bytes start again when a request
+// is sent again. The providers over HTTP tell it, FTP and SFTP do not. To call
+// a transfer off: UltraNet_SetThreadAbortCheck. Returns the previous one; an
+// empty function clears it.
+using TransferProgressCallback = std::function<void(int64_t done, int64_t total)>;
+TransferProgressCallback SetThreadTransferProgress(TransferProgressCallback progress);
+const TransferProgressCallback& ThreadTransferProgress();
 
 // ---- Calling a sign-in off ---------------------------------------------------
 // A sign-in can wait minutes for the user to answer in the browser, and the
