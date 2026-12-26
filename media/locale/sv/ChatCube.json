@@ -503,6 +503,7 @@
   "Organization, e.g. chat.zulip.org": "Organisation, t.ex. chat.zulip.org",
   "Pairing code, like ABCD-EFGH": "Parkopplingskod, till exempel ABCD-EFGH",
   "Password (only for a registered nickname)": "Lösenord (bara för ett registrerat smeknamn)",
+  "People from your chats": "Personer från dina chattar",
   "person|verified": "verifierad",
   "Phone": "Telefon",
   "Phone number with + and country code, for recovery": "Telefonnummer med + och landsnummer, för återställning",

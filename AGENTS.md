@@ -586,7 +586,8 @@ request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`,
 Build dispatch names the app in its `apps` input; then they are ON and the
 app's tests run on every row built. An entry can be a group: `admin` is the
 team's back-office tools (UltraStoreAdmin, UltraFeedback Admin, UltraAI
-ServerAdmin; since 2026-12-16), label `ci:admin`, and is marked
+ServerAdmin, since 2026-12-16; ULTRA OS News Admin, since 2026-12-25), label
+`ci:admin`, and is marked
 `"packaged": false` - it never ships: main leaves it off, the gate refuses a
 release dispatch that names it, and `package-win.sh` skips its programs by
 name. A new admin app joins that group (its options in the file, its

@@ -500,6 +500,7 @@
   "Organization, e.g. chat.zulip.org": "Tổ chức, ví dụ chat.zulip.org",
   "Pairing code, like ABCD-EFGH": "Mã ghép đôi, ví dụ ABCD-EFGH",
   "Password (only for a registered nickname)": "Mật khẩu (chỉ cho biệt danh đã đăng ký)",
+  "People from your chats": "Những người trong các cuộc trò chuyện của bạn",
   "person|verified": "đã xác minh",
   "Phone": "Điện thoại",
   "Phone number with + and country code, for recovery": "Số điện thoại có + và mã quốc gia, để khôi phục",

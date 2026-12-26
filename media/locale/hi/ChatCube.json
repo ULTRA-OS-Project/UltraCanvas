@@ -503,6 +503,7 @@
   "Organization, e.g. chat.zulip.org": "संगठन, जैसे chat.zulip.org",
   "Pairing code, like ABCD-EFGH": "पेयरिंग कोड, जैसे ABCD-EFGH",
   "Password (only for a registered nickname)": "पासवर्ड (केवल पंजीकृत निकनेम के लिए)",
+  "People from your chats": "आपकी चैट के लोग",
   "person|verified": "सत्यापित",
   "Phone": "फ़ोन",
   "Phone number with + and country code, for recovery": "+ और देश कोड के साथ फ़ोन नंबर, पुनर्प्राप्ति के लिए",

@@ -503,6 +503,7 @@
   "Organization, e.g. chat.zulip.org": "Kuruluş, ör. chat.zulip.org",
   "Pairing code, like ABCD-EFGH": "Eşleştirme kodu, örneğin ABCD-EFGH",
   "Password (only for a registered nickname)": "Parola (yalnızca kayıtlı takma ad için)",
+  "People from your chats": "Sohbetlerinizdeki kişiler",
   "person|verified": "doğrulandı",
   "Phone": "Telefon",
   "Phone number with + and country code, for recovery": "Kurtarma için + ve ülke koduyla telefon numarası",

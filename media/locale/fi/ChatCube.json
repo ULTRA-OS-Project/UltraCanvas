@@ -503,6 +503,7 @@
   "Organization, e.g. chat.zulip.org": "Organisaatio, esim. chat.zulip.org",
   "Pairing code, like ABCD-EFGH": "Parituskoodi, esimerkiksi ABCD-EFGH",
   "Password (only for a registered nickname)": "Salasana (vain rekisteröidylle nimimerkille)",
+  "People from your chats": "Henkilöt keskusteluistasi",
   "person|verified": "vahvistettu",
   "Phone": "Puhelin",
   "Phone number with + and country code, for recovery": "Puhelinnumero +-merkillä ja maatunnuksella, palautusta varten",

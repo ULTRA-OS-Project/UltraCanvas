@@ -503,6 +503,7 @@
   "Organization, e.g. chat.zulip.org": "Organización, p. ej. chat.zulip.org",
   "Pairing code, like ABCD-EFGH": "Código de vinculación, como ABCD-EFGH",
   "Password (only for a registered nickname)": "Contraseña (solo para un apodo registrado)",
+  "People from your chats": "Personas de sus chats",
   "person|verified": "verificado",
   "Phone": "Teléfono",
   "Phone number with + and country code, for recovery": "Número de teléfono con + y prefijo del país, para la recuperación",

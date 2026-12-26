@@ -500,6 +500,7 @@
   "Organization, e.g. chat.zulip.org": "조직(예: chat.zulip.org)",
   "Pairing code, like ABCD-EFGH": "페어링 코드(예: ABCD-EFGH)",
   "Password (only for a registered nickname)": "비밀번호(등록된 닉네임만)",
+  "People from your chats": "대화 상대",
   "person|verified": "확인됨",
   "Phone": "휴대폰",
   "Phone number with + and country code, for recovery": "+와 국가 번호를 포함한 전화번호(복구용)",

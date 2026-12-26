@@ -129,6 +129,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.62 - the people to tick are a PeoplePicker (PeopleToPick says who): the new group's, and Add
+//                   members' - its own window (ChatCubeAddMembersWindow), the group's network's people not in it
 // Version: 0.3.61 - copying several messages: Copy chooses messages as Forward does (StartCopying), and the
 //                   bar's Copy puts their words on the clipboard (CopyChosenMessages); the choosing is one
 //                   mechanism for both (Choosing, StartChoosing, EndChoosing, ToggleChoice, UpdateChoosingBar)
@@ -281,6 +283,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "ChatCubeAddMembersWindow.h"
 #include "ChatCubeAlerts.h"
 #include "ChatCubeForwardWindow.h"
 #include "ChatCubeGroupWindow.h"
@@ -291,6 +294,7 @@
 #include "ChatCubeTranslation.h"
 #include "ChatCubeUserWindow.h"
 #include "ChatCubeMessageWindow.h"
+#include "ChatCubePeoplePicker.h"
 #include "ChatCubeScreenShare.h"
 #include "ChatCubeEmoji.h"
 #include "ChatCubeLocationWindow.h"
@@ -571,7 +575,11 @@ private:
     // on a network that makes groups. Ticking one on a network greys out
     // those on the others - a group is on one network.
     void FillGroupContacts();
-    void UpdateGroupContacts();
+    // The people of the chat list a group may have: their direct chats, on
+    // `providerId` ("" for every network that makes groups), those in
+    // `except` left out; by name, the network beside it when there are several.
+    std::vector<PickablePerson> PeopleToPick(const std::string& providerId,
+                                             const std::vector<std::string>& except) const;
     void CreateGroup();
     void CopyMyId();
     void OpenConversation(const std::string& conversationId);
@@ -1054,7 +1062,8 @@ private:
     std::string TypingText(const UltraIMConversation& conversation) const;
     void MessageMember(const std::string& providerId, const std::string& memberId);
     void RemoveMember(const std::string& conversationId, const std::string& memberId);
-    // Asked in a dialog, then done through UltraIM.
+    // Asked in a dialog (Add members: its own window, people to tick), then
+    // done through UltraIM.
     void AskToRenameGroup(const std::string& conversationId);
     void AskToAddMembers(const std::string& conversationId);
     void AddToGroup(const std::string& groupId, const std::string& memberId);
@@ -1237,13 +1246,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> groupTitle_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> groupMembers_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     groupContactsTitle_;  // "Members"
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> groupContacts_;       // their boxes, scrolling
-    struct GroupContact {
-        std::string providerId;
-        std::string contactId;
-        std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> box;
-    };
-    std::vector<GroupContact>                          groupContactList_;
+    std::unique_ptr<PeoplePicker>                      groupContacts_;       // their boxes, scrolling
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> nearbyBox_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> publicBox_;     // "Public groups"
     bool showAllPublic_ = false;                                       // past the first few
@@ -1512,6 +1515,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasMenu>      messageMenu_;    // a message's right-click menu
     std::unique_ptr<ChatCubeProfileWindow>             profileWindow_;  // Edit profile
     std::unique_ptr<ChatCubeGroupWindow>               groupWindow_;    // a group's editor
+    std::unique_ptr<ChatCubeAddMembersWindow>          addMembersWindow_;
     std::unique_ptr<ChatCubeUserWindow>                userWindow_;     // who a chat is with
     std::unique_ptr<ChatCubeMessageWindow>             messageWindow_;  // a message whole
     std::unique_ptr<MessageAlerts>                     alerts_;          // the chime and the notifications

@@ -125,6 +125,29 @@ if (cpu.cpu.utilizationPercent)
 total)` is the arithmetic on its own: nothing when there is no earlier
 reading, no time passed or the counters went back.
 
+**What went over the network** is `TotalNetworkTraffic` over
+`ListNetworkTraffic`: two running totals, each byte in them once.
+
+```cpp
+const NetworkTraffic traffic =
+    UltraCanvasHardwareInfo::TotalNetworkTraffic(UltraCanvasHardwareInfo::ListNetworkTraffic());
+```
+
+Adding up every adapter's `bytesReceived` does not give that: what comes
+through a VPN has come through the network card under it as well. So only the
+adapters that are hardware are summed - `NetworkAdapterTraffic::hardware`:
+
+| | An adapter is hardware when |
+|---|---|
+| Linux | a device is behind it (`/sys/class/net/<name>/device`) |
+| Windows | Windows says so (`HardwareInterface` of `MIB_IF_ROW2`); the list has every interface, also a card a Hyper-V switch has taken over, which `ListNetworkInterfaces` leaves out |
+| macOS | its name is `en` and a number |
+
+Where no hardware adapter has carried anything - in a container, or on a
+modem's dial-up connection - the total is that of the busiest other adapter.
+For a speed, keep a reading and divide the difference to the next by the time
+between them.
+
 **What the memory is used for** is `memory.usage`, four parts that add up to
 `memory.totalBytes`:
 

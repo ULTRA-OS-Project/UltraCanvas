@@ -11,12 +11,16 @@
 //   * another folder: everything is let go, as before;
 //   * a file list brought up to date with entries read beforehand
 //     (UpdateFileList, UltraFiler's History): the thumbnails, the selection
-//     and the order handed over stay, and the disk is not asked again.
+//     and the order handed over stay, and the disk is not asked again;
+//   * an entry of it that is not there now (UltraFiler's Favorites, on a drive
+//     that is not connected) stays through a rescan, can be selected, and
+//     nothing is opened, copied, renamed or deleted by its name.
 //
 // Runs on a display (Xvfb in CI); skips without one.
+// Version: 1.2.0 - FilerEntry::unavailable
 // Version: 1.1.0 - UpdateFileList
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
@@ -172,6 +176,36 @@ int main() {
     filer->UpdateFileList(current, /*fromTop=*/true);
     Check(filer->GetSelectedEntries().empty() && held() >= 3, "shown from the top nothing is selected, the thumbnails stay");
     filer->onSelectionChanged = nullptr;
+
+    // An entry the host keeps although its drive is away.
+    std::vector<FilerEntry> kept = read({0});
+    const std::string awayPath = PathToUtf8(root / "stick" / "holiday.png");
+    const FilerEntry away = UltraCanvasFilerWidget::UnavailableEntry(awayPath, false);
+    Check(away.unavailable && away.path == awayPath && away.name == "holiday.png" && away.extension == "png" &&
+          away.category == kept.front().category, "an entry that is not there has the name and type its path says");
+    kept.push_back(away);
+    filer->UpdateFileList(kept);
+    filer->Refresh();
+    Check(filer->GetEntries().size() == 2 && filer->GetEntries()[1].unavailable && !filer->GetEntries()[0].unavailable,
+          "it stays on display when the list is read again");
+    std::vector<std::string> asked;
+    int opened = 0, copied = 0;
+    filer->onUnavailableUsed = [&](const FilerEntry& e) { asked.push_back(e.path); };
+    filer->onFileActivated = [&](const FilerEntry&) { ++opened; };
+    filer->onClipboardSet = [&](const std::vector<FilerEntry>&, bool) { ++copied; };
+    filer->SelectPath(awayPath);
+    Check(filer->GetSelectedEntries().size() == 1, "it can be selected");
+    filer->ActivateSelectedEntry();
+    filer->CopySelection();
+    filer->DeleteSelection();
+    Check(asked == std::vector<std::string>(3, awayPath) && opened == 0 && copied == 0,
+          "opening, copying and deleting it does nothing, and the host is told each time");
+    filer->SelectPath(kept.front().path);
+    filer->ActivateSelectedEntry();
+    Check(asked.size() == 3 && opened == 1, "the entry beside it opens as ever");
+    filer->UpdateFileList(read({0}));
+    filer->Refresh();
+    Check(filer->GetEntries().size() == 1, "and it goes when the host no longer lists it");
 
     window->Close();
     fs::remove_all(root, ec);
