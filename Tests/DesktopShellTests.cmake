@@ -93,6 +93,18 @@ if(TARGET UltraCanvas)
                          WORKING_DIRECTORY ${_DST_BIN_DIR})
                 set_tests_properties(DesktopShellTrayTest PROPERTIES TIMEOUT 120)
                 message(STATUS "    Test registered: DesktopShellTrayTest")
+                # A program's own tray icon (UltraCanvasTrayIcon's
+                # StatusNotifierItem) against the host, both in one process.
+                add_executable(TrayIconTest ${_DST_DIR}/TrayIconTest.cpp)
+                target_include_directories(TrayIconTest PRIVATE ${_DST_INCLUDE_DIR})
+                target_compile_features(TrayIconTest PRIVATE cxx_std_20)
+                target_link_libraries(TrayIconTest PRIVATE UltraCanvas)
+                set_target_properties(TrayIconTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${_DST_BIN_DIR})
+                add_test(NAME TrayIconTest
+                         COMMAND ${_DST_DBUS_RUN_SESSION} -- $<TARGET_FILE:TrayIconTest>
+                         WORKING_DIRECTORY ${_DST_BIN_DIR})
+                set_tests_properties(TrayIconTest PROPERTIES TIMEOUT 120)
+                message(STATUS "    Test registered: TrayIconTest")
                 # The Wayland backend's screenshots and global shortcuts go
                 # through the freedesktop portals: driven against a fake
                 # portal the test exports itself, under a bus of its own.
