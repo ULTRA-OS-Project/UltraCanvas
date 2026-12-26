@@ -1678,13 +1678,14 @@ std::string UltraCanvasSpellChecker::LookUpCorrection(const std::string& word) c
     return best;
 }
 
-std::string UltraCanvasSpellChecker::LookUpSpaceCorrection(const std::string& first, const std::string& second) const {
+std::string UltraCanvasSpellChecker::LookUpSpaceCorrection(const std::string& leftWord,
+                                                           const std::string& rightWord) const {
     // The user's own words mean what they say.
-    for (const std::string& word : {first, second}) {
+    for (const std::string& word : {leftWord, rightWord}) {
         if (IsWordAcceptable(word) || IsInReplacement(word) || IsAutoCorrectionRejected(word)) return std::string();
     }
     const std::vector<SpellCheckSpacing::Repair> repairs = SpellCheckSpacing::RepairPair(
-        first, second, GetLanguage(), [this](const std::string& word) { return IsCorrect(word); },
+        leftWord, rightWord, GetLanguage(), [this](const std::string& word) { return IsCorrect(word); },
         SpellCheckSpacing::Certainty::Correct);
     return repairs.empty() ? std::string() : repairs.front().text;
 }

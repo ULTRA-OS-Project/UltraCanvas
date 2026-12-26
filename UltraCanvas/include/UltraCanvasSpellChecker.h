@@ -596,8 +596,8 @@ private:
     bool IsHyphenatedCorrect(const std::string& word) const;
     // SetPreferredLanguage's, if one was said and its dictionary is there.
     bool StartInPreferredLanguage();
-    // What `first` and `second` were meant to be with the space elsewhere, or empty.
-    std::string LookUpSpaceCorrection(const std::string& first, const std::string& second) const;
+    // What two words in a row were meant to be with the space elsewhere, or empty.
+    std::string LookUpSpaceCorrection(const std::string& leftWord, const std::string& rightWord) const;
     // GetAutoCorrection without the replacement list.
     std::string LookUpCorrection(const std::string& word) const;
     // The word of the replacement list the character in front of the caret has completed.
