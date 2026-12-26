@@ -130,7 +130,7 @@ const std::vector<NewsLanguage>& NewsLanguages() {
                             {"NU.nl", "https://www.nu.nl/rss"},
                             {"Tweakers", "https://feeds.feedburner.com/tweakers/mixed"}}},
                     {"BE", "België", {
-                            {"VRT NWS", "https://www.vrt.be/vrtnws/nl.rss.articles.xml"}}}}},
+                            {"VRT NWS", "https://www.vrt.be/vrtnws/nl.rss.headlines.xml"}}}}},
             {"nb", "Norsk bokmål", {
                     {"NO", "Norge", {
                             {"NRK", "https://www.nrk.no/toppsaker.rss"},

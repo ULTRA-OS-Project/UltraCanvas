@@ -172,8 +172,8 @@ private:
     void ApplyEdit(const std::string& id);
     void AddWidget(const std::string& kind);
     // The feeds the board offers, a submenu for each language with its countries as headings, the
-    // reader's own first and `current` marked, and "Other address..." under them. `choose` is given
-    // the feed's address, "" for another one.
+    // reader's own first and `current` marked ("": there is none to mark), and "Other address..."
+    // under them. `choose` is given the feed's address, "" for another one.
     std::vector<UltraCanvas::MenuItemData> FeedItems(const std::string& current,
                                                      std::function<void(const std::string& address)> choose);
     // Those as the menu of a news card: for the card itself, or for `another` beside it.

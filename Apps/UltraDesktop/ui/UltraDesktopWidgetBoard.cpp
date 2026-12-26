@@ -583,10 +583,13 @@ std::vector<MenuItemData> UltraDesktopWidgetBoard::FeedItems(const std::string& 
         for (const NewsCountry& country : language.countries) {
             feeds.push_back(MenuItemData::Header(country.name));
             for (const NewsSource& source : country.sources) {
-                feeds.push_back(MenuItemData::Radio(source.name, 1, source.address == current,
-                                                    [this, choose, address = source.address]() {
-                                                        Later([choose, address]() { choose(address); });
-                                                    }));
+                auto pick = [this, choose, address = source.address]() {
+                    Later([choose, address]() { choose(address); });
+                };
+                MenuItemData feed = current.empty() ? MenuItemData::Action(source.name, pick)
+                                                    : MenuItemData::Radio(source.name, 1, source.address == current, pick);
+                feed.closesMenu = true;   // a tick stays open by itself, over the headlines just chosen
+                feeds.push_back(std::move(feed));
             }
         }
         items.push_back(MenuItemData::Submenu(language.name, feeds));
