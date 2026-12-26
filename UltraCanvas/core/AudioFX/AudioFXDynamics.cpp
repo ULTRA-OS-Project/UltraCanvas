@@ -1,5 +1,6 @@
 // core/AudioFX/AudioFXDynamics.cpp
-// AudioFX: volume and dynamics - gain, normalize, compressor, fades.
+// AudioFX: volume and dynamics - gain, normalize, compressor, limiter, fades.
+// Version: 1.1.0 - the limiter
 // Version: 1.0.0
 // Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
@@ -7,6 +8,7 @@
 #include "AudioFXInternal.h"
 
 #include <algorithm>
+#include <deque>
 
 namespace UltraCanvas {
 
@@ -82,6 +84,62 @@ AudioFXResult AudioFX_Compress(AudioFXBuffer& buffer, const AudioFXCompressorPar
             const float over = levelDb - params.thresholdDb;
             const float gain = over > 0.0f ? DecibelsToFactor(-over * reduction) * makeup : makeup;
             for (size_t channel = 0; channel < channels; ++channel) samples[channel] *= gain;
+        }
+    });
+}
+
+AudioFXResult AudioFX_Limit(AudioFXBuffer& buffer, const AudioFXLimiterParams& params) {
+    return RunEffect("AudioFX_Limit", buffer,
+                     { { "ceilingDb", params.ceilingDb, -120.0f, 0.0f },
+                       { "gainDb", params.gainDb, -120.0f, 120.0f },
+                       { "lookaheadMs", params.lookaheadMs, 0.0f, 100.0f },
+                       { "releaseMs", params.releaseMs, 0.0f, 10000.0f } }, [&] {
+        const size_t frames = buffer.GetFrameCount();
+        const size_t channels = static_cast<size_t>(buffer.channels);
+        const size_t lookahead = std::min(
+            frames, static_cast<size_t>(params.lookaheadMs * 0.001 * buffer.sampleRate));
+        const double ceiling = DecibelsToFactor(params.ceilingDb);
+        const double gain = DecibelsToFactor(params.gainDb);
+        const double release = DecayPerFrame(params.releaseMs, buffer.sampleRate);
+
+        // The volume a frame may have at most.
+        auto allowedAt = [&](size_t frame) {
+            double level = 0.0;
+            for (size_t channel = 0; channel < channels; ++channel)
+                level = std::max(level, std::fabs(gain * buffer.samples[frame * channels + channel]));
+            return level > ceiling ? ceiling / level : 1.0;
+        };
+
+        // The lowest of them from this frame to `lookahead` frames on: a queue
+        // whose values rise, so the first is the lowest. The volume goes there
+        // at once and comes back slowly, and the mean over the last
+        // `lookahead` frames makes a ramp of the step down. Each value in that
+        // mean has seen this frame coming and is allowed for it, so the mean
+        // is too.
+        struct Allowed { size_t frame; double volume; };
+        std::deque<Allowed> ahead;
+        std::vector<double> recent(lookahead + 1, 0.0);
+        size_t read = 0;
+        double held = 1.0, sum = 0.0;
+        for (size_t frame = 0; frame < frames; ++frame) {
+            for (; read < frames && read <= frame + lookahead; ++read) {
+                const double volume = allowedAt(read);
+                while (!ahead.empty() && ahead.back().volume >= volume) ahead.pop_back();
+                ahead.push_back({ read, volume });
+            }
+            if (ahead.front().frame < frame) ahead.pop_front();
+            const double lowest = ahead.front().volume;
+            held = lowest < held ? lowest : lowest + release * (held - lowest);
+
+            double& oldest = recent[frame % recent.size()];
+            sum += held - oldest;
+            oldest = held;
+            const double volume = gain * sum / static_cast<double>(std::min(frame + 1, recent.size()));
+            // The clamp only takes what rounding has left above the ceiling.
+            for (size_t channel = 0; channel < channels; ++channel) {
+                float& sample = buffer.samples[frame * channels + channel];
+                sample = static_cast<float>(std::clamp(sample * volume, -ceiling, ceiling));
+            }
         }
     });
 }

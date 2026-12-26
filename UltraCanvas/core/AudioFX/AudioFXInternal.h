@@ -2,6 +2,7 @@
 // What every effect starts with: the buffer and its parameters checked, broken
 // samples silenced, and running out of memory turned into a result. Private to
 // the AudioFX module.
+// Version: 1.1.0 - CheckRanges, for what is checked in a loop
 // Version: 1.0.0
 // Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
@@ -31,15 +32,9 @@ struct RangeCheck {
 constexpr float AboveZero = std::numeric_limits<float>::min();
 constexpr float NoUpperLimit = std::numeric_limits<float>::max();
 
-// `run()` on a checked buffer. `functionName` heads the message of a refusal.
-// NaN fails every comparison, so it is out of every range.
-template <typename Work>
-AudioFXResult RunEffect(const char* functionName, AudioFXBuffer& buffer,
-                        std::initializer_list<RangeCheck> checks, Work&& run) {
-    if (!buffer.IsValid()) {
-        return AudioFXResult::Error(AudioFXResultCode::EmptyBuffer,
-                                    std::string(functionName) + ": the buffer holds no sound");
-    }
+// `functionName` heads the message of a refusal. NaN fails every comparison, so
+// it is out of every range.
+inline AudioFXResult CheckRanges(const char* functionName, std::initializer_list<RangeCheck> checks) {
     for (const RangeCheck& check : checks) {
         if (!(check.value >= check.low && check.value <= check.high)) {
             return AudioFXResult::Error(AudioFXResultCode::InvalidArgument,
@@ -47,6 +42,18 @@ AudioFXResult RunEffect(const char* functionName, AudioFXBuffer& buffer,
                                         " is out of its range");
         }
     }
+    return AudioFXResult::Ok();
+}
+
+// `run()` on a checked buffer.
+template <typename Work>
+AudioFXResult RunEffect(const char* functionName, AudioFXBuffer& buffer,
+                        std::initializer_list<RangeCheck> checks, Work&& run) {
+    if (!buffer.IsValid()) {
+        return AudioFXResult::Error(AudioFXResultCode::EmptyBuffer,
+                                    std::string(functionName) + ": the buffer holds no sound");
+    }
+    if (AudioFXResult checked = CheckRanges(functionName, checks); !checked) return checked;
     try {
         for (float& sample : buffer.samples) {
             if (!(std::fabs(sample) <= std::numeric_limits<float>::max())) sample = 0.0f;

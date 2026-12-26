@@ -7,18 +7,21 @@
 //
 // Self-contained: no test framework, no UI stack, links only AudioFX.
 //
+// Version: 1.1.0 - the limiter, the equalisers, the high shelf
 // Version: 1.0.0
 // Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AudioFX/AudioFX.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <functional>
 #include <limits>
 #include <numbers>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace UltraCanvas;
@@ -102,12 +105,19 @@ static std::vector<NamedEffect> AllEffects() {
         { "Gain", [](AudioFXBuffer& b) { return AudioFX_Gain(b, 6.0f); } },
         { "Normalize", [](AudioFXBuffer& b) { return AudioFX_Normalize(b, -3.0f); } },
         { "Compress", [](AudioFXBuffer& b) { return AudioFX_Compress(b); } },
+        { "Limit", [](AudioFXBuffer& b) { return AudioFX_Limit(b, { .ceilingDb = -12.0f }); } },
         { "FadeIn", [](AudioFXBuffer& b) { return AudioFX_FadeIn(b, 0.01f); } },
         { "FadeOut", [](AudioFXBuffer& b) { return AudioFX_FadeOut(b, 0.01f); } },
         { "LowPass", [](AudioFXBuffer& b) { return AudioFX_LowPass(b, 1200.0f); } },
         { "HighPass", [](AudioFXBuffer& b) { return AudioFX_HighPass(b, 800.0f); } },
         { "BandPass", [](AudioFXBuffer& b) { return AudioFX_BandPass(b, 1000.0f, 2.0f); } },
         { "LowShelf", [](AudioFXBuffer& b) { return AudioFX_LowShelf(b, 200.0f, 9.0f); } },
+        { "HighShelf", [](AudioFXBuffer& b) { return AudioFX_HighShelf(b, 4000.0f, 9.0f); } },
+        { "Equalize", [](AudioFXBuffer& b) {
+              return AudioFX_Equalize(b, { { .frequencyHz = 300.0f, .gainDb = 6.0f, .q = 2.0f },
+                                           { AudioFXBandType::Notch, 1000.0f } }); } },
+        { "GraphicEqualizer", [](AudioFXBuffer& b) {
+              return AudioFX_GraphicEqualizer(b, { 6, 3, 0, -3, -6, -3, 0, 3, 6, 9 }); } },
         { "Delay", [](AudioFXBuffer& b) { return AudioFX_Delay(b, { .delayMs = 10.0f }); } },
         { "Reverb", [](AudioFXBuffer& b) { return AudioFX_Reverb(b); } },
         { "Tremolo", [](AudioFXBuffer& b) { return AudioFX_Tremolo(b, 5.0f, 0.8f); } },
@@ -124,7 +134,7 @@ static void TestEveryEffect() {
     const float broken[] = { std::numeric_limits<float>::quiet_NaN(),
                              std::numeric_limits<float>::infinity(),
                              -std::numeric_limits<float>::infinity() };
-    Check(AllEffects().size() == 18, "eighteen effects");
+    Check(AllEffects().size() == 22, "twenty-two effects");
     for (const NamedEffect& effect : AllEffects()) {
         const std::string name = effect.name;
 
@@ -186,12 +196,25 @@ static void TestRefusedParameters() {
         { "ratio below 1", [](AudioFXBuffer& b) { return AudioFX_Compress(b, { .ratio = 0.5f }); } },
         { "ratio infinite", [=](AudioFXBuffer& b) { return AudioFX_Compress(b, { .ratio = infinite }); } },
         { "attack below 0", [](AudioFXBuffer& b) { return AudioFX_Compress(b, { .attackMs = -1.0f }); } },
+        { "ceiling above full scale", [](AudioFXBuffer& b) { return AudioFX_Limit(b, { .ceilingDb = 0.1f }); } },
+        { "limiter gain NaN", [=](AudioFXBuffer& b) { return AudioFX_Limit(b, { .gainDb = notANumber }); } },
+        { "look-ahead below 0", [](AudioFXBuffer& b) { return AudioFX_Limit(b, { .lookaheadMs = -1.0f }); } },
+        { "release infinite", [=](AudioFXBuffer& b) { return AudioFX_Limit(b, { .releaseMs = infinite }); } },
         { "fade below 0", [](AudioFXBuffer& b) { return AudioFX_FadeIn(b, -1.0f); } },
         { "fade NaN", [=](AudioFXBuffer& b) { return AudioFX_FadeOut(b, notANumber); } },
         { "cutoff 0", [](AudioFXBuffer& b) { return AudioFX_LowPass(b, 0.0f); } },
         { "cutoff below 0", [](AudioFXBuffer& b) { return AudioFX_HighPass(b, -100.0f); } },
         { "q 0", [](AudioFXBuffer& b) { return AudioFX_BandPass(b, 1000.0f, 0.0f); } },
         { "corner NaN", [=](AudioFXBuffer& b) { return AudioFX_LowShelf(b, notANumber, 3.0f); } },
+        { "high shelf gain", [](AudioFXBuffer& b) { return AudioFX_HighShelf(b, 4000.0f, 61.0f); } },
+        { "band at 0 Hz", [](AudioFXBuffer& b) { return AudioFX_Equalize(b, { { .frequencyHz = 0.0f } }); } },
+        { "band gain", [](AudioFXBuffer& b) { return AudioFX_Equalize(b, { {}, { .gainDb = -61.0f } }); } },
+        { "band q NaN", [=](AudioFXBuffer& b) { return AudioFX_Equalize(b, { { .q = notANumber } }); } },
+        { "band of no type", [](AudioFXBuffer& b) {
+              return AudioFX_Equalize(b, { { static_cast<AudioFXBandType>(6) } }); } },
+        { "slider above 24 dB", [](AudioFXBuffer& b) {
+              return AudioFX_GraphicEqualizer(b, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 24.5f }); } },
+        { "slider NaN", [=](AudioFXBuffer& b) { return AudioFX_GraphicEqualizer(b, { notANumber }); } },
         { "feedback 1", [](AudioFXBuffer& b) { return AudioFX_Delay(b, { .feedback = 1.0f }); } },
         { "delay 0", [](AudioFXBuffer& b) { return AudioFX_Delay(b, { .delayMs = 0.0f }); } },
         { "tail below 0", [](AudioFXBuffer& b) { return AudioFX_Delay(b, { .tailSeconds = -1.0f }); } },
@@ -291,6 +314,87 @@ static void TestCompressor() {
                "the channels keep their balance");
 }
 
+static void TestLimiter() {
+    // Whatever goes in, nothing comes out above the ceiling.
+    const float half = std::pow(10.0f, -6.0f / 20.0f);
+    std::vector<AudioFXBuffer> loud = { Tone(50.0, 0.5, 1.0f), Tone(5000.0, 0.5, 3.0f, 2), Level(1.0f, 5000),
+                                        Impulse(3000), Level(1e38f, 50), Level(0.9f, 1) };
+    AudioFXBuffer noise{ Rate, 2, {} };
+    unsigned random = 1;
+    for (int i = 0; i < 2 * Rate; ++i) {
+        random = random * 1664525u + 1013904223u;
+        // Every now and then a sample far above the others.
+        noise.samples.push_back((static_cast<float>(random >> 8) / 8388608.0f - 1.0f) * (i % 977 ? 0.4f : 4.0f));
+    }
+    loud.push_back(noise);
+    loud.push_back(Impulse(100));
+    std::reverse(loud.back().samples.begin(), loud.back().samples.end());   // the peak at the very end
+    for (const AudioFXBuffer& sound : loud) {
+        for (float lookahead : { 0.0f, 0.1f, 5.0f, 100.0f }) {
+            for (float release : { 0.0f, 1.0f, 100.0f }) {
+                for (float gain : { -3.0f, 0.0f, 12.0f, 120.0f }) {
+                    AudioFXBuffer buffer = sound;
+                    Check(AudioFX_Limit(buffer, { -6.0f, gain, lookahead, release }) &&
+                          buffer.samples.size() == sound.samples.size() && AudioFX_GetPeak(buffer) <= half,
+                          "nothing above the ceiling");
+                }
+            }
+        }
+    }
+
+    // It gets there by its volume, which both channels share. Were that ever too
+    // high, the louder one would be cut off at the ceiling and the other not.
+    for (float lookahead : { 0.0f, 0.1f, 5.0f }) {
+        AudioFXBuffer buffer = noise;
+        AudioFX_Limit(buffer, { -6.0f, 12.0f, lookahead, 1.0f });
+        double difference = 0.0;
+        for (size_t i = 0; i < noise.samples.size(); i += 2)
+            difference = std::max(difference, std::fabs(static_cast<double>(buffer.samples[i]) * noise.samples[i + 1] -
+                                                        static_cast<double>(buffer.samples[i + 1]) * noise.samples[i]));
+        Check(difference < 1e-6, "no sample is cut off");
+    }
+
+    // What stays below the ceiling is not touched, not by a rounding error.
+    AudioFXBuffer quiet = Tone(440.0, 0.5, 0.49f);
+    const std::vector<float> before = quiet.samples;
+    AudioFX_Limit(quiet, { .ceilingDb = -6.0f });
+    Check(quiet.samples == before, "a sound below the ceiling is unchanged");
+    AudioFX_Limit(quiet, { .ceilingDb = 0.0f, .gainDb = 6.0f });
+    CheckClose(quiet.samples[1000] / before[1000], 1.9953, 1e-4, "the gain is added where there is room");
+
+    // One peak of 1.0 in a level of 0.4, at a ceiling of 0.5: the volume goes
+    // down to a half just before it and comes back afterwards.
+    AudioFXBuffer peak = Level(0.4f, Rate);
+    const size_t at = 10000, ahead = 220;   // 5 ms at 44.1 kHz
+    peak.samples[at] = 1.0f;
+    AudioFX_Limit(peak, { .ceilingDb = -6.0206f, .lookaheadMs = 5.0f, .releaseMs = 100.0f });
+    Check(peak.samples[at - ahead - 1] == 0.4f, "nothing happens before the look-ahead");
+    CheckClose(peak.samples[at - ahead / 2], 0.3, 0.002, "half way there in the middle of it");
+    CheckClose(peak.samples[at], 0.5, 1e-5, "the peak itself is at the ceiling");
+    bool falling = true;
+    for (size_t i = at - ahead; i < at; ++i) falling = falling && peak.samples[i] <= peak.samples[i - 1];
+    Check(falling, "and the way down is a ramp");
+    CheckClose(peak.samples[at + ahead / 2 + 4410], 0.4 - 0.2 * std::exp(-1.0), 0.003, "back after the release time");
+    CheckClose(peak.samples[at + 5 * 4410], 0.4, 0.002, "and all the way in the end");
+
+    peak = Level(0.4f, 100);
+    peak.samples[50] = 1.0f;
+    AudioFX_Limit(peak, { .ceilingDb = -6.0206f, .lookaheadMs = 0.0f, .releaseMs = 0.0f });
+    Check(peak.samples[49] == 0.4f && peak.samples[51] == 0.4f, "without times only the peak itself is touched");
+
+    // It turns the volume down instead of cutting the wave off: a tone stays a
+    // tone. Clipped at the same place its third harmonic is at -11 dB.
+    AudioFXBuffer tone = Tone(1000.0, 1.0, 1.0f);
+    AudioFX_Limit(tone, { .ceilingDb = -12.0f });
+    CheckClose(Decibels(AmplitudeAt(tone, 1000.0)), -12.0, 0.1, "a loud tone comes down to the ceiling");
+    Check(Decibels(AmplitudeAt(tone, 3000.0) / AmplitudeAt(tone, 1000.0)) < -60.0, "without distortion");
+
+    AudioFXBuffer stereo{ Rate, 2, {} };
+    for (int frame = 0; frame < 5000; ++frame) { stereo.samples.push_back(1.0f); stereo.samples.push_back(0.01f); }
+    AudioFX_Limit(stereo, { .ceilingDb = -12.0f });
+    CheckClose(stereo.samples[4000] / stereo.samples[4001], 100.0, 0.01, "the limiter keeps the channels' balance");
+}
+
 // ===== FILTERS =====
 
 static double GainOf(double hz, const std::function<AudioFXResult(AudioFXBuffer&)>& effect, int rate = Rate) {
@@ -315,6 +419,12 @@ static void TestFilters() {
     CheckClose(GainOf(20.0, shelf), 9.0, 0.1, "low shelf below its corner");
     CheckClose(GainOf(200.0, shelf), 4.5, 0.1, "low shelf at its corner");
     CheckClose(GainOf(5000.0, shelf), 0.0, 0.1, "low shelf above its corner");
+    CheckClose(GainOf(400.0, shelf), 0.61, 0.03, "low shelf an octave above its corner");
+    auto treble = [](AudioFXBuffer& b) { return AudioFX_HighShelf(b, 3000.0f, 9.0f); };
+    CheckClose(GainOf(200.0, treble), 0.0, 0.1, "high shelf below its corner");
+    CheckClose(GainOf(3000.0, treble), 4.5, 0.1, "high shelf at its corner");
+    CheckClose(GainOf(18000.0, treble), 9.0, 0.1, "high shelf above its corner");
+    CheckClose(GainOf(1500.0, treble), 0.61, 0.08, "high shelf an octave below its corner");
 
     // A frequency the sample rate cannot hold: 15 kHz on speech recorded at
     // 16 kHz. The filter must not start to swing by itself.
@@ -327,12 +437,118 @@ static void TestFilters() {
             { "high-pass", [=](AudioFXBuffer& b) { return AudioFX_HighPass(b, hz); } },
             { "band-pass", [=](AudioFXBuffer& b) { return AudioFX_BandPass(b, hz, 8.0f); } },
             { "low shelf", [=](AudioFXBuffer& b) { return AudioFX_LowShelf(b, hz, 0.0f); } },
+            { "high shelf", [=](AudioFXBuffer& b) { return AudioFX_HighShelf(b, hz, 24.0f); } },
+            { "peak", [=](AudioFXBuffer& b) { return AudioFX_Equalize(b, { { .frequencyHz = hz, .gainDb = 24.0f } }); } },
+            { "notch", [=](AudioFXBuffer& b) { return AudioFX_Equalize(b, { { AudioFXBandType::Notch, hz } }); } },
         };
         for (const NamedEffect& filter : filters) {
             AudioFXBuffer speech = Tone(1000.0, 2.0, 0.5f, 1, 16000);
             Check(static_cast<bool>(filter.apply(speech)), std::string(filter.name) + " at a frequency too high");
             Check(AudioFX_GetPeak(speech) < 0.75f, std::string(filter.name) + " stays stable at a frequency too high");
         }
+    }
+}
+
+// ===== EQUALISERS =====
+
+static void TestEqualizer() {
+    using Band = AudioFXEqualizerBand;
+    using Type = AudioFXBandType;
+
+    // A peak: its gain at its frequency, nothing far away.
+    auto presence = [](AudioFXBuffer& b) {
+        return AudioFX_Equalize(b, { { .frequencyHz = 2000.0f, .gainDb = 8.0f, .q = 2.0f } }); };
+    CheckClose(GainOf(2000.0, presence), 8.0, 0.02, "a peak at its frequency");
+    CheckClose(GainOf(100.0, presence), 0.0, 0.05, "a peak far below");
+    CheckClose(GainOf(18000.0, presence), 0.0, 0.05, "a peak far above");
+    auto wide = [](AudioFXBuffer& b) {
+        return AudioFX_Equalize(b, { { .frequencyHz = 2000.0f, .gainDb = 8.0f, .q = 0.5f } }); };
+    Check(GainOf(1000.0, wide) > GainOf(1000.0, presence) + 2.0, "a small q is wide");
+    auto hum = [](AudioFXBuffer& b) { return AudioFX_Equalize(b, { { Type::Notch, 50.0f, 0.0f, 5.0f } }); };
+    Check(GainOf(50.0, hum) < -60.0, "a notch takes its frequency out");
+    CheckClose(GainOf(100.0, hum), 0.0, 0.2, "and leaves the octave above");
+
+    // The bands that are effects of their own do exactly what those do.
+    const std::pair<Band, NamedEffect> same[] = {
+        { { Type::LowShelf, 200.0f, 9.0f }, { "low shelf", [](AudioFXBuffer& b) { return AudioFX_LowShelf(b, 200.0f, 9.0f); } } },
+        { { Type::HighShelf, 4000.0f, -9.0f }, { "high shelf", [](AudioFXBuffer& b) { return AudioFX_HighShelf(b, 4000.0f, -9.0f); } } },
+        { { Type::LowPass, 900.0f, 0.0f, 3.0f }, { "low-pass", [](AudioFXBuffer& b) { return AudioFX_LowPass(b, 900.0f, 3.0f); } } },
+        { { Type::HighPass, 900.0f, 0.0f, 3.0f }, { "high-pass", [](AudioFXBuffer& b) { return AudioFX_HighPass(b, 900.0f, 3.0f); } } },
+    };
+    for (const auto& [band, effect] : same) {
+        AudioFXBuffer viaBand = Tone(700.0, 0.2, 0.5f), viaEffect = viaBand;
+        AudioFX_Equalize(viaBand, { band });
+        effect.apply(viaEffect);
+        double difference = 0.0;
+        for (size_t i = 0; i < viaBand.samples.size(); ++i)
+            difference = std::max(difference, std::fabs(static_cast<double>(viaBand.samples[i]) - viaEffect.samples[i]));
+        Check(difference < 1e-4, std::string("the band and the effect agree: ") + effect.name);
+    }
+
+    // No bands, or bands of no gain, change nothing.
+    AudioFXBuffer buffer = Tone(440.0, 0.2, 0.5f);
+    const std::vector<float> before = buffer.samples;
+    AudioFX_Equalize(buffer, {});
+    Check(buffer.samples == before, "no bands");
+    AudioFX_Equalize(buffer, { { Type::Peak, 300.0f }, { Type::LowShelf, 100.0f }, { Type::HighShelf, 5000.0f } });
+    Check(buffer.samples == before, "bands of 0 dB");
+    AudioFX_GraphicEqualizer(buffer, {});
+    Check(buffer.samples == before, "sliders at 0 dB");
+
+    const AudioFXResult refused = AudioFX_Equalize(buffer, { {}, { .q = 0.0f }, {} });
+    Check(refused.message.find("q is out of its range in band 2 of 3") != std::string::npos,
+          "the message names the band: " + refused.message);
+
+    // The curve is what a tone measures.
+    const std::vector<Band> bands = { { Type::HighPass, 60.0f }, { Type::Peak, 400.0f, -7.0f, 1.5f },
+                                      { Type::Peak, 3000.0f, 5.0f, 1.0f }, { Type::HighShelf, 9000.0f, 6.0f } };
+    const std::vector<float> tones = { 30.0f, 60.0f, 250.0f, 400.0f, 1000.0f, 3000.0f, 9000.0f, 20000.0f };
+    std::vector<float> curve;
+    Check(AudioFX_GetEqualizerCurve(bands, Rate, tones, curve) && curve.size() == tones.size(), "a curve");
+    for (size_t i = 0; i < std::min(curve.size(), tones.size()); ++i) {
+        CheckClose(GainOf(tones[i], [&](AudioFXBuffer& b) { return AudioFX_Equalize(b, bands); }), curve[i], 0.05,
+                   "the curve at " + std::to_string(tones[i]) + " Hz");
+    }
+    Check(AudioFX_GetEqualizerCurve({ { Type::HighPass, 60.0f } }, Rate, { 0.0f }, curve) && curve[0] == -200.0f,
+          "nothing left at 0 Hz");
+    Check(AudioFX_GetEqualizerCurve({}, Rate, { 100.0f }, curve) && curve[0] == 0.0f, "no bands, a flat curve");
+    Check(!AudioFX_GetEqualizerCurve({}, Rate, { 23000.0f }, curve) && curve.empty(), "no curve above half the rate");
+    Check(!AudioFX_GetEqualizerCurve({}, 0, { 100.0f }, curve), "no curve without a sample rate");
+    Check(!AudioFX_GetEqualizerCurve({ { .q = -1.0f } }, Rate, { 100.0f }, curve), "no curve of a wrong band");
+}
+
+static void TestGraphicEqualizer() {
+    using Sliders = std::array<float, AudioFXGraphicBandsHz.size()>;
+    Sliders raised, zigzag, single{}, slope{};
+    raised.fill(6.0f);
+    for (size_t i = 0; i < zigzag.size(); ++i) zigzag[i] = i % 2 ? 12.0f : -12.0f;
+    single[5] = 12.0f;
+    for (size_t i = 0; i < slope.size(); ++i) slope[i] = 24.0f - 5.0f * static_cast<float>(i);
+
+    // Every band gets what its slider says, whatever the others do.
+    for (const Sliders& sliders : { raised, zigzag, single, slope }) {
+        for (int rate : { 22050, 44100, 48000 }) {
+            for (size_t i = 0; i < sliders.size() && AudioFXGraphicBandsHz[i] < rate * 0.49f; ++i) {
+                const double hz = AudioFXGraphicBandsHz[i];
+                CheckClose(GainOf(hz, [&](AudioFXBuffer& b) { return AudioFX_GraphicEqualizer(b, sliders); }, rate),
+                           sliders[i], 0.1, "the slider at " + std::to_string(hz) + " Hz, rate " + std::to_string(rate));
+            }
+        }
+    }
+    // Between two raised bands the curve does not sag.
+    for (size_t i = 0; i + 1 < raised.size(); ++i) {
+        const double between = AudioFXGraphicBandsHz[i] * std::numbers::sqrt2;
+        CheckClose(GainOf(between, [&](AudioFXBuffer& b) { return AudioFX_GraphicEqualizer(b, raised); }), 6.0, 0.3,
+                   "between two sliders, at " + std::to_string(between) + " Hz");
+    }
+
+    // Speech at 8 and 16 kHz, and a rate that just holds the 8 kHz band: the
+    // bands above do nothing, and nothing starts to swing.
+    raised.fill(24.0f);
+    for (int rate : { 100, 8000, 16000, 16400 }) {
+        AudioFXBuffer speech = Tone(rate / 16.0, 2.0, 0.01f, 1, rate);
+        Check(static_cast<bool>(AudioFX_GraphicEqualizer(speech, raised)), "a low sample rate");
+        Check(AudioFX_GetPeak(speech) < 0.25f, "stays stable at " + std::to_string(rate) + " Hz");
     }
 }
 
@@ -597,7 +813,10 @@ int main() {
     TestRefusedParameters();
     TestVolume();
     TestCompressor();
+    TestLimiter();
     TestFilters();
+    TestEqualizer();
+    TestGraphicEqualizer();
     TestDelay();
     TestReverb();
     TestModulation();
