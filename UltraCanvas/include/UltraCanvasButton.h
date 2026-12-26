@@ -1,5 +1,7 @@
 // include/UltraCanvasButton.h
 // Interactive button component with styling options
+// Version: 2.18.0 - SetFocusOnClick: a button the Tab key still reaches, but that a click leaves the
+//                  keyboard where it was (a file manager's toolbar, whose list keeps Ctrl+V)
 // Version: 2.17.0 - SetToggleOnRelease: a toggle that changes when the press ends over it, not
 //                  when it begins (a taskbar button, which a drag must not switch)
 // Version: 2.16.0 - PrimaryStyle / SecondaryStyle: the theme's accent, not the fixed blue
@@ -197,6 +199,7 @@ namespace UltraCanvas {
         bool toggleOnRelease = false;
         bool toggleArmed = false;   // pressed, toggling when the release comes over it
         bool canAcceptFocus = true;
+        bool focusOnClick = true;   // a press takes the keyboard (SetFocusOnClick)
         // Grow-to-fit: the width the caller gave the button, and the width
         // it was grown to (or -1 when it is at its given width).
         bool growToFitText = true;
@@ -417,6 +420,13 @@ namespace UltraCanvas {
         ButtonVariant GetThemeVariant() const { return themeVariant; }
         bool AcceptsFocus() const override { return canAcceptFocus; }
         void SetAcceptsFocus(bool accept) { canAcceptFocus = accept; }
+        // Whether a press with the mouse gives the button the keyboard (on by
+        // default). Off, the button still takes it from Tab, and Space / Enter
+        // still click it then, but a click leaves the focus where it was - a
+        // toolbar beside a list, whose shortcuts (Ctrl+V) have to keep
+        // reaching the list after the toolbar's Copy or Back was clicked.
+        void SetFocusOnClick(bool on) { focusOnClick = on; }
+        bool GetFocusOnClick() const { return focusOnClick; }
 
     protected:
         // ===== LAYOUT HELPERS =====

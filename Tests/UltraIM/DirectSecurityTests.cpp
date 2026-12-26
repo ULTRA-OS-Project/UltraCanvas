@@ -429,7 +429,8 @@ struct Stranger {
         if (!sessions.OwnPrekeys(device, Now(), own, error)) return false;
         publish.Set("prekeys", own.ToJson());
         if (!Call(relay, "PUT", "/v1/prekeys", &publish).Ok()) return false;
-        links.SetLocalUserId(me.userId);
+        // A link is between two devices: his, and the one he names.
+        links.SetLocalUserId(DeviceAddress(me.userId, DeviceIdFor(device.signPublic)));
         links.sendSignal = [this](const std::string& to, const std::string& kind, const std::string& session,
                                   const std::string& data) { Signal(to, kind, session, data); };
         relay.onFrame = [this](const JSONValue& frame) {
@@ -439,19 +440,28 @@ struct Stranger {
                 ++signalsBack;
             }
             if (!linksAnswered) return;
-            links.HandleSignal(frame["from"].GetString(), frame["kind"].GetString(), frame["session"].GetString(),
+            links.HandleSignal(DeviceAddress(frame["from"].GetString(), frame["payload"]["fd"].GetString()),
+                               frame["kind"].GetString(), frame["session"].GetString(),
                                frame["payload"]["d"].GetString());
         };
         relay.StartSocket();
         return WaitUntil([this]() { return relay.IsSocketOpen(); });
     }
+    // Somebody's main device, as an address a link is made to.
+    std::string MainOf(const std::string& id) { return DeviceAddress(id, DevicesOf(id).mainDevice); }
+    // `to`: a device's address, or a person - then their main device. Signed
+    // by this device, as signalling is.
     void Signal(const std::string& to, const std::string& kind, const std::string& session, const std::string& data) {
+        const std::string user = UserOfAddress(to), mine = DeviceIdFor(device.signPublic);
+        const std::string theirs = DeviceOfAddress(to).empty() ? DevicesOf(user).mainDevice : DeviceOfAddress(to);
         JSONValue payload = JSONValue::MakeObject();
         payload.Set("d", JSONValue(data));
-        payload.Set("s", JSONValue(Sign(me, SignalMessage(me.userId, to, session, kind, data))));
+        payload.Set("s", JSONValue(Sign(device, SignalMessage(me.userId, mine, user, theirs, session, kind, data))));
+        payload.Set("fd", JSONValue(mine));
+        payload.Set("td", JSONValue(theirs));
         JSONValue frame = JSONValue::MakeObject();
         frame.Set("type", JSONValue("signal"));
-        frame.Set("to", JSONValue(to));
+        frame.Set("to", JSONValue(user));
         frame.Set("kind", JSONValue(kind));
         frame.Set("session", JSONValue(session));
         frame.Set("payload", payload);
@@ -660,7 +670,7 @@ void TestStrangers(const std::string& url, const fs::path& base) {
                        "','" + bob.id + "',1,1)"}));
     // No direct link (it tells the address), no call, no "is typing".
     bob.events.Clear();
-    mal.links.Ensure(bob.id);
+    mal.links.Ensure(mal.MainOf(bob.id));
     JSONValue invite = JSONValue::MakeObject();
     invite.Set("video", JSONValue(false));
     mal.Signal(bob.id, "call-invite", "call-1", UltraCanvas::JSON::Serialize(invite));
@@ -683,7 +693,7 @@ void TestStrangers(const std::string& url, const fs::path& base) {
     for (int i = 0; i < 12; ++i) CHECK(mal.Text(bob.id, "dm", "again " + std::to_string(i)) == 200);
     CHECK(bob.events.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "again 7"); }));
     Nap(3000);
-    CHECK(!mal.links.IsOpen(bob.id) && mal.SignalsBack() == 0);
+    CHECK(!mal.links.IsOpen(mal.MainOf(bob.id)) && mal.SignalsBack() == 0);
     CHECK(!bob.events.Any([](const UltraIMEvent& e) {
         return e.type == UltraIMEventType::CallReceive || e.type == UltraIMEventType::TypingChange;
     }));

@@ -10,6 +10,8 @@ device's - signing in, prekeys, sessions, the relay's queue, the envelope's
 (relay 1.12); and a device is removed, signs itself out or is logged out,
 and a linked device becomes the main one with the spare key (§11; relay
 1.13). What of §11 waits for a later phase is listed in §14.
+Phase 2 has begun: its first step, what the owner does to a chat on all
+their devices (§6.5's `state`), is built (§14).
 **Builds on:** [`ChatCubeDirectPlan.md`](ChatCubeDirectPlan.md) (identity,
 relay, groups) and on the sessions with forward secrecy of
 [pull request 1634](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1634)
@@ -680,6 +682,143 @@ on a device that is **already linked** (§11.4 - recovery still wants a
 computer with no ID); the main device **handed over while it works**
 (phase 4); and what a device that was logged out **missed** meanwhile - it
 catches up once history travels between devices (phase 3).
+
+Phase 2 comes in steps too:
+
+| Step | | |
+|---|---|---|
+| 2a | What the owner does to a chat, on all their devices: read, deleted for oneself, a chat deleted, somebody blocked (`state`, §6.5) | done |
+| 2b | Signalling, direct links and the local network per device (§8): a link is between two devices, a linked device links directly and takes part at home, the owner's own devices link to each other there | done |
+| 2c | Calls ring on every device; the first to answer takes the call, the others stop ("answered elsewhere"); a linked device calls | done |
+| 2d | Groups made and changed from any device: an entry signed by the device that makes it (§9; relay 1.14) | done |
+| 2e | The emergency logout confirmed by an authenticator's code (M9; relay 1.14) | done |
+
+Step 2a, as built, and where it differs from §6.5:
+
+- **Read is "up to the newest message that was there"**, by the time that
+  message was sent, not a list of messages: one number, whatever the chat's
+  length. A device keeps the mark, so a message from before it that gets
+  there later comes in as read. The price: a message whose sender's clock
+  is behind, and that reaches one device after the chat was read on
+  another, counts as read there too.
+- **A mark reaches no further than five minutes past the device's own
+  now**: a device whose clock is far ahead cannot read, for the others,
+  what is yet to be written.
+- **The device it was read on tells the sender**; the others report
+  nothing, so the sender hears it once.
+- **A request is not read this way** - it is answered, and whom the owner
+  lets in travels as `own` with `accept` (step 1c).
+- **A deleted chat stays where something newer has come**: what arrived
+  after it was deleted began the chat again on the device it was deleted
+  on, too.
+- **A block is told twice**, on purpose: sealed between the devices, at
+  once, and by the relay's list at a device's next sign-in. Either alone
+  blocks; neither alone unblocks a device that has not heard.
+- Not in 2a: the **call's line** in the chat (with calls, step 2c), and the
+  owner's **picture** on a linked device.
+
+Step 2b, first half, as built, and where it differs from §8:
+
+- **The relay is as it was.** It hands a signal to every device of the
+  person it is for and names the sender's ID only; which device sent it and
+  which is to take it are in the payload (`fd`, `td`), under the sending
+  device's signature (`"chatcube-signal-v2"`). No relay to update for it.
+- **A link is begun when there is something to send**, as before, and now
+  for each device of the other person. Their being online says that one of
+  their devices is: a device that does not answer is left alone for a
+  minute, unless its owner comes online meanwhile.
+- **Between the owner's own devices only at home**: the relay refuses a
+  signal to oneself, so they link when the local network carries their
+  signalling, and use the relay otherwise.
+- **A call** was still set up with the other person's main device, and
+  not taken from a linked one, until step 2c.
+
+Step 2b, second half - the local network - as built:
+
+- **The handshake is the device's** (hello `v` 2): the ID's key, the
+  device's key and the ID's certificate for it; each end signs the other's
+  nonce with its device key over both addresses. A ChatCube from before
+  devices is refused (M8).
+- **A certificate is not the last word.** It says the ID signed for the
+  device once; a device that a followed list has taken out is refused all
+  the same (for a stranger nearby, nobody's list is followed).
+- **The announcement names the device** (`dev=`), and every device of a
+  contact - and of the owner - that is seen is connected to.
+- **Not run here: mDNS itself.** The test machine has no responder; the
+  tests connect by address, which is the same connection from there on.
+
+Step 2c, as built, and where it differs from §8:
+
+- **One signal for every device.** The invite names no device (`"*"`): the
+  relay hands it to each device of the person as it is, so it is one
+  signature and one frame however many devices there are. Only a call's
+  signals may be for every device; a link's offer must name one.
+- **The call is the first answering device's.** The caller binds the call
+  to the device whose accept came first; the callee to the device that
+  invited. Nothing from another device is heard in it - not from another
+  device of the caller's own either.
+- **The reason to hang up on the others is not `elsewhere`** but the
+  hangup that names the device that took the call (`by`, `answered`), which
+  the call manager already had for several ChatCubes of one account: they
+  end with "answered elsewhere" or "declined elsewhere".
+- **No line in the chat.** §8 has the call's line reach the other devices
+  as `state`. ChatCube keeps no line for a call in a chat at all - a call
+  is told in the status line - so there is nothing to pass on yet.
+- **Not handled:** two people calling each other at the same moment from
+  different devices; a third device may ring until the ring time is over.
+
+Step 2d, as built, and where it differs from §9:
+
+- **The main device signs as before**, with the ID's key, so its groups
+  need no newer relay. A linked device signs with its own key
+  (`"chatcube-group-v2"`, naming the device, with its key and the ID's
+  certificate for it) and needs relay 1.14; with an older one it says that
+  this is the main device's there.
+- **Who checks that the device is still its owner's: the relay, and only
+  the relay.** §9 has "the relay and every member" check that the list has
+  not removed the device. A member cannot: an entry a device signed while
+  it was its owner's has to hold for whoever reads the group's list later,
+  when the device may long be gone, and nothing in the list says the time
+  - a member that refused such entries would lose every group a removed
+  device ever changed. So a member checks the certificate (the device
+  *was* the ID's), and the relay takes a device's entry from that device
+  alone, signed in - which a device off the list, or logged out, is not.
+  Against a relay working together with a stolen, removed device that is
+  no protection; an entry signed with the ID's key has the same gap when
+  the main device is the stolen one.
+- **A group from before the lists** is still written down (`adopt`) by a
+  main device.
+
+Step 2e, as built, and where it differs from §7 and §11.2:
+
+- **Registering the authenticator is choosing it.** §7 has a separate
+  `emergency_logout` setting (`email` or `code`) beside the authenticator.
+  There is none: with an authenticator registered a logout takes its code,
+  and taking it off goes back to the link. The profile and the owner's
+  device list say which (`emergency_logout`, `logout_by`).
+- **The link is no way around the code.** With an authenticator registered
+  no link is sent, and one from before confirms nothing - otherwise the
+  code would protect nothing from somebody who reads the mailbox.
+- **Only the main device registers one or takes it off.** A linked device
+  that could would need nothing else to log the others out. (A stolen main
+  device can - as it can remove every other device. That case is the spare
+  key's, §11.3.)
+- **A code is good once**, and for its own half minute and the one either
+  side. The first code, which shows that the authenticator is set up, is
+  not used up.
+- **Tries are counted per device, and so are the e-mailed links now** (five
+  an hour). Step 1d counted links for the ID as a whole, which let a stolen
+  device use them up and keep its owner from logging it out.
+- **A relay without a recovery key keeps no authenticator** (the key is
+  sealed with it), and says so; an owner with no e-mail address but an
+  authenticator can log a device out all the same.
+- **In the app** the choice is in the main device's own *Manage* menu, and
+  a line under the list says what confirms a logout: the page has no room
+  for more.
+- **Not done:** the owner cannot tell from the app which authenticator
+  entry is the registered one after the set-up is closed - they take it off
+  and set up a new one. And an authenticator kept only on the device that
+  is stolen is lost with it; the set-up says to keep it elsewhere.
 
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside
 `DirectSessionTests` - two and three devices of one ID against a contact

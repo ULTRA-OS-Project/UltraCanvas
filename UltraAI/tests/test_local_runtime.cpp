@@ -286,6 +286,38 @@ void TestFitAndBundles() {
     LocalModelInfo unknown;
     EXPECT_TRUE(ComputeFit(unknown, *hw) == ModelFit::Unknown);
 
+    // An integrated GPU: a sliver of its own memory, half the computer's to
+    // borrow. A laptop with 32 GB takes an 8B model whole; the figure an
+    // inventory reports wins over the half; a card borrows nothing.
+    EXPECT_EQ(SharedGpuMemory(true, 0, 32ull << 30), 16ull << 30);
+    EXPECT_EQ(SharedGpuMemory(true, 6ull << 30, 32ull << 30), 6ull << 30);
+    EXPECT_EQ(SharedGpuMemory(true, 64ull << 30, 32ull << 30), 32ull << 30);
+    EXPECT_EQ(SharedGpuMemory(false, 0, 32ull << 30), 0ull);
+    EXPECT_TRUE(IsIntegratedGpuName("AMD", "AMD Radeon(TM) Graphics"));
+    EXPECT_TRUE(IsIntegratedGpuName("Advanced Micro Devices, Inc.", "AMD Radeon 780M Graphics"));
+    EXPECT_TRUE(!IsIntegratedGpuName("AMD", "AMD Radeon RX 7600M XT"));
+    EXPECT_TRUE(!IsIntegratedGpuName("AMD", "AMD Radeon Pro W6400 Graphics"));
+    EXPECT_TRUE(!IsIntegratedGpuName("NVIDIA", "NVIDIA Graphics Device"));
+    HardwareProfile laptop;
+    laptop.platform    = "win-x64";
+    laptop.memoryBytes = 32ull << 30;
+    HardwareProfile::Gpu arc;
+    arc.vendor = "Intel";
+    arc.model  = "Intel(R) Arc(TM) Graphics";
+    arc.videoMemoryBytes = 128ull << 20;
+    laptop.gpus.push_back(arc);
+    LocalModelInfo eightB;
+    eightB.sizeBytes = 5ull << 30;
+    EXPECT_TRUE(ComputeFit(eightB, laptop) == ModelFit::RunsOnCpu);      // as it was read before
+    laptop.gpus[0].sharedMemoryBytes = SharedGpuMemory(true, 0, laptop.memoryBytes);
+    EXPECT_EQ(laptop.LargestGpuMemoryBytes(), 16ull << 30);
+    EXPECT_TRUE(ComputeFit(eightB, laptop) == ModelFit::Recommended);
+    const std::vector<std::string> laptopArgs = OffloadArgs(eightB, laptop, "vulkan");
+    EXPECT_TRUE(std::find(laptopArgs.begin(), laptopArgs.end(), "999") != laptopArgs.end());
+    LocalModelInfo tooBigToBorrow;
+    tooBigToBorrow.sizeBytes = 12ull << 30;    // 1.2 x 12 GB: past 70 % of the 16 GB, within 70 % of the 32
+    EXPECT_TRUE(ComputeFit(tooBigToBorrow, laptop) == ModelFit::RunsOnCpu);
+
     // Accelerators: a GPU on Linux / Windows means vulkan first, cuda
     // offered for NVIDIA, cpu last; macOS means metal.
     if (hw->platform.rfind("macos", 0) == 0) {

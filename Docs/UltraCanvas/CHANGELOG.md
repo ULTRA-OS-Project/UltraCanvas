@@ -1,3 +1,197 @@
+#### 2026-12-26 *0.9.776*
+- **Programs from the Mac App Store, in the App Sandbox
+  (`RunsInMacAppSandbox()`).**
+  - `UltraCanvasFileLoader`'s file dialogs are macOS's open and save panels
+    there, whatever `SetUseNativeDialogs` says. The framework's own dialog
+    lists the disk itself, and in the sandbox it would see only the
+    program's container.
+  - `OpenURL` hands the address to `NSWorkspace` instead of starting
+    `/usr/bin/open`.
+  - `SetLaunchAtLogin` makes the application the system's login item through
+    `SMAppService` (macOS 13 and later; the ServiceManagement framework is
+    linked when the SDK has it). A LaunchAgent would land in the container,
+    where launchd never reads it.
+- **`package-macos.sh --mas-app <App>`** cuts an app out of the suite for
+  the Mac App Store:
+  - the identifier of its App Store Connect record (`mas_record_id`),
+    checked with its case;
+  - the App Sandbox with the app's entitlements (`mas_sandbox_of` and the
+    device usage lines), first signed ad hoc and run in the sandbox;
+  - then the store's signature from `MAS_PROVISIONING_PROFILE`, and an
+    installer package in `dist-mas/`.
+  - `scripts/ios-profile.py` reads macOS profiles too: `--platform ios|macos`,
+    the `platforms` field.
+  - An app's own Bonjour service types go into its Info.plist
+    (`app_bonjour_services`).
+- **CI**: the macOS arm64 row builds ChatCube's store package. The
+  `mac-app-store` dispatch input signs it (the `MACOS_APPSTORE_*` secrets)
+  and uploads it to App Store Connect (`APPSTORE_API_*`).
+- **Many places on one map.** `UltraCanvasMapView::SetMarkers` draws a list of
+  `MapMarker` - a colour, a size, a circle or a diamond, a tooltip - over the
+  tiles, and `onMarkerClicked` says which one was clicked. `DrawMap` takes the
+  same list. UltraAI's Ultra AI Pool map uses it.
+- **Idle time and battery on Windows and macOS.**
+  `UltraCanvasSystemPower::GetIdleSeconds`, `IsIdleInhibited` and
+  `IsOnBattery` answered "not available" there; they now read the system.
+
+#### 2026-12-26 *0.9.775*
+- **UltraCanvasTrayIcon: a program's own icon in the notification area.** Until
+  now the framework could only *host* other programs' icons
+  (`UltraCanvasTrayHost`); a program that keeps running without a window had no
+  way to show one. `UltraCanvasTrayIcon` puts an icon in the system tray on
+  Windows (`Shell_NotifyIcon`, a pop-up menu on right click, back after
+  Explorer restarts), as a StatusNotifierItem with a dbusmenu on Linux and the
+  BSDs (KDE, Xfce, Cinnamon, MATE, LXQt, UltraDesktop, GNOME with the
+  AppIndicator extension; served on a thread of its own, and registered again
+  when the panel restarts) and in the macOS menu bar (`NSStatusItem`). A click
+  and the menu's entries - plain items, check marks, separators - call back on
+  the UI thread. Where there is no notification area `Show` says why.
+  - Tested by `TrayIconTest` against `UltraCanvasTrayHost` under
+    `dbus-run-session`. See `Docs/UltraCanvas/UltraCanvasTrayIcon.md`.
+
+#### 2026-12-26 *0.9.774*
+- **`UCRasterDocument::ExportToFile`** writes the file `SaveToFile` would, flat
+  or layered, as a copy: the document keeps its own file (`GetFilePath`) and its
+  unsaved changes.
+
+#### 2026-12-26 *0.9.773*
+- **CI: "Build result" no longer re-runs the build of a commit that a push
+  has replaced.** A build job GitHub never started is repeated at once - but
+  "at once" is when the status job gets its machine, and by then a push can
+  have made another commit the pull request's head. The re-run then joined
+  the branch's build queue and cancelled the new head's build, which was
+  left with no build at all (#1643, 2026-12-24). The pull request's head is
+  now read first: a replaced commit's run is left alone. On `main`, where
+  there is no pull request to ask, a run that a newer build has followed is
+  not repeated either, and says so in red.
+- **UltraIM: a device logged out with an authenticator's code** (plug-in
+  interface 22). `UltraIM_LogOutDevice` and `UltraIM_AskBackIn` take a
+  `code`: where the owner has a logout confirmed by an authenticator
+  (`UltraIMDeviceSafety::logOutByCode`) it is what the authenticator shows,
+  and the device is logged out - or let back in - at once; `NeedsInput`
+  asks for it, `AuthFailed` says it was wrong. `UltraIM_StartLogOutCodeSetup`
+  (the `otpauth://` link of a new key, to show as a QR code),
+  `UltraIM_FinishLogOutCodeSetup` (the first code) and
+  `UltraIM_RemoveLogOutCode` choose it on the main device
+  (`canSetLogOutCode`). Modules built for interface 21 are skipped until
+  they are rebuilt.
+
+#### 2026-12-26 *0.9.772*
+- **The file display can keep entries whose drive is not connected.**
+  `FilerEntry::unavailable` draws an entry of a file list greyed out; opening,
+  copying, renaming or deleting it calls `onUnavailableUsed` and does nothing
+  else. `UltraCanvasFilerWidget::UnavailableEntry()` makes one from a path.
+- **`VolumeIdOf(path)`** says which mounted volume a path is on, to tell a
+  deleted file from one whose drive is away.
+- **The file dialog does not wait for a network drive that is switched off.**
+  Folders pinned in UltraFiler are looked up side by side, one drive each, and
+  one that has not answered after 0.7 seconds is left out.
+
+#### 2026-12-26 *0.9.771*
+- **`UltraCanvasTextArea` shows checkboxes in Markdown task lists.** A click
+  ticks the item in the text (one undo step, `onTextChanged` as for typing);
+  a read-only area shows them only. `ToggleMarkdownCheckbox(line)` does it from a
+  program. `ApplyTheme` sets the `checkbox...` colours of `MarkdownHybridStyle`,
+  and `DrawCheckboxMark` in `UltraCanvasDrawnMarks.h` draws the box for any
+  element.
+- **`UltraCanvasTextArea::ToggleMarkdownInlineFormat` and
+  `HasMarkdownInlineFormat`**: what a Bold, Italic, Strike-through, Superscript
+  or Subscript button does to the selection or the word at the caret, and
+  whether it is shown pressed. With them `ToggleMarkdownCodeBlock` and
+  `InsertTextAroundSelection`. The rules are in
+  `UltraCanvasMarkdownInlineFormat.h`, which needs no text area.
+- **Markdown formats inside one another are shown** (`***both***`, italic in
+  bold, formats in a link's text). Underscores inside a word and stars with
+  spaces around them are no longer read as italic, and lists with `*`, `+` or a
+  number go on with a checkbox at Enter as `-` lists do.
+- **Links in a text area scrolled sideways** are found where they are shown.
+- **`UltraCanvasTextArea::ToggleMarkdownLineFormat` and
+  `HasMarkdownLineFormat`**: what a list, quote or heading button does to the
+  selected Markdown lines, and whether it is shown pressed. The markers are
+  switched on, off or for one another; `ApplyMarkdownLinePrefix`, which the
+  buttons of UltraTexter used, adds one at every call. The rules are in
+  `UltraCanvasMarkdownLineFormat.h`, which needs no text area.
+- **In Markdown mode, a selection over several lines shows the caret's line
+  rendered like the others.** It was the one line shown as source, so of two
+  selected list items one had a bullet and the other its `-`.
+
+#### 2026-12-26 *0.9.770*
+- **`UltraCanvasButton::SetFocusOnClick(false)`: a button a click does not
+  give the keyboard to.** A press always took the focus, so a toolbar beside
+  a list kept it after the click and the list's shortcuts stopped working -
+  in UltraFiler, Ctrl+V reached the Copy button just clicked instead of the
+  folder listing. With the switch off the click leaves the focus where it
+  was; Tab still reaches the button and Space / Enter still click it.
+  `SetAcceptsFocus(false)` stays the way to take a button out of the Tab
+  order altogether. On by default, so every other button behaves as before.
+- **Windows: the bytes the network received and sent are read.**
+  `NetworkInterfaceInfo::bytesReceived` and `bytesSent`, and with them
+  `DesktopDeviceActivity`'s totals, were always 0 there, so whoever showed a
+  rate showed none. They come from each adapter's 64-bit counters
+  (`GetIfEntry2`) now, as Linux and macOS already had theirs.
+  - `UltraCanvasHardwareInfo::RefreshSensors` reads them again on Windows,
+    and with them whether an adapter is connected.
+- **What went over the network is counted once.** `DesktopDeviceActivity`'s
+  `bytesReceived` and `bytesSent` summed every adapter, so with a VPN on, the
+  same bytes were in them twice: through the VPN and through the network card
+  under it. They are the hardware adapters' totals now, on every system.
+  - New: `UltraCanvasHardwareInfo::ListNetworkTraffic` lists every adapter's
+    totals and says which are hardware (`NetworkAdapterTraffic::hardware`),
+    `TotalNetworkTraffic` is their sum with each byte in it once.
+
+#### 2026-12-26 *0.9.769*
+- **ULTRA OS News Admin is out of the standard build**, and so out of the
+  Windows package and the SDK, with the team's other admin tools
+  (`ci:admin`, `.github/ci-apps.json`). On Windows it is a GUI program in a
+  release build, so no console window opens beside it.
+- **The website upload of an older version's release now uses the current
+  upload script.** The Build's `publish-sdk-website` job took
+  `scripts/upload-sdk-website.sh` from the commit being released (`sha`),
+  not from the commit the workflow runs from. A release of picked rows for
+  a version made before `--keep-latest` existed would have got that
+  version's copy of the script, which refuses the option. For example, the
+  macOS Intel archives added to 0.9.730: the script would have printed its
+  usage and stopped, and the Intel SDK would never have reached the
+  website. The job now checks out the script alone, from the workflow's own
+  commit (`github.workflow_sha`). The version still comes from the released
+  commit's changelog, through `publish-sdk`.
+- **Windows: nine more applications open no console window.** ChatCube,
+  UOS-Localisation, UltraAccount, UltraAlbum, UltraFeedback, UltraFeedback
+  Admin, UltraOffice, UltraToDo and UltraWin Manager were still console
+  programs in a release build, so a console window could open with them. They
+  are GUI programs now, like the other applications; `--help` and `--version`
+  still print at a prompt.
+- **Windows: a program that ended itself left no crash dump, no message and no
+  log line.** The crash reporter was told only of faults: `abort()` - an
+  exception nothing catches, a `std::thread` destroyed while it runs, a failed
+  `assert()`, a GLib fatal error such as a block of memory it cannot get - and
+  a corrupted heap go past it, and the window simply closed. ULTRA OS News
+  Admin and UltraDesktop were reported crashing without a dump to look at
+  afterwards. Both kinds now write the minidump and the report.
+  - An abort's report gives its reason: the text of the C++ exception, also of
+    one thrown on a worker thread, where the report used to say only where the
+    unwinder was.
+  - A stack overflow on the interface's thread has 128 KB kept back to be
+    reported in, in place of the few kilobytes Windows leaves by itself.
+  - Every report says how much memory the program and the whole system had in
+    use, which tells a system that ran out from any other crash.
+  - `CrashReporterTest`, on the Windows CI rows, crashes a program in each of
+    these ways and checks that each leaves one dump and one report.
+
+#### 2026-12-26 *0.9.768*
+- **The UltraCanvas icon shows on a dark background.** The cube's black
+  lines were drawn on transparency, so on a dark taskbar, launcher or
+  UltraDesktop bar only the coloured parts were left. The inside of the cube
+  is now white, up to the middle of its outer black lines, so those lines
+  are the white surface's border; at the outline's three gaps the white
+  stops short of the mouse, the user and the monitor, which stand on the
+  background as before. The symbol keeps its size. An application has one
+  icon on every platform, for light and dark alike, so the icon has to read
+  on both. The source is new, `media/appicon/UltraCanvas.svg`.
+  `UltraCanvas.png` and `Demo.png` are rendered from it at 945 x 1024 (they
+  were 847 x 917, the same shape), which is the icon of the demo app, the
+  Windows installer and MSIX package, and the Android and iOS launchers.
+
 #### 2026-12-25 *0.9.767*
 - **UltraIM: a device taken out of an account, and the spare key** (plug-in
   interface 21). `UltraIM_RemoveDevice` (on the main device, optionally

@@ -325,6 +325,21 @@ def _v12_logouts(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE links ADD COLUMN detail TEXT NOT NULL DEFAULT ''")
 
 
+def _v13_logout_authenticators(db: sqlite3.Connection) -> None:
+    # The authenticator whose code confirms an emergency logout, for an owner
+    # who chose that over the e-mailed link: its secret, sealed with the
+    # relay's recovery key as the recovery copy is, and the half minute of
+    # the last code taken - a code is good once.
+    db.execute("""
+CREATE TABLE IF NOT EXISTS authenticators (
+    user_id    TEXT PRIMARY KEY,
+    nonce      BLOB NOT NULL,
+    sealed     BLOB NOT NULL,
+    last_step  INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+)""")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "accounts, contacts, groups and the offline queue (relay 1.0)", _v1_accounts_and_messages),
     Migration(2, "the owner's e-mail address and phone number (relay 1.1)", _v2_recovery_contacts),
@@ -339,6 +354,7 @@ MIGRATIONS: list[Migration] = [
     Migration(10, "sign-ins, the queue and the keys for new sessions per device (relay 1.11)", _v10_per_device),
     Migration(11, "a device's name and when it was last online, for its owner (relay 1.12)", _v11_device_names),
     Migration(12, "a device logged out by its owner; what an e-mailed link is about (relay 1.13)", _v12_logouts),
+    Migration(13, "the authenticator whose code confirms a logout (relay 1.14)", _v13_logout_authenticators),
 ]
 LATEST = MIGRATIONS[-1].version
 

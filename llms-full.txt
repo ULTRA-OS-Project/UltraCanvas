@@ -1529,6 +1529,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   wheel zoom, a pin by a click), `DrawMap` into any rectangle (a map card in
   a list's row) and `RenderMapToRgba` (a map picture); one tile cache for
   the program, fetched through UltraNet within OpenStreetMap's usage policy.
+  `SetMarkers` puts many places on it at once (`MapMarker`: colour, radius,
+  circle or diamond, tooltip; `onMarkerClicked`), as UltraAI's pool map does.
   Moved from ChatCube's location window. Core in `core/UltraCanvasMapView.cpp`.
   See `Docs/UltraCanvas/UltraCanvasMapView.md`.
 
@@ -1742,12 +1744,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `ServeIdleInhibition` serves it); `GetScreenBrightness` /
   `SetScreenBrightness` (the backlight, 1..100); `IsOnBattery`;
   `CanSuspend` / `Suspend`. Core in `core/UltraCanvasSystemPower.cpp`
-  (argument checks, the fallback that says "the system does it" on Windows
-  and macOS); backend `OS/Linux/UltraCanvasLinuxSystemPower.cpp` (the X
+  (argument checks); on Windows and macOS the idle time, the inhibitors and
+  the battery only, since the system dims and suspends itself
+  (`OS/MSWindows/UltraCanvasWindowsSystemPower.cpp`,
+  `OS/MacOS/UltraCanvasMacOSSystemPower.cpp`); backend
+  `OS/Linux/UltraCanvasLinuxSystemPower.cpp` (the X
   server's `IDLETIME` counter and its screen saver's state, or the
   compositor's `ext-idle-notify` in a Wayland build; logind over GDBus,
   `/sys/class/backlight`, `/sys/class/power_supply`); internal `UltraCanvasSystemPowerBackend.h`.
-  Used by UltraDesktop (dimming and suspend on idle) and UOS-Settings. See
+  Used by UltraDesktop (dimming and suspend on idle), UOS-Settings and UltraAI
+  (sharing with the Ultra AI Pool while nobody is there). See
   `Docs/UltraCanvas/UltraCanvasSystemPower.md`.
 
 - **UltraCanvasClipboardHistory** (`UltraCanvasClipboardHistory.h`,
@@ -1937,6 +1943,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   without it nothing is reported. Used by `UltraCanvasMediaViewer` to forget
   Unlock's passwords, and by UltraPaint for the passwords of a drop. See
   `Docs/UltraCanvas/UltraCanvasSessionLock.md`.
+
+- **UltraCanvasTrayIcon** (`UltraCanvasTrayIcon.h`) — a program's own icon in
+  the notification area (the tray on Windows, a panel's StatusNotifierItem
+  area on Linux, the menu bar on macOS): a click (`onActivate`) and a menu of
+  `TrayMenuEntry` items (`Item`, `Check`, `Separator`), callbacks on the UI
+  thread. `Show(id, iconFile, tooltip, &error)` / `Hide()` / `SetTooltip` /
+  `SetMenu` / `IsAvailable`. Shared half and fallback in
+  `core/UltraCanvasTrayIcon.cpp`, the contract in
+  `UltraCanvasTrayIconBackend.h`; backends `OS/Linux/UltraCanvasLinuxTrayIcon.cpp`
+  (StatusNotifierItem + dbusmenu on a thread and private GDBus connection of
+  its own, re-registered when a watcher appears),
+  `OS/MSWindows/UltraCanvasWindowsTrayIcon.cpp` (`Shell_NotifyIcon`, a pop-up
+  menu, `TaskbarCreated`), `OS/MacOS/UltraCanvasMacOSTrayIcon.mm`
+  (`NSStatusItem`). The hosting side is `UltraCanvasTrayHost`
+  (UltraCanvasDesktopShell). Tested by `Tests/TrayIconTest.cpp` against that
+  host under `dbus-run-session`. Used by UltraClipboard. See
+  `Docs/UltraCanvas/UltraCanvasTrayIcon.md`.
 
 - **UltraCanvasSmoothScroll** (`UltraCanvasSmoothScroll.h`) — framework-wide
   smooth scrolling and wheel zoom. Scrolling glides to its target instead of
@@ -2254,10 +2277,19 @@ engine; these classes hold the pixels being edited and hand them to it.
 - **UltraCanvasDrawnMarks** (`UltraCanvasDrawnMarks.h`) — marks drawn as
   shapes for self-rendered elements, in place of symbol characters the
   bundled UI font lacks (which show as hex boxes on Windows):
-  `DrawTickMark`, `DrawCrossMark`, `DrawSortTriangle`, and `DrawBulletMark` /
-  `IsDrawnBullet` for the list bullets "•", "◦", "▪". Used by the password
+  `DrawTickMark`, `DrawCrossMark`, `DrawSortTriangle`, `DrawCheckboxMark`, and
+  `DrawBulletMark` / `IsDrawnBullet` for the list bullets "•", "◦", "▪". Used by the password
   rule legend, the Markdown and rich-text lists, the Filer's details header
   and the new-document dialog. Doc: `Docs/UltraCanvas/UltraCanvasDrawnMarks.md`.
+- **UltraCanvasMarkdownLineFormat** / **UltraCanvasMarkdownInlineFormat**
+  (`UltraCanvasMarkdownLineFormat.h`, `UltraCanvasMarkdownInlineFormat.h`) —
+  Markdown source edited as a toolbar does, on plain lines of text with no
+  element: list, quote and heading markers, and bold, italic, strike-through,
+  super- and subscript, switched on and off; and where a task's checkbox is.
+  Used by `UltraCanvasTextArea` (`ToggleMarkdownLineFormat`,
+  `ToggleMarkdownInlineFormat`, `ToggleMarkdownCheckbox`), whose renderer reads
+  the inline formats with it. Doc:
+  `Docs/UltraCanvas/UltraCanvasTextAreaExamples.md`.
 - **IRenderContext compositing and geometry** (`UltraCanvasRenderContext.h`,
   doc `Docs/UltraCanvas/UltraCanvasRenderContext.md`) — `SetBlendMode` /
   `GetBlendMode` (the 16 PDF / CSS modes), groups `BeginGroup` /
@@ -2390,7 +2422,12 @@ this computer. `Docs/Modules/UltraAI/LocalRuntime.md`. The model server
 those catalogues and topics come from is `Server/UltraAIModelServer`
 (FastAPI on SQLite), managed with UltraAI ServerAdmin
 (`Apps/UltraAIServerAdmin`, `ModelServerClient.h`: the admin API's client;
-`Docs/UltraAIServerAdmin/README.md`).
+`Docs/UltraAIServerAdmin/README.md`). The Ultra AI Pool (`UltraAIPool.h`,
+`UltraAI/pool/`, `UltraAI_Pool`): `PoolClient` (`GetCapacity`, `Join`,
+`GetDonor`, `ChangeDonor`, `Leave`) and `PoolShare`, the worker that answers
+universities' and schools' questions with this computer's models or an AI API
+(`PoolOffer`, `PoolShareOptions::mayWork`, `GetStatus`); the server is
+`Server/UltraAIPool` (FastAPI on SQLite); `Docs/Modules/UltraAI/Pool.md`.
 
 ### **3. FileLoader**
 
@@ -5371,7 +5408,7 @@ is the only place the whole framework is compiled for everyone:
 | Leg | Platform | What it also does |
 |---|---|---|
 | ubuntu-22.04, ubuntu-22.04-arm | Linux, x86_64 and arm64 (arm64 on main and with `ci:distro`), shared core | runs the unit tests, the multi-user database tests, installs the CMake package and builds `Tests/PackageConsumer` against it |
-| macos-15, macos-15-intel | Apple Silicon and Intel (Intel only with the `ci:macos-intel` label, or a dispatch with `intel` set; built for x86_64 on the Apple Silicon runner, its tests run under Rosetta) | builds the bundled libraries for macOS 14 (vcpkg, cached) and packages the app suite for macOS 14 and later; signs and notarises on `main` |
+| macos-15, macos-15-intel | Apple Silicon and Intel (Intel only with the `ci:macos-intel` label, or a dispatch with `intel` set, or with `macos-intel` for that row alone - with `release` too, the Intel archives added to a release made without them; built for x86_64 on the Apple Silicon runner, its tests run under Rosetta) | builds the bundled libraries for macOS 14 (vcpkg, cached) and packages the app suite for macOS 14 and later; signs and notarises on `main` |
 | windows-latest, windows-11-arm | MSYS2 CLANG64 and CLANGARM64 (ARM on release dispatches and with `ci:distro`) | packages the standalone zip and the installer (on ARM in release builds only) |
 | Android backend check | syntax check against the NDK | — |
 
@@ -7601,6 +7638,10 @@ each opening a dialog that tries out one AI capability.
   endpoints.
 - Uses the module's providers: Anthropic, OpenAI-compatible servers, local
   Qwen / Ollama / llama.cpp, ComfyUI, MiniMax, and mocks.
+- Ultra AI Pool: shares this computer's models, or an AI service, with
+  universities and schools that cannot pay for AI, while nobody uses it; shows
+  the pool's capacity and a map of offers and users
+  (`Server/UltraAIPool`).
 
 **Built on:** UltraAI (with UltraNet and UltraVault).
 **Version:** 0.1.15 (2026-10-16).
@@ -7772,7 +7813,8 @@ tool, never in a public package.
 
 **Purpose:** where the team writes ULTRA OS News: releases, updates, security
 notices, events. Published posts appear in UltraDesktop's *ULTRA OS News*
-widget, on the store's news page and in its Atom feed. An internal tool.
+widget, on the store's news page and in its Atom feed. An internal tool,
+never in a public package.
 
 **Built on:** UltraAccount core; the UltraStore portal.
 **Version:** 0.1.0 (2026-12-16).
@@ -18883,8 +18925,8 @@ FILE: Docs/UltraCanvas/UltraCanvasButtonExamples.md
 
 <!-- doc-check: void CreateFolder(); void ShowNewEntryMenu(); -->
 
-**Version:** 1.6.0 - a wrapped text and an automatic height: the button is as tall as its lines  
-**Last Modified:** 2026-11-11  
+**Version:** 1.7.0 - `SetFocusOnClick()`: a button a click does not give the keyboard to  
+**Last Modified:** 2026-12-26  
 **Author:** UltraCanvas Framework
 
 ## Contents
@@ -19022,6 +19064,8 @@ void SetDisabled(bool disabled);
 // UltraCanvasButton
 bool AcceptsFocus() const override;    // true unless SetAcceptsFocus(false)
 void SetAcceptsFocus(bool accept);
+void SetFocusOnClick(bool on);         // false: a click leaves the keyboard where it was
+bool GetFocusOnClick() const;
 void SetCanToggled(bool tgl);          // a press latches instead of clicking
 bool CanToggle() const;
 ```
@@ -19474,6 +19518,15 @@ disabledBtn->SetDisabled(true);
 Buttons support keyboard interaction:
 - **Space/Enter**: Activates the button when focused
 - **Tab**: Navigate to button (if focus enabled)
+- **A click takes the keyboard** unless `SetFocusOnClick(false)`: then Tab
+  still reaches the button, but a click leaves the focus where it was. A
+  toolbar beside a list wants this - after its Copy or Back is clicked,
+  Ctrl+V and the arrow keys still go to the list:
+
+  ```cpp
+  auto back = std::make_shared<UltraCanvasButton>("back", 0, 0, 30, 28, "");
+  back->SetFocusOnClick(false);
+  ```
 - **Mnemonic letter**: set with `SetMnemonicChar()`, drawn underlined. The
   button renders the accent; the owner matches the key — dialogs do this
   automatically, see [`UltraCanvasDialogKeyboard.md`](UltraCanvasDialogKeyboard.md).
@@ -19523,6 +19576,7 @@ label, the badge and the segmented control centre one character the same way
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.7.0 | 2026-12-26 | `SetFocusOnClick()`: a button a click does not give the keyboard to (Keyboard Support) |
 | 1.6.0 | 2026-12-24 | A wrapped text and an automatic height: the button is as tall as its lines (A Tile: an Icon over a Wrapped Name) |
 | 1.5.0 | 2026-11-17 | A one-character label is centred on its ink (Rendering) |
 | 1.4.0 | 2026-11-14 | `SetColors` / `SetTextColors` with fewer colours derive the other states for the look (a dark theme's disabled button sinks toward the ground); a font size set by hand survives a theme change (Style Configuration, The theme and the button's variant) |
@@ -29616,7 +29670,7 @@ best-effort and `warnings` saying in words what could not be read:
 | `microphoneInUse`, `speakerPlaying` | `/proc/asound/card*/pcm*c/sub*/status` (capture) and `pcm*p` (playback) say `state: RUNNING` — no sound-server dependency | an active Core Audio session on any capture or render endpoint |
 | `bluetoothPresent`, `bluetoothPowered`, `bluetoothConnectedDevices` | `UltraCanvasHardwareInfo::ListBluetoothAdapters` | the same |
 | `wifiPresent`, `wifiConnected`, `wifiSsid`, `lanConnected`, `vpnConnected`, `internetInterfaceUp` | `UltraCanvasHardwareInfo::ListNetworkInterfaces`; a tunnel is the `Tunnel` link type or a `tun`/`tap`/`wg`/`ppp`/`vpn`/`tailscale`… name | the same |
-| `bytesReceived`, `bytesSent` | running totals over every non-loopback interface — keep the previous reading and show the difference | the same |
+| `bytesReceived`, `bytesSent` | running totals over the network, each byte once: `UltraCanvasHardwareInfo::TotalNetworkTraffic` over the hardware adapters, so a VPN's bytes are not in them twice — keep the previous reading and show the difference over the time between the two (a reading takes a while of its own) | the same |
 | `usbDeviceCount` | `UltraCanvasHardwareInfo::ListUSBDevices`, hubs not counted | the same |
 | `batteryPresent`, `batteryPercent`, `batteryCharging` | `/sys/class/power_supply/*` of type `Battery` (a wireless mouse's or keyboard's, scope `Device`, is not the computer's) | `GetSystemPowerStatus`; on the mains and full counts as charging, as Linux's `Full` does |
 | `batterySecondsToEmpty`, `batterySecondsToFull` | how long the battery lasts at the rate it is drained right now, and how long until it is full at the rate it is charged: `energy_now` over `power_now` (or `charge_now` over `current_now`), and what is missing to `energy_full` over the same rate; `-1` while the battery reports no rate | `SYSTEM_POWER_STATUS::BatteryLifeTime` for the time to empty (`-1` while Windows has no estimate); no time to full |
@@ -31434,7 +31488,7 @@ FILE: Docs/UltraCanvas/UltraCanvasDrawnMarks.md
 
 `#include "UltraCanvasDrawnMarks.h"` — small marks drawn as shapes for
 elements that paint themselves: a tick, a cross, a column header's sort
-triangle and the list bullets "•", "◦", "▪".
+triangle, a checkbox and the list bullets "•", "◦", "▪".
 
 ## Why draw them
 
@@ -31457,6 +31511,8 @@ inline void DrawTickMark(IRenderContext* ctx, const Point2Dd& centre, double siz
 inline void DrawCrossMark(IRenderContext* ctx, const Point2Dd& centre, double size, const Color& color);
 inline void DrawSortTriangle(IRenderContext* ctx, const Point2Dd& centre, double size, bool up,
                              const Color& color);
+inline void DrawCheckboxMark(IRenderContext* ctx, const Rect2Dd& box, bool checked, const Color& border,
+                             const Color& fill, const Color& tick);
 inline bool IsDrawnBullet(const std::string& bullet);
 inline bool DrawBulletMark(IRenderContext* ctx, const std::string& bullet, const Point2Dd& topLeft,
                            const FontStyle& font, const Color& color, double scale = 1.0);
@@ -31467,6 +31523,9 @@ inline bool DrawBulletMark(IRenderContext* ctx, const std::string& bullet, const
   caps; the stroke grows with the size (at least 1.5 px).
 * `DrawSortTriangle` — a filled triangle `size` wide, pointing up when
   `up` is true, down otherwise.
+* `DrawCheckboxMark` — a checkbox in `box`: an outline in `border`, or when
+  `checked` a box filled with `fill` and a tick on it. For a box that is part
+  of a self-rendered text; a form uses `UltraCanvasCheckbox`.
 * `DrawBulletMark` — draws "•" (a disc), "◦" (a ring) or "▪" (a square)
   where `DrawText(bullet, topLeft)` in `font` would put the character:
   centred on the font's capitals (`GetCapCentreOffset`) and as large as
@@ -31524,7 +31583,7 @@ void DrawListItem(IRenderContext* ctx, const std::string& bullet, const Point2Dd
 * `UltraCanvasPasswordRuleLegend` — the met and unmet icons ("✓", "✗", and
   "✔", "✘", "✕", "×", "○", "●" when a config sets them).
 * `UltraCanvasTextArea` (Markdown lists) and `UltraCanvasRichTextEdit` —
-  the nested list bullets.
+  the nested list bullets; the text area also the checkboxes of a task list.
 * `UltraCanvasFilerWidget` — the details header's sort direction.
 * `UltraCanvasNewDocumentDialog` — the close cross and the selected item's
   tick.
@@ -36038,9 +36097,10 @@ place: a click opens it, it expands to the folders inside, and a file or the
 Save dialog's icon can be dropped on it. The dialog only reads the pins
 (`ReadFilerTreePins`, `UltraCanvasFilerPins.h`, from `favorites.txt` in
 UltraFiler's folder of the UltraCanvas settings folder); pinning and unpinning
-are UltraFiler's. A pin whose folder is gone is left out, the folders pinned
-to UltraFiler's Favorites view are not shown, and with nothing pinned the
-section is not there.
+are UltraFiler's. A pin whose folder is not there is left out - one on a drive
+that does not answer within 0.7 seconds too, so a network drive that is
+switched off does not hold the dialog up - the folders pinned to UltraFiler's
+Favorites view are not shown, and with nothing pinned the section is not there.
 
 ## What it remembers
 
@@ -36566,6 +36626,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
 - [File list (search results)](#file-list-search-results)
   - [Growing a file list while it is produced](#growing-a-file-list-while-it-is-produced)
   - [A file list read in the background](#a-file-list-read-in-the-background)
+  - [Entries that are not there now](#entries-that-are-not-there-now)
 - [Name filter (filter-as-you-type)](#name-filter-filter-as-you-type)
 - [File type filter (load / save dialogs)](#file-type-filter-load--save-dialogs)
 - [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder)
@@ -39958,6 +40019,33 @@ true)` shows it from the top with nothing selected - for a view that is being
 opened - and still keeps the thumbnails. While a name is being typed the
 update waits for the rename to end. `Refresh()` reads the list from the disk
 again, as it does after `ShowFileList()`.
+
+### Entries that are not there now
+
+A list of bookmarks holds entries on a USB stick that is pulled out or a
+network drive that is switched off. The host can keep them on display: an
+entry with `FilerEntry::unavailable` set is drawn greyed out and can be
+selected, but not opened, copied, dragged, renamed or deleted - each attempt
+calls `onUnavailableUsed(entry)` instead, for the host to say why. Its context
+menu has *Copy path* and what `extrasMenuProvider` returns. The widget does not
+look for such an entry on the disk, also not in `Refresh()`; the host hands
+over the list with `UpdateFileList()` when it is back. An entry read before
+keeps its icon and thumbnail with the flag set; for one that never was,
+`UnavailableEntry(path, isDirectory)` makes it from the path.
+
+```cpp
+std::vector<FilerEntry> list;
+for (const std::string& path : bookmarks) {
+    FilerEntry entry;
+    if (!UltraCanvasFilerWidget::StatEntryForPath(path, entry))
+        entry = UltraCanvasFilerWidget::UnavailableEntry(path, /*isDirectory=*/false);
+    list.push_back(std::move(entry));
+}
+filer->onUnavailableUsed = [](const FilerEntry& entry) {
+    UltraCanvasAlert::Info(entry.name + " is on a drive that is not connected.", "Bookmarks");
+};
+filer->UpdateFileList(std::move(list));
+```
 
 ## Name filter (filter-as-you-type)
 
@@ -47213,6 +47301,29 @@ if (cpu.cpu.utilizationPercent)
 `UltraCanvasHardwareInfo::CPUUtilization(previousBusy, previousTotal, busy,
 total)` is the arithmetic on its own: nothing when there is no earlier
 reading, no time passed or the counters went back.
+
+**What went over the network** is `TotalNetworkTraffic` over
+`ListNetworkTraffic`: two running totals, each byte in them once.
+
+```cpp
+const NetworkTraffic traffic =
+    UltraCanvasHardwareInfo::TotalNetworkTraffic(UltraCanvasHardwareInfo::ListNetworkTraffic());
+```
+
+Adding up every adapter's `bytesReceived` does not give that: what comes
+through a VPN has come through the network card under it as well. So only the
+adapters that are hardware are summed - `NetworkAdapterTraffic::hardware`:
+
+| | An adapter is hardware when |
+|---|---|
+| Linux | a device is behind it (`/sys/class/net/<name>/device`) |
+| Windows | Windows says so (`HardwareInterface` of `MIB_IF_ROW2`); the list has every interface, also a card a Hyper-V switch has taken over, which `ListNetworkInterfaces` leaves out |
+| macOS | its name is `en` and a number |
+
+Where no hardware adapter has carried anything - in a container, or on a
+modem's dial-up connection - the total is that of the busiest other adapter.
+For a speed, keep a reading and divide the difference to the next by the time
+between them.
 
 **What the memory is used for** is `memory.usage`, four parts that add up to
 `memory.totalBytes`:
@@ -54906,10 +55017,11 @@ server - OpenStreetMap's by default. It comes three ways:
 
 The tiles are fetched in the background through UltraNet, kept in memory and
 shared by every map of the program. ChatCube's location window and its map
-cards in the chat are built on it.
+cards in the chat are built on it, and UltraAI's map of an Ultra AI Pool's
+offers and users.
 
 **File Location**: `include/UltraCanvasMapView.h`, `core/UltraCanvasMapView.cpp`
-**Version**: 1.0.0 - from ChatCube's location window, made a framework element
+**Version**: 1.2.0 - markers: many places at once
 **Author**: UltraCanvas Framework
 
 ## Features
@@ -54918,6 +55030,8 @@ cards in the chat are built on it.
   (`WebMercator::ToWorld`, `FromWorld`)
 - ✅ Drag to move, wheel to zoom, click to put the pin (`onPinMoved`), or pin
   only from code (`SetPinOnClick(false)`)
+- ✅ Many places at once (`SetMarkers`): a colour, a size, a circle or a
+  diamond, a tooltip, and `onMarkerClicked`
 - ✅ One tile cache for the whole program: a tile fetched once is drawn
   everywhere and never fetched again while the program runs
 - ✅ OpenStreetMap's tile usage policy kept: the program's User-Agent, two
@@ -54947,6 +55061,21 @@ std::shared_ptr<UltraCanvasMapView> MakeMap() {
     return map;
 }
 
+// Many places: a shape as well as a colour for each kind, so that they are
+// told apart without the colour too
+void ShowPlaces(UltraCanvasMapView& map) {
+    MapMarker library;
+    library.at = GeoPoint{52.5170, 13.3920};
+    library.tooltip = "State Library";
+    MapMarker cafe;
+    cafe.at = GeoPoint{52.5145, 13.3900};
+    cafe.color = Color(244, 114, 48, 255);
+    cafe.shape = MapMarkerShape::Diamond;
+    map.SetMarkers({library, cafe});
+    map.SetPinOnClick(false);
+    map.onMarkerClicked = [](size_t index) { (void)index; };
+}
+
 // A map card in a delegate's row; MapTiles::AddListener tells when the
 // tiles that were missing have come, to draw the row again
 void PaintCard(IRenderContext* ctx, const Rect2Dd& box, const GeoPoint& place) {
@@ -54964,6 +55093,9 @@ void PaintCard(IRenderContext* ctx, const Rect2Dd& box, const GeoPoint& place) {
 | `Zoom(by)` | One step in (+1) or out (-1), about the centre. |
 | `SetPin(point)` / `ClearPin()` / `HasPin()` / `GetPin()` | The red pin. |
 | `SetPinOnClick(on)` | Whether a click puts the pin where it lands (true by default). |
+| `SetMarkers(markers)` / `GetMarkers()` | Many places (`MapMarker`: `at`, `color`, `radius`, `shape`, `tooltip`), drawn under the pin, the first at the bottom. |
+| `MarkerAt(point)` | The marker at a point of the element, the topmost where several are; -1 for none. |
+| `onMarkerClicked(index)` | A marker was clicked; that click puts no pin. |
 | `onPinMoved(point)` | A click put the pin there. |
 | `onViewChanged()` | The centre or the zoom changed. |
 
@@ -54971,9 +55103,10 @@ void PaintCard(IRenderContext* ctx, const Rect2Dd& box, const GeoPoint& place) {
 
 | Call | Meaning |
 |---|---|
-| `DrawMap(ctx, rect, centre, zoom, pin, attribution)` | The map into `rect`; tiles not here yet are asked for and drawn grey. |
+| `DrawMap(ctx, rect, centre, zoom, pin, attribution, markers)` | The map into `rect`; tiles not here yet are asked for and drawn grey. |
 | `RenderMapToRgba(centre, zoom, width, height, pin, out)` | The same as straight RGBA from the tiles here now (`ClipboardDib::EncodePng` makes a PNG of it). |
 | `DrawMapPin(ctx, at)` | The pin alone. |
+| `DrawMapMarker(ctx, at, marker)` | A marker alone, for a legend. |
 
 ### `MapTiles`
 
@@ -64688,6 +64821,8 @@ doc->SaveProject("work.ucraster", err);        // layers kept
 doc->SaveToFile("work.ucd", err);              // layers kept, as a UCD layered image
 doc->SetUCDPassword("tulip");                  // ... and from now on password-protected
 doc->SaveToFile("work.ucd", err);
+doc->ExportToFile("copy.png", err);            // a copy: the document's file is still work.ucd,
+                                               // and unsaved changes are still unsaved
 UCRasterDocument reopened;
 reopened.LoadUCD("work.ucd", err, "tulip");    // UCRasterDocument::IsPasswordProtected says it needs one
 ```
@@ -88032,14 +88167,15 @@ under `/sys`, one call on the system bus.
 | `SetScreenBrightness(int percent, std::string* error = nullptr)` | 1..100; 0 is refused, since on many panels it switches the light off altogether. False with the reason. |
 | `IsOnBattery()` | Whether the computer is running down its battery right now. False on mains power, with a battery held at a charge limit, and with no battery. |
 | `CanSuspend()`, `Suspend(std::string* error = nullptr)` | Suspend to RAM, as a desktop's "Suspend" does. `Suspend` returns when the system has accepted the request, not when the computer wakes again; false with the reason. |
-| `GetBackendName()` | `"logind+x11"`, `"logind+wayland"` (a Wayland build), or `"null"`. |
+| `GetBackendName()` | `"logind+x11"`, `"logind+wayland"` (a Wayland build), `"windows"`, `"macos"`, or `"null"`. |
 
 ## Backends
 
 | Platform | What answers |
 |---|---|
 | Linux | **Idle time:** the X server's `IDLETIME` counter (the SYNC extension), read on a connection of the module's own; a Wayland build asks the compositor (`ext-idle-notify-v1`, one notification of 5 seconds on a connection of the module's own) and reports `-1` where the compositor lacks the protocol. **Inhibitors:** logind's `ListInhibitors` ("idle" locks in "block" mode), the `org.freedesktop.ScreenSaver` service above, and on X11 the X screen saver's state (MIT-SCREEN-SAVER through `libXss`, loaded at run time where installed); on Wayland a window's `zwp_idle_inhibit` holds the compositor's notification back, so the idle time itself stays 0. **Backlight:** the firmware's or platform's device under `/sys/class/backlight` (else the first), written directly where the file is writable, else through logind's `Session.SetBrightness`. **On battery:** a power supply of type `Battery` - not a mouse's or keyboard's - that reports `Discharging`. **Suspend:** logind's `Manager.CanSuspend` and `Suspend`. **Power manager:** `org.gnome.SettingsDaemon.Power`, `org.kde.Solid.PowerManagement`, `org.xfce.PowerManager`, `org.mate.PowerManager`, `org.cinnamon.SettingsDaemon.Power` or `org.freedesktop.PowerManagement` owned on the session bus. |
-| Windows, macOS | `HasSystemPowerManager()` is true ("Windows", "macOS"): the system dims and suspends itself. The other calls say "not available" (`-1`, false). |
+| Windows | `HasSystemPowerManager()` is true ("Windows"): the system dims and suspends itself, so the brightness and suspending say "not available" (`-1`, false). **Idle time:** `GetLastInputInfo`, the whole session's keyboard, mouse and touch. **Inhibitors:** the system's execution state - a program that asked for the screen to stay on; Windows does not say which, so `who` is empty. **On battery:** `GetSystemPowerStatus`. |
+| macOS | `HasSystemPowerManager()` is true ("macOS"), as on Windows. **Idle time:** the registry's `HIDIdleTime`. **Inhibitors:** the `PreventUserIdleDisplaySleep` power assertion; `who` is empty. **On battery:** the power source macOS says is providing. |
 | Elsewhere | Nothing is read: `-1` and false throughout. |
 
 ## Trying it on a computer
@@ -89681,6 +89817,9 @@ FILE: Docs/UltraCanvas/UltraCanvasTextAreaExamples.md
 - [Character Range Geometry](#character-range-geometry)
 - [Links in Markdown mode](#links-in-markdown-mode)
 - [The caret's line in Markdown mode](#the-carets-line-in-markdown-mode)
+- [List, quote and heading buttons](#list-quote-and-heading-buttons)
+- [Bold, italic, code and link buttons](#bold-italic-code-and-link-buttons)
+- [Task lists](#task-lists)
 - [Math in Markdown mode](#math-in-markdown-mode)
 - [Accessibility](#accessibility)
 - [Notes and Best Practices](#notes-and-best-practices)
@@ -90971,7 +91110,120 @@ md.styleCaretLine = true;                // false: the caret's line is plain sou
 ```
 
 A selection covers the rendered lines too: inside a table's cells, and as a
-tint across a rule, a picture or a display formula.
+tint across a rule, a picture or a display formula. While it covers more than
+one line, the caret's line is shown rendered like the others - except a line
+with no text of its own to put the caret in, such as a table row - and as its
+source again once the selection is gone.
+
+## List, quote and heading buttons
+
+`ToggleMarkdownLineFormat` is what a toolbar button for a list, a quote or a
+heading calls. It works on the lines the selection touches, or on the caret's
+line: the first call makes all of them list items, the next makes them plain
+lines again. Another format replaces the marker instead of being put in front
+of it, so *Numbered list* on a bullet list renumbers it and *Heading 2* on a
+list item gives a heading. `HasMarkdownLineFormat` is the button's pressed
+state: true when a click would take the format away.
+
+```cpp
+auto bullets = CreateButton("Bullets", 0, 0, 32, 32, "");
+bullets->SetOnClick([area, bullets]() {
+    area->ToggleMarkdownLineFormat(MarkdownLineFormat::BulletList, "list item");
+    bullets->SetPressed(area->HasMarkdownLineFormat(MarkdownLineFormat::BulletList));
+});
+area->SetOnCursorPositionChanged([area, bullets](const LineColumnIndex&) {
+    bullets->SetPressed(area->HasMarkdownLineFormat(MarkdownLineFormat::BulletList));
+});
+```
+
+- The formats are `BulletList`, `NumberedList`, `Checklist`, `Quote` and
+  `Heading1` to `Heading6`. A quote goes around the others: a quoted list
+  stays a list.
+- The second argument is a sample for an **empty** line, selected so that
+  typing replaces it. A line that has text never gets it.
+- Numbers go on from the list right above, each indent counting for itself.
+- Ticks, indents, blank lines, the caret and the selection stay as they are;
+  the call is one undo step.
+- Markers piled up in front of a line (`1. 1. - - text`) are taken for one,
+  and a checkbox typed as `- [ x]` is written as `- [x]`.
+
+The same without a text area, on lines of text, is `ToggleMarkdownLines` in
+`UltraCanvasMarkdownLineFormat.h`.
+
+## Bold, italic, code and link buttons
+
+`ToggleMarkdownInlineFormat` is the same for a format inside a line: `Bold`,
+`Italic`, `Strikethrough`, `Superscript` and `Subscript` of
+`MarkdownInlineFormat`. The first call gives the format to the selection, or
+to the word the caret is in; the next takes it away.
+`HasMarkdownInlineFormat` is the button's pressed state.
+
+```cpp
+auto bold = CreateButton("Bold", 0, 0, 32, 32, "B");
+bold->SetOnClick([area, bold]() {
+    area->ToggleMarkdownInlineFormat(MarkdownInlineFormat::Bold, "bold text");
+    bold->SetPressed(area->HasMarkdownInlineFormat(MarkdownInlineFormat::Bold));
+});
+auto code = CreateButton("Code", 40, 0, 32, 32, "{ }");
+code->SetOnClick([area]() { area->ToggleMarkdownCodeBlock("code"); });
+auto link = CreateButton("Link", 80, 0, 32, 32, "Link");
+link->SetOnClick([area]() {
+    area->InsertTextAroundSelection("[", "](https://www.example.com/)", "title", /*wordAtCaret=*/true);
+});
+```
+
+- The second argument is a sample for an **empty** line, selected so that
+  typing replaces it. In a line that has text and with the caret between two
+  words, the markers go around the caret, to type between them.
+- A selection of several lines is formatted line by line, behind the list and
+  heading markers. Part of a bold stretch can be made plain, and a selection
+  that is partly bold becomes bold as a whole. Code, links and the other
+  formats are never cut by a marker: they are taken in whole.
+- Superscript and subscript have no spaces inside (`x^2^`), so each selected
+  word gets its own.
+- `ToggleMarkdownCodeBlock` puts the selected lines between two ` ``` ` lines,
+  and takes them away when the caret is in a block already.
+- `InsertTextAroundSelection` is for everything else that goes around a text:
+  the selection, the word at the caret or the sample stays selected.
+- Each call is one undo step, and the caret and the selection stay on their
+  text.
+
+The same for a single line of text, without a text area, is
+`UltraCanvasMarkdownInlineFormat.h`. The renderer reads the formats with it
+too, so formats inside one another are shown (`***both***`,
+`**bold *and italic***`), while the underscores of `my_file_name` and the
+stars of `2 * 3 * 4` stay text.
+
+## Task lists
+
+A list item that begins with `[ ]` or `[x]` shows a checkbox in Markdown mode,
+whatever its marker:
+
+```markdown
+- [ ] open
+- [x] done
+1. [ ] a numbered step
+```
+
+A click on the box writes the `x` into the text, or takes it out again: one
+undo step, raising `onTextChanged` like typing. The caret, the selection and
+the scroll position stay where they are. In the caret's line, which is shown as
+source, the click goes on the `[ ]` itself. A press that is dragged off the box
+ticks nothing, and in a read-only area the boxes are shown but not ticked.
+
+Enter in a task goes on with an open one. Brackets typed another way (`[]`,
+`[ x]`) are text; the *Checklist* format above puts them right.
+
+```cpp
+area->ToggleMarkdownCheckbox(3);          // the fourth line, false when it has no box
+auto& md = area->GetMarkdownStyleMutable();
+md.checkboxSize = 14;                     // beside 12-point text; follows the font size
+md.checkboxCheckedColor = Color(40, 167, 69);
+md.checkboxCheckmarkColor = Colors::White;
+md.checkboxBorderColor = Color(130, 130, 130);
+```
+
+A list inside a quote is not rendered as a list, so its tasks have no box.
 
 ## Math in Markdown mode
 
@@ -91075,6 +91327,8 @@ if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.31.0** (2026-12-26): Task lists show checkboxes that a click ticks (`ToggleMarkdownCheckbox()`); `ToggleMarkdownInlineFormat()`, `HasMarkdownInlineFormat()`, `ToggleMarkdownCodeBlock()` and `InsertTextAroundSelection()`; formats inside one another are shown, and underscores in a name and stars between spaces stay text
+- **3.30.0** (2026-12-25): `ToggleMarkdownLineFormat()` and `HasMarkdownLineFormat()` - list, quote and heading markers of the selected lines switched on, off or for one another; a selection over several lines shows the caret's line rendered in Markdown mode
 - **3.27.0** (2026-12-23): A misspelled word is corrected once it has been typed (`SetAutoCorrectEnabled()`, with the spell checker's `SetAutoCorrectEnabled()`); F7 opens the suggestions of a misspelled word (`OpenSpellSuggestions()`), the context-menu key and Shift+F10 the context menu at the caret (`OpenContextMenuAtCaret()`); applying a suggestion leaves the caret and the view where they were
 - **3.25.0** (2026-12-07): One action is one undo step (typing over a selection, Replace and a spelling correction were two or three); typing joins into a step per word, a run of Backspace / Delete into one; `TextEditStep` / `TextEditKind`, `GetUndoSteps()`, `GetRedoSteps()`, `Undo(n)`, `Redo(n)`
 - **3.24.0** (2026-12-05): `ApplyDarkTheme` sets the punctuation, assembly and register colours (they stayed black, unreadable on the dark ground); `ApplyTheme` draws punctuation in the ink; `ApplyLightTheme` puts them and the default colour back after the dark preset
@@ -97112,6 +97366,81 @@ static Point2Di GetCompositePosition(); // GetTooltipPosition() minus shadow mar
 - `IRenderContext`: rendering context interface
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasTrayIcon.md
+==============================================================================
+
+# UltraCanvasTrayIcon
+
+<!-- doc-check: UltraCanvas::UltraCanvasApplication app; void ShowMainWindow(); void SetRecording(bool on); -->
+
+A program's own icon in the notification area: the system tray on Windows,
+the StatusNotifierItem area of a Linux desktop's panel, the menu bar on macOS.
+A click on it brings the program forward; its menu holds what the program
+offers without its window: open it, switch something on or off, quit.
+
+It is what a program that keeps running without a window shows, so the
+person can find it again: UltraClipboard, whose window closes after a copy
+or starts hidden with the desktop, is the first user.
+
+```cpp
+#include "UltraCanvasTrayIcon.h"
+
+UltraCanvasTrayIcon tray;
+tray.onActivate = []() { ShowMainWindow(); };
+tray.SetMenu({TrayMenuEntry::Item("Open", []() { ShowMainWindow(); }),
+              TrayMenuEntry::Separator(),
+              TrayMenuEntry::Check("Recording", true, []() { SetRecording(false); }),
+              TrayMenuEntry::Item("Quit", [&app]() { app.RequestExit(); })});
+std::string why;
+if (!tray.Show("MyProgram", "media/appicon/MyProgram.png", "MyProgram", &why)) {
+    // No notification area here (GNOME without the AppIndicator extension):
+    // the program is reached some other way.
+}
+```
+
+The other side — a desktop that *shows* other programs' icons — is
+`UltraCanvasTrayHost` in [UltraCanvasDesktopShell](UltraCanvasDesktopShell.md).
+
+## Calls
+
+| Call | Meaning |
+|---|---|
+| `Show(id, iconFile, tooltip, &error)` | Puts the icon there; `id` is the program's name (what a desktop groups and remembers it by), `iconFile` any picture the framework reads (PNG, SVG ...), UTF-8. Called again while shown, it changes the picture and the tooltip. False, with the reason in `error`, where there is no notification area. |
+| `Hide()` | Takes it away. The destructor does too. No callback runs once it returns. |
+| `IsShown()` | Whether `Show` succeeded and `Hide` has not been called since. |
+| `SetTooltip(text)` | The text shown when the pointer rests on it. |
+| `SetMenu(entries)` | The menu, replacing the one before; shown or not. A check mark's state is part of the entry, so a program calls `SetMenu` again when it changes. |
+| `onActivate` | A click on the icon (the left button; Enter on it on Windows). Set before `Show` or `SetMenu`. |
+| `IsAvailable(&reason)` | Whether this desktop shows such icons at all — for a setting that would otherwise do nothing. |
+
+A menu entry is a `TrayMenuEntry`: `Item(label, onSelect, enabled)`,
+`Check(label, checked, onSelect)` or `Separator()`. Labels are plain text: an
+underscore or an ampersand is shown as a character, never taken as a
+mnemonic. A disabled entry calls nothing.
+
+Callbacks run on the UI thread (`PostToUIThread`), whichever thread the
+platform reports on; without an application (a test) they run on the
+thread that reports.
+
+## Where it shows
+
+| Platform | How |
+|---|---|
+| Linux, the BSDs | A StatusNotifierItem on the D-Bus session bus, its menu a `com.canonical.dbusmenu` — what KDE Plasma, Xfce, Cinnamon, MATE, LXQt, UltraDesktop and GNOME with the AppIndicator extension show. The picture goes as pixmaps (16 to 64 px), so no icon theme is needed. It runs on a thread and a private connection of its own: the UI thread never waits on the desktop. `Show` fails when nothing owns `org.kde.StatusNotifierWatcher`; a panel that starts later (or again) gets the icon by itself. |
+| Windows | `Shell_NotifyIcon` on a hidden window of the UI thread: a left click is `onActivate`, a right click opens the menu as a pop-up menu. The picture is drawn at the small icon size of the display (`SM_CXSMICON`), the program's own icon when the file cannot be read. Explorer starting again (`TaskbarCreated`) gets the icon back. |
+| macOS | An `NSStatusItem` in the menu bar, 18 points high in its own colours. A click opens the menu there, as every menu bar item's does, so `onActivate` is never called: put the "Open" entry first. Must be shown from the main thread, the UI thread. |
+
+Android, iOS and WebAssembly have none: `Show` and `IsAvailable` say so.
+
+## Testing it
+
+`Tests/TrayIconTest.cpp` shows an icon to the framework's own notification
+area (`UltraCanvasTrayHost`) in the same process, on a session bus of the
+test's own (`dbus-run-session`): the icon, tooltip, picture and menu arrive;
+a click and the menu's entries reach their callbacks, a disabled one does
+not; changes arrive; `Hide`, the destructor, and a panel that starts again.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasTreeMapExamples.md
 ==============================================================================
 
@@ -102362,6 +102691,7 @@ debounce for you, because how long to wait is the caller's decision.
 | `ListMountedVolumes()` | Every volume mounted right now, system root first, the rest sorted by path. Each is a `MountedVolume { path, label, isSystemRoot }`. |
 | `ListVolumeRoots()` | The same list, mount points only — the shape a caller that just navigates wants. |
 | `ReadVolumeName(path)` | The name a drive letter's volume carries (`"My Passport Ultra"`), shown as Explorer does: `"My Passport Ultra (D:)"`. Empty when it has none, for a network drive, and on Linux and macOS (`label` already is the name there). Reads the medium, so call it off the UI thread — `ListMountedVolumes()` deliberately does not. |
+| `VolumeIdOf(path)` | Which volume `path` is on, as a number to compare: the same number, the same mounted volume; 0 when nothing is there. Tells a deleted file (the folder it was in is still on its volume) from one whose drive was pulled out. Good while the volume stays mounted, so not for saving. Asks the disk: call it off the UI thread. |
 | `ListGvfsVolumes()` | The places a Linux desktop mounted through GVFS — a phone (MTP), a camera (gphoto2), an iPhone (AFC), a network share or server (SMB, SFTP, FTP, WebDAV, NFS, AFP) — each with a readable label. Part of `ListMountedVolumes()`; empty on Windows and macOS. See [GVFS places](#gvfs-places). |
 | `GvfsVolumeLabel(name)` | The label one GVFS mount name gets (`"mtp:host=Google_Pixel_8"` → `"Google Pixel 8"`); empty for a name that is not listed. For tests. |
 | `Start(onChanged)` | Report mounts and unmounts until `Stop()`. Uses the platform's notification where there is one and a polling thread where there is not, so it only fails on a missing callback. |
@@ -103980,7 +104310,51 @@ that call. The walk stops at a frame it cannot unwind, and is skipped for a
 stack overflow, whose filter runs on what is left of the exhausted stack;
 ARM64 builds name the faulting function without the call stack.
 
-**The crash dump.** The same filter writes a minidump before it shows the
+**A program that ended itself.** `abort()` is no fault, so there is no address
+to name; the report gives the reason instead, and the call stack the way there
+(the names and numbers are made up):
+
+```
+MyApp crashed: the program ended itself (abort). Windows 11 (10.0 build 26200)
+
+Reason: a C++ exception that nothing could catch: std::bad_alloc
+Call stack:
+  #0 libUltraCanvas.dll+0x3A71C4 UltraCanvas::(anonymous namespace)::AbortReporter+0x34
+  #1 ucrtbase.dll+0x220BD raise+0xED
+  #2 ucrtbase.dll+0x25DCF abort+0x1F
+  ...
+  #9 libUltraCanvas.dll+0x12F0A2 UltraCanvas::UltraCanvasExample::Load+0x5B2
+Memory: 7912 MB in use by the program; 24102 of 24410 MB by all
+```
+
+Everything that ends in `abort()` arrives here:
+
+- a C++ exception that nothing catches - on a worker thread, or leaving a
+  destructor or a `noexcept` function. The reason is the exception's text.
+- a `std::thread` destroyed while it still runs, a failed `assert()`, a pure
+  virtual call.
+- a GLib fatal error. A block of memory GLib (and with it libvips and Pango)
+  cannot get is one.
+
+`HEAP_CORRUPTION` (0xC0000374) is the other end Windows makes without asking
+the filter: the program wrote outside a block of memory or freed one twice.
+The call stack names the code that noticed, which is rarely the code that did
+it.
+
+The *Memory* line is in every report: what the program had committed, and what
+all programs had of what the system can give. The second pair close together
+means the system had run out, which ends several programs in the same moment.
+
+Up to version 1.2.1 of the reporter these ends closed the window with no
+message, no log line and no dump. A stack overflow could do the same: its
+report runs on what is left of the exhausted stack, which Windows keeps to a
+few kilobytes unless asked for more. The interface's thread now asks for
+128 KB; any other thread has Windows' own reserve, so its stack overflow may
+go unreported.
+`CrashReporterTest` crashes a program in each of these ways on the Windows CI
+rows.
+
+**The crash dump.** The reporter writes a minidump before it shows the
 message box, and the box (and the log line after the crash line) names the
 file:
 
@@ -104016,8 +104390,8 @@ program: Windows Error Reporting only keeps a `Report.wer` (the exception code
 and the faulting module, no stack) under `%LOCALAPPDATA%\Microsoft\Windows\WER\ReportArchive`,
 and **Event Viewer → Windows Logs → Application** records the same two facts
 as an *Application Error* event. A second dump from Windows itself, for a
-crash the filter could not reach (one in the loader, or before
-`InstallWindowsCrashReporter` ran), needs the LocalDumps registry key:
+crash the reporter could not see (one in the loader, one before
+`InstallWindowsCrashReporter` ran, or a direct `__fastfail`), needs the LocalDumps registry key:
 
 ```
 reg add "HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\UltraFiler.exe" /v DumpFolder /t REG_EXPAND_SZ /d "%LOCALAPPDATA%\CrashDumps" /f
@@ -104639,7 +105013,7 @@ bool        AttachParentConsole();
 bool        ReleaseOwnConsole();     // closes a console only this process is attached to, unless debugOutput is on
 std::string GetWindowsVersionString();
 void        LogWindowsStartupBanner(const std::string& appName);
-void        InstallWindowsCrashReporter(const std::string& appName);   // the filter, the log line and the minidump
+void        InstallWindowsCrashReporter(const std::string& appName);   // the filter, abort(), a corrupted heap: the log line, the minidump, the box
 void        ReportWindowsStartupFailure(const std::string& stage, const std::string& detail);
 std::string DescribeWin32Error(unsigned long error);
 void        ArmWindowsExitWatchdog();      // RunAfterMainLoop(): end the process if it does not end
@@ -113919,7 +114293,7 @@ recommends and ask.
 | **User models** | A GGUF the user has (`AddModelFile`, used in place) or a Hugging Face file (`AddHuggingFaceModel`, downloaded; with the further parts of a split GGUF and a vision projector when asked); for `"speechtotext"`, a whisper.cpp ggml `.bin`, served by `whisper-server`. | `<root>/user-models.json` |
 | **Installs** | Background jobs on the runtime's worker: download to a `.part` file (resumed when one exists), verify the SHA-256 through UltraCrypt, move into place; an engine bundle is unpacked through VirtualFS and gets a `bundle.json`; a model gets its `model.json` last, so a half-installed model never counts as installed. | `InstallModel`, `InstallEngine`, `Cancel`, `ListJobs` |
 | **Supervision** | `Ensure(modelId)` starts the model's engine on a free loopback port (`llama-server` with `--api-key-file`), waits for `/health`, and records it in `runtime.json` — shared between processes under a lock file — so a second application finds the running engine instead of starting its own. Idle engines are stopped by `StopIdle()` (run by every `Ensure`). A model whose engine died twice in a row is marked and not retried until it is stopped or reinstalled. | `Ensure`, `Touch`, `StopIdle`, `StopModel`, `StopAll`, `ListRunning` |
-| **Hardware fit** | From `UltraCanvasHardwareInfo` (GPUs with dedicated memory, total memory, CPU cores): the accelerator Auto picks (Metal on macOS; Vulkan where a GPU is present on Linux and Windows; CPU otherwise; CUDA and ROCm only when chosen), and each model's fit — *recommended* (fits 70 % of the GPU's memory), *runs on CPU* (fits 70 % of system memory) or *too large*; a model whose engine has CPU builds only for this platform (llama-server and whisper-server on an Intel Mac) is at most *runs on CPU*, unless the engine is an override. | `Hardware()`, `Fit()`, `ChooseBundle()`, `Recommend()` |
+| **Hardware fit** | From `UltraCanvasHardwareInfo` (GPUs with the memory they can use, total memory, CPU cores): the accelerator Auto picks (Metal on macOS; Vulkan where a GPU is present on Linux and Windows; CPU otherwise; CUDA and ROCm only when chosen), and each model's fit — *recommended* (fits 70 % of the memory the GPU can use: a card's own; for the GPU inside a processor, the system memory it may borrow - as the system reports it, half the computer's memory where it reports nothing, as on Windows), *runs on CPU* (fits 70 % of system memory) or *too large*; a model whose engine has CPU builds only for this platform (llama-server and whisper-server on an Intel Mac) is at most *runs on CPU*, unless the engine is an override. | `Hardware()`, `Fit()`, `ChooseBundle()`, `Recommend()` |
 
 ### Storage
 
@@ -114508,6 +114882,171 @@ LocalRuntime::Instance().SetSettings(s);
   the dashboard's (`Apps/UltraAIApp/UltraAILocalModelsPage`).
 
 ==============================================================================
+FILE: Docs/Modules/UltraAI/Pool.md
+==============================================================================
+
+# Ultra AI Pool — lend this computer's AI to universities and schools
+
+**Version:** 0.1.0
+**Last Modified:** 2026-12-25
+
+## Overview
+
+Universities and schools that cannot pay for AI ask questions; computers and
+AI APIs that people lend answer them, free of charge. A pool is a server
+(`Server/UltraAIPool`, see its [README](../../../Server/UltraAIPool/README.md)
+for running one and for the students' side). This document is about the side
+that gives: the pages in UltraAI and the library behind them.
+
+Header: `UltraAIPool.h` (`UltraAI/pool`, target `UltraAI_Pool`).
+
+## Contents
+
+- [Sharing a computer with UltraAI](#sharing-a-computer-with-ultraai)
+- [Capacity and map](#capacity-and-map)
+- [What reaches this computer](#what-reaches-this-computer)
+- [The library](#the-library)
+- [Asking a pool](#asking-a-pool)
+- [Limits](#limits)
+- [Testing](#testing)
+
+## Sharing a computer with UltraAI
+
+*Settings > Ultra AI Pool > Share this computer* (or `UltraAIApp --settings
+pool`):
+
+1. **Join the pool.** Its address, your name and, if you like, an e-mail
+   address, which only the pool's administrator sees. With an invitation you
+   are in at once; without one the administrator approves you first. Click on
+   the map where you are if you want the pool's map to show it; the pool keeps
+   it to about 100 km.
+2. **Tick what may answer.** The list holds the installed local chat models
+   and the chat endpoints from *Accounts*. An endpoint on this computer or in
+   its local network (Ollama, LM Studio) counts as *runs here*; any other is an
+   *AI service*, and may be offered only once you confirm that its terms allow
+   answering other people. An AI service gives at most the tokens a day you
+   set.
+3. **Start sharing.** By default only while nobody uses the computer (five
+   minutes without a key or the mouse, and no program that keeps the screen on)
+   and only while it is plugged in. An answer that has begun is finished when
+   you come back.
+
+Sharing goes on while UltraAI is open, also with the settings closed, and
+again at its next start. *Leave the pool* makes the pool forget this computer.
+
+| File in UltraAI's settings folder | |
+|---|---|
+| `pool.json` | the address, what is ticked, when to work |
+| `pool-usage.json` | what each offer has given today |
+
+The donor's token is in UltraVault (`ai.endpoint.ultra-ai-pool.donor_token`).
+
+## Capacity and map
+
+*Settings > Ultra AI Pool > Capacity and map* (`--settings pool-map`) shows
+what the pool's own page shows: computers, AI services, tokens a second and
+answers today; the offers (blue circles) and the universities and schools
+(orange diamonds) on the world map; the tokens a second of the last 24 hours;
+the models offered. Point at a mark or at the graph for its figures. Only
+computers that answered a test question correctly are counted.
+
+## What reaches this computer
+
+- **Text.** A question is text for the model: no tools, no files, no command.
+  It arrives with nothing about who asks.
+- **No open port.** This computer connects to the pool and asks for work.
+- **An API's key stays here.** The question comes to this computer, which asks
+  the API; the pool never sees the key.
+- **A failure stays here.** The pool hears that a model failed, not the
+  message, which may hold a path with your name in it. The settings page shows
+  it.
+
+## The library
+
+`PoolClient` has the short, blocking calls; `PoolShare` is the worker with its
+own thread.
+
+```cpp
+#include <UltraAIPool.h>
+using namespace UltraAI;
+
+// Join once, and keep the token.
+PoolDonor me, joined;
+me.name = "Ada";
+me.hasPosition = true;
+me.latitude = 48.1;
+me.longitude = 11.6;
+std::string token;
+PoolClient client("https://pool.example.org");
+Error e = client.Join(me, "UAP-INVITE-...", joined, token);
+
+// Share a local model while nobody is at the computer.
+PoolOffer offer;
+offer.id = "gemma";
+offer.model = "gemma-4-e4b-q4";
+offer.provider.providerId = "local";
+offer.provider.defaultModel = "gemma-4-e4b-q4";
+
+PoolShareOptions options;
+options.address = "https://pool.example.org";
+options.token = token;
+options.computerId = "the-same-on-every-start";
+options.offers = { offer };
+options.mayWork = [](const PoolOffer&) {
+    return SomebodyIsHere() ? std::string("in use") : std::string();
+};
+options.onStatus = [](const PoolShareStatus& s) { /* on the worker's thread */ };
+
+PoolShare share(options);
+share.Start();
+```
+
+| Call | What it does |
+|---|---|
+| `PoolAddress(typed, why)` | The address in its full form; refuses `http` to another computer. |
+| `PoolClient::GetCapacity(out)` | What is connected, where, and the last day. Needs no account. |
+| `PoolClient::Join(donor, invite, out, outToken)` | Joins; `out.status` is `approved` or `pending`. The token is told once. |
+| `PoolClient::GetDonor` / `ChangeDonor` / `Leave` | The donor's own entry. |
+| `PoolShare::Start` / `Stop` / `Wait` | The worker. `Stop` returns at once and a running answer breaks off; `Wait` until it has left. |
+| `PoolShare::GetStatus()` | Resting, connecting, waiting, answering or in trouble, with the answers and tokens since `Start`. |
+| `PoolShare::TokensToday(offerId)` | What an offer has given today. |
+
+`mayWork` is asked every few seconds and before every question. It returns why
+the offer rests, or an empty string. `PoolOffer::termsConfirmed` must be set
+for `Kind::Api`, and `dailyTokens` limits an offer; `usageFile` keeps the count
+over a restart.
+
+The worker answers one question at a time. When the pool cannot be reached it
+tries again after longer and longer waits; when the pool does not know the
+token it gives up (`PoolShareStatus::final`).
+
+For a computer without a screen, the test program `ultraai_pool_share` joins
+and shares from the command line.
+
+## Asking a pool
+
+With an access key from a university or school, a pool is an ordinary chat
+endpoint: provider `openai`, the pool's address without `/v1` as the base URL,
+the access key as the API key, and the model `auto` or one of the list. An
+endpoint that is the pool itself is never offered back to it.
+
+## Limits
+
+- Chat in text only: no pictures, no embeddings, no tools.
+- A neural processor (NPU) is reported to the pool but does not answer
+  questions: none of the local runtime's engines uses one yet. Answers come
+  from the GPU, or from the CPU.
+- The page shares while UltraAI runs; there is no background service.
+- On a system that does not say when somebody is at the computer, sharing
+  rests until *Only while I am not using the computer* is unticked.
+
+## Testing
+
+`ctest -R ultraai.pool` runs the client and the worker against a pretended
+server. `Server/UltraAIPool/tests/test_share.py` runs the real worker against
+the real server.
+
+==============================================================================
 FILE: Docs/Modules/UltraAI/README.md
 ==============================================================================
 
@@ -114565,6 +115104,12 @@ as one job and answered later, at about half the price, through
 Anthropic's Message Batches and OpenAI's Batch API. Every other provider
 gets the same interface over one request at a time. See
 [`../Docs/Modules/UltraAI/Batches.md`](Batches.md).
+
+And the **Ultra AI Pool** (`UltraAIPool.h`, `UltraAI_Pool`): a computer lends
+its local models, or an AI API it may use, to universities and schools that
+cannot pay for AI. `PoolClient` joins a pool and reads what is connected and
+where; `PoolShare` answers the questions while the computer is not needed. See
+[`../Docs/Modules/UltraAI/Pool.md`](Pool.md).
 
 ### Text recognition for UltraCanvas applications
 
@@ -114702,6 +115247,7 @@ UltraAI/
 │   └── UltraAIBatch.h             # batches: native (anthropic, openai) or one at a time
 ├── src/                           # Capability factories (registry)
 ├── runtime/                       # The local runtime: engine gallery, model catalogue, installs, supervision
+├── pool/                          # UltraAI_Pool: this computer as a donor of an Ultra AI Pool
 ├── ui/                            # UltraAI_UI: the "Get a local model" dialog every application shows, and UltraAI as FileLoader's text recognizer and speech transcriber (in-tree, on the UltraCanvas core)
 ├── adapters/
 │   ├── _shared/                   # Credentials, error mapping, retry, transport seam (HTTP/SSE/byte stream/WebSocket), base64, multipart, job polling, cassettes
@@ -114797,7 +115343,8 @@ cmake -S UltraAI -B build \
 | Text-LLM translator (`ITranslator` over any `ITextLLM`: batched JSON exchange, auto-detect, formality, domain, glossary, markup preservation, language detection; registered for every text-LLM provider) | Complete (v0.1 — quality is the chosen model's; no vendor glossary ids) |
 | Agents (`UltraAIAgent.h`: the model ↔ tool loop over any `ITextLLM`; tools as C++ handlers with `ToolArguments`, permission and after-call hooks, progress events, streaming, turn limits, cancellation, `RunAsync`, conversations, subagents) | Complete (v0.1 — tools run one at a time; no built-in tools) |
 | Batches (`UltraAIBatch.h`: `ITextBatch` submit / get / cancel / results, `RunBatch`; Anthropic Message Batches, OpenAI Batch API, one-at-a-time fallback for every other provider) | Complete (v0.1 — chat requests only) |
-| Unit tests | Complete (19 test programs, all passing) |
+| Ultra AI Pool (`UltraAIPool.h`: joining, capacity and map, the worker that answers with a local model or an AI API; the server is `Server/UltraAIPool`) | Complete (v0.1 — chat in text, one question at a time) |
+| Unit tests | Complete (21 test programs, all passing) |
 | UltraVault credential lookup | Live — `apiKeyVaultRef` resolves through the UltraVault module (memory + encrypted-file backends; on by default in-tree) |
 
 ---
@@ -114816,6 +115363,8 @@ cmake -S UltraAI -B build \
 * [`../Docs/Modules/UltraAI/LocalRuntime.md`](LocalRuntime.md) —
   the local runtime as built: the gallery and catalogue formats, storage,
   settings, the engine's command line, the `local` provider, testing.
+* [`../Docs/Modules/UltraAI/Pool.md`](Pool.md) —
+  the Ultra AI Pool: sharing a computer, the worker library, what reaches it.
 * [`../Docs/Research/UltraAILocalRuntimeDesignProposal.md`](../../Research/UltraAILocalRuntimeDesignProposal.md) —
   the design it follows: why separate processes, why a gallery of our own,
   the phases still to come (UI, speech, images, the supervisor process).
@@ -118355,16 +118904,21 @@ the other person's devices change (`UltraIMNotice::DeviceLinked`,
 
 **A device taken out, and the spare key.** `UltraIM_GetDeviceSafety(provider)`
 says what the device at hand can do (`UltraIMDeviceSafety`: main or linked,
-whether a device can be logged out from here and to which address the
-confirmation goes, whether this device keeps the spare key).
+whether a device can be logged out from here and what confirms it - a link
+to which address, or the code of an authenticator (`logOutByCode`) - whether
+this device may choose that (`canSetLogOutCode`), and whether it keeps the
+spare key).
 
 | | on | |
 |---|---|---|
 | `UltraIM_RemoveDevice(provider, device, eraseHistory, cb)` | the main device | the device is off the account: sent nothing more, and told so when it connects. `eraseHistory` asks it to delete its chats |
 | `UltraIM_LeaveDevice(provider, eraseHistory, cb)` | a linked device | it signs itself out. The account is then on it no more - an `AccountGone` event, `errorText` saying why |
-| `UltraIM_LogOutDevice(provider, device, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent. `UltraIMDevice::isLoggedOut` then |
+| `UltraIM_LogOutDevice(provider, device, code, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent. `UltraIMDevice::isLoggedOut` then. Where the owner has it confirmed by an authenticator (`logOutByCode`), `code` is what it shows now and `Ok` says the device is logged out; `NeedsInput` asks for the code, `AuthFailed` says it was wrong |
 | `UltraIM_LetDeviceBackIn(provider, device, cb)` | the main device | undoes a logout |
-| `UltraIM_AskBackIn(provider, cb)` | a main device that was logged out | asks to be let back in, confirmed the same way (`UltraIMDeviceSafety::isLoggedOutHere`) |
+| `UltraIM_AskBackIn(provider, code, cb)` | a main device that was logged out | asks to be let back in, confirmed the same way (`UltraIMDeviceSafety::isLoggedOutHere`) - with `code`, at once |
+| `UltraIM_StartLogOutCodeSetup(provider, outOtpAuthUri)` | the main device | a logout is to be confirmed by an authenticator's code instead of the e-mailed link: answers the `otpauth://` link of a new key, to show as a QR code. Nothing changes yet |
+| `UltraIM_FinishLogOutCodeSetup(provider, code, cb)` | the main device | the first code the authenticator shows for it: the service keeps the key from then on and checks the codes |
+| `UltraIM_RemoveLogOutCode(provider, cb)` | the main device | the e-mailed link confirms a logout again |
 | `UltraIM_MakeSpareKey(provider, device, cb)` | the main device | draws the passphrase of a spare key for a linked device: six words, answered once, to show and have written down |
 | `UltraIM_GiveSpareKey(provider, typed, cb)` | the main device | the words typed back: only then is the copy made and sent. `AuthFailed` says what is wrong with what was typed |
 | `UltraIM_BecomeMainDevice(provider, passphrase, cb)` | the device that keeps it | opens the copy and makes this device the account's main one; the device that was main is out |
@@ -118604,11 +119158,54 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     checks that the list is that ID's own and names it, keeps it (the vault
     item `linked`), and signs in with its device key.
   - *A linked device* (`IsLinkedDevice`) holds no ID key, so what is signed
-    with it is the main device's to do, and the linked one says so: making a
-    group and changing its members, account recovery, linking another
-    device. It opens no direct link, takes no part on the local network and
-    makes no calls - all of that reaches it through the relay, until those
-    signatures move to device keys.
+    with it is the main device's to do, and the linked one says so: account
+    recovery, linking another device. It links directly with the devices of
+    the owner's contacts, takes part on the local network, calls and is
+    called, and makes groups and changes who is in them, as the main device
+    does (below).
+  - *A group's entry signed by a device* (`DirectRoster.h`; relay 1.14.0).
+    The main device signs a change to a group's member list with the ID's
+    key, as before. A linked device signs it with its own
+    (`SignRosterEntry`): the entry names the device (`device`), carries its
+    key (`dkey`) and the ID's certificate for that key (`cert`), and what is
+    signed is `"chatcube-group-v2\n"`, the fields of the first form, and
+    the device. Whoever follows the list checks that the key is the ID's,
+    the certificate that key's word for the device's key, and that the
+    device's key signed (`ApplyRosterEntry`) - which says the device *was*
+    its actor's. That it still is, the relay asks when the entry comes in:
+    it takes one from that device alone, signed in. A reader of the list
+    cannot ask afterwards - the list has to hold for whoever reads it
+    later. With a relay before 1.14 a linked device says that making and
+    changing groups is its main device's there (`OlderRelayForGroups`).
+  - *A direct link is between two devices* (`LinkManager`, keyed by the
+    device's address). Signalling is a device's own: signed with its key
+    over `"chatcube-signal-v2\n" from \n fromDevice \n to \n toDevice \n
+    session \n kind \n data`, with `fd` and `td` beside the signature
+    (`SendSignal`). The relay hands a signal to every device of the person
+    it is for; a device takes it when it names that device, comes from
+    somebody the owner let in, and is signed with the key their list has for
+    the device it names (`TakeSignal` - one taken off the list has none).
+    A copy for a device goes over the link with that device, and through
+    the relay while there is none. A link is begun when there is something
+    to send and the person is online; a device a link did not open to, or
+    whose link ended, is left alone for `linkRetryMs` (a minute), unless its
+    owner comes online meanwhile - so the device of theirs that is switched
+    off is not offered a link for every message. The owner's own devices
+    link to each other when they are on one local network, which carries
+    their signalling (the relay carries none to oneself): what the owner
+    writes and does on one is then on the other without the relay.
+  - *A call rings on every device* of the person called. The invite is a
+    signal to the person, which names no device (`"td": "*"`, taken for a
+    call's signals alone - a link's must name its device); every device of
+    theirs rings. The first to answer has the call: from then on it is
+    between two devices (`Call::peerDevice` - the device that invited, the
+    first that answered), what follows goes to that device alone, and a
+    signal for the call from any other device is not heard. The caller's
+    `hangup` that names who took it (`by`, `answered`) goes to the person
+    again, and the other devices stop ringing: "answered elsewhere",
+    "declined elsewhere". Not handled: two people calling each other at the
+    same moment from different devices - a third device may ring until the
+    ring time is over.
   - *The owner's own devices* get a copy of what the owner writes -
     `{"type": "own", "peer": whom it was for, "body": {...}}`, sealed for
     each as for anybody (`QueueOwnCopies`, `HandleOwnBody`) - and file it as
@@ -118619,6 +119216,23 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     shown the main device alone, so that device passes their words on
     (`via: main`), and only it may: a linked device cannot put words into
     anybody else's mouth.
+  - *What the owner does to a chat* holds on their other devices too
+    (`DirectOwnState.cpp`): `{"type": "state", "<what>": {...}}`, sealed
+    for each of them, kept until it confirms (`own-receipt`), and taken
+    from the owner's own devices alone - a body from anybody else is theirs,
+    whatever it calls itself. `read` (`MarkRead`): the chat and the time
+    its newest message was sent; the others count it read up to then
+    (`Store::MarkReadElsewhere`), a message from before the mark that gets
+    there later included, and report nothing to its sender - the device it
+    was read on did. A mark reaches no further than a little past the
+    device's own now (`ReadMarkWithin`), and a request is not read this
+    way. `deleted` (`DeleteMessage` for oneself): the message by its id and
+    its sender; one that is not there yet does not appear when it comes.
+    `gone` (`LeaveConversation` of a chat with one person): deleted there
+    too, unless something newer has come meanwhile - a group is left, and
+    its list says so. `block` (`BlockContact`, `UnblockContact`): at once,
+    and sealed; the relay's list of blocks still reaches a device at its
+    next sign-in.
   - *A device that is out* (`DirectDevicesOut.cpp`; relay 1.13.0 for the
     logout). `RemoveDevice` on the main device writes `remove` into the
     list, `LeaveDevice` on a linked one `leave`, signed with its own key
@@ -118637,6 +119251,20 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     (`IsSkipped`) - the relay's word, and so only ever a reason to send
     less. A device that was logged out keeps everything and goes on asking,
     so that it is connected again by itself once it is let back in.
+  - *A logout confirmed by an authenticator's code* (relay 1.14.0). The
+    confirming link goes to the owner's mailbox, which whoever took a device
+    may read on it. So the main device can register an authenticator with
+    the relay (`StartLogOutCodeSetup` makes the key and its `otpauth://`
+    link, issuer "ChatCube logout"; `FinishLogOutCodeSetup` sends the key
+    and the first code): from then on `LogOutDevice` and `AskBackIn` take
+    the code, the device is logged out or let back in at once, and no link
+    is e-mailed. The relay checks the code and so keeps the key - unlike
+    the authenticator that protects a device's sign-in, whose key stays in
+    the device's vault. Only the main device chooses; every device learns
+    what confirms a logout with the owner's device list (`NoteLogoutOffer`:
+    `logout_by`, `logout_code_available`) and keeps it among its start
+    settings (`logout_by_code`), so that a main device that was logged out
+    knows what to ask its owner for.
   - *The spare key* (`DirectSpareKey.h`, `DirectSpareDevices.cpp`,
     `DirectWordList.cpp`): six words drawn evenly from the EFF's long list
     of 7776 - about 77 bits; ChatCube draws them and takes none of the
@@ -118650,10 +119278,7 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     the key's hash is the ID, writes a `main` entry that names this device's
     own key, keeps the ID's key as a main device does and begins its session
     anew as one: the same device to everybody, now the main one.
-  - Still the ID's own until the next phase: signalling for links and calls,
-    the local network's handshake, and a group's member list. Not yet between
-    devices: what was read, what was deleted for oneself, blocks, the
-    owner's picture, the earlier history.
+  - Not yet between devices: the owner's picture, the earlier history.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is
@@ -118742,12 +119367,20 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   at all (none given, none remembered) works on the local network only;
   `credentials.localNetwork` adds it next to a relay (both remembered). The
   provider listens on a free TCP port and announces itself over mDNS
-  (`_chatcube._tcp`, TXT `id=` and `name=`; UltraNet's mDNS plug-in), browses
-  for the others, and keeps a connection to every contact it sees there.
-  Both ends of a connection prove their identity - each signs the other's
-  fresh nonce, and the id must be the hash of the key - and it then carries
-  the same signed signalling as the relay socket, so chat links and calls are
-  set up over it unchanged (preferred over the relay when both are there).
+  (`_chatcube._tcp`, TXT `id=`, `dev=` and `name=`; UltraNet's mDNS plug-in),
+  browses for the others, and keeps a connection to every device it sees
+  there of a contact - and of the owner. A connection is between two
+  devices (`DirectLan.h`, hello `v` 2): each shows its ID's key, its own
+  key and the ID's certificate for it, and signs the other's fresh nonce
+  with its own key over both devices' addresses (`"chatcube-lan-v2"`). The
+  id must be the hash of the ID's key and the certificate that key's word
+  for the device; the provider then refuses a device that a list it follows
+  has taken out (`AcceptsLanDevice` - the certificate still holds, the list
+  says more). So a linked device, which holds no ID key, takes part like
+  the main one. The connection carries the same signed signalling as the
+  relay socket, so chat links and calls are set up over it unchanged
+  (preferred over the relay when both are there) - and links between the
+  owner's own devices, which the relay does not set up.
   `UltraIM_FetchNearbyContacts` lists the ChatCubes nearby that are not
   contacts yet (`NearbyChange` when that changes); `AddContact` on one
   connects and finishes once the handshake has proven its key. A contact is
@@ -127695,6 +128328,36 @@ a **reviewer** write the news (the portal's permission `news.post`);
 **support** and an **auditor** read the posts, and the editor's fields and
 buttons stay closed to them.
 
+*Help with signing in*, at the foot of the sign-in window, opens this
+section in the web browser.
+
+**Becoming an operator.** Once per person, at the portal:
+
+1. The person registers an ordinary account at `https://store.ultraos.eu`
+   and confirms its email address.
+2. An operator who is a superuser opens the portal's admin site
+   (`/admin/`, *Users*, the account, *Permissions*), ticks *Operator* and
+   chooses the role - **admin** or **reviewer** to write the news. The very
+   first operator is made on the server with `ultrastore-portal
+   createsuperuser`.
+3. The person should turn on two-factor sign-in
+   (`/account/two-factor/`, any authenticator app such as
+   UltraAuthenticator); the window then asks for its six digits, or one of
+   the recovery codes, in *Code*.
+
+**When the sign-in is refused:**
+
+| The window says | Because |
+|---|---|
+| the email or the password is wrong | they are - or the address is not confirmed yet, or the account is closed |
+| the account is not an operator's | *Operator* is not ticked on it in `/admin/` |
+| the account has two-factor sign-in | *Code* was empty or the code wrong: enter the authenticator's current six digits |
+| too many tries | ten failed tries in a quarter of an hour: wait a little |
+| the service cannot be reached | *News service* or *Sign-in service* names the wrong address, or the machine is offline |
+
+A script can skip the window: `ULTRANEWS_ADMIN_TOKEN` gives an operator's
+session (the `token` of `POST /v1/operators/signin`) to use.
+
 ## Writing a post
 
 - **New post** opens an empty editor. **Title** is what the widget shows
@@ -127769,6 +128432,11 @@ built (`BUILD_ULTRAFEEDBACK`, `BUILD_ULTRAACCOUNT`): it signs in through
 UltraFeedback's core and uses its element helpers. The test
 `UltraNewsAdminClientTest` checks the client against answers of the
 service, without a network.
+
+It is one of the team's admin tools (the `admin` group of
+`.github/ci-apps.json`), so it is in no public package and not in the SDK.
+The Build workflow builds and tests it on a pull request labelled
+`ci:admin`; to run it, build it from the source.
 
 ==============================================================================
 FILE: Docs/UltraPassword/README.md
@@ -127983,6 +128651,17 @@ and the next start shows the window again at once; *Quit* in the *More* menu
 ends it. *Save and copy* in the edit dialog and *Extract text* leave the
 window open.
 
+**The tray icon.** While UltraClipboard runs, its icon is in the notification
+area (the system tray on Windows, the panel on Linux, the menu bar on macOS),
+so a window closed after a copy, or one started in the background, is a click
+away. A click on the icon opens the window; its menu has *Open UltraClipboard*,
+*Recording* (a check mark, the same as the switch in the window) and *Quit
+UltraClipboard*. When recording is paused, the icon's tooltip says so. On
+macOS a click opens the menu, as every menu bar item's does. Settings,
+*Display → Show an icon in the notification area*, turns it off. A Linux
+desktop without a notification area (GNOME without the AppIndicator
+extension) shows no icon, and the setting says *this desktop has none*.
+
 The buttons stand right of the entry's text, or left of it between the
 thumbnail and the text: Settings, *Display → Icons*. The desktop's quick
 panel follows the same setting.
@@ -128055,7 +128734,8 @@ nothing copied is kept (the desktop's clipboard button shows it crossed out).
 how much in all and the largest single copy, whether images get thumbnails,
 how an image previews, *Display → Icons* (the row's buttons left or right of
 the item text), *Display → After copying an entry* (the window stays open,
-minimizes or closes), and the programs whose copies are never recorded. The dialog also says where
+minimizes or closes), *Display → Show an icon in the notification area* (the
+tray icon; on by default), and the programs whose copies are never recorded. The dialog also says where
 the key is kept and what the encryption protects.
 
 **More** (`⋯`): *Find*, *Settings* and *Clear history*, which removes every
@@ -128096,7 +128776,8 @@ UltraClipboard --version
 `--background` starts it with the history open and no window - UltraDesktop
 does so when *Start with the desktop* names it - and the next start shows the
 window at once. While it runs this way, closing the window only hides it;
-*Quit* in the More menu (Ctrl+Q) ends the program. A background start while
+*Quit* in the More menu (Ctrl+Q) or *Quit UltraClipboard* in the tray icon's
+menu ends the program. A background start while
 it runs changes nothing.
 
 ## Privacy
@@ -130298,6 +130979,32 @@ button, **Close** or Escape close it. The cards:
   prices, the ones the markets trade at, in US dollars or US cents; a shop or a
   filling station asks another price. They are delayed and come from Yahoo
   Finance.
+- **Exchange rates** - what your currency is worth in others, and a converter.
+  At first it shows the currency of your region against the US dollar, the euro,
+  the British pound, the Swiss franc, the Japanese yen and the Chinese yuan.
+  - **To convert an amount,** type it in the field at the top: every line shows it
+    in its currency as you type, with the rate it was reckoned with under the name.
+    With 1 in the field, or nothing, the lines show the rates themselves, and
+    under each name the rate the other way round.
+  - **To convert from another currency,** choose it with the button beside the
+    field. The one you had until then takes its place among the others.
+  - **Values** shows the rate and its change since the day before, **Graphs** the
+    last month under each currency as well. For about thirty currencies its past
+    days are the European Central Bank's official rates, for the others what
+    other central banks publish, put together by Frankfurter (frankfurter.dev).
+    The foot of the card says whose they are.
+  - **Cryptocurrencies** - Bitcoin, Ethereum and eighteen others - are in the same
+    lists, so an amount can be converted into them and out of them. Their change is
+    the one of the last 24 hours. They are traded at weekends too; the others then
+    stand at Friday's rate.
+  - **Currencies** opens a list by region to tick the ones to show; **Other
+    currencies...** in it takes any other by its three-letter code (`KWD, BHD`), or a
+    cryptocurrency of the list by its own (`BTC, DOGE`), and is also where you put
+    them in another order.
+
+  These are the rates banks trade at, delayed, from Yahoo Finance. Your bank or
+  card uses a rate of its own and may charge a fee, so what you pay in the end
+  differs a little.
 - **Earth** - our planet from space. **Pictures** chooses which picture:
   - **Sea temperature against normal** - red where the sea is warmer than usual
     for the time of the year, blue and violet where it is colder. A red band
@@ -130381,7 +131088,7 @@ settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
 again, and where share prices come from. You can have several news or
 stocks cards, each with its own feed or symbols, and several index,
-commodities and Earth cards. The board and its cards are
+commodities, exchange rates and Earth cards. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
 **Moving and sizing the cards.** The cards start in rows, as many to a row as
@@ -131516,7 +132223,22 @@ UOS-Settings is followed within a second.
   chart engine's line chart; **Indexes** ticks them on a menu by region or
   takes any symbol; side by side on a card wide enough), commodities (the
   same card for gold, silver, platinum, copper, oil, gas and crops: futures
-  prices from Yahoo Finance, each with the unit it is for), the Earth (one of
+  prices from Yahoo Finance, each with the unit it is for), exchange rates (the
+  same card for currencies, *Values* or *Graphs*, with a converter at its top: an
+  amount and its currency, and what it is in each of the others, reckoned as it
+  is typed; the first card's currency is the region's, `CurrencyOfLocale`;
+  **Currencies** ticks them by region or takes any code. Each currency is read
+  against the US dollar and the rate between two others reckoned from both,
+  `RateBetween`: Yahoo Finance lacks some pairs, has others without their past
+  days or with wrong ones, and rounds a small one to nothing. A graph's past days
+  are the European Central Bank's reference rates for the currencies it sets one
+  for (about thirty) and for the others the rates of other central banks, which
+  frankfurter.dev puts together (`OfficialRates`; no key, an open project).
+  Where neither answers they are Yahoo's: there a day that does not fit the days
+  around it is left out, and a currency whose past does not fit today's rate has
+  no graph, `StockQuote::closesDoubtful`. Twenty cryptocurrencies are on the same
+  list, `IsCryptocurrency`, read by their price in dollars, `BTC-USD`; over a
+  weekend the other currency's last rate stands), the Earth (one of
   nine pictures, no key: from NASA's Global Imagery Browse Services the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
   the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
@@ -131558,10 +132280,11 @@ UOS-Settings is followed within a second.
   Finance's chart API (no key, undocumented, so it may change or refuse) or
   Finnhub's quote API (documented, with a free key kept in a vault), each
   the other's fallback (`StockSourceOrder`, `FetchStockQuote`); stock
-  indexes and commodities are asked of Yahoo Finance first whatever the
-  setting says, as Finnhub's free quotes have neither, and no past closes;
-  the card's foot names the source. NASA's daily pictures and NOAA's figure are new once
-  a day and asked for every three hours at most; a picture is fetched only
+  indexes, commodities and exchange rates are asked of Yahoo Finance first whatever
+  the setting says, as Finnhub's free quotes have none of them, and no past closes;
+  the card's foot names the source. NASA's daily pictures, NOAA's figure and the
+  central banks' rates (read only while a card shows graphs of exchange rates)
+  are new once a day and asked for every three hours at most; a picture is fetched only
   when its time is newer than the one on the card. *Widget settings...* under **Add widget** opens
   UOS-Settings on *Desktop > Widgets*.
 - **Sticker board** (the pinboard button): files and notes sorted into
@@ -131758,7 +132481,8 @@ earlier versions kept under `~/.config` is moved on the first start):
                           { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] },
                           { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" },
                           { "id": "w6", "kind": "commodities", "symbols": [ "GC=F", "BZ=F" ], "display": "values" },
-                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" } ] },
+                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" },
+                          { "id": "w9", "kind": "currencies", "base": "EUR", "amount": 250, "symbols": [ "USD", "CHF" ], "display": "values" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
 }
@@ -131803,6 +132527,9 @@ one of `weather`, `news` (with its `feed`, and `display` `short`, the default,
 `full` or `summary`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 `display` `values`, the default, or `graphs`), `commodities` (the same two),
+`currencies` (exchange rates: the `base` currency and the `amount` of it that is
+converted, the others in `symbols`, all by their three-letter codes, and the same
+`display`),
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
 (with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),

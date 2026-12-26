@@ -24,6 +24,18 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.14.0 - a logout confirmed by an authenticator's code (relay 1.14): LogOutDevice and AskBackIn take
+//                   the code; StartLogOutCodeSetup, FinishLogOutCodeSetup, RemoveLogOutCode (DirectDevicesOut.cpp)
+// Version: 0.13.0 - a linked device makes a group and changes its members: it signs the entry itself
+//                   (SignRosterEntry; relay 1.14)
+// Version: 0.12.0 - a call rings on every device of the person called, and a linked device calls
+// Version: 0.11.0 - the local network is between devices: a linked device takes part, the owner's own devices
+//                   connect and link to each other (AcceptsLanDevice, OnLanPeerUp by address)
+// Version: 0.10.0 - a direct link is between two devices, and signalling is a device's: signed with its own key,
+//                   naming both devices (SendSignal, TakeSignal); a linked device links directly too
+// Version: 0.9.0 - what the owner did on one device holds on their others: a chat read, a message deleted for
+//                  oneself, a chat deleted, somebody blocked (TellOwnDevices, HandleStateBody -
+//                  DirectOwnState.cpp)
 // Version: 0.8.0 - a device taken out, and the way back from a lost main device: RemoveDevice, LeaveDevice,
 //                  LogOutDevice, LetDeviceBackIn (DirectDevicesOut.cpp); the spare key - MakeSpareKey,
 //                  GiveSpareKey, BecomeMainDevice, DeleteSpareKey (DirectSpareKey.h, DirectSpareDevices.cpp).
@@ -98,6 +110,7 @@
 #include "DirectLinking.h"
 #include "DirectLinks.h"
 #include "DirectRelayClient.h"
+#include "DirectRoster.h"
 #include "DirectSessions.h"
 #include "DirectStore.h"
 
@@ -124,6 +137,7 @@ struct ProviderTimings {
     int64_t linkTimeoutMs = 10000;      // a data channel that is not open by then is abandoned
     int64_t relayFallbackMs = 8000;     // an unconfirmed 1:1 message goes to the relay queue after this
     int64_t linkAckTimeoutMs = 10000;   // a copy sent on a channel and not acknowledged is resent
+    int64_t linkRetryMs = 60000;        // a device a link did not open to is not tried again before this
     int     tickMs = 250;
     int     lanDiscoveryMs = 4000;      // how often the local network is browsed (0: never)
     int64_t lanAddTimeoutMs = 10000;    // adding someone nearby waits this long for the handshake
@@ -318,9 +332,12 @@ public:
     UltraIMDeviceSafety GetDeviceSafety() const override;
     void RemoveDevice(const std::string& deviceId, bool eraseHistory, UltraIMResultCallback onResult) override;
     void LeaveDevice(bool eraseHistory, UltraIMResultCallback onResult) override;
-    void LogOutDevice(const std::string& deviceId, UltraIMResultCallback onResult) override;
+    void LogOutDevice(const std::string& deviceId, const std::string& code, UltraIMResultCallback onResult) override;
     void LetDeviceBackIn(const std::string& deviceId, UltraIMResultCallback onResult) override;
-    void AskBackIn(UltraIMResultCallback onResult) override;
+    void AskBackIn(const std::string& code, UltraIMResultCallback onResult) override;
+    UltraIMResult StartLogOutCodeSetup(std::string& outOtpAuthUri) override;
+    void FinishLogOutCodeSetup(const std::string& code, UltraIMResultCallback onResult) override;
+    void RemoveLogOutCode(UltraIMResultCallback onResult) override;
     void MakeSpareKey(const std::string& deviceId, UltraIMSpareKeyCallback onResult) override;
     void GiveSpareKey(const std::string& typedPassphrase, UltraIMResultCallback onResult) override;
     void BecomeMainDevice(const std::string& passphrase, UltraIMResultCallback onResult) override;
@@ -340,7 +357,14 @@ public:
     // Whether 1:1 copies have gone over a data channel (true) or the relay.
     int  CountSentOverLink() const { return sentOverLink_.load(); }
     int  CountSentOverRelay() const { return sentOverRelay_.load(); }
-    bool IsLinkOpen(const std::string& userId);
+    bool IsLinkOpen(const std::string& userId);                 // with any device of theirs
+    bool IsLinkOpenTo(const std::string& address) { return links_.IsOpen(address); }
+    // How many links this device began with that device (not those it answered).
+    int  CountLinkAttemptsTo(const std::string& address) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = linkAttempts_.find(address);
+        return it == linkAttempts_.end() ? 0 : it->second;
+    }
     void SetCallTimings(const CallTimings& timings) { calls_.SetTimings(timings); }
     // false: calls do not open the microphone and speaker.
     void SetCallUseDevices(bool useDevices) { calls_.SetUseDevices(useDevices); }
@@ -353,7 +377,15 @@ public:
     // address to reach without mDNS (a person typed it in; tests).
     int  GetLanPort() const { return lan_.GetPort(); }
     void AddLanAddress(const std::string& host, int port) { lan_.AddAddress(host, port); }
-    bool IsOnLan(const std::string& userId) { return lan_.IsConnected(userId); }
+    bool IsOnLan(const std::string& userId) { return lan_.IsUserConnected(userId); }       // any device of theirs
+    bool IsOnLanWith(const std::string& address) { return lan_.IsConnected(address); }
+    // As if the relay were one from before 1.14 (false), which takes a
+    // group's entry from the main device only.
+    void SetRelayTakesDeviceEntries(bool takes) { relayTakesDeviceEntries_ = takes; }
+    // As if the relay kept no authenticator for logging a device out (false);
+    // and as if this device had not heard yet what confirms a logout.
+    void SetRelayKeepsLogoutCode(bool keeps) { logoutCodeOffered_ = keeps; }
+    void AssumeLogoutByCode(bool byCode) { SetLogoutByCode(byCode); }
 
 private:
     struct Attempt {
@@ -368,9 +400,25 @@ private:
     void Emit(const UltraIMEvent& event);
     // always: emit the event even when the state does not change.
     void SetState(UltraIMConnectionState state, const std::string& error = std::string(), bool always = false);
-    // Signs a signalling message and sends it through the relay.
+    // Signs a signalling message with this device's key and sends it - over
+    // the local network when they are on it, through the relay otherwise.
+    // `to` is a device's address (a link is between two devices; a call is
+    // with one once it is answered) or a person: every device of theirs.
     bool SendSignal(const std::string& to, const std::string& kind, const std::string& session,
                     const std::string& data);
+    // A signalling message as it arrived, by either way: taken when it is
+    // for this device, from a device on the list of somebody the owner let
+    // in, and signed with that device's key.
+    void TakeSignal(const std::string& from, const std::string& fromDevice, const std::string& toDevice,
+                    const std::string& kind, const std::string& session, const std::string& data,
+                    const std::string& signature);
+    // Whether a link to this device may be tried now: not while one that
+    // did not open, or closed, is still fresh (timings_.linkRetryMs).
+    bool MayTryLink(const std::string& address, int64_t nowMs);
+    // They are there again - at the relay, or on the local network: a link
+    // to any device of theirs is worth another try at once.
+    void RetryLinksOf(const std::string& userId);
+    void CloseLinksOf(const std::string& userId);
     // What opening the identity's vault came to.
     enum class VaultOpen { Opened, Empty, NeedsPassword, WrongPassword, Failed };
     // The vault opened (with `password` when it has one), the identity, the
@@ -468,6 +516,11 @@ private:
     void ReadLog(const std::string& conversationId, int64_t since,
                  std::function<void(bool ok, const UltraCanvas::JSONValue& group)> onDone,
                  std::shared_ptr<UltraCanvas::JSONValue> soFar = nullptr);
+    // An entry of a group's list that this device signs: with the ID's key
+    // on the main device, with its own - and the ID's certificate for it - on
+    // a linked one, which a relay before 1.14 does not take.
+    UltraIMResult SignRosterEntry(const std::string& groupId, const RosterState& state, const std::string& action,
+                                  const std::string& subject, const std::string& note, RosterEntry& out);
     // A change of the members, signed and sent; again when somebody else's came first.
     void PostRosterEntry(const std::string& conversationId, const std::string& action, const std::string& subject,
                          UltraIMConversationCallback onResult, int triesLeft = 3);
@@ -512,7 +565,12 @@ private:
     bool NotePresence(const std::string& userId, const std::string& status, const UltraCanvas::JSONValue& record);
     void EmitPresence(const std::string& userId);
     bool StartLan(std::string& error);
-    void OnLanPeerUp(const std::string& peerId, const std::vector<uint8_t>& key, const std::string& name);
+    // A device nearby proved its key and its ID's certificate for it
+    // (`address` is the device's).
+    void OnLanPeerUp(const std::string& address, const std::vector<uint8_t>& idKey, const std::string& name);
+    // Whether a device that proved itself may connect: not one its owner's
+    // list - as far as this device follows one - has taken out.
+    bool AcceptsLanDevice(const std::string& userId, const std::vector<uint8_t>& deviceKey);
     void OnLanFrame(const std::string& peerId, const UltraCanvas::JSONValue& frame);
     // A contact added from the local network: known once the handshake proves its key.
     // Accepted, or as one who asks.
@@ -643,7 +701,6 @@ private:
     // The key of the device at `address`, empty when their list does not name it.
     std::vector<uint8_t> DeviceKeyOf(const std::string& address);
     // Whether `address` is the device a direct link to its owner reaches.
-    bool IsMainDeviceOf(const std::string& address);
     // One device known by its certificate - the ID's signature over its key.
     bool LearnDevice(const std::string& userId, const std::vector<uint8_t>& deviceKey, const std::string& cert);
     void KeepDevices(const std::string& userId, const DeviceListState& state);
@@ -761,6 +818,26 @@ private:
                         const std::string& bodyJson, int64_t timestampMs);
     // What another device of the owner sealed for this one.
     void HandleOwnBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // Tells that device it has it, so that it is not kept for it any longer.
+    void ConfirmOwnBody(const Envelope& envelope);
+
+    // ---- what the owner did, on all their devices (DirectOwnState.cpp) ----------
+    // {"type": "state", "<what>": {...}}, sealed for each other device of the
+    // owner's and kept until it confirms: a chat read ("read"), a message
+    // deleted for oneself ("deleted"), a chat with one person deleted
+    // ("gone"), somebody blocked or let out of it ("block").
+    void TellOwnDevices(const char* what, const UltraCanvas::JSONValue& said);
+    void TellOwnDevicesRead(const std::string& conversationId);
+    void TellOwnDevicesDeleted(const std::string& conversationId, const std::string& messageId,
+                               const std::string& senderId);
+    void TellOwnDevicesGone(const std::string& conversationId, int64_t upToMs);
+    void TellOwnDevicesBlocked(const std::string& userId, bool blocked);
+    void HandleStateBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // The chat such a body names ("": none).
+    std::string StateChat(const UltraCanvas::JSONValue& said) const;
+    // Somebody blocked, as far as this device goes: no chat, no link, nothing
+    // more sent to them. The relay is told by the device it was said on.
+    void BlockLocally(const std::string& contactId);
     // The chat here that what arrived belongs to.
     std::string ChatOf(const Envelope& envelope) const;
     void ApplyEarlyReceipt(UltraIMMessage& message);
@@ -788,6 +865,7 @@ private:
     std::atomic<bool> relaySignsGroups_{false};
     std::atomic<bool> relayKnowsPrekeys_{true};     // relay 1.9; until it says it does not
     std::atomic<bool> relayKnowsDevices_{false};    // relay 1.10: it keeps the IDs' device lists
+    std::atomic<bool> relayTakesDeviceEntries_{false};  // relay 1.14: a group's entry signed by a device
     std::mutex      namesMutex_;
     bool            namesRead_ = false;
     std::map<std::string, std::set<std::string>> contactNames_;    // how a name looks -> the contacts with it
@@ -809,9 +887,19 @@ private:
     // person's id - the owner's own too - and their devices.
     std::map<std::string, std::set<std::string>> skipped_;
     // Whether the relay offers to log a device out, and where it sends the
-    // link that confirms it (accountMutex_).
+    // link that confirms it (accountMutex_). With an authenticator
+    // registered for it, its code confirms a logout instead - that is among
+    // the start settings ("logout_by_code"), for a main device that was
+    // logged out and has to know what to ask its owner for.
     std::atomic<bool> logoutOffered_{false};
     std::string     logoutAddress_;
+    std::atomic<bool> logoutCodeOffered_{false};    // relay 1.14, with a recovery key: it keeps an authenticator
+    std::string     pendingLogoutKey_;              // of one being set up: its key, as the relay is given it
+    // What the relay says of logging a device out, from its answer about the
+    // owner's devices; and what a refused logout says of it.
+    void NoteLogoutOffer(const UltraCanvas::JSONValue& body);
+    void SetLogoutByCode(bool byCode);
+    std::string AuthenticatorAccount() const;
     std::atomic<bool> checkingSession_{false};
     // Logged out while it ran: it goes on asking, and is connected again by
     // itself once its main device let it back in.
@@ -866,6 +954,8 @@ private:
 
     mutable std::mutex mutex_;
     std::map<std::string, Attempt> attempts_;           // clientId|recipient
+    std::map<std::string, int64_t> linkFailedMs_;       // a device's address -> when its link last closed
+    std::map<std::string, int> linkAttempts_;           // a device's address -> links begun with it (for tests)
     std::map<std::string, UltraIMPresence> presence_;   // user id -> presence
     std::map<std::string, int64_t> lastSeen_;           // user id -> last online, ms (in memory only)
     std::map<std::string, std::string> groupOwners_;    // group conversation -> its owner's user id

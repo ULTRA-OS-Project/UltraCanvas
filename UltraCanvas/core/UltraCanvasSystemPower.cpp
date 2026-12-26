@@ -1,10 +1,12 @@
 // core/UltraCanvasSystemPower.cpp
 // The shared half of UltraCanvasSystemPower: the argument checks, a missing
-// reason filled in, and the fallback backend for the platforms with none -
-// which on Windows and macOS says that the system manages power itself. The
-// platform half is OS/Linux/UltraCanvasLinuxSystemPower.cpp.
+// reason filled in, and the fallback backend for the platforms with none.
+// The platform halves are OS/Linux/UltraCanvasLinuxSystemPower.cpp,
+// OS/MSWindows/UltraCanvasWindowsSystemPower.cpp and
+// OS/MacOS/UltraCanvasMacOSSystemPower.cpp.
+// Version: 1.1.0 - Windows and macOS have a backend of their own
 // Version: 1.0.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSystemPowerBackend.h"
@@ -83,18 +85,8 @@ bool UltraCanvasSystemPower::Suspend(std::string* error) {
 namespace SystemPowerBackend {
     std::string BackendName() { return "null"; }
     bool HasSystemPowerManager(std::string& name) {
-        // Windows and macOS dim the screen and suspend by their own power
-        // settings, whichever program draws the desktop.
-#if defined(_WIN32)
-        name = "Windows";
-        return true;
-#elif defined(__APPLE__)
-        name = "macOS";
-        return true;
-#else
         name.clear();
         return false;
-#endif
     }
     int  IdleSeconds() { return -1; }
     bool IsIdleInhibited(std::string& who) { who.clear(); return false; }

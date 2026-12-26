@@ -1,6 +1,8 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
+// Version: 0.4.4 - MarkReadElsewhere, NewestIncomingMs: a chat read on another of the owner's devices counts as
+//                  read here, the messages still on their way to this device included
 // Version: 0.4.3 - DropDevice, DropOutbox: a device that left its ID's list; a device that left its ID
 // Version: 0.4.2 - CountKeptOutbox
 // Version: 0.4.1 - an outbox row is for one device (its recipient an address); DropSessions
@@ -187,6 +189,14 @@ public:
     int  CountRequests();
     int  CountIncoming(const std::string& conversationId);
     void ClearUnread(const std::string& conversationId);
+    // Read on another of the owner's devices, up to the message sent at
+    // `upToMs`: every incoming message up to then counts as read here too,
+    // and is not reported to its sender again - that device did. The mark is
+    // kept: a message sent before it that gets here later comes in as read
+    // (AddMessage). How many were unread until now.
+    int  MarkReadElsewhere(const std::string& conversationId, int64_t upToMs);
+    // When the newest message somebody else wrote in a conversation was sent (0: none).
+    int64_t NewestIncomingMs(const std::string& conversationId);
 
     // ---- messages -----------------------------------------------------------
     // False when the conversation already holds this client id (a message
@@ -266,8 +276,9 @@ public:
     // (the bodies are not read: a picture's is tens of kilobytes).
     bool HasOutbox(const std::string& idPrefix, const std::string& userId);
     // How many copies for somebody's devices the relay took and that are
-    // kept until their arrival is confirmed.
-    int CountKeptOutbox(const std::string& userId);
+    // kept until their arrival is confirmed - all of them, or those whose
+    // id starts with `idPrefix`.
+    int CountKeptOutbox(const std::string& userId, const std::string& idPrefix = std::string());
 
     // Every message's file and preview picture passed through `moved`, which
     // answers where a path is now ("" or the same path: where it was); the
@@ -320,6 +331,9 @@ public:
     void DropOutbox();
 
 private:
+    // Up to when a conversation was read on another device (0: no mark); the caller holds the lock.
+    int64_t ReadElsewhereLocked(const std::string& conversationId);
+
     std::string connection_;
     std::string providerId_ = "direct";
     std::mutex  mutex_;

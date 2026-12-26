@@ -29,6 +29,12 @@ the networks are linked into the app, and Telegram and Signal are left out.
 How to build it, install it, and what is not there yet:
 [`ios/README.md`](ios/README.md).
 
+On a Mac ChatCube is in the `UltraCanvas` folder of the DMG, and it is
+packaged for the Mac App Store as well (arm64), in the App Sandbox: macOS's
+own open and save panels, the system's login item, no Signal and no *Edit in
+UltraPaint*. The package, the secrets and the upload:
+[`macos/README.md`](macos/README.md).
+
 On a phone - an iPhone, an Android phone, or a window made narrower than 640
 pixels - ChatCube has a phone layout: *Chats*, *Me*, *New chat* and
 *Messengers* are pages with a back arrow, the chat's search is behind a
@@ -118,10 +124,23 @@ instead.
    same on both, say so on both, and the new device signs in as you. If it
    is not the same, say no - somebody may be between the two.
    The new device receives your messages from then on, not the earlier
-   ones, and what you write on one device is on the others as yours. Each
+   ones, and what you write on one device is on the others as yours. What
+   you do to a chat is, too: read on one device, it is read on the others;
+   a message you delete for yourself, a chat you delete and somebody you
+   block are gone or blocked on all of them. Nobody else is told any of
+   that - the person you chat with sees that you read their message, once,
+   as before. Each
    device has a key of its own; your ID's key stays on the main device, the
-   only one that links another. For now a linked device makes no calls and
-   no groups, and does not change a group's members. Your contacts see one
+   only one that links another. Every device connects directly to the
+   devices of the people you chat with when both are online, and - with
+   *Also find people on this network* ticked when it is linked - takes part
+   on your local network: your own devices then find each other at home
+   and pass what you write between them without the relay. A call to you
+   rings on all your devices: answer on one and the others stop ringing
+   (decline on one and they stop too), and you can call from any of them.
+   A linked device makes groups and changes who is in them like the main
+   one (with a relay older than 1.14 it tells you to do that on the main
+   device). Your contacts see one
    line in their chat with you when you link a device; the name you gave it
    they never see. *Settings > Networks > Devices* lists your devices on
    each of them, and *Manage* beside a device is what you can do about it
@@ -146,6 +165,16 @@ instead.
    it for good; a main device that was logged out by mistake asks to be let
    back in itself (*Manage > Ask to be let back in*), which you confirm the
    same way.
+
+   If your e-mail can be read on the very devices that might be stolen, the
+   link protects little. On the main device, *Manage > Confirm device
+   logouts with an authenticator* sets up an authenticator app instead
+   (UltraAuthenticator, or the one on your phone): scan the code, type the
+   six digits it shows, and from then on *Log out now* asks for the
+   authenticator's code and logs the device out at once - no link is
+   e-mailed any more. Keep that authenticator on a device you would still
+   have if another one were lost. *Manage > Confirm device logouts by
+   e-mail again* goes back. (Needs relay 1.14.)
 
    **If the main device is lost: the spare key.** Your ID's key is on the
    main device alone, so losing that device would lose the ID. Give one
@@ -635,7 +664,11 @@ instead.
    any member changes the name and description; in a public one, the owner. What the chat's network
    cannot do is not offered, and what it refuses the account (in most
    Telegram groups only administrators rename or take people out) says so
-   on the status line. Pins, unread marks and muted chats are kept in the
+   on the status line. **Add members** (in the menu, and in the editor)
+   opens a small window with the people of your chats on the group's
+   network who are not in it yet, to tick, and a field for anyone else's
+   ID or address; *Add* adds them all, and if the network refuses, the
+   window says why and stays open. Pins, unread marks and muted chats are kept in the
    settings file.
 
    **Who a chat is with**: a click on the picture or the name over the open
