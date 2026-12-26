@@ -1938,6 +1938,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   Unlock's passwords, and by UltraPaint for the passwords of a drop. See
   `Docs/UltraCanvas/UltraCanvasSessionLock.md`.
 
+- **UltraCanvasTrayIcon** (`UltraCanvasTrayIcon.h`) — a program's own icon in
+  the notification area (the tray on Windows, a panel's StatusNotifierItem
+  area on Linux, the menu bar on macOS): a click (`onActivate`) and a menu of
+  `TrayMenuEntry` items (`Item`, `Check`, `Separator`), callbacks on the UI
+  thread. `Show(id, iconFile, tooltip, &error)` / `Hide()` / `SetTooltip` /
+  `SetMenu` / `IsAvailable`. Shared half and fallback in
+  `core/UltraCanvasTrayIcon.cpp`, the contract in
+  `UltraCanvasTrayIconBackend.h`; backends `OS/Linux/UltraCanvasLinuxTrayIcon.cpp`
+  (StatusNotifierItem + dbusmenu on a thread and private GDBus connection of
+  its own, re-registered when a watcher appears),
+  `OS/MSWindows/UltraCanvasWindowsTrayIcon.cpp` (`Shell_NotifyIcon`, a pop-up
+  menu, `TaskbarCreated`), `OS/MacOS/UltraCanvasMacOSTrayIcon.mm`
+  (`NSStatusItem`). The hosting side is `UltraCanvasTrayHost`
+  (UltraCanvasDesktopShell). Tested by `Tests/TrayIconTest.cpp` against that
+  host under `dbus-run-session`. Used by UltraClipboard. See
+  `Docs/UltraCanvas/UltraCanvasTrayIcon.md`.
+
 - **UltraCanvasSmoothScroll** (`UltraCanvasSmoothScroll.h`) — framework-wide
   smooth scrolling and wheel zoom. Scrolling glides to its target instead of
   jumping, in every UltraCanvas application, with no opt-in: a wheel notch, a
@@ -97311,6 +97328,81 @@ static Point2Di GetCompositePosition(); // GetTooltipPosition() minus shadow mar
 - `IRenderContext`: rendering context interface
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasTrayIcon.md
+==============================================================================
+
+# UltraCanvasTrayIcon
+
+<!-- doc-check: UltraCanvas::UltraCanvasApplication app; void ShowMainWindow(); void SetRecording(bool on); -->
+
+A program's own icon in the notification area: the system tray on Windows,
+the StatusNotifierItem area of a Linux desktop's panel, the menu bar on macOS.
+A click on it brings the program forward; its menu holds what the program
+offers without its window: open it, switch something on or off, quit.
+
+It is what a program that keeps running without a window shows, so the
+person can find it again: UltraClipboard, whose window closes after a copy
+or starts hidden with the desktop, is the first user.
+
+```cpp
+#include "UltraCanvasTrayIcon.h"
+
+UltraCanvasTrayIcon tray;
+tray.onActivate = []() { ShowMainWindow(); };
+tray.SetMenu({TrayMenuEntry::Item("Open", []() { ShowMainWindow(); }),
+              TrayMenuEntry::Separator(),
+              TrayMenuEntry::Check("Recording", true, []() { SetRecording(false); }),
+              TrayMenuEntry::Item("Quit", [&app]() { app.RequestExit(); })});
+std::string why;
+if (!tray.Show("MyProgram", "media/appicon/MyProgram.png", "MyProgram", &why)) {
+    // No notification area here (GNOME without the AppIndicator extension):
+    // the program is reached some other way.
+}
+```
+
+The other side — a desktop that *shows* other programs' icons — is
+`UltraCanvasTrayHost` in [UltraCanvasDesktopShell](UltraCanvasDesktopShell.md).
+
+## Calls
+
+| Call | Meaning |
+|---|---|
+| `Show(id, iconFile, tooltip, &error)` | Puts the icon there; `id` is the program's name (what a desktop groups and remembers it by), `iconFile` any picture the framework reads (PNG, SVG ...), UTF-8. Called again while shown, it changes the picture and the tooltip. False, with the reason in `error`, where there is no notification area. |
+| `Hide()` | Takes it away. The destructor does too. No callback runs once it returns. |
+| `IsShown()` | Whether `Show` succeeded and `Hide` has not been called since. |
+| `SetTooltip(text)` | The text shown when the pointer rests on it. |
+| `SetMenu(entries)` | The menu, replacing the one before; shown or not. A check mark's state is part of the entry, so a program calls `SetMenu` again when it changes. |
+| `onActivate` | A click on the icon (the left button; Enter on it on Windows). Set before `Show` or `SetMenu`. |
+| `IsAvailable(&reason)` | Whether this desktop shows such icons at all — for a setting that would otherwise do nothing. |
+
+A menu entry is a `TrayMenuEntry`: `Item(label, onSelect, enabled)`,
+`Check(label, checked, onSelect)` or `Separator()`. Labels are plain text: an
+underscore or an ampersand is shown as a character, never taken as a
+mnemonic. A disabled entry calls nothing.
+
+Callbacks run on the UI thread (`PostToUIThread`), whichever thread the
+platform reports on; without an application (a test) they run on the
+thread that reports.
+
+## Where it shows
+
+| Platform | How |
+|---|---|
+| Linux, the BSDs | A StatusNotifierItem on the D-Bus session bus, its menu a `com.canonical.dbusmenu` — what KDE Plasma, Xfce, Cinnamon, MATE, LXQt, UltraDesktop and GNOME with the AppIndicator extension show. The picture goes as pixmaps (16 to 64 px), so no icon theme is needed. It runs on a thread and a private connection of its own: the UI thread never waits on the desktop. `Show` fails when nothing owns `org.kde.StatusNotifierWatcher`; a panel that starts later (or again) gets the icon by itself. |
+| Windows | `Shell_NotifyIcon` on a hidden window of the UI thread: a left click is `onActivate`, a right click opens the menu as a pop-up menu. The picture is drawn at the small icon size of the display (`SM_CXSMICON`), the program's own icon when the file cannot be read. Explorer starting again (`TaskbarCreated`) gets the icon back. |
+| macOS | An `NSStatusItem` in the menu bar, 18 points high in its own colours. A click opens the menu there, as every menu bar item's does, so `onActivate` is never called: put the "Open" entry first. Must be shown from the main thread, the UI thread. |
+
+Android, iOS and WebAssembly have none: `Show` and `IsAvailable` say so.
+
+## Testing it
+
+`Tests/TrayIconTest.cpp` shows an icon to the framework's own notification
+area (`UltraCanvasTrayHost`) in the same process, on a session bus of the
+test's own (`dbus-run-session`): the icon, tooltip, picture and menu arrive;
+a click and the menu's entries reach their callbacks, a disabled one does
+not; changes arrive; `Hide`, the destructor, and a panel that starts again.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasTreeMapExamples.md
 ==============================================================================
 
@@ -128346,6 +128438,17 @@ and the next start shows the window again at once; *Quit* in the *More* menu
 ends it. *Save and copy* in the edit dialog and *Extract text* leave the
 window open.
 
+**The tray icon.** While UltraClipboard runs, its icon is in the notification
+area (the system tray on Windows, the panel on Linux, the menu bar on macOS),
+so a window closed after a copy, or one started in the background, is a click
+away. A click on the icon opens the window; its menu has *Open UltraClipboard*,
+*Recording* (a check mark, the same as the switch in the window) and *Quit
+UltraClipboard*. When recording is paused, the icon's tooltip says so. On
+macOS a click opens the menu, as every menu bar item's does. Settings,
+*Display → Show an icon in the notification area*, turns it off. A Linux
+desktop without a notification area (GNOME without the AppIndicator
+extension) shows no icon, and the setting says *this desktop has none*.
+
 The buttons stand right of the entry's text, or left of it between the
 thumbnail and the text: Settings, *Display → Icons*. The desktop's quick
 panel follows the same setting.
@@ -128418,7 +128521,8 @@ nothing copied is kept (the desktop's clipboard button shows it crossed out).
 how much in all and the largest single copy, whether images get thumbnails,
 how an image previews, *Display → Icons* (the row's buttons left or right of
 the item text), *Display → After copying an entry* (the window stays open,
-minimizes or closes), and the programs whose copies are never recorded. The dialog also says where
+minimizes or closes), *Display → Show an icon in the notification area* (the
+tray icon; on by default), and the programs whose copies are never recorded. The dialog also says where
 the key is kept and what the encryption protects.
 
 **More** (`⋯`): *Find*, *Settings* and *Clear history*, which removes every
@@ -128459,7 +128563,8 @@ UltraClipboard --version
 `--background` starts it with the history open and no window - UltraDesktop
 does so when *Start with the desktop* names it - and the next start shows the
 window at once. While it runs this way, closing the window only hides it;
-*Quit* in the More menu (Ctrl+Q) ends the program. A background start while
+*Quit* in the More menu (Ctrl+Q) or *Quit UltraClipboard* in the tray icon's
+menu ends the program. A background start while
 it runs changes nothing.
 
 ## Privacy
@@ -128474,6 +128579,19 @@ without the key. Image thumbnails are not
 encrypted. A program running as you can read the clipboard itself, so the
 encryption does not protect against that; leaving such programs' copies out,
 or pausing the recording, does.
+
+==============================================================================
+FILE: Docs/UltraClipboard/changelog.d/tray-icon.md
+==============================================================================
+
+- **An icon in the notification area.** While UltraClipboard runs, its icon is
+  in the system tray (Windows), the panel (Linux) or the menu bar (macOS): a
+  click opens the window, and its menu has *Open UltraClipboard*, *Recording*
+  (a check mark that pauses and resumes recording, as the switch does) and
+  *Quit UltraClipboard*; the tooltip says when recording is paused. A window
+  closed after a copy, or one started in the background with the desktop, is
+  now a click away instead of another start of the program. Settings, *Display
+  → Show an icon in the notification area*, turns it off; on by default.
 
 ==============================================================================
 FILE: Docs/UltraNotifications/README.md
@@ -132437,29 +132555,6 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/exchange-rates-widget.md
-==============================================================================
-
-- **A widget for exchange rates, with a converter.** *Add widget ▸ Exchange
-  rates* shows what the currency of your region is worth in US dollars, euros,
-  British pounds, Swiss francs, Japanese yen and Chinese yuan, with the day's
-  change, as *Values* or as *Graphs* of the last month. Type an amount at the top
-  of the card and every line shows it in its currency as you type; the button
-  beside it chooses the currency to convert from. *Currencies* on the card ticks
-  others from 44, by region, or takes any other by its three-letter code. The
-  rates are Yahoo Finance's, delayed; the graphs' past days are the European
-  Central Bank's official rates for the thirty currencies it sets one for, and
-  other central banks', put together by Frankfurter, for the rest.
-- **Cryptocurrencies on the exchange rates widget.** Bitcoin, Ethereum and
-  eighteen others are on the same lists: any amount in them or out of them, and
-  the last month as a graph, weekends included.
-- **Small prices are readable.** A share, coin or index below 1 showed as `0.05`
-  or `0.00` on the share prices and stock indexes widgets; it has four figures
-  now (`0.05022`), and the numbers beside a graph as many decimals as they need.
-- **Share prices: a currency pair's change is the day's.** A pair such as
-  `EURUSD=X` on a share prices card showed its change over two days.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
