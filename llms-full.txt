@@ -129529,16 +129529,6 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
-FILE: Docs/UltraPaint/changelog.d/export-writes-a-copy.md
-==============================================================================
-
-- ***Export with Options* writes a copy.** The exported file became the open
-  image's own: the next *Save* wrote over the export instead of the original,
-  and unsaved changes no longer counted as unsaved, so closing the image did
-  not ask. The image now keeps its file, its layers and its unsaved changes.
-  - A layered image's export is proposed as `work.png`, not as `work.ucd.png`.
-
-==============================================================================
 FILE: Docs/ArtCreator/Scripting.md
 ==============================================================================
 
@@ -130671,6 +130661,32 @@ button, **Close** or Escape close it. The cards:
   prices, the ones the markets trade at, in US dollars or US cents; a shop or a
   filling station asks another price. They are delayed and come from Yahoo
   Finance.
+- **Exchange rates** - what your currency is worth in others, and a converter.
+  At first it shows the currency of your region against the US dollar, the euro,
+  the British pound, the Swiss franc, the Japanese yen and the Chinese yuan.
+  - **To convert an amount,** type it in the field at the top: every line shows it
+    in its currency as you type, with the rate it was reckoned with under the name.
+    With 1 in the field, or nothing, the lines show the rates themselves, and
+    under each name the rate the other way round.
+  - **To convert from another currency,** choose it with the button beside the
+    field. The one you had until then takes its place among the others.
+  - **Values** shows the rate and its change since the day before, **Graphs** the
+    last month under each currency as well. For about thirty currencies its past
+    days are the European Central Bank's official rates, for the others what
+    other central banks publish, put together by Frankfurter (frankfurter.dev).
+    The foot of the card says whose they are.
+  - **Cryptocurrencies** - Bitcoin, Ethereum and eighteen others - are in the same
+    lists, so an amount can be converted into them and out of them. Their change is
+    the one of the last 24 hours. They are traded at weekends too; the others then
+    stand at Friday's rate.
+  - **Currencies** opens a list by region to tick the ones to show; **Other
+    currencies...** in it takes any other by its three-letter code (`KWD, BHD`), or a
+    cryptocurrency of the list by its own (`BTC, DOGE`), and is also where you put
+    them in another order.
+
+  These are the rates banks trade at, delayed, from Yahoo Finance. Your bank or
+  card uses a rate of its own and may charge a fee, so what you pay in the end
+  differs a little.
 - **Earth** - our planet from space. **Pictures** chooses which picture:
   - **Sea temperature against normal** - red where the sea is warmer than usual
     for the time of the year, blue and violet where it is colder. A red band
@@ -130754,7 +130770,7 @@ settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
 again, and where share prices come from. You can have several news or
 stocks cards, each with its own feed or symbols, and several index,
-commodities and Earth cards. The board and its cards are
+commodities, exchange rates and Earth cards. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
 **Moving and sizing the cards.** The cards start in rows, as many to a row as
@@ -131889,7 +131905,22 @@ UOS-Settings is followed within a second.
   chart engine's line chart; **Indexes** ticks them on a menu by region or
   takes any symbol; side by side on a card wide enough), commodities (the
   same card for gold, silver, platinum, copper, oil, gas and crops: futures
-  prices from Yahoo Finance, each with the unit it is for), the Earth (one of
+  prices from Yahoo Finance, each with the unit it is for), exchange rates (the
+  same card for currencies, *Values* or *Graphs*, with a converter at its top: an
+  amount and its currency, and what it is in each of the others, reckoned as it
+  is typed; the first card's currency is the region's, `CurrencyOfLocale`;
+  **Currencies** ticks them by region or takes any code. Each currency is read
+  against the US dollar and the rate between two others reckoned from both,
+  `RateBetween`: Yahoo Finance lacks some pairs, has others without their past
+  days or with wrong ones, and rounds a small one to nothing. A graph's past days
+  are the European Central Bank's reference rates for the currencies it sets one
+  for (about thirty) and for the others the rates of other central banks, which
+  frankfurter.dev puts together (`OfficialRates`; no key, an open project).
+  Where neither answers they are Yahoo's: there a day that does not fit the days
+  around it is left out, and a currency whose past does not fit today's rate has
+  no graph, `StockQuote::closesDoubtful`. Twenty cryptocurrencies are on the same
+  list, `IsCryptocurrency`, read by their price in dollars, `BTC-USD`; over a
+  weekend the other currency's last rate stands), the Earth (one of
   nine pictures, no key: from NASA's Global Imagery Browse Services the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
   the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
@@ -131931,10 +131962,11 @@ UOS-Settings is followed within a second.
   Finance's chart API (no key, undocumented, so it may change or refuse) or
   Finnhub's quote API (documented, with a free key kept in a vault), each
   the other's fallback (`StockSourceOrder`, `FetchStockQuote`); stock
-  indexes and commodities are asked of Yahoo Finance first whatever the
-  setting says, as Finnhub's free quotes have neither, and no past closes;
-  the card's foot names the source. NASA's daily pictures and NOAA's figure are new once
-  a day and asked for every three hours at most; a picture is fetched only
+  indexes, commodities and exchange rates are asked of Yahoo Finance first whatever
+  the setting says, as Finnhub's free quotes have none of them, and no past closes;
+  the card's foot names the source. NASA's daily pictures, NOAA's figure and the
+  central banks' rates (read only while a card shows graphs of exchange rates)
+  are new once a day and asked for every three hours at most; a picture is fetched only
   when its time is newer than the one on the card. *Widget settings...* under **Add widget** opens
   UOS-Settings on *Desktop > Widgets*.
 - **Sticker board** (the pinboard button): files and notes sorted into
@@ -132131,7 +132163,8 @@ earlier versions kept under `~/.config` is moved on the first start):
                           { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] },
                           { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" },
                           { "id": "w6", "kind": "commodities", "symbols": [ "GC=F", "BZ=F" ], "display": "values" },
-                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" } ] },
+                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" },
+                          { "id": "w9", "kind": "currencies", "base": "EUR", "amount": 250, "symbols": [ "USD", "CHF" ], "display": "values" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
 }
@@ -132176,6 +132209,9 @@ one of `weather`, `news` (with its `feed`, and `display` `short`, the default,
 `full` or `summary`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 `display` `values`, the default, or `graphs`), `commodities` (the same two),
+`currencies` (exchange rates: the `base` currency and the `amount` of it that is
+converted, the others in `symbols`, all by their three-letter codes, and the same
+`display`),
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
 (with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
@@ -132401,6 +132437,29 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/exchange-rates-widget.md
+==============================================================================
+
+- **A widget for exchange rates, with a converter.** *Add widget ▸ Exchange
+  rates* shows what the currency of your region is worth in US dollars, euros,
+  British pounds, Swiss francs, Japanese yen and Chinese yuan, with the day's
+  change, as *Values* or as *Graphs* of the last month. Type an amount at the top
+  of the card and every line shows it in its currency as you type; the button
+  beside it chooses the currency to convert from. *Currencies* on the card ticks
+  others from 44, by region, or takes any other by its three-letter code. The
+  rates are Yahoo Finance's, delayed; the graphs' past days are the European
+  Central Bank's official rates for the thirty currencies it sets one for, and
+  other central banks', put together by Frankfurter, for the rest.
+- **Cryptocurrencies on the exchange rates widget.** Bitcoin, Ethereum and
+  eighteen others are on the same lists: any amount in them or out of them, and
+  the last month as a graph, weekends included.
+- **Small prices are readable.** A share, coin or index below 1 showed as `0.05`
+  or `0.00` on the share prices and stock indexes widgets; it has four figures
+  now (`0.05022`), and the numbers beside a graph as many decimals as they need.
+- **Share prices: a currency pair's change is the day's.** A pair such as
+  `EURUSD=X` on a share prices card showed its change over two days.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
