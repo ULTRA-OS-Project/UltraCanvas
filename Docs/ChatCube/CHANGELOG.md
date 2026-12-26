@@ -1,3 +1,10 @@
+#### 2026-12-25 *0.1.76*
+- **The date stays in sight while you scroll.** When a day's own date line is
+  scrolled out of the chat, its date floats at the top centre, over the
+  messages, so you always see which day the messages at the top are from. The
+  next day's line pushes it out as it comes up, and with the day's own line
+  in sight nothing floats.
+
 #### 2026-12-25 *0.1.75*
 - **Copy several messages at once.** *Copy* on a message - the icon in the
   bar over it, and *Copy text* in its menu - now chooses messages the way

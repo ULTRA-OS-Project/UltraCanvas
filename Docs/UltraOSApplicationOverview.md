@@ -703,7 +703,8 @@ tool, never in a public package.
 
 **Purpose:** where the team writes ULTRA OS News: releases, updates, security
 notices, events. Published posts appear in UltraDesktop's *ULTRA OS News*
-widget, on the store's news page and in its Atom feed. An internal tool.
+widget, on the store's news page and in its Atom feed. An internal tool,
+never in a public package.
 
 **Built on:** UltraAccount core; the UltraStore portal.
 **Version:** 0.1.0 (2026-12-16).

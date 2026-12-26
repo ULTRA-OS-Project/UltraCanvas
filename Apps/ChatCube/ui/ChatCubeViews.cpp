@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.42 - the date of the messages at the top floats there while its own line is scrolled out,
+//                   pushed out by the next day's (DateAtTop, PaintFloatingDate)
 // Version: 0.2.41 - CopiedText
 // Version: 0.2.40 - the lines about a contact's devices (linked, removed, main device changed, list rewritten)
 // Version: 0.2.39 - long plain words cut too, with "Show the whole message", not only Markdown
@@ -663,6 +665,12 @@ int MessageListModel::RowOfId(const std::string& id) const {
     return -1;
 }
 
+int MessageListModel::DateRowOf(int row) const {
+    if (row >= GetRowCount()) return -1;
+    while (row >= 0 && rows_[static_cast<size_t>(row)].kind != MessageRow::Kind::DateSeparator) --row;
+    return std::max(row, -1);
+}
+
 const UltraIMMessage* MessageListModel::FindMessage(const std::string& id) const {
     const int row = RowOfId(id);
     return row >= 0 ? &rows_[static_cast<size_t>(row)].message : nullptr;
@@ -1216,6 +1224,42 @@ int MessageBubbleDelegate::GetRowHeight(const IListModel* model, int row) const 
     return EstimateHeight(r, messages->IsGroup() && !r.message.isOwn);
 }
 
+void MessageBubbleDelegate::PaintDate(IRenderContext* ctx, const std::string& label, const Rect2Di& line,
+                                      bool floating) {
+    const Look look = CurrentLook();
+    ctx->SetFontSize(kMetaFont + 0.5f);
+    ctx->SetFontWeight(FontWeight::Bold);
+    const int textWidth = ctx->GetTextLineWidth(label);
+    const Rect2Dd pill(line.x + (line.width - textWidth) / 2.0 - 12, line.y + 7, textWidth + 24, kSeparatorHeight - 14);
+    if (floating) {
+        // As the hover bar stands over the bubbles: the panel with a
+        // hairline and a soft shadow under it.
+        ctx->DrawFilledRectangle(Rect2Dd(pill.x, pill.y + 1.5, pill.width, pill.height), Color(0, 0, 0, 28), 0.0f,
+                                 Colors::Transparent, 10.0f);
+        ctx->DrawFilledRectangle(pill, look.panel, 1.0f, look.lineStrong, 10.0f);
+    } else {
+        ctx->DrawFilledRectangle(pill, look.well, 0.0f, Colors::Transparent, 10.0f);
+    }
+    ctx->SetTextWrap(TextWrap::WrapNone);
+    ctx->SetTextAlignment(TextAlignment::Center);
+    ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
+    ctx->SetTextPaint(look.inkMuted);
+    ctx->DrawTextInRect(label, pill);
+}
+
+void MessageBubbleDelegate::PaintFloatingDate(IRenderContext* ctx, const IListModel* model, int row,
+                                              const Rect2Di& rowRect) const {
+    const auto* messages = dynamic_cast<const MessageListModel*>(model);
+    if (!ctx || !messages || row < 0 || row >= messages->GetRowCount()) return;
+    // Beside the gutter while messages are chosen, as its own line is.
+    Rect2Di line = rowRect;
+    if (choosing_) {
+        line.x += kChooseGutter;
+        line.width -= kChooseGutter;
+    }
+    PaintDate(ctx, messages->Rows()[static_cast<size_t>(row)].dateLabel, line, true);
+}
+
 void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* model,
                                        int row, int column, const ListItemStyleOption& option) {
     (void)column;
@@ -1257,17 +1301,8 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         }
     }
     if (r.kind == MessageRow::Kind::DateSeparator) {
-        ctx->SetFontSize(kMetaFont + 0.5f);
-        ctx->SetFontWeight(FontWeight::Bold);
-        const int textWidth = ctx->GetTextLineWidth(r.dateLabel);
-        const Rect2Dd pill(cell.x + (cell.width - textWidth) / 2.0 - 12, cell.y + 7, textWidth + 24,
-                           kSeparatorHeight - 14);
-        ctx->DrawFilledRectangle(pill, look.well, 0.0f, Colors::Transparent, 10.0f);
-        ctx->SetTextWrap(TextWrap::WrapNone);
-        ctx->SetTextAlignment(TextAlignment::Center);
-        ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
-        ctx->SetTextPaint(look.inkMuted);
-        ctx->DrawTextInRect(r.dateLabel, pill);
+        // Floating at the top of the list now: painted there, over the rows.
+        if (row != floatingDate_) PaintDate(ctx, r.dateLabel, cell, false);
         return;
     }
 
@@ -1851,8 +1886,13 @@ void MessageListView::Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutC
 }
 
 void MessageListView::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
+    // Worked out before the rows are painted: the date's own line, half
+    // scrolled out, is not painted under the floating one.
+    const FloatingDate date = bubbles_ ? DateAtTop() : FloatingDate();
+    if (bubbles_) bubbles_->SetFloatingDate(date.row);
     UltraCanvasListView::Render(ctx, dirtyRect);
-    // Over the rows, in the clip the list left for them.
+    // Over the rows, in the clip the list left for them; the bar over the date.
+    if (date.row >= 0) bubbles_->PaintFloatingDate(ctx, GetModel(), date.row, date.rect);
     PaintActionBar(ctx);
     // A sticker playing in sight: paint again when its next frame is due.
     if (bubbles_ && bubbles_->TakeAnimating() && repaintTimer_ == InvalidTimerId) {
@@ -1878,6 +1918,30 @@ void MessageListView::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
         auto* list = static_cast<MessageListView*>(element.get());
         if (list->onScrolled) list->onScrolled(list->IsAtEnd());
     });
+}
+
+MessageListView::FloatingDate MessageListView::DateAtTop() const {
+    FloatingDate date;
+    const auto* messages = dynamic_cast<const MessageListModel*>(GetModel());
+    if (!messages) return date;
+    const Rect2Di area = RowsArea();
+    const int top = RowAt(area.y);
+    const int row = messages->DateRowOf(top);
+    if (row < 0) return date;
+    Rect2Di line = GetCellRect(row, 0);
+    if (line.y >= area.y) return date;      // in sight, at its own place
+    line.y = area.y;
+    // The next day's line reaching up to it pushes it out.
+    for (int next = top + 1; next < messages->GetRowCount(); ++next) {
+        const int nextTop = GetCellRect(next, 0).y;
+        if (nextTop >= area.y + line.height) break;
+        if (messages->Rows()[static_cast<size_t>(next)].kind != MessageRow::Kind::DateSeparator) continue;
+        line.y = nextTop - line.height;
+        break;
+    }
+    date.row = row;
+    date.rect = line;
+    return date;
 }
 
 // ---- the hover action bar ----------------------------------------------------
