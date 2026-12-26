@@ -2,21 +2,20 @@
 // How full a mounted volume is - what the Computer page's drive cards show.
 // QueryVolumeSpace asks the filesystem (std::filesystem::space) for one
 // mount point; the rest turns the answer into the numbers a card carries:
-// the used share for the pie chart, and "232.9 GB free of 476.2 GB" for the
-// line under it.
+// the used bytes and the used share for the pie chart. The words on the card
+// are the window's, in the user's language.
 //
 // Kept apart from the window, without a framework dependency, so the sums
-// and the wording can be tested on their own — and so the query can run on
+// can be tested on their own — and so the query can run on
 // a worker thread: a network share that stopped answering makes
 // std::filesystem::space wait out a timeout, which must never happen on the
 // UI thread.
-// Version: 1.0.0
-// Last Modified: 2026-09-06
+// Version: 1.1.0 - the sums alone: the size and the lines of a card are worded by the window
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
 #include <cstdint>
-#include <cstdio>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -73,48 +72,6 @@ inline double VolumeUsedPercent(const VolumeSpace& space) {
             100.0 * static_cast<double>(VolumeUsedBytes(space)) /
             static_cast<double>(space.totalBytes);
     return percent < 0.0 ? 0.0 : (percent > 100.0 ? 100.0 : percent);
-}
-
-// A size the way a drive is talked about: one decimal from a megabyte up
-// ("476.2 GB", "1.8 TB", "512.0 MB"), whole numbers below it. Binary units,
-// like the sizes the file display shows, so the two never disagree about the
-// same folder.
-inline std::string FormatVolumeBytes(uint64_t bytes) {
-    constexpr double kKilo = 1024.0;
-    constexpr double kMega = kKilo * 1024.0;
-    constexpr double kGiga = kMega * 1024.0;
-    constexpr double kTera = kGiga * 1024.0;
-    const double value = static_cast<double>(bytes);
-    char buffer[48];
-    if (value >= kTera) {
-        std::snprintf(buffer, sizeof buffer, "%.1f TB", value / kTera);
-    } else if (value >= kGiga) {
-        std::snprintf(buffer, sizeof buffer, "%.1f GB", value / kGiga);
-    } else if (value >= kMega) {
-        std::snprintf(buffer, sizeof buffer, "%.1f MB", value / kMega);
-    } else if (value >= kKilo) {
-        std::snprintf(buffer, sizeof buffer, "%.0f KB", value / kKilo);
-    } else {
-        std::snprintf(buffer, sizeof buffer, "%llu bytes",
-                      static_cast<unsigned long long>(bytes));
-    }
-    return buffer;
-}
-
-// The line under a drive's pie chart: "232.9 GB free of 476.2 GB", or what
-// stands in for it while the sizes are not known.
-inline std::string DescribeVolumeSpace(const VolumeSpace& space) {
-    if (!space.known) return "Size not available";
-    return FormatVolumeBytes(space.freeBytes) + " free of " +
-           FormatVolumeBytes(space.totalBytes);
-}
-
-// The share as a caption: "62% used".
-inline std::string DescribeVolumeUsage(const VolumeSpace& space) {
-    if (!space.known) return "";
-    char buffer[24];
-    std::snprintf(buffer, sizeof buffer, "%.0f%% used", VolumeUsedPercent(space));
-    return buffer;
 }
 
 } // namespace UltraCanvas

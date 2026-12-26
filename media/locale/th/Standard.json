@@ -49,6 +49,7 @@
   "(no applications)": "(ไม่มีแอปพลิเคชัน)",
   "(no character map: listed by glyph index)": "(ไม่มีแผนผังอักขระ: เรียงตามดัชนีกลิฟ)",
   "(no dictionaries installed)": "(ไม่ได้ติดตั้งพจนานุกรม)",
+  "(no folder)": "(ไม่มีโฟลเดอร์)",
   "(no subject)": "(ไม่มีหัวเรื่อง)",
   "(no suggestions)": "(ไม่มีคำแนะนำ)",
   "(no text)": "(ไม่มีข้อความ)",
@@ -1046,6 +1047,7 @@
   "Delete anyway": "ลบต่อไป",
   "Delete anyway removes the protection first.": "“ลบต่อไป” จะยกเลิกการป้องกันก่อน",
   "Delete as administrator": "ลบในฐานะผู้ดูแลระบบ",
+  "Delete cancelled": "ยกเลิกการลบแล้ว",
   "Delete columns": "ลบคอลัมน์",
   "Delete comment": "ลบความคิดเห็น",
   "Delete finished": "ลบเสร็จสิ้น",
@@ -1075,6 +1077,7 @@
   "Deleted {0} of {n} item.": {
     "other": "ลบแล้ว {0} จาก {n} รายการ"
   },
+  "Deleted: {0}": "ลบแล้ว: {0}",
   "Deleting": "กำลังลบ",
   "Deleting \"{0}\"": "กำลังลบ “{0}”",
   "Deleting as Administrator": "กำลังลบในฐานะผู้ดูแลระบบ",
@@ -1272,6 +1275,7 @@
     "other": "โฟลเดอร์ “{0}” มี {n} รายการ"
   },
   "Folder \"{0}\" is empty.": "โฟลเดอร์ “{0}” ว่างเปล่า",
+  "Folder is empty!": "โฟลเดอร์ว่างเปล่า!",
   "folder name|Extracted": "แตกไฟล์แล้ว",
   "folder name|New folder": "โฟลเดอร์ใหม่",
   "Folder Not Found": "ไม่พบโฟลเดอร์",
@@ -1467,6 +1471,7 @@
   "Loader": "ตัวโหลด",
   "Loading": "กำลังโหลด",
   "loading": "กำลังโหลด",
+  "Loading folder...": "กำลังโหลดโฟลเดอร์...",
   "Loading {0}…": "กำลังโหลด {0}…",
   "Location": "ตำแหน่ง",
   "Location: {0}": "ตำแหน่ง: {0}",
@@ -1614,10 +1619,13 @@
   "no broker reachable on {0}": "ไม่สามารถติดต่อโบรกเกอร์ที่ {0}",
   "No cloud account yet — add one to attach links.": "ยังไม่มีบัญชีคลาวด์ — เพิ่มบัญชีเพื่อแนบลิงก์",
   "No drafting provider: configure UltraAI in the host application.": "ไม่มีผู้ให้บริการร่าง: กำหนดค่า UltraAI ในแอปพลิเคชันโฮสต์",
+  "No entries": "ไม่มีรายการ",
   "No file chosen": "ไม่ได้เลือกไฟล์",
+  "No files of the chosen type": "ไม่มีไฟล์ประเภทที่เลือก",
   "No font loaded": "ไม่ได้โหลดฟอนต์",
   "No lines": "ไม่มีเส้น",
   "No loudspeaker is set as the default output.": "ไม่มีลำโพงที่ตั้งเป็นเอาต์พุตเริ่มต้น",
+  "No matches for \"{0}\"": "ไม่พบรายการที่ตรงกับ “{0}”",
   "No media": "ไม่มีสื่อ",
   "No proxy": "ไม่ใช้พร็อกซี",
   "No proxy for": "ไม่ใช้พร็อกซีสำหรับ",
@@ -1900,6 +1908,7 @@
   "Sets...": "ชุด...",
   "Settings": "การตั้งค่า",
   "Settings for this type": "การตั้งค่าสำหรับประเภทนี้",
+  "Settings for what is hidden here": "การตั้งค่าสำหรับสิ่งที่ซ่อนอยู่ที่นี่",
   "Settings: .{0} files have none to choose": "การตั้งค่า: ไฟล์ .{0} ไม่มีการตั้งค่าให้เลือก",
   "Settings: the name has no type to choose settings for": "การตั้งค่า: ชื่อนี้ไม่มีประเภทให้เลือกการตั้งค่า",
   "several folders": "หลายโฟลเดอร์",
@@ -2357,6 +2366,7 @@
   "{0} Video": "วิดีโอ {0}",
   "{0} × {1} table": "ตาราง {0} × {1}",
   "{0} — show all drives": "{0} — แสดงไดรฟ์ทั้งหมด",
+  "{0}% compressed": "บีบอัด {0}%",
   "{0}, key from a password (Argon2id)": "{0}, คีย์จากรหัสผ่าน (Argon2id)",
   "{0}, key from SuperVault remote authorization": "{0}, คีย์จากการอนุญาตระยะไกลของ SuperVault",
   "{0}-bit": "{0} บิต",
@@ -2369,6 +2379,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: ค่าในเซลล์ไม่อยู่ระหว่าง {1} และ {2}",
   "{0}: cell value not equal to {1}": "{0}: ค่าในเซลล์ไม่เท่ากับ {1}",
   "{0} Total": "ผลรวม {0}",
+  "{0} total": "รวม {0}",
   "{0}: moved from {1} into the application in every language": "{0}: ย้ายจาก {1} ไปยังแอปพลิเคชันในทุกภาษาแล้ว",
   "{0}: moved into {1} in every language": "{0}: ย้ายไปยัง {1} ในทุกภาษาแล้ว",
   "{0}: nothing of the application's to move into {1}": "{0}: แอปพลิเคชันไม่มีข้อความที่จะย้ายไปยัง {1}",
@@ -2434,8 +2445,14 @@
   "{n} item could not be deleted even with administrator permission.": {
     "other": "ไม่สามารถลบ {n} รายการได้แม้จะใช้สิทธิ์ผู้ดูแลระบบ"
   },
+  "{n} item is hidden here": {
+    "other": "มี {n} รายการซ่อนอยู่ที่นี่"
+  },
   "{n} item moved to \"{0}\"": {
     "other": "ย้าย {n} รายการไปที่ “{0}” แล้ว"
+  },
+  "{n} item selected": {
+    "other": "เลือกอยู่ {n} รายการ"
   },
   "{n} layer": {
     "other": "{n} เลเยอร์"

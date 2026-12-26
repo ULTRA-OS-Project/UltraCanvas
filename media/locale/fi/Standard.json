@@ -49,6 +49,7 @@
   "(no applications)": "(ei sovelluksia)",
   "(no character map: listed by glyph index)": "(ei merkkikarttaa: glyfit indeksin mukaan)",
   "(no dictionaries installed)": "(ei asennettuja sanastoja)",
+  "(no folder)": "(ei kansiota)",
   "(no subject)": "(ei aihetta)",
   "(no suggestions)": "(ei ehdotuksia)",
   "(no text)": "(ei tekstiä)",
@@ -1057,6 +1058,7 @@
   "Delete anyway": "Poista silti",
   "Delete anyway removes the protection first.": "”Poista silti” poistaa ensin suojauksen.",
   "Delete as administrator": "Poista järjestelmänvalvojana",
+  "Delete cancelled": "Poisto peruutettu",
   "Delete columns": "Poista sarakkeet",
   "Delete comment": "Poista kommentti",
   "Delete finished": "Poisto valmis",
@@ -1088,6 +1090,7 @@
     "one": "{0}/{n} kohde poistettiin.",
     "other": "{0}/{n} kohdetta poistettiin."
   },
+  "Deleted: {0}": "Poistettu: {0}",
   "Deleting": "Poistetaan",
   "Deleting \"{0}\"": "Poistetaan kohdetta ”{0}”",
   "Deleting as Administrator": "Poistetaan järjestelmänvalvojana",
@@ -1287,6 +1290,7 @@
     "other": "Kansio ”{0}” sisältää {n} kohdetta"
   },
   "Folder \"{0}\" is empty.": "Kansio ”{0}” on tyhjä.",
+  "Folder is empty!": "Kansio on tyhjä!",
   "folder name|Extracted": "Purettu",
   "folder name|New folder": "Uusi kansio",
   "Folder Not Found": "Kansiota ei löydy",
@@ -1483,6 +1487,7 @@
   "Loader": "Latausmoduuli",
   "Loading": "Ladataan",
   "loading": "ladataan",
+  "Loading folder...": "Ladataan kansiota...",
   "Loading {0}…": "Ladataan {0}…",
   "Location": "Sijainti",
   "Location: {0}": "Sijainti: {0}",
@@ -1638,10 +1643,13 @@
   "no broker reachable on {0}": "välittäjää ei tavoiteta osoitteessa {0}",
   "No cloud account yet — add one to attach links.": "Pilvitiliä ei vielä ole – lisää tili, jotta voit liittää linkkejä.",
   "No drafting provider: configure UltraAI in the host application.": "Ei luonnostelupalvelua: määritä UltraAI isäntäsovelluksessa.",
+  "No entries": "Ei kohteita",
   "No file chosen": "Tiedostoa ei ole valittu",
+  "No files of the chosen type": "Ei valitun tyyppisiä tiedostoja",
   "No font loaded": "Fonttia ei ole ladattu",
   "No lines": "Ei viivoja",
   "No loudspeaker is set as the default output.": "Mitään kaiutinta ei ole asetettu oletuslähdöksi.",
+  "No matches for \"{0}\"": "Ei osumia haulle ”{0}”",
   "No media": "Ei mediaa",
   "No proxy": "Ei välityspalvelinta",
   "No proxy for": "Ei välityspalvelinta kohteille",
@@ -1925,6 +1933,7 @@
   "Sets...": "Kokoelmat...",
   "Settings": "Asetukset",
   "Settings for this type": "Tämän tyypin asetukset",
+  "Settings for what is hidden here": "Täällä piilotettujen kohteiden asetukset",
   "Settings: .{0} files have none to choose": "Asetukset: .{0}-tiedostoilla ei ole valittavia asetuksia",
   "Settings: the name has no type to choose settings for": "Asetukset: nimellä ei ole tyyppiä, jolle asetukset valittaisiin",
   "several folders": "useita kansioita",
@@ -2386,6 +2395,7 @@
   "{0} Video": "{0}-video",
   "{0} × {1} table": "Taulukko {0} × {1}",
   "{0} — show all drives": "{0} – näytä kaikki asemat",
+  "{0}% compressed": "pakattu {0} %",
   "{0}, key from a password (Argon2id)": "{0}, avain salasanasta (Argon2id)",
   "{0}, key from SuperVault remote authorization": "{0}, avain SuperVaultin etävaltuutuksesta",
   "{0}-bit": "{0}-bittinen",
@@ -2398,6 +2408,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: solun arvo ei ole välillä {1} ja {2}",
   "{0}: cell value not equal to {1}": "{0}: solun arvo on eri suuri kuin {1}",
   "{0} Total": "{0} yhteensä",
+  "{0} total": "yhteensä {0}",
   "{0}: moved from {1} into the application in every language": "{0}: siirretty kokoelmasta {1} sovellukseen kaikilla kielillä",
   "{0}: moved into {1} in every language": "{0}: siirretty kokoelmaan {1} kaikilla kielillä",
   "{0}: nothing of the application's to move into {1}": "{0}: sovelluksella ei ole mitään siirrettävää kokoelmaan {1}",
@@ -2481,9 +2492,17 @@
     "one": "{n} kohdetta ei voitu poistaa edes järjestelmänvalvojan oikeuksilla.",
     "other": "{n} kohdetta ei voitu poistaa edes järjestelmänvalvojan oikeuksilla."
   },
+  "{n} item is hidden here": {
+    "one": "{n} kohde on piilotettu täällä",
+    "other": "{n} kohdetta on piilotettu täällä"
+  },
   "{n} item moved to \"{0}\"": {
     "one": "{n} kohde siirrettiin kansioon ”{0}”",
     "other": "{n} kohdetta siirrettiin kansioon ”{0}”"
+  },
+  "{n} item selected": {
+    "one": "{n} kohde valittu",
+    "other": "{n} kohdetta valittu"
   },
   "{n} layer": {
     "one": "{n} taso",

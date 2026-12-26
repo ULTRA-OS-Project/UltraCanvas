@@ -49,6 +49,7 @@
   "(no applications)": "(कोई ऐप्लिकेशन नहीं)",
   "(no character map: listed by glyph index)": "(कोई कैरेक्टर मैप नहीं: ग्लिफ़ इंडेक्स के क्रम में सूचीबद्ध)",
   "(no dictionaries installed)": "(कोई शब्दकोश इंस्टॉल नहीं है)",
+  "(no folder)": "(कोई फ़ोल्डर नहीं)",
   "(no subject)": "(कोई विषय नहीं)",
   "(no suggestions)": "(कोई सुझाव नहीं)",
   "(no text)": "(कोई पाठ नहीं)",
@@ -1057,6 +1058,7 @@
   "Delete anyway": "फिर भी हटाएँ",
   "Delete anyway removes the protection first.": "“फिर भी हटाएँ” पहले सुरक्षा हटा देता है।",
   "Delete as administrator": "व्यवस्थापक के रूप में हटाएँ",
+  "Delete cancelled": "हटाना रद्द किया गया",
   "Delete columns": "कॉलम हटाएँ",
   "Delete comment": "टिप्पणी हटाएँ",
   "Delete finished": "हटाना पूर्ण",
@@ -1088,6 +1090,7 @@
     "one": "{n} आइटम में से {0} हटाया गया।",
     "other": "{n} आइटम में से {0} हटाए गए।"
   },
+  "Deleted: {0}": "हटाया गया: {0}",
   "Deleting": "हटाया जा रहा है",
   "Deleting \"{0}\"": "“{0}” को हटाया जा रहा है",
   "Deleting as Administrator": "व्यवस्थापक के रूप में हटाया जा रहा है",
@@ -1287,6 +1290,7 @@
     "other": "फ़ोल्डर “{0}” में {n} आइटम हैं"
   },
   "Folder \"{0}\" is empty.": "फ़ोल्डर “{0}” खाली है।",
+  "Folder is empty!": "फ़ोल्डर ख़ाली है!",
   "folder name|Extracted": "एक्सट्रैक्ट किया गया",
   "folder name|New folder": "नया फ़ोल्डर",
   "Folder Not Found": "फ़ोल्डर नहीं मिला",
@@ -1483,6 +1487,7 @@
   "Loader": "लोडर",
   "Loading": "लोड हो रहा है",
   "loading": "लोड हो रहा है",
+  "Loading folder...": "फ़ोल्डर लोड हो रहा है...",
   "Loading {0}…": "{0} लोड हो रहा है…",
   "Location": "स्थान",
   "Location: {0}": "स्थान: {0}",
@@ -1638,10 +1643,13 @@
   "no broker reachable on {0}": "{0} पर कोई ब्रोकर उपलब्ध नहीं है",
   "No cloud account yet — add one to attach links.": "अभी कोई क्लाउड खाता नहीं है — लिंक संलग्न करने के लिए एक खाता जोड़ें।",
   "No drafting provider: configure UltraAI in the host application.": "कोई ड्राफ़्ट प्रदाता नहीं: होस्ट ऐप्लिकेशन में UltraAI कॉन्फ़िगर करें।",
+  "No entries": "कोई आइटम नहीं",
   "No file chosen": "कोई फ़ाइल नहीं चुनी गई",
+  "No files of the chosen type": "चुने गए प्रकार की कोई फ़ाइल नहीं",
   "No font loaded": "कोई फ़ॉन्ट लोड नहीं है",
   "No lines": "कोई रेखा नहीं",
   "No loudspeaker is set as the default output.": "कोई स्पीकर डिफ़ॉल्ट आउटपुट के रूप में सेट नहीं है।",
+  "No matches for \"{0}\"": "“{0}” के लिए कोई मिलान नहीं",
   "No media": "कोई मीडिया नहीं",
   "No proxy": "कोई प्रॉक्सी नहीं",
   "No proxy for": "इनके लिए प्रॉक्सी नहीं",
@@ -1925,6 +1933,7 @@
   "Sets...": "सेट...",
   "Settings": "सेटिंग्स",
   "Settings for this type": "इस प्रकार के लिए सेटिंग्स",
+  "Settings for what is hidden here": "यहाँ छिपे आइटम की सेटिंग्स",
   "Settings: .{0} files have none to choose": ".{0} फ़ाइलों के लिए चुनने को कोई सेटिंग नहीं है",
   "Settings: the name has no type to choose settings for": "सेटिंग्स: नाम में कोई प्रकार नहीं है जिसके लिए सेटिंग्स चुनी जा सकें",
   "several folders": "कई फ़ोल्डर",
@@ -2386,6 +2395,7 @@
   "{0} Video": "{0} वीडियो",
   "{0} × {1} table": "{0} × {1} तालिका",
   "{0} — show all drives": "{0} — सभी ड्राइव दिखाएँ",
+  "{0}% compressed": "{0}% संपीड़ित",
   "{0}, key from a password (Argon2id)": "{0}, पासवर्ड से बनी कुंजी (Argon2id)",
   "{0}, key from SuperVault remote authorization": "{0}, SuperVault के दूरस्थ प्राधिकरण से मिली कुंजी",
   "{0}-bit": "{0}-बिट",
@@ -2398,6 +2408,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: सेल का मान {1} और {2} के बीच नहीं",
   "{0}: cell value not equal to {1}": "{0}: सेल का मान {1} के बराबर नहीं",
   "{0} Total": "{0} योग",
+  "{0} total": "कुल {0}",
   "{0}: moved from {1} into the application in every language": "{0}: हर भाषा में {1} से ऐप्लिकेशन में ले जाया गया",
   "{0}: moved into {1} in every language": "{0}: हर भाषा में {1} में ले जाया गया",
   "{0}: nothing of the application's to move into {1}": "{0}: {1} में ले जाने के लिए ऐप्लिकेशन का कुछ नहीं है",
@@ -2481,9 +2492,17 @@
     "one": "{n} आइटम व्यवस्थापक अनुमति के साथ भी हटाया नहीं जा सका।",
     "other": "{n} आइटम व्यवस्थापक अनुमति के साथ भी हटाए नहीं जा सके।"
   },
+  "{n} item is hidden here": {
+    "one": "यहाँ {n} आइटम छिपा है",
+    "other": "यहाँ {n} आइटम छिपे हैं"
+  },
   "{n} item moved to \"{0}\"": {
     "one": "{n} आइटम “{0}” में ले जाया गया",
     "other": "{n} आइटम “{0}” में ले जाए गए"
+  },
+  "{n} item selected": {
+    "one": "{n} आइटम चयनित",
+    "other": "{n} आइटम चयनित"
   },
   "{n} layer": {
     "one": "{n} लेयर",

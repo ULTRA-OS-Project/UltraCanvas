@@ -642,7 +642,7 @@ std::string UltraFilerRemoteDrives::ListingStatus(const std::string& path) const
     if (folder.empty()) folder = "/";
 
     // Fetched beside the transfer the worker is in the middle of.
-    if (sideListingPaths_.count(path)) return "Reading " + folder + " from " + server;
+    if (sideListingPaths_.count(path)) return TrF("Reading {0} from {1}", folder, server);
 
     // The worker reading this folder - not an upload into it, whose job has
     // the same path and whose steps are the transfer's.
@@ -653,8 +653,8 @@ std::string UltraFilerRemoteDrives::ListingStatus(const std::string& path) const
         // stalled connection stalls ("Command: MLSD" - 25 s) is the thing
         // the user needs to read off this notice.
         std::string line = activeJobStep_.empty()
-                ? "Connecting to " + server + " and reading " + folder
-                : "Reading " + folder + " from " + server + " - " + activeJobStep_;
+                ? TrF("Connecting to {0} and reading {1}", server, folder)
+                : TrF("Reading {0} from {1}", folder, server) + " - " + activeJobStep_;
         // A server that answers within a moment needs no clock; one that
         // does not gets a count, so a stalled connection looks stalled and
         // not frozen.
@@ -669,9 +669,9 @@ std::string UltraFilerRemoteDrives::ListingStatus(const std::string& path) const
         if (j.path == path && j.isListing) break;
         ++ahead;
     }
-    if (ahead == 0) return "Waiting for " + server;
-    return "Waiting for " + server + " - " + std::to_string(ahead) +
-           (ahead == 1 ? " request ahead" : " requests ahead");
+    if (ahead == 0) return TrF("Waiting for {0}", server);
+    return TrF("Waiting for {0}", server) + " - " +
+           TrN("{n} request ahead", "{n} requests ahead", static_cast<long long>(ahead));
 }
 
 bool UltraFilerRemoteDrives::CachedListing(const std::string& path,

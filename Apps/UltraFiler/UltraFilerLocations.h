@@ -20,8 +20,11 @@
 // (UltraCanvasCrashDumpFolder.h, UltraCanvasSettingsFolder.h, the disk
 // cache's root), so the menu opens the folder the framework writes to, not a
 // copy of its rule. Header-only and free of widgets, like
-// UltraFilerVolumeSpace.h: the test links nothing. All strings are UTF-8.
+// UltraFilerVolumeSpace.h: the test links nothing. The entries' names are
+// translated through the function handed in (FilerLocationEnvironment::translate),
+// so the localisation is not linked either. All strings are UTF-8.
 //
+// Version: 1.1.0 - the entries' names are translated (FilerTranslate)
 // Version: 1.0.0 - the location list, the expansion of a typed location, the recent list
 // Author: UltraCanvas Framework
 #pragma once
@@ -39,6 +42,7 @@
 #include <initializer_list>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace UltraCanvas {
@@ -49,12 +53,16 @@ namespace UltraCanvas {
 
     struct FilerLocation {
         FilerLocationGroup group = FilerLocationGroup::System;
-        std::string label;   // the menu entry
+        std::string label;   // the menu entry, translated (FilerTranslate)
         std::string path;    // absolute, UTF-8; need not exist
     };
 
     // An environment variable's value as UTF-8, empty when it is unset.
     using FilerEnvLookup = std::function<std::string(const std::string& name)>;
+
+    // An entry's English name in the user's language: UltraCanvas::Tr in the
+    // application. Unset, the names stay English.
+    using FilerTranslate = std::function<std::string(const char* text)>;
 
     // What the list is built from. The two folders the environment alone
     // does not decide are handed in: the disk cache's root
@@ -66,6 +74,7 @@ namespace UltraCanvas {
         std::string cacheRoot;
         std::string tempDir;
         std::string filerSettingsDir;   // UltraFilerSettings::GetConfigDirectory
+        FilerTranslate translate;
     };
 
     // The home folder: HOME, and on Windows, where HOME is normally unset,
@@ -86,7 +95,13 @@ namespace UltraCanvas {
         namespace fs = std::filesystem;
         const auto env = [&in](const char* name) { return in.env ? in.env(name) : std::string(); };
         std::vector<FilerLocation> out;
-        const auto add = [&out](FilerLocationGroup group, const char* label, const fs::path& path) {
+        // Named Tr so that extract_ui_strings.py finds each name at its entry
+        // and puts it in the catalogue: one literal each.
+        const auto Tr = [&in](const char* text) {
+            return in.translate ? in.translate(text) : std::string(text);
+        };
+        const auto add = [&out](FilerLocationGroup group, const std::string& label,
+                                const fs::path& path) {
             if (path.empty()) return;
             out.push_back({group, label, PathToUtf8(path.lexically_normal())});
         };
@@ -105,14 +120,14 @@ namespace UltraCanvas {
         constexpr FilerLocationGroup kSystem = FilerLocationGroup::System;
 
         // ===== ULTRACANVAS =====
-        add(kOwn, "Crash dumps", CrashDumpFolderFor(platform, env("ULTRACANVAS_CRASH_DUMP_DIR"),
+        add(kOwn, Tr("Crash dumps"), CrashDumpFolderFor(platform, env("ULTRACANVAS_CRASH_DUMP_DIR"),
                                                     env("LOCALAPPDATA")));
         const fs::path settingsRoot = SettingsFolderRootFor(platform, env("APPDATA"),
                                                             env("XDG_CONFIG_HOME"), home);
-        if (!settingsRoot.empty()) add(kOwn, "Settings", settingsRoot / "UltraCanvas");
+        if (!settingsRoot.empty()) add(kOwn, Tr("Settings"), settingsRoot / "UltraCanvas");
         if (!in.filerSettingsDir.empty())
-            add(kOwn, "UltraFiler settings", PathFromUtf8(in.filerSettingsDir));
-        if (!in.cacheRoot.empty()) add(kOwn, "Cache", PathFromUtf8(in.cacheRoot));
+            add(kOwn, Tr("UltraFiler settings"), PathFromUtf8(in.filerSettingsDir));
+        if (!in.cacheRoot.empty()) add(kOwn, Tr("Cache"), PathFromUtf8(in.cacheRoot));
 
         // ===== THE SYSTEM =====
         if (platform == DataFolderPlatform::Windows) {
@@ -120,43 +135,43 @@ namespace UltraCanvas {
             const std::string localAppData = env("LOCALAPPDATA");
             const std::string programData = env("ProgramData");
             const std::string systemRoot = env("SystemRoot");
-            add(kSystem, "Application data (roaming)", under(appData, {}));
-            add(kSystem, "Application data (local)", under(localAppData, {}));
-            add(kSystem, "Program data", under(programData, {}));
-            add(kSystem, "Programs", under(env("ProgramFiles"), {}));
-            add(kSystem, "Programs (x86)", under(env("ProgramFiles(x86)"), {}));
-            add(kSystem, "Start menu",
+            add(kSystem, Tr("Application data (roaming)"), under(appData, {}));
+            add(kSystem, Tr("Application data (local)"), under(localAppData, {}));
+            add(kSystem, Tr("Program data"), under(programData, {}));
+            add(kSystem, Tr("Programs"), under(env("ProgramFiles"), {}));
+            add(kSystem, Tr("Programs (x86)"), under(env("ProgramFiles(x86)"), {}));
+            add(kSystem, Tr("Start menu"),
                 under(appData, {"Microsoft", "Windows", "Start Menu", "Programs"}));
-            add(kSystem, "Startup",
+            add(kSystem, Tr("Startup"),
                 under(appData, {"Microsoft", "Windows", "Start Menu", "Programs", "Startup"}));
-            add(kSystem, "Temporary files",
+            add(kSystem, Tr("Temporary files"),
                 in.tempDir.empty() ? under(env("TEMP"), {}) : PathFromUtf8(in.tempDir));
             // Where Windows Error Reporting keeps the dumps of crashed programs
             // (LocalDumps' default folder) and the reports it has filed.
-            add(kSystem, "Crash dumps (Windows)", under(localAppData, {"CrashDumps"}));
-            add(kSystem, "Error reports",
+            add(kSystem, Tr("Crash dumps (Windows)"), under(localAppData, {"CrashDumps"}));
+            add(kSystem, Tr("Error reports"),
                 under(programData, {"Microsoft", "Windows", "WER", "ReportArchive"}));
-            add(kSystem, "Logs", under(systemRoot, {"Logs"}));
-            add(kSystem, "Fonts", under(systemRoot, {"Fonts"}));
-            add(kSystem, "User fonts", under(localAppData, {"Microsoft", "Windows", "Fonts"}));
-            add(kSystem, "Network configuration (hosts)",
+            add(kSystem, Tr("Logs"), under(systemRoot, {"Logs"}));
+            add(kSystem, Tr("Fonts"), under(systemRoot, {"Fonts"}));
+            add(kSystem, Tr("User fonts"), under(localAppData, {"Microsoft", "Windows", "Fonts"}));
+            add(kSystem, Tr("Network configuration (hosts)"),
                 under(systemRoot, {"System32", "drivers", "etc"}));
             return out;
         }
 
         if (platform == DataFolderPlatform::MacOS) {
-            add(kSystem, "Application data", under(home, {"Library", "Application Support"}));
-            add(kSystem, "Preferences", under(home, {"Library", "Preferences"}));
-            add(kSystem, "Caches", under(home, {"Library", "Caches"}));
-            add(kSystem, "Programs", fixed("/Applications"));
-            add(kSystem, "Startup (launch agents)", under(home, {"Library", "LaunchAgents"}));
-            add(kSystem, "Temporary files",
+            add(kSystem, Tr("Application data"), under(home, {"Library", "Application Support"}));
+            add(kSystem, Tr("Preferences"), under(home, {"Library", "Preferences"}));
+            add(kSystem, Tr("Caches"), under(home, {"Library", "Caches"}));
+            add(kSystem, Tr("Programs"), fixed("/Applications"));
+            add(kSystem, Tr("Startup (launch agents)"), under(home, {"Library", "LaunchAgents"}));
+            add(kSystem, Tr("Temporary files"),
                 in.tempDir.empty() ? under(env("TMPDIR"), {}) : PathFromUtf8(in.tempDir));
-            add(kSystem, "Crash reports", under(home, {"Library", "Logs", "DiagnosticReports"}));
-            add(kSystem, "Logs", under(home, {"Library", "Logs"}));
-            add(kSystem, "Fonts", fixed("/Library/Fonts"));
-            add(kSystem, "User fonts", under(home, {"Library", "Fonts"}));
-            add(kSystem, "System configuration", fixed("/etc"));
+            add(kSystem, Tr("Crash reports"), under(home, {"Library", "Logs", "DiagnosticReports"}));
+            add(kSystem, Tr("Logs"), under(home, {"Library", "Logs"}));
+            add(kSystem, Tr("Fonts"), fixed("/Library/Fonts"));
+            add(kSystem, Tr("User fonts"), under(home, {"Library", "Fonts"}));
+            add(kSystem, Tr("System configuration"), fixed("/etc"));
             return out;
         }
 
@@ -168,18 +183,18 @@ namespace UltraCanvas {
         };
         const fs::path data = xdg("XDG_DATA_HOME", {".local", "share"});
         const fs::path config = xdg("XDG_CONFIG_HOME", {".config"});
-        add(kSystem, "Application data", data);
-        add(kSystem, "Configuration", config);
-        add(kSystem, "Caches", xdg("XDG_CACHE_HOME", {".cache"}));
-        add(kSystem, "Application launchers", fixed("/usr/share/applications"));
-        if (!config.empty()) add(kSystem, "Startup (autostart)", config / "autostart");
-        add(kSystem, "Temporary files", in.tempDir.empty() ? fixed("/tmp") : PathFromUtf8(in.tempDir));
-        add(kSystem, "Crash reports", fixed("/var/crash"));
-        add(kSystem, "Core dumps (systemd)", fixed("/var/lib/systemd/coredump"));
-        add(kSystem, "Logs", fixed("/var/log"));
-        add(kSystem, "Fonts", fixed("/usr/share/fonts"));
-        if (!data.empty()) add(kSystem, "User fonts", data / "fonts");
-        add(kSystem, "System configuration", fixed("/etc"));
+        add(kSystem, Tr("Application data"), data);
+        add(kSystem, Tr("Configuration"), config);
+        add(kSystem, Tr("Caches"), xdg("XDG_CACHE_HOME", {".cache"}));
+        add(kSystem, Tr("Application launchers"), fixed("/usr/share/applications"));
+        if (!config.empty()) add(kSystem, Tr("Startup (autostart)"), config / "autostart");
+        add(kSystem, Tr("Temporary files"), in.tempDir.empty() ? fixed("/tmp") : PathFromUtf8(in.tempDir));
+        add(kSystem, Tr("Crash reports"), fixed("/var/crash"));
+        add(kSystem, Tr("Core dumps (systemd)"), fixed("/var/lib/systemd/coredump"));
+        add(kSystem, Tr("Logs"), fixed("/var/log"));
+        add(kSystem, Tr("Fonts"), fixed("/usr/share/fonts"));
+        if (!data.empty()) add(kSystem, Tr("User fonts"), data / "fonts");
+        add(kSystem, Tr("System configuration"), fixed("/etc"));
         return out;
     }
 
@@ -303,7 +318,8 @@ namespace UltraCanvas {
     // as UTF-8, GetEnvUtf8), with the cache root, the temporary folder and
     // UltraFiler's settings folder the caller knows.
     inline std::vector<FilerLocation> FilerOsLocations(const std::string& cacheRoot,
-                                                       const std::string& filerSettingsDir) {
+                                                       const std::string& filerSettingsDir,
+                                                       FilerTranslate translate = {}) {
         FilerLocationEnvironment in;
         in.platform = CurrentDataFolderPlatform();
         in.env = [](const std::string& name) { return GetEnvUtf8(name.c_str()); };
@@ -312,6 +328,7 @@ namespace UltraCanvas {
         const std::filesystem::path temp = std::filesystem::temp_directory_path(ec);
         if (!ec) in.tempDir = PathToUtf8(temp);
         in.filerSettingsDir = filerSettingsDir;
+        in.translate = std::move(translate);
         return FilerOsLocationsFor(in);
     }
 

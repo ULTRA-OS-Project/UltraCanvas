@@ -18,6 +18,7 @@
   "\"{0}\" is still being fetched from the drive": "”{0}” hämtas fortfarande från enheten",
   "\"{0}\" removed from the list - the folder is unchanged": "”{0}” har tagits bort från listan - mappen är oförändrad",
   "\"{0}\" was not copied: {1}": "\"{0}\" kopierades inte: {1}",
+  "(does not exist yet)": "(finns inte än)",
   "(stopped at {0})": "(stoppade vid {0})",
   "5 s clip": "5 s klipp",
   "A download is still running — quit anyway?": "En nedladdning pågår fortfarande — avsluta ändå?",
@@ -54,6 +55,10 @@
   "An upload is still running — quit anyway?": "En uppladdning pågår fortfarande — avsluta ändå?",
   "An upload is still waiting — quit anyway?": "En uppladdning väntar fortfarande — avsluta ändå?",
   "Any other file, when this system has a program registered for that kind of file:": "Alla andra filer, när det här systemet har ett program registrerat för den typen av fil:",
+  "Application data": "Applikationsdata",
+  "Application data (local)": "Applikationsdata (lokala)",
+  "Application data (roaming)": "Applikationsdata (roaming)",
+  "Application launchers": "Programstartare",
   "Applied to {n} item.": {
     "one": "Tillämpat på {n} objekt.",
     "other": "Tillämpat på {n} objekt."
@@ -63,6 +68,7 @@
     "one": "Tillämpa på den {n} återstående konflikten",
     "other": "Tillämpa på alla {n} återstående konflikter"
   },
+  "Apps": "Appar",
   "Archives": "Arkiv",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Arkiv – hur Komprimera packar en TAR: varje komprimerares nivå och trådar, huvudformatet, vad som lagras för varje fil och de namn som utelämnas.",
   "As the system says": "Som systemet säger",
@@ -113,15 +119,22 @@
   "Compression level - higher packs smaller, and slower:": "Komprimeringsnivå - högre packar mindre, och långsammare:",
   "Computer - show all drives": "Dator - visa alla enheter",
   "Computer: drives and main folders": "Dator: enheter och huvudmappar",
+  "Configuration": "Konfiguration",
   "Configure drive": "Konfigurera enhet",
+  "Connecting to {0} and reading {1}": "Ansluter till {0} och läser {1}",
+  "Connection log": "Anslutningslogg",
   "Connection log - every step of the connections to the drives": "Anslutningslogg - varje steg i anslutningarna till enheterna",
   "Connection log - remote drives": "Anslutningslogg - nätverksenheter",
   "Connection log...": "Anslutningslogg...",
   "Copy dialog style": "Stil för kopieringsdialogen",
   "Copy the tab on show to the clipboard - the error report or the whole message log": "Kopiera fliken som visas till Urklipp - felrapporten eller hela meddelandeloggen",
   "Copying files by drag & drop": "Kopiera filer med dra och släpp",
+  "Core dumps (systemd)": "Minnesdumpar (systemd)",
   "Could not launch {0}: {1}": "Det gick inte att starta {0}: {1}",
   "Could not open a window for {0}": "Det gick inte att öppna ett fönster för {0}",
+  "Crash dumps": "Kraschdumpar",
+  "Crash dumps (Windows)": "Kraschdumpar (Windows)",
+  "Crash reports": "Kraschrapporter",
   "Creating folder on the drive": "Skapar mapp på enheten",
   "Creating folder {0} on the drive": "Skapar mappen {0} på enheten",
   "CSV files": "CSV-filer",
@@ -150,6 +163,9 @@
   "Drive \"{0}\" saved": "Enheten ”{0}” sparades",
   "Drive background colour": "Bakgrundsfärg för enheter",
   "Drive background colour:": "Bakgrundsfärg för enheter:",
+  "drive space|Free": "Ledigt",
+  "drive space|Used": "Använt",
+  "drive space|used": "använt",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Släpp på mapp - vad det gör att dra filer till en mapp i filvyn:",
   "e.g. *.bak": "t.ex. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "t.ex. *.cpp; *.h  (tomt: alla filer)",
@@ -168,12 +184,14 @@
   "Ending the programs using {0}...": "Avslutar programmen som använder {0}...",
   "Enter location": "Ange plats",
   "Enter location…": "Ange plats…",
+  "Error reports": "Felrapporter",
   "Error: {0}": "Fel: {0}",
   "Errors": "Fel",
   "Even as administrator, no program was found that locks a file on {0}. The system itself or a virus scanner may be reading it for a moment - try again.": "Inte ens som administratör hittades något program som låser en fil på {0}. Systemet självt eller ett antivirusprogram kanske läser den en kort stund - försök igen.",
   "Every change applies straight away and is saved; there is nothing to confirm.": "Varje ändring tillämpas direkt och sparas; det finns inget att bekräfta.",
   "every core": "alla kärnor",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Varje fråga erbjuder sina svar som knappar – Flytta eller Kopiera, Behåll båda / Ersätt / Hoppa över, Flytta till papperskorgen eller Ta bort permanent – med det säkra svaret färgat; Retur väljer det, Escape avbryter. En kryssruta ”Tillämpa på alla” bredvid knapparna besvarar de återstående posterna i samma åtgärd på en gång.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "varje steg och felkoderna finns i anslutningsloggen (nätverksknappen längst ned till vänster)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Varje steg i anslutningen, med felkoderna, finns i anslutningsloggen – den runda nätverksknappen i mappvyns nedre vänstra hörn.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "All text som UltraFiler visar, i ett rutnät med de uppsättningar den kommer från: dess egen uppsättning, basuppsättningen Dator och standarduppsättningen. En ändring sparas i inställningsmappen och visas nästa gång UltraFiler startar.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Varje ruta i en rad är lika hög som dess längsta bildtext, så fler rader per namn innebär färre rutor på skärmen. Vyerna Detaljer, Lista och Storleksstaplar behåller en rad per fil.",
@@ -198,6 +216,7 @@
   "Files app": "Appen Filer",
   "Files in use": "Filer som används",
   "Filter / Search": "Filtrera / Sök",
+  "filtered by \"{0}\"": "filtrerat efter ”{0}”",
   "Find files in this folder and its sub folders that contain:": "Sök efter filer i den här mappen och dess undermappar som innehåller:",
   "Find text": "Sök text",
   "Find text searches local folders only.": "Sök text söker endast i lokala mappar.",
@@ -218,6 +237,7 @@
   "Folder tree: ": "Mappträd: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Mappvyer är den vytyp och sorteringsordning som varje mapp senast visades med. När de rensas öppnas varje mapp med den aktuella vyn igen.",
   "Folder views cleared - every folder opens with the current view again.": "Mappvyerna har rensats - varje mapp öppnas med den aktuella vyn igen.",
+  "folder|Home": "Hemmapp",
   "Force remove": "Tvinga borttagning",
   "Forget every connection logged so far": "Glöm alla anslutningar som loggats hittills",
   "Forget passwords after:": "Glöm lösenord efter:",
@@ -311,11 +331,15 @@
   "name for the new environment": "namn på den nya miljön",
   "Names the file display never lists:": "Namn som filvyn aldrig listar:",
   "Needs administrator rights to close": "Kräver administratörsbehörighet för att stängas",
+  "Network configuration (hosts)": "Nätverkskonfiguration (hosts)",
   "New environment:": "Ny miljö:",
+  "New folder": "Ny mapp",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Ny mapp (Ctrl+F) — pilen listar fler typer",
   "New RAM disc": "Ny RAM-disk",
   "New tab": "Ny flik",
   "No command line program was found on this system - choose one above.": "Inget kommandoradsprogram hittades på det här systemet - välj ett ovan.",
+  "No match for \"{0}\" in {1}.": "Inga träffar för ”{0}” i {1}.",
+  "No match for \"{0}\".": "Inga träffar för ”{0}”.",
   "No preview of {0}": "Ingen förhandsvisning av {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Ingen förhandsgranskning av {0} - den är för stor för att hämtas bara för att tittas på; kopiera den till den här datorn för att öppna den",
   "No preview of {0}: {1}": "Ingen förhandsvisning av {0}: {1}",
@@ -368,6 +392,9 @@
   "Print: \"{0}\" was not printed: {1}": "Skriv ut: ”{0}” skrevs inte ut: {1}",
   "Print: cannot read \"{0}\".": "Skriv ut: det går inte att läsa ”{0}”.",
   "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Skriv ut: inget som kan skrivas ut är markerat - text, bilder, ritningar, PDF-filer, dokument och presentationer kan skrivas ut.",
+  "Program data": "Programdata",
+  "Programs": "Program",
+  "Programs (x86)": "Program (x86)",
   "Programs running as administrator, other users' programs and the system's services are not listed: look as administrator to find them.": "Program som körs som administratör, andra användares program och systemets tjänster visas inte: sök som administratör för att hitta dem.",
   "Progress window - shown once the operation has been running for:": "Förloppsfönster - visas när åtgärden har pågått i:",
   "Projects": "Projekt",
@@ -386,6 +413,7 @@
   "Reading ...": "Läser ...",
   "Reading the folder ...": "Läser mappen ...",
   "Reading the folder tree ...": "Läser mappträdet ...",
+  "Reading {0} from {1}": "Läser {0} från {1}",
   "receiving folder data...": "tar emot mappdata...",
   "Refresh drives": "Uppdatera enheter",
   "Relative to the preview's width": "Relativ till förhandsgranskningens bredd",
@@ -410,6 +438,7 @@
   "Save export": "Spara export",
   "Saved application: {0}": "Sparad applikation: {0}",
   "Saved to {0}": "Sparat till {0}",
+  "saving as \"{0}\"": "sparas som ”{0}”",
   "Scan sub folder": "Sök i undermappar",
   "Search every sub folder of this folder (Enter)": "Sök i varje undermapp till den här mappen (Enter)",
   "Search for \"{0}\"{1} stopped": "Sökning efter ”{0}”{1} stoppad",
@@ -441,6 +470,7 @@
   "Show the file extension in the name": "Visa filnamnstillägget i namnet",
   "Show the first pictures inside a folder on its icon": "Visa de första bilderna i en mapp på dess ikon",
   "Show the heart (as before)": "Visa hjärtat (som förut)",
+  "Show this folder in the folder display": "Visa den här mappen i mappvisningen",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Att visa dem visar också hemmappen i sin helhet, oavsett vad Visning > Hemmapp säger – brytaren betyder ”visa mig allt”.",
   "Simple modern - flat tabs, with a blue line under the open one": "Enkel modern - platta flikar, med en blå linje under den öppna",
   "Size bars": "Storleksstaplar",
@@ -451,8 +481,12 @@
   "Small icons": "Små ikoner",
   "Solid background - the whole box, picture and name": "Heldragen bakgrund – hela rutan, bild och namn",
   "Split view: two folder displays side by side": "Delad vy: två mappvyer sida vid sida",
+  "Start menu": "Start-meny",
   "Start the registered program": "Starta det registrerade programmet",
   "started from the drive": "startat från enheten",
+  "Startup": "Autostart",
+  "Startup (autostart)": "Autostart",
+  "Startup (launch agents)": "Autostart (LaunchAgents)",
   "Sti_Trace.log is the trace file the Windows Still Image service writes into the profile whenever a program talks to a scanner or camera. It carries no hidden attribute, so Display > Files cannot reach it - this is where it goes.": "Sti_Trace.log är spårningsfilen som Windows-tjänsten Still Image skriver i profilen när ett program kommunicerar med en skanner eller kamera. Den har inget attribut dold, så Visning > Filer kan inte nå den – det är här den hör hemma.",
   "Still image": "Stillbild",
   "Stop the sub-folder scan": "Stoppa genomsökningen av undermappar",
@@ -461,6 +495,7 @@
   "Store with each file:": "Lagra med varje fil:",
   "Summary - the file's icon and size, then both paths": "Sammanfattning – filens ikon och storlek, sedan båda sökvägarna",
   "Summary shows where the files come from and where they go as two paths, and offers Move and Copy as two buttons. Cards shows the file and the folder with an arrow between them, with one button for what was asked and the other choice set apart.": "Sammanfattning visar varifrån filerna kommer och vart de går som två sökvägar, och erbjuder Flytta och Kopiera som två knappar. Kort visar filen och mappen med en pil emellan, med en knapp för det som begärdes och det andra valet avskilt.",
+  "System configuration": "Systemkonfiguration",
   "System default in use: {0}": "Systemstandard används: {0}",
   "Tab style": "Flikstil",
   "Take {0} away from the programs still using it?": "Koppla bort {0} från programmen som fortfarande använder den?",
@@ -510,11 +545,14 @@
   "To Treeview": "Till trädvyn",
   "Translate UltraFiler...": "Översätt UltraFiler...",
   "Treeview": "Trädvy",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Slå på {0} (snabbmeny > {1}) eller\n{2} för att söka i dem också.",
   "UltraFiler - Settings": "UltraFiler - Inställningar",
+  "UltraFiler settings": "UltraFiler-inställningar",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler enkel - de ritade mapp- och arkikonerna",
   "UltraViewer could not be started: {0}": "UltraViewer kunde inte startas: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer visar bilden, ljudfilen eller videon i full storlek, med resten av dess mapp en tangenttryckning bort. När UltraViewer inte är installerat, eller detta är avstängt, hanteras en sådan fil som alla andra, enligt valet nedanför.",
   "Unlock the phone and allow file transfer": "Lås upp telefonen och tillåt filöverföring",
+  "updating: {0}": "uppdaterar: {0}",
   "Upload failed": "Uppladdningen misslyckades",
   "Upload: the name is already taken": "Ladda upp: namnet används redan",
   "Uploaded: a folder": "Uppladdad: en mapp",
@@ -524,7 +562,9 @@
   "Use colour": "Använd färg",
   "Use letters, digits, '.', '_' and '-' only.": "Använd bara bokstäver, siffror, ”.”, ”_” och ”-”.",
   "Use system default": "Använd systemstandard",
+  "User fonts": "Användarens teckensnitt",
   "Waiting after it: ": "Väntar efter den: ",
+  "Waiting for {0}": "Väntar på {0}",
   "Waiting: ": "Väntar: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "Det som visas på skärmen läses in igen och går tillbaka in i cachen allteftersom det kommer in - tryck på Uppdatera för att se var det landar.",
   "What the \"+\" at the end of the tab strip opens:": "Vad ”+” i slutet av flikfältet öppnar:",
@@ -554,14 +594,27 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard långt läge: matchningar över 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (standard)",
   "{0} - not supported by this build": "{0} - stöds inte av den här versionen",
+  "{0} - this list keeps its own order": "{0} - den här listan behåller sin egen ordning",
   "{0} can be pulled out now": "{0} kan dras ut nu",
   "{0} could not be started: {1}": "{0} kunde inte startas: {1}",
+  "{0} free of {1}": "{0} ledigt av {1}",
+  "{0} free of {1} in total": "{0} ledigt av totalt {1}",
   "{0} is free now.": "{0} är ledigt nu.",
   "{0} is still in use": "{0} används fortfarande",
   "{0} is still in use and cannot be removed yet.": "{0} används fortfarande och kan inte tas bort än.",
   "{0} items": "{0} objekt",
+  "{0} of {1}": "{0} av {1}",
+  "{0} of {1} selected": "{0} av {1} markerade",
+  "{0} received": "{0} mottaget",
+  "{0} sent": "{0} skickat",
   "{0} was not removed": "{0} togs inte bort",
+  "{0}% used": "{0} % använt",
+  "{0}, modified {1}": "{0}, ändrad {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (plats för {2})",
+  "{n} connection": {
+    "one": "{n} anslutning",
+    "other": "{n} anslutningar"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} nedladdning pågår eller väntar fortfarande — avsluta ändå?",
     "other": "{n} nedladdningar pågår eller väntar fortfarande — avsluta ändå?"
@@ -573,6 +626,18 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} nedladdning väntar fortfarande — avsluta ändå?",
     "other": "{n} nedladdningar väntar fortfarande — avsluta ändå?"
+  },
+  "{n} drive": {
+    "one": "{n} enhet",
+    "other": "{n} enheter"
+  },
+  "{n} failed": {
+    "one": "{n} misslyckades",
+    "other": "{n} misslyckades"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} fel har inte visats än - klicka för felkoderna.",
+    "other": "{n} fel har inte visats än - klicka för felkoderna."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fil innehåller ”{0}”{1} - {2}",
@@ -594,6 +659,10 @@
     "one": "{n} mapp genomsökt",
     "other": "{n} mappar genomsökta"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} dold mapp genomsöktes inte ({0})",
+    "other": "{n} dolda mappar genomsöktes inte ({0})"
+  },
   "{n} icon": {
     "one": "{n} ikon",
     "other": "{n} ikoner"
@@ -606,6 +675,10 @@
     "one": "{n} objekt har klippts ut - klistra in det där det ska vara",
     "other": "{n} objekt har klippts ut - klistra in dem där de ska vara"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} objekt laddades inte ner:",
+    "other": "{n} objekt laddades inte ner:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} objekt laddades inte upp:",
     "other": "{n} objekt laddades inte upp:"
@@ -613,6 +686,14 @@
   "{n} item that does not print was skipped.": {
     "one": "{n} objekt som inte kan skrivas ut hoppades över.",
     "other": "{n} objekt som inte kan skrivas ut hoppades över."
+  },
+  "{n} more queued": {
+    "one": "{n} till i kö",
+    "other": "{n} till i kö"
+  },
+  "{n} request ahead": {
+    "one": "{n} begäran före",
+    "other": "{n} begäran före"
   },
   "{n} result": {
     "one": "{n} resultat",

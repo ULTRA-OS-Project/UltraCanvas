@@ -49,6 +49,7 @@
   "(no applications)": "(không có ứng dụng)",
   "(no character map: listed by glyph index)": "(không có bảng mã ký tự: liệt kê theo chỉ số glyph)",
   "(no dictionaries installed)": "(chưa cài từ điển nào)",
+  "(no folder)": "(không có thư mục)",
   "(no subject)": "(không có chủ đề)",
   "(no suggestions)": "(không có gợi ý)",
   "(no text)": "(không có văn bản)",
@@ -1046,6 +1047,7 @@
   "Delete anyway": "Vẫn xóa",
   "Delete anyway removes the protection first.": "“Vẫn xóa” sẽ gỡ bỏ chế độ bảo vệ trước.",
   "Delete as administrator": "Xóa với quyền quản trị viên",
+  "Delete cancelled": "Đã hủy xóa",
   "Delete columns": "Xóa các cột",
   "Delete comment": "Xóa chú thích",
   "Delete finished": "Xóa hoàn tất",
@@ -1075,6 +1077,7 @@
   "Deleted {0} of {n} item.": {
     "other": "Đã xóa {0} trong số {n} mục."
   },
+  "Deleted: {0}": "Đã xóa: {0}",
   "Deleting": "Đang xóa",
   "Deleting \"{0}\"": "Đang xóa “{0}”",
   "Deleting as Administrator": "Đang xóa với quyền quản trị viên",
@@ -1272,6 +1275,7 @@
     "other": "Thư mục “{0}” chứa {n} mục"
   },
   "Folder \"{0}\" is empty.": "Thư mục “{0}” trống.",
+  "Folder is empty!": "Thư mục trống!",
   "folder name|Extracted": "Đã giải nén",
   "folder name|New folder": "Thư mục mới",
   "Folder Not Found": "Không tìm thấy thư mục",
@@ -1467,6 +1471,7 @@
   "Loader": "Bộ tải",
   "Loading": "Đang tải",
   "loading": "đang tải",
+  "Loading folder...": "Đang tải thư mục...",
   "Loading {0}…": "Đang tải {0}…",
   "Location": "Vị trí",
   "Location: {0}": "Vị trí: {0}",
@@ -1614,10 +1619,13 @@
   "no broker reachable on {0}": "không liên lạc được trình môi giới nào tại {0}",
   "No cloud account yet — add one to attach links.": "Chưa có tài khoản đám mây — hãy thêm một tài khoản để đính kèm liên kết.",
   "No drafting provider: configure UltraAI in the host application.": "Không có nhà cung cấp soạn nháp: hãy cấu hình UltraAI trong ứng dụng chủ.",
+  "No entries": "Không có mục nào",
   "No file chosen": "Chưa chọn tệp nào",
+  "No files of the chosen type": "Không có tệp thuộc loại đã chọn",
   "No font loaded": "Chưa tải phông chữ nào",
   "No lines": "Không có đường",
   "No loudspeaker is set as the default output.": "Chưa có loa nào được đặt làm đầu ra mặc định.",
+  "No matches for \"{0}\"": "Không có kết quả khớp với “{0}”",
   "No media": "Không có phương tiện",
   "No proxy": "Không dùng proxy",
   "No proxy for": "Không dùng proxy cho",
@@ -1900,6 +1908,7 @@
   "Sets...": "Bộ...",
   "Settings": "Cài đặt",
   "Settings for this type": "Cài đặt cho loại này",
+  "Settings for what is hidden here": "Cài đặt cho những gì bị ẩn ở đây",
   "Settings: .{0} files have none to choose": "Cài đặt: tệp .{0} không có cài đặt nào để chọn",
   "Settings: the name has no type to choose settings for": "Cài đặt: tên không có loại để chọn cài đặt",
   "several folders": "nhiều thư mục",
@@ -2357,6 +2366,7 @@
   "{0} Video": "Video {0}",
   "{0} × {1} table": "Bảng {0} × {1}",
   "{0} — show all drives": "{0} — hiện tất cả ổ đĩa",
+  "{0}% compressed": "đã nén {0}%",
   "{0}, key from a password (Argon2id)": "{0}, khóa từ mật khẩu (Argon2id)",
   "{0}, key from SuperVault remote authorization": "{0}, khóa từ ủy quyền từ xa của SuperVault",
   "{0}-bit": "{0}-bit",
@@ -2369,6 +2379,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: giá trị ô không trong khoảng {1} đến {2}",
   "{0}: cell value not equal to {1}": "{0}: giá trị ô khác {1}",
   "{0} Total": "Tổng {0}",
+  "{0} total": "tổng cộng {0}",
   "{0}: moved from {1} into the application in every language": "{0}: đã chuyển từ {1} vào ứng dụng trong mọi ngôn ngữ",
   "{0}: moved into {1} in every language": "{0}: đã chuyển vào {1} trong mọi ngôn ngữ",
   "{0}: nothing of the application's to move into {1}": "{0}: ứng dụng không có gì để chuyển vào {1}",
@@ -2434,8 +2445,14 @@
   "{n} item could not be deleted even with administrator permission.": {
     "other": "Không thể xóa {n} mục ngay cả với quyền quản trị viên."
   },
+  "{n} item is hidden here": {
+    "other": "{n} mục bị ẩn ở đây"
+  },
   "{n} item moved to \"{0}\"": {
     "other": "Đã di chuyển {n} mục vào “{0}”"
+  },
+  "{n} item selected": {
+    "other": "Đã chọn {n} mục"
   },
   "{n} layer": {
     "other": "{n} lớp"

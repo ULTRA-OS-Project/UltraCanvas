@@ -49,6 +49,7 @@
   "(no applications)": "(אין יישומים)",
   "(no character map: listed by glyph index)": "(אין מפת תווים: רשומים לפי אינדקס הגליף)",
   "(no dictionaries installed)": "(לא מותקנים מילונים)",
+  "(no folder)": "(אין תיקייה)",
   "(no subject)": "(ללא נושא)",
   "(no suggestions)": "(אין הצעות)",
   "(no text)": "(ללא טקסט)",
@@ -1079,6 +1080,7 @@
   "Delete anyway": "מחיקה בכל זאת",
   "Delete anyway removes the protection first.": "\"מחיקה בכל זאת\" מסירה קודם את ההגנה.",
   "Delete as administrator": "מחיקה כמנהל מערכת",
+  "Delete cancelled": "המחיקה בוטלה",
   "Delete columns": "מחיקת עמודות",
   "Delete comment": "מחיקת הערה",
   "Delete finished": "המחיקה הסתיימה",
@@ -1114,6 +1116,7 @@
     "many": "נמחקו {0} מתוך {n} פריטים.",
     "other": "נמחקו {0} מתוך {n} פריטים."
   },
+  "Deleted: {0}": "נמחק: {0}",
   "Deleting": "מוחק",
   "Deleting \"{0}\"": "מוחק את \"{0}\"",
   "Deleting as Administrator": "מוחק כמנהל מערכת",
@@ -1317,6 +1320,7 @@
     "other": "התיקייה \"{0}\" מכילה {n} פריטים"
   },
   "Folder \"{0}\" is empty.": "התיקייה \"{0}\" ריקה.",
+  "Folder is empty!": "התיקייה ריקה!",
   "folder name|Extracted": "מחולץ",
   "folder name|New folder": "תיקייה חדשה",
   "Folder Not Found": "התיקייה לא נמצאה",
@@ -1515,6 +1519,7 @@
   "Loader": "רכיב טעינה",
   "Loading": "בטעינה",
   "loading": "בטעינה",
+  "Loading folder...": "התיקייה נטענת...",
   "Loading {0}…": "טעינת {0}…",
   "Location": "מיקום",
   "Location: {0}": "מיקום: {0}",
@@ -1686,10 +1691,13 @@
   "no broker reachable on {0}": "לא ניתן להגיע למתווך ב-{0}",
   "No cloud account yet — add one to attach links.": "אין עדיין חשבון ענן — יש להוסיף חשבון כדי לצרף קישורים.",
   "No drafting provider: configure UltraAI in the host application.": "אין ספק טיוטות: יש להגדיר את UltraAI ביישום המארח.",
+  "No entries": "אין פריטים",
   "No file chosen": "לא נבחר קובץ",
+  "No files of the chosen type": "אין קבצים מהסוג שנבחר",
   "No font loaded": "לא נטען גופן",
   "No lines": "ללא קווים",
   "No loudspeaker is set as the default output.": "לא הוגדר רמקול כפלט ברירת המחדל.",
+  "No matches for \"{0}\"": "אין התאמות עבור \"{0}\"",
   "No media": "אין מדיה",
   "No proxy": "ללא פרוקסי",
   "No proxy for": "ללא פרוקסי עבור",
@@ -1975,6 +1983,7 @@
   "Sets...": "ערכות...",
   "Settings": "הגדרות",
   "Settings for this type": "הגדרות לסוג זה",
+  "Settings for what is hidden here": "הגדרות לפריטים המוסתרים כאן",
   "Settings: .{0} files have none to choose": "הגדרות: לקובצי ‎.{0} אין הגדרות לבחירה",
   "Settings: the name has no type to choose settings for": "הגדרות: לשם אין סוג שעבורו ניתן לבחור הגדרות",
   "several folders": "כמה תיקיות",
@@ -2444,6 +2453,7 @@
   "{0} Video": "וידאו {0}",
   "{0} × {1} table": "טבלה {0} × {1}",
   "{0} — show all drives": "{0} — הצגת כל הכוננים",
+  "{0}% compressed": "דחוס ב-{0}%",
   "{0}, key from a password (Argon2id)": "{0}, מפתח מסיסמה (Argon2id)",
   "{0}, key from SuperVault remote authorization": "{0}, מפתח מהרשאה מרחוק של SuperVault",
   "{0}-bit": "{0} סיביות",
@@ -2456,6 +2466,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: ערך התא לא בין {1} ל-{2}",
   "{0}: cell value not equal to {1}": "{0}: ערך התא לא שווה ל-{1}",
   "{0} Total": "סה״כ {0}",
+  "{0} total": "{0} בסך הכול",
   "{0}: moved from {1} into the application in every language": "{0}: הועבר מ-{1} אל היישום בכל השפות",
   "{0}: moved into {1} in every language": "{0}: הועבר אל {1} בכל השפות",
   "{0}: nothing of the application's to move into {1}": "{0}: אין ליישום מה להעביר אל {1}",
@@ -2575,11 +2586,23 @@
     "many": "לא ניתן היה למחוק {n} פריטים גם עם הרשאת מנהל.",
     "other": "לא ניתן היה למחוק {n} פריטים גם עם הרשאת מנהל."
   },
+  "{n} item is hidden here": {
+    "one": "{n} פריט מוסתר כאן",
+    "two": "{n} פריטים מוסתרים כאן",
+    "many": "{n} פריטים מוסתרים כאן",
+    "other": "{n} פריטים מוסתרים כאן"
+  },
   "{n} item moved to \"{0}\"": {
     "one": "{n} פריט הועבר אל \"{0}\"",
     "two": "{n} פריטים הועברו אל \"{0}\"",
     "many": "{n} פריטים הועברו אל \"{0}\"",
     "other": "{n} פריטים הועברו אל \"{0}\""
+  },
+  "{n} item selected": {
+    "one": "{n} פריט נבחר",
+    "two": "{n} פריטים נבחרו",
+    "many": "{n} פריטים נבחרו",
+    "other": "{n} פריטים נבחרו"
   },
   "{n} layer": {
     "one": "{n} שכבה",

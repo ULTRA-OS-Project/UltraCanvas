@@ -7377,7 +7377,7 @@ message(STATUS "")
 
 # ===== FILER VOLUME SPACE TEST =====
 # The Computer page's drive cards: the used share the pie chart is cut by
-# and the "free of" line under it (Apps/UltraFiler/UltraFilerVolumeSpace.h).
+# (Apps/UltraFiler/UltraFilerVolumeSpace.h).
 # Header-only, so the test needs no library - it runs on any build.
 message(STATUS "  Building FilerVolumeSpaceTest...")
 add_executable(FilerVolumeSpaceTest
@@ -9373,6 +9373,27 @@ if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
     message(STATUS "    Test registered: HistogramChartRenderTest")
 else()
     message(STATUS "  HistogramChartRenderTest skipped (UltraCanvas or charts not present)")
+endif()
+
+# ===== DONUT CENTRE RENDER TEST =====
+# The number and the caption in a donut's hole, drawn offscreen: a caption too
+# wide for the hole is left out and the number stays.
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
+    message(STATUS "  Building DonutCenterRenderTest...")
+    add_executable(DonutCenterRenderTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/DonutCenterRenderTest.cpp
+    )
+    target_include_directories(DonutCenterRenderTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(DonutCenterRenderTest PRIVATE cxx_std_20)
+    target_link_libraries(DonutCenterRenderTest PRIVATE UltraCanvas)
+    set_target_properties(DonutCenterRenderTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME DonutCenterRenderTest COMMAND DonutCenterRenderTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: DonutCenterRenderTest")
+else()
+    message(STATUS "  DonutCenterRenderTest skipped (UltraCanvas or charts not present)")
 endif()
 
 # ===== BUSY INDICATOR RENDER TEST =====

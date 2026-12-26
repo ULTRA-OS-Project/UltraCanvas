@@ -49,6 +49,7 @@
   "(no applications)": "(ingen programmer)",
   "(no character map: listed by glyph index)": "(ingen tegntabel: vist efter glyfindeks)",
   "(no dictionaries installed)": "(ingen ordbøger installeret)",
+  "(no folder)": "(ingen mappe)",
   "(no subject)": "(intet emne)",
   "(no suggestions)": "(ingen forslag)",
   "(no text)": "(ingen tekst)",
@@ -1057,6 +1058,7 @@
   "Delete anyway": "Slet alligevel",
   "Delete anyway removes the protection first.": "»Slet alligevel« fjerner først beskyttelsen.",
   "Delete as administrator": "Slet som administrator",
+  "Delete cancelled": "Sletning annulleret",
   "Delete columns": "Slet kolonner",
   "Delete comment": "Slet kommentar",
   "Delete finished": "Sletning fuldført",
@@ -1088,6 +1090,7 @@
     "one": "Slettede {0} af {n} element.",
     "other": "Slettede {0} af {n} elementer."
   },
+  "Deleted: {0}": "Slettet: {0}",
   "Deleting": "Sletter",
   "Deleting \"{0}\"": "Sletter »{0}«",
   "Deleting as Administrator": "Sletter som administrator",
@@ -1287,6 +1290,7 @@
     "other": "Mappen »{0}« indeholder {n} elementer"
   },
   "Folder \"{0}\" is empty.": "Mappen »{0}« er tom.",
+  "Folder is empty!": "Mappen er tom!",
   "folder name|Extracted": "Udpakket",
   "folder name|New folder": "Ny mappe",
   "Folder Not Found": "Mappen blev ikke fundet",
@@ -1483,6 +1487,7 @@
   "Loader": "Indlæser",
   "Loading": "Indlæser",
   "loading": "indlæser",
+  "Loading folder...": "Indlæser mappe...",
   "Loading {0}…": "Indlæser {0}…",
   "Location": "Placering",
   "Location: {0}": "Placering: {0}",
@@ -1638,10 +1643,13 @@
   "no broker reachable on {0}": "ingen broker kan nås på {0}",
   "No cloud account yet — add one to attach links.": "Ingen skykonto endnu – tilføj en for at vedhæfte links.",
   "No drafting provider: configure UltraAI in the host application.": "Ingen udkastudbyder: Konfigurér UltraAI i værtsapplikationen.",
+  "No entries": "Ingen elementer",
   "No file chosen": "Ingen fil valgt",
+  "No files of the chosen type": "Ingen filer af den valgte type",
   "No font loaded": "Ingen skrifttype indlæst",
   "No lines": "Ingen linjer",
   "No loudspeaker is set as the default output.": "Ingen højttaler er valgt som standardoutput.",
+  "No matches for \"{0}\"": "Ingen resultater for »{0}«",
   "No media": "Ingen medier",
   "No proxy": "Ingen proxy",
   "No proxy for": "Ingen proxy for",
@@ -1925,6 +1933,7 @@
   "Sets...": "Sæt...",
   "Settings": "Indstillinger",
   "Settings for this type": "Indstillinger for denne type",
+  "Settings for what is hidden here": "Indstillinger for det, der er skjult her",
   "Settings: .{0} files have none to choose": "Indstillinger: .{0}-filer har ingen at vælge",
   "Settings: the name has no type to choose settings for": "Indstillinger: navnet har ingen type at vælge indstillinger for",
   "several folders": "flere mapper",
@@ -2386,6 +2395,7 @@
   "{0} Video": "{0}-video",
   "{0} × {1} table": "Tabel med {0} × {1}",
   "{0} — show all drives": "{0} – vis alle drev",
+  "{0}% compressed": "{0} % komprimeret",
   "{0}, key from a password (Argon2id)": "{0}, nøgle fra en adgangskode (Argon2id)",
   "{0}, key from SuperVault remote authorization": "{0}, nøgle fra fjerngodkendelse i SuperVault",
   "{0}-bit": "{0}-bit",
@@ -2398,6 +2408,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: celleværdi ikke mellem {1} og {2}",
   "{0}: cell value not equal to {1}": "{0}: celleværdi ikke lig med {1}",
   "{0} Total": "{0} i alt",
+  "{0} total": "{0} i alt",
   "{0}: moved from {1} into the application in every language": "{0}: flyttet fra {1} til applikationen på alle sprog",
   "{0}: moved into {1} in every language": "{0}: flyttet til {1} på alle sprog",
   "{0}: nothing of the application's to move into {1}": "{0}: applikationen har intet at flytte til {1}",
@@ -2481,9 +2492,17 @@
     "one": "{n} element kunne ikke slettes, heller ikke med administratortilladelse.",
     "other": "{n} elementer kunne ikke slettes, heller ikke med administratortilladelse."
   },
+  "{n} item is hidden here": {
+    "one": "{n} element er skjult her",
+    "other": "{n} elementer er skjult her"
+  },
   "{n} item moved to \"{0}\"": {
     "one": "{n} element flyttet til »{0}«",
     "other": "{n} elementer flyttet til »{0}«"
+  },
+  "{n} item selected": {
+    "one": "{n} element valgt",
+    "other": "{n} elementer valgt"
   },
   "{n} layer": {
     "one": "{n} lag",

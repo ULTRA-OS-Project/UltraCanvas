@@ -723,9 +723,10 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   platform default — `%COMSPEC%` (cmd.exe) on Windows, Terminal.app on macOS,
   `$TERMINAL` or the first installed terminal emulator on Linux.
 - **Extras > Open location** (in the file context menu's Extras submenu):
-  opens, in the active tab, the folders a user is sent to and cannot easily
-  find. The list is built per platform (`UltraFilerLocations.h`), in two
-  blocks:
+  opens the folders a user is sent to and cannot easily find. Every entry -
+  a folder of the list, a typed location, a *Recent* one - opens in a new
+  tab, so the active tab stays on its folder. The list is built per platform
+  (`UltraFilerLocations.h`), in two blocks:
   - *UltraCanvas*: **Crash dumps** (`%LOCALAPPDATA%\UltraCanvas\CrashDumps`,
     or `ULTRACANVAS_CRASH_DUMP_DIR`; Windows only, where the crash reporter
     writes minidumps), **Settings**, **UltraFiler settings** and **Cache**.

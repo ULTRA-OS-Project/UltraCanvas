@@ -18,6 +18,7 @@
   "\"{0}\" is still being fetched from the drive": "'{0}' wordt nog van het station opgehaald",
   "\"{0}\" removed from the list - the folder is unchanged": "'{0}' uit de lijst verwijderd - de map zelf is ongewijzigd",
   "\"{0}\" was not copied: {1}": "\"{0}\" is niet gekopieerd: {1}",
+  "(does not exist yet)": "(bestaat nog niet)",
   "(stopped at {0})": "(gestopt bij {0})",
   "5 s clip": "Clip van 5 s",
   "A download is still running — quit anyway?": "Een download is nog bezig — toch afsluiten?",
@@ -54,6 +55,10 @@
   "An upload is still running — quit anyway?": "Een upload is nog bezig — toch afsluiten?",
   "An upload is still waiting — quit anyway?": "Een upload wacht nog — toch afsluiten?",
   "Any other file, when this system has a program registered for that kind of file:": "Elk ander bestand, wanneer dit systeem een programma heeft geregistreerd voor dat soort bestand:",
+  "Application data": "Toepassingsgegevens",
+  "Application data (local)": "Toepassingsgegevens (lokaal)",
+  "Application data (roaming)": "Toepassingsgegevens (roaming)",
+  "Application launchers": "Starters voor toepassingen",
   "Applied to {n} item.": {
     "one": "Toegepast op {n} item.",
     "other": "Toegepast op {n} items."
@@ -63,6 +68,7 @@
     "one": "Toepassen op alle {n} resterende conflict",
     "other": "Toepassen op alle {n} resterende conflicten"
   },
+  "Apps": "Apps",
   "Archives": "Archieven",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Archieven – hoe Comprimeren een TAR inpakt: het niveau en de threads van elke compressor, de headerindeling, wat er van elk bestand wordt opgeslagen en de weggelaten namen.",
   "As the system says": "Zoals het systeem aangeeft",
@@ -113,15 +119,22 @@
   "Compression level - higher packs smaller, and slower:": "Compressieniveau - hoger pakt kleiner in, en langzamer:",
   "Computer - show all drives": "Computer - alle stations tonen",
   "Computer: drives and main folders": "Computer: stations en hoofdmappen",
+  "Configuration": "Configuratie",
   "Configure drive": "Station configureren",
+  "Connecting to {0} and reading {1}": "Verbinden met {0} en {1} lezen",
+  "Connection log": "Verbindingslogboek",
   "Connection log - every step of the connections to the drives": "Verbindingslogboek - elke stap van de verbindingen met de stations",
   "Connection log - remote drives": "Verbindingslogboek - netwerkstations",
   "Connection log...": "Verbindingslogboek…",
   "Copy dialog style": "Stijl van het kopieerdialoogvenster",
   "Copy the tab on show to the clipboard - the error report or the whole message log": "Het getoonde tabblad naar het klembord kopiëren - het foutrapport of het hele berichtenlogboek",
   "Copying files by drag & drop": "Bestanden kopiëren met slepen en neerzetten",
+  "Core dumps (systemd)": "Geheugendumps (systemd)",
   "Could not launch {0}: {1}": "Kan {0} niet starten: {1}",
   "Could not open a window for {0}": "Kan geen venster openen voor {0}",
+  "Crash dumps": "Crashdumps",
+  "Crash dumps (Windows)": "Crashdumps (Windows)",
+  "Crash reports": "Crashrapporten",
   "Creating folder on the drive": "Map maken op het station",
   "Creating folder {0} on the drive": "Map {0} maken op het station",
   "CSV files": "CSV-bestanden",
@@ -150,6 +163,9 @@
   "Drive \"{0}\" saved": "Station '{0}' opgeslagen",
   "Drive background colour": "Achtergrondkleur van stations",
   "Drive background colour:": "Achtergrondkleur van stations:",
+  "drive space|Free": "Vrij",
+  "drive space|Used": "Gebruikt",
+  "drive space|used": "gebruikt",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Neerzetten op map - wat het slepen van bestanden naar een map in de bestandsweergave doet:",
   "e.g. *.bak": "bijv. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "bijv. *.cpp; *.h  (leeg: alle bestanden)",
@@ -168,12 +184,14 @@
   "Ending the programs using {0}...": "De programma's die {0} gebruiken worden beëindigd...",
   "Enter location": "Locatie invoeren",
   "Enter location…": "Locatie invoeren…",
+  "Error reports": "Foutrapporten",
   "Error: {0}": "Fout: {0}",
   "Errors": "Fouten",
   "Even as administrator, no program was found that locks a file on {0}. The system itself or a virus scanner may be reading it for a moment - try again.": "Ook als beheerder is er geen programma gevonden dat een bestand op {0} vergrendelt. Mogelijk leest het systeem zelf of een virusscanner het even - probeer het opnieuw.",
   "Every change applies straight away and is saved; there is nothing to confirm.": "Elke wijziging wordt meteen toegepast en opgeslagen; er hoeft niets te worden bevestigd.",
   "every core": "alle kernen",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Elke vraag biedt de antwoorden als knoppen aan – Verplaatsen of Kopiëren, Beide behouden / Vervangen / Overslaan, Naar prullenbak verplaatsen of Permanent verwijderen – met het veilige antwoord gekleurd; Return kiest het, Escape stopt. Een selectievakje 'Op alles toepassen' naast de knoppen beantwoordt de resterende items van dezelfde bewerking in één keer.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "elke stap en de foutcodes staan in het verbindingslogboek (de netwerkknop linksonder)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Elke stap van de verbinding staat met de foutcodes in het verbindingslogboek – de ronde netwerkknop in de linkerbenedenhoek van de mapweergave.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Elke tekst die UltraFiler toont, in één raster met de sets waar hij vandaan komt: de eigen set, de basisset Computer en de standaardset. Een wijziging wordt in de instellingenmap opgeslagen en verschijnt de volgende keer dat UltraFiler start.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Elke tegel in een rij is zo hoog als het langste bijschrift, dus meer regels per naam betekent minder tegels op het scherm. De weergaven Details, Lijst en Groottebalken houden één regel per bestand.",
@@ -198,6 +216,7 @@
   "Files app": "Bestanden-app",
   "Files in use": "Bestanden in gebruik",
   "Filter / Search": "Filteren / Zoeken",
+  "filtered by \"{0}\"": "gefilterd op '{0}'",
   "Find files in this folder and its sub folders that contain:": "Bestanden in deze map en de submappen zoeken die het volgende bevatten:",
   "Find text": "Tekst zoeken",
   "Find text searches local folders only.": "Tekst zoeken doorzoekt alleen lokale mappen.",
@@ -218,6 +237,7 @@
   "Folder tree: ": "Mappenboom: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Mapweergaven zijn het weergavetype en de sorteervolgorde waarmee elke map het laatst is bekeken. Na wissen opent elke map weer met de huidige weergave.",
   "Folder views cleared - every folder opens with the current view again.": "Mapweergaven gewist - elke map opent weer met de huidige weergave.",
+  "folder|Home": "Persoonlijke map",
   "Force remove": "Geforceerd verwijderen",
   "Forget every connection logged so far": "Alle tot nu toe gelogde verbindingen vergeten",
   "Forget passwords after:": "Wachtwoorden vergeten na:",
@@ -311,11 +331,15 @@
   "name for the new environment": "naam voor de nieuwe omgeving",
   "Names the file display never lists:": "Namen die de bestandsweergave nooit toont:",
   "Needs administrator rights to close": "Vereist beheerdersrechten om te sluiten",
+  "Network configuration (hosts)": "Netwerkconfiguratie (hosts)",
   "New environment:": "Nieuwe omgeving:",
+  "New folder": "Nieuwe map",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Nieuwe map (Ctrl+F) — de pijl toont meer soorten",
   "New RAM disc": "Nieuwe RAM-schijf",
   "New tab": "Nieuw tabblad",
   "No command line program was found on this system - choose one above.": "Er is geen opdrachtregelprogramma gevonden op dit systeem - kies er hierboven een.",
+  "No match for \"{0}\" in {1}.": "Geen overeenkomsten voor '{0}' in {1}.",
+  "No match for \"{0}\".": "Geen overeenkomsten voor '{0}'.",
   "No preview of {0}": "Geen voorbeeld van {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Geen voorbeeld van {0} - het is te groot om alleen voor het bekijken op te halen; kopieer het naar deze computer om het te openen",
   "No preview of {0}: {1}": "Geen voorbeeld van {0}: {1}",
@@ -368,6 +392,9 @@
   "Print: \"{0}\" was not printed: {1}": "Afdrukken: '{0}' is niet afgedrukt: {1}",
   "Print: cannot read \"{0}\".": "Afdrukken: kan '{0}' niet lezen.",
   "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Afdrukken: niets afdrukbaars geselecteerd - tekst, afbeeldingen, tekeningen, pdf's, documenten en presentaties worden afgedrukt.",
+  "Program data": "Programmagegevens",
+  "Programs": "Programma's",
+  "Programs (x86)": "Programma's (x86)",
   "Programs running as administrator, other users' programs and the system's services are not listed: look as administrator to find them.": "Programma's die als beheerder worden uitgevoerd, programma's van andere gebruikers en de services van het systeem worden niet weergegeven: zoek als beheerder om ze te vinden.",
   "Progress window - shown once the operation has been running for:": "Voortgangsvenster - getoond zodra de bewerking zo lang loopt:",
   "Projects": "Projecten",
@@ -386,6 +413,7 @@
   "Reading ...": "Lezen…",
   "Reading the folder ...": "De map lezen…",
   "Reading the folder tree ...": "De mappenboom lezen…",
+  "Reading {0} from {1}": "{0} lezen van {1}",
   "receiving folder data...": "mapgegevens ontvangen…",
   "Refresh drives": "Stations vernieuwen",
   "Relative to the preview's width": "Relatief ten opzichte van de breedte van het voorbeeld",
@@ -410,6 +438,7 @@
   "Save export": "Export opslaan",
   "Saved application: {0}": "Opgeslagen toepassing: {0}",
   "Saved to {0}": "Opgeslagen in {0}",
+  "saving as \"{0}\"": "wordt opgeslagen als '{0}'",
   "Scan sub folder": "Submappen doorzoeken",
   "Search every sub folder of this folder (Enter)": "Elke submap van deze map doorzoeken (Enter)",
   "Search for \"{0}\"{1} stopped": "Zoeken naar '{0}'{1} gestopt",
@@ -441,6 +470,7 @@
   "Show the file extension in the name": "De bestandsextensie in de naam tonen",
   "Show the first pictures inside a folder on its icon": "De eerste afbeeldingen in een map op het pictogram tonen",
   "Show the heart (as before)": "Het hartje tonen (zoals eerder)",
+  "Show this folder in the folder display": "Deze map in de mapweergave tonen",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Ze tonen toont ook de persoonlijke map volledig, wat Weergave > Persoonlijke map ook zegt – de schakelaar betekent 'laat me alles zien'.",
   "Simple modern - flat tabs, with a blue line under the open one": "Eenvoudig modern - platte tabbladen, met een blauwe lijn onder het geopende",
   "Size bars": "Groottebalken",
@@ -451,8 +481,12 @@
   "Small icons": "Kleine pictogrammen",
   "Solid background - the whole box, picture and name": "Effen achtergrond - het hele vak, afbeelding en naam",
   "Split view: two folder displays side by side": "Gesplitste weergave: twee mapweergaven naast elkaar",
+  "Start menu": "Menu Start",
   "Start the registered program": "Het geregistreerde programma starten",
   "started from the drive": "gestart vanaf het station",
+  "Startup": "Opstarten",
+  "Startup (autostart)": "Opstarten (autostart)",
+  "Startup (launch agents)": "Opstarten (LaunchAgents)",
   "Sti_Trace.log is the trace file the Windows Still Image service writes into the profile whenever a program talks to a scanner or camera. It carries no hidden attribute, so Display > Files cannot reach it - this is where it goes.": "Sti_Trace.log is het traceerbestand dat de Windows-service Still Image in het profiel schrijft wanneer een programma met een scanner of camera communiceert. Het heeft geen kenmerk Verborgen, dus Weergave > Bestanden kan het niet bereiken – hier hoort het thuis.",
   "Still image": "Stilstaand beeld",
   "Stop the sub-folder scan": "Het doorzoeken van submappen stoppen",
@@ -461,6 +495,7 @@
   "Store with each file:": "Met elk bestand opslaan:",
   "Summary - the file's icon and size, then both paths": "Overzicht - het pictogram en de grootte van het bestand, dan beide paden",
   "Summary shows where the files come from and where they go as two paths, and offers Move and Copy as two buttons. Cards shows the file and the folder with an arrow between them, with one button for what was asked and the other choice set apart.": "Overzicht toont waar de bestanden vandaan komen en waar ze heen gaan als twee paden, en biedt Verplaatsen en Kopiëren als twee knoppen. Kaarten toont het bestand en de map met een pijl ertussen, met één knop voor wat is gevraagd en de andere keuze apart gezet.",
+  "System configuration": "Systeemconfiguratie",
   "System default in use: {0}": "Systeemstandaard in gebruik: {0}",
   "Tab style": "Tabbladstijl",
   "Take {0} away from the programs still using it?": "{0} toch verwijderen terwijl programma's het nog gebruiken?",
@@ -510,11 +545,14 @@
   "To Treeview": "Aan boomweergave",
   "Translate UltraFiler...": "UltraFiler vertalen…",
   "Treeview": "Boomweergave",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Zet {0} aan (contextmenu > {1}) of\n{2} om daar ook te zoeken.",
   "UltraFiler - Settings": "UltraFiler - Instellingen",
+  "UltraFiler settings": "UltraFiler-instellingen",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler eenvoudig - de getekende map- en bladpictogrammen",
   "UltraViewer could not be started: {0}": "UltraViewer kon niet worden gestart: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer toont de afbeelding, het audiobestand of de video op volledige grootte, met de rest van de map een toetsaanslag verderop. Als UltraViewer niet is geïnstalleerd of dit is uitgeschakeld, wordt zo'n bestand behandeld als elk ander, volgens de keuze eronder.",
   "Unlock the phone and allow file transfer": "Ontgrendel de telefoon en sta bestandsoverdracht toe",
+  "updating: {0}": "bijwerken: {0}",
   "Upload failed": "Uploaden mislukt",
   "Upload: the name is already taken": "Uploaden: de naam is al in gebruik",
   "Uploaded: a folder": "Geüpload: een map",
@@ -524,7 +562,9 @@
   "Use colour": "Kleur gebruiken",
   "Use letters, digits, '.', '_' and '-' only.": "Gebruik alleen letters, cijfers, '.', '_' en '-'.",
   "Use system default": "Systeemstandaard gebruiken",
+  "User fonts": "Lettertypen van de gebruiker",
   "Waiting after it: ": "Wachtend daarna: ",
+  "Waiting for {0}": "Wachten op {0}",
   "Waiting: ": "Wachtend: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "Wat op het scherm staat, wordt opnieuw gelezen en gaat terug in de cache zodra het binnenkomt - klik op Vernieuwen om te zien waar het op uitkomt.",
   "What the \"+\" at the end of the tab strip opens:": "Wat de '+' aan het eind van de tabbladstrook opent:",
@@ -554,14 +594,27 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Lange modus van Zstandard: overeenkomsten over 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (standaard)",
   "{0} - not supported by this build": "{0} - niet ondersteund door deze build",
+  "{0} - this list keeps its own order": "{0} - deze lijst houdt zijn eigen volgorde",
   "{0} can be pulled out now": "{0} kan nu worden losgekoppeld",
   "{0} could not be started: {1}": "{0} kon niet worden gestart: {1}",
+  "{0} free of {1}": "{0} vrij van {1}",
+  "{0} free of {1} in total": "{0} vrij van {1} in totaal",
   "{0} is free now.": "{0} is nu vrij.",
   "{0} is still in use": "{0} is nog in gebruik",
   "{0} is still in use and cannot be removed yet.": "{0} is nog in gebruik en kan nog niet worden verwijderd.",
   "{0} items": "{0} items",
+  "{0} of {1}": "{0} van {1}",
+  "{0} of {1} selected": "{0} van {1} geselecteerd",
+  "{0} received": "{0} ontvangen",
+  "{0} sent": "{0} verzonden",
   "{0} was not removed": "{0} is niet verwijderd",
+  "{0}% used": "{0}% gebruikt",
+  "{0}, modified {1}": "{0}, gewijzigd {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (ruimte voor {2})",
+  "{n} connection": {
+    "one": "{n} verbinding",
+    "other": "{n} verbindingen"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} download is nog bezig of wacht nog — toch afsluiten?",
     "other": "{n} downloads zijn nog bezig of wachten nog — toch afsluiten?"
@@ -573,6 +626,18 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} download wacht nog — toch afsluiten?",
     "other": "{n} downloads wachten nog — toch afsluiten?"
+  },
+  "{n} drive": {
+    "one": "{n} station",
+    "other": "{n} stations"
+  },
+  "{n} failed": {
+    "one": "{n} mislukt",
+    "other": "{n} mislukt"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} fout nog niet bekeken - klik voor de foutcodes.",
+    "other": "{n} fouten nog niet bekeken - klik voor de foutcodes."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} bestand bevat '{0}'{1} - {2}",
@@ -594,6 +659,10 @@
     "one": "{n} map doorzocht",
     "other": "{n} mappen doorzocht"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} verborgen map is niet doorzocht ({0})",
+    "other": "{n} verborgen mappen zijn niet doorzocht ({0})"
+  },
   "{n} icon": {
     "one": "{n} pictogram",
     "other": "{n} pictogrammen"
@@ -606,6 +675,10 @@
     "one": "{n} item geknipt - plak het waar het moet komen",
     "other": "{n} items geknipt - plak ze waar ze moeten komen"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} item niet gedownload:",
+    "other": "{n} items niet gedownload:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} item niet geüpload:",
     "other": "{n} items niet geüpload:"
@@ -613,6 +686,14 @@
   "{n} item that does not print was skipped.": {
     "one": "{n} item dat niet afdrukt, is overgeslagen.",
     "other": "{n} items die niet afdrukken, zijn overgeslagen."
+  },
+  "{n} more queued": {
+    "one": "nog {n} in de wachtrij",
+    "other": "nog {n} in de wachtrij"
+  },
+  "{n} request ahead": {
+    "one": "{n} aanvraag ervoor",
+    "other": "{n} aanvragen ervoor"
   },
   "{n} result": {
     "one": "{n} resultaat",

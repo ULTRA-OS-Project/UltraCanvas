@@ -18,6 +18,7 @@
   "\"{0}\" is still being fetched from the drive": "«{0}» encara s'està obtenint de la unitat",
   "\"{0}\" removed from the list - the folder is unchanged": "«{0}» tret de la llista - la carpeta no ha canviat",
   "\"{0}\" was not copied: {1}": "\"{0}\" no s'ha copiat: {1}",
+  "(does not exist yet)": "(encara no existeix)",
   "(stopped at {0})": "(aturada a {0})",
   "5 s clip": "Clip de 5 s",
   "A download is still running — quit anyway?": "Una baixada encara està en curs — voleu sortir igualment?",
@@ -54,6 +55,10 @@
   "An upload is still running — quit anyway?": "Una pujada encara està en curs — voleu sortir igualment?",
   "An upload is still waiting — quit anyway?": "Una pujada encara està en espera — voleu sortir igualment?",
   "Any other file, when this system has a program registered for that kind of file:": "Qualsevol altre fitxer, quan aquest sistema té un programa registrat per a aquest tipus de fitxer:",
+  "Application data": "Dades d'aplicacions",
+  "Application data (local)": "Dades d'aplicacions (locals)",
+  "Application data (roaming)": "Dades d'aplicacions (Roaming)",
+  "Application launchers": "Llançadors d'aplicacions",
   "Applied to {n} item.": {
     "one": "S'ha aplicat a {n} element.",
     "other": "S'ha aplicat a {n} elements."
@@ -63,6 +68,7 @@
     "one": "Aplica al {n} conflicte restant",
     "other": "Aplica a tots els {n} conflictes restants"
   },
+  "Apps": "Aplicacions",
   "Archives": "Arxius",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Arxius - com empaqueta un TAR Comprimeix: el nivell i els fils de cada compressor, el format de capçalera, què es desa de cada fitxer i els noms que queden fora.",
   "As the system says": "Com indiqui el sistema",
@@ -113,15 +119,22 @@
   "Compression level - higher packs smaller, and slower:": "Nivell de compressió - com més alt, més petit i més lent:",
   "Computer - show all drives": "Ordinador - mostra totes les unitats",
   "Computer: drives and main folders": "Ordinador: unitats i carpetes principals",
+  "Configuration": "Fitxers de configuració",
   "Configure drive": "Configura la unitat",
+  "Connecting to {0} and reading {1}": "S'està connectant a {0} i llegint {1}",
+  "Connection log": "Registre de connexions",
   "Connection log - every step of the connections to the drives": "Registre de connexions - cada pas de les connexions a les unitats",
   "Connection log - remote drives": "Registre de connexions - unitats remotes",
   "Connection log...": "Registre de connexions…",
   "Copy dialog style": "Estil del diàleg de còpia",
   "Copy the tab on show to the clipboard - the error report or the whole message log": "Copia la pestanya visible al porta-retalls - l'informe d'errors o tot el registre de missatges",
   "Copying files by drag & drop": "Copiar fitxers arrossegant-los i deixant-los anar",
+  "Core dumps (systemd)": "Bolcats de memòria (systemd)",
   "Could not launch {0}: {1}": "No s'ha pogut iniciar {0}: {1}",
   "Could not open a window for {0}": "No s'ha pogut obrir una finestra per a {0}",
+  "Crash dumps": "Bolcats de fallada",
+  "Crash dumps (Windows)": "Bolcats de fallada (Windows)",
+  "Crash reports": "Informes de fallada",
   "Creating folder on the drive": "S'està creant una carpeta a la unitat",
   "Creating folder {0} on the drive": "S'està creant la carpeta {0} a la unitat",
   "CSV files": "Fitxers CSV",
@@ -150,6 +163,9 @@
   "Drive \"{0}\" saved": "S'ha desat la unitat «{0}»",
   "Drive background colour": "Color de fons de les unitats",
   "Drive background colour:": "Color de fons de les unitats:",
+  "drive space|Free": "Lliure",
+  "drive space|Used": "Usat",
+  "drive space|used": "usat",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Deixar anar en una carpeta - què fa arrossegar fitxers a una carpeta de la vista de fitxers:",
   "e.g. *.bak": "p. ex. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "p. ex. *.cpp; *.h  (buit: tots els fitxers)",
@@ -168,12 +184,14 @@
   "Ending the programs using {0}...": "S'estan finalitzant els programes que utilitzen {0}...",
   "Enter location": "Introdueix una ubicació",
   "Enter location…": "Introdueix una ubicació…",
+  "Error reports": "Informes d'error",
   "Error: {0}": "Error: {0}",
   "Errors": "Errors",
   "Even as administrator, no program was found that locks a file on {0}. The system itself or a virus scanner may be reading it for a moment - try again.": "Ni tan sols com a administrador s'ha trobat cap programa que bloquegi un fitxer a {0}. Potser el sistema mateix o un antivirus l'està llegint un moment - torneu-ho a provar.",
   "Every change applies straight away and is saved; there is nothing to confirm.": "Cada canvi s'aplica immediatament i es desa; no hi ha res a confirmar.",
   "every core": "tots els nuclis",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Cada pregunta ofereix les respostes com a botons - Mou o Copia, Conserva'ls tots dos / Substitueix / Omet, Mou a la paperera o Suprimeix permanentment - amb la resposta segura acolorida; Retorn la tria, Esc atura. Una casella «Aplica a tots» al costat dels botons respon d'una vegada les entrades restants de la mateixa operació.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "tots els passos i els codis d'error són al registre de connexions (el botó de xarxa, a baix a l'esquerra)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Cada pas de la connexió, amb els codis d'error, és al registre de connexions - el botó rodó de xarxa a l'angle inferior esquerre de la vista de carpetes.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Tots els textos que mostra UltraFiler, en una graella amb els conjunts d'on provenen: el seu propi conjunt, el conjunt base Computer i el conjunt estàndard. Un canvi es desa a la carpeta de configuració i es mostra la pròxima vegada que s'inicia UltraFiler.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Totes les caselles d'una fila són tan altes com la seva llegenda més llarga, de manera que més files per nom vol dir menys caselles a la pantalla. Les vistes Detalls, Llista i Barres de mida mantenen una línia per fitxer.",
@@ -198,6 +216,7 @@
   "Files app": "App Fitxers",
   "Files in use": "Fitxers en ús",
   "Filter / Search": "Filtra / Cerca",
+  "filtered by \"{0}\"": "filtrat per «{0}»",
   "Find files in this folder and its sub folders that contain:": "Cerca els fitxers d'aquesta carpeta i les seves subcarpetes que continguin:",
   "Find text": "Cerca text",
   "Find text searches local folders only.": "Cerca text només cerca en carpetes locals.",
@@ -218,6 +237,7 @@
   "Folder tree: ": "Arbre de carpetes: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Les vistes de carpeta són el tipus de vista i l'ordenació amb què es va veure cada carpeta per última vegada. Si es netegen, cada carpeta s'obre de nou amb la vista actual.",
   "Folder views cleared - every folder opens with the current view again.": "S'han netejat les vistes de carpeta - cada carpeta s'obre de nou amb la vista actual.",
+  "folder|Home": "Carpeta personal",
   "Force remove": "Força l'extracció",
   "Forget every connection logged so far": "Oblida totes les connexions registrades fins ara",
   "Forget passwords after:": "Oblida les contrasenyes després de:",
@@ -311,11 +331,15 @@
   "name for the new environment": "nom per al nou entorn",
   "Names the file display never lists:": "Noms que la vista de fitxers no llista mai:",
   "Needs administrator rights to close": "Cal tenir drets d'administrador per tancar-lo",
+  "Network configuration (hosts)": "Configuració de xarxa (hosts)",
   "New environment:": "Entorn nou:",
+  "New folder": "Carpeta nova",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Carpeta nova (Ctrl+F) — la fletxa en llista més tipus",
   "New RAM disc": "Disc RAM nou",
   "New tab": "Pestanya nova",
   "No command line program was found on this system - choose one above.": "No s'ha trobat cap programa de línia d'ordres en aquest sistema - trieu-ne un a dalt.",
+  "No match for \"{0}\" in {1}.": "Cap coincidència per a «{0}» en {1}.",
+  "No match for \"{0}\".": "Cap coincidència per a «{0}».",
   "No preview of {0}": "Sense previsualització de {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "No hi ha previsualització de {0} - és massa gran per obtenir-lo només per mirar-lo; copieu-lo en aquest ordinador per obrir-lo",
   "No preview of {0}: {1}": "Sense previsualització de {0}: {1}",
@@ -368,6 +392,9 @@
   "Print: \"{0}\" was not printed: {1}": "Imprimeix: «{0}» no s'ha imprès: {1}",
   "Print: cannot read \"{0}\".": "Imprimeix: no es pot llegir «{0}».",
   "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Imprimeix: no hi ha res imprimible seleccionat - s'imprimeixen textos, imatges, dibuixos, PDF, documents i presentacions.",
+  "Program data": "Dades de programes",
+  "Programs": "Programes",
+  "Programs (x86)": "Programes (x86)",
   "Programs running as administrator, other users' programs and the system's services are not listed: look as administrator to find them.": "No es mostren els programes que s'executen com a administrador, els programes d'altres usuaris ni els serveis del sistema: cerqueu com a administrador per trobar-los.",
   "Progress window - shown once the operation has been running for:": "Finestra de progrés - es mostra quan l'operació fa aquest temps que s'executa:",
   "Projects": "Projectes",
@@ -386,6 +413,7 @@
   "Reading ...": "S'està llegint…",
   "Reading the folder ...": "S'està llegint la carpeta…",
   "Reading the folder tree ...": "S'està llegint l'arbre de carpetes…",
+  "Reading {0} from {1}": "S'està llegint {0} de {1}",
   "receiving folder data...": "s'estan rebent les dades de la carpeta…",
   "Refresh drives": "Actualitza les unitats",
   "Relative to the preview's width": "Relativa a l'amplada de la previsualització",
@@ -410,6 +438,7 @@
   "Save export": "Desa l'exportació",
   "Saved application: {0}": "Aplicació desada: {0}",
   "Saved to {0}": "S'ha desat a {0}",
+  "saving as \"{0}\"": "es desa com a «{0}»",
   "Scan sub folder": "Analitza les subcarpetes",
   "Search every sub folder of this folder (Enter)": "Cerca a totes les subcarpetes d'aquesta carpeta (Retorn)",
   "Search for \"{0}\"{1} stopped": "Cerca de «{0}»{1} aturada",
@@ -441,6 +470,7 @@
   "Show the file extension in the name": "Mostra l'extensió del fitxer al nom",
   "Show the first pictures inside a folder on its icon": "Mostra les primeres imatges d'una carpeta a la seva icona",
   "Show the heart (as before)": "Mostra el cor (com abans)",
+  "Show this folder in the folder display": "Mostra aquesta carpeta a la vista de carpetes",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Mostrar-los també mostra la carpeta personal sencera, digui el que digui Visualització > Carpeta personal - l'interruptor vol dir «mostra-m'ho tot».",
   "Simple modern - flat tabs, with a blue line under the open one": "Modern senzill - pestanyes planes, amb una línia blava sota l'oberta",
   "Size bars": "Barres de mida",
@@ -451,8 +481,12 @@
   "Small icons": "Icones petites",
   "Solid background - the whole box, picture and name": "Fons sòlid: tota la caixa, la imatge i el nom",
   "Split view: two folder displays side by side": "Vista dividida: dues vistes de carpeta una al costat de l'altra",
+  "Start menu": "Menú Inicia",
   "Start the registered program": "Inicia el programa associat",
   "started from the drive": "iniciat des de la unitat",
+  "Startup": "Programes d'inici",
+  "Startup (autostart)": "Programes d'inici (autostart)",
+  "Startup (launch agents)": "Programes d'inici (LaunchAgents)",
   "Sti_Trace.log is the trace file the Windows Still Image service writes into the profile whenever a program talks to a scanner or camera. It carries no hidden attribute, so Display > Files cannot reach it - this is where it goes.": "Sti_Trace.log és el fitxer de traça que el servei Still Image del Windows escriu al perfil cada vegada que un programa es comunica amb un escàner o una càmera. No té l'atribut d'ocult, de manera que Visualització > Fitxers no hi arriba - és aquí on es gestiona.",
   "Still image": "Imatge fixa",
   "Stop the sub-folder scan": "Atura l'anàlisi de subcarpetes",
@@ -461,6 +495,7 @@
   "Store with each file:": "Desa amb cada fitxer:",
   "Summary - the file's icon and size, then both paths": "Resum: la icona i la mida del fitxer, i després els dos camins",
   "Summary shows where the files come from and where they go as two paths, and offers Move and Copy as two buttons. Cards shows the file and the folder with an arrow between them, with one button for what was asked and the other choice set apart.": "Resum mostra d'on vénen els fitxers i on van com a dos camins, i ofereix Mou i Copia com a dos botons. Targetes mostra el fitxer i la carpeta amb una fletxa entremig, amb un botó per al que s'ha demanat i l'altra opció apartada.",
+  "System configuration": "Configuració del sistema",
   "System default in use: {0}": "Valor per defecte del sistema en ús: {0}",
   "Tab style": "Estil de les pestanyes",
   "Take {0} away from the programs still using it?": "Voleu treure {0} als programes que encara l'utilitzen?",
@@ -510,11 +545,14 @@
   "To Treeview": "A la vista d'arbre",
   "Translate UltraFiler...": "Tradueix UltraFiler…",
   "Treeview": "Vista d'arbre",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Activeu {0} (menú contextual > {1}) o\n{2} per cercar-hi també.",
   "UltraFiler - Settings": "UltraFiler - Configuració",
+  "UltraFiler settings": "Configuració d'UltraFiler",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler senzill - les icones dibuixades de carpeta i full",
   "UltraViewer could not be started: {0}": "No s'ha pogut iniciar UltraViewer: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer mostra la imatge, el fitxer d'àudio o el vídeo a mida completa, amb la resta de la seva carpeta a una tecla de distància. Quan UltraViewer no està instal·lat, o aquesta opció està desactivada, aquest fitxer es tracta com qualsevol altre, segons l'opció de sota.",
   "Unlock the phone and allow file transfer": "Desbloquegeu el telèfon i permeteu la transferència de fitxers",
+  "updating: {0}": "s'està actualitzant: {0}",
   "Upload failed": "La pujada ha fallat",
   "Upload: the name is already taken": "Pujada: el nom ja està en ús",
   "Uploaded: a folder": "Pujat: una carpeta",
@@ -524,7 +562,9 @@
   "Use colour": "Utilitza el color",
   "Use letters, digits, '.', '_' and '-' only.": "Utilitzeu només lletres, dígits, «.», «_» i «-».",
   "Use system default": "Utilitza el valor per defecte del sistema",
+  "User fonts": "Lletres de l'usuari",
   "Waiting after it: ": "En espera després d'aquest: ",
+  "Waiting for {0}": "S'està esperant {0}",
   "Waiting: ": "En espera: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "El que hi ha a la pantalla es torna a llegir i torna a la memòria cau a mesura que arriba - premeu Actualitza per veure on s'estabilitza.",
   "What the \"+\" at the end of the tab strip opens:": "Què obre el «+» del final de la barra de pestanyes:",
@@ -554,14 +594,27 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Mode llarg de Zstandard: coincidències en 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (per defecte)",
   "{0} - not supported by this build": "{0} - no compatible amb aquesta compilació",
+  "{0} - this list keeps its own order": "{0} - aquesta llista manté el seu propi ordre",
   "{0} can be pulled out now": "Ja podeu desconnectar {0}",
   "{0} could not be started: {1}": "No s'ha pogut iniciar {0}: {1}",
+  "{0} free of {1}": "{0} lliures de {1}",
+  "{0} free of {1} in total": "{0} lliures de {1} en total",
   "{0} is free now.": "{0} és lliure ara.",
   "{0} is still in use": "{0} encara està en ús",
   "{0} is still in use and cannot be removed yet.": "{0} encara està en ús i encara no es pot extreure.",
   "{0} items": "{0} elements",
+  "{0} of {1}": "{0} de {1}",
+  "{0} of {1} selected": "Selecció: {0} de {1}",
+  "{0} received": "{0} rebuts",
+  "{0} sent": "{0} enviats",
   "{0} was not removed": "No s'ha extret {0}",
+  "{0}% used": "{0} % usat",
+  "{0}, modified {1}": "{0}, modificat {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (espai per a {2})",
+  "{n} connection": {
+    "one": "{n} connexió",
+    "other": "{n} connexions"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} baixada encara està en curs o en espera — voleu sortir igualment?",
     "other": "{n} baixades encara estan en curs o en espera — voleu sortir igualment?"
@@ -573,6 +626,18 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} baixada encara està en espera — voleu sortir igualment?",
     "other": "{n} baixades encara estan en espera — voleu sortir igualment?"
+  },
+  "{n} drive": {
+    "one": "{n} unitat",
+    "other": "{n} unitats"
+  },
+  "{n} failed": {
+    "one": "{n} ha fallat",
+    "other": "{n} han fallat"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} error encara no revisat - feu clic per veure els codis d'error.",
+    "other": "{n} errors encara no revisats - feu clic per veure els codis d'error."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fitxer conté «{0}»{1} - {2}",
@@ -594,6 +659,10 @@
     "one": "{n} carpeta analitzada",
     "other": "{n} carpetes analitzades"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} carpeta amagada no s'ha cercat ({0})",
+    "other": "{n} carpetes amagades no s'han cercat ({0})"
+  },
   "{n} icon": {
     "one": "{n} icona",
     "other": "{n} icones"
@@ -606,6 +675,10 @@
     "one": "{n} element retallat - enganxeu-lo on hagi d'anar",
     "other": "{n} elements retallats - enganxeu-los on hagin d'anar"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} element no baixat:",
+    "other": "{n} elements no baixats:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} element no pujat:",
     "other": "{n} elements no pujats:"
@@ -613,6 +686,14 @@
   "{n} item that does not print was skipped.": {
     "one": "S'ha omès {n} element que no s'imprimeix.",
     "other": "S'han omès {n} elements que no s'imprimeixen."
+  },
+  "{n} more queued": {
+    "one": "{n} més a la cua",
+    "other": "{n} més a la cua"
+  },
+  "{n} request ahead": {
+    "one": "{n} sol·licitud al davant",
+    "other": "{n} sol·licituds al davant"
   },
   "{n} result": {
     "one": "{n} resultat",

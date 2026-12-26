@@ -49,6 +49,7 @@
   "(no applications)": "(keine Anwendungen)",
   "(no character map: listed by glyph index)": "(keine Zeichenzuordnung: nach Glyphenindex aufgeführt)",
   "(no dictionaries installed)": "(keine Wörterbücher installiert)",
+  "(no folder)": "(kein Ordner)",
   "(no subject)": "(kein Betreff)",
   "(no suggestions)": "(keine Vorschläge)",
   "(no text)": "(kein Text)",
@@ -1057,6 +1058,7 @@
   "Delete anyway": "Trotzdem löschen",
   "Delete anyway removes the protection first.": "„Trotzdem löschen“ entfernt zuerst den Schutz.",
   "Delete as administrator": "Als Administrator löschen",
+  "Delete cancelled": "Löschen abgebrochen",
   "Delete columns": "Spalten löschen",
   "Delete comment": "Kommentar löschen",
   "Delete finished": "Löschen abgeschlossen",
@@ -1088,6 +1090,7 @@
     "one": "{0} von {n} Element gelöscht.",
     "other": "{0} von {n} Elementen gelöscht."
   },
+  "Deleted: {0}": "Gelöscht: {0}",
   "Deleting": "Löschen",
   "Deleting \"{0}\"": "„{0}“ wird gelöscht",
   "Deleting as Administrator": "Löschen als Administrator",
@@ -1287,6 +1290,7 @@
     "other": "Ordner „{0}“ enthält {n} Elemente"
   },
   "Folder \"{0}\" is empty.": "Ordner „{0}“ ist leer.",
+  "Folder is empty!": "Der Ordner ist leer!",
   "folder name|Extracted": "Entpackt",
   "folder name|New folder": "Neuer Ordner",
   "Folder Not Found": "Ordner nicht gefunden",
@@ -1483,6 +1487,7 @@
   "Loader": "Decoder",
   "Loading": "Wird geladen",
   "loading": "wird geladen",
+  "Loading folder...": "Ordner wird geladen …",
   "Loading {0}…": "{0} wird geladen …",
   "Location": "Ort",
   "Location: {0}": "Ort: {0}",
@@ -1638,10 +1643,13 @@
   "no broker reachable on {0}": "kein Broker erreichbar an {0}",
   "No cloud account yet — add one to attach links.": "Noch kein Cloud-Konto – fügen Sie eines hinzu, um Links anzuhängen.",
   "No drafting provider: configure UltraAI in the host application.": "Kein Entwurfsanbieter: Richten Sie UltraAI in der Host-Anwendung ein.",
+  "No entries": "Keine Einträge",
   "No file chosen": "Keine Datei ausgewählt",
+  "No files of the chosen type": "Keine Dateien des gewählten Typs",
   "No font loaded": "Keine Schrift geladen",
   "No lines": "Keine Linien",
   "No loudspeaker is set as the default output.": "Kein Lautsprecher ist als Standardausgabe festgelegt.",
+  "No matches for \"{0}\"": "Keine Treffer für „{0}“",
   "No media": "Keine Medien",
   "No proxy": "Kein Proxy",
   "No proxy for": "Kein Proxy für",
@@ -1925,6 +1933,7 @@
   "Sets...": "Sätze …",
   "Settings": "Einstellungen",
   "Settings for this type": "Einstellungen für diesen Typ",
+  "Settings for what is hidden here": "Einstellungen für hier Verstecktes",
   "Settings: .{0} files have none to choose": "Einstellungen: .{0}-Dateien haben keine zur Auswahl",
   "Settings: the name has no type to choose settings for": "Einstellungen: der Name hat keinen Typ, für den Einstellungen gewählt werden könnten",
   "several folders": "mehreren Ordnern",
@@ -2386,6 +2395,7 @@
   "{0} Video": "{0}-Video",
   "{0} × {1} table": "Tabelle {0} × {1}",
   "{0} — show all drives": "{0} – alle Laufwerke anzeigen",
+  "{0}% compressed": "{0} % komprimiert",
   "{0}, key from a password (Argon2id)": "{0}, Schlüssel aus einem Passwort (Argon2id)",
   "{0}, key from SuperVault remote authorization": "{0}, Schlüssel aus der SuperVault-Fernautorisierung",
   "{0}-bit": "{0} Bit",
@@ -2398,6 +2408,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: Zellwert nicht zwischen {1} und {2}",
   "{0}: cell value not equal to {1}": "{0}: Zellwert ungleich {1}",
   "{0} Total": "{0} Ergebnis",
+  "{0} total": "{0} insgesamt",
   "{0}: moved from {1} into the application in every language": "{0}: in allen Sprachen aus {1} in die Anwendung verschoben",
   "{0}: moved into {1} in every language": "{0}: in allen Sprachen nach {1} verschoben",
   "{0}: nothing of the application's to move into {1}": "{0}: die Anwendung hat nichts, was nach {1} verschoben werden kann",
@@ -2481,9 +2492,17 @@
     "one": "{n} Element konnte auch mit Administratorrechten nicht gelöscht werden.",
     "other": "{n} Elemente konnten auch mit Administratorrechten nicht gelöscht werden."
   },
+  "{n} item is hidden here": {
+    "one": "{n} Element ist hier versteckt",
+    "other": "{n} Elemente sind hier versteckt"
+  },
   "{n} item moved to \"{0}\"": {
     "one": "{n} Element nach „{0}“ verschoben",
     "other": "{n} Elemente nach „{0}“ verschoben"
+  },
+  "{n} item selected": {
+    "one": "{n} Element ausgewählt",
+    "other": "{n} Elemente ausgewählt"
   },
   "{n} layer": {
     "one": "{n} Ebene",

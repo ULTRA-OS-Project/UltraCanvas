@@ -18,6 +18,7 @@
   "\"{0}\" is still being fetched from the drive": "「{0}」をドライブから取得中です",
   "\"{0}\" removed from the list - the folder is unchanged": "「{0}」を一覧から削除しました (フォルダーはそのままです)",
   "\"{0}\" was not copied: {1}": "「{0}」はコピーされませんでした: {1}",
+  "(does not exist yet)": "(まだ存在しません)",
   "(stopped at {0})": "({0} 件で打ち切り)",
   "5 s clip": "5 秒クリップ",
   "A download is still running — quit anyway?": "ダウンロード 1 件がまだ実行中です。それでも終了しますか？",
@@ -54,6 +55,10 @@
   "An upload is still running — quit anyway?": "アップロード 1 件がまだ実行中です。それでも終了しますか？",
   "An upload is still waiting — quit anyway?": "アップロード 1 件がまだ待機中です。それでも終了しますか？",
   "Any other file, when this system has a program registered for that kind of file:": "その他のファイル (このシステムでその種類のファイルにプログラムが登録されている場合):",
+  "Application data": "アプリケーション データ",
+  "Application data (local)": "アプリケーション データ (ローカル)",
+  "Application data (roaming)": "アプリケーション データ (ローミング)",
+  "Application launchers": "アプリケーション ランチャー",
   "Applied to {n} item.": {
     "other": "{n} 個の項目に適用しました。"
   },
@@ -61,6 +66,7 @@
   "Apply to all {n} remaining conflict": {
     "other": "残りの {n} 件の競合すべてに適用"
   },
+  "Apps": "アプリ",
   "Archives": "アーカイブ",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "アーカイブ - 「圧縮」で TAR を作成する方法: 各圧縮プログラムのレベルとスレッド数、ヘッダー形式、各ファイルについて保存する情報、除外する名前。",
   "As the system says": "システムに合わせる",
@@ -109,15 +115,22 @@
   "Compression level - higher packs smaller, and slower:": "圧縮レベル - 高いほど小さくなりますが、遅くなります:",
   "Computer - show all drives": "コンピューター - すべてのドライブを表示",
   "Computer: drives and main folders": "コンピューター: ドライブと主なフォルダー",
+  "Configuration": "構成",
   "Configure drive": "ドライブを設定",
+  "Connecting to {0} and reading {1}": "{0} に接続して {1} を読み込み中",
+  "Connection log": "接続ログ",
   "Connection log - every step of the connections to the drives": "接続ログ - ドライブへの接続のすべてのステップ",
   "Connection log - remote drives": "接続ログ - リモートドライブ",
   "Connection log...": "接続ログ…",
   "Copy dialog style": "コピーダイアログのスタイル",
   "Copy the tab on show to the clipboard - the error report or the whole message log": "表示中のタブ (エラーレポートまたはメッセージログ全体) をクリップボードにコピー",
   "Copying files by drag & drop": "ドラッグ & ドロップによるファイルのコピー",
+  "Core dumps (systemd)": "コア ダンプ (systemd)",
   "Could not launch {0}: {1}": "{0} を起動できませんでした: {1}",
   "Could not open a window for {0}": "{0} のウィンドウを開けませんでした",
+  "Crash dumps": "クラッシュ ダンプ",
+  "Crash dumps (Windows)": "クラッシュ ダンプ (Windows)",
+  "Crash reports": "クラッシュ レポート",
   "Creating folder on the drive": "ドライブにフォルダーを作成中",
   "Creating folder {0} on the drive": "ドライブにフォルダー {0} を作成中",
   "CSV files": "CSV ファイル",
@@ -146,6 +159,9 @@
   "Drive \"{0}\" saved": "ドライブ「{0}」を保存しました",
   "Drive background colour": "ドライブの背景色",
   "Drive background colour:": "ドライブの背景色:",
+  "drive space|Free": "空き",
+  "drive space|Used": "使用済み",
+  "drive space|used": "使用",
   "Drop on folder - what dragging files onto a folder of the file display does:": "フォルダーへのドロップ - ファイル一覧のフォルダーにファイルをドラッグしたときの動作:",
   "e.g. *.bak": "例: *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "例: *.cpp; *.h  (空欄: すべてのファイル)",
@@ -164,12 +180,14 @@
   "Ending the programs using {0}...": "{0} を使用しているプログラムを強制終了しています...",
   "Enter location": "場所を入力",
   "Enter location…": "場所を入力…",
+  "Error reports": "エラー報告",
   "Error: {0}": "エラー: {0}",
   "Errors": "エラー",
   "Even as administrator, no program was found that locks a file on {0}. The system itself or a virus scanner may be reading it for a moment - try again.": "管理者として調べても、{0} 上のファイルをロックしているプログラムは見つかりませんでした。システム自体やウイルス スキャナーが一時的に読み込んでいる可能性があります。もう一度お試しください。",
   "Every change applies straight away and is saved; there is nothing to confirm.": "変更はすべてすぐに適用され、保存されます。確認する必要はありません。",
   "every core": "すべてのコア",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "どの確認でも、回答はボタンで表示されます (「移動」または「コピー」、「両方を保持」/「置換」/「スキップ」、「ゴミ箱に移動」または「完全に削除」)。安全な回答は色付きで表示され、Return でそれを選び、Escape で中止します。ボタンの横にある「すべてに適用」チェックボックスで、同じ操作の残りの項目にまとめて回答できます。",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "すべての手順とエラーコードは接続ログにあります (左下のネットワークボタン)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "接続のすべてのステップとエラーコードは、接続ログ (フォルダー表示の左下隅にある丸いネットワークボタン) で確認できます。",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "UltraFiler が表示するすべてのテキストを、その出所のセット (独自のセット、Computer ベースセット、標準セット) とともに 1 つのグリッドに表示します。変更は設定フォルダーに保存され、次回 UltraFiler を起動したときに反映されます。",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "行のタイルはすべて最も長いキャプションと同じ高さになるため、名前 1 つあたりの行数が多いほど画面上のタイルは少なくなります。詳細、リスト、サイズバーの各ビューでは、ファイルごとに 1 行のままです。",
@@ -194,6 +212,7 @@
   "Files app": "ファイル App",
   "Files in use": "使用中のファイル",
   "Filter / Search": "フィルター / 検索",
+  "filtered by \"{0}\"": "「{0}」で絞り込み",
   "Find files in this folder and its sub folders that contain:": "このフォルダーとサブフォルダーで、次のテキストを含むファイルを検索:",
   "Find text": "テキスト検索",
   "Find text searches local folders only.": "テキスト検索はローカルフォルダーのみを対象とします。",
@@ -214,6 +233,7 @@
   "Folder tree: ": "フォルダーツリー: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "フォルダービューとは、各フォルダーを最後に表示したときのビューの種類と並べ替え順です。消去すると、すべてのフォルダーが再び現在のビューで開きます。",
   "Folder views cleared - every folder opens with the current view again.": "フォルダービューを消去しました。すべてのフォルダーが再び現在のビューで開きます。",
+  "folder|Home": "ホーム",
   "Force remove": "強制的に取り外す",
   "Forget every connection logged so far": "これまでに記録したすべての接続を消去",
   "Forget passwords after:": "パスワードを忘れるまでの時間:",
@@ -307,11 +327,15 @@
   "name for the new environment": "新しい環境の名前",
   "Names the file display never lists:": "ファイル一覧に表示しない名前:",
   "Needs administrator rights to close": "閉じるには管理者権限が必要です",
+  "Network configuration (hosts)": "ネットワーク構成 (hosts)",
   "New environment:": "新しい環境:",
+  "New folder": "新しいフォルダー",
   "New folder (Ctrl+F) — the arrow lists more kinds": "新しいフォルダー (Ctrl+F) — 矢印でその他の種類を表示",
   "New RAM disc": "新しい RAM ディスク",
   "New tab": "新しいタブ",
   "No command line program was found on this system - choose one above.": "このシステムにコマンドラインプログラムが見つかりませんでした。上で選択してください。",
+  "No match for \"{0}\" in {1}.": "{1}で「{0}」に一致する項目はありません。",
+  "No match for \"{0}\".": "「{0}」に一致する項目はありません。",
   "No preview of {0}": "{0} のプレビューはありません",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "{0} はプレビューできません - 表示するためだけに取得するには大きすぎます。開くには、このコンピューターにコピーしてください",
   "No preview of {0}: {1}": "{0} のプレビューはありません: {1}",
@@ -364,6 +388,9 @@
   "Print: \"{0}\" was not printed: {1}": "印刷: 「{0}」は印刷されませんでした: {1}",
   "Print: cannot read \"{0}\".": "印刷: 「{0}」を読み込めません。",
   "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "印刷: 印刷できるものが選択されていません。テキスト、画像、図面、PDF、文書、プレゼンテーションを印刷できます。",
+  "Program data": "プログラム データ",
+  "Programs": "プログラム",
+  "Programs (x86)": "プログラム (x86)",
   "Programs running as administrator, other users' programs and the system's services are not listed: look as administrator to find them.": "管理者として実行中のプログラム、他のユーザーのプログラム、システムのサービスは一覧に表示されません。それらを探すには、管理者として調べてください。",
   "Progress window - shown once the operation has been running for:": "進行状況ウィンドウ - 操作がこの時間続いたら表示:",
   "Projects": "プロジェクト",
@@ -382,6 +409,7 @@
   "Reading ...": "読み込み中…",
   "Reading the folder ...": "フォルダーを読み込み中…",
   "Reading the folder tree ...": "フォルダーツリーを読み込み中…",
+  "Reading {0} from {1}": "{1} から {0} を読み込み中",
   "receiving folder data...": "フォルダーデータを受信中…",
   "Refresh drives": "ドライブを更新",
   "Relative to the preview's width": "プレビューの幅に対する割合",
@@ -406,6 +434,7 @@
   "Save export": "エクスポートを保存",
   "Saved application: {0}": "保存したアプリケーション: {0}",
   "Saved to {0}": "{0} に保存しました",
+  "saving as \"{0}\"": "「{0}」として保存",
   "Scan sub folder": "サブフォルダーをスキャン",
   "Search every sub folder of this folder (Enter)": "このフォルダーのすべてのサブフォルダーを検索 (Enter)",
   "Search for \"{0}\"{1} stopped": "検索を停止しました: 「{0}」{1}",
@@ -436,6 +465,7 @@
   "Show the file extension in the name": "名前にファイル拡張子を表示",
   "Show the first pictures inside a folder on its icon": "フォルダーのアイコンに中の最初の画像を表示",
   "Show the heart (as before)": "ハートを表示(従来どおり)",
+  "Show this folder in the folder display": "このフォルダーをフォルダー表示で開く",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "これらを表示すると、「表示 > ホームフォルダー」の設定に関係なく、ホームフォルダーもすべて表示されます。このスイッチは「すべてを表示する」という意味です。",
   "Simple modern - flat tabs, with a blue line under the open one": "シンプルモダン - フラットなタブで、開いているタブの下に青い線",
   "Size bars": "サイズバー",
@@ -446,8 +476,12 @@
   "Small icons": "小アイコン",
   "Solid background - the whole box, picture and name": "べた塗りの背景 - ボックス全体(画像と名前)",
   "Split view: two folder displays side by side": "分割ビュー: 2 つのフォルダー表示を並べて表示",
+  "Start menu": "スタートメニュー",
   "Start the registered program": "登録済みのプログラムを起動",
   "started from the drive": "このドライブから起動",
+  "Startup": "スタートアップ",
+  "Startup (autostart)": "スタートアップ (autostart)",
+  "Startup (launch agents)": "スタートアップ (LaunchAgents)",
   "Sti_Trace.log is the trace file the Windows Still Image service writes into the profile whenever a program talks to a scanner or camera. It carries no hidden attribute, so Display > Files cannot reach it - this is where it goes.": "Sti_Trace.log は、プログラムがスキャナーやカメラと通信するたびに Windows Still Image サービスがプロファイルに書き込むトレースファイルです。隠し属性が付いていないため「表示 > ファイル」では除外できず、ここで扱います。",
   "Still image": "静止画",
   "Stop the sub-folder scan": "サブフォルダーのスキャンを停止",
@@ -456,6 +490,7 @@
   "Store with each file:": "各ファイルとともに保存する情報:",
   "Summary - the file's icon and size, then both paths": "概要 - ファイルのアイコンとサイズ、続いて両方のパス",
   "Summary shows where the files come from and where they go as two paths, and offers Move and Copy as two buttons. Cards shows the file and the folder with an arrow between them, with one button for what was asked and the other choice set apart.": "「概要」では、ファイルの移動元と移動先を2つのパスで示し、移動とコピーを2つのボタンで選びます。「カード」では、ファイルとフォルダーを矢印でつないで示し、依頼された操作を1つのボタンに、もう一方の選択肢を別に置きます。",
+  "System configuration": "システム構成",
   "System default in use: {0}": "使用中のシステムのデフォルト: {0}",
   "Tab style": "タブのスタイル",
   "Take {0} away from the programs still using it?": "{0} をまだ使用しているプログラムから強制的に切り離しますか？",
@@ -505,11 +540,14 @@
   "To Treeview": "ツリービューに",
   "Translate UltraFiler...": "UltraFiler を翻訳…",
   "Treeview": "ツリービュー",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "これらも検索するには {0} (コンテキストメニュー > {1}) または\n{2} をオンにしてください。",
   "UltraFiler - Settings": "UltraFiler - 設定",
+  "UltraFiler settings": "UltraFiler の設定",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler シンプル - 描画されたフォルダーとシートのアイコン",
   "UltraViewer could not be started: {0}": "UltraViewer を起動できませんでした: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer では、画像、オーディオファイル、ビデオがフルサイズで表示され、キーを押すだけで同じフォルダーのほかのファイルに移動できます。UltraViewer がインストールされていない場合、またはこの設定がオフの場合、そのようなファイルはほかのファイルと同様に、下の選択に従って処理されます。",
   "Unlock the phone and allow file transfer": "電話のロックを解除して、ファイル転送を許可してください",
+  "updating: {0}": "更新中: {0}",
   "Upload failed": "アップロードに失敗しました",
   "Upload: the name is already taken": "アップロード: 名前はすでに使われています",
   "Uploaded: a folder": "アップロードするファイル: フォルダー",
@@ -519,7 +557,9 @@
   "Use colour": "この色を使用",
   "Use letters, digits, '.', '_' and '-' only.": "使用できるのは英字、数字、「.」、「_」、「-」のみです。",
   "Use system default": "システムのデフォルトを使用",
+  "User fonts": "ユーザー フォント",
   "Waiting after it: ": "その後に待機中: ",
+  "Waiting for {0}": "{0} を待機中",
   "Waiting: ": "待機中: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "画面上のものを再度読み込み、読み込み次第キャッシュに戻しています。「更新」を押すと、最終的な状態を確認できます。",
   "What the \"+\" at the end of the tab strip opens:": "タブバーの末尾の「+」で開くもの:",
@@ -549,14 +589,26 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard ロングモード: 128 MB の範囲で一致を検索 (zstd --long=27)",
   "{0} (default)": "{0} (デフォルト)",
   "{0} - not supported by this build": "{0} - このビルドではサポートされていません",
+  "{0} - this list keeps its own order": "{0} - このリストは独自の順序を保ちます",
   "{0} can be pulled out now": "{0} を取り外せます",
   "{0} could not be started: {1}": "{0} を起動できませんでした: {1}",
+  "{0} free of {1}": "{1} 中 {0} 空き",
+  "{0} free of {1} in total": "合計 {1} 中 {0} 空き",
   "{0} is free now.": "{0} が空きました。",
   "{0} is still in use": "{0} はまだ使用中です",
   "{0} is still in use and cannot be removed yet.": "{0} はまだ使用中のため、取り外せません。",
   "{0} items": "{0} 個の項目",
+  "{0} of {1}": "{1} 中 {0}",
+  "{0} of {1} selected": "{1} 個中 {0} 個を選択",
+  "{0} received": "{0} 受信済み",
+  "{0} sent": "{0} 送信済み",
   "{0} was not removed": "{0} は取り外されませんでした",
+  "{0}% used": "{0}% 使用済み",
+  "{0}, modified {1}": "{0}、更新日時 {1}",
   "{0}, {1} (room for {2})": "{0}、{1} (容量 {2})",
+  "{n} connection": {
+    "other": "{n} 件の接続"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "other": "{n} 件のダウンロードがまだ実行中または待機中です。それでも終了しますか？"
   },
@@ -565,6 +617,15 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "{n} 件のダウンロードがまだ待機中です。それでも終了しますか？"
+  },
+  "{n} drive": {
+    "other": "{n} 台のドライブ"
+  },
+  "{n} failed": {
+    "other": "{n} 件失敗"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "other": "未確認の失敗が {n} 件あります - クリックするとエラーコードを表示します。"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} 個のファイルに「{0}」が含まれています{1} - {2}"
@@ -581,6 +642,9 @@
   "{n} folder scanned": {
     "other": "{n} 個のフォルダーをスキャン済み"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "other": "{n} 個の隠しフォルダーは検索されませんでした ({0})"
+  },
   "{n} icon": {
     "other": "アイコン {n} 個"
   },
@@ -590,11 +654,20 @@
   "{n} item cut - paste them where they should go": {
     "other": "{n} 個の項目を切り取りました。移動先に貼り付けてください"
   },
+  "{n} item not downloaded:": {
+    "other": "ダウンロードされなかった項目 {n} 件:"
+  },
   "{n} item not uploaded:": {
     "other": "アップロードされなかった項目 {n} 件:"
   },
   "{n} item that does not print was skipped.": {
     "other": "印刷できない {n} 個の項目をスキップしました。"
+  },
+  "{n} more queued": {
+    "other": "ほか {n} 件が待機中"
+  },
+  "{n} request ahead": {
+    "other": "先に {n} 件の要求"
   },
   "{n} result": {
     "other": "{n} 件の結果"

@@ -18,6 +18,7 @@
   "\"{0}\" is still being fetched from the drive": "Kohdetta ”{0}” noudetaan vielä asemalta",
   "\"{0}\" removed from the list - the folder is unchanged": "”{0}” poistettiin luettelosta – kansio on ennallaan",
   "\"{0}\" was not copied: {1}": "Kohdetta ”{0}” ei kopioitu: {1}",
+  "(does not exist yet)": "(ei ole vielä olemassa)",
   "(stopped at {0})": "(pysäytettiin {0} tuloksen kohdalla)",
   "5 s clip": "5 s:n leike",
   "A download is still running — quit anyway?": "Lataus on yhä käynnissä — lopetetaanko silti?",
@@ -54,6 +55,10 @@
   "An upload is still running — quit anyway?": "Lähetys palvelimeen on yhä käynnissä — lopetetaanko silti?",
   "An upload is still waiting — quit anyway?": "Lähetys palvelimeen odottaa yhä — lopetetaanko silti?",
   "Any other file, when this system has a program registered for that kind of file:": "Mikä tahansa muu tiedosto, kun tässä järjestelmässä on ohjelma rekisteröitynä kyseiselle tiedostotyypille:",
+  "Application data": "Sovellustiedot",
+  "Application data (local)": "Sovellustiedot (paikalliset)",
+  "Application data (roaming)": "Sovellustiedot (roaming)",
+  "Application launchers": "Sovelluskäynnistimet",
   "Applied to {n} item.": {
     "one": "Käytetty {n} kohteeseen.",
     "other": "Käytetty {n} kohteeseen."
@@ -63,6 +68,7 @@
     "one": "Käytä {n} jäljellä olevaan ristiriitaan",
     "other": "Käytä kaikkiin {n} jäljellä olevaan ristiriitaan"
   },
+  "Apps": "Sovellukset",
   "Archives": "Arkistot",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Arkistot – miten Pakkaa pakkaa TAR-arkiston: kunkin pakkausmenetelmän taso ja säikeet, otsakemuoto, mitä kustakin tiedostosta tallennetaan ja pois jätettävät nimet.",
   "As the system says": "Järjestelmän mukaan",
@@ -113,15 +119,22 @@
   "Compression level - higher packs smaller, and slower:": "Pakkaustaso – suurempi pakkaa pienemmäksi ja hitaammin:",
   "Computer - show all drives": "Tietokone – näytä kaikki asemat",
   "Computer: drives and main folders": "Tietokone: asemat ja pääkansiot",
+  "Configuration": "Määritykset",
   "Configure drive": "Määritä asema",
+  "Connecting to {0} and reading {1}": "Yhdistetään: {0}, luetaan {1}",
+  "Connection log": "Yhteysloki",
   "Connection log - every step of the connections to the drives": "Yhteysloki – asemien yhteyksien jokainen vaihe",
   "Connection log - remote drives": "Yhteysloki – etäasemat",
   "Connection log...": "Yhteysloki...",
   "Copy dialog style": "Kopiointi-ikkunan tyyli",
   "Copy the tab on show to the clipboard - the error report or the whole message log": "Kopioi näytettävä välilehti leikepöydälle – virheraportti tai koko viestiloki",
   "Copying files by drag & drop": "Tiedostojen kopiointi vetämällä ja pudottamalla",
+  "Core dumps (systemd)": "Muistivedokset (systemd)",
   "Could not launch {0}: {1}": "Kohteen {0} käynnistäminen epäonnistui: {1}",
   "Could not open a window for {0}": "Ikkunaa ei voitu avata kohteelle {0}",
+  "Crash dumps": "Kaatumisvedokset",
+  "Crash dumps (Windows)": "Kaatumisvedokset (Windows)",
+  "Crash reports": "Kaatumisraportit",
   "Creating folder on the drive": "Luodaan kansiota asemalle",
   "Creating folder {0} on the drive": "Luodaan kansiota {0} asemalle",
   "CSV files": "CSV-tiedostot",
@@ -150,6 +163,9 @@
   "Drive \"{0}\" saved": "Asema ”{0}” tallennettu",
   "Drive background colour": "Asemien taustaväri",
   "Drive background colour:": "Asemien taustaväri:",
+  "drive space|Free": "Vapaana",
+  "drive space|Used": "Käytössä",
+  "drive space|used": "täynnä",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Pudotus kansioon – mitä tiedostojen vetäminen tiedostonäkymän kansioon tekee:",
   "e.g. *.bak": "esim. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "esim. *.cpp; *.h  (tyhjä: kaikki tiedostot)",
@@ -168,12 +184,14 @@
   "Ending the programs using {0}...": "Lopetetaan kohdetta {0} käyttävät ohjelmat...",
   "Enter location": "Anna sijainti",
   "Enter location…": "Anna sijainti…",
+  "Error reports": "Virheraportit",
   "Error: {0}": "Virhe: {0}",
   "Errors": "Virheet",
   "Even as administrator, no program was found that locks a file on {0}. The system itself or a virus scanner may be reading it for a moment - try again.": "Edes järjestelmänvalvojana ei löytynyt ohjelmaa, joka lukitsee tiedoston kohteessa {0}. Järjestelmä itse tai virustorjunta saattaa lukea sitä hetken – yritä uudelleen.",
   "Every change applies straight away and is saved; there is nothing to confirm.": "Jokainen muutos tulee voimaan heti ja tallennetaan; mitään ei tarvitse vahvistaa.",
   "every core": "kaikki ytimet",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Jokainen kysymys tarjoaa vastauksensa painikkeina – Siirrä tai Kopioi, Säilytä molemmat / Korvaa / Ohita, Siirrä roskakoriin tai Poista pysyvästi – ja turvallinen vastaus on väritetty; Return valitsee sen, Escape keskeyttää. Painikkeiden vieressä oleva valintaruutu ”Käytä kaikkiin” vastaa saman toiminnon jäljellä oleviin kohteisiin kerralla.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "jokainen vaihe ja virhekoodit ovat yhteyslokissa (verkkopainike vasemmassa alakulmassa)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Yhteyden jokainen vaihe virhekoodeineen on yhteyslokissa – kansionäkymän vasemman alakulman pyöreä verkkopainike.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Kaikki UltraFilerin näyttämät tekstit yhdessä ruudukossa niiden kokoelmien kanssa, joista ne tulevat: sen oma kokoelma, Tietokone-peruskokoelma ja vakiokokoelma. Muutos tallennetaan asetuskansioon ja näkyy, kun UltraFiler käynnistetään seuraavan kerran.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Rivin jokainen ruutu on yhtä korkea kuin sen pisin kuvateksti, joten useampi rivi nimeä kohden tarkoittaa vähemmän ruutuja näytöllä. Näkymät Tiedot, Luettelo ja Kokopalkit pitävät yhden rivin tiedostoa kohden.",
@@ -198,6 +216,7 @@
   "Files app": "Tiedostot-sovellus",
   "Files in use": "Käytössä olevat tiedostot",
   "Filter / Search": "Suodata / hae",
+  "filtered by \"{0}\"": "suodatettu: ”{0}”",
   "Find files in this folder and its sub folders that contain:": "Etsi tästä kansiosta ja sen alikansioista tiedostot, jotka sisältävät:",
   "Find text": "Etsi tekstiä",
   "Find text searches local folders only.": "Etsi tekstiä hakee vain paikallisista kansioista.",
@@ -218,6 +237,7 @@
   "Folder tree: ": "Kansiopuu: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Kansionäkymät ovat näkymätyyppi ja lajittelujärjestys, joilla kutakin kansiota viimeksi katsottiin. Kun ne tyhjennetään, jokainen kansio avautuu taas nykyisellä näkymällä.",
   "Folder views cleared - every folder opens with the current view again.": "Kansionäkymät tyhjennetty – jokainen kansio avautuu taas nykyisellä näkymällä.",
+  "folder|Home": "Kotikansio",
   "Force remove": "Pakota poisto",
   "Forget every connection logged so far": "Unohda kaikki tähän mennessä kirjatut yhteydet",
   "Forget passwords after:": "Unohda salasanat, kun on kulunut:",
@@ -311,11 +331,15 @@
   "name for the new environment": "uuden ympäristön nimi",
   "Names the file display never lists:": "Nimet, joita tiedostonäkymä ei koskaan näytä:",
   "Needs administrator rights to close": "Sulkeminen vaatii järjestelmänvalvojan oikeudet",
+  "Network configuration (hosts)": "Verkon määritykset (hosts)",
   "New environment:": "Uusi ympäristö:",
+  "New folder": "Uusi kansio",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Uusi kansio (Ctrl+F) — nuoli näyttää lisää vaihtoehtoja",
   "New RAM disc": "Uusi RAM-levy",
   "New tab": "Uusi välilehti",
   "No command line program was found on this system - choose one above.": "Tästä järjestelmästä ei löytynyt komentorivisovellusta – valitse sellainen yllä.",
+  "No match for \"{0}\" in {1}.": "Ei osumia haulle ”{0}” ({1}).",
+  "No match for \"{0}\".": "Ei osumia haulle ”{0}”.",
   "No preview of {0}": "Ei esikatselua: {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Kohteesta {0} ei ole esikatselua – se on liian suuri noudettavaksi pelkkää katsomista varten; kopioi se tähän tietokoneeseen avataksesi sen",
   "No preview of {0}: {1}": "Ei esikatselua: {0}: {1}",
@@ -368,6 +392,9 @@
   "Print: \"{0}\" was not printed: {1}": "Tulostus: ”{0}” ei tulostunut: {1}",
   "Print: cannot read \"{0}\".": "Tulostus: kohdetta ”{0}” ei voi lukea.",
   "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Tulostus: mitään tulostettavaa ei ole valittu – tekstit, kuvat, piirrokset, PDF:t, asiakirjat ja esitykset tulostuvat.",
+  "Program data": "Ohjelmatiedot",
+  "Programs": "Ohjelmat",
+  "Programs (x86)": "Ohjelmat (x86)",
   "Programs running as administrator, other users' programs and the system's services are not listed: look as administrator to find them.": "Järjestelmänvalvojana toimivia ohjelmia, muiden käyttäjien ohjelmia ja järjestelmän palveluita ei luetella: löydät ne etsimällä järjestelmänvalvojana.",
   "Progress window - shown once the operation has been running for:": "Edistymisikkuna – näytetään, kun toiminto on ollut käynnissä:",
   "Projects": "Projektit",
@@ -386,6 +413,7 @@
   "Reading ...": "Luetaan ...",
   "Reading the folder ...": "Luetaan kansiota ...",
   "Reading the folder tree ...": "Luetaan kansiopuuta ...",
+  "Reading {0} from {1}": "Luetaan {0}, lähde {1}",
   "receiving folder data...": "vastaanotetaan kansion tietoja...",
   "Refresh drives": "Päivitä asemat",
   "Relative to the preview's width": "Suhteessa esikatselun leveyteen",
@@ -410,6 +438,7 @@
   "Save export": "Tallenna vienti",
   "Saved application: {0}": "Tallennettu sovellus: {0}",
   "Saved to {0}": "Tallennettu kohteeseen {0}",
+  "saving as \"{0}\"": "tallennetaan nimellä ”{0}”",
   "Scan sub folder": "Käy läpi alikansiot",
   "Search every sub folder of this folder (Enter)": "Hae tämän kansion kaikista alikansioista (Enter)",
   "Search for \"{0}\"{1} stopped": "Haku ”{0}”{1} pysäytetty",
@@ -441,6 +470,7 @@
   "Show the file extension in the name": "Näytä tiedostopääte nimessä",
   "Show the first pictures inside a folder on its icon": "Näytä kansion ensimmäiset kuvat sen kuvakkeessa",
   "Show the heart (as before)": "Näytä sydän (kuten ennen)",
+  "Show this folder in the folder display": "Näytä tämä kansio kansionäkymässä",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Niiden näyttäminen näyttää myös kotikansion kokonaan riippumatta siitä, mitä Näkymä > Kotikansio sanoo – kytkin tarkoittaa ”näytä minulle kaikki”.",
   "Simple modern - flat tabs, with a blue line under the open one": "Yksinkertainen moderni – litteät välilehdet, avoimen alla sininen viiva",
   "Size bars": "Kokopalkit",
@@ -451,8 +481,12 @@
   "Small icons": "Pienet kuvakkeet",
   "Solid background - the whole box, picture and name": "Yhtenäinen tausta – koko ruutu, kuva ja nimi",
   "Split view: two folder displays side by side": "Jaettu näkymä: kaksi kansionäkymää rinnakkain",
+  "Start menu": "Käynnistä-valikko",
   "Start the registered program": "Käynnistä rekisteröity ohjelma",
   "started from the drive": "käynnistetty asemalta",
+  "Startup": "Käynnistys",
+  "Startup (autostart)": "Käynnistys (autostart)",
+  "Startup (launch agents)": "Käynnistys (LaunchAgents)",
   "Sti_Trace.log is the trace file the Windows Still Image service writes into the profile whenever a program talks to a scanner or camera. It carries no hidden attribute, so Display > Files cannot reach it - this is where it goes.": "Sti_Trace.log on jäljitystiedosto, jonka Windowsin Still Image -palvelu kirjoittaa profiiliin aina, kun jokin ohjelma on yhteydessä skanneriin tai kameraan. Sillä ei ole piilotettu-määritettä, joten Näkymä > Tiedostot ei ulotu siihen – sen paikka on tässä.",
   "Still image": "Pysäytyskuva",
   "Stop the sub-folder scan": "Pysäytä alikansioiden läpikäynti",
@@ -461,6 +495,7 @@
   "Store with each file:": "Tallenna kunkin tiedoston mukana:",
   "Summary - the file's icon and size, then both paths": "Yhteenveto – tiedoston kuvake ja koko, sitten molemmat polut",
   "Summary shows where the files come from and where they go as two paths, and offers Move and Copy as two buttons. Cards shows the file and the folder with an arrow between them, with one button for what was asked and the other choice set apart.": "Yhteenveto näyttää, mistä tiedostot tulevat ja minne ne menevät kahtena polkuna, ja tarjoaa Siirrä- ja Kopioi-toiminnot kahtena painikkeena. Kortit näyttää tiedoston ja kansion nuolen yhdistäminä, yhdellä painikkeella pyydetylle toiminnolle ja toinen vaihtoehto erillään.",
+  "System configuration": "Järjestelmän määritykset",
   "System default in use: {0}": "Järjestelmän oletus käytössä: {0}",
   "Tab style": "Välilehtien tyyli",
   "Take {0} away from the programs still using it?": "Viedäänkö {0} sitä yhä käyttäviltä ohjelmilta?",
@@ -510,11 +545,14 @@
   "To Treeview": "Puunäkymään",
   "Translate UltraFiler...": "Käännä UltraFiler...",
   "Treeview": "Puunäkymä",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Jos haluat hakea myös niistä, ota käyttöön {0} (pikavalikko > {1}) tai\n{2}.",
   "UltraFiler - Settings": "UltraFiler – Asetukset",
+  "UltraFiler settings": "UltraFilerin asetukset",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler yksinkertainen – piirretyt kansio- ja arkkikuvakkeet",
   "UltraViewer could not be started: {0}": "UltraVieweria ei voitu käynnistää: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer näyttää kuvan, äänitiedoston tai videon täysikokoisena, ja muu kansio on näppäinpainalluksen päässä. Kun UltraVieweria ei ole asennettu tai tämä on poistettu käytöstä, tällainen tiedosto käsitellään kuten mikä tahansa muu, alla olevan valinnan mukaan.",
   "Unlock the phone and allow file transfer": "Avaa puhelimen lukitus ja salli tiedostonsiirto",
+  "updating: {0}": "päivitetään: {0}",
   "Upload failed": "Lähetys epäonnistui",
   "Upload: the name is already taken": "Lähetys palvelimeen: nimi on jo käytössä",
   "Uploaded: a folder": "Lähetetty palvelimeen: kansio",
@@ -524,7 +562,9 @@
   "Use colour": "Käytä väriä",
   "Use letters, digits, '.', '_' and '-' only.": "Käytä vain kirjaimia, numeroita sekä merkkejä ”.”, ”_” ja ”-”.",
   "Use system default": "Käytä järjestelmän oletusta",
+  "User fonts": "Käyttäjän fontit",
   "Waiting after it: ": "Sen jälkeen odottavat: ",
+  "Waiting for {0}": "Odotetaan: {0}",
   "Waiting: ": "Jonossa: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "Näytöllä oleva luetaan uudelleen ja palaa välimuistiin sitä mukaa kuin se valmistuu – paina Päivitä nähdäksesi, mihin se asettuu.",
   "What the \"+\" at the end of the tab strip opens:": "Mitä välilehtirivin lopussa oleva ”+” avaa:",
@@ -554,14 +594,27 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandardin pitkä tila: vastaavuudet 128 Mt:n alueelta (zstd --long=27)",
   "{0} (default)": "{0} (oletus)",
   "{0} - not supported by this build": "{0} – ei tuettu tässä versiossa",
+  "{0} - this list keeps its own order": "{0} - tämä luettelo säilyttää oman järjestyksensä",
   "{0} can be pulled out now": "{0} voidaan nyt irrottaa",
   "{0} could not be started: {1}": "Ohjelmaa {0} ei voitu käynnistää: {1}",
+  "{0} free of {1}": "{0} vapaana / {1}",
+  "{0} free of {1} in total": "vapaana {0}, yhteensä {1}",
   "{0} is free now.": "{0} on nyt vapaa.",
   "{0} is still in use": "{0} on yhä käytössä",
   "{0} is still in use and cannot be removed yet.": "{0} on yhä käytössä, eikä sitä voi vielä poistaa.",
   "{0} items": "{0} kohdetta",
+  "{0} of {1}": "{0} / {1}",
+  "{0} of {1} selected": "{0}/{1} valittu",
+  "{0} received": "{0} vastaanotettu",
+  "{0} sent": "{0} lähetetty",
   "{0} was not removed": "Kohdetta {0} ei poistettu",
+  "{0}% used": "{0} % käytössä",
+  "{0}, modified {1}": "{0}, muokattu {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (tilaa {2})",
+  "{n} connection": {
+    "one": "{n} yhteys",
+    "other": "{n} yhteyttä"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} lataus on yhä käynnissä tai odottaa — lopetetaanko silti?",
     "other": "{n} latausta on yhä käynnissä tai odottaa — lopetetaanko silti?"
@@ -573,6 +626,18 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} lataus odottaa yhä — lopetetaanko silti?",
     "other": "{n} latausta odottaa yhä — lopetetaanko silti?"
+  },
+  "{n} drive": {
+    "one": "{n} asema",
+    "other": "{n} asemaa"
+  },
+  "{n} failed": {
+    "one": "{n} epäonnistui",
+    "other": "{n} epäonnistui"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} virhe katsomatta - näytä virhekoodit napsauttamalla.",
+    "other": "{n} virhettä katsomatta - näytä virhekoodit napsauttamalla."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} tiedosto sisältää ”{0}”{1} – {2}",
@@ -594,6 +659,10 @@
     "one": "{n} kansio käyty läpi",
     "other": "{n} kansiota käyty läpi"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} piilokansiosta ei haettu ({0})",
+    "other": "{n} piilokansiosta ei haettu ({0})"
+  },
   "{n} icon": {
     "one": "{n} kuvake",
     "other": "{n} kuvaketta"
@@ -606,6 +675,10 @@
     "one": "{n} kohde leikattiin – liitä se haluamaasi paikkaan",
     "other": "{n} kohdetta leikattiin – liitä ne haluamaasi paikkaan"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} kohde jäi lataamatta:",
+    "other": "{n} kohdetta jäi lataamatta:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} kohde jäi lähettämättä:",
     "other": "{n} kohdetta jäi lähettämättä:"
@@ -613,6 +686,14 @@
   "{n} item that does not print was skipped.": {
     "one": "{n} kohde, joka ei tulostu, ohitettiin.",
     "other": "{n} kohdetta, jotka eivät tulostu, ohitettiin."
+  },
+  "{n} more queued": {
+    "one": "{n} muuta jonossa",
+    "other": "{n} muuta jonossa"
+  },
+  "{n} request ahead": {
+    "one": "{n} pyyntö edellä",
+    "other": "{n} pyyntöä edellä"
   },
   "{n} result": {
     "one": "{n} tulos",
