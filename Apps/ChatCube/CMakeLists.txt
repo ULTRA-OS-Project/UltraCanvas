@@ -4,6 +4,7 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
+# Version: 0.1.19 - ChatCubePeoplePicker.cpp (people to tick) and ChatCubeAddMembersWindow.cpp (Add members)
 # Version: 0.1.18 - ChatCubeScreenShare.cpp (the screen shared in a call)
 # Version: 0.1.17 - ChatCubeMarkdown.cpp (a message written in Markdown, formatted) and
 #                   ChatCubeMessageWindow.cpp (a message whole, in a window of its own)
@@ -39,6 +40,7 @@ endif()
 
 set(CHATCUBE_SOURCES
     main.cpp
+    ui/ChatCubeAddMembersWindow.cpp
     ui/ChatCubeAlerts.cpp
     ui/ChatCubeSettings.cpp
     ui/ChatCubeSettingsWindow.cpp
@@ -49,6 +51,7 @@ set(CHATCUBE_SOURCES
     ui/ChatCubeLinks.cpp
     ui/ChatCubeMarkdown.cpp
     ui/ChatCubeMessageWindow.cpp
+    ui/ChatCubePeoplePicker.cpp
     ui/ChatCubeScreenShare.cpp
     ui/ChatCubeLottie.cpp
     ui/ChatCubeKeptChats.cpp

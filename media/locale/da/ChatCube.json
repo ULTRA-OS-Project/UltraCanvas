@@ -484,6 +484,7 @@
   "Organization, e.g. chat.zulip.org": "Organisation, f.eks. chat.zulip.org",
   "Pairing code, like ABCD-EFGH": "Parringskode, f.eks. ABCD-EFGH",
   "Password (only for a registered nickname)": "Adgangskode (kun for et registreret kaldenavn)",
+  "People from your chats": "Personer fra dine chats",
   "person|verified": "bekræftet",
   "Phone": "Telefon",
   "Phone number with + and country code, for recovery": "Telefonnummer med + og landekode, til gendannelse",
