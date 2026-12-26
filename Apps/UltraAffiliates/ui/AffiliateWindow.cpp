@@ -47,7 +47,7 @@ bool AffiliateWindow::Create() {
     WindowConfig config;
     config.title = "UltraAffiliates " ULTRAAFFILIATES_VERSION;
     config.width = 1120;
-    config.height = 780;
+    config.height = 800;
     config.minWidth = 820;
     config.minHeight = 520;
     window_ = CreateWindow(config);

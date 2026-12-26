@@ -56,9 +56,18 @@ std::vector<std::string> CommissionRow(const Commission& line) {
     return {DayText(line.date), line.product, SourceText(line), PercentText(line.percent), MoneyText(line.amount), CommissionText(line)};
 }
 
-const std::vector<Ui::Column>& CommissionColumns() {
-    static const std::vector<Ui::Column> columns = {{Tr("Date")}, {Tr("Product")}, {Tr("Through")}, {Tr("Your share"), true}, {Tr("Amount"), true}, {Tr("State")}};
-    return columns;
+std::shared_ptr<Ui::Table> CommissionTable(const std::string& id) {
+    return std::make_shared<Ui::Table>(id, std::vector<Ui::Column>{{Tr("Date")}, {Tr("Product")}, {Tr("Through")}, {Tr("Your share"), true}, {Tr("Amount"), true}, {Tr("State")}}, 1);
+}
+
+void ShowCommissions(Ui::Table& table, const std::vector<Commission>& lines) {
+    std::vector<std::vector<std::string>> rows;
+    std::vector<std::string> tips;
+    for (const Commission& line : lines) {
+        rows.push_back(CommissionRow(line));
+        tips.push_back(HeldText(line));
+    }
+    table.SetRows(rows, tips);
 }
 } // namespace
 
@@ -156,7 +165,7 @@ void AffiliateWindow::BuildOverview() {
     }
 
     auto section = Ui::MakeSection("uaCommissions", Tr("Commissions"));
-    commissionTable_ = std::make_shared<Ui::Table>("uaCommissionTable", CommissionColumns(), 1);
+    commissionTable_ = CommissionTable("uaCommissionTable");
     commissionTable_->SetVisible(false);
     section->AddContent(commissionTable_);
     auto none = Ui::MakeWrapped("uaCommissionsNone", Tr("Loading…"), Ui::SizeBody(), LabelVariant::Muted);
@@ -253,13 +262,11 @@ void AffiliateWindow::LoadCommissions() {
                    }
                    const CommissionPage& got = page.Value();
                    commissions_.insert(commissions_.end(), got.items.begin(), got.items.end());
-                   std::vector<std::vector<std::string>> rows;
-                   for (const Commission& line : commissions_) rows.push_back(CommissionRow(line));
-                   commissionTable_->SetRows(rows);
-                   commissionTable_->SetVisible(!rows.empty());
+                   ShowCommissions(*commissionTable_, commissions_);
+                   commissionTable_->SetVisible(!commissions_.empty());
                    if (auto none = dynamic_cast<UltraCanvasLabel*>(pane_->FindChildById("uaCommissionsNone"))) {
                        none->SetText(Tr("No commissions yet."));
-                       none->SetVisible(rows.empty());
+                       none->SetVisible(commissions_.empty());
                    }
                    moreCommissions_->SetVisible(!got.items.empty() && static_cast<int>(commissions_.size()) < got.total);
                },
@@ -345,10 +352,8 @@ void AffiliateWindow::ShowStatement(const Statement& statement) {
                                         Ui::SizeSmall(), LabelVariant::Muted));
 
     if (!statement.lines.empty()) {
-        auto table = std::make_shared<Ui::Table>("uaStatementLines", CommissionColumns(), 1);
-        std::vector<std::vector<std::string>> rows;
-        for (const Commission& line : statement.lines) rows.push_back(CommissionRow(line));
-        table->SetRows(rows);
+        auto table = CommissionTable("uaStatementLines");
+        ShowCommissions(*table, statement.lines);
         section->AddContent(table);
     }
     if (!statement.releases.empty()) {

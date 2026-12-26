@@ -92,8 +92,11 @@ void AffiliateWindow::BuildLinks() {
     for (const std::string& hex : programme_->qrColours)
         if (const std::optional<Color> colour = ColourOf(hex)) colours.push_back(*colour);
     if (!colours.empty()) {
-        auto swatches = CreateColorSwatchBar("uaColour", 0, 0, 0, 28);
+        auto swatches = CreateColorSwatchBar("uaColour", 0, 0, 0, Ui::kControlHeight);
         swatches->SetColors(colours);
+        swatches->SetSwatchSize(Ui::kControlHeight - 6);
+        swatches->size.width = CSSLayout::Dimension::Px(swatches->GetPreferredWidth());   // no wider: it centres what it has
+        swatches->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
         const std::optional<Color> chosen = ColourOf(colour_);
         swatches->SelectColor(chosen ? *chosen : colours.front());
         swatches->SetAccessibleName(Tr("Colour"));
@@ -191,7 +194,9 @@ void AffiliateWindow::UpdateLink() {
             }
         link = WithCampaign(link, campaign_);
     }
+    link_->SetReadOnly(false);   // a field that is read-only takes no text from here either
     link_->SetText(link);
+    link_->SetReadOnly(true);
     earns_->SetText(earns);
     LoadPicture();
 }
@@ -252,9 +257,6 @@ void AffiliateWindow::BuildProducts() {
 
     productTable_ = std::make_shared<Ui::Table>("uaProductTable", std::vector<Ui::Column>{{Tr("Product")}, {Tr("Publisher")}, {Tr("Price"), true}, {Tr("From the store"), true},
                                                                                        {Tr("From the publisher"), true}, {Tr("You earn"), true}}, 0, 16);
-    productTable_->tooltipProvider = [this](int index, int) {
-        return index >= 0 && static_cast<size_t>(index) < found_.size() ? found_[static_cast<size_t>(index)].summary : std::string();
-    };
     const auto take = [this]() {
         const int index = productTable_ ? productTable_->SelectedRow() : -1;
         if (index >= 0 && static_cast<size_t>(index) < found_.size()) MakeLinkTo(found_[static_cast<size_t>(index)].app);
@@ -285,13 +287,15 @@ void AffiliateWindow::LoadProducts(const std::string& query) {
 void AffiliateWindow::ShowProducts() {
     if (!productTable_) return;
     std::vector<std::vector<std::string>> rows;
+    std::vector<std::string> tips;
     for (const Product& product : found_) {
         double boost = 0;
         TryParseFloat(product.boost, boost);
         rows.push_back({product.name, product.publisher, PriceText(product), PercentText(product.base), boost > 0 ? PercentText(product.boost) : "-",
                         PercentText(product.total)});
+        tips.push_back(product.summary);
     }
-    productTable_->SetRows(rows);
+    productTable_->SetRows(rows, tips);
     productTable_->SetVisible(!rows.empty());
     if (auto none = dynamic_cast<UltraCanvasLabel*>(pane_->FindChildById("uaProductsNone"))) {
         none->SetText(Tr("Nothing found."));

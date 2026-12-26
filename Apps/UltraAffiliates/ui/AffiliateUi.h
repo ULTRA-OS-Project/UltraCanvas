@@ -49,6 +49,7 @@ std::string WeekText(const std::string& iso);              // the day and month 
 std::string PriceText(const Product& product);             // "19,90 EUR a month"
 std::string SourceText(const Commission& line);            // what earned it: "Your link", "Customer 12"
 std::string CommissionText(const Commission& line);        // where it stands: "Pending until 12.01.2027"
+std::string HeldText(const Commission& line);              // what is held back of it and until when; empty for nothing
 // What a refusal means for the person; the service's own sentence where there is no text for it.
 std::string ErrorText(const Error& error);
 std::string FieldErrorText(const std::string& field, const FieldError& error);
@@ -86,6 +87,8 @@ MakeWrapped(const std::string& id, const std::string& text, float size,
 std::shared_ptr<UltraCanvas::UltraCanvasButton>
 MakePill(const std::string& id, const std::string& text, float minWidth = 72.0f,
          UltraCanvas::ButtonVariant variant = UltraCanvas::ButtonVariant::Standard);
+// A few lines to type in, with the border of a line of text.
+std::shared_ptr<UltraCanvas::UltraCanvasTextArea> MakeArea(const std::string& id, const std::string& name, const std::string& text = {});
 std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeRow(const std::string& id, float height = kControlHeight);
 // A column as tall as what is in it.
 std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeColumn(const std::string& id, float gap = kInnerGap);
@@ -104,7 +107,7 @@ std::shared_ptr<T> Grow(std::shared_ptr<T> element) {
 
 // A table whose columns are as wide as what is in them, one of them taking
 // the rest, and which is as tall as its rows - up to `mostRows`, then it
-// scrolls.
+// scrolls. What has to be cut short is told in full under the pointer.
 struct Column {
     std::string title;
     bool number = false;       // right-aligned
@@ -112,12 +115,15 @@ struct Column {
 class Table : public UltraCanvas::UltraCanvasListView {
 public:
     Table(const std::string& id, const std::vector<Column>& columns, int fillColumn = 0, int mostRows = 12);
-    void SetRows(const std::vector<std::vector<std::string>>& rows);
+    // `tips`: what there is to say about a row, shown under the pointer.
+    void SetRows(const std::vector<std::vector<std::string>>& rows, const std::vector<std::string>& tips = {});
     int SelectedRow() const { return GetSelection() ? GetSelection()->GetCurrentRow() : -1; }
     void Render(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Df& dirtyRect) override;
 
 private:
     std::shared_ptr<UltraCanvas::UltraCanvasMultiColumnListModel> rows_;
+    std::vector<bool> numbers_;    // the columns of numbers
+    std::vector<bool> cut_;        // the columns narrower than what is in them
     int fillColumn_ = 0;
     int mostRows_ = 12;
 };
@@ -147,7 +153,7 @@ private:
         std::string name;
         std::shared_ptr<UltraCanvas::UltraCanvasTextInput> line;
         std::shared_ptr<UltraCanvas::UltraCanvasTextArea> area;
-        std::shared_ptr<UltraCanvas::UltraCanvasLabel> error;
+        std::shared_ptr<UltraCanvas::UltraCanvasLabel> hint, error;
     };
     std::string id_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> grid_;

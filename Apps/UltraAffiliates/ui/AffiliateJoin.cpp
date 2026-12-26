@@ -311,12 +311,8 @@ void AffiliateWindow::AddSanction(UltraCanvasContainer& pane, const Sanction& sa
     add("Money", Tr("The money"), sanction.money);
     add("Said", Tr("What you said to it"), sanction.statement);
     if (mayAnswer) {
-        auto said = std::make_shared<UltraCanvasTextArea>(id + "Answer", 0, 0, 0, 66);
-        said->SetWordWrap(true);
-        said->SetShowLineNumbers(false);
-        said->SetHighlightSyntax(false);
+        auto said = Ui::MakeArea(id + "Answer", Tr("What you say to it"));
         said->SetPlaceholder(Tr("What you say to it goes on the record, and the store answers by mail."));
-        said->SetAccessibleName(Tr("What you say to it"));
         said->layoutItem.SetFlexShrink(0);
         card->AddContent(said);
         card->AddActionButton(id + "Send", Tr("Put it on the record"), [this, typed = said.get(), number = sanction.id]() {

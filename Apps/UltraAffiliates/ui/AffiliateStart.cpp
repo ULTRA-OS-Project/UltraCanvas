@@ -20,7 +20,7 @@ using namespace UltraCanvas;
 namespace UltraAffiliates {
 
 namespace {
-constexpr float kBannerPadding = 34.0f;
+constexpr float kBannerPadding = 26.0f;
 constexpr float kBannerRadius = 18.0f;
 constexpr float kPictureRoom = 340.0f;      // the banner's right side, for the drawing
 constexpr float kNarrow = 760.0f;           // under this width the banner has its text alone
@@ -76,10 +76,7 @@ std::shared_ptr<UltraCanvasLabel> BannerText(const std::string& id, const std::s
 std::shared_ptr<UltraCanvasButton> BannerButton(const std::string& id, const std::string& text, float minWidth, bool filled) {
     auto button = Ui::MakePill(id, text, minWidth);
     button->SetFollowTheme(false);
-    ButtonStyle style = button->GetStyle();
-    style.fontStyle.fontSize = 15.0f;
-    style.fontStyle.fontWeight = FontWeight::Bold;
-    button->SetStyle(style);
+    button->SetFont("", 13.0f, FontWeight::Bold);
     button->SetCornerRadius(10);
     button->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(42));
     if (filled) {
@@ -122,19 +119,17 @@ std::shared_ptr<UltraCanvasCard> RateCard(const std::string& kind, const std::st
     return Ui::Grow(card);
 }
 
-// One of the three steps: its number, what it is, and a sentence on it.
+// One of the three steps: its number and what it is, and a sentence on it.
 std::shared_ptr<UltraCanvasContainer> Step(int number, const std::string& title, const std::string& text) {
     const std::string id = "uaStep" + std::to_string(number);
-    auto step = Ui::MakeRow(id);
-    step->size.height = CSSLayout::Dimension::Auto();
-    step->layout.SetFlexGap(12).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    auto step = Ui::MakeColumn(id, 4);
+    auto head = Ui::MakeRow(id + "Head", 26);
     auto mark = CreateBadge(id + "Number", 0, 0, UltraLocalisation::FormatInteger(number), BadgeVariant::Primary);
     mark->layoutItem.SetFlexShrink(0);
-    step->AddChild(mark);
-    auto words = Ui::Grow(Ui::MakeColumn(id + "Words", 3));
-    words->AddChild(Ui::MakeWrapped(id + "Title", title, Ui::SizeBody(), LabelVariant::Heading, FontWeight::Bold));
-    words->AddChild(Ui::MakeWrapped(id + "Text", text, Ui::SizeBody(), LabelVariant::Muted));
-    step->AddChild(words);
+    head->AddChild(mark);
+    head->AddChild(Ui::Grow(Ui::MakeLine(id + "Title", title, Ui::SizeBody(), LabelVariant::Heading, FontWeight::Bold)));
+    step->AddChild(head);
+    step->AddChild(Ui::MakeWrapped(id + "Text", text, Ui::SizeBody(), LabelVariant::Muted));
     return Ui::Grow(step);
 }
 
@@ -204,7 +199,7 @@ void AffiliateWindow::BuildWelcome() {
     auto steps = Beside("uaSteps", 24);
     steps->AddChild(Step(1, Tr("Join"), Tr("Sign in with your UltraAccount and fill in a short application. The store checks once who you are.")));
     steps->AddChild(Step(2, Tr("Share"), TrF("Make links and QR codes for every product. A link counts for {0} after somebody followed it.", DaysText(p.linkDays))));
-    steps->AddChild(Step(3, Tr("Get paid"), TrF("A sale is yours for good after {0}. The store pays every month, from a balance of {1} on.", DaysText(p.approvalDays),
+    steps->AddChild(Step(3, Tr("Get paid"), TrF("A sale is yours for good after {0}. The store pays every month, once your balance reaches {1}.", DaysText(p.approvalDays),
                                                 UltraLocalisation::FormatNumber(minimum, 2))));
     how->AddContent(steps);
     pane.AddChild(how);

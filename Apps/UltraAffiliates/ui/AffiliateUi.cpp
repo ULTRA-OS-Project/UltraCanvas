@@ -125,10 +125,12 @@ std::string CommissionText(const Commission& line) {
     if (line.state == "pending") return line.approveAfter.empty() ? Tr("Pending") : TrF("Pending until {0}", DayText(line.approveAfter));
     if (line.state == "reversal") return Tr("Taken back");
     if (line.state == "forfeited") return Tr("Forfeited");
-    std::string text = line.paid ? Tr("Paid") : Tr("Approved");
-    if (!line.heldUntil.empty() && !line.released && !line.held.IsZero())
-        text += ", " + TrF("{0} held until {1}", MoneyText(line.held), DayText(line.heldUntil));
-    return text;
+    return line.paid ? Tr("Paid") : Tr("Approved");
+}
+
+std::string HeldText(const Commission& line) {
+    if (line.heldUntil.empty() || line.released || line.held.IsZero()) return {};
+    return TrF("{0} held until {1}", MoneyText(line.held), DayText(line.heldUntil));
 }
 
 std::string ErrorText(const Error& error) {
@@ -187,6 +189,17 @@ std::shared_ptr<UltraCanvasButton> MakePill(const std::string& id, const std::st
     return button;
 }
 
+std::shared_ptr<UltraCanvasTextArea> MakeArea(const std::string& id, const std::string& name, const std::string& text) {
+    auto area = std::make_shared<UltraCanvasTextArea>(id, 0, 0, 0, 66);
+    area->SetWordWrap(true);
+    area->SetShowLineNumbers(false);
+    area->SetHighlightSyntax(false);
+    area->SetBorders(1, Roles().lineStrong);   // an area has no border of its own; a line of text beside it has this one
+    area->SetText(text);
+    area->SetAccessibleName(name);
+    return area;
+}
+
 std::shared_ptr<UltraCanvasContainer> MakeRow(const std::string& id, float height) {
     auto row = CreateContainer(id, 0, 0, 0, height);
     row->layout.SetFlexRow().SetFlexGap(kInnerGap).SetFlexAlignItems(CSSLayout::AlignItems::Center);
@@ -241,10 +254,26 @@ std::shared_ptr<UltraCanvasCard> MakeTile(const std::string& id, const std::stri
 }
 
 // ----- the table -----
+namespace {
+constexpr int kFillLeast = 120;   // the column that takes the rest, as long as the others can give way
+constexpr int kTextLeast = 70;    // no column of texts is cut below this
+} // namespace
+
 Table::Table(const std::string& id, const std::vector<Column>& columns, int fillColumn, int mostRows)
     : UltraCanvasListView(id, 0, 0, 0, 0), rows_(std::make_shared<UltraCanvasMultiColumnListModel>()), fillColumn_(fillColumn), mostRows_(mostRows) {
-    for (const Column& column : columns)
+    for (const Column& column : columns) {
         rows_->AddColumn(ListColumnDef(column.title, 100, column.number ? TextAlignment::Right : TextAlignment::Left));
+        numbers_.push_back(column.number);
+    }
+    cut_.assign(columns.size(), false);
+    tooltipProvider = [this](int row, int column) {
+        // Nothing from here means the row's own tip.
+        if (row < 0 || row >= rows_->GetItemCount() || column < 0 || static_cast<size_t>(column) >= cut_.size() || !cut_[static_cast<size_t>(column)])
+            return std::string();
+        const MultiColumnListItem& item = rows_->GetItem(row);
+        const std::string text = static_cast<size_t>(column) < item.labels.size() ? item.labels[static_cast<size_t>(column)] : std::string();
+        return item.tooltip.empty() ? text : text + "\n" + item.tooltip;
+    };
     SetModel(rows_);
     SetShowHeader(true);
     SetRowHeight(kRowHeight);
@@ -259,10 +288,13 @@ Table::Table(const std::string& id, const std::vector<Column>& columns, int fill
     SetRows({});
 }
 
-void Table::SetRows(const std::vector<std::vector<std::string>>& rows) {
+void Table::SetRows(const std::vector<std::vector<std::string>>& rows, const std::vector<std::string>& tips) {
     std::vector<MultiColumnListItem> items;
     items.reserve(rows.size());
-    for (const auto& row : rows) items.emplace_back(row);
+    for (const auto& row : rows) {
+        items.emplace_back(row);
+        if (items.size() <= tips.size()) items.back().tooltip = tips[items.size() - 1];
+    }
     rows_->SetItems(std::move(items));
     const int shown = std::clamp(static_cast<int>(rows.size()), 1, mostRows_);
     SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(static_cast<float>(kHeaderHeight + shown * kRowHeight + 2)));
@@ -272,17 +304,36 @@ void Table::SetRows(const std::vector<std::vector<std::string>>& rows) {
 void Table::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
     if (ctx && !ColumnsUserAdjusted()) {
         FontStyle font = UltraCanvasTheme::Current().Font(ThemeTextRole::Body);
-        int rest = static_cast<int>(GetWidth());
-        const ScrollMetrics metrics = GetScrollMetrics();
-        if (metrics.scrollbarVisible) rest -= static_cast<int>(metrics.scrollbarBounds.width);
+        // The columns fill the table to the pixel. Whether the rows scroll is
+        // reckoned here, not read off the scrollbars: those still belong to
+        // the widths of the last time.
+        const int inner = static_cast<int>(GetHeight() - GetTotalBorderVertical() - GetTotalPaddingVertical()) - kHeaderHeight;
+        int rest = static_cast<int>(GetWidth() - GetTotalBorderHorizontal() - GetTotalPaddingHorizontal());
+        if (rows_->GetRowCount() * kRowHeight > inner) rest -= static_cast<int>(GetStyle().scrollbarStyle.trackSize);
+        std::vector<int> widths(static_cast<size_t>(rows_->GetColumnCount()), 0);
         for (int column = 0; column < rows_->GetColumnCount(); ++column) {
             if (column == fillColumn_) continue;
-            const int width = std::max(MeasureColumnTextWidth(ctx, column, font), MeasureHeaderWidth(ctx, column)) + 18;
-            if (width != GetColumnWidth(column)) SetColumnWidth(column, width);
-            rest -= width;
+            widths[static_cast<size_t>(column)] = std::max(MeasureColumnTextWidth(ctx, column, font), MeasureHeaderWidth(ctx, column)) + 18;
+            rest -= widths[static_cast<size_t>(column)];
         }
-        rest = std::max(rest, 120);
-        if (rest != GetColumnWidth(fillColumn_)) SetColumnWidth(fillColumn_, rest);
+        // More than there is room for: the widest texts are cut short, never
+        // an amount, and nothing has to be scrolled sideways.
+        while (rest < kFillLeast) {
+            int widest = -1;
+            for (int column = 0; column < rows_->GetColumnCount(); ++column)
+                if (column != fillColumn_ && !numbers_[static_cast<size_t>(column)] && widths[static_cast<size_t>(column)] > kTextLeast &&
+                    (widest < 0 || widths[static_cast<size_t>(column)] > widths[static_cast<size_t>(widest)]))
+                    widest = column;
+            if (widest < 0) break;
+            --widths[static_cast<size_t>(widest)];
+            ++rest;
+        }
+        widths[static_cast<size_t>(fillColumn_)] = std::max(rest, kTextLeast);
+        for (int column = 0; column < rows_->GetColumnCount(); ++column) {
+            const int width = widths[static_cast<size_t>(column)];
+            cut_[static_cast<size_t>(column)] = width < MeasureColumnTextWidth(ctx, column, font);
+            if (width != GetColumnWidth(column)) SetColumnWidth(column, width);
+        }
     }
     UltraCanvasListView::Render(ctx, dirtyRect);
 }
@@ -303,9 +354,12 @@ void Form::AddRow(const std::string& name, const std::string& caption, const std
     auto cell = MakeColumn(id + "Cell", 2);
     control->layoutItem.SetFlexShrink(0);
     cell->AddChild(control);
-    if (!hint.empty()) cell->AddChild(MakeWrapped(id + "Hint", hint, SizeSmall(), LabelVariant::Faint));
     Row row;
     row.name = name;
+    if (!hint.empty()) {
+        row.hint = MakeWrapped(id + "Hint", hint, SizeSmall(), LabelVariant::Faint);
+        cell->AddChild(row.hint);
+    }
     row.line = std::dynamic_pointer_cast<UltraCanvasTextInput>(control);
     row.area = std::dynamic_pointer_cast<UltraCanvasTextArea>(control);
     row.error = MakeWrapped(id + "Error", "", SizeSmall());
@@ -325,12 +379,7 @@ std::shared_ptr<UltraCanvasTextInput> Form::AddLine(const std::string& name, con
 }
 
 std::shared_ptr<UltraCanvasTextArea> Form::AddArea(const std::string& name, const std::string& caption, const std::string& hint, const std::string& text) {
-    auto area = std::make_shared<UltraCanvasTextArea>(id_ + "_" + name, 0, 0, 0, 66);
-    area->SetWordWrap(true);
-    area->SetShowLineNumbers(false);
-    area->SetHighlightSyntax(false);
-    area->SetText(text);
-    area->SetAccessibleName(caption);
+    auto area = MakeArea(id_ + "_" + name, caption, text);
     AddRow(name, caption, area, hint);
     return area;
 }
@@ -340,6 +389,7 @@ std::string Form::ShowErrors(const FieldErrors& errors) {
         const auto found = errors.find(row.name);
         row.error->SetText(found == errors.end() ? std::string() : FieldErrorText(row.name, found->second));
         row.error->SetVisible(found != errors.end());
+        if (row.hint) row.hint->SetVisible(row.hint->GetText() != row.error->GetText());   // what is wrong may be just what the hint says
     }
     std::string rest;
     for (const auto& error : errors)
