@@ -2,6 +2,7 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.23.2 - the network rates over the time that really passed between two device polls
 // Version: 0.23.1 - a globe as the background is shown whole on black (LoadWallpaper, WallpaperFitItems)
 // Version: 0.23.0 - the Earth from space as the background (liveWallpaper_), kept up to date; the
 //                  background whole, filling the screen or stretched to it (wallpaperFit)
@@ -4045,10 +4046,12 @@ void UltraDesktopWindow::OnTimer() {
     bool apply = false;
     bool applySpeaker = false;
     DesktopDeviceActivity now;
+    std::chrono::steady_clock::time_point nowAt;
     {
         std::lock_guard<std::mutex> lock(deviceMutex_);
         if (devicePending_) {
             now = pending_;
+            nowAt = pendingAt_;
             devicePending_ = false;
             apply = true;
         }
@@ -4061,8 +4064,12 @@ void UltraDesktopWindow::OnTimer() {
     }
     if (apply) {
         WatchBattery(now);   // also with no info bar to show it on
-        ApplyDeviceActivity(now, lastActivity_, haveLastActivity_);
+        // The time that really passed: a reading takes a while of its own
+        // on top of the wait between two.
+        ApplyDeviceActivity(now, lastActivity_, haveLastActivity_,
+                            std::chrono::duration<double>(nowAt - lastActivityAt_).count());
         lastActivity_ = now;
+        lastActivityAt_ = nowAt;
         haveLastActivity_ = true;
         applySpeaker = true;
     }
@@ -4932,12 +4939,12 @@ void UltraDesktopWindow::ApplyBatteryHere(const DesktopDeviceActivity& now) {
 }
 
 void UltraDesktopWindow::ApplyDeviceActivity(const DesktopDeviceActivity& now,
-                                             const DesktopDeviceActivity& before, bool haveBefore) {
+                                             const DesktopDeviceActivity& before, bool haveBefore,
+                                             double secondsBetween) {
     if (haveBefore) {
         // The widget board's system monitor reads it.
-        const uint64_t received = now.bytesReceived - std::min(now.bytesReceived, before.bytesReceived);
-        const uint64_t sent = now.bytesSent - std::min(now.bytesSent, before.bytesSent);
-        traffic_ = {static_cast<double>(received) / kDevicePollSeconds, static_cast<double>(sent) / kDevicePollSeconds};
+        traffic_ = TrafficBetween(before.bytesReceived, now.bytesReceived, before.bytesSent, now.bytesSent,
+                                  secondsBetween);
     }
     ForEachScreen([this, &now]() { ShowDeviceActivity(now); });
 }
@@ -5061,6 +5068,7 @@ void UltraDesktopWindow::StartDevicePoll() {
         std::unique_lock<std::mutex> lock(deviceMutex_);
         while (devicePollRunning_) {
             lock.unlock();
+            const auto readAt = std::chrono::steady_clock::now();   // the network's totals are read first
             DesktopDeviceActivity reading = UltraCanvasDesktopShell::ReadDeviceActivity();
             // The loudspeaker now and then: a change made elsewhere (a
             // keyboard's volume keys, another program) shows within seconds.
@@ -5070,6 +5078,7 @@ void UltraDesktopWindow::StartDevicePoll() {
             lock.lock();
             if (!devicePollRunning_) break;
             pending_ = std::move(reading);
+            pendingAt_ = readAt;
             devicePending_ = true;
             if (readSpeaker) {
                 pendingSpeaker_ = std::move(speaker);
