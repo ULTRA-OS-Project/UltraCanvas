@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.15.0 - LinkWithOwnDevice: two devices of the owner link through the relay too (relay 1.15)
 // Version: 0.10.0 - a call rings on every device of the person called: a signal to a person names no device
 //                   ("*", for calls alone), a call is taken from any device of theirs, and a linked device
 //                   calls (SendSignal, TakeSignal, CanCall)
@@ -304,8 +305,9 @@ bool DirectProvider::SendSignal(const std::string& to, const std::string& kind, 
     } else if (lan_.IsConnected(to) && lan_.Send(to, lanFrame)) {
         return true;
     }
-    // (To another device of the owner's the local network is the only way:
-    // the relay carries no signalling to oneself, and says so.)
+    // (To another device of the owner's: a relay from 1.15 passes it on to
+    // the ID's other devices; an older one says it went nowhere, and the
+    // local network is the only way.)
     std::shared_ptr<RelayClient> relay = Relay();
     if (!relay) return sent;
     JSONValue payload = JSONValue::MakeObject();
@@ -1627,6 +1629,25 @@ bool DirectProvider::MayTryLink(const std::string& address, int64_t nowMs) {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto it = linkFailedMs_.find(address);
     return it == linkFailedMs_.end() || nowMs - it->second >= timings_.linkRetryMs;
+}
+
+bool DirectProvider::LinkWithOwnDevice(const std::string& address, int64_t nowMs) {
+    if (DeviceOfAddress(address) == GetDeviceId()) return false;        // not with itself
+    if (links_.Has(address)) return true;
+    // Only a device on the owner's list: nothing is offered to one that was taken out.
+    if (DeviceKeyOf(address).empty()) return false;
+    const bool reachable = lan_.IsConnected(address) || (relayPassesOwnSignals_ && HasRelaySession());
+    if (!reachable || !MayTryLink(address, nowMs)) return false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        ++linkAttempts_[address];
+    }
+    links_.Ensure(address);
+    return true;
+}
+
+bool DirectProvider::AskLinkWithOwnDevice(const std::string& deviceId) {
+    return LinkWithOwnDevice(DeviceAddress(identity_.userId, deviceId), NowMs());
 }
 
 void DirectProvider::CloseLinksOf(const std::string& userId) {

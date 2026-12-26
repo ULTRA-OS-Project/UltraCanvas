@@ -24,6 +24,8 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.15.0 - two devices of the owner link directly through the relay too (LinkWithOwnDevice; relay 1.15
+//                   passes their signalling), not only on a local network
 // Version: 0.14.0 - a logout confirmed by an authenticator's code (relay 1.14): LogOutDevice and AskBackIn take
 //                   the code; StartLogOutCodeSetup, FinishLogOutCodeSetup, RemoveLogOutCode (DirectDevicesOut.cpp)
 // Version: 0.13.0 - a linked device makes a group and changes its members: it signs the entry itself
@@ -382,9 +384,17 @@ public:
     // As if the relay were one from before 1.14 (false), which takes a
     // group's entry from the main device only.
     void SetRelayTakesDeviceEntries(bool takes) { relayTakesDeviceEntries_ = takes; }
+    // A direct link with another of the owner's devices, asked for (tests);
+    // and as if the relay passed no signalling between them (false).
+    bool AskLinkWithOwnDevice(const std::string& deviceId);
+    void SetRelayPassesOwnSignals(bool passes) { relayPassesOwnSignals_ = passes; }
     // As if the relay kept no authenticator for logging a device out (false);
     // and as if this device had not heard yet what confirms a logout.
     void SetRelayKeepsLogoutCode(bool keeps) { logoutCodeOffered_ = keeps; }
+    // Whether this ChatCube seals nothing for a device just now (its owner had it logged out).
+    bool SkipsDevice(const std::string& userId, const std::string& deviceId) const {
+        return IsSkipped(userId, deviceId);
+    }
     void AssumeLogoutByCode(bool byCode) { SetLogoutByCode(byCode); }
 
 private:
@@ -415,6 +425,11 @@ private:
     // Whether a link to this device may be tried now: not while one that
     // did not open, or closed, is still fresh (timings_.linkRetryMs).
     bool MayTryLink(const std::string& address, int64_t nowMs);
+    // A direct link with another device of the owner's, begun unless there
+    // is one: on the local network, or - when the relay passes signalling
+    // between an ID's own devices (1.15) - through the relay. False when
+    // neither way is there now, or one was tried a moment ago.
+    bool LinkWithOwnDevice(const std::string& address, int64_t nowMs);
     // They are there again - at the relay, or on the local network: a link
     // to any device of theirs is worth another try at once.
     void RetryLinksOf(const std::string& userId);
@@ -866,6 +881,7 @@ private:
     std::atomic<bool> relayKnowsPrekeys_{true};     // relay 1.9; until it says it does not
     std::atomic<bool> relayKnowsDevices_{false};    // relay 1.10: it keeps the IDs' device lists
     std::atomic<bool> relayTakesDeviceEntries_{false};  // relay 1.14: a group's entry signed by a device
+    std::atomic<bool> relayPassesOwnSignals_{false};    // relay 1.15: signalling between the owner's own devices
     std::mutex      namesMutex_;
     bool            namesRead_ = false;
     std::map<std::string, std::set<std::string>> contactNames_;    // how a name looks -> the contacts with it

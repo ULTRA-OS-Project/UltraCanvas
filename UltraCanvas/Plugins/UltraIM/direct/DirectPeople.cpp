@@ -155,6 +155,7 @@ void DirectProvider::NoteRelay(const JSONValue& login, const std::string& url) {
     relayKnowsRequests_ = knows;
     relayKnowsDevices_ = login["devices"].GetBoolean(false);
     relayTakesDeviceEntries_ = login["device_entries"].GetBoolean(false);
+    relayPassesOwnSignals_ = login["own_signals"].GetBoolean(false);
     // Groups were signed with this relay once: it does not lose that, and one
     // that says so would put people into new groups on its own again.
     if (knows) store_.SetSetting("relay_signs", url);

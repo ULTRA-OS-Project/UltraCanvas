@@ -321,6 +321,10 @@ void TestStoreSearch() {
         CHECK(UltraDb_RegisterConnection(config));
         CHECK(UltraDb_Exec("store-search-raw", "DROP TABLE links"));
         CHECK(UltraDb_Exec("store-search-raw", "DROP INDEX messages_by_type"));
+        // (Nor a place for each message: schema 9.)
+        CHECK(UltraDb_Exec("store-search-raw", "DROP INDEX messages_by_place"));
+        CHECK(UltraDb_Exec("store-search-raw", "DROP INDEX messages_by_place_all"));
+        CHECK(UltraDb_Exec("store-search-raw", "ALTER TABLE messages DROP COLUMN ord"));
         CHECK(UltraDb_Exec("store-search-raw", "DROP TABLE deleted"));
         CHECK(UltraDb_Exec("store-search-raw", "ALTER TABLE messages DROP COLUMN edited"));
         for (const char* column : {"messages DROP COLUMN edited_ms", "messages DROP COLUMN file_hash",

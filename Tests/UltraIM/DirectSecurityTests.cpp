@@ -240,6 +240,8 @@ void TestStoreAtRest() {
                      "ALTER TABLE contacts DROP COLUMN verified_ms",
                      "ALTER TABLE conversations DROP COLUMN request", "ALTER TABLE messages DROP COLUMN edited_ms",
                      "ALTER TABLE messages DROP COLUMN file_hash",
+                     "DROP INDEX messages_by_place", "DROP INDEX messages_by_place_all",
+                     "ALTER TABLE messages DROP COLUMN ord",
                      "DELETE FROM ultradb_schema_version WHERE version >= 6"}));
     CHECK(FolderHolds(dir, "MEET-ME-AT-NOON"));
     CHECK(Store::SettingsOfPlainFile(path)["relay_url"] == "https://relay.example.org");

@@ -5,6 +5,8 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.10.0 - a message's place in its conversation, the history from another device in pages, and a
+//                   message written for the way (units)
 // Version: 0.9.0 - a logout confirmed by an authenticator's code, and the main device back with it (part "code")
 // Version: 0.8.0 - a group's entry signed by a device (units), and a linked device that makes a group and
 //                  changes who is in it (part "groups")
@@ -28,6 +30,7 @@
 #include "DirectTestSupport.h"
 
 #include "DirectDevices.h"
+#include "DirectHistory.h"
 #include "DirectLinking.h"
 #include "DirectLinks.h"
 #include "DirectRatchet.h"
@@ -36,6 +39,7 @@
 #include "DirectShared.h"
 #include "DirectSpareKey.h"
 
+#include "UltraDatabase/UltraDatabase.h"
 #include "UltraNet/UltraNetSocket.h"
 
 #include <cctype>
@@ -1063,6 +1067,344 @@ void TestAGroupsEntrySignedByADevice() {
     RosterEntry none;
     CHECK(!MakeRosterEntry(alice.userId, alice.signPublic, phone, std::string(), group, state, "private", alice.userId, "", 1, none));
     CHECK(!MakeRosterEntry(bob.userId, alice.signPublic, phone, cert, group, state, "private", alice.userId, "", 1, none));
+}
+
+// ============================================================================
+// THE HISTORY FROM ANOTHER DEVICE - the record's side
+// A message has a place in its conversation: the order messages arrived in,
+// kept as a number. So what one of the owner's devices had can be put where
+// it belongs on another, which until now only knew "after everything here".
+// ============================================================================
+
+namespace history_units {
+
+const char* const kChat = "0123456789abcdef0123456789abcdef";     // a chat with one person
+const char* const kOwner = "ffffffffffffffffffffffffffffffff";
+
+UltraIMMessage MessageOf(const std::string& id, int64_t ts, bool own, const std::string& text = std::string()) {
+    UltraIMMessage m;
+    m.conversationId = kChat;
+    m.clientMessageId = id;
+    m.senderId = own ? kOwner : kChat;
+    m.senderName = own ? "Me" : "Bob";
+    m.timestampMs = ts;
+    m.type = UltraIMMessageType::Text;
+    m.text = text.empty() ? id : text;
+    m.isOwn = own;
+    m.deliveryStatus = own ? UltraIMDeliveryStatus::Delivered : UltraIMDeliveryStatus::Sent;
+    return m;
+}
+
+HistoryRecord RecordOf(const std::string& id, int64_t place, bool own, bool read = true,
+                       const std::string& text = std::string()) {
+    HistoryRecord r;
+    r.message = MessageOf(id, place, own, text);
+    r.place = place;
+    r.readReported = read;
+    return r;
+}
+
+std::string Order(Store& store, const std::string& before = std::string(), int limit = 100) {
+    std::string ids;
+    for (const UltraIMMessage& m : store.Messages(kChat, before, limit)) ids += (ids.empty() ? "" : " ") + m.clientMessageId;
+    return ids;
+}
+
+bool OpenWithChat(Store& store, const std::string& path = ":memory:") {
+    std::string error;
+    if (!store.Open(path, "direct", error)) return false;
+    UltraIMConversation chat;
+    chat.conversationId = kChat;
+    chat.title = "Bob";
+    chat.directContactId = kChat;
+    store.UpsertConversation(chat);
+    return true;
+}
+
+UltraIMConversation Chat(Store& store) {
+    UltraIMConversation now;
+    store.GetConversation(kChat, now);
+    return now;
+}
+
+} // namespace history_units
+
+void TestAMessagesPlace() {
+    using namespace history_units;
+    std::printf("  a message's place: the order of arrival, kept - also for a record from before it\n");
+    Store store;
+    CHECK(OpenWithChat(store));
+    // As they arrive: one that comes late stands last, as it always did.
+    CHECK(store.AddMessage(MessageOf("a", 1000, false)) && store.AddMessage(MessageOf("b", 3000, false)) &&
+          store.AddMessage(MessageOf("late", 2000, false)) && store.AddMessage(MessageOf("c", 4000, true)));
+    CHECK(Order(store) == "a b late c");
+    CHECK(Order(store, "late") == "a b" && Order(store, "a").empty() && Order(store, "c", 2) == "b late");
+    CHECK(Order(store, "no such message").empty());
+    CHECK(Chat(store).lastMessageSnippet == "c" && store.CountMessages(kChat) == 4 && store.OldestPlace(kChat) == 1000);
+    // Their places never go back, and are the message's time where that is later.
+    int64_t next = 0;
+    std::vector<HistoryRecord> all = store.HistoryPage(kChat, INT64_MAX, 0, 50, next);
+    CHECK(all.size() == 4 && next == 0);
+    CHECK(all[0].message.clientMessageId == "c" && all[0].place == 4000 && all[1].message.clientMessageId == "late" &&
+          all[1].place == 3001 && all[2].place == 3000 && all[3].place == 1000);
+
+    // A record from before places were kept: when it is opened, every message
+    // gets the place it was shown at.
+    const fs::path file = fs::temp_directory_path() / ("chatcube-place-" + UltraIM_NewClientMessageId() + ".sqlite3");
+    const std::string path = UltraCanvas::PathToUtf8(file);
+    {
+        Store before;
+        CHECK(OpenWithChat(before, path));
+        CHECK(before.AddMessage(MessageOf("a", 1000, false)) && before.AddMessage(MessageOf("b", 3000, false)) &&
+              before.AddMessage(MessageOf("late", 2000, false)) && before.AddMessage(MessageOf("later", 2500, false)) &&
+              before.AddMessage(MessageOf("c", 4000, true)));
+        before.Close();
+        // (As the schema before had it: no place anywhere.)
+        UltraDbConnectionConfig config;
+        config.name = "chatcube-place-test-" + UltraIM_NewClientMessageId();
+        config.driver = "sqlite";
+        config.database = path;
+        CHECK(static_cast<bool>(UltraDb_RegisterConnection(config)));
+        CHECK(static_cast<bool>(UltraDb_Exec(config.name, "UPDATE messages SET ord=0")));
+        UltraDb_CloseConnection(config.name);
+    }
+    {
+        Store after;
+        CHECK(OpenWithChat(after, path));
+        CHECK(Order(after) == "a b late later c");
+        std::vector<HistoryRecord> filled = after.HistoryPage(kChat, INT64_MAX, 0, 50, next);
+        CHECK(filled.size() == 5 && filled[0].place == 4000 && filled[1].place == 3002 && filled[2].place == 3001 &&
+              filled[3].place == 3000 && filled[4].place == 1000);
+        // And what arrives now goes on from there.
+        CHECK(after.AddMessage(MessageOf("d", 3500, false)) && Order(after) == "a b late later c d");
+        after.Close();
+    }
+    std::error_code ec;
+    for (const char* beside : {"", "-wal", "-shm"}) fs::remove(fs::path(path + beside), ec);
+}
+
+void TestTheHistoryFromAnotherDevice() {
+    using namespace history_units;
+    std::printf("  the history from another device: in pages, newest first, and put where it belongs\n");
+    // The device that has the chats.
+    Store has;
+    CHECK(OpenWithChat(has));
+    for (int i = 1; i <= 7; ++i)
+        CHECK(has.AddMessage(MessageOf("m" + std::to_string(i), 1000 * i, i % 3 == 0, i == 2 ? "see https://example.org" : "")));
+    CHECK(has.UnreadIncoming(kChat).size() == 5);       // (all of it was read there)
+    // Pages, newest first, each going on where the one before ended.
+    int64_t next = 0;
+    std::vector<HistoryRecord> page = has.HistoryPage(kChat, INT64_MAX, 0, 3, next);
+    CHECK(page.size() == 3 && page[0].message.clientMessageId == "m7" && page[2].message.clientMessageId == "m5" && next == 5000);
+    std::vector<HistoryRecord> second = has.HistoryPage(kChat, next, 0, 3, next);
+    CHECK(second.size() == 3 && second[0].message.clientMessageId == "m4" && second[2].message.clientMessageId == "m2" && next == 2000);
+    std::vector<HistoryRecord> third = has.HistoryPage(kChat, next, 0, 3, next);
+    CHECK(third.size() == 1 && third[0].message.clientMessageId == "m1" && next == 0);
+    // Only what is not older than a place: the last 30 days, say.
+    std::vector<HistoryRecord> recent = has.HistoryPage(kChat, INT64_MAX, 5000, 50, next);
+    CHECK(recent.size() == 3 && recent.back().message.clientMessageId == "m5" && next == 0);
+    CHECK(has.HistoryPage(kChat, INT64_MAX, 8000, 50, next).empty() && has.HistoryPage("no such chat", INT64_MAX, 0, 50, next).empty());
+    // A message still on its way out there is a message sent, for whoever gets it from there.
+    UltraIMMessage going = MessageOf("going", 8000, true);
+    going.deliveryStatus = UltraIMDeliveryStatus::Sending;
+    CHECK(has.AddMessage(going));
+    CHECK(has.HistoryPage(kChat, INT64_MAX, 8000, 5, next)[0].message.deliveryStatus == UltraIMDeliveryStatus::Sent);
+
+    // The device that gets them: it has two messages of its own already, written since it was linked.
+    Store gets;
+    CHECK(OpenWithChat(gets));
+    CHECK(gets.AddMessage(MessageOf("x", 9000, false)) && gets.AddMessage(MessageOf("y", 9500, true)));
+    gets.ClearUnread(kChat);
+    CHECK(gets.ImportHistory(kChat, page) == 3 && Order(gets) == "m5 m6 m7 x y");
+    CHECK(gets.ImportHistory(kChat, second) == 3 && gets.ImportHistory(kChat, third) == 1);
+    CHECK(Order(gets) == "m1 m2 m3 m4 m5 m6 m7 x y");
+    // The chat's last line is its last message still, and nothing of it is new to read.
+    CHECK(Chat(gets).lastMessageSnippet == "y" && Chat(gets).unreadCount == 0 && Chat(gets).lastMessageTimeMs == 9500);
+    // What comes twice is one message.
+    CHECK(gets.ImportHistory(kChat, page) == 0 && gets.ImportHistory(kChat, third) == 0 && gets.CountMessages(kChat) == 9);
+    // The pages before a message follow the places.
+    CHECK(Order(gets, "x", 3) == "m5 m6 m7" && Order(gets, "m5", 10) == "m1 m2 m3 m4");
+    // A message from in between - a device that was away for a while - stands in between.
+    CHECK(gets.ImportHistory(kChat, {RecordOf("between", 9200, false)}) == 1 && Order(gets) == "m1 m2 m3 m4 m5 m6 m7 x between y");
+    CHECK(Chat(gets).lastMessageSnippet == "y");
+    // One newer than everything here becomes the last line.
+    CHECK(gets.ImportHistory(kChat, {RecordOf("newest", 9900, true)}) == 1 && Chat(gets).lastMessageSnippet == "newest" &&
+          Chat(gets).lastMessageTimeMs == 9900);
+    // And what arrives now comes after all of it.
+    CHECK(gets.AddMessage(MessageOf("now", 1, false)) && Order(gets, "", 2) == "newest now");
+
+    // Unread there is unread here - and its reading is reported from here, when it is read here.
+    Store fresh;
+    CHECK(OpenWithChat(fresh));
+    CHECK(fresh.ImportHistory(kChat, {RecordOf("u2", 2000, false, false), RecordOf("u1", 1000, false, false),
+                                      RecordOf("r0", 500, false, true), RecordOf("mine", 1500, true, true)}) == 4);
+    CHECK(Chat(fresh).unreadCount == 2 && !fresh.IsReadReported(kChat, "u1") && fresh.IsReadReported(kChat, "r0"));
+    const std::vector<std::string> toReport = fresh.UnreadIncoming(kChat);
+    CHECK(toReport.size() == 2);
+    // Read on another device up to a mark: what comes from before the mark is read.
+    Store marked;
+    CHECK(OpenWithChat(marked));
+    CHECK(marked.AddMessage(MessageOf("seen", 3000, false)) && marked.MarkReadElsewhere(kChat, 3000) == 1);
+    CHECK(marked.ImportHistory(kChat, {RecordOf("old", 2000, false, false), RecordOf("newer", 3500, false, false)}) == 2);
+    CHECK(Chat(marked).unreadCount == 1 && marked.IsReadReported(kChat, "old") && !marked.IsReadReported(kChat, "newer"));
+
+    // What was deleted here does not come back from another device.
+    Store deleted;
+    CHECK(OpenWithChat(deleted));
+    CHECK(deleted.AddMessage(MessageOf("gone", 1000, false)));
+    UltraIMMessage removed;
+    CHECK(deleted.RemoveMessage(kChat, "gone", removed));
+    CHECK(deleted.ImportHistory(kChat, {RecordOf("gone", 1000, false), RecordOf("kept", 2000, false)}) == 1 &&
+          Order(deleted) == "kept");
+    // Nor what is no message: no id, no place.
+    HistoryRecord nameless = RecordOf("", 3000, false), placeless = RecordOf("p", 0, false);
+    CHECK(deleted.ImportHistory(kChat, {nameless, placeless}) == 0 && deleted.CountMessages(kChat) == 1);
+
+    // Two messages at one place (from two devices) are never parted by a page's end.
+    Store twins;
+    CHECK(OpenWithChat(twins));
+    CHECK(twins.ImportHistory(kChat, {RecordOf("t3", 3000, false), RecordOf("t2b", 2000, false), RecordOf("t2a", 2000, false),
+                                      RecordOf("t1", 1000, false)}) == 4);
+    std::vector<HistoryRecord> first = twins.HistoryPage(kChat, INT64_MAX, 0, 2, next);
+    CHECK(first.size() == 3 && next == 2000);
+    // (Within one place they stand as they were added; the page before one of them holds the other.)
+    CHECK(Order(twins) == "t1 t2b t2a t3" && Order(twins, "t2a") == "t1 t2b" && Order(twins, "t2b") == "t1");
+    CHECK(twins.HistoryPage(kChat, next, 0, 2, next).size() == 1 && next == 0);
+
+    // A search finds the newest first by place - not what was brought last.
+    UltraIMMessageSearch search;
+    search.text = "m";
+    search.limit = 2;
+    UltraIMSearchPage found = gets.Search(search);
+    CHECK(found.messages.size() == 2 && found.messages[0].clientMessageId == "m7" && found.messages[1].clientMessageId == "m6" &&
+          !found.nextCursor.empty());
+    search.cursor = found.nextCursor;
+    found = gets.Search(search);
+    CHECK(found.messages.size() == 2 && found.messages[0].clientMessageId == "m5" && found.messages[1].clientMessageId == "m4");
+    // A cursor that is not one of ours - a row's number alone, as before places - finds nothing.
+    for (const char* none : {"99999999", "99999999.", ".5", "9999.9999.1", "abc.1", "-1.1"}) {
+        search.cursor = none;
+        CHECK(gets.Search(search).messages.empty());
+    }
+    search.cursor = "99999999.99999999";        // (one of ours would: everything is before it)
+    CHECK(gets.Search(search).messages.size() == 2);
+    // The message with a link is found as one, brought over as it was.
+    UltraIMMessageSearch links;
+    links.kind = UltraIMSearchKind::Links;
+    CHECK(gets.Search(links).messages.size() == 1 && gets.Search(links).messages[0].clientMessageId == "m2");
+}
+
+void TestAMessageForTheWay() {
+    using namespace history_units;
+    std::printf("  a message written for the way to another device, and read there\n");
+    HistoryRecord record = RecordOf("id-1", 5000, false, false, "hello");
+    record.message.replyTo.messageId = "id-0";
+    record.message.isEdited = true;
+    record.editedMs = 5500;
+    record.message.type = UltraIMMessageType::Image;
+    record.message.attachment.remoteUrl = "file-1";
+    record.message.attachment.fileName = "photo.jpg";
+    record.message.attachment.mimeType = "image/jpeg";
+    record.message.attachment.fileSizeBytes = 123456;
+    record.message.attachment.width = 800;
+    record.message.attachment.height = 600;
+    record.message.attachment.localPath = "/home/there/photo.jpg";       // where it is on that device: stays there
+    record.message.attachment.thumbnailPath = "/home/there/photo.thumb";
+    record.message.attachment.isDownloaded = true;
+    record.fileHash = "abc123";
+    const std::string picture(1000, '\x7f');
+    const UltraCanvas::JSONValue json = HistoryRecordToJson(record, picture);
+    const std::string text = UltraCanvas::JSON::Serialize(json);
+    CHECK(text.find("/home/there") == std::string::npos);
+    HistoryRecord back;
+    std::string preview;
+    CHECK(HistoryRecordFromJson(json, kChat, kOwner, back, preview));
+    const UltraIMMessage& m = back.message;
+    CHECK(m.conversationId == kChat && m.clientMessageId == "id-1" && m.senderId == kChat && m.senderName == "Bob" &&
+          m.timestampMs == 5000 && m.text == "hello" && m.replyTo.messageId == "id-0" && m.isEdited && !m.isOwn &&
+          m.type == UltraIMMessageType::Image && m.deliveryStatus == UltraIMDeliveryStatus::Sent);
+    CHECK(back.place == 5000 && !back.readReported && back.editedMs == 5500 && back.fileHash == "abc123" && preview == picture);
+    CHECK(m.attachment.remoteUrl == "file-1" && m.attachment.fileName == "photo.jpg" && m.attachment.mimeType == "image/jpeg" &&
+          m.attachment.fileSizeBytes == 123456 && m.attachment.width == 800 && m.attachment.height == 600 &&
+          m.attachment.localPath.empty() && m.attachment.thumbnailPath.empty() && !m.attachment.isDownloaded);
+    // A heavy preview stays behind; the message comes without one.
+    CHECK(HistoryRecordFromJson(HistoryRecordToJson(record, std::string(kHistoryPreviewLimit + 1, 'x')), kChat, kOwner, back, preview) &&
+          preview.empty());
+    // The owner's own is what the owner sent - whoever it is said to be from decides, nothing beside it.
+    HistoryRecord own = RecordOf("id-2", 6000, true);
+    CHECK(HistoryRecordFromJson(HistoryRecordToJson(own, ""), kChat, kOwner, back, preview) && back.message.isOwn &&
+          back.readReported && !back.message.isEdited);
+    CHECK(HistoryRecordFromJson(HistoryRecordToJson(own, ""), kChat, "somebody else", back, preview) && !back.message.isOwn);
+    // A notice in the chat comes as one.
+    HistoryRecord notice = RecordOf("id-3", 7000, false);
+    notice.message.type = UltraIMMessageType::SystemEvent;
+    notice.message.notice = UltraIMNotice::MemberJoined;
+    notice.message.noticeNames = {"Carol"};
+    CHECK(HistoryRecordFromJson(HistoryRecordToJson(notice, ""), kChat, kOwner, back, preview) &&
+          back.message.type == UltraIMMessageType::SystemEvent && back.message.notice == UltraIMNotice::MemberJoined &&
+          back.message.noticeNames.size() == 1 && back.message.noticeNames[0] == "Carol");
+
+    // What is no message is none here.
+    const auto refused = [&](const std::function<void(UltraCanvas::JSONValue&)>& change) {
+        UltraCanvas::JSONValue changed = HistoryRecordToJson(record, picture);
+        change(changed);
+        HistoryRecord none;
+        std::string nothing;
+        return !HistoryRecordFromJson(changed, kChat, kOwner, none, nothing);
+    };
+    CHECK(!refused([](UltraCanvas::JSONValue&) {}));
+    CHECK(refused([](UltraCanvas::JSONValue& j) { j.Set("id", UltraCanvas::JSONValue("")); }));
+    CHECK(refused([](UltraCanvas::JSONValue& j) { j.Set("id", UltraCanvas::JSONValue(std::string(200, 'i'))); }));
+    CHECK(refused([](UltraCanvas::JSONValue& j) { j.Set("from", UltraCanvas::JSONValue("")); }));
+    CHECK(refused([](UltraCanvas::JSONValue& j) { j.Set("at", UltraCanvas::JSONValue(static_cast<int64_t>(0))); }));
+    CHECK(refused([](UltraCanvas::JSONValue& j) { j.Set("ts", UltraCanvas::JSONValue(static_cast<int64_t>(-5))); }));
+    CHECK(refused([](UltraCanvas::JSONValue& j) { j.Set("type", UltraCanvas::JSONValue(static_cast<int64_t>(99))); }));
+    CHECK(refused([](UltraCanvas::JSONValue& j) { j.Set("st", UltraCanvas::JSONValue(static_cast<int64_t>(99))); }));
+    CHECK(refused([](UltraCanvas::JSONValue& j) { j.Set("text", UltraCanvas::JSONValue(std::string(kHistoryTextLimit + 1, 't'))); }));
+    CHECK(refused([](UltraCanvas::JSONValue& j) { j.Set("file", UltraCanvas::JSONValue("none")); }));        // a picture of nothing
+    CHECK(refused([](UltraCanvas::JSONValue& j) {
+        UltraCanvas::JSONValue file = j["file"];
+        file.Set("size", UltraCanvas::JSONValue(static_cast<int64_t>(-1)));
+        j.Set("file", file);
+    }));
+    CHECK(refused([](UltraCanvas::JSONValue& j) {
+        UltraCanvas::JSONValue file = j["file"];
+        file.Set("preview", UltraCanvas::JSONValue(std::string(kHistoryPreviewLimit * 2, 'A')));
+        j.Set("file", file);
+    }));
+    HistoryRecord none;
+    CHECK(!HistoryRecordFromJson(UltraCanvas::JSONValue("text"), kChat, kOwner, none, preview) &&
+          !HistoryRecordFromJson(json, "", kOwner, none, preview));
+
+    // A conversation, in the list that goes before the messages.
+    UltraIMConversation chat;
+    chat.conversationId = kChat;
+    chat.title = "Bob";
+    chat.directContactId = kChat;
+    chat.lastMessageTimeMs = 9000;
+    UltraIMConversation read;
+    int count = 0;
+    CHECK(HistoryChatFromJson(HistoryChatToJson(chat, 42), read, count) && read.conversationId == kChat && read.title == "Bob" &&
+          !read.isGroup && read.directContactId == kChat && read.lastMessageTimeMs == 9000 && count == 42);
+    UltraIMConversation group;
+    group.conversationId = std::string(kGroupPrefix) + "s0123";
+    group.title = "Team";
+    group.isGroup = true;
+    group.memberIds = {kOwner, kChat};
+    CHECK(HistoryChatFromJson(HistoryChatToJson(group, 7), read, count) && read.isGroup && read.memberIds.size() == 2 && count == 7);
+    // A group's is a group's by its id; one person's names the person.
+    UltraCanvas::JSONValue wrong = HistoryChatToJson(group, 7);
+    wrong.Set("group", UltraCanvas::JSONValue(false));
+    CHECK(!HistoryChatFromJson(wrong, read, count));
+    wrong = HistoryChatToJson(chat, 1);
+    wrong.Set("with", UltraCanvas::JSONValue(""));
+    CHECK(!HistoryChatFromJson(wrong, read, count));
+    wrong = HistoryChatToJson(chat, 1);
+    wrong.Set("n", UltraCanvas::JSONValue(static_cast<int64_t>(-1)));
+    CHECK(!HistoryChatFromJson(wrong, read, count));
+    wrong = HistoryChatToJson(chat, 1);
+    wrong.Set("id", UltraCanvas::JSONValue(""));
+    CHECK(!HistoryChatFromJson(wrong, read, count));
 }
 
 // A chat read on another of the owner's devices: read here too, up to the
@@ -3951,7 +4293,7 @@ void TestALogoutConfirmedByAnAuthenticatorsCode(const std::string& relayUrl, con
     // (She gets a notice of it - which carries no link.)
     CHECK(OutboxLink(outbox, "code-alice@example.org", 3).empty() && MailsTo(outbox, "code-alice@example.org") == 3);
     // Nobody seals for it: Bob's next message is the phone's alone.
-    Nap(500);
+    CHECK(WaitUntil([&]() { return bob.provider->SkipsDevice(alice.id, mainDevice); }));
     const std::string before = Waiting(base, alice.id, mainDevice);
     CHECK(Say(bob, alice.id, "while the main device is out"));
     CHECK(WaitUntil([&]() { return Has(phone, bob.id, "while the main device is out"); }));
@@ -3982,6 +4324,8 @@ void TestALogoutConfirmedByAnAuthenticatorsCode(const std::string& relayUrl, con
     }));
     CHECK(!alice.provider->GetDeviceSafety().isLoggedOutHere);
     CHECK(WaitUntil([&]() { return !DeviceOf(phone, mainDevice).isLoggedOut; }));
+    // (Once Bob's ChatCube has heard of it too: until then it seals nothing for that device.)
+    CHECK(WaitUntil([&]() { return !bob.provider->SkipsDevice(alice.id, mainDevice); }));
     CHECK(Say(bob, alice.id, "the main device is back"));
     CHECK(WaitUntil([&]() { return Has(alice, bob.id, "the main device is back"); }));
 
@@ -4011,6 +4355,70 @@ void TestALogoutConfirmedByAnAuthenticatorsCode(const std::string& relayUrl, con
     alice.provider->Shutdown();
     bob.provider->Shutdown();
     phone.provider->Shutdown();
+}
+
+// ============================================================================
+// TWO DEVICES OF ONE OWNER, LINKED THROUGH THE RELAY
+// On a local network they found each other (part "home"). Apart - a phone
+// out of the house - the relay passes their signalling (1.15), and the link
+// is a direct one all the same: what goes over it does not pass the relay.
+// ============================================================================
+
+void TestOwnDevicesLinkThroughTheRelay(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  two devices of one owner link directly through the relay, with no local network between them\n");
+    Person alice, bob, phone;
+    CHECK(alice.Join("OwnLinkAlice", relayUrl, base, LinkTimings()) && bob.Join("OwnLinkBob", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
+    CHECK(LinkByCode(alice, phone, "OwnLinkPhone", base, relayUrl));
+    CHECK(WaitUntil([&]() { return IsContactAt(phone, bob.id); }));
+    const std::string desk = alice.provider->GetDeviceId(), hers = phone.provider->GetDeviceId();
+    const std::string toDesk = DeviceAddress(alice.id, desk), toPhone = DeviceAddress(alice.id, hers);
+    CHECK(DevicesOfOwner(alice).size() == 2 && DevicesOfOwner(phone).size() == 2);
+    // Neither is on a local network, and nothing links them yet.
+    CHECK(!phone.provider->IsOnLanWith(toDesk) && !phone.provider->IsLinkOpenTo(toDesk));
+
+    // Not with itself, and not with a device that is none of hers.
+    CHECK(!phone.provider->AskLinkWithOwnDevice(hers) && !phone.provider->AskLinkWithOwnDevice("0123456789abcdef"));
+    CHECK(phone.provider->CountLinkAttemptsTo(toPhone) == 0);
+
+    // Through the relay, which said at the sign-in that it passes their signalling: the link opens, on both.
+    CHECK(phone.provider->AskLinkWithOwnDevice(desk) && phone.provider->CountLinkAttemptsTo(toDesk) == 1);
+    CHECK(WaitUntil([&]() { return phone.provider->IsLinkOpenTo(toDesk) && alice.provider->IsLinkOpenTo(toPhone); }));
+    // Asked again while it is there: it is there, and no second one is begun.
+    CHECK(phone.provider->AskLinkWithOwnDevice(desk) && phone.provider->CountLinkAttemptsTo(toDesk) == 1);
+    // What she writes on the phone is at her desk over that link: nothing of it waits at the relay for the desk.
+    const std::string before = Waiting(base, alice.id, desk);
+    CHECK(Say(phone, bob.id, "from the phone, out of the house"));
+    CHECK(WaitUntil([&]() {
+        return Has(alice, bob.id, "from the phone, out of the house") && Has(bob, alice.id, "from the phone, out of the house");
+    }));
+    CHECK(Waiting(base, alice.id, desk) == before);
+
+    // A link that was given up is not tried again at once (as with anybody's device).
+    Person tablet;
+    CHECK(LinkByCode(alice, tablet, "OwnLinkTablet", base, relayUrl));
+    const std::string third = tablet.provider->GetDeviceId(), toTablet = DeviceAddress(alice.id, third);
+    CHECK(WaitUntil([&]() { return DevicesOfOwner(phone).size() == 3; }));
+    tablet.provider->SignOut();                     // it is off
+    Nap(300);
+    // A relay from before 1.15 passes no signalling between them: no way, and nothing is begun.
+    phone.provider->SetRelayPassesOwnSignals(false);
+    CHECK(!phone.provider->AskLinkWithOwnDevice(third) && phone.provider->CountLinkAttemptsTo(toTablet) == 0);
+    phone.provider->SetRelayPassesOwnSignals(true);
+    CHECK(phone.provider->AskLinkWithOwnDevice(third));
+    CHECK(WaitUntil([&]() { return !phone.provider->AskLinkWithOwnDevice(third); }, 30));
+    CHECK(phone.provider->CountLinkAttemptsTo(toTablet) == 1 && !phone.provider->IsLinkOpenTo(toTablet));
+
+    // A device taken out of the ID is offered no link.
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->RemoveDevice(hers, false, cb); }, r) && r);
+    CHECK(WaitUntil([&]() { return !alice.provider->IsLinkOpenTo(toPhone); }));
+    CHECK(!alice.provider->AskLinkWithOwnDevice(hers));
+
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    phone.provider->Shutdown();
+    tablet.provider->Shutdown();
 }
 
 #endif
@@ -4049,13 +4457,16 @@ int main(int argc, char** argv) {
         TestASpareKeyOpensWithItsWordsOnItsDevice();
         TestAReadMarkFromAnotherDevice();
         TestAGroupsEntrySignedByADevice();
+        TestAMessagesPlace();
+        TestTheHistoryFromAnotherDevice();
+        TestAMessageForTheWay();
     }
 #if defined(_WIN32)
     std::printf("DirectDeviceTests: end-to-end part skipped on Windows\n");
 #else
     // (The parts with a relay, each by its name, for running one alone.)
     const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
-                                                "out", "logout", "spare", "state", "links", "home", "calls", "groups", "code"};
+                                                "out", "logout", "spare", "state", "links", "home", "calls", "groups", "code", "ownlink"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
     if (anyWithRelay) {
@@ -4094,6 +4505,7 @@ int main(int argc, char** argv) {
             if (wanted("calls")) TestACallRingsOnEveryDevice(relay.url, base);
             if (wanted("groups")) TestALinkedDeviceMakesAGroupAndChangesIt(relay.url, base);
             if (wanted("code")) TestALogoutConfirmedByAnAuthenticatorsCode(relay.url, base);
+            if (wanted("ownlink")) TestOwnDevicesLinkThroughTheRelay(relay.url, base);
             UltraRtc_Shutdown();
             relay.Stop();
         } else {
