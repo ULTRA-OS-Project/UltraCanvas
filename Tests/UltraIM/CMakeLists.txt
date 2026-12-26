@@ -42,8 +42,9 @@ if(TARGET UltraIMDirectCore)
     # own key - what stays closed once a device or a key is taken.
     # DirectDeviceTests: the devices of an ID, in a list only the ID signs.
     # DirectLargeFileTests: files too large for the relay, by way of a storage.
+    # DirectLinkTests: how a direct link between two devices comes about.
     foreach(_direct_test DirectProviderTests DirectSecurityTests DirectSessionTests DirectDeviceTests
-                         DirectLargeFileTests)
+                         DirectLargeFileTests DirectLinkTests)
         add_executable(${_direct_test} ${_direct_test}.cpp)
         target_compile_features(${_direct_test} PRIVATE cxx_std_20)
         target_link_libraries(${_direct_test} PRIVATE UltraIMDirectCore)

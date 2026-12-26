@@ -778,7 +778,15 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     to send and the person is online; a device a link did not open to, or
     whose link ended, is left alone for `linkRetryMs` (a minute), unless its
     owner comes online meanwhile - so the device of theirs that is switched
-    off is not offered a link for every message. The owner's own devices
+    off is not offered a link for every message. Signalling is not kept for
+    a device that is not connected, and nobody says so to whoever sent it:
+    a person is online with one device, and an offer for another, which
+    connects a moment later, is gone. So when both sides have offered, the
+    smaller address keeps its offer and makes it anew: the other's offer
+    shows that the other is there now to hear it
+    (`LinkManager::HandleSignal`). A link that takes another's place does so
+    in one step, and an attempt that failed ends itself alone, by its
+    session (`LinkManager::Drop`). The owner's own devices
     link to each other when they are on one local network, which carries
     their signalling (the relay carries none to oneself): what the owner
     writes and does on one is then on the other without the relay.
@@ -1140,6 +1148,11 @@ side away and back (the waiting message arrives), a picture over the local
 connection - and two that find each
 other over mDNS alone, which skips without a responder unless
 `ULTRAIM_TEST_MDNS_REQUIRED` is set (CI starts Avahi).
+`Tests/UltraIM/DirectLinkTests.cpp`: how a direct link comes about, with two
+ends in one program and signalling that is lost where the test wants it - an
+offer that reached nobody, two offers at once, an offer that comes in while
+one is being made here, or while something here keeps asking for a link. It
+needs no relay.
 
 ## Provider: Matrix
 

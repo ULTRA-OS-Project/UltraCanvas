@@ -5,6 +5,7 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.12.1 - part "links": he who comes back may begin the link himself
 // Version: 0.12.0 - a message written by a list of devices that has moved on (part "late", and the notes about it
 //                  in the store); one for a main device that was replaced (part "spare")
 // Version: 0.11.0 - a message written before it was known that a logged-out device is back (part "back"); part
@@ -1693,14 +1694,6 @@ ProviderTimings LinkTimings() {
     t.linkPollMs = 100;
     t.sessionCheckMs = 400;
     t.linkAckTimeoutMs = 1500;      // a copy sent over a link and not confirmed is sent again soon
-    return t;
-}
-
-// Where a link only has to be there: one that did not open at once is tried
-// again in seconds, not in a minute.
-ProviderTimings SoonLinked() {
-    ProviderTimings t = LinkTimings();
-    t.linkRetryMs = 5000;
     return t;
 }
 
@@ -3629,7 +3622,11 @@ void TestALinkIsBetweenTwoDevices(const std::string& relayUrl, const fs::path& b
     }));
     CHECK(alice.provider->CountLinkAttemptsTo(toDesk) == beforeBack);
     CHECK(Say(alice, bob.id, "now that he is back"));
-    CHECK(WaitUntil([&]() { return alice.provider->CountLinkAttemptsTo(toDesk) > beforeBack; }, 4));
+    // (Or he began it himself, to say that he has what waited for him: then
+    // there is one, and nothing for her to try.)
+    CHECK(WaitUntil([&]() {
+        return alice.provider->CountLinkAttemptsTo(toDesk) > beforeBack || alice.provider->IsLinkOpenTo(toDesk);
+    }, 4));
     CHECK(WaitUntil([&]() { return Has(bob, alice.id, "now that he is back"); }, 30));
 
     // Nothing of what the phone sent waits any more: each copy was confirmed
@@ -3676,7 +3673,7 @@ bool HasFile(Person& p, const std::string& chat, const std::string& clientId, co
 void TestADeviceThatIsBackMissesNothing(const std::string& relayUrl, const fs::path& base) {
     std::printf("  written before it was known that a device is back, and there all the same\n");
     Person alice, bob, phone;
-    CHECK(alice.Join("BackAlice", relayUrl, base, SoonLinked()) && bob.Join("BackBob", relayUrl, base, SoonLinked()));
+    CHECK(alice.Join("BackAlice", relayUrl, base, LinkTimings()) && bob.Join("BackBob", relayUrl, base, LinkTimings()));
     CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
     CHECK(LinkByCode(alice, phone, "BackPhone", base, relayUrl));
     const std::string mainDevice = alice.provider->GetDeviceId(), phoneDevice = phone.provider->GetDeviceId();
@@ -3817,7 +3814,7 @@ int Copies(Person& p, const std::string& chat, const std::string& text) {
 void TestADeviceLinkedAMomentAgoMissesNothing(const std::string& relayUrl, const fs::path& base) {
     std::printf("  written before it was known that a device was linked, and there all the same\n");
     Person alice, bob, phone, tablet;
-    CHECK(alice.Join("LateAlice", relayUrl, base, SoonLinked()) && bob.Join("LateBob", relayUrl, base, SoonLinked()));
+    CHECK(alice.Join("LateAlice", relayUrl, base, LinkTimings()) && bob.Join("LateBob", relayUrl, base, LinkTimings()));
     CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
     CHECK(Say(bob, alice.id, "before the phone") && Say(alice, bob.id, "hers, before the phone"));
     CHECK(WaitUntil([&]() { return Has(alice, bob.id, "before the phone") && Has(bob, alice.id, "hers, before the phone"); }));

@@ -1,8 +1,9 @@
 // Plugins/UltraIM/direct/DirectLinks.cpp
 // ChatCube Direct - one WebRTC data channel per device of a contact
+// Version: 0.2.1 - an offer that reached nobody is made anew when the other device offers; no link ends another
 // Version: 0.2.0 - a link is between two devices (see DirectLinks.h)
 // Version: 0.1.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectLinks.h"
@@ -42,48 +43,58 @@ UltraRtcPeerEventCallback LinkManager::MakeHandler(const std::string& peerId, co
     return [this, peerId, session](const UltraRtcPeerEvent& event) { OnPeerEvent(peerId, session, event); };
 }
 
+std::string LinkManager::AddLink(const std::string& peerId, const std::string& session, bool mine) {
+    Link link;
+    link.peerId = peerId;
+    link.session = session;
+    link.mine = mine;
+    link.startedMs = NowMs();
+    links_[peerId] = link;
+    return session;
+}
+
 bool LinkManager::StartPeer(const std::string& peerId, const std::string& session, UltraRtcHandle& outPeer) {
+    outPeer = UltraRtcInvalidHandle;
     UltraRtcPeerConfig config;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         config.iceServers = iceServers_;
     }
-    return static_cast<bool>(UltraRtc_CreatePeer(config, MakeHandler(peerId, session), outPeer));
-}
-
-void LinkManager::Ensure(const std::string& peerId) {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (links_.count(peerId) || localUserId_.empty() || peerId == localUserId_) return;
-        Link link;
-        link.peerId = peerId;
-        link.session = UltraIM_NewClientMessageId();
-        link.startedMs = NowMs();
-        links_[peerId] = link;
-    }
-    std::string session;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        session = links_[peerId].session;
-    }
-    UltraRtcHandle peer = UltraRtcInvalidHandle;
-    if (!StartPeer(peerId, session, peer)) {
-        Drop(peerId, true);
-        return;
+    if (!UltraRtc_CreatePeer(config, MakeHandler(peerId, session), outPeer)) {
+        Drop(peerId, session, true);
+        return false;
     }
     {
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = links_.find(peerId);
-        if (it == links_.end() || it->second.session != session) {
-            UltraRtc_ClosePeer(peer);
-            return;
+        if (it != links_.end() && it->second.session == session) {
+            it->second.peer = outPeer;
+            return true;
         }
-        it->second.peer = peer;
     }
+    UltraRtc_ClosePeer(outPeer);
+    outPeer = UltraRtcInvalidHandle;
+    return false;
+}
+
+void LinkManager::Ensure(const std::string& peerId) {
+    std::string session;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (links_.count(peerId) || localUserId_.empty() || peerId == localUserId_) return;
+        session = AddLink(peerId, UltraIM_NewClientMessageId(), true);
+    }
+    Offer(peerId, session);
+}
+
+void LinkManager::Offer(const std::string& peerId, const std::string& session) {
+    UltraRtcHandle peer = UltraRtcInvalidHandle;
+    if (!StartPeer(peerId, session, peer)) return;
+    if (beforeChannel) beforeChannel(peerId);
     // Opening the channel produces the offer (auto-negotiation).
     UltraRtcHandle channel = UltraRtcInvalidHandle;
     if (!UltraRtc_CreateDataChannel(peer, "chatcube", UltraRtcDataChannelInit(), channel)) {
-        Drop(peerId, true);
+        Drop(peerId, session, true);
         return;
     }
     std::lock_guard<std::mutex> lock(mutex_);
@@ -97,43 +108,44 @@ void LinkManager::HandleSignal(const std::string& from, const std::string& kind,
     UltraCanvas::JSONValue payload = UltraCanvas::JSON::Parse(data.empty() ? "{}" : data, &parsed);
 
     if (kind == "offer") {
-        bool replace = false;
+        UltraRtcHandle peer = UltraRtcInvalidHandle, replaced = UltraRtcInvalidHandle;
+        std::string again;
+        bool start = true;
         {
+            // Whatever takes the place of the link that was here takes it
+            // under the one lock: a link begun in between would get this
+            // offer for its own.
             std::lock_guard<std::mutex> lock(mutex_);
             auto it = links_.find(from);
-            if (it != links_.end() && it->second.session != session) {
-                // Both sides offered at once: the smaller address keeps its own.
-                if (!it->second.open && localUserId_ < from) return;
-                replace = true;
+            if (it != links_.end() && it->second.session == session) {
+                peer = it->second.peer;
+                start = false;
+            } else if (it != links_.end() && it->second.mine && !it->second.open && localUserId_ < from) {
+                // Both sides offered at once: the smaller address keeps its
+                // own. The other one had not got it when it made this: it is
+                // on its way, or it went out before that device was there to
+                // hear it, and then nobody will ever answer it. So it is made
+                // anew: the device is there now, takes the later of the two
+                // (its own address is the larger one), and answers that. One
+                // that has not gone out yet needs none of this.
+                if (!it->second.offered) return;
+                replaced = it->second.peer;
+                again = AddLink(from, UltraIM_NewClientMessageId(), true);
+            } else {
+                if (it != links_.end()) replaced = it->second.peer;
+                AddLink(from, session, false);
             }
         }
-        if (replace) Drop(from, false);
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (!links_.count(from)) {
-                Link link;
-                link.peerId = from;
-                link.session = session;
-                link.startedMs = NowMs();
-                links_[from] = link;
-            }
+        if (replaced != UltraRtcInvalidHandle) UltraRtc_ClosePeer(replaced);
+        if (!again.empty()) {
+            Offer(from, again);
+            return;
         }
-        UltraRtcHandle peer = UltraRtcInvalidHandle;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            peer = links_[from].peer;
-        }
-        if (peer == UltraRtcInvalidHandle) {
-            if (!StartPeer(from, session, peer)) {
-                Drop(from, true);
-                return;
-            }
-            std::lock_guard<std::mutex> lock(mutex_);
-            links_[from].peer = peer;
-        }
+        if (start && !StartPeer(from, session, peer)) return;
+        if (peer == UltraRtcInvalidHandle) return;
         // A remote offer produces our answer (auto-negotiation).
         if (!UltraRtc_SetRemoteDescription(peer, UltraRtcSdpType::Offer, payload["sdp"].GetString()))
-            Drop(from, true);
+            Drop(from, session, true);
         return;
     }
 
@@ -147,11 +159,11 @@ void LinkManager::HandleSignal(const std::string& from, const std::string& kind,
     if (peer == UltraRtcInvalidHandle) return;
     if (kind == "answer") {
         if (!UltraRtc_SetRemoteDescription(peer, UltraRtcSdpType::Answer, payload["sdp"].GetString()))
-            Drop(from, true);
+            Drop(from, session, true);
     } else if (kind == "ice") {
         UltraRtc_AddIceCandidate(peer, payload["candidate"].GetString(), payload["mid"].GetString());
     } else if (kind == "hangup") {
-        Drop(from, true);
+        Drop(from, session, true);
     }
 }
 
@@ -168,6 +180,11 @@ void LinkManager::OnPeerEvent(const std::string& peerId, const std::string& sess
             UltraCanvas::JSONValue p = UltraCanvas::JSONValue::MakeObject();
             p.Set("sdp", UltraCanvas::JSONValue(event.sdp));
             if (sendSignal) sendSignal(peerId, SdpTypeName(event.sdpType), session, UltraCanvas::JSON::Serialize(p));
+            // Said once it has gone: an offer that comes in before that was
+            // made by a device that is there, and will hear ours.
+            std::lock_guard<std::mutex> lock(mutex_);
+            auto it = links_.find(peerId);
+            if (it != links_.end() && it->second.session == session) it->second.offered = it->second.mine;
             break;
         }
         case UltraRtcPeerEventType::IceCandidate: {
@@ -181,7 +198,8 @@ void LinkManager::OnPeerEvent(const std::string& peerId, const std::string& sess
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 auto it = links_.find(peerId);
-                if (it != links_.end()) it->second.open = true;
+                if (it == links_.end() || it->second.session != session) return;
+                it->second.open = true;
             }
             if (onOpen) onOpen(peerId);
             break;
@@ -190,13 +208,13 @@ void LinkManager::OnPeerEvent(const std::string& peerId, const std::string& sess
             if (!event.isBinary && onMessage) onMessage(peerId, event.text);
             break;
         case UltraRtcPeerEventType::DataChannelClose:
-            Drop(peerId, true);
+            Drop(peerId, session, true);
             break;
         case UltraRtcPeerEventType::ConnectionStateChange:
             if (event.connectionState == UltraRtcConnectionState::Failed ||
                 event.connectionState == UltraRtcConnectionState::Closed ||
                 event.connectionState == UltraRtcConnectionState::Disconnected)
-                Drop(peerId, true);
+                Drop(peerId, session, true);
             break;
         default:
             break;
@@ -225,12 +243,12 @@ bool LinkManager::Send(const std::string& peerId, const std::string& text) {
     return static_cast<bool>(UltraRtc_DataChannelSendText(channel, text));
 }
 
-void LinkManager::Drop(const std::string& peerId, bool notify) {
+void LinkManager::Drop(const std::string& peerId, const std::string& session, bool notify) {
     UltraRtcHandle peer = UltraRtcInvalidHandle;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = links_.find(peerId);
-        if (it == links_.end()) return;
+        if (it == links_.end() || it->second.session != session) return;
         peer = it->second.peer;
         links_.erase(it);
     }
@@ -247,27 +265,28 @@ void LinkManager::Close(const std::string& peerId) {
         session = it->second.session;
     }
     if (sendSignal) sendSignal(peerId, "hangup", session, std::string());
-    Drop(peerId, false);
+    Drop(peerId, session, false);
 }
 
 void LinkManager::CloseAll() {
-    std::vector<std::string> peers;
+    std::vector<std::pair<std::string, std::string>> all;       // whom with, session
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        for (const auto& entry : links_) peers.push_back(entry.first);
+        for (const auto& entry : links_) all.emplace_back(entry.first, entry.second.session);
     }
-    for (const auto& peer : peers) Drop(peer, false);
+    for (const auto& link : all) Drop(link.first, link.second, false);
 }
 
 void LinkManager::ExpireStale(int64_t nowMs, int64_t timeoutMs) {
-    std::vector<std::string> stale;
+    std::vector<std::pair<std::string, std::string>> stale;     // whom with, session
     {
         std::lock_guard<std::mutex> lock(mutex_);
         for (const auto& entry : links_) {
-            if (!entry.second.open && nowMs - entry.second.startedMs > timeoutMs) stale.push_back(entry.first);
+            if (!entry.second.open && nowMs - entry.second.startedMs > timeoutMs)
+                stale.emplace_back(entry.first, entry.second.session);
         }
     }
-    for (const auto& peer : stale) Drop(peer, true);
+    for (const auto& link : stale) Drop(link.first, link.second, true);
 }
 
 } // namespace UltraIMDirect
