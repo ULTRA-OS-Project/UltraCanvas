@@ -118,10 +118,23 @@ instead.
    same on both, say so on both, and the new device signs in as you. If it
    is not the same, say no - somebody may be between the two.
    The new device receives your messages from then on, not the earlier
-   ones, and what you write on one device is on the others as yours. Each
+   ones, and what you write on one device is on the others as yours. What
+   you do to a chat is, too: read on one device, it is read on the others;
+   a message you delete for yourself, a chat you delete and somebody you
+   block are gone or blocked on all of them. Nobody else is told any of
+   that - the person you chat with sees that you read their message, once,
+   as before. Each
    device has a key of its own; your ID's key stays on the main device, the
-   only one that links another. For now a linked device makes no calls and
-   no groups, and does not change a group's members. Your contacts see one
+   only one that links another. Every device connects directly to the
+   devices of the people you chat with when both are online, and - with
+   *Also find people on this network* ticked when it is linked - takes part
+   on your local network: your own devices then find each other at home
+   and pass what you write between them without the relay. A call to you
+   rings on all your devices: answer on one and the others stop ringing
+   (decline on one and they stop too), and you can call from any of them.
+   A linked device makes groups and changes who is in them like the main
+   one (with a relay older than 1.14 it tells you to do that on the main
+   device). Your contacts see one
    line in their chat with you when you link a device; the name you gave it
    they never see. *Settings > Networks > Devices* lists your devices on
    each of them, and *Manage* beside a device is what you can do about it
@@ -146,6 +159,16 @@ instead.
    it for good; a main device that was logged out by mistake asks to be let
    back in itself (*Manage > Ask to be let back in*), which you confirm the
    same way.
+
+   If your e-mail can be read on the very devices that might be stolen, the
+   link protects little. On the main device, *Manage > Confirm device
+   logouts with an authenticator* sets up an authenticator app instead
+   (UltraAuthenticator, or the one on your phone): scan the code, type the
+   six digits it shows, and from then on *Log out now* asks for the
+   authenticator's code and logs the device out at once - no link is
+   e-mailed any more. Keep that authenticator on a device you would still
+   have if another one were lost. *Manage > Confirm device logouts by
+   e-mail again* goes back. (Needs relay 1.14.)
 
    **If the main device is lost: the spare key.** Your ID's key is on the
    main device alone, so losing that device would lose the ID. Give one

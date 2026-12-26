@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
+// Version: 0.4.4 - MarkReadElsewhere, NewestIncomingMs; a message that was read elsewhere before it got here is
+//                  added as read (AddMessage)
 // Version: 0.4.3 - DropDevice, DropOutbox
 // Version: 0.4.2 - CountKeptOutbox
 // Version: 0.4.1 - an outbox row's recipient is a device's address ("<user>/<device>"): DropDirectOutbox and
@@ -30,8 +32,10 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <sstream>
+#include <string>
 #include <system_error>
 
 namespace UltraIMDirect {
@@ -668,6 +672,52 @@ void Store::ClearUnread(const std::string& conversationId) {
     UltraDb_Exec(connection_, "UPDATE conversations SET unread=0 WHERE id=?", {conversationId});
 }
 
+namespace {
+std::string ReadElsewhereKey(const std::string& conversationId) {
+    return "read-elsewhere/" + conversationId;
+}
+} // namespace
+
+int64_t Store::ReadElsewhereLocked(const std::string& conversationId) {
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT value FROM settings WHERE key=?", {ReadElsewhereKey(conversationId)},
+                       rows) ||
+        rows.Empty())
+        return 0;
+    return std::strtoll(rows.Row(0)["value"].AsString().c_str(), nullptr, 10);
+}
+
+int Store::MarkReadElsewhere(const std::string& conversationId, int64_t upToMs) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (upToMs <= 0) return 0;
+    // The mark only moves on: one that comes late changes nothing.
+    if (upToMs > ReadElsewhereLocked(conversationId)) {
+        UltraDb_Exec(connection_, "INSERT INTO settings(key, value) VALUES(?,?) "
+                                  "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                     {ReadElsewhereKey(conversationId), std::to_string(upToMs)});
+    }
+    UltraDbResult r = UltraDb_Exec(
+        connection_,
+        "UPDATE messages SET read_reported=1 WHERE conv=? AND own=0 AND read_reported=0 AND type<>? AND ts<=?",
+        {conversationId, static_cast<int>(UltraIMMessageType::SystemEvent), upToMs});
+    const int changed = r ? static_cast<int>(r.affectedRows) : 0;
+    if (changed > 0) {
+        UltraDb_Exec(connection_, "UPDATE conversations SET unread=MAX(0, unread-?) WHERE id=?",
+                     {changed, conversationId});
+    }
+    return changed;
+}
+
+int64_t Store::NewestIncomingMs(const std::string& conversationId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT MAX(ts) AS newest FROM messages WHERE conv=? AND own=0 AND type<>?",
+                       {conversationId, static_cast<int>(UltraIMMessageType::SystemEvent)}, rows) ||
+        rows.Empty())
+        return 0;
+    return rows.Row(0)["newest"].AsInt64();
+}
+
 // ---- messages ----------------------------------------------------------------
 
 bool Store::AddMessage(const UltraIMMessage& m) {
@@ -689,9 +739,15 @@ bool Store::AddMessage(const UltraIMMessage& m) {
                      "INSERT OR IGNORE INTO links(msg_seq) SELECT seq FROM messages WHERE conv=? AND client_id=?",
                      {m.conversationId, m.clientMessageId});
     }
+    // Read already, on another of the owner's devices, before it got here.
+    const bool readElsewhere = !m.isOwn && m.timestampMs <= ReadElsewhereLocked(m.conversationId);
+    if (readElsewhere) {
+        UltraDb_Exec(connection_, "UPDATE messages SET read_reported=1 WHERE conv=? AND client_id=?",
+                     {m.conversationId, m.clientMessageId});
+    }
     UltraDb_Exec(connection_,
                  "UPDATE conversations SET last_ts=MAX(last_ts, ?), snippet=?, unread=unread+? WHERE id=?",
-                 {m.timestampMs, Snippet(m), m.isOwn ? 0 : 1, m.conversationId});
+                 {m.timestampMs, Snippet(m), (m.isOwn || readElsewhere) ? 0 : 1, m.conversationId});
     return true;
 }
 
@@ -1083,12 +1139,14 @@ bool Store::HasOutbox(const std::string& idPrefix, const std::string& userId) {
            !rows.Empty();
 }
 
-int Store::CountKeptOutbox(const std::string& userId) {
+int Store::CountKeptOutbox(const std::string& userId, const std::string& idPrefix) {
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDbResultSet rows;
     if (!UltraDb_Query(connection_,
-                       "SELECT COUNT(*) AS n FROM outbox WHERE sent_ms<>0 AND (recipient=? OR substr(recipient, 1, ?)=?)",
-                       {userId, static_cast<int64_t>(userId.size() + 1), userId + "/"}, rows))
+                       "SELECT COUNT(*) AS n FROM outbox WHERE sent_ms<>0 AND (recipient=? OR substr(recipient, 1, ?)=?) "
+                       "AND substr(client_id, 1, ?)=?",
+                       {userId, static_cast<int64_t>(userId.size() + 1), userId + "/",
+                        static_cast<int64_t>(idPrefix.size()), idPrefix}, rows))
         return 0;
     for (const auto& row : rows) return static_cast<int>(row["n"].AsInt64());
     return 0;
