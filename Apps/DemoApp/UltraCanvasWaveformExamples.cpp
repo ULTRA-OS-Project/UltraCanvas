@@ -121,7 +121,7 @@ namespace UltraCanvas {
 
         // The sample track that ships with the framework.
         const std::string audioPath = NormalizePath(
-                GetResourcesDir() + "media/audios/the_mountain-cinematic-489998.mp3");
+                GetResourcesDir() + "media/audios/morning-light.mp3");
 
         // ----- Waveform element -----
         auto waveform = CreateWaveformElement("WaveformChart", 0, 0, 960, 200);

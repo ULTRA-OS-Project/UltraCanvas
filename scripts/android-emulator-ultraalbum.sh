@@ -107,7 +107,7 @@ for picture in "${pictures[@]}"; do
     put "$root/media/images/$picture" "${picture// /-}"
 done
 # A video, for its length and its picture.
-put "$root/media/videos/Lola Lexy - No kings.mp4" video.mp4
+put "$root/media/videos/lighthouse-night.mp4" video.mp4
 count=$((${#pictures[@]} + 1))
 scan
 adb install -r "$apk"

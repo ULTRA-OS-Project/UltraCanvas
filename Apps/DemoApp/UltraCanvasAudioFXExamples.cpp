@@ -4,8 +4,8 @@
 //   * Overview  – the short intro, the architecture diagram and a Markdown
 //                 table of the effect categories exposed by the playground.
 //   * Details   – the full README documentation.
-//   * Examples  – a live playground: pick a sample track (the_mountain-
-//                 cinematic-489998.mp3 by default) or upload a custom one,
+//   * Examples  – a live playground: pick a sample track
+//                 (morning-light.mp3 by default) or upload a custom one,
 //                 choose an effect from the category tree in the middle, tune
 //                 its options on the right and hear / see the processed result
 //                 in the waveform + player on the left.
@@ -1012,7 +1012,7 @@ namespace {
         int defaultIndex = 0;
         for (size_t i = 0; i < samples.size(); ++i) {
             sampleDropdown->AddItem(DropdownItem(samples[i], audiosDir + samples[i]));
-            if (samples[i] == "the_mountain-cinematic-489998.mp3")
+            if (samples[i] == "morning-light.mp3")
                 defaultIndex = static_cast<int>(i);
         }
         sampleDropdown->onSelectionChanged =

@@ -195,7 +195,7 @@ namespace UltraCanvas {
 
         // Decode the bundled sample track once (first kTrackSeconds seconds, mono).
         const std::string audioPath = NormalizePath(
-                GetResourcesDir() + "media/audios/the_mountain-cinematic-489998.mp3");
+                GetResourcesDir() + "media/audios/morning-light.mp3");
         if (auto audio = UCAudio::LoadFromFile(audioPath)) {
             if (audio->IsValid()) {
                 st->trackMono = AudioToMonoFloat(*audio);

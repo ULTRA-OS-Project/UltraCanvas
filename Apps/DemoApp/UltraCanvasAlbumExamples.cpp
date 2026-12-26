@@ -2,6 +2,9 @@
 // Demonstration of UltraCanvasAlbum: layout designs, image-fit modes, action-icon
 // display options and visitor / user-edit / admin modes for a mixed photo / video
 // / music album.
+// Version: 2.20.1 - a GIF, two clips, a track and a picture of the project's own
+//                  (media/make_media_samples.py) in place of the Chaplin GIF, the
+//                  two videos, the Pixabay track and the stock photo
 // Version: 2.20.0 - "Phone view": photos, videos and music under headers, the
 //                  fast-scroll handle, hold and drag to select
 // Version: 2.19.1 - the video, audio and media windows open over the demo's window, on its monitor
@@ -9,7 +12,7 @@
 //                  its status in a card that fills the area, the options in a card
 //                  below; option rows wrap, labels and buttons grow with their text
 // Version: 2.18.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // V2.18.0: Video tile covers now come from the album widget itself
 //   (AlbumConfig::videoPosterFrames, on by default), which extracts a poster
 //   frame in the background and caches it in memory. The example no longer
@@ -500,9 +503,8 @@ namespace UltraCanvas {
         cfg.hoverZoom     = true;
         // Rest the cursor on a video tile for ~0.4s and a short muted preview
         // of the clip plays in place of its poster frame, then reverts. The
-        // same dwell / duration applies to animated-image tiles (the Charlie
-        // Chaplin GIF): hovering plays the animation in place of its first
-        // frame.
+        // same dwell / duration applies to animated-image tiles (the running
+        // GIF): hovering plays the animation in place of its first frame.
         cfg.videoHoverPreview       = true;
         cfg.animationHoverPreview   = true;
         cfg.hoverPreviewDurationSec = 6.0f;
@@ -522,21 +524,18 @@ namespace UltraCanvas {
                                    // (its mediaPath is the audio; the tile shows the
                                    // music placeholder as its cover)
         };
-        // Media credits (Pixabay Content License — attribution kept here):
-        //   Tile 5 audio — media/audios/the_mountain-cinematic-489998.mp3:
-        //   Music by <a href="https://pixabay.com/users/the_mountain-3616498/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=489998">Dmitrii Kolesnikov</a> from <a href="https://pixabay.com/music//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=489998">Pixabay</a>
+        // The GIF, the clips, the track and the dice are the project's own:
+        // media/make_media_samples.py draws and composes them.
         // Photo tiles carry a source domain on the second row, shown as a link
         // (matching a search-results / gallery "image · source" layout); video /
         // music tiles keep a plain metadata subtitle with no link.
         const Seed seeds[] = {
             { "artist.jpg",    Tr("Artist"),  "portrait.example",  AlbumMediaType::Photo, true,
                     Tr("Artist"), "" },
-            { "charlie-chaplin-run.gif", Tr("Charlie Chaplin run"),
-              "Easy Street (1917) | Charlie Chaplin The Policeman [Original]",
+            { "morning-run.gif", Tr("Morning run"), Tr("Animated GIF"),
               AlbumMediaType::Photo, false,
-              Tr("Charlie Chaplin and a fellow citizen sprint down Easy Street with "
-              "the law in pursuit \xE2\x80\x94 an animated GIF from the 1917 silent "
-              "classic. Open the tile to watch it play in the lightbox.") },
+              Tr("A runner at sunrise \xE2\x80\x94 an animated GIF of twelve frames. "
+              "Open the tile to watch it play in the lightbox.") },
             { "UOS phone.jpg",   Tr("UltraOS phone"),    "ultraos.eu",          AlbumMediaType::Photo, false,
               Tr("UltraOS running on a phone \xE2\x80\x94 the UltraCanvas UI stack on a "
               "handheld form factor."), "https://www.ultraos.eu" },
@@ -544,19 +543,17 @@ namespace UltraCanvas {
               Tr("A classic studio headshot taken with a fast 50mm lens and a single "
               "softbox to camera-left for soft, directional light."),
               "https://studioshots.example/portrait" },
-            { "Video A more competition.mp4", Tr("Competition"), Tr("Video"), AlbumMediaType::Video, false,
+            { "sailing-race.mp4", Tr("Competition"), Tr("Video"), AlbumMediaType::Video, false,
               Tr("A short competition clip bundled in media/videos."), "", "", true },
             { "ship.jpg",        Tr("Harbour"),          "harbourlife.example", AlbumMediaType::Photo, false,
               Tr("Boats resting in the harbour during the golden hour, the warm light "
               "reflecting off the still water."), "https://harbourlife.example/golden-hour" },
-            { "the_mountain-cinematic-489998.mp3", "The Mountain", TrF("Music by {0} · {1}", "Dmitrii Kolesnikov", "Pixabay"),
-              AlbumMediaType::Music, false,
-              TrF("Cinematic track \"{0}\". Music by {1} from {2}.", "The Mountain", "Dmitrii Kolesnikov", "Pixabay"),
-              "https://pixabay.com/users/the_mountain-3616498/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=489998",
-              "", false, true },
-            { "Lola Lexy - No kings.mp4", "Lola Lexy - No kings", "youtube.com/LolaLexy", AlbumMediaType::Video, false,
-              Tr("Linked from YouTube."), "https://www.youtube.com/watch?v=Tl15Os47lG0", "youtube.svg", true },
-            { "freepicOIP-3521821688.jpg", Tr("Game Night"),  "boardgames.example",  AlbumMediaType::Photo, false,
+            { "morning-light.mp3", "Morning Light", Tr("Music"), AlbumMediaType::Music, false,
+              Tr("A short instrumental piece, composed for this demo."), "", "", false, true },
+            { "lighthouse-night.mp4", Tr("Lighthouse at night"), "ultraos.eu", AlbumMediaType::Video, false,
+              Tr("A turning beam over the sea. The line under the title is a link with an icon."),
+              "https://www.ultraos.eu", "link_modern.svg", true },
+            { "game-night.jpg", Tr("Game Night"),  "boardgames.example",  AlbumMediaType::Photo, false,
               Tr("Coloured dice mid-roll on game night — a quick macro grab to freeze "
               "the action on the table."), "https://boardgames.example/game-night" },
             { "3d-boxes.png",    Tr("Renders"),          "blenderhub.example",  AlbumMediaType::Photo, false,

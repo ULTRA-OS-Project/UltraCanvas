@@ -1986,10 +1986,10 @@ if(IOS AND ULTRACANVAS_ENABLE_AUDIO AND ULTRACANVAS_ENABLE_VIDEO)
             "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/videos"
             "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/audios"
         COMMAND ${CMAKE_COMMAND} -E copy
-            "${CMAKE_CURRENT_SOURCE_DIR}/media/videos/Lola Lexy - No kings.mp4"
+            "${CMAKE_CURRENT_SOURCE_DIR}/media/videos/lighthouse-night.mp4"
             "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/videos/sample.mp4"
         COMMAND ${CMAKE_COMMAND} -E copy
-            "${CMAKE_CURRENT_SOURCE_DIR}/media/audios/the_mountain-cinematic-489998.mp3"
+            "${CMAKE_CURRENT_SOURCE_DIR}/media/audios/morning-light.mp3"
             "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/audios/sample.mp3"
         VERBATIM)
     ultracanvas_ios_privacy_manifest(UltraCanvasIosCheck)

@@ -154,7 +154,7 @@ album->SetConfig(cfg);
 AlbumItem clip;
 clip.title     = "Competition";
 clip.mediaType = AlbumMediaType::Video;
-clip.mediaPath = "media/videos/Video A more competition.mp4";
+clip.mediaPath = "media/videos/sailing-race.mp4";
 album->AddItem(clip);   // no thumbnailPath needed — the cover comes from the clip
 ```
 
@@ -417,7 +417,7 @@ middle of the tile. The frame is the outer bound, so for fully square images set
 Give an item a `link` and its subtitle row is drawn as a clickable link
 (`linkColor`, underlined when `linkUnderline`). Clicking the link fires
 `onLinkClicked(index)` instead of selecting the tile, and the cursor turns into a
-hand over it. An optional `linkIconPath` paints an icon (e.g. a YouTube badge)
+hand over it. An optional `linkIconPath` paints an icon (e.g. a website's badge)
 before the link text; the icon is part of the clickable hit area.
 
 ```cpp
@@ -427,18 +427,18 @@ it.subtitle = "naturepix.example";                 // shown as a link…
 it.link     = "https://naturepix.example/dawn";    // …because link is set
 album->AddItem(it);
 
-// A video linking to YouTube, with a YouTube badge before the link text:
-AlbumItem yt;
-yt.title        = "Lola Lexy - No kings";
-yt.subtitle     = "youtube.com";
-yt.mediaType    = AlbumMediaType::Video;
-yt.mediaPath    = "media/videos/Lola Lexy - No kings.mp4";
-yt.link         = "https://www.youtube.com/watch?v=Tl15Os47lG0";
-yt.linkIconPath = "media/icons/youtube.svg";
+// A video linking to a website, with an icon before the link text:
+AlbumItem film;
+film.title        = "Lighthouse at night";
+film.subtitle     = "ultraos.eu";
+film.mediaType    = AlbumMediaType::Video;
+film.mediaPath    = "media/videos/lighthouse-night.mp4";
+film.link         = "https://www.ultraos.eu";
+film.linkIconPath = "media/icons/link_modern.svg";
 
 // No thumbnailPath: the album extracts the tile's cover from the clip itself
 // (see "Automatic video poster frames" above).
-album->AddItem(yt);
+album->AddItem(film);
 
 album->onLinkClicked = [album](size_t i){
     OpenURL(album->GetItems()[i].link);    // UltraCanvasUtils.h

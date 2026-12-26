@@ -5,11 +5,13 @@
 // source: real playback levels of the bundled sample track (the default), two
 // synthetic generators, or manual peak/RMS sliders — plus a dBFS readout and
 // Reset().
+// Version: 1.2.1 - the sample track is the demo's own (media/audios/
+//                  morning-light.mp3), so it needs no artist credit any more
 // Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit), which this
 //                  page's look became: no label has a fixed height any more,
 //                  the meters are as wide as their card, the cards wrap
 // Version: 1.1.0
-// Last Modified: 2026-10-23
+// Last Modified: 2026-12-26
 // V1.1.0: "Sample track playback" is now the pre-selected source, and the
 //   embedded player carries the Pixabay artist credit for the bundled track
 //   (clicking it opens the artist page in the system browser).
@@ -66,14 +68,6 @@ namespace UltraCanvas {
         float lastPeak = 0.0f;        // smoothed values, also used for decay
         float lastRms = 0.0f;
     };
-
-// Attribution for the bundled sample track (Pixabay Content License):
-// Music by Dmitrii Kolesnikov from Pixabay — the artist page opens in the
-// system browser when the credit under the player is clicked.
-    const char* kSampleTrackCreditUrl =
-            "https://pixabay.com/users/the_mountain-3616498/"
-            "?utm_source=link-attribution&utm_medium=referral"
-            "&utm_campaign=music&utm_content=489998";
 
     std::string ToDb(float v) {
         if (v <= 0.001f) return "-inf";
@@ -236,22 +230,10 @@ namespace UltraCanvas {
             DemoKit::AddFixed(srcCard, player);
             st->player = player;
 
-            // Artist credit for the bundled track, directly under the player.
-            // The row keeps the clickable area hugging the link text instead of
-            // stretching it across the whole card.
-            auto creditRow = DemoKit::AddRow(srcCard, "LvlCreditRow", 0);
-            auto credit = DemoKit::CreateCaption("LvlCredit",
-                    TrF("Music by {0} — Pixabay.com", "Dmitrii Kolesnikov"));
-            credit->SetTextColor(DemoKit::LinkText());
-            // Hand cursor comes with onClick; OpenURL hands the artist page to
-            // the system browser.
-            credit->onClick = [] { OpenURL(kSampleTrackCreditUrl); };
-            DemoKit::Add(creditRow, credit);
-
             auto status = DemoKit::AddCaption(srcCard, "LvlStatus", "");
 
             const std::string audioPath = NormalizePath(
-                    GetResourcesDir() + "media/audios/the_mountain-cinematic-489998.mp3");
+                    GetResourcesDir() + "media/audios/morning-light.mp3");
             if (auto audio = UCAudio::LoadFromFile(audioPath)) {
                 if (audio->IsValid()) {
                     st->mono = AudioToMonoFloat(*audio);

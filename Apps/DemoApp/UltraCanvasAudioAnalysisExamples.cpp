@@ -233,7 +233,7 @@ namespace UltraCanvas {
         auto trackMono = std::make_shared<std::vector<float>>();
         auto trackRate = std::make_shared<double>(0.0);
         const std::string audioPath = NormalizePath(
-                GetResourcesDir() + "media/audios/the_mountain-cinematic-489998.mp3");
+                GetResourcesDir() + "media/audios/morning-light.mp3");
         if (auto audio = UCAudio::LoadFromFile(audioPath)) {
             if (audio->IsValid()) {
                 *trackMono = AudioToMonoFloat(*audio);

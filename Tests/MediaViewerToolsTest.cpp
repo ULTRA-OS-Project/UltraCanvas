@@ -504,7 +504,7 @@ int main() {
     // writes some video type. The core has none: an application registers
     // VideoFX's. Here a converter of the test's own stands in for it.
     {
-        const fs::path film = media / "videos" / PathFromUtf8("Lola Lexy - No kings.mp4");
+        const fs::path film = media / "videos" / PathFromUtf8("lighthouse-night.mp4");
         const std::string filmLabel = PathToUtf8(film.filename());
         const bool anyConverter = !UltraCanvasFileLoader::GetVideoSaveExtensions().empty();
         Check(!anyConverter, "the core alone converts no video type (no converter is registered)");
