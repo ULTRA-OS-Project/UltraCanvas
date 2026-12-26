@@ -754,7 +754,9 @@ UOS-Settings is followed within a second.
   its website, found the way UltraMail finds a sender's, `UltraNetSiteIcon.h`,
   and kept two weeks in the cache folder `site-icons`; the headlines short, whole
   or whole with their text, chosen with three icons beside the card's buttons;
-  **Add feed** puts another news card beside it), stocks (price
+  the feed chosen on a menu of over a hundred by language and country,
+  `UltraDesktopNewsSources.h`, or by its address; **Add feed** puts another
+  news card beside it), stocks (price
   and the day's change from Yahoo Finance's chart API, delayed), stock
   indexes (S&P 500, DAX, Nikkei 225, ...: the level and the day's change as
   *Values*, or with the last month's closes under each as *Graphs*, on the

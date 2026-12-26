@@ -15,7 +15,12 @@
 // and NOAA's CO2 file; exchange rates - the days Yahoo's rows are of, the rate
 // between two currencies from both against the dollar, past days that do
 // not fit, the past days of central banks, cryptocurrencies, an amount as it
-// is typed.
+// is typed; the news feeds the board offers, by language and country.
+//
+// `--check-sources [text]` does use the network: it reads every feed the board
+// offers (or those whose address or language has `text` in it) the way a news
+// card does and names the ones that do not answer with headlines.
+// Version: 1.12.0 - the news feeds offered (NewsLanguages, NewsLanguagesFor); --check-sources
 // Version: 1.11.0 - exchange rates, the "currencies" card across a save
 // Version: 1.10.0 - Europe and Africa as a globe; the site of a news feed, how a news card shows its headlines
 // Version: 1.9.0 - a round Earth is shown whole as the background, with black space
@@ -30,10 +35,11 @@
 // Version: 1.2.0 - ULTRA OS News (ParseUltraNews, NewsDay), the "ultranews" card on the first board
 // Version: 1.1.0 - air quality, the system monitor
 // Version: 1.0.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopCurrencies.h"
+#include "UltraDesktopNewsSources.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopSystemReading.h"
 #include "UltraDesktopTraffic.h"
@@ -41,6 +47,8 @@
 
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
+#include <atomic>
 #include <clocale>
 #include <cmath>
 #include <cstdlib>
@@ -52,6 +60,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace UltraDesktop;
@@ -321,6 +330,110 @@ void TestNews() {
     Check(NewsSiteHost("http://reader:secret@news.example.org:8080", "") == "news.example.org",
           "the host alone, with no name, password or port");
     Check(NewsSiteHost("", "").empty() && NewsSiteHost("", "https://localhost/rss").empty(), "no site");
+}
+
+void TestNewsSources() {
+    std::cout << "The news feeds on offer\n";
+    std::set<std::string> tags, addresses;
+    size_t feeds = 0;
+    bool whole = true;
+    for (const NewsLanguage& language : NewsLanguages()) {
+        whole = whole && tags.insert(language.tag).second && !language.name.empty() && !language.countries.empty();
+        std::set<std::string> codes;
+        size_t own = 0;
+        for (const NewsCountry& country : language.countries) {
+            whole = whole && country.code.size() == 2 && codes.insert(country.code).second && !country.name.empty() &&
+                    !country.sources.empty();
+            for (const NewsSource& source : country.sources) {
+                ++feeds;
+                ++own;
+                const bool good = !source.name.empty() && source.address.rfind("https://", 0) == 0 &&
+                                  !NewsSiteHost("", source.address).empty() && addresses.insert(source.address).second;
+                if (!good) std::cout << "    " << language.tag << ": " << source.name << "\n";
+                whole = whole && good;
+            }
+        }
+        Check(own >= 3, language.name + ": three feeds or more");
+    }
+    Check(whole, "each has a name, a country and an https address of its own (" + std::to_string(feeds) + " feeds)");
+
+    // Every language the desktop speaks; Brazil's Portuguese is under Portuguese.
+    for (const char* tag : {"ar", "ca", "cs", "da", "de", "el", "en", "es", "fi", "fr", "he", "hi", "hu", "id", "it", "ja",
+                            "ko", "nb", "nl", "pl", "pt", "ro", "ru", "sv", "th", "tr", "uk", "vi", "zh-Hans", "zh-Hant"}) {
+        if (!tags.count(tag)) Check(false, std::string("feeds in ") + tag);
+    }
+
+    const auto first = [](const std::string& language, const std::string& locale) {
+        const std::vector<NewsLanguage> languages = NewsLanguagesFor(language, locale);
+        return languages.front().tag + " " + languages.front().countries.front().code;
+    };
+    Check(first("de", "de-DE") == "de DE" && first("de", "de_AT.UTF-8") == "de AT" && first("de", "de-CH") == "de CH",
+          "the reader's language first, and in it the reader's country");
+    Check(first("pt-BR", "pt-BR") == "pt BR" && first("pt-BR", "") == "pt BR" && first("pt", "pt-PT") == "pt PT",
+          "Portuguese of Brazil: Portuguese, Brazil first");
+    Check(first("zh-Hant", "zh-Hant-HK") == "zh-Hant HK" && first("en", "en-US@currency=EUR") == "en US",
+          "a region behind a script, and before a modifier");
+    Check(first("de", "ja-JP") == "de DE", "a country with no feeds in the language: the usual order");
+    const std::vector<NewsLanguage> all = NewsLanguagesFor("ko", "ko-KR");
+    std::vector<std::string> rest, usual;
+    for (const NewsLanguage& language : all) if (language.tag != "ko") rest.push_back(language.tag);
+    for (const NewsLanguage& language : NewsLanguages()) if (language.tag != "ko") usual.push_back(language.tag);
+    Check(all.size() == NewsLanguages().size() && rest == usual, "the others stay in their order");
+    Check(NewsLanguagesFor("tlh", "").front().tag == NewsLanguages().front().tag, "a language with no feeds: as they are");
+
+    const NewsSource* bbc = FindNewsSource("https://feeds.bbci.co.uk/news/world/rss.xml");
+    Check(bbc && bbc->name == "BBC News - World" && !FindNewsSource("https://feeds.example.org/rss") && !FindNewsSource(""),
+          "a feed found by its address: the board's first one is on offer");
+}
+
+// Reads the feeds on offer from their publishers, eight at a time, a failed
+// one twice. The exit code: 0 when every one answered with headlines.
+int CheckSources(const std::string& only) {
+    struct Asked {
+        std::string language;
+        const NewsSource* source = nullptr;
+        NewsFeed feed;
+    };
+    std::vector<Asked> asked;
+    for (const NewsLanguage& language : NewsLanguages()) {
+        for (const NewsCountry& country : language.countries) {
+            for (const NewsSource& source : country.sources) {
+                if (only.empty() || language.tag == only || source.address.find(only) != std::string::npos) {
+                    asked.push_back({language.tag, &source, {}});
+                }
+            }
+        }
+    }
+    if (!WidgetNetworkAvailable() || asked.empty()) {
+        std::cout << (asked.empty() ? "No feed on offer matches\n" : "This build has no network\n");
+        return 2;
+    }
+    const auto read = [](Asked& one) {
+        for (int attempt = 0; attempt < 2 && (!one.feed.ok || one.feed.items.empty()); ++attempt) {
+            one.feed = FetchNewsFeed(one.source->address, 5);
+        }
+    };
+    read(asked[0]);   // alone: it starts UltraNet for the others
+    std::atomic<size_t> next{1};
+    std::vector<std::thread> workers;
+    for (int i = 0; i < 8; ++i) {
+        workers.emplace_back([&]() {
+            for (size_t at = next++; at < asked.size(); at = next++) read(asked[at]);
+        });
+    }
+    for (std::thread& worker : workers) worker.join();
+    size_t failed = 0;
+    for (const Asked& one : asked) {
+        const bool good = one.feed.ok && !one.feed.items.empty();
+        if (!good) ++failed;
+        std::cout << (good ? "  [ OK ] " : "  [FAIL] ") << one.language << " | " << one.source->name << " | "
+                  << one.source->address << " | "
+                  << (good ? one.feed.title + " | " + one.feed.items[0].published
+                           : one.feed.ok ? std::string("no headlines") : one.feed.error)
+                  << "\n";
+    }
+    std::cout << asked.size() - failed << " of " << asked.size() << " feeds answer with headlines\n";
+    return failed == 0 ? 0 : 1;
 }
 
 void TestUltraNews() {
@@ -1093,10 +1206,12 @@ void TestStocksKey() {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "--check-sources") return CheckSources(argc > 2 ? argv[2] : "");
     TestWeather();
     TestAddresses();
     TestNews();
+    TestNewsSources();
     TestUltraNews();
     TestStocks();
     TestIndexes();

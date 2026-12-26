@@ -541,12 +541,17 @@ button, **Close** or Escape close it. The cards:
 - **News** - the latest headlines of a news feed, the BBC's world news at
   first, under the logo and the name of the website they come from. Click a
   headline to read the article in your browser.
+  - **Add widget ▸ News** lists the feeds you can choose from, by language: each
+    language is a menu of its own, with the feeds under the country they come
+    from. Your own language is the first, with your country at its top.
   - The three icons at the bottom choose how the headlines are shown: **short**,
     two lines at most; **whole**, on as many lines as they need; or **whole with
     the text under them**. Each card keeps its own.
-  - **Add feed** puts another news card beside this one. Paste the address of any
-    RSS or Atom feed into it and press **Apply**.
-  - The pencil changes the address of the card you are on.
+  - **Add feed** opens the same list and puts the feed you choose on a card of its
+    own beside this one.
+  - The pencil opens it to show another feed on the card you are on.
+  - **Other address...** at the end of the list is for a feed that is not on it:
+    paste the address of any RSS or Atom feed and press **Apply**.
 - **Stocks** - each share or index with its price and the day's change, green
   when it rose and red when it fell. **Symbols** takes the symbols as Yahoo
   Finance writes them, separated by commas or spaces: `AAPL, SAP.DE, ^GSPC`.

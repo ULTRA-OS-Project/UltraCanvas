@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.13.0 - news feeds chosen on a menu, by language and country: for a new card, for one
+//                  beside another and for the card itself; any other feed by its address
 // Version: 0.12.0 - the currencies card: exchange rates as values or graphs, and an amount of one
 //                  currency in each of the others, reckoned as it is typed
 // Version: 0.11.0 - the news card: the logo of the feed's website at its top, icons that switch between
@@ -35,6 +37,7 @@
 #include "UltraDesktopWidgetBoard.h"
 #include "UltraDesktopClockPanel.h"   // TodayInWords
 #include "UltraDesktopCurrencies.h"
+#include "UltraDesktopNewsSources.h"
 #include "UltraDesktopPanelTheme.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopWidgetHub.h"
@@ -537,6 +540,12 @@ void UltraDesktopWidgetBoard::ShowAddMenu() {
     for (const char* kind : {"ultranews", "weather", "air", "earth", "co2", "news", "stocks", "indexes", "commodities",
                              "currencies", "clock", "system", "memory"}) {
         const std::string k = kind;
+        if (k == "news") {
+            menu_->AddItem(MenuItemData::Submenu(KindTitle(k), FeedItems("", [this](const std::string& address) {
+                AddFeed("", address);
+            })));
+            continue;
+        }
         menu_->AddItem(MenuItemData::Action(KindTitle(k), [this, k]() { Later([this, k]() { AddWidget(k); }); }));
     }
     if (hooks_.openSettings) {
@@ -550,7 +559,6 @@ void UltraDesktopWidgetBoard::ShowAddMenu() {
 
 void UltraDesktopWidgetBoard::AddWidget(const std::string& kind) {
     DesktopWidget& widget = settings_.widgets.AddWidget(kind);
-    if (kind == "news") widget.feed = "https://feeds.bbci.co.uk/news/world/rss.xml";
     if (kind == "stocks") widget.symbols = {"AAPL", "MSFT"};
     if (kind == "indexes") widget.symbols = {"^GSPC", "^IXIC", "^GDAXI", "^FTSE", "^N225"};
     if (kind == "commodities") widget.symbols = {"GC=F", "SI=F", "PL=F", "HG=F", "CL=F", "BZ=F"};
@@ -562,13 +570,73 @@ void UltraDesktopWidgetBoard::AddWidget(const std::string& kind) {
     const std::string id = widget.id;
     if (hooks_.save) hooks_.save();
     Sync();
-    // A new news or share card opens on its address or symbols.
-    if (kind == "news" || kind == "stocks") ToggleEdit(id);
+    if (kind == "stocks") ToggleEdit(id);   // a new share card opens on its symbols
     hub_.Tick();
 }
 
-void UltraDesktopWidgetBoard::AddFeed(const std::string& after) {
-    const std::string id = settings_.widgets.AddWidget("news").id;
+std::vector<MenuItemData> UltraDesktopWidgetBoard::FeedItems(const std::string& current,
+                                                             std::function<void(const std::string&)> choose) {
+    std::vector<MenuItemData> items;
+    for (const NewsLanguage& language : NewsLanguagesFor(UltraLocalisation::CurrentLanguage(),
+                                                         UltraLocalisation::CurrentFormats().tag)) {
+        std::vector<MenuItemData> feeds;
+        for (const NewsCountry& country : language.countries) {
+            feeds.push_back(MenuItemData::Header(country.name));
+            for (const NewsSource& source : country.sources) {
+                feeds.push_back(MenuItemData::Radio(source.name, 1, source.address == current,
+                                                    [this, choose, address = source.address]() {
+                                                        Later([choose, address]() { choose(address); });
+                                                    }));
+            }
+        }
+        items.push_back(MenuItemData::Submenu(language.name, feeds));
+    }
+    items.push_back(MenuItemData::Separator());
+    items.push_back(MenuItemData::Action(Tr("Other address..."), [this, choose]() {
+        Later([choose]() { choose(""); });
+    }));
+    return items;
+}
+
+void UltraDesktopWidgetBoard::ShowFeedMenu(const std::string& id, bool another) {
+    auto* window = GetWindow();
+    auto found = views_.find(id);
+    const DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!window || !widget || found == views_.end()) return;
+    const auto& button = another ? found->second.addFeed : found->second.change;
+    if (!button) return;
+    menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.FeedMenu", 0, 0, 240, 0);
+    menu_->SetMenuType(MenuType::PopupMenu);
+    menu_->AddItem(MenuItemData::Header(another ? Tr("Add feed") : KindTitle(widget->kind)));
+    for (const MenuItemData& item : FeedItems(another ? std::string() : widget->feed,
+                                              [this, id, another](const std::string& address) {
+                                                  if (another) AddFeed(id, address);
+                                                  else if (address.empty()) ToggleEdit(id);
+                                                  else SetFeed(id, address);
+                                              })) {
+        menu_->AddItem(item);
+    }
+    const Rect2Df at = button->GetBoundsInWindow();
+    PopupElementSettings popup;
+    menu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height)), *window, popup);
+}
+
+void UltraDesktopWidgetBoard::SetFeed(const std::string& id, const std::string& address) {
+    auto found = views_.find(id);
+    DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (found == views_.end() || !widget) return;
+    widget->feed = address;
+    if (found->second.edit) found->second.edit->SetVisible(false);
+    found->second.signature.clear();
+    if (hooks_.save) hooks_.save();
+    Sync();
+    hub_.Tick();
+}
+
+void UltraDesktopWidgetBoard::AddFeed(const std::string& after, const std::string& address) {
+    DesktopWidget& widget = settings_.widgets.AddWidget("news");
+    widget.feed = address;
+    const std::string id = widget.id;
     auto& board = settings_.widgets.board;
     const auto from = std::find_if(board.begin(), board.end(), [&](const DesktopWidget& w) { return w.id == after; });
     if (from != board.end()) {
@@ -577,6 +645,8 @@ void UltraDesktopWidgetBoard::AddFeed(const std::string& after) {
     }
     if (hooks_.save) hooks_.save();
     Sync();
+    hub_.Tick();
+    if (!address.empty()) return;
     // With no feed yet its address field is open already (MakeCard).
     const auto made = views_.find(id);
     if (made != views_.end() && made->second.input) made->second.input->SetFocus(true);
@@ -1156,12 +1226,14 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
             auto between = CreateContainer(id + ".ActionsGap", 0, 0, 0, 1);
             view.card->AddAction(between);
             between->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-            auto add = view.card->AddActionButton(id + ".AddFeed", Tr("Add feed"), [this, widgetId]() {
-                Later([this, widgetId]() { AddFeed(widgetId); });
+            view.addFeed = view.card->AddActionButton(id + ".AddFeed", Tr("Add feed"), [this, widgetId]() {
+                Later([this, widgetId]() { ShowFeedMenu(widgetId, true); });
             });
-            add->SetTooltip(Tr("Put another news feed on the board, beside this one"));
-            AddIconButton(*view.card, id + ".Change", "clipboard/edit.svg", Tr("Change this feed's address"),
-                          [this, widgetId]() { Later([this, widgetId]() { ToggleEdit(widgetId); }); });
+            view.addFeed->SetTooltip(Tr("Put another news feed on the board, beside this one"));
+            view.change = AddIconButton(*view.card, id + ".Change", "clipboard/edit.svg",
+                                        Tr("Choose another feed for this card"), [this, widgetId]() {
+                Later([this, widgetId]() { ShowFeedMenu(widgetId, false); });
+            });
         } else {
             view.card->AddActionButton(id + ".Change", Tr("Symbols"),
                                        [this, widgetId]() { Later([this, widgetId]() { ToggleEdit(widgetId); }); });
@@ -1277,7 +1349,8 @@ void UltraDesktopWidgetBoard::ApplyEdit(const std::string& id) {
         address.erase(address.find_last_not_of(" \t") + 1);
         if (address.empty()) return;
         if (address.find("://") == std::string::npos) address = "https://" + address;
-        widget->feed = address;
+        SetFeed(id, address);
+        return;
     } else {
         widget->symbols = widget->kind == "currencies" ? ParseCurrencyCodes(text, kMaxIndexes)
                           : ShowsMarkets(widget->kind) ? ParseStockSymbols(text, kMaxIndexes) : ParseStockSymbols(text);
@@ -1408,7 +1481,8 @@ void UltraDesktopWidgetBoard::FillNews(const DesktopWidget& widget, CardView& vi
     // is read, the address.
     std::string site = read ? NewsSiteHost(feed->link, widget.feed) : std::string();
     if (site.rfind("www.", 0) == 0) site.erase(0, 4);
-    view.card->SetTitle(read && !feed->title.empty() ? feed->title : KindTitle("news"));
+    const NewsSource* offered = FindNewsSource(widget.feed);
+    view.card->SetTitle(read && !feed->title.empty() ? feed->title : offered ? offered->name : KindTitle("news"));
     view.card->SetSubtitle(site.empty() ? widget.feed : site);
     if (auto address = view.card->GetSubtitleLabel()) address->SetTooltip(widget.feed);
     const std::string logo = hub_.NewsLogo(widget.feed);

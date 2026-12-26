@@ -24,9 +24,10 @@
 // quality at the weather's place (the index, fine dust, ozone, nitrogen
 // dioxide, the UV index and pollen), or ULTRA OS News - the
 // project's own posts from the store's server, each with its category and
-// day, pinned ones first (a click opens the post). A news and
-// a stocks card change what they show in place - an address, a list of
-// symbols -, an indexes or a commodities card on a menu of the best-known ones
+// day, pinned ones first (a click opens the post). A stocks card
+// changes what it shows in place - a list of symbols -, a news card on a menu
+// of feeds by language and country (or by address), an indexes or a
+// commodities card on a menu of the best-known ones
 // by region or kind (or by symbol), the Earth's on a menu of its pictures, and
 // every card can be removed. What the cards show comes from
 // the desktop's UltraDesktopWidgetHub; what is on the board is kept in the
@@ -43,6 +44,7 @@
 // cards back in rows, at the sizes they have. A card follows the pointer
 // freely and settles on a 16 px grid - the board's gap - when it is let go,
 // unless Shift is held then.
+// Version: 0.9.0 - news feeds chosen on a menu by language and country (FeedItems, ShowFeedMenu)
 // Version: 0.8.0 - the currencies card (FillCurrencies): exchange rates and a converter
 // Version: 0.7.0 - the commodities card (as the stock indexes'), the Earth card (FillEarth) and
 //                  the CO2 card (FillCo2)
@@ -75,6 +77,7 @@ namespace UltraCanvas {
     class UltraCanvasMenu;
     class UltraCanvasSegmentedControl;
     class UltraCanvasTextInput;
+    struct MenuItemData;
 }
 
 namespace UltraDesktop {
@@ -118,7 +121,8 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasButton> base;        // currencies: of which one, opens its menu
         std::shared_ptr<UltraCanvas::UltraCanvasImageElement> grip;   // the size grip, bottom right
         std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> display;   // indexes, commodities: Values | Graphs; co2: 1880-2026 | 2016-2026; news: how the headlines are shown, as icons beside the buttons
-        std::shared_ptr<UltraCanvas::UltraCanvasButton> change;   // indexes, commodities, earth: opens the card's menu
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> change;   // indexes, commodities, earth, news: opens the card's menu
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> addFeed;   // news: opens the menu of feeds for a card beside it
         std::string kind;
         float inner = 0;          // the width the contents are built for
         float systemWidth = 0;    // the width the system monitor's or the memory's parts were built for
@@ -167,8 +171,17 @@ private:
     void ToggleEdit(const std::string& id);
     void ApplyEdit(const std::string& id);
     void AddWidget(const std::string& kind);
-    // A news card beside the card `after`, open for the address of its feed.
-    void AddFeed(const std::string& after);
+    // The feeds the board offers, a submenu for each language with its countries as headings, the
+    // reader's own first and `current` marked, and "Other address..." under them. `choose` is given
+    // the feed's address, "" for another one.
+    std::vector<UltraCanvas::MenuItemData> FeedItems(const std::string& current,
+                                                     std::function<void(const std::string& address)> choose);
+    // Those as the menu of a news card: for the card itself, or for `another` beside it.
+    void ShowFeedMenu(const std::string& id, bool another);
+    void SetFeed(const std::string& id, const std::string& address);
+    // A news card of the feed at `address` beside the card `after` ("": at the end); with no address,
+    // open for one.
+    void AddFeed(const std::string& after, const std::string& address);
     void RemoveWidget(const std::string& id);
     void ShowAddMenu();
     // The indexes and the commodities card's menu: the best-known ones by region or kind, ticked

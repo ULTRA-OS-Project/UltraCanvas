@@ -1557,12 +1557,15 @@ endif()
 # Yahoo Finance's chart answer, the symbols a person types and the stock
 # indexes' closes with their days; the request addresses in a comma-decimal
 # locale; the widget settings across a save;
-# Open-Meteo's air quality answer, the system monitor's readings and what the memory is used for.
+# Open-Meteo's air quality answer, the system monitor's readings and what the memory is used for;
+# the news feeds the board offers. ctest runs it with no network; by hand,
+# `UltraDesktopWidgetFeedsTest --check-sources [text]` reads those feeds from their publishers.
 if(TARGET UltraCanvas)
     message(STATUS "  Building UltraDesktopWidgetFeedsTest...")
     add_executable(UltraDesktopWidgetFeedsTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopWidgetFeedsTest.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCurrencies.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSystemReading.cpp
@@ -1572,6 +1575,10 @@ if(TARGET UltraCanvas)
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
     target_compile_features(UltraDesktopWidgetFeedsTest PRIVATE cxx_std_20)
     target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraCanvas)
+    if(TARGET UltraNet)
+        target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraNet)
+        target_compile_definitions(UltraDesktopWidgetFeedsTest PRIVATE ULTRADESKTOP_HAVE_NET=1)
+    endif()
     set_target_properties(UltraDesktopWidgetFeedsTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
