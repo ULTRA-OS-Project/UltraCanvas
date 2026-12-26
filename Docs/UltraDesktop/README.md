@@ -756,8 +756,8 @@ UOS-Settings is followed within a second.
   its website, found the way UltraMail finds a sender's, `UltraNetSiteIcon.h`,
   and kept two weeks in the cache folder `site-icons`; the headlines short, whole
   or whole with their text, chosen with three icons beside the card's buttons;
-  the feed chosen on a menu of over a hundred by language and country,
-  `UltraDesktopNewsSources.h`, or by its address; the round plus puts another
+  the feed chosen on a menu of over 850, of every country, by country or by
+  language, `UltraDesktopNewsSources.h`, or by its address; the round plus puts another
   news card beside it), stocks (price
   and the day's change from Yahoo Finance's chart API, delayed), stock
   indexes (S&P 500, DAX, Nikkei 225, ...: the level and the day's change as
@@ -792,7 +792,13 @@ UOS-Settings is followed within a second.
   the air (NOAA's worldwide daily figure, its change over one and ten years
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
   cores up to 1958, measured in the air after it, the newest years from NOAA's
-  daily file - or of the last ten years with and without the seasons), a clock
+  daily file - or of the last ten years with and without the seasons), an
+  internet radio (the stations of a country or a language, or found by name, in
+  the Radio Browser directory - radio-browser.info, open, no key - the most
+  listened to first; a click plays one, with the title of what is on under its
+  name; an MP3 stream, a stream's address typed in too; it goes on playing while
+  the board is hidden, stops with its card, and never starts by itself,
+  `UltraDesktopRadio.h`), a clock
   (six designs on the palette's menu, `ClockDesigns`: the gauge's analog clock,
   and five `ClockFace` draws), a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
@@ -1083,6 +1089,9 @@ converted, the others in `symbols`, all by their three-letter codes, and the sam
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
 (with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
+`radio` (the `station` last played, by its stream's address, with its `stationName`
+and `stationId` in the directory; which stations are listed, by `country`, `language`
+or `search`; and the `volume`, 0 to 1),
 `clock` (`display` `classic`, the default, `station`, `minimal`, `roman`, `digital`
 or `rings`), `system` (the system monitor), `memory`
 (what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air

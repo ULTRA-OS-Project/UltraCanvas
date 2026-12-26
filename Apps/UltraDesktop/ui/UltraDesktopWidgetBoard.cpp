@@ -2921,6 +2921,7 @@ void UltraDesktopWidgetBoard::FillRadio(const DesktopWidget& widget, CardView& v
         row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kStationRow));
         ButtonStyle style = row->GetStyle();
         style.wrap = TextWrap::WrapNone;
+        style.normalTextColor = style.hoverTextColor = style.pressedTextColor = colors.text;   // plays, links nowhere
         if (station.address == widget.station) {
             style.normalColor = colors.rowHighlighted;
             style.fontWeight = FontWeight::Bold;

@@ -554,12 +554,13 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
     This is the desktop's place, the one the bar and the air quality show too.
   - The round **+** adds another place, on a weather card of its own. Its map pin
     changes only that card, so you can have home, work and a holiday side by side.
-- **News** - the latest headlines of a news feed, the BBC's world news at
-  first, under the logo and the name of the website they come from. Click a
-  headline to read the article in your browser.
-  - **Add widget ▸ News** lists the feeds you can choose from, by language: each
-    language is a menu of its own, with the feeds under the country they come
-    from. Your own language is the first, with your country at its top.
+- **News** - the latest headlines of a news feed, under the logo and the name of
+  the website they come from. Click a headline to read the article in your
+  browser.
+  - **Add widget ▸ News** lists the feeds you can choose from: over 850, from
+    every country. Your own country and language are at the top. Under **By
+    country or region** choose the part of the world, then the country; **By
+    language** lists what there is in one language, whichever country it is from.
   - The three icons at the bottom choose how the headlines are shown: **short**,
     two lines at most; **whole**, on as many lines as they need; or **whole with
     the text under them**, as a new card does. Each card keeps its own.
@@ -675,6 +676,25 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   Point at the graph to read a year or a day. The figures come from the US
   weather and ocean agency NOAA, new each day; those from the ice were put
   together for climate research by Meinshausen and others (2017).
+- **Radio** - internet radio. The list shows the stations of your country, the
+  most listened to first; click one and it plays. Its name is at the top of the
+  card, and under it the song or the programme, where the station sends it.
+  - The round button stops the station and starts it again. The slider at the
+    bottom is for the radio alone; the volume of the computer stays as it is.
+  - The **magnifier** looks for a station by a part of its name, all over the
+    world. You can also paste the address of a stream there, and it plays.
+  - The **globe** lists the stations of another country, or the ones in a
+    language.
+  - The radio goes on playing when you close the board. It stops when you
+    press the button or remove the card. It does not start by itself when you
+    turn the computer on.
+  - Make the card taller to see more stations: up to a hundred, with a scrollbar.
+
+  The stations come from [Radio Browser](https://www.radio-browser.info), a free
+  directory its users keep up to date. Only stations that send MP3 are listed.
+  The directory is told which station is played - its order by popularity is
+  made from that - without an account or your name. Most stations use about
+  60 MB of data an hour.
 - **Clock** - the time, with today's date written out. The palette on the card
   chooses its design; the list stays open, so you can look at one after the other:
   - **Classic** - a dial with twelve figures and a second hand;

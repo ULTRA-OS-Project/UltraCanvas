@@ -1324,6 +1324,36 @@ void TestPlacesAndDesigns() {
           "a latitude out of range is no place, an unknown design the classic one");
 }
 
+// A radio card's station, the stations it lists and its volume, across a save.
+void TestRadioCard() {
+    std::cout << "The radio card's settings\n";
+    DesktopSettings settings, loaded;
+    settings.widgets.board.clear();
+    settings.widgets.AddWidget("radio").country = "AT";
+    DesktopWidget& played = settings.widgets.AddWidget("radio");
+    played.station = "https://sender.example/live.mp3";
+    played.stationName = "Radio \"Größe\"";
+    played.stationId = "0000-1";
+    played.search = "größe";
+    played.volume = 0.35f;
+    settings.widgets.AddWidget("radio").language = "pt-BR";
+    settings.widgets.AddWidget("clock");
+    const std::string json = settings.ToJson();
+    Check(loaded.FromJson(json) && loaded.widgets.board.size() == 4, "read back");
+    const std::vector<DesktopWidget>& board = loaded.widgets.board;
+    if (board.size() != 4) return;
+    Check(board[0].country == "AT" && board[0].station.empty() && Near(board[0].volume, 0.7), "a country's stations");
+    Check(board[1].station == played.station && board[1].stationName == played.stationName &&
+                  board[1].stationId == "0000-1" && board[1].search == "größe" && board[1].country.empty() &&
+                  Near(board[1].volume, 0.35),
+          "the station played last, what was looked for, how loud");
+    Check(board[2].language == "pt-BR" && json.find("0.34") == std::string::npos, "a language's; the volume in hundredths");
+    Check(loaded.FromJson(R"({"widgets":{"board":[{"kind":"radio","volume":7},{"kind":"radio","volume":0}]}})") &&
+                  loaded.widgets.board.size() == 2 && Near(loaded.widgets.board[0].volume, 0.7) &&
+                  loaded.widgets.board[1].volume == 0,
+          "a volume out of range is the usual one, none is none");
+}
+
 // The Finnhub key in its vault, in a settings folder of the test's own.
 void TestStocksKey() {
     std::cout << "The stocks key\n";
@@ -1382,6 +1412,7 @@ int main(int argc, char** argv) {
     TestSettings();
     TestFirstBoard();
     TestPlacesAndDesigns();
+    TestRadioCard();
     TestStocksKey();
     std::cout << (g_failures == 0 ? "All widget feed tests passed\n" : "Widget feed tests FAILED\n");
     return g_failures == 0 ? 0 : 1;
