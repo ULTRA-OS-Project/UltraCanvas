@@ -1,3 +1,8 @@
+#### 2026-12-26 *0.1.22*
+- **The frame-rate text "{0} fps" is a shared text now.** The media viewer
+  shows the same text, so it moved to the standard catalogue with each
+  language's translation; nothing changes on screen.
+
 #### 2026-12-26 *0.1.21*
 - **A build with `ULTRACANVAS_USE_VIDEOFX=OFF` configures again.** UltraSnip
   stopped the whole configure step with "UltraSnip needs the VideoFX target";

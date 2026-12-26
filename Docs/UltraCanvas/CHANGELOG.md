@@ -1,3 +1,86 @@
+#### 2026-12-26 *0.9.778*
+- **`check_locale_catalogues.py` fails on a key a catalogue holds twice.** Two
+  branches that each add the same text to a catalogue that is not in sorted
+  order merge without a conflict into a file with both lines. A JSON parser
+  keeps the later entry and says nothing, and so does `UltraLocalisation`, so
+  the earlier line is a translation nobody sees: 29 standard catalogues held
+  "Interlaced" and "RLE compression" twice, 9 of them with two different
+  translations, and no check said so. The finding names both texts;
+  `python3 scripts/locale_gaps.py dedupe` removes the earlier entry of every
+  such pair (the file otherwise as it was) and prints the pairs that
+  differed. The English catalogues are held to it too.
+- **A duplicate key cannot turn `main` red.** Each of two pull requests can
+  be clean and their merge still hold the same new text twice. So the check
+  fails a pull request for it, but on `main` reports it as a note
+  (`--duplicates note`, as `source-checks.yml` runs it on a push), and a new
+  workflow, `locale-dedupe.yml`, removes the earlier entry in a commit of
+  its own after any push to `main` that touches a catalogue - the way
+  `llms-regenerate.yml` writes what a merge leaves behind.
+  `scripts/merge_main.py` removes such keys too after merging `main` into a
+  branch, so the pull request that would bring the second copy is repaired
+  before it lands.
+- **The media viewer's information bar reads in the person's language.** Its
+  line was built from English literals: what the file is (VIDEO, FONT,
+  PRESENTATION, DRAWING, SHEET ... - 13 tags), "password-protected",
+  "unlocked", "page 3 / 12", "25 fps", "24-bit", "Mono" / "Stereo" / "4
+  channels", "no audio", "DAMAGED: cut short" with its four reasons, "cannot
+  decode - ...". They go through `Tr`, `TrC`, `TrN` and `TrF`, translated in
+  all 30 languages, and file sizes use `UltraLocalisation::FormatFileSize`
+  ("7,5 Mo" in French). "PDF" and "HTML" stay as they are. The Details pane
+  is unchanged.
+  - The sound-channel words have their own entries (`sound channels|Mono`):
+    the demo's "Mono" names a one-colour palette. "{0} fps", which UltraSnip
+    had alone, is a standard text now and its translations moved with it.
+- **The word for a font's face, checked against other software.** "Face 2"
+  for an unnamed face of a collection was compared, language by language,
+  with GNOME Fonts, LibreOffice's Character dialog and Qt's font dialog,
+  and then with Apple's Font Book help and Microsoft's font pages. 22 of 29
+  languages already used a word those do; Swedish, Polish, Greek, Japanese,
+  Korean and Norwegian now use their word for a font style ("Stil", "Styl",
+  "Στιλ", "スタイル", "스타일", "Stil"), as FontFinder's "Styles" row
+  already did. Danish "Snit" is on none of the pages read and stays until a
+  Danish reader decides.
+- **The video player's placeholder text is centred.** "Buffering..." was
+  drawn 50 px left of the stage's middle, which centred the English and
+  nothing longer.
+- **The whole media viewer reads in the person's language.** After the
+  information bar, the rest: the toolbar's tooltips and its dropdowns (the
+  slideshow transitions, "Fit"), the adjustment captions, the Details pane
+  (its headings, 57 row labels and their values), the mail view's own words
+  (From, To, Date, Attachments, Save), every error and note ("Failed to open
+  document: ...", "Saved: ...", the unlock and attachment dialogs), the
+  file-dialog filters, and the video player's "Buffering..." and "No video
+  loaded" - about 300 call sites, 197 new standard texts in all 30
+  languages. Sentences that were put together from pieces are one text
+  each, so a translator sees the sentence; counts take the language's
+  plural forms ("1 frame", not "1 frames"); sizes in the pane use
+  `FormatFileSize` like the bar. Format and codec names, units and the
+  file's own metadata stay as they are.
+  - A dropdown's callback no longer compares the chosen text with an
+    English literal: the transition box maps the choice by its position,
+    the zoom box compares with the translated "Fit".
+  - Words that mean something else elsewhere have their own entries
+    (`codec|Profile`, `book|Publisher`, `picture|Dimensions`, `work|Title`,
+    `details|Repair`, `size|{0} of {1}`). 27 texts the viewer now shares
+    with applications ("Saved: {0}", "Pages", "Gamma", "(no subject)" ...)
+    moved into the standard catalogue with each language's translation.
+- **The font viewer's ranges are named in the person's language.** The range
+  picker and UltraCharMap's detail pane showed the Unicode block in English
+  in every language ("Basic Latin (100)"). `FontCoverageRange` has a `label`
+  beside its `name`: the block's name from the standard catalogue (75
+  blocks, `Unicode block|Cyrillic`, in all 30 languages), a run of glyph
+  numbers through `TrF("Glyphs {0}-{1}")`, codepoints as they are. `name`
+  stays English for code that compares it. `UnicodeBlockName(codepoint)` and
+  `UnicodeBlockLabel(codepoint)` give the two for any codepoint.
+- **The block names were judged against GNOME Character Map's.** Its
+  translations are the work of GNOME's language teams and what Linux users
+  already see. Language by language, each difference was decided: GNOME's
+  name where it is the established one or ours was a calque or a wrong term
+  ("Spacing Modifiers" had become letters "with spaces" in several
+  languages, "pictographs" hieroglyphs in Chinese), ours where GNOME's is
+  dated or left in English. 261 of the 2,175 names changed, and FontFinder's
+  names for the same scripts follow in six languages.
+
 #### 2026-12-26 *0.9.777*
 - **`locale_gaps.py merge` no longer loses a translation to a key the
   catalogue holds twice.** It rewrote the catalogue from its parsed form,
