@@ -1919,8 +1919,6 @@ void TestLastSeen(const std::string& relayUrl, const fs::path& base, const Provi
     gina.provider->Shutdown();
     std::printf("  last online: told once gone, hidden and shown again, told after being away\n");
 }
-#endif
-
 // Iris starts while the relay is out of reach: she is told so, and has her
 // chats all the same. She is on the local network, where Jan is, and trying
 // the relay again leaves her there. What she writes to Kim, who is not, goes
@@ -1993,6 +1991,8 @@ void TestRelayOutOfReach(const std::string& relayUrl, const fs::path& base, Prov
     jan.provider->Shutdown();
     kim.provider->Shutdown();
 }
+
+#endif
 
 void TestEndToEnd() {
 #if defined(_WIN32)
