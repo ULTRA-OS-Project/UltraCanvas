@@ -8,9 +8,10 @@ name: News feed check
 # no headlines, and names it, with what the server sent and the feeds its
 # site names now.
 #
-# A publisher may refuse a data centre's address and still serve a reader's:
-# a "403" or no answer in time is listed as "[ ?? ]", a reason to look, and
-# does not fail the job.
+# A publisher may refuse a data centre's address and still serve a reader's,
+# and one of GitHub's machines and not the next: a "403", a page for robots, a
+# connection cut off or no answer in time is listed as "[ ?? ]", a reason to
+# look, and does not fail the job.
 #
 # The board's radio is tried too: Radio Browser, the directory its stations come
 # from, is asked for a few countries' stations and for each language on offer,
