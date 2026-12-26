@@ -612,31 +612,31 @@ packages are in [Dependencies.md](Dependencies.md), and the licences in
 
 | Module | Open-source libraries |
 |---|---|
-| UltraCanvas core | Cairo (2D rendering), Pango, HarfBuzz, FreeType and FontConfig (text and fonts), GLib, GTK 3 (Linux dialogs and printing), libvips with libpng, libjpeg-turbo, libtiff, libwebp, giflib, libheif and libjxl (images), TinyXML2, fmt, miniaudio (bundled), GStreamer (optional, video on Linux), yyjson, miniz, KissFFT and qrcodegen (bundled), Hunspell and Enchant (optional, spell checking) |
+| UltraCanvas core | Cairo (2D rendering), Pango, HarfBuzz, FreeType and FontConfig (text and fonts), GLib, GTK 3 (Linux dialogs and printing), libvips with libpng, libjpeg-turbo, libtiff, libwebp, libnsgif, libheif and libjxl (images), librsvg (optional, SVG), QOI and stb_image (bundled, QOI and BMP), TinyXML2, fmt, miniaudio (bundled), libFLAC, libvorbis with libogg, libopusenc, opusfile and LAME (optional, audio files), GStreamer (optional, video on Linux), yyjson, miniz, KissFFT and qrcodegen (bundled), Hunspell and Enchant (optional, spell checking); the Ubuntu, Inter, Manrope and Noto emoji fonts |
 | Chart and diagram plugins | None beyond the core |
 | UltraLocalisation | yyjson (bundled) |
 | FileLoader | None beyond the core |
 | File-format plugins | MuPDF with mujs and gumbo (PDF), libcdr and librevenge (CorelDRAW, bundled and patched), LCMS2 and ICU (optional), MicroTeX (LaTeX formulas) |
 | HTMLReader | None beyond the core |
 | PixelFX | libvips |
-| AudioFX | FFmpeg, libsndfile, FFTW3, libFLAC, libvorbis and libogg, libopusenc and opusfile, LAME (optional) |
+| AudioFX | None: a design so far, with no code in the build |
 | VideoFX | FFmpeg (libavformat, libavcodec, libavfilter, libavutil, libswscale; optional), nlohmann/json (bundled), OpenCV's face-detection data (no OpenCV code linked) |
 | IODeviceManager | CUPS (printers), SANE (scanners), V4L2 (cameras), libudev (hot-plug); all optional |
-| OCR | Tesseract, ONNX Runtime (optional second engine) |
+| OCR | Tesseract with Leptonica; its language data (tessdata_fast) is downloaded when a language is first used |
 | Vectorizer | VTracer |
 | QRCode and Barcode | qrcodegen (bundled), zbar (optional, decoding) |
-| UltraNet | libcurl, OpenSSL (on Linux; Windows and macOS use the system's TLS), nlohmann/json (bundled, JMAP) |
+| UltraNet | libcurl, OpenSSL (on Linux; Windows and macOS use the system's TLS), c-ares (optional, DNS), nlohmann/json (bundled, JMAP); optional plug-ins: Paho MQTT C (MQTT), rabbitmq-c (AMQP), libcoap (CoAP), Net-SNMP (SNMP), libssh (SSH), Avahi (mDNS on Linux) |
 | NetworkMonitor | None beyond the core |
-| UltraDatabase | SQLite, libpq (PostgreSQL, optional), MariaDB Connector/C (MySQL / MariaDB, optional) |
-| UltraCrypt | libsodium, OpenSSL 3 libcrypto (X.509, S/MIME, PKCS #12; optional) |
+| UltraDatabase | SQLite, libpq (PostgreSQL, optional), MariaDB Connector/C (MySQL / MariaDB, optional), ODBC (SQL Server; the system's on Windows, unixODBC elsewhere, optional), libmongoc (MongoDB, optional) |
+| UltraCrypt | libsodium, OpenSSL 3 libcrypto (X.509, S/MIME, PKCS #12; optional), mlkem-native (bundled, post-quantum key exchange) |
 | UltraVault | None beyond the core (encryption through UltraCrypt) |
-| VirtualFS | libarchive, zlib, Zstandard and LZ4 (optional) |
+| VirtualFS | libarchive, zlib, Zstandard, LZ4 and Brotli (optional) |
 | UltraCloud | None beyond the core (yyjson for the providers' JSON) |
 | UltraSite | zlib, Brotli (optional), libsodium through UltraCrypt (optional), libvips (picture variants) |
-| UltraAI | nlohmann/json (bundled), llama.cpp and ggml (local models; the local runtime is runtime only), Moonshine Voice with ONNX Runtime (local text-to-speech, optional) |
+| UltraAI | nlohmann/json (bundled), llama.cpp and ggml (local models; the local runtime is runtime only), Moonshine Voice with ONNX Runtime (local text-to-speech, optional), Mozilla's Firefox Translations models (offline translation; downloaded only when the user asks, the engine is in-tree) |
 | UltraMessage | None beyond the core |
-| UltraIM | TDLib (Telegram; downloaded and loaded at run time), signal-cli (Signal, runtime only) |
-| UltraRTC | libdatachannel with libjuice, usrsctp, libsrtp and plog (bundled), OpenSSL |
+| UltraIM | TDLib (Telegram; downloaded and loaded at run time), signal-cli (Signal, runtime only), vodozemac (Matrix's end-to-end encryption, Rust) |
+| UltraRTC | libdatachannel with libjuice, usrsctp, libsrtp and plog (bundled), OpenSSL, Opus (audio, optional), FFmpeg (VP8 video, optional) |
 | WasmHost | wasmtime |
 | UltraWin | Wine and winetricks (runtime only), QEMU with KVM (VM tier, runtime only), FreeRDP (VM tier), yyjson (bundled) |
 | UltraAndroid | Not built yet |

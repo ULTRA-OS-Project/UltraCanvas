@@ -181,7 +181,7 @@ AudioFX_Shutdown();
 | Language | C++20 |
 | Platforms | Windows, Linux, macOS |
 | Build System | CMake |
-| Dependencies | None (optional: FFmpeg, libsndfile, FFTW3) |
+| Dependencies | None: no code is in the build yet (planned, optional: FFmpeg, libsndfile, FFTW3) |
 | Sample Formats | 8/16/24/32-bit, Float32/64 |
 | Sample Rates | 8kHz - 384kHz |
 | Channels | Mono to 7.1 Surround |

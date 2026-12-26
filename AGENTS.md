@@ -350,9 +350,11 @@ before adding cross-module code.
   pass the parent where it is at hand. A real case: the MediaViewer's
   Curves window was made with neither, and opened on the primary monitor
   while the viewer was on the second.
-- **Third-party code** is vendored under `UltraCanvas/third_party/` and
-  `3rdparty/` — do not modify it, and record licenses in
-  `THIRD_PARTY_LICENSES.md`.
+- **Third-party code** is vendored under `UltraCanvas/third_party/` — do not
+  modify it, and record licenses in `THIRD_PARTY_LICENSES.md`. A library, font
+  or online source that is added, dropped or swapped is also named in
+  `Docs/Dependencies.md` and on the Demo's *Dependencies & Third Party* page
+  (`Apps/DemoApp/UltraCanvasDependenciesExamples.cpp`), in the same change.
 
 ## Build UI out of UltraCanvas elements
 

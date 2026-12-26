@@ -3,6 +3,10 @@
 UltraCanvas itself is distributed under the MIT License (see `LICENSE`).
 It additionally bundles the third-party components listed below. Each retains
 its own license; the full license texts ship alongside the respective files.
+Every library the project uses - the ones it links from the system too - is in
+[`Docs/Dependencies.md`](Docs/Dependencies.md), with its homepage, source and
+licence; what the finished packages carry of those is under *Libraries the
+packages carry* below.
 
 ---
 
@@ -187,6 +191,24 @@ its own license; the full license texts ship alongside the respective files.
   Inter Project Authors.
 - **Full text:** `media/fonts/Manrope-OFL.txt`, `media/fonts/Inter-OFL.txt`
 
+## Ubuntu font family (the framework's default fonts)
+
+- **Used by:** every application: the Ubuntu and Ubuntu Mono fonts are
+  registered at start and are the default text and code fonts.
+- **Upstream:** https://design.ubuntu.com/font,
+  https://launchpad.net/ubuntu-font-family (0.83; Ubuntu Thin is the 2015
+  version, Ubuntu Mono 0.80).
+- **Vendored at:** `media/fonts/Ubuntu*.ttf`, `media/fonts/UbuntuMono*.ttf`,
+  unmodified.
+- **License:** Ubuntu Font Licence 1.0 — free to use, embed, bundle and
+  redistribute with any software, as long as the copyright and the licence come
+  along; a changed version must not keep the name "Ubuntu". Copyright 2010,
+  2011, 2015 Canonical Ltd. Ubuntu and Canonical are registered trademarks of
+  Canonical Ltd.
+- **Full text:** `media/fonts/Ubuntu-LICENCE.txt`
+
+---
+
 ## MicroTeX (LaTeX math engine)
 
 - **Used by:** the LaTeX math plugin (`ULTRACANVAS_PLUGIN_LATEX`).
@@ -363,6 +385,107 @@ same font and is covered by the same license.
 - **Full text:** `UltraCanvas/third_party/yyjson/LICENSE-yyjson.txt`
 
 The vendored copy is unmodified upstream source (`yyjson.h` / `yyjson.c`).
+
+---
+
+## miniz (ZIP and Deflate)
+
+- **Used by:** the core's ZIP reader and writer (ODS, XLSX, DOCX, EPUB, UCD).
+- **Upstream:** https://github.com/richgel999/miniz (3.0.2).
+- **Vendored at:** `UltraCanvas/third_party/miniz`
+- **License:** MIT License — Copyright 2013-2014 RAD Game Tools and Valve
+  Software; copyright 2010-2014 Rich Geldreich and Tenacious Software LLC.
+- **Full text:** `UltraCanvas/third_party/miniz/LICENSE`
+
+---
+
+## qrcodegen (QR code generator)
+
+- **Used by:** the QR code element and everything that shows a QR code.
+- **Upstream:** https://github.com/nayuki/QR-Code-generator
+  (https://www.nayuki.io/page/qr-code-generator-library).
+- **Vendored at:** `UltraCanvas/Plugins/QRCode/third_party`
+- **License:** MIT License — Copyright (c) Project Nayuki.
+- **Full text:** `UltraCanvas/Plugins/QRCode/third_party/LICENSE`
+
+---
+
+## KissFFT (fast Fourier transform)
+
+- **Used by:** the waveform and spectrogram elements.
+- **Upstream:** https://github.com/mborgerding/kissfft
+- **Vendored at:** `UltraCanvas/libspecific/FFT`
+- **License:** BSD 3-Clause — Copyright (c) 2003-2010 Mark Borgerding.
+- **Full text:** `UltraCanvas/libspecific/FFT/COPYING`
+
+---
+
+## miniaudio (audio playback and capture)
+
+- **Used by:** the core's audio backend on every platform; it also reads WAV,
+  MP3 and FLAC and writes WAV.
+- **Upstream:** https://miniaud.io, https://github.com/mackron/miniaudio
+  (0.11.25).
+- **Vendored at:** `UltraCanvas/libspecific/Audio/miniaudio.h`
+- **License:** a choice of public domain (Unlicense) or MIT No Attribution
+  (MIT-0) — Copyright 2026 David Reid. Used under MIT-0.
+- **Full text:** at the end of `miniaudio.h`
+
+---
+
+## QOI (the "Quite OK Image" format)
+
+- **Used by:** the core's QOI reader and writer
+  (`UltraCanvas/libspecific/Cairo/qoi.cpp`, `VipsQOILoader.cpp`).
+- **Upstream:** https://qoiformat.org, https://github.com/phoboslab/qoi
+- **Vendored at:** `UltraCanvas/libspecific/Cairo/qoi.h`
+- **License:** MIT License — Copyright (c) 2021 Dominic Szablewski.
+- **Full text:** at the start of `qoi.h`
+
+---
+
+## stb_image (picture decoder)
+
+- **Used by:** the core's BMP loader (`VipsBmpPlugin.cpp`) on every platform,
+  and JPEG, BMP and GIF in the browser build that has no libvips
+  (`StbRasterDecode.cpp`).
+- **Upstream:** https://github.com/nothings/stb (stb_image 2.30).
+- **Vendored at:** `UltraCanvas/third_party/stb`
+- **License:** a choice of MIT License — Copyright (c) 2017 Sean Barrett — or
+  public domain (Unlicense). Used under MIT.
+- **Full text:** at the end of `stb_image.h`
+
+---
+
+## curl (libcurl, for systems whose own has no WebSocket support)
+
+- **Used by:** UltraNet, where the system's libcurl was built without
+  WebSockets (Ubuntu 22.04's, for one); everywhere else the system's is linked.
+- **Upstream:** https://curl.se, https://github.com/curl/curl (8.21.0).
+- **Vendored at:** `UltraCanvas/third_party/curl`
+- **License:** the curl license (MIT style) — Copyright (c) 1996 - 2026, Daniel
+  Stenberg and many contributors.
+- **Full text:** `UltraCanvas/third_party/curl/COPYING`
+
+---
+
+## Rust crates: vodozemac, VTracer and visioncortex
+
+- **Used by:** the Matrix provider's end-to-end encryption (vodozemac 0.11.1,
+  `UltraCanvas/Plugins/UltraIM/matrix/olm-c`) and the Vectorizer plugin
+  (VTracer 0.6.5 and visioncortex 0.8.10,
+  `UltraCanvas/Plugins/Vectorizer/vtracer-c`).
+- **Upstream:** https://github.com/matrix-org/vodozemac,
+  https://github.com/visioncortex/vtracer,
+  https://github.com/visioncortex/visioncortex. Built with Cargo through
+  Corrosion (https://github.com/corrosion-rs/corrosion, MIT; a build tool, in
+  no package).
+- **Not vendored:** Cargo downloads them from crates.io at build time, at the
+  versions the `Cargo.lock` next to each names; the lock files also name the
+  crates these bring along. All are linked statically into the plug-in.
+- **License:** vodozemac — Apache License 2.0; VTracer and visioncortex — a
+  choice of MIT License or Apache License 2.0, Copyright (c) 2023-2026 TSANG,
+  Hao Fung. Used under MIT.
 
 ---
 
@@ -562,6 +685,20 @@ one MPL file stays under it and its source is published here.
 
 ---
 
+## The other database clients: SQLite, libpq, ODBC, libmongoc
+
+- **Used by:** UltraDatabase's drivers (`UltraCanvas/core/UltraDatabase/`).
+- **Linked, not vendored:** the system's packages. Every one but SQLite is
+  optional; without it that one driver reports that it is missing.
+- **Licenses:** SQLite — public domain (https://www.sqlite.org/copyright.html);
+  libpq — PostgreSQL License, Copyright (c) 1996-2026 The PostgreSQL Global
+  Development Group; unixODBC — LGPL 2.1 or later (Windows' ODBC is part of the
+  system); libmongoc and libbson — Apache License 2.0, Copyright MongoDB, Inc.
+- The ODBC driver of the database itself (Microsoft's for SQL Server, or
+  FreeTDS) is installed by the user under its own terms.
+
+---
+
 ## GPGME (GnuPG Made Easy — UltraMail's OpenPGP)
 
 - **Used by:** UltraMail's OpenPGP support
@@ -587,7 +724,8 @@ one MPL file stays under it and its source is published here.
 ## FFmpeg (optional — VideoFX's engine; LGPL or GPL depending on the build)
 
 - **Used by:** the VideoFX module (`VideoFX/core/`), for probing, decoding,
-  filtering, encoding and muxing. Nothing else in the framework links it.
+  filtering, encoding and muxing, and the UltraRTC module, for the VP8 video of
+  a call (libavcodec with libvpx, libswscale).
 - **Linked, not vendored:** the system libraries are used (libavformat,
   libavcodec, libavfilter, libavutil, libswscale — `libav*-dev` /
   `brew install ffmpeg` / `mingw-w64-x86_64-ffmpeg`), found by pkg-config.
@@ -741,6 +879,80 @@ fuller wording under *About the picture...* on the wallpaper's menu.
 - **License:** the article Creative Commons Attribution 3.0; NOAA's data are
   made freely available to the public, with the request to name the source. The
   card names both.
+
+---
+
+## Sample music in the Demo application
+
+- **File:** `media/audios/the_mountain-cinematic-489998.mp3` — "The Mountain"
+  by Dmitrii Kolesnikov, from Pixabay.
+- **License:** Pixabay Content License
+  (https://pixabay.com/service/license-summary/). The Demo names the artist on
+  the player.
+
+---
+
+## Bootstrap, Popper and Dropzone (the UltraStore portal's pages)
+
+- **Used by:** the UltraStore portal (`Server/UltraStorePortal`), a web server;
+  in no UltraCanvas package.
+- **Upstream:** https://github.com/twbs/bootstrap (5.3.9, its bundle contains
+  Popper, https://github.com/floating-ui/floating-ui),
+  https://github.com/dropzone/dropzone (6.3.5).
+- **Vendored at:**
+  `Server/UltraStorePortal/ultrastore_portal/static/portal/vendor`, unmodified;
+  versions in the `README.md` there.
+- **License:** MIT License, all three — Copyright (c) 2011-2026 The Bootstrap
+  Authors; Copyright (c) 2026 Matias Simon (Dropzone).
+- **Full text:** the `LICENSE` in each folder.
+
+---
+
+## Libraries the packages carry
+
+The Linux, Windows and macOS packages contain the libraries the applications
+link, taken from Ubuntu, MSYS2 and vcpkg, so each package passes them on under
+their own licences. Unlike the entries above no source of them is in this
+repository; names, homepages, sources and licences are in
+[`Docs/Dependencies.md`](Docs/Dependencies.md#library-links--websites--source-code).
+Three groups need more than a copy of the notice:
+
+- **LGPL** (Cairo, Pango, GLib, GTK, libvips, libheif, libde265, librsvg,
+  GStreamer, LAME, GPGME, ...) — shipped as separate shared libraries, so a user
+  can replace them.
+- **AGPL 3: MuPDF** (with jbig2dec), the engine of the PDF plugin —
+  https://mupdf.com. A program that links it is distributed under the AGPL as a
+  whole, unless a commercial licence was bought from Artifex.
+- **GPL, through other libraries:** Ubuntu's libvips links FFTW3 (GPL 2 or
+  later), Poppler (GPL 2 or 3) and libimagequant (GPL 3 or later); the libvips
+  built for the macOS packages links FFTW3. FFmpeg has its own entry above.
+
+---
+
+## Maps, weather, share prices and other online data (fetched, not bundled)
+
+Asked for over the network when the user opens the feature; nothing of it is in
+the repository or a package. The full list, with who uses what, is in
+[`Docs/Dependencies.md`](Docs/Dependencies.md#online-data-sources).
+
+- **OpenStreetMap** (`UltraCanvasMapView`, ChatCube's *Location*) — map data
+  under the Open Database License 1.0, credited as "© OpenStreetMap
+  contributors" on the map (https://www.openstreetmap.org/copyright). The tile
+  server and the Nominatim search have usage policies of their own: no bulk
+  download, a named client, at most one search a second.
+- **Open-Meteo** (UltraDesktop's weather and air quality) — data under
+  CC BY 4.0, air quality from the Copernicus Atmosphere Monitoring Service.
+  **The free service is for non-commercial use only**; a commercial product
+  needs a paid plan (https://open-meteo.com/en/terms).
+- **Yahoo Finance and Finnhub** (UltraDesktop's stocks widget) — Yahoo's
+  address is not an official interface and comes without a licence for it;
+  Finnhub is asked with the user's own key, under the user's own account.
+- **BBC News** (the news widget's preset feed) — headlines and links only, under
+  the BBC's terms; the user can enter any other feed.
+- **Google Fonts** (FontFinder, directly or through the ULTRA OS font mirror) —
+  each font under its own open licence, installed with it.
+- **VIES and BZSt** (UltraFIBU's VAT number check), **Thunderbird ISPDB**
+  (UltraMail's search for a provider's mail servers) — public services.
 
 ---
 
