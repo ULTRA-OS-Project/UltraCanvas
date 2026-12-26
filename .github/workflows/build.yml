@@ -2706,6 +2706,9 @@ jobs:
       # beside it: the console companion (<App>.com) the command-line apps
       # are typed through, redirected and on a console of its own - typed
       # input read, output on the screen, Ctrl+C reaching the program.
+      # CrashReporterTest: a copy of itself per way a program can crash -
+      # abort(), an exception nothing catches, a corrupted heap, a stack
+      # overflow - each of which has to leave one dump and a report.
       - name: Run DesktopShellTest (Windows)
         if: runner.os == 'Windows'
         working-directory: build
@@ -2713,6 +2716,7 @@ jobs:
           set -e
           ctest --output-on-failure --no-tests=error -R "^DesktopShellTest$"
           ctest --output-on-failure --no-tests=error -R "^ConsoleCompanionTest$"
+          ctest --output-on-failure --no-tests=error -R "^CrashReporterTest$"
 
       # EmailCleaner's and UltraMail's engine suites on Windows. Both were
       # built here (see the note above "Run UltraNet tests") but only Linux

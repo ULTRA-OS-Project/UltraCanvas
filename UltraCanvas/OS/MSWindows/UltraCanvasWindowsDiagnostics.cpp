@@ -1,5 +1,10 @@
 // OS/MSWindows/UltraCanvasWindowsDiagnostics.cpp
 // Startup and crash diagnostics for Windows builds. See the header for why.
+// Version: 1.3.0 - a program that ends itself (abort(), std::terminate(), a GLib fatal error)
+//                  and a corrupted heap are reported and dumped too: neither reaches the
+//                  unhandled-exception filter. A stack overflow of the interface's thread
+//                  leaves the filter room to run. The report says how much memory the
+//                  program and the system had in use
 // Version: 1.2.1 - the crash dump folder's rule is UltraCanvasCrashDumpFolder() (its own
 //                  header), so tools can show the user the same folder; a custom folder
 //                  gets its parents created too
@@ -22,6 +27,10 @@
 #endif
 #include <windows.h>
 #include <dbghelp.h>   // the minidump types only; the function is resolved at run time
+#ifndef PSAPI_VERSION
+#define PSAPI_VERSION 2   // GetProcessMemoryInfo from kernel32.dll, not psapi.dll
+#endif
+#include <psapi.h>
 
 // Older MinGW-w64 winnt.h predates the ARM64 constant; the value is fixed.
 #ifndef PROCESSOR_ARCHITECTURE_ARM64
@@ -29,11 +38,13 @@
 #endif
 
 #include <atomic>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <exception>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -58,6 +69,25 @@ namespace UltraCanvas {
         char    gCrashCpuSummary[256]       = "";
         char    gCrashMarchAdvice[64]       = "-march=x86-64-v2";
         bool    gCrashDialogAllowed         = true;
+        // Why the program ends itself, where something said so: the text of
+        // the C++ exception std::terminate() was called for. Empty otherwise.
+        char    gCrashReason[384]           = "";
+
+        // The code abort() is reported under: the one Windows' own runtime
+        // library uses for it. Nothing raises it; AbortReporter() makes the
+        // record itself.
+        constexpr DWORD kAbortCode = 0x40000015;            // STATUS_FATAL_APP_EXIT
+        constexpr DWORD kHeapCorruptionCode = 0xC0000374;   // STATUS_HEAP_CORRUPTION
+        constexpr DWORD kGccThrowCode = 0x20474343;         // 'GCC ': libgcc's and libunwind's throw
+
+        // The thread whose crash has been reported: what follows on it - the
+        // abort() a fault leads to - is the same crash, not another one.
+        std::atomic<DWORD> gReportedThread{0};
+
+        // What a stack overflow leaves the filter to run on. Windows' default
+        // is a few kilobytes; with less than writing the dump takes, a second
+        // overflow inside the filter ends the program without a word.
+        constexpr ULONG kCrashStackReserve = 128 * 1024;
 
         // ===== THE CRASH DUMP =====
         // A minidump beside the message: the stack of every thread, the
@@ -145,13 +175,15 @@ namespace UltraCanvas {
                 case EXCEPTION_PRIV_INSTRUCTION:         return "PRIV_INSTRUCTION";
                 case EXCEPTION_STACK_OVERFLOW:           return "STACK_OVERFLOW";
                 case EXCEPTION_BREAKPOINT:               return "BREAKPOINT";
+                case kAbortCode:                         return "abort";
+                case kHeapCorruptionCode:                return "HEAP_CORRUPTION";
                 case 0xC0000142:                         return "DLL_INIT_FAILED";
                 case 0xC0000409:                         return "STACK_BUFFER_OVERRUN / __fastfail";
                 case 0xE06D7363:                         return "unhandled C++ exception (MSVC)";
                 // libgcc raises C++ exceptions through SEH under this code
                 // ('GCC ' in ASCII); it reaches the filter only when nothing
                 // on the throwing thread could catch it.
-                case 0x20474343:                         return "unhandled C++ exception (GCC)";
+                case kGccThrowCode:                      return "unhandled C++ exception (GCC)";
                 // Raised by ntdll while unwinding: a frame it cannot walk,
                 // typically the kernel-callback boundary under a window
                 // procedure, or a corrupted stack.
@@ -165,7 +197,7 @@ namespace UltraCanvas {
         // address of any of them is inside ntdll / KERNELBASE, never at the
         // throw, so the report has to say where to look instead.
         bool IsEscapedCppException(DWORD code) {
-            return code == 0x20474343 || code == 0xE06D7363 || code == 0xC00000FF;
+            return code == kGccThrowCode || code == 0xE06D7363 || code == 0xC00000FF;
         }
 
         // ===== CPU / EMULATION =====
@@ -958,10 +990,45 @@ namespace UltraCanvas {
         }
 #endif
 
+        // "Memory: 412 MB in use by the program; 15204 of 24410 MB by all". A
+        // failed allocation ends in abort() far from whatever took the memory,
+        // and takes other programs down in the same moment: these two numbers
+        // tell that case from every other.
+        void FormatMemoryUse(char* out, size_t capacity) {
+            out[0] = '\0';
+            constexpr unsigned long long kMegabyte = 1024ull * 1024ull;
+            PROCESS_MEMORY_COUNTERS process = {};
+            process.cb = sizeof(process);
+            MEMORYSTATUSEX system = {};
+            system.dwLength = sizeof(system);
+            if (!GetProcessMemoryInfo(GetCurrentProcess(), &process, sizeof(process)) ||
+                !GlobalMemoryStatusEx(&system)) {
+                return;
+            }
+            // Committed memory, not physical ("PagefileUsage" is a process's
+            // commit charge): running out of it is what makes an allocation fail.
+            std::snprintf(out, capacity, "Memory: %llu MB in use by the program; %llu of %llu MB by all",
+                          static_cast<unsigned long long>(process.PagefileUsage) / kMegabyte,
+                          static_cast<unsigned long long>(system.ullTotalPageFile - system.ullAvailPageFile) / kMegabyte,
+                          static_cast<unsigned long long>(system.ullTotalPageFile) / kMegabyte);
+        }
+
         LONG WINAPI UnhandledExceptionReporter(EXCEPTION_POINTERS* info) {
             const DWORD code = info && info->ExceptionRecord
                                    ? info->ExceptionRecord->ExceptionCode
                                    : 0;
+            // A C++ exception nothing on this thread catches. Continued, the
+            // throw returns to the C++ runtime, which calls std::terminate()
+            // with the exception in hand and the stack still as it was - what
+            // MinGW's own filter, which this one replaced, does. The report is
+            // made there, with the exception's text.
+            if (code == kGccThrowCode && !(info->ExceptionRecord->ExceptionFlags & EXCEPTION_NONCONTINUABLE))
+                return EXCEPTION_CONTINUE_EXECUTION;
+            // A corrupted heap is reported from HeapCorruptionReporter(), and
+            // a Windows that also brings it to the filter would report it twice.
+            static std::atomic<bool> heapReported{false};
+            if (code == kHeapCorruptionCode && heapReported.exchange(true)) return EXCEPTION_CONTINUE_SEARCH;
+            gReportedThread = GetCurrentThreadId();
             void* address = info && info->ExceptionRecord
                                 ? info->ExceptionRecord->ExceptionAddress
                                 : nullptr;
@@ -1002,8 +1069,16 @@ namespace UltraCanvas {
             // this machine actually supports. Every other case — a stack overflow
             // above all, which runs this filter on the stack that just ran out —
             // keeps to the small buffer and the short message.
-            char detail[384] = "";
-            if (IsEscapedCppException(code)) {
+            char detail[512] = "";
+            if (code == kAbortCode) {
+                std::snprintf(detail, sizeof(detail), "\nReason: %s",
+                              gCrashReason[0] ? gCrashReason
+                                              : "none was given. The call stack names the code that ended the program.");
+            } else if (code == kHeapCorruptionCode) {
+                std::snprintf(detail, sizeof(detail),
+                              "\nThe program wrote outside a block of memory, or freed one twice, some time "
+                              "before this: the call stack names the code that noticed, not the code that did it.");
+            } else if (IsEscapedCppException(code)) {
                 std::snprintf(detail, sizeof(detail),
                               "\nA C++ exception was thrown where nothing could catch it: on a "
                               "background thread, or inside a window-procedure callback. The "
@@ -1034,13 +1109,22 @@ namespace UltraCanvas {
             }
 
             char message[1024];
-            std::snprintf(message, sizeof(message),
-                          "%s crashed: exception 0x%08lX (%s) at 0x%016llX%s in %s. %s",
-                          gCrashAppName, static_cast<unsigned long>(code),
-                          ExceptionCodeName(code),
-                          static_cast<unsigned long long>(
-                              reinterpret_cast<std::uintptr_t>(address)),
-                          location, moduleName, gCrashOsVersion);
+            if (code == kAbortCode) {
+                // No fault, so no address worth naming: it would be the one in
+                // this reporter that abort() called.
+                std::snprintf(message, sizeof(message), "%s crashed: the program ended itself (abort). %s",
+                              gCrashAppName, gCrashOsVersion);
+            } else {
+                std::snprintf(message, sizeof(message),
+                              "%s crashed: exception 0x%08lX (%s) at 0x%016llX%s in %s. %s",
+                              gCrashAppName, static_cast<unsigned long>(code),
+                              ExceptionCodeName(code),
+                              static_cast<unsigned long long>(
+                                  reinterpret_cast<std::uintptr_t>(address)),
+                              location, moduleName, gCrashOsVersion);
+            }
+            char memory[160];
+            FormatMemoryUse(memory, sizeof(memory));
 
             // How the thread got there, one caller per line. Not for a stack
             // overflow, whose filter runs on what is left of the exhausted
@@ -1060,12 +1144,13 @@ namespace UltraCanvas {
             CrashLogLine(message);
             if (detail[0]) CrashLogLine(detail);
             if (callStack[0]) CrashLogLine(callStack);
+            if (memory[0]) CrashLogLine(memory);
             CrashLogLine(dumpLine);
             if (gCrashDialogAllowed) {
                 static char full[sizeof(message) + sizeof(detail) + kCrashCallStackText +
-                                 sizeof(dumpNote) + 8];
-                std::snprintf(full, sizeof(full), "%s%s%s%s%s", message, detail,
-                              callStack[0] ? "\n" : "", callStack, dumpNote);
+                                 sizeof(memory) + sizeof(dumpNote) + 8];
+                std::snprintf(full, sizeof(full), "%s%s%s%s%s%s%s", message, detail,
+                              callStack[0] ? "\n" : "", callStack, memory[0] ? "\n" : "", memory, dumpNote);
                 MessageBoxA(nullptr, full, gCrashAppName,
                             MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
             }
@@ -1074,6 +1159,93 @@ namespace UltraCanvas {
             // Let the default handler run so a configured WER dump is still
             // produced; we only wanted the process to say something first.
             return EXCEPTION_CONTINUE_SEARCH;
+        }
+
+        // ===== THE ENDS THE FILTER NEVER HEARS OF =====
+        // SetUnhandledExceptionFilter() is told of a fault nobody handled. A
+        // program also ends in ways that are no such fault, and each of them
+        // closed the window with no message, no log line and no dump:
+        //
+        //   abort(), and everything that ends in it: std::terminate() (an
+        //   exception leaving a noexcept function or a destructor, a running
+        //   std::thread destroyed), a failed assert(), a pure virtual call, a
+        //   GLib fatal error - which is what an allocation GLib cannot make
+        //   is. The runtime library ends the process with __fastfail, which
+        //   goes past every handler. It raises SIGABRT first.
+        //
+        //   A corrupted heap. ntdll raises HEAP_CORRUPTION and ends the
+        //   process itself, whatever the filter; vectored handlers come first
+        //   and do see it.
+
+        // The program counter of a captured context, for the record.
+        void* ProgramCounter(const CONTEXT& context) {
+#if defined(__aarch64__) || defined(_M_ARM64) || defined(__arm__) || defined(_M_ARM)
+            return reinterpret_cast<void*>(static_cast<std::uintptr_t>(context.Pc));
+#elif defined(__x86_64__) || defined(_M_X64)
+            return reinterpret_cast<void*>(static_cast<std::uintptr_t>(context.Rip));
+#else
+            return reinterpret_cast<void*>(static_cast<std::uintptr_t>(context.Eip));
+#endif
+        }
+
+        // abort() on this thread. Once this returns, abort() ends the process
+        // as it would have, so Windows' own error report is still made.
+        void AbortReporter(int) {
+            if (gReportedThread == GetCurrentThreadId()) return;
+            CONTEXT context = {};
+            RtlCaptureContext(&context);
+            EXCEPTION_RECORD record = {};
+            record.ExceptionCode = kAbortCode;
+            record.ExceptionFlags = EXCEPTION_NONCONTINUABLE;
+            record.ExceptionAddress = ProgramCounter(context);
+            EXCEPTION_POINTERS info = {&record, &context};
+            UnhandledExceptionReporter(&info);
+        }
+
+        LONG CALLBACK HeapCorruptionReporter(EXCEPTION_POINTERS* info) {
+            if (info && info->ExceptionRecord && info->ExceptionRecord->ExceptionCode == kHeapCorruptionCode)
+                UnhandledExceptionReporter(info);
+            return EXCEPTION_CONTINUE_SEARCH;
+        }
+
+        std::terminate_handler gPreviousTerminate = nullptr;
+
+        // Keeps what the exception said, then lets the runtime's own handler
+        // print it and abort - which AbortReporter() reports.
+        [[noreturn]] void TerminateReporter() {
+            static std::atomic<bool> entered{false};
+            if (!entered.exchange(true)) {
+                if (std::current_exception()) {
+                    try {
+                        throw;
+                    } catch (const std::exception& e) {
+                        std::snprintf(gCrashReason, sizeof(gCrashReason),
+                                      "a C++ exception that nothing could catch: %s", e.what());
+                    } catch (...) {
+                        std::snprintf(gCrashReason, sizeof(gCrashReason),
+                                      "a C++ exception that nothing could catch, of a type that carries no text");
+                    }
+                } else {
+                    std::snprintf(gCrashReason, sizeof(gCrashReason),
+                                  "std::terminate() without an exception, as when a std::thread is destroyed "
+                                  "while it still runs");
+                }
+            }
+            if (gPreviousTerminate) gPreviousTerminate();
+            std::abort();
+        }
+
+        // Once, however often the application is initialised.
+        void InstallAbortReporters() {
+            std::signal(SIGABRT, AbortReporter);   // again each time: raising it resets it
+            static const PVOID heapHandler = AddVectoredExceptionHandler(1, HeapCorruptionReporter);
+            (void)heapHandler;
+            const std::terminate_handler previous = std::set_terminate(TerminateReporter);
+            if (previous != TerminateReporter) gPreviousTerminate = previous;
+            // For the calling thread, the one the interface runs on; each
+            // thread has a reserve of its own.
+            ULONG reserve = kCrashStackReserve;
+            SetThreadStackGuarantee(&reserve);
         }
 
         // ===== THE EXIT WATCHDOG =====
@@ -1405,6 +1577,7 @@ namespace UltraCanvas {
         }
 
         SetUnhandledExceptionFilter(UnhandledExceptionReporter);
+        InstallAbortReporters();
     }
 
     void ArmWindowsExitWatchdog() {
