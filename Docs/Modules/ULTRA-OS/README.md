@@ -25,7 +25,7 @@ live example — a working screen built on it.
 
 | Module | What it does |
 |---|---|
-| **AudioFX** | Audio effects, analysis and decoding. |
+| **AudioFX** | Effects on sound: dynamics, loudness, filters, equalisers, noise reduction, echo and reverb, modulation, speed, time stretch. |
 | **FileLoader** | One universal load / save / convert facade for every file type. |
 | **IODeviceManager** | Scanners, cameras and printers behind one device API. |
 | **PixelFX** | Image effects and processing. |

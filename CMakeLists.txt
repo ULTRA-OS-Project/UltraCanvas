@@ -3242,6 +3242,18 @@ if (BUILD_TESTS)
     add_test(NAME NetworkMonitorTests COMMAND NetworkMonitorTests
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
+    # AudioFX unit tests: every effect on sounds whose answer is known (tones,
+    # impulses, constant levels, silence), refused parameters, the effect chain
+    # and the waveform envelope. Links only AudioFX, so it runs headless.
+    add_executable(AudioFXTests Tests/AudioFXTests.cpp)
+    target_link_libraries(AudioFXTests PRIVATE AudioFX)
+    target_compile_features(AudioFXTests PRIVATE cxx_std_20)
+    set_target_properties(AudioFXTests PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AudioFXTests COMMAND AudioFXTests
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
     # UltraCrypt unit tests (Tests/CryptTests.cmake, shared with
     # the ULTRACANVAS_BUILD_CRYPT_TESTS option).
     include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/CryptTests.cmake)

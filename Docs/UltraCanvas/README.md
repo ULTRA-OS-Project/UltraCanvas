@@ -79,8 +79,8 @@ UltraCanvas/
 │   ├── OS/MSWindows/     # Windows-specific code (Win32, Direct2D)
 │   ├── OS/MacOS/         # macOS-specific code (Cocoa, Core Graphics)
 │   ├── OS/WASM/          # WebAssembly browser support
-│   └── Plugins/          # Extensible plugin modules
-├── 3rdparty/             # Vendored dependencies
+│   ├── Plugins/          # Extensible plugin modules
+│   └── third_party/      # Vendored dependencies (licences: THIRD_PARTY_LICENSES.md)
 └── media/                # Assets and resources
 ```
 

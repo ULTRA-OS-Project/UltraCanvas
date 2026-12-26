@@ -25,6 +25,10 @@ if(ULTRAAI_ADAPTER_MOONSHINE)
     add_subdirectory(moonshine)
 endif()
 
+if(ULTRAAI_ADAPTER_MARIAN)
+    add_subdirectory(marian)
+endif()
+
 if(ULTRAAI_ADAPTER_MINIMAX)
     add_subdirectory(minimax)
 endif()

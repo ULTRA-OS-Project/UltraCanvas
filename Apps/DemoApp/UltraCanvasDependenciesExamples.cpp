@@ -5,9 +5,8 @@
 // UltraCanvasListView multi-column element.
 //
 // The list is grouped PER MODULE: a section-header row names each module
-// (UltraCanvas core, the optional plugins, then AudioFX / FileLoader /
-// IODeviceManager / PixelFX / SmartHome / UltraAI / UltraCloud / UltraCrypt /
-// UltraDatabase / UltraNet / UltraVault / UltraWin / VideoFX / VirtualFS).
+// (UltraCanvas core, the optional plugins, the modules, the applications and
+// servers with libraries of their own, and the online data sources).
 // Under each header the rows give the purpose and the third-party libraries
 // used on Linux, macOS and Windows, one library per line. The grouping mirrors
 // Docs/Dependencies.md — keep the two in step when a module gains a library.
@@ -19,18 +18,22 @@
 // The license tag after a name — "(MIT)", "(LGPL 2.1)", … — is its own link
 // and opens the license description page on spdx.org.
 //
-// QOI and XAR are intentionally NOT listed: those formats are implemented by
-// UltraCanvas itself, not pulled in as third-party libraries. The same goes
-// for the Vector formats plugin's converters (SVG, XAR, EPS, CDR, PDF, EMF,
-// WMF, AI, DXF, DWG reading) — all written in-tree; only DWG *writing*
+// The Vector formats plugin's converters (SVG, XAR, EPS, CDR, PDF, EMF, WMF,
+// AI, DXF, DWG reading) name no library: they are written in-tree; only DWG *writing*
 // involves a third party: GNU LibreDWG's dxf2dwg command-line tool, invoked
 // as an external executable (never linked).
 //
 // "(bundled)" = vendored in-tree, "(optional)" = built only when present.
+// Version: 5.6.2 - AudioFX compiles KissFFT in, for its noise reduction
+// Version: 5.6.1 - AudioFX is built, on no library of its own
+// Version: 5.6.0 - checked against the build: the translation models, UltraIM, UltraRTC, UltraSite,
+//                  the database drivers, fonts, applications, servers and online data sources are in;
+//                  AudioFX's FFmpeg, libsndfile and FFTW3 are out (no code uses them), FFTW3 is libvips';
+//                  a purpose longer than its column wraps instead of ending in "..."
 // Version: 5.5.0 - the shared page look (UltraCanvasDemoPageKit): the table in a
 //                  card filling the page area, the description wraps
 // Version: 5.4.0
-// Last Modified: 2026-10-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"
@@ -79,6 +82,17 @@ namespace UltraCanvas {
         {"Unicode",     "Unicode License v3",                         "https://spdx.org/licenses/Unicode-3.0.html"},
         {"curl",        "curl License",                               "https://spdx.org/licenses/curl.html"},
         {"LPPL",        "LaTeX Project Public License 1.3c (GUST Font License)", "https://spdx.org/licenses/LPPL-1.3c.html"},
+        {"LGPL 2",      "GNU Library General Public License v2",     "https://spdx.org/licenses/LGPL-2.0-or-later.html"},
+        {"EPL 2.0",     "Eclipse Public License 2.0",                 "https://spdx.org/licenses/EPL-2.0.html"},
+        {"OFL 1.1",     "SIL Open Font License 1.1",                  "https://spdx.org/licenses/OFL-1.1.html"},
+        {"UFL 1.0",     "Ubuntu Font Licence 1.0",                    "https://spdx.org/licenses/Ubuntu-font-1.0.html"},
+        {"PostgreSQL",  "PostgreSQL License",                         "https://spdx.org/licenses/PostgreSQL.html"},
+        {"FDK AAC",     "Fraunhofer FDK AAC Codec Library License",   "https://spdx.org/licenses/FDK-AAC.html"},
+        {"CFITSIO",     "CFITSIO License",                            "https://spdx.org/licenses/CFITSIO.html"},
+        {"MIT-CMU",     "CMU License (MIT-CMU)",                      "https://spdx.org/licenses/MIT-CMU.html"},
+        {"CC BY 3.0 US", "Creative Commons Attribution 3.0 United States", "https://spdx.org/licenses/CC-BY-3.0-US.html"},
+        {"CC BY 4.0",   "Creative Commons Attribution 4.0",           "https://spdx.org/licenses/CC-BY-4.0.html"},
+        {"ODbL 1.0",    "Open Data Commons Open Database License 1.0", "https://spdx.org/licenses/ODbL-1.0.html"},
         {"public domain", "SQLite Blessing — public domain dedication",  "https://spdx.org/licenses/blessing.html"},
     };
 
@@ -121,7 +135,6 @@ namespace UltraCanvas {
         {"libjpeg-turbo",     "https://libjpeg-turbo.org/",                                        "https://github.com/libjpeg-turbo/libjpeg-turbo",                "BSD 3"},
         {"libtiff",           "http://www.simplesystems.org/libtiff/",                             "https://gitlab.com/libtiff/libtiff",                            "libtiff"},
         {"libwebp",           "https://developers.google.com/speed/webp",                          "https://chromium.googlesource.com/webm/libwebp/",               "BSD 3"},
-        {"giflib",            "https://giflib.sourceforge.net/",                                   "https://sourceforge.net/projects/giflib/",                      "MIT"},
         {"libheif",           "https://github.com/strukturag/libheif",                             "https://github.com/strukturag/libheif",                         "LGPL 3"},
         {"ImageMagick",       "https://imagemagick.org/",                                          "https://github.com/ImageMagick/ImageMagick",                    "ImageMagick"},
         {"miniaudio",         "https://miniaud.io/",                                               "https://github.com/mackron/miniaudio",                          "MIT-0"},
@@ -156,8 +169,10 @@ namespace UltraCanvas {
         {"ICU",               "https://icu.unicode.org/",                                          "https://github.com/unicode-org/icu",                            "Unicode"},
         // --- Vector formats plugin (DWG writing only; reading and every other converter are in-tree) ---
         {"LibreDWG",          "https://www.gnu.org/software/libredwg/",                            "https://github.com/LibreDWG/libredwg",                          "GPL 3"},
+        // --- UltraIM ---
+        {"TDLib",             "https://core.telegram.org/tdlib",                        "https://github.com/tdlib/td",                                   "BSL 1.0"},
+        {"signal-cli",        "https://github.com/AsamK/signal-cli",                              "https://github.com/AsamK/signal-cli",                          "GPL 3"},
         // --- OCR plugin ---
-        {"TDLib (runtime, not linked)", "https://core.telegram.org/tdlib",                        "https://github.com/tdlib/td",                                   "BSL 1.0"},
         {"Tesseract",         "https://tesseract-ocr.github.io/",                                  "https://github.com/tesseract-ocr/tesseract",                    "Apache 2"},
         {"Leptonica",         "http://www.leptonica.org/",                                         "https://github.com/DanBloomberg/leptonica",                     "BSD 2"},
         // --- Vectorizer plugin ---
@@ -175,9 +190,8 @@ namespace UltraCanvas {
         {"wasmtime",          "https://wasmtime.dev/",                                             "https://github.com/bytecodealliance/wasmtime",                  "Apache 2"},
         // --- DataFormats (UltraCanvasJSON, vendored engine) ---
         {"yyjson",            "https://ibireme.github.io/yyjson/doc/doxygen/html/",                "https://github.com/ibireme/yyjson",                             "MIT"},
-        // --- AudioFX / VideoFX ---
+        // --- VideoFX ---
         {"FFmpeg",            "https://ffmpeg.org/",                                               "https://git.ffmpeg.org/ffmpeg.git",                             "LGPL 2.1"},
-        {"libsndfile",        "https://libsndfile.github.io/libsndfile/",                          "https://github.com/libsndfile/libsndfile",                      "LGPL 2.1"},
         {"FFTW3",             "https://www.fftw.org/",                                             "https://github.com/FFTW/fftw3",                                 "GPL 2"},
         // --- IODeviceManager ---
         {"SANE",              "http://www.sane-project.org/",                                      "https://gitlab.com/sane-project/backends",                      "GPL 2"},
@@ -210,12 +224,113 @@ namespace UltraCanvas {
         // --- UltraDatabase ---
         {"SQLite",            "https://www.sqlite.org/",                                           "https://github.com/sqlite/sqlite",                              "public domain"},
         {"PostgreSQL",        "https://www.postgresql.org/",                                       "https://github.com/postgres/postgres",                          ""},
-        {"MySQL",             "https://www.mysql.com/",                                            "https://github.com/mysql/mysql-server",                         ""},
         // --- UltraWin ---
         {"Wine",              "https://www.winehq.org/",                                           "https://gitlab.winehq.org/wine/wine",                           "LGPL 2.1"},
         {"winetricks",        "https://wiki.winehq.org/Winetricks",                                "https://github.com/Winetricks/winetricks",                      "LGPL 2.1"},
         {"QEMU",              "https://www.qemu.org/",                                             "https://gitlab.com/qemu-project/qemu",                          "GPL 2"},
         {"FreeRDP",           "https://www.freerdp.com/",                                          "https://github.com/FreeRDP/FreeRDP",                            "Apache 2"},
+        // --- Core: windowing, codecs, spell checking, fonts ---
+        {"Wayland",           "https://wayland.freedesktop.org/", "https://gitlab.freedesktop.org/wayland/wayland", "MIT"},
+        {"xkbcommon",         "https://xkbcommon.org/", "https://github.com/xkbcommon/libxkbcommon", "MIT"},
+        {"libjxl",            "https://jpeg.org/jpegxl/", "https://github.com/libjxl/libjxl", "BSD 3"},
+        {"Highway",           "https://google.github.io/highway/", "https://github.com/google/highway", "Apache 2"},
+        {"libnsgif",          "https://www.netsurf-browser.org/projects/libnsgif/", "https://source.netsurf-browser.org/libnsgif.git/", "MIT"},
+        {"cgif",              "https://github.com/dloebl/cgif", "https://github.com/dloebl/cgif", "MIT"},
+        {"libde265",          "https://github.com/strukturag/libde265", "https://github.com/strukturag/libde265", "LGPL 3"},
+        {"aom",               "https://aomedia.org/", "https://aomedia.googlesource.com/aom", "BSD 2"},
+        {"dav1d",             "https://www.videolan.org/projects/dav1d.html", "https://code.videolan.org/videolan/dav1d", "BSD 2"},
+        {"kvazaar",           "https://github.com/ultravideo/kvazaar", "https://github.com/ultravideo/kvazaar", "BSD 3"},
+        {"librsvg",           "https://gnome.pages.gitlab.gnome.org/librsvg/", "https://gitlab.gnome.org/GNOME/librsvg", "LGPL 2.1"},
+        {"Poppler",           "https://poppler.freedesktop.org/", "https://gitlab.freedesktop.org/poppler/poppler", "GPL 2"},
+        {"libimagequant",     "https://pngquant.org/lib/", "https://github.com/ImageOptim/libimagequant", "GPL 3"},
+        {"OpenEXR",           "https://openexr.com/", "https://github.com/AcademySoftwareFoundation/openexr", "BSD 3"},
+        {"CFITSIO",           "https://heasarc.gsfc.nasa.gov/fitsio/", "https://github.com/HEASARC/cfitsio", "CFITSIO"},
+        {"matio",             "https://github.com/tbeu/matio", "https://github.com/tbeu/matio", "BSD 2"},
+        {"OpenSlide",         "https://openslide.org/", "https://github.com/openslide/openslide", "LGPL 2.1"},
+        {"LibRaw",            "https://www.libraw.org/", "https://github.com/LibRaw/LibRaw", "LGPL 2.1"},
+        {"QOI",               "https://qoiformat.org/", "https://github.com/phoboslab/qoi", "MIT"},
+        {"stb_image",         "https://github.com/nothings/stb", "https://github.com/nothings/stb", "MIT"},
+        {"libFLAC",           "https://xiph.org/flac/", "https://github.com/xiph/flac", "BSD 3"},
+        {"libvorbis",         "https://xiph.org/vorbis/", "https://github.com/xiph/vorbis", "BSD 3"},
+        {"libogg",            "https://xiph.org/ogg/", "https://github.com/xiph/ogg", "BSD 3"},
+        {"libopusenc",        "https://opus-codec.org/", "https://github.com/xiph/libopusenc", "BSD 3"},
+        {"opusfile",          "https://opus-codec.org/", "https://github.com/xiph/opusfile", "BSD 3"},
+        {"Opus",              "https://opus-codec.org/", "https://github.com/xiph/opus", "BSD 3"},
+        {"LAME",              "https://lame.sourceforge.io/", "https://sourceforge.net/projects/lame/", "LGPL 2"},
+        {"FAAD2",             "https://github.com/knik0/faad2", "https://github.com/knik0/faad2", "GPL 2"},
+        {"fdk-aac",           "https://github.com/mstorsjo/fdk-aac", "https://github.com/mstorsjo/fdk-aac", "FDK AAC"},
+        {"Enchant",           "https://rrthomas.github.io/enchant/", "https://github.com/rrthomas/enchant", "LGPL 2.1"},
+        {"Hunspell",          "https://hunspell.github.io/", "https://github.com/hunspell/hunspell", "LGPL 2.1"},
+        {"Ubuntu fonts",      "https://design.ubuntu.com/font", "https://launchpad.net/ubuntu-font-family", "UFL 1.0"},
+        {"Inter",             "https://rsms.me/inter/", "https://github.com/rsms/inter", "OFL 1.1"},
+        {"Manrope",           "https://fonts.google.com/specimen/Manrope", "https://github.com/googlefonts/manrope", "OFL 1.1"},
+        {"Noto Color Emoji",  "https://fonts.google.com/noto/specimen/Noto+Color+Emoji", "https://github.com/googlefonts/noto-emoji", "OFL 1.1"},
+        {"Noto Emoji",        "https://fonts.google.com/noto/specimen/Noto+Emoji", "https://github.com/googlefonts/noto-emoji", "OFL 1.1"},
+        {"Noto Sans Myanmar", "https://fonts.google.com/noto/specimen/Noto+Sans+Myanmar", "https://github.com/notofonts/myanmar", "OFL 1.1"},
+        {"Boost",             "https://www.boost.org/", "https://github.com/boostorg/boost", "BSL 1.0"},
+        {"tessdata_fast",     "https://tesseract-ocr.github.io/tessdoc/Data-Files.html", "https://github.com/tesseract-ocr/tessdata_fast", "Apache 2"},
+        {"dingbat-to-unicode", "https://github.com/mwilliamson/dingbat-to-unicode", "https://github.com/mwilliamson/dingbat-to-unicode", "BSD 2"},
+        // --- UltraAI ---
+        {"Firefox Translations models", "https://github.com/mozilla/translations", "https://github.com/mozilla/translations", "MPL 2.0"},
+        {"llama.cpp",         "https://github.com/ggml-org/llama.cpp", "https://github.com/ggml-org/llama.cpp", "MIT"},
+        {"Moonshine Voice",   "https://github.com/moonshine-ai/moonshine", "https://github.com/moonshine-ai/moonshine", "MIT"},
+        {"ONNX Runtime",      "https://onnxruntime.ai/", "https://github.com/microsoft/onnxruntime", "MIT"},
+        // --- UltraRTC ---
+        {"libdatachannel",    "https://libdatachannel.org/", "https://github.com/paullouisageneau/libdatachannel", "MPL 2.0"},
+        {"libjuice",          "https://github.com/paullouisageneau/libjuice", "https://github.com/paullouisageneau/libjuice", "MPL 2.0"},
+        {"usrsctp",           "https://github.com/sctplab/usrsctp", "https://github.com/sctplab/usrsctp", "BSD 3"},
+        {"libsrtp",           "https://github.com/cisco/libsrtp", "https://github.com/cisco/libsrtp", "BSD 3"},
+        {"plog",              "https://github.com/SergiusTheBest/plog", "https://github.com/SergiusTheBest/plog", "MIT"},
+        // --- UltraCrypt, UltraMail, ChatCube ---
+        {"mlkem-native",      "https://github.com/pq-code-package/mlkem-native", "https://github.com/pq-code-package/mlkem-native", "MIT"},
+        {"GPGME",             "https://www.gnupg.org/software/gpgme/", "https://dev.gnupg.org/source/gpgme/", "LGPL 2.1"},
+        {"GnuPG",             "https://www.gnupg.org/", "https://dev.gnupg.org/source/gnupg/", "GPL 3"},
+        {"Thunderbird ISPDB", "https://wiki.mozilla.org/Thunderbird:Autoconfiguration", "https://github.com/thunderbird/autoconfig", ""},
+        {"rlottie",           "https://github.com/Samsung/rlottie", "https://github.com/Samsung/rlottie", "MIT"},
+        {"EFF word list",     "https://www.eff.org/dice", "", "CC BY 3.0 US"},
+        // --- IODeviceManager, SmartHome ---
+        {"GutenPrint",        "http://gutenprint.sourceforge.net/", "https://sourceforge.net/p/gimp-print/source/", "GPL 2"},
+        {"connectedhomeip",   "https://csa-iot.org/all-solutions/matter/", "https://github.com/project-chip/connectedhomeip", "Apache 2"},
+        {"TweetNaCl",         "https://tweetnacl.cr.yp.to/", "", ""},
+        {"OpenCV",            "https://opencv.org/", "https://github.com/opencv/opencv/tree/4.x/data/haarcascades", ""},
+        // --- UltraNet's resolver and plug-ins ---
+        {"c-ares",            "https://c-ares.org/", "https://github.com/c-ares/c-ares", "MIT"},
+        {"libssh2",           "https://libssh2.org/", "https://github.com/libssh2/libssh2", "BSD 3"},
+        {"libssh",            "https://www.libssh.org/", "https://gitlab.com/libssh/libssh-mirror", "LGPL 2.1"},
+        {"libiconv",          "https://www.gnu.org/software/libiconv/", "https://git.savannah.gnu.org/cgit/libiconv.git", "LGPL 2.1"},
+        {"Paho MQTT C",       "https://eclipse.dev/paho/", "https://github.com/eclipse-paho/paho.mqtt.c", "EPL 2.0"},
+        {"rabbitmq-c",        "https://github.com/alanxz/rabbitmq-c", "https://github.com/alanxz/rabbitmq-c", "MIT"},
+        {"libcoap",           "https://libcoap.net/", "https://github.com/obgm/libcoap", "BSD 2"},
+        {"Net-SNMP",          "http://www.net-snmp.org/", "https://github.com/net-snmp/net-snmp", "BSD 3"},
+        {"Avahi",             "https://avahi.org/", "https://github.com/avahi/avahi", "LGPL 2.1"},
+        // --- UltraDatabase drivers ---
+        {"libpq",             "https://www.postgresql.org/", "https://github.com/postgres/postgres", "PostgreSQL"},
+        {"MariaDB Connector/C", "https://mariadb.com/docs/connectors/mariadb-connector-c/", "https://github.com/mariadb-corporation/mariadb-connector-c", "LGPL 2.1"},
+        {"libmongoc",         "https://www.mongodb.com/docs/languages/c/c-driver/current/", "https://github.com/mongodb/mongo-c-driver", "Apache 2"},
+        {"unixODBC",          "https://www.unixodbc.org/", "https://github.com/lurcher/unixODBC", "LGPL 2.1"},
+        // --- Servers ---
+        {"FastAPI",           "https://fastapi.tiangolo.com/", "https://github.com/fastapi/fastapi", "MIT"},
+        {"Uvicorn",           "https://www.uvicorn.org/", "https://github.com/Kludex/uvicorn", "BSD 3"},
+        {"cryptography",      "https://cryptography.io/", "https://github.com/pyca/cryptography", "Apache 2"},
+        {"Django",            "https://www.djangoproject.com/", "https://github.com/django/django", "BSD 3"},
+        {"Pillow",            "https://python-pillow.github.io/", "https://github.com/python-pillow/Pillow", "MIT-CMU"},
+        {"Bootstrap",         "https://getbootstrap.com/", "https://github.com/twbs/bootstrap", "MIT"},
+        {"Dropzone",          "https://www.dropzone.dev/", "https://github.com/dropzone/dropzone", "MIT"},
+        // --- Online data sources ---
+        {"OpenStreetMap",     "https://www.openstreetmap.org/copyright", "", "ODbL 1.0"},
+        {"Nominatim",         "https://nominatim.org/", "https://github.com/osm-search/Nominatim", ""},
+        {"Open-Meteo",        "https://open-meteo.com/en/terms", "https://github.com/open-meteo/open-meteo", "CC BY 4.0"},
+        {"NASA GIBS",         "https://earthdata.nasa.gov/gibs", "", ""},
+        {"EUMETSAT",          "https://view.eumetsat.int/", "", "CC BY 4.0"},
+        {"Japan Meteorological Agency", "https://www.data.jma.go.jp/mscweb/data/himawari/", "", ""},
+        {"NOAA",              "https://gml.noaa.gov/ccgg/trends/", "", ""},
+        {"Yahoo Finance",     "https://finance.yahoo.com/", "", ""},
+        {"Finnhub",           "https://finnhub.io/", "", ""},
+        {"VIES",              "https://ec.europa.eu/taxation_customs/vies/", "", ""},
+        {"BZSt",              "https://www.bzst.de/", "", ""},
+        {"Google Fonts",      "https://fonts.google.com/", "https://github.com/google/fonts", ""},
+        {"Hugging Face",      "https://huggingface.co/", "", ""},
+        {"Pixabay",           "https://pixabay.com/service/license-summary/", "", ""},
     };
 
     // Library names sorted longest-first so "librevenge-stream" wins over
@@ -358,7 +473,7 @@ namespace UltraCanvas {
                 if (column == 0 && availW > 0) {
                     std::string name = GetStringValue(model->GetData(ListIndex{row, 0}, ListDataRole::DisplayRole));
                     ctx->SetFontSize(fontSize + 1.0f);
-                    ctx->SetTextWrap(TextWrap::WrapNone);
+                    ctx->SetTextWrap(TextWrap::WrapWord);
                     ctx->SetTextAlignment(TextAlignment::Left);
                     ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
                     ctx->SetTextPaint(headerTextColor);
@@ -378,23 +493,15 @@ namespace UltraCanvas {
             ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
 
             if (column == 0) {
-                // Purpose column: plain multi-line text, no links.
+                // Purpose column: plain text, no links. Wrapped, because a
+                // translated purpose is often longer than the column is wide.
+                ctx->SetTextWrap(TextWrap::WrapWord);
                 ctx->SetTextAlignment(option.columnAlignment);
                 ctx->SetTextPaint(option.isSelected ? selectedTextColor : textColor);
-
-                std::vector<std::string> lines = SplitLines(text);
-                int blockH = static_cast<int>(lines.size()) * lineHeight;
-                int lineY = option.rect.y + (option.rect.height - blockH) / 2;
-                if (lineY < option.rect.y) lineY = option.rect.y;
-                for (const auto& line : lines) {
-                    if (!line.empty()) {
-                        ctx->DrawTextInRect(line, Rect2Dd(static_cast<float>(textX),
-                                                          static_cast<float>(lineY),
-                                                          static_cast<float>(availW),
-                                                          static_cast<float>(lineHeight)));
-                    }
-                    lineY += lineHeight;
-                }
+                ctx->DrawTextInRect(text, Rect2Dd(static_cast<float>(textX),
+                                                  static_cast<float>(option.rect.y),
+                                                  static_cast<float>(availW),
+                                                  static_cast<float>(option.rect.height)));
                 return;
             }
 
@@ -575,10 +682,10 @@ namespace UltraCanvas {
         // the library's license label in kDepLibraries to become a link.
         // ============================================================
         auto model = std::make_shared<UltraCanvasMultiColumnListModel>();
-        model->AddColumn(ListColumnDef(Tr("Module / Purpose"), 215, TextAlignment::Left));
-        model->AddColumn(ListColumnDef("Linux", 230, TextAlignment::Left));
-        model->AddColumn(ListColumnDef("macOS", 225, TextAlignment::Left));
-        model->AddColumn(ListColumnDef("Windows", 225, TextAlignment::Left));
+        model->AddColumn(ListColumnDef(Tr("Module / Purpose"), 235, TextAlignment::Left));
+        model->AddColumn(ListColumnDef("Linux", 255, TextAlignment::Left));
+        model->AddColumn(ListColumnDef("macOS", 255, TextAlignment::Left));
+        model->AddColumn(ListColumnDef("Windows", 255, TextAlignment::Left));
 
         auto header = [&](const std::string& moduleName) {
             model->AddItem(MultiColumnListItem({moduleName, "", "", ""}));
@@ -586,37 +693,58 @@ namespace UltraCanvas {
         auto dep = [&](const std::string& purpose, const std::string& lnux, const std::string& mac, const std::string& win) {
             model->AddItem(MultiColumnListItem({purpose, lnux, mac, win}));
         };
+        auto same = [&](const std::string& purpose, const std::string& everywhere) {
+            dep(purpose, everywhere, everywhere, everywhere);
+        };
 
         // ===== UltraCanvas (core) =====
         header(Tr("UltraCanvas (core)"));
         dep(Tr("2D graphics rendering"), "Cairo (LGPL 2.1)", "Cairo (LGPL 2.1)", "Cairo (LGPL 2.1)");
         dep(Tr("Text layout & shaping"), "Pango (LGPL 2.1)\nHarfBuzz (MIT)\nFreeType (FTL)", "Pango (LGPL 2.1)\nHarfBuzz (MIT)\nFreeType (FTL)", "Pango (LGPL 2.1)\nHarfBuzz (MIT)\nFreeType (FTL)");
         dep(Tr("Font discovery"), "FontConfig (MIT)", "CoreText", "FontConfig (MIT)");
-        dep(Tr("Native windowing & cursors"), "X11 (MIT)\nXcursor (MIT)", "Cocoa\nQuartzCore", "Win32 (gdi32)\nWin32 (user32)");
+        dep(Tr("Native windowing & cursors"), "X11 (MIT)\nXcursor (MIT)\nWayland (MIT) (optional)\nxkbcommon (MIT) (optional)", "Cocoa\nQuartzCore", "Win32 (gdi32)\nWin32 (user32)");
         dep(Tr("Native dialogs & printing"), "GTK 3 (LGPL 2.1)", "Cocoa (AppKit)", "Win32 (comdlg32)");
         dep(Tr("Core utilities"), "GLib (LGPL 2.1)", "GLib (LGPL 2.1)", "GLib (LGPL 2.1)");
         dep(Tr("XML parsing (SVG/config/ODS)"), "TinyXML2 (zlib)", "TinyXML2 (zlib)", "TinyXML2 (zlib)");
         dep(Tr("String formatting"), "fmt (MIT)", "fmt (MIT)", "fmt (MIT)");
         dep(Tr("Image processing & resize"), "libvips (LGPL 2.1)", "libvips (LGPL 2.1)", "libvips (LGPL 2.1)");
         dep(Tr("Bitmap codecs (via libvips)"), "libpng (libpng 2)\nlibjpeg-turbo (BSD 3)\nlibtiff (libtiff)\nlibwebp (BSD 3)", "libpng (libpng 2)\nlibjpeg-turbo (BSD 3)\nlibtiff (libtiff)\nlibwebp (BSD 3)", "libpng (libpng 2)\nlibjpeg-turbo (BSD 3)\nlibtiff (libtiff)\nlibwebp (BSD 3)");
-        dep(Tr("GIF / HEIF / AVIF (via libvips)"), "giflib (MIT)\nlibheif (LGPL 3)", "giflib (MIT)\nlibheif (LGPL 3)", "giflib (MIT)\nlibheif (LGPL 3)");
-        dep(Tr("BMP / PCX coders (via libvips)"), "ImageMagick (ImageMagick)", "ImageMagick (ImageMagick)", "ImageMagick (ImageMagick)");
+        dep(Tr("GIF / HEIF / AVIF (via libvips)"),
+            "libnsgif (MIT), cgif (MIT)\nlibheif (LGPL 3)\nlibde265 (LGPL 3)\naom (BSD 2)",
+            "libnsgif (MIT)\nlibheif (LGPL 3)\nlibde265 (LGPL 3)\naom (BSD 2)",
+            "libnsgif (MIT), libheif (LGPL 3)\nlibde265 (LGPL 3), aom (BSD 2)\ndav1d (BSD 2), kvazaar (BSD 3)");
+        same("JPEG XL", "libjxl (BSD 3) (via libvips)\nHighway (Apache 2)\nlibbrotli (MIT)");
+        same(Tr("SVG rendering"), "librsvg (LGPL 2.1) (optional)");
+        same(Tr("BMP / PCX coders (via libvips)"), "stb_image (MIT) (bundled; BMP)\nImageMagick (ImageMagick)");
+        // What the packaged libvips brings along; the GPL ones among it are in THIRD_PARTY_LICENSES.md.
+        dep(Tr("Other parts of libvips"),
+            "FFTW3 (GPL 2), Poppler (GPL 2)\nlibimagequant (GPL 3)\nOpenEXR (BSD 3), matio (BSD 2)\nCFITSIO, OpenSlide (LGPL 2.1)",
+            "FFTW3 (GPL 2)\nOpenEXR (BSD 3), matio (BSD 2)\nCFITSIO, LibRaw (LGPL 2.1)",
+            "(what MSYS2 builds\nits libvips with)");
+        same(Tr("QOI images"), "QOI (MIT) (bundled)");
         dep(Tr("Audio playback & capture"), "miniaudio (MIT-0) (bundled)\nvia ALSA (LGPL 2.1)\nvia PulseAudio (LGPL 2.1)", "miniaudio (MIT-0) (bundled)\nvia CoreAudio", "miniaudio (MIT-0) (bundled)\nvia WASAPI");
+        same(Tr("Audio encoding and decoding"), "libFLAC (BSD 3), LAME (LGPL 2)\nlibvorbis (BSD 3), libogg (BSD 3)\nlibopusenc (BSD 3)\nopusfile (BSD 3) (all optional)");
+        dep(Tr("AAC decoding"), "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package), else GStreamer",
+            "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package)", "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package)");
         dep(Tr("Video playback & capture"), "GStreamer (LGPL 2.1) (optional)", "AVFoundation (optional)", "Media Foundation (optional)");
         dep(Tr("OpenGL 3D surface"), "OpenGL\nEGL / GLX (optional)", "OpenGL\nCGL (optional)", "OpenGL\nGLEW (BSD 3) / WGL (optional)");
         dep(Tr("QR / barcode decoding"), "zbar (LGPL 2.1) (optional)", "zbar (LGPL 2.1) (optional)", "zbar (LGPL 2.1) (optional)");
         dep(Tr("QR code generation"), "qrcodegen (MIT) (bundled)", "qrcodegen (MIT) (bundled)", "qrcodegen (MIT) (bundled)");
         dep(Tr("ZIP for ODS / XLSX I/O"), "miniz (MIT) (bundled)", "miniz (MIT) (bundled)", "miniz (MIT) (bundled)");
         dep(Tr("FFT / spectrogram"), "KissFFT (BSD 3) (bundled)", "KissFFT (BSD 3) (bundled)", "KissFFT (BSD 3) (bundled)");
-        dep(Tr("JSON parsing (UltraCanvasJSON)"), "yyjson (MIT) (bundled)", "yyjson (MIT) (bundled)", "yyjson (MIT) (bundled)");
+        same(Tr("JSON parsing (UltraCanvasJSON)"), "yyjson (MIT) (bundled)");
+        dep(Tr("Spell checking"), "Enchant (LGPL 2.1) (optional)\nHunspell (LGPL 2.1) (optional)",
+            "NSSpellChecker (system)\nHunspell (LGPL 2.1) (optional)", "ISpellChecker (system)\nHunspell (LGPL 2.1) (optional)");
+        same(Tr("Fonts in every package"), "Ubuntu fonts (UFL 1.0)\nInter (OFL 1.1)\nManrope (OFL 1.1)");
+        dep(Tr("Emoji fonts"), "Noto Color Emoji (OFL 1.1)\nNoto Emoji (OFL 1.1)", "– (the system's)", "Noto Color Emoji (OFL 1.1)\nNoto Emoji (OFL 1.1)");
 
         // ===== Optional plugins =====
         header(Tr("PDF plugin (optional)"));
-        dep(Tr("PDF rendering"), "MuPDF (AGPL 3)\nmujs (ISC)\ngumbo (Apache 2)\njbig2dec (AGPL 3) / openjp2 (BSD 2)", "MuPDF (AGPL 3)\nmujs (ISC)\ngumbo (Apache 2)", "MuPDF (AGPL 3)\nmujs (ISC)\ngumbo (Apache 2)");
+        dep(Tr("PDF rendering"), "MuPDF (AGPL 3)\nmujs (ISC)\ngumbo (Apache 2)\njbig2dec (AGPL 3), openjp2 (BSD 2)", "MuPDF (AGPL 3)\nmujs (ISC)\ngumbo (Apache 2)", "MuPDF (AGPL 3)\nmujs (ISC)\ngumbo (Apache 2)");
 
         header(Tr("CDR plugin (optional)"));
-        dep(Tr("CorelDRAW import"), "libcdr (MPL 2.0)\nlibrevenge (MPL 2.0)\nlibrevenge-stream (MPL 2.0)", "libcdr (MPL 2.0)\nlibrevenge (MPL 2.0)\nlibrevenge-stream (MPL 2.0)", "– (not available)");
-        dep(Tr("Color mgmt / Unicode (optional)"), "LCMS2 (MIT)\nICU (Unicode)", "LCMS2 (MIT)\nICU (Unicode)", "– (not available)");
+        same(Tr("CorelDRAW import"), "libcdr (MPL 2.0) (bundled)\nlibrevenge (MPL 2.0)\nlibrevenge-stream (MPL 2.0)\nBoost (BSL 1.0) (headers)");
+        same(Tr("Color mgmt / Unicode (optional)"), "LCMS2 (MIT)\nICU (Unicode)");
 
         header(Tr("Vector formats plugin (optional)"));
         dep(Tr("Vector converters: SVG, XAR, EPS,\nCDR, PDF, EMF, WMF, AI, DXF\n(read & write), DWG (read, R13-R2018)"), "(implemented in UltraCanvas)\nTinyXML2 (zlib)\nzlib (zlib)", "(implemented in UltraCanvas)\nTinyXML2 (zlib)\nzlib (zlib)", "(implemented in UltraCanvas)\nTinyXML2 (zlib)\nzlib (zlib)");
@@ -624,7 +752,7 @@ namespace UltraCanvas {
 
         header(Tr("OCR plugin (optional)"));
         dep(Tr("Optical character recognition"), "Tesseract (Apache 2)\nLeptonica (BSD 2)", "Tesseract (Apache 2)\nLeptonica (BSD 2)", "Tesseract (Apache 2)\nLeptonica (BSD 2)");
-        dep(Tr("Language data (tessdata)"), "eng.traineddata (bundled)\n+ user downloads", "eng.traineddata (bundled)\n+ user downloads", "eng.traineddata (bundled)\n+ user downloads");
+        same(Tr("Language data (tessdata)"), "tessdata_fast (Apache 2)\n(downloaded when a language\nis first used)");
 
         header(Tr("Vectorizer plugin (optional)"));
         dep(Tr("Raster to SVG tracing"), "VTracer (MIT)\nvisioncortex (MIT)\n(Rust, via corrosion)", "VTracer (MIT)\nvisioncortex (MIT)\n(Rust, via corrosion)", "VTracer (MIT)\nvisioncortex (MIT)\n(Rust, via corrosion)");
@@ -636,16 +764,19 @@ namespace UltraCanvas {
         // ===== Demo application =====
         header(Tr("Demo application"));
         dep(Tr("App icon to .exe (build tool)"), "– (Windows only)", "– (Windows only)", "ImageMagick (ImageMagick)\n(magick CLI)");
+        same(Tr("Font of the Myanmar sample"), "Noto Sans Myanmar (OFL 1.1)");
+        same(Tr("Sample music"), "\"The Mountain\"\nby Dmitrii Kolesnikov,\nfrom Pixabay");
 
         // ===== Additional ULTRA OS modules =====
         header(Tr("AudioFX module"));
-        dep(Tr("Audio effects / decode"), "FFmpeg (LGPL 2.1)\nlibsndfile (LGPL 2.1)\nFFTW3 (GPL 2)", "FFmpeg (LGPL 2.1)\nlibsndfile (LGPL 2.1)\nFFTW3 (GPL 2)", "FFmpeg (LGPL 2.1)\nlibsndfile (LGPL 2.1)\nFFTW3 (GPL 2)");
+        same(Tr("Audio effects / decode"), "KissFFT (BSD 3) (bundled)");
 
         header(Tr("FileLoader module"));
         dep(Tr("No additional third party"), "(core only)", "(core only)", "(core only)");
 
         header(Tr("IODeviceManager module"));
         dep(Tr("Printers"), "CUPS (Apache 2) (optional)\nIPP (network, via UltraNet)", "CUPS (Apache 2) (optional)\nIPP (network, via UltraNet)", "Win32 (winspool, gdi32)\n(print spooler)\nIPP (network, via UltraNet)");
+        same("GutenPrint", "GutenPrint (GPL 2) (optional,\nruntime only, never linked)");
         dep(Tr("Scanners"), "SANE (GPL 2) (optional)\neSCL (network, via UltraNet)", "eSCL (network, via UltraNet)\nICA (planned)", "eSCL (network, via UltraNet)\nWIA, TWAIN (planned)");
         dep(Tr("Cameras"), "V4L2", "– (AVFoundation planned)", "– (Media Foundation planned)");
         dep(Tr("Hot-plug watching"), "libudev (LGPL 2.1) (optional)", "– (no watcher yet)", "– (no watcher yet)");
@@ -658,11 +789,15 @@ namespace UltraCanvas {
         dep(Tr("Matter backend\n(default ON)"), "(core only)\nstack and crypto in-tree", "(core only)\nstack and crypto in-tree", "bcrypt (system)\nstack and crypto in-tree");
         dep(Tr("Thread backend\n(default ON)"), "(core only)\nmDNS in-tree", "(core only)\nmDNS in-tree", "(core only)\nmDNS in-tree");
         dep(Tr("Zigbee backend\n(default ON)"), "(core only)\nASH/EZSP in-tree", "(core only)\nASH/EZSP in-tree", "(core only)\nASH/EZSP in-tree");
-        dep(Tr("Z-Wave backend\n(default ON)"), "(core only)\nSerial API in-tree", "(core only)\nSerial API in-tree", "(core only)\nSerial API in-tree");
+        same(Tr("Z-Wave backend\n(default ON)"), "(core only)\nSerial API in-tree\nTweetNaCl (public domain)");
+        same(Tr("Matter root certificates"), "connectedhomeip (Apache 2)\n(certificates only, bundled)");
         dep(Tr("KNX backend\n(default ON)"), "(core only)\nKNXnet/IP over sockets", "(core only)\nKNXnet/IP over sockets", "(core only)\nKNXnet/IP over sockets");
 
         header(Tr("Ultra AI module"));
-        dep(Tr("No additional third party"), "(core only)", "(core only)", "(core only)");
+        same(Tr("Provider API JSON"), "nlohmann/json (MIT) (bundled)");
+        same(Tr("Offline translation (ChatCube)"), "Firefox Translations models\n(MPL 2.0, downloaded when the user\nasks; the engine is in-tree)");
+        same(Tr("Local language models"), "llama.cpp (MIT)\n(downloaded, runtime only; the\nlinked adapter is optional)");
+        same(Tr("Local text to speech"), "Moonshine Voice (MIT) (optional)\nONNX Runtime (MIT)");
 
         header(Tr("UltraCloud module"));
         dep(Tr("Cloud accounts, uploads and\nshare links (OAuth2 + PKCE)"), "(core only)\nvia the UltraNet, UltraDatabase\nand UltraVault siblings", "(core only)\nvia the UltraNet, UltraDatabase\nand UltraVault siblings", "(core only)\nvia the UltraNet, UltraDatabase\nand UltraVault siblings");
@@ -670,16 +805,46 @@ namespace UltraCanvas {
 
         header(Tr("UltraCrypt module"));
         dep(Tr("Hashing, HMAC, AEAD, key\nderivation, secure random"), "libsodium (ISC) (optional —\nUltraCrypt refuses every\noperation without it)", "libsodium (ISC) (optional —\nUltraCrypt refuses every\noperation without it)", "libsodium (ISC) (optional —\nUltraCrypt refuses every\noperation without it)");
+        same(Tr("X.509 certificates, S/MIME"), "OpenSSL (Apache 2) (optional)");
+        same(Tr("Post-quantum key exchange"), "mlkem-native (MIT) (bundled)");
 
         header(Tr("UltraDatabase module"));
         dep(Tr("Embedded SQL engine (Stage 1)"), "SQLite (public domain)", "SQLite (public domain)", "SQLite (public domain)");
-        dep(Tr("Networked drivers (Stage 2)"), "PostgreSQL\nMySQL / MariaDB\n(planned, not yet wired)", "PostgreSQL\nMySQL / MariaDB\n(planned, not yet wired)", "PostgreSQL\nMySQL / MariaDB\n(planned, not yet wired)");
+        dep(Tr("Networked drivers (Stage 2)"),
+            "libpq (PostgreSQL)\nMariaDB Connector/C (LGPL 2.1)\nlibmongoc (Apache 2)\nunixODBC (LGPL 2.1) (all optional)",
+            "libpq, MariaDB Connector/C,\nlibmongoc, unixODBC\n(where installed; in no package)",
+            "ODBC (system)\nlibpq, MariaDB Connector/C,\nlibmongoc\n(where installed; in no package)");
+
+        header(TrF("{0} module", "UltraIM"));
+        same("Telegram", "TDLib (BSL 1.0)\n(downloaded, loaded at run time)");
+        same("Signal", "signal-cli (GPL 3) (optional,\nruntime only, never linked)");
+        same(Tr("Matrix encryption"), "vodozemac (Apache 2)\n(Rust, via corrosion)");
+
+        header(TrF("{0} module", "UltraLocalisation"));
+        same(Tr("JSON parsing (UltraCanvasJSON)"), "yyjson (MIT) (bundled)");
 
         header(Tr("Ultra Net module"));
-        dep(Tr("Core protocols (HTTP/WS/FTP/TLS/DNS)"), "libcurl (curl)\nOpenSSL (Apache 2)", "libcurl (curl)\nOpenSSL (Apache 2)", "libcurl (curl)\nOpenSSL (Apache 2)");
+        dep(Tr("Core protocols (HTTP/WS/FTP/TLS/DNS)"),
+            "libcurl (curl) (system or bundled)\nOpenSSL (Apache 2)\nc-ares (MIT) (optional)\nlibssh2 (BSD 3) (SFTP)",
+            "libcurl (curl) (system)\nc-ares (MIT) (optional)",
+            "libcurl (curl)\nSchannel (system)\nc-ares (MIT) (optional)");
+        dep(Tr("Mail text in any charset"), "iconv (glibc)", "libiconv (LGPL 2.1)", "libiconv (LGPL 2.1)");
         dep(Tr("Native sockets / platform glue"), "POSIX sockets (glibc)", "BSD sockets\nNetwork.framework", "Winsock2 (ws2_32)");
-        dep(Tr("Extra protocols (SMTP/MQTT/SSH/gRPC/…)"), "plugin-supplied\n(libs tracked separately)", "plugin-supplied\n(libs tracked separately)", "plugin-supplied\n(libs tracked separately)");
+        dep(Tr("Extra protocols (SMTP/MQTT/SSH/gRPC/…)"),
+            "libcurl (curl)\nPaho MQTT C (EPL 2.0) (optional)\nrabbitmq-c (MIT) (optional)\nlibcoap (BSD 2) (optional)",
+            "libcurl (curl) (system)\nthe others where installed", "libcurl (curl)\nthe others where installed");
+        dep(Tr("SNMP, SSH and mDNS plug-ins"),
+            "Net-SNMP (BSD 3) (optional)\nlibssh (LGPL 2.1) (optional)\nAvahi (LGPL 2.1) (optional)",
+            "Bonjour (system)\nthe others where installed", "DNS-SD (system)\nthe others where installed");
         dep(Tr("JMAP mail plug-in (RFC 8620/8621)"), "nlohmann/json (MIT) (bundled)", "nlohmann/json (MIT) (bundled)", "nlohmann/json (MIT) (bundled)");
+
+        header(TrF("{0} module", "UltraRTC"));
+        same(Tr("Calls and data channels"), "libdatachannel (MPL 2.0), plog (MIT)\nlibjuice (MPL 2.0), usrsctp (BSD 3)\nlibsrtp (BSD 3) (all bundled)\nOpenSSL (Apache 2)");
+        dep(Tr("Audio and video codecs of calls"), "Opus (BSD 3) (optional)\nFFmpeg (LGPL 2.1) (optional)\n(GPL when built --enable-gpl)",
+            "Opus (BSD 3) (optional)\nFFmpeg (LGPL 2.1) (optional,\nin no package)", "Opus (BSD 3) (optional)\nFFmpeg (LGPL 2.1) (optional)\n(GPL when built --enable-gpl)");
+
+        header(TrF("{0} module", "UltraSite"));
+        same(Tr("Compressed copies of a site"), "zlib (zlib)\nlibbrotli (MIT) (optional)");
 
         header(Tr("UltraVault module"));
         dep(Tr("Memory + encrypted-file backends\n(crypto via the UltraCrypt sibling)"), "(core only)", "(core only)", "(core only)");
@@ -694,16 +859,41 @@ namespace UltraCanvas {
 
         header(Tr("VideoFX module"));
         dep(Tr("Probe, effects, encode, mux"), "FFmpeg (LGPL 2.1) (optional)\n(GPL when built --enable-gpl)",
-            "FFmpeg (LGPL 2.1) (optional)", "FFmpeg (LGPL 2.1) (optional)");
+            "FFmpeg (LGPL 2.1) (optional,\nin no package)", "FFmpeg (LGPL 2.1) (optional)\n(GPL when built --enable-gpl)");
+        same(Tr("Project files"), "nlohmann/json (MIT) (bundled)");
+        same(Tr("Face detection data"), "OpenCV's face cascade\n(data only, bundled)");
 
         header(Tr("VirtualFS module"));
         dep(Tr("Archive formats"), "libarchive (BSD 2)", "libarchive (BSD 2)", "libarchive (BSD 2)");
-        dep(Tr("Compression"), "zlib (zlib)\nlibzstd (BSD 3) (optional)\nliblz4 (BSD 2) (optional)\n(VIRTUALFS_USE_*, default OFF)", "zlib (zlib)\nlibzstd (BSD 3) (optional)\nliblz4 (BSD 2) (optional)\n(VIRTUALFS_USE_*, default OFF)", "zlib (zlib)\nlibzstd (BSD 3) (optional)\nliblz4 (BSD 2) (optional)\n(VIRTUALFS_USE_*, default OFF)");
-        dep(Tr("Planned providers (CHM/LIT, WIM, Brotli)"), "libmspack (LGPL 2.1)\nwimlib (LGPL 3)\nlibbrotli (MIT)\n(not yet wired)", "libmspack (LGPL 2.1)\nwimlib (LGPL 3)\nlibbrotli (MIT)\n(not yet wired)", "libmspack (LGPL 2.1)\nwimlib (LGPL 3)\nlibbrotli (MIT)\n(not yet wired)");
+        same(Tr("Compression"), "zlib (zlib)\nlibzstd (BSD 3), liblz4 (BSD 2),\nlibbrotli (MIT) (all optional,\nVIRTUALFS_USE_*, default OFF)");
+        same(Tr("Planned providers (CHM/LIT, WIM)"), "libmspack (LGPL 2.1)\nwimlib (LGPL 3)\n(not yet wired)");
 
         header(Tr("WasmHost module"));
         dep(Tr("WebAssembly engine"), "wasmtime (Apache 2)\n(prebuilt C API, downloaded)",
-            "wasmtime (Apache 2)\n(opt-in)", "wasmtime (Apache 2)\n(opt-in; none for CLANG64)");
+            "wasmtime (Apache 2)\n(opt-in)", "wasmtime (Apache 2)\n(built from its source release\nwith Rust)");
+
+        // ===== Applications and servers with libraries of their own =====
+        header(Tr("Applications"));
+        same("ChatCube", "rlottie (MIT)\nEFF word list (CC BY 3.0 US)\n(both bundled)");
+        dep("UltraMail", "GPGME (LGPL 2.1) (optional)\nGnuPG (GPL 3) (runtime only)\nThunderbird ISPDB (mail servers)",
+            "GPGME (LGPL 2.1) (optional)\nGnuPG (GPL 3) (runtime only)\nThunderbird ISPDB (mail servers)",
+            "GPGME (LGPL 2.1) (optional)\nGnuPG (GPL 3) (runtime only)\nThunderbird ISPDB (mail servers)");
+        same(Tr("Symbol fonts in Word documents"), "dingbat-to-unicode (BSD 2)\n(tables only, bundled)");
+
+        header(Tr("Servers"));
+        dep("ChatCube Relay, OAuth,\nUltraAI Model Server", "FastAPI (MIT)\nUvicorn (BSD 3)\ncryptography (Apache 2)", "–", "–");
+        dep("UltraStore Portal", "Django (BSD 3)\nPillow (MIT-CMU)\ncryptography (Apache 2)\nBootstrap (MIT), Dropzone (MIT)", "–", "–");
+
+        // ===== What the applications ask for over the network =====
+        header(Tr("Online data sources"));
+        same(Tr("Maps and place search"), "OpenStreetMap (ODbL 1.0)\nNominatim");
+        same(Tr("Weather and air quality"), "Open-Meteo (CC BY 4.0)\n(free service: non-commercial\nuse only), Copernicus CAMS");
+        same(Tr("Pictures of the Earth"), "NASA GIBS\nEUMETSAT (CC BY 4.0)\nJapan Meteorological Agency");
+        same(Tr("CO2 levels"), "NOAA, Global Monitoring\nLaboratory");
+        same(Tr("Share prices"), "Yahoo Finance\nFinnhub (with an own key)");
+        same(Tr("Fonts to install (FontFinder)"), "Google Fonts (each font under\nits own open licence)");
+        same(Tr("AI models"), "Hugging Face (each model\nunder its own licence)");
+        same(Tr("VAT number check (UltraFIBU)"), "VIES (European Commission)\nBZSt (Germany)");
 
         // ============================================================
         // The UltraCanvasListView table itself

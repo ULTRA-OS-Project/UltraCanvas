@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeSettings.cpp
 // ChatCube's preferences in <settings folder>/ChatCube/settings.json.
+// Version: 0.13.0 - handling.translate.offered, handling.translate.into
 // Version: 0.12.0 - handling.copy-messages.bar, handling.copy-messages.menu
 // Version: 0.11.0 - messages.markdown (words written in Markdown shown formatted)
 // Version: 0.10.0 - display.video-share (25 to 90 percent)
@@ -111,6 +112,8 @@ void Settings::Load() {
         file.GetString("handling.video-previews", VideoPreviewsKey(defaults.videoPreviews)));
     copyChoosesFromBar = file.GetBool("handling.copy-messages.bar", defaults.copyChoosesFromBar);
     copyChoosesFromMenu = file.GetBool("handling.copy-messages.menu", defaults.copyChoosesFromMenu);
+    translateMessages = file.GetBool("handling.translate.offered", defaults.translateMessages);
+    translateInto = file.GetString("handling.translate.into", defaults.translateInto);
     showNearby = file.GetBool("networks.show-nearby", defaults.showNearby);
     relayServer = file.GetString("networks.relay", defaults.relayServer);
     for (Feature f : kAllFeatures) {
@@ -144,6 +147,8 @@ bool Settings::Save() const {
     file.Set("handling.video-previews", VideoPreviewsKey(videoPreviews));
     file.Set("handling.copy-messages.bar", copyChoosesFromBar);
     file.Set("handling.copy-messages.menu", copyChoosesFromMenu);
+    file.Set("handling.translate.offered", translateMessages);
+    file.Set("handling.translate.into", translateInto);
     file.Set("networks.show-nearby", showNearby);
     file.Set("networks.relay", relayServer);
     for (Feature f : kAllFeatures) file.Set(std::string("features.") + FeatureKey(f), PlaceKey(features.Get(f)));

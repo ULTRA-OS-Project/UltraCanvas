@@ -292,6 +292,7 @@
 #include "ChatCubeSettings.h"
 #include "ChatCubeSettingsWindow.h"
 #include "ChatCubeSheet.h"
+#include "ChatCubeTranslation.h"
 #include "ChatCubeUserWindow.h"
 #include "ChatCubeMessageWindow.h"
 #include "ChatCubePeoplePicker.h"
@@ -920,6 +921,13 @@ private:
     // A message whole, in a window of its own: one cut short in its bubble
     // ("Show the whole message"), or one written in Markdown.
     void ShowWholeMessage(const UltraIMMessage& m);
+    // A message translated on this device (Settings > Handling >
+    // Translation, off until turned on). Its menu's items for that - how many
+    // they are; what Translate does: finds out the language, or asks it when
+    // that is not clear, and asks before it downloads one.
+    int  AddTranslationItems(UltraCanvas::UltraCanvasMenu& menu, const UltraIMMessage& message);
+    std::vector<UltraCanvas::MenuItemData> LanguageItems(const UltraIMMessage& message);
+    void TranslateMessage(const UltraIMMessage& message, const std::string& source);
     // A message's words as they were written - Markdown, marks and all -
     // into a .md file where the user says.
     void SaveAsMarkdown(const UltraIMMessage& m);
@@ -1489,6 +1497,8 @@ private:
     std::shared_ptr<bool>      alive_ = std::make_shared<bool>(true);
     std::unique_ptr<SendQueue> sendQueue_ = std::make_unique<SendQueue>();
     std::unique_ptr<SendQueue> previewQueue_ = std::make_unique<SendQueue>();   // previews of videos received
+    std::unique_ptr<Translation> translation_;      // null in a build without the translator
+    std::string                translatedInto_;     // the language what is shown was translated into
     std::set<std::string>      previewAsked_;
     std::map<std::string, UltraIMAttachment> previewsMade_;   // client id -> what was learned of its video
     struct VideoFetch {
