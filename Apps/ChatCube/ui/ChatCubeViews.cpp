@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.43 - OldestMessageId, OlderOf
 // Version: 0.2.42 - the date of the messages at the top floats there while its own line is scrolled out,
 //                   pushed out by the next day's (DateAtTop, PaintFloatingDate)
 // Version: 0.2.41 - CopiedText
@@ -703,6 +704,30 @@ void MessageListModel::Prepend(const std::vector<UltraIMMessage>& older) {
         if (r.kind == MessageRow::Kind::Message) all.push_back(r.message);
     }
     SetMessages(all);
+}
+
+std::string MessageListModel::OldestMessageId() const {
+    for (const MessageRow& r : rows_) {
+        if (r.kind == MessageRow::Kind::Message && !r.message.messageId.empty()) return r.message.messageId;
+    }
+    return std::string();
+}
+
+bool MessageListModel::OlderOf(const std::vector<UltraIMMessage>& page, const std::string& before,
+                               std::vector<UltraIMMessage>& older) const {
+    older.clear();
+    if (before.empty() || OldestMessageId() != before) return false;
+    for (const UltraIMMessage& m : page) {
+        if (RowOfId(m.messageId) >= 0 || RowOfId(m.clientMessageId) >= 0) {
+            // Up to the message it was asked before, the page is older
+            // history. Reaching another one that is shown, it is not: a
+            // network that does not page answered with what it has.
+            if (m.messageId != before) older.clear();
+            break;
+        }
+        older.push_back(m);
+    }
+    return true;
 }
 
 void MessageListModel::ResolveReply(UltraIMMessage& message) const {

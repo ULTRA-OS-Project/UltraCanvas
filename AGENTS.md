@@ -29,9 +29,13 @@ before adding cross-module code.
 - `Docs/UltraCanvas/UltraCanvasUIElements.md` — **the UI element catalogue:
   what exists, and which element to use for what.** Start here when building
   UI; the per-component docs below only help once you know the name.
-- `Docs/UltraCanvasShowcaseCatalogue.md` — every element, chart, diagram,
-  infographic, widget and tool the DemoApp shows, by name, with its variants
-  and the counts per category.
+- `Docs/UltraCanvasShowcaseCatalogue.md` — every page of the DemoApp's tree
+  (elements, bitmap and vector formats, charts, diagrams, infographics, 3D,
+  audio, video, documents, tools, widgets, modules) by name, with its
+  variants and the counts per category. **Generated** from
+  `Apps/DemoApp/UltraCanvasDemo.cpp`: after adding, renaming or removing a demo
+  page, run `python3 scripts/generate_showcase_catalogue.py` and commit the
+  page; CI runs it with `--check`.
 - `Docs/UltraCanvas/` — ~100 per-component/per-subsystem docs with buildable
   C++ examples. Naming: `UltraCanvas<Component>.md` or
   `UltraCanvas<Component>Examples.md` (e.g. `UltraCanvasButtonExamples.md`,
@@ -835,7 +839,9 @@ framework on top. The rules:
   `MacOS/entitlements.plist`, which every app is signed with. Every app gets
   the local-network reason and `NSBonjourServices`, because any app that
   prints browses for IPP printers. A new Bonjour service type the framework
-  browses goes into `BONJOUR_SERVICES` there.
+  browses goes into `BONJOUR_SERVICES` there; one an app announces or looks
+  for itself (ChatCube Direct's `_chatcube._tcp`) into
+  `app_bonjour_services`, with its reason in `local_network_usage`.
 - **An app that loads UltraNet's plug-ins (IMAP, SMTP, mDNS, ...) gets a line
   in `ultranet_plugins_of`** in `package-macos.sh`, naming the plug-ins it
   loads (`all`, or names such as `mdns`): its bundle gets them from
@@ -856,6 +862,18 @@ framework on top. The rules:
   `scripts/package-store-app.sh <App>` zips (`Docs/UltraStore/README.md`,
   *Packaging an application for the store*). It is never put back into the
   suite.
+- **An app for the Mac App Store is cut out with `--mas-app <App>`** the
+  same way, then made the store's: the identifier of its App Store Connect
+  record in `mas_record_id` (exactly - App Store Connect compares the case;
+  the suite's bundle is built with it), the App Sandbox with what the app
+  does in `mas_sandbox_of` (the devices come from the usage lines above),
+  what the sandbox cannot run in `mas_left_out_of`, and an installer
+  package in `dist-mas/`, signed for the store when `MAS_PROVISIONING_PROFILE`
+  names its profile. In the code, `RunsInMacAppSandbox()` is that program:
+  the framework's file dialogs are the system's panels there, `OpenURL`
+  goes through `NSWorkspace` and `SetLaunchAtLogin` through `SMAppService`;
+  an app must not start another program there. ChatCube is the one so far
+  (`Apps/ChatCube/macos/README.md`).
 - **A library a new app needs goes into `MacOS/deps/vcpkg.json`**, not into
   a `brew install` in CI: the libraries CI bundles are built with vcpkg for
   that macOS (`MacOS/deps/README.md`), and one taken from Homebrew carries the
@@ -1180,7 +1198,20 @@ and never introduce a new literal copy of one:
    (`is now a text of the standard set`) and the two repairs: remove the
    entries, or - where the application means something else by the word -
    give its text an entry of its own (`TrC("applications", "Pinned")`) and
-   rename the key in every language. `python3 scripts/locale_gaps.py list` says what is
+   rename the key in every language. **A key a catalogue holds twice is
+   a finding too:** two branches that each add the same text to a catalogue
+   that is not in sorted order merge, without a conflict, into a file with
+   both lines; a JSON parser and the program keep the later one and say
+   nothing, so the earlier is a translation nobody sees (2026-12-16:
+   "Interlaced" and "RLE compression" in 29 standard catalogues, 9 of them
+   with two different translations). `python3 scripts/locale_gaps.py dedupe`
+   removes the earlier entry and prints the pairs that differed, and
+   `scripts/merge_main.py` does the same after merging `main`. A pull request
+   is failed for such a key; on `main`, where it can only come from two clean
+   pull requests meeting, the Source checks run reports it as a note
+   (`--duplicates note`) and `locale-dedupe.yml` removes the earlier entry in
+   a commit of its own - so this case does not turn `main` red.
+   `python3 scripts/locale_gaps.py list` says what is
    missing, `export <folder>` writes a work list per language, `check` and
    `merge` put the translations back; `scripts/translate_catalogue.py`
    drafts through UltraAI where a provider is configured, and where none is,

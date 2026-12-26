@@ -130,7 +130,6 @@
   "Window: the window you click": "Fenster: das angeklickte Fenster",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Ist beides aus, erscheint eine Aufnahme nur im Fenster, wo Speichern unter und Kopieren den Rest erledigen. Speichern unter bietet immer jeden Typ und jeden Ordner an, egal was hier eingestellt ist.",
   "Write every picture to the folder below": "Jedes Bild in den Ordner unten schreiben",
-  "{0} fps": "{0} fps",
   "{0} recorded": "{0} aufgezeichnet",
   "{0} × {1} px": "{0} × {1} px"
 }

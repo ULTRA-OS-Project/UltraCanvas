@@ -21,5 +21,7 @@ media/images/desktop/ULTRA OS A.jpg
 media/images/desktop/ULTRA OS H.jpg
 media/images/desktop/ULTRA OS K.jpg
 media/images/landscape.jpg
-# Every language's texts (Tr): the applications' catalogues and the standard set.
-media/locale
+# Every language's texts (Tr): MobilePC's catalogue, the sets main.cpp adds
+# for the desktop and the applications it carries, and the standard set -
+# not the other applications' (scripts/locale_bundle.py).
+locale MobilePC

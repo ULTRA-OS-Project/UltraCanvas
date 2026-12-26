@@ -120,7 +120,7 @@ All 220 element classes, A-Z, with their group and header.
 | [`UltraCanvasLineChartElement`](Elements/UltraCanvasLineChartElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasSpecificChartElements.h` | 0 own, 6 inherited |
 | [`UltraCanvasListView`](Elements/UltraCanvasListView.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasListView.h` | 16 own, 5 inherited |
 | [`UltraCanvasLocalisationEditor`](Elements/UltraCanvasLocalisationEditor.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasLocalisationEditor.h` | 3 own, 8 inherited |
-| [`UltraCanvasMapView`](Elements/UltraCanvasMapView.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasMapView.h` | 2 own, 5 inherited |
+| [`UltraCanvasMapView`](Elements/UltraCanvasMapView.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasMapView.h` | 3 own, 5 inherited |
 | [`UltraCanvasMarkdownDisplay`](Elements/UltraCanvasMarkdownDisplay.md) | [Codes and documents](Groups/Codes-and-documents.md) | `UltraCanvas/include/Plugins/Text/UltraCanvasMarkdown.h` | 3 own, 5 inherited |
 | [`UltraCanvasMatrixDiagram`](Elements/UltraCanvasMatrixDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasMatrixDiagram.h` | 7 own, 6 inherited |
 | [`UltraCanvasMediaSurface`](Elements/UltraCanvasMediaSurface.md) | [Base classes and other elements](Groups/Base-And-Other-Elements.md) | `UltraCanvas/include/UltraCanvasMediaViewer.h` | 5 own, 5 inherited |

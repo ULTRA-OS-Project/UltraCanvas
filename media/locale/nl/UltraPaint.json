@@ -144,7 +144,6 @@
   "Fit to window (Ctrl+0)": "Passend in venster (Ctrl+0)",
   "Flow": "Stroom",
   "From Layer Alpha": "Uit laagalfa",
-  "Gamma": "Gamma",
   "Gamma...": "Gamma...",
   "Gaussian Blur...": "Gaussiaans vervagen...",
   "Grow by (pixels):": "Vergroten met (pixels):",
@@ -373,7 +372,6 @@
   "Top right": "Rechtsboven",
   "Transparency %": "Transparantie %",
   "Type a password.": "Typ een wachtwoord.",
-  "Type the password.": "Typ het wachtwoord.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Nieuwe tekst typen: Escape, Ctrl+Enter of een klik erbuiten rondt af; Ctrl+Z maakt typen ongedaan",
   "UltraFeedback could not be started.": "UltraFeedback kon niet worden gestart.",
   "UltraPaint - Fatal Error": "UltraPaint - Fatale fout",
@@ -385,14 +383,11 @@
   "Unknown exception occurred": "Onbekende uitzondering opgetreden",
   "Unsharp Mask...": "Onscherp masker...",
   "Untitled {0}": "Naamloos {0}",
-  "Vector drawing": "Vectortekening",
   "Vector drawing, {0} at its natural size": "Vectortekening, {0} op ware grootte",
   "Width:": "Breedte:",
   "Window size:": "Venstergrootte:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Met de statische werkbalk blijft de knop gemarkeerd zolang een gereedschap uit de groep in gebruik is, en de balk geeft aan welk.",
   "Without a selection the whole layer moves": "Zonder selectie wordt de hele laag verplaatst",
-  "Zoom in (+)": "Inzoomen (+)",
-  "Zoom out (-)": "Uitzoomen (-)",
   "{0}  [locked]": "{0}  [vergrendeld]",
   "{0} and one more file": "{0} en nog één bestand",
   "{0} and {n} more file": {
@@ -401,9 +396,5 @@
   },
   "{0} could not be applied": "{0} kon niet worden toegepast",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} laag",
-    "other": "{n} lagen"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

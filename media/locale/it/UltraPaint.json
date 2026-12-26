@@ -144,7 +144,6 @@
   "Fit to window (Ctrl+0)": "Adatta alla finestra (Ctrl+0)",
   "Flow": "Flusso",
   "From Layer Alpha": "Dall'alfa del livello",
-  "Gamma": "Gamma",
   "Gamma...": "Gamma...",
   "Gaussian Blur...": "Sfocatura gaussiana...",
   "Grow by (pixels):": "Espandi di (pixel):",
@@ -373,7 +372,6 @@
   "Top right": "In alto a destra",
   "Transparency %": "Trasparenza %",
   "Type a password.": "Digita una password.",
-  "Type the password.": "Digita la password.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Digitazione di un nuovo testo: Escape, Ctrl+Enter o un clic all'esterno termina; Ctrl+Z annulla la digitazione",
   "UltraFeedback could not be started.": "Impossibile avviare UltraFeedback.",
   "UltraPaint - Fatal Error": "UltraPaint - Errore irreversibile",
@@ -385,14 +383,11 @@
   "Unknown exception occurred": "Si è verificata un'eccezione sconosciuta",
   "Unsharp Mask...": "Maschera di contrasto...",
   "Untitled {0}": "Senza titolo {0}",
-  "Vector drawing": "Disegno vettoriale",
   "Vector drawing, {0} at its natural size": "Disegno vettoriale, {0} alle dimensioni naturali",
   "Width:": "Larghezza:",
   "Window size:": "Dimensione finestra:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Con la barra degli strumenti statica il pulsante resta evidenziato mentre è in uso uno strumento del suo gruppo, e la barra indica quale.",
   "Without a selection the whole layer moves": "Senza selezione si sposta l'intero livello",
-  "Zoom in (+)": "Ingrandisci (+)",
-  "Zoom out (-)": "Riduci (-)",
   "{0}  [locked]": "{0}  [bloccato]",
   "{0} and one more file": "{0} e un altro file",
   "{0} and {n} more file": {
@@ -401,9 +396,5 @@
   },
   "{0} could not be applied": "Impossibile applicare {0}",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} livello",
-    "other": "{n} livelli"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

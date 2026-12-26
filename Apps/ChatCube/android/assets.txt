@@ -12,5 +12,6 @@ media/icons
 # The logo on the sign-in page and in the sidebar, the window icon.
 media/appicon/ChatCube.png
 media/appicon/ChatCube.svg
-# Every language's texts (Tr): ChatCube's catalogue and the standard set.
-media/locale
+# Every language's texts (Tr): ChatCube's catalogue and the standard set,
+# not the other applications' (scripts/locale_bundle.py).
+locale ChatCube

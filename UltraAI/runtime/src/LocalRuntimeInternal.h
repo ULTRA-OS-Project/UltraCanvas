@@ -173,6 +173,12 @@ bool ParseSettings(const std::string& json, LocalRuntimeSettings& out);
 // gpuMemoryBytes (or 1.2 x the files) fits 70 % of the largest GPU's
 // dedicated memory, RunsOnCpu when memoryBytes (or 1.2 x the files) fits
 // 70 % of system memory, TooLarge otherwise, Unknown without any size.
+// Whether a GPU of unknown kind (AMD's, on Windows) is the one inside the
+// processor, by its name.
+bool IsIntegratedGpuName(const std::string& vendor, const std::string& model);
+// The system memory a GPU may borrow: none for a card, what the inventory
+// reports for an integrated one, half the memory where it reports nothing.
+uint64_t SharedGpuMemory(bool integrated, uint64_t reported, uint64_t systemMemory);
 ModelFit ComputeFit(const LocalModelInfo& model, const HardwareProfile& hardware);
 // The bundle Auto picks: the first of the machine's accelerators (or the
 // preferred one, when it names one the gallery has) that the engine has a

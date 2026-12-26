@@ -29,6 +29,12 @@ the networks are linked into the app, and Telegram and Signal are left out.
 How to build it, install it, and what is not there yet:
 [`ios/README.md`](ios/README.md).
 
+On a Mac ChatCube is in the `UltraCanvas` folder of the DMG, and it is
+packaged for the Mac App Store as well (arm64), in the App Sandbox: macOS's
+own open and save panels, the system's login item, no Signal and no *Edit in
+UltraPaint*. The package, the secrets and the upload:
+[`macos/README.md`](macos/README.md).
+
 On a phone - an iPhone, an Android phone, or a window made narrower than 640
 pixels - ChatCube has a phone layout: *Chats*, *Me*, *New chat* and
 *Messengers* are pages with a back arrow, the chat's search is behind a
@@ -448,6 +454,9 @@ instead.
    messages. While that line is scrolled out of sight, the date of the
    messages at the top floats at the top centre of the chat instead, over
    them, until the next day's line comes up and pushes it out.
+   A chat opens with its newest messages. **Scrolling up** brings the
+   earlier ones, a page at a time and before you reach the top, back to the
+   chat's first message; you stay where you are reading while they come.
 
    Hovering over a message shows the most used of these as small icons
    standing on its top right corner, over its edge but not its words (under

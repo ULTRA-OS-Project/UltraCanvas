@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.35 - MessageListModel::OldestMessageId, OlderOf: the page before the messages shown
 // Version: 0.2.34 - MessageListView::DateAtTop: the date of the messages at the top floats there while its own
 //                   line is scrolled out; MessageListModel::DateRowOf
 // Version: 0.2.33 - CopiedText: the words of the messages chosen, as they go on the clipboard
@@ -206,6 +207,18 @@ public:
     // Older messages, oldest first, put before those shown; one shown
     // already is left out.
     void Prepend(const std::vector<UltraIMMessage>& older);
+    // The oldest message shown, by the id the page before it is asked with
+    // ("" when no message is shown).
+    std::string OldestMessageId() const;
+    // Of a page that was fetched before `before` - the oldest message shown
+    // when it was asked for - the messages older than those shown, in the
+    // page's order: what Prepend takes. False when the list has changed
+    // since (another message is the oldest now: the page is asked for again
+    // from there). True with none: there is nothing older in it - it is
+    // empty, or holds what is shown already, as a network answers that does
+    // not page.
+    bool OlderOf(const std::vector<UltraIMMessage>& page, const std::string& before,
+                 std::vector<UltraIMMessage>& older) const;
 
     // A file on its way, out (ours) or in: how far, by the message's client
     // id. Its bubble shows a bar until ClearTransfer.

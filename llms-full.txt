@@ -1529,6 +1529,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   wheel zoom, a pin by a click), `DrawMap` into any rectangle (a map card in
   a list's row) and `RenderMapToRgba` (a map picture); one tile cache for
   the program, fetched through UltraNet within OpenStreetMap's usage policy.
+  `SetMarkers` puts many places on it at once (`MapMarker`: colour, radius,
+  circle or diamond, tooltip; `onMarkerClicked`), as UltraAI's pool map does.
   Moved from ChatCube's location window. Core in `core/UltraCanvasMapView.cpp`.
   See `Docs/UltraCanvas/UltraCanvasMapView.md`.
 
@@ -1742,12 +1744,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `ServeIdleInhibition` serves it); `GetScreenBrightness` /
   `SetScreenBrightness` (the backlight, 1..100); `IsOnBattery`;
   `CanSuspend` / `Suspend`. Core in `core/UltraCanvasSystemPower.cpp`
-  (argument checks, the fallback that says "the system does it" on Windows
-  and macOS); backend `OS/Linux/UltraCanvasLinuxSystemPower.cpp` (the X
+  (argument checks); on Windows and macOS the idle time, the inhibitors and
+  the battery only, since the system dims and suspends itself
+  (`OS/MSWindows/UltraCanvasWindowsSystemPower.cpp`,
+  `OS/MacOS/UltraCanvasMacOSSystemPower.cpp`); backend
+  `OS/Linux/UltraCanvasLinuxSystemPower.cpp` (the X
   server's `IDLETIME` counter and its screen saver's state, or the
   compositor's `ext-idle-notify` in a Wayland build; logind over GDBus,
   `/sys/class/backlight`, `/sys/class/power_supply`); internal `UltraCanvasSystemPowerBackend.h`.
-  Used by UltraDesktop (dimming and suspend on idle) and UOS-Settings. See
+  Used by UltraDesktop (dimming and suspend on idle), UOS-Settings and UltraAI
+  (sharing with the Ultra AI Pool while nobody is there). See
   `Docs/UltraCanvas/UltraCanvasSystemPower.md`.
 
 - **UltraCanvasClipboardHistory** (`UltraCanvasClipboardHistory.h`,
@@ -1937,6 +1943,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   without it nothing is reported. Used by `UltraCanvasMediaViewer` to forget
   Unlock's passwords, and by UltraPaint for the passwords of a drop. See
   `Docs/UltraCanvas/UltraCanvasSessionLock.md`.
+
+- **UltraCanvasTrayIcon** (`UltraCanvasTrayIcon.h`) — a program's own icon in
+  the notification area (the tray on Windows, a panel's StatusNotifierItem
+  area on Linux, the menu bar on macOS): a click (`onActivate`) and a menu of
+  `TrayMenuEntry` items (`Item`, `Check`, `Separator`), callbacks on the UI
+  thread. `Show(id, iconFile, tooltip, &error)` / `Hide()` / `SetTooltip` /
+  `SetMenu` / `IsAvailable`. Shared half and fallback in
+  `core/UltraCanvasTrayIcon.cpp`, the contract in
+  `UltraCanvasTrayIconBackend.h`; backends `OS/Linux/UltraCanvasLinuxTrayIcon.cpp`
+  (StatusNotifierItem + dbusmenu on a thread and private GDBus connection of
+  its own, re-registered when a watcher appears),
+  `OS/MSWindows/UltraCanvasWindowsTrayIcon.cpp` (`Shell_NotifyIcon`, a pop-up
+  menu, `TaskbarCreated`), `OS/MacOS/UltraCanvasMacOSTrayIcon.mm`
+  (`NSStatusItem`). The hosting side is `UltraCanvasTrayHost`
+  (UltraCanvasDesktopShell). Tested by `Tests/TrayIconTest.cpp` against that
+  host under `dbus-run-session`. Used by UltraClipboard. See
+  `Docs/UltraCanvas/UltraCanvasTrayIcon.md`.
 
 - **UltraCanvasSmoothScroll** (`UltraCanvasSmoothScroll.h`) — framework-wide
   smooth scrolling and wheel zoom. Scrolling glides to its target instead of
@@ -2399,7 +2422,12 @@ this computer. `Docs/Modules/UltraAI/LocalRuntime.md`. The model server
 those catalogues and topics come from is `Server/UltraAIModelServer`
 (FastAPI on SQLite), managed with UltraAI ServerAdmin
 (`Apps/UltraAIServerAdmin`, `ModelServerClient.h`: the admin API's client;
-`Docs/UltraAIServerAdmin/README.md`).
+`Docs/UltraAIServerAdmin/README.md`). The Ultra AI Pool (`UltraAIPool.h`,
+`UltraAI/pool/`, `UltraAI_Pool`): `PoolClient` (`GetCapacity`, `Join`,
+`GetDonor`, `ChangeDonor`, `Leave`) and `PoolShare`, the worker that answers
+universities' and schools' questions with this computer's models or an AI API
+(`PoolOffer`, `PoolShareOptions::mayWork`, `GetStatus`); the server is
+`Server/UltraAIPool` (FastAPI on SQLite); `Docs/Modules/UltraAI/Pool.md`.
 
 ### **3. FileLoader**
 
@@ -6869,34 +6897,43 @@ accepts any 0.x SDK.
 FILE: Docs/UltraCanvasShowcaseCatalogue.md
 ==============================================================================
 
-# UltraCanvas showcase catalogue - every element, chart and diagram by name
+# UltraCanvas showcase catalogue - every element, chart, diagram and format by name
 
-Every element, chart, diagram, infographic, widget and tool the DemoApp
-shows, by its name, with the variants its page demonstrates. Use it to see
-at a glance what UltraCanvas can draw. To find the class and header for one
-of them, look it up in the element catalogue,
+Every element, format, chart, diagram, infographic, widget, tool and module
+the DemoApp shows, by its name, with the variants its page demonstrates.
+Use it to see at a glance what UltraCanvas and ULTRA OS can do. To find the
+class and header for an element, look it up in the element catalogue,
 [`UltraCanvas/UltraCanvasUIElements.md`](UltraCanvas/UltraCanvasUIElements.md),
 which is the authoritative list for programming.
 
-The list follows the DemoApp's component tree
-(`Apps/DemoApp/UltraCanvasDemo.cpp`): one entry per page with its
-description, then the variants the page shows. Pages that are commented out
-there (PlantUML, Mermaid, an infographics overview) are left out. Every page
-listed is marked fully implemented in the demo; OCR and the Vectorizer show
-a partial page when the build has no plugin for them.
+One entry per page of the DemoApp's component tree
+(`Apps/DemoApp/UltraCanvasDemo.cpp`), with its description and then the
+variants the page shows. Pages commented out there are left out; a page
+registered twice, for a build with a plugin and one without, is listed
+once. The tree's last category, *Dependencies & Third Party*, is not here:
+it is one page showing [Dependencies.md](Dependencies.md).
 
-**Last checked against the source:** 2026-12-23.
+**Generated** by `scripts/generate_showcase_catalogue.py` from the DemoApp's
+source - do not edit it by hand. After adding, renaming or removing a demo
+page, run the script and commit this file; CI runs it with `--check`.
 
 ## Contents
 
 - [Counts](#counts)
 - [Basic UI elements](#basic-ui-elements)
 - [Complex UI elements](#complex-ui-elements)
+- [Bitmap formats](#bitmap-formats)
+- [Vector graphics](#vector-graphics)
 - [Charts](#charts)
 - [Diagrams](#diagrams)
 - [Infographics](#infographics)
-- [Widgets](#widgets)
+- [3D graphics](#3d-graphics)
+- [Audio elements](#audio-elements)
+- [Video elements](#video-elements)
+- [Documents](#documents)
 - [Tools](#tools)
+- [Widgets](#widgets)
+- [ULTRA OS modules](#ultra-os-modules)
 
 ## Counts
 
@@ -6904,12 +6941,19 @@ a partial page when the build has no plugin for them.
 |---|---|
 | Basic UI elements | 32 |
 | Complex UI elements | 4 |
+| Bitmap formats | 11 |
+| Vector graphics | 6 |
 | Charts | 36 (34 chart types and the 2 chart-engine pages) |
 | Diagrams | 26 |
 | Infographics | 6 |
-| Widgets | 13 |
+| 3D graphics | 2 |
+| Audio elements | 2 |
+| Video elements | 2 |
+| Documents | 10 |
 | Tools | 5 |
-| **Total** | **122** |
+| Widgets | 13 |
+| ULTRA OS modules | 18 |
+| **Total** | **173** |
 
 Diagrams and infographics together are 32 diagram types.
 Many pages show several variants, so the number of distinct looks is far
@@ -6961,9 +7005,36 @@ Larger elements with an engine of their own.
 3. **Spreadsheet engine**: Editable spreadsheet grid with an Open button that loads .ods/.csv files. Variants: Sample Data, Open ODS / CSV.
 4. **List View**: Model-view-delegate lists: columns, styling, icons, tooltips, a custom-delegate dashboard. Variants: Simple List, Detail View (columns + header), Styled List, Icon List, Domain Dashboard (custom delegate).
 
+## Bitmap formats
+
+Bitmap pictures the framework reads and shows, through libvips.
+
+1. **PNG Images**: PNG Image display and manipulation. Variants: PNG/JPEG Display.
+2. **JPEG Images**: JPEG Image display and manipulation. Variants: PNG/JPEG Display.
+3. **AVIF Images**: AVIF next-gen format with superior compression and HDR support. Variants: Modern Formats.
+4. **WEBP Images**: Google WebP format with excellent compression and web optimization. Variants: Modern Formats.
+5. **HEIF/HEIC Images**: HEIF high efficiency format with HEVC compression. Variants: Modern Formats.
+6. **JPEG XL Images**: JPEG XL: lossy and lossless, HDR, and lossless JPEG recompression. Variants: Modern Formats.
+7. **GIF Images**: GIF animated format with 256 color palette. Variants: Animation Support.
+8. **TIFF Images**: TIFF professional format for archival and print. Variants: Professional Formats.
+9. **BMP Images**: BMP Windows native bitmap format. Variants: Legacy Formats.
+10. **QOI Images**: QOI Image display and manipulation.
+11. **Image Performance Test**: Benchmark image loading, decompression, and rendering speed. Variants: Full Pipeline Test, Decompress + Draw Test, Draw Only Test.
+
+## Vector graphics
+
+Vector drawings the framework reads and draws, from SVG to CorelDRAW, Xara and AutoCAD.
+
+1. **SVG Graphics**: Scalable vector graphics rendering. Variants: SVG File Display, Interactive SVG, SVG Animations.
+2. **CDR Images**: CDR (CorelDraw) images display and manipulation.
+3. **XAR Images**: XAR Image display and manipulation.
+4. **EPS Images**: EPS (Encapsulated PostScript) display via the built-in PostScript interpreter.
+5. **DWG / DXF Drawings**: AutoCAD drawings decoded natively (R13 to R2018) through the Vector plugin's converter matrix.
+6. **AI Artwork**: Adobe Illustrator .ai artwork - the Vector plugin's AIConverter reads Illustrator's art language out of the file's private data, with the PDF engine for PDF-compatible files.
+
 ## Charts
 
-Data charts. The first two pages are not chart types: *Chart Engine* shows how to write a new chart type, *Chart Engine Comparison* compares it with other chart engines.
+Data charts. The *Chart Engine* pages are not chart types: one shows how to write a new chart type on the shared engine, the other compares it with the charts it replaces.
 
 1. **Chart Engine**: The shared chart engine on one minimal bar chart: projections, axis scales (linear / log / symlog), grid, limiters, legend, label plan, tooltips and animation, all switchable live.
 2. **Chart Engine Comparison**: Every chart ported to the chart engine next to the legacy chart it replaces, on the same data: line, area, cumulative flow, scatter, bubble, waterfall, diverging, population, dumbbell, Mekko, financial, heatmap, radar, radial bar, pie and polar.
@@ -7044,6 +7115,52 @@ Diagrams made for presenting.
 5. **Circle diagram**: Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines. Variants: Satellite Wheel, Banded Wheel, Node Count Sweep, Outside Labels.
 6. **Performance Matrix**: 9-box, performance vs potential, performance management and talent review matrices: named categories where two rated axes cross. Variants: Calibration (move people, open and save files), 9-Box (Grid), Performance vs Potential (Tiles), Performance Management (Header Tabs), Talent Review (Cards), Skill / Will.
 
+## 3D graphics
+
+OpenGL surfaces and 3D models.
+
+1. **OpenGL 3D support**: 3D models, shader playground, and a Zarch-style simulation.
+2. **STL 3D Models**: Stereolithography meshes (ASCII and binary) read by the self-contained STL loader and shaded in an orbiting OpenGL view (not in the browser build).
+
+## Audio elements
+
+Playing and metering sound.
+
+1. **Audio Player**: Audio playback and waveform display (not in the browser build). Variants: FLAC Support, MP3 Playback, Waveform Visualization.
+2. **Level Meter / VU Strip**: Three-zone VU meter and scrolling waveform strip with themeable colours, driven by playback, synthetic or manual levels (not in the browser build). Variants: Three-zone VU Meter, Scrolling Waveform Strip, Custom Colour Themes, Live Playback Levels, Manual Control & Reset.
+
+## Video elements
+
+Playing and cutting video.
+
+1. **Video Player**: Video playback and recording (not in the browser build). Variants: MP4 Playback, Camera Recording, Custom Controls.
+2. **Video Timeline**: A media timeline to edit: clips on tracks under a ruler, trim, reorder, split, transitions, markers, beats, a playhead; every edit reported, never applied. Variants: Magnetic main track, free lanes, Trim, split, transitions, Light and dark palettes.
+
+## Documents
+
+Text, word-processing, presentation and e-book documents the framework opens, shows and edits.
+
+1. **Markdown**: Markdown document rendering.
+2. **Text Documents**: Plain text and source-code file rendering via UltraCanvasTextArea's syntax renderer.
+3. **WYSIWYG Editor**: Formatted documents edited as they look — the caret sits in rendered text and bold is a state of the selection, over the same UCRichDocument the ODT/DOCX/LaTeX readers produce. Variants: Character formatting, Paragraph styles & lists, Tables, rules & pictures, Open & save .odt / .docx, Read-only preview.
+4. **WYSIWYG — Chinese, Arabic & Myanmar**: The WYSIWYG editor on Chinese, Arabic and Myanmar text: Chinese lines break between any two characters, Arabic paragraphs run right to left, Myanmar syllables are shaped from stacked letters, and one line can mix both directions.
+5. **eBook Reader**: EPUB/FB2/MOBI/TXT reading with chapters, TOC, themes and font scaling rendered natively through the CSSLayout engine. Variants: EPUB 2 / EPUB 3, FictionBook 2 (FB2), Kindle (MOBI / AZW), Plain Text.
+6. **LaTeX Documents**: LaTeX documents typeset live from source by the UltraCanvas math engine — rendered output and source per document.
+7. **PDF Documents**: PDF document viewing, navigation, zoom & search.
+8. **ODS Documents**: OpenDocument Spreadsheet (.ods) viewing & editing: opens the bundled media/docs/spreadsheet.ods demo in the Spreadsheet widget with live SUM totals, and loads any .ods/.xlsx/.csv via a file dialog.
+9. **Word Documents (.docx, .doc, .odt)**: Word (.docx, and Word 97-2003 .doc) and OpenDocument Text (.odt) documents shown read-only in the WYSIWYG view, in their own page size, margins, headers and footers: media/docs/document.odt on entry, any other through the file dialog. Variants: Word (.docx), Word 97-2003 (.doc), OpenDocument Text (.odt).
+10. **Presentations (.pptx, .ppt, .odp)**: PowerPoint (.pptx, and PowerPoint 97-2003 .ppt) and OpenDocument (.odp) decks: the slides in the slide editor, the slide sorter, a slide show with transitions in the page or full screen, and Save As .pptx or .odp. Variants: PowerPoint (.pptx), PowerPoint 97-2003 (.ppt), OpenDocument Presentation (.odp), Slide sorter, Slide show.
+
+## Tools
+
+Codes, recognition and rendering tools.
+
+1. **QR code**: QR code generator and decoder.
+2. **Bar code**: 1D barcode widget — 12 symbologies. Variants: Code 39, Code 93, Code 128 / GS1-128, EAN-13 / EAN-8, UPC-A / UPC-E, ISBN-13, ITF / ITF-14, Standard 2 of 5, Codabar, MSI Plessey, Pharmacode.
+3. **OCR**: Optical Character Recognition.
+4. **Vectorizer**: Raster image to SVG vector tracer.
+5. **Text Rendering**: Configure text antialiasing, hinting style, and hint metrics.
+
 ## Widgets
 
 Ready-made assemblies of elements for a whole task.
@@ -7062,15 +7179,28 @@ Ready-made assemblies of elements for a whole task.
 12. **Album**: Photo / video / music album with selectable layout designs, crop / zoom / stretch fitting, action icons and visitor / edit / admin modes. Variants: Uniform Grid, Justified, Masonry, Mosaic, Filmstrip, Cards.
 13. **Filer**: Folder-content widget with details / list / thumbnail / bar-size / treemap view types, sorting by name / size / type / dates, hover icon menu and a full file context menu (Copy, Cut, Delete, Duplicate, Rename, New, Display, Open with, Compress, Extract, Print, Extras, Settings). Variants: Details, List, Thumbnails (S/M/B/XL), Bar size, Treemap, Force-directed tree (planned), 3D (planned).
 
-## Tools
+## ULTRA OS modules
 
-Codes, recognition and rendering tools.
+The modules beside the UI framework, each shown at work on a page of its own.
 
-1. **QR code**: QR code generator and decoder.
-2. **Bar code**: 1D barcode widget — 12 symbologies. Variants: Code 39, Code 93, Code 128 / GS1-128, EAN-13 / EAN-8, UPC-A / UPC-E, ISBN-13, ITF / ITF-14, Standard 2 of 5, Codabar, MSI Plessey, Pharmacode.
-3. **OCR**: Optical Character Recognition.
-4. **Vectorizer**: Raster image to SVG vector tracer.
-5. **Text Rendering**: Configure text antialiasing, hinting style, and hint metrics.
+1. **Audio FX**: AudioFX - volume and dynamics, filters and EQ, delay and reverb, time and pitch applied to a sound, played against the original (not in the browser build).
+2. **File Loader**: FileLoader - every format a program opens and saves, by kind, with its details; a file opened and saved through the same dialogs every application uses.
+3. **Localisation**: UltraLocalisation - Tr, TrC, TrN and TrF in a picked language, with the layer that answered each; the catalogue files of the three layers.
+4. **Theme**: UltraCanvasTheme - the roles of the current theme, what it follows and what the host said, the fonts by role, elements following it, Appearance.conf.
+5. **IODeviceManager support**: IODeviceManager - the printers, scanners and cameras on this computer, shown by the DeviceExplorer application's panel.
+6. **Pixel FX**: PixelFX - colour adjustments, blur and sharpen, edge detection, morphology and blend modes applied to a picture.
+7. **Smart Home module**: UltraCanvas Smart Home Module.
+8. **System dialogs**: ULTRA OS system dialogs — File Open, File Save, Select Folder, Print, messages and input, as ULTRA OS or native dialogs. Variants: File Open / Open multiple, File Save, Select folder, Print settings / test page, Messages and input.
+9. **Ultra AI**: Ultra AI Module.
+10. **Ultra Cloud**: Ultra Cloud Module — cloud accounts, uploads and share links (Nextcloud/ownCloud, WebDAV, Dropbox, OneDrive, Google Drive).
+11. **Ultra Crypt**: Ultra Crypt Module — hashing, HMAC, AEAD, key derivation and secure random for every ULTRA OS module.
+12. **Ultra Database**: Ultra Database Module — named connections, parameterized queries, transactions and migrations over SQLite (Stage 1).
+13. **Ultra Message**: Ultra Message Module — the message channel and its Message Centre: chats, mail and notifications with sources, filters, search and actions. Variants: All / Chats / Mail / System, Sources tree and service chips, Detail pane with actions, Live: post a sample message.
+14. **Ultra Net**: Ultra Net Module — overview, documentation and a live remote-resource loader (UltraCanvasFileLoader::LoadFile + UltraNet_HttpGet + UCImageRaster::LoadFromMemory).
+15. **Ultra Vault**: Ultra Vault Module — the system-level home for API keys, tokens and passphrases (memory and encrypted-file backends).
+16. **Ultra Win**: Ultra Win Module — Windows applications on Linux / ULTRA OS as single native windows (Wine tier).
+17. **VideoFX**: VideoFX Module.
+18. **VirtualFS**: VirtualFS Module.
 
 ==============================================================================
 FILE: Docs/UltraOSApplicationOverview.md
@@ -7610,6 +7740,10 @@ each opening a dialog that tries out one AI capability.
   endpoints.
 - Uses the module's providers: Anthropic, OpenAI-compatible servers, local
   Qwen / Ollama / llama.cpp, ComfyUI, MiniMax, and mocks.
+- Ultra AI Pool: shares this computer's models, or an AI service, with
+  universities and schools that cannot pay for AI, while nobody uses it; shows
+  the pool's capacity and a map of offers and users
+  (`Server/UltraAIPool`).
 
 **Built on:** UltraAI (with UltraNet and UltraVault).
 **Version:** 0.1.15 (2026-10-16).
@@ -41984,7 +42118,7 @@ coverage once, then rasterize from the face that is already open.
 UltraCanvas::UltraCanvasFontFace face;
 if (face.Open(path)) {
     for (const auto& range : face.Ranges())
-        std::cout << range.name << "  " << range.count << " glyphs\n";
+        std::cout << range.label << "  " << range.count << " glyphs\n";
 
     const size_t entry = face.FindCodepoint(U'A');
     if (entry < face.Glyphs().size()) {
@@ -42017,6 +42151,14 @@ it or not. The ranges are a **partition**: contiguous, non-empty, and together
 exactly the coverage. Runs the block table does not name are labelled by their
 codepoints (`U+2FF0-U+2FFB`), and an index-ordered face gets even slices
 (`Glyphs 256-511`) since that is the only structure it has.
+
+A range carries two names. `name` is the English one, for code: it is what a
+test or a saved setting compares (`"Basic Latin"`). `label` is the same for a
+person, in their language - `Kyrillisch` for `Cyrillic` where the language is
+German - and is what a picker shows. The block names are entries of the
+standard catalogue (`Unicode block|Cyrillic`), translated in every language;
+`UnicodeBlockName(codepoint)` and `UnicodeBlockLabel(codepoint)` give the two
+for any codepoint, empty outside the blocks the table names.
 
 ### Cell rendering
 
@@ -42478,7 +42620,7 @@ glyph. That is what makes a row read as text rather than as unrelated
 pictures: an `A` sits above the baseline and a `g` hangs below it.
 
 The **range picker** lists the runs of coverage the font actually has, named
-after their Unicode blocks. That is what makes a 20 000-glyph CJK font
+after their Unicode blocks in the person's language (each range's `label`). That is what makes a 20 000-glyph CJK font
 navigable — scrolling to Hiragana is one choice rather than a long drag. It
 also follows the grid: a wheel out of Basic Latin and into Latin Extended-A
 moves it, so it always names what you are looking at rather than the last
@@ -54985,10 +55127,11 @@ server - OpenStreetMap's by default. It comes three ways:
 
 The tiles are fetched in the background through UltraNet, kept in memory and
 shared by every map of the program. ChatCube's location window and its map
-cards in the chat are built on it.
+cards in the chat are built on it, and UltraAI's map of an Ultra AI Pool's
+offers and users.
 
 **File Location**: `include/UltraCanvasMapView.h`, `core/UltraCanvasMapView.cpp`
-**Version**: 1.0.0 - from ChatCube's location window, made a framework element
+**Version**: 1.2.0 - markers: many places at once
 **Author**: UltraCanvas Framework
 
 ## Features
@@ -54997,6 +55140,8 @@ cards in the chat are built on it.
   (`WebMercator::ToWorld`, `FromWorld`)
 - ✅ Drag to move, wheel to zoom, click to put the pin (`onPinMoved`), or pin
   only from code (`SetPinOnClick(false)`)
+- ✅ Many places at once (`SetMarkers`): a colour, a size, a circle or a
+  diamond, a tooltip, and `onMarkerClicked`
 - ✅ One tile cache for the whole program: a tile fetched once is drawn
   everywhere and never fetched again while the program runs
 - ✅ OpenStreetMap's tile usage policy kept: the program's User-Agent, two
@@ -55026,6 +55171,21 @@ std::shared_ptr<UltraCanvasMapView> MakeMap() {
     return map;
 }
 
+// Many places: a shape as well as a colour for each kind, so that they are
+// told apart without the colour too
+void ShowPlaces(UltraCanvasMapView& map) {
+    MapMarker library;
+    library.at = GeoPoint{52.5170, 13.3920};
+    library.tooltip = "State Library";
+    MapMarker cafe;
+    cafe.at = GeoPoint{52.5145, 13.3900};
+    cafe.color = Color(244, 114, 48, 255);
+    cafe.shape = MapMarkerShape::Diamond;
+    map.SetMarkers({library, cafe});
+    map.SetPinOnClick(false);
+    map.onMarkerClicked = [](size_t index) { (void)index; };
+}
+
 // A map card in a delegate's row; MapTiles::AddListener tells when the
 // tiles that were missing have come, to draw the row again
 void PaintCard(IRenderContext* ctx, const Rect2Dd& box, const GeoPoint& place) {
@@ -55043,6 +55203,9 @@ void PaintCard(IRenderContext* ctx, const Rect2Dd& box, const GeoPoint& place) {
 | `Zoom(by)` | One step in (+1) or out (-1), about the centre. |
 | `SetPin(point)` / `ClearPin()` / `HasPin()` / `GetPin()` | The red pin. |
 | `SetPinOnClick(on)` | Whether a click puts the pin where it lands (true by default). |
+| `SetMarkers(markers)` / `GetMarkers()` | Many places (`MapMarker`: `at`, `color`, `radius`, `shape`, `tooltip`), drawn under the pin, the first at the bottom. |
+| `MarkerAt(point)` | The marker at a point of the element, the topmost where several are; -1 for none. |
+| `onMarkerClicked(index)` | A marker was clicked; that click puts no pin. |
 | `onPinMoved(point)` | A click put the pin there. |
 | `onViewChanged()` | The centre or the zoom changed. |
 
@@ -55050,9 +55213,10 @@ void PaintCard(IRenderContext* ctx, const Rect2Dd& box, const GeoPoint& place) {
 
 | Call | Meaning |
 |---|---|
-| `DrawMap(ctx, rect, centre, zoom, pin, attribution)` | The map into `rect`; tiles not here yet are asked for and drawn grey. |
+| `DrawMap(ctx, rect, centre, zoom, pin, attribution, markers)` | The map into `rect`; tiles not here yet are asked for and drawn grey. |
 | `RenderMapToRgba(centre, zoom, width, height, pin, out)` | The same as straight RGBA from the tiles here now (`ClipboardDib::EncodePng` makes a PNG of it). |
 | `DrawMapPin(ctx, at)` | The pin alone. |
+| `DrawMapMarker(ctx, at, marker)` | A marker alone, for a legend. |
 
 ### `MapTiles`
 
@@ -88113,14 +88277,15 @@ under `/sys`, one call on the system bus.
 | `SetScreenBrightness(int percent, std::string* error = nullptr)` | 1..100; 0 is refused, since on many panels it switches the light off altogether. False with the reason. |
 | `IsOnBattery()` | Whether the computer is running down its battery right now. False on mains power, with a battery held at a charge limit, and with no battery. |
 | `CanSuspend()`, `Suspend(std::string* error = nullptr)` | Suspend to RAM, as a desktop's "Suspend" does. `Suspend` returns when the system has accepted the request, not when the computer wakes again; false with the reason. |
-| `GetBackendName()` | `"logind+x11"`, `"logind+wayland"` (a Wayland build), or `"null"`. |
+| `GetBackendName()` | `"logind+x11"`, `"logind+wayland"` (a Wayland build), `"windows"`, `"macos"`, or `"null"`. |
 
 ## Backends
 
 | Platform | What answers |
 |---|---|
 | Linux | **Idle time:** the X server's `IDLETIME` counter (the SYNC extension), read on a connection of the module's own; a Wayland build asks the compositor (`ext-idle-notify-v1`, one notification of 5 seconds on a connection of the module's own) and reports `-1` where the compositor lacks the protocol. **Inhibitors:** logind's `ListInhibitors` ("idle" locks in "block" mode), the `org.freedesktop.ScreenSaver` service above, and on X11 the X screen saver's state (MIT-SCREEN-SAVER through `libXss`, loaded at run time where installed); on Wayland a window's `zwp_idle_inhibit` holds the compositor's notification back, so the idle time itself stays 0. **Backlight:** the firmware's or platform's device under `/sys/class/backlight` (else the first), written directly where the file is writable, else through logind's `Session.SetBrightness`. **On battery:** a power supply of type `Battery` - not a mouse's or keyboard's - that reports `Discharging`. **Suspend:** logind's `Manager.CanSuspend` and `Suspend`. **Power manager:** `org.gnome.SettingsDaemon.Power`, `org.kde.Solid.PowerManagement`, `org.xfce.PowerManager`, `org.mate.PowerManager`, `org.cinnamon.SettingsDaemon.Power` or `org.freedesktop.PowerManagement` owned on the session bus. |
-| Windows, macOS | `HasSystemPowerManager()` is true ("Windows", "macOS"): the system dims and suspends itself. The other calls say "not available" (`-1`, false). |
+| Windows | `HasSystemPowerManager()` is true ("Windows"): the system dims and suspends itself, so the brightness and suspending say "not available" (`-1`, false). **Idle time:** `GetLastInputInfo`, the whole session's keyboard, mouse and touch. **Inhibitors:** the system's execution state - a program that asked for the screen to stay on; Windows does not say which, so `who` is empty. **On battery:** `GetSystemPowerStatus`. |
+| macOS | `HasSystemPowerManager()` is true ("macOS"), as on Windows. **Idle time:** the registry's `HIDIdleTime`. **Inhibitors:** the `PreventUserIdleDisplaySleep` power assertion; `who` is empty. **On battery:** the power source macOS says is providing. |
 | Elsewhere | Nothing is read: `-1` and false throughout. |
 
 ## Trying it on a computer
@@ -97309,6 +97474,81 @@ static Point2Di GetCompositePosition(); // GetTooltipPosition() minus shadow mar
   window (`WindowType::Tooltip`)
 - `UltraCanvasApplication`: hover tracking and show/hide timers
 - `IRenderContext`: rendering context interface
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasTrayIcon.md
+==============================================================================
+
+# UltraCanvasTrayIcon
+
+<!-- doc-check: UltraCanvas::UltraCanvasApplication app; void ShowMainWindow(); void SetRecording(bool on); -->
+
+A program's own icon in the notification area: the system tray on Windows,
+the StatusNotifierItem area of a Linux desktop's panel, the menu bar on macOS.
+A click on it brings the program forward; its menu holds what the program
+offers without its window: open it, switch something on or off, quit.
+
+It is what a program that keeps running without a window shows, so the
+person can find it again: UltraClipboard, whose window closes after a copy
+or starts hidden with the desktop, is the first user.
+
+```cpp
+#include "UltraCanvasTrayIcon.h"
+
+UltraCanvasTrayIcon tray;
+tray.onActivate = []() { ShowMainWindow(); };
+tray.SetMenu({TrayMenuEntry::Item("Open", []() { ShowMainWindow(); }),
+              TrayMenuEntry::Separator(),
+              TrayMenuEntry::Check("Recording", true, []() { SetRecording(false); }),
+              TrayMenuEntry::Item("Quit", [&app]() { app.RequestExit(); })});
+std::string why;
+if (!tray.Show("MyProgram", "media/appicon/MyProgram.png", "MyProgram", &why)) {
+    // No notification area here (GNOME without the AppIndicator extension):
+    // the program is reached some other way.
+}
+```
+
+The other side — a desktop that *shows* other programs' icons — is
+`UltraCanvasTrayHost` in [UltraCanvasDesktopShell](UltraCanvasDesktopShell.md).
+
+## Calls
+
+| Call | Meaning |
+|---|---|
+| `Show(id, iconFile, tooltip, &error)` | Puts the icon there; `id` is the program's name (what a desktop groups and remembers it by), `iconFile` any picture the framework reads (PNG, SVG ...), UTF-8. Called again while shown, it changes the picture and the tooltip. False, with the reason in `error`, where there is no notification area. |
+| `Hide()` | Takes it away. The destructor does too. No callback runs once it returns. |
+| `IsShown()` | Whether `Show` succeeded and `Hide` has not been called since. |
+| `SetTooltip(text)` | The text shown when the pointer rests on it. |
+| `SetMenu(entries)` | The menu, replacing the one before; shown or not. A check mark's state is part of the entry, so a program calls `SetMenu` again when it changes. |
+| `onActivate` | A click on the icon (the left button; Enter on it on Windows). Set before `Show` or `SetMenu`. |
+| `IsAvailable(&reason)` | Whether this desktop shows such icons at all — for a setting that would otherwise do nothing. |
+
+A menu entry is a `TrayMenuEntry`: `Item(label, onSelect, enabled)`,
+`Check(label, checked, onSelect)` or `Separator()`. Labels are plain text: an
+underscore or an ampersand is shown as a character, never taken as a
+mnemonic. A disabled entry calls nothing.
+
+Callbacks run on the UI thread (`PostToUIThread`), whichever thread the
+platform reports on; without an application (a test) they run on the
+thread that reports.
+
+## Where it shows
+
+| Platform | How |
+|---|---|
+| Linux, the BSDs | A StatusNotifierItem on the D-Bus session bus, its menu a `com.canonical.dbusmenu` — what KDE Plasma, Xfce, Cinnamon, MATE, LXQt, UltraDesktop and GNOME with the AppIndicator extension show. The picture goes as pixmaps (16 to 64 px), so no icon theme is needed. It runs on a thread and a private connection of its own: the UI thread never waits on the desktop. `Show` fails when nothing owns `org.kde.StatusNotifierWatcher`; a panel that starts later (or again) gets the icon by itself. |
+| Windows | `Shell_NotifyIcon` on a hidden window of the UI thread: a left click is `onActivate`, a right click opens the menu as a pop-up menu. The picture is drawn at the small icon size of the display (`SM_CXSMICON`), the program's own icon when the file cannot be read. Explorer starting again (`TaskbarCreated`) gets the icon back. |
+| macOS | An `NSStatusItem` in the menu bar, 18 points high in its own colours. A click opens the menu there, as every menu bar item's does, so `onActivate` is never called: put the "Open" entry first. Must be shown from the main thread, the UI thread. |
+
+Android, iOS and WebAssembly have none: `Show` and `IsAvailable` say so.
+
+## Testing it
+
+`Tests/TrayIconTest.cpp` shows an icon to the framework's own notification
+area (`UltraCanvasTrayHost`) in the same process, on a session bus of the
+test's own (`dbus-run-session`): the icon, tooltip, picture and menu arrive;
+a click and the menu's entries reach their callbacks, a disabled one does
+not; changes arrive; `Hide`, the destructor, and a panel that starts again.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasTreeMapExamples.md
@@ -114163,7 +114403,7 @@ recommends and ask.
 | **User models** | A GGUF the user has (`AddModelFile`, used in place) or a Hugging Face file (`AddHuggingFaceModel`, downloaded; with the further parts of a split GGUF and a vision projector when asked); for `"speechtotext"`, a whisper.cpp ggml `.bin`, served by `whisper-server`. | `<root>/user-models.json` |
 | **Installs** | Background jobs on the runtime's worker: download to a `.part` file (resumed when one exists), verify the SHA-256 through UltraCrypt, move into place; an engine bundle is unpacked through VirtualFS and gets a `bundle.json`; a model gets its `model.json` last, so a half-installed model never counts as installed. | `InstallModel`, `InstallEngine`, `Cancel`, `ListJobs` |
 | **Supervision** | `Ensure(modelId)` starts the model's engine on a free loopback port (`llama-server` with `--api-key-file`), waits for `/health`, and records it in `runtime.json` — shared between processes under a lock file — so a second application finds the running engine instead of starting its own. Idle engines are stopped by `StopIdle()` (run by every `Ensure`). A model whose engine died twice in a row is marked and not retried until it is stopped or reinstalled. | `Ensure`, `Touch`, `StopIdle`, `StopModel`, `StopAll`, `ListRunning` |
-| **Hardware fit** | From `UltraCanvasHardwareInfo` (GPUs with dedicated memory, total memory, CPU cores): the accelerator Auto picks (Metal on macOS; Vulkan where a GPU is present on Linux and Windows; CPU otherwise; CUDA and ROCm only when chosen), and each model's fit — *recommended* (fits 70 % of the GPU's memory), *runs on CPU* (fits 70 % of system memory) or *too large*; a model whose engine has CPU builds only for this platform (llama-server and whisper-server on an Intel Mac) is at most *runs on CPU*, unless the engine is an override. | `Hardware()`, `Fit()`, `ChooseBundle()`, `Recommend()` |
+| **Hardware fit** | From `UltraCanvasHardwareInfo` (GPUs with the memory they can use, total memory, CPU cores): the accelerator Auto picks (Metal on macOS; Vulkan where a GPU is present on Linux and Windows; CPU otherwise; CUDA and ROCm only when chosen), and each model's fit — *recommended* (fits 70 % of the memory the GPU can use: a card's own; for the GPU inside a processor, the system memory it may borrow - as the system reports it, half the computer's memory where it reports nothing, as on Windows), *runs on CPU* (fits 70 % of system memory) or *too large*; a model whose engine has CPU builds only for this platform (llama-server and whisper-server on an Intel Mac) is at most *runs on CPU*, unless the engine is an override. | `Hardware()`, `Fit()`, `ChooseBundle()`, `Recommend()` |
 
 ### Storage
 
@@ -114752,6 +114992,171 @@ LocalRuntime::Instance().SetSettings(s);
   the dashboard's (`Apps/UltraAIApp/UltraAILocalModelsPage`).
 
 ==============================================================================
+FILE: Docs/Modules/UltraAI/Pool.md
+==============================================================================
+
+# Ultra AI Pool — lend this computer's AI to universities and schools
+
+**Version:** 0.1.0
+**Last Modified:** 2026-12-25
+
+## Overview
+
+Universities and schools that cannot pay for AI ask questions; computers and
+AI APIs that people lend answer them, free of charge. A pool is a server
+(`Server/UltraAIPool`, see its [README](../../../Server/UltraAIPool/README.md)
+for running one and for the students' side). This document is about the side
+that gives: the pages in UltraAI and the library behind them.
+
+Header: `UltraAIPool.h` (`UltraAI/pool`, target `UltraAI_Pool`).
+
+## Contents
+
+- [Sharing a computer with UltraAI](#sharing-a-computer-with-ultraai)
+- [Capacity and map](#capacity-and-map)
+- [What reaches this computer](#what-reaches-this-computer)
+- [The library](#the-library)
+- [Asking a pool](#asking-a-pool)
+- [Limits](#limits)
+- [Testing](#testing)
+
+## Sharing a computer with UltraAI
+
+*Settings > Ultra AI Pool > Share this computer* (or `UltraAIApp --settings
+pool`):
+
+1. **Join the pool.** Its address, your name and, if you like, an e-mail
+   address, which only the pool's administrator sees. With an invitation you
+   are in at once; without one the administrator approves you first. Click on
+   the map where you are if you want the pool's map to show it; the pool keeps
+   it to about 100 km.
+2. **Tick what may answer.** The list holds the installed local chat models
+   and the chat endpoints from *Accounts*. An endpoint on this computer or in
+   its local network (Ollama, LM Studio) counts as *runs here*; any other is an
+   *AI service*, and may be offered only once you confirm that its terms allow
+   answering other people. An AI service gives at most the tokens a day you
+   set.
+3. **Start sharing.** By default only while nobody uses the computer (five
+   minutes without a key or the mouse, and no program that keeps the screen on)
+   and only while it is plugged in. An answer that has begun is finished when
+   you come back.
+
+Sharing goes on while UltraAI is open, also with the settings closed, and
+again at its next start. *Leave the pool* makes the pool forget this computer.
+
+| File in UltraAI's settings folder | |
+|---|---|
+| `pool.json` | the address, what is ticked, when to work |
+| `pool-usage.json` | what each offer has given today |
+
+The donor's token is in UltraVault (`ai.endpoint.ultra-ai-pool.donor_token`).
+
+## Capacity and map
+
+*Settings > Ultra AI Pool > Capacity and map* (`--settings pool-map`) shows
+what the pool's own page shows: computers, AI services, tokens a second and
+answers today; the offers (blue circles) and the universities and schools
+(orange diamonds) on the world map; the tokens a second of the last 24 hours;
+the models offered. Point at a mark or at the graph for its figures. Only
+computers that answered a test question correctly are counted.
+
+## What reaches this computer
+
+- **Text.** A question is text for the model: no tools, no files, no command.
+  It arrives with nothing about who asks.
+- **No open port.** This computer connects to the pool and asks for work.
+- **An API's key stays here.** The question comes to this computer, which asks
+  the API; the pool never sees the key.
+- **A failure stays here.** The pool hears that a model failed, not the
+  message, which may hold a path with your name in it. The settings page shows
+  it.
+
+## The library
+
+`PoolClient` has the short, blocking calls; `PoolShare` is the worker with its
+own thread.
+
+```cpp
+#include <UltraAIPool.h>
+using namespace UltraAI;
+
+// Join once, and keep the token.
+PoolDonor me, joined;
+me.name = "Ada";
+me.hasPosition = true;
+me.latitude = 48.1;
+me.longitude = 11.6;
+std::string token;
+PoolClient client("https://pool.example.org");
+Error e = client.Join(me, "UAP-INVITE-...", joined, token);
+
+// Share a local model while nobody is at the computer.
+PoolOffer offer;
+offer.id = "gemma";
+offer.model = "gemma-4-e4b-q4";
+offer.provider.providerId = "local";
+offer.provider.defaultModel = "gemma-4-e4b-q4";
+
+PoolShareOptions options;
+options.address = "https://pool.example.org";
+options.token = token;
+options.computerId = "the-same-on-every-start";
+options.offers = { offer };
+options.mayWork = [](const PoolOffer&) {
+    return SomebodyIsHere() ? std::string("in use") : std::string();
+};
+options.onStatus = [](const PoolShareStatus& s) { /* on the worker's thread */ };
+
+PoolShare share(options);
+share.Start();
+```
+
+| Call | What it does |
+|---|---|
+| `PoolAddress(typed, why)` | The address in its full form; refuses `http` to another computer. |
+| `PoolClient::GetCapacity(out)` | What is connected, where, and the last day. Needs no account. |
+| `PoolClient::Join(donor, invite, out, outToken)` | Joins; `out.status` is `approved` or `pending`. The token is told once. |
+| `PoolClient::GetDonor` / `ChangeDonor` / `Leave` | The donor's own entry. |
+| `PoolShare::Start` / `Stop` / `Wait` | The worker. `Stop` returns at once and a running answer breaks off; `Wait` until it has left. |
+| `PoolShare::GetStatus()` | Resting, connecting, waiting, answering or in trouble, with the answers and tokens since `Start`. |
+| `PoolShare::TokensToday(offerId)` | What an offer has given today. |
+
+`mayWork` is asked every few seconds and before every question. It returns why
+the offer rests, or an empty string. `PoolOffer::termsConfirmed` must be set
+for `Kind::Api`, and `dailyTokens` limits an offer; `usageFile` keeps the count
+over a restart.
+
+The worker answers one question at a time. When the pool cannot be reached it
+tries again after longer and longer waits; when the pool does not know the
+token it gives up (`PoolShareStatus::final`).
+
+For a computer without a screen, the test program `ultraai_pool_share` joins
+and shares from the command line.
+
+## Asking a pool
+
+With an access key from a university or school, a pool is an ordinary chat
+endpoint: provider `openai`, the pool's address without `/v1` as the base URL,
+the access key as the API key, and the model `auto` or one of the list. An
+endpoint that is the pool itself is never offered back to it.
+
+## Limits
+
+- Chat in text only: no pictures, no embeddings, no tools.
+- A neural processor (NPU) is reported to the pool but does not answer
+  questions: none of the local runtime's engines uses one yet. Answers come
+  from the GPU, or from the CPU.
+- The page shares while UltraAI runs; there is no background service.
+- On a system that does not say when somebody is at the computer, sharing
+  rests until *Only while I am not using the computer* is unticked.
+
+## Testing
+
+`ctest -R ultraai.pool` runs the client and the worker against a pretended
+server. `Server/UltraAIPool/tests/test_share.py` runs the real worker against
+the real server.
+
+==============================================================================
 FILE: Docs/Modules/UltraAI/README.md
 ==============================================================================
 
@@ -114809,6 +115214,12 @@ as one job and answered later, at about half the price, through
 Anthropic's Message Batches and OpenAI's Batch API. Every other provider
 gets the same interface over one request at a time. See
 [`../Docs/Modules/UltraAI/Batches.md`](Batches.md).
+
+And the **Ultra AI Pool** (`UltraAIPool.h`, `UltraAI_Pool`): a computer lends
+its local models, or an AI API it may use, to universities and schools that
+cannot pay for AI. `PoolClient` joins a pool and reads what is connected and
+where; `PoolShare` answers the questions while the computer is not needed. See
+[`../Docs/Modules/UltraAI/Pool.md`](Pool.md).
 
 ### Text recognition for UltraCanvas applications
 
@@ -114946,6 +115357,7 @@ UltraAI/
 │   └── UltraAIBatch.h             # batches: native (anthropic, openai) or one at a time
 ├── src/                           # Capability factories (registry)
 ├── runtime/                       # The local runtime: engine gallery, model catalogue, installs, supervision
+├── pool/                          # UltraAI_Pool: this computer as a donor of an Ultra AI Pool
 ├── ui/                            # UltraAI_UI: the "Get a local model" dialog every application shows, and UltraAI as FileLoader's text recognizer and speech transcriber (in-tree, on the UltraCanvas core)
 ├── adapters/
 │   ├── _shared/                   # Credentials, error mapping, retry, transport seam (HTTP/SSE/byte stream/WebSocket), base64, multipart, job polling, cassettes
@@ -115041,7 +115453,8 @@ cmake -S UltraAI -B build \
 | Text-LLM translator (`ITranslator` over any `ITextLLM`: batched JSON exchange, auto-detect, formality, domain, glossary, markup preservation, language detection; registered for every text-LLM provider) | Complete (v0.1 — quality is the chosen model's; no vendor glossary ids) |
 | Agents (`UltraAIAgent.h`: the model ↔ tool loop over any `ITextLLM`; tools as C++ handlers with `ToolArguments`, permission and after-call hooks, progress events, streaming, turn limits, cancellation, `RunAsync`, conversations, subagents) | Complete (v0.1 — tools run one at a time; no built-in tools) |
 | Batches (`UltraAIBatch.h`: `ITextBatch` submit / get / cancel / results, `RunBatch`; Anthropic Message Batches, OpenAI Batch API, one-at-a-time fallback for every other provider) | Complete (v0.1 — chat requests only) |
-| Unit tests | Complete (19 test programs, all passing) |
+| Ultra AI Pool (`UltraAIPool.h`: joining, capacity and map, the worker that answers with a local model or an AI API; the server is `Server/UltraAIPool`) | Complete (v0.1 — chat in text, one question at a time) |
+| Unit tests | Complete (21 test programs, all passing) |
 | UltraVault credential lookup | Live — `apiKeyVaultRef` resolves through the UltraVault module (memory + encrypted-file backends; on by default in-tree) |
 
 ---
@@ -115060,6 +115473,8 @@ cmake -S UltraAI -B build \
 * [`../Docs/Modules/UltraAI/LocalRuntime.md`](LocalRuntime.md) —
   the local runtime as built: the gallery and catalogue formats, storage,
   settings, the engine's command line, the `local` provider, testing.
+* [`../Docs/Modules/UltraAI/Pool.md`](Pool.md) —
+  the Ultra AI Pool: sharing a computer, the worker library, what reaches it.
 * [`../Docs/Research/UltraAILocalRuntimeDesignProposal.md`](../../Research/UltraAILocalRuntimeDesignProposal.md) —
   the design it follows: why separate processes, why a gallery of our own,
   the phases still to come (UI, speech, images, the supervisor process).
@@ -128346,6 +128761,17 @@ and the next start shows the window again at once; *Quit* in the *More* menu
 ends it. *Save and copy* in the edit dialog and *Extract text* leave the
 window open.
 
+**The tray icon.** While UltraClipboard runs, its icon is in the notification
+area (the system tray on Windows, the panel on Linux, the menu bar on macOS),
+so a window closed after a copy, or one started in the background, is a click
+away. A click on the icon opens the window; its menu has *Open UltraClipboard*,
+*Recording* (a check mark, the same as the switch in the window) and *Quit
+UltraClipboard*. When recording is paused, the icon's tooltip says so. On
+macOS a click opens the menu, as every menu bar item's does. Settings,
+*Display → Show an icon in the notification area*, turns it off. A Linux
+desktop without a notification area (GNOME without the AppIndicator
+extension) shows no icon, and the setting says *this desktop has none*.
+
 The buttons stand right of the entry's text, or left of it between the
 thumbnail and the text: Settings, *Display → Icons*. The desktop's quick
 panel follows the same setting.
@@ -128418,7 +128844,8 @@ nothing copied is kept (the desktop's clipboard button shows it crossed out).
 how much in all and the largest single copy, whether images get thumbnails,
 how an image previews, *Display → Icons* (the row's buttons left or right of
 the item text), *Display → After copying an entry* (the window stays open,
-minimizes or closes), and the programs whose copies are never recorded. The dialog also says where
+minimizes or closes), *Display → Show an icon in the notification area* (the
+tray icon; on by default), and the programs whose copies are never recorded. The dialog also says where
 the key is kept and what the encryption protects.
 
 **More** (`⋯`): *Find*, *Settings* and *Clear history*, which removes every
@@ -128459,7 +128886,8 @@ UltraClipboard --version
 `--background` starts it with the history open and no window - UltraDesktop
 does so when *Start with the desktop* names it - and the next start shows the
 window at once. While it runs this way, closing the window only hides it;
-*Quit* in the More menu (Ctrl+Q) ends the program. A background start while
+*Quit* in the More menu (Ctrl+Q) or *Quit UltraClipboard* in the tray icon's
+menu ends the program. A background start while
 it runs changes nothing.
 
 ## Privacy
@@ -128855,6 +129283,14 @@ change is kept in the settings folder and shows at the next start.
 | `main.cpp` | The command line and the single instance |
 
 ==============================================================================
+FILE: Docs/UltraSnip/changelog.d/fps-shared-text.md
+==============================================================================
+
+- **The frame-rate text "{0} fps" is a shared text now.** The media viewer
+  shows the same text, so it moved to the standard catalogue with each
+  language's translation; nothing changes on screen.
+
+==============================================================================
 FILE: Docs/FontFinder/README.md
 ==============================================================================
 
@@ -129169,6 +129605,14 @@ default); it needs nothing beyond the core. Its text half - code points
 written as UTF-8, UTF-16 and HTML, and the *Find* box's forms read back - is
 the `UltraCharMapCore` library, tested headless by
 `Tests/UltraCharMapTests.cpp` (`ctest -R UltraCharMapTests`).
+
+==============================================================================
+FILE: Docs/UltraCharMap/changelog.d/unicode-block-translated.md
+==============================================================================
+
+- **The range picker and a character's Unicode block read in your
+  language.** "Basic Latin", "Cyrillic", "Arrows" and the other 72 block
+  names were English everywhere; they are translated in all 30 languages.
 
 ==============================================================================
 FILE: Docs/UltraToDo/README.md
@@ -129527,16 +129971,6 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
-
-==============================================================================
-FILE: Docs/UltraPaint/changelog.d/export-writes-a-copy.md
-==============================================================================
-
-- ***Export with Options* writes a copy.** The exported file became the open
-  image's own: the next *Save* wrote over the export instead of the original,
-  and unsaved changes no longer counted as unsaved, so closing the image did
-  not ask. The image now keeps its file, its layers and its unsaved changes.
-  - A layered image's export is proposed as `work.png`, not as `work.ucd.png`.
 
 ==============================================================================
 FILE: Docs/ArtCreator/Scripting.md
@@ -130671,6 +131105,32 @@ button, **Close** or Escape close it. The cards:
   prices, the ones the markets trade at, in US dollars or US cents; a shop or a
   filling station asks another price. They are delayed and come from Yahoo
   Finance.
+- **Exchange rates** - what your currency is worth in others, and a converter.
+  At first it shows the currency of your region against the US dollar, the euro,
+  the British pound, the Swiss franc, the Japanese yen and the Chinese yuan.
+  - **To convert an amount,** type it in the field at the top: every line shows it
+    in its currency as you type, with the rate it was reckoned with under the name.
+    With 1 in the field, or nothing, the lines show the rates themselves, and
+    under each name the rate the other way round.
+  - **To convert from another currency,** choose it with the button beside the
+    field. The one you had until then takes its place among the others.
+  - **Values** shows the rate and its change since the day before, **Graphs** the
+    last month under each currency as well. For about thirty currencies its past
+    days are the European Central Bank's official rates, for the others what
+    other central banks publish, put together by Frankfurter (frankfurter.dev).
+    The foot of the card says whose they are.
+  - **Cryptocurrencies** - Bitcoin, Ethereum and eighteen others - are in the same
+    lists, so an amount can be converted into them and out of them. Their change is
+    the one of the last 24 hours. They are traded at weekends too; the others then
+    stand at Friday's rate.
+  - **Currencies** opens a list by region to tick the ones to show; **Other
+    currencies...** in it takes any other by its three-letter code (`KWD, BHD`), or a
+    cryptocurrency of the list by its own (`BTC, DOGE`), and is also where you put
+    them in another order.
+
+  These are the rates banks trade at, delayed, from Yahoo Finance. Your bank or
+  card uses a rate of its own and may charge a fee, so what you pay in the end
+  differs a little.
 - **Earth** - our planet from space. **Pictures** chooses which picture:
   - **Sea temperature against normal** - red where the sea is warmer than usual
     for the time of the year, blue and violet where it is colder. A red band
@@ -130754,7 +131214,7 @@ settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
 again, and where share prices come from. You can have several news or
 stocks cards, each with its own feed or symbols, and several index,
-commodities and Earth cards. The board and its cards are
+commodities, exchange rates and Earth cards. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
 **Moving and sizing the cards.** The cards start in rows, as many to a row as
@@ -131889,7 +132349,22 @@ UOS-Settings is followed within a second.
   chart engine's line chart; **Indexes** ticks them on a menu by region or
   takes any symbol; side by side on a card wide enough), commodities (the
   same card for gold, silver, platinum, copper, oil, gas and crops: futures
-  prices from Yahoo Finance, each with the unit it is for), the Earth (one of
+  prices from Yahoo Finance, each with the unit it is for), exchange rates (the
+  same card for currencies, *Values* or *Graphs*, with a converter at its top: an
+  amount and its currency, and what it is in each of the others, reckoned as it
+  is typed; the first card's currency is the region's, `CurrencyOfLocale`;
+  **Currencies** ticks them by region or takes any code. Each currency is read
+  against the US dollar and the rate between two others reckoned from both,
+  `RateBetween`: Yahoo Finance lacks some pairs, has others without their past
+  days or with wrong ones, and rounds a small one to nothing. A graph's past days
+  are the European Central Bank's reference rates for the currencies it sets one
+  for (about thirty) and for the others the rates of other central banks, which
+  frankfurter.dev puts together (`OfficialRates`; no key, an open project).
+  Where neither answers they are Yahoo's: there a day that does not fit the days
+  around it is left out, and a currency whose past does not fit today's rate has
+  no graph, `StockQuote::closesDoubtful`. Twenty cryptocurrencies are on the same
+  list, `IsCryptocurrency`, read by their price in dollars, `BTC-USD`; over a
+  weekend the other currency's last rate stands), the Earth (one of
   nine pictures, no key: from NASA's Global Imagery Browse Services the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
   the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
@@ -131931,10 +132406,11 @@ UOS-Settings is followed within a second.
   Finance's chart API (no key, undocumented, so it may change or refuse) or
   Finnhub's quote API (documented, with a free key kept in a vault), each
   the other's fallback (`StockSourceOrder`, `FetchStockQuote`); stock
-  indexes and commodities are asked of Yahoo Finance first whatever the
-  setting says, as Finnhub's free quotes have neither, and no past closes;
-  the card's foot names the source. NASA's daily pictures and NOAA's figure are new once
-  a day and asked for every three hours at most; a picture is fetched only
+  indexes, commodities and exchange rates are asked of Yahoo Finance first whatever
+  the setting says, as Finnhub's free quotes have none of them, and no past closes;
+  the card's foot names the source. NASA's daily pictures, NOAA's figure and the
+  central banks' rates (read only while a card shows graphs of exchange rates)
+  are new once a day and asked for every three hours at most; a picture is fetched only
   when its time is newer than the one on the card. *Widget settings...* under **Add widget** opens
   UOS-Settings on *Desktop > Widgets*.
 - **Sticker board** (the pinboard button): files and notes sorted into
@@ -132131,7 +132607,8 @@ earlier versions kept under `~/.config` is moved on the first start):
                           { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] },
                           { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" },
                           { "id": "w6", "kind": "commodities", "symbols": [ "GC=F", "BZ=F" ], "display": "values" },
-                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" } ] },
+                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" },
+                          { "id": "w9", "kind": "currencies", "base": "EUR", "amount": 250, "symbols": [ "USD", "CHF" ], "display": "values" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
 }
@@ -132176,6 +132653,9 @@ one of `weather`, `news` (with its `feed`, and `display` `short`, the default,
 `full` or `summary`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 `display` `values`, the default, or `graphs`), `commodities` (the same two),
+`currencies` (exchange rates: the `base` currency and the `amount` of it that is
+converted, the others in `symbols`, all by their three-letter codes, and the same
+`display`),
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
 (with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
