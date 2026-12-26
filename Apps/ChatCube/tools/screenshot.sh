@@ -38,6 +38,8 @@
 # (ChatCubeWindow.cpp: Build*): a change to the sign-in card or the sidebar
 # moves them, and the pictures then show where the clicks landed.
 #
+# Version: 0.1.20 - the sign-in card in its two steps (the name, then the rest); the group's menu on its row, the
+#                  first one; the messenger's sign-in window closed by a click on its first field and Escape
 # Version: 0.1.19 - the group made by ticking Bob in the form's Members (the ID field is under it now)
 # Version: 0.1.18 - group-menu.png: Members a row lower (Mute in the chat's menu)
 # Version: 0.1.17 - the chat list four rows higher (one row of buttons: Group and Add messenger);
@@ -63,7 +65,7 @@
 # Version: 0.1.2 - the card's fields 21 pixels higher ("Recover my ChatCube ID" under the button)
 # Version: 0.1.1 - the e-mail and phone on the sign-in card; profile.png, the Edit profile window
 # Version: 0.1.0
-# Last Modified: 2026-12-12
+# Last Modified: 2026-12-25
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -149,8 +151,10 @@ xvfb-run -a -s "-screen 0 1200x850x24" bash -c '
     app=$!
     sleep 5
     import -window root "$OUT/signin.png"
-    # The sign-in card: the name, the e-mail, the phone, the button.
-    "$XINPUT" click 499 254 type "Alice Park" click 499 296 type "alice@example.org" \
+    # The sign-in card, in two steps: the name and Enter (Next), then the
+    # e-mail, the phone and the button.
+    "$XINPUT" click 499 341 type "Alice Park" key Return sleep 1200
+    "$XINPUT" click 499 296 type "alice@example.org" \
         click 499 338 type "+49 151 2345 6789" click 499 471 sleep 4000
     import -window root "$OUT/empty.png"
     # The sidebar: the add-a-contact pill, then the first conversation row,
@@ -185,10 +189,11 @@ xvfb-run -a -s "-screen 0 1200x850x24" bash -c '
     import -window root "$OUT/menu.png"
     "$XINPUT" key Escape sleep 600
     # A group with Bob (the Group button, its name and members, Enter), then
-    # its menu with Members and the items for Bob open by hovering.
+    # its menu - it is the first row, above Bob - with Members and the items
+    # for Bob open by hovering.
     "$XINPUT" click 57 111 sleep 800 click 158 151 type "ULTRA OS questions" \
         click 28 209 sleep 300 click 158 248 key Return sleep 3000
-    "$XINPUT" rclick 160 227 sleep 1200 move 230 366 sleep 1200 move 420 366 move 470 394 sleep 1200
+    "$XINPUT" rclick 160 161 sleep 1200 move 230 301 sleep 1200 move 420 301 move 470 329 sleep 1200
     import -window root "$OUT/group-menu.png"
     "$XINPUT" key Escape sleep 300 key Escape sleep 300 key Escape sleep 600
     # Add messenger: its menu (the networks not connected yet), then the first
@@ -198,7 +203,7 @@ xvfb-run -a -s "-screen 0 1200x850x24" bash -c '
     import -window root "$OUT/add-messenger.png"
     "$XINPUT" click 200 148 sleep 2000
     import -window root "$OUT/account-window.png"
-    "$XINPUT" click 499 132 key Escape sleep 800
+    "$XINPUT" click 499 272 key Escape sleep 800
     # The + beside the field: its menu (feature-menu.png); Screenshot in it
     # (behind the + by default): ChatCube hides, the frozen
     # screen to choose from (screenshot-picker.png), an area dragged, and the

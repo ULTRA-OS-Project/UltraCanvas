@@ -97,7 +97,7 @@ for exe in ./build/*.exe ./build/bin/*.exe ./build/*.com ./build/bin/*.com; do
         # are never in a public package, whatever the build tree holds.
         # A new admin app adds its program here too.
         ultrastoreadmin.exe|ultrastoreadmin.com|UltraFeedbackAdmin.exe|UltraFeedbackAdmin.com|\
-        ultraai-serveradmin.exe|ultraai-serveradmin.com)
+        UltraNewsAdmin.exe|UltraNewsAdmin.com|ultraai-serveradmin.exe|ultraai-serveradmin.com)
             echo "  Skipping (admin tool, never distributed): $(basename "$exe")"
             continue ;;
         # The team's working tools, built with the standard build (CI

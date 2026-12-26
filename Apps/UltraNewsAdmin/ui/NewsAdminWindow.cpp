@@ -1,5 +1,5 @@
 // Apps/UltraNewsAdmin/ui/NewsAdminWindow.cpp
-// Version: 0.3.0
+// Version: 0.3.1
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewsAdminWindow.h"
 
@@ -272,7 +272,7 @@ bool NewsAdminWindow::Create() {
     themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) {
         app_.PostToUIThread([this]() {
             ShowPosts(posts_);
-            if (editorOpen_) ShowEditor(editing_);
+            RedrawEditor();
         });
     });
 
@@ -465,7 +465,9 @@ void NewsAdminWindow::ShowEmpty(const std::string& text) {
     ShowPreview();
 }
 
-void NewsAdminWindow::ShowEditor(const Post& post) {
+// The post by value: ShowEmpty() empties editing_, and a reference to it - the
+// post redrawn is the one being edited - would be emptied with it.
+void NewsAdminWindow::ShowEditor(Post post) {
     ShowEmpty("");
     editorOpen_ = true;
     editing_ = post;
@@ -585,6 +587,28 @@ void NewsAdminWindow::ShowEditor(const Post& post) {
     pinned_->onStateChanged = [this](CheckedState, CheckedState) { PreviewSoon(); };
     KeepHeights(pane);
     ShowPreview();
+}
+
+// The same post drawn again in new colours. What is typed and not saved yet
+// goes back into the fields as it was, a time still being written too.
+void NewsAdminWindow::RedrawEditor() {
+    if (!editorOpen_ || !title_) return;
+    window_->ClearFocus();   // a caption being written is saved when its field is left
+    const std::string title = title_->GetText(), slug = slug_->GetText(), summary = summary_->GetText(), link = link_->GetText();
+    const std::string published = publishedAt_->GetText(), expires = expiresAt_->GetText(), body = body_->GetText();
+    const int category = category_->GetSelectedIndex();
+    const bool pinned = pinned_->IsChecked();
+    ShowEditor(editing_);
+    title_->SetText(title);
+    slug_->SetText(slug);
+    summary_->SetText(summary);
+    link_->SetText(link);
+    publishedAt_->SetText(published);
+    expiresAt_->SetText(expires);
+    body_->SetText(body, false);
+    category_->SetSelectedIndex(category, false);
+    pinned_->SetChecked(pinned);
+    PreviewSoon();
 }
 
 // ===========================================================================
