@@ -1,7 +1,7 @@
 # UltraAI Local Runtime — models on this computer, nothing to install
 
-**Version:** 0.4.0
-**Last Modified:** 2026-11-15
+**Version:** 0.7.0
+**Last Modified:** 2026-12-26
 
 ## Overview
 
@@ -62,6 +62,7 @@ recommends and ask.
 | **User models** | A GGUF the user has (`AddModelFile`, used in place) or a Hugging Face file (`AddHuggingFaceModel`, downloaded; with the further parts of a split GGUF and a vision projector when asked); for `"speechtotext"`, a whisper.cpp ggml `.bin`, served by `whisper-server`. | `<root>/user-models.json` |
 | **Installs** | Background jobs on the runtime's worker: download to a `.part` file (resumed when one exists), verify the SHA-256 through UltraCrypt, move into place; an engine bundle is unpacked through VirtualFS and gets a `bundle.json`; a model gets its `model.json` last, so a half-installed model never counts as installed. | `InstallModel`, `InstallEngine`, `Cancel`, `ListJobs` |
 | **Supervision** | `Ensure(modelId)` starts the model's engine on a free loopback port (`llama-server` with `--api-key-file`), waits for `/health`, and records it in `runtime.json` — shared between processes under a lock file — so a second application finds the running engine instead of starting its own. Idle engines are stopped by `StopIdle()` (run by every `Ensure`). A model whose engine died twice in a row is marked and not retried until it is stopped or reinstalled. | `Ensure`, `Touch`, `StopIdle`, `StopModel`, `StopAll`, `ListRunning` |
+| **Lending** | An engine started for others - an [Ultra AI Pool](Pool.md), inside an `OwnUse::LentScope` - is recorded as lent. The owner's own `Ensure` of that model takes it over; for another model it is stopped first, so that its memory is free, and a load for others that is under way gives way (`Cancelled` / `"own-use"`). | `StopLent`, `RunningEngineInfo::lent` |
 | **Hardware fit** | From `UltraCanvasHardwareInfo` (GPUs with the memory they can use, total memory, CPU cores): the accelerator Auto picks (Metal on macOS; Vulkan where a GPU is present on Linux and Windows; CPU otherwise; CUDA and ROCm only when chosen), and each model's fit — *recommended* (fits 70 % of the memory the GPU can use: a card's own; for the GPU inside a processor, the system memory it may borrow - as the system reports it, half the computer's memory where it reports nothing, as on Windows), *runs on CPU* (fits 70 % of system memory) or *too large*; a model whose engine has CPU builds only for this platform (llama-server and whisper-server on an Intel Mac) is at most *runs on CPU*, unless the engine is an override. | `Hardware()`, `Fit()`, `ChooseBundle()`, `Recommend()` |
 
 ### Storage

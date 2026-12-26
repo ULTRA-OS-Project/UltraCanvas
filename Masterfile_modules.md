@@ -568,9 +568,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
 - **UltraCanvasLaunchAtLogin** (`UltraCanvasLaunchAtLogin.h`) — starting a
   program when the user signs in: `SetLaunchAtLogin(entry, enabled, error)`,
   `IsLaunchAtLoginEnabled(id)`, `LaunchAtLoginAvailable()`,
-  `LaunchAtLoginCommand(entry)`; `LaunchAtLoginEntry` (id, name, comment, icon,
-  executable - empty for this program, the AppImage or the .app bundle -
-  and arguments). The computer's own list is the record, so an entry switched
+  `LaunchAtLoginCommand(entry)`, `LaunchAtLoginArguments(entry)` (to start the
+  same now); `LaunchAtLoginEntry` (id, name, comment, icon,
+  executable - empty for this program, the AppImage, the package's launcher
+  script or the .app bundle -, arguments, `background` for a program without a
+  window). The computer's own list is the record, so an entry switched
   off there reads as off. Backends: `OS/Linux/UltraCanvasLinuxLaunchAtLogin.cpp`
   (an XDG autostart entry in `$XDG_CONFIG_HOME/autostart`, `Hidden=true` over a
   system one), `OS/MSWindows/UltraCanvasWindowsLaunchAtLogin.cpp` (the HKCU
@@ -579,7 +581,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `RunAtLoad`). Not available in a Flatpak, a Snap or an MSIX package; Android,
   iOS and WebAssembly get the fallback in `core/UltraCanvasLaunchAtLogin.cpp`
   (`ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN` unset). ChatCube's *Settings >
-  General > Startup* uses it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
+  General > Startup*, UltraToDo and UltraAI (sharing with the Ultra AI Pool
+  while it is closed) use it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
 - **UltraCanvasUserFonts** (`UltraCanvasUserFonts.h`) — installing a font
   for the user, without an administrator, and taking it away again:
   `InstallUserFontFile(source, options, result, error)` (`fileName` to install
@@ -2224,7 +2227,10 @@ those catalogues and topics come from is `Server/UltraAIModelServer`
 `UltraAI/pool/`, `UltraAI_Pool`): `PoolClient` (`GetCapacity`, `Join`,
 `GetDonor`, `ChangeDonor`, `Leave`) and `PoolShare`, the worker that answers
 universities' and schools' questions with this computer's models or an AI API
-(`PoolOffer`, `PoolShareOptions::mayWork`, `GetStatus`); the server is
+(`PoolOffer`, `PoolShareOptions::mayWork`, `GetStatus`) and rests while the
+owner uses an AI (`OwnUse`, `UltraAIOwnUse.h`, marked by every adapter);
+UltraAI shares through it while it is open, or with a program without a window
+(`UltraAIApp --pool-background`); the server is
 `Server/UltraAIPool` (FastAPI on SQLite); `Docs/Modules/UltraAI/Pool.md`.
 
 ### **3. FileLoader**

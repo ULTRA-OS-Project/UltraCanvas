@@ -19,7 +19,7 @@
 // the user has signed in again.
 //
 // It ends by itself when sharing is off, the pool was left, the startup
-// entry is off or the user has signed out.
+// entry is off, UltraAI was removed or the user has signed out.
 // Version: 0.1.0
 // Last Modified: 2026-12-26
 // Author: UltraAI Module

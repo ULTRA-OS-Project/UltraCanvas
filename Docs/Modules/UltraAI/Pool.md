@@ -1,7 +1,7 @@
 # Ultra AI Pool — lend this computer's AI to universities and schools
 
-**Version:** 0.1.0
-**Last Modified:** 2026-12-25
+**Version:** 0.2.0
+**Last Modified:** 2026-12-26
 
 ## Overview
 
@@ -16,6 +16,8 @@ Header: `UltraAIPool.h` (`UltraAI/pool`, target `UltraAI_Pool`).
 ## Contents
 
 - [Sharing a computer with UltraAI](#sharing-a-computer-with-ultraai)
+- [While UltraAI is closed](#while-ultraai-is-closed)
+- [Your own AI comes first](#your-own-ai-comes-first)
 - [Capacity and map](#capacity-and-map)
 - [What reaches this computer](#what-reaches-this-computer)
 - [The library](#the-library)
@@ -42,17 +44,55 @@ pool`):
 3. **Start sharing.** By default only while nobody uses the computer (five
    minutes without a key or the mouse, and no program that keeps the screen on)
    and only while it is plugged in. An answer that has begun is finished when
-   you come back.
+   you come back to the computer, but breaks off at once when you use an AI
+   yourself. The first time, UltraAI asks whether to go on sharing while it is
+   closed.
 
-Sharing goes on while UltraAI is open, also with the settings closed, and
-again at its next start. *Leave the pool* makes the pool forget this computer.
+Sharing goes on with the settings closed, and again at UltraAI's next start.
+*Leave the pool* makes the pool forget this computer.
 
 | File in UltraAI's settings folder | |
 |---|---|
 | `pool.json` | the address, what is ticked, when to work |
 | `pool-usage.json` | what each offer has given today |
+| `pool-status.json` | what the program without a window is doing; there while it runs |
+| `pool-share.lock`, `pool-background` | which program shares this computer, and which one is the newest |
 
 The donor's token is in UltraVault (`ai.endpoint.ultra-ai-pool.donor_token`).
+
+## While UltraAI is closed
+
+*Share also while UltraAI is closed* puts UltraAI into the computer's own
+startup list as "Ultra AI Pool". From then on a program without a window
+(`UltraAIApp --pool-background`) shares the computer from when you sign in
+until you sign out, and UltraAI only shows what it does. It runs as you, with
+your rights: no system service, no administrator. It uses about 70 MB of
+memory while it waits, and the model's memory only while it answers.
+
+- It follows what you change in UltraAI within two seconds.
+- It ends when you stop sharing, leave the pool, untick the box, switch the
+  entry off in the computer's startup list, sign out or remove UltraAI.
+- UltraAI starts it again when it has died, and replaces it with its own
+  version after an update.
+- The computer goes to sleep as it always does. Sharing does not keep it awake.
+
+The box is missing where a program cannot put itself into the startup list: in
+a Flatpak, a Snap, an MSIX package and the Mac App Store's version.
+
+## Your own AI comes first
+
+While you use an AI on this computer, and for five minutes after, the pool gets
+nothing: neither the local models nor your AI services. There is no switch for
+it. An answer to the pool that is being written breaks off at once - the pool
+gives the question to another computer if the student has not seen a word yet -
+and the memory of the pool's model is freed.
+
+| You use | Noticed |
+|---|---|
+| UltraAI, ChatCube, Texter or any other program built on UltraAI, with a local model or an AI service | at once |
+| Ollama in another program | within two seconds when it loads a model; a question to a model that is loaded already, when its answer ends |
+| LM Studio, ComfyUI started on its own, a game | no; *Only while I am not using the computer* covers them while you sit there |
+| A program in a Flatpak or a Snap | no: it has a data folder of its own |
 
 ## Capacity and map
 
@@ -121,13 +161,24 @@ share.Start();
 | `PoolClient::Join(donor, invite, out, outToken)` | Joins; `out.status` is `approved` or `pending`. The token is told once. |
 | `PoolClient::GetDonor` / `ChangeDonor` / `Leave` | The donor's own entry. |
 | `PoolShare::Start` / `Stop` / `Wait` | The worker. `Stop` returns at once and a running answer breaks off; `Wait` until it has left. |
-| `PoolShare::GetStatus()` | Resting, connecting, waiting, answering or in trouble, with the answers and tokens since `Start`. |
+| `PoolShare::GetStatus()` | Resting, connecting, waiting, answering or in trouble, with the answers and tokens since `Start`; `ownUse` when it rests for the owner's own AI. |
 | `PoolShare::TokensToday(offerId)` | What an offer has given today. |
 
 `mayWork` is asked every few seconds and before every question. It returns why
 the offer rests, or an empty string. `PoolOffer::termsConfirmed` must be set
 for `Kind::Api`, and `dailyTokens` limits an offer; `usageFile` keeps the count
-over a restart.
+over a restart. `onRest` is called when the worker has begun to rest: the
+place to stop engines that only the pool needed
+(`LocalRuntime::Instance().StopLent()`).
+
+The owner's own use needs no option. Every request through UltraAI's
+adapters marks it (`UltraAIOwnUse.h`), in every program of the same user:
+
+| Call | What it does |
+|---|---|
+| `OwnUse::Begin()` | The owner uses an AI until the returned guard is gone. An adapter that works without `UltraNetTransport`, in the process itself, calls it. |
+| `OwnUse::LentScope` | What this thread asks meanwhile is for somebody else: no mark. The worker's. |
+| `OwnUse::Look()` / `Blocks()` | Whether the owner uses one now, or how long ago; `Blocks` is now or within `kQuietSeconds` (five minutes). |
 
 The worker answers one question at a time. When the pool cannot be reached it
 tries again after longer and longer waits; when the pool does not know the
@@ -149,12 +200,18 @@ endpoint that is the pool itself is never offered back to it.
 - A neural processor (NPU) is reported to the pool but does not answer
   questions: none of the local runtime's engines uses one yet. Answers come
   from the GPU, or from the CPU.
-- The page shares while UltraAI runs; there is no background service.
+- Without the program for the time UltraAI is closed, sharing works while
+  UltraAI runs. With it, it works while you are signed in, not at the sign-in
+  screen.
+- UltraStore puts a new version into a folder of its own. After such an update
+  the startup list still names the old one until UltraAI has been opened once.
 - On a system that does not say when somebody is at the computer, sharing
   rests until *Only while I am not using the computer* is unticked.
 
 ## Testing
 
 `ctest -R ultraai.pool` runs the client and the worker against a pretended
-server. `Server/UltraAIPool/tests/test_share.py` runs the real worker against
+server, and (Linux) `ultraai.pool_background` the program without a window as a
+process of its own. `ultraai.own_use` tests the mark between two processes.
+`Server/UltraAIPool/tests/test_share.py` runs the real worker against
 the real server.

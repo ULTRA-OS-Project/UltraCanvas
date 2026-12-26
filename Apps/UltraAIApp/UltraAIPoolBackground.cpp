@@ -223,7 +223,18 @@ private:
         if (!settings_.Joined()) return "this computer has not joined an Ultra AI Pool";
         if (!settings_.sharing) return "sharing is switched off";
         if (!PoolBackgroundOn()) return "sharing while UltraAI is closed is switched off";
+        // Not at the first look: an update may just be replacing it.
+        missing_ = ProgramIsThere() ? 0 : missing_ + 1;
+        if (missing_ >= 5) return "UltraAI was removed";
         return nullptr;
+    }
+    // The file this was started from. Without it UltraAI is no longer
+    // installed, whatever still runs of it.
+    static bool ProgramIsThere() {
+        const std::vector<std::string> argv = LaunchAtLoginArguments(StartupEntry());
+        if (argv.size() < 2) return true;               // it cannot be told
+        std::error_code ec;
+        return fs::exists(PathFromUtf8(argv[argv.size() - 2]), ec) || ec;       // the last one is the option
     }
     bool Ends() const {
         return endAsked || session_.Ended() || ReadAll(PoolFile(kNewestFile)) != word_;
@@ -288,6 +299,7 @@ private:
     std::string     word_;
     InstanceLock    lock_;
     bool            loaded_ = false;
+    int             missing_ = 0;
     PoolSettings    settings_;
     Watched         settingsFile_{PoolFile("pool.json")};
     Watched         endpoints_{EndpointStore::ConfigPath()};

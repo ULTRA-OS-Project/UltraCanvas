@@ -7,7 +7,8 @@
 // It answers with the key from the credential store, follows what UltraAI
 // changes in its files, gives way to the owner's own AI in another program,
 // gives way to a newer copy of itself, and ends when it is told to, when
-// sharing or the startup entry is off, and when it has nothing to do.
+// sharing or the startup entry is off, when its program was removed, and
+// when it has nothing to do.
 //
 // Linux only: elsewhere the startup list is the account's own.
 // Version: 0.1.0
@@ -232,11 +233,11 @@ struct Played {
 };
 
 // As StartPoolBackground(), but a child whose end can be waited for.
-pid_t Start() {
+pid_t Start(const std::string& program = "/proc/self/exe") {
     const pid_t pid = fork();
     if (pid == 0) {
         prctl(PR_SET_PDEATHSIG, SIGKILL);
-        execl("/proc/self/exe", "test", kPoolBackgroundOption, static_cast<char*>(nullptr));
+        execl(program.c_str(), "test", kPoolBackgroundOption, static_cast<char*>(nullptr));
         _exit(127);
     }
     started.push_back(pid);
@@ -359,6 +360,15 @@ void Test() {
     EXPECT_TRUE(SetPoolBackground(false, error) && !PoolBackgroundOn());
     EXPECT_TRUE(Ended(pid, 15) == EXIT_SUCCESS && !played.Connected());
 
+    // UltraAI was removed while it ran.
+    EXPECT_TRUE(SetPoolBackground(true, error));
+    const fs::path copy = folder / "Program";
+    fs::copy_file("/proc/self/exe", copy);
+    pid = Start(UltraCanvas::PathToUtf8(copy));
+    EXPECT_TRUE(Within(15, [&] { return Says(State::Waiting); }));
+    fs::remove(copy);
+    EXPECT_TRUE(Ended(pid, 25) == EXIT_SUCCESS && !played.Connected());
+
     // Started as UltraAI starts it; the owner's own AI in this program - and
     // for five minutes after - is noticed in that one.
     EXPECT_TRUE(SetPoolBackground(true, error) && StartPoolBackground(error));
@@ -377,7 +387,7 @@ int main(int argc, char** argv) {
     if (argc > 1 && std::string(argv[1]) == kPoolBackgroundOption) return RunPoolBackground();
     char name[] = "/tmp/ultraai-pool-background-XXXXXX";
     EXPECT_TRUE(mkdtemp(name) != nullptr);
-    folder = name;
+    folder = UltraCanvas::PathFromUtf8(name);
     // Before anything asks for them; the program without a window inherits them.
     setenv("HOME", name, 1);
     setenv("XDG_CONFIG_HOME", (folder / "config").c_str(), 1);
