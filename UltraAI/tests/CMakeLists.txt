@@ -173,9 +173,12 @@ if(ULTRAAI_ADAPTER_MARIAN)
     target_compile_definitions(ultraai_test_marian_adapter PRIVATE ULTRAAI_TEST_MARIAN_REGISTERED=1)
 endif()
 add_test(NAME ultraai.marian_adapter COMMAND ultraai_test_marian_adapter)
-# Standard input translated line by line: a way to try the models.
+# Standard input translated line by line: a way to try the models. It links
+# UltraAI_Core, which it does not call, for the framework's link options
+# (--allow-shlib-undefined on Linux): the adapter links UltraNet privately, and
+# CMake hands on no link option of a private dependency.
 add_executable(ultraai_marian_translate marian_translate.cpp)
-target_link_libraries(ultraai_marian_translate PRIVATE UltraAI_AdapterMarian)
+target_link_libraries(ultraai_marian_translate PRIVATE UltraAI_Core UltraAI_AdapterMarian)
 target_compile_features(ultraai_marian_translate PRIVATE cxx_std_20)
 
 if(TARGET UltraAI_AdapterAnthropic)
