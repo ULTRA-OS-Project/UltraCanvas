@@ -32,7 +32,6 @@
   "(unknown error)": "(ข้อผิดพลาดที่ไม่รู้จัก)",
   "(unknown parse error)": "(ข้อผิดพลาดในการแยกวิเคราะห์ที่ไม่รู้จัก)",
   "(unknown)": "(ไม่ทราบ)",
-  "(unnamed)": "(ไม่มีชื่อ)",
   "(untitled)": "(ไม่มีชื่อเรื่อง)",
   "({0} of {1})": "({0} จาก {1})",
   "**Not demoed here**\n\nThe PixelFX API offers many more functions than this playground shows:\n\n* **Arithmetic** — per-pixel add / subtract / multiply / divide, pow, exp, log, trigonometry, comparisons, boolean ops, statistics (min / max / avg / deviation), complex numbers, if-then-else compositing\n* **Colour** — colour-space conversions (sRGB, Lab, LCh, XYZ, CMC, HSV, scRGB), ICC profile import / export / transform, histogram find / normalise / match / plot / entropy, band extract / join / fold, premultiply / flatten and alpha management\n* **Draw** — circle, rectangle, line, point, smudge, image insert, masked stamping (flood fill is demoed)\n* **Convolution** — custom user kernels, separable / integer convolution, Gaussian / LoG / sharpen kernel builders, correlation (Fastcor, Spcor)\n* **Conversion** — bit-depth casts, byte-swap, array join / grid / wrap, replicate, embed / gravity borders, band folding, image joins\n* **Resample** — reduce / shrink variants, thumbnail-to-size, arbitrary affine matrices, quadratic warp, EXIF auto-rotate, index-image warping (Mapim)\n* **Generate** — solid fills, zone / sines / eye test patterns, Gaussian noise, Perlin & Worley noise, identity LUTs, radial gradients, text rendering, frequency-domain masks\n* **Morphology** — generic rank filter, line counting, structuring-element builders (disk, ring, cross)\n* **Fourier** — forward / inverse FFT, frequency multiply, phase correlation (the power spectrum is demoed)\n* **Utility** — cache and concurrency tuning, version and operation introspection, image-info extraction\n": "**ไม่ได้สาธิตที่นี่**\n\nPixelFX API มีฟังก์ชันมากกว่าที่สนามทดลองนี้แสดงอีกมาก:\n\n* **เลขคณิต** — บวก / ลบ / คูณ / หาร รายพิกเซล, pow, exp, log, ตรีโกณมิติ, การเปรียบเทียบ, การดำเนินการบูลีน, สถิติ (ต่ำสุด / สูงสุด / เฉลี่ย / ส่วนเบี่ยงเบน), จำนวนเชิงซ้อน, การผสมภาพแบบ if-then-else\n* **สี** — การแปลงปริภูมิสี (sRGB, Lab, LCh, XYZ, CMC, HSV, scRGB), นำเข้า / ส่งออก / แปลงโปรไฟล์ ICC, ค้นหา / ทำให้เป็นมาตรฐาน / จับคู่ / พล็อต / เอนโทรปีของฮิสโทแกรม, แยก / รวม / พับแบนด์, การคูณล่วงหน้า / การทำให้แบน และการจัดการอัลฟา\n* **วาด** — วงกลม สี่เหลี่ยม เส้น จุด การป้าย การแทรกภาพ การประทับแบบมีมาสก์ (มีการสาธิตการเติมสีแบบฟลัด)\n* **คอนโวลูชัน** — เคอร์เนลที่ผู้ใช้กำหนดเอง, คอนโวลูชันแบบแยกได้ / จำนวนเต็ม, ตัวสร้างเคอร์เนล Gaussian / LoG / ความคมชัด, สหสัมพันธ์ (Fastcor, Spcor)\n* **การแปลง** — การแปลงความลึกบิต, การสลับไบต์, การรวม / กริด / ห่ออาร์เรย์, การทำซ้ำ, ขอบแบบ embed / gravity, การพับแบนด์, การรวมภาพ\n* **การสุ่มตัวอย่างใหม่** — รูปแบบ reduce / shrink, ภาพขนาดย่อตามขนาด, เมทริกซ์แอฟฟีนใดๆ, การบิดเบือนกำลังสอง, การหมุนอัตโนมัติตาม EXIF, การบิดเบือนด้วยภาพดัชนี (Mapim)\n* **สร้าง** — การเติมสีทึบ, รูปแบบทดสอบ zone / sines / eye, สัญญาณรบกวนแบบ Gaussian, สัญญาณรบกวน Perlin และ Worley, LUT เอกลักษณ์, การไล่ระดับสีแบบรัศมี, การเรนเดอร์ข้อความ, มาสก์โดเมนความถี่\n* **สัณฐานวิทยา** — ตัวกรองอันดับทั่วไป, การนับเส้น, ตัวสร้างองค์ประกอบโครงสร้าง (จาน วงแหวน กากบาท)\n* **ฟูเรียร์** — FFT ไปข้างหน้า / ผกผัน, การคูณความถี่, สหสัมพันธ์เฟส (มีการสาธิตสเปกตรัมกำลัง)\n* **ยูทิลิตี** — การปรับแต่งแคชและการทำงานพร้อมกัน, การตรวจสอบเวอร์ชันและการดำเนินการ, การดึงข้อมูลภาพ\n",
@@ -464,7 +463,6 @@
   "Allow moves": "อนุญาตการย้าย",
   "Allow sample stacking": "อนุญาตให้ตัวอย่างซ้อนกัน",
   "allowSuppress + SuppressColliding — crowded labels are dropped instead, and the largest bar's label has priority": "allowSuppress + SuppressColliding — ป้ายที่แออัดจะถูกตัดออกแทน และป้ายของแท่งที่ใหญ่ที่สุดมีลำดับความสำคัญ",
-  "Alpha": "อัลฟา",
   "ALPHA CHANNEL": "ช่องอัลฟา",
   "Alphanumeric, mod-43 check": "ตัวอักษรและตัวเลข ตรวจสอบ mod-43",
   "Alpine": "อัลไพน์",
@@ -516,7 +514,6 @@
   "Animate Growth": "เคลื่อนไหวการเติบโต",
   "Animated": "แบบเคลื่อนไหว",
   "ANIMATION": "ภาพเคลื่อนไหว",
-  "Animation": "ภาพเคลื่อนไหว",
   "Animation and transition effects": "เอฟเฟกต์ภาพเคลื่อนไหวและการเปลี่ยนผ่าน",
   "Animation effects": "เอฟเฟกต์ภาพเคลื่อนไหว",
   "Animation off — data changes land finished": "ปิดภาพเคลื่อนไหว — การเปลี่ยนแปลงข้อมูลแสดงผลเสร็จทันที",
@@ -642,7 +639,6 @@
   "Austria": "ออสเตรีย",
   "Authentication": "การยืนยันตัวตน",
   "Authentication Service": "บริการยืนยันตัวตน",
-  "Author": "ผู้เขียน",
   "Auto (inside when they fit)": "อัตโนมัติ (อยู่ด้านในเมื่อพอดี)",
   "auto board = CreateTickerBoard(\"Prices\", 0, 0, 800, 44, TickerBoardFace::Text);\nboard->AddItem(MakeTickerQuote(\"UCNV\", 189.30, 1.25));   // value \"189.30\", change \"+1.25 (+0.66%)\", trend Up\nboard->AddItem(TickerItem(\"Platform 4\", \"12:45\"));      // a label and a value, no change\nboard->SetText(\"WELCOME\");                              // or one crawling message\nboard->onItemClick = [](size_t index) { /* open the quote */ };\nboard->UpdateItem(0, MakeTickerQuote(\"UCNV\", 190.05, 2.00)); // re-price in place while it rolls\n\nStyle: face (Text / DotMatrix), direction, pixelsPerSecond, pauseOnHover, the band and trend colours,\nfontFamily / fontSize / weights and gaps for Text, dotPitch / dotFill / offDotColor and column gaps for DotMatrix.": "auto board = CreateTickerBoard(\"Prices\", 0, 0, 800, 44, TickerBoardFace::Text);\nboard->AddItem(MakeTickerQuote(\"UCNV\", 189.30, 1.25));   // ค่า \"189.30\" การเปลี่ยนแปลง \"+1.25 (+0.66%)\" แนวโน้ม Up\nboard->AddItem(TickerItem(\"Platform 4\", \"12:45\"));      // ป้ายและค่า ไม่มีการเปลี่ยนแปลง\nboard->SetText(\"WELCOME\");                              // หรือข้อความเลื่อนหนึ่งข้อความ\nboard->onItemClick = [](size_t index) { /* เปิดราคา */ };\nboard->UpdateItem(0, MakeTickerQuote(\"UCNV\", 190.05, 2.00)); // ปรับราคาในตำแหน่งเดิมขณะเลื่อน\n\nสไตล์: face (Text / DotMatrix), direction, pixelsPerSecond, pauseOnHover, สีของแถบและแนวโน้ม,\nfontFamily / fontSize / น้ำหนักและระยะห่างสำหรับ Text, dotPitch / dotFill / offDotColor และระยะห่างคอลัมน์สำหรับ DotMatrix",
   "auto doc = DWGConverter().Import(\"plan.dwg\");": "auto doc = DWGConverter().Import(\"plan.dwg\");",
@@ -2164,7 +2160,6 @@
   "duplex:      {0}": "พิมพ์สองหน้า:      {0}",
   "Duplicate (Ctrl+D)": "ทำสำเนา (Ctrl+D)",
   "Duplicate on {0}": "ทำสำเนาบน {0}",
-  "Duration": "ระยะเวลา",
   "Duration: 1.50 s": "ระยะเวลา: 1.50 วินาที",
   "Duration: {0} s": "ระยะเวลา: {0} วินาที",
   "DWG / DXF Drawings": "แบบวาด DWG / DXF",
@@ -2742,7 +2737,6 @@
   "Games played - pictogram bars from a repeated icon": "จำนวนเกมที่เล่น - แท่งรูปสัญลักษณ์จากไอคอนซ้ำ",
   "Gamification": "เกมิฟิเคชัน",
   "Gaming": "เกม",
-  "Gamma": "แกมมา",
   "Gantt Chart": "แผนภูมิแกนต์",
   "Gantt Charts - Design Studio, Presets & Palettes": "แผนภูมิแกนต์ - สตูดิโอออกแบบ พรีเซ็ต และจานสี",
   "Gap Analysis & Sorting": "การวิเคราะห์ช่องว่างและการเรียงลำดับ",
@@ -4150,7 +4144,6 @@
   "Nigeria": "ไนจีเรีย",
   "Night owl": "นกฮูกกลางคืน",
   "Nightly crawl reports 14 dead links": "การไล่ตรวจตอนกลางคืนพบลิงก์เสีย 14 รายการ",
-  "no": "ไม่",
   "No (kept)": "ไม่ (เก็บไว้)",
   "No (multi-page)": "ไม่ (หลายหน้า)",
   "No .stl files found in {0}": "ไม่พบไฟล์ .stl ใน {0}",
@@ -4542,7 +4535,6 @@
   "Paint-bucket fill around the picked point (Draw::MagicWandMask). The Fill mode chooses how the region grows: Gradient spreads while each pixel stays within Tolerance of its neighbour (magic wand — follows smooth shading); Global keeps pixels within Tolerance of the clicked colour; Exact takes only the connected patch of the identical colour. Raising Tolerance always enlarges the area. Choose the ink below, press “Set fill position” and click a spot in the image.": "การเติมแบบถังสีรอบจุดที่เลือก (Draw::MagicWandMask) โหมดการเติมเป็นตัวกำหนดวิธีขยายพื้นที่: Gradient ขยายไปตราบที่แต่ละพิกเซลอยู่ภายในค่าความคลาดเคลื่อนเทียบกับพิกเซลข้างเคียง (ไม้กายสิทธิ์ — ไล่ตามการแรเงาที่นุ่มนวล) Global เก็บพิกเซลที่อยู่ภายในค่าความคลาดเคลื่อนของสีที่คลิก Exact เลือกเฉพาะบริเวณที่ต่อเนื่องกันที่มีสีเดียวกันทุกประการ การเพิ่มค่าความคลาดเคลื่อนจะขยายพื้นที่เสมอ เลือกสีหมึกด้านล่าง กด “ตั้งตำแหน่งการเติม” แล้วคลิกจุดในรูปภาพ",
   "Paired value comparison with connected dots - gender gaps, before/after studies and min/max ranges": "การเปรียบเทียบค่าแบบคู่ด้วยจุดที่เชื่อมกัน - ช่องว่างทางเพศ การศึกษาก่อน/หลัง และช่วงต่ำสุด/สูงสุด",
   "Palau": "ปาเลา",
-  "Palette": "ชุดสี",
   "Palette Gallery": "แกลเลอรีชุดสี",
   "Palette requested at ({0}, {1}) - {n} template available": {
     "other": "ขอชุดสีที่ ({0}, {1}) - มีเทมเพลต {n} รายการ"
@@ -5392,7 +5384,6 @@
   "Rotated 45": "หมุน 45",
   "Rotated 90": "หมุน 90",
   "Rotates around the centre with bicubic resampling (Resample::Rotate).": "หมุนรอบจุดศูนย์กลางด้วยการสุ่มตัวอย่างใหม่แบบไบคิวบิก (Resample::Rotate)",
-  "Rotation": "การหมุน",
   "Rotation (degrees):": "การหมุน (องศา):",
   "Rotation and transformation": "การหมุนและการแปลง",
   "Rotation-optimised gradient kernels (Convolution::Scharr).": "เคอร์เนลเกรเดียนต์ที่ปรับให้เหมาะกับการหมุน (Convolution::Scharr)",
@@ -5506,7 +5497,6 @@
   "Save Document As": "บันทึกเอกสารเป็น",
   "Save failed — no .{0} encoder available in this build.": "การบันทึกล้มเหลว — ไม่มีตัวเข้ารหัส .{0} ในบิลด์นี้",
   "Save failed.": "การบันทึกล้มเหลว",
-  "Save failed: {0}": "การบันทึกล้มเหลว: {0}",
   "Save File": "บันทึกไฟล์",
   "Save file": "บันทึกไฟล์",
   "Save file: {0}": "บันทึกไฟล์: {0}",
@@ -5543,7 +5533,6 @@
   "Saved {0} to {1}": "บันทึก {0} ไปยัง {1} แล้ว",
   "Saved {0} — the paragraph directions go with it": "บันทึก {0} แล้ว — ทิศทางของย่อหน้าบันทึกไปด้วย",
   "Saved {0}.": "บันทึก {0} แล้ว",
-  "Saved: {0}": "บันทึกแล้ว: {0}",
   "SaveState().ToString() is one line for the settings; RestoreState(ToolPanelStackState::FromString(...)) brings back the order, the open panels and the rail.": "SaveState().ToString() ให้ผลเป็นหนึ่งบรรทัดสำหรับการตั้งค่า RestoreState(ToolPanelStackState::FromString(...)) จะคืนลำดับ แผงที่เปิดอยู่ และแถบไอคอน",
   "Scalability": "ความสามารถในการขยายระบบ",
   "Scalable vector graphics rendering": "การเรนเดอร์กราฟิกแบบเวกเตอร์ที่ปรับขนาดได้",
@@ -5809,7 +5798,6 @@
   "Shared core library ships on every platform": "ไลบรารีแกนกลางที่ใช้ร่วมกันมาพร้อมกับทุกแพลตฟอร์ม",
   "Sharing prompts": "ข้อความชวนแชร์",
   "Sharp": "คม",
-  "Sharpen": "เพิ่มความคมชัด",
   "Ship Item": "จัดส่งสินค้า",
   "Shipping": "การจัดส่ง",
   "Shipping the finding where the decision is made, not into a report nobody opens": "ส่งผลการค้นพบไปยังจุดที่ตัดสินใจ ไม่ใช่ใส่ในรายงานที่ไม่มีใครเปิด",
@@ -7413,7 +7401,6 @@
   "YCbCr, Grayscale, CMYK": "YCbCr, Grayscale, CMYK",
   "Year": "ปี",
   "Yellow citrus fruit": "ผลไม้ตระกูลส้มสีเหลือง",
-  "yes": "ใช่",
   "Yes (1-bit)": "ใช่ (1 บิต)",
   "Yes (10-bit)": "ใช่ (10 บิต)",
   "Yes (10/12-bit)": "ใช่ (10/12 บิต)",
@@ -7607,9 +7594,6 @@
   },
   "{n} inherited": {
     "other": "สืบทอด {n} รายการ"
-  },
-  "{n} layer": {
-    "other": "{n} เลเยอร์"
   },
   "{n} link": {
     "other": "{n} ลิงก์"

@@ -145,7 +145,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "S'ha cancel·lat; no s'ha cobrat res, tret que el servei de pagament indiqui el contrari",
   "Cancelling…": "S'està cancel·lant…",
   "cannot place {0}": "no es pot col·locar {0}",
-  "Cannot read {0}": "No es pot llegir {0}",
   "cannot replace {0}: {1}": "no es pot substituir {0}: {1}",
   "Cannot write {0}": "No es pot escriure {0}",
   "cannot write {0}": "no es pot escriure {0}",

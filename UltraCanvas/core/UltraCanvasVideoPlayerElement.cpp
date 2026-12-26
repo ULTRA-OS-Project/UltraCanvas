@@ -1,9 +1,11 @@
 // core/UltraCanvasVideoPlayerElement.cpp
 // Composite UI control wrapping UltraCanvasVideoPlayer: video surface + transport bar
+// Version: 0.2.1 - the placeholder texts ("Buffering...", "No video loaded") and the open dialog's title and
+//          filter names go through Tr
 // Version: 0.2.0 - full screen: the button at the bar's end, a double click on the picture, the keys of a player
 //                  that has the whole screen
 // Version: 0.1.10
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // V0.1.10: The title-safe guide (VideoPlayerStyle::showSafeArea), dashed over
 //   the picture; a Pixels zoom relative to zoomReferenceHeight.
 // V0.1.9: The picture is placed by VideoPlayerStyle::videoFit (Contain, Cover,
@@ -28,6 +30,7 @@
 #include "UltraCanvasVideoPlayerElement.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasUtils.h"
 #include <algorithm>
@@ -113,14 +116,14 @@ void UltraCanvasVideoPlayerElement::ResetFrameState() {
 
 void UltraCanvasVideoPlayerElement::ShowOpenDialog() {
     FileDialogOptions opts;
-    opts.SetTitle("Open Video File")
-        .AddFilter("Video files",
+    opts.SetTitle(Tr("Open Video File"))
+        .AddFilter(Tr("Video files"),
                    std::vector<std::string>{"mp4", "m4v", "mov", "mkv", "webm", "avi"})
-        .AddFilter("MP4 video (*.mp4)", "mp4")
+        .AddFilter(TrF("MP4 video ({0})", "*.mp4"), "mp4")
         .AddFilter("Matroska (*.mkv)", "mkv")
         .AddFilter("WebM (*.webm)", "webm")
         .AddFilter("QuickTime (*.mov)", "mov")
-        .AddFilter("All files (*.*)", "*")
+        .AddFilter(TrF("All files ({0})", "*.*"), "*")
         .SetParentWindow(GetWindow());
 
     auto self = this;
@@ -413,7 +416,7 @@ void UltraCanvasVideoPlayerElement::DrawVideoSurface(IRenderContext* ctx) {
         ctx->PopState();
     } else {
         // No-signal placeholder
-        std::string msg = player->IsLoaded() ? "Buffering..." : "No video loaded";
+        std::string msg = player->IsLoaded() ? Tr("Buffering...") : Tr("No video loaded");
         ctx->SetFontSize(14);
         ctx->SetTextPaint(Color(160, 160, 160));
         ctx->DrawText(msg, Point2Dd(videoRect.x + videoRect.width / 2 - 50,

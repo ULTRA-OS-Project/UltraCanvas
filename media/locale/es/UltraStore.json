@@ -145,7 +145,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "Cancelado; no se ha cobrado nada, salvo que el servicio de pago indique lo contrario",
   "Cancelling…": "Cancelando…",
   "cannot place {0}": "no se puede colocar {0}",
-  "Cannot read {0}": "No se puede leer {0}",
   "cannot replace {0}: {1}": "no se puede reemplazar {0}: {1}",
   "Cannot write {0}": "No se puede escribir {0}",
   "cannot write {0}": "no se puede escribir {0}",

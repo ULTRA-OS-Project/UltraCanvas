@@ -32,7 +32,6 @@
   "(unknown error)": "（未知錯誤）",
   "(unknown parse error)": "（未知剖析錯誤）",
   "(unknown)": "（未知）",
-  "(unnamed)": "（未命名）",
   "(untitled)": "（無標題）",
   "({0} of {1})": "（{0} / {1}）",
   "**Not demoed here**\n\nThe PixelFX API offers many more functions than this playground shows:\n\n* **Arithmetic** — per-pixel add / subtract / multiply / divide, pow, exp, log, trigonometry, comparisons, boolean ops, statistics (min / max / avg / deviation), complex numbers, if-then-else compositing\n* **Colour** — colour-space conversions (sRGB, Lab, LCh, XYZ, CMC, HSV, scRGB), ICC profile import / export / transform, histogram find / normalise / match / plot / entropy, band extract / join / fold, premultiply / flatten and alpha management\n* **Draw** — circle, rectangle, line, point, smudge, image insert, masked stamping (flood fill is demoed)\n* **Convolution** — custom user kernels, separable / integer convolution, Gaussian / LoG / sharpen kernel builders, correlation (Fastcor, Spcor)\n* **Conversion** — bit-depth casts, byte-swap, array join / grid / wrap, replicate, embed / gravity borders, band folding, image joins\n* **Resample** — reduce / shrink variants, thumbnail-to-size, arbitrary affine matrices, quadratic warp, EXIF auto-rotate, index-image warping (Mapim)\n* **Generate** — solid fills, zone / sines / eye test patterns, Gaussian noise, Perlin & Worley noise, identity LUTs, radial gradients, text rendering, frequency-domain masks\n* **Morphology** — generic rank filter, line counting, structuring-element builders (disk, ring, cross)\n* **Fourier** — forward / inverse FFT, frequency multiply, phase correlation (the power spectrum is demoed)\n* **Utility** — cache and concurrency tuning, version and operation introspection, image-info extraction\n": "**此處未示範**\n\nPixelFX API 提供的函式遠多於此實驗場所展示的：\n\n* **算術** — 逐像素加 / 減 / 乘 / 除、pow、exp、log、三角函數、比較、布林運算、統計（最小 / 最大 / 平均 / 偏差）、複數、if-then-else 合成\n* **色彩** — 色彩空間轉換（sRGB、Lab、LCh、XYZ、CMC、HSV、scRGB）、ICC 設定檔匯入 / 匯出 / 轉換、色階分佈尋找 / 正規化 / 匹配 / 繪製 / 熵、色版擷取 / 合併 / 摺疊、預乘 / 平面化與 Alpha 管理\n* **繪製** — 圓形、矩形、線條、點、塗抹、插入影像、遮罩印章（已示範油漆桶填滿）\n* **卷積** — 自訂使用者核心、可分離 / 整數卷積、Gaussian / LoG / 銳利化核心產生器、相關（Fastcor、Spcor）\n* **轉換** — 位元深度轉型、位元組交換、陣列合併 / 格線 / 換行、複製、嵌入 / 重力邊框、色版摺疊、影像合併\n* **重新取樣** — 縮減 / 縮小變體、縮圖至指定大小、任意仿射矩陣、二次變形、EXIF 自動旋轉、索引影像變形（Mapim）\n* **產生** — 純色填滿、區域 / 正弦 / 視力測試圖樣、高斯雜訊、Perlin 與 Worley 雜訊、恆等 LUT、放射狀漸層、文字算繪、頻域遮罩\n* **形態學** — 通用排序濾鏡、線條計數、結構元素產生器（圓盤、圓環、十字）\n* **傅立葉** — 正向 / 反向 FFT、頻率相乘、相位相關（已示範功率頻譜）\n* **公用程式** — 快取與並行調整、版本與操作內省、影像資訊擷取\n",
@@ -464,7 +463,6 @@
   "Allow moves": "允許移動",
   "Allow sample stacking": "允許樣本堆疊",
   "allowSuppress + SuppressColliding — crowded labels are dropped instead, and the largest bar's label has priority": "allowSuppress + SuppressColliding — 改為捨棄擁擠的標籤，且最大長條的標籤具有優先權",
-  "Alpha": "Alpha",
   "ALPHA CHANNEL": "ALPHA 色版",
   "Alphanumeric, mod-43 check": "英數字，mod-43 檢查",
   "Alpine": "高山",
@@ -516,7 +514,6 @@
   "Animate Growth": "成長動畫",
   "Animated": "動畫",
   "ANIMATION": "動畫",
-  "Animation": "動畫",
   "Animation and transition effects": "動畫與轉場效果",
   "Animation effects": "動畫效果",
   "Animation off — data changes land finished": "動畫關閉 — 資料變更直接呈現完成狀態",
@@ -642,7 +639,6 @@
   "Austria": "奧地利",
   "Authentication": "身分驗證",
   "Authentication Service": "驗證服務",
-  "Author": "作者",
   "Auto (inside when they fit)": "自動（容得下時置於內側）",
   "auto board = CreateTickerBoard(\"Prices\", 0, 0, 800, 44, TickerBoardFace::Text);\nboard->AddItem(MakeTickerQuote(\"UCNV\", 189.30, 1.25));   // value \"189.30\", change \"+1.25 (+0.66%)\", trend Up\nboard->AddItem(TickerItem(\"Platform 4\", \"12:45\"));      // a label and a value, no change\nboard->SetText(\"WELCOME\");                              // or one crawling message\nboard->onItemClick = [](size_t index) { /* open the quote */ };\nboard->UpdateItem(0, MakeTickerQuote(\"UCNV\", 190.05, 2.00)); // re-price in place while it rolls\n\nStyle: face (Text / DotMatrix), direction, pixelsPerSecond, pauseOnHover, the band and trend colours,\nfontFamily / fontSize / weights and gaps for Text, dotPitch / dotFill / offDotColor and column gaps for DotMatrix.": "auto board = CreateTickerBoard(\"Prices\", 0, 0, 800, 44, TickerBoardFace::Text);\nboard->AddItem(MakeTickerQuote(\"UCNV\", 189.30, 1.25));   // 數值 \"189.30\"、變化 \"+1.25 (+0.66%)\"、趨勢 Up\nboard->AddItem(TickerItem(\"Platform 4\", \"12:45\"));      // 一個標籤與一個數值，無變化\nboard->SetText(\"WELCOME\");                              // 或單一捲動訊息\nboard->onItemClick = [](size_t index) { /* 開啟報價 */ };\nboard->UpdateItem(0, MakeTickerQuote(\"UCNV\", 190.05, 2.00)); // 捲動時就地重新報價\n\n樣式：face（Text / DotMatrix）、direction、pixelsPerSecond、pauseOnHover、帶狀區域與趨勢色彩，\nText 的 fontFamily / fontSize / weights 與間距，DotMatrix 的 dotPitch / dotFill / offDotColor 與欄間距。",
   "auto doc = DWGConverter().Import(\"plan.dwg\");": "auto doc = DWGConverter().Import(\"plan.dwg\");",
@@ -2164,7 +2160,6 @@
   "duplex:      {0}": "雙面：      {0}",
   "Duplicate (Ctrl+D)": "再製 (Ctrl+D)",
   "Duplicate on {0}": "{0} 上的再製",
-  "Duration": "時長",
   "Duration: 1.50 s": "時長：1.50 秒",
   "Duration: {0} s": "時長：{0} 秒",
   "DWG / DXF Drawings": "DWG / DXF 圖面",
@@ -2742,7 +2737,6 @@
   "Games played - pictogram bars from a repeated icon": "已玩遊戲數 - 以重複圖示構成的圖示長條",
   "Gamification": "遊戲化",
   "Gaming": "遊戲",
-  "Gamma": "Gamma",
   "Gantt Chart": "甘特圖",
   "Gantt Charts - Design Studio, Presets & Palettes": "甘特圖 - 設計工作室、預設與調色盤",
   "Gap Analysis & Sorting": "差距分析與排序",
@@ -4150,7 +4144,6 @@
   "Nigeria": "奈及利亞",
   "Night owl": "夜貓子",
   "Nightly crawl reports 14 dead links": "夜間爬取回報 14 個失效連結",
-  "no": "否",
   "No (kept)": "否（保留）",
   "No (multi-page)": "否（多頁）",
   "No .stl files found in {0}": "在 {0} 中找不到 .stl 檔案",
@@ -4542,7 +4535,6 @@
   "Paint-bucket fill around the picked point (Draw::MagicWandMask). The Fill mode chooses how the region grows: Gradient spreads while each pixel stays within Tolerance of its neighbour (magic wand — follows smooth shading); Global keeps pixels within Tolerance of the clicked colour; Exact takes only the connected patch of the identical colour. Raising Tolerance always enlarges the area. Choose the ink below, press “Set fill position” and click a spot in the image.": "在挑選點周圍進行油漆桶填滿（Draw::MagicWandMask）。填滿模式決定區域如何擴展：Gradient 會在每個像素與鄰近像素的差異保持在容許度內時擴散（魔術棒 — 沿著平滑陰影）；Global 保留與所按色彩差異在容許度內的像素；Exact 只取相同色彩的相連區塊。提高容許度一定會擴大範圍。在下方選擇墨色，按下「設定填滿位置」，然後按一下影像中的某個位置。",
   "Paired value comparison with connected dots - gender gaps, before/after studies and min/max ranges": "用連接點比較成對數值 - 性別差距、前後對比研究與最小/最大範圍",
   "Palau": "帛琉",
-  "Palette": "調色盤",
   "Palette Gallery": "調色盤庫",
   "Palette requested at ({0}, {1}) - {n} template available": {
     "other": "在 ({0}, {1}) 要求調色盤 - 有 {n} 個範本可用"
@@ -5392,7 +5384,6 @@
   "Rotated 45": "旋轉 45",
   "Rotated 90": "旋轉 90",
   "Rotates around the centre with bicubic resampling (Resample::Rotate).": "以雙立方重新取樣繞中心旋轉（Resample::Rotate）。",
-  "Rotation": "旋轉",
   "Rotation (degrees):": "旋轉（度）：",
   "Rotation and transformation": "旋轉與變形",
   "Rotation-optimised gradient kernels (Convolution::Scharr).": "針對旋轉最佳化的梯度核心（Convolution::Scharr）。",
@@ -5506,7 +5497,6 @@
   "Save Document As": "文件另存新檔",
   "Save failed — no .{0} encoder available in this build.": "儲存失敗 — 此組建中沒有可用的 .{0} 編碼器。",
   "Save failed.": "儲存失敗。",
-  "Save failed: {0}": "儲存失敗：{0}",
   "Save File": "儲存檔案",
   "Save file": "儲存檔案",
   "Save file: {0}": "儲存檔案：{0}",
@@ -5543,7 +5533,6 @@
   "Saved {0} to {1}": "已將 {0} 儲存至 {1}",
   "Saved {0} — the paragraph directions go with it": "已儲存 {0} — 段落方向一併保存",
   "Saved {0}.": "已儲存 {0}。",
-  "Saved: {0}": "已儲存：{0}",
   "SaveState().ToString() is one line for the settings; RestoreState(ToolPanelStackState::FromString(...)) brings back the order, the open panels and the rail.": "SaveState().ToString() 會產生一行可存入設定的文字；RestoreState(ToolPanelStackState::FromString(...)) 會還原順序、已展開的面板和圖示列。",
   "Scalability": "擴充性",
   "Scalable vector graphics rendering": "可縮放向量圖形算繪",
@@ -5809,7 +5798,6 @@
   "Shared core library ships on every platform": "共用核心程式庫隨附於每個平台",
   "Sharing prompts": "分享提示",
   "Sharp": "銳利",
-  "Sharpen": "銳利化",
   "Ship Item": "出貨項目",
   "Shipping": "出貨",
   "Shipping the finding where the decision is made, not into a report nobody opens": "在做出決策的地方傳遞發現，而非放進沒人開啟的報告",
@@ -7413,7 +7401,6 @@
   "YCbCr, Grayscale, CMYK": "YCbCr、灰階、CMYK",
   "Year": "年",
   "Yellow citrus fruit": "黃色柑橘類水果",
-  "yes": "是",
   "Yes (1-bit)": "是（1 位元）",
   "Yes (10-bit)": "是（10 位元）",
   "Yes (10/12-bit)": "是（10/12 位元）",
@@ -7607,9 +7594,6 @@
   },
   "{n} inherited": {
     "other": "{n} 個繼承"
-  },
-  "{n} layer": {
-    "other": "{n} 個圖層"
   },
   "{n} link": {
     "other": "{n} 個連結"
