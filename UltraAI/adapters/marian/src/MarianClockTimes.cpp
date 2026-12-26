@@ -74,6 +74,18 @@ int Around(int hour, int minutes) {
     return (hour == 1 ? 12 : hour - 1) * 60 + 60 + minutes;
 }
 
+// Whether `gap` is nothing but spaces, the ones that keep a line together
+// ("7 h 30", "7 p. m.") among them.
+bool OnlySpaces(std::string_view gap) {
+    while (!gap.empty()) {
+        if (gap.front() == ' ' || gap.front() == '\t') gap.remove_prefix(1);
+        else if (gap.substr(0, 2) == "\xC2\xA0") gap.remove_prefix(2);
+        else if (gap.substr(0, 3) == "\xE2\x80\xAF") gap.remove_prefix(3);
+        else return false;
+    }
+    return true;
+}
+
 class Reader {
 public:
     explicit Reader(std::string_view text) : text_(text) {
@@ -110,8 +122,11 @@ public:
     bool Joined(size_t i) const {
         if (i + 1 >= Count()) return false;
         const std::string_view gap = Gap(i);
-        return gap == "-" || (!gap.empty() && gap.find_first_not_of(" \t") == std::string_view::npos);
+        return gap == "-" || (!gap.empty() && OnlySpaces(gap));
     }
+
+    // The same without the hyphen, and with nothing between: "7h30", "7 h 30".
+    bool Spaced(size_t i) const { return i + 1 < Count() && OnlySpaces(Gap(i)); }
 
     bool NextIs(size_t i, Words list) const { return Joined(i) && Is(i + 1, list); }
     bool PreviousIs(size_t i, Words list) const { return i > 0 && Joined(i - 1) && Is(i - 1, list); }
@@ -129,6 +144,11 @@ public:
         while (at < text_.size() && text_[at] == ' ') ++at;
         const std::string_view rest = text_.substr(at);
         return rest.substr(0, 1) == "%" || rest.substr(0, 1) == "$" || rest.substr(0, 3) == "\xE2\x82\xAC";
+    }
+
+    // The word itself, as it was written.
+    std::string Original(size_t i) const {
+        return std::string(text_.substr(words_[i].begin, words_[i].end - words_[i].begin));
     }
 
     // "7", "7:45", "7.45", or an hour in words when `hours` names them.
@@ -227,7 +247,7 @@ std::optional<Found> FindGerman(const Reader& r, size_t i) {
     }
 
     if (r.Is(i, {"um"}) && r.NextIs(i, {"eins"}) && !r.NextIs(i + 1, {"reicher", "ärmer", "weiter", "höher", "größer", "kleiner"})) {
-        return Found{i + 1, std::string(r.Text().substr(r.At(i).begin, r.At(i).end - r.At(i).begin)) + " 1:00"};
+        return Found{i + 1, r.Original(i) + " 1:00"};
     }
 
     // "8 Uhr", "acht Uhr dreißig", "von 8 bis 10 Uhr". To the models "8 Uhr"
@@ -365,6 +385,10 @@ std::optional<Found> FindEnglish(const Reader& r, size_t i) {
         }
     }
 
+    // "Meet me at one": the models take it for one of something.
+    if (r.Is(i, {"one"}) && r.PreviousIs(i, {"at"}) && r.EndsAfter(i) &&
+        !(i > 1 && r.PreviousIs(i - 1, {"look", "looking", "looked"}))) return Found{i, "1:00"};
+
     // "7 pm", "7.30pm", and the first of "2 to 4 pm"
     const std::optional<Clock> time = r.ReadClock(i, kEnglishNumbers);
     if (!time) return std::nullopt;
@@ -476,7 +500,7 @@ std::optional<Found> FindRussian(const Reader& r, size_t i) {
     // "в 7" at the end of what is said is an hour, and so is "завтра в час",
     // but not "100 км в час". Nobody says "в 1" for one o'clock.
     if (joined && r.Is(i, {"в", "к"})) {
-        const std::string preposition(r.Text().substr(r.At(i).begin, r.At(i).end - r.At(i).begin));
+        const std::string preposition = r.Original(i);
         const std::optional<Clock> clock = r.ReadClock(i + 1, {});
         if (clock && !clock->hasMinutes && clock->minutes > 60 && r.EndsAfter(clock->last)) return Found{clock->last, preposition + " " + Written(clock->minutes)};
         if (r.Is(i + 1, {"час"}) && r.PreviousIs(i, kRussianDays) && !r.NextIs(i + 1, {"пик", "дня", "ночи"})) {
@@ -485,6 +509,344 @@ std::optional<Found> FindRussian(const Reader& r, size_t i) {
     }
     const std::optional<Clock> clock = r.ReadClock(i, {});
     if (clock && clock->hasMinutes && r.NextIs(clock->last, {"дня"})) return found(clock->last, clock->minutes);
+    return std::nullopt;
+}
+
+// ===== SPANISH, PORTUGUESE, FRENCH =====
+
+struct NamedMinutes {
+    std::string_view word;
+    int minutes;
+};
+
+// The minutes at word `at`: a name, two digits, or a name and a five ("vinte e
+// cinco"), whose words are `five`. 0 when it is none; `last` moves to the end.
+int ReadMinutes(const Reader& r, size_t at, size_t& last, std::initializer_list<NamedMinutes> names, Words five) {
+    if (at >= r.Count()) return 0;
+    last = at;
+    const Word& word = r.At(at);
+    if (word.number > 0) return word.number < 60 && word.text.size() == 2 && !r.PieceOfNumber(at, at) ? word.number : 0;
+    for (const NamedMinutes& name : names) {
+        if (word.text != name.word) continue;
+        size_t next = at;
+        const bool tens = name.minutes >= 20 && name.minutes % 10 == 0 && !In(word.text, {"media", "meia", "demie", "demi"});
+        const bool more = tens && std::all_of(five.begin(), five.end(), [&](std::string_view w) {
+            return r.Joined(next) && r.Is(++next, {w});
+        });
+        if (more) last = next;
+        return name.minutes + (more ? 5 : 0);
+    }
+    return 0;
+}
+
+// Hour and minutes of a twelve-hour clock in the afternoon or, `night`, the
+// evening. One at night stays one.
+int InAfternoon(int minutes, bool night) {
+    const int hour = minutes / 60;
+    if (hour > 12 || hour == 0) return minutes;
+    if (hour == 12) return night ? minutes - 12 * 60 : minutes;
+    return night && hour < 5 ? minutes : minutes + 12 * 60;
+}
+
+// The hour at word `at`, 1 to 24; 0 for none.
+int HourAt(const Reader& r, size_t at, Words hours) {
+    if (at >= r.Count() || r.PieceOfNumber(at, at)) return 0;
+    const int hour = r.At(at).number >= 0 ? r.At(at).number : PlaceIn(r.At(at).text, hours);
+    return hour <= 24 ? hour : 0;
+}
+
+constexpr Words kSpanishNumbers = {"una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho",
+                                   "nueve", "diez", "once", "doce"};
+constexpr std::initializer_list<NamedMinutes> kSpanishMinutes = {
+    {"media", 30}, {"cuarto", 15}, {"cinco", 5}, {"diez", 10}, {"quince", 15}, {"veinte", 20},
+    {"veinticinco", 25}, {"treinta", 30}, {"cuarenta", 40}, {"cincuenta", 50}};
+
+bool SpanishCounts(const Reader& r, size_t last) {
+    return r.NextIs(last, {"persona", "personas", "hora", "horas", "minuto", "minutos", "segundos", "día", "días",
+                           "dia", "dias", "semana", "semanas", "mes", "meses", "año", "años", "euros", "pesos",
+                           "dólares", "kilos", "kg", "km", "metros", "litros", "veces", "puntos", "chicos",
+                           "chicas", "niños", "niñas", "amigos", "amigas"});
+}
+
+std::optional<Found> FindSpanish(const Reader& r, size_t i) {
+    // "de la tarde", "de la noche" after word `last`: 1, 2, or 0 for neither.
+    const auto dayPart = [&](size_t last) {
+        if (!r.NextIs(last, {"de", "por", "en"}) || !r.NextIs(last + 1, {"la"})) return 0;
+        return r.NextIs(last + 2, {"tarde"}) ? 1 : r.NextIs(last + 2, {"noche"}) ? 2 : 0;
+    };
+    // The models take "7:30 de la noche" for the morning.
+    const auto found = [&](size_t last, int minutes) {
+        const int part = dayPart(last);
+        return part == 0 ? Found{last, Written(minutes)} : Found{last + 3, Written(InAfternoon(minutes, part == 2))};
+    };
+    size_t last = i;
+
+    // Latin America: "diez para las ocho", "faltan diez para las ocho"
+    const bool missing = r.Is(i, {"falta", "faltan"}) && r.Joined(i);
+    size_t at = missing ? i + 1 : i;
+    if (r.Is(at, {"un"}) && r.Joined(at)) ++at;
+    int minutes = ReadMinutes(r, at, last, kSpanishMinutes, {"y", "cinco"});
+    if (minutes == 0 && at < r.Count() && r.At(at).number > 0 && !r.PieceOfNumber(at, at)) { minutes = r.At(at).number; last = at; }
+    if (minutes > 0 && minutes < 30 && !r.PreviousIs(i, {"para", "y", "menos"})) {
+        if (r.NextIs(last, {"minutos"})) ++last;
+        if (r.NextIs(last, {"para"}) && r.NextIs(last + 1, {"las", "la"}) && r.Joined(last + 2)) {
+            const int hour = HourAt(r, last + 3, kSpanishNumbers);
+            if (hour > 0 && !SpanishCounts(r, last + 3)) {
+                Found result = found(last + 3, Around(hour, -minutes));
+                const bool ready = i == 0 || !r.Joined(i - 1) ||
+                    r.PreviousIs(i, {"a", "son", "es", "eran", "era", "ya", "de", "desde", "hasta", "sobre", "hacia", "tipo"});
+                result.text.insert(0, missing ? (r.Original(i).front() == 'F' ? "Son las " : "son las ") : r.PreviousIs(i, {"las", "la"}) ? "" : ready ? "las " : "a las ");
+                return result;
+            }
+        }
+    }
+
+    const std::optional<Clock> clock = r.ReadClock(i, kSpanishNumbers);
+    if (!clock) return std::nullopt;
+    const bool article = r.PreviousIs(i, {"las", "la", "tipo"});
+    const bool digits = r.At(i).number >= 0;
+
+    // "las siete y media", "las ocho menos cuarto"; not "entre las dos y cinco"
+    // nor "siete y media" of anything.
+    if (!clock->hasMinutes && r.NextIs(i, {"y", "menos"}) && r.Joined(i + 1)) {
+        const size_t side = i + 1;
+        const bool named = r.Is(side + 1, {"media", "cuarto"}) || r.Is(side + 2, {"cuarto"});
+        minutes = ReadMinutes(r, r.Is(side + 1, {"un"}) && r.Joined(side + 1) ? side + 2 : side + 1, last,
+                              kSpanishMinutes, {"y", "cinco"});
+        const bool between = article && i > 1 && r.PreviousIs(i - 1, {"entre"}) && !named;
+        if (minutes > 0 && !between && !SpanishCounts(r, last) && (article || (digits && named) || dayPart(last) != 0)) {
+            return found(last, Around(clock->minutes / 60, r.Is(side, {"menos"}) ? -minutes : minutes));
+        }
+    }
+
+    // "19.30 h", "a las 19h", "las 7.30", "7:30 de la noche"
+    const bool mark = r.Spaced(clock->last) && r.Is(clock->last + 1, {"h", "hs", "hrs"});
+    const bool hours = r.NextIs(clock->last, {"horas"});
+    if (clock->hasMinutes) {
+        const bool dot = r.Gap(i) == ".";
+        if (mark || hours || (dot && article) || dayPart(clock->last) != 0) {
+            return found(clock->last + (mark || hours ? 1 : 0), clock->minutes);
+        }
+        return std::nullopt;
+    }
+    if (article && clock->minutes < 24 * 60 && digits && (mark || (hours && clock->minutes > 12 * 60))) {
+        return found(clock->last + 1, clock->minutes);
+    }
+    if (digits && !article) {
+        if (const size_t second = r.AfterRange(i, {"a"})) {             // "de 9 a 17 h"
+            const std::optional<Clock> to = r.ReadClock(second, {});
+            if (to && to->minutes >= 8 * 60 && r.Spaced(to->last) && r.Is(to->last + 1, {"h", "hs", "hrs"})) {
+                return Found{to->last + 1, Written(clock->minutes) +
+                             std::string(r.Text().substr(r.At(i).end, r.At(second).begin - r.At(i).end)) + Written(to->minutes)};
+            }
+        }
+    }
+    const bool atHour = article && i > 1 && r.PreviousIs(i - 1, {"a"});
+    if (atHour && ((digits && r.EndsAfter(i)) || (r.Is(i, {"una"}) && (r.EndsAfter(i) || dayPart(i) != 0)))) {
+        return found(i, clock->minutes);
+    }
+    return std::nullopt;
+}
+
+constexpr Words kPortugueseNumbers = {"uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito",
+                                      "nove", "dez", "onze", "doze"};
+constexpr std::initializer_list<NamedMinutes> kPortugueseMinutes = {
+    {"meia", 30}, {"quarto", 15}, {"cinco", 5}, {"dez", 10}, {"quinze", 15}, {"vinte", 20},
+    {"trinta", 30}, {"quarenta", 40}, {"cinquenta", 50}};
+
+bool PortugueseCounts(const Reader& r, size_t last) {
+    return r.NextIs(last, {"pessoa", "pessoas", "hora", "horas", "minuto", "minutos", "segundos", "dia", "dias",
+                           "semana", "semanas", "mês", "meses", "ano", "anos", "euros", "reais", "dólares",
+                           "quilos", "kg", "km", "metros", "litros", "vezes", "pontos", "meninas", "meninos",
+                           "crianças", "amigos", "amigas"});
+}
+
+std::optional<Found> FindPortuguese(const Reader& r, size_t i) {
+    const auto dayPart = [&](size_t last) {
+        if (!r.NextIs(last, {"da", "de"})) return 0;
+        return r.NextIs(last + 1, {"tarde"}) ? 1 : r.NextIs(last + 1, {"noite"}) ? 2 : 0;
+    };
+    const auto found = [&](size_t last, int minutes) {
+        const int part = dayPart(last);
+        return part == 0 ? Found{last, Written(minutes)} : Found{last + 2, Written(InAfternoon(minutes, part == 2))};
+    };
+    const auto hourAt = [&](size_t at) { return r.Is(at, {"tres"}) ? 3 : HourAt(r, at, kPortugueseNumbers); };
+    size_t last = i;
+
+    // "ao meio-dia e meia", "meia-noite e dez"
+    size_t at = r.Is(i, {"ao", "à"}) && r.Joined(i) ? i + 1 : i;
+    const bool noon = r.Is(at, {"meio"}) && r.NextIs(at, {"dia"});
+    if ((noon || (r.Is(at, {"meia"}) && r.NextIs(at, {"noite"}))) && r.NextIs(at + 1, {"e"}) && r.Joined(at + 2)) {
+        const int past = ReadMinutes(r, at + 3, last, kPortugueseMinutes, {"e", "cinco"});
+        if (past > 0 && !PortugueseCounts(r, last)) return Found{last, (at > i ? "às " : "") + Written((noon ? 12 * 60 : 0) + past)};
+    }
+
+    // Brazil: "quinze para as oito", "faltam dez para as oito"
+    const bool missing = r.Is(i, {"falta", "faltam"}) && r.Joined(i);
+    at = missing ? i + 1 : i;
+    if (r.Is(at, {"um"}) && r.Joined(at)) ++at;
+    int minutes = ReadMinutes(r, at, last, kPortugueseMinutes, {"e", "cinco"});
+    if (minutes == 0 && at < r.Count() && r.At(at).number > 0 && !r.PieceOfNumber(at, at)) { minutes = r.At(at).number; last = at; }
+    if (minutes > 0 && minutes < 30 && !r.PreviousIs(i, {"para", "pra", "e", "menos"})) {
+        if (r.NextIs(last, {"minutos"})) ++last;
+        if (r.NextIs(last, {"para", "pra", "pras"})) {
+            const size_t hourWord = r.NextIs(last + 1, {"as", "às", "a", "à"}) ? last + 3 : last + 2;
+            const int hour = r.Joined(hourWord - 1) && (hourWord == last + 3 || r.Is(last + 1, {"pras"})) ? hourAt(hourWord) : 0;
+            if (hour > 0 && !PortugueseCounts(r, hourWord)) {
+                Found result = found(hourWord, Around(hour, -minutes));
+                const bool ready = i == 0 || !r.Joined(i - 1) ||
+                    r.PreviousIs(i, {"às", "as", "ás", "são", "sao", "eram", "já", "ja", "umas", "até", "ate", "pelas", "das", "é"});
+                result.text.insert(0, missing ? (r.Original(i).front() == 'F' ? "São " : "são ") : ready ? "" : "às ");
+                return result;
+            }
+        }
+    }
+
+    const std::optional<Clock> clock = r.ReadClock(i, {});
+    if (clock && clock->hasMinutes) {
+        const bool dot = r.Gap(i) == "." && r.PreviousIs(i, {"às", "as", "das", "pelas"});
+        return dayPart(clock->last) != 0 || dot ? std::optional(found(clock->last, clock->minutes)) : std::nullopt;
+    }
+    const int hour = hourAt(i);
+    if (hour == 0) return std::nullopt;
+    const bool article = r.PreviousIs(i, {"às", "as", "ás", "à", "das", "da", "pelas", "umas", "são", "sao", "eram", "é",
+                                          "até", "ate"}) || (r.Is(i, {"uma"}) && r.PreviousIs(i, {"a"}));
+    const bool digits = r.At(i).number >= 0;
+
+    // "às sete e meia", "às oito menos um quarto"
+    if (r.NextIs(i, {"e", "menos"}) && r.Joined(i + 1)) {
+        const size_t side = i + 1;
+        const bool named = r.Is(side + 1, {"meia", "quarto"}) || r.Is(side + 2, {"quarto"});
+        minutes = ReadMinutes(r, r.Is(side + 1, {"um"}) && r.Joined(side + 1) ? side + 2 : side + 1, last,
+                              kPortugueseMinutes, {"e", "cinco"});
+        const bool between = i > 1 && r.Is(i - 2, {"entre"}) && article && !named;
+        if (minutes > 0 && !between && !PortugueseCounts(r, last) && (article || (digits && named) || dayPart(last) != 0)) {
+            return found(last, Around(hour, r.Is(side, {"menos"}) ? -minutes : minutes));
+        }
+    }
+
+    // "19h30", "às 7h da noite"; not "demorei 2h30"
+    if (digits && r.Spaced(i) && r.Is(i + 1, {"h", "hs", "hrs"})) {
+        const bool spaced = r.Spaced(i + 1);
+        minutes = spaced ? ReadMinutes(r, i + 2, last, {}, {}) : 0;
+        if (spaced && r.Is(i + 2, {"00"})) { last = i + 2; }
+        const bool hasMinutes = minutes > 0 || (spaced && r.Is(i + 2, {"00"}));
+        if (hasMinutes && !PortugueseCounts(r, last) && (article || hour > 12 || dayPart(last) != 0)) {
+            return found(last, hour * 60 + minutes);
+        }
+        if (!hasMinutes && article && hour <= 12) return found(i + 1, hour * 60);
+        return std::nullopt;
+    }
+    if (r.Is(i, {"uma"}) && r.PreviousIs(i, {"à"})) return found(i, 60);
+    return std::nullopt;
+}
+
+constexpr Words kFrenchNumbers = {"une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix",
+                                  "onze", "douze", "treize", "quatorze", "quinze", "seize"};
+constexpr std::initializer_list<NamedMinutes> kFrenchMinutes = {
+    {"cinq", 5}, {"dix", 10}, {"quinze", 15}, {"vingt", 20}, {"trente", 30}, {"quarante", 40}, {"cinquante", 50}};
+
+bool FrenchCounts(const Reader& r, size_t last) {
+    return r.NextIs(last, {"personne", "personnes", "heure", "heures", "minute", "minutes", "secondes", "jour", "jours",
+                           "semaine", "semaines", "mois", "an", "ans", "année", "années", "euros", "kilos", "kg",
+                           "km", "mètres", "litres", "fois", "points", "enfants", "amis", "copains"});
+}
+
+std::optional<Found> FindFrench(const Reader& r, size_t i) {
+    // "de l'après-midi", "du soir"
+    const auto dayPart = [&](size_t last, size_t& end) {
+        end = last + 2;
+        if (r.NextIs(last, {"du"}) && r.NextIs(last + 1, {"soir"})) return 2;
+        end = last + 4;
+        const bool afternoon = r.NextIs(last, {"de"}) && r.NextIs(last + 1, {"l"}) && r.Is(last + 3, {"après", "apres"}) &&
+                               r.NextIs(last + 3, {"midi"});
+        return afternoon ? 1 : 0;
+    };
+    const auto found = [&](size_t last, int minutes) {
+        size_t end = 0;
+        const int part = dayPart(last, end);
+        return part == 0 ? Found{last, Written(minutes)} : Found{end, Written(InAfternoon(minutes, part == 2))};
+    };
+    // What comes after an hour: "et demie", "moins le quart", "moins dix",
+    // "vingt-cinq", "30". No minutes: 0, and `last` stays.
+    enum class Side { NotSaid, Before, After };
+    int minutes = 0;
+    size_t last = i;
+    const auto readSide = [&](size_t hourEnd) {
+        last = hourEnd;
+        if (!r.Spaced(hourEnd)) return Side::NotSaid;
+        size_t at = hourEnd + 1;
+        const bool less = r.Is(at, {"moins"}) && r.Joined(at);
+        const bool plus = r.Is(at, {"et"}) && r.Joined(at);
+        if (less || plus) ++at;
+        if (less && r.Is(at, {"le", "un"}) && r.Joined(at)) ++at;
+        if ((less || plus) && r.Is(at, {"quart"})) { minutes = 15; last = at; }
+        else if (plus && r.Is(at, {"demie", "demi"})) { minutes = 30; last = at; }
+        else if (!plus && at < r.Count()) {
+            size_t end = at;
+            minutes = ReadMinutes(r, at, end, kFrenchMinutes, {"cinq"});
+            if (less && minutes == 0 && r.At(at).number > 0 && !r.PieceOfNumber(at, at)) minutes = r.At(at).number;
+            if (r.Is(at, {"00"})) { last = end; return Side::After; }
+            if (minutes > 0) last = end;
+        }
+        if (minutes == 0 || FrenchCounts(r, last)) { minutes = 0; last = hourEnd; return Side::NotSaid; }
+        return less ? Side::Before : Side::After;
+    };
+
+    if (r.Is(i, {"midi", "minuit"})) {
+        const int base = r.Is(i, {"midi"}) ? 12 * 60 : 0;
+        // "après-midi et quinze personnes" is no time.
+        const bool plain = r.NextIs(i, {"et", "moins"}) && !(i > 0 && r.Is(i - 1, {"après", "apres"}));
+        const Side side = plain ? readSide(i) : Side::NotSaid;
+        if (side == Side::NotSaid) return std::nullopt;
+        return Found{last, Written(side == Side::After ? base + minutes : (base == 0 ? 24 * 60 : base) - minutes)};
+    }
+
+    size_t partEnd = 0;
+    if (const std::optional<Clock> clock = r.ReadClock(i, {}); clock && clock->hasMinutes) {
+        return dayPart(clock->last, partEnd) != 0 ? std::optional(found(clock->last, clock->minutes)) : std::nullopt;
+    }
+
+    // "19", "sept", "dix-neuf", "vingt et une", "vingt-deux"
+    size_t hourEnd = i;
+    int hour = r.At(i).number >= 0 ? HourAt(r, i, {}) : PlaceIn(r.At(i).text, kFrenchNumbers);
+    if (r.Is(i, {"dix"}) && r.NextIs(i, {"sept", "huit", "neuf"})) hour = 10 + PlaceIn(r.At(++hourEnd).text, kFrenchNumbers);
+    if (r.Is(i, {"vingt"})) {
+        hour = 20;
+        if (r.NextIs(i, {"deux", "trois"})) hour = 20 + PlaceIn(r.At(++hourEnd).text, kFrenchNumbers);
+        else if (r.NextIs(i, {"et"}) && r.NextIs(i + 1, {"une"})) { hour = 21; hourEnd = i + 2; }
+    }
+    const bool midnight = r.Is(i, {"0", "00"});
+    if ((hour == 0 && !midnight) || r.PreviousIs(i, {"vingt", "dix", "et"})) {
+        if (hour == 0 || !r.PreviousIs(i, {"et"})) return std::nullopt;     // "entre 14h et 16h30"
+    }
+
+    const size_t mark = hourEnd + 1;
+    if (!r.Spaced(hourEnd) || !r.Is(mark, {"h", "heure", "heures"})) return std::nullopt;
+    const Side side = readSide(mark);
+
+    // "deux heures et demie" and "2h30" are as often how long as when.
+    const bool to = r.NextIs(last, {"à"}) && last + 2 < r.Count() && r.Joined(last + 1) &&
+                    (r.At(last + 2).number >= 0 || In(r.At(last + 2).text, kFrenchNumbers) || r.Is(last + 2, {"midi", "minuit"}));
+    const bool said = dayPart(last, partEnd) != 0 || (r.NextIs(last, {"du"}) && r.NextIs(last + 1, {"matin"}));
+    const bool distance = r.NextIs(last, {"de", "d"}) && !said;                  // "à 2h30 de Paris"
+    const bool range = r.PreviousIs(i, {"de", "entre", "et"}) && (to || r.PreviousIs(i, {"entre", "et"}));
+    const bool when = said || (!distance && (range || r.PreviousIs(i, {"à", "a", "vers", "dès", "avant", "est", "déjà", "demain",
+        "hier", "matin", "soir", "midi", "rdv", "aujourd", "hui", "lundi", "mardi", "mercredi", "jeudi", "vendredi",
+        "samedi", "dimanche"})));
+    const bool digits = r.At(i).number >= 0;
+    if (side == Side::Before) return found(last, Around(hour, -minutes));
+    if (side == Side::After) {
+        const bool lasts = distance || (i > 0 && r.Is(i - 1, {"dure", "durée", "duré", "durer", "prend", "pris", "prendre", "pendant", "de",
+            "pour", "depuis", "fait", "faut", "fallu", "reste", "mis", "met", "encore", "environ", "en", "plus", "moins",
+            "attendu", "dormi", "après", "sur"}) && !range);
+        if (when || hour > 12 || (digits && r.Is(mark, {"h"}) && !lasts)) return found(last, hour * 60 + minutes);
+        return std::nullopt;
+    }
+    // "ce soir à 8h" is in the evening, and to the models "8h" is not.
+    if (when && hour <= 12 && ((digits && r.Is(mark, {"h"})) || (r.Is(i, {"une"}) && (r.EndsAfter(mark) || said)))) {
+        return found(mark, hour * 60);
+    }
     return std::nullopt;
 }
 
@@ -522,7 +884,8 @@ std::string Rewrite(std::string_view text, Find find) {
 
 std::string WriteClockTimes(std::string_view text, const std::string& language) {
     const Find find = language == "de" ? FindGerman : language == "en" ? FindEnglish
-                    : language == "ru" ? FindRussian : nullptr;
+                    : language == "ru" ? FindRussian : language == "es" ? FindSpanish
+                    : language == "pt" ? FindPortuguese : language == "fr" ? FindFrench : nullptr;
     if (!find) return std::string(text);
     std::string result;
     for (const MessagePart& part : SplitProtected(text)) {

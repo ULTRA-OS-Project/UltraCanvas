@@ -33,6 +33,15 @@ bool IsAbbreviation(std::string_view word, const std::string& language) {
     static constexpr std::array<std::string_view, 16> russian = {
         "г", "ул", "д", "кв", "руб", "коп", "тыс", "млн", "млрд", "стр", "им", "см", "тел", "т.е",
         "т.к", "напр"};
+    static constexpr std::array<std::string_view, 21> spanish = {
+        "aprox", "av", "avda", "dr", "dra", "ej", "gral", "min", "máx", "mín", "núm", "p.ej", "pág", "prof", "sr", "sra",
+        "srta", "tel", "ud", "uds", "vd"};
+    static constexpr std::array<std::string_view, 19> portuguese = {
+        "aprox", "av", "dr", "dra", "ex", "exmo", "exma", "máx", "min", "mín", "núm", "p.ex", "pág", "prof", "profa", "sr",
+        "sra", "srta", "tel"};
+    static constexpr std::array<std::string_view, 20> french = {
+        "apt", "av", "bd", "cf", "dr", "env", "ex", "max", "min", "mlle", "mm", "mme", "nb", "p.ex", "pr", "st", "ste",
+        "tél", "tel", "vol"};
     std::string lowered(word);
     for (char& c : lowered) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
     const auto in = [&](const auto& list) {
@@ -40,6 +49,9 @@ bool IsAbbreviation(std::string_view word, const std::string& language) {
     };
     if (language == "de") return in(german);
     if (language == "ru") return in(russian);
+    if (language == "es") return in(spanish);
+    if (language == "pt") return in(portuguese);
+    if (language == "fr") return in(french);
     return in(english);
 }
 
@@ -118,6 +130,14 @@ void Append(std::vector<MessagePart>& parts, std::string_view text, bool transla
     } else {
         parts.push_back({std::string(text), translate});
     }
+}
+
+// "ok" is a whole message in every language, and through English one comes
+// back as a question.
+bool SaysOk(std::string_view text) {
+    while (!text.empty() && std::string_view(" .!?").find(text.back()) != std::string_view::npos) text.remove_suffix(1);
+    while (!text.empty() && text.front() == ' ') text.remove_prefix(1);
+    return text == "ok" || text == "Ok" || text == "OK" || text == "okay" || text == "Okay";
 }
 
 size_t CountOf(std::string_view text, std::string_view what) {
@@ -236,7 +256,7 @@ std::string TranslateAroundProtected(
     const std::function<std::string(const std::string&)>& translate) {
     // Text by itself, the spaces around it kept.
     const auto translateText = [&](const std::string& text) {
-        if (!HasLetters(text)) return text;
+        if (!HasLetters(text) || SaysOk(text)) return text;
         const size_t first = text.find_first_not_of(' ');
         const size_t last = text.find_last_not_of(' ');
         return text.substr(0, first) + translate(text.substr(first, last - first + 1)) + text.substr(last + 1);

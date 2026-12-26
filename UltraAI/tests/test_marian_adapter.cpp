@@ -298,6 +298,11 @@ void TestSentences() {
                 "[\u041F\u0440\u0438\u0432\u0435\u0442!][\u0422\u044B \u0433\u0434\u0435?]"
                 "[\u0416\u0438\u0432\u0443 \u043D\u0430 \u0443\u043B. \u041B\u0435\u043D\u0438\u043D\u0430.]");
     EXPECT_TEXT(Sentences("See https://a.de/x?y=1. It works", "en"), "[See https://a.de/x?y=1.][It works]");
+    EXPECT_TEXT(Sentences("\u00BFLa Sra. L\u00F3pez? S\u00ED. \u00A1Hola! \u00BFqu\u00E9 tal?", "es"),
+                "[\u00BFLa Sra. L\u00F3pez?][S\u00ED.][\u00A1Hola!][\u00BFqu\u00E9 tal?]");
+    EXPECT_TEXT(Sentences("O Dr. Silva vem \u00E0s 9. Tudo bem?", "pt"), "[O Dr. Silva vem \u00E0s 9.][Tudo bem?]");
+    EXPECT_TEXT(Sentences("Mme. Petit est l\u00E0 ? Oui ! \u00C0 demain.", "fr"),
+                "[Mme. Petit est l\u00E0 ?][Oui !][\u00C0 demain.]");
     EXPECT_TEXT(Sentences("...\n12:30\n\xF0\x9F\x98\x82", "en"), "");
     EXPECT_TEXT(Sentences("", "en"), "");
     EXPECT_TEXT(Sentences("bad \xFF\xE2 bytes", "en"), "[bad \xFF\xE2 bytes]");
@@ -329,8 +334,10 @@ void TestProtected() {
     EXPECT_TEXT(TranslateAroundProtected("\U0001F389 well done \U0001F389", shout), "\U0001F389 WELL DONE \U0001F389");
     EXPECT_TEXT(TranslateAroundProtected("\U0001F389", shout), "\U0001F389");
     EXPECT_TRUE(calls == 1);
+    EXPECT_TEXT(TranslateAroundProtected("ok! \U0001F389", shout), "ok! \U0001F389");
+    EXPECT_TEXT(TranslateAroundProtected("okra", shout), "OKRA");
     EXPECT_TEXT(TranslateAroundProtected("see https://a.de/x now", shout), "see https://a.de/x now");
-    EXPECT_TRUE(calls == 2);
+    EXPECT_TRUE(calls == 3);        // "ok!" never reached it
     const auto mangle = [](const std::string& text) {
         std::string out = text;
         for (char& c : out) if (c == 'e') c = 'E';
@@ -389,7 +396,44 @@ void TestClockTimes() {
         EXPECT_TEXT(russian(same), same);
     }
 
-    EXPECT_TEXT(WriteClockTimes("halb acht", "fr"), "halb acht");
+    const auto spanish = [](const char* text) { return WriteClockTimes(text, "es"); };
+    EXPECT_TEXT(spanish("a las siete y media, a la una y cuarto"), "a las 7:30, a la 1:15");
+    EXPECT_TEXT(spanish("a las ocho menos cuarto, las 6 menos veinte"), "a las 7:45, las 5:40");
+    EXPECT_TEXT(spanish("Llego un cuarto para las ocho. Son diez para las 9"), "Llego a las 7:45. Son las 8:50");
+    EXPECT_TEXT(spanish("Faltan cinco para la una"), "Son las 12:55");
+    EXPECT_TEXT(spanish("a las 7:30 de la noche, a las doce y media de la noche"), "a las 19:30, a las 0:30");
+    EXPECT_TEXT(spanish("a las tres y diez de la tarde, a las 19.30 h, de 9 a 17 h"), "a las 15:10, a las 19:30, de 9:00 a 17:00");
+    EXPECT_TEXT(spanish("quedamos 9 y media? a la una."), "quedamos 9:30? a la 1:00.");
+    for (const char* same : {"siete y media de pan", "entre las dos y cinco", "las dos y diez personas", "las 24 horas",
+                             "una mesa para diez para las chicas", "las 3 y 4 plantas", "a las 3 hermanas", "7.30 euros",
+                             "dos horas y media"}) {
+        EXPECT_TEXT(spanish(same), same);
+    }
+
+    const auto portuguese = [](const char* text) { return WriteClockTimes(text, "pt"); };
+    EXPECT_TEXT(portuguese("às sete e meia, à uma e meia, as 7 e meia"), "às 7:30, à 1:30, as 7:30");
+    EXPECT_TEXT(portuguese("às oito menos um quarto, às seis e vinte e cinco"), "às 7:45, às 6:25");
+    EXPECT_TEXT(portuguese("Chego quinze para as oito. São dez para as nove"), "Chego às 7:45. São 8:50");
+    EXPECT_TEXT(portuguese("ao meio-dia e meia, à meia-noite e dez"), "às 12:30, às 0:10");
+    EXPECT_TEXT(portuguese("às 7h da noite, às 7h45, às 19h30, às 8h"), "às 19:00, às 7:45, às 19:30, às 8:00");
+    for (const char* same : {"duas horas e meia", "demorei 2h30", "sete e dez laranjas", "das 14h às 16h", "meia dúzia",
+                             "são oito e dez crianças", "7,30 euros"}) {
+        EXPECT_TEXT(portuguese(same), same);
+    }
+
+    const auto french = [](const char* text) { return WriteClockTimes(text, "fr"); };
+    EXPECT_TEXT(french("à sept heures et demie, huit heures moins le quart"), "à 7:30, 7:45");
+    EXPECT_TEXT(french("à 7h30, à 7 h 30, à 7\u202Fh\u00A030, 21h00"), "à 7:30, à 7:30, à 7:30, 21:00");
+    EXPECT_TEXT(french("à vingt et une heures quinze, à dix-neuf heures trente-cinq"), "à 21:15, à 19:35");
+    EXPECT_TEXT(french("à midi et demi, minuit et quart, minuit moins dix"), "à 12:30, 0:15, 23:50");
+    EXPECT_TEXT(french("à 7h30 du soir, à trois heures et quart de l'après-midi"), "à 19:30, à 15:15");
+    EXPECT_TEXT(french("ce soir à 8h, de 9h à 17h30, entre 8h et 10h"), "ce soir à 8:00, de 9:00 à 17:30, entre 8:00 et 10:00");
+    for (const char* same : {"dure deux heures et demie", "Ça prend 2h30", "un film de 1h45", "à 2h30 de Paris",
+                             "à une heure de Lyon", "dix et quinze", "à 19h", "à huit heures", "cet après-midi et demain"}) {
+        EXPECT_TEXT(french(same), same);
+    }
+
+    EXPECT_TEXT(WriteClockTimes("halb acht", "nl"), "halb acht");
     EXPECT_TEXT(german("\xFF halb \xC3 acht \xE2\x82"), "\xFF halb \xC3 acht \xE2\x82");
 }
 
@@ -485,6 +529,18 @@ void TestRealModels(const std::string& root) {
                 "\u0412\u0441\u0442\u0440\u0435\u0442\u0438\u043C\u0441\u044F \u043B\u0438 \u043C\u044B \u0432 7:30?");
     EXPECT_TEXT(translate("en", "de", "Can we move the meeting to 2:30 pm tomorrow?"),
                 "K\u00F6nnen wir das Treffen morgen auf 14:30 Uhr verschieben?");
+    // The languages that came later, where their models are there too.
+    std::error_code ec;
+    if (fs::exists(UltraCanvas::PathFromUtf8(root) / "es-en", ec)) {
+        EXPECT_TEXT(translate("es", "de", "Nos vemos a las siete y media."), "Wir sehen uns um 7:30 Uhr.");
+        EXPECT_TEXT(translate("en", "es", "Are you kidding me?"), "\u00BFMe est\u00E1s tomando el pelo?");
+    }
+    if (fs::exists(UltraCanvas::PathFromUtf8(root) / "pt-en", ec)) {
+        EXPECT_TEXT(translate("pt", "en", "O filme come\u00E7a \u00E0s oito e dez."), "The film begins at 8:10.");
+    }
+    if (fs::exists(UltraCanvas::PathFromUtf8(root) / "fr-en", ec)) {
+        EXPECT_TEXT(translate("fr", "de", "Le train part \u00E0 huit heures moins le quart."), "Der Zug f\u00E4hrt um 7:45 Uhr ab.");
+    }
     std::cout << "real models: translated" << std::endl;
 }
 

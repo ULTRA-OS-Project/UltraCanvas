@@ -20,7 +20,7 @@ struct MessagePart {
 };
 
 // The sentences of `text` and what lies between them. Put together again the
-// parts are `text`, byte for byte. `language` ("de", "en", "ru") says which
+// parts are `text`, byte for byte. `language` ("de", "fr") says which
 // abbreviations end in a full stop that ends no sentence.
 std::vector<MessagePart> SplitSentences(std::string_view text, const std::string& language);
 

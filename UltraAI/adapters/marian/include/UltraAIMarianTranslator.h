@@ -5,8 +5,8 @@
 // format, made with Marian), about 32 to 44 MB for one direction. The engine
 // is UltraAI's own C++ and links no library.
 //
-// Provider id "marian". A prototype: German, English and Russian were tried;
-// German <-> Russian goes through English, as Mozilla has no direct model.
+// Provider id "marian". A prototype: German, English, French, Portuguese, Russian
+// and Spanish were tried; any two of them besides English go through it.
 //
 // Models are folders under one root, named source-target, each with the files
 // model.bin and vocab.spm. scripts/fetch_translation_models.py fetches them.

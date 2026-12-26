@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Fetch the small offline translation models the UltraAI `marian` adapter reads.
 
-    python3 scripts/fetch_translation_models.py <folder> [direction ...]
+    python3 scripts/fetch_translation_models.py <folder> de ru
+    python3 scripts/fetch_translation_models.py <folder> de-en
 
-A direction is written source-target: de-en, en-de, en-ru, ru-en (all four
-when none is named). Each lands in <folder>/<direction>/ as model.bin and
-vocab.spm, the layout the adapter expects. A file already there with the right
-SHA-256 is kept.
+A language is both its directions, to and from English: de, es, fr, pt, ru.
+Any two of them are translated through English. One direction alone is written
+source-target. Nothing is fetched that is not named. Each direction lands in
+<folder>/<direction>/ as model.bin and vocab.spm, the layout the adapter
+expects. A file already there with the right SHA-256 is kept.
 
 The models are Mozilla's Firefox Translations models (MPL-2.0). They are read
 from a byte-identical mirror pinned to one revision, and every file is checked
@@ -55,6 +57,42 @@ MODELS = {
         ("vocab.spm", "20260901210058--222363ca-4a98-48a9-9162-65acdffc2572--ba370dc8-709d-42cd-b68c-83b912bd3e38.spm",
          952371, "de8af5f87e231ee4016cec4bb482e6b584cb1ca34dcb624fc7b8398f25bb35df"),
     ],
+    "en-es": [
+        ("model.bin", "a4ba0e94-16de-4058-9a44-5bbbbb3c8640.bin",
+         31561787, "3b1c399511c01c84c36fae5c0524df44096288efdc8236e182b5c97d7ad2244c"),
+        ("vocab.spm", "170634fd-511a-4a28-b723-0a1025c67feb.spm",
+         816054, "5ae254fa9b15aa182e70fd2a6186b1333c63a29a48043a9224c6aa4fcac058ad"),
+    ],
+    "en-fr": [
+        ("model.bin", "e0d7f3ee-163a-4b0a-8e44-8b208b39477d.bin",
+         31561787, "6322e296d4fecfe395a8d5723da4ec37ecbe6d7613bb1dfcf4b28e2a47498b68"),
+        ("vocab.spm", "c7c1bcf3-71f6-425a-a6ed-403bd9a0a759.spm",
+         814404, "783abf3abe075afdf8d85d233994bef2c3a064e935ab1bed946820aff6ac002a"),
+    ],
+    "en-pt": [
+        ("model.bin", "357d1004-e004-4f93-bbb5-b6b90641e9b4.bin",
+         31561787, "07892fd2544ee79dcb643615d8f2debb9793fae16842e87c328e27a3dd26a770"),
+        ("vocab.spm", "e5688e52-a5c1-458b-9dbb-459fdcec0b7d.spm",
+         816726, "d9f46182823d5bbc84201252b2dfcac28f63e561f0ec827ed858f241864c9def"),
+    ],
+    "es-en": [
+        ("model.bin", "d7256ea9-7731-4f15-866c-62998eef93b9.bin",
+         31561787, "4aed7734152ae0045d1a69ae49c86cfda18f53c61f90e95e1d1de1c7c7c3b033"),
+        ("vocab.spm", "8695cc3d-7897-4c29-808b-bc983a93d1cd.spm",
+         816054, "5ae254fa9b15aa182e70fd2a6186b1333c63a29a48043a9224c6aa4fcac058ad"),
+    ],
+    "fr-en": [
+        ("model.bin", "8ef78b1c-df6c-49fc-8cae-cf8c0c2a6630.bin",
+         31561787, "15f997bc0d13808b0b0fbd0786e684a3c8a52adcd8071844b76123fdacbf2b90"),
+        ("vocab.spm", "11ecb9da-60dd-4b39-aa12-27883099294b.spm",
+         814404, "783abf3abe075afdf8d85d233994bef2c3a064e935ab1bed946820aff6ac002a"),
+    ],
+    "pt-en": [
+        ("model.bin", "6a2cb71f-cf08-431a-a4a2-22e450750408.bin",
+         31561787, "7b854f1ec5a485dd33efd7c1bc01dd7d5a57f566957c5e47722af333f0ce9157"),
+        ("vocab.spm", "9f79e7dc-18ca-4ee7-ad79-2935e46b7d9a.spm",
+         816726, "d9f46182823d5bbc84201252b2dfcac28f63e561f0ec827ed858f241864c9def"),
+    ],
 }
 
 
@@ -96,14 +134,19 @@ def fetch(url, target, size, sha256):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("folder")
-    parser.add_argument("directions", nargs="*", metavar="direction")
+    parser.add_argument("wanted", nargs="+", metavar="language",
+                        help="a language (de) or one direction (de-en)")
     parser.add_argument("--base-url", default=DEFAULT_BASE_URL)
     args = parser.parse_args()
 
-    directions = args.directions or sorted(MODELS)
-    unknown = [d for d in directions if d not in MODELS]
-    if unknown:
-        parser.error(f"unknown direction {', '.join(unknown)}; known: {', '.join(sorted(MODELS))}")
+    languages = sorted({code for direction in MODELS for code in direction.split("-")} - {"en"})
+    directions = []
+    for wanted in args.wanted:
+        found = [f"{wanted}-en", f"en-{wanted}"] if wanted in languages else [wanted]
+        if found[0] not in MODELS:
+            parser.error(f"no models for {wanted}; languages: {', '.join(languages)}; "
+                         f"directions: {', '.join(sorted(MODELS))}")
+        directions += [direction for direction in found if direction not in directions]
 
     for direction in directions:
         folder = os.path.join(args.folder, direction)

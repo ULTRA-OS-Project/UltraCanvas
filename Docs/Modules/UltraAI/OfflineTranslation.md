@@ -1,9 +1,9 @@
 # Offline translation: the `marian` provider
 
 **Status: prototype (2026-12-25), off by default.** It translates between
-German, English and Russian on the device, with small models made for nothing
-but translation: no chat model, no server, no account, and no text leaves the
-computer. It was built to find out whether that is good enough for ChatCube.
+German, English, French, Portuguese, Russian and Spanish on the device, with
+small models made for nothing but translation: no chat model, no server, no
+account, and no text leaves the computer. It was built to find out whether that is good enough for ChatCube.
 [What it does well and what not](#what-it-does-well-and-what-not) has the
 answer so far; ChatCube does not use it yet.
 
@@ -29,13 +29,14 @@ chat, answer or follow instructions.
 ## Trying it
 
 ```bash
-python3 scripts/fetch_translation_models.py ~/translation-models
+python3 scripts/fetch_translation_models.py ~/translation-models de ru
 cmake -S UltraAI -B build-ultraai -DCMAKE_BUILD_TYPE=Release -DULTRAAI_BUILD_TESTS=ON
 cmake --build build-ultraai --target ultraai_marian_translate
 echo "Kommst du heute Abend?" | build-ultraai/tests/ultraai_marian_translate ~/translation-models de ru --details
 ```
 
-The tool reads one message a line. `--details` adds the time each took and
+The script fetches the languages named and no other: `de`, `es`, `fr`, `pt`,
+`ru`. The tool reads one message a line. `--details` adds the time each took and
 how sure the model was.
 
 ## Only on request
@@ -46,7 +47,8 @@ For every application that offers it:
 - **It is off until the user turns it on.** No setting, update or arriving
   message turns it on for them.
 - **A model is downloaded only when the user asks for that language**, and the
-  application says before that how large it is (65 MB for German and English).
+  application says before that how large it is (65 MB for a language and
+  English, 76 MB for Russian).
   Nothing is fetched at the start, in the background or "to be ready".
 - **What was downloaded can be deleted again** in the same place.
 
@@ -94,7 +96,7 @@ They are the ones Firefox translates web pages with: Mozilla's Firefox
 Translations models, made by the Bergamot project's method, under the Mozilla
 Public License 2.0. Every model goes to or from English, so German to Russian
 is German to English to Russian. Mozilla has both directions for 55
-languages; only the four directions below were tried.
+languages; only the ten directions below were tried.
 [Another language](#another-language) says what a further one takes.
 
 | Direction | Files | Firefox's record version |
@@ -103,8 +105,11 @@ languages; only the four directions below were tried.
 | en-de | 32.4 MB | 2.1 |
 | en-ru | 43.9 MB | 2.0 |
 | ru-en | 32.5 MB | 2.1 |
+| es-en, fr-en, pt-en, en-fr | 32.4 MB each | 2.0 |
+| en-es, en-pt | 32.4 MB each | 2.1 |
 
-German and English both ways is 65 MB, all four 141 MB.
+A language and English both ways is 65 MB, Russian 76 MB, all five 335 MB. Two
+languages besides English need both of theirs: German and Spanish is 130 MB.
 `scripts/fetch_translation_models.py` reads them from a mirror on Hugging Face
 and checks each file against the SHA-256 of the one Mozilla publishes.
 Mozilla's own host serves Firefox and is not meant for other programs, so **an
@@ -126,18 +131,28 @@ and gave the same text, but an emulator says nothing about speed.
 
 ## What it does well and what not
 
-76 chat messages written for the purpose - slang, no punctuation, emoji,
-links, clock times - the German ones translated into both languages. The AI
-assistant that built this read the 108 translations; no native speaker has
-yet. *Wrong* means that the meaning is lost or changed; clumsy but clear counts
-as usable.
+148 chat messages written for the purpose - slang, no punctuation, emoji,
+links, clock times - in 420 translations. The AI assistant that built this read
+them; no native speaker has yet. *Wrong* means that the meaning is lost or
+changed; clumsy but clear counts as usable.
 
 | Direction | Messages | Usable | Wrong |
 |---|---|---|---|
-| German to English | 32 | 27 | 5 |
-| English to German | 24 | 22 | 2 |
-| Russian to German | 20 | 18 | 2 |
+| German to English | 32 | 25 | 7 |
+| German to Spanish | 32 | 23 | 9 |
+| German to Portuguese | 32 | 23 | 9 |
 | German to Russian | 32 | 22 | 10 |
+| German to French | 32 | 21 | 11 |
+| English to Portuguese | 24 | 23 | 1 |
+| English to German, to Spanish, to French | 24 each | 22 each | 2 each |
+| French to English, to German | 24 each | 21 each | 3 each |
+| Spanish to English, to German | 24 each | 20 each | 4 each |
+| Portuguese to English, to German | 24 each | 18 each | 6 each |
+| Russian to German | 20 | 18 | 2 |
+
+The German messages have the most slang, so more wrong ones from German do not
+mean that its models are worse. Other pairs, such as Spanish to French,
+use the same models but were tried with clock times only.
 
 Ordinary sentences come out well: "Kannst du auf dem Rückweg noch Milch und
 Brot mitbringen?" is "Can you bring some milk and bread on the way back?".
@@ -146,10 +161,13 @@ Links, addresses, mentions and emoji always arrive unchanged, and
 
 | Kind | Example |
 |---|---|
-| **Rude by mistake** | "Willst du mich verarschen?" (are you kidding me?) becomes a sexual question in Russian |
+| **Rude by mistake** | "Willst du mich verarschen?" (are you kidding me?) becomes a sexual question in French, Portuguese, Russian and Spanish |
 | **Who does it** | "Ich stehe im Stau, komme ca. 15 Minuten später" becomes "come in 15 minutes" in Russian |
-| **Slang and set phrases** | "Hast du Bock auf Kino" becomes "Do you have a rush for cinema"; "Gute Besserung" becomes "Good improvement" |
-| **du and Sie** | English has one "you", so German comes out as "Sie" where friends say "du", and a German "du" often reaches Russian as "вы" |
+| **Slang and set phrases** | "Hast du Bock auf Kino" becomes "Do you have a rush for cinema"; "Gute Besserung" becomes "Good improvement", "¡Que te mejores!" "What better!", "Melhoras!" "Upgrades!" |
+| **Chat short forms** | "omw" becomes "now" or nothing sensible, "mdr" becomes "my", "bora" stays "Bora" |
+| **Words with two meanings** | "Quedamos a las 8" (let us meet at 8) becomes "We stayed at 8:00"; "Não é legal?" (isn't that cool?) becomes "Isn't that legal?" |
+| **du and Sie** | English has one "you", so German comes out as "Sie" where friends say "du"; the same goes for "tú" and "usted", "tu" and "vous", "ты" and "вы" |
+| **Portuguese of two countries** | One conversation mixes the Brazilian "você está" and the European "estás a fazer" |
 
 The confidence does not tell these apart: the wrong "come in 15 minutes" has
 0.83. Only garbled text is low ("bin gleich da" 0.37).
@@ -161,19 +179,25 @@ the original: show the translation under it, marked as one.
 
 The models get times wrong as soon as they are not plain digits: "halb drei"
 (2:30) came out as "half past three", "heute Abend um 8 Uhr" as "tonight at
-8 a.m.", "2:30 pm" as "2:30 Uhr", which is at night. Written `2:30` or `14:30`
+8 a.m.", "7:30 de la noche" as "7:30 a.m.", "sept heures et demie" as "half and
+a half". Written `2:30` or `14:30`
 every time tried came out right, so `WriteClockTimes` (`MarianClockTimes`)
 writes them that way before a model reads the sentence:
 
 | Language | Read as a time |
 |---|---|
 | German | halb acht, viertel vor / nach acht, viertel acht, dreiviertel acht, zehn vor acht, fünf nach halb sieben, um eins, 8 Uhr, acht Uhr dreißig, von 8 bis 10 Uhr |
+| Spanish | a las siete y media, las ocho menos cuarto, (un) cuarto para las ocho, faltan diez para las ocho, a las 7:30 de la noche, 19.30 h, de 9 a 17 h, a la una |
+| Portuguese | às sete e meia, às oito menos um quarto, quinze para as oito, ao meio-dia e meia, às 7h da noite, 7h45, à uma |
+| French | à sept heures et demie, huit heures moins le quart, 7h30, à 19 h 30, ce soir à 8h, à dix-neuf heures trente, midi et demi, à 7h30 du soir |
 | English | half past seven, (at) half seven, quarter to eight, ten past eight, 5 minutes to nine, 2:30 pm, 7pm, 2-4 pm, from 10 to 2 pm |
 | Russian | полвосьмого, в половине восьмого, четверть восьмого, десять минут девятого, без четверти восемь, без двадцати шесть, в 7, завтра в час, в половине второго дня (13:30) |
 
 - A time that does not say which half of the day it means does not say so in
   the translation either: "halb acht" is 7:30, not 19:30.
-- For German and Russian readers "7 pm" is 19:00. English keeps what the
+- What is a time and what a duration is told by the words around it: "à deux
+  heures et demie" is 2:30, "dure deux heures et demie" and "ça prend 2h30" stay.
+- For readers of the other languages "7 pm" is 19:00. English keeps what the
   message had: "14:30 Uhr" is 14:30 there, not 2:30 p.m.
 - What only looks like a time stays: "fünf nach zehn Tagen", "five to six
   people", "пол второго этажа" (the floor of the second storey), "100 км в час".
@@ -198,7 +222,7 @@ writes them that way before a model reads the sentence:
    recurrent decoder. `MarianInt8Kernel` has the integer product for AVX2, for
    ARM and in plain C++.
 
-The engine is about 2600 lines of C++ in `UltraAI/adapters/marian/` and links
+The engine is about 3000 lines of C++ in `UltraAI/adapters/marian/` and links
 no library. It was written for this module because Mozilla archived the
 original (bergamot-translator) in November 2026, and it brings all of the
 Marian training toolkit along. It reads the shape these models have and
@@ -207,19 +231,21 @@ refuses any other by name.
 ## How it was checked
 
 - **The vocabulary** against the SentencePiece library: 6225 lines of German,
-  Russian, English and Japanese with each of the four vocabularies, 24900
-  encodings, no difference.
+  Russian, English and Japanese with each of the four vocabularies of German
+  and Russian, 24900 encodings, no difference; and 3554 lines with each of the
+  Spanish, Portuguese and French ones, no difference either.
 - **The network** against a second version written in Python with ordinary
-  floating-point numbers: 51 of 60 sentences the same to the letter, the other
-  9 with another word of the same meaning ("bill", "invoice"), as rounding the
-  weights to 8 bits does. The wrong clock times were in both: they are the
+  floating-point numbers: 104 of 120 sentences the same to the letter, the other
+  16 with a word or two of nearly the same meaning ("bill", "invoice"), as
+  rounding the weights to 8 bits does. The wrong clock times were in both: they are the
   models', not the engine's. It was not compared with Mozilla's own engine.
-- **The clock times** on 60 chat sentences written, with the time each one
-  means, after the rules were: right in all 120 translations into the other two
-  languages. Of 30 more that only look like times, two were taken for one; both
-  rules were corrected. Of the 327000 lines of this repository's documentation
-  and German, Russian and English interface texts six are changed besides this
-  page's own: five real times, and "bei 2 Uhr" for a place on a circle.
+- **The clock times** on 120 chat sentences, 20 a language, written with the
+  time each one means after the rules were: right in all 400 translations, over
+  20 of the 30 pairs. Of 60 more that only look like times, two were taken for
+  one; both rules were corrected. Of the 389000 lines of this repository's
+  documentation and interface texts in the six languages eight are changed
+  besides this page's own: seven real times, and "bei 2 Uhr" for a place on a
+  circle.
 - **`ultraai_test_marian_adapter`**, which needs no download: the parts, and a
   made-up model with every length of truncated file and thousands of damaged
   ones. It ran clean under the address and undefined-behaviour checkers. With
@@ -229,16 +255,17 @@ refuses any other by name.
 ## Another language
 
 A language is two models, to and from English; every pair of languages goes
-through English. The format is the same, so the engine should read them as they
-are. Spanish, Portuguese and French are 65 MB each for both directions (record
-versions 2.0 and 2.1) and were not tried. Each needs:
+through English. The engine read the Spanish, Portuguese and French ones as
+they are. Another one needs:
 
 1. its files and their SHA-256 in `scripts/fetch_translation_models.py`;
 2. its abbreviations in `MarianMessageText`, for where a sentence ends;
-3. its clock times, one function in `MarianClockTimes`: "las siete y media",
-   "sete e meia", "sept heures et demie";
+3. its clock times, one function in `MarianClockTimes`, such as "alle sette e
+   mezza" for Italian;
 4. the test of this page: chat messages read by somebody who speaks it, and
    times with the answer written down first.
+
+Without 2 and 3 it translates too, with times in words left to the model.
 
 ## Not there yet
 
@@ -246,4 +273,4 @@ versions 2.0 and 2.1) and were not tried. Each needs:
 - "du" or "Sie": `TranslateRequest::formality` is not looked at.
 - Fetching the models from the application when the user asks for them
   ([Only on request](#only-on-request)), and a mirror to fetch from.
-- A reading of the table above by native speakers of German and Russian.
+- A reading of the table above by native speakers of the five languages.
