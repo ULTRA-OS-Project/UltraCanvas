@@ -24,6 +24,7 @@
 // as an external executable (never linked).
 //
 // "(bundled)" = vendored in-tree, "(optional)" = built only when present.
+// Version: 5.6.1 - AudioFX is built, on no library of its own
 // Version: 5.6.0 - checked against the build: the translation models, UltraIM, UltraRTC, UltraSite,
 //                  the database drivers, fonts, applications, servers and online data sources are in;
 //                  AudioFX's FFmpeg, libsndfile and FFTW3 are out (no code uses them), FFTW3 is libvips';
@@ -188,7 +189,7 @@ namespace UltraCanvas {
         {"wasmtime",          "https://wasmtime.dev/",                                             "https://github.com/bytecodealliance/wasmtime",                  "Apache 2"},
         // --- DataFormats (UltraCanvasJSON, vendored engine) ---
         {"yyjson",            "https://ibireme.github.io/yyjson/doc/doxygen/html/",                "https://github.com/ibireme/yyjson",                             "MIT"},
-        // --- AudioFX / VideoFX ---
+        // --- VideoFX ---
         {"FFmpeg",            "https://ffmpeg.org/",                                               "https://git.ffmpeg.org/ffmpeg.git",                             "LGPL 2.1"},
         {"FFTW3",             "https://www.fftw.org/",                                             "https://github.com/FFTW/fftw3",                                 "GPL 2"},
         // --- IODeviceManager ---
@@ -767,7 +768,7 @@ namespace UltraCanvas {
 
         // ===== Additional ULTRA OS modules =====
         header(Tr("AudioFX module"));
-        same(Tr("Audio effects / decode"), "– (no code in this build yet)");
+        same(Tr("Audio effects / decode"), "(core only)");
 
         header(Tr("FileLoader module"));
         dep(Tr("No additional third party"), "(core only)", "(core only)", "(core only)");
