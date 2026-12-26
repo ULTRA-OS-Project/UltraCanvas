@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
+// Version: 0.5.0 - schema 9: cloud_files
 // Version: 0.4.3 - DropDevice, DropOutbox
 // Version: 0.4.2 - CountKeptOutbox
 // Version: 0.4.1 - an outbox row's recipient is a device's address ("<user>/<device>"): DropDirectOutbox and
@@ -13,7 +14,7 @@
 // Version: 0.1.2 - RemoveMessage, IsReadReported, NoteDeleted / IsDeleted; schema 4: the deleted table
 // Version: 0.1.1 - Search; schema 3: the links table (message ids only) and messages by type
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectStore.h"
@@ -129,6 +130,13 @@ const std::vector<UltraDbMigration>& Migrations() {
         // Whose security code the owner compared, and when.
         {8, "security codes compared",
          "ALTER TABLE contacts ADD COLUMN verified_ms INTEGER NOT NULL DEFAULT 0;"},
+        // Files too large for the relay (DirectCloudFiles.h).
+        {9, "files that go through a storage",
+         "CREATE TABLE cloud_files("
+         "  sender TEXT NOT NULL, file_id TEXT NOT NULL, conv TEXT NOT NULL, client_id TEXT NOT NULL,"
+         "  state INTEGER NOT NULL, store TEXT NOT NULL DEFAULT '', share TEXT NOT NULL DEFAULT '',"
+         "  key TEXT NOT NULL DEFAULT '', sealed_bytes INTEGER NOT NULL DEFAULT 0,"
+         "  draft TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, PRIMARY KEY(sender, file_id));"},
     };
     return steps;
 }
@@ -637,6 +645,10 @@ bool Store::RemoveConversation(const std::string& id) {
     UltraDb_Exec(connection_, "DELETE FROM messages WHERE conv=?", {id});
     UltraDb_Exec(connection_, "DELETE FROM outbox WHERE conv=? OR (recipient=? AND conv=? AND sent_ms<>0)",
                  {id, id, kDirectConversation});
+    // What is on its way (to be stored, or fetched) finds its message gone,
+    // and tidies up after itself (CloudFiles).
+    UltraDb_Exec(connection_, "DELETE FROM cloud_files WHERE conv=? AND state IN (?, ?)",
+                 {id, static_cast<int>(CloudFileState::Sent), static_cast<int>(CloudFileState::ThereForUs)});
     return r && r.affectedRows > 0;
 }
 
@@ -843,6 +855,74 @@ std::string Store::FileHash(const std::string& conversationId, const std::string
         rows.Empty())
         return std::string();
     return rows.Row(0)["file_hash"].AsString();
+}
+
+// ---- files that go through a storage -------------------------------------------
+
+namespace {
+StoredCloudFile CloudFileFromRow(const UltraDbRow& r) {
+    StoredCloudFile f;
+    f.sender = r["sender"].AsString();
+    f.fileId = r["file_id"].AsString();
+    f.conversationId = r["conv"].AsString();
+    f.clientId = r["client_id"].AsString();
+    f.state = static_cast<CloudFileState>(r["state"].AsInt());
+    f.store = r["store"].AsString();
+    f.share = r["share"].AsString();
+    f.key = r["key"].AsString();
+    f.sealedBytes = r["sealed_bytes"].AsInt64();
+    f.draft = r["draft"].AsString();
+    f.createdMs = r["created"].AsInt64();
+    return f;
+}
+} // namespace
+
+bool Store::AddCloudFile(const StoredCloudFile& f) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResult r = UltraDb_Exec(
+        connection_,
+        "INSERT OR IGNORE INTO cloud_files(sender, file_id, conv, client_id, state, store, share, key, sealed_bytes, "
+        "draft, created) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        {f.sender, f.fileId, f.conversationId, f.clientId, static_cast<int>(f.state), f.store, f.share, f.key,
+         f.sealedBytes, f.draft, f.createdMs});
+    return r && r.affectedRows > 0;
+}
+
+bool Store::GetCloudFile(const std::string& sender, const std::string& fileId, StoredCloudFile& out) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT * FROM cloud_files WHERE sender=? AND file_id=?", {sender, fileId}, rows) ||
+        rows.Empty())
+        return false;
+    out = CloudFileFromRow(rows.Row(0));
+    return true;
+}
+
+std::vector<StoredCloudFile> Store::CloudFiles(CloudFileState state) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<StoredCloudFile> out;
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT * FROM cloud_files WHERE state=? ORDER BY created, file_id",
+                       {static_cast<int>(state)}, rows))
+        return out;
+    for (const auto& row : rows) out.push_back(CloudFileFromRow(row));
+    return out;
+}
+
+bool Store::UpdateCloudFile(const StoredCloudFile& f, CloudFileState from) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResult r = UltraDb_Exec(
+        connection_,
+        "UPDATE cloud_files SET state=?, store=?, share=?, key=?, sealed_bytes=?, draft=? "
+        "WHERE sender=? AND file_id=? AND state=?",
+        {static_cast<int>(f.state), f.store, f.share, f.key, f.sealedBytes, f.draft, f.sender, f.fileId,
+         static_cast<int>(from)});
+    return r && r.affectedRows > 0;
+}
+
+void Store::RemoveCloudFile(const std::string& sender, const std::string& fileId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "DELETE FROM cloud_files WHERE sender=? AND file_id=?", {sender, fileId});
 }
 
 void Store::AddPart(const std::string& sender, const std::string& fileId, int seq, const std::vector<uint8_t>& data,

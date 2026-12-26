@@ -5,16 +5,18 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.4.0 - a file too large for the relay, on all the owner's devices
 // Version: 0.3.0 - linking a device: the pairing with somebody in between, a grant that does not hold; two
 //                  and three devices of one ID end to end, what the owner writes on all of them, a request
 //                  passed on, and what a linked device in the wrong hands can make the others believe
 // Version: 0.2.0 - everything is a device's: the ID's key alone signs nobody in; a device the relay made up -
 //                  in a list, or shown to a stranger as the main device - gets no copy
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
+#include "FakeFileStore.h"
 
 #include "DirectDevices.h"
 #include "DirectLinking.h"
@@ -2587,6 +2589,41 @@ void TestASpareKeyComesFromTheMainDeviceAndGoesAtItsOwn(const std::string& relay
     phone.provider->Shutdown();
 }
 
+// A file too large for the relay, sent from one of the owner's devices: it is
+// on the others as everything else they write is, to be fetched there - and
+// taken back from any of them.
+void TestALargeFileIsOnAllTheirDevices(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a file too large for the relay is on all the owner's devices\n");
+    const auto storage = std::make_shared<FakeStorage>(base / "storage");
+    UltraIM_SetFileStore(storage);
+    Person alice, bob, phone;
+    CHECK(alice.Join("FileAlice", relayUrl, base, LinkTimings()) && bob.Join("FileBob", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
+    CHECK(LinkByCode(alice, phone, "FileAlicePhone", base, relayUrl));
+    const std::vector<uint8_t> film = WritePattern(base / "film.mp4", static_cast<size_t>(65 * kMiB), 3);
+
+    UltraIMSendOptions o;
+    o.clientMessageId = UltraIM_NewClientMessageId();
+    CHECK(alice.provider->SendVideo(bob.id, UltraCanvas::PathToUtf8(base / "film.mp4"), "from the desk", o));
+    UltraIMMessage taken;
+    CHECK(WaitUntil([&]() { return Find(phone, bob.id, "from the desk", taken); }));
+    CHECK(taken.isOwn && taken.senderId == alice.id && taken.attachment.fileName == "film.mp4" &&
+          !taken.attachment.isDownloaded);
+    UltraIMAttachment got;
+    CHECK(Open(phone, bob.id, o.clientMessageId, got) && ReadBytes(got.localPath) == film);
+    CHECK(WaitUntil([&]() { return Find(bob, alice.id, "from the desk", taken); }));
+    CHECK(storage->puts == 1 && storage->Files().size() == 1);
+
+    // Taken back on the phone, which only fetched it.
+    CHECK(phone.provider->DeleteMessage(bob.id, o.clientMessageId, UltraIMDeleteScope::ForEveryone));
+    CHECK(WaitUntil([&]() { return storage->Files().empty() && !Find(bob, alice.id, "from the desk", taken) &&
+                                   !Find(alice, bob.id, "from the desk", taken); }));
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    phone.provider->Shutdown();
+    UltraIM_SetFileStore(nullptr);
+}
+
 #endif
 
 } // namespace
@@ -2627,7 +2664,7 @@ int main(int argc, char** argv) {
 #else
     // (The parts with a relay, each by its name, for running one alone.)
     const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
-                                                "out", "logout", "spare"};
+                                                "out", "logout", "spare", "files"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
     if (anyWithRelay) {
@@ -2660,6 +2697,7 @@ int main(int argc, char** argv) {
                 TestASpareKeyMakesALinkedDeviceTheMainOne(relay.url, base);
                 TestASpareKeyComesFromTheMainDeviceAndGoesAtItsOwn(relay.url, base);
             }
+            if (wanted("files")) TestALargeFileIsOnAllTheirDevices(relay.url, base);
             UltraRtc_Shutdown();
             relay.Stop();
         } else {

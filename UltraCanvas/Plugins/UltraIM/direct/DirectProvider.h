@@ -24,6 +24,9 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.9.0 - files larger than 64 MiB go through an online storage of the application's, encrypted before
+//                  they leave (DirectCloudFiles.h, DirectFileSeal.h, DirectLargeFiles.cpp); a file's size is
+//                  looked at before it is read
 // Version: 0.8.0 - a device taken out, and the way back from a lost main device: RemoveDevice, LeaveDevice,
 //                  LogOutDevice, LetDeviceBackIn (DirectDevicesOut.cpp); the spare key - MakeSpareKey,
 //                  GiveSpareKey, BecomeMainDevice, DeleteSpareKey (DirectSpareKey.h, DirectSpareDevices.cpp).
@@ -87,11 +90,12 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "DirectCalls.h"
+#include "DirectCloudFiles.h"
 #include "DirectCrypto.h"
 #include "DirectDevices.h"
 #include "DirectLan.h"
@@ -129,6 +133,7 @@ struct ProviderTimings {
     int64_t lanAddTimeoutMs = 10000;    // adding someone nearby waits this long for the handshake
     int64_t linkPollMs = 1000;          // how often a pairing asks the relay for the other side's frames
     int64_t sessionCheckMs = 30000;     // how often a device without its connection asks whether it is let in
+    int64_t storageRetryMs = 5000;      // the first pause when an online storage does not answer
 };
 
 class DirectProvider : public IUltraIMProviderPlugin {
@@ -698,9 +703,26 @@ private:
     // All parts here and the message known: the file is put together, the
     // message updated, and whoever waits for it told.
     void TryAssemble(const std::string& sender, const std::string& fileId);
-    // The "file" and "chunk" bodies.
-    void HandleFileBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // Where a file that arrives is kept; it is there now, whole: the message
+    // updated, and whoever waits for it told.
+    std::string ArrivedPath(const UltraIMMessage& message) const;
+    void FileArrived(UltraIMMessage message, const std::string& path);
+    std::vector<UltraIMAttachmentCallback> TakeMediaWaiters(const UltraIMMessage& message);
+    // The "file" and "chunk" bodies. `stored`: the file is in a storage, and
+    // no parts of it come.
+    void HandleFileBody(const Envelope& envelope, const UltraCanvas::JSONValue& body, StoredCloudFile* stored = nullptr);
     void HandleChunkBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // ---- files too large for the relay (DirectLargeFiles.cpp, DirectCloudFiles.h) ----
+    void StartCloudFiles();
+    // Whether the owner's storage takes a file of this size for somebody else.
+    static UltraIMResult StorageTakes(int64_t fileBytes);
+    // `message` is in the record, "sending"; `body` is what its "file" body says.
+    void StoreForSending(const UltraIMMessage& message, const UltraCanvas::JSONValue& body);
+    // The file is stored: its message leaves.
+    UltraIMResult SendStoredFile(const StoredCloudFile& file);
+    void EmitTransfer(const StoredCloudFile& file, int64_t done, int64_t total, bool upload);
+    // A file somebody stored for the owner. False: not one this ChatCube can open.
+    bool HandleStoredFileBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
     // A "delete" from the sender of the messages it names.
     void HandleDeleteBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
     void HandleEditBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
@@ -740,8 +762,9 @@ private:
     void FillReply(UltraIMMessage& message);
     // A message out of this device's record, with the file it brought into
     // the cache (never a file of the user's own that was sent from where it
-    // lies); MessageDelete and ConversationUpdate follow.
-    bool RemoveLocally(const std::string& conversationId, const std::string& clientId);
+    // lies); MessageDelete and ConversationUpdate follow. `everywhere`: for
+    // everyone - a file of the owner's in a storage goes from there too.
+    bool RemoveLocally(const std::string& conversationId, const std::string& clientId, bool everywhere = false);
     // Whether its sender deleted an arriving message before it got here.
     bool IsDeletedBeforeArrival(const Envelope& envelope);
     // Whether a path is one of the files this provider keeps (MediaPath, or
@@ -901,6 +924,7 @@ private:
         int         left = 0;
         int         lastPercent = -1;
     };
+    CloudFiles      cloudFiles_{store_};    // its threads stop before anything here goes (SignOut)
     std::map<std::string, Upload> uploads_;                // file id -> its upload
     std::map<std::string, int>    downloadPercent_;        // sender/file id -> the last percent reported
     // The profile picture, this session (mutex_): the copies the relay would

@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.8.0 - SendMedia looks at a file's size before it reads it, and gives one over 64 MiB to a storage
+//                  (DirectLargeFiles.cpp); FileArrived, ArrivedPath, TakeMediaWaiters: what TryAssemble shares with it
 // Version: 0.7.0 - a device that is out: asked for when the connection ends (CheckSession), not sealed for when
 //                  its owner had it logged out (IsSkipped); the record knows whose chats it holds (OpenContent);
 //                  the spare key read from the vault
@@ -42,7 +44,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -670,6 +672,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         finish(UltraIMResult::Error(UltraIMResultCode::PluginError, error));
         return;
     }
+    StartCloudFiles();
     LoadOwnDevices();
     // The ID's list of devices: taken from a recovery that brought the ID
     // here, or begun with this device when the ID has none.
@@ -1342,6 +1345,7 @@ void DirectProvider::ChangeProtection(const UltraIMProtectionChange& change, Ult
 }
 
 void DirectProvider::SignOut() {
+    cloudFiles_.Stop();
     calls_.EndAll("signed out");      // while the relay and the local network can still carry the hang-ups
     links_.CloseAll();
     lan_.Stop();
@@ -2087,6 +2091,8 @@ void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body)
         }
         return;
     }
+    // A file in a storage comes as a text that ChatCubes from before 0.9.0 can show.
+    if (type == "text" && body["cloud_file"].IsObject() && HandleStoredFileBody(envelope, body["cloud_file"])) return;
     if (type == "chunk") {
         HandleChunkBody(envelope, body);
         return;
@@ -2701,18 +2707,30 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     }
     const UltraIMResult allowed = MayWrite(conversation, true);
     if (!allowed) return allowed;
+    // How large it is comes first: one too large for the relay is never read
+    // into memory, it goes through a storage (DirectCloudFiles.h) or not at all.
+    std::error_code sizeError;
+    int64_t size = localPath.empty()
+                       ? 0
+                       : static_cast<int64_t>(std::filesystem::file_size(UltraCanvas::PathFromUtf8(localPath), sizeError));
+    const bool large = !sizeError && size > kMaxFileBytes;
     std::vector<uint8_t> bytes;
-    if (localPath.empty() || !ReadWholeFile(localPath, bytes))
-        return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "There is no file " + localPath);
-    if (static_cast<int64_t>(bytes.size()) > kMaxFileBytes)
-        return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "ChatCube sends files up to 64 MiB");
+    if (large) {
+        const UltraIMResult taken = StorageTakes(size);
+        if (!taken) return taken;
+        if (type == UltraIMMessageType::Image) type = UltraIMMessageType::File;     // a picture comes by itself, this does not
+    } else {
+        if (localPath.empty() || !ReadWholeFile(localPath, bytes))
+            return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "There is no file " + localPath);
+        size = static_cast<int64_t>(bytes.size());
+    }
 
     const int64_t now = NowMs();
     const std::string clientId = options.clientMessageId.empty() ? UltraIM_NewClientMessageId() : options.clientMessageId;
     const std::string fileId = UltraIM_NewClientMessageId();
     const std::string name = UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(localPath).filename());
     const std::string mime = MimeFor(localPath);
-    const int parts = ChunkCount(static_cast<int64_t>(bytes.size()));
+    const int parts = ChunkCount(size);
 
     // The preview picture, when the application makes one and it is small
     // enough to ride in the file body.
@@ -2722,7 +2740,7 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     message.attachment.remoteUrl = fileId;
     message.attachment.fileName = name;
     message.attachment.mimeType = mime;
-    message.attachment.fileSizeBytes = static_cast<int64_t>(bytes.size());
+    message.attachment.fileSizeBytes = size;
     message.attachment.durationSeconds = options.durationSeconds > 0 ? options.durationSeconds : 0.0;
     // A file that is a picture (an SVG drawing goes as a file) gets one too,
     // so the other side sees the drawing before the file is here.
@@ -2750,13 +2768,13 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     body.Set("file", JSONValue(fileId));
     body.Set("name", JSONValue(name));
     body.Set("mime", JSONValue(mime));
-    body.Set("size", JSONValue(static_cast<int64_t>(bytes.size())));
-    body.Set("parts", JSONValue(static_cast<int64_t>(parts)));
+    body.Set("size", JSONValue(size));
+    if (!large) body.Set("parts", JSONValue(static_cast<int64_t>(parts)));
     body.Set("text", JSONValue(caption));
     body.Set("w", JSONValue(static_cast<int64_t>(message.attachment.width)));
     body.Set("h", JSONValue(static_cast<int64_t>(message.attachment.height)));
     // What the parts must come to at the other end.
-    body.Set("sha256", JSONValue(Sha256Of(bytes)));
+    if (!large) body.Set("sha256", JSONValue(Sha256Of(bytes)));
     if (!previewBase64.empty()) body.Set("preview", JSONValue(previewBase64));
     if (message.attachment.durationSeconds > 0)
         body.Set("ms", JSONValue(static_cast<int64_t>(message.attachment.durationSeconds * 1000.0 + 0.5)));
@@ -2782,13 +2800,20 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     if (!store_.AddMessage(message))
         return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "This client message id was already sent");
 
+    if (large) {
+        // Its message leaves once the file is stored (SendStoredFile).
+        StoreForSending(message, body);
+        EmitConversation(conversationId);
+        return UltraIMResult::Ok();
+    }
+
     const std::string wire = conversation.isGroup ? conversationId : kDirectConversation;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         Upload& upload = uploads_[fileId];
         upload.conversationId = conversationId;
         upload.clientId = clientId;
-        upload.bytes = static_cast<int64_t>(bytes.size());
+        upload.bytes = size;
         upload.copies = parts * static_cast<int>(recipients.size());
     }
     // (To the owner's other devices too, the file and its parts: there the
@@ -2819,11 +2844,11 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     return UltraIMResult::Ok();
 }
 
-void DirectProvider::HandleFileBody(const Envelope& envelope, const JSONValue& body) {
+void DirectProvider::HandleFileBody(const Envelope& envelope, const JSONValue& body, StoredCloudFile* stored) {
     const bool group = IsGroupId(envelope.conversation);
     const std::string fileId = body["file"].GetString();
     const int64_t size = body["size"].GetInteger(0);
-    if (!IsFileId(fileId) || size < 0 || size > kMaxFileBytes) return;
+    if (!IsFileId(fileId) || size < 0 || (!stored && size > kMaxFileBytes)) return;
     if (IsDeletedBeforeArrival(envelope)) {
         // Its parts, here already or still to come, are not wanted either.
         store_.NoteDeleted(Store::DeletedFileKey(envelope.from, fileId), NowMs());
@@ -2867,9 +2892,24 @@ void DirectProvider::HandleFileBody(const Envelope& envelope, const JSONValue& b
         const std::string path = MediaPath(envelope.from + "-" + fileId, ".preview.jpg");
         if (WriteWholeFile(path, preview)) message.attachment.thumbnailPath = path;
     }
-    if (!store_.AddMessage(message)) return;    // seen already
+    // How it is fetched comes into the record before the message does: a
+    // message without it would be one nobody can open.
+    bool added = false;
+    if (stored) {
+        stored->sender = envelope.from;
+        stored->fileId = fileId;
+        stored->conversationId = conversation.conversationId;
+        stored->clientId = envelope.id;
+        stored->state = CloudFileState::ThereForUs;
+        stored->createdMs = NowMs();
+        added = cloudFiles_.Add(*stored);
+    }
+    if (!store_.AddMessage(message)) {          // seen already
+        if (added) cloudFiles_.MessageGone(envelope.from, fileId, false);
+        return;
+    }
     if (own) ApplyEarlyReceipt(message);
-    store_.SetFileHash(conversation.conversationId, envelope.id, body["sha256"].GetString());
+    if (!stored) store_.SetFileHash(conversation.conversationId, envelope.id, body["sha256"].GetString());
     FillReply(message);
 
     UltraIMEvent received;
@@ -2887,7 +2927,7 @@ void DirectProvider::HandleFileBody(const Envelope& envelope, const JSONValue& b
     FillGroupDetails(updated.conversation);   // a group's owner and names, which the store does not keep
     Emit(updated);
     if (!group && !own) SendReceipt(envelope.from, {envelope.id}, "delivered");
-    TryAssemble(envelope.from, fileId);        // the parts may have come first
+    if (!stored) TryAssemble(envelope.from, fileId);        // the parts may have come first
 }
 
 void DirectProvider::HandleChunkBody(const Envelope& envelope, const JSONValue& body) {
@@ -2901,7 +2941,8 @@ void DirectProvider::HandleChunkBody(const Envelope& envelope, const JSONValue& 
     // A part goes into the file of whoever sent it, and of nobody else.
     UltraIMMessage message;
     const bool known = store_.FindMessageByFile(from, fileId, message);
-    if (known ? (message.attachment.isDownloaded || seq >= ChunkCount(message.attachment.fileSizeBytes))
+    if (known ? (message.attachment.isDownloaded || seq >= ChunkCount(message.attachment.fileSizeBytes) ||
+                 cloudFiles_.Knows(from, fileId))
               : store_.CountOrphanParts(from) >= kMaxOrphanParts)
         return;
     store_.AddPart(from, fileId, static_cast<int>(seq), data, NowMs());
@@ -2984,22 +3025,31 @@ void DirectProvider::TryAssemble(const std::string& sender, const std::string& f
         store_.RemoveParts(sender, fileId);
         return;
     }
-    const std::string path = MediaPath(sender + "-" + fileId, LowerExtension(message.attachment.fileName));
+    const std::string path = ArrivedPath(message);
     if (!WriteWholeFile(path, bytes)) return;
     store_.RemoveParts(sender, fileId);
+    FileArrived(message, path);
+}
+
+std::string DirectProvider::ArrivedPath(const UltraIMMessage& message) const {
+    return MediaPath(message.senderId + "-" + message.attachment.remoteUrl, LowerExtension(message.attachment.fileName));
+}
+
+std::vector<UltraIMAttachmentCallback> DirectProvider::TakeMediaWaiters(const UltraIMMessage& message) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = mediaWaiters_.find(FileKey(message.senderId, message.attachment.remoteUrl));
+    if (it == mediaWaiters_.end()) return {};
+    std::vector<UltraIMAttachmentCallback> waiters = std::move(it->second);
+    mediaWaiters_.erase(it);
+    return waiters;
+}
+
+void DirectProvider::FileArrived(UltraIMMessage message, const std::string& path) {
     message.attachment.localPath = path;
     message.attachment.isDownloaded = true;
     store_.UpdateAttachment(message.conversationId, message.clientMessageId, message.attachment);
 
-    std::vector<UltraIMAttachmentCallback> waiters;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        auto it = mediaWaiters_.find(FileKey(sender, fileId));
-        if (it != mediaWaiters_.end()) {
-            waiters = std::move(it->second);
-            mediaWaiters_.erase(it);
-        }
-    }
+    const std::vector<UltraIMAttachmentCallback> waiters = TakeMediaWaiters(message);
     UltraIMEvent updated;
     updated.type = UltraIMEventType::MessageUpdate;
     updated.providerId = providerId_;
@@ -3031,6 +3081,8 @@ void DirectProvider::DownloadAttachment(const std::string& conversationId, const
         std::lock_guard<std::mutex> lock(mutex_);
         mediaWaiters_[FileKey(message.senderId, message.attachment.remoteUrl)].push_back(finish);
     }
+    // In a storage: fetched from there, now that it is asked for.
+    if (cloudFiles_.Fetch(message.senderId, message.attachment.remoteUrl)) return;
     TryAssemble(message.senderId, message.attachment.remoteUrl);
 }
 
@@ -3241,7 +3293,7 @@ void DirectProvider::MovePicturesOutOfCache() {
     store_.SetSetting("pictures_with_data", "1");
 }
 
-bool DirectProvider::RemoveLocally(const std::string& conversationId, const std::string& clientId) {
+bool DirectProvider::RemoveLocally(const std::string& conversationId, const std::string& clientId, bool everywhere) {
     UltraIMMessage removed;
     if (!store_.RemoveMessage(conversationId, clientId, removed)) return false;
     {
@@ -3250,6 +3302,8 @@ bool DirectProvider::RemoveLocally(const std::string& conversationId, const std:
         if (removed.isOwn) uploads_.erase(removed.attachment.remoteUrl);
         else downloadPercent_.erase(FileKey(removed.senderId, removed.attachment.remoteUrl));
     }
+    if (!removed.attachment.remoteUrl.empty())
+        cloudFiles_.MessageGone(removed.senderId, removed.attachment.remoteUrl, everywhere && removed.isOwn);
     // The file it brought here goes with it. A file that was sent lies
     // where its owner keeps it and is none of ours to remove.
     std::error_code ec;
@@ -3301,7 +3355,7 @@ UltraIMResult DirectProvider::DeleteMessage(const std::string& conversationId, c
     } else {
         recipients.push_back(conversationId);
     }
-    RemoveLocally(conversationId, messageId);
+    RemoveLocally(conversationId, messageId, true);
     // The others are told like a message is sent: over the link, else
     // through the relay's queue, so someone away hears of it when back.
     JSONValue body = JSONValue::MakeObject();
@@ -3337,7 +3391,7 @@ void DirectProvider::HandleDeleteBody(const Envelope& envelope, const JSONValue&
         if (message.isOwn != own || message.senderId != envelope.from) continue;
         if (!own && !group && !HasFile(message) && store_.IsReadReported(conversationId, message.clientMessageId))
             continue;
-        RemoveLocally(conversationId, message.clientMessageId);
+        RemoveLocally(conversationId, message.clientMessageId, true);
     }
 }
 

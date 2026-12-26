@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.27 - ABI 22: a storage of the application's for large files (IUltraIMFileStore)
 // Version: 0.1.26 - ABI 21: a device removed, signed out or logged out, and the spare key (RemoveDevice,
 //                   LeaveDevice, LogOutDevice, LetDeviceBackIn, AskBackIn, GetDeviceSafety, MakeSpareKey,
 //                   GiveSpareKey, BecomeMainDevice, DeleteSpareKey)
@@ -37,7 +38,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -712,9 +713,11 @@ protected:
 // LetDeviceBackIn, AskBackIn, MakeSpareKey, GiveSpareKey, BecomeMainDevice,
 // DeleteSpareKey; UltraIMDeviceSafety; UltraIMDevice::isLoggedOut,
 // loggedOutMs, keepsSpareKey; the AccountGone event).
+// Version 22 (2026-12): a storage of the application's for large files
+// (IUltraIMFileStore, UltraIM_GetFileStore).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 21;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 22;
 
 struct UltraIMPluginHost {
     int abiVersion;

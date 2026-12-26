@@ -42,7 +42,7 @@
 // Version: 0.1.3 - the relay's port probed free, three tries
 // Version: 0.1.2 - the plaintext check on the sealed bytes
 // Version: 0.1.1 - TestRelayRedirect: the relay behind a redirector
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -324,7 +324,7 @@ void TestStoreSearch() {
                                    "contacts DROP COLUMN verified_ms",
                                    "conversations DROP COLUMN request"})
             CHECK(UltraDb_Exec("store-search-raw", std::string("ALTER TABLE ") + column));
-        for (const char* table : {"rosters", "prekeys", "peers", "sessions", "message_keys"})
+        for (const char* table : {"rosters", "prekeys", "peers", "sessions", "message_keys", "cloud_files"})
             CHECK(UltraDb_Exec("store-search-raw", std::string("DROP TABLE ") + table));
         CHECK(UltraDb_Exec("store-search-raw", "ALTER TABLE outbox DROP COLUMN sent_ms"));
         CHECK(UltraDb_Exec("store-search-raw", "DELETE FROM ultradb_schema_version WHERE version >= 3"));

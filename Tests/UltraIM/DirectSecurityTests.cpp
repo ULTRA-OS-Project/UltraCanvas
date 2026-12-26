@@ -10,7 +10,7 @@
 //                  sessions for the main device of whom it writes to
 // Version: 0.1.1 - what DirectSessionTests.cpp needs too moved to DirectTestSupport.h
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -232,7 +232,8 @@ void TestStoreAtRest() {
     }
     // As ChatCube 0.1 left it: its columns, and a file half arrived.
     CHECK(Sql(file, {"DROP TABLE rosters", "DROP TABLE parts", "DROP TABLE prekeys", "DROP TABLE peers",
-                     "DROP TABLE sessions", "DROP TABLE message_keys", "ALTER TABLE outbox DROP COLUMN sent_ms",
+                     "DROP TABLE sessions", "DROP TABLE message_keys", "DROP TABLE cloud_files",
+                     "ALTER TABLE outbox DROP COLUMN sent_ms",
                      "CREATE TABLE parts(file_id TEXT NOT NULL, seq INTEGER NOT NULL, data TEXT NOT NULL, "
                      "PRIMARY KEY(file_id, seq))",
                      "INSERT INTO parts VALUES('file-1', 0, 'AQID')", "INSERT INTO parts VALUES('nobodys', 0, 'AQID')",

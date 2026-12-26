@@ -27,7 +27,7 @@
 // alone can lock a device out; it cannot make one forget anything.
 //
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -503,7 +503,7 @@ void DirectProvider::EraseContent() {
     for (const char* suffix : {"", "-wal", "-shm", "-journal"})
         fs::remove(UltraCanvas::PathFromUtf8(databasePath_ + suffix), ec);
     const fs::path dir = UltraCanvas::PathFromUtf8(config_.dataDirectory) / UltraCanvas::PathFromUtf8(providerId_);
-    for (const char* folder : {"media", "pictures"}) fs::remove_all(dir / folder, ec);
+    for (const char* folder : {"media", "pictures", "cloud"}) fs::remove_all(dir / folder, ec);
     WithVault([](UltraVault::DeviceKeyVault& v) { v.Remove("store-key"); });
     std::lock_guard<std::mutex> lock(accountMutex_);
     storeKey_.reset();

@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.22 - UltraIM_SetFileStore, UltraIM_GetFileStore: a storage for files too large for a network's own way
 // Version: 0.1.10 - a device removed, signed out or logged out, and the spare key: UltraIM_GetDeviceSafety,
 //                   _RemoveDevice, _LeaveDevice, _LogOutDevice, _LetDeviceBackIn, _AskBackIn, _MakeSpareKey,
 //                   _GiveSpareKey, _BecomeMainDevice, _DeleteSpareKey
@@ -30,7 +31,7 @@
 // Version: 0.1.2 - UltraIM_ResendAuthCode
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -494,6 +495,14 @@ void          UltraIM_SetPreviewMaker(UltraIMPreviewMaker maker);
 // file cannot be read); its size in outWidth / outHeight.
 std::string   UltraIM_MakePreview(const std::string& path, const std::string& mimeType, int maxSide,
                                   int& outWidth, int& outHeight);
+
+// ---- A storage for large files -----------------------------------------------------
+// The application's (IUltraIMFileStore); null: none, and a provider sends
+// what goes its own way. Installed before UltraIM_Initialize, so that a
+// transfer the last run did not finish goes on; it stays until another one is
+// installed, and is asked from the providers' threads.
+void          UltraIM_SetFileStore(std::shared_ptr<IUltraIMFileStore> store);
+std::shared_ptr<IUltraIMFileStore> UltraIM_GetFileStore();
 
 // ---- Helpers -----------------------------------------------------------------
 // A fresh client message id (a UUID v4).

@@ -1,6 +1,7 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
+// Version: 0.5.0 - the files that go through a storage (cloud_files, schema 9)
 // Version: 0.4.3 - DropDevice, DropOutbox: a device that left its ID's list; a device that left its ID
 // Version: 0.4.2 - CountKeptOutbox
 // Version: 0.4.1 - an outbox row is for one device (its recipient an address); DropSessions
@@ -19,7 +20,7 @@
 // Version: 0.1.2 - Search; the messages with a link in them noted by id (the links table)
 // Version: 0.1.1 - a message's attachment kept with it; the parts of a file on its way in
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -106,6 +107,31 @@ struct StoredMessageKey {
     uint32_t             number = 0;
     std::vector<uint8_t> key;
     std::string          nonce;
+};
+
+// A file too large for the relay, which goes through a storage
+// (DirectCloudFiles.h): how far it is.
+enum class CloudFileState {
+    ToStore = 0,        // ours: to be sealed and stored
+    ToSend = 1,         // it is stored: its message is to leave
+    Sent = 2,           // the message left
+    ToRemove = 3,       // deleted for everyone: it is to go from the storage too
+    ThereForUs = 4,     // theirs, or sent by the owner from another device: fetched when asked for
+    ToFetch = 5         // asked for
+};
+
+struct StoredCloudFile {
+    std::string    sender;
+    std::string    fileId;              // its name in the storage too
+    std::string    conversationId;
+    std::string    clientId;            // the message's
+    CloudFileState state = CloudFileState::ToStore;
+    std::string    store;               // UltraIMStoredFile
+    std::string    share;
+    std::string    key;                 // base64
+    int64_t        sealedBytes = 0;     // 0: not sealed yet
+    std::string    draft;               // ToStore: the message's body, but for where the file is
+    int64_t        createdMs = 0;
 };
 
 // The settings needed before the vault - and with it the database - is open:
@@ -287,6 +313,15 @@ public:
     int  CountOrphanParts(const std::string& sender);
     // Those that have waited since before `beforeMs` go.
     void RemoveOrphanParts(int64_t beforeMs);
+
+    // ---- files that go through a storage (DirectCloudFiles.h) --------------------
+    bool AddCloudFile(const StoredCloudFile& file);     // false: it is there already
+    bool GetCloudFile(const std::string& sender, const std::string& fileId, StoredCloudFile& out);
+    std::vector<StoredCloudFile> CloudFiles(CloudFileState state);      // oldest first
+    // `file` as it is now, if it was in the state `from` until now - false
+    // when somebody changed it meanwhile (deleted the message, say).
+    bool UpdateCloudFile(const StoredCloudFile& file, CloudFileState from);
+    void RemoveCloudFile(const std::string& sender, const std::string& fileId);
 
     // ---- sessions with forward secrecy (DirectSessions.h) ------------------------
     // The prekeys published now; those of an id, published now or before.
