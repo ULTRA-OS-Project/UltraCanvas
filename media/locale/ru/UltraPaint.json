@@ -146,7 +146,6 @@
   "Fit to window (Ctrl+0)": "Вписать в окно (Ctrl+0)",
   "Flow": "Поток",
   "From Layer Alpha": "Из альфа-канала слоя",
-  "Gamma": "Гамма",
   "Gamma...": "Гамма...",
   "Gaussian Blur...": "Размытие по Гауссу...",
   "Grow by (pixels):": "Расширить на (пикс.):",
@@ -377,7 +376,6 @@
   "Top right": "Вверху справа",
   "Transparency %": "Прозрачность, %",
   "Type a password.": "Введите пароль.",
-  "Type the password.": "Введите пароль.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Ввод нового текста: Escape, Ctrl+Enter или щелчок снаружи завершают; Ctrl+Z отменяет ввод",
   "UltraFeedback could not be started.": "Не удалось запустить UltraFeedback.",
   "UltraPaint - Fatal Error": "UltraPaint - Критическая ошибка",
@@ -389,14 +387,11 @@
   "Unknown exception occurred": "Произошло неизвестное исключение",
   "Unsharp Mask...": "Нерезкая маска...",
   "Untitled {0}": "Без имени {0}",
-  "Vector drawing": "Векторный рисунок",
   "Vector drawing, {0} at its natural size": "Векторный рисунок, {0} в исходном размере",
   "Width:": "Ширина:",
   "Window size:": "Размер окна:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "При статичной панели кнопка остаётся подсвеченной, пока используется любой инструмент её группы, а панель отмечает, какой именно.",
   "Without a selection the whole layer moves": "Без выделения перемещается весь слой",
-  "Zoom in (+)": "Увеличить (+)",
-  "Zoom out (-)": "Уменьшить (-)",
   "{0}  [locked]": "{0}  [заблокирован]",
   "{0} and one more file": "{0} и ещё 1 файл",
   "{0} and {n} more file": {
@@ -407,11 +402,5 @@
   },
   "{0} could not be applied": "Не удалось применить {0}",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} слой",
-    "few": "{n} слоя",
-    "many": "{n} слоёв",
-    "other": "{n} слоя"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

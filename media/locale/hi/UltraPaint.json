@@ -144,7 +144,6 @@
   "Fit to window (Ctrl+0)": "विंडो में फ़िट करें (Ctrl+0)",
   "Flow": "प्रवाह",
   "From Layer Alpha": "लेयर अल्फ़ा से",
-  "Gamma": "गामा",
   "Gamma...": "गामा...",
   "Gaussian Blur...": "गॉसियन ब्लर...",
   "Grow by (pixels):": "इतना बढ़ाएँ (पिक्सेल):",
@@ -373,7 +372,6 @@
   "Top right": "ऊपर दाएँ",
   "Transparency %": "पारदर्शिता %",
   "Type a password.": "एक पासवर्ड टाइप करें।",
-  "Type the password.": "पासवर्ड टाइप करें।",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "नया टेक्स्ट टाइप करना: Escape, Ctrl+Enter या बाहर क्लिक करने से समाप्त होता है; Ctrl+Z टाइपिंग वापस लेता है",
   "UltraFeedback could not be started.": "UltraFeedback शुरू नहीं किया जा सका।",
   "UltraPaint - Fatal Error": "UltraPaint - गंभीर त्रुटि",
@@ -385,14 +383,11 @@
   "Unknown exception occurred": "अज्ञात अपवाद हुआ",
   "Unsharp Mask...": "अनशार्प मास्क...",
   "Untitled {0}": "शीर्षकहीन {0}",
-  "Vector drawing": "वेक्टर ड्रॉइंग",
   "Vector drawing, {0} at its natural size": "वेक्टर ड्रॉइंग, {0} अपने प्राकृतिक आकार में",
   "Width:": "चौड़ाई:",
   "Window size:": "विंडो आकार:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "स्थिर टूलबार के साथ, जब तक उसके समूह का कोई भी टूल उपयोग में है, बटन हाइलाइट रहता है, और बार दर्शाता है कि कौन-सा।",
   "Without a selection the whole layer moves": "चयन के बिना पूरी लेयर खिसकती है",
-  "Zoom in (+)": "ज़ूम इन करें (+)",
-  "Zoom out (-)": "ज़ूम आउट करें (-)",
   "{0}  [locked]": "{0}  [लॉक]",
   "{0} and one more file": "{0} और 1 अन्य फ़ाइल",
   "{0} and {n} more file": {
@@ -401,9 +396,5 @@
   },
   "{0} could not be applied": "{0} लागू नहीं किया जा सका",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} लेयर",
-    "other": "{n} लेयर"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

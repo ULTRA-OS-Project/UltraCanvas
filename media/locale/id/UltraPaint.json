@@ -143,7 +143,6 @@
   "Fit to window (Ctrl+0)": "Paskan ke jendela (Ctrl+0)",
   "Flow": "Aliran",
   "From Layer Alpha": "Dari Alfa Lapisan",
-  "Gamma": "Gamma",
   "Gamma...": "Gamma...",
   "Gaussian Blur...": "Buram Gaussian...",
   "Grow by (pixels):": "Perluas sebesar (piksel):",
@@ -371,7 +370,6 @@
   "Top right": "Kanan atas",
   "Transparency %": "Transparansi %",
   "Type a password.": "Ketik kata sandi.",
-  "Type the password.": "Ketik kata sandinya.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Mengetik teks baru: Escape, Ctrl+Enter atau klik di luar untuk selesai; Ctrl+Z membatalkan ketikan",
   "UltraFeedback could not be started.": "UltraFeedback tidak dapat dijalankan.",
   "UltraPaint - Fatal Error": "UltraPaint - Kesalahan Fatal",
@@ -383,14 +381,11 @@
   "Unknown exception occurred": "Terjadi pengecualian yang tidak diketahui",
   "Unsharp Mask...": "Unsharp Mask...",
   "Untitled {0}": "Tanpa judul {0}",
-  "Vector drawing": "Gambar vektor",
   "Vector drawing, {0} at its natural size": "Gambar vektor, {0} pada ukuran aslinya",
   "Width:": "Lebar:",
   "Window size:": "Ukuran jendela:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Dengan bilah alat statis, tombol tetap disorot selama alat apa pun dalam grupnya digunakan, dan bilah menandai alat yang mana.",
   "Without a selection the whole layer moves": "Tanpa pilihan, seluruh lapisan berpindah",
-  "Zoom in (+)": "Perbesar (+)",
-  "Zoom out (-)": "Perkecil (-)",
   "{0}  [locked]": "{0}  [terkunci]",
   "{0} and one more file": "{0} dan 1 file lainnya",
   "{0} and {n} more file": {
@@ -398,8 +393,5 @@
   },
   "{0} could not be applied": "{0} tidak dapat diterapkan",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "other": "{n} lapisan"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

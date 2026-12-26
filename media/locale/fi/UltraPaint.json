@@ -144,7 +144,6 @@
   "Fit to window (Ctrl+0)": "Sovita ikkunaan (Ctrl+0)",
   "Flow": "Virtaus",
   "From Layer Alpha": "Tason alfasta",
-  "Gamma": "Gamma",
   "Gamma...": "Gamma...",
   "Gaussian Blur...": "Gaussin sumennus...",
   "Grow by (pixels):": "Kasvata (pikseliä):",
@@ -373,7 +372,6 @@
   "Top right": "Yläoikea",
   "Transparency %": "Läpinäkyvyys %",
   "Type a password.": "Kirjoita salasana.",
-  "Type the password.": "Kirjoita salasana.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Kirjoitetaan uutta tekstiä: Escape, Ctrl+Enter tai napsautus muualle lopettaa; Ctrl+Z kumoaa kirjoittamisen",
   "UltraFeedback could not be started.": "UltraFeedbackia ei voitu käynnistää.",
   "UltraPaint - Fatal Error": "UltraPaint - vakava virhe",
@@ -385,14 +383,11 @@
   "Unknown exception occurred": "Tapahtui tuntematon poikkeus",
   "Unsharp Mask...": "Epäterävä maski...",
   "Untitled {0}": "Nimetön {0}",
-  "Vector drawing": "Vektoripiirros",
   "Vector drawing, {0} at its natural size": "Vektoripiirros, {0} luonnollisessa koossa",
   "Width:": "Leveys:",
   "Window size:": "Ikkunan koko:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Kiinteällä työkalupalkilla painike pysyy korostettuna, kun mikä tahansa sen ryhmän työkalu on käytössä, ja palkki merkitsee, mikä.",
   "Without a selection the whole layer moves": "Ilman valintaa koko taso siirtyy",
-  "Zoom in (+)": "Lähennä (+)",
-  "Zoom out (-)": "Loitonna (-)",
   "{0}  [locked]": "{0}  [lukittu]",
   "{0} and one more file": "{0} ja 1 muu tiedosto",
   "{0} and {n} more file": {
@@ -401,9 +396,5 @@
   },
   "{0} could not be applied": "Käyttö epäonnistui: {0}",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} taso",
-    "other": "{n} tasoa"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

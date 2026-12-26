@@ -130,7 +130,6 @@
   "Window: the window you click": "視窗：按一下的視窗",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "兩者皆關閉時，擷取內容只會顯示在視窗中，其餘操作由「另存新檔」和「複製」完成。無論此處如何設定，「另存新檔」一律提供所有格式和任何資料夾。",
   "Write every picture to the folder below": "將每張圖片寫入下方資料夾",
-  "{0} fps": "{0} fps",
   "{0} recorded": "已錄製 {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

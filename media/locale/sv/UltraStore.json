@@ -145,7 +145,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "Avbrutet; inget har debiterats om inte betaltjänsten säger annat",
   "Cancelling…": "Avbryter…",
   "cannot place {0}": "kan inte placera {0}",
-  "Cannot read {0}": "Kan inte läsa {0}",
   "cannot replace {0}: {1}": "kan inte ersätta {0}: {1}",
   "Cannot write {0}": "Kan inte skriva {0}",
   "cannot write {0}": "kan inte skriva {0}",

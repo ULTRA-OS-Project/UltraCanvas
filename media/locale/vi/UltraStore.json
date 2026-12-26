@@ -141,7 +141,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "Đã hủy; không có khoản phí nào trừ khi dịch vụ thanh toán thông báo khác",
   "Cancelling…": "Đang hủy…",
   "cannot place {0}": "không thể đặt {0}",
-  "Cannot read {0}": "Không thể đọc {0}",
   "cannot replace {0}: {1}": "không thể thay thế {0}: {1}",
   "Cannot write {0}": "Không thể ghi {0}",
   "cannot write {0}": "không thể ghi {0}",
