@@ -140,6 +140,63 @@ class Catalogues(unittest.TestCase):
         locale_gaps.write_catalogue(path, "pl", {"@language": "pl", "Save": "Zapisz", "Bold": "Pogrubienie", "cancel": "anuluj"})
         self.assertEqual(list(json.loads(path.read_text(encoding="utf-8"))), ["@language", "Bold", "cancel", "Save"])
 
+    def test_a_key_held_twice_is_found_and_dedupe_keeps_the_later_entry(self):
+        # what two branches that each add "Interlaced" merge into: a file a
+        # JSON parser reads without a word, keeping the later entry
+        path = self.locale / "pl" / "Standard.json"
+        path.write_text('{\n  "@language": "pl",\n  "Save": "Zapisz",\n  "Interlaced": "Z przeplotem",\n'
+                        '  "Cancel": "Anuluj",\n  "Interlaced": "Przeplatany",\n  "Save": "Zapisz",\n'
+                        '  "1 page": {"one": "{n} strona", "other": "{n} stron", "one": "{n} str."}\n}\n',
+                        encoding="utf-8")
+        twice = checker.duplicate_keys(path.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(twice), [("Interlaced", "Z przeplotem", "Przeplatany"),
+                                         ("Save", "Zapisz", "Zapisz"),
+                                         ("one", "{n} strona", "{n} str.")])
+        findings = []
+        self.assertIsNotNone(checker.read(path, findings))
+        messages = sorted(f.message for f in findings)
+        self.assertEqual(len(messages), 3)
+        self.assertTrue(messages[0].startswith(
+            "duplicate key: 'Interlaced' is in the file twice, as \"Z przeplotem\" and as \"Przeplatany\""))
+        self.assertIn("with the same text", messages[1])
+        self.assertIn("locale_gaps.py dedupe", messages[0])
+        self.assertEqual(locale_gaps.main(["--locale", str(self.locale), "dedupe"]), 0)
+        text = path.read_text(encoding="utf-8")
+        self.assertEqual(checker.duplicate_keys(text), [])
+        data = json.loads(text)
+        self.assertEqual(list(data), ["@language", "Save", "Interlaced", "Cancel", "1 page"])   # places kept
+        self.assertEqual(data["Interlaced"], "Przeplatany")                                      # the later entry
+        self.assertEqual(data["1 page"], {"one": "{n} str.", "other": "{n} stron"})
+        # a catalogue without one is not touched
+        other = self.locale / "pt" / "Editor.json"
+        before = other.read_bytes()
+        self.assertEqual(locale_gaps.main(["--locale", str(self.locale), "dedupe"]), 0)
+        self.assertEqual(other.read_bytes(), before)
+
+    def test_merge_refuses_a_catalogue_that_holds_a_key_twice(self):
+        # merging used to rewrite this file from its parsed form: the later
+        # "Cancel" stayed, the earlier translation went without a word
+        path = self.locale / "pl" / "Standard.json"
+        path.write_text('{\n  "@language": "pl",\n  "Cancel": "Anuluj",\n  "Save": "Zapisz",\n'
+                        '  "Cancel": "Cancel"\n}\n', encoding="utf-8")
+        before = path.read_bytes()
+        work = self.locale / "work"
+        write(self.locale / "en" / "Standard.json",
+              {"@language": "en", "Save": "Save", "Cancel": "Cancel", "Close": "Close"})
+        write(work / "pl.json", {"Standard": {"Close": "Zamknij"}})
+        problems, ready = locale_gaps.check_work(self.locale, work, "pl", False)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("'Cancel' is in pl/Standard.json twice, as \"Anuluj\" and as \"Cancel\"", problems[0])
+        self.assertIn("locale_gaps.py dedupe", problems[0])
+        self.assertEqual(locale_gaps.main(["--locale", str(self.locale), "check", str(work), "pl"]), 1)
+        self.assertEqual(locale_gaps.main(["--locale", str(self.locale), "merge", str(work), "pl"]), 1)
+        self.assertEqual(path.read_bytes(), before)                               # not written
+        # once deduped, it merges
+        self.assertEqual(locale_gaps.main(["--locale", str(self.locale), "dedupe"]), 0)
+        self.assertEqual(locale_gaps.main(["--locale", str(self.locale), "merge", str(work), "pl"]), 0)
+        merged = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(merged["Close"], "Zamknij")
+
     def test_a_text_that_moved_to_a_shared_set_is_named_as_moved(self):
         # "Pinned" was the application's own text until another program used
         # it too and it went into the standard set: the translations' entries
