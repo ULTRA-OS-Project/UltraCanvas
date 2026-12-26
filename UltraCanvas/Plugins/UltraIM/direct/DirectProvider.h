@@ -24,6 +24,7 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.17.2 - ReadOwnDevicesThen, ToldOwnDevices; ForgetNewestOwnDevice (tests)
 // Version: 0.17.1 - TryOwnLinksAfresh: a file or the history asked for by the owner tries its link at once;
 //                   ProviderTimings::fileLinkRetryMs
 // Version: 0.17.0 - a file of an earlier message fetched from another of the owner's devices: FileWant, WantFile,
@@ -410,6 +411,10 @@ public:
     // As if the relay kept no authenticator for logging a device out (false);
     // and as if this device had not heard yet what confirms a logout.
     void SetRelayKeepsLogoutCode(bool keeps) { logoutCodeOffered_ = keeps; }
+    // The newest device of the owner's is not on this device's list any
+    // more, as when it was linked a moment ago and the news has not come
+    // (tests). False when the list holds the main device alone.
+    bool ForgetNewestOwnDevice();
     // The history this device gives another, changed on its way out: a
     // device that answers wrongly (tests).
     void SetHistoryAnswerFilter(std::function<void(UltraCanvas::JSONValue& answer)> filter) {
@@ -646,6 +651,13 @@ private:
     // Brought in step with the relay's copy: read from there, begun or
     // handed over when the relay has less, taken over when it has more.
     void TendOwnDevices(bool again = false);
+    // The owner's own list read from the relay again, and `then` called
+    // when that is done, whatever came of it: for a device that is not on
+    // the list here yet - linked a moment ago - and speaks already. One
+    // read at a time, and not one after the other for a device that is on
+    // no list.
+    void ReadOwnDevicesThen(std::function<void()> then);
+    void ToldOwnDevices();
     // The entries after number `afterSeq`, one by one, to the relay.
     void PostOwnEntries(int64_t afterSeq, bool again);
     // The list - where it stands, and all its entries - into the record.
@@ -992,6 +1004,8 @@ private:
     Identity        device_;
     mutable std::mutex devicesMutex_;
     DeviceListState ownDevices_;
+    std::vector<std::function<void()>> ownDevicesWaiters_;      // (devicesMutex_) ReadOwnDevicesThen
+    int64_t ownDevicesReadMs_ = 0;                              // (devicesMutex_) when it was last read for one
     std::vector<DeviceEntry> ownEntries_;       // as they were signed, from the first
     // What an approved recovery gave this computer to become the ID's main
     // device with: the token for it, and the list it is to continue. (The

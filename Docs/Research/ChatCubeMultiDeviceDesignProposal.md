@@ -874,7 +874,9 @@ Step 3b, as built (the relay's half):
   the sign-in answer; an older relay does not, and the history then goes on
   the local network only). The owner's devices have no "is online" for
   each other, so an attempt that reached nobody is given up at once (the
-  relay says `undeliverable`) and tried again after a minute.
+  relay says `undeliverable`) and tried again after a minute. A device that
+  hears from one of the owner's that is not on its list yet - linked a
+  moment ago - reads the list first, and then answers.
 
 Step 3c, as built:
 

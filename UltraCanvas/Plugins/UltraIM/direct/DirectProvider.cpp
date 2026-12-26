@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.17.2 - a signal from a device of the owner's that is not on the list here yet: the own list is read
+//                   first (ReadOwnDevicesThen), not dropped
 // Version: 0.17.1 - TryOwnLinksAfresh
 // Version: 0.17.0 - a file of an earlier message is fetched from another of the owner's devices when it is asked
 //                   for (DirectOwnFiles.cpp): DownloadAttachment, "file-request" / "file-part"; a device that
@@ -1623,9 +1625,14 @@ void DirectProvider::TakeSignal(const std::string& from, const std::string& from
     };
     FetchUser(from, [this, from, address, take](bool known) {
         if (!known) return;
-        // A device not heard of yet - linked a moment ago: their list is read again first.
-        if (DeviceKeyOf(address).empty()) RefreshDevices(from, take, true);
-        else take();
+        // A device not heard of yet - linked a moment ago: their list is
+        // read again first. The owner's own list is another question than
+        // a contact's (RefreshDevices answers at once for it): without it,
+        // what a device of the owner's that is new here says - through a
+        // relay that passes such signals (1.15) - would be dropped unheard.
+        if (!DeviceKeyOf(address).empty()) take();
+        else if (from == identity_.userId) ReadOwnDevicesThen(take);
+        else RefreshDevices(from, take, true);
     });
 }
 

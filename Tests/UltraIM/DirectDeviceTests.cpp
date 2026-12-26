@@ -4464,6 +4464,23 @@ void TestOwnDevicesLinkThroughTheRelay(const std::string& relayUrl, const fs::pa
     CHECK(WaitUntil([&]() { return !phone.provider->AskLinkWithOwnDevice(third); }, 30));
     CHECK(phone.provider->CountLinkAttemptsTo(toTablet) == 1 && !phone.provider->IsLinkOpenTo(toTablet));
 
+    // A device that is new here speaks already: her desk has not heard of the watch yet - as when it was
+    // linked a moment ago and the news is still on its way. The desk reads her list first, and answers;
+    // what the watch says is not dropped unheard.
+    Person watch;
+    CHECK(LinkByCode(alice, watch, "OwnLinkWatch", base, relayUrl));
+    watch.provider->SetTimings(soon);
+    const std::string fourth = watch.provider->GetDeviceId(), toWatch = DeviceAddress(alice.id, fourth);
+    CHECK(WaitUntil([&]() { return alice.provider->GetOwnDevices().Has(fourth) && watch.provider->GetOwnDevices().Has(desk); }));
+    CHECK(alice.provider->ForgetNewestOwnDevice() && !alice.provider->GetOwnDevices().Has(fourth));
+    CHECK(watch.provider->AskLinkWithOwnDevice(desk));
+    CHECK(WaitUntil([&]() {
+        if (watch.provider->IsLinkOpenTo(toDesk) && alice.provider->IsLinkOpenTo(toWatch)) return true;
+        watch.provider->AskLinkWithOwnDevice(desk);
+        return false;
+    }, 60));
+    CHECK(alice.provider->GetOwnDevices().Has(fourth));
+
     // A device taken out of the ID is offered no link.
     UltraIMResult r;
     CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->RemoveDevice(hers, false, cb); }, r) && r);
@@ -4474,6 +4491,7 @@ void TestOwnDevicesLinkThroughTheRelay(const std::string& relayUrl, const fs::pa
     bob.provider->Shutdown();
     phone.provider->Shutdown();
     tablet.provider->Shutdown();
+    watch.provider->Shutdown();
 }
 
 // ============================================================================
