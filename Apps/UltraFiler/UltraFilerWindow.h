@@ -921,12 +921,13 @@ private:
     // - a tab picked, the History or Favorites view shown or left, one of
     // their Files / Folders / Apps pages picked, the Computer page shown or
     // left. A view that goes away takes the focus of whatever was inside it,
-    // a click on a tab does not take it, and a toolbar button that was
-    // clicked keeps it: without this the display's shortcuts (Ctrl+V,
-    // Ctrl+A, Delete, F2, ...) reached nothing until the listing was
-    // clicked. Taken from nothing, from another folder display (the split
-    // view's other pane) and from a button; a text field (the search box),
-    // the folder tree and the tab strip reached with F6 keep it.
+    // and a click on a tab or a toolbar button does not take it
+    // (SetFocusOnClick(false), MakeToolButton): without this the display's
+    // shortcuts (Ctrl+V, Ctrl+A, Delete, F2, ...) reached nothing until the
+    // listing was clicked. Taken from nothing, from another folder display
+    // (the split view's other pane) and from a button reached with Tab; a
+    // text field (the search box), the folder tree and the tab strip
+    // reached with F6 keep it.
     void FocusVisibleDisplay();
     // What the Pin / Unpin entries act on: the visible filer's selection, or
     // the shown folder itself while nothing is selected in the browsing view.
