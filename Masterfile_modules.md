@@ -3813,9 +3813,14 @@ also lists what is planned and has no code.
 **Available Functions:**
 - Volume and dynamics: `AudioFX_Gain`, `AudioFX_Normalize`,
   `AudioFX_Compress` (`AudioFXCompressorParams`, presets `Vocal`, `Music`),
-  `AudioFX_FadeIn`, `AudioFX_FadeOut`
+  `AudioFX_Limit` (`AudioFXLimiterParams`; looks ahead, nothing above the
+  ceiling), `AudioFX_FadeIn`, `AudioFX_FadeOut`
 - Filters: `AudioFX_LowPass`, `AudioFX_HighPass`, `AudioFX_BandPass`,
-  `AudioFX_LowShelf`
+  `AudioFX_LowShelf`, `AudioFX_HighShelf`
+- Equalisers: `AudioFX_Equalize` (any number of `AudioFXEqualizerBand`: peak,
+  shelves, passes, notch), `AudioFX_GetEqualizerCurve` (what they do, for the
+  curve on the screen), `AudioFX_GraphicEqualizer` (ten bands,
+  `AudioFXGraphicBandsHz`, each at the gain it says)
 - Delay and reverb: `AudioFX_Delay` (`AudioFXDelayParams`),
   `AudioFX_Reverb` (`AudioFXReverbParams`, presets `Room`, `Hall`), each
   with a tail on request
