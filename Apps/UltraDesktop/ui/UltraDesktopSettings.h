@@ -5,6 +5,8 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.41.0 - widget kind "radio" (DesktopWidget::station, stationName, stationId, country, language,
+//                  search, volume)
 // Version: 0.40.0 - WidgetSettings::firstBoard, LayOutFirstBoard, UsualHeight, kCardGrid, kCardWidth; a weather card's
 //                  own place (DesktopWidget::ownPlace); DesktopWidget::display of a clock
 // Version: 0.39.0 - widget kind "currencies" (DesktopWidget::base, amount)
@@ -135,8 +137,8 @@ struct Sticker {
 // "currencies" (exchange rates, with a converter), "earth"
 // (a picture of the Earth from space), "co2" (carbon dioxide in the air),
 // "clock", "system" (the system monitor), "memory" (what the memory is used
-// for), "air" (air quality at the weather's place) or "ultranews" (ULTRA OS
-// News, the project's own posts from the store's server); a news card reads
+// for), "air" (air quality at the weather's place), "radio" (internet radio)
+// or "ultranews" (ULTRA OS News, the project's own posts from the store's server); a news card reads
 // `feed`, a stocks, an indexes and a commodities card show `symbols`, an
 // ULTRA OS News card reads `feed` when it names one and
 // kUltraNewsUrl when it does not.
@@ -163,6 +165,18 @@ struct DesktopWidget {
     std::string placeName;
     double latitude = 0;
     double longitude = 0;
+    // radio: the station last played - its stream's address, its name and the
+    // directory's id of it ("" for an address typed in) -, which stations the
+    // card lists - a country's ("DE"), a language's ("de"), those with
+    // `search` in their name, or with none of the three the most popular of
+    // all -, and how loud it is, 0 to 1.
+    std::string station;
+    std::string stationName;
+    std::string stationId;
+    std::string country;
+    std::string language;
+    std::string search;
+    float volume = 0.7f;
     // indexes, commodities and currencies: "values" (the level and the day's change) or
     // "graphs" (the last month as a line under each); earth: which picture,
     // "sea", "rain", "earth", "americas", "europe" (with Africa),

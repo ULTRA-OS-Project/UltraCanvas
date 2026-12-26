@@ -1565,6 +1565,7 @@ if(TARGET UltraCanvas)
     add_executable(UltraDesktopWidgetFeedsTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopWidgetFeedsTest.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCurrencies.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCountries.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
@@ -1574,7 +1575,8 @@ if(TARGET UltraCanvas)
         ${ULTRACANVAS_INCLUDE_DIR}
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
     target_compile_features(UltraDesktopWidgetFeedsTest PRIVATE cxx_std_20)
-    target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraCanvas)
+    # UltraClipboardHistory: the folding the countries are ordered by.
+    target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraClipboardHistory UltraCanvas)
     if(TARGET UltraNet)
         target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraNet)
         target_compile_definitions(UltraDesktopWidgetFeedsTest PRIVATE ULTRADESKTOP_HAVE_NET=1)
@@ -1587,6 +1589,34 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: UltraDesktopWidgetFeedsTest")
 else()
     message(STATUS "  UltraDesktopWidgetFeedsTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ULTRADESKTOP RADIO TEST =====
+# The widget board's radio with no internet and no sound card: Radio Browser's
+# answer, playlists, the titles between the sound, and the player against a
+# station on this machine. By hand, `UltraDesktopRadioTest --check-radio DE`
+# asks the directory for a country's stations and plays the first of them.
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_AUDIO)
+    message(STATUS "  Building UltraDesktopRadioTest...")
+    add_executable(UltraDesktopRadioTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopRadioTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopRadio.cpp
+    )
+    target_include_directories(UltraDesktopRadioTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopRadioTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopRadioTest PRIVATE UltraCanvas)
+    if(TARGET UltraNet)
+        target_link_libraries(UltraDesktopRadioTest PRIVATE UltraNet)
+        target_compile_definitions(UltraDesktopRadioTest PRIVATE ULTRADESKTOP_HAVE_NET=1)
+    endif()
+    set_target_properties(UltraDesktopRadioTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopRadioTest COMMAND UltraDesktopRadioTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopRadioTest")
 endif()
 
 # ===== ULTRA OS NEWS ADMIN CLIENT TEST =====

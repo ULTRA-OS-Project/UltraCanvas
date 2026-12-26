@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.44.0 - a widget kind "radio": the station, the stations listed and the volume
 // Version: 0.43.0 - a first board that fills the screen (DefaultBoard, LayOutFirstBoard, firstBoard); a
 //                  weather card's own place; the clock card's designs; news with their text at first
 // Version: 0.42.0 - a widget kind "currencies": the currency the others are worth and an amount of it
@@ -296,6 +297,15 @@ std::string DesktopSettings::ToJson() const {
             card.Set("latitude", w.latitude);
             card.Set("longitude", w.longitude);
         }
+        if (w.kind == "radio") {
+            if (!w.station.empty()) card.Set("station", w.station);
+            if (!w.stationName.empty()) card.Set("stationName", w.stationName);
+            if (!w.stationId.empty()) card.Set("stationId", w.stationId);
+            if (!w.country.empty()) card.Set("country", w.country);
+            if (!w.language.empty()) card.Set("language", w.language);
+            if (!w.search.empty()) card.Set("search", w.search);
+            card.Set("volume", std::round(static_cast<double>(w.volume) * 100) / 100);
+        }
         cards.Append(std::move(card));
     }
     widgetsJson.Set("board", std::move(cards));
@@ -527,6 +537,16 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
                                     w.symbols.end());
                     const double amount = card.Get("amount").GetNumber(1);
                     if (amount >= 0 && amount <= WidgetSettings::kMaxAmount) w.amount = amount;
+                }
+                if (kind == "radio") {
+                    w.station = card.Get("station").GetString();
+                    w.stationName = card.Get("stationName").GetString();
+                    w.stationId = card.Get("stationId").GetString();
+                    w.country = card.Get("country").GetString();
+                    w.language = card.Get("language").GetString();
+                    w.search = card.Get("search").GetString();
+                    const double volume = card.Get("volume").GetNumber(w.volume);
+                    if (volume >= 0 && volume <= 1) w.volume = static_cast<float>(volume);
                 }
                 // A place or size out of reason (a hand-edited file) is dropped.
                 const float x = static_cast<float>(card.Get("x").GetNumber(-1));
@@ -990,7 +1010,7 @@ std::string DesktopSettings::NewStickerId() const {
 bool WidgetSettings::IsWidgetKind(const std::string& kind) {
     return kind == "weather" || kind == "news" || kind == "stocks" || kind == "clock" || kind == "system" ||
            kind == "memory" || kind == "air" || kind == "ultranews" || kind == "indexes" ||
-           kind == "commodities" || kind == "currencies" || kind == "earth" || kind == "co2";
+           kind == "commodities" || kind == "currencies" || kind == "earth" || kind == "co2" || kind == "radio";
 }
 
 bool WidgetSettings::IsCurrencyCode(const std::string& code) {
@@ -1084,7 +1104,7 @@ float WidgetSettings::UsualHeight(const std::string& kind) {
     constexpr std::pair<const char*, float> kHeights[] = {
             {"clock", 320},  {"weather", 432}, {"news", 480},       {"co2", 480},   {"memory", 352},
             {"air", 400},    {"earth", 464},   {"currencies", 464}, {"stocks", 384}, {"ultranews", 240},
-            {"indexes", 464}, {"commodities", 512}, {"system", 400}};
+            {"indexes", 464}, {"commodities", 512}, {"system", 400}, {"radio", 464}};
     for (const auto& [name, height] : kHeights) {
         if (kind == name) return height;
     }

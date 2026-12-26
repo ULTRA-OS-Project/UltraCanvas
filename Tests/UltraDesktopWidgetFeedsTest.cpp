@@ -15,11 +15,12 @@
 // and NOAA's CO2 file; exchange rates - the days Yahoo's rows are of, the rate
 // between two currencies from both against the dollar, past days that do
 // not fit, the past days of central banks, cryptocurrencies, an amount as it
-// is typed; the news feeds the board offers, by language and country.
+// is typed; the news feeds the board offers, by country and language.
 //
 // `--check-sources [text]` does use the network: it reads every feed the board
-// offers (or those whose address or language has `text` in it) the way a news
+// offers (or those of the country or language `text`, or with it in their address) the way a news
 // card does and names the ones that do not answer with headlines.
+// Version: 1.14.0 - the news feeds by country (NewsCountries, NewsIn), the countries themselves
 // Version: 1.13.0 - the first board laid out (LayOutFirstBoard, FirstNewsSource), a weather card's own
 //                  place, the clock's designs
 // Version: 1.12.0 - the news feeds offered (NewsLanguages, NewsLanguagesFor); --check-sources
@@ -40,6 +41,7 @@
 // Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
+#include "UltraDesktopCountries.h"
 #include "UltraDesktopCurrencies.h"
 #include "UltraDesktopNewsSources.h"
 #include "UltraDesktopSettings.h"
@@ -336,52 +338,78 @@ void TestNews() {
 
 void TestNewsSources() {
     std::cout << "The news feeds on offer\n";
-    std::set<std::string> tags, addresses;
-    size_t feeds = 0;
+    std::set<std::string> tags, spoken, codes, addresses;
     bool whole = true;
     for (const NewsLanguage& language : NewsLanguages()) {
-        whole = whole && tags.insert(language.tag).second && !language.name.empty() && !language.countries.empty();
-        std::set<std::string> codes;
-        size_t own = 0;
-        for (const NewsCountry& country : language.countries) {
-            whole = whole && country.code.size() == 2 && codes.insert(country.code).second && !country.name.empty() &&
-                    !country.sources.empty();
-            for (const NewsSource& source : country.sources) {
-                ++feeds;
-                ++own;
-                const bool good = !source.name.empty() && source.address.rfind("https://", 0) == 0 &&
-                                  !NewsSiteHost("", source.address).empty() && addresses.insert(source.address).second;
-                if (!good) std::cout << "    " << language.tag << ": " << source.name << "\n";
-                whole = whole && good;
-            }
-        }
-        Check(own >= 3, language.name + ": three feeds or more");
+        whole = whole && tags.insert(language.tag).second && !language.name.empty() &&
+                (language.home.empty() || CountryName(language.home) != language.home);
     }
-    Check(whole, "each has a name, a country and an https address of its own (" + std::to_string(feeds) + " feeds)");
+    Check(whole, "each language has a name, and a home that is a country");
+
+    whole = true;
+    size_t feeds = 0;
+    for (const NewsCountry& country : NewsCountries()) {
+        whole = whole && codes.insert(country.code).second && !country.sources.empty() &&
+                (country.code.empty() ? codes.size() == 1 : CountryName(country.code) != country.code);
+        for (const NewsSource& source : country.sources) {
+            ++feeds;
+            spoken.insert(source.language);
+            const bool good = !source.name.empty() && tags.count(source.language) &&
+                              source.address.rfind("https://", 0) == 0 && !NewsSiteHost("", source.address).empty() &&
+                              addresses.insert(source.address).second;
+            if (!good) std::cout << "    " << country.code << ": " << source.name << "\n";
+            whole = whole && good;
+        }
+    }
+    Check(whole, "each has a name, a country, a language and an https address of its own (" + std::to_string(feeds) +
+                         " feeds)");
+    Check(spoken == tags, "each language on the list has a feed");
+
+    size_t parts = 0;
+    for (const Country& country : Countries()) {
+        if (!codes.count(country.code)) Check(false, "a feed for " + country.name);
+        parts += static_cast<size_t>(std::count(WorldParts().begin(), WorldParts().end(), country.part));
+    }
+    Check(Countries().size() == 202 && codes.size() == 203 && parts == 202,
+          "every country has a feed, and is in one part of the world");
+    Check(CountryName("AT") == "Austria" && CountryName("XX") == "XX", "a country's name");
+    Check(RegionOfLocale("de_AT.UTF-8") == "AT" && RegionOfLocale("zh-Hant-HK") == "HK" &&
+                  RegionOfLocale("en-US@currency=EUR") == "US" && RegionOfLocale("de").empty(),
+          "the region a locale names");
 
     // Every language the desktop speaks; Brazil's Portuguese is under Portuguese.
     for (const char* tag : {"ar", "ca", "cs", "da", "de", "el", "en", "es", "fi", "fr", "he", "hi", "hu", "id", "it", "ja",
                             "ko", "nb", "nl", "pl", "pt", "ro", "ru", "sv", "th", "tr", "uk", "vi", "zh-Hans", "zh-Hant"}) {
-        if (!tags.count(tag)) Check(false, std::string("feeds in ") + tag);
+        size_t own = 0;
+        for (const NewsCountry& country : NewsIn(tag, "")) own += country.sources.size();
+        if (own < 3) Check(false, std::string("three feeds or more in ") + tag);
     }
 
     const auto first = [](const std::string& language, const std::string& locale) {
-        const std::vector<NewsLanguage> languages = NewsLanguagesFor(language, locale);
-        return languages.front().tag + " " + languages.front().countries.front().code;
+        const std::vector<NewsCountry> countries = NewsIn(language, locale);
+        return countries.empty() ? std::string("none") : countries.front().sources.front().language + " " + countries.front().code;
     };
     Check(first("de", "de-DE") == "de DE" && first("de", "de_AT.UTF-8") == "de AT" && first("de", "de-CH") == "de CH",
-          "the reader's language first, and in it the reader's country");
+          "a language's feeds: the reader's country first");
     Check(first("pt-BR", "pt-BR") == "pt BR" && first("pt-BR", "") == "pt BR" && first("pt", "pt-PT") == "pt PT",
           "Portuguese of Brazil: Portuguese, Brazil first");
     Check(first("zh-Hant", "zh-Hant-HK") == "zh-Hant HK" && first("en", "en-US@currency=EUR") == "en US",
           "a region behind a script, and before a modifier");
-    Check(first("de", "ja-JP") == "de DE", "a country with no feeds in the language: the usual order");
-    const std::vector<NewsLanguage> all = NewsLanguagesFor("ko", "ko-KR");
-    std::vector<std::string> rest, usual;
-    for (const NewsLanguage& language : all) if (language.tag != "ko") rest.push_back(language.tag);
-    for (const NewsLanguage& language : NewsLanguages()) if (language.tag != "ko") usual.push_back(language.tag);
-    Check(all.size() == NewsLanguages().size() && rest == usual, "the others stay in their order");
-    Check(NewsLanguagesFor("tlh", "").front().tag == NewsLanguages().front().tag, "a language with no feeds: as they are");
+    Check(first("de", "ja-JP") == "de DE" && first("en", "") == "en GB" && first("ar", "") == "ar ",
+          "a country with no feeds in the language: the language's home, or no one country");
+    Check(first("tlh", "") == "none", "a language with no feeds");
+    bool same = true;
+    for (const NewsCountry& country : NewsIn("fr", "fr-FR")) {
+        for (const NewsSource& source : country.sources) same = same && source.language == "fr";
+    }
+    Check(same && NewsIn("fr", "fr-FR").back().code.empty(), "in one language alone, and no one country's at the end");
+
+    const std::vector<NewsSource> swiss = NewsOf("CH", "fr-CH");
+    Check(!swiss.empty() && swiss.front().language == "fr" && swiss.back().language != "fr" &&
+                  swiss.size() == NewsOf("CH", "ja").size() && NewsOf("XX", "de").empty(),
+          "a country's feeds: those in the reader's language first, and the others too");
+    Check(FirstNewsSource("de", "de-DE").name == "tagesschau" && FirstNewsSource("tlh", "").name == "BBC News - World",
+          "the feed a new desktop starts with");
 
     const NewsSource* bbc = FindNewsSource("https://feeds.bbci.co.uk/news/world/rss.xml");
     Check(bbc && bbc->name == "BBC News - World" && !FindNewsSource("https://feeds.example.org/rss") && !FindNewsSource(""),
@@ -392,17 +420,16 @@ void TestNewsSources() {
 // one twice. The exit code: 0 when every one answered with headlines.
 int CheckSources(const std::string& only) {
     struct Asked {
-        std::string language;
+        std::string country;
         const NewsSource* source = nullptr;
         NewsFeed feed;
     };
     std::vector<Asked> asked;
-    for (const NewsLanguage& language : NewsLanguages()) {
-        for (const NewsCountry& country : language.countries) {
-            for (const NewsSource& source : country.sources) {
-                if (only.empty() || language.tag == only || source.address.find(only) != std::string::npos) {
-                    asked.push_back({language.tag, &source, {}});
-                }
+    for (const NewsCountry& country : NewsCountries()) {
+        for (const NewsSource& source : country.sources) {
+            if (only.empty() || country.code == only || source.language == only ||
+                source.address.find(only) != std::string::npos) {
+                asked.push_back({country.code, &source, {}});
             }
         }
     }
@@ -424,17 +451,32 @@ int CheckSources(const std::string& only) {
         });
     }
     for (std::thread& worker : workers) worker.join();
+    // A publisher may turn away the address asked from - a data centre's, a country's - and serve a
+    // reader's: a refusal or no answer at all is printed as undecided. Everything else - gone, no such
+    // server, not a feed, no headlines - is a failure.
+    const auto undecided = [](const NewsFeed& feed) {
+        for (const char* words : {"refused the request", "too many requests", "answered 451", "answered 503",
+                                  "timed out", "reset", "No answer from the server"}) {
+            if (!feed.ok && feed.error.find(words) != std::string::npos) return true;
+        }
+        return false;
+    };
     size_t failed = 0;
+    size_t open = 0;
     for (const Asked& one : asked) {
         const bool good = one.feed.ok && !one.feed.items.empty();
-        if (!good) ++failed;
-        std::cout << (good ? "  [ OK ] " : "  [FAIL] ") << one.language << " | " << one.source->name << " | "
+        const bool unknown = !good && undecided(one.feed);
+        if (unknown) ++open;
+        else if (!good) ++failed;
+        std::cout << (good ? "  [ OK ] " : unknown ? "  [ ?? ] " : "  [FAIL] ") << (one.country.empty() ? "--" : one.country) << " | "
+                  << one.source->language << " | " << one.source->name << " | "
                   << one.source->address << " | "
                   << (good ? one.feed.title + " | " + one.feed.items[0].published
                            : one.feed.ok ? std::string("no headlines") : one.feed.error)
                   << "\n";
     }
-    std::cout << asked.size() - failed << " of " << asked.size() << " feeds answer with headlines\n";
+    std::cout << asked.size() - failed - open << " of " << asked.size() << " feeds answer with headlines, " << open
+              << " refuse this machine or do not answer it, " << failed << " fail\n";
     return failed == 0 ? 0 : 1;
 }
 
@@ -1246,7 +1288,7 @@ void TestFirstBoard() {
                   FirstNewsSource("de", "de-DE").name == "tagesschau" && FirstNewsSource("pt-BR", "").address == FirstNewsSource("pt", "pt-BR").address,
           "the news of the reader's language and country");
     Check(FirstNewsSource("tlh", "de-DE").address == "https://feeds.bbci.co.uk/news/world/rss.xml" &&
-                  FirstNewsSource("en", "de-DE").name == "Deutsche Welle",
+                  FirstNewsSource("en", "de-DE").name == "The Local Germany",
           "a language without feeds: the BBC's; English in Germany: German news in English");
 }
 

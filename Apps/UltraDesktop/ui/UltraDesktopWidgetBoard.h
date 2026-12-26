@@ -3,9 +3,9 @@
 // window of its own as the Sticker board is - shown and hidden from the
 // organiser's widgets button, from the weather panel and from the desktop's
 // menu. A bar across the top adds a card (ULTRA OS News, weather, news, share
-// prices, stock indexes, commodities, exchange rates, the Earth from space, the CO2 level, a
-// clock, the system monitor, the memory, air quality), reads everything again and closes the page; the cards follow each
-// other in rows, as many to a row as the screen is wide.
+// prices, stock indexes, commodities, exchange rates, the radio, the Earth from space, the CO2
+// level, a clock, the system monitor, the memory, air quality), reads everything again and closes
+// the page; the cards follow each other in rows, as many to a row as the screen is wide.
 //
 // Each card is an UltraCanvasCard: the weather at the desktop's place, the
 // headlines of one feed (a click opens the article in the browser), the
@@ -24,9 +24,11 @@
 // quality at the weather's place (the index, fine dust, ozone, nitrogen
 // dioxide, the UV index and pollen), or ULTRA OS News - the
 // project's own posts from the store's server, each with its category and
-// day, pinned ones first (a click opens the post). A stocks card
+// day, pinned ones first (a click opens the post) -, or an internet radio: the
+// stations of a country or a language or found by name, a click plays one,
+// and it goes on playing while the board is hidden, on one card at a time. A stocks card
 // changes what it shows in place - a list of symbols -, a news card on a menu
-// of feeds by language and country (or by address), an indexes or a
+// of feeds by country and language (or by address), an indexes or a
 // commodities card on a menu of the best-known ones
 // by region or kind (or by symbol), the Earth's on a menu of its pictures, and
 // every card can be removed. What the cards show comes from
@@ -44,6 +46,7 @@
 // cards back in rows, at the sizes they have. A card follows the pointer
 // freely and settles on a 16 px grid - the board's gap - when it is let go,
 // unless Shift is held then.
+// Version: 0.11.0 - the radio card (AddRadio, FillRadio, ShowStationMenu)
 // Version: 0.10.0 - SetUpFirstBoard; WidgetBoardHooks::setPlace in place of choosePlace: a place is
 //                  searched for on the card, and a weather card can have its own (AddPlace);
 //                  the clock's designs (ShowClockMenu)
@@ -64,8 +67,10 @@
 
 #include "UltraCanvasContainer.h"
 #include "UltraDesktopPanelWork.h"
+#include "UltraDesktopRadio.h"
 #include "UltraDesktopTraffic.h"
 
+#include <chrono>
 #include <functional>
 #include <map>
 #include <memory>
@@ -134,6 +139,10 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> display;   // indexes, commodities: Values | Graphs; co2: 1880-2026 | 2016-2026; news: how the headlines are shown, as icons beside the buttons
         std::shared_ptr<UltraCanvas::UltraCanvasButton> change;   // indexes, commodities, earth, news, clock: opens the card's menu
         std::shared_ptr<UltraCanvas::UltraCanvasButton> addFeed;   // news: opens the menu of feeds for a card beside it
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> play;      // radio: plays and stops
+        std::shared_ptr<UltraCanvas::UltraCanvasLabel> station;    // radio: its name, and under it what is on
+        std::shared_ptr<UltraCanvas::UltraCanvasLabel> onAir;
+        bool playShowsStop = false;
         // weather, air: what the search for a place says, and whether the
         // field for it is open because there is no place yet.
         std::string searchNote;
@@ -186,6 +195,21 @@ private:
     void FillMemoryCard(CardView& view);
     void BuildMemory(CardView& view);
     void FillAir(const DesktopWidget& widget, CardView& view);
+    // The radio card: its player and, in the row of buttons, the volume, the search and the menu.
+    void AddRadio(const DesktopWidget& widget, CardView& view);
+    void AddRadioActions(const DesktopWidget& widget, CardView& view);
+    // The stations it lists (nullptr until they are there), and what its player says.
+    const RadioStations* StationsFor(const DesktopWidget& widget);
+    void FillRadio(const DesktopWidget& widget, CardView& view);
+    void ShowRadioState(const DesktopWidget& widget, CardView& view);
+    void PlayStation(const std::string& id, const RadioStation& station);
+    void PlayOrStop(const std::string& id);
+    void StopRadio();
+    void SetRadioVolume(const std::string& id, float volume, bool save);
+    void FindStations(const std::string& id, const std::string& typed);
+    void ShowStations(const std::string& id, const std::string& country, const std::string& language,
+                      const std::string& search);
+    void ShowStationMenu(const std::string& id);
     void ToggleEdit(const std::string& id);
     void ApplyEdit(const std::string& id);
     void AddWidget(const std::string& kind);
@@ -199,9 +223,9 @@ private:
     void SearchPlace(const std::string& id);
     void ShowPlaceMenu(const std::string& id, const std::vector<WeatherPlace>& places);
     void SetPlace(const std::string& id, const WeatherPlace& place);
-    // The feeds the board offers, a submenu for each language with its countries as headings, the
-    // reader's own first and `current` marked ("": there is none to mark), and "Other address..."
-    // under them. `choose` is given the feed's address, "" for another one.
+    // The feeds the board offers: the reader's country and language, every country by its part of the
+    // world, every language, and "Other address..." under them. `current` is marked ("": there is
+    // none to mark). `choose` is given the feed's address, "" for another one.
     std::vector<UltraCanvas::MenuItemData> FeedItems(const std::string& current,
                                                      std::function<void(const std::string& address)> choose);
     // Those as the menu of a news card: for the card itself, or for `another` beside it.
@@ -274,6 +298,18 @@ private:
     bool light_ = false;                       // the palette the board was styled for
     bool amountUnsaved_ = false;               // an amount typed since the settings were written
     bool laidOut_ = false;                     // cards_ has been filled once
+    // The radio's lists of stations, asked for once each while the board is there.
+    struct StationList {
+        RadioQuery query;
+        bool here = false;                     // the answer has come
+        std::chrono::steady_clock::time_point when;
+        RadioStations stations;
+    };
+    std::vector<StationList> stationLists_;
+    std::string radioCard_;                    // the card the player plays for
+    // False once the board is gone: the player's threads may still have posted something.
+    std::shared_ptr<bool> radioAlive_ = std::make_shared<bool>(true);
+    std::unique_ptr<RadioPlayer> radio_;       // the last member: its threads end before the others go
 };
 
 } // namespace UltraDesktop

@@ -4,16 +4,18 @@ name: News feed check
 # (Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp) from its publisher, the
 # way a news card does: UltraDesktopWidgetFeedsTest --check-sources. ctest
 # runs that test without the network, so it cannot say that a publisher has
-# moved or closed a feed. The job fails when one does not answer with
-# headlines and names it, with what the server sent and the feeds its site
-# names now.
+# moved or closed a feed. The job fails when one is gone, is no feed or has
+# no headlines, and names it, with what the server sent and the feeds its
+# site names now.
 #
 # A publisher may refuse a data centre's address and still serve a reader's:
-# "403" here is a reason to look, not yet one to drop the feed.
+# a "403" or no answer in time is listed as "[ ?? ]", a reason to look, and
+# does not fail the job.
 #
 # Runs on a push that changes the list or this file (on any branch, as
 # sdk-website-check.yml: it needs no pull request and changes nothing), and
-# by hand from the Actions tab, for all feeds or for one language or site.
+# by hand from the Actions tab, for all feeds or for one country, language
+# or site.
 #
 # Only the core and UltraNet are built, every app and other module off.
 on:
@@ -24,7 +26,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "A language (de, pt, zh-Hant) or a part of an address; empty: every feed"
+        description: "A country (DE, BR), a language (de, pt, zh-Hant) or a part of an address; empty: every feed"
         required: false
         default: ""
 
@@ -77,10 +79,10 @@ jobs:
           set -o pipefail
           build/bin/UltraDesktopWidgetFeedsTest --check-sources "$ONLY" | tee feeds.txt
 
-      # For each that failed: the server's answer to the same request, its
+      # For each that failed or refused: the server's answer to the same request, its
       # first characters, and the feeds the site's front page names.
-      - name: What the ones that failed answer
-        if: failure() && hashFiles('feeds.txt') != ''
+      - name: What the ones that failed or refused answer
+        if: always() && hashFiles('feeds.txt') != ''
         run: |
           python3 - <<'PY'
           import re, urllib.error, urllib.parse, urllib.request
@@ -95,9 +97,9 @@ jobs:
               except Exception as e:
                   return type(e).__name__, url, str(e), b""
           for line in open("feeds.txt", encoding="utf-8"):
-              if "[FAIL]" not in line: continue
+              if "[FAIL]" not in line and "[ ?? ]" not in line: continue
               print("\n" + line.strip())
-              address = line.split(" | ")[2]
+              address = line.split(" | ")[3]
               status, final, kind, body = get(address)
               print(f"  {status}  {kind}  {final}")
               print("  " + repr(body[:160].decode("utf-8", "replace")))

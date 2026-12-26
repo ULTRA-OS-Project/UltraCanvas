@@ -1,5 +1,8 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.15.0 - the radio card (AddRadio, FillRadio): the stations of a country or a language, or found
+//                  by name, played on the card; news feeds of every country, chosen by its part of
+//                  the world or by language
 // Version: 0.14.0 - the first board laid out for the screen, with a news feed of the reader's language and
 //                  country; the bar's and the cards' buttons as pictures; a weather card for each
 //                  place, searched for on the card; the clock's designs on a menu; the size grip shows
@@ -41,9 +44,11 @@
 #include "UltraDesktopWidgetBoard.h"
 #include "UltraDesktopClockFace.h"
 #include "UltraDesktopClockPanel.h"   // TodayInWords
+#include "UltraDesktopCountries.h"
 #include "UltraDesktopCurrencies.h"
 #include "UltraDesktopNewsSources.h"
 #include "UltraDesktopPanelTheme.h"
+#include "UltraDesktopRadio.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopWidgetHub.h"
 #include "UltraDesktopWidgetViews.h"
@@ -58,6 +63,7 @@
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasSegmentedControl.h"
 #include "UltraCanvasSeparator.h"
+#include "UltraCanvasSlider.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTheme.h"   // Contrast
 #include "UltraCanvasConfig.h"  // GetResourcesDir
@@ -107,6 +113,11 @@ constexpr float kMemoryShareWidth = 280;        // the memory card's rows leave 
 constexpr float kIndexTileWidth = 280;          // a wider card puts the indexes side by side
 constexpr float kIndexGap = 6;
 constexpr size_t kMaxIndexes = 30;
+constexpr size_t kCountriesInOneMenu = 8;       // a language's feeds: more countries are submenus
+constexpr size_t kStations = 8;                 // on a radio card as tall as what it shows
+constexpr float kStationRow = 28;
+constexpr float kPlayButton = 40;
+constexpr auto kStationsAgain = std::chrono::seconds(60);   // a list that did not come is asked for again
 constexpr float kDragThreshold = 4;             // a press moves this far before the card follows
 
 float Snap(float value) { return std::round(value / kGrid) * kGrid; }
@@ -131,6 +142,7 @@ std::string KindTitle(const std::string& kind) {
     if (kind == "memory") return Tr("Memory");
     if (kind == "air") return Tr("Air quality");
     if (kind == "ultranews") return Tr("ULTRA OS News");
+    if (kind == "radio") return Tr("Radio");
     return Tr("Clock");
 }
 
@@ -311,6 +323,12 @@ std::shared_ptr<UltraCanvasButton> AddPlusButton(UltraCanvasCard& card, const st
     return button;
 }
 
+// The language a tag means as the radio's directory takes it: "pt-BR" is looked for as it is, then as "pt".
+std::string RadioLanguageOf(const std::string& tag) {
+    const NewsLanguage* language = FindNewsLanguage(tag);
+    return language && IsRadioLanguage(language->tag) ? language->tag : std::string();
+}
+
 // What a card shows at first, chosen for who reads it: the feed of the
 // desktop's language and country, what is paid with there in the six
 // currencies the world trades most (itself left out where it is one), and the
@@ -320,6 +338,10 @@ void FillFirstContents(DesktopWidget& widget) {
     if (widget.kind == "news" && widget.feed.empty()) {
         widget.feed = FirstNewsSource(UltraLocalisation::CurrentLanguage(), locale).address;
     }
+    if (widget.kind == "radio") {
+        widget.country = RegionOfLocale(locale);
+        if (widget.country.empty()) widget.language = RadioLanguageOf(UltraLocalisation::CurrentLanguage());
+    }
     if (!widget.symbols.empty()) return;
     if (widget.kind == "stocks") widget.symbols = {"AAPL", "MSFT"};
     if (widget.kind == "indexes") widget.symbols = {"^GSPC", "^IXIC", "^GDAXI", "^FTSE", "^N225"};
@@ -328,6 +350,21 @@ void FillFirstContents(DesktopWidget& widget) {
         widget.base = CurrencyOfLocale(locale);
         widget.symbols = {"USD", "EUR", "GBP", "CHF", "JPY", "CNY"};
     }
+}
+
+// Every country as a menu item, on a submenu for its part of the world.
+std::vector<MenuItemData> CountriesByPart(std::function<MenuItemData(const Country&)> item) {
+    std::vector<MenuItemData> parts;
+    for (const WorldPart part : WorldParts()) {
+        parts.push_back(MenuItemData::Submenu(WorldPartName(part), [item, part]() {
+            std::vector<MenuItemData> in;
+            for (const Country& country : Countries()) {
+                if (country.part == part) in.push_back(item(country));
+            }
+            return in;
+        }));
+    }
+    return parts;
 }
 
 // Whether a card reads something of a place, and which: its own, or the desktop's.
@@ -519,6 +556,7 @@ UltraDesktopWidgetBoard::UltraDesktopWidgetBoard(const std::string& identifier, 
 }
 
 UltraDesktopWidgetBoard::~UltraDesktopWidgetBoard() {
+    *radioAlive_ = false;
     if (listener_) hub_.RemoveListener(listener_);
 }
 
@@ -562,7 +600,11 @@ void UltraDesktopWidgetBoard::BuildBar() {
     green.cornerRadius = kBarButton / 2;
     addButton_->SetStyle(green);
     add(".Refresh", "menu/refresh.svg", Tr("Refresh"),
-        Tr("Read the weather, the air quality, the news and the prices again now"), [this]() { hub_.RefreshAll(); });
+        Tr("Read the weather, the air quality, the news and the prices again now"), [this]() {
+            stationLists_.clear();
+            hub_.RefreshAll();
+            Sync();
+        });
     add(".Arrange", "desktop/arrange.svg", Tr("Arrange"),
         Tr("Put the cards back in rows, as many to a row as the screen is wide (their sizes stay)"),
         [this]() { ArrangeCards(); });
@@ -589,7 +631,7 @@ void UltraDesktopWidgetBoard::ShowAddMenu() {
     menu_->SetMenuType(MenuType::PopupMenu);
     menu_->AddItem(MenuItemData::Header(Tr("Add widget")));
     for (const char* kind : {"ultranews", "weather", "air", "earth", "co2", "news", "stocks", "indexes", "commodities",
-                             "currencies", "clock", "system", "memory"}) {
+                             "currencies", "radio", "clock", "system", "memory"}) {
         const std::string k = kind;
         if (k == "news") {
             menu_->AddItem(MenuItemData::Submenu(KindTitle(k), FeedItems("", [this](const std::string& address) {
@@ -739,25 +781,68 @@ void UltraDesktopWidgetBoard::SetPlace(const std::string& id, const WeatherPlace
 
 std::vector<MenuItemData> UltraDesktopWidgetBoard::FeedItems(const std::string& current,
                                                              std::function<void(const std::string&)> choose) {
-    std::vector<MenuItemData> items;
-    for (const NewsLanguage& language : NewsLanguagesFor(UltraLocalisation::CurrentLanguage(),
-                                                         UltraLocalisation::CurrentFormats().tag)) {
-        std::vector<MenuItemData> feeds;
-        for (const NewsCountry& country : language.countries) {
-            feeds.push_back(MenuItemData::Header(country.name));
-            for (const NewsSource& source : country.sources) {
-                auto pick = [this, choose, address = source.address]() {
-                    Later([choose, address]() { choose(address); });
-                };
-                MenuItemData feed = current.empty() ? MenuItemData::Action(source.name, pick)
-                                                    : MenuItemData::Radio(source.name, 1, source.address == current, pick);
-                feed.closesMenu = true;   // a tick stays open by itself, over the headlines just chosen
-                feeds.push_back(std::move(feed));
-            }
+    const std::string language = UltraLocalisation::CurrentLanguage();
+    const std::string locale = UltraLocalisation::CurrentFormats().tag;
+    // The submenus are made as they open: there are hundreds of feeds.
+    // The feeds, each with its language where they are not all in one.
+    const auto feeds = [this, current, choose](const std::vector<NewsSource>& sources) {
+        const bool mixed = std::any_of(sources.begin(), sources.end(), [&](const NewsSource& source) {
+            return source.language != sources.front().language;
+        });
+        std::vector<MenuItemData> items;
+        for (const NewsSource& source : sources) {
+            auto pick = [this, choose, address = source.address]() {
+                Later([choose, address]() { choose(address); });
+            };
+            MenuItemData feed = current.empty() ? MenuItemData::Action(source.name, pick)
+                                                : MenuItemData::Radio(source.name, 1, source.address == current, pick);
+            feed.closesMenu = true;   // a tick stays open by itself, over the headlines just chosen
+            const NewsLanguage* in = mixed ? FindNewsLanguage(source.language) : nullptr;
+            if (in) feed.shortcut = in->name;
+            items.push_back(std::move(feed));
         }
-        items.push_back(MenuItemData::Submenu(language.name, feeds));
+        return items;
+    };
+    const auto ofCountry = [feeds, language](const std::string& code, const std::string& name) {
+        return MenuItemData::Submenu(name, [feeds, language, code]() { return feeds(NewsOf(code, language)); });
+    };
+    // A language's feeds under the names of the countries; in one of many
+    // countries only the reader's are, and the others are submenus.
+    const auto ofLanguage = [feeds, locale](const NewsLanguage& in, const std::string& asked) {
+        return MenuItemData::Submenu(in.name, [feeds, locale, asked]() {
+            const std::vector<NewsCountry> countries = NewsIn(asked, locale);
+            std::vector<MenuItemData> items;
+            for (size_t i = 0; i < countries.size(); ++i) {
+                const NewsCountry& country = countries[i];
+                const std::string name = country.code.empty() ? Tr("International") : CountryName(country.code);
+                if (i > 0 && countries.size() > kCountriesInOneMenu) {
+                    items.push_back(MenuItemData::Submenu(name, [feeds, country]() { return feeds(country.sources); }));
+                    continue;
+                }
+                items.push_back(MenuItemData::Header(name));
+                for (MenuItemData& feed : feeds(country.sources)) items.push_back(std::move(feed));
+            }
+            return items;
+        });
+    };
+
+    std::vector<MenuItemData> items;
+    const std::string home = RegionOfLocale(locale);
+    if (!NewsOf(home, language).empty() && !home.empty()) items.push_back(ofCountry(home, CountryName(home)));
+    if (const NewsLanguage* own = FindNewsLanguage(language)) items.push_back(ofLanguage(*own, language));
+    items.push_back(MenuItemData::Header(Tr("By country or region")));
+    for (MenuItemData& part : CountriesByPart([ofCountry](const Country& country) {
+             return ofCountry(country.code, country.name);
+         })) {
+        items.push_back(std::move(part));
     }
+    items.push_back(ofCountry("", Tr("International")));
     items.push_back(MenuItemData::Separator());
+    items.push_back(MenuItemData::Submenu(Tr("By language"), [ofLanguage]() {
+        std::vector<MenuItemData> in;
+        for (const NewsLanguage& each : NewsLanguages()) in.push_back(ofLanguage(each, each.tag));
+        return in;
+    }));
     items.push_back(MenuItemData::Action(Tr("Other address..."), [this, choose]() {
         Later([choose]() { choose(""); });
     }));
@@ -981,6 +1066,7 @@ void UltraDesktopWidgetBoard::SetDisplay(const std::string& id, const std::strin
 }
 
 void UltraDesktopWidgetBoard::RemoveWidget(const std::string& id) {
+    if (id == radioCard_) StopRadio();
     settings_.widgets.RemoveWidget(id);
     if (hooks_.save) hooks_.save();
     Sync();
@@ -1355,6 +1441,7 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
     }
 
     if (widget.kind == "currencies") AddConverter(widget, view);
+    if (widget.kind == "radio") AddRadio(widget, view);
     const std::string widgetId = widget.id;
     if (HasPlace(widget.kind)) {
         // The place, searched for on the card itself; what the search says is under it.
@@ -1468,6 +1555,7 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
         view.change = AddIconButton(*view.card, id + ".Change", "menu/palette.svg", Tr("Choose the clock's design"),
                                     [this, widgetId]() { Later([this, widgetId]() { ShowClockMenu(widgetId); }); });
     }
+    if (widget.kind == "radio") AddRadioActions(widget, view);
     if (HasPlace(widget.kind)) {
         if (widget.kind == "weather") {
             AddPlusButton(*view.card, id + ".AddPlace", Tr("Add another place, on a card beside this one"),
@@ -1552,6 +1640,7 @@ void UltraDesktopWidgetBoard::ToggleEdit(const std::string& id) {
     if (show && view.input) {
         std::string text;   // a place is searched for anew
         if (widget->kind == "news") text = widget->feed;
+        else if (widget->kind == "radio") text = widget->search;
         else {
             for (const std::string& symbol : widget->symbols) text += (text.empty() ? "" : ", ") + symbol;
         }
@@ -1581,6 +1670,9 @@ void UltraDesktopWidgetBoard::ApplyEdit(const std::string& id) {
         if (address.empty()) return;
         if (address.find("://") == std::string::npos) address = "https://" + address;
         SetFeed(id, address);
+        return;
+    } else if (widget->kind == "radio") {
+        FindStations(id, text);
         return;
     } else {
         widget->symbols = widget->kind == "currencies" ? ParseCurrencyCodes(text, kMaxIndexes)
@@ -1620,7 +1712,16 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
             view.edit->SetVisible(false);
         }
     }
-    if (widget.kind == "weather") {
+    if (widget.kind == "radio") {
+        ShowRadioState(widget, view);
+        const RadioStations* list = StationsFor(widget);
+        signature << widget.country << '|' << widget.language << '|' << widget.search << '|' << widget.station << '|'
+                  << (list != nullptr);
+        if (list) {
+            signature << list->ok << list->error << list->stations.size();
+            for (const RadioStation& station : list->stations) signature << station.address;
+        }
+    } else if (widget.kind == "weather") {
         const WeatherReport* report = hub_.Weather(widget);
         signature << settings_.widgets.units << '|' << (report != nullptr);
         if (report) signature << report->ok << report->time << report->temperature << report->error;
@@ -1684,6 +1785,7 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
     else if (widget.kind == "earth") FillEarth(widget, view);
     else if (widget.kind == "co2") FillCo2(widget, view);
     else if (widget.kind == "air") FillAir(widget, view);
+    else if (widget.kind == "radio") FillRadio(widget, view);
     else FillClock(widget, view);
     view.card->InvalidateLayout();
     return true;
@@ -2668,6 +2770,317 @@ void UltraDesktopWidgetBoard::FillAir(const DesktopWidget& widget, CardView& vie
     auto credit = Line(id + ".Source", Tr("Air quality from Open-Meteo (Copernicus CAMS)"), view.inner, 16, 8.0f,
                        colors.muted);
     view.data->AddChild(credit);
+}
+
+// ===== THE RADIO =====
+
+// The player on the card: a round button, the station and what is on.
+void UltraDesktopWidgetBoard::AddRadio(const DesktopWidget& widget, CardView& view) {
+    const std::string id = view.card->GetIdentifier();
+    const std::string widgetId = widget.id;
+    auto line = Row(id + ".Player", 44);
+    line->layout.SetFlexGap(12);
+    view.play = CreateButton(id + ".Play", 0, 0, kPlayButton, kPlayButton, std::string());
+    // Green, as the board's own button that adds: the one on the card to press.
+    ButtonStyle style = view.play->GetStyle();
+    style.normalColor = Color(31, 136, 61);
+    style.hoverColor = Color(26, 115, 52);
+    style.pressedColor = Color(20, 92, 42);
+    style.normalTextColor = style.hoverTextColor = style.pressedTextColor = Colors::White;
+    style.borderWidth = 0;
+    style.cornerRadius = kPlayButton / 2;
+    view.play->SetStyle(style);
+    view.play->layoutItem.SetFlexShrink(0.0f);
+    view.play->onClick = [this, widgetId]() { Later([this, widgetId]() { PlayOrStop(widgetId); }); };
+    line->AddChild(view.play);
+    auto words = CreateContainer(id + ".OnAir", 0, 0, 0, 44);
+    words->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch)
+            .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
+    words->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    for (auto* label : {&view.station, &view.onAir}) {
+        *label = Line(id + (label == &view.station ? ".Station" : ".Title"), std::string(), 200,
+                      label == &view.station ? 20.0f : 17.0f, label == &view.station ? 12.0f : 9.5f, PanelColors().text);
+        (*label)->SetMinFontSize(0);   // a long name is cut, and whole in the tooltip
+        (*label)->SetWrap(TextWrap::WrapNone);
+        words->AddChild(*label);
+    }
+    view.station->SetFontWeight(FontWeight::Bold);
+    line->AddChild(words);
+    view.card->AddContent(line);
+
+    view.edit = Row(id + ".Edit", 32);
+    view.input = CreateTextInput(id + ".Input", 0, 0, 200, 28);
+    StyleWidgetInput(*view.input);
+    view.input->SetPlaceholder(Tr("A station's name, or its stream's address"));
+    view.input->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
+    view.input->onEnterPressed = [this, widgetId](const std::string&) {
+        Later([this, widgetId]() { ApplyEdit(widgetId); });
+        return true;
+    };
+    view.edit->AddChild(view.input);
+    auto search = CreateButton(id + ".Search", 0, 0, 70, 28, Tr("Search"));
+    search->layoutItem.SetFlexShrink(0.0f);
+    search->onClick = [this, widgetId]() { Later([this, widgetId]() { ApplyEdit(widgetId); }); };
+    view.edit->AddChild(search);
+    view.edit->SetVisible(false);
+    view.card->AddContent(view.edit);
+}
+
+// The volume at the left end of the buttons' row, then the search and the choice of stations.
+void UltraDesktopWidgetBoard::AddRadioActions(const DesktopWidget& widget, CardView& view) {
+    const std::string id = view.card->GetIdentifier();
+    const std::string widgetId = widget.id;
+    auto speaker = CreateImageElement(id + ".Speaker", 18, 18);
+    speaker->LoadFromFile(NormalizePath(GetResourcesDir() + "media/icons/volume-2.svg"));
+    speaker->SetFitMode(ImageFitMode::Contain);
+    speaker->SetMaskColor(PanelColors().muted);
+    speaker->layoutItem.SetFlexShrink(0.0f);
+    view.card->AddAction(speaker);
+    auto volume = CreateHorizontalSlider(id + ".Volume", 0, 0, 104, 28, 0.0f, 100.0f);
+    volume->SetStep(1.0f);
+    volume->SetValueDisplay(SliderValueDisplay::NoDisplay);
+    volume->SetValue(std::round(widget.volume * 100));
+    volume->SetTooltip(Tr("How loud the radio is"));
+    volume->SetAccessibleName(Tr("How loud the radio is"));
+    volume->onValueChanging = [this, widgetId](float value) { SetRadioVolume(widgetId, value / 100, false); };
+    volume->onValueChanged = [this, widgetId](float value) { SetRadioVolume(widgetId, value / 100, true); };
+    view.card->AddAction(volume);
+    auto between = CreateContainer(id + ".ActionsGap", 0, 0, 0, 1);
+    view.card->AddAction(between);
+    between->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    AddIconButton(*view.card, id + ".Find", "chatcube/search.svg", Tr("Look for a station by its name"),
+                  [this, widgetId]() { Later([this, widgetId]() { ToggleEdit(widgetId); }); });
+    view.change = AddIconButton(*view.card, id + ".Change", "menu/globe.svg",
+                                Tr("Choose the country or the language of the stations"), [this, widgetId]() {
+        Later([this, widgetId]() { ShowStationMenu(widgetId); });
+    });
+}
+
+// The stations a card lists; nullptr until they are there. Asked for once, and again later when that failed.
+const RadioStations* UltraDesktopWidgetBoard::StationsFor(const DesktopWidget& widget) {
+    const RadioQuery query{widget.country, widget.language, widget.search};
+    const auto known = std::find_if(stationLists_.begin(), stationLists_.end(),
+                                    [&](const StationList& list) { return list.query == query; });
+    if (known != stationLists_.end()) {
+        if (!known->here) return nullptr;
+        if (known->stations.ok || std::chrono::steady_clock::now() - known->when < kStationsAgain) return &known->stations;
+        stationLists_.erase(known);
+    }
+    if (!WidgetNetworkAvailable()) return nullptr;
+    stationLists_.push_back({query, false, {}, {}});
+    work_.Run<RadioStations>([query]() { return FetchRadioStations(query); }, [this, query](RadioStations stations) {
+        for (StationList& list : stationLists_) {
+            if (list.query == query) list = {query, true, std::chrono::steady_clock::now(), std::move(stations)};
+        }
+        Sync();
+    });
+    return nullptr;
+}
+
+void UltraDesktopWidgetBoard::FillRadio(const DesktopWidget& widget, CardView& view) {
+    const std::string id = view.data->GetIdentifier();
+    std::string from = !widget.search.empty()     ? "“" + widget.search + "”"
+                       : !widget.country.empty()  ? CountryName(widget.country)
+                                                  : Tr("The most popular stations");
+    if (const NewsLanguage* language = widget.language.empty() ? nullptr : FindNewsLanguage(widget.language)) {
+        from = language->name;
+    }
+    view.card->SetSubtitle(from);
+    if (!WidgetNetworkAvailable()) {
+        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support"), view.inner));
+        return;
+    }
+    const RadioStations* list = StationsFor(widget);
+    if (!list) {
+        view.data->AddChild(Note(id + ".Loading", Tr("Loading..."), view.inner));
+        return;
+    }
+    if (!list->ok) {
+        view.data->AddChild(Note(id + ".Error", list->error, view.inner, true));
+        return;
+    }
+    if (list->stations.empty()) {
+        view.data->AddChild(Note(id + ".None", Tr("No station was found."), view.inner));
+        return;
+    }
+    const PanelPalette& colors = PanelColors();
+    auto rows = CreateContainer(id + ".Stations", 0, 0, 0, 0);
+    rows->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    rows->layoutItem.SetFlexShrink(0.0f);
+    const std::string widgetId = widget.id;
+    const size_t shown = widget.height > 0 ? list->stations.size() : std::min(kStations, list->stations.size());
+    for (size_t i = 0; i < shown; ++i) {
+        const RadioStation& station = list->stations[i];
+        std::string about = station.tags;
+        if (widget.country.empty() && !station.country.empty()) {
+            about += (about.empty() ? "" : " · ") + CountryName(station.country);
+        }
+        if (station.bitrate > 0) about += (about.empty() ? "" : " · ") + std::to_string(station.bitrate) + " kbit/s";
+        auto row = Headline(id + ".Station" + std::to_string(i), station.name, station.address,
+                            station.name + (about.empty() ? "" : "\n" + about), view.inner);
+        row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kStationRow));
+        ButtonStyle style = row->GetStyle();
+        style.wrap = TextWrap::WrapNone;
+        if (station.address == widget.station) {
+            style.normalColor = colors.rowHighlighted;
+            style.fontWeight = FontWeight::Bold;
+        }
+        row->SetStyle(style);
+        row->onClick = [this, widgetId, station]() {
+            Later([this, widgetId, station]() { PlayStation(widgetId, station); });
+        };
+        rows->AddChild(row);
+    }
+    view.data->AddChild(rows);
+    view.data->AddChild(Note(id + ".Source", Tr("Stations: Radio Browser, a free directory kept by its users"), view.inner));
+}
+
+// What the player is doing, on the card it plays for; the others are silent.
+void UltraDesktopWidgetBoard::ShowRadioState(const DesktopWidget& widget, CardView& view) {
+    const RadioStatus status = radio_ && radioCard_ == widget.id ? radio_->GetStatus() : RadioStatus();
+    const bool on = status.state == RadioState::Connecting || status.state == RadioState::Playing;
+    const std::string station = !widget.stationName.empty() ? widget.stationName
+                                : !widget.station.empty()   ? widget.station
+                                                            : Tr("No station yet");
+    const std::string onAir = status.state == RadioState::Failed       ? status.error
+                              : status.state == RadioState::Connecting ? Tr("Connecting...")
+                              : status.state == RadioState::Playing    ? (status.title.empty() ? Tr("On air") : status.title)
+                              : widget.station.empty()            ? Tr("Choose one from the list")
+                                                                  : Tr("Off");
+    if (view.station->GetText() != station) view.station->SetText(station);
+    view.station->SetTooltip(station);
+    if (view.onAir->GetText() != onAir) view.onAir->SetText(onAir);
+    view.onAir->SetTooltip(onAir);
+    view.onAir->SetTextColor(status.state == RadioState::Failed ? PanelColors().error : PanelColors().muted);
+    if (view.playShowsStop != on || view.play->GetTooltip().empty()) {
+        view.playShowsStop = on;
+        ShowIcon(*view.play, on ? "dbadmin/stop.svg" : "smarthome/play.svg", on ? 26 : 24, on ? Tr("Stop") : Tr("Play"));
+    }
+}
+
+void UltraDesktopWidgetBoard::PlayStation(const std::string& id, const RadioStation& station) {
+    DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!widget) return;
+    widget->station = station.address;
+    widget->stationName = station.name;
+    widget->stationId = station.id;
+    if (!radio_) {
+        radio_ = std::make_unique<RadioPlayer>([this, alive = radioAlive_]() {
+            auto* app = UltraCanvasApplicationBase::GetCurrent();
+            if (app) app->PostToUIThread([this, alive]() { if (*alive) Sync(); });
+        });
+    }
+    radioCard_ = id;
+    radio_->SetVolume(widget->volume);
+    radio_->Play(station.address);
+    // The directory's "most listened to" is made of these.
+    work_.Run<bool>([station]() { CountRadioPlay(station.id); return true; }, nullptr);
+    if (hooks_.save) hooks_.save();
+    Sync();
+}
+
+void UltraDesktopWidgetBoard::StopRadio() {
+    if (radio_) radio_->Stop();
+    radioCard_.clear();
+}
+
+void UltraDesktopWidgetBoard::PlayOrStop(const std::string& id) {
+    const DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!widget) return;
+    const auto state = radio_ && radioCard_ == id ? radio_->GetStatus().state : RadioState::Stopped;
+    if (state == RadioState::Connecting || state == RadioState::Playing) {
+        StopRadio();
+        Sync();
+        return;
+    }
+    RadioStation station;
+    station.id = widget->stationId;
+    station.name = widget->stationName;
+    station.address = widget->station;
+    if (station.address.empty()) {   // none yet: the first of the list
+        const RadioStations* list = StationsFor(*widget);
+        if (!list || list->stations.empty()) return;
+        station = list->stations.front();
+    }
+    PlayStation(id, station);
+}
+
+void UltraDesktopWidgetBoard::SetRadioVolume(const std::string& id, float volume, bool save) {
+    DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!widget) return;
+    widget->volume = std::clamp(volume, 0.0f, 1.0f);
+    if (radio_ && radioCard_ == id) radio_->SetVolume(widget->volume);
+    if (save && hooks_.save) hooks_.save();
+}
+
+// A part of a station's name lists the ones that have it, a web address is played.
+void UltraDesktopWidgetBoard::FindStations(const std::string& id, const std::string& typed) {
+    const auto found = views_.find(id);
+    DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (found == views_.end() || !widget) return;
+    const size_t from = typed.find_first_not_of(" \t");
+    const std::string text = from == std::string::npos ? std::string()
+                                                       : typed.substr(from, typed.find_last_not_of(" \t") + 1 - from);
+    found->second.edit->SetVisible(false);
+    if (text.find("://") != std::string::npos) {
+        RadioStation station;
+        station.address = text;
+        station.name = text.substr(text.find("://") + 3);
+        PlayStation(id, station);
+        return;
+    }
+    ShowStations(id, "", "", text);
+}
+
+void UltraDesktopWidgetBoard::ShowStations(const std::string& id, const std::string& country,
+                                           const std::string& language, const std::string& search) {
+    DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!widget) return;
+    widget->country = country;
+    widget->language = language;
+    widget->search = search;
+    if (hooks_.save) hooks_.save();
+    Sync();
+}
+
+void UltraDesktopWidgetBoard::ShowStationMenu(const std::string& id) {
+    auto* window = GetWindow();
+    auto found = views_.find(id);
+    const DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!window || !widget || found == views_.end() || !found->second.change) return;
+    menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.StationMenu", 0, 0, 240, 0);
+    menu_->SetMenuType(MenuType::PopupMenu);
+    menu_->AddItem(MenuItemData::Header(Tr("Stations")));
+    const RadioQuery now{widget->country, widget->language, widget->search};
+    const auto entry = [this, id, now](const std::string& name, const RadioQuery& query) {
+        MenuItemData item = MenuItemData::Radio(name, 1, query == now, [this, id, query]() {
+            Later([this, id, query]() { ShowStations(id, query.country, query.language, query.name); });
+        });
+        item.closesMenu = true;
+        return item;
+    };
+    const std::string home = RegionOfLocale(UltraLocalisation::CurrentFormats().tag);
+    if (!home.empty()) menu_->AddItem(entry(CountryName(home), {home, "", ""}));
+    const std::string own = RadioLanguageOf(UltraLocalisation::CurrentLanguage());
+    if (!own.empty()) menu_->AddItem(entry(FindNewsLanguage(own)->name, {"", own, ""}));
+    menu_->AddItem(entry(Tr("The most popular stations"), {}));
+    menu_->AddItem(MenuItemData::Header(Tr("By country or region")));
+    for (const MenuItemData& part : CountriesByPart([entry](const Country& country) {
+             return entry(country.name, {country.code, "", ""});
+         })) {
+        menu_->AddItem(part);
+    }
+    menu_->AddItem(MenuItemData::Separator());
+    menu_->AddItem(MenuItemData::Submenu(Tr("By language"), [entry]() {
+        std::vector<MenuItemData> in;
+        for (const NewsLanguage& language : NewsLanguages()) {
+            if (IsRadioLanguage(language.tag)) in.push_back(entry(language.name, {"", language.tag, ""}));
+        }
+        return in;
+    }));
+    const Rect2Df at = found->second.change->GetBoundsInWindow();
+    PopupElementSettings popup;
+    menu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height)), *window, popup);
 }
 
 } // namespace UltraDesktop

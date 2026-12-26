@@ -8,6 +8,7 @@
 # Defines ULTRADESKTOP_UI_DIR and ULTRADESKTOP_UI_SOURCES (absolute paths).
 # A new source goes here, not into either CMakeLists.txt.
 #
+# Version: 0.8.0 - the countries of the news feeds and the radio card (UltraDesktopCountries, UltraDesktopRadio)
 # Version: 0.7.0 - the live wallpaper (UltraDesktopLiveWallpaper)
 # Version: 0.6.0 - the Sticker board's paste and card dialogs (UltraDesktopCardContent, UltraDesktopCardDialogs)
 # Version: 0.5.0 - a program's number on its taskbar button (UltraDesktopProgramNumbers)
@@ -44,8 +45,10 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWeatherPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetBoard.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClockFace.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopCountries.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopCurrencies.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopNewsSources.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopRadio.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetFeeds.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetHub.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetViews.cpp
