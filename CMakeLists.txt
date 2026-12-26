@@ -607,6 +607,7 @@ include(cmake/UltraCanvasAppIcon.cmake)
 include(cmake/UltraCanvasWinManifest.cmake)
 include(cmake/UltraCanvasWindowsGuiApp.cmake)
 include(cmake/UltraCanvasSingleInstance.cmake)
+include(cmake/UltraCanvasLocale.cmake)
 
 # ===== FIND REQUIRED PACKAGES =====
 find_package(PkgConfig REQUIRED)
@@ -1703,7 +1704,7 @@ if(BUILD_DEMO_APP)
             XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO")
         set(_uc_ios_demo_resources
             media/fonts media/icons media/appicon media/images media/vector
-            media/flags media/textsamples media/diagrams media/docs media/locale)
+            media/flags media/textsamples media/diagrams media/docs)
         ultracanvas_ios_privacy_manifest(UltraCanvasDemo)
         ultracanvas_ios_bundle_keys(UltraCanvasDemo)
         ultracanvas_ios_app_icon(UltraCanvasDemo "${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/Demo.png")
@@ -1718,6 +1719,9 @@ if(BUILD_DEMO_APP)
         endforeach()
         unset(_uc_dir)
         unset(_uc_ios_demo_resources)
+        # Its own translations, not every application's (cmake/UltraCanvasLocale.cmake).
+        ultracanvas_bundle_locale(UltraCanvasDemo
+            DESTINATION "$<TARGET_BUNDLE_DIR:UltraCanvasDemo>/share/media/locale")
     endif()
 
     # ===== The demo as a web page (emcmake; UltraCanvas/OS/WASM/README.md) =====
@@ -2526,7 +2530,7 @@ if (BUILD_ULTRAFILER_APP)
                 VERBATIM)
         endforeach()
         unset(_uc_key)
-        foreach(_uc_dir IN ITEMS media/fonts media/icons media/appicon media/locale)
+        foreach(_uc_dir IN ITEMS media/fonts media/icons media/appicon)
             if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_uc_dir}")
                 add_custom_command(TARGET UltraFiler POST_BUILD
                     COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -2536,6 +2540,9 @@ if (BUILD_ULTRAFILER_APP)
             endif()
         endforeach()
         unset(_uc_dir)
+        # Its own translations, not every application's (cmake/UltraCanvasLocale.cmake).
+        ultracanvas_bundle_locale(UltraFiler
+            DESTINATION "$<TARGET_BUNDLE_DIR:UltraFiler>/share/media/locale")
     endif()
 
     # The freedesktop shortcut: the application menu entry, and what registers

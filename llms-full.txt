@@ -129275,6 +129275,16 @@ change is kept in the settings folder and shows at the next start.
 | `main.cpp` | The command line and the single instance |
 
 ==============================================================================
+FILE: Docs/UltraSnip/changelog.d/skip-without-videofx.md
+==============================================================================
+
+- **A build with `ULTRACANVAS_USE_VIDEOFX=OFF` configures again.** UltraSnip
+  stopped the whole configure step with "UltraSnip needs the VideoFX target";
+  it is now skipped with a status line, as the other applications skip what
+  they cannot build. A default build (VideoFX on, with or without FFmpeg) is
+  unchanged.
+
+==============================================================================
 FILE: Docs/FontFinder/README.md
 ==============================================================================
 

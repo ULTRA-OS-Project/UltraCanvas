@@ -129,6 +129,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.63 - earlier messages come when the reader scrolls up to the oldest ones shown (LoadEarlierMessages)
 // Version: 0.3.62 - the people to tick are a PeoplePicker (PeopleToPick says who): the new group's, and Add
 //                   members' - its own window (ChatCubeAddMembersWindow), the group's network's people not in it
 // Version: 0.3.61 - copying several messages: Copy chooses messages as Forward does (StartCopying), and the
@@ -1009,6 +1010,11 @@ private:
     void FollowNewMessage(bool added);
     // The reader scrolled the messages (MessageListView::onScrolled).
     void OnMessagesScrolled(bool atEnd);
+    // The page before the oldest message shown, fetched and put above it:
+    // asked for when the reader scrolls up to within a screen of it. The
+    // reader stays where they are. Not among a search's matches, one page
+    // at a time, and no more once nothing earlier came.
+    void LoadEarlierMessages();
     // Messages that came while scrolled up are in sight: the chat marked read.
     void SeeMessagesBelow();
     // The Down button shown while the chat is scrolled away from its end,
@@ -1338,6 +1344,12 @@ private:
     int         jumpSerial_ = 0;
     int         lookSerial_ = 0;       // of the look the status line speaks of
     bool        olderShown_ = false;
+    // Earlier messages (LoadEarlierMessages): the list - by searchSerial_ -
+    // a page is on its way for, the one that has nothing earlier to be had,
+    // and how many answers in a row brought nothing.
+    int         earlierLoading_ = -1;
+    int         earlierEnd_ = -1;
+    int         earlierEmpty_ = 0;
     std::set<std::string> quotedGone_;    // FindQuoted: not in the history, or too far back
     // A click on a quote or a reaction: a second one soon after is no double
     // click on the message, whose rows may have moved.

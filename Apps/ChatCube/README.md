@@ -454,6 +454,9 @@ instead.
    messages. While that line is scrolled out of sight, the date of the
    messages at the top floats at the top centre of the chat instead, over
    them, until the next day's line comes up and pushes it out.
+   A chat opens with its newest messages. **Scrolling up** brings the
+   earlier ones, a page at a time and before you reach the top, back to the
+   chat's first message; you stay where you are reading while they come.
 
    Hovering over a message shows the most used of these as small icons
    standing on its top right corner, over its edge but not its words (under
