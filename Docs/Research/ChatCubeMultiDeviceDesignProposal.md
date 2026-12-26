@@ -689,7 +689,7 @@ Phase 2 comes in steps too:
 |---|---|---|
 | 2a | What the owner does to a chat, on all their devices: read, deleted for oneself, a chat deleted, somebody blocked (`state`, §6.5) | done |
 | 2b | Signalling, direct links and the local network per device (§8): a link is between two devices, a linked device links directly and takes part at home, the owner's own devices link to each other there | done |
-| 2c | Calls ring on every device; the first to answer takes the call, the others stop (`elsewhere`); the call's line in the chat on all of them | |
+| 2c | Calls ring on every device; the first to answer takes the call, the others stop ("answered elsewhere"); a linked device calls | done |
 | 2d | Groups made and changed from any device: an entry signed by the device that makes it (§9) | |
 | 2e | The emergency logout confirmed by an authenticator's code (M9) | |
 
@@ -730,8 +730,8 @@ Step 2b, first half, as built, and where it differs from §8:
 - **Between the owner's own devices only at home**: the relay refuses a
   signal to oneself, so they link when the local network carries their
   signalling, and use the relay otherwise.
-- **A call** is still set up with the other person's main device, and not
-  taken from a linked one (step 2c).
+- **A call** was still set up with the other person's main device, and
+  not taken from a linked one, until step 2c.
 
 Step 2b, second half - the local network - as built:
 
@@ -746,6 +746,26 @@ Step 2b, second half - the local network - as built:
   contact - and of the owner - that is seen is connected to.
 - **Not run here: mDNS itself.** The test machine has no responder; the
   tests connect by address, which is the same connection from there on.
+
+Step 2c, as built, and where it differs from §8:
+
+- **One signal for every device.** The invite names no device (`"*"`): the
+  relay hands it to each device of the person as it is, so it is one
+  signature and one frame however many devices there are. Only a call's
+  signals may be for every device; a link's offer must name one.
+- **The call is the first answering device's.** The caller binds the call
+  to the device whose accept came first; the callee to the device that
+  invited. Nothing from another device is heard in it - not from another
+  device of the caller's own either.
+- **The reason to hang up on the others is not `elsewhere`** but the
+  hangup that names the device that took the call (`by`, `answered`), which
+  the call manager already had for several ChatCubes of one account: they
+  end with "answered elsewhere" or "declined elsewhere".
+- **No line in the chat.** §8 has the call's line reach the other devices
+  as `state`. ChatCube keeps no line for a call in a chat at all - a call
+  is told in the status line - so there is nothing to pass on yet.
+- **Not handled:** two people calling each other at the same moment from
+  different devices; a third device may ring until the ring time is over.
 
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside
 `DirectSessionTests` - two and three devices of one ID against a contact

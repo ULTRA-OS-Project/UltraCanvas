@@ -743,9 +743,9 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   - *A linked device* (`IsLinkedDevice`) holds no ID key, so what is signed
     with it is the main device's to do, and the linked one says so: making a
     group and changing its members, account recovery, linking another
-    device. It links directly with the devices of the owner's contacts and
-    takes part on the local network, as the main device does (below); it
-    makes no calls.
+    device. It links directly with the devices of the owner's contacts,
+    takes part on the local network, and calls and is called, as the main
+    device does (below).
   - *A direct link is between two devices* (`LinkManager`, keyed by the
     device's address). Signalling is a device's own: signed with its key
     over `"chatcube-signal-v2\n" from \n fromDevice \n to \n toDevice \n
@@ -762,8 +762,19 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     off is not offered a link for every message. The owner's own devices
     link to each other when they are on one local network, which carries
     their signalling (the relay carries none to oneself): what the owner
-    writes and does on one is then on the other without the relay. A call
-    is still set up with the other person's main device.
+    writes and does on one is then on the other without the relay.
+  - *A call rings on every device* of the person called. The invite is a
+    signal to the person, which names no device (`"td": "*"`, taken for a
+    call's signals alone - a link's must name its device); every device of
+    theirs rings. The first to answer has the call: from then on it is
+    between two devices (`Call::peerDevice` - the device that invited, the
+    first that answered), what follows goes to that device alone, and a
+    signal for the call from any other device is not heard. The caller's
+    `hangup` that names who took it (`by`, `answered`) goes to the person
+    again, and the other devices stop ringing: "answered elsewhere",
+    "declined elsewhere". Not handled: two people calling each other at the
+    same moment from different devices - a third device may ring until the
+    ring time is over.
   - *The owner's own devices* get a copy of what the owner writes -
     `{"type": "own", "peer": whom it was for, "body": {...}}`, sealed for
     each as for anybody (`QueueOwnCopies`, `HandleOwnBody`) - and file it as

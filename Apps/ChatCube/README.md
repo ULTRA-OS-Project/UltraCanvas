@@ -129,8 +129,10 @@ instead.
    devices of the people you chat with when both are online, and - with
    *Also find people on this network* ticked when it is linked - takes part
    on your local network: your own devices then find each other at home
-   and pass what you write between them without the relay. For now a linked
-   device makes no calls and no groups, and does not change a group's
+   and pass what you write between them without the relay. A call to you
+   rings on all your devices: answer on one and the others stop ringing
+   (decline on one and they stop too), and you can call from any of them.
+   For now a linked device makes no groups, and does not change a group's
    members. Your contacts see one
    line in their chat with you when you link a device; the name you gave it
    they never see. *Settings > Networks > Devices* lists your devices on
