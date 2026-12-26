@@ -63,6 +63,7 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # UltraCharMap is the character map: every character of any font, inserted
 # into a text or copied.
 # UltraAccount is the ULTRA OS account: sign-up, email and phone, subscription.
+# UltraAffiliates is the store's affiliate programme: links, numbers, payouts.
 # UltraWeb carries its WebAssembly engine (wasmtime) linked in statically.
 # UltraCanvasStart, the setup application, is in the bundle like every app;
 # scripts/package-ultracanvasstart.sh cuts it out of the bundle on its own.
@@ -72,7 +73,7 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # to bin/.
 APPS=(UltraCanvasDemo Texter UltraFiler UltraMail UltraAIApp UltraViewer UltraPaint ArtCreator
       UltraNetMonitor DeviceExplorer ultramsg UOS-Settings UOS-Localisation
-      UltraAuthenticator UltraAccount UltraPassword UltraClipboard UltraNotifications UltraToDo UltraAlbum UltraWeb UltraCanvasStart UltraPress
+      UltraAuthenticator UltraAccount UltraAffiliates UltraPassword UltraClipboard UltraNotifications UltraToDo UltraAlbum UltraWeb UltraCanvasStart UltraPress
       SmartHomeCenter UltraDBAdmin FontFinder UltraCharMap)
 
 # AnchorPoint is peer-to-peer file sharing: the window, and `anchorpoint-cli`,

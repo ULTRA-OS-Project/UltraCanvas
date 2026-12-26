@@ -1171,6 +1171,16 @@ if(BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraFeedback)
 endif()
 
+# ===== ULTRAAFFILIATES =====
+# The affiliate programme of the ULTRA OS store, for the people who take part
+# in it: applying, links and QR codes, the numbers, the payouts. A person signs
+# in with their UltraAccount, so it comes after it; the service is the
+# UltraStore portal's (Server/UltraStorePortal, under /v1/affiliates).
+option(BUILD_ULTRAAFFILIATES "Build the UltraAffiliates application" ON)
+if(BUILD_ULTRAAFFILIATES AND BUILD_ULTRAACCOUNT)
+    add_subdirectory(Apps/UltraAffiliates)
+endif()
+
 # ===== ULTRAFEEDBACK ADMIN =====
 # The team's side of UltraFeedback: the inbox, an item's triage and its
 # conversation, duplicates merged, the numbers, the list of apps and
@@ -3347,6 +3357,21 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # The affiliate programme's client (Apps/UltraAffiliates/core): what it
+    # asks the store, what it makes of the answers and of a refusal, a link
+    # with its campaign and the address of its QR code. Headless, no network.
+    if(TARGET UltraAffiliatesCore)
+        add_executable(UltraAffiliatesClientTests Tests/UltraAffiliatesClientTests.cpp)
+        target_include_directories(UltraAffiliatesClientTests PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
+        target_link_libraries(UltraAffiliatesClientTests PRIVATE UltraAffiliatesCore)
+        target_compile_features(UltraAffiliatesClientTests PRIVATE cxx_std_20)
+        set_target_properties(UltraAffiliatesClientTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraAffiliatesClientTests COMMAND UltraAffiliatesClientTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Password vault core: model, encrypted vault file / export round trips,
     # wrong-password refusal, tamper detection, CSV exchange and the
     # generator. Links only UltraCrypt, so it runs headless.
@@ -3665,7 +3690,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
             UltraDBAdmin FontFinder UltraCharMap UltraNewsAdmin UltraFeedback UltraFeedbackAdmin
-            UltraAccount UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
+            UltraAccount UltraAffiliates UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})
         endif()

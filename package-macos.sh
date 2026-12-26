@@ -2366,6 +2366,16 @@ package_if_built "UltraAccount" build_app_bundle \
     "public.app-category.utilities" \
     ""
 
+# Package UltraAffiliates: the store's affiliate programme - links, QR codes,
+# the numbers and the payouts
+package_if_built "UltraAffiliates" build_app_bundle \
+    "UltraAffiliates" \
+    "UltraAffiliates" \
+    "com.cloverleaf.UltraAffiliates" \
+    "media/appicon/UltraAffiliates.png" \
+    "public.app-category.business" \
+    ""
+
 # Package UltraFeedback: error reports, feature wishes, proposals and
 # programming inquiries, with the public board
 package_if_built "UltraFeedback" build_app_bundle \

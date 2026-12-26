@@ -11,7 +11,8 @@ Every application versions itself: the first line of its changelog,
 first lines as of 2026-10-18; for the applications added on 2026-12-23
 (UltraSnip, FontFinder, UltraCharMap, UltraAccount, SmartHomeCenter, MobilePC,
 UltraFeedback, the three internal admin tools, UltraDBAdmin and
-ultralocalisation-draft) as of that day, with the date beside each.
+ultralocalisation-draft) as of that day, and for UltraAffiliates as of
+2026-12-26, with the date beside each.
 
 ---
 
@@ -56,6 +57,7 @@ ultralocalisation-draft) as of that day, with the date beside each.
 | **Desktop and system** | | | |
 | [UltraDesktop](#ultradesktop) | The ULTRA OS desktop | 0.4.1 | DesktopShell, ClipboardHistory, UltraMessage |
 | [UltraStore](#ultrastore) | The app store: the window, a signed catalog, per-user installs, updates | 0.1.2 | UltraNet, UltraCrypt, UltraDatabase |
+| [UltraAffiliates](#ultraaffiliates) | Earning with what a person recommends from the store: links, QR codes, numbers, payouts | 0.1.0 | UltraAccount core, Charts |
 | [UltraStoreAdmin](#ultrastoreadmin) | The store's admin backend: apps and settings, packages, the signing key, translations, the signed catalog | 0.1.0 | UltraStore core, UltraDatabase, UltraCrypt, UltraAI |
 | [UltraFeedback Admin](#ultrafeedback-admin) | The team's side of UltraFeedback (internal) | 0.1.3 | UltraFeedback core |
 | [UltraNewsAdmin](#ultranewsadmin) | Writes ULTRA OS News (internal) | 0.1.0 | UltraAccount core |
@@ -693,6 +695,25 @@ the commands when given one.
   removed 2026-12-04: the UltraStore portal (`Server/UltraStorePortal`)
   sells - Stripe or Skrill Quick Checkout, the signed report verified, the licence
   and the receipt, the signed download URLs - and keeps its own sales.
+
+### UltraAffiliates
+
+**Purpose:** the affiliate programme of the ULTRA OS store, for the people
+who take part in it: they recommend what the store sells and earn a share of
+what is bought through their links.
+
+**Capabilities:**
+- Applying, the phone code and the state of the review, signed in with the
+  UltraAccount.
+- Links with campaigns and their QR codes as SVG or PNG; every product with
+  what a link to it pays.
+- The numbers of a period, the money in each currency, the commissions, the
+  payouts with their statements, the affiliates a person brought in.
+- `UltraAffiliatesCore`, the client of the store portal's affiliate service.
+
+**Built on:** UltraAccount core, the chart engine; the UltraStore portal
+(`/v1/affiliates`).
+**Version:** 0.1.0 (2026-12-26).
 
 ### UltraFeedback Admin
 

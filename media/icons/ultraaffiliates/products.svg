@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <!-- UltraAffiliates, the start page: the store's other products, a shopping bag. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22c79a"/>
+      <stop offset="1" stop-color="#0d7a68"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="92" height="92" rx="24" fill="url(#g)"/>
+  <path d="M27 36 h42 l4 32 a5 5 0 0 1 -5 6 h-40 a5 5 0 0 1 -5 -6 Z" fill="#ffffff"/>
+  <path d="M37 44 v-10 a11 11 0 0 1 22 0 v10" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+  <path d="M37 41 v3 M59 41 v3" stroke="#0f9a7c" stroke-width="5" stroke-linecap="round"/>
+</svg>
