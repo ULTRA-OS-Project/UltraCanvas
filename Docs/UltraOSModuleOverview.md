@@ -32,7 +32,7 @@ each module uses are listed at the end of this document, in
 | [File-format plugins](#file-format-plugins) | Vector, document, 3D-model, video and text format readers and writers | ✅ |
 | [HTMLReader](#htmlreader) | HTML + CSS parsed and laid out as native elements | ✅ |
 | [PixelFX](#pixelfx) | Bitmap processing and analysis engine | ✅ |
-| [AudioFX](#audiofx) | Audio effects, analysis and clean-up | 🟡 |
+| [AudioFX](#audiofx) | Effects on sound: dynamics, filters, echo, reverb, modulation, speed | 🟡 |
 | [VideoFX](#videofx) | Headless video editing and export on FFmpeg | ✅ |
 | [IODeviceManager](#iodevicemanager) | Printers, scanners and cameras behind one API | 🟡 |
 | [OCR](#ocr) | Text recognition in images and scanned pages | 🟡 |
@@ -196,14 +196,20 @@ decoding (EXIF and others). UltraPaint and UltraViewer use it.
 
 ### AudioFX
 
-**Purpose:** audio processing for applications: loading, effects, analysis
-and clean-up.
+**Purpose:** effects on decoded sound, for every application: a buffer of
+float samples and one function per effect.
 
-**Capabilities (as documented):** universal audio loading, effects
-processing, effect chains and batch processing, analysis, noise reduction.
-Today the demo app has a live playground (choose a track, apply an effect,
-hear and see the result), on top of the core's audio player, recorder and
-waveform elements. There is no separate library target yet.
+**Capabilities:** 18 effects - gain, normalize, compressor, fades; low-pass,
+high-pass, band-pass and bass shelf; echo and reverb; tremolo, flanger and
+vibrato; saturation and bit crush; speed and reverse - effect chains, the
+peak and the waveform envelope, and a bridge that loads, saves and plays
+through the framework's own sound. Part of the shared core on every platform,
+with no third-party code. The demo app's *Audio FX* page is a live playground
+on it: choose a track, apply an effect, hear and see the result.
+
+**Planned:** limiter and gate, equalisers, time stretch and pitch shift,
+loudness, spectrum and tempo, noise reduction, processing in blocks for long
+files and live sound.
 
 **Docs:** `Docs/Modules/AudioFX/README.md`.
 
@@ -619,7 +625,7 @@ packages are in [Dependencies.md](Dependencies.md), and the licences in
 | File-format plugins | MuPDF with mujs and gumbo (PDF), libcdr and librevenge (CorelDRAW, bundled and patched), LCMS2 and ICU (optional), MicroTeX (LaTeX formulas) |
 | HTMLReader | None beyond the core |
 | PixelFX | libvips |
-| AudioFX | None: a design so far, with no code in the build |
+| AudioFX | None |
 | VideoFX | FFmpeg (libavformat, libavcodec, libavfilter, libavutil, libswscale; optional), nlohmann/json (bundled), OpenCV's face-detection data (no OpenCV code linked) |
 | IODeviceManager | CUPS (printers), SANE (scanners), V4L2 (cameras), libudev (hot-plug); all optional |
 | OCR | Tesseract with Leptonica; its language data (tessdata_fast) is downloaded when a language is first used |

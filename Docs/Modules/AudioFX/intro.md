@@ -1,3 +1,3 @@
 # AudioFX
 
-The professional audio engine for UltraCanvas, with 250+ operations across 12 categories. Load, edit, filter, mix, and analyze sound using effects, dynamics, synthesis, spatial processing, pitch and time stretching, and loudness measurement. A streaming architecture handles multi-hour files with minimal memory, and the same API runs identically on Windows, Linux, macOS, and mobile. Designed to build on FFmpeg and libsndfile, with a plug-in system to extend formats and effects.
+Effects on sound for every UltraCanvas application: volume and dynamics, filters, echo and reverb, modulation, distortion, speed. 18 effects, a chain that runs several in a row, and the envelope for a waveform display. The module is part of the framework's library on every platform and uses no third-party code. Equalisers, noise reduction, loudness and tempo measurement, time stretching and live processing are planned; the *Details* tab lists what is built and what is not.

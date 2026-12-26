@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
 <title>AudioFX module overview (16:9)</title>
-<desc>AudioFX audio engine organised as the AudioFX_* API surface, operation categories, plugin extension and credential layer, sitting on top of a shared third-party dependency layer.</desc>
+<desc>The AudioFX module: an application works on an AudioFXBuffer with the effects that are built, in six groups, a chain, and measuring; the bridge turns the buffer into the framework's sound for files, players and the waveform display; what is planned is listed apart, in dashed boxes.</desc>
 <defs>
 <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
 <style>
@@ -21,94 +21,104 @@
 .purple-sub{fill:#CECBF6;stroke:#534AB7}
 .purple-t{fill:#3C3489}.purple-s{fill:#534AB7}
 .pchip{font-size:13px;font-weight:500}
+.plan{fill:none;stroke:#854F0B;stroke-dasharray:5 4}
 .arr{stroke:#73726c;stroke-width:1.5;fill:none}
 </style>
 </defs>
 
-<!-- API surface (full width) -->
+
+<!-- The buffer -->
 <rect class="blue-fill" x="40" y="30" width="1200" height="58" rx="10" stroke-width="0.5"/>
-<text class="th blue-t" x="640" y="53" text-anchor="middle" dominant-baseline="central">AudioFX_* API surface</text>
-<text class="ts blue-s" x="640" y="72" text-anchor="middle" dominant-baseline="central">C-style entrypoints · AudioFXBuffer handles · streaming · AudioFXResult</text>
+<text class="th blue-t" x="640" y="51" text-anchor="middle" dominant-baseline="central">AudioFXBuffer</text>
+<text class="ts blue-s" x="640" y="71" text-anchor="middle" dominant-baseline="central">Decoded sound as float samples · every function changes the buffer in place and returns an AudioFXResult</text>
 
-<!-- Operation categories (full width) -->
-<rect class="teal-fill" x="40" y="106" width="1200" height="276" rx="10" stroke-width="0.5"/>
-<text class="th teal-t" x="62" y="129" dominant-baseline="central">Operation categories — 250+ operations</text>
-<rect class="teal-sub" x="60" y="146" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="152" y="167" text-anchor="middle" dominant-baseline="central">I/O</text>
-<text class="ts teal-s" x="152" y="187" text-anchor="middle" dominant-baseline="central">Load, save, stream, meta</text>
-<rect class="teal-sub" x="255" y="146" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="347" y="167" text-anchor="middle" dominant-baseline="central">Format</text>
-<text class="ts teal-s" x="347" y="187" text-anchor="middle" dominant-baseline="central">Rate, depth, channels</text>
-<rect class="teal-sub" x="450" y="146" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="542" y="167" text-anchor="middle" dominant-baseline="central">Filtering</text>
-<text class="ts teal-s" x="542" y="187" text-anchor="middle" dominant-baseline="central">EQ, pass, shelf, notch</text>
-<rect class="teal-sub" x="645" y="146" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="737" y="167" text-anchor="middle" dominant-baseline="central">Dynamics</text>
-<text class="ts teal-s" x="737" y="187" text-anchor="middle" dominant-baseline="central">Comp, limit, gate, AGC</text>
-<rect class="teal-sub" x="840" y="146" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="932" y="167" text-anchor="middle" dominant-baseline="central">Effects</text>
-<text class="ts teal-s" x="932" y="187" text-anchor="middle" dominant-baseline="central">Reverb, delay, chorus…</text>
-<rect class="teal-sub" x="1035" y="146" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="1127" y="167" text-anchor="middle" dominant-baseline="central">Modulation</text>
-<text class="ts teal-s" x="1127" y="187" text-anchor="middle" dominant-baseline="central">Pitch, stretch, vocoder</text>
-<rect class="teal-sub" x="60" y="216" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="152" y="237" text-anchor="middle" dominant-baseline="central">Noise</text>
-<text class="ts teal-s" x="152" y="257" text-anchor="middle" dominant-baseline="central">Reduction, hum, clicks</text>
-<rect class="teal-sub" x="255" y="216" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="347" y="237" text-anchor="middle" dominant-baseline="central">Analysis</text>
-<text class="ts teal-s" x="347" y="257" text-anchor="middle" dominant-baseline="central">FFT, loudness, BPM, pitch</text>
-<rect class="teal-sub" x="450" y="216" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="542" y="237" text-anchor="middle" dominant-baseline="central">Synthesis</text>
-<text class="ts teal-s" x="542" y="257" text-anchor="middle" dominant-baseline="central">Tone, ADSR, wavetable</text>
-<rect class="teal-sub" x="645" y="216" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="737" y="237" text-anchor="middle" dominant-baseline="central">Spatial</text>
-<text class="ts teal-s" x="737" y="257" text-anchor="middle" dominant-baseline="central">Pan, width, 3D, HRTF</text>
-<rect class="teal-sub" x="840" y="216" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="932" y="237" text-anchor="middle" dominant-baseline="central">Editing</text>
-<text class="ts teal-s" x="932" y="257" text-anchor="middle" dominant-baseline="central">Cut, trim, fade, mix</text>
-<rect class="teal-sub" x="1035" y="216" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="1127" y="237" text-anchor="middle" dominant-baseline="central">Speech</text>
-<text class="ts teal-s" x="1127" y="257" text-anchor="middle" dominant-baseline="central">VAD, silence, transcript</text>
-<text class="ts teal-s" x="62" y="298" dominant-baseline="central">Formats — WAV · AIFF · FLAC · ALAC · MP3 · AAC · OGG · OPUS · WMA · M4A · AC3 · DTS · DSD</text>
-<text class="ts teal-s" x="62" y="320" dominant-baseline="central">Channel layouts — Mono · Stereo · 5.1 · 7.1 · Atmos · Ambisonics · Binaural</text>
-<text class="ts teal-s" x="62" y="342" dominant-baseline="central">Sample formats — Int8/16/24/32 · Float32/64 · packed</text>
-<text class="ts teal-s" x="62" y="364" dominant-baseline="central">Streaming engine — process multi-hour files with minimal memory</text>
+<!-- Built -->
+<rect class="teal-fill" x="40" y="106" width="1200" height="240" rx="10" stroke-width="0.5"/>
+<text class="th teal-t" x="62" y="129" dominant-baseline="central">Built: 18 effects</text>
+<rect class="teal-sub" x="60" y="146" width="184" height="94" rx="6" stroke-width="0.5"/>
+<text class="th teal-t" x="152" y="166" text-anchor="middle" dominant-baseline="central">Volume and dynamics</text>
+<text class="ts teal-s" x="152" y="188" text-anchor="middle" dominant-baseline="central">Gain, normalize</text>
+<text class="ts teal-s" x="152" y="208" text-anchor="middle" dominant-baseline="central">Compressor</text>
+<text class="ts teal-s" x="152" y="228" text-anchor="middle" dominant-baseline="central">Fade in, fade out</text>
+<rect class="teal-sub" x="255" y="146" width="184" height="94" rx="6" stroke-width="0.5"/>
+<text class="th teal-t" x="347" y="166" text-anchor="middle" dominant-baseline="central">Filters</text>
+<text class="ts teal-s" x="347" y="188" text-anchor="middle" dominant-baseline="central">Low-pass, high-pass</text>
+<text class="ts teal-s" x="347" y="208" text-anchor="middle" dominant-baseline="central">Band-pass</text>
+<text class="ts teal-s" x="347" y="228" text-anchor="middle" dominant-baseline="central">Low shelf (bass)</text>
+<rect class="teal-sub" x="450" y="146" width="184" height="94" rx="6" stroke-width="0.5"/>
+<text class="th teal-t" x="542" y="166" text-anchor="middle" dominant-baseline="central">Delay and reverb</text>
+<text class="ts teal-s" x="542" y="188" text-anchor="middle" dominant-baseline="central">Echo</text>
+<text class="ts teal-s" x="542" y="208" text-anchor="middle" dominant-baseline="central">Reverb</text>
+<text class="ts teal-s" x="542" y="228" text-anchor="middle" dominant-baseline="central">with a tail on request</text>
+<rect class="teal-sub" x="645" y="146" width="184" height="94" rx="6" stroke-width="0.5"/>
+<text class="th teal-t" x="737" y="166" text-anchor="middle" dominant-baseline="central">Modulation</text>
+<text class="ts teal-s" x="737" y="188" text-anchor="middle" dominant-baseline="central">Tremolo</text>
+<text class="ts teal-s" x="737" y="208" text-anchor="middle" dominant-baseline="central">Flanger</text>
+<text class="ts teal-s" x="737" y="228" text-anchor="middle" dominant-baseline="central">Vibrato</text>
+<rect class="teal-sub" x="840" y="146" width="184" height="94" rx="6" stroke-width="0.5"/>
+<text class="th teal-t" x="932" y="166" text-anchor="middle" dominant-baseline="central">Distortion</text>
+<text class="ts teal-s" x="932" y="188" text-anchor="middle" dominant-baseline="central">Saturation (overdrive)</text>
+<text class="ts teal-s" x="932" y="208" text-anchor="middle" dominant-baseline="central">Bit crush</text>
+<rect class="teal-sub" x="1035" y="146" width="184" height="94" rx="6" stroke-width="0.5"/>
+<text class="th teal-t" x="1127" y="166" text-anchor="middle" dominant-baseline="central">Time</text>
+<text class="ts teal-s" x="1127" y="188" text-anchor="middle" dominant-baseline="central">Speed, pitch moving along</text>
+<text class="ts teal-s" x="1127" y="208" text-anchor="middle" dominant-baseline="central">Reverse</text>
+<rect class="teal-sub" x="60" y="252" width="574" height="74" rx="6" stroke-width="0.5"/>
+<text class="th teal-t" x="347" y="272" text-anchor="middle" dominant-baseline="central">AudioFXEffectChain</text>
+<text class="ts teal-s" x="347" y="294" text-anchor="middle" dominant-baseline="central">Several effects in a row, on any number of buffers</text>
+<text class="ts teal-s" x="347" y="314" text-anchor="middle" dominant-baseline="central">All or nothing: a refused step leaves the buffer as it was</text>
+<rect class="teal-sub" x="645" y="252" width="574" height="74" rx="6" stroke-width="0.5"/>
+<text class="th teal-t" x="932" y="272" text-anchor="middle" dominant-baseline="central">Measuring</text>
+<text class="ts teal-s" x="932" y="294" text-anchor="middle" dominant-baseline="central">Peak: would the sound be clipped?</text>
+<text class="ts teal-s" x="932" y="314" text-anchor="middle" dominant-baseline="central">Waveform envelope: lowest, highest and mean value per block</text>
+<line x1="640" y1="346" x2="640" y2="374" class="arr" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
 
-<!-- Plugins + callbacks -->
-<rect class="coral-fill" x="40" y="400" width="840" height="106" rx="10" stroke-width="0.5"/>
-<text class="th coral-t" x="62" y="423" dominant-baseline="central">Plugins<tspan class="ts coral-s" dx="14">Extend operations — core binary unchanged</tspan></text>
-<text class="ts coral-s" x="62" y="447" dominant-baseline="central">Custom effects · filters · analyzers · synths</text>
-<text class="ts coral-s" x="62" y="467" dominant-baseline="central">Reverb impulse responses · convolution kernels</text>
-<text class="ts coral-s" x="62" y="487" dominant-baseline="central">AU / VST host hooks (platform-specific)</text>
-<rect class="amber-fill" x="896" y="400" width="344" height="106" rx="10" stroke-width="0.5"/>
-<text class="th amber-t" x="1068" y="423" text-anchor="middle" dominant-baseline="central">Callbacks</text>
-<text class="ts amber-s" x="982" y="455" text-anchor="middle" dominant-baseline="central">Progress · cancel</text>
-<text class="ts amber-s" x="1154" y="455" text-anchor="middle" dominant-baseline="central">Chunk · stream</text>
-<text class="ts amber-s" x="982" y="479" text-anchor="middle" dominant-baseline="central">Spectrum · loudness</text>
-<text class="ts amber-s" x="1154" y="479" text-anchor="middle" dominant-baseline="central">BPM · pitch ready</text>
+<!-- Bridge -->
+<rect class="coral-fill" x="40" y="378" width="1200" height="106" rx="10" stroke-width="0.5"/>
+<text class="th coral-t" x="62" y="401" dominant-baseline="central">UltraCanvasAudioFXBridge<tspan class="ts coral-s" dx="14">the framework's sound (UCAudio) into a buffer and back</tspan></text>
+<rect class="coral-sub" x="60" y="418" width="281" height="54" rx="6" stroke-width="0.5"/>
+<text class="th coral-t" x="200.5" y="438" text-anchor="middle" dominant-baseline="central">Sound files</text>
+<text class="ts coral-s" x="200.5" y="460" text-anchor="middle" dominant-baseline="central">AudioFX_Load, AudioFX_Save</text>
+<rect class="coral-sub" x="352.67" y="418" width="281" height="54" rx="6" stroke-width="0.5"/>
+<text class="th coral-t" x="493.17" y="438" text-anchor="middle" dominant-baseline="central">File dialogs, recorder</text>
+<text class="ts coral-s" x="493.17" y="460" text-anchor="middle" dominant-baseline="central">AudioFX_FromAudio</text>
+<rect class="coral-sub" x="645.33" y="418" width="281" height="54" rx="6" stroke-width="0.5"/>
+<text class="th coral-t" x="785.83" y="438" text-anchor="middle" dominant-baseline="central">Audio player</text>
+<text class="ts coral-s" x="785.83" y="460" text-anchor="middle" dominant-baseline="central">AudioFX_ToAudio</text>
+<rect class="coral-sub" x="938" y="418" width="281" height="54" rx="6" stroke-width="0.5"/>
+<text class="th coral-t" x="1078.5" y="438" text-anchor="middle" dominant-baseline="central">Waveform display</text>
+<text class="ts coral-s" x="1078.5" y="460" text-anchor="middle" dominant-baseline="central">SetFromAudioFX</text>
 
-<line x1="640" y1="506" x2="640" y2="534" class="arr" marker-end="url(#arrow)"/>
+<!-- Planned -->
+<rect class="amber-fill" x="40" y="502" width="1200" height="116" rx="10" stroke-width="0.5"/>
+<text class="th amber-t" x="62" y="525" dominant-baseline="central">Planned: no code yet</text>
+<rect class="plan" x="60" y="540" width="184" height="68" rx="6" stroke-width="1"/>
+<text class="th amber-t" x="152" y="556" text-anchor="middle" dominant-baseline="central">Dynamics</text>
+<text class="ts amber-s" x="152" y="575" text-anchor="middle" dominant-baseline="central">Limiter, gate</text>
+<text class="ts amber-s" x="152" y="593" text-anchor="middle" dominant-baseline="central">Expander</text>
+<rect class="plan" x="255" y="540" width="184" height="68" rx="6" stroke-width="1"/>
+<text class="th amber-t" x="347" y="556" text-anchor="middle" dominant-baseline="central">Equaliser</text>
+<text class="ts amber-s" x="347" y="575" text-anchor="middle" dominant-baseline="central">Parametric, graphic</text>
+<text class="ts amber-s" x="347" y="593" text-anchor="middle" dominant-baseline="central">De-esser</text>
+<rect class="plan" x="450" y="540" width="184" height="68" rx="6" stroke-width="1"/>
+<text class="th amber-t" x="542" y="556" text-anchor="middle" dominant-baseline="central">Time and pitch</text>
+<text class="ts amber-s" x="542" y="575" text-anchor="middle" dominant-baseline="central">Time stretch</text>
+<text class="ts amber-s" x="542" y="593" text-anchor="middle" dominant-baseline="central">Pitch shift</text>
+<rect class="plan" x="645" y="540" width="184" height="68" rx="6" stroke-width="1"/>
+<text class="th amber-t" x="737" y="556" text-anchor="middle" dominant-baseline="central">Analysis</text>
+<text class="ts amber-s" x="737" y="575" text-anchor="middle" dominant-baseline="central">Loudness, spectrum</text>
+<text class="ts amber-s" x="737" y="593" text-anchor="middle" dominant-baseline="central">Tempo (BPM)</text>
+<rect class="plan" x="840" y="540" width="184" height="68" rx="6" stroke-width="1"/>
+<text class="th amber-t" x="932" y="556" text-anchor="middle" dominant-baseline="central">Clean-up</text>
+<text class="ts amber-s" x="932" y="575" text-anchor="middle" dominant-baseline="central">Noise reduction</text>
+<text class="ts amber-s" x="932" y="593" text-anchor="middle" dominant-baseline="central">Clicks, hum</text>
+<rect class="plan" x="1035" y="540" width="184" height="68" rx="6" stroke-width="1"/>
+<text class="th amber-t" x="1127" y="556" text-anchor="middle" dominant-baseline="central">Streams</text>
+<text class="ts amber-s" x="1127" y="575" text-anchor="middle" dominant-baseline="central">Long files in blocks</text>
+<text class="ts amber-s" x="1127" y="593" text-anchor="middle" dominant-baseline="central">Live sound</text>
 
-<!-- Third-party dependencies (full width) -->
-<rect class="purple-fill" x="40" y="536" width="1200" height="144" rx="10" stroke-width="0.5"/>
-<text class="th purple-t" x="62" y="559" dominant-baseline="central">Third-party dependencies</text>
-<rect class="purple-sub" x="60" y="576" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th purple-t" x="152" y="597" text-anchor="middle" dominant-baseline="central">FFmpeg</text>
-<text class="ts purple-s" x="152" y="617" text-anchor="middle" dominant-baseline="central">Decode / encode</text>
-<rect class="purple-sub" x="255" y="576" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th purple-t" x="347" y="597" text-anchor="middle" dominant-baseline="central">libsndfile</text>
-<text class="ts purple-s" x="347" y="617" text-anchor="middle" dominant-baseline="central">High-quality file I/O</text>
-<rect class="purple-sub" x="450" y="576" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th purple-t" x="542" y="597" text-anchor="middle" dominant-baseline="central">libsamplerate</text>
-<text class="ts purple-s" x="542" y="617" text-anchor="middle" dominant-baseline="central">Sample rate conversion</text>
-<rect class="purple-sub" x="645" y="576" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th purple-t" x="737" y="597" text-anchor="middle" dominant-baseline="central">FFTW3</text>
-<text class="ts purple-s" x="737" y="617" text-anchor="middle" dominant-baseline="central">Spectrum FFT (opt)</text>
-<rect class="purple-sub" x="840" y="576" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th purple-t" x="932" y="597" text-anchor="middle" dominant-baseline="central">Rubber Band</text>
-<text class="ts purple-s" x="932" y="617" text-anchor="middle" dominant-baseline="central">Pitch / time (opt)</text>
-<rect class="purple-sub" x="1035" y="576" width="184" height="58" rx="6" stroke-width="0.5"/>
-<text class="th purple-t" x="1127" y="597" text-anchor="middle" dominant-baseline="central">PortAudio</text>
-<text class="ts purple-s" x="1127" y="617" text-anchor="middle" dominant-baseline="central">Real-time I/O (opt)</text>
-<text class="ts purple-s" x="62" y="656" dominant-baseline="central">Audio backends — ALSA/PulseAudio/JACK · WASAPI · Core Audio · AAudio · Web Audio</text>
+<!-- What it needs -->
+<rect class="purple-fill" x="40" y="636" width="1200" height="54" rx="10" stroke-width="0.5"/>
+<text class="th purple-t" x="640" y="655" text-anchor="middle" dominant-baseline="central">Third-party code: none</text>
+<text class="ts purple-s" x="640" y="675" text-anchor="middle" dominant-baseline="central">Part of the framework's library on Linux, Windows, macOS, Android, iOS and in the browser · files are read and written by the core's decoders</text>
 </svg>

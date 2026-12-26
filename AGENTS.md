@@ -17,6 +17,7 @@ UltraCanvas is a modular, cross-platform **C++20 UI and rendering framework**
 | NetworkMonitor | System-wide socket table with the owning process (not UltraNet: observes other processes) | `UltraCanvas/{include,core}/NetworkMonitor`, `Docs/Modules/NetworkMonitor` |
 | FileLoader | Universal file load/save/convert facade | `Docs/Modules/FileLoader` |
 | VirtualFS | Virtual filesystem and compression | `VirtualFS/` |
+| AudioFX | Effects on decoded sound: dynamics, filters, echo, reverb, modulation, speed | `UltraCanvas/{include,core}/AudioFX`, `Docs/Modules/AudioFX` |
 | VideoFX | Video probing, frames, trim / effects / joins / export (on FFmpeg) | `VideoFX/`, `Docs/Modules/VideoFX` |
 | File-type plugins | Charts, diagrams, vector, documents, video, … | `UltraCanvas/Plugins/` |
 
@@ -762,7 +763,7 @@ The framework is **one shared library per platform** - `libUltraCanvas.so`,
 `libUltraCanvas.dylib`, `libUltraCanvas.dll` (`ULTRACANVAS_BUILD_SHARED`, the
 default and what every CI row passes) - and the UI-free modules are **inside
 it**: UltraNet, UltraWin, UltraCrypt, UltraVault, UltraDatabase, UltraMessage,
-NetworkMonitor and VirtualFS are each built as a static archive that the
+NetworkMonitor, AudioFX and VirtualFS are each built as a static archive that the
 shared core absorbs whole (`$<LINK_LIBRARY:WHOLE_ARCHIVE,…>`, "MODULE HOMES" in
 `UltraCanvas/CMakeLists.txt`), so the core exports their complete API and
 every running application shares one copy of the code and its global state.
@@ -773,7 +774,7 @@ module - two registries, two connection tables. The rules:
 
 - **Link a module by its public name** - `UltraNet`, `UltraWin`,
   `UltraDatabase`, `UltraVault`, `UltraCrypt`, `UltraMessage`,
-  `NetworkMonitor` - never by its archive (`uc-net`, `uc-database`, …). The
+  `NetworkMonitor`, `AudioFX` - never by its archive (`uc-net`, `uc-database`, …). The
   public name is an INTERFACE target that resolves to the shared core, or to
   the archive under a static core, and carries the module's headers and
   switches either way. Only `UltraCanvas/CMakeLists.txt` and the other
@@ -1229,7 +1230,7 @@ and never introduce a new literal copy of one:
    field or signature the headers don't have (Linux, clang++). All
    `*Examples.md` docs pass it. CI runs it over every doc under
    `Docs/UltraCanvas/` but the changelog, and over the module docs listed in
-   `CHECKED_MODULE_DOCS` in the script (`Docs/Modules/` FileLoader,
+   `CHECKED_MODULE_DOCS` in the script (`Docs/Modules/` AudioFX, FileLoader,
    UltraCrypt, UltraLocalisation, UltraMessage, UltraNet and UltraSite so far)
    (`--all --strict`, `doc-examples.yml`) whenever a doc or a public header
    changes, and fails on any finding a component doc has. A module doc

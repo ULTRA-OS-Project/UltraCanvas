@@ -394,13 +394,12 @@ for the full search order.
 
 | Purpose | Linux | macOS | Windows |
 |---|---|---|---|
-| Audio effects / decode | – (no code in this build yet) | – (no code in this build yet) | – (no code in this build yet) |
+| Audio effects | (core only) | (core only) | (core only) |
 
-> AudioFX is a design so far (`Docs/Modules/AudioFX/`): nothing of it is built,
-> so it uses no library. Its design names FFmpeg and libsndfile for reading files
-> and FFTW3 for spectra - FFTW3 is GPL, so KissFFT (BSD, already bundled) is the
-> one to weigh first when the module is written. What plays, records, encodes and
-> decodes audio today is in the core table above.
+> The effects (`Docs/Modules/AudioFX/`) are written in-tree and use no library.
+> Sound files are read and written by what decodes and encodes audio for the whole
+> framework, in the core table above. For the planned spectrum analysis FFTW3 is
+> GPL, so KissFFT (BSD, already bundled) is the one to use.
 
 ### FileLoader module
 
