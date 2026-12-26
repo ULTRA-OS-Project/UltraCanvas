@@ -1995,6 +1995,33 @@ add_test(NAME ChatCubeLinksTest COMMAND ChatCubeLinksTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: ChatCubeLinksTest")
 
+# ===== CHATCUBE CLOUD TEST =====
+# ChatCube's large files through the ULTRA OS Cloud
+# (Apps/ChatCube/ui/ChatCubeCloud.cpp): signing in and out, what may go and
+# why not, storing, fetching, deleting what is old - against a stand-in for
+# the service. Opens no window, contacts nothing.
+if(TARGET ChatCube AND TARGET UltraCloud)
+    message(STATUS "  Building ChatCubeCloudTest...")
+    set(_cc_ui ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+    add_executable(ChatCubeCloudTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeCloudTest.cpp
+        ${_cc_ui}/ChatCubeCloud.cpp
+    )
+    target_include_directories(ChatCubeCloudTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_cc_ui})
+    target_compile_definitions(ChatCubeCloudTest PRIVATE CHATCUBE_HAVE_ULTRACLOUD=1 CHATCUBE_CLOUD_SIGN_IN=1)
+    target_compile_features(ChatCubeCloudTest PRIVATE cxx_std_20)
+    target_link_libraries(ChatCubeCloudTest PRIVATE UltraCloud UltraCanvas UltraIM UltraNet)
+    set_target_properties(ChatCubeCloudTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ChatCubeCloudTest COMMAND ChatCubeCloudTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    unset(_cc_ui)
+    message(STATUS "    Test registered: ChatCubeCloudTest")
+else()
+    message(STATUS "  Skipping ChatCubeCloudTest (ChatCube or UltraCloud not in this build)")
+endif()
+
 # ===== CHATCUBE MARKDOWN TEST =====
 # A message written in Markdown as ChatCube shows it
 # (Apps/ChatCube/ui/ChatCubeMarkdown.cpp): what reads as Markdown and what
@@ -2047,33 +2074,6 @@ if(TARGET ChatCube)
     message(STATUS "    Test registered: ChatCubeQuoteTest")
 else()
     message(STATUS "  Skipping ChatCubeQuoteTest (ChatCube not in this build)")
-endif()
-
-# ===== CHATCUBE CLOUD TEST =====
-# ChatCube's large files through the ULTRA OS Cloud
-# (Apps/ChatCube/ui/ChatCubeCloud.cpp): signing in and out, what may go and
-# why not, storing, fetching, deleting what is old - against a stand-in for
-# the service. Opens no window, contacts nothing.
-if(TARGET ChatCube AND TARGET UltraCloud)
-    message(STATUS "  Building ChatCubeCloudTest...")
-    set(_cc_ui ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
-    add_executable(ChatCubeCloudTest
-        ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeCloudTest.cpp
-        ${_cc_ui}/ChatCubeCloud.cpp
-    )
-    target_include_directories(ChatCubeCloudTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_cc_ui})
-    target_compile_definitions(ChatCubeCloudTest PRIVATE CHATCUBE_HAVE_ULTRACLOUD=1 CHATCUBE_CLOUD_SIGN_IN=1)
-    target_compile_features(ChatCubeCloudTest PRIVATE cxx_std_20)
-    target_link_libraries(ChatCubeCloudTest PRIVATE UltraCloud UltraCanvas UltraIM UltraNet)
-    set_target_properties(ChatCubeCloudTest PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
-    )
-    add_test(NAME ChatCubeCloudTest COMMAND ChatCubeCloudTest
-             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-    unset(_cc_ui)
-    message(STATUS "    Test registered: ChatCubeCloudTest")
-else()
-    message(STATUS "  Skipping ChatCubeCloudTest (ChatCube or UltraCloud not in this build)")
 endif()
 
 # ===== OPEN URL TEST =====

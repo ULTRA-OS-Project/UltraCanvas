@@ -424,7 +424,7 @@ std::string CloudStorage::WhyNot(LargeFile answer, int64_t fileBytes) const {
         case LargeFile::SignInAgain:
             return Tr("Your ULTRA OS Cloud asks you to sign in again: Settings > Networks > Cloud storage.");
         case LargeFile::SwitchedOff:
-            return Tr("ChatCube sends files up to 64 MB by itself. That larger ones go through your ULTRA OS Cloud "
+            return Tr("ChatCube sends files up to 64 MB by itself. Sending larger ones through your ULTRA OS Cloud "
                       "is switched off: Settings > Networks > Cloud storage.");
         case LargeFile::NotInPlan:
             return Tr("ChatCube sends files up to 64 MB by itself. Your ULTRA OS Cloud does not take larger ones: "

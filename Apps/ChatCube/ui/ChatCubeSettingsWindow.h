@@ -103,6 +103,9 @@ public:
         std::function<std::string()> myId;                          // the ChatCube ID ("" signed out)
         std::function<void()> copyMyId;
         std::function<void(const std::string& providerId)> signOut;
+        // Networks > Cloud storage; null, or one with no account on this
+        // device: no such page.
+        std::shared_ptr<CloudStorage> cloud;
         // Whether others see when the owner was last online: kept by the relay,
         // not in the settings file. Asked (`reached`: the relay answered;
         // `supported`: it has the switch) and changed ("" done, else why not).
@@ -148,9 +151,6 @@ public:
         std::function<void(const std::string& typed, std::function<void(const std::string& error)> done)>
             giveSpareKey, becomeMainDevice;
         std::function<void(std::function<void(const std::string& error)> done)> deleteSpareKey;
-        // Networks > Cloud storage; null, or one with no account on this
-        // device: no such page.
-        std::shared_ptr<CloudStorage> cloud;
     };
 
     ChatCubeSettingsWindow(Settings& settings, std::string version, std::string dataFolder, Hooks hooks);

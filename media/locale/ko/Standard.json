@@ -1970,6 +1970,7 @@
   "Yesterday": "어제",
   "yesterday {0}": "어제 {0}",
   "Your browser opens the sign-in page of {0}; come back here when it says you are done.": "브라우저에서 {0} 로그인 페이지가 열립니다. 완료되었다는 메시지가 표시되면 여기로 돌아오십시오.",
+  "Your cloud storage plan does not include this.": "사용 중인 클라우드 스토리지 요금제에는 포함되어 있지 않습니다.",
   "Z to A, largest first": "Z에서 A, 큰 것부터",
   "Zoom": "확대/축소",
   "Zoom In": "확대",

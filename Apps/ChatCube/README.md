@@ -701,14 +701,13 @@ instead.
    Copy messages*: whether Copy chooses several messages before it copies -
    one switch for the Copy icon over a message, one for *Copy text* in its
    menu (both on by default).
-   *Networks > Cloud storage*: signing in to your ULTRA OS Cloud, how much
-   of it is used and how much of that by ChatCube, whether files over 64 MB
-   go through it, and whether what ChatCube stored there is deleted after a
-   time (*Large files*, below).
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are
-   listed in the sidebar. *Extras*: the data folder, to open or copy, and the
+   listed in the sidebar. *Networks > Cloud storage*: signing in to your ULTRA
+   OS Cloud, how much of it is used and how much of that by ChatCube, whether
+   files over 64 MB go through it, and whether what ChatCube stored there is
+   deleted after a time (*Large files*, below). *Extras*: the data folder, to open or copy, and the
    version. A change applies at once and is kept in
    `<settings folder>/ChatCube/settings.json` (`~/.config/UltraCanvas`,
    `%APPDATA%\UltraCanvas`, `~/Library/Application Support/UltraCanvas`).

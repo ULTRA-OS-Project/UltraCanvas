@@ -1970,6 +1970,7 @@
   "Yesterday": "เมื่อวานนี้",
   "yesterday {0}": "เมื่อวาน {0}",
   "Your browser opens the sign-in page of {0}; come back here when it says you are done.": "เบราว์เซอร์จะเปิดหน้าลงชื่อเข้าใช้ของ {0} กลับมาที่นี่เมื่อหน้านั้นแจ้งว่าเสร็จสิ้นแล้ว",
+  "Your cloud storage plan does not include this.": "แพ็กเกจที่เก็บข้อมูลบนคลาวด์ของคุณไม่รวมสิ่งนี้",
   "Z to A, largest first": "Z ถึง A มากที่สุดก่อน",
   "Zoom": "ซูม",
   "Zoom In": "ขยาย",

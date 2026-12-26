@@ -634,6 +634,7 @@
   "Working": "Trabalhando",
   "Write byte-order mark": "Gravar marca de ordem de bytes",
   "Your browser opens the sign-in page of {0}; come back here when it says you are done.": "O navegador abre a página de login de {0}; volte aqui quando ele indicar que você terminou.",
+  "Your cloud storage plan does not include this.": "Seu plano de armazenamento em nuvem não inclui isto.",
   "{0} (counting…)": "{0} (contando…)",
   "{0} (links = this URL + path)": "{0} (links = esta URL + caminho)",
   "{0} (not installed)": "{0} (não instalada)",

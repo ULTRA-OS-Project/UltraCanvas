@@ -9312,6 +9312,7 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
     if (!settingsWindow_) {
         ChatCubeSettingsWindow::Hooks hooks;
         hooks.applied = [this]() { ApplySettings(); };
+        hooks.cloud = cloud_;
         hooks.accounts = [this]() { return Accounts(); };
         hooks.myId = [this]() {
             UltraIMProviderInfo info;
@@ -9415,7 +9416,6 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
         hooks.deleteSpareKey = [this, told](std::function<void(const std::string&)> done) {
             UltraIM_DeleteSpareKey(providerId_, told(done));
         };
-        hooks.cloud = cloud_;
         settingsWindow_ = std::make_unique<ChatCubeSettingsWindow>(settings_, version_, dataFolder_, std::move(hooks));
     }
     settingsWindow_->Show(window_.get(), page);

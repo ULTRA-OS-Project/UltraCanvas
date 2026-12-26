@@ -1970,6 +1970,7 @@
   "Yesterday": "昨日",
   "yesterday {0}": "昨日 {0}",
   "Your browser opens the sign-in page of {0}; come back here when it says you are done.": "ブラウザーで {0} のサインイン ページが開きます。完了と表示されたら、ここに戻ってください。",
+  "Your cloud storage plan does not include this.": "お使いのクラウドストレージプランには含まれていません。",
   "Z to A, largest first": "Z から A、大きい順",
   "Zoom": "ズーム",
   "Zoom In": "拡大",

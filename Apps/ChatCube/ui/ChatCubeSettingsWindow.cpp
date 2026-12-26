@@ -2141,11 +2141,11 @@ void ShowPage(State* d, const std::string& nodeId) {
     d->shownPage = nodeId;
     for (auto& [id, page] : d->pages) page->SetVisible(id == nodeId);
     if (nodeId == kPageAccounts) FillAccounts(d);     // where each network stands now
+    if (nodeId == kPageCloud) RefreshCloud(d);        // how full it is now
     if (nodeId == kPageStartup) FillStartup(d);       // what the startup list says now
     if (nodeId == kPageLastSeen) FillLastSeen(d);     // what the relay says now
     if (nodeId == kPageBlocked) FillBlocked(d);       // who is blocked now
     if (nodeId == kPageDevices) FillDevices(d);       // the ID's devices now
-    if (nodeId == kPageCloud) RefreshCloud(d);        // how full it is now
     UpdateRestoreButton(d);
     ApplyNarrow(d);
     if (d->window) d->window->RequestRedraw();
