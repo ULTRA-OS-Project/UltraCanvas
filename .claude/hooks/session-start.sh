@@ -50,6 +50,8 @@
 # current for any branch, and the branch the session starts on has its copy
 # fetched here - both hooks then see the branch as it is on origin.
 #
+# Version: 1.10.0 - origin/HEAD named and fetches prune, so a branch GitHub deleted after its
+#                   merge no longer reads as unpushed in the image's Stop hook
 # Version: 1.9.0 - Python's websockets package (pip, as CI): the loopback server of UltraNet's
 #                  WebSocket tests, twelve of which skipped here; libavahi-client-dev, without
 #                  which the mDNS plug-in was not built
@@ -65,7 +67,7 @@
 # Version: 1.1.1 - Hunspell and the en_US dictionary, as CI now installs
 # Version: 1.1.0 - every library CI installs, not only libsodium
 # Version: 1.0.0
-# Last Modified: 2026-11-18
+# Last Modified: 2026-12-26
 # Author: UltraCanvas Framework
 set -u
 
@@ -153,12 +155,38 @@ missing_packages() {
 # every branch of the remote (shallow, a few seconds); the hooks and scripts
 # fetch named branches, as before. Nothing is written in a checkout that is
 # not a clone of origin, and a branch the remote does not have is left alone.
+# A branch GitHub deleted keeps its copy here. After a squash merge GitHub
+# deletes the branch, and the session restarts it from main (AGENTS.md, rule
+# 2); the copy still names the pre-merge commits, and the image's Stop hook
+# counted the branch against it - three commits already on main read as
+# "unpushed" (2026-12-26). That hook excludes what origin/HEAD has, but only
+# when origin/HEAD exists, and a cloud clone arrives without it; its other
+# rescue, asking GitHub, helps only while HEAD is exactly some branch's tip,
+# which ends as soon as main gains a commit. So origin/HEAD is named here,
+# locally, as the default branch's copy (symbolic-ref with a message, which
+# writes the reflog that hook looks for) - every commit main has then counts
+# as pushed, whatever a stale copy says. And a fetch prunes from now on, so
+# the first `git fetch` after a merge drops the deleted branch's copy.
+name_default_branch() {
+    local repo="$1" base
+    git -C "$repo" config fetch.prune true
+    git -C "$repo" symbolic-ref -q refs/remotes/origin/HEAD >/dev/null 2>&1 && return 0
+    for base in main master; do
+        if git -C "$repo" rev-parse -q --verify "refs/remotes/origin/$base" >/dev/null 2>&1; then
+            git -C "$repo" symbolic-ref -m "session-start: origin/HEAD is origin/$base" \
+                refs/remotes/origin/HEAD "refs/remotes/origin/$base" 2>/dev/null
+            return 0
+        fi
+    done
+}
+
 register_branch_copy() {
     local repo="${CLAUDE_PROJECT_DIR:-.}" branch
     git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
     git -C "$repo" config --get remote.origin.url >/dev/null 2>&1 || return 0
     git -C "$repo" config --get-all remote.origin.fetch 2>/dev/null | grep -qxF '+refs/heads/*:refs/remotes/origin/*' ||
         git -C "$repo" config --add remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+    name_default_branch "$repo"
     branch=$(git -C "$repo" branch --show-current 2>/dev/null)
     [ -n "$branch" ] || return 0
     git -C "$repo" rev-parse -q --verify "refs/remotes/origin/$branch" >/dev/null 2>&1 && return 0
