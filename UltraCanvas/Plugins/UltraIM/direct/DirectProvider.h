@@ -24,6 +24,7 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.17.3 - MayLinkTo (tests)
 // Version: 0.17.2 - ReadOwnDevicesThen, ToldOwnDevices; ForgetNewestOwnDevice (tests)
 // Version: 0.17.1 - TryOwnLinksAfresh: a file or the history asked for by the owner tries its link at once;
 //                   ProviderTimings::fileLinkRetryMs
@@ -381,6 +382,9 @@ public:
     int  CountSentOverRelay() const { return sentOverRelay_.load(); }
     bool IsLinkOpen(const std::string& userId);                 // with any device of theirs
     bool IsLinkOpenTo(const std::string& address) { return links_.IsOpen(address); }
+    // Whether a link with that device would be begun now - not while one
+    // that did not open, or that ended, is fresh (MayTryLink).
+    bool MayLinkTo(const std::string& address);
     // How many links this device began with that device (not those it answered).
     int  CountLinkAttemptsTo(const std::string& address) {
         std::lock_guard<std::mutex> lock(mutex_);

@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.17.3 - MayLinkTo (tests)
 // Version: 0.17.2 - a signal from a device of the owner's that is not on the list here yet: the own list is read
 //                   first (ReadOwnDevicesThen), not dropped
 // Version: 0.17.1 - TryOwnLinksAfresh
@@ -1648,6 +1649,8 @@ bool DirectProvider::MayTryLink(const std::string& address, int64_t nowMs, int64
     const auto it = linkFailedMs_.find(address);
     return it == linkFailedMs_.end() || nowMs - it->second >= (retryAfterMs >= 0 ? retryAfterMs : timings_.linkRetryMs);
 }
+
+bool DirectProvider::MayLinkTo(const std::string& address) { return MayTryLink(address, NowMs()); }
 
 void DirectProvider::TryOwnLinksAfresh() {
     const std::string own = identity_.userId + "/";

@@ -5,6 +5,8 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.12.3 - two steps that depended on who was quicker: a file to somebody whose acceptance had not been
+//                   heard of yet, and a link with somebody who is back - which either of the two may begin
 // Version: 0.12.2 - the e-mailed logout's steps wait for the other person's ChatCube to have heard of the change
 //                   (SkipsDevice), not for a moment to pass
 // Version: 0.12.1 - the parts in four goes ("go:devices", "go:links", "go:history", "go:files"): one run of all of
@@ -3738,12 +3740,19 @@ void TestALinkIsBetweenTwoDevices(const std::string& relayUrl, const fs::path& b
     // (What is written while he is away goes to the relay, for when he is back.)
     CHECK(Say(alice, bob.id, "while he is away"));
     Nap(300);
+    CHECK(WaitUntil([&]() { return !alice.provider->MayLinkTo(toDesk); }));        // left alone, for a minute
     const int beforeBack = alice.provider->CountLinkAttemptsTo(toDesk);
     CHECK(bob.Back());
     CHECK(WaitUntil([&]() { return Has(bob, alice.id, "while he is away"); }, 30));
     CHECK(alice.provider->CountLinkAttemptsTo(toDesk) == beforeBack);
+    // Her ChatCube has heard that he is back: his desk may be tried again, and no minute has passed.
+    CHECK(WaitUntil([&]() { return alice.provider->MayLinkTo(toDesk); }));
     CHECK(Say(alice, bob.id, "now that he is back"));
-    CHECK(WaitUntil([&]() { return alice.provider->CountLinkAttemptsTo(toDesk) > beforeBack; }, 4));
+    // (Whichever of the two begins it: his desk has something for her as well - that her message came -
+    // and a link that one of them began is answered by the other, not begun a second time.)
+    CHECK(WaitUntil([&]() {
+        return alice.provider->CountLinkAttemptsTo(toDesk) > beforeBack || alice.provider->IsLinkOpenTo(toDesk);
+    }, 30));
     CHECK(WaitUntil([&]() { return Has(bob, alice.id, "now that he is back"); }, 30));
 
     // Nothing of what the phone sent waits any more: each copy was confirmed
@@ -5045,7 +5054,9 @@ void TestAFileFromAnotherDevice(const std::string& relayUrl, const fs::path& bas
     }
     const fs::path hers = base / "file-hers.bin";
     const std::vector<uint8_t> herBytes = WritePattern(hers, 70 * 1024, 17);
-    CHECK(SendAs(alice, bob.id, hers, "file-hers"));
+    // (A file goes to somebody who has let one in: as soon as her ChatCube has heard that Bob did - it
+    // is told a moment after he added her, and a send that is refused leaves nothing behind.)
+    CHECK(WaitUntil([&]() { return SendAs(alice, bob.id, hers, "file-hers"); }));
     UltraIMMessage atDesk;
     for (const std::string& id : ids)
         CHECK(WaitUntil([&]() { return ById(alice, bob.id, id, atDesk) && atDesk.attachment.isDownloaded; }, 90));
