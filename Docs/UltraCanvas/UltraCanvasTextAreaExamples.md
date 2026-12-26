@@ -48,6 +48,8 @@
 - [Links in Markdown mode](#links-in-markdown-mode)
 - [The caret's line in Markdown mode](#the-carets-line-in-markdown-mode)
 - [List, quote and heading buttons](#list-quote-and-heading-buttons)
+- [Bold, italic, code and link buttons](#bold-italic-code-and-link-buttons)
+- [Task lists](#task-lists)
 - [Math in Markdown mode](#math-in-markdown-mode)
 - [Accessibility](#accessibility)
 - [Notes and Best Practices](#notes-and-best-practices)
@@ -1378,6 +1380,81 @@ area->SetOnCursorPositionChanged([area, bullets](const LineColumnIndex&) {
 The same without a text area, on lines of text, is `ToggleMarkdownLines` in
 `UltraCanvasMarkdownLineFormat.h`.
 
+## Bold, italic, code and link buttons
+
+`ToggleMarkdownInlineFormat` is the same for a format inside a line: `Bold`,
+`Italic`, `Strikethrough`, `Superscript` and `Subscript` of
+`MarkdownInlineFormat`. The first call gives the format to the selection, or
+to the word the caret is in; the next takes it away.
+`HasMarkdownInlineFormat` is the button's pressed state.
+
+```cpp
+auto bold = CreateButton("Bold", 0, 0, 32, 32, "B");
+bold->SetOnClick([area, bold]() {
+    area->ToggleMarkdownInlineFormat(MarkdownInlineFormat::Bold, "bold text");
+    bold->SetPressed(area->HasMarkdownInlineFormat(MarkdownInlineFormat::Bold));
+});
+auto code = CreateButton("Code", 40, 0, 32, 32, "{ }");
+code->SetOnClick([area]() { area->ToggleMarkdownCodeBlock("code"); });
+auto link = CreateButton("Link", 80, 0, 32, 32, "Link");
+link->SetOnClick([area]() {
+    area->InsertTextAroundSelection("[", "](https://www.example.com/)", "title", /*wordAtCaret=*/true);
+});
+```
+
+- The second argument is a sample for an **empty** line, selected so that
+  typing replaces it. In a line that has text and with the caret between two
+  words, the markers go around the caret, to type between them.
+- A selection of several lines is formatted line by line, behind the list and
+  heading markers. Part of a bold stretch can be made plain, and a selection
+  that is partly bold becomes bold as a whole. Code, links and the other
+  formats are never cut by a marker: they are taken in whole.
+- Superscript and subscript have no spaces inside (`x^2^`), so each selected
+  word gets its own.
+- `ToggleMarkdownCodeBlock` puts the selected lines between two ` ``` ` lines,
+  and takes them away when the caret is in a block already.
+- `InsertTextAroundSelection` is for everything else that goes around a text:
+  the selection, the word at the caret or the sample stays selected.
+- Each call is one undo step, and the caret and the selection stay on their
+  text.
+
+The same for a single line of text, without a text area, is
+`UltraCanvasMarkdownInlineFormat.h`. The renderer reads the formats with it
+too, so formats inside one another are shown (`***both***`,
+`**bold *and italic***`), while the underscores of `my_file_name` and the
+stars of `2 * 3 * 4` stay text.
+
+## Task lists
+
+A list item that begins with `[ ]` or `[x]` shows a checkbox in Markdown mode,
+whatever its marker:
+
+```markdown
+- [ ] open
+- [x] done
+1. [ ] a numbered step
+```
+
+A click on the box writes the `x` into the text, or takes it out again: one
+undo step, raising `onTextChanged` like typing. The caret, the selection and
+the scroll position stay where they are. In the caret's line, which is shown as
+source, the click goes on the `[ ]` itself. A press that is dragged off the box
+ticks nothing, and in a read-only area the boxes are shown but not ticked.
+
+Enter in a task goes on with an open one. Brackets typed another way (`[]`,
+`[ x]`) are text; the *Checklist* format above puts them right.
+
+```cpp
+area->ToggleMarkdownCheckbox(3);          // the fourth line, false when it has no box
+auto& md = area->GetMarkdownStyleMutable();
+md.checkboxSize = 14;                     // beside 12-point text; follows the font size
+md.checkboxCheckedColor = Color(40, 167, 69);
+md.checkboxCheckmarkColor = Colors::White;
+md.checkboxBorderColor = Color(130, 130, 130);
+```
+
+A list inside a quote is not rendered as a list, so its tasks have no box.
+
 ## Math in Markdown mode
 
 In `MarkdownHybrid` editing mode a formula between dollar signs is typeset
@@ -1480,6 +1557,7 @@ if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.31.0** (2026-12-26): Task lists show checkboxes that a click ticks (`ToggleMarkdownCheckbox()`); `ToggleMarkdownInlineFormat()`, `HasMarkdownInlineFormat()`, `ToggleMarkdownCodeBlock()` and `InsertTextAroundSelection()`; formats inside one another are shown, and underscores in a name and stars between spaces stay text
 - **3.30.0** (2026-12-25): `ToggleMarkdownLineFormat()` and `HasMarkdownLineFormat()` - list, quote and heading markers of the selected lines switched on, off or for one another; a selection over several lines shows the caret's line rendered in Markdown mode
 - **3.27.0** (2026-12-23): A misspelled word is corrected once it has been typed (`SetAutoCorrectEnabled()`, with the spell checker's `SetAutoCorrectEnabled()`); F7 opens the suggestions of a misspelled word (`OpenSpellSuggestions()`), the context-menu key and Shift+F10 the context menu at the caret (`OpenContextMenuAtCaret()`); applying a suggestion leaves the caret and the view where they were
 - **3.25.0** (2026-12-07): One action is one undo step (typing over a selection, Replace and a spelling correction were two or three); typing joins into a step per word, a run of Backspace / Delete into one; `TextEditStep` / `TextEditKind`, `GetUndoSteps()`, `GetRedoSteps()`, `Undo(n)`, `Redo(n)`

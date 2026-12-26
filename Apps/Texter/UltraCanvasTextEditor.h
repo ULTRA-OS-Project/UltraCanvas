@@ -24,7 +24,7 @@
 //                  opened twice across windows
 // Version: 2.3.0 - DialogFileFilters: the Word Processing filter is FileLoader's text document types
 // Version: 2.2.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -433,8 +433,12 @@ namespace UltraCanvas {
 
         // ===== MARKDOWN TOOLBAR =====
         void UpdateMarkdownToolbarVisibility();
-        void InsertMarkdownSnippet(const std::string& prefix, const std::string& suffix,
-                                   const std::string& sampleText);
+        // Bold, italic and the like: for the selected text or the word at the
+        // caret, or off again. Only an empty line gets the sample text.
+        void ToggleMarkdownInline(MarkdownInlineFormat format, const std::string& sampleText);
+        // The selected text or the word at the caret becomes the title.
+        void InsertMarkdownLink();
+        void InsertMarkdownTable();
         // Lists, quote and headings are formats of whole lines: switched on, or
         // off again, for every selected line or the caret's. Only an empty line
         // gets the sample text, selected to be typed over.

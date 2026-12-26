@@ -2833,6 +2833,28 @@ add_test(NAME MarkdownLineFormatTest COMMAND MarkdownLineFormatTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: MarkdownLineFormatTest")
 
+# ===== MARKDOWN INLINE FORMAT TEST =====
+# UltraCanvasMarkdownInlineFormat.h: what is read as bold, italic, ... in a
+# Markdown line, and what switching one on and off does to it, over every
+# selection of a set of lines. No window: it runs without a display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building MarkdownInlineFormatTest...")
+    add_executable(MarkdownInlineFormatTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MarkdownInlineFormatTest.cpp
+    )
+    target_include_directories(MarkdownInlineFormatTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MarkdownInlineFormatTest PRIVATE cxx_std_20)
+    target_link_libraries(MarkdownInlineFormatTest PRIVATE UltraCanvas)
+    set_target_properties(MarkdownInlineFormatTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MarkdownInlineFormatTest COMMAND MarkdownInlineFormatTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MarkdownInlineFormatTest")
+else()
+    message(STATUS "  MarkdownInlineFormatTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== LANGUAGE DETECT TEST =====
 # DetectLanguageFromContent (UltraCanvasLanguageDetect.h): the language of text
 # with no file name, as UltraTexter uses for a paste into a new tab. It has no
@@ -8031,6 +8053,49 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: TextAreaMarkdownListToggleTest")
 else()
     message(STATUS "  TextAreaMarkdownListToggleTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TEXTAREA MARKDOWN INLINE FORMAT TEST =====
+# Bold, italic, code blocks and links as UltraTexter's Markdown toolbar makes
+# them in a text area: no sample text in a line that has text, the selection
+# on its letters in any script, one undo. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaMarkdownInlineFormatTest...")
+    add_executable(TextAreaMarkdownInlineFormatTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaMarkdownInlineFormatTest.cpp
+    )
+    target_include_directories(TextAreaMarkdownInlineFormatTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaMarkdownInlineFormatTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaMarkdownInlineFormatTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaMarkdownInlineFormatTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaMarkdownInlineFormatTest COMMAND TextAreaMarkdownInlineFormatTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaMarkdownInlineFormatTest")
+else()
+    message(STATUS "  TextAreaMarkdownInlineFormatTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TEXTAREA MARKDOWN CHECKBOX TEST =====
+# The boxes of a task list in Markdown view: drawn, ticked by a click, left
+# alone by a drag and in a read-only area. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaMarkdownCheckboxTest...")
+    add_executable(TextAreaMarkdownCheckboxTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaMarkdownCheckboxTest.cpp
+    )
+    target_include_directories(TextAreaMarkdownCheckboxTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaMarkdownCheckboxTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaMarkdownCheckboxTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaMarkdownCheckboxTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaMarkdownCheckboxTest COMMAND TextAreaMarkdownCheckboxTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaMarkdownCheckboxTest")
+else()
+    message(STATUS "  TextAreaMarkdownCheckboxTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== TEXTAREA MARKDOWN CARET LINE TEST =====

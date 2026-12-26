@@ -8,8 +8,9 @@
 //   - text that only looks like a marker ("3. October") is not eaten;
 //   - numbers count on per indent, and go on from the list above;
 //   - no sequence of clicks makes a line grow.
-// Version: 1.0.0
-// Last Modified: 2026-12-25
+//   - a task's checkbox is found, and one typed wrong is none.
+// Version: 1.1.0
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMarkdownLineFormat.h"
@@ -145,6 +146,25 @@ int main() {
     Check("A selection half of it is not", !MarkdownLinesHaveFormat({"- one", "two"}, Format::BulletList));
     Check("...blank lines do not count", MarkdownLinesHaveFormat({"- one", "", "- two"}, Format::BulletList));
     Check("...nothing but blank lines is not", !MarkdownLinesHaveFormat({"", ""}, Format::BulletList));
+
+    std::cerr << "\n--- A checkbox ---" << std::endl;
+    {
+        // Where the box and the text behind it are, "x" when it is ticked.
+        auto box = [](const std::string& line) -> std::string {
+            MarkdownCheckbox found;
+            if (!FindMarkdownCheckbox(line, found)) return "none";
+            return line.substr(found.open, 3) + (found.checked ? "x " : "  ") + line.substr(found.textStart);
+        };
+        Check("An open one", box("- [ ] one") == "[ ]  one");
+        Check("A ticked one", box("* [x] one") == "[x]x one" && box("+ [X] one") == "[X]x one");
+        Check("Behind a number, in a quote, indented",
+              box("12) [x] one") == "[x]x one" && box("> - [ ] one") == "[ ]  one" && box("    - [ ] one") == "[ ]  one");
+        Check("Without text yet", box("- [ ] ") == "[ ]  ");
+        Check("Typed wrong it is none", box("- [ x] one") == "none" && box("- [] one") == "none" &&
+                                        box("- [y] one") == "none" && box("- [x]one") == "none" && box("-[x] one") == "none");
+        Check("Without a list it is none", box("[x] one") == "none" && box("# [x] one") == "none" && box("") == "none");
+        Check("A link is none", box("- [x](y)") == "none");
+    }
 
     std::cerr << "\n--- Any clicks in any order ---" << std::endl;
     {

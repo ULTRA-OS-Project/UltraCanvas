@@ -1,5 +1,9 @@
 // Apps/Texter/UltraCanvasTextEditor.cpp
 // Complete text editor implementation with multi-file tabs and autosave
+// Version: 2.19.0 - bold, italic, super- and subscript of a Markdown tab format the selection or the word
+//                   at the caret and take the format away again; the sample text goes on an empty
+//                   line only, and is selected exactly in every language; a code block encloses whole
+//                   lines, a table goes below the line, a link takes the word at the caret as its title
 // Version: 2.18.0 - the list, quote and heading buttons of a Markdown tab switch the selected lines
 //                   on, off or from one to another instead of adding a marker at every click; the
 //                   sample text goes on an empty line only
@@ -55,7 +59,7 @@
 // Version: 2.3.4 - Dark-theme menus take the dark menu style's separators, outline
 //                  and shortcut colours
 // Version: 2.3.3 - The profile folder and comment author read as UTF-8
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -3445,19 +3449,19 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         switch (command) {
             case FormatCommand::Bold:
                 if (rich) rich->ToggleBold();
-                else InsertMarkdownSnippet("**", "**", Tr("bold text"));
+                else ToggleMarkdownInline(MarkdownInlineFormat::Bold, Tr("bold text"));
                 break;
             case FormatCommand::Italic:
                 if (rich) rich->ToggleItalic();
-                else InsertMarkdownSnippet("*", "*", Tr("emphasized text"));
+                else ToggleMarkdownInline(MarkdownInlineFormat::Italic, Tr("emphasized text"));
                 break;
             case FormatCommand::Superscript:
                 if (rich) rich->ToggleSuperscript();
-                else InsertMarkdownSnippet("^", "^", "sup");
+                else ToggleMarkdownInline(MarkdownInlineFormat::Superscript, "sup");
                 break;
             case FormatCommand::Subscript:
                 if (rich) rich->ToggleSubscript();
-                else InsertMarkdownSnippet("~", "~", "sub");
+                else ToggleMarkdownInline(MarkdownInlineFormat::Subscript, "sub");
                 break;
             case FormatCommand::BulletList:
                 if (rich) rich->ToggleBulletList();
@@ -3477,18 +3481,16 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                 break;
             case FormatCommand::CodeBlock:
                 if (rich) rich->ToggleCodeBlock();
-                else InsertMarkdownSnippet("```\n", "\n```", "code");
+                else if (auto doc = GetActiveDocument(); doc && doc->textArea) {
+                    doc->textArea->ToggleMarkdownCodeBlock("code");
+                }
                 break;
             case FormatCommand::Table:
                 // The Markdown tab writes a pipe table; a word-processing tab
                 // gets a real one, sized the same 2x2 so the button means the
                 // same thing in both. The caret lands in its first cell.
                 if (rich) rich->InsertTable(2, 2, /*headerRow=*/true);
-                else {
-                    InsertMarkdownSnippet(
-                        "| ", " | Column 2 |\n|----------|----------|\n|          |          |",
-                        Tr("Column 1"));
-                }
+                else InsertMarkdownTable();
                 break;
             case FormatCommand::Link:
                 if (rich) {
@@ -3501,7 +3503,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                         },
                         GetWindow());
                 } else {
-                    InsertMarkdownSnippet("[", "](http://example.com/)", Tr("Link title"));
+                    InsertMarkdownLink();
                 }
                 break;
             case FormatCommand::Image:
@@ -3528,8 +3530,8 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                                     Tr("Insert Image"), nullptr, this);
                             }
                         });
-                } else {
-                    InsertMarkdownSnippet("![", "](image path)", Tr("Image title"));
+                } else if (auto doc = GetActiveDocument(); doc && doc->textArea) {
+                    doc->textArea->InsertTextAroundSelection("![", "](image path)", Tr("Image title"));
                 }
                 break;
             case FormatCommand::Heading1:
@@ -3556,97 +3558,48 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         UpdateMarkdownToolbarState();
     }
 
-    void UltraCanvasTextEditor::InsertMarkdownSnippet(
-            const std::string& prefix, const std::string& suffix,
-            const std::string& sampleText) {
+    void UltraCanvasTextEditor::ToggleMarkdownInline(MarkdownInlineFormat format,
+                                                     const std::string& sampleText) {
         auto doc = GetActiveDocument();
         if (!doc || !doc->textArea) return;
+        doc->textArea->ToggleMarkdownInlineFormat(format, sampleText);
+    }
 
-        if (doc->textArea->HasSelection()) {
-            std::string selectedText = doc->textArea->GetSelectedText();
+    void UltraCanvasTextEditor::InsertMarkdownLink() {
+        auto doc = GetActiveDocument();
+        if (!doc || !doc->textArea) return;
+        const std::string address = "http://example.com/";
+        const std::string sample = Tr("Link title");
+        doc->textArea->InsertTextAroundSelection("[", "](" + address + ")", sample, /*wordAtCaret=*/true);
+        // The title stands already: the address is what is left to type.
+        if (doc->textArea->GetSelectedText() == sample) return;
+        LineColumnIndex start = doc->textArea->GetSelectionEnd();
+        start.columnIndex += 2;   // "]("
+        const LineColumnIndex end = {start.lineIndex, start.columnIndex + static_cast<int>(address.size())};
+        doc->textArea->SetSelection(start, end);
+        doc->textArea->SetCursorPosition(end);
+    }
 
-            // Check for toggle-off: does selected text start with prefix and end with suffix?
-            bool isAlreadyWrapped = false;
-            if (selectedText.size() >= prefix.size() + suffix.size()) {
-                isAlreadyWrapped =
-                        (selectedText.rfind(prefix, 0) == 0) &&
-                        (selectedText.compare(selectedText.size() - suffix.size(),
-                                              suffix.size(), suffix) == 0);
-            }
-
-            // Also check context: is the text AROUND the selection wrapped?
-            // (e.g. user selects "bold" inside "**bold**")
-            bool contextWrapped = false;
-            if (!isAlreadyWrapped) {
-                auto selStart = doc->textArea->GetSelectionStart();
-                auto selEnd = doc->textArea->GetSelectionEnd();
-                if (selStart.lineIndex > selEnd.lineIndex ||
-                    (selStart.lineIndex == selEnd.lineIndex &&
-                     selStart.columnIndex > selEnd.columnIndex)) {
-                    std::swap(selStart, selEnd);
-                }
-                // Only check single-line context wrapping
-                if (selStart.lineIndex == selEnd.lineIndex) {
-                    std::string lineContent = doc->textArea->GetLine(selStart.lineIndex);
-                    int prefixLen = static_cast<int>(prefix.size());
-                    int suffixLen = static_cast<int>(suffix.size());
-                    int beforeStart = selStart.columnIndex - prefixLen;
-                    int afterEnd = selEnd.columnIndex;
-                    if (beforeStart >= 0 &&
-                        afterEnd + suffixLen <= doc->textArea->GetLineVisibleLength(selStart.lineIndex)) {
-                        std::string before = doc->textArea->GetLine(selStart.lineIndex);
-                        // Extract surrounding markers using utf8_substr if available
-                        // For simplicity, check byte-level on the raw line
-                        std::string rawLine = doc->textArea->GetLine(selStart.lineIndex);
-                        // We need to compare codepoint positions, so expand selection
-                        // to include prefix before and suffix after
-                        LineColumnIndex expandedStart = {selStart.lineIndex,
-                                                         selStart.columnIndex - prefixLen};
-                        LineColumnIndex expandedEnd = {selEnd.lineIndex,
-                                                       selEnd.columnIndex + suffixLen};
-                        doc->textArea->SetSelection(expandedStart, expandedEnd);
-                        std::string expandedText = doc->textArea->GetSelectedText();
-                        if (expandedText.rfind(prefix, 0) == 0 &&
-                            expandedText.compare(expandedText.size() - suffix.size(),
-                                                 suffix.size(), suffix) == 0) {
-                            contextWrapped = true;
-                            // Selection is now expanded — delete and insert stripped content
-                            doc->textArea->DeleteSelection();
-                            doc->textArea->InsertText(selectedText);
-                            UpdateMarkdownToolbarState();
-                            return;
-                        } else {
-                            // Restore original selection
-                            doc->textArea->SetSelection(selStart, selEnd);
-                        }
-                    }
-                }
-            }
-
-            doc->textArea->DeleteSelection();
-            if (isAlreadyWrapped) {
-                // TOGGLE OFF: strip prefix and suffix
-                std::string stripped = selectedText.substr(
-                        prefix.size(),
-                        selectedText.size() - prefix.size() - suffix.size());
-                doc->textArea->InsertText(stripped);
-            } else {
-                // APPLY: wrap with prefix and suffix
-                doc->textArea->InsertText(prefix + selectedText + suffix);
-            }
-        } else {
-            // No selection: insert snippet with sample text
-            doc->textArea->InsertText(prefix + sampleText + suffix);
-
-            // Select the sample text for easy replacement
-            auto cursorPos = doc->textArea->GetCursorPosition();
-            LineColumnIndex selStart = cursorPos;
-            selStart.columnIndex -= static_cast<int>(suffix.size() + sampleText.size());
-            LineColumnIndex selEnd = cursorPos;
-            selEnd.columnIndex -= static_cast<int>(suffix.size());
-            doc->textArea->SetSelection(selStart, selEnd);
+    void UltraCanvasTextEditor::InsertMarkdownTable() {
+        auto doc = GetActiveDocument();
+        if (!doc || !doc->textArea) return;
+        auto& area = *doc->textArea;
+        // A table has lines of its own: below the caret's line when there is
+        // text on it, with an empty line on either side.
+        area.ClearSelection();
+        int line = area.GetCursorPosition().lineIndex;
+        std::string before = "| ", after = " | Column 2 |\n|----------|----------|\n|          |          |";
+        const auto hasText = [&](int i) {
+            return i < area.GetLineCount() && area.GetLine(i).find_first_not_of(" \t") != std::string::npos;
+        };
+        if (hasText(line)) {
+            before = "\n\n" + before;
+            // The line's own end: MoveCursorToLineEnd stops at a wrapped row's.
+            while (line + 1 < area.GetLineCount() && !area.LineHasNewline(line)) ++line;   // stored in pieces
+            area.SetCursorPosition({line, area.GetLineVisibleLength(line)});
         }
-        UpdateMarkdownToolbarState();
+        if (hasText(line + 1)) after += "\n";
+        area.InsertTextAroundSelection(before, after, Tr("Column 1"));
     }
 
     void UltraCanvasTextEditor::ToggleMarkdownLine(MarkdownLineFormat format,
@@ -6468,78 +6421,15 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         auto doc = GetActiveDocument();
         if (!doc || !doc->textArea) return;
 
-        int lineIdx = doc->textArea->GetCursorPosition().lineIndex;
-        if (lineIdx < 0 || lineIdx >= doc->textArea->GetLineCount()) return;
-
-        std::string rawLine = doc->textArea->GetLine(lineIdx);
-
-        // Detect inline formatting around cursor (single-line check)
-        // Check if cursor is inside **bold**, *italic*, ~~strike~~, ^sup^, ~sub~
-        bool isBold = false, isItalic = false, isSuperscript = false, isSubscript = false;
-        {
-            int col = doc->textArea->GetCursorPosition().columnIndex;
-            // Simple heuristic: scan from line start for paired markers
-            // that enclose the cursor column
-            auto checkWrap = [&](const std::string& marker, int& mPos, bool& flag) {
-                mPos = 0;
-                std::string content = rawLine;
-                size_t searchFrom = 0;
-                while (true) {
-                    size_t openPos = content.find(marker, searchFrom);
-                    if (openPos == std::string::npos) break;
-                    size_t closePos = content.find(marker, openPos + marker.size());
-                    if (closePos == std::string::npos) break;
-                    // Convert byte positions to approximate codepoint positions
-                    // (for ASCII markers this is 1:1)
-                    int openCol = static_cast<int>(openPos);
-                    int closeCol = static_cast<int>(closePos + marker.size());
-                    if (col > openCol && col < closeCol) {
-                        flag = true;
-                        return;
-                    }
-                    searchFrom = closePos + marker.size();
-                }
-            };
-            int dummy = 0;
-            checkWrap("**", dummy, isBold);
-            if (!isBold) checkWrap("__", dummy, isBold);
-            // Only check single * if not already bold
-            if (!isBold) {
-                // Check *italic* but skip **bold**
-                size_t searchFrom = 0;
-                while (true) {
-                    size_t p = rawLine.find('*', searchFrom);
-                    if (p == std::string::npos) break;
-                    // Skip ** pairs
-                    if (p + 1 < rawLine.size() && rawLine[p + 1] == '*') {
-                        // Find closing **
-                        size_t cl = rawLine.find("**", p + 2);
-                        searchFrom = (cl != std::string::npos) ? cl + 2 : p + 2;
-                        continue;
-                    }
-                    // Single * — find closing
-                    size_t cl = rawLine.find('*', p + 1);
-                    if (cl == std::string::npos) break;
-                    if (cl + 1 < rawLine.size() && rawLine[cl + 1] == '*') {
-                        searchFrom = cl + 1;
-                        continue;
-                    }
-                    if (col > static_cast<int>(p) && col < static_cast<int>(cl + 1)) {
-                        isItalic = true;
-                        break;
-                    }
-                    searchFrom = cl + 1;
-                }
-            }
-            checkWrap("^", dummy, isSuperscript);
-            checkWrap("~", dummy, isSubscript);
-        }
-
-        // Update toolbar button states
-        setChecked("md-bold", isBold);
-        setChecked("md-italic", isItalic);
-        setChecked("md-superscript", isSuperscript);
-        setChecked("md-subscript", isSubscript);
+        // Pressed when the selected text, or the text the caret stands in, has
+        // the format, which is when a click takes it away again.
+        auto hasInline = [&](MarkdownInlineFormat format) {
+            return doc->textArea->HasMarkdownInlineFormat(format);
+        };
+        setChecked("md-bold", hasInline(MarkdownInlineFormat::Bold));
+        setChecked("md-italic", hasInline(MarkdownInlineFormat::Italic));
+        setChecked("md-superscript", hasInline(MarkdownInlineFormat::Superscript));
+        setChecked("md-subscript", hasInline(MarkdownInlineFormat::Subscript));
 
         // Lists, quote and headings: pressed when all the selected lines are
         // one, which is when a click takes it away again.

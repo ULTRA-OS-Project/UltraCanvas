@@ -1,5 +1,7 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.23.0 - a Markdown task list shows checkboxes, ticked when a press is let go on one; a press
+//                 dragged off it selects text; they are read as part of the line
 // Version: 3.22.0 - error and warning markers are drawn (they were only kept)
 // Version: 3.21.0 - typing asks for the correction of the word it completed; F7, the context-menu key and
 //                 Shift+F10 open the context menu; undoing a correction keeps the word as typed
@@ -55,7 +57,7 @@
 //                 says "Remote image:" / "Missing image:" instead of "🌐" / "⚠"
 // Version: 3.7.3 - style.scrollbarWidth / scrollbarCornerRadius / scrollbarThumbInset
 //                 replace the fixed 15px square scrollbar
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextArea.h"
@@ -643,9 +645,12 @@ namespace UltraCanvas {
             if (auto* bulleted = dynamic_cast<UnorderedListItemLayout*>(line)) {
                 const auto& bullets = area.markdownStyle.nestedBulletCharacters;
                 const int depth = std::clamp(bulleted->listDepth - 1, 0, static_cast<int>(bullets.size()) - 1);
-                marker = bullets[static_cast<size_t>(depth)] + " ";
+                marker = line->checkbox ? std::string() : bullets[static_cast<size_t>(depth)] + " ";
             } else if (auto* numbered = dynamic_cast<OrderedListItemLayout*>(line)) {
                 marker = std::to_string(numbered->orderedItemNumber) + ". ";
+            }
+            if (line->checkbox && line->checkbox->drawn) {
+                marker += line->checkbox->checked ? "\xE2\x98\x91 " : "\xE2\x98\x90 ";   // a ticked or an empty box
             }
             const int markerLength = utf8_length(marker);
             shown.text = marker + line->layout->GetText();
@@ -2338,7 +2343,8 @@ namespace UltraCanvas {
             // which does its own hit test against an unmoved caret.
         }
 
-        // --- Markdown link/image click: intercept before cursor move ---
+        // --- A task's checkbox and a Markdown link/image: intercept before cursor move ---
+        if (PressCheckbox(event)) return true;
         if (editingMode == TextAreaEditingMode::MarkdownHybrid && HandleMarkdownClick(event.pointer.x, event.pointer.y)) {
             return true;
         }
@@ -2423,6 +2429,9 @@ namespace UltraCanvas {
 
     bool UltraCanvasTextArea::HandleMouseDoubleClick(const UCEvent& event) {
         if (!Contains(event.pointer)) return false;
+
+        // The second press of two quick ones on a checkbox: one more tick.
+        if (PressCheckbox(event)) return true;
 
         LineColumnIndex clicked = PosToLineColumn({event.pointer.x, event.pointer.y});
         if (clicked.lineIndex < 0) return true;
@@ -2530,6 +2539,14 @@ namespace UltraCanvas {
             }
         }
 
+        // A press on a checkbox dragged off it selects text from there.
+        if (pressedCheckboxLine >= 0) {
+            if (FindCheckboxAt(event.pointer, event.fromTouch) == pressedCheckboxLine) return true;
+            pressedCheckboxLine = -1;
+            selectionAnchor = PosToLineColumn(checkboxPressAt);
+            isSelectingText = true;
+        }
+
         // --- Text drag selection ---
         if (isSelectingText && selectionAnchor.lineIndex >= 0) {
             if (fingerPress) {
@@ -2567,6 +2584,12 @@ namespace UltraCanvas {
         if (isDraggingVerticalThumb || isDraggingHorizontalThumb) {
             isDraggingVerticalThumb = false;
             isDraggingHorizontalThumb = false;
+            return true;
+        }
+
+        if (pressedCheckboxLine >= 0) {
+            const int line = std::exchange(pressedCheckboxLine, -1);
+            if (FindCheckboxAt(event.pointer, event.fromTouch) == line) ToggleMarkdownCheckbox(line);
             return true;
         }
 
@@ -5409,6 +5432,15 @@ namespace UltraCanvas {
             }
         };
 
+        // A task list item's box; the caret's line has it as text.
+        auto drawCheckbox = [&]() {
+            if (!line->checkbox || !line->checkbox->drawn) return;
+            const Rect2Df& box = line->checkbox->bounds;
+            DrawCheckboxMark(ctx, Rect2Dd(layoutOrigin.x + box.x, layoutOrigin.y + box.y, box.width, box.height),
+                             line->checkbox->checked, markdownStyle.checkboxBorderColor,
+                             markdownStyle.checkboxCheckedColor, markdownStyle.checkboxCheckmarkColor);
+        };
+
         switch (line->layoutType) {
             case LineLayoutType::PlainLine:
             case LineLayoutType::MarkDownLine: {
@@ -5483,6 +5515,11 @@ namespace UltraCanvas {
                                          static_cast<int>(bullets.size()) - 1);
                 const std::string& bullet = bullets[bulletIdx];
                 int markerX = posOrigin.x + (depth - 1) * listIndentPx;
+                if (line->checkbox) {
+                    drawCheckbox();
+                    drawLayout();
+                    return;
+                }
                 const Point2Dd markerPos(static_cast<float>(markerX), static_cast<float>(posOrigin.y));
                 // The standard bullets are drawn: the bundled UI font has no
                 // "◦" or "▪", which showed as hex boxes where no fallback font
@@ -5509,6 +5546,7 @@ namespace UltraCanvas {
                 ctx->DrawText(numStr, Point2Dd(static_cast<float>(markerX),
                                                static_cast<float>(posOrigin.y)));
                 ctx->PopState();
+                drawCheckbox();
                 drawLayout();
                 return;
             }
@@ -5596,6 +5634,7 @@ namespace UltraCanvas {
                 // box with the alt text / url when the image is missing, invalid, or remote.
                 auto* il = dynamic_cast<ImageLineLayout*>(line);
                 if (!il) { drawLayout(); return; }
+                drawCheckbox();
                 Rect2Dd dst(static_cast<double>(layoutOrigin.x),
                             static_cast<double>(layoutOrigin.y),
                             static_cast<double>(line->bounds.width  - 2 * style.textPadding),
@@ -5684,6 +5723,9 @@ namespace UltraCanvas {
         style.scrollbarColor = r.lineStrong;
         style.tokenStyles.defaultStyle.color = r.ink;
         style.tokenStyles.punctuationStyle.color = r.ink;
+        markdownStyle.checkboxBorderColor = r.lineStrong;
+        markdownStyle.checkboxCheckedColor = r.accent;
+        markdownStyle.checkboxCheckmarkColor = r.onAccent;
         RequestRedraw();
     }
 } // namespace UltraCanvas

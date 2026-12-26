@@ -3117,7 +3117,8 @@ jobs:
             TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
             TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest
-            TextAreaMarkdownCaretLineTest TextAreaMarkdownListToggleTest
+            TextAreaMarkdownCaretLineTest TextAreaMarkdownCheckboxTest
+            TextAreaMarkdownInlineFormatTest TextAreaMarkdownListToggleTest
             TextAreaMarkdownSelectionTest TextAreaMarkerTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
             TextAreaSyntaxStateTest TextAreaUndoStepsTest

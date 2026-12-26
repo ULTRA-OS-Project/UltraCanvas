@@ -1,6 +1,11 @@
 // UltraCanvas/core/UltraCanvasTextArea_Markdown.cpp
 // Markdown hybrid rendering enhancement for TextArea
 // Shows current line as plain text, all other lines as formatted markdown
+// Version: 2.11.0 - task lists show checkboxes, ticked with a click (ToggleMarkdownCheckbox); bold,
+//                  italic, strike-through, super- and subscript nest, and `_` inside a word or a
+//                  lone `*` between spaces is text; ToggleMarkdownInlineFormat, HasMarkdownInlineFormat,
+//                  ToggleMarkdownCodeBlock, InsertTextAroundSelection; links are found where they
+//                  are drawn when the view is scrolled sideways
 // Version: 2.10.0 - ToggleMarkdownLineFormat / HasMarkdownLineFormat: list, quote and heading
 //                  markers of the selected lines switched on, off or for one another
 // Version: 2.9.0 - StyleMarkdownCaretLine: the caret's line is formatted like the rendered
@@ -20,7 +25,7 @@
 // Version: 2.8.0 - GitHub-style heading anchors: [Section](#section) jumps without {#id}
 // Version: 2.7.1 - MarkdownHybridStyle::linkUnderline is honoured (links were always underlined)
 // Version: 2.7.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextArea.h"
@@ -632,7 +637,8 @@ namespace UltraCanvas {
     void UltraCanvasTextArea::ParseInlineMarkdownRuns(const std::string& rawLine,
                                                       std::string& visibleText,
                                                       std::vector<InlineRun>& runs,
-                                                      std::vector<CpRun>* outCpMap) {
+                                                      std::vector<CpRun>* outCpMap,
+                                                      int depth) {
         visibleText.clear();
         runs.clear();
         if (outCpMap) outCpMap->clear();
@@ -659,11 +665,11 @@ namespace UltraCanvas {
                 prevVisByte = curVisByte;
             }
         };
-        auto pushBoundaryIfChanged = [&] {
+        auto pushBoundary = [&](int visibleCp, int sourceCp) {
             if (!outCpMap) return;
-            int delta = srcCp - visCp;
+            int delta = sourceCp - visibleCp;
             if (outCpMap->empty()) {
-                outCpMap->push_back({visCp, srcCp});
+                outCpMap->push_back({visibleCp, sourceCp});
                 return;
             }
             auto& back = outCpMap->back();
@@ -671,12 +677,13 @@ namespace UltraCanvas {
             // If the previous segment is zero-width on the visible axis (we stripped markup
             // without emitting any visible chars yet), replace it — the new entry has the
             // correct sourceCp for the segment that's about to start.
-            if (back.visibleCp == visCp) {
-                back.sourceCp = srcCp;
+            if (back.visibleCp == visibleCp) {
+                back.sourceCp = sourceCp;
             } else {
-                outCpMap->push_back({visCp, srcCp});
+                outCpMap->push_back({visibleCp, sourceCp});
             }
         };
+        auto pushBoundaryIfChanged = [&] { pushBoundary(visCp, srcCp); };
         // Called inside a stripping branch right BEFORE visibleText is extended, after `i`
         // has been advanced past the opening markup. Without this, the boundary marking
         // the start of the visible segment is missed, and the previous boundary's delta
@@ -687,49 +694,39 @@ namespace UltraCanvas {
             pushBoundaryIfChanged();
         };
 
-        auto scanPair = [&](int from, char a, char b) -> int {
-            for (int j = from; j + 1 < n; j++) {
-                if (rawLine[j] == a && rawLine[j + 1] == b) return j;
-            }
-            return -1;
-        };
         auto scanChar = [&](int from, char c) -> int {
             for (int j = from; j < n; j++) if (rawLine[j] == c) return j;
             return -1;
         };
-        // The same, stepping over a backslash-escaped character: "*\**" is an
-        // italic star, not an empty italic run and a stray marker.
-        auto scanPairUnescaped = [&](int from, char a, char b) -> int {
-            for (int j = from; j + 1 < n; j++) {
-                if (rawLine[j] == '\\') { j++; continue; }
-                if (rawLine[j] == a && rawLine[j + 1] == b) return j;
+        // Appends rawLine[from, to), the text inside a format or a link, with
+        // its own markup resolved as the line's is: "**a *b***" is bold with
+        // italic in it. Its boundaries go into the map at their places in this
+        // line, so a click inside still lands on its source column.
+        auto appendNested = [&](int from, int to) {
+            i = from;
+            noteVisStart();
+            std::string inner;
+            std::vector<InlineRun> innerRuns;
+            std::vector<CpRun> innerMap;
+            if (depth < 8) {
+                ParseInlineMarkdownRuns(rawLine.substr(from, to - from), inner, innerRuns,
+                                        outCpMap ? &innerMap : nullptr, depth + 1);
+            } else {
+                inner.assign(rawLine, from, to - from);
             }
-            return -1;
-        };
-        auto scanCharUnescaped = [&](int from, char c) -> int {
-            for (int j = from; j < n; j++) {
-                if (rawLine[j] == '\\') { j++; continue; }
-                if (rawLine[j] == c) return j;
+            // All but its closing entry, which the next boundary stands for.
+            for (size_t k = 0; k + 1 < innerMap.size(); k++) {
+                pushBoundary(visCp + innerMap[k].visibleCp, srcCp + innerMap[k].sourceCp);
             }
-            return -1;
-        };
-        // Appends rawLine[from, to) to the visible text with its backslash
-        // escapes resolved - "*\[Picture]*" shows "[Picture]" in italics, as
-        // outside emphasis. Each dropped backslash moves the source cursor
-        // and records a boundary, so a click inside the run still lands on
-        // its source column.
-        auto appendUnescaped = [&](int from, int to) {
-            for (int j = from; j < to;) {
-                if (rawLine[j] == '\\' && j + 1 < to) {
-                    i = j + 1;     // past the backslash
-                    noteVisStart();
-                    visibleText.push_back(rawLine[j + 1]);
-                    j += 2;
-                    continue;
-                }
-                visibleText.push_back(rawLine[j]);
-                ++j;
+            const int offset = static_cast<int>(visibleText.size());
+            visibleText += inner;
+            for (InlineRun& run : innerRuns) {
+                run.startByte += offset;
+                run.endByte += offset;
+                runs.push_back(std::move(run));
             }
+            i = to;
+            syncCp();
         };
 
         while (i < n) {
@@ -749,31 +746,32 @@ namespace UltraCanvas {
                 continue;
             }
 
-            // Bold: **...** or __...__
-            if (i + 1 < n && (c == '*' || c == '_') && rawLine[i + 1] == c) {
-                int close = scanPairUnescaped(i + 2, c, c);
-                if (close > i + 2) {
-                    int s = (int)visibleText.size();
-                    i += 2;        // skip opening **
-                    noteVisStart();
-                    appendUnescaped(i, close);
-                    runs.push_back({s, (int)visibleText.size(), InlineRun::Bold, {}, {}});
-                    i = close + 2;
-                    continue;
+            // Bold, italic, strike-through, sub- and superscript, whatever is
+            // formatted inside them included (UltraCanvasMarkdownInlineFormat.h).
+            if (MarkdownInlineSpan span; ReadMarkdownInlineSpan(rawLine, static_cast<size_t>(i), span)) {
+                InlineRun run;
+                run.startByte = static_cast<int>(visibleText.size());
+                switch (span.format) {
+                    case MarkdownInlineFormat::Bold:          run.kind = InlineRun::Bold; break;
+                    case MarkdownInlineFormat::Italic:        run.kind = InlineRun::Italic; break;
+                    case MarkdownInlineFormat::Strikethrough: run.kind = InlineRun::Strike; break;
+                    case MarkdownInlineFormat::Superscript:   run.kind = InlineRun::Superscript; break;
+                    case MarkdownInlineFormat::Subscript:     run.kind = InlineRun::Subscript; break;
                 }
+                const size_t outer = runs.size();
+                runs.push_back(run);
+                appendNested(static_cast<int>(span.textStart), static_cast<int>(span.textEnd));
+                runs[outer].endByte = static_cast<int>(visibleText.size());
+                i = static_cast<int>(span.close);
+                continue;
             }
-            // Italic: *...* or _..._
+            // Markers that are none stay as typed, the whole run of them.
             if (c == '*' || c == '_') {
-                int close = scanCharUnescaped(i + 1, c);
-                if (close > i + 1) {
-                    int s = (int)visibleText.size();
-                    i += 1;        // skip opening *
-                    noteVisStart();
-                    appendUnescaped(i, close);
-                    runs.push_back({s, (int)visibleText.size(), InlineRun::Italic, {}, {}});
-                    i = close + 1;
-                    continue;
+                while (i < n && rawLine[i] == c) {
+                    visibleText.push_back(c);
+                    i++;
                 }
+                continue;
             }
             // Inline code: `...`
             if (c == '`') {
@@ -785,53 +783,6 @@ namespace UltraCanvas {
                     visibleText.append(rawLine, i, close - i);
                     runs.push_back({s, (int)visibleText.size(), InlineRun::Code, {}, {}});
                     i = close + 1;
-                    continue;
-                }
-            }
-            // Strike: ~~...~~
-            if (i + 1 < n && c == '~' && rawLine[i + 1] == '~') {
-                int close = scanPairUnescaped(i + 2, '~', '~');
-                if (close > i + 2) {
-                    int s = (int)visibleText.size();
-                    i += 2;        // skip opening ~~
-                    noteVisStart();
-                    appendUnescaped(i, close);
-                    runs.push_back({s, (int)visibleText.size(), InlineRun::Strike, {}, {}});
-                    i = close + 2;
-                    continue;
-                }
-            }
-            // Subscript: ~text~ (content non-empty, no whitespace, no '~').
-            if (c == '~') {
-                int j = i + 1;
-                while (j < n && rawLine[j] != '~' &&
-                       !std::isspace(static_cast<unsigned char>(rawLine[j]))) {
-                    j++;
-                }
-                if (j > i + 1 && j < n && rawLine[j] == '~') {
-                    int s = (int)visibleText.size();
-                    i += 1;        // skip opening ~
-                    noteVisStart();
-                    visibleText.append(rawLine, i, j - i);
-                    runs.push_back({s, (int)visibleText.size(), InlineRun::Subscript, {}, {}});
-                    i = j + 1;
-                    continue;
-                }
-            }
-            // Superscript: ^text^ (content non-empty, no whitespace, no '^').
-            if (c == '^') {
-                int j = i + 1;
-                while (j < n && rawLine[j] != '^' &&
-                       !std::isspace(static_cast<unsigned char>(rawLine[j]))) {
-                    j++;
-                }
-                if (j > i + 1 && j < n && rawLine[j] == '^') {
-                    int s = (int)visibleText.size();
-                    i += 1;        // skip opening ^
-                    noteVisStart();
-                    visibleText.append(rawLine, i, j - i);
-                    runs.push_back({s, (int)visibleText.size(), InlineRun::Superscript, {}, {}});
-                    i = j + 1;
                     continue;
                 }
             }
@@ -970,18 +921,23 @@ namespace UltraCanvas {
                     int urlEnd = scanChar(urlStart, ')');
                     if (urlEnd >= urlStart) {
                         std::string visible = rawLine.substr(textStart, textEnd - textStart);
-                        std::string url     = rawLine.substr(urlStart, urlEnd - urlStart);
-                        int s = (int)visibleText.size();
-                        i = textStart;        // skip opening [ or ![
-                        noteVisStart();
-                        visibleText.append(visible);
                         InlineRun run;
-                        run.startByte = s;
-                        run.endByte   = (int)visibleText.size();
+                        run.startByte = (int)visibleText.size();
                         run.kind      = isImage ? InlineRun::Image : InlineRun::Link;
-                        run.url       = url;
+                        run.url       = rawLine.substr(urlStart, urlEnd - urlStart);
                         if (isImage) run.alt = visible;
+                        const size_t outer = runs.size();
                         runs.push_back(run);
+                        // A link's text may be formatted; a picture in it (a
+                        // badge) stays the text of the link.
+                        if (isImage || visible.find("![") != std::string::npos) {
+                            i = textStart;        // skip opening [ or ![
+                            noteVisStart();
+                            visibleText.append(visible);
+                        } else {
+                            appendNested(textStart, textEnd);
+                        }
+                        runs[outer].endByte = (int)visibleText.size();
                         i = urlEnd + 1;
                         continue;
                     }
@@ -1458,6 +1414,16 @@ namespace UltraCanvas {
                 if (pos + 3 < n && txt[pos] == '[' && txt[pos + 2] == ']' && txt[pos + 3] == ' ' &&
                     (txt[pos + 1] == ' ' || txt[pos + 1] == 'x' || txt[pos + 1] == 'X')) {
                     marker(pos, pos + 3);
+                    // The box in its source form ticks with a click as well.
+                    if (rendered->checkbox) {
+                        const Rect2Di open = layout->IndexToPos(toLayout(pos));
+                        const Rect2Di behind = layout->IndexToPos(toLayout(pos + 3));
+                        MarkdownCheckboxMark mark;
+                        mark.bounds = Rect2Df(open.x, open.y, std::max(1, behind.x - open.x), open.height);
+                        mark.checked = rendered->checkbox->checked;
+                        mark.drawn = false;
+                        ll->checkbox = mark;
+                    }
                     pos += 4;
                 }
                 styleInline(pos, n);
@@ -2176,6 +2142,23 @@ namespace UltraCanvas {
             }
         }
 
+        // The checkbox of a task list item, its left edge `left` pixels into the
+        // line: as large beside the text as at 12 points, on the capitals' middle.
+        const float checkboxSide = std::max(
+                6.0f, static_cast<float>(std::round(markdownStyle.checkboxSize * style.fontStyle.fontSize / 12.0)));
+        auto checkboxTextStart = [&](float left) {
+            return left + checkboxSide + std::max(6.0f, std::round(checkboxSide / 2.0f));
+        };
+        auto placeCheckbox = [&](LineLayoutBase& item, float left, bool checked) {
+            const float middle = static_cast<float>(ctx->GetCapCentreOffset(style.fontStyle));
+            MarkdownCheckboxMark mark;
+            mark.bounds = Rect2Df(left - item.layoutShift.x,
+                                  std::max(0.0f, std::round(middle - checkboxSide / 2.0f)) - item.layoutShift.y,
+                                  checkboxSide, checkboxSide);
+            mark.checked = checked;
+            item.checkbox = mark;
+        };
+
         // Ordered list: "N. " or "N) " with optional leading whitespace.
         {
             int pos = 0;
@@ -2189,7 +2172,9 @@ namespace UltraCanvas {
                 (rawLine[pos] == '.' || rawLine[pos] == ')') &&
                 pos + 1 < (int)rawLine.size() && rawLine[pos + 1] == ' ') {
                 int literalNumber = std::atoi(rawLine.substr(numStart, pos - numStart).c_str());
-                int markerEnd = pos + 2;
+                MarkdownCheckbox task;
+                const bool isTask = FindMarkdownCheckbox(rawLine, task);
+                int markerEnd = isTask ? static_cast<int>(task.textStart) : pos + 2;
                 std::string payload = rawLine.substr(markerEnd);
                 int startCp = utf8_byte_to_cp(rawLine, markerEnd);
                 int depth = std::max(1, leadSp / 2 + 1);
@@ -2216,7 +2201,13 @@ namespace UltraCanvas {
                 const int markerGap = listIndent / 2;
                 ol->layoutShift.x = std::max(depth * listIndent,
                                              (depth - 1) * listIndent + markerWidth + markerGap);
-                if (auto imgLine = tryBuildImageLine(payload, (int)ol->layoutShift.x)) return imgLine;
+                const float boxLeft = ol->layoutShift.x;   // a task's box goes behind its number
+                if (isTask) ol->layoutShift.x = checkboxTextStart(boxLeft);
+                if (auto imgLine = tryBuildImageLine(payload, (int)ol->layoutShift.x)) {
+                    if (isTask) placeCheckbox(*imgLine, boxLeft, task.checked);
+                    return imgLine;
+                }
+                if (isTask) placeCheckbox(*ol, boxLeft, task.checked);
                 ol->layout = buildInlineStyledLayout(payload, ol->layoutShift.x, ol->hitRects, &ol->inlineMath,
                                                      nullptr, &ol->cpMap, startCp);
                 ol->bounds.width  = ol->layoutShift.x + ol->layout->GetLayoutWidth();
@@ -2234,7 +2225,9 @@ namespace UltraCanvas {
             if (pos + 1 < (int)rawLine.size() &&
                 (rawLine[pos] == '-' || rawLine[pos] == '*' || rawLine[pos] == '+') &&
                 rawLine[pos + 1] == ' ') {
-                int markerEnd = pos + 2;
+                MarkdownCheckbox task;
+                const bool isTask = FindMarkdownCheckbox(rawLine, task);
+                int markerEnd = isTask ? static_cast<int>(task.textStart) : pos + 2;
                 std::string payload = rawLine.substr(markerEnd);
                 int startCp = utf8_byte_to_cp(rawLine, markerEnd);
                 int depth = std::max(1, leadSp / 2 + 1);
@@ -2243,7 +2236,13 @@ namespace UltraCanvas {
                 ul->layoutType = LineLayoutType::UnorderedListItem;
                 ul->listDepth = depth;
                 ul->layoutShift.x = depth * listIndent;
-                if (auto imgLine = tryBuildImageLine(payload, (int)ul->layoutShift.x)) return imgLine;
+                const float boxLeft = (depth - 1) * listIndent;   // a task's box replaces the bullet
+                if (isTask) ul->layoutShift.x = std::max(ul->layoutShift.x, checkboxTextStart(boxLeft));
+                if (auto imgLine = tryBuildImageLine(payload, (int)ul->layoutShift.x)) {
+                    if (isTask) placeCheckbox(*imgLine, boxLeft, task.checked);
+                    return imgLine;
+                }
+                if (isTask) placeCheckbox(*ul, boxLeft, task.checked);
                 ul->layout = buildInlineStyledLayout(payload, ul->layoutShift.x, ul->hitRects, &ul->inlineMath,
                                                      nullptr, &ul->cpMap, startCp);
                 ul->bounds.width  = ul->layoutShift.x + ul->layout->GetLayoutWidth();
@@ -2448,7 +2447,7 @@ namespace UltraCanvas {
     const MarkdownHitRect* UltraCanvasTextArea::FindHitRectAtScreenPos(int mouseX, int mouseY) const {
         for (const auto& ll : lineLayouts) {
             if (!ll) continue;
-            int originX = visibleTextArea.x + ll->bounds.x + ll->layoutShift.x;
+            int originX = visibleTextArea.x + ll->bounds.x + ll->layoutShift.x - horizontalScrollOffset;
             int originY = visibleTextArea.y + ll->bounds.y + ll->layoutShift.y - verticalScrollOffset;
             for (const auto& r : ll->hitRects) {
                 int sx = originX + r.bounds.x;
@@ -2460,6 +2459,49 @@ namespace UltraCanvas {
             }
         }
         return nullptr;
+    }
+
+    int UltraCanvasTextArea::FindCheckboxAt(const Point2Di& point, bool finger) {
+        if (isReadOnly || editingMode != TextAreaEditingMode::MarkdownHybrid) return -1;
+        // The box is small: a near miss still means it.
+        const float slackY = 3.0f;
+        const float slackX = finger ? 10.0f : 3.0f;
+        const float x = static_cast<float>(point.x), y = static_cast<float>(point.y);
+        if (x < visibleTextArea.x - slackX || x > visibleTextArea.x + visibleTextArea.width ||
+            y < visibleTextArea.y || y > visibleTextArea.y + visibleTextArea.height) return -1;
+        for (int i = 0; i < static_cast<int>(lineLayouts.size()); ++i) {
+            const LineLayoutBase* line = GetActualLineLayout(i);
+            if (!line || !line->checkbox) continue;
+            const Rect2Df& box = line->checkbox->bounds;
+            const float left = visibleTextArea.x + line->bounds.x + line->layoutShift.x + box.x - horizontalScrollOffset;
+            const float top = visibleTextArea.y + line->bounds.y + line->layoutShift.y + box.y - verticalScrollOffset;
+            if (x >= left - slackX && x <= left + box.width + slackX &&
+                y >= top - slackY && y <= top + box.height + slackY) return i;
+        }
+        return -1;
+    }
+
+    bool UltraCanvasTextArea::PressCheckbox(const UCEvent& event) {
+        if (event.button != UCMouseButton::Left) return false;
+        pressedCheckboxLine = FindCheckboxAt(event.pointer, event.fromTouch);
+        if (pressedCheckboxLine < 0) return false;
+        checkboxPressAt = event.pointer;
+        // For Ctrl+Z; not from a finger, which would raise the keyboard.
+        if (!event.fromTouch && !IsFocused()) SetFocus(true);
+        UltraCanvasApplication::GetInstance()->CaptureMouse(this);
+        return true;
+    }
+
+    bool UltraCanvasTextArea::ToggleMarkdownCheckbox(int lineIndex) {
+        if (isReadOnly || lineIndex < 0 || lineIndex >= static_cast<int>(lines.size())) return false;
+        while (lineIndex > 0 && !LineHasNewline(lineIndex - 1)) --lineIndex;   // a long line's first piece
+        MarkdownCheckbox box;
+        if (!FindMarkdownCheckbox(GetLineContent(lineIndex), box)) return false;
+        SaveState(TextEditKind::Edit);
+        lines[lineIndex][box.open + 1] = box.checked ? ' ' : 'x';
+        InvalidateLineLayout(lineIndex);
+        RebuildText();
+        return true;
     }
 
     bool UltraCanvasTextArea::HandleMarkdownClick(int mouseX, int mouseY) {
@@ -2540,6 +2582,12 @@ namespace UltraCanvas {
     bool UltraCanvasTextArea::HandleMarkdownHover(const UCEvent& event) {
         if (editingMode != TextAreaEditingMode::MarkdownHybrid) return false;
 
+        if (FindCheckboxAt(event.pointer, event.fromTouch) >= 0) {
+            UltraCanvasTooltipManager::HideTooltip();
+            SetMouseCursor(UCMouseCursor::Hand);
+            return true;
+        }
+
         // The hit rects are in the element's coordinates, the tooltip in the
         // window's: the pointer in the element would place it up and left of
         // the pointer by however far the element is from the window's corner.
@@ -2582,17 +2630,10 @@ namespace UltraCanvas {
         size_t markerEnd = std::string::npos;
         const size_t remaining = content.size() - pos;
 
-        // Task list: "- [ ] " / "- [x] " / "- [X] " — new line always unchecked.
-        if (remaining >= 6 && content[pos] == '-' && content[pos + 1] == ' ' &&
-            content[pos + 2] == '[' && content[pos + 4] == ']' && content[pos + 5] == ' ' &&
-            (content[pos + 3] == ' ' || content[pos + 3] == 'x' || content[pos + 3] == 'X')) {
-            newMarker = "- [ ] ";
-            markerEnd = pos + 6;
-        }
         // Unordered list: "- ", "* ", "+ "
-        else if (remaining >= 2 &&
-                 (content[pos] == '-' || content[pos] == '*' || content[pos] == '+') &&
-                 content[pos + 1] == ' ') {
+        if (remaining >= 2 &&
+            (content[pos] == '-' || content[pos] == '*' || content[pos] == '+') &&
+            content[pos + 1] == ' ') {
             newMarker.assign(1, content[pos]);
             newMarker.append(" ");
             markerEnd = pos + 2;
@@ -2612,6 +2653,11 @@ namespace UltraCanvas {
             } else {
                 return false;
             }
+        }
+        // Task list: the marker with a box behind it — the new one always unchecked.
+        if (MarkdownCheckbox task; FindMarkdownCheckbox(content, task)) {
+            newMarker.append("[ ] ");
+            markerEnd = task.textStart;
         }
 
         // Indent + marker is ASCII-only, so byte offset == codepoint offset and
@@ -2669,8 +2715,7 @@ namespace UltraCanvas {
         SaveState(TextEditKind::Edit, prefix);
 
         // Prefixes used by the markdown toolbar are ASCII ("- ", "1. ", "> ", "# "
-        // and friends), so byte length equals codepoint length. Match the existing
-        // pattern in InsertMarkdownSnippet.
+        // and friends), so byte length equals codepoint length.
         const int prefixCp = static_cast<int>(prefix.size());
 
         // Iterate by raw shard index. For typical user prose every shard is a
@@ -2820,6 +2865,11 @@ namespace UltraCanvas {
             end = caret = {line, textStart + utf8_length(sampleText)};
         }
 
+        FinishLineEdits(touched, caret, start, end);
+    }
+
+    void UltraCanvasTextArea::FinishLineEdits(const std::vector<int>& changed, LineColumnIndex caret,
+                                              LineColumnIndex start, LineColumnIndex end) {
         // A line that became too long for one piece is split, which moves
         // every line below it down.
         auto place = [&](LineColumnIndex position) {
@@ -2830,8 +2880,8 @@ namespace UltraCanvas {
         caret = place(caret);
         start = place(start);
         end = place(end);
-        for (size_t k = touched.size(); k-- > 0;) {
-            const int i = touched[k];
+        for (size_t k = changed.size(); k-- > 0;) {
+            const int i = changed[k];
             const int added = ReshardSegment(i);
             if (added == 0) continue;
             for (LineColumnIndex* position : {&caret, &start, &end}) {
@@ -2854,6 +2904,227 @@ namespace UltraCanvas {
         if (!HasSelection()) selectionStart = selectionEnd = LineColumnIndex::INVALID;
         isCursorMoved = true;
         RebuildText();
+        if (onCursorPositionChanged) onCursorPositionChanged(cursorPosition);
+    }
+
+    std::vector<UltraCanvasTextArea::LineRange> UltraCanvasTextArea::SelectedLineRanges() const {
+        std::vector<LineRange> ranges;
+        if (lines.empty()) return ranges;
+        const int last = static_cast<int>(lines.size()) - 1;
+        auto byteAt = [&](const LineColumnIndex& position) {
+            const std::string text = GetLineContent(position.lineIndex);
+            return utf8_cp_to_byte(text, std::clamp(position.columnIndex, 0, utf8_length(text)));
+        };
+        LineColumnIndex a = cursorPosition, b = cursorPosition;
+        if (HasSelection()) {
+            a = selectionStart;
+            b = selectionEnd;
+            if (b.lineIndex < a.lineIndex ||
+                (b.lineIndex == a.lineIndex && b.columnIndex < a.columnIndex)) std::swap(a, b);
+        }
+        a.lineIndex = std::clamp(a.lineIndex, 0, last);
+        b.lineIndex = std::clamp(b.lineIndex, 0, last);
+        for (int i = a.lineIndex; i <= b.lineIndex; ++i) {
+            ranges.push_back({i, i == a.lineIndex ? byteAt(a) : 0,
+                              i == b.lineIndex ? byteAt(b) : GetLineContentView(i).size()});
+        }
+        return ranges;
+    }
+
+    bool UltraCanvasTextArea::HasMarkdownInlineFormat(MarkdownInlineFormat format) const {
+        // Asked at every step of a selection, so it ends at the first line
+        // that is not in the format.
+        bool any = false;
+        for (const LineRange& range : SelectedLineRanges()) {
+            const std::string text = GetLineContent(range.line);
+            if (range.start == range.end && HasSelection()) continue;
+            if (MarkdownInlineHasFormat(text, range.start, range.end, format)) any = true;
+            else if (MarkdownInlineHasText(text, range.start, range.end)) return false;
+        }
+        return any;
+    }
+
+    void UltraCanvasTextArea::ToggleMarkdownInlineFormat(MarkdownInlineFormat format, const std::string& sampleText) {
+        if (isReadOnly) return;
+        const bool selected = HasSelection();
+        const bool on = !HasMarkdownInlineFormat(format);
+        const bool wasSample = selected && !on && !sampleText.empty() && GetSelectedText() == sampleText;
+
+        std::vector<int> changed;
+        std::vector<MarkdownInlineEdit> edits;
+        bool changes = false;
+        for (const LineRange& range : SelectedLineRanges()) {
+            const std::string text = GetLineContent(range.line);
+            MarkdownInlineEdit edit;
+            if (!selected) {
+                edit = ToggleMarkdownInlineFormatAt(text, range.start, format, sampleText);
+            } else if (!MarkdownInlineHasText(text, range.start, range.end)) {
+                continue;
+            } else if (on && MarkdownInlineHasFormat(text, range.start, range.end, format)) {
+                edit = {text, range.start, range.end};
+            } else {
+                edit = SetMarkdownInlineFormat(text, range.start, range.end, format, on);
+            }
+            // A sample nobody typed over goes with its format.
+            if (wasSample && edit.line.compare(edit.start, std::string::npos, sampleText) == 0 &&
+                edit.start == ParseMarkdownLine(edit.line).textStart) {
+                edit.line.resize(edit.start);
+                edit.end = edit.start;
+            }
+            changes = changes || edit.line != text;
+            changed.push_back(range.line);
+            edits.push_back(std::move(edit));
+        }
+        if (!changes) return;
+
+        SaveState(TextEditKind::Edit);
+        LineColumnIndex start = {changed.front(), utf8_byte_to_cp(edits.front().line, edits.front().start)};
+        LineColumnIndex end = {changed.back(), utf8_byte_to_cp(edits.back().line, edits.back().end)};
+        // Selected upwards, it stays so.
+        if (selected && (selectionEnd.lineIndex < selectionStart.lineIndex ||
+                         (selectionEnd.lineIndex == selectionStart.lineIndex &&
+                          selectionEnd.columnIndex < selectionStart.columnIndex))) std::swap(start, end);
+        for (size_t k = 0; k < changed.size(); ++k) {
+            const bool newline = LineHasNewline(changed[k]);
+            lines[changed[k]] = std::move(edits[k].line);
+            if (newline) lines[changed[k]].append("\n");
+            InvalidateLineLayout(changed[k]);
+        }
+        FinishLineEdits(changed, end, start, end);
+    }
+
+    void UltraCanvasTextArea::ToggleMarkdownCodeBlock(const std::string& sampleText) {
+        if (isReadOnly) return;
+        const std::vector<int> touched = SelectedLogicalLines();
+        if (touched.empty()) return;
+        const int count = static_cast<int>(lines.size());
+        const int first = touched.front();
+        auto lastPiece = [&](int i) {
+            while (i + 1 < count && !LineHasNewline(i)) ++i;
+            return i;
+        };
+        const int last = lastPiece(touched.back());
+
+        // The blocks the lines are in: the lines of their fences, as the view
+        // pairs them.
+        std::vector<int> fences;
+        bool onlySample = false;
+        int open = -1;
+        for (int i = 0; i < count; i = lastPiece(i) + 1) {
+            const std::string text = TrimWhitespace(GetLineContent(i));
+            if (text.compare(0, 3, "```") != 0 && text.compare(0, 3, "~~~") != 0) {
+                if (i > last && open < 0) break;
+                continue;
+            }
+            if (open < 0) {
+                if (i > last) break;
+                open = i;
+                continue;
+            }
+            if (i >= first) {
+                fences.push_back(open);
+                fences.push_back(i);
+                onlySample = i == open + 2 && GetLineContent(open + 1) == sampleText;
+            }
+            open = -1;
+        }
+        if (open >= 0 && open <= last) fences.push_back(open);   // never closed
+
+        EditStep step(*this, TextEditKind::Edit);
+        SaveState(TextEditKind::Edit);
+        const bool selected = HasSelection();
+        const bool wasSample = onlySample && fences.size() == 2 && selected && !sampleText.empty() &&
+                               GetSelectedText() == sampleText;
+        const bool blank = !selected && IsBlankMarkdownLine(GetLineContent(first)) && fences.empty();
+        int caret = GetPositionFromLineColumn(cursorPosition.lineIndex, cursorPosition.columnIndex);
+        int start = selected ? GetPositionFromLineColumn(selectionStart.lineIndex, selectionStart.columnIndex) : caret;
+        int end = selected ? GetPositionFromLineColumn(selectionEnd.lineIndex, selectionEnd.columnIndex) : caret;
+        // `length` characters more, or fewer, from `at` on.
+        auto shift = [&](int at, int length) {
+            for (int* position : {&caret, &start, &end}) {
+                if (*position >= at) *position = std::max(at, *position + length);
+            }
+        };
+        ClearSelection();
+
+        if (!fences.empty()) {
+            for (size_t k = fences.size(); k-- > 0;) {
+                const int i = fences[k];
+                LineColumnIndex from = {i, 0}, to = {i + 1, 0};
+                if (!LineHasNewline(i)) {   // the last line goes with the break before it
+                    from = {i - 1, GetLineVisibleLength(i - 1)};
+                    to = {i, GetLineVisibleLength(i)};
+                }
+                const int at = GetPositionFromLineColumn(from.lineIndex, from.columnIndex);
+                const int length = GetPositionFromLineColumn(to.lineIndex, to.columnIndex) - at;
+                SetSelection(from, to);
+                DeleteSelection();
+                shift(at, -length);
+            }
+            if (wasSample) {
+                SetSelection(start, end);
+                DeleteSelection();
+                caret = start = end = std::min(start, end);
+            }
+        } else if (blank) {
+            SetCursorPosition({first, GetLineVisibleLength(first)});
+            const int at = GetPositionFromLineColumn(first, GetLineVisibleLength(first));
+            InsertText("```\n" + sampleText + "\n```");
+            start = at + 4;
+            caret = end = start + utf8_length(sampleText);
+        } else {
+            SetCursorPosition({last, GetLineVisibleLength(last)});
+            InsertText("\n```");
+            SetCursorPosition({first, 0});
+            const int at = GetPositionFromLineColumn(first, 0);
+            InsertText("```\n");
+            shift(at, 4);
+        }
+
+        auto placeAt = [&](int position) {
+            const auto [line, column] = GetLineColumnFromPosition(position);
+            return LineColumnIndex{line, column};
+        };
+        if (start != end) SetSelection(placeAt(start), placeAt(end));
+        else ClearSelection();
+        SetCursorPosition(placeAt(caret));
+        if (onCursorPositionChanged) onCursorPositionChanged(cursorPosition);
+    }
+
+    void UltraCanvasTextArea::InsertTextAroundSelection(const std::string& before, const std::string& after,
+                                                        const std::string& sampleText, bool wordAtCaret) {
+        if (isReadOnly) return;
+        EditStep step(*this, TextEditKind::Edit);
+        SaveState(TextEditKind::Edit);
+        if (!HasSelection() && cursorPosition.IsValid()) {
+            const int line = cursorPosition.lineIndex;
+            const std::string text = GetLineContent(line);
+            const size_t caret = utf8_cp_to_byte(text, std::clamp(cursorPosition.columnIndex, 0, utf8_length(text)));
+            size_t from = 0, to = 0;
+            if (FindMarkdownWord(text, caret, from, to)) {
+                if (wordAtCaret) {
+                    SetSelection(LineColumnIndex{line, utf8_byte_to_cp(text, from)},
+                                 LineColumnIndex{line, utf8_byte_to_cp(text, to)});
+                } else if (from < caret && caret < to) {
+                    cursorPosition.columnIndex = utf8_byte_to_cp(text, to);   // no word is cut in two
+                }
+            }
+        }
+        const std::string inside = HasSelection() ? GetSelectedText() : sampleText;
+        LineColumnIndex at = cursorPosition;
+        if (HasSelection()) {
+            at = selectionStart;
+            if (selectionEnd.lineIndex < at.lineIndex ||
+                (selectionEnd.lineIndex == at.lineIndex && selectionEnd.columnIndex < at.columnIndex)) at = selectionEnd;
+        }
+        // Counted from the start of the text: `before` may have several lines.
+        const int start = GetPositionFromLineColumn(at.lineIndex, at.columnIndex) + utf8_length(before);
+        const int end = start + utf8_length(inside);
+        InsertText(before + inside + after);
+        const auto [startLine, startColumn] = GetLineColumnFromPosition(start);
+        const auto [endLine, endColumn] = GetLineColumnFromPosition(end);
+        if (start != end) SetSelection(LineColumnIndex{startLine, startColumn}, LineColumnIndex{endLine, endColumn});
+        SetCursorPosition({endLine, endColumn});
         if (onCursorPositionChanged) onCursorPositionChanged(cursorPosition);
     }
 

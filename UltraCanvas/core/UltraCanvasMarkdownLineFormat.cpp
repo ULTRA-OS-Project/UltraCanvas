@@ -1,7 +1,7 @@
 // UltraCanvasMarkdownLineFormat.cpp
 // List, quote and heading markers in front of Markdown lines: read, switched on and off
-// Version: 1.0.0
-// Last Modified: 2026-12-25
+// Version: 1.1.0
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraCanvasMarkdownLineFormat.h"
 
@@ -233,6 +233,24 @@ namespace UltraCanvas {
             parts.textStart = next.end;
         }
         return parts;
+    }
+
+    bool FindMarkdownCheckbox(const std::string& line, MarkdownCheckbox& box) {
+        const MarkdownLineParts parts = ParseMarkdownLine(line);
+        size_t open = 0;
+        if (parts.marker == MarkdownMarker::Checkbox && parts.wellFormed) {
+            open = parts.markerStart + 2;
+        } else if (parts.marker == MarkdownMarker::Number) {
+            open = SkipBlanks(line, line.find(parts.symbol, parts.markerStart) + 1);
+        } else {
+            return false;
+        }
+        bool exact = false;
+        const size_t end = CheckboxEnd(line, open, box.checked, exact);
+        if (end == 0 || !exact) return false;
+        box.open = open;
+        box.textStart = end + 1;
+        return true;
     }
 
     bool IsBlankMarkdownLine(const std::string& line) {

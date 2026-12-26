@@ -1,7 +1,8 @@
 // UltraCanvasMarkdownLineFormat.h
 // List, quote and heading markers in front of Markdown lines: read, switched on and off
+// Version: 1.1.0 - FindMarkdownCheckbox: the box of a task list item
 // Version: 1.0.0 - ParseMarkdownLine, MarkdownLineHasFormat, ToggleMarkdownLines
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -43,6 +44,17 @@ namespace UltraCanvas {
     };
 
     MarkdownLineParts ParseMarkdownLine(const std::string& line);
+
+    // The box of a task list item, as Markdown readers show one: "- [ ] text",
+    // "* [x] text", "1. [X] text", quoted or not. Offsets are bytes, and
+    // columns too: only ASCII is in front of them.
+    struct MarkdownCheckbox {
+        size_t open = 0;           // the "["; the ' ' or 'x' is right behind it
+        size_t textStart = 0;      // behind "[ ] "
+        bool checked = false;
+    };
+    // False for a box typed wrong ("[ x]", no "- " in front): it stays text.
+    bool FindMarkdownCheckbox(const std::string& line, MarkdownCheckbox& box);
 
     // No text and no list or heading marker; an empty quoted line is blank too.
     bool IsBlankMarkdownLine(const std::string& line);
