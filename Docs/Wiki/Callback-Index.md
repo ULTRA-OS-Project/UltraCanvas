@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 900 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 901 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -403,6 +403,7 @@ Every callback of every element - 900 in all - A-Z by name. A callback is a publ
 | `onMarkdownImageClick` | [`UltraCanvasTextArea`](Elements/UltraCanvasTextArea.md) | `MarkdownImageClickCallback onMarkdownImageClick` |
 | `onMarkdownLinkClick` | [`UltraCanvasTextArea`](Elements/UltraCanvasTextArea.md) | `MarkdownLinkClickCallback onMarkdownLinkClick` |
 | `onMarkerActivated` | [`UltraCanvasVideoTimeline`](Elements/UltraCanvasVideoTimeline.md) | `std::function<void(const TimelineMarker& marker)> onMarkerActivated` |
+| `onMarkerClicked` | [`UltraCanvasMapView`](Elements/UltraCanvasMapView.md) | `std::function<void(size_t)> onMarkerClicked` |
 | `onMatrixCellClick` | [`UltraCanvasAdjacencyDiagram`](Elements/UltraCanvasAdjacencyDiagram.md) | `std::function<void(const std::string& rowRoomId, const std::string& colRoomId, const AdjacencyLink* link)> onMatrixCellClick` |
 | `onMemberClick` | [`UltraCanvasClassDiagram`](Elements/UltraCanvasClassDiagram.md) | `std::function<void(const std::string&, UMLMemberKind, size_t)> onMemberClick` |
 | `onMenuClosed` | [`UltraCanvasMenu`](Elements/UltraCanvasMenu.md) | `std::function<void()> onMenuClosed` |
