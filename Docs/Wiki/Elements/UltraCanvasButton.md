@@ -108,6 +108,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetStyle` | `void SetStyle(const ButtonStyle& newStyle)` |  |
 | `SetThemeVariant` | `void SetThemeVariant(ButtonVariant variant)` | The button's part in the window for the theme (Standard unless set); a following button re-styles at once, so an active tool switches between Ghost and Selected with this alone |
 | `SetAcceptsFocus` | `void SetAcceptsFocus(bool accept)` |  |
+| `SetFocusOnClick` | `void SetFocusOnClick(bool on)` | Whether a press with the mouse gives the button the keyboard (on by default). Off, the button still takes it from Tab, and Space / Enter still click it then, but a click leaves the focus where it was - a toolbar beside a list, whose shortcuts (Ctrl+V) have to keep reaching the list after the toolbar's Copy or Back was … |
 
 ## Queries
 
@@ -133,6 +134,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetIconImage` | `std::shared_ptr<UCImage> GetIconImage() const` | The icon the button shows, null without one: a toolbar's overflow menu draws the entry that stands in for the button with it. |
 | `GetStyle` | `ButtonStyle& GetStyle()` |  |
 | `GetThemeVariant` | `ButtonVariant GetThemeVariant() const` |  |
+| `GetFocusOnClick` | `bool GetFocusOnClick() const` |  |
 
 ## Other methods
 

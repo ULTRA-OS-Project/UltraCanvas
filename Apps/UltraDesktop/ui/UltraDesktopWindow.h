@@ -41,6 +41,7 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.23.1 - the network rates over the time between two readings (pendingAt_, lastActivityAt_)
 // Version: 0.23.0 - the live Earth as the background (liveWallpaper_), how a background fits the screen
 // Version: 0.20.0 - OpenTrafficPanel, ApplyTrafficIcons removed with the upload and download icons;
 //                  traffic_ is the newest rates
@@ -573,9 +574,11 @@ private:
     void SetInfoItemShown(const std::string& id, bool shown);
     void SetBatteryPercentShown(bool shown);
     // Keeps the network's rates of a reading (traffic_) and puts the devices
-    // on every screen's info panel (ShowDeviceActivity).
+    // on every screen's info panel (ShowDeviceActivity). `before` was read
+    // `secondsBetween` earlier.
     void ApplyDeviceActivity(const UltraCanvas::DesktopDeviceActivity& now,
-                             const UltraCanvas::DesktopDeviceActivity& before, bool haveBefore);
+                             const UltraCanvas::DesktopDeviceActivity& before, bool haveBefore,
+                             double secondsBetween);
     void ShowDeviceActivity(const UltraCanvas::DesktopDeviceActivity& now);
     void ApplyNotices();
     // The toasts: connected at start, kept clear of the bars wherever the
@@ -937,6 +940,7 @@ private:
     bool devicePollRunning_ = false;
     bool devicePending_ = false;
     UltraCanvas::DesktopDeviceActivity pending_;
+    std::chrono::steady_clock::time_point pendingAt_;        // when pending_ was read
     // The speaker is read on the same thread every fifth poll (a sound
     // server round trip is dearer than a sysfs read).
     bool speakerPending_ = false;
@@ -944,6 +948,7 @@ private:
     int pollsSinceSpeaker_ = 0;
     UltraCanvas::DesktopDeviceActivity lastActivity_;
     bool haveLastActivity_ = false;
+    std::chrono::steady_clock::time_point lastActivityAt_;   // when lastActivity_ was read
 };
 
 } // namespace UltraDesktop

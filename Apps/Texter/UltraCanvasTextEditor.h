@@ -24,7 +24,7 @@
 //                  opened twice across windows
 // Version: 2.3.0 - DialogFileFilters: the Word Processing filter is FileLoader's text document types
 // Version: 2.2.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -433,14 +433,16 @@ namespace UltraCanvas {
 
         // ===== MARKDOWN TOOLBAR =====
         void UpdateMarkdownToolbarVisibility();
-        void InsertMarkdownSnippet(const std::string& prefix, const std::string& suffix,
-                                   const std::string& sampleText);
-        // Variant for line-prefix markdown syntax (lists, quote, headings): when
-        // text is selected, applies `prefix` to every line in the selection so each
-        // becomes its own list item / quote / heading. Falls back to insert-with-
-        // sample behavior when no selection exists.
-        void InsertMarkdownLinePrefix(const std::string& prefix,
-                                      const std::string& sampleText);
+        // Bold, italic and the like: for the selected text or the word at the
+        // caret, or off again. Only an empty line gets the sample text.
+        void ToggleMarkdownInline(MarkdownInlineFormat format, const std::string& sampleText);
+        // The selected text or the word at the caret becomes the title.
+        void InsertMarkdownLink();
+        void InsertMarkdownTable();
+        // Lists, quote and headings are formats of whole lines: switched on, or
+        // off again, for every selected line or the caret's. Only an empty line
+        // gets the sample text, selected to be typed over.
+        void ToggleMarkdownLine(MarkdownLineFormat format, const std::string& sampleText);
         bool IsMarkdownMode() const;
         // Routes a toolbar button to the markdown text of a Markdown tab or to
         // the rich document of a word-processing tab.

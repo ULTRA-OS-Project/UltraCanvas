@@ -1,5 +1,5 @@
 // Apps/UltraNewsAdmin/ui/NewsAdminWindow.cpp
-// Version: 0.3.0
+// Version: 0.3.1
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewsAdminWindow.h"
 
@@ -27,6 +27,10 @@ namespace UltraNewsAdmin {
 namespace {
 constexpr float kListWidth = 380.0f;
 constexpr float kPreviewWidth = 330.0f;
+// Where the sign-in dialog's help leads: the app's guide, *Signing in* - who
+// may sign in, how an account becomes an operator, what each refusal means.
+constexpr const char* kSignInHelpUrl =
+    "https://github.com/ULTRA-OS-Project/UltraCanvas/blob/main/Docs/UltraNewsAdmin/README.md#signing-in";
 // The width a picture has in the preview's page: the pane less its padding and the page's.
 constexpr float kPreviewPictureWidth = kPreviewWidth - 34.0f;
 constexpr float kThumbWidth = 96.0f, kThumbHeight = 54.0f;
@@ -136,6 +140,11 @@ void SignInDialog(UltraCanvasWindowBase* parent, const NewsAdminSettings& settin
     dialog->AddChild(spacer);
 
     auto buttons = Ui::MakeRow("nsButtons", Ui::kControlHeight + 4);
+    auto help = Ui::MakePill("nsHelp", Tr("Help with signing in"), 170, ButtonVariant::Ghost);
+    help->SetTextColors(Ui::Roles().accent, Ui::Roles().accentHover);   // the accent: it reads as a link
+    help->SetTooltip(Tr("Opens the guide in your web browser: who may sign in and what to do when it is refused."));
+    help->onClick = []() { OpenURL(kSignInHelpUrl); };
+    buttons->AddChild(help);
     buttons->AddStretchSpacer(1);
     auto cancel = Ui::MakePill("nsCancel", Tr("Cancel"), 90);
     cancel->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
@@ -272,7 +281,7 @@ bool NewsAdminWindow::Create() {
     themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) {
         app_.PostToUIThread([this]() {
             ShowPosts(posts_);
-            if (editorOpen_) ShowEditor(editing_);
+            RedrawEditor();
         });
     });
 
@@ -465,7 +474,9 @@ void NewsAdminWindow::ShowEmpty(const std::string& text) {
     ShowPreview();
 }
 
-void NewsAdminWindow::ShowEditor(const Post& post) {
+// The post by value: ShowEmpty() empties editing_, and a reference to it - the
+// post redrawn is the one being edited - would be emptied with it.
+void NewsAdminWindow::ShowEditor(Post post) {
     ShowEmpty("");
     editorOpen_ = true;
     editing_ = post;
@@ -585,6 +596,28 @@ void NewsAdminWindow::ShowEditor(const Post& post) {
     pinned_->onStateChanged = [this](CheckedState, CheckedState) { PreviewSoon(); };
     KeepHeights(pane);
     ShowPreview();
+}
+
+// The same post drawn again in new colours. What is typed and not saved yet
+// goes back into the fields as it was, a time still being written too.
+void NewsAdminWindow::RedrawEditor() {
+    if (!editorOpen_ || !title_) return;
+    window_->ClearFocus();   // a caption being written is saved when its field is left
+    const std::string title = title_->GetText(), slug = slug_->GetText(), summary = summary_->GetText(), link = link_->GetText();
+    const std::string published = publishedAt_->GetText(), expires = expiresAt_->GetText(), body = body_->GetText();
+    const int category = category_->GetSelectedIndex();
+    const bool pinned = pinned_->IsChecked();
+    ShowEditor(editing_);
+    title_->SetText(title);
+    slug_->SetText(slug);
+    summary_->SetText(summary);
+    link_->SetText(link);
+    publishedAt_->SetText(published);
+    expiresAt_->SetText(expires);
+    body_->SetText(body, false);
+    category_->SetSelectedIndex(category, false);
+    pinned_->SetChecked(pinned);
+    PreviewSoon();
 }
 
 // ===========================================================================

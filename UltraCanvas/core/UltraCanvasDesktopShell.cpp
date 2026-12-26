@@ -6,6 +6,7 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
+// Version: 1.19.1 - the network's totals count each byte once (a VPN's went through its network card)
 // Version: 1.19.0 - a notice's kind ("kind": "own" / "total-of-others" in its file)
 // Version: 1.18.0 - UltraCanvasLauncherCounts: the fallback where programs publish no numbers
 // Version: 1.17.1 - a file's change time as a long long in the icon cache key: std::to_string
@@ -670,12 +671,15 @@ std::string UltraCanvasDesktopShell::DefaultRecordingPath() {
 DesktopDeviceActivity UltraCanvasDesktopShell::ReadDeviceActivity() {
     DesktopDeviceActivity activity;
 
+    const NetworkTraffic traffic =
+        UltraCanvasHardwareInfo::TotalNetworkTraffic(UltraCanvasHardwareInfo::ListNetworkTraffic());
+    activity.bytesReceived = traffic.bytesReceived;
+    activity.bytesSent = traffic.bytesSent;
+
     // Network: what UltraCanvasHardwareInfo already knows how to read, so the
     // desktop and the hardware panel never disagree about an interface.
     for (const NetworkInterfaceInfo& adapter : UltraCanvasHardwareInfo::ListNetworkInterfaces()) {
         if (adapter.type == NetworkLinkType::Loopback || adapter.name == "lo") continue;
-        activity.bytesReceived += adapter.bytesReceived;
-        activity.bytesSent += adapter.bytesSent;
         const bool carrier = adapter.up && adapter.connected;
         if (carrier) activity.internetInterfaceUp = true;
         if (adapter.wifi || adapter.type == NetworkLinkType::WiFi) {

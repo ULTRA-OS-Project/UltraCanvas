@@ -3264,8 +3264,18 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasFilerWidget::IsDimmedEntry(const FilerEntry& e) const {
-        return fileTypeFilterMode == FilerTypeFilterMode::ShowDimmed &&
-               !EntryPassesFileTypeFilter(e);
+        return e.unavailable ||
+               (fileTypeFilterMode == FilerTypeFilterMode::ShowDimmed &&
+                !EntryPassesFileTypeFilter(e));
+    }
+
+    bool UltraCanvasFilerWidget::RefuseUnavailable(const std::vector<FilerEntry>& targets) const {
+        for (const FilerEntry& e : targets) {
+            if (!e.unavailable) continue;
+            if (onUnavailableUsed) onUnavailableUsed(e);
+            return true;
+        }
+        return false;
     }
 
     void UltraCanvasFilerWidget::ApplyFileTypeFilter(std::vector<FilerEntry>& list) {
@@ -3721,7 +3731,15 @@ namespace UltraCanvas {
                                                        bool isDirectory) const {
         FilerEntry e;
         if (StatEntryForPath(path, e)) return e;
-        e = FilerEntry();
+        e = UnavailableEntry(path, isDirectory);
+        e.unavailable = false;   // a question's picture, not an entry on display
+        return e;
+    }
+
+    FilerEntry UltraCanvasFilerWidget::UnavailableEntry(const std::string& path,
+                                                       bool isDirectory) {
+        FilerEntry e;
+        e.unavailable = true;
         e.path = path;
         e.name = PathToUtf8(PathFromUtf8(path).filename());
         if (e.name.empty()) e.name = path;
@@ -4283,6 +4301,13 @@ namespace UltraCanvas {
             for (const FilerEntry& e : listed) previousStamps[e.path] = {e.modifiedTime, e.size};
         }
 
+        // What the host keeps on display although it is not there now: a rescan
+        // of the list has nothing to read for it, and keeps it as it is.
+        std::unordered_map<std::string, FilerEntry> unavailable;
+        if (fileListMode && !listRead)
+            for (const FilerEntry& e : filterAllEntries.empty() ? entries : filterAllEntries)
+                if (e.unavailable) unavailable.emplace(e.path, e);
+
         entries.clear();
         effectiveSizesValid = false;
         hoveredIndex = -1;
@@ -4371,7 +4396,8 @@ namespace UltraCanvas {
         } else if (fileListMode) {
             for (const std::string& p : fileListPaths) {
                 FilerEntry e;
-                if (!StatEntryForPath(p, e)) continue;
+                if (auto kept = unavailable.find(p); kept != unavailable.end()) e = kept->second;
+                else if (!StatEntryForPath(p, e)) continue;
                 if (e.isHidden && !showHiddenFiles) { ++heldBack; continue; }
                 entries.push_back(std::move(e));
             }
@@ -5588,6 +5614,7 @@ namespace UltraCanvas {
 
     void UltraCanvasFilerWidget::EntriesToClipboard(
             const std::vector<FilerEntry>& targets, bool cut) {
+        if (RefuseUnavailable(targets)) return;
         clipboardPaths.clear();
         for (const FilerEntry& e : targets) clipboardPaths.push_back(e.path);
         clipboardCut = cut && !clipboardPaths.empty();
@@ -5666,9 +5693,13 @@ namespace UltraCanvas {
             indices.push_back(static_cast<size_t>(dragPressIndex));
         }
 
+        // What is not there now cannot be carried anywhere.
+        std::erase_if(indices, [this](size_t idx) {
+            return idx >= entries.size() || entries[idx].unavailable;
+        });
+
         dragPaths.clear();
-        for (size_t idx : indices)
-            if (idx < entries.size()) dragPaths.push_back(entries[idx].path);
+        for (size_t idx : indices) dragPaths.push_back(entries[idx].path);
         if (dragPaths.empty()) return;
 
         // Badge contents: the single dragged entry, or the item count.
@@ -8886,7 +8917,7 @@ namespace UltraCanvas {
 
     void UltraCanvasFilerWidget::DeleteEntries(
             const std::vector<FilerEntry>& victims, FilerDeleteMode preferred) {
-        if (victims.empty()) return;
+        if (victims.empty() || RefuseUnavailable(victims)) return;
         // An app-provided veto takes precedence over the built-in dialog so
         // existing hosts keep full control of the confirmation flow. It has
         // no trash / permanent choice to offer, so the delete goes the way
@@ -10066,7 +10097,7 @@ namespace UltraCanvas {
     void UltraCanvasFilerWidget::DuplicateSelection() {
         if (RefuseWriteHere(Tr("Cannot duplicate on a drive: there is no single server operation for it."))) return;
         std::vector<FilerEntry> sources = GetSelectedEntries();
-        if (sources.empty()) return;
+        if (sources.empty() || RefuseUnavailable(sources)) return;
         std::vector<std::string> paths;
         paths.reserve(sources.size());
         for (const FilerEntry& e : sources) paths.push_back(e.path);
@@ -10090,7 +10121,7 @@ namespace UltraCanvas {
         } else if (RefuseWriteHere(Tr("Cannot rename on a drive: there is no single server operation for it."))) {
             return;
         }
-        if (entryIndex >= entries.size()) return;
+        if (entryIndex >= entries.size() || RefuseUnavailable({entries[entryIndex]})) return;
         CancelPendingRename();   // the editor opens now; drop any armed click
         // Only one editor at a time. A refresh held for the one open stays
         // held for this one: run now, it would move `entryIndex`.
@@ -13721,6 +13752,8 @@ namespace UltraCanvas {
             viewType != FilerViewType::TreeMap) {
             for (const ItemLayout& item : items) {
                 if (static_cast<int>(item.entryIndex) != hoveredIndex) continue;
+                // Copy, cut, rename, delete: nothing an absent file can do.
+                if (entries[item.entryIndex].unavailable) break;
                 Rect2Di clip = bounds;
                 if (viewType == FilerViewType::Details) {
                     int headerBottom = ContentBounds().y + detailsHeaderHeight;
@@ -18400,6 +18433,7 @@ namespace UltraCanvas {
     void UltraCanvasFilerWidget::ActivateEntry(size_t index) {
         if (index >= entries.size()) return;
         const FilerEntry e = entries[index];   // copy: SetPath frees `entries`
+        if (RefuseUnavailable({e})) return;
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
         // Archives open like folders: descending SetPath()s into the archive
         // and ScanFolder() lists its interior through VirtualFS.
@@ -18625,6 +18659,17 @@ namespace UltraCanvas {
         if (!shown) open();   // dialogs disabled — open, the old fixed behavior
     }
 
+    void UltraCanvasFilerWidget::CopySelectedPaths() {
+        std::string text;
+        const std::vector<FilerEntry> sel = GetSelectedEntries();
+        if (sel.empty()) text = currentPath;
+        else for (const FilerEntry& e : sel) {
+            if (!text.empty()) text += '\n';
+            text += e.path;
+        }
+        SetClipboardText(text);
+    }
+
     void UltraCanvasFilerWidget::OpenContextMenu(const Point2Di& localPoint) {
         auto win = GetWindow();
         if (!win) return;
@@ -18653,6 +18698,21 @@ namespace UltraCanvas {
             item.enabled = enabled;
             menu.AddItem(item);
         };
+
+        // An entry that is not there now (FilerEntry::unavailable) can be
+        // neither opened nor copied nor deleted, and nothing below may ask the
+        // disk about it - its drive may take many seconds to not answer. Its
+        // path is left, and what the host does with it: taking it off the list.
+        if (std::any_of(targets.begin(), targets.end(),
+                        [](const FilerEntry& t) { return t.unavailable; })) {
+            addAction(Tr("Copy path"), "copy-path.svg", true, [this]() { CopySelectedPaths(); });
+            if (extrasMenuProvider) {
+                menu.AddItem(MenuItemData::Separator());
+                for (const MenuItemData& item : extrasMenuProvider()) menu.AddItem(item);
+            }
+            OpenPopupMenuAt(localPoint);
+            return;
+        }
 
         // Open with > , first in the menu: opening a file is what the menu
         // is opened for most often. The entry itself opens the selection
@@ -18878,16 +18938,8 @@ namespace UltraCanvas {
             attrs.enabled = static_cast<bool>(onAttributes);
             extraItems.push_back(attrs);
 
-            extraItems.push_back(MenuItemData::Action(Tr("Copy path"), MenuIconPath("copy-path.svg"), [this]() {
-                std::string text;
-                std::vector<FilerEntry> sel = GetSelectedEntries();
-                if (sel.empty()) text = currentPath;
-                else for (const FilerEntry& e : sel) {
-                    if (!text.empty()) text += '\n';
-                    text += e.path;
-                }
-                SetClipboardText(text);
-            }));
+            extraItems.push_back(MenuItemData::Action(Tr("Copy path"), MenuIconPath("copy-path.svg"),
+                                                      [this]() { CopySelectedPaths(); }));
 
             MenuItemData access = MenuItemData::Action(Tr("Access"), MenuIconPath("access.svg"), [this]() {
                 if (onAccess) onAccess(SelectionOrAll());
@@ -19079,6 +19131,12 @@ namespace UltraCanvas {
             if (onSettings) onSettings();
         });
 
+        OpenPopupMenuAt(localPoint);
+    }
+
+    void UltraCanvasFilerWidget::OpenPopupMenuAt(const Point2Di& localPoint) {
+        auto win = GetWindow();
+        if (!win || !activePopupMenu) return;
         Point2Di winPos(static_cast<int>(GetXInWindow()) + localPoint.x,
                         static_cast<int>(GetYInWindow()) + localPoint.y);
         PopupElementSettings settings;

@@ -31,11 +31,12 @@
 // The members scroll in a box of their own, as tall as the window leaves
 // room for, and the words typed over them leave those whose name has them.
 //
+// Version: 0.2.2 - Window(): Add members opens its window over the editor
 // Version: 0.2.1 - Block and the list of those blocked where the network keeps them (`blocking`: ChatCube's
 //                  own and Telegram, whose bans they are), not ChatCube's alone
 // Version: 0.2.0 - the members scroll in their card and are found by name; the title keeps its height
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -75,6 +76,8 @@ public:
     void Removed(const std::string& conversationId);
     void Close();
     bool IsOpenFor(const std::string& conversationId) const;
+    // Its window while open (what Add members opens over), else null.
+    UltraCanvas::UltraCanvasWindow* Window() const { return closed_ ? nullptr : window_.get(); }
 
     std::function<void(const std::string& text)> onStatus;
     std::function<std::string(const UltraIMConversation& group, const std::string& memberId)> nameOf;

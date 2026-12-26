@@ -81,6 +81,8 @@ doc->SaveProject("work.ucraster", err);        // layers kept
 doc->SaveToFile("work.ucd", err);              // layers kept, as a UCD layered image
 doc->SetUCDPassword("tulip");                  // ... and from now on password-protected
 doc->SaveToFile("work.ucd", err);
+doc->ExportToFile("copy.png", err);            // a copy: the document's file is still work.ucd,
+                                               // and unsaved changes are still unsaved
 UCRasterDocument reopened;
 reopened.LoadUCD("work.ucd", err, "tulip");    // UCRasterDocument::IsPasswordProtected says it needs one
 ```

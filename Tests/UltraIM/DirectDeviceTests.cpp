@@ -5,6 +5,17 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.9.0 - a logout confirmed by an authenticator's code, and the main device back with it (part "code")
+// Version: 0.8.0 - a group's entry signed by a device (units), and a linked device that makes a group and
+//                  changes who is in it (part "groups")
+// Version: 0.7.0 - a call rings on every device (part "calls"): the first to answer has it, a linked device
+//                  calls, declined and missed on every device, no other device heard in a call
+// Version: 0.6.0 - the local network between devices (part "home"): the owner's own devices linked at home, two
+//                  linked devices of two people, handshakes made by hand, a device the list took out
+// Version: 0.5.0 - a direct link is between two devices, set up by signalling of the devices' own (part
+//                  "links"): a linked device's links, signals forged five ways, the retry back-off
+// Version: 0.4.0 - what the owner does to a chat holds on their other devices: read, deleted for oneself, the
+//                  chat deleted, somebody blocked (part "state"); the read mark in the store
 // Version: 0.3.0 - linking a device: the pairing with somebody in between, a grant that does not hold; two
 //                  and three devices of one ID end to end, what the owner writes on all of them, a request
 //                  passed on, and what a linked device in the wrong hands can make the others believe
@@ -18,13 +29,18 @@
 
 #include "DirectDevices.h"
 #include "DirectLinking.h"
+#include "DirectLinks.h"
 #include "DirectRatchet.h"
+#include "DirectRoster.h"
 #include "DirectSessions.h"
 #include "DirectShared.h"
 #include "DirectSpareKey.h"
 
+#include "UltraNet/UltraNetSocket.h"
+
 #include <cctype>
 #include <chrono>
+#include <ctime>
 #include <functional>
 #include <initializer_list>
 #include <utility>
@@ -959,6 +975,166 @@ void TestASpareKeyOpensWithItsWordsOnItsDevice() {
     CHECK(!SealSpareKey(publicOnly, phoneId, words, 1, forged, error) && forged.empty());
 }
 
+// A group's entry signed by a device of its actor: it names the device and
+// carries its key and the ID's certificate for it, so that whoever reads the
+// log sees that the device was the actor's - and nothing else passes for it.
+void TestAGroupsEntrySignedByADevice() {
+    std::printf("  a group's entry signed by a device: its key, the ID's certificate for it, and nothing else\n");
+    std::string error;
+    Identity alice, bob;
+    CHECK(CreateIdentity(alice, error) && CreateIdentity(bob, error));
+    const Identity phone = NewKey(), other = NewKey();
+    const std::string cert = MakeDeviceCert(alice, phone.signPublic);
+    const std::string nonce = NewRosterNonce();
+    const std::string group = SignedGroupId(alice.userId, nonce);
+    const std::string both = alice.userId + "," + bob.userId;
+
+    // Made on the phone: the group's first entry is the phone's, and holds.
+    RosterEntry first;
+    CHECK(MakeRosterEntry(alice.userId, alice.signPublic, phone, cert, group, RosterState(), "create", both, nonce, 1000, first));
+    CHECK(first.device == IdOf(phone) && first.actor == alice.userId && first.key == Base64(alice.signPublic));
+    const std::string said = first.Statement(group);
+    CHECK(said.rfind("chatcube-group-v2\n", 0) == 0 && said.size() > first.device.size() &&
+          said.compare(said.size() - first.device.size() - 1, std::string::npos, "\n" + first.device) == 0);
+    RosterState state;
+    CHECK(ApplyRosterEntry(group, first, state, error) && state.owner == alice.userId && state.members.size() == 2);
+    // It is the same entry when it comes back from the relay.
+    const RosterEntry back = RosterEntry::FromJson(first.ToJson());
+    CHECK(back.device == first.device && back.deviceKey == first.deviceKey && back.cert == first.cert &&
+          back.Hash(group) == first.Hash(group));
+    // One log, both kinds: the main device signs with the ID's key, the phone again after it.
+    RosterEntry second, third;
+    CHECK(MakeRosterEntry(alice, group, state, "public", alice.userId, "", 2000, second) && second.device.empty());
+    CHECK(second.Statement(group).rfind("chatcube-group-v1\n", 0) == 0 && !second.ToJson().Contains("device") &&
+          first.ToJson().Contains("device") && first.ToJson().Contains("dkey") && first.ToJson().Contains("cert"));
+    CHECK(ApplyRosterEntry(group, second, state, error) && state.isPublic);
+    CHECK(MakeRosterEntry(alice.userId, alice.signPublic, phone, cert, group, state, "remove", bob.userId, "", 3000, third));
+    CHECK(ApplyRosterEntry(group, third, state, error) && state.members.size() == 1 && state.seq == 3);
+
+    // What does not pass. Each is the fourth entry, and leaves the list as it is.
+    const auto refused = [&](const std::function<void(RosterEntry&)>& change, bool signAgain, const Identity* signer) {
+        RosterEntry e;
+        if (!MakeRosterEntry(alice.userId, alice.signPublic, phone, cert, group, state, "private", alice.userId, "", 4000, e))
+            return false;
+        change(e);
+        if (signAgain) e.signature = Sign(signer ? *signer : phone, e.Statement(group));
+        RosterState after = state;
+        std::string why;
+        return !ApplyRosterEntry(group, e, after, why) && after.seq == state.seq && !why.empty();
+    };
+    // (As it is made, it holds - so what follows fails for what was changed.)
+    {
+        RosterEntry e;
+        RosterState after = state;
+        CHECK(MakeRosterEntry(alice.userId, alice.signPublic, phone, cert, group, state, "private", alice.userId, "", 4000, e));
+        CHECK(ApplyRosterEntry(group, e, after, error) && !after.isPublic);
+    }
+    // A certificate that is another ID's word for the device.
+    CHECK(refused([&](RosterEntry& e) { e.cert = MakeDeviceCert(bob, phone.signPublic); }, true, nullptr));
+    // Her certificate for another device than the one that signs.
+    CHECK(refused([&](RosterEntry& e) { e.cert = MakeDeviceCert(alice, other.signPublic); }, true, nullptr));
+    // Another device's key under this device's name.
+    CHECK(refused([&](RosterEntry& e) {
+        e.deviceKey = Base64(other.signPublic);
+        e.cert = MakeDeviceCert(alice, other.signPublic);
+    }, true, &other));
+    // The right device, signed with another key - or with the ID's: a device's entry is the device's.
+    CHECK(refused([](RosterEntry&) {}, true, &other));
+    CHECK(refused([](RosterEntry&) {}, true, &alice));
+    // Said to be another device's afterwards: what was signed names the device.
+    CHECK(refused([&](RosterEntry& e) { e.device = IdOf(other); }, false, nullptr));
+    // The device taken out of it: what is left is no entry of the ID's key.
+    CHECK(refused([](RosterEntry& e) {
+        e.device.clear();
+        e.deviceKey.clear();
+        e.cert.clear();
+    }, false, nullptr));
+    // An entry of the ID's key, said to be a device's.
+    {
+        RosterEntry e;
+        RosterState after = state;
+        CHECK(MakeRosterEntry(alice, group, state, "private", alice.userId, "", 4000, e));
+        e.device = IdOf(phone);
+        e.deviceKey = Base64(phone.signPublic);
+        e.cert = cert;
+        CHECK(!ApplyRosterEntry(group, e, after, error) && after.seq == state.seq);
+    }
+    // Nothing is signed without the certificate, or for an ID the key is not.
+    RosterEntry none;
+    CHECK(!MakeRosterEntry(alice.userId, alice.signPublic, phone, std::string(), group, state, "private", alice.userId, "", 1, none));
+    CHECK(!MakeRosterEntry(bob.userId, alice.signPublic, phone, cert, group, state, "private", alice.userId, "", 1, none));
+}
+
+// A chat read on another of the owner's devices: read here too, up to the
+// message the mark names - what is still on its way to this device included,
+// and nothing written after it.
+void TestAReadMarkFromAnotherDevice() {
+    std::printf("  a chat read on another device is read here, up to the mark\n");
+    Store store;
+    std::string error;
+    CHECK(store.Open(":memory:", "direct", error));
+    UltraIMConversation chat;
+    chat.conversationId = "0123456789abcdef0123456789abcdef";
+    chat.title = "Bob";
+    store.UpsertConversation(chat);
+    const auto add = [&](const std::string& id, int64_t ts, bool own) {
+        UltraIMMessage m;
+        m.conversationId = chat.conversationId;
+        m.clientMessageId = id;
+        m.senderId = own ? "me" : chat.conversationId;
+        m.timestampMs = ts;
+        m.type = UltraIMMessageType::Text;
+        m.text = id;
+        m.isOwn = own;
+        return store.AddMessage(m);
+    };
+    const auto unread = [&]() {
+        UltraIMConversation now;
+        return store.GetConversation(chat.conversationId, now) ? now.unreadCount : -1;
+    };
+    CHECK(add("a", 1000, false) && add("b", 2000, false) && add("c", 3000, false) && add("mine", 2500, true));
+    CHECK(unread() == 3 && store.NewestIncomingMs(chat.conversationId) == 3000);
+    // Read there up to "b": two fewer here, and those two are not reported again.
+    CHECK(store.MarkReadElsewhere(chat.conversationId, 2000) == 2 && unread() == 1);
+    CHECK(store.IsReadReported(chat.conversationId, "a") && store.IsReadReported(chat.conversationId, "b"));
+    CHECK(!store.IsReadReported(chat.conversationId, "c"));
+    // Said twice, it changes nothing more.
+    CHECK(store.MarkReadElsewhere(chat.conversationId, 2000) == 0 && unread() == 1);
+    // A message from before the mark that gets here after it: read already.
+    CHECK(add("late", 1500, false) && unread() == 1 && store.IsReadReported(chat.conversationId, "late"));
+    // One written after it is new.
+    CHECK(add("new", 4000, false) && unread() == 2 && !store.IsReadReported(chat.conversationId, "new"));
+    // A mark that comes late does not take the newer one back.
+    CHECK(store.MarkReadElsewhere(chat.conversationId, 500) == 0);
+    CHECK(add("late2", 1800, false) && unread() == 2 && store.IsReadReported(chat.conversationId, "late2"));
+    // What is left to report to its sender is what was not read there.
+    const std::vector<std::string> toReport = store.UnreadIncoming(chat.conversationId);
+    CHECK(toReport.size() == 2 && toReport[0] == "c" && toReport[1] == "new");
+    // Another chat has no mark.
+    UltraIMConversation other;
+    other.conversationId = "fedcba9876543210fedcba9876543210";
+    store.UpsertConversation(other);
+    UltraIMMessage m;
+    m.conversationId = other.conversationId;
+    m.clientMessageId = "x";
+    m.senderId = other.conversationId;
+    m.timestampMs = 100;
+    m.type = UltraIMMessageType::Text;
+    CHECK(store.AddMessage(m));
+    UltraIMConversation now;
+    CHECK(store.GetConversation(other.conversationId, now) && now.unreadCount == 1);
+    // No mark at all, and none below nothing.
+    CHECK(store.MarkReadElsewhere(other.conversationId, 0) == 0 && store.MarkReadElsewhere(other.conversationId, -5) == 0);
+    CHECK(store.GetConversation(other.conversationId, now) && now.unreadCount == 1);
+
+    // How far a mark may reach: as said, but not past a little after now.
+    const int64_t at = 1000000000;
+    CHECK(ReadMarkWithin(at - 1, at) == at - 1 && ReadMarkWithin(at, at) == at);
+    CHECK(ReadMarkWithin(at + kReadMarkSlackMs + 1, at) == at + kReadMarkSlackMs);
+    CHECK(ReadMarkWithin(at + int64_t(365) * 24 * 3600 * 1000, at) == at + kReadMarkSlackMs);
+    CHECK(ReadMarkWithin(0, at) == 0 && ReadMarkWithin(-1, at) == 0);
+}
+
 #if !defined(_WIN32)
 
 // ============================================================================
@@ -1314,6 +1490,7 @@ ProviderTimings LinkTimings() {
     ProviderTimings t = Quick();
     t.linkPollMs = 100;
     t.sessionCheckMs = 400;
+    t.linkAckTimeoutMs = 1500;      // a copy sent over a link and not confirmed is sent again soon
     return t;
 }
 
@@ -1644,17 +1821,15 @@ void TestWhatTheOwnerWritesIsOnAllTheirDevices(const std::string& relayUrl, cons
     CHECK(WaitUntil([&]() { return Has(phone, team.conversationId, "hello team") && Has(alice, team.conversationId, "hello team"); }));
 
     // What needs the ID's key is the main device's, and the phone says so.
-    UltraIMConversation none;
+    // (Making a group is not among it: a linked device signs for itself - part "groups".)
     UltraIMResult refused;
-    CHECK(!WaitConversation([&](UltraIMConversationCallback cb) { phone.provider->CreateGroup("Mine", {bob.id}, cb); },
-                            none, &refused));
-    CHECK(refused.code == UltraIMResultCode::PermissionDenied && refused.message.find("main device") != std::string::npos);
     UltraIMDeviceLinkRequest request;
     request.code = "ABCD-EFGH";
     UltraIMDeviceLink link;
     CHECK(!WaitLink([&](UltraIMDeviceLinkCallback cb) { phone.provider->JoinDeviceLink(request, cb); }, link, &refused));
     CHECK(refused.code == UltraIMResultCode::PermissionDenied);
-    CHECK(!phone.provider->CanCall(bob.id, false));
+    // (Calling is not among them: a linked device calls - part "calls".)
+    CHECK(phone.provider->CanCall(bob.id, false) == UltraRtc_GetCapabilities().audio);
     UltraIMResult recovery;
     CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->SetRecoveryEnabled(true, cb); }, recovery));
     CHECK(recovery.code == UltraIMResultCode::PermissionDenied);
@@ -1754,9 +1929,117 @@ struct RogueDevice {
     RelayClient relay;
     std::string user;
     DeviceListState list;
+    std::vector<uint8_t> idKey;                 // its ID's key, and that key's word for this device
+    std::string cert;
     int number = 0;
 
-    ~RogueDevice() { relay.Stop(); }
+    // Direct links, with signalling of its own making (StartSignalling).
+    LinkManager links;
+    std::mutex mutex;
+    std::map<std::string, int> answers;         // "<a link's session>|<device>" -> signals that device sent back
+    std::vector<std::string> said;              // what came over its links
+    std::string lastSession;
+    // How its signals are signed and addressed - as they should be, or not.
+    struct Forge {
+        const Identity* signer = nullptr;       // another key than this device's own
+        std::string asDevice;                   // "fd": another device than this one
+        std::string signedFor;                  // the device the signature names, when not the one it is sent to
+    } forge;
+
+    ~RogueDevice() {
+        links.CloseAll();
+        relay.Stop();
+    }
+
+    // `to` is a device's address. Signed with this device's key and naming
+    // both devices - unless `forge` says otherwise.
+    void Signal(const std::string& to, const std::string& kind, const std::string& session, const std::string& data) {
+        const std::string toUser = UserOfAddress(to), td = DeviceOfAddress(to);
+        const std::string fd = forge.asDevice.empty() ? IdOf(device) : forge.asDevice;
+        JSONValue payload = JSONValue::MakeObject();
+        payload.Set("d", JSONValue(data));
+        payload.Set("s", JSONValue(Sign(forge.signer ? *forge.signer : device,
+                                        SignalMessage(user, fd, toUser, forge.signedFor.empty() ? td : forge.signedFor,
+                                                      session, kind, data))));
+        payload.Set("fd", JSONValue(fd));
+        payload.Set("td", JSONValue(td));
+        JSONValue frame = JSONValue::MakeObject();
+        frame.Set("type", JSONValue("signal"));
+        frame.Set("to", JSONValue(toUser));
+        frame.Set("kind", JSONValue(kind));
+        frame.Set("session", JSONValue(session));
+        frame.Set("payload", payload);
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            lastSession = session;
+        }
+        relay.SendFrame(frame);
+    }
+    bool StartSignalling() {
+        links.SetLocalUserId(DeviceAddress(user, IdOf(device)));
+        links.sendSignal = [this](const std::string& to, const std::string& kind, const std::string& session,
+                                  const std::string& data) { Signal(to, kind, session, data); };
+        links.onMessage = [this](const std::string&, const std::string& text) {
+            std::lock_guard<std::mutex> lock(mutex);
+            said.push_back(text);
+        };
+        relay.onFrame = [this](const JSONValue& frame) {
+            if (frame["type"].GetString() != "signal") return;
+            const JSONValue& payload = frame["payload"];
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                ++answers[frame["session"].GetString() + "|" + payload["fd"].GetString()];
+            }
+            // (The relay hands a signal to every device of the ID: this one's are its own.)
+            if (payload["td"].GetString() != IdOf(device)) return;
+            links.HandleSignal(DeviceAddress(frame["from"].GetString(), payload["fd"].GetString()),
+                               frame["kind"].GetString(), frame["session"].GetString(), payload["d"].GetString());
+        };
+        relay.StartSocket();
+        return WaitUntil([this]() { return relay.IsSocketOpen(); });
+    }
+    // How many signals came back for the link begun last - from anybody, or from one device.
+    int Answers(const std::string& fromDevice = std::string()) {
+        std::lock_guard<std::mutex> lock(mutex);
+        int n = 0;
+        for (const auto& entry : answers) {
+            if (entry.first.compare(0, lastSession.size() + 1, lastSession + "|") != 0) continue;
+            if (fromDevice.empty() || entry.first.substr(lastSession.size() + 1) == fromDevice) n += entry.second;
+        }
+        return n;
+    }
+    bool Heard(const std::string& part) {
+        std::lock_guard<std::mutex> lock(mutex);
+        for (const std::string& text : said) {
+            if (text.find(part) != std::string::npos) return true;
+        }
+        return false;
+    }
+    // `body`, sealed for the device `toDevice` of somebody else and sent over
+    // the link with it, as a ChatCube sends a copy.
+    bool SayOverLink(const std::string& toUser, const std::string& toDevice, const std::vector<uint8_t>& theirKey,
+                     const JSONValue& body, const std::string& id) {
+        const std::string address = DeviceAddress(toUser, toDevice);
+        if (!sessions.HasSession(address)) {
+            JSONValue ask = JSONValue::MakeObject();
+            JSONValue ids = JSONValue::MakeArray();
+            ids.Append(JSONValue(toUser));
+            ask.Set("ids", ids);
+            const RelayResponse keys = Call(relay, "POST", "/v1/prekeys/query", &ask);
+            if (!sessions.TakePrekeys(address, theirKey, keys.body["prekeys"][toUser][toDevice])) return false;
+        }
+        Envelope e;
+        std::string error;
+        const int64_t now = NowMs();
+        if (!sessions.Seal(device, user, theirKey, address, kDirectConversation, id, now, now,
+                           UltraCanvas::JSON::Serialize(body), e, error))
+            return false;
+        UltraCanvas::JSONParseResult parsed;
+        JSONValue frame = JSONValue::MakeObject();
+        frame.Set("t", JSONValue("env"));
+        frame.Set("env", UltraCanvas::JSON::Parse(e.ToJson(), &parsed));
+        return links.Send(address, UltraCanvas::JSON::Serialize(frame));
+    }
 
     // Linked to the ID of `main`, through the pairing, as any device is.
     bool LinkTo(Person& main, const std::string& url) {
@@ -1806,6 +2089,10 @@ struct RogueDevice {
         user = link.Grant().userId;
         if (FollowDeviceList(user, link.Grant().idKey, link.Grant().entries, list, error) != DeviceListStep::Followed)
             return false;
+        idKey = link.Grant().idKey;
+        for (const DeviceEntry& entry : link.Grant().entries) {
+            if (entry.device == IdOf(device)) cert = entry.cert;
+        }
         // Signed in, with the device's own key, and its keys for new sessions left.
         JSONValue who = JSONValue::MakeObject();
         who.Set("user_id", JSONValue(user));
@@ -2272,13 +2559,13 @@ void TestADeviceIsLoggedOutFromAnother(const std::string& relayUrl, const fs::pa
 
     // Not itself; not a device that is not hers.
     UltraIMResult r;
-    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(phoneDevice, cb); }, r) && !r);
-    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice("0123456789abcdef", cb); }, r) && !r);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(phoneDevice, "", cb); }, r) && !r);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice("0123456789abcdef", "", cb); }, r) && !r);
 
     // The phone asks for the main device to be logged out.
     alice.events.Clear();
     phone.events.Clear();
-    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, cb); }, r) && r);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, "", cb); }, r) && r);
     const std::string link = OutboxLink(outbox, "logout-alice@example.org", 2);
     CHECK(link.find("/logout-device?token=") != std::string::npos);
     // Asked, and the link opened (a mail scanner does that): nothing is logged out.
@@ -2334,9 +2621,9 @@ void TestADeviceIsLoggedOutFromAnother(const std::string& relayUrl, const fs::pa
           r.code == UltraIMResultCode::PermissionDenied);
     CHECK(alice.provider->GetDeviceSafety().isLoggedOutHere && DeviceOf(alice, mainDevice).isLoggedOut);
     CHECK(!phone.provider->GetDeviceSafety().isLoggedOutHere);
-    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->AskBackIn(cb); }, r) && !r);    // it is not out
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->AskBackIn("", cb); }, r) && !r);    // it is not out
     alice.events.Clear();
-    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn(cb); }, r) && r);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn("", cb); }, r) && r);
     const std::string back = OutboxLink(outbox, "logout-alice@example.org", 4);
     CHECK(back.find("/let-device-in?token=") != std::string::npos);
     // Asked, and the link opened: still out.
@@ -2357,7 +2644,7 @@ void TestADeviceIsLoggedOutFromAnother(const std::string& relayUrl, const fs::pa
 
     // Now the main device has the phone logged out, and lets it back in:
     // the phone, running all the while, is connected again by itself.
-    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->LogOutDevice(phoneDevice, cb); }, r) && r);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->LogOutDevice(phoneDevice, "", cb); }, r) && r);
     const std::string second = OutboxLink(outbox, "logout-alice@example.org", 5);
     CHECK(second.find("/logout-device?token=") != std::string::npos && second != link);
     phone.events.Clear();
@@ -2587,6 +2874,1145 @@ void TestASpareKeyComesFromTheMainDeviceAndGoesAtItsOwn(const std::string& relay
     phone.provider->Shutdown();
 }
 
+// ============================================================================
+// WHAT THE OWNER DOES TO A CHAT
+// Read on one device, read on the other; deleted for oneself, deleted on
+// both; a chat deleted, somebody blocked - the same. Nobody else hears of any
+// of it, and none of it reaches further than its owner said.
+// ============================================================================
+
+bool SayWithId(Person& from, const std::string& conversation, const std::string& text, const std::string& id) {
+    UltraIMSendOptions o;
+    o.clientMessageId = id;
+    return static_cast<bool>(from.provider->SendText(conversation, text, o));
+}
+
+bool IsBlockedAt(Person& p, const std::string& id) {
+    bool found = false;
+    p.provider->FetchBlockedContacts([&](const UltraIMResult&, const std::vector<UltraIMContact>& list) {
+        for (const UltraIMContact& c : list) found = found || c.contactId == id;
+    });
+    return found;
+}
+
+bool IsContactAt(Person& p, const std::string& id) {
+    bool found = false;
+    p.provider->FetchContacts([&](const UltraIMResult&, const std::vector<UltraIMContact>& list) {
+        for (const UltraIMContact& c : list) found = found || c.contactId == id;
+    });
+    return found;
+}
+
+JSONValue StateBody(const char* what, const JSONValue& said) {
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("type", JSONValue("state"));
+    body.Set(what, said);
+    return body;
+}
+
+JSONValue ChatAnd(const std::string& chat, const char* key, const JSONValue& value) {
+    JSONValue said = JSONValue::MakeObject();
+    said.Set("chat", JSONValue(chat));
+    said.Set(key, value);
+    return said;
+}
+
+JSONValue Named(const std::string& id, const std::string& from) {
+    JSONValue message = JSONValue::MakeObject();
+    message.Set("id", JSONValue(id));
+    message.Set("from", JSONValue(from));
+    JSONValue list = JSONValue::MakeArray();
+    list.Append(message);
+    return list;
+}
+
+JSONValue BlockOf(const std::string& user, bool on) {
+    JSONValue block = JSONValue::MakeObject();
+    block.Set("user", JSONValue(user));
+    block.Set("on", JSONValue(on));
+    return block;
+}
+
+void TestWhatTheOwnerDoesToAChatHoldsOnAllTheirDevices(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  what the owner does to a chat on one device holds on the other\n");
+    Person alice, bob, carol, phone;
+    CHECK(alice.Join("StateAlice", relayUrl, base, LinkTimings()) && bob.Join("StateBob", relayUrl, base, Quick()) &&
+          carol.Join("StateCarol", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && Befriend(alice, carol) && ListSettled(alice, 1));
+    CHECK(Say(bob, alice.id, "before the phone") && Say(carol, alice.id, "Carol, before the phone"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "before the phone") && Has(alice, carol.id, "Carol, before the phone"); }));
+    CHECK(alice.provider->MarkRead(bob.id, "") && alice.provider->MarkRead(carol.id, ""));
+    CHECK(LinkByCode(alice, phone, "StateAlicePhone", base, relayUrl));
+    const std::string phoneDevice = phone.provider->GetDeviceId();
+
+    // ---- read ---------------------------------------------------------------
+    CHECK(Say(bob, alice.id, "one") && Say(bob, alice.id, "two") && Say(carol, alice.id, "from Carol"));
+    CHECK(WaitUntil([&]() {
+        return Has(alice, bob.id, "two") && Has(phone, bob.id, "two") && Has(alice, carol.id, "from Carol") &&
+               Has(phone, carol.id, "from Carol");
+    }));
+    CHECK(ChatOf(alice, bob.id).unreadCount == 2 && ChatOf(phone, bob.id).unreadCount == 2);
+    CHECK(ChatOf(phone, carol.id).unreadCount == 1);
+    phone.events.Clear();
+    // Read at the desk: read on the phone, which says so to who shows the chats.
+    CHECK(alice.provider->MarkRead(bob.id, ""));
+    CHECK(WaitUntil([&]() { return ChatOf(phone, bob.id).unreadCount == 0; }));
+    CHECK(WaitUntil([&]() {
+        return phone.events.Any([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::ConversationUpdate && e.conversationId == bob.id &&
+                   e.conversation.unreadCount == 0;
+        });
+    }));
+    // Bob is told that it was read - by the desk, where it was.
+    UltraIMMessage atBob;
+    CHECK(WaitUntil([&]() {
+        return Find(bob, alice.id, "two", atBob) && atBob.deliveryStatus == UltraIMDeliveryStatus::Read;
+    }));
+    // Carol's chat was not read: it is as it was, on both.
+    CHECK(ChatOf(phone, carol.id).unreadCount == 1 && ChatOf(alice, carol.id).unreadCount == 1);
+    // What Bob writes after it is new, on both.
+    CHECK(Say(bob, alice.id, "three"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "three") && Has(phone, bob.id, "three"); }));
+    CHECK(ChatOf(phone, bob.id).unreadCount == 1 && ChatOf(alice, bob.id).unreadCount == 1);
+    // Read on the phone this time: read at the desk.
+    CHECK(phone.provider->MarkRead(bob.id, ""));
+    CHECK(WaitUntil([&]() { return ChatOf(alice, bob.id).unreadCount == 0; }));
+    CHECK(WaitUntil([&]() {
+        return Find(bob, alice.id, "three", atBob) && atBob.deliveryStatus == UltraIMDeliveryStatus::Read;
+    }));
+
+    // ---- deleted for oneself ------------------------------------------------
+    UltraIMMessage one;
+    CHECK(Find(phone, bob.id, "one", one));
+    CHECK(phone.provider->DeleteMessage(bob.id, one.clientMessageId, UltraIMDeleteScope::ForMe));
+    CHECK(WaitUntil([&]() { return !Has(alice, bob.id, "one"); }));
+    CHECK(!Has(phone, bob.id, "one") && Has(alice, bob.id, "two") && Has(phone, bob.id, "two"));
+    // Her own message, the same way.
+    CHECK(Say(alice, bob.id, "hers, for a while"));
+    UltraIMMessage hers;
+    CHECK(WaitUntil([&]() { return Find(phone, bob.id, "hers, for a while", hers) && Has(bob, alice.id, "hers, for a while"); }));
+    CHECK(alice.provider->DeleteMessage(bob.id, hers.clientMessageId, UltraIMDeleteScope::ForMe));
+    CHECK(WaitUntil([&]() { return !Has(phone, bob.id, "hers, for a while"); }));
+    Nap(800);
+    // For herself: Bob keeps what he has.
+    CHECK(Has(bob, alice.id, "one") && Has(bob, alice.id, "hers, for a while"));
+
+    // A third device of hers, which says what it likes (RogueDevice).
+    RogueDevice rogue;
+    CHECK(rogue.LinkTo(alice, relayUrl));
+    CHECK(WaitUntil([&]() { return alice.provider->GetOwnDevices().devices.size() == 3 && phone.provider->GetOwnDevices().seq == 3; }));
+    UltraIMMessage two;
+    CHECK(Find(phone, bob.id, "two", two));
+    // "two" named as somebody else's message: it is Bob's, and stays.
+    CHECK(rogue.Send(phoneDevice, StateBody("deleted", ChatAnd(bob.id, "messages", Named(two.clientMessageId, carol.id)))) == 200);
+    // A message that is not here yet, deleted before it comes: it does not appear on the phone.
+    const std::string early = UltraIM_NewClientMessageId();
+    CHECK(rogue.Send(phoneDevice, StateBody("deleted", ChatAnd(bob.id, "messages", Named(early, bob.id)))) == 200);
+    // The last of these has arrived when this has (a copy of her own message).
+    CHECK(rogue.Send(phoneDevice, RogueDevice::Own(bob.id, RogueDevice::Text("marker one"))) == 200);
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "marker one"); }));
+    CHECK(SayWithId(bob, alice.id, "deleted before it came", early));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "deleted before it came"); }));
+    CHECK(Say(bob, alice.id, "after it"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "after it"); }));
+    CHECK(!Has(phone, bob.id, "deleted before it came") && Has(phone, bob.id, "two"));
+
+    // ---- a chat deleted ------------------------------------------------------
+    // A "gone" that names a time before the chat's last message: something
+    // came after it was deleted there - the chat stays.
+    CHECK(rogue.Send(phoneDevice, StateBody("gone", ChatAnd(bob.id, "upTo", JSONValue(static_cast<int64_t>(1))))) == 200);
+    // A chat with herself, and nobody's: nothing to delete or to read, nothing breaks.
+    CHECK(rogue.Send(phoneDevice, StateBody("gone", ChatAnd(alice.id, "upTo", JSONValue(NowMs())))) == 200);
+    CHECK(rogue.Send(phoneDevice, StateBody("gone", ChatAnd("", "upTo", JSONValue(NowMs())))) == 200);
+    CHECK(rogue.Send(phoneDevice, StateBody("read", ChatAnd(alice.id, "upTo", JSONValue(NowMs())))) == 200);
+    // A group is not deleted this way: it is left, and its list says so.
+    UltraIMConversation team;
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { alice.provider->CreateGroup("Team", {bob.id}, cb); }, team));
+    CHECK(WaitUntil([&]() { return !ChatOf(phone, team.conversationId).conversationId.empty(); }));
+    CHECK(rogue.Send(phoneDevice, StateBody("gone", ChatAnd(team.conversationId, "upTo", JSONValue(NowMs() + 60000)))) == 200);
+    CHECK(rogue.Send(phoneDevice, RogueDevice::Own(bob.id, RogueDevice::Text("marker two"))) == 200);
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "marker two"); }));
+    Nap(500);
+    CHECK(!ChatOf(phone, bob.id).conversationId.empty() && Has(phone, bob.id, "two"));
+    CHECK(!ChatOf(phone, team.conversationId).conversationId.empty());
+    // Carol's chat, deleted on the phone: gone at the desk.
+    UltraIMResult done;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LeaveConversation(carol.id, cb); }, done) && done);
+    CHECK(WaitUntil([&]() { return ChatOf(alice, carol.id).conversationId.empty(); }));
+    CHECK(History(alice, carol.id).empty() && !ChatOf(alice, bob.id).conversationId.empty());
+    // Carol is still her contact, and what she writes begins the chat again - on both.
+    CHECK(Say(carol, alice.id, "Carol again"));
+    CHECK(WaitUntil([&]() { return Has(alice, carol.id, "Carol again") && Has(phone, carol.id, "Carol again"); }));
+    CHECK(!Has(alice, carol.id, "from Carol") && !Has(phone, carol.id, "from Carol"));
+
+    // ---- blocked --------------------------------------------------------------
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->BlockContact(carol.id, cb); }, done) && done);
+    CHECK(WaitUntil([&]() { return IsBlockedAt(phone, carol.id); }, 6));
+    CHECK(WaitUntil([&]() { return ChatOf(phone, carol.id).conversationId.empty(); }));
+    CHECK(IsBlockedAt(alice, carol.id) && !IsBlockedAt(phone, bob.id));
+    // Let out of it on the phone: at the desk too.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->UnblockContact(carol.id, cb); }, done) && done);
+    CHECK(WaitUntil([&]() { return !IsBlockedAt(alice, carol.id); }, 6));
+    // "Not blocked" about somebody who never was changes nothing about them,
+    // and nobody blocks the owner on her own devices.
+    CHECK(rogue.Send(phoneDevice, StateBody("block", BlockOf(bob.id, false))) == 200);
+    CHECK(rogue.Send(phoneDevice, StateBody("block", BlockOf(alice.id, true))) == 200);
+    CHECK(rogue.Send(phoneDevice, RogueDevice::Own(bob.id, RogueDevice::Text("marker three"))) == 200);
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "marker three"); }));
+    Nap(500);
+    CHECK(!IsBlockedAt(phone, alice.id) && !IsBlockedAt(phone, bob.id));
+    CHECK(Say(bob, alice.id, "still friends"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "still friends") && Has(alice, bob.id, "still friends"); }));
+    CHECK(!ChatOf(phone, bob.id).isRequest && !ChatOf(alice, bob.id).isRequest);
+    CHECK(IsContactAt(phone, bob.id) && IsContactAt(alice, bob.id));
+
+    // ---- what a device could not read is said again ----------------------------
+    // The phone loses its sessions while it is off (its record restored from
+    // an older copy, say): what the desk seals for it meanwhile it cannot
+    // open. It asks for it again, and the desk still has it - what one device
+    // tells another is kept until that device confirms it.
+    phone.provider->Shutdown();
+    {
+        Store store;
+        std::string error;
+        const fs::path home = HomeOf(base, "StateAlicePhone");
+        CHECK(store.Open(UltraCanvas::PathToUtf8(home / "direct.sqlite3"), "StateAlicePhone", error,
+                         KeyOfStore(home, "StateAlicePhone")));
+        store.DropSessions();
+        store.Close();
+    }
+    UltraIMMessage friends;
+    CHECK(Find(alice, bob.id, "still friends", friends));
+    CHECK(alice.provider->DeleteMessage(bob.id, friends.clientMessageId, UltraIMDeleteScope::ForMe));
+    CHECK(Fresh(phone, "StateAlicePhone", base) && SignInLinked(phone, "StateAlicePhone"));
+    CHECK(WaitUntil([&]() { return !Has(phone, bob.id, "still friends"); }, 40));
+    CHECK(Has(phone, bob.id, "two"));
+
+    // ---- somebody who asks ------------------------------------------------------
+    // Eve is not let in. Her words are on both devices, as a request - and
+    // that it was looked at on one is not told to the other: a request is
+    // answered, not read, and she is told nothing either way.
+    Person eve;
+    CHECK(eve.Join("StateEve", relayUrl, base, Quick()));
+    UltraIMConversation asked;
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { eve.provider->AddContact(alice.id, cb); }, asked));
+    CHECK(Say(eve, alice.id, "may I?"));
+    CHECK(WaitUntil([&]() { return Has(alice, eve.id, "may I?") && Has(phone, eve.id, "may I?"); }));
+    CHECK(ChatOf(alice, eve.id).isRequest && ChatOf(phone, eve.id).isRequest && ChatOf(phone, eve.id).unreadCount == 1);
+    CHECK(alice.provider->MarkRead(eve.id, ""));
+    CHECK(Say(alice, bob.id, "marker four"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "marker four"); }));
+    Nap(500);
+    CHECK(ChatOf(phone, eve.id).unreadCount == 1);
+
+    // Nothing waits for a device that has it: what one device told the other
+    // was confirmed, and is gone from the record of the one that said it.
+    // (The third device is no ChatCube and confirms nothing: it is taken off
+    // the list first, and what was kept for it goes with it.)
+    UltraIMResult removed;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->RemoveDevice(IdOf(rogue.device), false, cb); }, removed) &&
+          removed);
+    CHECK(WaitUntil([&]() { return phone.provider->GetOwnDevices().devices.size() == 2; }));
+    CHECK(Say(bob, alice.id, "the last one"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "the last one") && Has(phone, bob.id, "the last one"); }));
+    CHECK(alice.provider->MarkRead(bob.id, ""));
+    CHECK(WaitUntil([&]() { return ChatOf(phone, bob.id).unreadCount == 0; }));
+    Nap(1500);
+    alice.provider->Shutdown();
+    phone.provider->Shutdown();
+    for (const char* name : {"StateAlice", "StateAlicePhone"}) {
+        Store store;
+        std::string error;
+        const fs::path home = HomeOf(base, name);
+        CHECK(store.Open(UltraCanvas::PathToUtf8(home / "direct.sqlite3"), name, error, KeyOfStore(home, name)));
+        // (What the phone asked for again after it lost its sessions is
+        // another matter: such a request is kept until it is purged.)
+        CHECK(!store.HasOutbox("s-", alice.id) && store.CountKeptOutbox(alice.id, "s-") == 0);
+        store.Close();
+    }
+    bob.provider->Shutdown();
+    carol.provider->Shutdown();
+    eve.provider->Shutdown();
+}
+
+// ============================================================================
+// DIRECT LINKS
+// A link is between two devices - a linked device has its own with each
+// device of a contact - and the signalling that sets one up is the device's:
+// signed with its key, naming the device it is for.
+// ============================================================================
+
+ProviderTimings ImpatientLinks() {
+    ProviderTimings t = LinkTimings();
+    t.linkTimeoutMs = 1500;
+    t.linkRetryMs = 6000;
+    return t;
+}
+
+bool HasTyping(Person& p, const std::string& from) {
+    return p.events.Any([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::TypingChange && e.contactId == from && e.isTyping;
+    });
+}
+
+// Waits until `from` has a link with each of these devices. A link is begun
+// when there is something to send, so it says something now and then.
+bool LinkedTo(Person& from, const std::string& chat, std::initializer_list<std::string> addresses) {
+    for (int round = 0; round < 24; ++round) {
+        if (WaitUntil([&]() {
+                for (const std::string& address : addresses) {
+                    if (!from.provider->IsLinkOpenTo(address)) return false;
+                }
+                return true;
+            }, 3))
+            return true;
+        Say(from, chat, "(is anybody there?)");
+    }
+    return false;
+}
+
+void TestALinkIsBetweenTwoDevices(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a direct link is between two devices, a linked one too, and set up by them alone\n");
+    Person alice, bob, phone, laptop;
+    CHECK(alice.Join("WireAlice", relayUrl, base, LinkTimings()) && bob.Join("WireBob", relayUrl, base, LinkTimings()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1) && ListSettled(bob, 1));
+    CHECK(LinkByCode(alice, phone, "WireAlicePhone", base, relayUrl));
+    CHECK(LinkByCode(bob, laptop, "WireBobLaptop", base, relayUrl));
+    const std::string aDesk = alice.provider->GetDeviceId(), aPhone = phone.provider->GetDeviceId();
+    const std::string bDesk = bob.provider->GetDeviceId(), bLaptop = laptop.provider->GetDeviceId();
+    const std::string toDesk = DeviceAddress(bob.id, bDesk), toLaptop = DeviceAddress(bob.id, bLaptop);
+    const std::string toHerDesk = DeviceAddress(alice.id, aDesk), toHerPhone = DeviceAddress(alice.id, aPhone);
+
+    // (A device just linked reads whom its owner let in before it writes to them.)
+    CHECK(WaitUntil([&]() { return IsContactAt(phone, bob.id) && IsContactAt(laptop, alice.id); }));
+    // Everybody writes once: each device then knows the other person's devices.
+    CHECK(Say(alice, bob.id, "from her desk") && Say(phone, bob.id, "from her phone"));
+    CHECK(Say(bob, alice.id, "from his desk") && Say(laptop, alice.id, "from his laptop"));
+    CHECK(WaitUntil([&]() {
+        for (Person* hers : {&alice, &phone}) {
+            if (!Has(*hers, bob.id, "from his desk") || !Has(*hers, bob.id, "from his laptop")) return false;
+        }
+        for (Person* his : {&bob, &laptop}) {
+            if (!Has(*his, alice.id, "from her desk") || !Has(*his, alice.id, "from her phone")) return false;
+        }
+        return true;
+    }, 30));
+
+    // The phone - a linked device - has a link of its own with each of Bob's
+    // devices; and his laptop, linked too, has that link from its end.
+    CHECK(LinkedTo(phone, bob.id, {toDesk, toLaptop}));
+    CHECK(WaitUntil([&]() { return laptop.provider->IsLinkOpenTo(toHerPhone) && bob.provider->IsLinkOpenTo(toHerPhone); }));
+    // What she writes on the phone now goes to each of his devices over its
+    // link - two copies - and both have it.
+    const int overLinks = phone.provider->CountSentOverLink();
+    CHECK(Say(phone, bob.id, "over the links"));
+    CHECK(WaitUntil([&]() {
+        return Has(bob, alice.id, "over the links") && Has(laptop, alice.id, "over the links") &&
+               Has(alice, bob.id, "over the links");
+    }));
+    CHECK(phone.provider->CountSentOverLink() - overLinks >= 2);
+    UltraIMMessage sent;
+    CHECK(WaitUntil([&]() {
+        return Find(phone, bob.id, "over the links", sent) && sent.deliveryStatus == UltraIMDeliveryStatus::Delivered;
+    }));
+    // No link is begun with her own desk: the relay carries no signalling to
+    // oneself, and her own copy goes through it.
+    CHECK(phone.provider->CountLinkAttemptsTo(toHerDesk) == 0 && !phone.provider->IsLinkOpenTo(toHerDesk));
+    // A file: its parts go over the links too, and each is done with when
+    // the device it was for confirms it over the link (nothing else does).
+    const fs::path file = base / "wire-notes.bin";
+    const std::vector<uint8_t> bytes = WritePattern(file, 70 * 1024, 7);
+    UltraIMSendOptions fileOptions;
+    fileOptions.clientMessageId = "wire-file-1";
+    const int beforeFile = phone.provider->CountSentOverLink();
+    CHECK(phone.provider->SendFile(bob.id, UltraCanvas::PathToUtf8(file), fileOptions));
+    for (Person* reader : {&bob, &laptop}) {
+        UltraIMAttachment got;
+        CHECK(WaitUntil([&]() {
+            for (const UltraIMMessage& m : History(*reader, alice.id)) {
+                if (m.clientMessageId == "wire-file-1") return true;
+            }
+            return false;
+        }));
+        CHECK(WaitAttachment([&](UltraIMAttachmentCallback cb) {
+            reader->provider->DownloadAttachment(alice.id, "wire-file-1", cb);
+        }, got, 40));
+    }
+    CHECK(phone.provider->CountSentOverLink() - beforeFile >= 2 * 4);      // the message and three parts, twice
+    // Each copy is done with when its device has confirmed it over the link:
+    // nothing is sent a second time (it would be, every 1.5 seconds).
+    Nap(2000);
+    const int settled = phone.provider->CountSentOverLink();
+    Nap(4000);
+    CHECK(phone.provider->CountSentOverLink() == settled);
+    // And the other way: from his laptop to both of hers.
+    CHECK(LinkedTo(laptop, alice.id, {toHerDesk, toHerPhone}));
+    const int fromLaptop = laptop.provider->CountSentOverLink();
+    CHECK(Say(laptop, alice.id, "back over the links"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "back over the links") && Has(phone, bob.id, "back over the links"); }));
+    CHECK(laptop.provider->CountSentOverLink() - fromLaptop >= 2);
+    // "Is typing" goes over each link, too.
+    bob.events.Clear();
+    laptop.events.Clear();
+    CHECK(phone.provider->SetTyping(bob.id, true));
+    CHECK(WaitUntil([&]() { return HasTyping(bob, alice.id) && HasTyping(laptop, alice.id); }));
+
+    // ---- a third device of hers that signals as it likes -----------------------
+    RogueDevice rogue;
+    CHECK(rogue.LinkTo(alice, relayUrl) && rogue.StartSignalling());
+    const std::string rogueId = IdOf(rogue.device), rogueAddress = DeviceAddress(alice.id, rogueId);
+    CHECK(WaitUntil([&]() {
+        return bob.provider->DevicesOf(alice.id).Has(rogueId) && laptop.provider->DevicesOf(alice.id).Has(rogueId);
+    }));
+    const auto refused = [&](const std::string& to) {
+        rogue.links.Ensure(to);
+        Nap(2500);
+        const bool nothing = !rogue.links.IsOpen(to) && rogue.Answers() == 0;
+        rogue.links.Close(to);
+        return nothing;
+    };
+    // Signed with another key than the device's own.
+    Identity another = NewKey();
+    rogue.forge.signer = &another;
+    CHECK(refused(toLaptop));
+    // In the name of her phone, with this device's key: the phone's link
+    // with the laptop is not taken over by it.
+    rogue.forge = {};
+    rogue.forge.asDevice = aPhone;
+    CHECK(refused(toLaptop));
+    CHECK(laptop.provider->IsLinkOpenTo(toHerPhone));
+    // A device that is on nobody's list, with a key of its own.
+    Identity ghost = NewKey();
+    rogue.forge = {};
+    rogue.forge.signer = &ghost;
+    rogue.forge.asDevice = IdOf(ghost);
+    CHECK(refused(toLaptop));
+    // Sent to the desk, signed for the laptop: a signal is for the device it names.
+    rogue.forge = {};
+    rogue.forge.signedFor = bLaptop;
+    CHECK(refused(toDesk));
+    rogue.forge = {};
+
+    // As itself, it links - with the laptop it asked, and with no other
+    // device of his: the desk heard the same signals, which were not for it.
+    rogue.links.Ensure(toLaptop);
+    CHECK(WaitUntil([&]() { return rogue.links.IsOpen(toLaptop); }, 30));
+    CHECK(laptop.provider->IsLinkOpenTo(rogueAddress) && !bob.provider->IsLinkOpenTo(rogueAddress));
+    CHECK(rogue.Answers(bLaptop) > 0 && rogue.Answers(bDesk) == 0);
+    // What it says over the link is taken as hers, and confirmed over the link.
+    CHECK(rogue.SayOverLink(bob.id, bLaptop, bob.provider->GetOwnDevices().KeyOf(bLaptop),
+                            RogueDevice::Text("over a link of the third device"), "wire-1"));
+    UltraIMMessage taken;
+    CHECK(WaitUntil([&]() { return Find(laptop, alice.id, "over a link of the third device", taken); }));
+    CHECK(!taken.isOwn && taken.senderId == alice.id);
+    CHECK(WaitUntil([&]() { return rogue.Heard("\"ack\"") && rogue.Heard("wire-1"); }));
+    CHECK(!Has(bob, alice.id, "over a link of the third device"));     // for the laptop alone
+    // Taken off her list, it has no link any more - whatever it does itself.
+    UltraIMResult removed;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->RemoveDevice(rogueId, false, cb); }, removed) && removed);
+    CHECK(WaitUntil([&]() { return !laptop.provider->DevicesOf(alice.id).Has(rogueId); }));
+    CHECK(WaitUntil([&]() { return !laptop.provider->IsLinkOpenTo(rogueAddress); }, 5));
+
+    // ---- a device that does not answer is not asked for every message -----------
+    // Carol's links give up after 1.5 seconds, and a device is not tried
+    // again for 6. Bob's laptop goes away; he stays online at his desk.
+    Person carol;
+    CHECK(carol.Join("WireCarol", relayUrl, base, ImpatientLinks()) && Befriend(carol, bob));
+    CHECK(Say(carol, bob.id, "hello from Carol"));
+    CHECK(WaitUntil([&]() { return Has(bob, carol.id, "hello from Carol") && Has(laptop, carol.id, "hello from Carol"); }, 30));
+    laptop.provider->Shutdown();
+    CHECK(WaitUntil([&]() { return !carol.provider->IsLinkOpenTo(toLaptop); }, 30));
+    Nap(8000);      // whatever was tried at the laptop has been given up, and its time of rest is over
+    const int tried = carol.provider->CountLinkAttemptsTo(toLaptop);
+    CHECK(Say(carol, bob.id, "one try"));
+    CHECK(WaitUntil([&]() { return carol.provider->CountLinkAttemptsTo(toLaptop) == tried + 1; }));
+    Nap(2200);                                                  // that try has been given up
+    CHECK(Say(carol, bob.id, "no second try yet"));
+    CHECK(WaitUntil([&]() { return Has(bob, carol.id, "no second try yet"); }));
+    Nap(1000);
+    CHECK(carol.provider->CountLinkAttemptsTo(toLaptop) == tried + 1);
+    // The copies for the laptop wait at the relay, and are there when it is back.
+    CHECK(Fresh(laptop, "WireBobLaptop", base) && SignInLinked(laptop, "WireBobLaptop"));
+    CHECK(WaitUntil([&]() { return Has(laptop, carol.id, "no second try yet") && Has(laptop, carol.id, "one try"); }, 30));
+
+    // Bob himself away and back: a link to him is tried again at once - for
+    // Alice, whose link with his desk ended a moment ago and who would
+    // otherwise leave it be for a minute.
+    CHECK(LinkedTo(alice, bob.id, {toDesk}));
+    laptop.provider->Shutdown();
+    bob.provider->SignOut();
+    CHECK(WaitUntil([&]() { return !alice.provider->IsLinkOpenTo(toDesk); }, 30));
+    // (What is written while he is away goes to the relay, for when he is back.)
+    CHECK(Say(alice, bob.id, "while he is away"));
+    Nap(300);
+    const int beforeBack = alice.provider->CountLinkAttemptsTo(toDesk);
+    CHECK(bob.Back());
+    CHECK(WaitUntil([&]() { return Has(bob, alice.id, "while he is away"); }, 30));
+    CHECK(alice.provider->CountLinkAttemptsTo(toDesk) == beforeBack);
+    CHECK(Say(alice, bob.id, "now that he is back"));
+    CHECK(WaitUntil([&]() { return alice.provider->CountLinkAttemptsTo(toDesk) > beforeBack; }, 4));
+    CHECK(WaitUntil([&]() { return Has(bob, alice.id, "now that he is back"); }, 30));
+
+    // Nothing of what the phone sent waits any more: each copy was confirmed
+    // by the device it was for - over its link, or as a message is.
+    Nap(1500);
+    phone.provider->Shutdown();
+    {
+        Store store;
+        std::string error;
+        const fs::path home = HomeOf(base, "WireAlicePhone");
+        CHECK(store.Open(UltraCanvas::PathToUtf8(home / "direct.sqlite3"), "WireAlicePhone", error,
+                         KeyOfStore(home, "WireAlicePhone")));
+        CHECK(!store.HasOutbox("", bob.id) && store.CountKeptOutbox(bob.id) == 0);
+        CHECK(!store.HasOutbox("c-", bob.id));      // no part of the file either
+        store.Close();
+    }
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    carol.provider->Shutdown();
+}
+
+// ============================================================================
+// AT HOME
+// The local network is between devices: each proves its own key and shows
+// its ID's certificate for it. A linked device takes part, and the owner's
+// own devices find each other - and link, which the relay does not do for
+// them.
+// ============================================================================
+
+// A connection to a ChatCube's local-network port, frame by frame, with a
+// handshake of its own making.
+struct RawLan {
+    UltraNetHandle socket = UltraNetInvalidHandle;
+    std::vector<uint8_t> pending;
+    std::string theirAddress, theirNonce;
+
+    ~RawLan() { Close(); }
+    void Close() {
+        if (socket != UltraNetInvalidHandle) UltraNet_SocketClose(socket);
+        socket = UltraNetInvalidHandle;
+    }
+    bool Connect(int port) {
+        UltraNetSocketOptions options;
+        options.noDelay = true;
+        socket = UltraNet_TcpConnect("127.0.0.1", port, options);
+        return socket != UltraNetInvalidHandle;
+    }
+    bool Write(const JSONValue& frame) {
+        const std::string text = UltraCanvas::JSON::Serialize(frame);
+        std::vector<uint8_t> bytes(4 + text.size());
+        const uint32_t n = static_cast<uint32_t>(text.size());
+        bytes[0] = static_cast<uint8_t>(n >> 24);
+        bytes[1] = static_cast<uint8_t>(n >> 16);
+        bytes[2] = static_cast<uint8_t>(n >> 8);
+        bytes[3] = static_cast<uint8_t>(n);
+        std::copy(text.begin(), text.end(), bytes.begin() + 4);
+        size_t at = 0;
+        while (at < bytes.size()) {
+            const std::vector<uint8_t> rest(bytes.begin() + static_cast<std::ptrdiff_t>(at), bytes.end());
+            int sent = 0;
+            if (!UltraNet_TcpSend(socket, rest, sent).success || sent <= 0) return false;
+            at += static_cast<size_t>(sent);
+        }
+        return true;
+    }
+    // 1: a frame; 0: nothing came in that time; -1: the other side closed.
+    int Read(JSONValue& out, int waitMs) {
+        const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(waitMs);
+        for (;;) {
+            if (pending.size() >= 4) {
+                const size_t n = (static_cast<size_t>(pending[0]) << 24) | (static_cast<size_t>(pending[1]) << 16) |
+                                 (static_cast<size_t>(pending[2]) << 8) | static_cast<size_t>(pending[3]);
+                if (pending.size() >= 4 + n) {
+                    const std::string text(pending.begin() + 4, pending.begin() + 4 + static_cast<std::ptrdiff_t>(n));
+                    pending.erase(pending.begin(), pending.begin() + 4 + static_cast<std::ptrdiff_t>(n));
+                    UltraCanvas::JSONParseResult parsed;
+                    out = UltraCanvas::JSON::Parse(text, &parsed);
+                    return 1;
+                }
+            }
+            if (std::chrono::steady_clock::now() >= end) return 0;
+            std::vector<uint8_t> chunk;
+            const UltraNetResult r = UltraNet_TcpReceive(socket, chunk, 65536, 200);
+            if (r.success && chunk.empty()) return -1;
+            if (!r.success) {
+                if (r.code == UltraNetResultCode::Timeout) continue;
+                return -1;
+            }
+            pending.insert(pending.end(), chunk.begin(), chunk.end());
+        }
+    }
+    // Who is there, by their hello.
+    bool TheirHello() {
+        JSONValue hello;
+        if (Read(hello, 5000) != 1 || hello["t"].GetString() != "hello") return false;
+        theirAddress = DeviceAddress(hello["id"].GetString(), DeviceIdFor(FromBase64(hello["dk"].GetString())));
+        theirNonce = hello["nonce"].GetString();
+        return hello["v"].GetInteger(0) == 2 && !hello["cert"].GetString().empty();
+    }
+    // `deviceKey` empty: a ChatCube from before devices, which names no device.
+    bool Hello(const std::string& user, const std::vector<uint8_t>& idKey, const std::vector<uint8_t>& deviceKey,
+               const std::string& cert) {
+        JSONValue hello = JSONValue::MakeObject();
+        hello.Set("t", JSONValue("hello"));
+        hello.Set("v", JSONValue(static_cast<int64_t>(deviceKey.empty() ? 1 : 2)));
+        hello.Set("id", JSONValue(user));
+        hello.Set("pk", JSONValue(Base64(idKey)));
+        if (!deviceKey.empty()) {
+            hello.Set("dk", JSONValue(Base64(deviceKey)));
+            hello.Set("cert", JSONValue(cert));
+        }
+        hello.Set("name", JSONValue("Somebody nearby"));
+        hello.Set("nonce", JSONValue("0123456789abcdefghijkl"));
+        return Write(hello);
+    }
+    // Signed by `signer`, as the device at `myAddress`.
+    bool Auth(const Identity& signer, const std::string& myAddress) {
+        JSONValue auth = JSONValue::MakeObject();
+        auth.Set("t", JSONValue("auth"));
+        auth.Set("sig", JSONValue(Sign(signer, LanAuthMessage(theirNonce, myAddress, theirAddress))));
+        return Write(auth);
+    }
+    // Whether the other side closes within that time (what it still says is passed over).
+    bool Closed(int waitMs = 4000) {
+        JSONValue frame;
+        for (;;) {
+            const int r = Read(frame, waitMs);
+            if (r != 1) return r == -1;
+        }
+    }
+};
+
+// Signs out and in again with the local network on (a setting of each device).
+bool OnTheLocalNetwork(Person& p) {
+    p.provider->SignOut();
+    p.login.localNetwork = true;
+    return p.Back() && p.provider->GetLanPort() > 0;
+}
+
+void TestDevicesAtHome(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  at home: the local network is between devices - a linked one too, and the owner's own\n");
+    Person alice, bob, phone, laptop;
+    alice.login.localNetwork = true;
+    bob.login.localNetwork = true;
+    CHECK(alice.Join("HomeAlice", relayUrl, base, LinkTimings()) && bob.Join("HomeBob", relayUrl, base, LinkTimings()));
+    CHECK(alice.provider->GetLanPort() > 0 && bob.provider->GetLanPort() > 0);
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1) && ListSettled(bob, 1));
+    CHECK(LinkByCode(alice, phone, "HomeAlicePhone", base, relayUrl));
+    CHECK(LinkByCode(bob, laptop, "HomeBobLaptop", base, relayUrl));
+    // A linked device takes part: it proves its own key, and has its ID's certificate for it.
+    CHECK(OnTheLocalNetwork(phone) && OnTheLocalNetwork(laptop));
+    const std::string aDesk = alice.provider->GetDeviceId(), aPhone = phone.provider->GetDeviceId();
+    const std::string bLaptop = laptop.provider->GetDeviceId();
+    const std::string toHerDesk = DeviceAddress(alice.id, aDesk), toHerPhone = DeviceAddress(alice.id, aPhone);
+    const std::string toLaptop = DeviceAddress(bob.id, bLaptop);
+    CHECK(WaitUntil([&]() { return IsContactAt(phone, bob.id) && IsContactAt(laptop, alice.id); }));
+
+    // ---- her own two devices ------------------------------------------------------
+    // (By address here; in a home they see each other's announcement.)
+    alice.events.Clear();
+    phone.provider->AddLanAddress("127.0.0.1", alice.provider->GetLanPort());
+    CHECK(WaitUntil([&]() { return alice.provider->IsOnLanWith(toHerPhone) && phone.provider->IsOnLanWith(toHerDesk); }));
+    // Bob is away, with both his devices: what she writes at her desk is
+    // on her phone over a link between her own two devices - set up over
+    // the local network, which the relay would not do for them.
+    bob.provider->SignOut();
+    laptop.provider->SignOut();
+    CHECK(WaitUntil([&]() { return ChatOf(alice, bob.id).presence != UltraIMPresence::Online; }));
+    CHECK(Say(alice, bob.id, "first, while Bob is away"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "first, while Bob is away"); }));
+    CHECK(LinkedTo(alice, bob.id, {toHerPhone}));
+    CHECK(phone.provider->IsLinkOpenTo(toHerDesk));
+    const int overLink = alice.provider->CountSentOverLink();
+    CHECK(Say(alice, bob.id, "second, at home"));
+    UltraIMMessage onPhone, atDesk;
+    CHECK(WaitUntil([&]() { return Find(phone, bob.id, "second, at home", onPhone); }));
+    CHECK(onPhone.isOwn && alice.provider->CountSentOverLink() - overLink >= 1);
+    // And from the phone to the desk.
+    const int fromPhone = phone.provider->CountSentOverLink();
+    CHECK(Say(phone, bob.id, "third, from the phone"));
+    CHECK(WaitUntil([&]() { return Find(alice, bob.id, "third, from the phone", atDesk); }));
+    CHECK(atDesk.isOwn && phone.provider->CountSentOverLink() - fromPhone >= 1);
+    // That her own device has it does not say that Bob has.
+    Nap(800);
+    CHECK(Find(alice, bob.id, "second, at home", atDesk));
+    CHECK(atDesk.deliveryStatus != UltraIMDeliveryStatus::Delivered && atDesk.deliveryStatus != UltraIMDeliveryStatus::Read);
+    // Nobody was told that she is near herself.
+    CHECK(!alice.events.Any([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::PresenceChange && e.contactId == alice.id;
+    }));
+
+    // ---- two linked devices of two people ------------------------------------------
+    CHECK(bob.Back() && laptop.Back());
+    laptop.provider->AddLanAddress("127.0.0.1", phone.provider->GetLanPort());
+    CHECK(WaitUntil([&]() { return phone.provider->IsOnLanWith(toLaptop) && laptop.provider->IsOnLanWith(toHerPhone); }));
+    CHECK(phone.provider->IsOnLan(bob.id) && laptop.provider->IsOnLan(alice.id));
+    CHECK(Say(phone, bob.id, "across the room"));
+    CHECK(WaitUntil([&]() { return Has(laptop, alice.id, "across the room") && Has(bob, alice.id, "across the room"); }, 30));
+
+    // ---- who is let in --------------------------------------------------------------
+    const int port = alice.provider->GetLanPort();
+    std::string error;
+    Identity mal, other;
+    CHECK(CreateIdentity(mal, error) && CreateIdentity(other, error));
+    Identity malDevice = NewKey(), wrong = NewKey();
+    const std::string malAddress = DeviceAddress(mal.userId, IdOf(malDevice));
+    const std::string malCert = MakeDeviceCert(mal, malDevice.signPublic);
+    // Somebody nearby whose device proves itself: connected (and nobody's contact for that).
+    {
+        RawLan raw;
+        CHECK(raw.Connect(port) && raw.TheirHello());
+        CHECK(raw.theirAddress == toHerDesk);
+        CHECK(raw.Hello(mal.userId, mal.signPublic, malDevice.signPublic, malCert) && raw.Auth(malDevice, malAddress));
+        CHECK(WaitUntil([&]() { return alice.provider->IsOnLanWith(malAddress); }, 5));
+    }
+    CHECK(WaitUntil([&]() { return !alice.provider->IsOnLanWith(malAddress); }, 10));
+    const auto refused = [&](const std::string& address, const std::function<void(RawLan&)>& speak) {
+        RawLan raw;
+        if (!raw.Connect(port) || !raw.TheirHello()) return false;
+        speak(raw);
+        return raw.Closed() && !alice.provider->IsOnLanWith(address);
+    };
+    // A certificate that is another ID's word for the device, not this one's.
+    CHECK(refused(malAddress, [&](RawLan& raw) {
+        raw.Hello(mal.userId, mal.signPublic, malDevice.signPublic, MakeDeviceCert(other, malDevice.signPublic));
+        raw.Auth(malDevice, malAddress);
+    }));
+    // An ID that is not its key's - with that key's word for the device
+    // under the other ID's name, so that nothing else is wrong with it.
+    const std::string asOther = DeviceAddress(other.userId, IdOf(malDevice));
+    const std::string certAsOther = Sign(mal, DeviceCertMessage(other.userId, Base64(malDevice.signPublic)));
+    CHECK(Verify(mal.signPublic, DeviceCertMessage(other.userId, Base64(malDevice.signPublic)), certAsOther));
+    CHECK(refused(asOther, [&](RawLan& raw) {
+        raw.Hello(other.userId, mal.signPublic, malDevice.signPublic, certAsOther);
+        raw.Auth(malDevice, asOther);
+    }));
+    // The handshake signed with another key than the device's.
+    CHECK(refused(malAddress, [&](RawLan& raw) {
+        raw.Hello(mal.userId, mal.signPublic, malDevice.signPublic, malCert);
+        raw.Auth(wrong, malAddress);
+    }));
+    // A ChatCube from before devices: it names no device, and its ID's key signs.
+    CHECK(refused(malAddress, [&](RawLan& raw) {
+        raw.Hello(mal.userId, mal.signPublic, {}, std::string());
+        raw.Auth(mal, mal.userId);
+    }));
+    // This very device does not connect to itself.
+    alice.provider->AddLanAddress("127.0.0.1", port);
+    Nap(2500);
+    CHECK(!alice.provider->IsOnLanWith(toHerDesk));
+
+    // A device of hers: let in while it is on her list - and not once the
+    // list took it out, though its certificate still holds.
+    RogueDevice rogue;
+    CHECK(rogue.LinkTo(alice, relayUrl));
+    const std::string rogueId = IdOf(rogue.device), rogueAddress = DeviceAddress(alice.id, rogueId);
+    CHECK(!rogue.cert.empty() && VerifyDeviceCert(rogue.idKey, alice.id, rogue.device.signPublic, rogue.cert));
+    CHECK(WaitUntil([&]() { return alice.provider->GetOwnDevices().Has(rogueId); }));
+    const auto asRogue = [&](RawLan& raw) {
+        raw.Hello(alice.id, rogue.idKey, rogue.device.signPublic, rogue.cert);
+        raw.Auth(rogue.device, rogueAddress);
+    };
+    {
+        RawLan raw;
+        CHECK(raw.Connect(port) && raw.TheirHello());
+        asRogue(raw);
+        CHECK(WaitUntil([&]() { return alice.provider->IsOnLanWith(rogueAddress); }, 5));
+    }
+    CHECK(WaitUntil([&]() { return !alice.provider->IsOnLanWith(rogueAddress); }, 10));
+    UltraIMResult removed;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->RemoveDevice(rogueId, false, cb); }, removed) && removed);
+    CHECK(WaitUntil([&]() { return !alice.provider->GetOwnDevices().Has(rogueId); }));
+    CHECK(refused(rogueAddress, asRogue));
+
+    // Her phone goes: nobody is told that she went away from herself.
+    alice.events.Clear();
+    phone.provider->Shutdown();
+    CHECK(WaitUntil([&]() { return !alice.provider->IsOnLanWith(toHerPhone); }, 20));
+    Nap(300);
+    CHECK(!alice.events.Any([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::PresenceChange && e.contactId == alice.id;
+    }));
+
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    laptop.provider->Shutdown();
+}
+
+// ============================================================================
+// CALLS
+// A call rings on every device of the person called. The first device to
+// answer has it - from then on the call is between two devices - and the
+// others stop ringing. A linked device calls and is called like the main one.
+// ============================================================================
+
+bool Rings(Person& p, const std::string& callId) {
+    return p.events.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::CallReceive && e.callId == callId;
+    });
+}
+
+// `why`: the reason it gives ("*": any).
+bool CallIs(Person& p, const std::string& callId, UltraIMCallState state, const std::string& why = "*") {
+    return p.events.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::CallStateChange && e.callId == callId && e.callState == state &&
+               (why == "*" || e.errorText == why);
+    });
+}
+
+bool CallIsOver(Person& p, const std::string& callId) {
+    return p.events.Any([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::CallStateChange && e.callId == callId &&
+               (e.callState == UltraIMCallState::Ended || e.callState == UltraIMCallState::Failed);
+    });
+}
+
+void TestACallRingsOnEveryDevice(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a call rings on every device; the first to answer has it; a linked device calls\n");
+    if (!UltraRtc_GetCapabilities().audio) {
+        std::printf("    SKIP (this build has no audio codec)\n");
+        return;
+    }
+    Person alice, bob, phone, laptop;
+    CHECK(alice.Join("CallAlice", relayUrl, base, LinkTimings()) && bob.Join("CallBob", relayUrl, base, LinkTimings()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1) && ListSettled(bob, 1));
+    CHECK(LinkByCode(alice, phone, "CallAlicePhone", base, relayUrl));
+    CHECK(LinkByCode(bob, laptop, "CallBobLaptop", base, relayUrl));
+    for (Person* p : {&alice, &bob, &phone, &laptop}) p->provider->SetCallUseDevices(false);
+    const std::string bDesk = bob.provider->GetDeviceId(), bLaptop = laptop.provider->GetDeviceId();
+    CHECK(WaitUntil([&]() { return IsContactAt(phone, bob.id) && IsContactAt(laptop, alice.id); }));
+    // A third device of hers, which hears what her devices hear and says
+    // what it likes - and one of his.
+    RogueDevice rogue, his;
+    CHECK(rogue.LinkTo(alice, relayUrl) && rogue.StartSignalling());
+    CHECK(his.LinkTo(bob, relayUrl) && his.StartSignalling());
+    CHECK(WaitUntil([&]() {
+        return bob.provider->DevicesOf(alice.id).Has(IdOf(rogue.device)) &&
+               laptop.provider->DevicesOf(alice.id).Has(IdOf(rogue.device)) &&
+               alice.provider->DevicesOf(bob.id).Has(IdOf(his.device));
+    }));
+    const std::string aDesk = alice.provider->GetDeviceId();
+
+    // From her desk: both of his devices ring. His laptop - a linked device
+    // - answers: the call is her desk's and the laptop's, and his desk stops.
+    std::string one;
+    CHECK(alice.provider->CanCall(bob.id, false) && alice.provider->StartCall(bob.id, false, one));
+    CHECK(Rings(bob, one) && Rings(laptop, one));
+    CHECK(laptop.provider->AcceptCall(one, false));
+    CHECK(CallIs(alice, one, UltraIMCallState::Active) && CallIs(laptop, one, UltraIMCallState::Active));
+    CHECK(CallIs(bob, one, UltraIMCallState::Ended, "answered elsewhere"));
+    // Nobody called her: her phone did not ring.
+    CHECK(!phone.events.Any([](const UltraIMEvent& e) { return e.type == UltraIMEventType::CallReceive; }));
+    // The call is with her desk: another device of hers that knows of it
+    // is not heard in it - it cannot hang up for her.
+    rogue.Signal(DeviceAddress(bob.id, bLaptop), "hangup", one, std::string());
+    // And it is with his laptop, which answered: no other device of his is
+    // heard in it either.
+    his.Signal(DeviceAddress(alice.id, aDesk), "hangup", one, std::string());
+    Nap(1500);
+    CHECK(!CallIsOver(laptop, one) && !CallIsOver(alice, one));
+    CHECK(alice.provider->EndCall(one));
+    CHECK(CallIs(laptop, one, UltraIMCallState::Ended));
+
+    // From her phone, a linked device: it calls like any other.
+    std::string two;
+    CHECK(phone.provider->CanCall(bob.id, false) && phone.provider->StartCall(bob.id, false, two));
+    CHECK(Rings(bob, two) && Rings(laptop, two));
+    CHECK(bob.provider->AcceptCall(two, false));
+    CHECK(CallIs(phone, two, UltraIMCallState::Active) && CallIs(bob, two, UltraIMCallState::Active));
+    CHECK(CallIs(laptop, two, UltraIMCallState::Ended, "answered elsewhere"));
+    CHECK(bob.provider->EndCall(two));
+    CHECK(CallIs(phone, two, UltraIMCallState::Ended));
+
+    // Declined on one device: the other stops ringing, and she is told.
+    std::string three;
+    CHECK(alice.provider->StartCall(bob.id, false, three));
+    CHECK(Rings(bob, three) && Rings(laptop, three));
+    CHECK(laptop.provider->EndCall(three));
+    CHECK(CallIs(alice, three, UltraIMCallState::Ended, "declined"));
+    CHECK(CallIs(bob, three, UltraIMCallState::Ended, "declined elsewhere"));
+
+    // Given up while it rings: missed, on both.
+    std::string four;
+    CHECK(alice.provider->StartCall(bob.id, false, four));
+    CHECK(Rings(bob, four) && Rings(laptop, four));
+    CHECK(alice.provider->EndCall(four));
+    CHECK(CallIs(bob, four, UltraIMCallState::Ended, "missed") && CallIs(laptop, four, UltraIMCallState::Ended, "missed"));
+
+    // "Every device" is for a call alone: a link's offer that names no
+    // device is answered by none.
+    const std::string everyDevice = DeviceAddress(bob.id, "*");
+    rogue.links.Ensure(everyDevice);
+    Nap(2500);
+    CHECK(!rogue.links.IsOpen(everyDevice) && rogue.Answers() == 0);
+    rogue.links.Close(everyDevice);
+    (void)bDesk;
+
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    phone.provider->Shutdown();
+    laptop.provider->Shutdown();
+}
+
+// ============================================================================
+// GROUPS FROM ANY DEVICE
+// A linked device makes a group and changes who is in it: it signs the entry
+// itself, and the others follow the group's list as ever.
+// ============================================================================
+
+bool IsIn(Person& p, const std::string& group, const std::string& member) {
+    const UltraIMConversation chat = ChatOf(p, group);
+    return std::find(chat.memberIds.begin(), chat.memberIds.end(), member) != chat.memberIds.end();
+}
+
+void TestALinkedDeviceMakesAGroupAndChangesIt(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a linked device makes a group and changes who is in it\n");
+    Person alice, bob, carol, phone;
+    CHECK(alice.Join("GroupAlice", relayUrl, base, LinkTimings()) && bob.Join("GroupBob", relayUrl, base, Quick()) &&
+          carol.Join("GroupCarol", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && Befriend(alice, carol) && ListSettled(alice, 1));
+    CHECK(LinkByCode(alice, phone, "GroupAlicePhone", base, relayUrl));
+    CHECK(WaitUntil([&]() { return IsContactAt(phone, bob.id) && IsContactAt(phone, carol.id); }));
+
+    // Made on the phone (the relay said at its sign-in that it takes a
+    // device's entry): hers on her desk too, and Bob is in it.
+    UltraIMConversation none, team;
+    UltraIMResult refused;
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { phone.provider->CreateGroup("Team", {bob.id}, cb); }, team));
+    const std::string group = team.conversationId;
+    CHECK(IsGroupId(group));
+    CHECK(WaitUntil([&]() {
+        return !ChatOf(alice, group).conversationId.empty() && !ChatOf(bob, group).conversationId.empty();
+    }));
+    CHECK(IsIn(bob, group, alice.id) && IsIn(alice, group, bob.id));
+    // Bob follows the list the phone signed: what he writes is sealed for her devices.
+    CHECK(Say(bob, group, "hello team"));
+    CHECK(WaitUntil([&]() { return Has(phone, group, "hello team") && Has(alice, group, "hello team"); }));
+    CHECK(Say(phone, group, "from the phone"));
+    CHECK(WaitUntil([&]() { return Has(bob, group, "from the phone") && Has(alice, group, "from the phone"); }));
+
+    // The phone adds Carol: she is in it for everybody, and reads what is written from then on.
+    UltraIMConversation changed;
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { phone.provider->AddGroupMembers(group, {carol.id}, cb); },
+                           changed));
+    CHECK(WaitUntil([&]() {
+        return !ChatOf(carol, group).conversationId.empty() && IsIn(bob, group, carol.id) && IsIn(alice, group, carol.id);
+    }));
+    CHECK(Say(bob, group, "welcome Carol"));
+    CHECK(WaitUntil([&]() { return Has(carol, group, "welcome Carol") && Has(phone, group, "welcome Carol"); }));
+    // Her desk - with the ID's key, as before - and her phone take turns in one list.
+    UltraIMResult done;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->RemoveGroupMember(group, bob.id, cb); }, done) && done);
+    CHECK(WaitUntil([&]() { return ChatOf(bob, group).conversationId.empty() && !IsIn(phone, group, bob.id); }));
+    // The phone opens the group; Bob comes back by himself.
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { phone.provider->SetGroupPublic(group, true, cb); }, changed));
+    CHECK(WaitUntil([&]() { return ChatOf(carol, group).isPublic; }));
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { bob.provider->JoinGroup(group, cb); }, changed));
+    CHECK(WaitUntil([&]() { return IsIn(phone, group, bob.id) && IsIn(carol, group, bob.id); }));
+    // The phone takes Carol out: she is out for everybody.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->RemoveGroupMember(group, carol.id, cb); }, done) && done);
+    CHECK(WaitUntil([&]() {
+        return ChatOf(carol, group).conversationId.empty() && !IsIn(bob, group, carol.id) && !IsIn(alice, group, carol.id);
+    }));
+    CHECK(Say(phone, group, "the three of us"));
+    CHECK(WaitUntil([&]() { return Has(bob, group, "the three of us") && Has(alice, group, "the three of us"); }));
+    Nap(500);
+    CHECK(!Has(carol, group, "the three of us"));
+
+    // With a relay from before 1.14 all this is the main device's to do,
+    // and the phone says so - for a new group, and for a change to this one.
+    phone.provider->SetRelayTakesDeviceEntries(false);
+    CHECK(!WaitConversation([&](UltraIMConversationCallback cb) { phone.provider->CreateGroup("Later", {bob.id}, cb); },
+                            none, &refused));
+    CHECK(refused.code == UltraIMResultCode::CapabilityMissing && refused.message.find("1.14.0") != std::string::npos);
+    CHECK(!WaitConversation([&](UltraIMConversationCallback cb) { phone.provider->AddGroupMembers(group, {carol.id}, cb); },
+                            none, &refused));
+    CHECK(refused.code == UltraIMResultCode::CapabilityMissing);
+    // Her desk signs with the ID's key, whatever the relay.
+    alice.provider->SetRelayTakesDeviceEntries(false);
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { alice.provider->AddGroupMembers(group, {carol.id}, cb); },
+                           changed));
+    CHECK(WaitUntil([&]() { return IsIn(bob, group, carol.id); }));
+
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    carol.provider->Shutdown();
+    phone.provider->Shutdown();
+}
+
+// ============================================================================
+// A LOGOUT CONFIRMED BY AN AUTHENTICATOR'S CODE
+// For an owner whose e-mail can be read on the devices that may be stolen:
+// the main device registers an authenticator, and from then on its code -
+// and no e-mailed link - confirms a logout, at once; a main device that was
+// logged out comes back with the code too.
+// ============================================================================
+
+// The authenticator its owner holds: what it shows for the key of an
+// otpauth:// link - now, or `ahead` half minutes from now.
+struct Authenticator {
+    UltraCryptSecureBuffer secret;
+    UltraCanvas::Otp::Parameters params;
+
+    bool Add(const std::string& link) { return static_cast<bool>(UltraCanvas::Otp::ParseOtpAuthUri(link, params, secret)); }
+    std::string Code(int ahead = 0) const {
+        std::string code;
+        UltraCanvas::Otp::GenerateTotp(secret, params, static_cast<int64_t>(std::time(nullptr)) + 30 * ahead, code);
+        return code;
+    }
+    // Six digits that are none of the codes around now.
+    std::string Wrong() const {
+        for (const char* guess : {"000000", "111111", "222222", "333333"}) {
+            if (guess != Code(-1) && guess != Code() && guess != Code(1)) return guess;
+        }
+        return "444444";
+    }
+};
+
+void TestALogoutConfirmedByAnAuthenticatorsCode(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a logout confirmed by an authenticator's code, and the main device back with it\n");
+    const fs::path outbox = base / "outbox.jsonl";
+    Person alice, bob, phone;
+    CHECK(JoinWithEmail(alice, "CodeAlice", "code-alice@example.org", relayUrl, base));
+    CHECK(bob.Join("CodeBob", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
+    CHECK(LinkByCode(alice, phone, "CodePhone", base, relayUrl));
+    const std::string mainDevice = alice.provider->GetDeviceId(), phoneDevice = phone.provider->GetDeviceId();
+    CHECK(DevicesOfOwner(alice).size() == 2 && DevicesOfOwner(phone).size() == 2);
+    // As it stands: the link, to her address; and the main device may choose.
+    UltraIMDeviceSafety onMain = alice.provider->GetDeviceSafety(), onPhone = phone.provider->GetDeviceSafety();
+    CHECK(!onMain.logOutByCode && !onPhone.logOutByCode && onPhone.logOutAddress == "code-alice@example.org");
+    CHECK(onMain.canSetLogOutCode && !onPhone.canSetLogOutCode);
+
+    // Choosing is the main device's: the phone sets up nothing, and takes nothing off.
+    std::string link;
+    UltraIMResult r = phone.provider->StartLogOutCodeSetup(link);
+    CHECK(r.code == UltraIMResultCode::PermissionDenied && link.empty());
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->FinishLogOutCodeSetup("123456", cb); }, r) &&
+          r.code == UltraIMResultCode::PermissionDenied);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->RemoveLogOutCode(cb); }, r) &&
+          r.code == UltraIMResultCode::PermissionDenied);
+    // Nothing to finish before it was begun.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->FinishLogOutCodeSetup("123456", cb); }, r) &&
+          r.code == UltraIMResultCode::InvalidState);
+    // A relay that keeps no authenticator (one before 1.14, or without a recovery key): said, and nothing begun.
+    alice.provider->SetRelayKeepsLogoutCode(false);
+    r = alice.provider->StartLogOutCodeSetup(link);
+    CHECK(r.code == UltraIMResultCode::CapabilityMissing && link.empty() && !alice.provider->GetDeviceSafety().canSetLogOutCode);
+    alice.provider->SetRelayKeepsLogoutCode(true);
+
+    // The main device sets one up: the link for the authenticator, then its first code.
+    Authenticator hers;
+    CHECK(alice.provider->StartLogOutCodeSetup(link) && link.rfind("otpauth://totp/", 0) == 0);
+    CHECK(link.find("ChatCube%20logout") != std::string::npos && hers.Add(link));
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->FinishLogOutCodeSetup("", cb); }, r) &&
+          r.code == UltraIMResultCode::NeedsInput);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->FinishLogOutCodeSetup(hers.Wrong(), cb); }, r) &&
+          r.code == UltraIMResultCode::AuthFailed);
+    CHECK(!alice.provider->GetDeviceSafety().logOutByCode);
+    phone.events.Clear();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->FinishLogOutCodeSetup(hers.Code(), cb); }, r) && r);
+    // Every device of hers knows what confirms a logout now, and no address is named.
+    CHECK(WaitUntil([&]() { return phone.provider->GetDeviceSafety().logOutByCode; }));
+    onMain = alice.provider->GetDeviceSafety();
+    onPhone = phone.provider->GetDeviceSafety();
+    CHECK(onMain.logOutByCode && onMain.canLogOutDevices && onMain.logOutAddress.empty() && onMain.canSetLogOutCode);
+    CHECK(onPhone.canLogOutDevices && onPhone.logOutAddress.empty() && !onPhone.canSetLogOutCode);
+    // (She was told by e-mail: whoever has her main device could have done it.)
+    CHECK(OutboxLink(outbox, "code-alice@example.org", 2).empty());
+    // The set-up is over: its key is kept no longer, and nothing is left to finish.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->FinishLogOutCodeSetup(hers.Code(), cb); }, r) &&
+          r.code == UltraIMResultCode::InvalidState);
+    // A device that has not heard of it yet learns it from the relay's refusal.
+    phone.provider->AssumeLogoutByCode(false);
+    CHECK(!phone.provider->GetDeviceSafety().logOutByCode);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, "", cb); }, r) &&
+          r.code == UltraIMResultCode::NeedsInput && phone.provider->GetDeviceSafety().logOutByCode);
+
+    // The phone has the main device logged out. Not without the code, and not with a wrong one -
+    // and no link is sent in its place.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, "", cb); }, r) &&
+          r.code == UltraIMResultCode::NeedsInput);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, hers.Wrong(), cb); }, r) &&
+          r.code == UltraIMResultCode::AuthFailed);
+    Nap(800);
+    CHECK(alice.provider->GetConnectionState() == UltraIMConnectionState::Connected && !DeviceOf(phone, mainDevice).isLoggedOut);
+    CHECK(MailsTo(outbox, "code-alice@example.org") == 2);
+    // With the code: at once.
+    alice.events.Clear();
+    const std::string used = hers.Code();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, " " + used.substr(0, 3) + " " + used.substr(3), cb); }, r) && r);
+    CHECK(alice.events.WaitFor([](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::ConnectionStateChange && e.connectionState == UltraIMConnectionState::Error &&
+               e.errorText.find("logged out") != std::string::npos;
+    }));
+    CHECK(WaitUntil([&]() { return DeviceOf(phone, mainDevice).isLoggedOut; }));
+    CHECK(WaitUntil([&]() { return alice.provider->GetDeviceSafety().isLoggedOutHere; }));
+    // (She gets a notice of it - which carries no link.)
+    CHECK(OutboxLink(outbox, "code-alice@example.org", 3).empty() && MailsTo(outbox, "code-alice@example.org") == 3);
+    // Nobody seals for it: Bob's next message is the phone's alone.
+    Nap(500);
+    const std::string before = Waiting(base, alice.id, mainDevice);
+    CHECK(Say(bob, alice.id, "while the main device is out"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "while the main device is out"); }));
+    Nap(800);
+    CHECK(Waiting(base, alice.id, mainDevice) == before);
+
+    // The main device knows what to ask its owner for, logged out as it is - and comes back
+    // by the code alone: not without one, not with a wrong one, not with the one that was used.
+    CHECK(alice.provider->GetDeviceSafety().logOutByCode);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn("", cb); }, r) &&
+          r.code == UltraIMResultCode::NeedsInput);
+    // (Had it not known: the relay's refusal says so.)
+    alice.provider->AssumeLogoutByCode(false);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn("  ", cb); }, r) &&
+          r.code == UltraIMResultCode::NeedsInput && alice.provider->GetDeviceSafety().logOutByCode);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn(hers.Wrong(), cb); }, r) &&
+          r.code == UltraIMResultCode::AuthFailed);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn(used, cb); }, r) &&
+          r.code == UltraIMResultCode::AuthFailed);
+    Nap(1200);
+    CHECK(alice.provider->GetDeviceSafety().isLoggedOutHere);
+    CHECK(MailsTo(outbox, "code-alice@example.org") == 3);        // (the notice of the logout, and no link)
+    alice.events.Clear();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn(hers.Code(1), cb); }, r) && r);
+    CHECK(alice.events.WaitFor([](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::ConnectionStateChange &&
+               e.connectionState == UltraIMConnectionState::Connected;
+    }));
+    CHECK(!alice.provider->GetDeviceSafety().isLoggedOutHere);
+    CHECK(WaitUntil([&]() { return !DeviceOf(phone, mainDevice).isLoggedOut; }));
+    CHECK(Say(bob, alice.id, "the main device is back"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "the main device is back"); }));
+
+    // Whoever has the phone guesses: five tries an hour, the right code among them or not ...
+    for (int tries = 0; tries < 3; ++tries) {
+        CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, hers.Wrong(), cb); }, r) &&
+              r.code == UltraIMResultCode::AuthFailed);
+    }
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, hers.Wrong(), cb); }, r) &&
+          r.code == UltraIMResultCode::RateLimited);
+    // ... and her main device's tries are its own.
+    CHECK(alice.provider->GetConnectionState() == UltraIMConnectionState::Connected);
+
+    // The main device takes the authenticator off: the link confirms a logout again.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->RemoveLogOutCode(cb); }, r) && r);
+    CHECK(WaitUntil([&]() { return !phone.provider->GetDeviceSafety().logOutByCode; }));
+    CHECK(!alice.provider->GetDeviceSafety().logOutByCode);
+    CHECK(WaitUntil([&]() { return phone.provider->GetDeviceSafety().logOutAddress == "code-alice@example.org"; }));
+    // (None is there to take off now: that is what was asked for.)
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->RemoveLogOutCode(cb); }, r) && r);
+    const int mails = MailsTo(outbox, "code-alice@example.org");
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->LogOutDevice(phoneDevice, "", cb); }, r) && r);
+    CHECK(OutboxLink(outbox, "code-alice@example.org", mails + 1).find("/logout-device?token=") != std::string::npos);
+    Nap(500);
+    CHECK(phone.provider->GetConnectionState() == UltraIMConnectionState::Connected);     // asked, not done
+
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    phone.provider->Shutdown();
+}
+
 #endif
 
 } // namespace
@@ -2621,13 +4047,15 @@ int main(int argc, char** argv) {
         TestWhatIsSealedIsBound();
         TestAPassphraseIsSixWordsOfTheList();
         TestASpareKeyOpensWithItsWordsOnItsDevice();
+        TestAReadMarkFromAnotherDevice();
+        TestAGroupsEntrySignedByADevice();
     }
 #if defined(_WIN32)
     std::printf("DirectDeviceTests: end-to-end part skipped on Windows\n");
 #else
     // (The parts with a relay, each by its name, for running one alone.)
     const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
-                                                "out", "logout", "spare"};
+                                                "out", "logout", "spare", "state", "links", "home", "calls", "groups", "code"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
     if (anyWithRelay) {
@@ -2660,6 +4088,12 @@ int main(int argc, char** argv) {
                 TestASpareKeyMakesALinkedDeviceTheMainOne(relay.url, base);
                 TestASpareKeyComesFromTheMainDeviceAndGoesAtItsOwn(relay.url, base);
             }
+            if (wanted("state")) TestWhatTheOwnerDoesToAChatHoldsOnAllTheirDevices(relay.url, base);
+            if (wanted("links")) TestALinkIsBetweenTwoDevices(relay.url, base);
+            if (wanted("home")) TestDevicesAtHome(relay.url, base);
+            if (wanted("calls")) TestACallRingsOnEveryDevice(relay.url, base);
+            if (wanted("groups")) TestALinkedDeviceMakesAGroupAndChangesIt(relay.url, base);
+            if (wanted("code")) TestALogoutConfirmedByAnAuthenticatorsCode(relay.url, base);
             UltraRtc_Shutdown();
             relay.Stop();
         } else {
