@@ -1,5 +1,5 @@
 - **News feeds to choose from, by language and country.** *Add widget ▸ News*,
-  **Add feed** and the pencil on a news card now open a list of news feeds
+  the plus and the pencil on a news card now open a list of news feeds
   instead of an empty address field: a menu for each of the thirty languages
   UltraDesktop is translated into, with the feeds under the country they come
   from. Your own language is the first, and your country is at its top -

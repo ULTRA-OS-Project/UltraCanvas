@@ -7,6 +7,7 @@
 // the graph of a load the system monitor and the memory card draw, and the
 // month of a stock index the board's indexes card draws, the scale of a map's
 // colours, the years of the CO2 level and the pictures of the Earth, decoded.
+// Version: 0.9.0 - PlaceSearchLanguage
 // Version: 0.8.0 - PricePlaces: a price of less than one with four figures
 // Version: 0.7.0 - EarthImage
 // Version: 0.6.0 - BuildDayGraph over years, lines with gaps
@@ -81,6 +82,9 @@ private:
     size_t capacity_;
     UltraCanvas::Color line_;
 };
+
+// The language a place search answers in: the desktop's, "en" for none.
+std::string PlaceSearchLanguage();
 
 // A text field in the panels' colours: inset, the edge, the accent when focused.
 void StyleWidgetInput(UltraCanvas::UltraCanvasTextInput& input);

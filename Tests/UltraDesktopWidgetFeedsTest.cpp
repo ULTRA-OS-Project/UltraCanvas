@@ -20,6 +20,8 @@
 // `--check-sources [text]` does use the network: it reads every feed the board
 // offers (or those whose address or language has `text` in it) the way a news
 // card does and names the ones that do not answer with headlines.
+// Version: 1.13.0 - the first board laid out (LayOutFirstBoard, FirstNewsSource), a weather card's own
+//                  place, the clock's designs
 // Version: 1.12.0 - the news feeds offered (NewsLanguages, NewsLanguagesFor); --check-sources
 // Version: 1.11.0 - exchange rates, the "currencies" card across a save
 // Version: 1.10.0 - Europe and Africa as a globe; the site of a news feed, how a news card shows its headlines
@@ -1056,8 +1058,8 @@ void TestSettings() {
     std::cout << "Widget settings\n";
     DesktopSettings fresh;
     Check(!fresh.widgets.HasPlace() && fresh.widgets.weatherOnBar, "no place at first, the weather on the bar");
-    Check(fresh.widgets.board.size() == 5 && fresh.widgets.board[4].kind == "ultranews",
-          "a first board of five cards, ULTRA OS News last");
+    Check(fresh.widgets.firstBoard && fresh.widgets.board.size() == 10 && fresh.widgets.board[9].kind == "ultranews",
+          "a first board of ten cards, ULTRA OS News last");
 
     DesktopSettings settings;
     settings.widgets.placeName = "Berlin, Land Berlin, Germany";
@@ -1106,6 +1108,8 @@ void TestSettings() {
                   w.board[7].symbols == std::vector<std::string>({"^GSPC", "^GDAXI"}),
           "stock indexes, shown as graphs");
     Check(w.board.size() == 8 && w.board[1].display.empty(), "no choice of how for the other cards");
+    Check(w.board.size() == 8 && !w.board[2].ownPlace && w.board[2].placeName.empty(),
+          "a weather card is for the desktop's place");
     Check(w.board.size() == 8 && w.board[0].id != w.board[1].id && w.board[1].id != w.board[2].id &&
                   w.board[3].id != w.board[4].id,
           "the ids differ");
@@ -1149,23 +1153,133 @@ void TestSettings() {
           "a way to show prices is no picture of the Earth");
     DesktopSettings news;
     news.widgets.board.clear();
-    Check(news.widgets.AddWidget("news").display == "short", "a news card shows short headlines at first");
+    Check(news.widgets.AddWidget("news").display == "summary", "a news card shows headlines with their text at first");
     news.widgets.AddWidget("news").display = "full";
-    news.widgets.AddWidget("news").display = "summary";
+    news.widgets.AddWidget("news").display = "short";
     news.widgets.AddWidget("earth").display = "europe-globe";
-    Check(again.FromJson(news.ToJson()) && again.widgets.board.size() == 4 && again.widgets.board[0].display == "short" &&
-                  again.widgets.board[1].display == "full" && again.widgets.board[2].display == "summary" &&
+    Check(again.FromJson(news.ToJson()) && again.widgets.board.size() == 4 && again.widgets.board[0].display == "summary" &&
+                  again.widgets.board[1].display == "full" && again.widgets.board[2].display == "short" &&
                   again.widgets.board[3].display == "europe-globe",
           "how each shows them, and Europe as a globe, across a save");
     Check(again.FromJson(R"({"widgets":{"board":[{"kind":"news","feed":"https://a.example/rss"}]}})") &&
-                  again.widgets.board.size() == 1 && again.widgets.board[0].display == "short",
-          "a news card saved before there was a choice: short headlines");
+                  again.widgets.board.size() == 1 && again.widgets.board[0].display == "summary",
+          "a news card saved before there was a choice: with their text");
     Check(!odd.widgets.HasPlace(), "a latitude out of range drops the place");
     Check(odd.widgets.board.size() == 1 && odd.widgets.board[0].id == "c1", "an unknown kind is left out");
     Check(odd.widgets.board.size() == 1 && !odd.widgets.board[0].IsPlaced() && odd.widgets.board[0].width == 0,
           "a place or size out of reason is dropped");
     DesktopSettings emptied;
     Check(emptied.FromJson(R"({"widgets":{"board":[]}})") && emptied.widgets.board.empty(), "an empty board stays empty");
+}
+
+// The first board on screens of several sizes, and what is on it.
+void TestFirstBoard() {
+    std::cout << "The first board\n";
+    const auto count = [](const WidgetSettings& w, const std::string& kind) {
+        return std::count_if(w.board.begin(), w.board.end(), [&](const DesktopWidget& c) { return c.kind == kind; });
+    };
+    struct Screen {
+        const char* name;
+        float width, height;   // the board below its bar
+        size_t columns;
+    };
+    for (const Screen& screen : {Screen{"a full-HD screen", 1820, 1028, 5}, Screen{"a small laptop", 1266, 716, 3},
+                                 Screen{"a 2560 x 1440 screen", 2460, 1388, 6}, Screen{"a phone", 400, 700, 1}}) {
+        WidgetSettings w;
+        w.LayOutFirstBoard(screen.width, screen.height);
+        bool placed = !w.firstBoard, inside = true, apart = true, onGrid = true, reaches = false;
+        std::set<float> columns;
+        for (size_t i = 0; i < w.board.size(); ++i) {
+            const DesktopWidget& c = w.board[i];
+            placed = placed && c.IsPlaced() && c.height > 0;
+            inside = inside && c.x + WidgetSettings::kCardWidth + WidgetSettings::kCardGrid <= std::max(screen.width, 368.0f);
+            onGrid = onGrid && std::fmod(c.x, WidgetSettings::kCardGrid) == 0 && std::fmod(c.y, WidgetSettings::kCardGrid) == 0 &&
+                     std::fmod(c.height, WidgetSettings::kCardGrid) == 0;
+            columns.insert(c.x);
+            if (c.kind == "news") {
+                const float left = screen.height - c.y - c.height;   // under it: the padding, on the grid
+                reaches = left >= WidgetSettings::kCardGrid && left < 2 * WidgetSettings::kCardGrid;
+            }
+            for (size_t j = 0; j < i; ++j) {
+                const DesktopWidget& other = w.board[j];
+                if (c.x != other.x) continue;
+                apart = apart && (c.y >= other.y + other.height + WidgetSettings::kCardGrid ||
+                                  other.y >= c.y + c.height + WidgetSettings::kCardGrid);
+            }
+        }
+        const std::string on = std::string(screen.name) + ": ";
+        Check(placed && onGrid, on + "every card has a place on the grid");
+        Check(inside && apart, on + "inside the board, and none over another");
+        Check(columns.size() == screen.columns, on + std::to_string(columns.size()) + " columns, all of them used");
+        if (screen.columns > 1) Check(reaches, on + "the news reaches down to the bottom");
+    }
+    WidgetSettings hd;
+    hd.LayOutFirstBoard(1820, 1028);
+    float lowest = 0;
+    for (const DesktopWidget& c : hd.board) lowest = std::max(lowest, c.y + c.height);
+    Check(hd.board.size() == 10 && lowest <= 1028 - WidgetSettings::kCardGrid, "full HD: ten cards, nothing to scroll");
+    const auto of = [&hd](const std::string& kind) {
+        return *std::find_if(hd.board.begin(), hd.board.end(), [&](const DesktopWidget& c) { return c.kind == kind; });
+    };
+    Check(of("air").x == of("clock").x && of("earth").x == of("weather").x && of("stocks").x == of("co2").x &&
+                  of("currencies").x == of("memory").x,
+          "the air under the clock, the Earth under the weather, the shares under the CO2, the rates under the memory");
+    Check(of("earth").display == "asia" && of("stocks").symbols.size() == 5 && of("news").display == "summary",
+          "Asia on the Earth card, five shares, the news with its text");
+    WidgetSettings large;
+    large.LayOutFirstBoard(2460, 1388);
+    Check(count(large, "indexes") == 1 && count(large, "commodities") == 1 && count(large, "system") == 1,
+          "more room, more cards");
+
+    DesktopSettings unseen, back;
+    Check(back.FromJson(unseen.ToJson()) && back.widgets.firstBoard && !back.widgets.board[0].IsPlaced(),
+          "a board nobody has opened stays the first one across a save");
+    back.widgets.LayOutFirstBoard(1820, 1028);
+    DesktopSettings seen;
+    Check(seen.FromJson(back.ToJson()) && !seen.widgets.firstBoard && seen.widgets.board[0].IsPlaced(),
+          "one that was opened does not");
+    Check(seen.FromJson(R"({"widgets":{"board":[{"kind":"clock"}]}})") && !seen.widgets.firstBoard &&
+                  seen.widgets.board.size() == 1 && seen.widgets.board[0].display == "classic",
+          "nor does a board from before there was one: it stays as it is, its clock too");
+
+    Check(FirstNewsSource("de", "de-AT").address == "https://rss.orf.at/news.xml" &&
+                  FirstNewsSource("de", "de-DE").name == "tagesschau" && FirstNewsSource("pt-BR", "").address == FirstNewsSource("pt", "pt-BR").address,
+          "the news of the reader's language and country");
+    Check(FirstNewsSource("tlh", "de-DE").address == "https://feeds.bbci.co.uk/news/world/rss.xml" &&
+                  FirstNewsSource("en", "de-DE").name == "Deutsche Welle",
+          "a language without feeds: the BBC's; English in Germany: German news in English");
+}
+
+// A weather card for a place of its own, and the clock's designs, across a save.
+void TestPlacesAndDesigns() {
+    std::cout << "Weather cards for other places, the clock's designs\n";
+    DesktopSettings settings, loaded;
+    settings.widgets.board.clear();
+    settings.widgets.AddWidget("weather");
+    DesktopWidget& other = settings.widgets.AddWidget("weather");
+    other.ownPlace = true;
+    other.placeName = "Tokyo, Japan";
+    other.latitude = 35.6895;
+    other.longitude = 139.69171;
+    settings.widgets.AddWidget("weather").ownPlace = true;   // its place is not chosen yet
+    for (const char* design : {"classic", "station", "minimal", "roman", "digital", "rings"}) {
+        settings.widgets.AddWidget("clock").display = design;
+    }
+    Check(loaded.FromJson(settings.ToJson()) && loaded.widgets.board.size() == 9, "read back");
+    const std::vector<DesktopWidget>& board = loaded.widgets.board;
+    Check(board.size() == 9 && !board[0].ownPlace && board[1].ownPlace && board[1].placeName == "Tokyo, Japan" &&
+                  Near(board[1].latitude, 35.6895) && Near(board[1].longitude, 139.69171),
+          "the place a card has of its own");
+    Check(board.size() == 9 && board[2].ownPlace && board[2].placeName.empty(), "one still asking for its place");
+    bool designs = board.size() == 9;
+    for (size_t i = 3; designs && i < 9; ++i) designs = board[i].display == settings.widgets.board[i].display;
+    Check(designs, "six designs of the clock");
+    Check(loaded.FromJson(R"({"widgets":{"board":[
+                  {"kind":"weather","ownPlace":true,"placeName":"X","latitude":95,"longitude":0},
+                  {"kind":"clock","display":"sundial"}]}})") &&
+                  loaded.widgets.board.size() == 2 && loaded.widgets.board[0].placeName.empty() &&
+                  loaded.widgets.board[1].display == "classic",
+          "a latitude out of range is no place, an unknown design the classic one");
 }
 
 // The Finnhub key in its vault, in a settings folder of the test's own.
@@ -1224,6 +1338,8 @@ int main(int argc, char** argv) {
     TestSystemReading();
     TestTraffic();
     TestSettings();
+    TestFirstBoard();
+    TestPlacesAndDesigns();
     TestStocksKey();
     std::cout << (g_failures == 0 ? "All widget feed tests passed\n" : "Widget feed tests FAILED\n");
     return g_failures == 0 ? 0 : 1;

@@ -5,6 +5,8 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.40.0 - WidgetSettings::firstBoard, LayOutFirstBoard, UsualHeight, kCardGrid, kCardWidth; a weather card's
+//                  own place (DesktopWidget::ownPlace); DesktopWidget::display of a clock
 // Version: 0.39.0 - widget kind "currencies" (DesktopWidget::base, amount)
 // Version: 0.38.0 - DesktopWidget::display of a news card, and the Earth card's "europe-globe"
 // Version: 0.37.0 - wallpaperFit; the live Earth as the background: liveEarth, liveEarthMinutes,
@@ -154,14 +156,22 @@ struct DesktopWidget {
     // width, and as tall as what it shows.
     float width = 0;
     float height = 0;
+    // weather: whether the card has a place of its own rather than the
+    // desktop's (WidgetSettings::placeName), and which; placeName is empty
+    // until one is chosen.
+    bool ownPlace = false;
+    std::string placeName;
+    double latitude = 0;
+    double longitude = 0;
     // indexes, commodities and currencies: "values" (the level and the day's change) or
     // "graphs" (the last month as a line under each); earth: which picture,
     // "sea", "rain", "earth", "americas", "europe" (with Africa),
     // "europe-globe", "europe-closeup", "india" or "asia"; co2: "history"
     // (every year since 1880) or "recent" (the last years with the seasons);
     // news: "short" (headlines of at most two lines), "full" (the whole
-    // headline) or "summary" (with the text under it); "" for every other
-    // kind.
+    // headline) or "summary" (with the text under it); clock: the design,
+    // "classic", "station", "minimal", "roman", "digital" or "rings"; "" for
+    // every other kind.
     std::string display;
 
     bool IsPlaced() const { return x >= 0 && y >= 0; }
@@ -189,6 +199,9 @@ struct WidgetSettings {
     // desktop learns to read it again.
     int stocksKeyStamp = 0;
     std::vector<DesktopWidget> board = DefaultBoard();
+    // Nobody has seen the board yet: it is laid out for the screen, and its
+    // cards read nothing, until it is first opened (LayOutFirstBoard).
+    bool firstBoard = true;
 
     static bool IsWidgetKind(const std::string& kind);
     static bool IsStocksSource(const std::string& source);
@@ -202,6 +215,18 @@ struct WidgetSettings {
     static constexpr double kMaxAmount = 1e12;
     static std::string DefaultDisplay(const std::string& kind);
     static std::vector<DesktopWidget> DefaultBoard();
+    // How tall a card is that shows all of what a new one has in it.
+    static float UsualHeight(const std::string& kind);
+    // The grid a card is moved and sized on, which is also the gap between two
+    // and the board's padding, and a card's standard width: 21 steps of it.
+    static constexpr float kCardGrid = 16;
+    static constexpr float kCardWidth = 336;
+    // Gives the first board's cards places that fill `width` x `height`, the
+    // board below its bar: columns side by side, each card at the foot of the
+    // shortest, the news down to the bottom edge. A screen with room left gets
+    // stock indexes, commodities and the system monitor too; one with too
+    // little scrolls. The board is no first one afterwards.
+    void LayOutFirstBoard(float width, float height);
     bool HasPlace() const { return !placeName.empty(); }
     DesktopWidget* FindWidget(const std::string& id);
     // Adds a card of `kind` at the end with a new id, and returns it.

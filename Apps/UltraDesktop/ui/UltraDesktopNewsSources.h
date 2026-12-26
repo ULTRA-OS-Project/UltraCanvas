@@ -12,6 +12,7 @@
 // Publishers move their feeds: `UltraDesktopWidgetFeedsTest --check-sources`
 // reads them all and names the ones that no longer answer, to be replaced or
 // taken out here. A card that already shows one keeps its address.
+// Version: 0.2.0 - FirstNewsSource
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -46,6 +47,10 @@ const std::vector<NewsLanguage>& NewsLanguages();
 // "pt-BR"; nothing moves for one that has no feeds) and, in it, the country
 // of `locale` ("de-AT", "de_AT.UTF-8").
 std::vector<NewsLanguage> NewsLanguagesFor(const std::string& language, const std::string& locale);
+
+// The first of those: the feed a new desktop starts with. The BBC's world news
+// in English for a language that has no feeds.
+NewsSource FirstNewsSource(const std::string& language, const std::string& locale);
 
 // The one read from this address; nullptr for any other address.
 const NewsSource* FindNewsSource(const std::string& address);

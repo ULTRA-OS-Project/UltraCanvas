@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.24.0 - the first widget board laid out for the screen (ShowWidgetBoard); a place chosen on
+//                  a widget card is the desktop's (WidgetBoardHooks::setPlace)
 // Version: 0.23.2 - the network rates over the time that really passed between two device polls
 // Version: 0.23.1 - a globe as the background is shown whole on black (LoadWallpaper, WallpaperFitItems)
 // Version: 0.23.0 - the Earth from space as the background (liveWallpaper_), kept up to date; the
@@ -2023,6 +2025,11 @@ void UltraDesktopWindow::ToggleWidgetBoard(bool visible) {
 void UltraDesktopWindow::ShowWidgetBoard() {
     const std::shared_ptr<UltraCanvasContainer> workArea = ScreenOf(widgetScreen_)->workArea;
     if (!workArea || !widgetHub_) return;
+    const Rect2Df room = workArea->GetBoundsInWindow();
+    if (settings_.widgets.firstBoard && room.width >= 10 && room.height >= 10) {
+        UltraDesktopWidgetBoard::SetUpFirstBoard(settings_.widgets, room.width, room.height);
+        if (widgetBoard_) widgetBoard_->Sync();
+    }
     if (!widgetWindow_) {
         WindowConfig config;
         config.title = Tr("Widgets");
@@ -2042,7 +2049,7 @@ void UltraDesktopWindow::ShowWidgetBoard() {
         WidgetBoardHooks hooks;
         hooks.save = [this]() { SaveSettings(); };
         hooks.close = [this]() { ToggleWidgetBoard(false); };
-        hooks.choosePlace = [this]() { OpenWeatherPanel(); };
+        hooks.setPlace = [this](const WeatherPlace& place) { SetWeatherPlace(place); };
         hooks.openSettings = [this]() { OpenSystemSettings(kWidgetSettingsPage); };
         hooks.traffic = [this]() { return traffic_; };
         widgetBoard_ = std::make_shared<UltraDesktopWidgetBoard>("WidgetBoard", settings_, *widgetHub_, std::move(hooks));

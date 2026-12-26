@@ -523,9 +523,9 @@ place and the words ("Berlin: Overcast"). Click it for the **weather panel**:
   next to the clock, and **Widget board** to open the board.
 
 Right-click the item for the same choices. To bring the item back once it is
-hidden, right-click the wallpaper and tick **Weather beside the clock**, or
-open the weather card's place on the widget board. Until you choose a place,
-the item shows a question mark and the panel asks you to choose one.
+hidden, right-click the wallpaper and tick **Weather beside the clock**. Until
+you choose a place, the item shows a question mark and the panel asks you to
+choose one.
 
 The weather comes from [Open-Meteo](https://open-meteo.com), which needs no
 account or key. It is fetched every 30 minutes; when the network is down, the
@@ -534,10 +534,26 @@ last reading stays and the desktop tries again two minutes later.
 **The widget board** is a page of cards over the wallpaper. Open it with the
 widgets button (four tiles) in the desktop organiser, beside the Sticker
 board's pinboard, or with **Widget board** in the wallpaper's menu; the same
-button, **Close** or Escape close it. The cards:
+button, the cross in the board's bar or Escape close it.
+
+The first time you open it, the board is already filled for your screen: a
+clock, the weather, the news, CO₂ in the air, the memory, the air quality,
+exchange rates, the Earth over Asia and Australia, five shares and ULTRA OS News
+- and on a large screen stock indexes, commodities and the system monitor too.
+The news are from a feed in your language, one from your country where there is
+one, and the exchange rates start from your region's currency. Change what you
+like; a board you have used before stays as you made it.
+
+The four buttons in the board's bar are pictures; rest the pointer on one for
+its name. The round green **+** is **Add widget**, then come **Refresh**,
+**Arrange** and **Close**. The cards:
 
 - **Weather** - the place's weather now and the week ahead, as on the panel.
-  **Place** chooses another.
+  - The **map pin** opens a field for another place: type a town's name and press
+    **Enter**; where several places have that name, choose yours from the list.
+    This is the desktop's place, the one the bar and the air quality show too.
+  - The round **+** adds another place, on a weather card of its own. Its map pin
+    changes only that card, so you can have home, work and a holiday side by side.
 - **News** - the latest headlines of a news feed, the BBC's world news at
   first, under the logo and the name of the website they come from. Click a
   headline to read the article in your browser.
@@ -546,9 +562,9 @@ button, **Close** or Escape close it. The cards:
     from. Your own language is the first, with your country at its top.
   - The three icons at the bottom choose how the headlines are shown: **short**,
     two lines at most; **whole**, on as many lines as they need; or **whole with
-    the text under them**. Each card keeps its own.
-  - **Add feed** opens the same list and puts the feed you choose on a card of its
-    own beside this one.
+    the text under them**, as a new card does. Each card keeps its own.
+  - The round **+** opens the same list and puts the feed you choose on a card of
+    its own beside this one.
   - The pencil opens it to show another feed on the card you are on.
   - **Other address...** at the end of the list is for a feed that is not on it:
     paste the address of any RSS or Atom feed and press **Apply**.
@@ -659,7 +675,16 @@ button, **Close** or Escape close it. The cards:
   Point at the graph to read a year or a day. The figures come from the US
   weather and ocean agency NOAA, new each day; those from the ice were put
   together for climate research by Meinshausen and others (2017).
-- **Clock** - an analog clock with today's date written out.
+- **Clock** - the time, with today's date written out. The palette on the card
+  chooses its design; the list stays open, so you can look at one after the other:
+  - **Classic** - a dial with twelve figures and a second hand;
+  - **Station clock** - a white dial with bold strokes and a red second hand;
+  - **Minimal** - four marks and two hands, with a dot on the rim for the seconds;
+  - **Roman numerals** - a cream dial in a brass ring;
+  - **Digital** - the hour and the minute on two flaps, the seconds as a bar under
+    them, with 12 or 24 hours as your region writes them;
+  - **Rings** - the hour, the minute and the second as three rings that fill up,
+    with the time in the middle.
 - **System monitor** - how busy the processor is, how much of the memory is
   in use and how full the disk with your home folder is, as three rings that
   turn orange above 70 % and red above 90 %; under them the processor's load
@@ -685,8 +710,8 @@ button, **Close** or Escape close it. The cards:
   in µg/m³; the UV index; and the pollen in the air now, each kind with how
   much there is. With °C the index is the European one (0 to 100 and more,
   lower is better), with °F the US one (0 to 500). Pollen is forecast for
-  Europe only; elsewhere the card says so. **Place** chooses another place,
-  the same as the weather's. The figures come from Open-Meteo's air quality
+  Europe only; elsewhere the card says so. The **map pin** chooses another
+  place, the same as the weather's. The figures come from Open-Meteo's air quality
   service (Copernicus CAMS data), with no key.
 
 **Add widget** adds a card of any kind, the wastebasket on a card takes it away,
@@ -694,17 +719,17 @@ button, **Close** or Escape close it. The cards:
 memory need no refreshing). **Add widget ▸ Widget
 settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
-again, and where share prices come from. You can have several news or
-stocks cards, each with its own feed or symbols, and several index,
-commodities, exchange rates and Earth cards. The board and its cards are
+again, and where share prices come from. You can have several weather, news or
+stocks cards, each with its own place, feed or symbols, and several index,
+commodities, exchange rates, Earth and clock cards. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
-**Moving and sizing the cards.** The cards start in rows, as many to a row as
-the screen is wide. Drag a card by its title - or anywhere on it that is not
+**Moving and sizing the cards.** Drag a card by its title - or anywhere on it that is not
 a button, a headline or a field - to put it where you want it; from then on
 every card stays where it is, and a card you add goes to the first free
-spot. Drag the grip in a card's bottom-right corner to make it wider,
-narrower, taller or shorter: what it shows is laid out again for the new
+spot - below the others where the board is full, and the board scrolls to it.
+Drag the grip in a card's bottom-right corner, where the pointer becomes a
+diagonal arrow, to make it wider, narrower, taller or shorter: what it shows is laid out again for the new
 width, and a card you gave a height scrolls what does not fit - a taller news
 card lists up to 30 headlines, a taller weather card the whole week, a taller
 clock is larger. A double click on the grip gives the card its standard size
@@ -712,8 +737,8 @@ back. A card follows the mouse as you drag it, and when you let go it settles
 on a grid of 16 pixels - the gap between the cards in rows - so cards line up
 with each other and keep even gaps; a card twice as wide as the standard one
 is as wide as two side by side. Hold **Shift** as you let go to leave a card
-exactly where you dropped it, or at exactly the size you dragged. **Arrange** in the board's bar puts the cards back in rows, at the
-sizes you gave them. Places and sizes are kept with the board.
+exactly where you dropped it, or at exactly the size you dragged. **Arrange** in the board's bar puts the cards in rows, as many to a row as
+the screen is wide, at the sizes they have. Places and sizes are kept with the board.
 
 ## 5. Settings
 

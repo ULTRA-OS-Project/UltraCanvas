@@ -44,6 +44,9 @@
 // cards back in rows, at the sizes they have. A card follows the pointer
 // freely and settles on a 16 px grid - the board's gap - when it is let go,
 // unless Shift is held then.
+// Version: 0.10.0 - SetUpFirstBoard; WidgetBoardHooks::setPlace in place of choosePlace: a place is
+//                  searched for on the card, and a weather card can have its own (AddPlace);
+//                  the clock's designs (ShowClockMenu)
 // Version: 0.9.0 - news feeds chosen on a menu by language and country (FeedItems, ShowFeedMenu)
 // Version: 0.8.0 - the currencies card (FillCurrencies): exchange rates and a converter
 // Version: 0.7.0 - the commodities card (as the stock indexes'), the Earth card (FillEarth) and
@@ -60,6 +63,7 @@
 #pragma once
 
 #include "UltraCanvasContainer.h"
+#include "UltraDesktopPanelWork.h"
 #include "UltraDesktopTraffic.h"
 
 #include <functional>
@@ -86,13 +90,15 @@ struct CurrencyRate;
 struct DesktopSettings;
 struct DesktopWidget;
 struct StockQuote;
+struct WeatherPlace;
+struct WidgetSettings;
 class UltraDesktopWidgetHub;
 class UsageGraph;
 
 struct WidgetBoardHooks {
     std::function<void()> save;           // the settings changed: write them
     std::function<void()> close;          // the board's close button
-    std::function<void()> choosePlace;    // the weather card's Place button
+    std::function<void(const WeatherPlace&)> setPlace;   // the desktop's place was chosen on a card
     std::function<void()> openSettings;   // UOS-Settings' Desktop > Widgets page
     std::function<TrafficSample()> traffic;   // the network's newest rates (the system monitor)
 };
@@ -102,6 +108,11 @@ public:
     UltraDesktopWidgetBoard(const std::string& identifier, DesktopSettings& settings, UltraDesktopWidgetHub& hub,
                             WidgetBoardHooks hooks);
     ~UltraDesktopWidgetBoard() override;
+
+    // A board nobody has opened yet: its cards put where they fill a board of
+    // this size, and a news feed and currencies chosen for the desktop's
+    // language and region. Does nothing to any other board.
+    static void SetUpFirstBoard(WidgetSettings& widgets, float width, float height);
 
     // The cards again from the settings and the hub: a card added or removed
     // elsewhere, the place or the units changed, the theme changed.
@@ -121,8 +132,13 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasButton> base;        // currencies: of which one, opens its menu
         std::shared_ptr<UltraCanvas::UltraCanvasImageElement> grip;   // the size grip, bottom right
         std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> display;   // indexes, commodities: Values | Graphs; co2: 1880-2026 | 2016-2026; news: how the headlines are shown, as icons beside the buttons
-        std::shared_ptr<UltraCanvas::UltraCanvasButton> change;   // indexes, commodities, earth, news: opens the card's menu
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> change;   // indexes, commodities, earth, news, clock: opens the card's menu
         std::shared_ptr<UltraCanvas::UltraCanvasButton> addFeed;   // news: opens the menu of feeds for a card beside it
+        // weather, air: what the search for a place says, and whether the
+        // field for it is open because there is no place yet.
+        std::string searchNote;
+        bool searchFailed = false;
+        bool asksPlace = false;
         std::string kind;
         float inner = 0;          // the width the contents are built for
         float systemWidth = 0;    // the width the system monitor's or the memory's parts were built for
@@ -141,6 +157,8 @@ private:
     CardView MakeCard(const DesktopWidget& widget);
     // True when the card's contents were built again (its size may have changed).
     bool FillCard(const DesktopWidget& widget, CardView& view, bool force);
+    // The place under a card's title and what the search for one says; false with none chosen.
+    bool FillPlace(const DesktopWidget& widget, CardView& view);
     void FillWeather(const DesktopWidget& widget, CardView& view);
     void FillNews(const DesktopWidget& widget, CardView& view);
     void FillUltraNews(const DesktopWidget& widget, CardView& view);
@@ -167,10 +185,20 @@ private:
     void BuildSystem(CardView& view);
     void FillMemoryCard(CardView& view);
     void BuildMemory(CardView& view);
-    void FillAir(CardView& view);
+    void FillAir(const DesktopWidget& widget, CardView& view);
     void ToggleEdit(const std::string& id);
     void ApplyEdit(const std::string& id);
     void AddWidget(const std::string& kind);
+    // The card added last, put after the card `after` in the rows.
+    void MoveBeside(const std::string& after);
+    // Scrolls the board until the card is in view.
+    void ShowCard(const std::string& id);
+    // A weather card for a place of its own beside the card `after` ("": at the end), open for its name.
+    void AddPlace(const std::string& after);
+    // Looks for the place typed on a card; one match is taken, of several a menu asks which.
+    void SearchPlace(const std::string& id);
+    void ShowPlaceMenu(const std::string& id, const std::vector<WeatherPlace>& places);
+    void SetPlace(const std::string& id, const WeatherPlace& place);
     // The feeds the board offers, a submenu for each language with its countries as headings, the
     // reader's own first and `current` marked ("": there is none to mark), and "Other address..."
     // under them. `choose` is given the feed's address, "" for another one.
@@ -195,6 +223,8 @@ private:
     void SaveAmount();
     // The Earth card's menu: its pictures, and the one shown in a larger size in the browser.
     void ShowEarthMenu(const std::string& id);
+    // The clock card's menu: its designs.
+    void ShowClockMenu(const std::string& id);
     void SetDisplay(const std::string& id, const std::string& display);
     void Later(std::function<void()> task);
 
@@ -227,6 +257,7 @@ private:
     DesktopSettings& settings_;
     UltraDesktopWidgetHub& hub_;
     WidgetBoardHooks hooks_;
+    UltraDesktopPanelWork work_;   // the search for a place
     int listener_ = 0;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> bar_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> title_;

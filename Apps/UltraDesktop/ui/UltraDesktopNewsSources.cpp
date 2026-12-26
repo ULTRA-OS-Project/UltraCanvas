@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp
 // The news feeds the widget board offers. See the header.
+// Version: 0.2.0 - FirstNewsSource: the feed a new desktop starts with
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -296,18 +297,28 @@ std::string RegionOf(const std::string& locale) {
     return {};
 }
 
+// Where the feeds of `language` are in `languages`: "pt-BR" is looked for as it is, then as "pt".
+std::vector<NewsLanguage>::const_iterator OwnLanguage(const std::vector<NewsLanguage>& languages,
+                                                      const std::string& language) {
+    const auto of = [&](const std::string& tag) {
+        return std::find_if(languages.begin(), languages.end(), [&](const NewsLanguage& l) { return l.tag == tag; });
+    };
+    const auto own = of(language);
+    return own != languages.end() ? own : of(language.substr(0, language.find_first_of("-_")));
+}
+
 } // namespace
+
+NewsSource FirstNewsSource(const std::string& language, const std::string& locale) {
+    const bool known = OwnLanguage(NewsLanguages(), language) != NewsLanguages().end();
+    return NewsLanguagesFor(known ? language : "en", known ? locale : "en-GB").front().countries.front().sources.front();
+}
 
 std::vector<NewsLanguage> NewsLanguagesFor(const std::string& language, const std::string& locale) {
     std::vector<NewsLanguage> languages = NewsLanguages();
-    // "pt-BR" is looked for as it is, then as "pt".
-    auto own = std::find_if(languages.begin(), languages.end(),
-                            [&](const NewsLanguage& l) { return l.tag == language; });
-    if (own == languages.end()) {
-        const std::string base = language.substr(0, language.find_first_of("-_"));
-        own = std::find_if(languages.begin(), languages.end(), [&](const NewsLanguage& l) { return l.tag == base; });
-    }
-    if (own == languages.end()) return languages;
+    const auto found = OwnLanguage(languages, language);
+    if (found == languages.end()) return languages;
+    const auto own = languages.begin() + (found - languages.cbegin());
     std::rotate(languages.begin(), own, own + 1);
     // The region the desktop's formats are of, else the one its language names.
     for (const std::string& region : {RegionOf(locale), RegionOf(language)}) {

@@ -749,13 +749,15 @@ UOS-Settings is followed within a second.
   `https://store.ultraos.eu/news/v1/posts`, each with its category and
   day, pinned ones first, a pinned post's cover small beside its title -
   written by the team on the store portal's operator pages or in ULTRA OS
-  News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather, a
+  News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather (a map
+  pin opens a search for the place on the card; the round plus adds a weather
+  card for a place of its own, `DesktopWidget::ownPlace`, beside it), a
   news feed (RSS or Atom; the headlines open in the browser; under the logo of
   its website, found the way UltraMail finds a sender's, `UltraNetSiteIcon.h`,
   and kept two weeks in the cache folder `site-icons`; the headlines short, whole
   or whole with their text, chosen with three icons beside the card's buttons;
   the feed chosen on a menu of over a hundred by language and country,
-  `UltraDesktopNewsSources.h`, or by its address; **Add feed** puts another
+  `UltraDesktopNewsSources.h`, or by its address; the round plus puts another
   news card beside it), stocks (price
   and the day's change from Yahoo Finance's chart API, delayed), stock
   indexes (S&P 500, DAX, Nikkei 225, ...: the level and the day's change as
@@ -790,7 +792,9 @@ UOS-Settings is followed within a second.
   the air (NOAA's worldwide daily figure, its change over one and ten years
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
   cores up to 1958, measured in the air after it, the newest years from NOAA's
-  daily file - or of the last ten years with and without the seasons), a clock, a
+  daily file - or of the last ten years with and without the seasons), a clock
+  (six designs on the palette's menu, `ClockDesigns`: the gauge's analog clock,
+  and five `ClockFace` draws), a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
   rates between the desktop's last two device readings; read every three seconds on a
@@ -801,14 +805,19 @@ UOS-Settings is followed within a second.
   `MemoryInfo::usage` of the same reading) and air quality at the
   weather's place (Open-Meteo's air quality API: the European or, with
   imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
-  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; on each card a
+  **Add widget** (a round green plus), **Refresh**, **Arrange** and **Close** in its
+  bar, pictures with their words in the tooltip; on each card a
   wastebasket that removes it and, where there is something to choose, a button
-  for it. A card is dragged by its surface (a press no
+  for it. A board nobody has opened (`firstBoard`) is laid out for the screen when
+  it first is: ten cards in columns, each at the foot of the shortest, the news
+  down to the bottom edge, and stock indexes, commodities and the system monitor
+  where there is room (`LayOutFirstBoard`), with the news feed of the reader's
+  language and country (`FirstNewsSource`) and the region's currency. A card is dragged by its surface (a press no
   button, headline or field takes bubbles to the board, which moves the
   card after four pixels) and sized at a grip in its bottom-right corner;
   the first drag gives every card a place of its own (`position: absolute`
   in the board's padding box), a card added after that gets the first free
-  spot, and **Arrange** puts them back in the flex rows. A card follows the
+  spot at its kind's `UsualHeight` and is scrolled to, and **Arrange** puts them back in the flex rows. A card follows the
   pointer and settles on a 16 px grid, the board's gap, on the release
   (Shift held then: where it was let go); the standard card is
   336 px, 21 steps, so the rows already sit on it. A card given a
@@ -1063,8 +1072,9 @@ search gave it and its coordinates; none until one is chosen), `units`
 `metric` or `imperial`, how often each reading is fetched again
 (`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
 whether the board was open; `board` lists its cards in order, each `kind`
-one of `weather`, `news` (with its `feed`, and `display` `short`, the default,
-`full` or `summary`), `stocks` (with its `symbols`, as
+one of `weather` (the desktop's place, or with `ownPlace` true its own `placeName`,
+`latitude` and `longitude`), `news` (with its `feed`, and `display` `summary`, the
+default, `short` or `full`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 `display` `values`, the default, or `graphs`), `commodities` (the same two),
 `currencies` (exchange rates: the `base` currency and the `amount` of it that is
@@ -1073,12 +1083,15 @@ converted, the others in `symbols`, all by their three-letter codes, and the sam
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
 (with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
-`clock`, `system` (the system monitor), `memory`
+`clock` (`display` `classic`, the default, `station`, `minimal`, `roman`, `digital`
+or `rings`), `system` (the system monitor), `memory`
 (what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air
 quality at the weather's place). A card dragged to a place of its own has `x` and `y` (pixels from
 the board's top left; without them it follows the others in rows), and one
 sized at its corner `width` and `height` (without them the standard 336 px
-wide, as tall as what it shows). Without `board` the board starts with a clock, the weather, the BBC's world news and five stocks.
+wide, as tall as what it shows). Without `board`, or with `firstBoard` true, it is a board nobody has opened yet:
+the first opening lays it out for the screen, chooses its news feed and
+currencies, and takes `firstBoard` away.
 `stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
 is asked from first, the other standing in when it fails - Finnhub only with
 a key. The key is not in this file: it is kept in an encrypted
