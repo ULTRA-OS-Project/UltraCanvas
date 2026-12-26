@@ -5,6 +5,7 @@ seller's page (the store, the supplier, the channel, the artist, the
 author), the basket and the checkout of several sellers at once, and what a
 buyer does on a paid order: the download, the review, the return.
 
+Version: 0.25.0 - the basket's checkout carries the affiliates' links
 Version: 0.1.0
 """
 
@@ -353,10 +354,12 @@ def checkout(request):
         if too_many(request, "checkout", 30, 3600):
             form.add_error(None, "Too many orders from this address. Try again later.")
         else:
+            from .affiliates import last_click, ref_for
             from .promote import clicked_token   # the advertisement a line's product was last reached through, for its order
             tokens = {line.product.app.app_id: clicked_token(request, line.product.app) for group in groups for line in group["lines"]}
+            refs = {line.product.app.app_id: ref_for(request, line.product.app) for group in groups for line in group["lines"]}
             try:
-                made = services.start_checkout(request, found, language=request.LANGUAGE_CODE if hasattr(request, "LANGUAGE_CODE") else "",
+                made = services.start_checkout(request, found, refs=refs, via=last_click(request), language=request.LANGUAGE_CODE if hasattr(request, "LANGUAGE_CODE") else "",
                                                promote={k: v for k, v in tokens.items() if v}, **form.cleaned_data)
             except services.ShopError as refused:
                 form.add_error(None, refused.description)

@@ -4,6 +4,8 @@ boosts and the operator's review, block, ban and payouts
 
 Every page here is a 404 while ULTRASTORE_PORTAL_AFFILIATES is not 1.
 
+Version: 0.25.0 - the forms and the links are shared with the UltraAffiliates
+                  application's service (affiliates/forms.py, affiliates/links.py)
 Version: 0.14.0 - a Skrill address is asked for only while the store has a Skrill account
 Version: 0.13.0 - the affiliate's numbers for a period, by week, by campaign
                   and by product; the statement as CSV and the payout's
@@ -24,10 +26,9 @@ Version: 0.10.0
 from __future__ import annotations
 
 import datetime as dt
-import re
 from decimal import ROUND_HALF_UP, Decimal
 from functools import wraps
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 
 from django import forms
 from django.conf import settings
@@ -43,6 +44,8 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .. import qr
 from ..affiliates import documents, services, stats, texts
+from ..affiliates import links as links_of
+from ..affiliates.forms import ApplyForm, ProfileEditForm
 from ..affiliates.models import RISK_FLAG, AffiliatePayout, AffiliateProfile, AffiliateReport, Binding, Boost, Click, Commission, Sanction
 from ..billing import tax
 from ..store import constants
@@ -125,79 +128,11 @@ def join(request, handle: str):
 
 # ------------------------------------------------------ the affiliate's pages
 
-class PaidByForm(forms.ModelForm):
-    """Where a commission is paid: a Skrill address only while the store has
-    a Skrill account to pay it from, or the profile names one."""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if not services.skrill_api().configured and not self.instance.skrill_email:
-            del self.fields["skrill_email"]
-
-
-class ApplyForm(PaidByForm):
-    accept_terms = forms.BooleanField(
-        label="I accept the affiliate terms: I say that it is advertising wherever I put a link, I do not bid on a merchant's name in search "
-              "advertising, and I am eighteen or older", required=True)
-
-    class Meta:
-        model = AffiliateProfile
-        fields = ["handle", "phone", "website", "channels", "legal_name", "vat_id", "payout_details", "skrill_email"]
-        widgets = {"channels": forms.Textarea(attrs={"rows": 3}), "payout_details": forms.Textarea(attrs={"rows": 3})}
-
-    def clean_handle(self):
-        handle = self.cleaned_data["handle"].strip()
-        if AffiliateProfile.objects.filter(handle__iexact=handle).exists() or handle.lower().startswith("erased."):
-            raise ValidationError("That name is taken.")
-        return handle
-
-    def clean_phone(self):
-        phone = "".join(self.cleaned_data["phone"].split())
-        digits = phone[1:] if phone.startswith("+") else phone
-        if not phone.startswith("+") or not digits.isdigit() or not 7 <= len(digits) <= 15:
-            raise ValidationError("With the country's code, digits only: +491701234567.")
-        return phone
-
-
-class ProfileEditForm(PaidByForm):
-    class Meta:
-        model = AffiliateProfile
-        fields = ["website", "channels", "legal_name", "vat_id", "payout_details", "skrill_email"]
-        widgets = {"channels": forms.Textarea(attrs={"rows": 3}), "payout_details": forms.Textarea(attrs={"rows": 3})}
-
-
-LABEL = re.compile(r"[^A-Za-z0-9._-]+")   # a campaign's name in a link: what needs no escaping
-
-
-def clean_label(text: str) -> str:
-    """A campaign's name as a link carries it: letters, digits, dots,
-    dashes and underscores, 32 at most; anything else becomes a dash."""
-    return LABEL.sub("-", (text or "").strip()).strip("-")[:32]
-
-
-def _link(request, profile: AffiliateProfile, app: App | None = None, label: str = "") -> str:
-    label = clean_label(label)
-    return f"{settings.BASE_URL}/r/{profile.handle}/" + (f"{app.app_id}/" if app else "") + (f"?s={quote(label)}" if label else "")
-
-
-def _join_link(profile: AffiliateProfile) -> str:
-    return f"{settings.BASE_URL}/affiliate/join/{profile.handle}/"
-
-
 # A link's QR code: the same picture for a web page, a poster and the
 # native store, from one address beside the link's own. Asking for the
 # picture is not following the link: nothing is counted.
 
 QR_SIZES = (120, 2000)   # a PNG's width in pixels, about: a module is a whole number of pixels, two at least
-QR_COLOURS = {"#000000": "Black", "#0f172a": "Ink", "#1d4ed8": "Blue", "#0f766e": "Teal", "#7c3aed": "Violet", "#b91c1c": "Red", "#b45309": "Amber", "#166534": "Green"}
-
-
-def qr_colour(value: str) -> str:
-    """A colour for the code: one of the dark ones offered, else black. A
-    light colour would not scan, so nothing else is taken."""
-    value = (value or "").strip().lower()
-    value = "#" + value if value and not value.startswith("#") else value
-    return value if value in QR_COLOURS else "#000000"
 
 
 def _qr_response(request, link: str, name: str, kind: str):
@@ -210,7 +145,7 @@ def _qr_response(request, link: str, name: str, kind: str):
         raise Http404 from error
     # The colour of the code (`color`, #rrggbb, dark enough to scan) and a
     # caption under it (`caption`): the design's link maker has both.
-    dark = qr_colour(request.GET.get("color", ""))
+    dark = links_of.qr_colour(request.GET.get("color", ""))
     caption = " ".join(request.GET.get("caption", "").split())[:qr.CAPTION_MOST]
     if kind == "svg":
         body, content_type = qr.svg(modules, title=link, dark=dark, caption=caption).encode("utf-8"), "image/svg+xml"
@@ -240,9 +175,9 @@ def link_qr(request, handle: str, kind: str, app_id: str = ""):
     app = App.objects.public().filter(app_id=app_id).first() if app_id else None
     if profile is None or (app_id and app is None):
         raise Http404
-    label = clean_label(request.GET.get("s", ""))
+    label = links_of.clean_label(request.GET.get("s", ""))
     name = "-".join(part for part in (profile.handle, app.app_id if app else "shop", label) if part)
-    return _qr_response(request, _link(request, profile, app, label), name, kind)
+    return _qr_response(request, links_of.link(profile, app, label), name, kind)
 
 
 @require_GET
@@ -252,19 +187,7 @@ def join_qr(request, handle: str, kind: str):
     profile = AffiliateProfile.objects.filter(handle__iexact=handle, state=AffiliateProfile.ACTIVE).first()
     if profile is None:
         raise Http404
-    return _qr_response(request, _join_link(profile), f"{profile.handle}-join", kind)
-
-
-def _products(q: str = "", limit: int = 200) -> list[dict]:
-    apps = App.objects.listed().exclude(pricing_model="free").select_related("publisher").order_by("name")
-    if q:
-        apps = apps.filter(Q(name__icontains=q) | Q(summary__icontains=q) | Q(publisher__name__icontains=q) | Q(category__iexact=q))
-    rows = []
-    for app in apps[:limit]:
-        base, boost = services.percent_for(app)
-        rows.append({"app": app, "base": base, "boost": boost, "total": format((base + boost).normalize(), "f")})
-    rows.sort(key=lambda row: (-(row["base"] + row["boost"]), row["app"].name.lower()))
-    return rows
+    return _qr_response(request, links_of.join_link(profile), f"{profile.handle}-join", kind)
 
 
 @login_required
@@ -274,10 +197,8 @@ def home(request):
     if profile is None:
         form = ApplyForm(request.POST or None)
         if request.method == "POST" and form.is_valid():
-            data = form.cleaned_data
             try:
-                profile = services.apply(request.user, recruiter=request.session.pop(RECRUITER, ""),
-                                         **{name: data[name] for name in form.fields if name in ApplyForm.Meta.fields})
+                profile = services.apply(request.user, recruiter=request.session.pop(RECRUITER, ""), **form.profile_fields())
             except services.AffiliateError as refused:
                 form.add_error(None, str(refused))
             else:
@@ -285,8 +206,8 @@ def home(request):
                 return redirect("affiliate:home")
         return render(request, "form_page.html", {
             "form": form, "title": "Become an affiliate", "submit": "Apply",
-            "lead": f"Advertise what the store sells and earn {format(settings.AFFILIATE_BASE_PERCENT.normalize(), 'f')} % of every sale your link "
-                    "brings, and more where the publisher adds to it. Free, for you and for the publishers. An affiliate is a person the store "
+            "lead": "Advertise what the store sells and earn " + "".join(f"{rate} % on ULTRA OS {name}, " for name, rate in links_of.own_rates().items())
+                    + f"{format(settings.AFFILIATE_BASE_PERCENT.normalize(), 'f')} % on everything else, and more where the publisher adds to it. Free, for you and for the publishers. An affiliate is a person the store "
                     "knows: you prove a phone number here, and the store checks an identity document before your links count."})
     recruits = []
     for recruit in profile.recruits.order_by("handle"):
@@ -304,8 +225,8 @@ def home(request):
         "holdback_percent": format(settings.AFFILIATE_HOLDBACK_PERCENT.normalize(), "f"), "holdback_months": settings.AFFILIATE_HOLDBACK_MONTHS,
         "clicks": Click.objects.filter(affiliate=profile, at__gte=since).count(),
         "by_app": (Click.objects.filter(affiliate=profile, at__gte=since).values("app__name", "app__app_id").annotate(clicks=Count("id")).order_by("-clicks")[:20]),
-        "recruits": recruits, "general_link": _link(request, profile), "join_link": _join_link(profile),
-        "products": _products(limit=12) if profile.active else [], "link_days": settings.AFFILIATE_LINK_DAYS,
+        "recruits": recruits, "general_link": links_of.link(profile), "join_link": links_of.join_link(profile),
+        "products": links_of.products(limit=12) if profile.active else [], "link_days": settings.AFFILIATE_LINK_DAYS,
         "approval_days": settings.AFFILIATE_APPROVAL_DAYS, "super_percent": format(settings.AFFILIATE_SUPER_PERCENT.normalize(), "f"),
         "sanctions": profile.sanctions.all(), "can_text": texts.can_send(), "edit_form": ProfileEditForm(instance=profile),
         "customers": Binding.objects.filter(affiliate=profile, state=Binding.ACTIVE).count(),
@@ -429,19 +350,19 @@ def links(request):
     profile = _own_profile(request)
     if not profile.active:
         return redirect("affiliate:home")
-    target, label = request.GET.get("to", ""), clean_label(request.GET.get("s", ""))
-    apps = App.objects.listed().exclude(pricing_model="free").select_related("publisher").order_by("name")
+    target, label = request.GET.get("to", ""), links_of.clean_label(request.GET.get("s", ""))
+    apps = links_of.advertised()
     app = apps.filter(app_id=target).first() if target not in ("", "join") else None
     if target == "join":
-        link, qr_path, earns = _join_link(profile), f"/affiliate/join/{profile.handle}/qr", None
+        link, qr_path, earns = links_of.join_link(profile), f"/affiliate/join/{profile.handle}/qr", None
     else:
-        link = _link(request, profile, app, label)
+        link = links_of.link(profile, app, label)
         qr_path, earns = f"/r/{profile.handle}/" + (f"{app.app_id}/" if app else "") + "qr", None
         if app is not None:
             base, boost = services.percent_for(app)
             earns = {"total": format((base + boost).normalize(), "f"), "base": format(base.normalize(), "f"),
                      "boost": format(boost.normalize(), "f") if boost else ""}
-    colour, caption = qr_colour(request.GET.get("color", "")), " ".join(request.GET.get("caption", "").split())[:qr.CAPTION_MOST]
+    colour, caption = links_of.qr_colour(request.GET.get("color", "")), " ".join(request.GET.get("caption", "").split())[:qr.CAPTION_MOST]
     wanted = {}
     if label and target != "join":
         wanted["s"] = label
@@ -454,7 +375,7 @@ def links(request):
         "profile": profile, "apps": apps[:500], "app": app, "target": "join" if target == "join" else (app.app_id if app else ""), "label": label,
         "link": link, "earns": earns, "qr_svg": f"{qr_path}.svg" + (f"?{query}" if query else ""),
         "qr_png": f"{qr_path}.png?" + (f"{query}&" if query else ""), "link_days": settings.AFFILIATE_LINK_DAYS,
-        "colour": colour, "colours": QR_COLOURS.items(), "caption": caption,
+        "colour": colour, "colours": links_of.QR_COLOURS.items(), "caption": caption,
         "base_percent": format(settings.AFFILIATE_BASE_PERCENT.normalize(), "f"),
         "super_percent": format(settings.AFFILIATE_SUPER_PERCENT.normalize(), "f")})
 
@@ -465,7 +386,7 @@ def products(request):
     """Every product an affiliate can advertise, with what it pays."""
     profile = _own_profile(request)
     q = request.GET.get("q", "").strip()
-    return render(request, "affiliate/products.html", {"profile": profile, "q": q, "products": _products(q), "link_days": settings.AFFILIATE_LINK_DAYS})
+    return render(request, "affiliate/products.html", {"profile": profile, "q": q, "products": links_of.products(q), "link_days": settings.AFFILIATE_LINK_DAYS})
 
 
 # ------------------------------------------------- the publisher's boosts

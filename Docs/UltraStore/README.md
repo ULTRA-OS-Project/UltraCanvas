@@ -369,26 +369,41 @@ runs before any language is loaded.
 
 ### Affiliates and codes
 
-> **Where this stands (2026-11-26).** This section describes the scheme the
-> native store and the admin backend were built with, and it is what their
-> code does today. It is **not the programme going forward**. The owner has
-> decided **UltraAffiliates**
-> ([`Docs/Research/UltraAffiliatesDesignProposal.md`](../Research/UltraAffiliatesDesignProposal.md)):
-> one programme for every shop, in the portal, free for the merchant; 5 % of
-> every affiliate sale paid from the store's fee of 15 %, plus a boost a
-> merchant may add; a referred customer bound to their affiliate; and a
-> superaffiliate in place of the recruit share below. None of that is built.
-> The portal, which replaces the admin backend, publishes no codes and
-> applies none at a checkout yet; what it has is the store's fee and the
-> split of a sale (its README, *Buying*).
-> **What carries over** from this section: the code kept by the store, the
-> `ultrastore://` links and the QR codes. **What does not:** the two tiers
-> with their shares, and a merchant's own partner list and ledger.
+> **Where this stands (2026-12-26).** The programme that runs is
+> **UltraAffiliates**, and it is **built**: a module of the store's portal,
+> one programme for every shop, free for the merchant
+> ([the portal's README, *Affiliates*](../../Server/UltraStorePortal/README.md#affiliates);
+> its design:
+> [`Docs/Research/UltraAffiliatesDesignProposal.md`](../Research/UltraAffiliatesDesignProposal.md)).
+> Product links that win their product for 90 days; a new customer bound to
+> the affiliate who brought them; 5 % of every affiliate sale paid from the
+> store's fee of 15 %, plus a boost a merchant may add; the superaffiliate in
+> place of the recruit share below; a holdback, monthly payouts with their
+> credit note, Skrill; the merchant's report, a block or a ban with its
+> record, the numbers and a risk score. It is switched on by the operator
+> (`ULTRASTORE_PORTAL_AFFILIATES=1`) and off until then.
+>
+> **Where a person uses it:** the
+> [**UltraAffiliates** application](../UltraAffiliates/README.md), signed in
+> with the machine's UltraAccount, or the portal's pages under `/affiliate/`.
+> A merchant's side is `/console/affiliates/`, the operator's
+> `/operator/affiliates/`. **In this store** it is the links: an
+> `ultrastore://r/...` link is reported as a click, kept for 90 days and sent
+> with the checkout (*Links*, below).
+>
+> **What the rest of this section describes** is the earlier scheme, which
+> the native store and the admin backend were built with and which their code
+> still carries: codes with a partner behind them, two tiers with their
+> shares, a merchant's own partner list and ledger. UltraAffiliates replaces
+> the tiers, the list and the ledger; it has **no affiliate codes** so far,
+> the catalog the portal writes carries no `codes`, and the portal's checkout
+> takes nothing off for one. What carries over is the code this store keeps
+> once typed, the `ultrastore://` links and the QR codes.
 
 A partner brings buyers with a **code** - typed into the store's Discover
 page, or carried by the partner's **QR code** and link - and earns a share
 of each sale made with it; a **discount code** without a partner takes
-something off the price. The scheme is decided as follows.
+something off the price. The earlier scheme was decided as follows.
 
 - **Two tiers and no more.** An affiliate recorded as recruited by another
   credits that recruiter a *recruit share* of each sale made with the

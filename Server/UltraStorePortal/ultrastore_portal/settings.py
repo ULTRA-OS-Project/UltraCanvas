@@ -1,6 +1,7 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
 
+Version: 0.25.0 - what affiliates earn on the project's own products (AFFILIATE_OWN_...)
 Version: 0.24.0 - the object storage behind the cloud storage: STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_REGION,
                   STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY
 Version: 0.23.0 - PAYMENT_PROVIDER=stripe and its settings
@@ -460,6 +461,18 @@ try:
     AFFILIATE_SUPER_PERCENT = Decimal(env("AFFILIATE_SUPER_PERCENT", "10"))
 except InvalidOperation as error:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_BASE_PERCENT and _SUPER_PERCENT are numbers of percent") from error
+# The project's own products earn an affiliate more, on every sale: the
+# publishers they are sold by, and the percent of the net price in all for
+# their software and for their hardware (the marketplace's goods). The base is
+# part of it; the rest comes out of that publisher's proceeds, as a boost does.
+AFFILIATE_OWN_PUBLISHERS = [slug.strip() for slug in env("AFFILIATE_OWN_PUBLISHERS", "ultra-os-project").split(",") if slug.strip()]
+try:
+    AFFILIATE_OWN_SOFTWARE_PERCENT = Decimal(env("AFFILIATE_OWN_SOFTWARE_PERCENT", "30"))
+    AFFILIATE_OWN_HARDWARE_PERCENT = Decimal(env("AFFILIATE_OWN_HARDWARE_PERCENT", "10"))
+except InvalidOperation as error:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_OWN_SOFTWARE_PERCENT and _OWN_HARDWARE_PERCENT are numbers of percent") from error
+if not all(0 <= percent <= 50 for percent in (AFFILIATE_OWN_SOFTWARE_PERCENT, AFFILIATE_OWN_HARDWARE_PERCENT)):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_OWN_SOFTWARE_PERCENT and _OWN_HARDWARE_PERCENT are from 0 to 50")
 AFFILIATE_LINK_DAYS = int(env("AFFILIATE_LINK_DAYS", "90"))
 AFFILIATE_APPROVAL_DAYS = int(env("AFFILIATE_APPROVAL_DAYS", "30"))
 # The binding (phase 2): a customer who has paid for nothing for more than

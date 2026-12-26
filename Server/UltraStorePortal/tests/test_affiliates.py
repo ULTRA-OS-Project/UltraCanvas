@@ -1420,3 +1420,89 @@ class RestOfPhaseThreeTests(AffiliateCase):
         self.assertEqual((line.affiliate, line.basis, line.label, line.amount), (self.anna, "product_link", "poster", D("1.00")))
         shop = self.client.post("/v1/affiliates/click", {"handle": "anna"}, content_type="application/json").json()
         self.assertEqual((shop["app"], Click.objects.filter(app__isnull=True).count()), ("", 1))
+
+
+class OwnProductsTests(BindingCase):
+    """The project's own products: 30 % for the software, 10 % for the
+    hardware, on every sale - the base from the store's fee, the rest from
+    the project's own proceeds."""
+
+    def setUp(self):
+        super().setUp()
+        override = override_settings(AFFILIATE_OWN_PUBLISHERS=[self.publisher.slug])
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def goods(self, app_id: str = "org.acme.laptop", *, publisher=None, price: str = "1000.00", delivery: str = "0"):
+        from ultrastore_portal.shops.models import Product
+        from ultrastore_portal.store.models import App
+
+        app = App.objects.create(app_id=app_id, publisher=publisher or self.publisher, kind="goods", name="Laptop", summary="A laptop", description="A laptop.",
+                                 pricing_model="one-time", price=D(price), currency="EUR", visibility="listed")
+        Product.objects.create(app=app, shop="market", genre="computers", stock=5, delivery_price=D(delivery), published_at=timezone.now())
+        return app
+
+    def parts(self, payment: Payment) -> tuple:
+        line = Commission.objects.filter(payment=payment).exclude(basis="super").get()
+        return line.basis, line.net, line.base_percent, line.boost_percent, line.operator_part, line.merchant_part, line.amount
+
+    def test_software_earns_thirty_percent_and_the_rest_of_it_is_the_projects_own(self):
+        self.assertEqual(services.percent_for(self.other), (D("5"), D("25")))
+        payment = self.purchase(None, self.other, ref=self.anna)   # 10.00
+        self.assertEqual(self.parts(payment), ("product_link", D("10.00"), D("5"), D("25"), D("0.50"), D("2.50"), D("3.00")))
+        self.assertEqual((payment.store_fee, payment.boost_amount, payment.publisher_share), (D("1.50"), D("2.50"), D("6.00")))
+
+    def test_hardware_earns_ten_percent(self):
+        laptop = self.goods()
+        self.assertEqual(services.percent_for(laptop), (D("5"), D("5")))
+        self.assertEqual(self.parts(self.purchase(None, laptop, ref=self.anna))[-1], D("100.00"))
+
+    def test_other_products_earn_the_base(self):
+        bolt = self.make_publisher("bolt@example.org", "bolt")
+        chair = self.goods("org.bolt.chair", publisher=bolt)
+        self.assertEqual(services.percent_for(chair), (D("5"), D("0")))
+        self.assertEqual(self.parts(self.purchase(None, chair, ref=self.anna))[-1], D("50.00"))
+
+    def test_a_bound_customers_purchase_earns_the_same_rate(self):
+        payment = self.purchase(self.carl, self.other, via=self.anna)
+        self.assertEqual(self.parts(payment)[0], "bound_customer")
+        self.assertEqual(self.parts(payment)[-1], D("3.00"))
+
+    def test_a_boost_that_comes_to_more_counts_and_one_that_comes_to_less_does_not(self):
+        self.boost("10", app=self.other)
+        self.assertEqual(services.percent_for(self.other), (D("5"), D("25")))
+        self.boost("40", app=self.other)
+        self.assertEqual(services.percent_for(self.other), (D("5"), D("40")))
+
+    def test_the_delivery_earns_nothing(self):
+        laptop = self.goods(price="100.00", delivery="20.00")
+        self.client.get(f"/r/anna/{laptop.app_id}/")
+        self.client.post("/basket/add/", {"product": laptop.app_id, "quantity": 2})
+        self.client.post("/basket/checkout/", {"email": "buyer@example.org", "name": "Buyer", "street": "Way 1", "postcode": "10115", "city": "Berlin", "country": "DE"})
+        order = Order.objects.get(app=laptop)
+        self.assertEqual((order.amount, order.delivery_charge), (D("220.00"), D("20.00")))
+        self.client.post(f"/pay/{order.checkout.public_id}/test/", {"outcome": "paid"})
+        payment = Payment.objects.get(order=order, kind="sale")
+        self.assertEqual(self.parts(payment), ("product_link", D("200.00"), D("5"), D("5"), D("10.00"), D("10.00"), D("20.00")))
+
+    def test_a_basket_credits_each_line_to_its_own_link(self):
+        laptop, screen = self.goods(price="100.00"), self.goods("org.acme.screen", price="50.00")
+        self.client.get(f"/r/anna/{laptop.app_id}/")
+        self.client.get(f"/r/bert/{screen.app_id}/")
+        for app in (laptop, screen):
+            self.client.post("/basket/add/", {"product": app.app_id, "quantity": 1})
+        self.client.post("/basket/checkout/", {"email": "buyer@example.org", "name": "Buyer", "street": "Way 1", "postcode": "10115", "city": "Berlin", "country": "DE"})
+        checkout = Order.objects.get(app=laptop).checkout
+        self.client.post(f"/pay/{checkout.public_id}/test/", {"outcome": "paid"})
+        self.assertEqual(sorted(Commission.objects.values_list("affiliate__handle", "amount")), [("anna", D("10.00")), ("bert", D("5.00"))])
+
+    def test_the_affiliates_find_the_shops_products_with_what_they_pay(self):
+        from ultrastore_portal.affiliates import links
+
+        self.goods()
+        found = {row["app"].app_id: row["total"] for row in links.products()}
+        self.assertEqual((found["org.acme.laptop"], found["org.acme.notes"]), ("10", "30"))
+        self.assertEqual(links.own_rates(), {"software": "30", "hardware": "10"})
+        with override_settings(AFFILIATE_OWN_PUBLISHERS=[]):
+            self.assertEqual(links.own_rates(), {})
+            self.assertEqual(services.percent_for(self.other), (D("5"), D("0")))

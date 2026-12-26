@@ -77,7 +77,9 @@ News, the posts the desktop's widget shows (*ULTRA OS News*); 0.22.0 sells
 cloud storage (*Cloud storage*); 0.23.0 sells through a payment provider
 that can be changed, Stripe first (*Payment providers*); 0.24.0 keeps the
 files of the cloud storage, in Cloudflare R2 or any storage like it
-(*Cloud storage*, *The files*); *What comes next* names the rest.
+(*Cloud storage*, *The files*); 0.25.0 gives affiliates an application
+of their own, UltraAffiliates, and pays more on the project's own software
+and hardware (*Affiliates*); *What comes next* names the rest.
 
 ## Decisions
 
@@ -154,6 +156,7 @@ the catalog's `payment_url` is the root):
 
 | | |
 |---|---|
+| `GET /v1/affiliates/programme`, `/v1/affiliates/me…` | the affiliate programme for the UltraAffiliates application (*Affiliates*, *The application*) |
 | `POST /v1/affiliates/click` | `{handle, app?, s?}` → `{token, handle, app, days}`: the native store followed `ultrastore://r/<handle>[/<app>]`; the click is recorded as a browser's would be and the token comes back for the checkout's `ref` and `via` (*Affiliates*). 404 for an unknown affiliate or app, or while the programme is off |
 | `POST /v1/checkout` | `{app, code?, language?, country?, ref?, via?}` → the order (with `Authorization: Bearer <access token>` of the account's sign-in it is that account's; without, nobody's): `order_id`, `secret`, `amount`, `currency`, `list_price`, `status`, `cycle`, `checkout_url` (`<root>/pay/<order>/`, opened in the browser). 404 `no_such_app`, 400 `free_app`, 503 `not_configured` |
 | `GET /v1/orders/<order>?secret=` | the order's state; when paid `licence`, `licence_id`, `receipt_no`, `paid_at`, the `payments`; a subscription's `paid_until`, `valid_until`, `subscription_status`; `revoked` with `revoked_reason` after a refund or a chargeback (no `licence` then) |
@@ -704,7 +707,9 @@ What keeps it honest:
 refresh token; `recovery_keys` lets the service keep and remove the
 person's recovery keys (*Recovery keys*; a client must be registered for
 it); `cloud_storage` lets it read, store and delete the person's files
-(*Cloud storage*; registered for it likewise). The identity token carries them too, with `iss`, `aud`,
+(*Cloud storage*; registered for it likewise); `affiliate` lets it read and
+change the person's affiliate profile (*Affiliates*, *The application*;
+likewise). The identity token carries them too, with `iss`, `aud`,
 `exp`, `iat`, `auth_time`, `nonce`, `sid` (the sign-in) and `at_hash`, signed
 RS256.
 
@@ -801,7 +806,7 @@ the application's file (`identity/recovery.py`, `api/recovery.py`;
 client, `ultraaccount`, made by the migration that brings the tables
 (`identity/migrations/0002_recovery_keys.py`): public, PKCE, the return
 address `http://127.0.0.1/callback`, the scopes `openid profile email
-offline_access recovery_keys cloud_storage`, and ours (`trusted`) - shown the consent page
+offline_access recovery_keys cloud_storage affiliate`, and ours (`trusted`) - shown the consent page
 every time all the same, being on the person's machine. The UltraAccount
 application (`Apps/UltraAccount`) signs in with it in the browser and keeps
 the session the other applications use.
@@ -911,6 +916,22 @@ anyone anything.
   comes out of the publisher's proceeds of that sale: the payment's
   `boost_amount`, which *Your share* and the payout leave out. A boost
   changed later does not change a sale already made.
+- **The project's own products pay more** (0.25.0): `AFFILIATE_OWN_SOFTWARE_PERCENT`
+  (**30**) on the software and `AFFILIATE_OWN_HARDWARE_PERCENT` (**10**) on
+  the hardware - the marketplace's goods - that the publishers in
+  `AFFILIATE_OWN_PUBLISHERS` (`ultra-os-project`) sell. It is the whole of
+  what a sale earns, and it is earned **on every sale**: through a link to
+  the product, by a bound customer, at a renewal. The 5 % still come out of
+  the store's fee; the rest comes out of that publisher's proceeds, as a
+  boost does, so nobody else pays for it. A boost the publisher set that
+  comes to more counts instead. What else the project sells (books, music,
+  a trade offer) earns the base.
+- **Without VAT and without delivery** (0.25.0): a commission is reckoned on
+  the price of the goods; what the parcel costs is not in it.
+- **A basket is a sale for each of its lines** (0.25.0). The marketplace's
+  checkout sends each line's link and the last one followed, as the buy
+  page does, so two products reached through two affiliates' links earn
+  each of them their own.
 - **A link to a product wins that product** - `/r/<handle>/<app>/` - for
   `AFFILIATE_LINK_DAYS` (**90**): the last such link the order carries. The
   web buy page keeps the link's token in the session and sends it with the
@@ -925,7 +946,8 @@ anyone anything.
   when they had the account already or the sign-up did not see the link.
   From then on **every purchase and every renewal of theirs earns that
   affiliate the base** - the 5 %, out of the store's fee - **and no
-  boost**: a boost is for the link that sold the product. One customer has
+  boost**: a boost is for the link that sold the product (the project's own
+  products pay their rate here too). One customer has
   one affiliate; one sale has one commission.
 - **A product link by another affiliate wins that product, and moves
   nothing.** The other affiliate earns base and boost on that sale; the
@@ -1096,7 +1118,7 @@ affiliate), the campaign it belongs to, the code's colour and caption give
 the link, to copy, and its QR code, to save as SVG or PNG;
 `/affiliate/payouts/<no>/` - a payout's statement, `.../csv/` the same as a
 file, `.../document/` its credit note; `/affiliate/products/` - every paid
-app with what a link to it pays. `/console/affiliates/` - what a link to
+app and every paid product of the shops with what a link to it pays. `/console/affiliates/` - what a link to
 each of the publisher's apps earns today, the boosts, what affiliates sold,
 a report of an affiliate and its outcome. `/operator/affiliates/` - the
 reports from merchants, the applications, the review, block and ban with
@@ -1132,6 +1154,29 @@ store's fee and the publishers' boosts.
 written: each is marked paid, up to its day. Commissions approved before
 have no holdback; those approved from now on do.
 
+**The application** (0.25.0). [UltraAffiliates](../../Docs/UltraAffiliates/README.md)
+(`Apps/UltraAffiliates`) does what `/affiliate/` does, in a window on the
+person's machine, signed in with the session every ULTRA OS application
+shares: the desktop's client may ask for the scope `affiliate`
+(`identity/migrations/0004_affiliate_scope.py`). Its service is
+`api/affiliates.py`, on the same functions as the pages:
+
+| | |
+|---|---|
+| `GET /v1/affiliates/programme` | anyone: what is earned (`base_percent`, `own_software_percent`, `own_hardware_percent` - empty where there is no such rate -, `super_percent`), the days, the holdback, the minimum, the terms, the colours of a code |
+| `GET`, `POST`, `PUT /v1/affiliates/me` | the person's profile with its sums, or `null`; applying; changing the details |
+| `POST /v1/affiliates/me/phone`, `.../phone/confirm` | a code by text, and `{code}` |
+| `POST /v1/affiliates/me/pause`, `.../resume`, `.../sanctions/<id>/statement` | a pause, its end, `{statement}` to a block or a ban |
+| `GET /v1/affiliates/me/numbers?days=`, `.../commissions?offset=&limit=`, `.../products?q=` | the numbers of a period, the commissions, what can be advertised with the person's link |
+| `GET /v1/affiliates/me/payouts`, `.../payouts/<id>`, `.../payouts/<id>/csv` | the payouts, a statement, the same as a file |
+
+`Authorization: Bearer <access token>` for everything under `me`: 401
+without a good one, 403 `insufficient_scope` for a sign-in from before the
+scope was asked for (the person signs in once more), 404 while the
+programme is switched off. An amount is a string with two decimals and
+stands beside its currency; `invalid` (400) names each wrong field under
+`fields`.
+
 **What the binding does not reach yet.** The native store sends a link's
 token with the checkout since 0.15.0, so a purchase made in the app earns
 the affiliate; but the store does not sign in at the portal yet, so the
@@ -1141,10 +1186,9 @@ of its own (`ACCOUNT_HOST`), a sign-up there does not see the link the
 store's session holds; the binding is then made at the first order.
 
 **Not built** (what is left of the design's phases 3 and 4): fixed boosts
-for hardware and an approval counted from delivery, which wait for a shop
-that sells goods; baskets with several sellers; affiliate codes; sales
-made outside the portal (the conversions call for UltraPress shops);
-UltraAccount's *Affiliate* section.
+for hardware and an approval counted from delivery (it counts from the
+payment for goods too); affiliate codes; sales
+made outside the portal (the conversions call for UltraPress shops).
 
 ## The shops
 
@@ -1848,7 +1892,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `LICENCE_SEED`, `GRACE_DAYS` (7) | the licence key, a subscription's grace |
 | `SELLER_NAME`, `SELLER_ADDRESS`, `SELLER_VAT_ID`, `SELLER_COUNTRY` | the store as the seller on every invoice: its name, its address (lines separated by `\|`), its VAT id, its country (two letters). Until all four are set no tax is reckoned and no invoice written |
 | `INVOICE_PREFIX` | what stands before an invoice's year and number (`UO-` gives `UO-2026-000001`) |
-| `AFFILIATES`, `AFFILIATE_BASE_PERCENT` (5), `AFFILIATE_SUPER_PERCENT` (10), `AFFILIATE_LINK_DAYS` (90), `AFFILIATE_APPROVAL_DAYS` (30), `AFFILIATE_WINBACK_MONTHS` (6), `AFFILIATE_WINBACK_DAYS` (14), `AFFILIATE_HOLDBACK_PERCENT` (5), `AFFILIATE_HOLDBACK_MONTHS` (6), `AFFILIATE_PAYOUT_MINIMUM` (25.00) | the affiliate programme on (`1`); the base commission in percent of the net price, out of the store's fee (so not above it); the superaffiliate's share of a commission; the days a link counts, for its product and for binding a new customer; the days a commission waits; the months without a payment after which a customer can be won back, and the days after a link in which they must buy; the share of an approved commission held back (0 to 50; 0 holds nothing), for how many months from the sale; the balance from which a currency is paid out, a smaller one being carried |
+| `AFFILIATES`, `AFFILIATE_BASE_PERCENT` (5), `AFFILIATE_OWN_PUBLISHERS` (`ultra-os-project`), `AFFILIATE_OWN_SOFTWARE_PERCENT` (30), `AFFILIATE_OWN_HARDWARE_PERCENT` (10), `AFFILIATE_SUPER_PERCENT` (10), `AFFILIATE_LINK_DAYS` (90), `AFFILIATE_APPROVAL_DAYS` (30), `AFFILIATE_WINBACK_MONTHS` (6), `AFFILIATE_WINBACK_DAYS` (14), `AFFILIATE_HOLDBACK_PERCENT` (5), `AFFILIATE_HOLDBACK_MONTHS` (6), `AFFILIATE_PAYOUT_MINIMUM` (25.00) | the affiliate programme on (`1`); the base commission in percent of the net price, out of the store's fee (so not above it); the project's own publishers, comma-separated (empty: none), and what every sale of their software and of their hardware earns in all (0 to 50); the superaffiliate's share of a commission; the days a link counts, for its product and for binding a new customer; the days a commission waits; the months without a payment after which a customer can be won back, and the days after a link in which they must buy; the share of an approved commission held back (0 to 50; 0 holds nothing), for how many months from the sale; the balance from which a currency is paid out, a smaller one being carried |
 | `TEXT_GATEWAY_URL`, `TEXT_GATEWAY_TOKEN` | where a text message is sent (an https address taking `to` and `text`) and its bearer token; unset, the operator confirms an affiliate's phone number |
 | `PAYOUT_HOLD_DAYS` (30), `PAYOUT_MINIMUM` (0.01) | the days a sale waits before its share can be paid out, and the least a payout is made for |
 | `STORE_FEE_PERCENT` (15) | the store's fee: the percentage of what a buyer pays that the store keeps, from 0 to under 100 with at most two decimals; the rest is the publisher's share. Written on each payment, so a change applies to later sales |
@@ -1880,7 +1924,8 @@ ultrastore_portal/
     sso.py         the store signing in through the account
     management/commands/oidc.py   clients, keys, cleanup
   affiliates/      UltraAffiliates: models.py (AffiliateProfile, Boost, Click, OrderVisit, Binding, Attribution,
-                   Commission, Holdback, AffiliatePayout, Sanction), services.py (the rules), texts.py (a text message)
+                   Commission, Holdback, AffiliatePayout, Sanction), services.py (the rules), texts.py (a text message),
+                   links.py and forms.py (the links and the forms of the pages and of the application)
   promote/         advertising: UltraAds, phase 1
     models.py      Placement, Campaign, Balance, LedgerEntry, TopUp, DayCount, Click, Attribution,
                    Keyword, PlacementBid, TermCount, PolicyVersion, PolicyAcceptance
@@ -1919,7 +1964,7 @@ ultrastore_portal/
   web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, news.py, storage.py, forms.py,
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
-                   recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
+                   affiliates.py (the UltraAffiliates application), recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
                    operators.py (the team's applications signing in), news.py (ULTRA OS News, under /news/), storage.py (cloud storage)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),

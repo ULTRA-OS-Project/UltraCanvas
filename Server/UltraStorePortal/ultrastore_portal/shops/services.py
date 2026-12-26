@@ -77,9 +77,11 @@ def set_quantity(line: BasketLine, quantity: int) -> None:
 
 @transaction.atomic
 def start_checkout(request, basket: Basket, *, email: str, country: str = "", name: str = "", street: str = "", postcode: str = "",
-                   city: str = "", language: str = "", promote: dict | None = None) -> Checkout:
+                   city: str = "", language: str = "", promote: dict | None = None, refs: dict | None = None, via: str = "") -> Checkout:
     """The basket becomes orders - one per line, each seller's delivery on
-    the first of their lines - paid with one transaction."""
+    the first of their lines - paid with one transaction. `refs` are the
+    affiliates' links to the products by their ids, `via` the last link of
+    all: each line is one sale to an affiliate (affiliates/services.py)."""
     groups = basket.groups()
     if not groups:
         raise ShopError("The basket is empty.")
@@ -97,7 +99,8 @@ def start_checkout(request, basket: Basket, *, email: str, country: str = "", na
             try:
                 billing.create_order(line.product.app.app_id, source="web", email=email, country=country, language=language,
                                      quantity=line.quantity, delivery=delivery, checkout=checkout, buyer=request.user,
-                                     promote=(promote or {}).get(line.product.app.app_id, ""))
+                                     promote=(promote or {}).get(line.product.app.app_id, ""),
+                                     ref=(refs or {}).get(line.product.app.app_id, ""), via=via)
             except billing.BillingError as refused:
                 raise ShopError(f"{line.product.app.name}: {refused.description}") from refused
             delivery = Decimal("0")

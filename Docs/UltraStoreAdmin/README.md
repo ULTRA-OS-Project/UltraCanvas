@@ -35,10 +35,13 @@ store itself is [`Docs/UltraStore/README.md`](../UltraStore/README.md).
 | Translations | **UltraAI**, the `ITranslator` of the module, with the provider the settings name (`ai.provider`: `qwen`, `llama-cpp`, a configured endpoint; empty follows the routing policy, local first). The creator writes at least one language; `translate` fills every language of `texts.languages` (the official languages, by default) the component lacks, from its `source_language`, and lists them under `machine_translated`. A text a person wrote is never overwritten; a machine one is redone on `--redo`. |
 | Which languages? | The EU's 24 official languages, the EFTA countries' and the UK's, then the other markets the apps ship to (Ukrainian, Turkish, Serbian, Russian, Arabic, Hebrew, Hindi, Indonesian, Japanese, Korean, Thai, Vietnamese, Chinese simplified and traditional, Brazilian Portuguese): `Translation.cpp`, narrowed or widened by the setting. |
 
-> **Affiliates: where this stands (2026-11-26).** The partners, the two
+> **Affiliates: where this stands (2026-12-26).** The partners, the two
 > tiers and the ledger described here are what this tool does, and they are
-> the earlier scheme. The owner has decided **UltraAffiliates**
-> ([`Docs/Research/UltraAffiliatesDesignProposal.md`](../Research/UltraAffiliatesDesignProposal.md))
+> the earlier scheme. **UltraAffiliates** has taken its place and is built
+> ([the portal's README, *Affiliates*](../../Server/UltraStorePortal/README.md#affiliates);
+> the application a person uses it with: [UltraAffiliates](../UltraAffiliates/README.md);
+> the design:
+> [`Docs/Research/UltraAffiliatesDesignProposal.md`](../Research/UltraAffiliatesDesignProposal.md))
 > for every shop: run by the operator in the store portal
 > (`Server/UltraStorePortal`, which replaces this tool), free for the
 > merchant, 5 % of every affiliate sale from the store's fee plus a boost

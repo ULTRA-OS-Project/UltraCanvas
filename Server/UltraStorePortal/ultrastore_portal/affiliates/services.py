@@ -14,6 +14,13 @@ owner's decisions in its section 9:
   boost is what the merchant set for the product (1 to 45 % of the net),
   taken from the merchant's proceeds: the payment's `boost_amount`, which
   the publisher's share and payout leave out.
+- **The project's own products pay more, on every sale** (0.25.0):
+  AFFILIATE_OWN_SOFTWARE_PERCENT (30) for the software and
+  AFFILIATE_OWN_HARDWARE_PERCENT (10) for the hardware of the publishers in
+  AFFILIATE_OWN_PUBLISHERS - in all, whether a link or a binding earned it,
+  renewals too. The base is part of it, the rest is a boost out of that
+  publisher's proceeds; a boost the publisher set that comes to more counts.
+- **Reckoned on the price without VAT and without delivery.**
 - **The superaffiliate's share**, AFFILIATE_SUPER_PERCENT (10) of the
   affiliate's whole commission unless the operator set another for that
   affiliate, on top and at the operator's cost. One level up, no further.
@@ -34,7 +41,7 @@ so it works for a buyer who is signed in:
   a product or to the shop - was followed in the days a link counts. New
   means no paid order before, under the account or under its address.
 - **A bound customer's purchase earns their affiliate the base**, whatever
-  the product and whoever sells it - unless a link to that product wins it
+  the product and whoever sells it (the project's own: their rate) - unless a link to that product wins it
   (above), which earns that link's affiliate base and boost. One commission
   per order; the binding does not move for a link.
 - **A customer is won back**: one who has paid for nothing for more than
@@ -67,6 +74,8 @@ so it works for a buyer who is signed in:
 
 Not built: fixed boosts for hardware; codes; sales made outside the portal.
 
+Version: 0.25.0 - own rates for the project's own products (own_percent); a
+                  commission leaves the delivery charge out
 Version: 0.14.0 - Skrill pays a payout whichever provider the store sells through
 Version: 0.13.0 - the rest of phase 3: settle_ban, the document with the
                   payout, pay_through_skrill, reports, the risk score in
@@ -93,6 +102,7 @@ from django.utils import timezone
 from ..billing import split
 from ..billing.providers import skrill
 from ..billing.models import Payment
+from ..store import constants
 from ..store.models import App, PublisherMember
 from ..store.services import audit
 from . import documents, stats, texts
@@ -391,10 +401,27 @@ def boost_for(app: App, day: dt.date, *, renewal: bool = False) -> Boost | None:
     return found[Boost.APP] or found[Boost.CATEGORY] or found[Boost.ALL]
 
 
+def own_percent(app: App) -> Decimal:
+    """What every sale of this product earns in all because it is the
+    project's own software or hardware; nothing for anything else."""
+    if app.publisher.slug not in settings.AFFILIATE_OWN_PUBLISHERS:
+        return ZERO
+    if app.kind == "goods":
+        return settings.AFFILIATE_OWN_HARDWARE_PERCENT
+    return settings.AFFILIATE_OWN_SOFTWARE_PERCENT if app.kind in constants.SOFTWARE else ZERO
+
+
+def boost_percent(app: App, day: dt.date, *, linked: bool = True, renewal: bool = False) -> Decimal:
+    """What is paid on top of the base, out of the publisher's proceeds: the
+    publisher's boost, for a sale a link to the product brought - and for the
+    project's own products at least what is missing to their rate."""
+    boost = boost_for(app, day, renewal=renewal) if linked else None
+    return max(boost.percent if boost else ZERO, own_percent(app) - settings.AFFILIATE_BASE_PERCENT)
+
+
 def percent_for(app: App, day: dt.date | None = None) -> tuple[Decimal, Decimal]:
     """What a link to this app earns today: the base, and the boost."""
-    boost = boost_for(app, day or timezone.localdate())
-    return settings.AFFILIATE_BASE_PERCENT, boost.percent if boost else ZERO
+    return settings.AFFILIATE_BASE_PERCENT, boost_percent(app, day or timezone.localdate())
 
 
 @transaction.atomic
@@ -562,18 +589,20 @@ def _earned(payment: Payment, row: Attribution) -> None:
         return
     today = timezone.localdate()
     net = payment.net_amount
+    if order.delivery_charge and order.amount:   # what the parcel costs is no part of the sale
+        net = part(net, 100 * (order.amount - order.delivery_charge) / order.amount)
     base_percent = settings.AFFILIATE_BASE_PERCENT
     # The merchant's boost is for the affiliate whose link to the product
-    # brought the sale; a bound customer's purchase earns the base alone.
+    # brought the sale; a bound customer's purchase earns the base alone -
+    # or the rate of the project's own products.
     linked = row.basis == Attribution.PRODUCT_LINK
-    boost = boost_for(order.app, today, renewal=payment.kind == Payment.RENEWAL) if linked else None
-    boost_percent = boost.percent if boost else ZERO
-    operator_part, merchant_part = part(net, base_percent), part(net, boost_percent)
+    on_top = boost_percent(order.app, today, linked=linked, renewal=payment.kind == Payment.RENEWAL)
+    operator_part, merchant_part = part(net, base_percent), part(net, on_top)
     # Never more than the publisher has left of this payment.
     merchant_part = max(min(merchant_part, payment.amount - payment.vat_amount - payment.store_fee), ZERO)
     after = today + dt.timedelta(days=settings.AFFILIATE_APPROVAL_DAYS)
     line = _line(payment, affiliate, Commission.PRODUCT_LINK if linked else Commission.BOUND_CUSTOMER, binding=None if linked else row.binding,
-                 label=row.label, net=net, base_percent=base_percent, boost_percent=boost_percent,
+                 label=row.label, net=net, base_percent=base_percent, boost_percent=on_top,
                  operator_part=operator_part, merchant_part=merchant_part, amount=operator_part + merchant_part, approve_after=after)
     if merchant_part:
         Payment.objects.filter(pk=payment.pk).update(boost_amount=merchant_part)
