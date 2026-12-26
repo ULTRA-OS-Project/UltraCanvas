@@ -9790,10 +9790,7 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                 break;
             }
             switch (e.connectionState) {
-                case UltraIMConnectionState::Connected:
-                    SetProviderStatus(providerId_, Tr("connected"));
-                    AskForHistory();        // (on a device that was linked just now)
-                    break;
+                case UltraIMConnectionState::Connected:    SetProviderStatus(providerId_, Tr("connected")); break;
                 case UltraIMConnectionState::Connecting:   SetProviderStatus(providerId_, Tr("connecting\xE2\x80\xA6")); break;
                 case UltraIMConnectionState::Reconnecting: SetProviderStatus(providerId_, Tr("connection lost - reconnecting\xE2\x80\xA6")); break;
                 case UltraIMConnectionState::Error:
@@ -9803,6 +9800,8 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                 case UltraIMConnectionState::Disconnected: SetProviderStatus(providerId_, Tr("signed out")); break;
             }
             UpdateHeader();         // whether a call can be placed follows the connection
+            // (Connected, on a device that was linked just now: whether its chats are to be copied to it.)
+            if (e.connectionState == UltraIMConnectionState::Connected) AskForHistory();
             break;
         case UltraIMEventType::CallReceive:
         case UltraIMEventType::CallStateChange:
