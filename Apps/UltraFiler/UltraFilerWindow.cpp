@@ -66,8 +66,9 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
-// Version: 1.68.1 - Extras > Open location: the System heading and the hover of a folder that is
-//                  not there go through Tr
+// Version: 1.68.1 - Extras > Open location (its entries, the System heading, the hover of a folder
+//                  that is not there) and the New folder, Drive and Preview buttons go through Tr;
+//                  New folder is as wide as its text
 // Version: 1.68.0 - Extras > Open location opens every location in a new tab; the active tab
 //                  stays on its folder (OpenLocation)
 // Version: 1.67.0 - a file handed over (command line, a later start) is selected in its folder
@@ -1111,7 +1112,6 @@ namespace {
     constexpr float kSearchShrink    = 1000.0f;
     constexpr float kVideoLeastWidth = 84.0f;
     constexpr int   kToolIconWidth   = 30;     // a button with an icon and no text
-    constexpr const char* kPreviewButtonText = "Preview";
 
     // What says what a dropdown sets: its word, the icon, or its tooltip only.
     enum class CaptionForm { Text, Icon, Hidden };
@@ -3050,7 +3050,8 @@ std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
 std::vector<MenuItemData> UltraFilerWindow::BuildOpenLocationItems() {
     std::vector<MenuItemData> items;
     const std::vector<FilerLocation> locations = FilerOsLocations(
-            DiskCache::Root(), UltraFilerSettings::GetConfigDirectory());
+            DiskCache::Root(), UltraFilerSettings::GetConfigDirectory(),
+            [](const char* text) { return Tr(text); });
     for (size_t i = 0; i < locations.size(); ++i) {
         const FilerLocation& location = locations[i];
         if (i == 0 || location.group != locations[i - 1].group) {
@@ -3542,7 +3543,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
     // can browse. It sits at the right end of the row, just left of the
     // gear, with the window-level commands rather than in the file commands
     // row below, which acts on the entries of one folder.
-    addDriveButton = MakeToolButton("ufl-add-drive", "Drive", "add-folder.svg", 0,
+    addDriveButton = MakeToolButton("ufl-add-drive", Tr("Drive"), "add-folder.svg", 0,
             [this]() { ShowAddDriveMenu(); });
     // From what the build has: the system has not been asked yet, and is
     // not asked here (see StartRamDiskProbe). Set again when it answers.
@@ -5149,10 +5150,13 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
         // commands): the fresh entry has to be visible and its rename editor
         // reachable, which a filtered listing or a result display cannot
         // guarantee.
-        newButton = MakeToolButton("ufl-new", "New folder", "add-folder.svg",
-                138, [this]() { CreateNewFolderCommand(); });
+        // As wide as its text, which another language makes longer ("Nouveau
+        // dossier"): the arrow's section takes what its icon needs (ratio 0),
+        // the primary one the rest.
+        newButton = MakeToolButton("ufl-new", Tr("New folder"), "add-folder.svg",
+                0, [this]() { CreateNewFolderCommand(); });
         newButton->SetSplitEnabled(true);
-        newButton->SetSplitRatio(0.8f);
+        newButton->SetSplitRatio(0.0f);
         // The arrow is the dropdown icon, not a "▾" glyph: a text renderer
         // draws that at a fraction of the button around it, small enough that
         // the section did not read as "this opens a menu" at all. The icon is
@@ -5416,7 +5420,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
 
     // A picture, not the split screen: that icon is the navigation row's
     // split view now, and two buttons with one icon would read as one thing.
-    previewButton = MakeToolButton("ufl-preview-toggle", kPreviewButtonText, "image.svg", 0,
+    previewButton = MakeToolButton("ufl-preview-toggle", Tr("Preview"), "image.svg", 0,
             [this]() { SetPreviewEnabled(!previewEnabled); });
     StyleToggleButton(previewButton, previewEnabled);
     row->AddChild(previewButton);
@@ -5481,7 +5485,7 @@ void UltraFilerWindow::FitCommandBar() {
     show(videoModeDropdown);
     if (previewButton->GetText().empty() == fit->previewText) {
         previewButton->SetIconSpacing(fit->previewText ? 5 : 0);
-        previewButton->SetText(fit->previewText ? kPreviewButtonText : "");
+        previewButton->SetText(fit->previewText ? Tr("Preview") : std::string());
         previewButton->SetTooltip(fit->previewText ? std::string() : Tr("Preview"));
         previewButton->InvalidateLayout();
     }
