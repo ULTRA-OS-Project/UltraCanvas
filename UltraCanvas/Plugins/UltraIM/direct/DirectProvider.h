@@ -24,6 +24,8 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.17.1 - TryOwnLinksAfresh: a file or the history asked for by the owner tries its link at once;
+//                   ProviderTimings::fileLinkRetryMs
 // Version: 0.17.0 - a file of an earlier message fetched from another of the owner's devices: FileWant, WantFile,
 //                   TendFiles, HandleFileRequest, HandleFilePart; ProviderTimings::fileWaitMs, fileFreshMs;
 //                   catching up after a long absence: BeginCatchUp, NoteOnline, catchUpAfterMs, catchUpMarginMs
@@ -158,6 +160,7 @@ struct ProviderTimings {
                                         // (0: for as long as the relay keeps a message, less a day)
     int64_t catchUpMarginMs = 60 * 60 * 1000;   // ... from this much before it went away
     int64_t fileWaitMs = 8000;          // a file asked of the owner's other devices: none reachable by then, said so
+    int64_t fileLinkRetryMs = 2000;     // ... and while it waits, a link with one of them is tried this often
     int64_t fileFreshMs = 10 * 60 * 1000;   // a message this young may get its file from its sender still
 };
 
@@ -446,12 +449,19 @@ private:
                     const std::string& signature);
     // Whether a link to this device may be tried now: not while one that
     // did not open, or closed, is still fresh (timings_.linkRetryMs).
-    bool MayTryLink(const std::string& address, int64_t nowMs);
+    // (`retryAfterMs`: sooner than that, for what the owner is waiting for; -1: linkRetryMs.)
+    bool MayTryLink(const std::string& address, int64_t nowMs, int64_t retryAfterMs = -1);
+    // The owner asked, now, for something another of their devices has: a
+    // link with one of them that did not open a moment ago is tried again
+    // at once, not after linkRetryMs. (Once for a request: forgetting it
+    // again and again would try the first device for ever, and never the
+    // next.)
+    void TryOwnLinksAfresh();
     // A direct link with another device of the owner's, begun unless there
     // is one: on the local network, or - when the relay passes signalling
     // between an ID's own devices (1.15) - through the relay. False when
     // neither way is there now, or one was tried a moment ago.
-    bool LinkWithOwnDevice(const std::string& address, int64_t nowMs);
+    bool LinkWithOwnDevice(const std::string& address, int64_t nowMs, int64_t retryAfterMs = -1);
     // They are there again - at the relay, or on the local network: a link
     // to any device of theirs is worth another try at once.
     void RetryLinksOf(const std::string& userId);

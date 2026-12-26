@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.17.1 - TryOwnLinksAfresh
 // Version: 0.17.0 - a file of an earlier message is fetched from another of the owner's devices when it is asked
 //                   for (DirectOwnFiles.cpp): DownloadAttachment, "file-request" / "file-part"; a device that
 //                   was away for long catches up (NoteOnline at sign-in, sign-out and now and then)
@@ -1635,19 +1636,28 @@ void DirectProvider::RetryLinksOf(const std::string& userId) {
         it = it->first.compare(0, theirs.size(), theirs) == 0 ? linkFailedMs_.erase(it) : std::next(it);
 }
 
-bool DirectProvider::MayTryLink(const std::string& address, int64_t nowMs) {
+bool DirectProvider::MayTryLink(const std::string& address, int64_t nowMs, int64_t retryAfterMs) {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto it = linkFailedMs_.find(address);
-    return it == linkFailedMs_.end() || nowMs - it->second >= timings_.linkRetryMs;
+    return it == linkFailedMs_.end() || nowMs - it->second >= (retryAfterMs >= 0 ? retryAfterMs : timings_.linkRetryMs);
 }
 
-bool DirectProvider::LinkWithOwnDevice(const std::string& address, int64_t nowMs) {
+void DirectProvider::TryOwnLinksAfresh() {
+    const std::string own = identity_.userId + "/";
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto it = linkFailedMs_.begin(); it != linkFailedMs_.end();) {
+        if (it->first.compare(0, own.size(), own) == 0) it = linkFailedMs_.erase(it);
+        else ++it;
+    }
+}
+
+bool DirectProvider::LinkWithOwnDevice(const std::string& address, int64_t nowMs, int64_t retryAfterMs) {
     if (DeviceOfAddress(address) == GetDeviceId()) return false;        // not with itself
     if (links_.Has(address)) return true;
     // Only a device on the owner's list: nothing is offered to one that was taken out.
     if (DeviceKeyOf(address).empty()) return false;
     const bool reachable = lan_.IsConnected(address) || (relayPassesOwnSignals_ && HasRelaySession());
-    if (!reachable || !MayTryLink(address, nowMs)) return false;
+    if (!reachable || !MayTryLink(address, nowMs, retryAfterMs)) return false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         ++linkAttempts_[address];

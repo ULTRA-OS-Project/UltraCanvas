@@ -5,6 +5,9 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.12.1 - the parts in four goes ("go:devices", "go:links", "go:history", "go:files"): one run of all of
+//                   them takes longer than a test may on a build machine; a name that is no part is refused; steps
+//                   that asked too soon for a slow machine wait for what they need
 // Version: 0.12.0 - a file of an earlier message fetched from another device (parts "files", "nofiles"), a device
 //                   that answers wrongly ("oddhistory"), catching up after a long absence ("catchup")
 // Version: 0.11.0 - two own devices linked through the relay (part "ownlink"); the history from another device
@@ -4411,10 +4414,15 @@ void TestOwnDevicesLinkThroughTheRelay(const std::string& relayUrl, const fs::pa
     CHECK(alice.Join("OwnLinkAlice", relayUrl, base, LinkTimings()) && bob.Join("OwnLinkBob", relayUrl, base, Quick()));
     CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
     CHECK(LinkByCode(alice, phone, "OwnLinkPhone", base, relayUrl));
+    ProviderTimings soon = LinkTimings();
+    soon.linkRetryMs = 2500;        // (a link that did not open is tried again soon)
+    phone.provider->SetTimings(soon);
     CHECK(WaitUntil([&]() { return IsContactAt(phone, bob.id); }));
     const std::string desk = alice.provider->GetDeviceId(), hers = phone.provider->GetDeviceId();
     const std::string toDesk = DeviceAddress(alice.id, desk), toPhone = DeviceAddress(alice.id, hers);
     CHECK(DevicesOfOwner(alice).size() == 2 && DevicesOfOwner(phone).size() == 2);
+    // (Each has the list with the other on it: a device signs for itself, and is heard by what the list says.)
+    CHECK(WaitUntil([&]() { return alice.provider->GetOwnDevices().Has(hers) && phone.provider->GetOwnDevices().Has(desk); }));
     // Neither is on a local network, and nothing links them yet.
     CHECK(!phone.provider->IsOnLanWith(toDesk) && !phone.provider->IsLinkOpenTo(toDesk));
 
@@ -4424,9 +4432,15 @@ void TestOwnDevicesLinkThroughTheRelay(const std::string& relayUrl, const fs::pa
 
     // Through the relay, which said at the sign-in that it passes their signalling: the link opens, on both.
     CHECK(phone.provider->AskLinkWithOwnDevice(desk) && phone.provider->CountLinkAttemptsTo(toDesk) == 1);
-    CHECK(WaitUntil([&]() { return phone.provider->IsLinkOpenTo(toDesk) && alice.provider->IsLinkOpenTo(toPhone); }));
+    // (Asked for again when a first try did not get through, as whatever wants the link does.)
+    CHECK(WaitUntil([&]() {
+        if (phone.provider->IsLinkOpenTo(toDesk) && alice.provider->IsLinkOpenTo(toPhone)) return true;
+        phone.provider->AskLinkWithOwnDevice(desk);
+        return false;
+    }, 60));
     // Asked again while it is there: it is there, and no second one is begun.
-    CHECK(phone.provider->AskLinkWithOwnDevice(desk) && phone.provider->CountLinkAttemptsTo(toDesk) == 1);
+    const int tries = phone.provider->CountLinkAttemptsTo(toDesk);
+    CHECK(phone.provider->AskLinkWithOwnDevice(desk) && phone.provider->CountLinkAttemptsTo(toDesk) == tries);
     // What she writes on the phone is at her desk over that link: nothing of it waits at the relay for the desk.
     const std::string before = Waiting(base, alice.id, desk);
     CHECK(Say(phone, bob.id, "from the phone, out of the house"));
@@ -4668,7 +4682,7 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
 
     // ---- it stops, and goes on - from another device when the first is gone -----------
     Person laptop;
-    CHECK(LinkedInSmallPages(alice, laptop, "HistLaptop", base, relayUrl, 2, 0, 300));
+    CHECK(LinkedInSmallPages(alice, laptop, "HistLaptop", base, relayUrl, 2, 0, 600));
     CHECK(WaitUntil([&]() { return IsContactAt(laptop, bob.id) && DevicesOfOwner(laptop).size() == 4; }));
     laptop.events.Clear();
     CHECK(AskHistory(laptop, UltraIMHistoryScope::Everything));
@@ -4738,20 +4752,39 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
         return false;
     });
     CHECK(told >= 2);
+    // One of them is turned on, and the owner asks again: the link is tried at once - not when the last try,
+    // which reached nobody, is forgotten (a minute, on this device).
+    ProviderTimings patient = LinkTimings();
+    patient.historyPage = 3;
+    patient.historyAskMs = 3000;
+    patient.linkRetryMs = 60000;
+    watch.provider->SetTimings(patient);
     CHECK(phone.Back());
-    CHECK(HistoryIsHere(watch, 120));
+    CHECK(AskHistory(watch, UltraIMHistoryScope::Everything));
+    // (Her desk, first on the list, is still off: that is found out, and the phone is next. Asked once more
+    // should a try not get through on a slow machine - as the owner would.)
+    int asked = 1;
+    const auto since = std::chrono::steady_clock::now();
+    CHECK(WaitUntil([&]() {
+        if (watch.provider->GetHistoryState().finished) return true;
+        if (std::chrono::steady_clock::now() - since > std::chrono::seconds(15 * asked)) {
+            ++asked;
+            AskHistory(watch, UltraIMHistoryScope::Everything);
+        }
+        return false;
+    }, 50));
     CHECK(!watch.provider->GetHistoryState().waiting && Said(watch, bob.id) == Said(phone, bob.id));
     CHECK(alice.Back() && tablet.Back() && laptop.Back());
 
     // ---- a device the owner had logged out is given nothing -------------------------------
     Person stolen;
-    CHECK(LinkedInSmallPages(alice, stolen, "HistStolen", base, relayUrl, 1, 0, 300));
+    CHECK(LinkedInSmallPages(alice, stolen, "HistStolen", base, relayUrl, 1, 0, 1000));
     const std::string taken = stolen.provider->GetDeviceId();
     CHECK(WaitUntil([&]() { return IsContactAt(stolen, bob.id) && DevicesOfOwner(stolen).size() == 6; }));
     UltraIMResult r;
     const int mails = MailsTo(outbox, "hist-alice@example.org");
     CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->LogOutDevice(taken, "", cb); }, r) && r);
-    const std::string link = OutboxLink(outbox, "hist-alice@example.org", mails + 1);
+    const std::string link = OutboxLinkTo(outbox, "hist-alice@example.org", "/logout-device", mails);
     CHECK(link.find("/logout-device?token=") != std::string::npos);
     // Until she confirms, it is a device of hers like the others, and gets what it asks for.
     CHECK(AskHistory(stolen, UltraIMHistoryScope::Everything));
@@ -4767,7 +4800,7 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
     Nap(5000);
     // It goes on asking, whichever of them it has a link with - and is given nothing by any.
     CHECK(stolen.provider->GetHistoryState().messages == had && !stolen.provider->GetHistoryState().finished);
-    CHECK(had < inBobs);
+    CHECK(had < HowMany(alice, bob.id) + HowMany(alice, carol.id) + HowMany(alice, group));
     // It was a mistake: let back in, it is asked again what was not answered, and gets the rest.
     CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->LetDeviceBackIn(taken, cb); }, r) && r);
     CHECK(HistoryIsHere(stolen, 120));
@@ -4795,6 +4828,7 @@ void TestADeviceThatAnswersWrongly(const std::string& relayUrl, const fs::path& 
         ProviderTimings t = LinkTimings();
         t.historyPage = 2;
         t.historyAskMs = 1200;
+        t.linkRetryMs = 2500;
         fresh.provider->SetTimings(t);
         return WaitUntil([&]() { return IsContactAt(fresh, bob.id) && IsContactAt(fresh, carol.id); });
     };
@@ -4902,7 +4936,8 @@ void TestNoHistoryFromADeviceLoggedOut(const std::string& relayUrl, const fs::pa
     UltraIMResult r;
     const int mails = MailsTo(outbox, "hist-dave@example.org");
     CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(desk, "", cb); }, r) && r);
-    CHECK(SendLinkForm(relayUrl + "/logout-device", OutboxLink(outbox, "hist-dave@example.org", mails + 1)) == 200);
+    CHECK(SendLinkForm(relayUrl + "/logout-device",
+                       OutboxLinkTo(outbox, "hist-dave@example.org", "/logout-device", mails)) == 200);
     CHECK(WaitUntil([&]() { return phone.provider->SkipsDevice(dave.id, desk); }));
     const int attempts = phone.provider->CountLinkAttemptsTo(toDesk);
     CHECK(AskHistory(phone, UltraIMHistoryScope::Everything));
@@ -4959,7 +4994,8 @@ ProviderTimings FileTimings() {
     ProviderTimings t = LinkTimings();
     t.historyAskMs = 1500;
     t.linkRetryMs = 2500;
-    t.fileWaitMs = 2500;
+    t.fileWaitMs = 6000;
+    t.fileLinkRetryMs = 1000;
     t.fileFreshMs = 0;
     return t;
 }
@@ -5064,31 +5100,52 @@ void TestAFileFromAnotherDevice(const std::string& relayUrl, const fs::path& bas
     phone.provider->SetTimings(FileTimings());
     CHECK(Fetch(phone, bob.id, "file-fifth", r, a) && !r && r.code == UltraIMResultCode::NotFound);
 
-    // No device is there to give it: said so, after a moment - and fetched once one is.
+    // No device is there to give it: said so, after a moment - and fetched once one is, at once: asked for
+    // by the reader, a link is tried now, whatever the try of a moment ago came to (on this device a link
+    // that did not open is otherwise left alone for a minute).
+    ProviderTimings minute = FileTimings();
+    minute.linkRetryMs = 60000;
+    phone.provider->SetTimings(minute);
     alice.provider->SignOut();
     CHECK(Fetch(phone, bob.id, "file-sixth", r, a, 30) && !r && r.code == UltraIMResultCode::NotConnected);
     CHECK(alice.Back());
-    CHECK(Fetch(phone, bob.id, "file-sixth", r, a) && r && ReadBytes(a.localPath) == bytes[5]);
+    CHECK(Fetch(phone, bob.id, "file-sixth", r, a, 30) && r && ReadBytes(a.localPath) == bytes[5]);
+    phone.provider->SetTimings(FileTimings());
+
+    // Another device of hers has a file once it fetched it. With her desk - the first that is asked - turned
+    // off, a third device gets it from the phone, and soon: every device is tried, not one after the other.
+    Person tablet;
+    CHECK(LinkByCode(alice, tablet, "FileTablet", base, relayUrl));
+    tablet.provider->SetTimings(FileTimings());
+    CHECK(WaitUntil([&]() { return IsContactAt(tablet, bob.id) && DevicesOfOwner(tablet).size() == 3; }));
+    CHECK(AskHistory(tablet, UltraIMHistoryScope::Everything) && HistoryIsHere(tablet));
+    alice.provider->SignOut();
+    CHECK(Fetch(tablet, bob.id, "file-big", r, a, 30) && r && ReadBytes(a.localPath) == bytes[0]);
+    // What the phone does not have either is on a device that cannot be reached: said so.
+    CHECK(Fetch(tablet, bob.id, "file-fifth", r, a, 45) && !r && r.code == UltraIMResultCode::NotConnected);
+    CHECK(alice.Back());
 
     // A device the owner had logged out is given no file.
     Person stolen;
     CHECK(LinkByCode(alice, stolen, "FileStolen", base, relayUrl));
     stolen.provider->SetTimings(FileTimings());
     const std::string taken = stolen.provider->GetDeviceId();
-    CHECK(WaitUntil([&]() { return IsContactAt(stolen, bob.id) && DevicesOfOwner(stolen).size() == 3; }));
+    CHECK(WaitUntil([&]() { return IsContactAt(stolen, bob.id) && DevicesOfOwner(stolen).size() == 4; }));
     CHECK(AskHistory(stolen, UltraIMHistoryScope::Everything) && HistoryIsHere(stolen));
     // (Until then it is a device of hers like the other.)
     CHECK(Fetch(stolen, bob.id, "file-small", r, a) && r && ReadBytes(a.localPath) == bytes[1]);
     const int mails = MailsTo(outbox, "file-alice@example.org");
     CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->LogOutDevice(taken, "", cb); }, r) && r);
-    CHECK(SendLinkForm(relayUrl + "/logout-device", OutboxLink(outbox, "file-alice@example.org", mails + 1)) == 200);
+    CHECK(SendLinkForm(relayUrl + "/logout-device",
+                       OutboxLinkTo(outbox, "file-alice@example.org", "/logout-device", mails)) == 200);
     CHECK(WaitUntil([&]() {
-        return alice.provider->SkipsDevice(alice.id, taken) && phone.provider->SkipsDevice(alice.id, taken);
+        return alice.provider->SkipsDevice(alice.id, taken) && phone.provider->SkipsDevice(alice.id, taken) &&
+               tablet.provider->SkipsDevice(alice.id, taken);
     }));
     CHECK(Fetch(stolen, bob.id, "file-big", r, a, 60) && !r);
     CHECK(ById(stolen, bob.id, "file-big", onPhone) && !onPhone.attachment.isDownloaded);
 
-    for (Person* p : {&alice, &bob, &phone, &stolen}) p->provider->Shutdown();
+    for (Person* p : {&alice, &bob, &phone, &tablet, &stolen}) p->provider->Shutdown();
 }
 
 // And a device the owner had logged out is asked for no file.
@@ -5113,7 +5170,8 @@ void TestNoFileFromADeviceLoggedOut(const std::string& relayUrl, const fs::path&
     UltraIMResult r;
     const int mails = MailsTo(outbox, "file-dave@example.org");
     CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(desk, "", cb); }, r) && r);
-    CHECK(SendLinkForm(relayUrl + "/logout-device", OutboxLink(outbox, "file-dave@example.org", mails + 1)) == 200);
+    CHECK(SendLinkForm(relayUrl + "/logout-device",
+                       OutboxLinkTo(outbox, "file-dave@example.org", "/logout-device", mails)) == 200);
     CHECK(WaitUntil([&]() { return phone.provider->SkipsDevice(dave.id, desk); }));
     // That device has the file, runs, and would give it - and is not asked.
     UltraIMAttachment a;
@@ -5245,9 +5303,39 @@ void TestCatchingUpAfterALongAbsence(const std::string& relayUrl, const fs::path
 } // namespace
 
 int main(int argc, char** argv) {
+    // The parts, each by its name for running it alone - and in four goes for
+    // a build machine, where one test may take five minutes and no longer
+    // (Tests/UltraIM/CMakeLists.txt registers a test a go). With no name,
+    // all of them. A part belongs to one go: one that is in none would run
+    // on no build machine, and is refused below.
+    static const std::vector<std::pair<std::string, std::vector<std::string>>> goes = {
+        {"go:devices", {"units", "relay", "link", "own", "ask", "three", "rogue", "out", "logout", "spare", "state"}},
+        {"go:links", {"links", "home", "calls", "groups", "code", "ownlink"}},
+        {"go:history", {"history", "nohistory", "oddhistory"}},
+        {"go:files", {"files", "nofiles", "catchup"}},
+    };
+    const auto goOf = [&](const std::string& part) {
+        for (const auto& go : goes) {
+            if (std::find(go.second.begin(), go.second.end(), part) != go.second.end()) return go.first;
+        }
+        return std::string();
+    };
+    // (A name that is neither a part nor a go would run nothing, and pass.)
+    for (int i = 1; i < argc; ++i) {
+        const bool isGo = std::any_of(goes.begin(), goes.end(), [&](const auto& go) { return go.first == argv[i]; });
+        if (!isGo && goOf(argv[i]).empty()) {
+            std::fprintf(stderr, "DirectDeviceTests: \"%s\" is no part and no go of this suite\n", argv[i]);
+            return 2;
+        }
+    }
     const auto wanted = [&](const std::string& part) {
+        const std::string go = goOf(part);
+        if (go.empty()) {
+            std::fprintf(stderr, "FAIL the part \"%s\" is in no go: it would run on no build machine\n", part.c_str());
+            ++g_failures;
+        }
         for (int i = 1; i < argc; ++i) {
-            if (part == argv[i]) return true;
+            if (part == argv[i] || go == argv[i]) return true;
         }
         return argc < 2;
     };

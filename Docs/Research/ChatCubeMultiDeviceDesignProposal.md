@@ -899,6 +899,8 @@ Step 3c, as built:
   so (`UltraIMHistoryState::waiting`).
 - **From which device:** any other of the owner's, in the order of the
   list - so the main one first - and the next when that one is not there.
+  Asked for by the owner, a link is tried at once, whatever a try of a
+  moment ago came to.
   When it turns to another device in the middle of a chat, that chat is
   asked for again from its newest message: two devices need not have given
   a message the same place, and what is here already is not taken twice.
@@ -957,7 +959,10 @@ Step 3e, as built:
   one that tries is not asked again.
 - **Over the direct link**, as the history, from the first device that has
   the file: one that says it has it not, or answers nothing three times
-  over, is passed by for the next.
+  over, is passed by for the next. A link is tried with every device of
+  the owner's side by side - the reader is waiting - and again every two
+  seconds, not after the minute a link that did not open is otherwise left
+  alone.
 - **Said, when it does not come:** *it is on another of your devices - open
   ChatCube there* when none can be reached, *none of your devices that are
   running ChatCube has it* when those that can do not have it. Of a message

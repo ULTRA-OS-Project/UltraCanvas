@@ -128,10 +128,14 @@ void DirectProvider::TendFiles(int64_t nowMs) {
         }
     }
     if (source.empty()) {
+        // The reader asked for it, and waits: a link is tried with each of
+        // them, side by side - the first that opens gives the file - and
+        // again every two seconds while they wait, not after the minute a
+        // link that did not open is otherwise left alone (a device that was
+        // just turned on is not connected at once).
         bool begun = false;
-        for (const std::string& id : candidates) {
-            if ((begun = LinkWithOwnDevice(DeviceAddress(identity_.userId, id), nowMs))) break;
-        }
+        for (const std::string& id : candidates)
+            begun = LinkWithOwnDevice(DeviceAddress(identity_.userId, id), nowMs, timings_.fileLinkRetryMs) || begun;
         // Nobody is there: said after a while, not at once - a link takes its time.
         if (!begun && nowMs - want.wantedMs >= timings_.fileWaitMs)
             DropFileWant(want.sender, want.fileId,

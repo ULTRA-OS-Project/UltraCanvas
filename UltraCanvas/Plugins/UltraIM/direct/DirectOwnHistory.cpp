@@ -154,6 +154,9 @@ void DirectProvider::RequestHistory(UltraIMHistoryScope scope, UltraIMResultCall
     store_.SetSetting(K(round, kScope), Number(store_.GetSetting(K(round, kSince))) == 0 ? "all" : "recent");
     store_.SetSetting(K(round, kFinished), std::string());
     historyWanted_ = 1;
+    // (Asked for now, by the owner - who may just have turned the other
+    // device on: a link is tried at once, not when the last try is forgotten.)
+    TryOwnLinksAfresh();
     TellHistory();
     Wake();
     finish(UltraIMResult::Ok());
