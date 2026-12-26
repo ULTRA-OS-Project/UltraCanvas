@@ -9323,6 +9323,10 @@ void ChatCubeWindow::OpenSettings() {
             return [done](const UltraIMResult& r) { done(r ? std::string() : r.message); };
         };
         hooks.deviceSafety = [this]() { return UltraIM_GetDeviceSafety(providerId_); };
+        hooks.historyState = [this]() { return UltraIM_GetHistoryState(providerId_); };
+        hooks.requestHistory = [this, told](UltraIMHistoryScope scope, std::function<void(const std::string&)> done) {
+            UltraIM_RequestHistory(providerId_, scope, told(done));
+        };
         hooks.removeDevice = [this, told](const std::string& deviceId, bool erase,
                                           std::function<void(const std::string&)> done) {
             UltraIM_RemoveDevice(providerId_, deviceId, erase, told(done));
@@ -9366,10 +9370,6 @@ void ChatCubeWindow::OpenSettings() {
         };
         hooks.deleteSpareKey = [this, told](std::function<void(const std::string&)> done) {
             UltraIM_DeleteSpareKey(providerId_, told(done));
-        };
-        hooks.historyState = [this]() { return UltraIM_GetHistoryState(providerId_); };
-        hooks.requestHistory = [this, told](UltraIMHistoryScope scope, std::function<void(const std::string&)> done) {
-            UltraIM_RequestHistory(providerId_, scope, told(done));
         };
         settingsWindow_ = std::make_unique<ChatCubeSettingsWindow>(settings_, version_, dataFolder_, std::move(hooks));
     }

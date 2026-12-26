@@ -2470,11 +2470,6 @@ void ChatCubeSettingsWindow::Close() {
     if (state_ && state_->window && !state_->closed) state_->window->Close();
 }
 
-void ChatCubeSettingsWindow::RefreshDevices() {
-    if (!state_ || !state_->window || state_->closed) return;
-    if (state_->shownPage == kPageDevices) FillDevices(state_.get());
-}
-
 void ChatCubeSettingsWindow::RefreshHistory() {
     if (!state_ || !state_->window || state_->closed) return;
     if (state_->shownPage == kPageDevices) ShowHistory(state_.get());
@@ -2494,6 +2489,11 @@ std::string ChatCubeSettingsWindow::HistoryText(const UltraIMHistoryState& state
         return TrF("Copying your chats to this device: chat {0} of {1}\xE2\x80\xA6",
                    std::to_string(std::min(state.chatsDone + 1, state.chatsTotal)), std::to_string(state.chatsTotal));
     return Tr("Copying your chats to this device\xE2\x80\xA6");
+}
+
+void ChatCubeSettingsWindow::RefreshDevices() {
+    if (!state_ || !state_->window || state_->closed) return;
+    if (state_->shownPage == kPageDevices) FillDevices(state_.get());
 }
 
 void ChatCubeSettingsWindow::DeviceLinkChanged(const UltraIMDeviceLink& link) {
