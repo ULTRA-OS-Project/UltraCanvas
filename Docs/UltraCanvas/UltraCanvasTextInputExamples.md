@@ -45,6 +45,7 @@
 - [Clear Button](#clear-button)
 - [Auto-completion](#auto-completion)
 - [Completion hint and marks](#completion-hint-and-marks)
+- [Spell checking](#spell-checking)
 - [Password Reveal ("Show Password")](#password-reveal-show-password)
   - [In-field eye button](#in-field-eye-button)
   - [Explicit "Show password" flag](#explicit-show-password-flag)
@@ -79,8 +80,8 @@
 
 **UltraCanvasTextInput** is an advanced text input component within the UltraCanvas Framework that provides comprehensive text editing capabilities with validation, formatting, and feedback systems. It supports multiple input types, real-time validation, custom formatting, undo/redo functionality, and extensive customization options. It is a single-line field; for multi-line text use `UltraCanvasTextArea`.
 
-**Version:** 1.19.0  
-**Last Modified:** 2026-12-23  
+**Version:** 1.20.0  
+**Last Modified:** 2026-12-26  
 **Author:** UltraCanvas Framework
 
 ## Key Features
@@ -95,7 +96,8 @@
 - **Clear Button**: Optional in-field button that empties the field - a cross, or a word such as "Reset"
 - **Placeholder Text**: Contextual hints when field is empty
 - **Completion Hint**: What is still missing, greyed behind the text (see [Completion hint and marks](#completion-hint-and-marks))
-- **Marks**: Wavy lines under parts of the text, for misspelled words
+- **Marks**: Wavy lines under parts of the text
+- **Spell Checking**: Misspelled words marked, corrected as they are typed, and put right from a menu (see [Spell checking](#spell-checking))
 - **Read-only Mode**: Disable editing while maintaining visual presentation
 - **UTF-8 Text**: Every position the field keeps is a character boundary, so accented, umlauted and non-Latin text edits like any other (see [Text and UTF-8](#text-and-utf-8))
 
@@ -572,13 +574,14 @@ The control handles various keyboard inputs:
 - **Ctrl+X / Ctrl+Delete**: Cut
 - **Ctrl+Z**: Undo
 - **Ctrl+Y / Ctrl+Shift+Z**: Redo
+- **F7**: What a misspelled word was meant to be (see *Spell checking*)
 
 ### Mouse Events
 
 - **Click**: Position cursor
 - **Shift+Click**: Extend the selection to the click
 - **Drag**: Select text range (keeps selecting while the pointer is outside the field)
-- **Right-click, or a finger resting on the field**: the edit menu (see *Clipboard*)
+- **Right-click, or a finger resting on the field**: the edit menu (see *Clipboard*), with the suggestions first on a misspelled word
 - **Tap on the selection**: Drops it and puts the caret there, when the finger lifts
 - **Click on the clear button / eye button**: Empty the field / toggle the password mask
 
@@ -642,6 +645,9 @@ std::function<void()> onCleared;
 
 // A right press, before the field acts on it; return true if handled (a menu opened)
 std::function<bool(const UCEvent&)> onRightClick;
+
+// Before each spell check: what to leave out of it (see Spell checking)
+std::function<void(SpellCheckOptions&, const std::string&)> onPrepareSpellCheck;
 
 // The password mask was toggled (see Password Reveal)
 std::function<void(bool)> onPasswordVisibilityChanged;
@@ -873,6 +879,62 @@ field->onRightClick = [raw = field.get()](const UCEvent& event) {
 
 Neither is drawn in password mode.
 
+## Spell checking
+
+Two switches of the field, the same two the text area has:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasTextInput> field; -->
+```cpp
+#include "UltraCanvasSpellChecker.h"
+
+field->SetSpellCheckEnabled(true);    // off by default
+field->SetAutoCorrectEnabled(true);   // the default: corrected as typed where the user wants that
+
+// or while it is built
+auto subject = TextInputBuilder()
+    .SetPlaceholder("Subject")
+    .SpellCheck()
+    .AutoCorrect()
+    .Build();
+```
+
+With the first one misspelled words get a wavy line, a right-click on one offers
+what was meant above Cut, Copy and Paste, and **F7** opens that menu without the
+mouse. The field starts the checker when nothing has yet; dictionary, user
+dictionary and replacement list are the program's.
+
+The second one says whether this field takes part in correcting: `teh` becomes
+`the` at the space after it, `mor eintelligent` becomes `more intelligent`, and
+Ctrl+Z takes it back. It works while the field is spell checked **and** the
+program has correcting switched on - one setting for all fields, off until the
+user or the program turns it on:
+
+```cpp
+UltraCanvasSpellChecker::Instance().SetAutoCorrectEnabled(true);
+```
+
+The last word of a field stays marked until a space or a comma ends it: the text
+is not changed any more once Enter or the next field has taken it.
+
+Only a field of words is checked: `Text`, `Search` and `Custom`. A password never
+reaches the checker, and email addresses, URLs, numbers and dates are left alone,
+as is a field with a formatter that writes the text differently, and one that is
+read-only or disabled. Leave checking off where names, codes or file names are
+typed: every one of them would be marked.
+
+`onPrepareSpellCheck` leaves out parts of the text, as in the text area:
+
+```cpp
+field->onPrepareSpellCheck = [](SpellCheckOptions& options, const std::string& text) {
+    const size_t end = text.rfind("Re: ", 0) == 0 ? 4 : 0;   // of the text about to be checked
+    options.shouldSkipRange = [end](size_t startByte, size_t) { return startByte < end; };
+};
+```
+
+`GetSpellErrors()` returns the marked words, `ApplySpellSuggestion()` replaces
+one, `OpenSpellSuggestions()` does what F7 does and `RunSpellCheck()` checks
+again. More in [UltraCanvasSpellChecker](UltraCanvasSpellChecker.md).
+
 ## Password Reveal ("Show Password")
 
 Password fields mask what the user types, so they need a way to read it back.
@@ -992,7 +1054,7 @@ auto textInput = TextInputBuilder()
 `SetPosition()` and `SetSize()` take floats and keep fractions.
 The builder also has `SetText()`, `SetFormatter()`, `SetReadOnly()` and
 shortcuts that add a rule: `Required()`, `MinLength()`, `MaxLength()`,
-`Email()`, `Phone()` and `Numeric()`.
+`Email()`, `Phone()` and `Numeric()`, and `SpellCheck()` and `AutoCorrect()`.
 
 ## Usage Examples
 
@@ -1151,6 +1213,7 @@ bool AcceptsFocus() const override { return true; }
 
 ## Version History
 
+- **1.20.0** (2026-12-26): Spell checking - `SetSpellCheckEnabled`, `SetAutoCorrectEnabled`, `onPrepareSpellCheck`, F7
 - **1.19.0** (2026-12-23): `GetTextPositionBounds`
 - **1.18.0** (2026-12-22): `SetCompletionHint`, `SetTextMarks`, `GetTextPositionAt` and `onRightClick`
 - **1.5.0** (2026-12-02): `GetAccessibleTextInterface()` - the text, caret, selection and character boxes for a screen reader (none in password mode), and the events when they change
@@ -1164,4 +1227,5 @@ bool AcceptsFocus() const override { return true; }
 - [UltraCanvasUIElements](UltraCanvasUIElements.md) - UI element overview
 - [UltraCanvasTextArea](UltraCanvasTextAreaExamples.md) - Multi-line text editing
 - [UltraCanvasAutoComplete](UltraCanvasAutoCompleteExamples.md) - Text field with suggestions
+- [UltraCanvasSpellChecker](UltraCanvasSpellChecker.md) - The spell checker behind every text element
 - [UltraCanvasCheckbox](UltraCanvasCheckbox.md) - Checkbox used for "Show password"

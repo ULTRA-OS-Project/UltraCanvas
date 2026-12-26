@@ -1,5 +1,7 @@
 // UltraCanvasTextInput.cpp
 // Advanced text input component with validation, formatting, and feedback systems
+// Version: 1.17.0 - spell checking (UltraCanvasTextInput_SpellCheck.cpp): its marks, the
+//                  completed word, the menu and its key, an undone correction
 // Version: 1.16.0 - GetTextPositionBounds
 // Version: 1.15.0 - SetCompletionHint, SetTextMarks, onRightClick
 // Version: 1.14.0 - a right press opens the edit menu (HandleEditMenuPress) and no longer acts as a
@@ -13,7 +15,7 @@
 //                  SetInputType(Search) shows the clear button
 // Version: 1.10.0 - TextInputStyle::FromTheme
 // Version: 1.9.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // V1.9.0: An input method's composition is drawn in the line at the caret,
 //   underlined, with the caret inside it; the scroll keeps that caret in view.
 //   Composing over a selection replaces the selection; committed text, an
@@ -109,6 +111,7 @@ namespace UltraCanvas {
     }
 
     UltraCanvasTextInput::~UltraCanvasTextInput() {
+        DropSpelling();
         UltraCanvasCaret::GetInstance().Hide(this);
     }
 
@@ -181,11 +184,25 @@ namespace UltraCanvas {
                     Point2Di(static_cast<int>(local.x), static_cast<int>(local.y))));
         }
         AccessibleTextAttributes GetAttributesAt(int offset, int& runStart, int& runEnd) const override {
-            (void)offset;
-            // One font and colour for the whole line.
+            // One font and colour for the whole line; a misspelled word is a run of its own.
+            AccessibleTextAttributes attributes;
             runStart = 0;
             runEnd = GetCharacterCount();
-            return AccessibleTextAttributes();
+            input.MoveSpellErrors();
+            for (const SpellError& error : input.GetSpellErrors()) {
+                const int from = CharacterAt(error.startByte), to = CharacterAt(error.startByte + error.byteLength);
+                if (to <= offset) {
+                    runStart = std::max(runStart, to);
+                } else if (from > offset) {
+                    runEnd = std::min(runEnd, from);
+                } else {
+                    attributes.misspelled = true;
+                    runStart = from;
+                    runEnd = to;
+                    break;
+                }
+            }
+            return attributes;
         }
 
     private:
@@ -327,6 +344,7 @@ namespace UltraCanvas {
         passwordMode = (type == TextInputType::Password);
         if (!passwordMode) passwordRevealed = false;
         if (passwordMode) ClearComposition();   // a password field does not compose in place
+        if (!HoldsWords()) DropSpelling();
 
         // The rules the previous type brought go: switching Email -> Text must
         // not leave the email check behind, and setting a type twice must not
@@ -533,6 +551,9 @@ namespace UltraCanvas {
 
         // Restore previous state
         const auto& state = undoStack.back();
+        // A correction taken back: the word was meant as it was typed.
+        redoStack.back().autoCorrected = state.autoCorrected;
+        if (!state.autoCorrected.empty()) UltraCanvasSpellChecker::Instance().RejectAutoCorrection(state.autoCorrected);
         text = state.text;
         caretPosition = state.caretPosition;
         selectionStart = state.selectionStart;
@@ -557,6 +578,8 @@ namespace UltraCanvas {
 
         // Restore next state
         const auto& state = redoStack.back();
+        undoStack.back().autoCorrected = state.autoCorrected;
+        if (!state.autoCorrected.empty()) UltraCanvasSpellChecker::Instance().RejectAutoCorrection(state.autoCorrected, false);
         text = state.text;
         caretPosition = state.caretPosition;
         selectionStart = state.selectionStart;
@@ -625,6 +648,7 @@ namespace UltraCanvas {
             RenderPlaceholder(textArea, ctx);
         }
         RenderCompletionHint(textArea, ctx);
+        RefreshSpelling();
         RenderTextMarks(textArea, ctx);
         ctx->PopState();
 
@@ -1030,18 +1054,18 @@ namespace UltraCanvas {
 
     void UltraCanvasTextInput::RenderTextMarks(const Rect2Dd &area, IRenderContext* ctx) {
         // While composing the painted text is not the one the marks are for.
-        if (textMarks.empty() || IsMasked() || !preeditText.empty()) return;
+        const std::vector<SpellError>& errors = GetSpellErrors();
+        if ((textMarks.empty() && errors.empty()) || IsMasked() || !preeditText.empty()) return;
         const std::string painted = GetRenderText();
         const Rect2Dd line = GetTextLineBox(area, ctx);   // sets the font it measures with
         SpellCheckStyle markStyle = UltraCanvasSpellChecker::Instance().GetStyle();
-        for (const TextInputMark& mark : textMarks) {
-            const size_t from = ToRenderOffset(mark.startByte);
-            const size_t to = ToRenderOffset(mark.startByte + mark.byteLength);
-            if (to <= from || to > painted.size()) continue;
+        const auto draw = [&](size_t startByte, size_t byteLength, SpellErrorKind kind) {
+            const size_t from = ToRenderOffset(startByte);
+            const size_t to = ToRenderOffset(startByte + byteLength);
+            if (to <= from || to > painted.size()) return;
             const double left = area.x - scrollOffset + ctx->GetTextLineWidth(painted.substr(0, from));
             const double right = area.x - scrollOffset + ctx->GetTextLineWidth(painted.substr(0, to));
-            if (right < area.x || left > area.x + area.width) continue;
-            markStyle.markColor = mark.color;
+            if (right < area.x || left > area.x + area.width) return;
             // The mark hangs below the word; a field as low as a cell keeps it
             // inside, or the clip would cut it off.
             const double room = markStyle.verticalOffset + markStyle.waveAmplitude + markStyle.strokeWidth;
@@ -1049,7 +1073,12 @@ namespace UltraCanvas {
             SpellCheckRendering::DrawSpellErrorMark(
                 ctx, Rect2Df(static_cast<float>(left), static_cast<float>(line.y),
                              static_cast<float>(right - left), static_cast<float>(bottom - line.y)),
-                markStyle);
+                markStyle, kind);
+        };
+        for (const SpellError& error : errors) draw(error.startByte, error.byteLength, error.kind);
+        for (const TextInputMark& mark : textMarks) {
+            markStyle.markColor = mark.color;
+            draw(mark.startByte, mark.byteLength, SpellErrorKind::Misspelled);
         }
     }
 
@@ -1339,7 +1368,8 @@ namespace UltraCanvas {
         return FromRenderOffset(boundaries[left]);
     }
 
-    // A right-click, or a finger that rested on the field: the edit menu.
+    // A right-click, or a finger that rested on the field: the edit menu, with
+    // what a misspelled word there was meant to be above it.
     // On the selected text it acts on the selection; elsewhere the caret goes
     // there first, so Paste lands where the press was.
     bool UltraCanvasTextInput::HandleEditMenuPress(const UCEvent &event) {
@@ -1355,14 +1385,18 @@ namespace UltraCanvas {
         if (!hasSelection || position < from || position > to) SetCaretPosition(position);
         fingerOnSelection = false;   // the release that ends the press is no tap
         RequestRedraw();
-        return ShowEditMenu(*this, event, editMenu);
+        if (const SpellError* error = GetSpellErrorAtPosition(event.pointer.x, event.pointer.y)) {
+            if (ShowSpellingMenu(SpellError(*error), event)) return true;
+        }
+        return editContextMenu && ShowEditMenu(*this, event, editMenu);
     }
 
     bool UltraCanvasTextInput::HandleMouseDown(const UCEvent &event) {
         if (!Contains(event.pointer)) return false;
         if (event.button == UCMouseButton::Right && onRightClick && onRightClick(event)) return true;
 
-        if (editContextMenu && event.button == UCMouseButton::Right) return HandleEditMenuPress(event);
+        if (event.button == UCMouseButton::Right &&
+            (editContextMenu || GetSpellErrorAtPosition(event.pointer.x, event.pointer.y))) return HandleEditMenuPress(event);
 
         // Check the password reveal button first - it overlaps no text area
         if (IsPasswordToggleVisible()) {
@@ -1579,6 +1613,10 @@ namespace UltraCanvas {
         // ===== Everything below mutates text: editable inputs only. =====
         if (readOnly) return false;
 
+        // F7, or what the user has set for it: what was meant by a misspelled word.
+        if (IsSpellChecked() && UltraCanvasSpellChecker::Instance().IsSuggestionShortcut(event) &&
+            OpenSpellSuggestions()) return true;
+
         // Handle printable characters from KeyDown events
         // UCEvent already has 'character' and 'text' fields populated by X11
         if (event.character != 0 && event.character >= 32 && event.character < 127) {
@@ -1586,6 +1624,7 @@ namespace UltraCanvas {
             // selection and saves the state itself, so nothing is saved here.
             std::string charStr(1, event.character);
             InsertText(charStr);
+            CorrectCompletedWord();
             return true;
         }
 
@@ -1686,6 +1725,7 @@ namespace UltraCanvas {
             case UCKeys::Space:
                 // A regular character: InsertText() saves the one undo step.
                 InsertText(" ");
+                CorrectCompletedWord();
                 return true;
 
             default:
@@ -1703,6 +1743,7 @@ namespace UltraCanvas {
 
                     if (!filteredText.empty()) {
                         InsertText(filteredText);   // one undo step
+                        CorrectCompletedWord();
                         return true;
                     }
                 }

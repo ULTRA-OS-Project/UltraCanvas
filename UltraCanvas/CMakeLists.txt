@@ -691,6 +691,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasLocalisationEditor.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasUIElement.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextInput.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextInput_SpellCheck.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasClipboard.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasClipboardDib.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAccessibility.cpp
@@ -711,6 +712,8 @@ set(ULTRACANVAS_CORE_SOURCES
         # it lands in the build twice.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextArea_SpellCheck.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpellChecker.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/SpellCheckSpacing.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/SpellCheckCommonWords.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpellCheckDialogs.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSystemLanguage.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/SpellCheckLanguageNames.cpp

@@ -1,5 +1,6 @@
 // SpellCheckerTest.cpp
 // Test suite for the UltraCanvasSpellChecker service, tokenizer and backends
+// Version: 1.6.0 - a space in the wrong place: moved, too many, missing
 // Version: 1.5.0 - hyphenated words, with a dictionary that answers for one half
 // Version: 1.4.0 - the order of the suggestions; the replacement list: what it answers,
 //                  its file, the words it ends, the menus
@@ -19,6 +20,7 @@
 // Dictionary-dependent checks are skipped (not failed) when no dictionary is
 // installed, so the suite still passes on a machine without hunspell data.
 
+#include "SpellCheckSpacing.h"
 #include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasSpellCheckDialogs.h"
 #include "UltraCanvasPathUtf8.h"
@@ -1394,7 +1396,38 @@ int main() {
         settled();
         type("the and the and correct teh ");
         TEST("Text in this one is corrected", settled().size() == 1);
+
+        // The verdict is on the text that was checked. Another one is in its
+        // place, and its first slip is there before it has been looked at: the
+        // worker is still reading a long text, and takes the word in between.
+        std::string longText;
+        for (int i = 0; i < 20000; ++i) longText += "the and correct ";
+        const auto typeUnread = [&](const std::string& last, const std::string& now) {
+            service.QueueCheckText(9001, last, SpellCheckOptions());
+            settled();
+            service.QueueCheckText(9002, longText, SpellCheckOptions());
+            while (service.HasPendingWork()) std::this_thread::yield();   // it has begun
+            service.QueueCheckText(9001, now, SpellCheckOptions());
+            type(now);
+            return settled().size();
+        };
+        TEST("A new text is not judged by the last one", typeUnread("dies sind lauter andere Worte teh", "so teh ") == 1);
+        TEST("Still in another language, it is left alone",
+             typeUnread("dies sind lauter andere Worte teh", "dies sind lauter andere Worte teh ") == 0);
         service.CancelContext(9001);
+        service.CancelContext(9002);
+
+        // A word's neighbours are found from the word, not from the start of
+        // the text: that took minutes for this one.
+        std::string flaggedText;
+        for (int i = 0; i < 40000; ++i) flaggedText += "the xqzzv and ";
+        const auto begun = std::chrono::steady_clock::now();
+        const std::vector<SpellError> flagged = service.CheckText(flaggedText, SpellCheckOptions());
+        const std::chrono::duration<double> took = std::chrono::steady_clock::now() - begun;
+        TEST("A long text full of misspelled words is checked", flagged.size() == 40000 &&
+             flagged.back().wordBefore == "the" && flagged.back().wordAfter == "and");
+        std::cerr << "      in " << took.count() << " s" << std::endl;
+        TEST("And in no time worth speaking of", took.count() < 20.0);
 
         std::vector<MenuItemData> items = UltraCanvasSpellChecker::BuildSpellCheckMenuItems();
         const auto toggle = std::find_if(items.begin(), items.end(), [](const MenuItemData& item) {
@@ -1594,6 +1627,218 @@ int main() {
         service.SetReplacementListPath("");
         service.SetAutoCorrectEnabled(true);
         std::filesystem::remove_all(folder, ignored);
+    }
+
+    // ===== A SPACE IN THE WRONG PLACE =====
+    std::cerr << "\n--- A space in the wrong place ---" << std::endl;
+    {
+        using namespace SpellCheckSpacing;
+        // Every word that is one, here; the rest is not.
+        const std::set<std::string> english = {
+            "more", "intelligent", "the", "he", "to", "of", "in", "a", "i", "it", "is", "and", "sand", "receive", "important",
+            "news", "less", "powerful", "for", "head", "forehead", "than", "that", "this", "cells", "with", "base", "don",
+            "based", "on", "just", "lot", "platform", "part", "party", "time", "times", "even", "event", "be", "we", "Bob",
+            "said", "don't", "know", "cat", "saw", "well", "such", "as", "has", "suc", "one", "an", "other", "another",
+            "am", "or", "word", "sword", "at", "comes", "incomes", "input", "forth"};
+        const std::set<std::string> german = {"nur", "noch", "und", "die", "der", "das", "Haus", "Hund", "ist", "nicht", "mehr",
+                                              "Parity", "Check", "Paritycheck", "wird", "auch", "immer"};
+        const auto knows = [](const std::set<std::string>& words) {
+            return [&words](const std::string& word) {
+                return words.count(word) != 0 || words.count(SpellCheckText::ToLowerAscii(word)) != 0;
+            };
+        };
+        const IsWord isEnglish = knows(english), isGerman = knows(german);
+        const auto pair = [&isEnglish](const std::string& first, const std::string& second) {
+            const std::vector<Repair> found = RepairPair(first, second, "en-US", isEnglish, Certainty::Correct);
+            return found.empty() ? std::string() : found.front().text;
+        };
+        const auto part = [&isEnglish](const std::string& word) { return PartWord(word, "en-US", isEnglish, Certainty::Correct); };
+
+        TEST("A letter too early", pair("mor", "eintelligent") == "more intelligent");
+        TEST("A letter too late", pair("morei", "ntelligent") == "more intelligent");
+        TEST("With a capital in front", pair("Mor", "eintelligent") == "More intelligent");
+        TEST("One half may be a word by chance", pair("int", "he") == "in the" && pair("lessp", "owerful") == "less powerful");
+        const IsWord isProgrammer = [&isEnglish](const std::string& word) { return word == "int" || word == "tot" || isEnglish(word); };
+        const std::vector<Repair> bothWords = RepairPair("int", "he", "en-US", isProgrammer, Certainty::Correct);
+        TEST("Or both, when what they make is far likelier", bothWords.size() == 1 && bothWords.front().text == "in the" &&
+                                                                 RepairPair("tot", "he", "en-US", isProgrammer, Certainty::Correct).size() == 1);
+        TEST("An apostrophe goes with its word", pair("don'", "tknow") == "don't know" && pair("don'tk", "now") == "don't know");
+        TEST("One word in two", pair("t", "he") == "the" && pair("recei", "ve") == "receive" && pair("T", "he") == "The");
+        TEST("Two words that are right stay", pair("the", "cat").empty() && pair("it", "is").empty() && pair("base", "don").empty());
+        TEST("So do two that would make one", pair("for", "head").empty() && pair("an", "other").empty());
+        TEST("A name keeps its last letter", pair("Walloons", "and").empty());
+        TEST("A letter that means something stays", pair("a", "lot").empty() && pair("T", "cells").empty());
+        TEST("An 's' has lost its apostrophe, not its place", pair("it", "s").empty());
+        TEST("Half a word is left until the rest is there", pair("a", "mor").empty());
+        TEST("A letter typed twice is not one of the next word", pair("thiss", "word").empty() && pair("att", "he") == "at the");
+        TEST("Digits and signs are left", pair("mor", "e2").empty() && pair("mor-", "e").empty() && pair("", "the").empty());
+        TEST("Unknown words that no space helps stay", pair("blorf", "quaz").empty());
+
+        TEST("Two words in one", part("ofthe") == "of the" && part("Ofthe") == "Of the" && part("inthe") == "in the");
+        TEST("With a letter that is a word", part("alot") == "a lot");
+        TEST("A word is not parted", part("another").empty() && part("the").empty() && part("Bob").empty());
+        TEST("Nor one that is closer to another", part("forhead").empty());
+        TEST("Nor what is no word in either half", part("blorfthe").empty() && part("OFTHE").empty() && part("ofThe").empty());
+
+        // The menu may be wrong, so it says more.
+        const auto offered = [&isEnglish](const std::string& first, const std::string& second) {
+            std::string all;
+            for (const Repair& repair : RepairPair(first, second, "en-US", isEnglish, Certainty::Suggest)) all += "[" + repair.text + "]";
+            return all;
+        };
+        TEST("The menu is offered the sure ones first", offered("mor", "eintelligent") == "[more intelligent]");
+        TEST("And nothing for words that are right", offered("the", "cat").empty());
+        TEST("Nor what is only likely by a hair", offered("thiss", "word").empty());
+        TEST("What may be two words is known", PartWord("itcomes", "en-US", isEnglish, Certainty::Correct).empty() &&
+                                                   PartWord("itcomes", "en-US", isEnglish, Certainty::Suggest) == "it comes" &&
+                                                   PartWord("asa", "en-US", isEnglish, Certainty::Suggest) == "as a");
+
+        // Other languages.
+        const auto pairIn = [](const std::string& language, const IsWord& isWord, const std::string& first, const std::string& second) {
+            const std::vector<Repair> found = RepairPair(first, second, language, isWord, Certainty::Correct);
+            return found.empty() ? std::string() : found.front().text;
+        };
+        TEST("In German", pairIn("de-DE", isGerman, "nu", "rnoch") == "nur noch" && pairIn("de_AT", isGerman, "derH", "und") == "der Hund" &&
+                              PartWord("istnicht", "de", isGerman, Certainty::Correct) == "ist nicht");
+        TEST("Where any two words make one, an unlisted one is not made", pairIn("de", isGerman, "Parity", "check").empty());
+        const IsWord isAnything = [](const std::string&) { return true; };
+        TEST("English in a Spanish text is left", pairIn("es-ES", isAnything, "such", "as").empty() && PartWord("based", "es", isEnglish, Certainty::Correct).empty());
+        TEST("Without a list only two halves that are no words are put right",
+             pairIn("eo", isEnglish, "mor", "eintelligent") == "more intelligent" && pairIn("eo", isEnglish, "recei", "ve") == "receive" &&
+                 pairIn("eo", isEnglish, "int", "he").empty() && PartWord("ofthe", "eo", isEnglish, Certainty::Correct).empty());
+
+        // The lists themselves.
+        TEST("English and its regions share a list",
+             CommonWords::ForLanguage("en-GB").GetRank("the") == 1 && &CommonWords::ForLanguage("en_US") == &CommonWords::ForLanguage("EN"));
+        TEST("Norwegian goes by three names", !CommonWords::ForLanguage("no").IsEmpty() && !CommonWords::ForLanguage("nn-NO").IsEmpty());
+        TEST("A language without one has none", CommonWords::ForLanguage("eo").IsEmpty() && CommonWords::ForLanguage("").IsEmpty());
+        bool allThere = commonWordListCount >= 27;
+        for (size_t i = 0; i < commonWordListCount; ++i) {
+            const CommonWords words(&commonWordLists[i]);
+            const std::string all = commonWordLists[i].words;
+            const std::string rarest = all.substr(all.rfind(' ') + 1);
+            if (words.GetRank(all.substr(0, all.find(' '))) != 1 || words.GetRank(rarest) != 3000) allThere = false;
+        }
+        TEST("Every list has its 3000 words", allThere);
+
+        // ----- As they are typed -----
+        std::set<std::string> dictionary = english;
+        for (const char* word : {"More", "The", "In", "Mor"}) dictionary.insert(word);
+        dictionary.erase("Mor");
+        service.SetBackend(std::make_unique<SuggestingSpellBackend>(
+            dictionary, std::map<std::string, std::vector<std::string>>{
+                            {"importantn", {"important"}}, {"teh", {"the"}}, {"mor", {"mot", "nor", "more"}}, {"ofthe", {"often", "of the"}},
+                            {"itcomes", {"incomes", "it comes"}}, {"asa", {"Asa", "ass"}}}));
+        service.ClearRejectedAutoCorrections();
+        service.SetAutoCorrectEnabled(true);
+        std::mutex answersMutex;
+        std::vector<SpellAutoCorrection> answers;
+        const auto type = [&](const std::string& text, const SpellCheckOptions& options = SpellCheckOptions()) {
+            service.QueueAutoCorrection(9301, text, text.size(), options, [&](const SpellAutoCorrection& correction) {
+                std::lock_guard<std::mutex> lock(answersMutex);
+                answers.push_back(correction);
+            });
+            for (int attempt = 0; attempt < 300 && service.HasPendingWork(); ++attempt)
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));   // the word in hand
+            std::lock_guard<std::mutex> lock(answersMutex);
+            const std::vector<SpellAutoCorrection> found = std::exchange(answers, {});
+            return found.empty() ? SpellAutoCorrection() : found.front();
+        };
+        SpellAutoCorrection found = type("this is mor eintelligent ");
+        TEST("Typed, both words are corrected", found.correction == "more intelligent" && found.error.word == "mor eintelligent");
+        TEST("With where they stand", found.error.startByte == 8 && found.error.byteLength == 16 && found.error.startChar == 8 &&
+                                          found.error.charLength == 16 && found.error.lineIndex == 0 && found.error.columnIndex == 8);
+        TEST("An element finds them again after more has been typed",
+             SpellCheckText::RelocateError(found.error, found.text, "this is mor eintelligent th") && found.error.startByte == 8);
+        TEST("But not once they were changed", !SpellCheckText::RelocateError(found.error, found.text, "this is more eintelligent th"));
+        TEST("At a full stop too", type("it is mor eintelligent.\n").correction == "more intelligent");
+        TEST("However short the second half is", type("I recei ve ").correction == "receive");
+        TEST("One word in two", type("it is t he ").correction == "the");
+        TEST("Two words in one", type("one ofthe ").correction == "of the");
+        TEST("Not over a comma, a line or two spaces", type("mor, eintelligent ").correction.empty() && type("mor\neintelligent ").correction.empty() &&
+                                                           type("mor  eintelligent ").correction.empty());
+        TEST("Nor when there is nothing in front", type("he ").correction.empty() && type("(he ").correction.empty());
+        TEST("Behind a bracket or a quote it is", type("(mor eintelligent ").correction == "more intelligent");
+
+        // The first half is a word of its own when the space is typed, and
+        // corrected as one before the second comes.
+        TEST("The first half by itself", type("it is importantn ").correction == "important");
+        found = type("it is important ews ");
+        TEST("Is remembered as it was typed", found.correction == "important news" && found.error.word == "important ews");
+        // So is one that has been parted too early.
+        TEST("Two words by itself", type("Process andi ").correction == "and i");
+        found = type("Process and i nput ");
+        TEST("Until the rest of the second comes", found.correction == "and input" && found.error.word == "and i nput" &&
+                                                       found.error.startByte == 8 && found.error.charLength == 10);
+        TEST("Half a word may look like the end of the one before", type("so for th ").correction == "forth");
+        found = type("so forth e ");
+        TEST("And goes to the next as well", found.correction == "for the" && found.error.word == "forth e");
+        type("so for th ");
+        TEST("Not for a word that is one", type("so forth cat ").correction.empty());
+        TEST("Not corrected to one word when two are as likely", type("When itcomes ").correction.empty() && type("used asa ").correction.empty());
+        type("teh ");
+        TEST("One corrected rightly is left", type("the cat ").correction.empty());
+
+        service.RejectAutoCorrection("mor eintelligent");
+        TEST("Taken back, it is not made again", type("mor eintelligent ").correction.empty());
+        TEST("And both stay marked", service.CheckText("mor eintelligent").size() == 2);
+        service.ClearRejectedAutoCorrections();
+        service.IgnoreWord("mor");
+        TEST("A word of the user's is not taken apart", type("mor eintelligent ").correction.empty());
+        service.ClearIgnoredWords();
+        SpellCheckOptions code;
+        code.shouldSkipRange = [](size_t startByte, size_t) { return startByte == 0; };
+        TEST("Nor is code", type("mor eintelligent ", code).correction.empty());
+        SpellAutoCorrectOptions words;
+        words.enabled = true;
+        words.correctSpaces = false;
+        service.SetAutoCorrectOptions(words);
+        TEST("All of it can be switched off", type("mor eintelligent ").correction.empty() && type("one ofthe ").correction != "of the" &&
+                                                  type("t he ").correction.empty());
+        service.SetAutoCorrectOptions(SpellAutoCorrectOptions());
+
+        // ----- In the menu -----
+        const std::string text = "it is mor eintelligent, ofthe";
+        std::vector<SpellError> errors = service.CheckText(text);
+        TEST("A check says what stands beside a word",
+             errors.size() == 3 && errors[0].wordBefore == "is" && errors[0].wordAfter == "eintelligent" &&
+                 errors[1].wordBefore == "mor" && errors[1].wordAfter.empty() && errors[2].wordBefore.empty());
+        errors.resize(3);
+        std::string applied;
+        const auto apply = [&applied](const SpellError& replaced, const std::string& replacement) {
+            applied = std::to_string(replaced.startByte) + "+" + std::to_string(replaced.byteLength) + " " + replaced.word + ">" + replacement;
+        };
+        const auto pick = [&applied](const std::vector<MenuItemData>& menu, const std::string& label) {
+            applied.clear();
+            for (size_t i = 0; i < menu.size(); ++i) {
+                if (menu[i].label != label || !menu[i].onClick) continue;
+                menu[i].onClick();
+                return static_cast<int>(i);
+            }
+            return -1;
+        };
+        std::vector<MenuItemData> menu = UltraCanvasSpellChecker::BuildCorrectionMenuItems(errors[0], apply);
+        TEST("The menu of the first half offers both first",
+             pick(menu, "more intelligent") == 0 && applied == "6+16 mor eintelligent>more intelligent");
+        TEST("Then its own words, for it alone", pick(menu, "nor") > 0 && applied == "6+3 mor>nor");
+        menu = UltraCanvasSpellChecker::BuildCorrectionMenuItems(errors[1], apply);
+        TEST("So does the menu of the second", pick(menu, "more intelligent") == 0 && applied == "6+16 mor eintelligent>more intelligent");
+        TEST("Without '(no suggestions)' below", pick(menu, "(no suggestions)") == -1);
+        menu = UltraCanvasSpellChecker::BuildCorrectionMenuItems(errors[2], apply);
+        TEST("Two words in one come first", pick(menu, "of the") == 0 && applied == "24+5 ofthe>of the");
+        menu = UltraCanvasSpellChecker::BuildSuggestionMenuItems(errors[0], [&applied](const std::string& chosen) { applied = chosen; });
+        TEST("The menu for one word keeps to it", pick(menu, "more intelligent") == -1 && pick(menu, "nor") >= 0 && applied == "nor");
+
+        // The words beside it move with it, and are forgotten once they change.
+        std::vector<SpellError> moved = errors;
+        SpellCheckText::RebaseErrors(moved, text, "And " + text);
+        TEST("An edit further up moves both", moved.size() == 3 && moved[0].startByte == 10 && moved[0].wordAfter == "eintelligent");
+        moved = errors;
+        SpellCheckText::RebaseErrors(moved, text, "it is mor intelligent, ofthe");
+        TEST("One beside it parts them", moved.size() == 2 && moved[0].word == "mor" && moved[0].wordAfter.empty() && moved[0].wordBefore == "is");
+        service.CancelContext(9301);
+        service.SetAutoCorrectEnabled(true);
     }
 
     // The word just typed does not wait for a long check: it is looked up

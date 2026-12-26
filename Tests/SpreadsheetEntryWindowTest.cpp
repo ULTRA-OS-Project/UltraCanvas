@@ -75,7 +75,7 @@ public:
     bool SetLanguage(const std::string& languageCode) override { return languageCode == "en_US"; }
     std::string GetLanguage() const override { return "en_US"; }
     bool IsWordCorrect(const std::string& word) override {
-        static const std::set<std::string> words = {"the", "house", "is", "green", "a", "roof"};
+        static const std::set<std::string> words = {"the", "house", "is", "green", "a", "roof", "more", "intelligent"};
         return words.count(SpellCheckText::ToLowerAscii(word)) != 0;
     }
     std::vector<std::string> GetSuggestions(const std::string& word, int) override {
@@ -417,6 +417,19 @@ void RunCorrections(Harness& h) {
     Check(textOf(5, 1) == "teh house teh", "and the word is left alone: " + textOf(5, 1));
     service.ClearRejectedAutoCorrections();
 
+    // The space in the wrong place, while typing and at the end of the entry.
+    grid.SelectCell(13, 1);
+    h.Type("mor eintelligent ");
+    h.Pump(2000, [&grid] { return grid.GetEditBuffer() == "more intelligent "; });
+    Check(grid.GetEditBuffer() == "more intelligent ", "two words are corrected together: " + grid.GetEditBuffer());
+    h.Type("t he");
+    h.Key(UCKeys::Return);
+    Check(becomes(13, 1, "more intelligent the"), "and one at the end of the entry: " + textOf(13, 1));
+    grid.Undo();
+    Check(textOf(13, 1) == "more intelligent t he" && service.IsAutoCorrectionRejected("t he"), "undo parts it again");
+    grid.SetCellValue(13, 1, std::string());
+    service.ClearRejectedAutoCorrections();
+
     // Not for the dictionary.
     DataValidation rule;
     rule.type = ValidationType::List;
@@ -471,6 +484,16 @@ void RunCorrections(Harness& h) {
     h.Key(UCKeys::F10, "", false, true);
     Check(topItem() == "huose>house", "Shift+F10 opens the cell's menu with them: " + topItem());
     h.Key(UCKeys::Escape);
+
+    // Two words that go together.
+    grid.SetCellValue(4, 2, std::string("a mor eintelligent roof"));
+    grid.SelectCell(4, 2);
+    h.Pump(2000, [&grid] { return grid.GetCellSpellErrors(4, 2).size() == 2; });
+    h.Pump();
+    h.Key(UCKeys::F7);
+    Check(topItem() == "mor>more intelligent", "both words are offered at the half of them: " + topItem());
+    h.Key(UCKeys::Return);
+    Check(textOf(4, 2) == "a more intelligent roof", "and taken: " + textOf(4, 2));
 
     // At the bottom of the window the menu opens above the cell, not over it.
     int low = 9;

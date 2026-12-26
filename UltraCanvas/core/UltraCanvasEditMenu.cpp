@@ -1,7 +1,8 @@
 // core/UltraCanvasEditMenu.cpp
 // Cut, Copy, Paste and Select All for a text element, as a menu
+// Version: 1.1.0 - entries of the element's own above the commands
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEditMenu.h"
@@ -55,16 +56,23 @@ namespace UltraCanvas {
 
     bool ShowEditMenu(UltraCanvasUIElement& element, const UCEvent& event,
                       std::shared_ptr<UltraCanvasMenu>& menu) {
+        return ShowEditMenu(element, event, menu, {});
+    }
+
+    bool ShowEditMenu(UltraCanvasUIElement& element, const UCEvent& event,
+                      std::shared_ptr<UltraCanvasMenu>& menu, std::vector<MenuItemData> entriesAbove) {
         const EditCommands commands = GetEditCommands(element);
         UltraCanvasWindowBase* window = element.GetWindow();
         if (!commands.Any() || !window) return false;
 
-        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
+        if (auto* app = entriesAbove.empty() ? UltraCanvasApplicationBase::GetCurrent() : nullptr) {
             if (app->ShowEditMenuNative(element, event.pointerWindow)) return true;
         }
 
-        menu = std::make_shared<UltraCanvasMenu>("EditMenu", 0, 0, 180, 0);
+        menu = std::make_shared<UltraCanvasMenu>("EditMenu", 0, 0, entriesAbove.empty() ? 180 : 220, 0);
         menu->SetMenuType(MenuType::PopupMenu);
+        for (MenuItemData& item : entriesAbove) menu->AddItem(std::move(item));
+        if (!entriesAbove.empty()) menu->AddItem(MenuItemData::Separator());
         // The element owns the menu; a weak capture keeps a click on an item
         // that outlives a destroyed element harmless.
         const std::weak_ptr<UltraCanvasUIElement> weakElement = element.weak_from_this();

@@ -1,5 +1,7 @@
 // Apps/DemoApp/UltraCanvasDemo.cpp
 // Comprehensive demonstration program implementation
+// Version: 1.0.39 - Tools > Spell checker and auto-correction (UltraCanvasSpellCheckerExamples.cpp); the page shown comes
+//                   back after a theme switch
 // Version: 1.0.38 - Modules: Audio FX, File Loader and Pixel FX say what their pages show, not their names again
 // Version: 1.0.37 - the source and documentation windows open over the demo's window, on its
 //                   monitor
@@ -556,7 +558,8 @@ namespace UltraCanvas {
             pageRebuildPending = true;
             app->PostToUIThread([this]() {
                 pageRebuildPending = false;
-                if (!currentSelectedId.empty()) DisplayDemoItem(currentSelectedId);
+                // A copy: clearing the area empties currentSelectedId.
+                if (!currentSelectedId.empty()) DisplayDemoItem(std::string(currentSelectedId));
             });
         };
         displayContainer = displayArea;
@@ -2300,6 +2303,16 @@ namespace UltraCanvas {
                              [this]() { return CreateTextRenderingSettingsExamples(); },
                              "DemoApp/UltraCanvasTextRenderingExamples.cpp",
                              "Docs/UltraCanvas/UltraCanvasTextRenderingExamples.md");
+
+        // Not in the browser: it hands no dictionaries to a program.
+#ifndef __EMSCRIPTEN__
+        toolsBuilder.AddItem("spellchecker", Tr("Spell checker and auto-correction"),
+                             Tr("Misspelled words are marked, and corrected as you type. A space in the wrong place is put right too."),
+                             ImplementationStatus::FullyImplemented,
+                             [this]() { return CreateSpellCheckerExamples(); },
+                             "DemoApp/UltraCanvasSpellCheckerExamples.cpp",
+                             "Docs/UltraCanvas/UltraCanvasSpellChecker.md");
+#endif
 
         auto modulesBuilder = DemoCategoryBuilder(this, DemoCategory::Modules);
         // Not in the browser: no audio backend (ULTRACANVAS_ENABLE_AUDIO is off).

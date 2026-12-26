@@ -1,4 +1,6 @@
 // Apps/UltraMail/ui/UltraMailSpellCheck.cpp
+// Version: 0.3.0 - the subject line
+// Version: 0.2.1 - the menu offers a word together with its neighbour: "mor eintelligent"
 // Version: 0.2.0 - Correct Spelling as You Type, Replacement List
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -138,6 +140,33 @@ ByteRanges ComposeSpelling::QuotedLines(const std::string& text) {
     return ranges;
 }
 
+ByteRanges ComposeSpelling::AnsweredSubject(const std::string& text, const std::string& opened) {
+    // "Re: ", "AW: ", "Antw: ": two to four letters and a colon.
+    const auto mark = [](const std::string& subject) -> std::size_t {
+        const std::size_t colon = subject.find(':');
+        if (colon == std::string::npos || colon < 2 || colon > 4) return 0;
+        return std::all_of(subject.begin(), subject.begin() + static_cast<std::ptrdiff_t>(colon), [](unsigned char c) {
+            return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        }) ? colon + 1 : 0;
+    };
+    ByteRanges ranges;
+    if (const std::size_t end = mark(text)) ranges.emplace_back(0, end);
+    if (mark(opened) != 0) {
+        const std::size_t at = text.find(opened);
+        if (at != std::string::npos) ranges.assign(1, { at, at + opened.size() });
+    }
+    return ranges;
+}
+
+void ComposeSpelling::CheckSubject(const std::shared_ptr<UltraCanvasTextInput>& subject) {
+    subject_ = subject;
+    if (!subject) return;
+    subject->onPrepareSpellCheck = [opened = subject->GetText()](SpellCheckOptions& options, const std::string& text) {
+        SkipRanges(options, AnsweredSubject(text, opened));
+    };
+    subject->SetSpellCheckEnabled(Checking());
+}
+
 void ComposeSpelling::Attach(const std::shared_ptr<UltraCanvasTextArea>& plain,
                              const std::shared_ptr<UltraCanvasRichTextEdit>& formatted,
                              const std::shared_ptr<UltraCanvasButton>& button,
@@ -202,10 +231,12 @@ void ComposeSpelling::Apply() {
     const bool checking = Checking();
     if (auto plain = plain_.lock()) plain->SetSpellCheckEnabled(checking && !formatted_);
     if (auto rich = rich_.lock()) rich->SetSpellCheckEnabled(checking && formatted_);
+    if (auto subject = subject_.lock()) subject->SetSpellCheckEnabled(checking);
     UpdateButton();
 }
 
 void ComposeSpelling::Recheck() {
+    // The subject line checks itself again when the dictionary changes.
     if (auto plain = plain_.lock(); plain && plain->IsSpellCheckEnabled()) plain->RunSpellCheck();
     if (auto rich = rich_.lock(); rich && rich->IsSpellCheckEnabled()) rich->RunSpellCheck();
 }
@@ -385,9 +416,9 @@ std::vector<MenuItemData> EditorMenuItems(const std::shared_ptr<Editor>& editor,
     // and applying a suggestion rebuilds the list the pointer is into.
     if (const SpellError* hit = editor->GetSpellErrorAtPosition(event.pointer.x, event.pointer.y)) {
         const SpellError error = *hit;
-        for (MenuItemData& item : UltraCanvasSpellChecker::BuildSuggestionMenuItems(error,
-                 [weak, error](const std::string& replacement) {
-                     if (auto e = weak.lock()) e->ApplySpellSuggestion(error, replacement);
+        for (MenuItemData& item : UltraCanvasSpellChecker::BuildCorrectionMenuItems(error,
+                 [weak](const SpellError& replaced, const std::string& replacement) {
+                     if (auto e = weak.lock()) e->ApplySpellSuggestion(replaced, replacement);
                  },
                  [weak]() { if (auto e = weak.lock()) e->RunSpellCheck(); }))
             items.push_back(std::move(item));

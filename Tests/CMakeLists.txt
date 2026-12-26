@@ -683,6 +683,8 @@ message(STATUS "  Building SpellCheckerTest...")
 add_executable(SpellCheckerTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpellCheckerTest.cpp
     ${ULTRACANVAS_CORE_DIR}/UltraCanvasSpellChecker.cpp
+    ${ULTRACANVAS_CORE_DIR}/SpellCheckSpacing.cpp
+    ${ULTRACANVAS_CORE_DIR}/SpellCheckCommonWords.cpp
     ${ULTRACANVAS_CORE_DIR}/SpellCheckLanguageNames.cpp
     ${ULTRACANVAS_CORE_DIR}/SpellCheckBackendHunspell.cpp
     ${ULTRACANVAS_ROOT}/UltraCanvas/OS/WASM/UltraCanvasSpellCheckSupport.cpp
@@ -742,6 +744,27 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: TextAreaSpellCheckTest")
 else()
     message(STATUS "  TextAreaSpellCheckTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TEXT INPUT SPELL CHECK RUNTIME TEST =====
+# A one-line field: marks, the menu by mouse and key, words corrected as they
+# are typed. Has a dictionary of its own; skips itself when there is no DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextInputSpellCheckTest...")
+    add_executable(TextInputSpellCheckTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextInputSpellCheckTest.cpp
+    )
+    target_include_directories(TextInputSpellCheckTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextInputSpellCheckTest PRIVATE cxx_std_20)
+    target_link_libraries(TextInputSpellCheckTest PRIVATE UltraCanvas)
+    set_target_properties(TextInputSpellCheckTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextInputSpellCheckTest COMMAND TextInputSpellCheckTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextInputSpellCheckTest")
+else()
+    message(STATUS "  TextInputSpellCheckTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== RICH TEXT EDIT ELEMENT TEST =====
@@ -912,6 +935,28 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: FontChangeRepaintTest")
 else()
     message(STATUS "  FontChangeRepaintTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== PARTIAL REPAINT TEST =====
+# What an element asks to have drawn again covers everything it draws, also at a
+# fraction of a pixel: the frame of a change leaves the screen a frame of
+# everything would, headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building PartialRepaintTest...")
+    add_executable(PartialRepaintTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/PartialRepaintTest.cpp
+    )
+    target_include_directories(PartialRepaintTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(PartialRepaintTest PRIVATE cxx_std_20)
+    target_link_libraries(PartialRepaintTest PRIVATE UltraCanvas)
+    set_target_properties(PartialRepaintTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME PartialRepaintTest COMMAND PartialRepaintTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: PartialRepaintTest")
+else()
+    message(STATUS "  PartialRepaintTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== FONT COVERAGE TEST =====

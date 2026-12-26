@@ -3,12 +3,13 @@
 // being typed are checked by the shared service (UltraCanvasSpellChecker) on
 // its own thread; the results are kept by the cell's text, so scrolling,
 // sorting and pasting check nothing twice.
+// Version: 1.2.1 - the menus offer the word together with its neighbour (BuildCorrectionMenuItems)
 // Version: 1.2.0 - the Spelling menu is the checker's (BuildSpellingMenuItems), with the replacement list
 // Version: 1.1.0 - words corrected as they are entered; the corrections opened from the keyboard; the
 //                  Spelling menu's "Correct Spelling as You Type"; a correction in the text being
 //                  typed leaves the caret where it was
 // Version: 1.0.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheet.h"
@@ -439,10 +440,10 @@ std::vector<MenuItemData> UltraCanvasSpreadsheet::BuildSpellSuggestionItems(int 
     }
     const SpellError error = errors[picked];
     std::weak_ptr<UltraCanvasUIElement> weakSelf = weak_from_this();
-    items = UltraCanvasSpellChecker::BuildSuggestionMenuItems(
-        error, [weakSelf, row, col, error](const std::string& replacement) {
+    items = UltraCanvasSpellChecker::BuildCorrectionMenuItems(
+        error, [weakSelf, row, col](const SpellError& replaced, const std::string& replacement) {
             if (auto self = std::static_pointer_cast<UltraCanvasSpreadsheet>(weakSelf.lock())) {
-                self->ApplySpellSuggestion(row, col, error, replacement);
+                self->ApplySpellSuggestion(row, col, replaced, replacement);
             }
         });
     // Which word they are for: a cell may have several.
@@ -464,10 +465,10 @@ bool UltraCanvasSpreadsheet::OpenEditorSpellMenu(const SpellError& misspelled, c
     std::weak_ptr<UltraCanvasUIElement> weakSelf = weak_from_this();
     spellMenu_ = std::make_shared<UltraCanvasMenu>(GetIdentifier() + "_SpellMenu", 0, 0, 220, 0);
     spellMenu_->SetMenuType(MenuType::PopupMenu);
-    for (const MenuItemData& item : UltraCanvasSpellChecker::BuildSuggestionMenuItems(
-             error, [weakSelf, error](const std::string& replacement) {
+    for (const MenuItemData& item : UltraCanvasSpellChecker::BuildCorrectionMenuItems(
+             error, [weakSelf](const SpellError& replaced, const std::string& replacement) {
                  auto self = std::static_pointer_cast<UltraCanvasSpreadsheet>(weakSelf.lock());
-                 if (self && self->ReplaceEditorWord(error, replacement)) self->cellEditor->SetFocus(true);
+                 if (self && self->ReplaceEditorWord(replaced, replacement)) self->cellEditor->SetFocus(true);
              })) {
         spellMenu_->AddItem(item);
     }
