@@ -29629,7 +29629,7 @@ best-effort and `warnings` saying in words what could not be read:
 | `microphoneInUse`, `speakerPlaying` | `/proc/asound/card*/pcm*c/sub*/status` (capture) and `pcm*p` (playback) say `state: RUNNING` — no sound-server dependency | an active Core Audio session on any capture or render endpoint |
 | `bluetoothPresent`, `bluetoothPowered`, `bluetoothConnectedDevices` | `UltraCanvasHardwareInfo::ListBluetoothAdapters` | the same |
 | `wifiPresent`, `wifiConnected`, `wifiSsid`, `lanConnected`, `vpnConnected`, `internetInterfaceUp` | `UltraCanvasHardwareInfo::ListNetworkInterfaces`; a tunnel is the `Tunnel` link type or a `tun`/`tap`/`wg`/`ppp`/`vpn`/`tailscale`… name | the same |
-| `bytesReceived`, `bytesSent` | running totals over every non-loopback interface — keep the previous reading and show the difference | the same |
+| `bytesReceived`, `bytesSent` | running totals over the network, each byte once: `UltraCanvasHardwareInfo::TotalNetworkTraffic` over the hardware adapters, so a VPN's bytes are not in them twice — keep the previous reading and show the difference over the time between the two (a reading takes a while of its own) | the same |
 | `usbDeviceCount` | `UltraCanvasHardwareInfo::ListUSBDevices`, hubs not counted | the same |
 | `batteryPresent`, `batteryPercent`, `batteryCharging` | `/sys/class/power_supply/*` of type `Battery` (a wireless mouse's or keyboard's, scope `Device`, is not the computer's) | `GetSystemPowerStatus`; on the mains and full counts as charging, as Linux's `Full` does |
 | `batterySecondsToEmpty`, `batterySecondsToFull` | how long the battery lasts at the rate it is drained right now, and how long until it is full at the rate it is charged: `energy_now` over `power_now` (or `charge_now` over `current_now`), and what is missing to `energy_full` over the same rate; `-1` while the battery reports no rate | `SYSTEM_POWER_STATUS::BatteryLifeTime` for the time to empty (`-1` while Windows has no estimate); no time to full |
@@ -47226,6 +47226,29 @@ if (cpu.cpu.utilizationPercent)
 `UltraCanvasHardwareInfo::CPUUtilization(previousBusy, previousTotal, busy,
 total)` is the arithmetic on its own: nothing when there is no earlier
 reading, no time passed or the counters went back.
+
+**What went over the network** is `TotalNetworkTraffic` over
+`ListNetworkTraffic`: two running totals, each byte in them once.
+
+```cpp
+const NetworkTraffic traffic =
+    UltraCanvasHardwareInfo::TotalNetworkTraffic(UltraCanvasHardwareInfo::ListNetworkTraffic());
+```
+
+Adding up every adapter's `bytesReceived` does not give that: what comes
+through a VPN has come through the network card under it as well. So only the
+adapters that are hardware are summed - `NetworkAdapterTraffic::hardware`:
+
+| | An adapter is hardware when |
+|---|---|
+| Linux | a device is behind it (`/sys/class/net/<name>/device`) |
+| Windows | Windows says so (`HardwareInterface` of `MIB_IF_ROW2`); the list has every interface, also a card a Hyper-V switch has taken over, which `ListNetworkInterfaces` leaves out |
+| macOS | its name is `en` and a number |
+
+Where no hardware adapter has carried anything - in a container, or on a
+modem's dial-up connection - the total is that of the busiest other adapter.
+For a speed, keep a reading and divide the difference to the next by the time
+between them.
 
 **What the memory is used for** is `memory.usage`, four parts that add up to
 `memory.totalBytes`:
