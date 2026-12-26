@@ -41,6 +41,7 @@
   "(no applications)": "(aucune application)",
   "(no character map: listed by glyph index)": "(aucune table de caractères : listés par indice de glyphe)",
   "(no dictionaries installed)": "(aucun dictionnaire installé)",
+  "(no folder)": "(aucun dossier)",
   "(no suggestions)": "(aucune suggestion)",
   "(no text)": "(sans texte)",
   "(none)": "(aucun)",
@@ -889,6 +890,7 @@
   "Delete anyway": "Supprimer quand même",
   "Delete anyway removes the protection first.": "« Supprimer quand même » retire d'abord la protection.",
   "Delete as administrator": "Supprimer en tant qu'administrateur",
+  "Delete cancelled": "Suppression annulée",
   "Delete columns": "Supprimer les colonnes",
   "Delete comment": "Supprimer le commentaire",
   "Delete finished": "Suppression terminée",
@@ -920,6 +922,7 @@
     "one": "Éléments supprimés : {0} sur {n}.",
     "other": "Éléments supprimés : {0} sur {n}."
   },
+  "Deleted: {0}": "Supprimé : {0}",
   "Deleting": "Suppression",
   "Deleting \"{0}\"": "Suppression de « {0} »",
   "Deleting as Administrator": "Suppression en tant qu'administrateur",
@@ -1081,6 +1084,7 @@
     "other": "Le dossier « {0} » contient {n} éléments"
   },
   "Folder \"{0}\" is empty.": "Le dossier « {0} » est vide.",
+  "Folder is empty!": "Le dossier est vide !",
   "folder name|Extracted": "Extrait",
   "folder name|New folder": "Nouveau dossier",
   "Folder Not Found": "Dossier introuvable",
@@ -1411,10 +1415,13 @@
   "no broker reachable on {0}": "aucun broker joignable sur {0}",
   "No cloud account yet — add one to attach links.": "Aucun compte cloud pour l'instant — ajoutez-en un pour joindre des liens.",
   "No drafting provider: configure UltraAI in the host application.": "Aucun fournisseur de brouillons : configurez UltraAI dans l'application hôte.",
+  "No entries": "Aucun élément",
   "No file chosen": "Aucun fichier choisi",
+  "No files of the chosen type": "Aucun fichier du type choisi",
   "No font loaded": "Aucune police chargée",
   "No lines": "Pas de lignes",
   "No loudspeaker is set as the default output.": "Aucun haut-parleur n'est défini comme sortie par défaut.",
+  "No matches for \"{0}\"": "Aucun résultat pour « {0} »",
   "No media": "Aucun média",
   "No proxy": "Pas de proxy",
   "No proxy for": "Pas de proxy pour",
@@ -1660,6 +1667,7 @@
   "Sets...": "Jeux…",
   "Settings": "Paramètres",
   "Settings for this type": "Paramètres pour ce type",
+  "Settings for what is hidden here": "Paramètres de ce qui est masqué ici",
   "Settings: .{0} files have none to choose": "Paramètres : les fichiers .{0} n'en ont aucun à choisir",
   "Settings: the name has no type to choose settings for": "Paramètres : le nom n'a pas de type pour lequel choisir des paramètres",
   "several folders": "plusieurs dossiers",
@@ -2069,6 +2077,7 @@
   "{0} Video": "Vidéo {0}",
   "{0} × {1} table": "Tableau {0} × {1}",
   "{0} — show all drives": "{0} — afficher tous les lecteurs",
+  "{0}% compressed": "compressé à {0} %",
   "{0}: cell value between {1} and {2}": "{0} : valeur de la cellule comprise entre {1} et {2}",
   "{0}: cell value equal to {1}": "{0} : valeur de la cellule égale à {1}",
   "{0}: cell value greater than or equal to {1}": "{0} : valeur de la cellule supérieure ou égale à {1}",
@@ -2149,6 +2158,10 @@
   "{n} item could not be deleted even with administrator permission.": {
     "one": "{n} élément n'a pas pu être supprimé, même avec des droits d'administrateur.",
     "other": "{n} éléments n'ont pas pu être supprimés, même avec des droits d'administrateur."
+  },
+  "{n} item is hidden here": {
+    "one": "{n} élément est masqué ici",
+    "other": "{n} éléments sont masqués ici"
   },
   "{n} item moved to \"{0}\"": {
     "one": "{n} élément déplacé vers « {0} »",

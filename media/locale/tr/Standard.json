@@ -41,6 +41,7 @@
   "(no applications)": "(uygulama yok)",
   "(no character map: listed by glyph index)": "(karakter eşlemesi yok: glif dizinine göre listelendi)",
   "(no dictionaries installed)": "(yüklü sözlük yok)",
+  "(no folder)": "(klasör yok)",
   "(no suggestions)": "(öneri yok)",
   "(no text)": "(metin yok)",
   "(none)": "(yok)",
@@ -889,6 +890,7 @@
   "Delete anyway": "Yine de sil",
   "Delete anyway removes the protection first.": "“Yine de sil” önce korumayı kaldırır.",
   "Delete as administrator": "Yönetici olarak sil",
+  "Delete cancelled": "Silme iptal edildi",
   "Delete columns": "Sütunları sil",
   "Delete comment": "Yorumu sil",
   "Delete finished": "Silme tamamlandı",
@@ -920,6 +922,7 @@
     "one": "{n} öğeden {0} tanesi silindi.",
     "other": "{n} öğeden {0} tanesi silindi."
   },
+  "Deleted: {0}": "Silindi: {0}",
   "Deleting": "Siliniyor",
   "Deleting \"{0}\"": "“{0}” siliniyor",
   "Deleting as Administrator": "Yönetici olarak siliniyor",
@@ -1081,6 +1084,7 @@
     "other": "“{0}” klasörü {n} öğe içeriyor"
   },
   "Folder \"{0}\" is empty.": "“{0}” klasörü boş.",
+  "Folder is empty!": "Klasör boş!",
   "folder name|Extracted": "Ayıklanan",
   "folder name|New folder": "Yeni klasör",
   "Folder Not Found": "Klasör Bulunamadı",
@@ -1411,10 +1415,13 @@
   "no broker reachable on {0}": "{0} üzerinde ulaşılabilir aracı yok",
   "No cloud account yet — add one to attach links.": "Henüz bulut hesabı yok - bağlantı eklemek için bir hesap ekleyin.",
   "No drafting provider: configure UltraAI in the host application.": "Taslak sağlayıcısı yok: UltraAI'yi ana uygulamada yapılandırın.",
+  "No entries": "Öğe yok",
   "No file chosen": "Dosya seçilmedi",
+  "No files of the chosen type": "Seçilen türde dosya yok",
   "No font loaded": "Yazı tipi yüklenmedi",
   "No lines": "Çizgi yok",
   "No loudspeaker is set as the default output.": "Varsayılan çıkış olarak ayarlı bir hoparlör yok.",
+  "No matches for \"{0}\"": "“{0}” için eşleşme yok",
   "No media": "Ortam yok",
   "No proxy": "Proxy yok",
   "No proxy for": "Proxy kullanılmayacaklar",
@@ -1660,6 +1667,7 @@
   "Sets...": "Kümeler...",
   "Settings": "Ayarlar",
   "Settings for this type": "Bu türün ayarları",
+  "Settings for what is hidden here": "Burada gizli olanların ayarları",
   "Settings: .{0} files have none to choose": "Ayarlar: .{0} dosyalarının seçilecek ayarı yok",
   "Settings: the name has no type to choose settings for": "Ayarlar: adın, ayarları seçilecek bir türü yok",
   "several folders": "birden çok klasör",
@@ -2069,6 +2077,7 @@
   "{0} Video": "{0} Videosu",
   "{0} × {1} table": "{0} × {1} tablo",
   "{0} — show all drives": "{0} — tüm sürücüleri göster",
+  "{0}% compressed": "%{0} sıkıştırılmış",
   "{0}: cell value between {1} and {2}": "{0}: hücre değeri {1} ile {2} arasında",
   "{0}: cell value equal to {1}": "{0}: hücre değeri {1} değerine eşit",
   "{0}: cell value greater than or equal to {1}": "{0}: hücre değeri {1} değerinden büyük veya eşit",
@@ -2148,6 +2157,10 @@
   "{n} item could not be deleted even with administrator permission.": {
     "one": "{n} öğe yönetici izniyle bile silinemedi.",
     "other": "{n} öğe yönetici izniyle bile silinemedi."
+  },
+  "{n} item is hidden here": {
+    "one": "{n} öğe burada gizli",
+    "other": "{n} öğe burada gizli"
   },
   "{n} item moved to \"{0}\"": {
     "one": "{n} öğe “{0}” içine taşındı",

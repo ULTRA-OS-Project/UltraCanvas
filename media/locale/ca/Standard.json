@@ -41,6 +41,7 @@
   "(no applications)": "(cap aplicació)",
   "(no character map: listed by glyph index)": "(sense mapa de caràcters: llistats per índex de glif)",
   "(no dictionaries installed)": "(no hi ha cap diccionari instal·lat)",
+  "(no folder)": "(cap carpeta)",
   "(no suggestions)": "(cap suggeriment)",
   "(no text)": "(sense text)",
   "(none)": "(cap)",
@@ -889,6 +890,7 @@
   "Delete anyway": "Suprimeix igualment",
   "Delete anyway removes the protection first.": "«Suprimeix igualment» primer treu la protecció.",
   "Delete as administrator": "Suprimeix com a administrador",
+  "Delete cancelled": "Supressió cancel·lada",
   "Delete columns": "Suprimeix columnes",
   "Delete comment": "Suprimeix el comentari",
   "Delete finished": "Supressió acabada",
@@ -920,6 +922,7 @@
     "one": "Elements suprimits: {0} de {n}.",
     "other": "Elements suprimits: {0} de {n}."
   },
+  "Deleted: {0}": "Suprimit: {0}",
   "Deleting": "Suprimint",
   "Deleting \"{0}\"": "S'està suprimint «{0}»",
   "Deleting as Administrator": "S'està suprimint com a administrador",
@@ -1081,6 +1084,7 @@
     "other": "La carpeta «{0}» conté {n} elements"
   },
   "Folder \"{0}\" is empty.": "La carpeta «{0}» és buida.",
+  "Folder is empty!": "La carpeta és buida!",
   "folder name|Extracted": "Extret",
   "folder name|New folder": "Carpeta nova",
   "Folder Not Found": "No s'ha trobat la carpeta",
@@ -1411,10 +1415,13 @@
   "no broker reachable on {0}": "cap broker accessible a {0}",
   "No cloud account yet — add one to attach links.": "Encara no hi ha cap compte al núvol: afegiu-ne un per adjuntar enllaços.",
   "No drafting provider: configure UltraAI in the host application.": "No hi ha cap proveïdor d'esborranys: configureu UltraAI a l'aplicació amfitriona.",
+  "No entries": "Cap element",
   "No file chosen": "No s'ha triat cap fitxer",
+  "No files of the chosen type": "Cap fitxer del tipus triat",
   "No font loaded": "No hi ha cap tipus de lletra carregat",
   "No lines": "Sense línies",
   "No loudspeaker is set as the default output.": "No hi ha cap altaveu definit com a sortida predeterminada.",
+  "No matches for \"{0}\"": "Cap coincidència per a «{0}»",
   "No media": "Sense contingut multimèdia",
   "No proxy": "Sense servidor intermediari",
   "No proxy for": "Sense servidor intermediari per a",
@@ -1660,6 +1667,7 @@
   "Sets...": "Conjunts…",
   "Settings": "Configuració",
   "Settings for this type": "Configuració per a aquest tipus",
+  "Settings for what is hidden here": "Configuració del que està amagat aquí",
   "Settings: .{0} files have none to choose": "Configuració: els fitxers .{0} no en tenen cap per triar",
   "Settings: the name has no type to choose settings for": "Configuració: el nom no té cap tipus per al qual triar la configuració",
   "several folders": "diverses carpetes",
@@ -2069,6 +2077,7 @@
   "{0} Video": "Vídeo {0}",
   "{0} × {1} table": "Taula de {0} × {1}",
   "{0} — show all drives": "{0}: mostra totes les unitats",
+  "{0}% compressed": "{0} % comprimit",
   "{0}: cell value between {1} and {2}": "{0}: valor de la cel·la comprès entre {1} i {2}",
   "{0}: cell value equal to {1}": "{0}: valor de la cel·la igual a {1}",
   "{0}: cell value greater than or equal to {1}": "{0}: valor de la cel·la més gran o igual que {1}",
@@ -2148,6 +2157,10 @@
   "{n} item could not be deleted even with administrator permission.": {
     "one": "No s'ha pogut suprimir {n} element ni tan sols amb permís d'administrador.",
     "other": "No s'han pogut suprimir {n} elements ni tan sols amb permís d'administrador."
+  },
+  "{n} item is hidden here": {
+    "one": "{n} element amagat aquí",
+    "other": "{n} elements amagats aquí"
   },
   "{n} item moved to \"{0}\"": {
     "one": "{n} element mogut a «{0}»",

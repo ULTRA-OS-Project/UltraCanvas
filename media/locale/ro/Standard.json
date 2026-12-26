@@ -41,6 +41,7 @@
   "(no applications)": "(nicio aplicație)",
   "(no character map: listed by glyph index)": "(fără hartă de caractere: glife după index)",
   "(no dictionaries installed)": "(niciun dicționar instalat)",
+  "(no folder)": "(niciun dosar)",
   "(no suggestions)": "(nicio sugestie)",
   "(no text)": "(fără text)",
   "(none)": "(niciunul)",
@@ -900,6 +901,7 @@
   "Delete anyway": "Ștergere oricum",
   "Delete anyway removes the protection first.": "„Ștergere oricum” elimină mai întâi protecția.",
   "Delete as administrator": "Ștergere ca administrator",
+  "Delete cancelled": "Ștergere anulată",
   "Delete columns": "Șterge coloanele",
   "Delete comment": "Șterge comentariul",
   "Delete finished": "Ștergere finalizată",
@@ -933,6 +935,7 @@
     "few": "Au fost șterse {0} din {n} elemente.",
     "other": "Au fost șterse {0} din {n} de elemente."
   },
+  "Deleted: {0}": "Șters: {0}",
   "Deleting": "Se șterge",
   "Deleting \"{0}\"": "Se șterge „{0}”",
   "Deleting as Administrator": "Ștergere ca administrator",
@@ -1096,6 +1099,7 @@
     "other": "Dosarul „{0}” conține {n} de elemente"
   },
   "Folder \"{0}\" is empty.": "Dosarul „{0}” este gol.",
+  "Folder is empty!": "Dosarul este gol!",
   "folder name|Extracted": "Extras",
   "folder name|New folder": "Dosar nou",
   "Folder Not Found": "Dosarul nu a fost găsit",
@@ -1435,10 +1439,13 @@
   "no broker reachable on {0}": "niciun broker accesibil pe {0}",
   "No cloud account yet — add one to attach links.": "Încă nu există niciun cont cloud - adăugați unul pentru a atașa linkuri.",
   "No drafting provider: configure UltraAI in the host application.": "Niciun furnizor de ciorne: configurați UltraAI în aplicația gazdă.",
+  "No entries": "Niciun element",
   "No file chosen": "Niciun fișier ales",
+  "No files of the chosen type": "Niciun fișier de tipul ales",
   "No font loaded": "Niciun font încărcat",
   "No lines": "Fără linii",
   "No loudspeaker is set as the default output.": "Niciun difuzor nu este setat ca ieșire implicită.",
+  "No matches for \"{0}\"": "Nicio potrivire pentru „{0}”",
   "No media": "Niciun suport media",
   "No proxy": "Fără proxy",
   "No proxy for": "Fără proxy pentru",
@@ -1685,6 +1692,7 @@
   "Sets...": "Seturi...",
   "Settings": "Setări",
   "Settings for this type": "Setări pentru acest tip",
+  "Settings for what is hidden here": "Setări pentru ce este ascuns aici",
   "Settings: .{0} files have none to choose": "Setări: fișierele .{0} nu au setări de ales",
   "Settings: the name has no type to choose settings for": "Setări: numele nu are un tip pentru care să se aleagă setări",
   "several folders": "mai multe dosare",
@@ -2098,6 +2106,7 @@
   "{0} Video": "Video {0}",
   "{0} × {1} table": "Tabel {0} × {1}",
   "{0} — show all drives": "{0} — afișează toate unitățile",
+  "{0}% compressed": "comprimat {0}%",
   "{0}: cell value between {1} and {2}": "{0}: valoarea celulei este între {1} și {2}",
   "{0}: cell value equal to {1}": "{0}: valoarea celulei este egală cu {1}",
   "{0}: cell value greater than or equal to {1}": "{0}: valoarea celulei este mai mare sau egală cu {1}",
@@ -2192,6 +2201,11 @@
     "one": "{n} element nu a putut fi șters nici cu permisiunea de administrator.",
     "few": "{n} elemente nu au putut fi șterse nici cu permisiunea de administrator.",
     "other": "{n} de elemente nu au putut fi șterse nici cu permisiunea de administrator."
+  },
+  "{n} item is hidden here": {
+    "one": "{n} element este ascuns aici",
+    "few": "{n} elemente sunt ascunse aici",
+    "other": "{n} de elemente sunt ascunse aici"
   },
   "{n} item moved to \"{0}\"": {
     "one": "{n} element a fost mutat în „{0}”",

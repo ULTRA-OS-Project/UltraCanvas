@@ -41,6 +41,7 @@
   "(no applications)": "(нет приложений)",
   "(no character map: listed by glyph index)": "(нет таблицы символов: глифы по индексу)",
   "(no dictionaries installed)": "(словари не установлены)",
+  "(no folder)": "(нет папки)",
   "(no suggestions)": "(нет вариантов)",
   "(no text)": "(без текста)",
   "(none)": "(нет)",
@@ -900,6 +901,7 @@
   "Delete anyway": "Всё равно удалить",
   "Delete anyway removes the protection first.": "«Всё равно удалить» сначала снимает защиту.",
   "Delete as administrator": "Удалить от имени администратора",
+  "Delete cancelled": "Удаление отменено",
   "Delete columns": "Удалить столбцы",
   "Delete comment": "Удалить примечание",
   "Delete finished": "Удаление завершено",
@@ -933,6 +935,7 @@
     "few": "Удалено {0} из {n} элементов.",
     "many": "Удалено {0} из {n} элементов."
   },
+  "Deleted: {0}": "Удалено: {0}",
   "Deleting": "Удаление",
   "Deleting \"{0}\"": "Удаление «{0}»",
   "Deleting as Administrator": "Удаление от имени администратора",
@@ -1096,6 +1099,7 @@
     "many": "Папка «{0}» содержит {n} элементов"
   },
   "Folder \"{0}\" is empty.": "Папка «{0}» пуста.",
+  "Folder is empty!": "Папка пуста!",
   "folder name|Extracted": "Извлечено",
   "folder name|New folder": "Новая папка",
   "Folder Not Found": "Папка не найдена",
@@ -1435,10 +1439,13 @@
   "no broker reachable on {0}": "брокер недоступен по адресу {0}",
   "No cloud account yet — add one to attach links.": "Облачной учётной записи пока нет — добавьте её, чтобы прикреплять ссылки.",
   "No drafting provider: configure UltraAI in the host application.": "Нет поставщика черновиков: настройте UltraAI в основном приложении.",
+  "No entries": "Нет элементов",
   "No file chosen": "Файл не выбран",
+  "No files of the chosen type": "Нет файлов выбранного типа",
   "No font loaded": "Шрифт не загружен",
   "No lines": "Без линий",
   "No loudspeaker is set as the default output.": "Ни один динамик не выбран выходом по умолчанию.",
+  "No matches for \"{0}\"": "Нет совпадений для «{0}»",
   "No media": "Нет носителя",
   "No proxy": "Без прокси",
   "No proxy for": "Не использовать прокси для",
@@ -1685,6 +1692,7 @@
   "Sets...": "Наборы...",
   "Settings": "Настройки",
   "Settings for this type": "Настройки для этого типа",
+  "Settings for what is hidden here": "Настройки того, что здесь скрыто",
   "Settings: .{0} files have none to choose": "Настройки: у файлов .{0} нет настроек для выбора",
   "Settings: the name has no type to choose settings for": "Настройки: у имени нет типа, для которого можно выбрать настройки",
   "several folders": "несколько папок",
@@ -2098,6 +2106,7 @@
   "{0} Video": "Видео {0}",
   "{0} × {1} table": "Таблица {0} × {1}",
   "{0} — show all drives": "{0} — показать все диски",
+  "{0}% compressed": "сжатие {0} %",
   "{0}: cell value between {1} and {2}": "{0}: значение ячейки между {1} и {2}",
   "{0}: cell value equal to {1}": "{0}: значение ячейки равно {1}",
   "{0}: cell value greater than or equal to {1}": "{0}: значение ячейки больше или равно {1}",
@@ -2193,6 +2202,11 @@
     "one": "Не удалось удалить {n} элемент даже с правами администратора.",
     "few": "Не удалось удалить {n} элемента даже с правами администратора.",
     "many": "Не удалось удалить {n} элементов даже с правами администратора."
+  },
+  "{n} item is hidden here": {
+    "one": "Здесь скрыт {n} элемент",
+    "few": "Здесь скрыто {n} элемента",
+    "many": "Здесь скрыто {n} элементов"
   },
   "{n} item moved to \"{0}\"": {
     "one": "Перемещён {n} элемент в папку «{0}»",

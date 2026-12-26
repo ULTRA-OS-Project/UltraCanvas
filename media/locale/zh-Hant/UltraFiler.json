@@ -116,6 +116,7 @@
   "Computer: drives and main folders": "電腦：磁碟機和主要資料夾",
   "Configuration": "組態",
   "Configure drive": "設定磁碟機",
+  "Connecting to {0} and reading {1}": "正在連線至 {0} 並讀取 {1}",
   "Connection log": "連線記錄",
   "Connection log - every step of the connections to the drives": "連線記錄 - 與磁碟機連線的每個步驟",
   "Connection log - remote drives": "連線記錄 - 遠端磁碟機",
@@ -157,6 +158,9 @@
   "Drive \"{0}\" saved": "磁碟機「{0}」已儲存",
   "Drive background colour": "磁碟機背景顏色",
   "Drive background colour:": "磁碟機背景顏色：",
+  "drive space|Free": "可用",
+  "drive space|Used": "已用",
+  "drive space|used": "已用",
   "Drop on folder - what dragging files onto a folder of the file display does:": "放到資料夾上 - 將檔案拖曳到檔案顯示區中的資料夾時會執行的動作：",
   "e.g. *.bak": "例如 *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "例如 *.cpp; *.h（空白：所有檔案）",
@@ -182,6 +186,7 @@
   "Every change applies straight away and is saved; there is nothing to confirm.": "每項變更都會立即套用並儲存，無需確認。",
   "every core": "所有核心",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "每個問題都以按鈕提供答案（移動 或 複製、保留兩者 / 取代 / 略過、移到垃圾桶 或 永久刪除），安全的答案會以顏色標示；按 Return 選擇它，按 Escape 停止。按鈕旁的「全部套用」核取方塊會一次回答同一作業中剩餘的項目。",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "每個步驟和錯誤碼都在連線記錄中（左下角的網路按鈕）",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "連線的每個步驟及錯誤代碼都記錄在連線記錄中，也就是資料夾顯示區左下角的圓形網路按鈕。",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "UltraFiler 顯示的每段文字，與其來源的文字集一起列在同一個表格中：它自己的文字集、Computer 基礎集和標準集。變更會儲存到設定資料夾，並在 UltraFiler 下次啟動時生效。",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "同一列中每個圖塊的高度都與其最長的標題相同，因此每個名稱的行數越多，畫面上的圖塊就越少。「詳細資料」、「清單」和「大小長條」檢視中每個檔案仍只佔一行。",
@@ -327,6 +332,8 @@
   "New RAM disc": "新增 RAM 磁碟",
   "New tab": "新索引標籤",
   "No command line program was found on this system - choose one above.": "此系統上找不到命令列程式 - 請在上方選擇一個。",
+  "No match for \"{0}\" in {1}.": "在 {1}中沒有符合「{0}」的項目。",
+  "No match for \"{0}\".": "沒有符合「{0}」的項目。",
   "No preview of {0}": "沒有 {0} 的預覽",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "無法預覽 {0} - 檔案太大，不值得只為了查看而擷取；請將它複製到此電腦再開啟",
   "No preview of {0}: {1}": "沒有 {0} 的預覽：{1}",
@@ -400,6 +407,7 @@
   "Reading ...": "正在讀取 ...",
   "Reading the folder ...": "正在讀取資料夾 ...",
   "Reading the folder tree ...": "正在讀取資料夾樹狀結構 ...",
+  "Reading {0} from {1}": "正在從 {1} 讀取 {0}",
   "receiving folder data...": "正在接收資料夾資料...",
   "Refresh drives": "重新整理磁碟機",
   "Relative to the preview's width": "相對於預覽的寬度",
@@ -424,6 +432,7 @@
   "Save export": "儲存匯出",
   "Saved application: {0}": "已儲存的應用程式：{0}",
   "Saved to {0}": "已儲存到 {0}",
+  "saving as \"{0}\"": "另存為「{0}」",
   "Scan sub folder": "掃描子資料夾",
   "Search every sub folder of this folder (Enter)": "搜尋此資料夾的每個子資料夾 (Enter)",
   "Search for \"{0}\"{1} stopped": "已停止搜尋「{0}」{1}",
@@ -454,6 +463,7 @@
   "Show the file extension in the name": "在名稱中顯示副檔名",
   "Show the first pictures inside a folder on its icon": "在資料夾圖示上顯示其中的前幾張圖片",
   "Show the heart (as before)": "顯示愛心（與先前相同）",
+  "Show this folder in the folder display": "在資料夾顯示中顯示此資料夾",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "顯示它們也會完整顯示主資料夾，不論 顯示 > 主資料夾 如何設定；這個開關的意思是「全部顯示給我看」。",
   "Simple modern - flat tabs, with a blue line under the open one": "簡約現代 - 平面索引標籤，開啟的那個下方有一條藍線",
   "Size bars": "大小長條",
@@ -528,12 +538,14 @@
   "To Treeview": "到樹狀檢視",
   "Translate UltraFiler...": "翻譯 UltraFiler...",
   "Treeview": "樹狀檢視",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "若也要搜尋這些資料夾，請開啟「{0}」（操作功能表 > {1}）或\n{2}。",
   "UltraFiler - Settings": "UltraFiler - 設定",
   "UltraFiler settings": "UltraFiler 設定",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler 簡易 - 繪製的資料夾和紙張圖示",
   "UltraViewer could not be started: {0}": "無法啟動 UltraViewer：{0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer 會以完整大小顯示圖片、音訊檔或影片，資料夾中的其他檔案只需按一個鍵即可切換。若未安裝 UltraViewer 或關閉此選項，此類檔案會依下方的選擇，像其他檔案一樣處理。",
   "Unlock the phone and allow file transfer": "請解鎖手機並允許檔案傳輸",
+  "updating: {0}": "正在更新：{0}",
   "Upload failed": "上傳失敗",
   "Upload: the name is already taken": "上傳：名稱已被使用",
   "Uploaded: a folder": "上傳的項目：一個資料夾",
@@ -545,6 +557,7 @@
   "Use system default": "使用系統預設值",
   "User fonts": "使用者字型",
   "Waiting after it: ": "在它之後等待中： ",
+  "Waiting for {0}": "正在等待 {0}",
   "Waiting: ": "等待中： ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "畫面上的內容正在重新讀取，並會在讀取完成時放回快取；按「重新整理」即可看到最終結果。",
   "What the \"+\" at the end of the tab strip opens:": "索引標籤列結尾的「+」會開啟：",
@@ -574,16 +587,26 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard 長距離模式：跨 128 MB 比對 (zstd --long=27)",
   "{0} (default)": "{0}（預設）",
   "{0} - not supported by this build": "{0} - 此版本不支援",
+  "{0} - this list keeps its own order": "{0} - 此清單保持自己的順序",
   "{0} can be pulled out now": "現在可以拔除 {0}",
   "{0} could not be started: {1}": "無法啟動 {0}：{1}",
+  "{0} free of {1}": "{0} 可用，共 {1}",
   "{0} free of {1} in total": "共 {1}，可用 {0}",
   "{0} is free now.": "{0} 現在可用。",
   "{0} is still in use": "{0} 仍在使用中",
   "{0} is still in use and cannot be removed yet.": "{0} 仍在使用中，暫時無法移除。",
   "{0} items": "{0} 個項目",
+  "{0} of {1}": "{0} / {1}",
   "{0} of {1} selected": "已選取 {0} 項，共 {1} 項",
+  "{0} received": "已接收 {0}",
+  "{0} sent": "已傳送 {0}",
   "{0} was not removed": "未移除 {0}",
+  "{0}% used": "已用 {0}%",
+  "{0}, modified {1}": "{0}，修改時間 {1}",
   "{0}, {1} (room for {2})": "{0}，{1}（可容納 {2}）",
+  "{n} connection": {
+    "other": "{n} 個連線"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "other": "{n} 項下載仍在進行或等待。仍要結束嗎？"
   },
@@ -595,6 +618,12 @@
   },
   "{n} drive": {
     "other": "{n} 個磁碟機"
+  },
+  "{n} failed": {
+    "other": "{n} 個失敗"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "other": "{n} 個失敗尚未檢視 - 按一下可檢視錯誤碼。"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} 個檔案包含「{0}」{1} - {2}"
@@ -611,6 +640,9 @@
   "{n} folder scanned": {
     "other": "已掃描 {n} 個資料夾"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "other": "{n} 個隱藏資料夾未搜尋（{0}）"
+  },
   "{n} icon": {
     "other": "{n} 個圖示"
   },
@@ -620,11 +652,20 @@
   "{n} item cut - paste them where they should go": {
     "other": "已剪下 {n} 個項目 - 請貼到目的位置"
   },
+  "{n} item not downloaded:": {
+    "other": "{n} 個項目未下載："
+  },
   "{n} item not uploaded:": {
     "other": "{n} 個項目未上傳："
   },
   "{n} item that does not print was skipped.": {
     "other": "已略過 {n} 個無法列印的項目。"
+  },
+  "{n} more queued": {
+    "other": "還有 {n} 個在排隊"
+  },
+  "{n} request ahead": {
+    "other": "前面有 {n} 個要求"
   },
   "{n} result": {
     "other": "{n} 個結果"

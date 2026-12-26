@@ -120,6 +120,7 @@
   "Computer: drives and main folders": "Computer: drev og hovedmapper",
   "Configuration": "Konfiguration",
   "Configure drive": "Konfigurér drev",
+  "Connecting to {0} and reading {1}": "Opretter forbindelse til {0} og læser {1}",
   "Connection log": "Forbindelseslog",
   "Connection log - every step of the connections to the drives": "Forbindelseslog – hvert trin i forbindelserne til drevene",
   "Connection log - remote drives": "Forbindelseslog – fjerndrev",
@@ -161,6 +162,9 @@
   "Drive \"{0}\" saved": "Drevet »{0}« er gemt",
   "Drive background colour": "Baggrundsfarve for drev",
   "Drive background colour:": "Baggrundsfarve for drev:",
+  "drive space|Free": "Ledig",
+  "drive space|Used": "Brugt",
+  "drive space|used": "brugt",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Slip på mappe – hvad det gør at trække filer hen på en mappe i filvisningen:",
   "e.g. *.bak": "f.eks. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "f.eks. *.cpp; *.h  (tom: alle filer)",
@@ -186,6 +190,7 @@
   "Every change applies straight away and is saved; there is nothing to confirm.": "Hver ændring træder i kraft med det samme og gemmes; der er intet at bekræfte.",
   "every core": "alle kerner",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Hvert spørgsmål tilbyder sine svar som knapper – Flyt eller Kopiér, Behold begge / Erstat / Spring over, Flyt til papirkurven eller Slet permanent – med det sikre svar farvet; Retur vælger det, Escape stopper. Et afkrydsningsfelt »Anvend på alle« ved siden af knapperne besvarer de resterende poster i samme handling på én gang.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "alle trin og fejlkoderne findes i forbindelsesloggen (netværksknappen nederst til venstre)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Hvert trin i forbindelsen med fejlkoderne står i forbindelsesloggen – den runde netværksknap i nederste venstre hjørne af mappevisningen.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Hver tekst, UltraFiler viser, i ét gitter med de sæt, den kommer fra: dens eget sæt, basissættet Computer og standardsættet. En ændring gemmes i indstillingsmappen og vises, næste gang UltraFiler starter.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Alle felter i en række er lige så høje som deres længste billedtekst, så flere rækker pr. navn betyder færre felter på skærmen. Visningerne Detaljer, Liste og Størrelsesbjælker beholder én linje pr. fil.",
@@ -331,6 +336,8 @@
   "New RAM disc": "Ny RAM-disk",
   "New tab": "Ny fane",
   "No command line program was found on this system - choose one above.": "Der blev ikke fundet noget kommandolinjeprogram på dette system – vælg et ovenfor.",
+  "No match for \"{0}\" in {1}.": "Ingen resultater for »{0}« i {1}.",
+  "No match for \"{0}\".": "Ingen resultater for »{0}«.",
   "No preview of {0}": "Ingen forhåndsvisning af {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Ingen forhåndsvisning af {0} – den er for stor til at hente blot for at se på den; kopiér den til denne computer for at åbne den",
   "No preview of {0}: {1}": "Ingen forhåndsvisning af {0}: {1}",
@@ -404,6 +411,7 @@
   "Reading ...": "Læser ...",
   "Reading the folder ...": "Læser mappen ...",
   "Reading the folder tree ...": "Læser mappetræet ...",
+  "Reading {0} from {1}": "Læser {0} fra {1}",
   "receiving folder data...": "modtager mappedata...",
   "Refresh drives": "Opdatér drev",
   "Relative to the preview's width": "Relativ til forhåndsvisningens bredde",
@@ -428,6 +436,7 @@
   "Save export": "Gem eksport",
   "Saved application: {0}": "Gemt applikation: {0}",
   "Saved to {0}": "Gemt i {0}",
+  "saving as \"{0}\"": "gemmes som »{0}«",
   "Scan sub folder": "Scan undermapper",
   "Search every sub folder of this folder (Enter)": "Søg i alle undermapper til denne mappe (Enter)",
   "Search for \"{0}\"{1} stopped": "Søgning efter »{0}«{1} stoppet",
@@ -459,6 +468,7 @@
   "Show the file extension in the name": "Vis filtypenavnet i navnet",
   "Show the first pictures inside a folder on its icon": "Vis de første billeder i en mappe på dens ikon",
   "Show the heart (as before)": "Vis hjertet (som før)",
+  "Show this folder in the folder display": "Vis denne mappe i mappevisningen",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Når de vises, vises hjemmemappen også i sin helhed, uanset hvad Visning > Hjemmemappe siger – kontakten betyder »vis mig alt«.",
   "Simple modern - flat tabs, with a blue line under the open one": "Enkel moderne – flade faner med en blå linje under den åbne",
   "Size bars": "Størrelsesbjælker",
@@ -533,12 +543,14 @@
   "To Treeview": "Til Trævisning",
   "Translate UltraFiler...": "Oversæt UltraFiler...",
   "Treeview": "Trævisning",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Slå {0} til (genvejsmenu > {1}) eller\n{2} for også at søge i dem.",
   "UltraFiler - Settings": "UltraFiler – Indstillinger",
   "UltraFiler settings": "Indstillinger for UltraFiler",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler enkel – de tegnede mappe- og arkikoner",
   "UltraViewer could not be started: {0}": "UltraViewer kunne ikke startes: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer viser billedet, lydfilen eller videoen i fuld størrelse med resten af mappen et tastetryk væk. Når UltraViewer ikke er installeret, eller dette er slået fra, håndteres en sådan fil som enhver anden, efter valget nedenfor.",
   "Unlock the phone and allow file transfer": "Lås telefonen op, og tillad filoverførsel",
+  "updating: {0}": "opdaterer: {0}",
   "Upload failed": "Upload mislykkedes",
   "Upload: the name is already taken": "Upload: navnet er allerede i brug",
   "Uploaded: a folder": "Uploadet: en mappe",
@@ -550,6 +562,7 @@
   "Use system default": "Brug systemstandard",
   "User fonts": "Brugerens skrifttyper",
   "Waiting after it: ": "Venter efter den: ",
+  "Waiting for {0}": "Venter på {0}",
   "Waiting: ": "Venter: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "Det, der er på skærmen, læses igen og kommer tilbage i cachen, efterhånden som det lander – tryk på Opdatér for at se, hvor det ender.",
   "What the \"+\" at the end of the tab strip opens:": "Hvad »+« i slutningen af fanelinjen åbner:",
@@ -579,16 +592,27 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard lang tilstand: matcher på tværs af 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (standard)",
   "{0} - not supported by this build": "{0} – understøttes ikke af denne udgave",
+  "{0} - this list keeps its own order": "{0} - denne liste beholder sin egen rækkefølge",
   "{0} can be pulled out now": "{0} kan tages ud nu",
   "{0} could not be started: {1}": "{0} kunne ikke startes: {1}",
+  "{0} free of {1}": "{0} ledig af {1}",
   "{0} free of {1} in total": "{0} ledig af {1} i alt",
   "{0} is free now.": "{0} er ledig nu.",
   "{0} is still in use": "{0} er stadig i brug",
   "{0} is still in use and cannot be removed yet.": "{0} er stadig i brug og kan ikke fjernes endnu.",
   "{0} items": "{0} elementer",
+  "{0} of {1}": "{0} af {1}",
   "{0} of {1} selected": "{0} af {1} valgt",
+  "{0} received": "{0} modtaget",
+  "{0} sent": "{0} sendt",
   "{0} was not removed": "{0} blev ikke fjernet",
+  "{0}% used": "{0} % brugt",
+  "{0}, modified {1}": "{0}, ændret {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (plads til {2})",
+  "{n} connection": {
+    "one": "{n} forbindelse",
+    "other": "{n} forbindelser"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} download kører eller venter stadig — afslut alligevel?",
     "other": "{n} downloads kører eller venter stadig — afslut alligevel?"
@@ -604,6 +628,14 @@
   "{n} drive": {
     "one": "{n} drev",
     "other": "{n} drev"
+  },
+  "{n} failed": {
+    "one": "{n} mislykkedes",
+    "other": "{n} mislykkedes"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} fejl er endnu ikke set - klik for at se fejlkoderne.",
+    "other": "{n} fejl er endnu ikke set - klik for at se fejlkoderne."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fil indeholder »{0}«{1} – {2}",
@@ -625,6 +657,10 @@
     "one": "{n} mappe scannet",
     "other": "{n} mapper scannet"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} skjult mappe blev ikke gennemsøgt ({0})",
+    "other": "{n} skjulte mapper blev ikke gennemsøgt ({0})"
+  },
   "{n} icon": {
     "one": "{n} ikon",
     "other": "{n} ikoner"
@@ -637,6 +673,10 @@
     "one": "{n} element klippet – sæt det ind, hvor det skal hen",
     "other": "{n} elementer klippet – sæt dem ind, hvor de skal hen"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} element ikke downloadet:",
+    "other": "{n} elementer ikke downloadet:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} element ikke uploadet:",
     "other": "{n} elementer ikke uploadet:"
@@ -644,6 +684,14 @@
   "{n} item that does not print was skipped.": {
     "one": "{n} element, der ikke kan udskrives, blev sprunget over.",
     "other": "{n} elementer, der ikke kan udskrives, blev sprunget over."
+  },
+  "{n} more queued": {
+    "one": "{n} mere i kø",
+    "other": "{n} flere i kø"
+  },
+  "{n} request ahead": {
+    "one": "{n} anmodning foran",
+    "other": "{n} anmodninger foran"
   },
   "{n} result": {
     "one": "{n} resultat",

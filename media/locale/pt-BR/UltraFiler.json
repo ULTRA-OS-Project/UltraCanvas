@@ -61,6 +61,7 @@
   "Command line application started by Extras > Open prompt. It opens in the folder of the active tab:": "Aplicativo de linha de comando iniciado por Extras > Abrir terminal. Ele abre na pasta da aba ativa:",
   "Compress thumbnails held in memory": "Compactar as miniaturas mantidas na memória",
   "Compression level - higher packs smaller, and slower:": "Nível de compactação - quanto mais alto, menor e mais lento:",
+  "Connecting to {0} and reading {1}": "Conectando a {0} e lendo {1}",
   "Connection log": "Log de conexões",
   "Connection log - every step of the connections to the drives": "Log de conexões - cada etapa das conexões com as unidades",
   "Connection log - remote drives": "Log de conexões - unidades remotas",
@@ -93,6 +94,7 @@
   "Enter location…": "Digitar local…",
   "Every change applies straight away and is saved; there is nothing to confirm.": "Cada alteração é aplicada imediatamente e salva; não há nada a confirmar.",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Cada pergunta oferece as respostas como botões - Mover ou Copiar; Manter ambos / Substituir / Pular; Mover para a Lixeira ou Excluir permanentemente - com a resposta segura destacada em cor; Enter escolhe essa resposta e Esc interrompe. Uma caixa \"Aplicar a todos\" ao lado dos botões responde de uma vez às entradas restantes da mesma operação.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "todas as etapas e os códigos de erro estão no log de conexões (o botão de rede embaixo à esquerda)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Cada etapa da conexão, com os códigos de erro, está no log de conexões - o botão redondo de rede no canto inferior esquerdo da exibição de pastas.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Todos os textos que o UltraFiler mostra, em uma grade com os conjuntos de onde vêm: o seu próprio conjunto, o conjunto base Computer e o conjunto padrão. Uma alteração é salva na pasta de configurações e aparece na próxima vez que o UltraFiler for iniciado.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Todos os blocos de uma linha têm a altura da sua legenda mais longa, então mais linhas por nome significam menos blocos na tela. Os modos Detalhes, Lista e Barras de tamanho mantêm uma linha por arquivo.",
@@ -206,6 +208,7 @@
   "Reading ...": "Lendo…",
   "Reading the folder ...": "Lendo a pasta…",
   "Reading the folder tree ...": "Lendo a árvore de pastas…",
+  "Reading {0} from {1}": "Lendo {0} de {1}",
   "receiving folder data...": "recebendo dados da pasta…",
   "Relative to the preview's width": "Relativa à largura da visualização",
   "Remember for this program": "Lembrar para este programa",
@@ -219,6 +222,7 @@
   "Save export": "Salvar exportação",
   "Saved application: {0}": "Aplicativo salvo: {0}",
   "Saved to {0}": "Salvo em {0}",
+  "saving as \"{0}\"": "salvando como \"{0}\"",
   "Searching \"{0}\" - {1}, {2}": "Pesquisando \"{0}\" - {1}, {2}",
   "Searching \"{0}\"{1} ...": "Pesquisando \"{0}\"{1}…",
   "Searching files for the text \"{0}\"{1} - {2}, {3}": "Pesquisando arquivos com o texto \"{0}\"{1} - {2}, {3}",
@@ -235,6 +239,7 @@
   "Show only predefined folders": "Mostrar somente as pastas predefinidas",
   "Show the file extension in the name": "Mostrar a extensão do arquivo no nome",
   "Show the first pictures inside a folder on its icon": "Mostrar no ícone de uma pasta as primeiras imagens que ela contém",
+  "Show this folder in the folder display": "Mostrar esta pasta na exibição de pastas",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Mostrá-los também mostra a pasta pessoal inteira, seja qual for a configuração de Exibição > Pasta pessoal - a opção significa \"mostre tudo\".",
   "Simple modern - flat tabs, with a blue line under the open one": "Moderno simples - abas planas, com uma linha azul sob a aberta",
   "Skip it and report at the end": "Pular e informar no final",
@@ -275,6 +280,7 @@
   "UltraFiler - Settings": "UltraFiler - Configurações",
   "UltraFiler settings": "Configurações do UltraFiler",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "O UltraViewer mostra a imagem, o arquivo de áudio ou o vídeo em tamanho real, com o resto da pasta a uma tecla de distância. Quando o UltraViewer não está instalado, ou esta opção está desativada, esse arquivo é tratado como qualquer outro, conforme a opção abaixo.",
+  "updating: {0}": "atualizando: {0}",
   "Upload failed": "Falha no envio",
   "Upload: the name is already taken": "Enviar: o nome já está em uso",
   "Uploaded: a folder": "Enviado: uma pasta",
@@ -284,6 +290,7 @@
   "Use system default": "Usar o padrão do sistema",
   "User fonts": "Fontes do usuário",
   "Waiting after it: ": "Na fila em seguida: ",
+  "Waiting for {0}": "Aguardando {0}",
   "Waiting: ": "Na fila: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "O que está na tela está sendo lido de novo e volta para o cache conforme chega - pressione Atualizar para ver onde ele se estabiliza.",
   "What the \"+\" at the end of the tab strip opens:": "O que o \"+\" no final da barra de abas abre:",
@@ -307,6 +314,10 @@
   "With the extension hidden, \"UltraFiler.exe\" is listed as \"UltraFiler\". Only the drawn name changes - renaming, sorting and every file operation keep using the real name.": "Com a extensão oculta, \"UltraFiler.exe\" é listado como \"UltraFiler\". Só o nome exibido muda - renomear, classificar e todas as operações com arquivos continuam usando o nome real.",
   "{0} (default)": "{0} (padrão)",
   "{0} - not supported by this build": "{0} - sem suporte nesta compilação",
+  "{n} connection": {
+    "one": "{n} conexão",
+    "other": "{n} conexões"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} download ainda está em andamento ou aguardando — sair mesmo assim?",
     "other": "{n} downloads ainda estão em andamento ou aguardando — sair mesmo assim?"
@@ -339,9 +350,21 @@
     "one": "{n} pasta verificada",
     "other": "{n} pastas verificadas"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} item não baixado:",
+    "other": "{n} itens não baixados:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} item não enviado:",
     "other": "{n} itens não enviados:"
+  },
+  "{n} more queued": {
+    "one": "mais {n} na fila",
+    "other": "mais {n} na fila"
+  },
+  "{n} request ahead": {
+    "one": "{n} solicitação à frente",
+    "other": "{n} solicitações à frente"
   },
   "{n} shared folder": {
     "one": "{n} pasta compartilhada",

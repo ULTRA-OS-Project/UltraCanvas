@@ -51,7 +51,8 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
-// Version: 1.75.3 - the info bar's counts ("12 items", "3 items selected") are in the user's language
+// Version: 1.75.3 - the info bar's counts ("12 items", "3 items selected"), what an empty display
+//                  says, the hidden-items notice and what a delete reports are in the user's language
 // Version: 1.75.2 - RenderFileThumbnail: a text page is the page alone, without the box's empty sides
 // Version: 1.75.1 - a spreadsheet preview leaves out a row with nothing in the columns it has
 //                  room for (a lone value in column F of a three-column tile drew an empty row);
@@ -3483,9 +3484,8 @@ namespace UltraCanvas {
     }
 
     std::string UltraCanvasFilerWidget::HiddenNoticeText() const {
-        return hiddenItemCount == 1
-                ? std::string("1 item is hidden here")
-                : std::to_string(hiddenItemCount) + " items are hidden here";
+        return TrN("{n} item is hidden here", "{n} items are hidden here",
+                   static_cast<long long>(hiddenItemCount));
     }
 
     void UltraCanvasFilerWidget::UpdateHiddenNoticeButton() {
@@ -3521,7 +3521,7 @@ namespace UltraCanvas {
                     NormalizePath(GetResourcesDir() + "media/icons/settings.svg"));
             hiddenNoticeSettingsButton->SetIconSize(15, 15);
             hiddenNoticeSettingsButton->SetIconSpacing(0);
-            hiddenNoticeSettingsButton->SetTooltip("Settings for what is hidden here");
+            hiddenNoticeSettingsButton->SetTooltip(Tr("Settings for what is hidden here"));
             hiddenNoticeSettingsButton->SetAcceptsFocus(false);
             hiddenNoticeSettingsButton->SetOnClick([this]() {
                 if (onHiddenNoticeSettings) onHiddenNoticeSettings();
@@ -4018,10 +4018,8 @@ namespace UltraCanvas {
         e.attributes = attr;
 
         if (e.compressedSize > 0 && e.size > 0 && e.compressedSize <= e.size) {
-            char buf[32];
-            snprintf(buf, sizeof(buf), "%.0f%% compressed",
-                     100.0 * (1.0 - double(e.compressedSize) / double(e.size)));
-            e.info = buf;
+            e.info = TrF("{0}% compressed", std::lround(
+                    100.0 * (1.0 - double(e.compressedSize) / double(e.size))));
         }
         if (infoProvider) {
             std::string s = infoProvider(e);
@@ -5677,7 +5675,7 @@ namespace UltraCanvas {
         const FilerEntry& lead = entries[indices.front()];
         dragLabel = dragPaths.size() == 1
                 ? lead.name
-                : (std::to_string(dragPaths.size()) + " items");
+                : TrN("{n} item", "{n} items", static_cast<long long>(dragPaths.size()));
         dragLeadEntry = lead;
 
         draggingItems = true;
@@ -9523,29 +9521,45 @@ namespace UltraCanvas {
     std::string UltraCanvasFilerWidget::DescribeDelete(const FilerDeleteResult& r,
                                                        size_t requested) {
         if (requested == 0 || (r.items == 0 && r.skipped == 0 && !r.cancelled)) return {};
-        auto count = [](size_t n, const char* one, const char* many) {
-            return std::to_string(n) + " " + (n == 1 ? one : many);
-        };
-        const std::string done = r.toTrash ? "moved to the " + r.trashName
-                                           : std::string("deleted");
-        std::string what;
-        if (r.items == 1)
-            what = "\"" + RepairLegacyEncodedName(r.firstName) + "\"";
-        else if (r.folders == 0)
-            what = count(r.items, "file", "files");
-        else if (r.files == 0)
-            what = count(r.items, "folder", "folders");
-        else
-            what = count(r.items, "item", "items");
-        if (r.cancelled)
-            return "Delete cancelled - " + std::to_string(r.items) + " of "
-                 + count(requested, "item", "items") + " " + done;
-        // Short of the whole selection: skipped entries, and entries an
-        // administrator prompt that was declined left in place.
-        if (r.items < requested)
-            return std::to_string(r.items) + " of " + count(requested, "item", "items")
-                 + " " + done + " (" + std::to_string(requested - r.items) + " left)";
-        return what + " " + done;
+        // Cancelled, or short of the whole selection: skipped entries, and
+        // entries an administrator prompt that was declined left in place.
+        if (r.cancelled || r.items < requested) {
+            const long long total = static_cast<long long>(requested);
+            // Whole sentences for the trash by the platform's name for it: a
+            // name put in would not take the case the language wants.
+#if defined(_WIN32) || defined(_WIN64)
+            const std::string pattern = r.toTrash
+                    ? TrN("Moved {0} of {n} item to the Recycle Bin.",
+                          "Moved {0} of {n} items to the Recycle Bin.", total)
+                    : TrN("Deleted {0} of {n} item.", "Deleted {0} of {n} items.", total);
+#else
+            const std::string pattern = r.toTrash
+                    ? TrN("Moved {0} of {n} item to the Trash.",
+                          "Moved {0} of {n} items to the Trash.", total)
+                    : TrN("Deleted {0} of {n} item.", "Deleted {0} of {n} items.", total);
+#endif
+            const std::string text =
+                    LocalisationDetail::Substitute(pattern, {std::to_string(r.items)});
+            return r.cancelled ? Tr("Delete cancelled") + " - " + text : text;
+        }
+        const std::string name = RepairLegacyEncodedName(r.firstName);
+        const long long n = static_cast<long long>(r.items);
+        if (r.toTrash) {
+            // TrashDisplayName() is the English name ("Trash", "Recycle Bin"),
+            // and both are texts of the catalogues.
+            const std::string trash = Tr(r.trashName);
+            if (r.items == 1) return TrF("\"{0}\" moved to \"{1}\"", name, trash);
+            const std::string pattern =
+                    r.folders == 0 ? TrN("{n} file moved to \"{0}\"", "{n} files moved to \"{0}\"", n)
+                    : r.files == 0 ? TrN("{n} folder moved to \"{0}\"", "{n} folders moved to \"{0}\"", n)
+                                   : TrN("{n} item moved to \"{0}\"", "{n} items moved to \"{0}\"", n);
+            return LocalisationDetail::Substitute(pattern, {trash});
+        }
+        return TrF("Deleted: {0}",
+                   r.items == 1     ? "\"" + name + "\""
+                   : r.folders == 0 ? TrN("{n} file", "{n} files", n)
+                   : r.files == 0   ? TrN("{n} folder", "{n} folders", n)
+                                    : TrN("{n} item", "{n} items", n));
     }
 
     void UltraCanvasFilerWidget::ShowDeleteProblemDialog(const FilerEntry& entry,
@@ -13592,18 +13606,18 @@ namespace UltraCanvas {
                 fsty.fontFamily = style.fontFamily;
                 fsty.fontSize = style.fontSize;
                 ctx->SetFontStyle(fsty);
-                ctx->DrawTextInRect("(no folder)", Rect2Dd(bounds));
+                ctx->DrawTextInRect(Tr("(no folder)"), Rect2Dd(bounds));
             } else if (!nameFilter.empty()) {
                 // The filter hid everything; the host's escalation button
                 // (e.g. "Search in sub folders") is drawn under this by
                 // Render.
                 DrawEmptyState(ctx, bounds,
-                               "No matches for \"" + nameFilter + "\"");
+                               TrF("No matches for \"{0}\"", nameFilter));
             } else if (typeFilteredCount > 0 &&
                        fileTypeFilterMode == FilerTypeFilterMode::Hide) {
                 // The folder has files, just none of the type the host asked
                 // for - "Folder is empty!" would send the user elsewhere.
-                DrawEmptyState(ctx, bounds, "No files of the chosen type");
+                DrawEmptyState(ctx, bounds, Tr("No files of the chosen type"));
             } else if (!listingPendingStatus.empty()) {
                 // A remote folder still on its way: not "empty", which it may
                 // well not be. Nothing over the area - the bar along its foot
@@ -13613,8 +13627,8 @@ namespace UltraCanvas {
                 DrawEmptyState(ctx, bounds, listingFailureNotice);
             } else {
                 DrawEmptyState(ctx, bounds,
-                               !fileListMode ? std::string("Folder is empty!")
-                               : fileListEmptyMessage.empty() ? std::string("No entries")
+                               !fileListMode ? Tr("Folder is empty!")
+                               : fileListEmptyMessage.empty() ? Tr("No entries")
                                                               : fileListEmptyMessage);
             }
             DrawSelectionInfoBar(ctx, bounds);

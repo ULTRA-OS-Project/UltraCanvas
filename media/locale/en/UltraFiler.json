@@ -37,6 +37,7 @@
     "Folder",
     "Folders",
     "Fonts",
+    "Hidden files",
     "History",
     "In use by:",
     "Keep both",
@@ -69,6 +70,7 @@
     "Retry",
     "Run",
     "Settings",
+    "Share",
     "Show",
     "Show hidden files",
     "Size",
@@ -213,6 +215,7 @@
   "Computer: drives and main folders": "Computer: drives and main folders",
   "Configuration": "Configuration",
   "Configure drive": "Configure drive",
+  "Connecting to {0} and reading {1}": "Connecting to {0} and reading {1}",
   "Connection log": "Connection log",
   "Connection log - every step of the connections to the drives": "Connection log - every step of the connections to the drives",
   "Connection log - remote drives": "Connection log - remote drives",
@@ -254,6 +257,9 @@
   "Drive \"{0}\" saved": "Drive \"{0}\" saved",
   "Drive background colour": "Drive background colour",
   "Drive background colour:": "Drive background colour:",
+  "drive space|Free": "Free",
+  "drive space|Used": "Used",
+  "drive space|used": "used",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Drop on folder - what dragging files onto a folder of the file display does:",
   "e.g. *.bak": "e.g. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "e.g. *.cpp; *.h  (empty: all files)",
@@ -279,6 +285,7 @@
   "Every change applies straight away and is saved; there is nothing to confirm.": "Every change applies straight away and is saved; there is nothing to confirm.",
   "every core": "every core",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "every step and the error codes are in the connection log (the network button at the bottom left)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.",
@@ -424,6 +431,8 @@
   "New RAM disc": "New RAM disc",
   "New tab": "New tab",
   "No command line program was found on this system - choose one above.": "No command line program was found on this system - choose one above.",
+  "No match for \"{0}\" in {1}.": "No match for \"{0}\" in {1}.",
+  "No match for \"{0}\".": "No match for \"{0}\".",
   "No preview of {0}": "No preview of {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it",
   "No preview of {0}: {1}": "No preview of {0}: {1}",
@@ -497,6 +506,7 @@
   "Reading ...": "Reading ...",
   "Reading the folder ...": "Reading the folder ...",
   "Reading the folder tree ...": "Reading the folder tree ...",
+  "Reading {0} from {1}": "Reading {0} from {1}",
   "receiving folder data...": "receiving folder data...",
   "Refresh drives": "Refresh drives",
   "Relative to the preview's width": "Relative to the preview's width",
@@ -521,6 +531,7 @@
   "Save export": "Save export",
   "Saved application: {0}": "Saved application: {0}",
   "Saved to {0}": "Saved to {0}",
+  "saving as \"{0}\"": "saving as \"{0}\"",
   "Scan sub folder": "Scan sub folder",
   "Search every sub folder of this folder (Enter)": "Search every sub folder of this folder (Enter)",
   "Search for \"{0}\"{1} stopped": "Search for \"{0}\"{1} stopped",
@@ -552,6 +563,7 @@
   "Show the file extension in the name": "Show the file extension in the name",
   "Show the first pictures inside a folder on its icon": "Show the first pictures inside a folder on its icon",
   "Show the heart (as before)": "Show the heart (as before)",
+  "Show this folder in the folder display": "Show this folder in the folder display",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".",
   "Simple modern - flat tabs, with a blue line under the open one": "Simple modern - flat tabs, with a blue line under the open one",
   "Size bars": "Size bars",
@@ -626,12 +638,14 @@
   "To Treeview": "To Treeview",
   "Translate UltraFiler...": "Translate UltraFiler...",
   "Treeview": "Treeview",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Turn on {0} (context menu > {1}) or\n{2} to search them too.",
   "UltraFiler - Settings": "UltraFiler - Settings",
   "UltraFiler settings": "UltraFiler settings",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler simple - the drawn folder and sheet icons",
   "UltraViewer could not be started: {0}": "UltraViewer could not be started: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.",
   "Unlock the phone and allow file transfer": "Unlock the phone and allow file transfer",
+  "updating: {0}": "updating: {0}",
   "Upload failed": "Upload failed",
   "Upload: the name is already taken": "Upload: the name is already taken",
   "Uploaded: a folder": "Uploaded: a folder",
@@ -643,6 +657,7 @@
   "Use system default": "Use system default",
   "User fonts": "User fonts",
   "Waiting after it: ": "Waiting after it: ",
+  "Waiting for {0}": "Waiting for {0}",
   "Waiting: ": "Waiting: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.",
   "What the \"+\" at the end of the tab strip opens:": "What the \"+\" at the end of the tab strip opens:",
@@ -672,16 +687,27 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard long mode: matches across 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (default)",
   "{0} - not supported by this build": "{0} - not supported by this build",
+  "{0} - this list keeps its own order": "{0} - this list keeps its own order",
   "{0} can be pulled out now": "{0} can be pulled out now",
   "{0} could not be started: {1}": "{0} could not be started: {1}",
+  "{0} free of {1}": "{0} free of {1}",
   "{0} free of {1} in total": "{0} free of {1} in total",
   "{0} is free now.": "{0} is free now.",
   "{0} is still in use": "{0} is still in use",
   "{0} is still in use and cannot be removed yet.": "{0} is still in use and cannot be removed yet.",
   "{0} items": "{0} items",
+  "{0} of {1}": "{0} of {1}",
   "{0} of {1} selected": "{0} of {1} selected",
+  "{0} received": "{0} received",
+  "{0} sent": "{0} sent",
   "{0} was not removed": "{0} was not removed",
+  "{0}% used": "{0}% used",
+  "{0}, modified {1}": "{0}, modified {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (room for {2})",
+  "{n} connection": {
+    "one": "{n} connection",
+    "other": "{n} connections"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} download is still running or waiting — quit anyway?",
     "other": "{n} downloads are still running or waiting — quit anyway?"
@@ -697,6 +723,14 @@
   "{n} drive": {
     "one": "{n} drive",
     "other": "{n} drives"
+  },
+  "{n} failed": {
+    "one": "{n} failed",
+    "other": "{n} failed"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} failure not looked at yet - click for the error codes.",
+    "other": "{n} failures not looked at yet - click for the error codes."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} file contains \"{0}\"{1} - {2}",
@@ -718,6 +752,10 @@
     "one": "{n} folder scanned",
     "other": "{n} folders scanned"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} hidden folder was not searched ({0})",
+    "other": "{n} hidden folders were not searched ({0})"
+  },
   "{n} icon": {
     "one": "{n} icon",
     "other": "{n} icons"
@@ -730,6 +768,10 @@
     "one": "{n} item cut - paste them where they should go",
     "other": "{n} items cut - paste them where they should go"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} item not downloaded:",
+    "other": "{n} items not downloaded:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} item not uploaded:",
     "other": "{n} items not uploaded:"
@@ -737,6 +779,14 @@
   "{n} item that does not print was skipped.": {
     "one": "{n} item that does not print was skipped.",
     "other": "{n} items that do not print were skipped."
+  },
+  "{n} more queued": {
+    "one": "{n} more queued",
+    "other": "{n} more queued"
+  },
+  "{n} request ahead": {
+    "one": "{n} request ahead",
+    "other": "{n} requests ahead"
   },
   "{n} result": {
     "one": "{n} result",

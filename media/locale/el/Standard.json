@@ -41,6 +41,7 @@
   "(no applications)": "(καμία εφαρμογή)",
   "(no character map: listed by glyph index)": "(χωρίς πίνακα χαρακτήρων: κατά δείκτη γλύφου)",
   "(no dictionaries installed)": "(δεν υπάρχουν εγκατεστημένα λεξικά)",
+  "(no folder)": "(κανένας φάκελος)",
   "(no suggestions)": "(καμία πρόταση)",
   "(no text)": "(χωρίς κείμενο)",
   "(none)": "(κανένα)",
@@ -889,6 +890,7 @@
   "Delete anyway": "Διαγραφή παρ' όλα αυτά",
   "Delete anyway removes the protection first.": "Η «Διαγραφή παρ' όλα αυτά» αφαιρεί πρώτα την προστασία.",
   "Delete as administrator": "Διαγραφή ως διαχειριστής",
+  "Delete cancelled": "Η διαγραφή ακυρώθηκε",
   "Delete columns": "Διαγραφή στηλών",
   "Delete comment": "Διαγραφή σχολίου",
   "Delete finished": "Η διαγραφή ολοκληρώθηκε",
@@ -920,6 +922,7 @@
     "one": "Διαγράφηκαν {0} από {n} στοιχείο.",
     "other": "Διαγράφηκαν {0} από {n} στοιχεία."
   },
+  "Deleted: {0}": "Διαγράφηκε: {0}",
   "Deleting": "Διαγραφή",
   "Deleting \"{0}\"": "Διαγραφή του «{0}»",
   "Deleting as Administrator": "Διαγραφή ως διαχειριστής",
@@ -1081,6 +1084,7 @@
     "other": "Ο φάκελος «{0}» περιέχει {n} στοιχεία"
   },
   "Folder \"{0}\" is empty.": "Ο φάκελος «{0}» είναι κενός.",
+  "Folder is empty!": "Ο φάκελος είναι κενός!",
   "folder name|Extracted": "Αποσυμπιεσμένα",
   "folder name|New folder": "Νέος φάκελος",
   "Folder Not Found": "Ο φάκελος δεν βρέθηκε",
@@ -1411,10 +1415,13 @@
   "no broker reachable on {0}": "δεν υπάρχει προσβάσιμος μεσολαβητής στο {0}",
   "No cloud account yet — add one to attach links.": "Δεν υπάρχει ακόμη λογαριασμός cloud – προσθέστε έναν για να επισυνάπτετε συνδέσμους.",
   "No drafting provider: configure UltraAI in the host application.": "Δεν υπάρχει πάροχος προχείρων: ρυθμίστε το UltraAI στην κεντρική εφαρμογή.",
+  "No entries": "Καμία καταχώριση",
   "No file chosen": "Δεν επιλέχθηκε αρχείο",
+  "No files of the chosen type": "Κανένα αρχείο του επιλεγμένου τύπου",
   "No font loaded": "Δεν έχει φορτωθεί γραμματοσειρά",
   "No lines": "Χωρίς γραμμές",
   "No loudspeaker is set as the default output.": "Κανένα ηχείο δεν έχει οριστεί ως προεπιλεγμένη έξοδος.",
+  "No matches for \"{0}\"": "Καμία αντιστοιχία για «{0}»",
   "No media": "Δεν υπάρχουν πολυμέσα",
   "No proxy": "Χωρίς διακομιστή μεσολάβησης",
   "No proxy for": "Χωρίς διακομιστή μεσολάβησης για",
@@ -1660,6 +1667,7 @@
   "Sets...": "Σύνολα...",
   "Settings": "Ρυθμίσεις",
   "Settings for this type": "Ρυθμίσεις για αυτόν τον τύπο",
+  "Settings for what is hidden here": "Ρυθμίσεις για ό,τι είναι κρυφό εδώ",
   "Settings: .{0} files have none to choose": "Ρυθμίσεις: τα αρχεία .{0} δεν έχουν ρυθμίσεις για επιλογή",
   "Settings: the name has no type to choose settings for": "Ρυθμίσεις: το όνομα δεν έχει τύπο για τον οποίο να επιλεγούν ρυθμίσεις",
   "several folders": "διάφοροι φάκελοι",
@@ -2069,6 +2077,7 @@
   "{0} Video": "Βίντεο {0}",
   "{0} × {1} table": "Πίνακας {0} × {1}",
   "{0} — show all drives": "{0} — εμφάνιση όλων των μονάδων",
+  "{0}% compressed": "συμπίεση {0}%",
   "{0}: cell value between {1} and {2}": "{0}: τιμή κελιού μεταξύ {1} και {2}",
   "{0}: cell value equal to {1}": "{0}: τιμή κελιού ίση με {1}",
   "{0}: cell value greater than or equal to {1}": "{0}: τιμή κελιού μεγαλύτερη ή ίση με {1}",
@@ -2148,6 +2157,10 @@
   "{n} item could not be deleted even with administrator permission.": {
     "one": "Δεν ήταν δυνατή η διαγραφή {n} στοιχείου ακόμη και με άδεια διαχειριστή.",
     "other": "Δεν ήταν δυνατή η διαγραφή {n} στοιχείων ακόμη και με άδεια διαχειριστή."
+  },
+  "{n} item is hidden here": {
+    "one": "{n} στοιχείο είναι κρυφό εδώ",
+    "other": "{n} στοιχεία είναι κρυφά εδώ"
   },
   "{n} item moved to \"{0}\"": {
     "one": "Μετακινήθηκε {n} στοιχείο στον φάκελο «{0}»",

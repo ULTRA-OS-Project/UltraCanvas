@@ -41,6 +41,7 @@
   "(no applications)": "(ingen programmer)",
   "(no character map: listed by glyph index)": "(ingen tegntabell: oppført etter glyfindeks)",
   "(no dictionaries installed)": "(ingen ordlister installert)",
+  "(no folder)": "(ingen mappe)",
   "(no suggestions)": "(ingen forslag)",
   "(no text)": "(ingen tekst)",
   "(none)": "(ingen)",
@@ -889,6 +890,7 @@
   "Delete anyway": "Slett likevel",
   "Delete anyway removes the protection first.": "«Slett likevel» fjerner først beskyttelsen.",
   "Delete as administrator": "Slett som administrator",
+  "Delete cancelled": "Sletting avbrutt",
   "Delete columns": "Slett kolonner",
   "Delete comment": "Slett kommentar",
   "Delete finished": "Sletting fullført",
@@ -920,6 +922,7 @@
     "one": "Slettet {0} av {n} element.",
     "other": "Slettet {0} av {n} elementer."
   },
+  "Deleted: {0}": "Slettet: {0}",
   "Deleting": "Sletter",
   "Deleting \"{0}\"": "Sletter «{0}»",
   "Deleting as Administrator": "Sletter som administrator",
@@ -1081,6 +1084,7 @@
     "other": "Mappen «{0}» inneholder {n} elementer"
   },
   "Folder \"{0}\" is empty.": "Mappen «{0}» er tom.",
+  "Folder is empty!": "Mappen er tom!",
   "folder name|Extracted": "Utpakket",
   "folder name|New folder": "Ny mappe",
   "Folder Not Found": "Finner ikke mappen",
@@ -1411,10 +1415,13 @@
   "no broker reachable on {0}": "ingen broker kan nås på {0}",
   "No cloud account yet — add one to attach links.": "Ingen skykonto ennå – legg til en for å legge ved lenker.",
   "No drafting provider: configure UltraAI in the host application.": "Ingen utkastleverandør: Konfigurer UltraAI i vertsprogrammet.",
+  "No entries": "Ingen elementer",
   "No file chosen": "Ingen fil valgt",
+  "No files of the chosen type": "Ingen filer av den valgte typen",
   "No font loaded": "Ingen skrift lastet inn",
   "No lines": "Ingen linjer",
   "No loudspeaker is set as the default output.": "Ingen høyttaler er valgt som standardutgang.",
+  "No matches for \"{0}\"": "Ingen treff for «{0}»",
   "No media": "Ingen medier",
   "No proxy": "Ingen proxy",
   "No proxy for": "Ingen proxy for",
@@ -1660,6 +1667,7 @@
   "Sets...": "Sett...",
   "Settings": "Innstillinger",
   "Settings for this type": "Innstillinger for denne typen",
+  "Settings for what is hidden here": "Innstillinger for det som er skjult her",
   "Settings: .{0} files have none to choose": "Innstillinger: .{0}-filer har ingen å velge",
   "Settings: the name has no type to choose settings for": "Innstillinger: navnet har ingen type å velge innstillinger for",
   "several folders": "flere mapper",
@@ -2069,6 +2077,7 @@
   "{0} Video": "{0}-video",
   "{0} × {1} table": "Tabell med {0} × {1}",
   "{0} — show all drives": "{0} – vis alle stasjoner",
+  "{0}% compressed": "{0} % komprimert",
   "{0}: cell value between {1} and {2}": "{0}: celleverdi mellom {1} og {2}",
   "{0}: cell value equal to {1}": "{0}: celleverdi lik {1}",
   "{0}: cell value greater than or equal to {1}": "{0}: celleverdi større enn eller lik {1}",
@@ -2148,6 +2157,10 @@
   "{n} item could not be deleted even with administrator permission.": {
     "one": "{n} element kunne ikke slettes, selv ikke med administratortillatelse.",
     "other": "{n} elementer kunne ikke slettes, selv ikke med administratortillatelse."
+  },
+  "{n} item is hidden here": {
+    "one": "{n} element er skjult her",
+    "other": "{n} elementer er skjult her"
   },
   "{n} item moved to \"{0}\"": {
     "one": "{n} element flyttet til «{0}»",

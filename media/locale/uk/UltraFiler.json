@@ -124,6 +124,7 @@
   "Computer: drives and main folders": "Комп'ютер: диски й основні папки",
   "Configuration": "Конфігурація",
   "Configure drive": "Налаштувати диск",
+  "Connecting to {0} and reading {1}": "Підключення до {0} і читання {1}",
   "Connection log": "Журнал підключень",
   "Connection log - every step of the connections to the drives": "Журнал підключень — кожен крок підключення до дисків",
   "Connection log - remote drives": "Журнал підключень — віддалені диски",
@@ -165,6 +166,9 @@
   "Drive \"{0}\" saved": "Диск «{0}» збережено",
   "Drive background colour": "Колір тла дисків",
   "Drive background colour:": "Колір тла дисків:",
+  "drive space|Free": "Вільно",
+  "drive space|Used": "Зайнято",
+  "drive space|used": "зайнято",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Перетягування на папку — що відбувається, коли файли перетягують на папку в області файлів:",
   "e.g. *.bak": "напр. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "напр. *.cpp; *.h  (порожньо: усі файли)",
@@ -190,6 +194,7 @@
   "Every change applies straight away and is saved; there is nothing to confirm.": "Кожна зміна застосовується одразу й зберігається; нічого підтверджувати не потрібно.",
   "every core": "усі ядра",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Кожне запитання пропонує відповіді у вигляді кнопок — «Перемістити» чи «Копіювати», «Залишити обидва» / «Замінити» / «Пропустити», «Перемістити до смітника» чи «Видалити остаточно», — причому безпечну відповідь виділено кольором; Return вибирає її, Escape зупиняє операцію. Позначка «Застосувати до всіх» поруч із кнопками одразу відповідає на решту елементів тієї самої операції.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "усі кроки й коди помилок є в журналі підключень (кнопка мережі ліворуч унизу)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Кожен крок підключення з кодами помилок записано в журнал підключень — кругла мережева кнопка в лівому нижньому куті області папок.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Усі тексти, які показує UltraFiler, в одній таблиці з наборами, з яких їх узято: власний набір, базовий набір Computer і стандартний набір. Зміна зберігається в папку налаштувань і з'являється під час наступного запуску UltraFiler.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Усі плитки ряду мають таку саму висоту, як найдовший підпис у ньому, тож що більше рядків на назву, то менше плиток на екрані. Вигляди «Подробиці», «Список» і «Смуги розмірів» відводять один рядок на файл.",
@@ -335,6 +340,8 @@
   "New RAM disc": "Новий RAM-диск",
   "New tab": "Нова вкладка",
   "No command line program was found on this system - choose one above.": "У цій системі не знайдено програми командного рядка — виберіть її вище.",
+  "No match for \"{0}\" in {1}.": "Немає збігів для «{0}» ({1}).",
+  "No match for \"{0}\".": "Немає збігів для «{0}».",
   "No preview of {0}": "Немає попереднього перегляду {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Немає попереднього перегляду {0} — файл завеликий, щоб завантажувати його лише для перегляду; скопіюйте його на цей комп'ютер, щоб відкрити",
   "No preview of {0}: {1}": "Немає попереднього перегляду {0}: {1}",
@@ -408,6 +415,7 @@
   "Reading ...": "Читання ...",
   "Reading the folder ...": "Читання папки ...",
   "Reading the folder tree ...": "Читання дерева папок ...",
+  "Reading {0} from {1}": "Читання {0} з {1}",
   "receiving folder data...": "отримання даних папки...",
   "Refresh drives": "Оновити диски",
   "Relative to the preview's width": "Відносно ширини попереднього перегляду",
@@ -432,6 +440,7 @@
   "Save export": "Зберегти експорт",
   "Saved application: {0}": "Збережений застосунок: {0}",
   "Saved to {0}": "Збережено в {0}",
+  "saving as \"{0}\"": "зберігається як «{0}»",
   "Scan sub folder": "Пошук у підпапках",
   "Search every sub folder of this folder (Enter)": "Шукати в усіх підпапках цієї папки (Enter)",
   "Search for \"{0}\"{1} stopped": "Пошук «{0}»{1} зупинено",
@@ -464,6 +473,7 @@
   "Show the file extension in the name": "Показувати розширення файлу в назві",
   "Show the first pictures inside a folder on its icon": "Показувати перші зображення папки на її значку",
   "Show the heart (as before)": "Показувати серце (як раніше)",
+  "Show this folder in the folder display": "Показати цю папку в показі папок",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Їх показ також показує домашню папку повністю, що б не було задано в «Відображення > Домашня папка», — цей перемикач означає «покажи мені все».",
   "Simple modern - flat tabs, with a blue line under the open one": "Простий сучасний — пласкі вкладки, відкрита підкреслена синьою лінією",
   "Size bars": "Смуги розмірів",
@@ -538,12 +548,14 @@
   "To Treeview": "До дерева папок",
   "Translate UltraFiler...": "Перекласти UltraFiler...",
   "Treeview": "Дерево папок",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Щоб шукати й у них, увімкніть {0} (контекстне меню > {1}) або\n{2}.",
   "UltraFiler - Settings": "UltraFiler — Налаштування",
   "UltraFiler settings": "Налаштування UltraFiler",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler прості — намальовані значки папок і аркушів",
   "UltraViewer could not be started: {0}": "Не вдалося запустити UltraViewer: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer показує зображення, аудіофайл або відео в повному розмірі, а решта вмісту папки — на відстані одного натискання клавіші. Якщо UltraViewer не встановлено або цей параметр вимкнено, такий файл обробляється як будь-який інший — відповідно до вибору нижче.",
   "Unlock the phone and allow file transfer": "Розблокуйте телефон і дозвольте передавання файлів",
+  "updating: {0}": "оновлення: {0}",
   "Upload failed": "Помилка вивантаження",
   "Upload: the name is already taken": "Вивантаження: ця назва вже зайнята",
   "Uploaded: a folder": "Вивантажуваний: тека",
@@ -555,6 +567,7 @@
   "Use system default": "Використовувати системне типове значення",
   "User fonts": "Шрифти користувача",
   "Waiting after it: ": "Після нього чекають: ",
+  "Waiting for {0}": "Очікування {0}",
   "Waiting: ": "Чекають: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "Те, що на екрані, читається заново й повертається в кеш у міру надходження — натисніть «Оновити», щоб побачити, на чому все зупиниться.",
   "What the \"+\" at the end of the tab strip opens:": "Що відкриває «+» у кінці смуги вкладок:",
@@ -584,16 +597,28 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Довгий режим Zstandard: збіги в межах 128 МБ (zstd --long=27)",
   "{0} (default)": "{0} (типово)",
   "{0} - not supported by this build": "{0} — не підтримується цією збіркою",
+  "{0} - this list keeps its own order": "{0} - цей список має власний порядок",
   "{0} can be pulled out now": "Тепер {0} можна від'єднати",
   "{0} could not be started: {1}": "Не вдалося запустити {0}: {1}",
+  "{0} free of {1}": "{0} вільно з {1}",
   "{0} free of {1} in total": "усього вільно {0} з {1}",
   "{0} is free now.": "{0} тепер вільний.",
   "{0} is still in use": "{0} досі використовується",
   "{0} is still in use and cannot be removed yet.": "{0} досі використовується, і його поки не можна вилучити.",
   "{0} items": "Елементів: {0}",
+  "{0} of {1}": "{0} з {1}",
   "{0} of {1} selected": "Вибрано {0} з {1}",
+  "{0} received": "отримано {0}",
+  "{0} sent": "надіслано {0}",
   "{0} was not removed": "{0} не вилучено",
+  "{0}% used": "зайнято {0} %",
+  "{0}, modified {1}": "{0}, змінено {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (ліміт {2})",
+  "{n} connection": {
+    "one": "{n} підключення",
+    "few": "{n} підключення",
+    "many": "{n} підключень"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} завантаження ще триває або чекає — все одно вийти?",
     "few": "{n} завантаження ще тривають або чекають — все одно вийти?",
@@ -613,6 +638,16 @@
     "one": "{n} диск",
     "few": "{n} диски",
     "many": "{n} дисків"
+  },
+  "{n} failed": {
+    "one": "{n} з помилкою",
+    "few": "{n} з помилкою",
+    "many": "{n} з помилкою"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} непереглянута помилка - натисніть, щоб побачити коди помилок.",
+    "few": "{n} непереглянуті помилки - натисніть, щоб побачити коди помилок.",
+    "many": "{n} непереглянутих помилок - натисніть, щоб побачити коди помилок."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} файл містить «{0}»{1} — {2}",
@@ -639,6 +674,11 @@
     "few": "переглянуто {n} папки",
     "many": "переглянуто {n} папок"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} приховану папку не переглянуто ({0})",
+    "few": "{n} приховані папки не переглянуто ({0})",
+    "many": "{n} прихованих папок не переглянуто ({0})"
+  },
   "{n} icon": {
     "one": "{n} значок",
     "few": "{n} значки",
@@ -654,6 +694,11 @@
     "few": "{n} елементи вирізано — вставте їх туди, де вони мають бути",
     "many": "{n} елементів вирізано — вставте їх туди, де вони мають бути"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} елемент не завантажено:",
+    "few": "{n} елементи не завантажено:",
+    "many": "{n} елементів не завантажено:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} елемент не вивантажено:",
     "few": "{n} елементи не вивантажено:",
@@ -663,6 +708,16 @@
     "one": "Пропущено {n} елемент, який не друкується.",
     "few": "Пропущено {n} елементи, які не друкуються.",
     "many": "Пропущено {n} елементів, які не друкуються."
+  },
+  "{n} more queued": {
+    "one": "ще {n} у черзі",
+    "few": "ще {n} у черзі",
+    "many": "ще {n} у черзі"
+  },
+  "{n} request ahead": {
+    "one": "{n} запит попереду",
+    "few": "{n} запити попереду",
+    "many": "{n} запитів попереду"
   },
   "{n} result": {
     "one": "{n} результат",

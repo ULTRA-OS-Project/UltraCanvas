@@ -41,6 +41,7 @@
   "(no applications)": "(brak aplikacji)",
   "(no character map: listed by glyph index)": "(brak mapy znaków: glify według indeksu)",
   "(no dictionaries installed)": "(brak zainstalowanych słowników)",
+  "(no folder)": "(brak folderu)",
   "(no suggestions)": "(brak sugestii)",
   "(no text)": "(brak tekstu)",
   "(none)": "(brak)",
@@ -900,6 +901,7 @@
   "Delete anyway": "Usuń mimo to",
   "Delete anyway removes the protection first.": "„Usuń mimo to” najpierw zdejmuje ochronę.",
   "Delete as administrator": "Usuń jako administrator",
+  "Delete cancelled": "Usuwanie anulowane",
   "Delete columns": "Usuń kolumny",
   "Delete comment": "Usuń komentarz",
   "Delete finished": "Usuwanie zakończone",
@@ -933,6 +935,7 @@
     "few": "Usunięto {0} z {n} elementów.",
     "many": "Usunięto {0} z {n} elementów."
   },
+  "Deleted: {0}": "Usunięto: {0}",
   "Deleting": "Usuwanie",
   "Deleting \"{0}\"": "Usuwanie „{0}”",
   "Deleting as Administrator": "Usuwanie jako administrator",
@@ -1096,6 +1099,7 @@
     "many": "Folder „{0}” zawiera {n} elementów"
   },
   "Folder \"{0}\" is empty.": "Folder „{0}” jest pusty.",
+  "Folder is empty!": "Folder jest pusty!",
   "folder name|Extracted": "Rozpakowane",
   "folder name|New folder": "Nowy folder",
   "Folder Not Found": "Nie znaleziono folderu",
@@ -1435,10 +1439,13 @@
   "no broker reachable on {0}": "żaden broker nie jest osiągalny na {0}",
   "No cloud account yet — add one to attach links.": "Nie masz jeszcze konta w chmurze – dodaj je, aby dołączać łącza.",
   "No drafting provider: configure UltraAI in the host application.": "Brak dostawcy szkiców: skonfiguruj UltraAI w aplikacji nadrzędnej.",
+  "No entries": "Brak elementów",
   "No file chosen": "Nie wybrano pliku",
+  "No files of the chosen type": "Brak plików wybranego typu",
   "No font loaded": "Nie wczytano czcionki",
   "No lines": "Bez linii",
   "No loudspeaker is set as the default output.": "Żaden głośnik nie jest ustawiony jako domyślne wyjście.",
+  "No matches for \"{0}\"": "Brak wyników dla „{0}”",
   "No media": "Brak multimediów",
   "No proxy": "Bez proxy",
   "No proxy for": "Bez proxy dla",
@@ -1685,6 +1692,7 @@
   "Sets...": "Zestawy...",
   "Settings": "Ustawienia",
   "Settings for this type": "Ustawienia dla tego typu",
+  "Settings for what is hidden here": "Ustawienia tego, co jest tu ukryte",
   "Settings: .{0} files have none to choose": "Ustawienia: pliki .{0} nie mają żadnych do wyboru",
   "Settings: the name has no type to choose settings for": "Ustawienia: nazwa nie ma typu, dla którego można wybrać ustawienia",
   "several folders": "kilka folderów",
@@ -2098,6 +2106,7 @@
   "{0} Video": "Wideo {0}",
   "{0} × {1} table": "Tabela {0} × {1}",
   "{0} — show all drives": "{0} — pokaż wszystkie dyski",
+  "{0}% compressed": "skompresowano o {0}%",
   "{0}: cell value between {1} and {2}": "{0}: wartość komórki jest między {1} a {2}",
   "{0}: cell value equal to {1}": "{0}: wartość komórki jest równa {1}",
   "{0}: cell value greater than or equal to {1}": "{0}: wartość komórki jest większa lub równa {1}",
@@ -2193,6 +2202,11 @@
     "one": "Nie można usunąć {n} elementu nawet z uprawnieniami administratora.",
     "few": "Nie można usunąć {n} elementów nawet z uprawnieniami administratora.",
     "many": "Nie można usunąć {n} elementów nawet z uprawnieniami administratora."
+  },
+  "{n} item is hidden here": {
+    "one": "{n} element jest tu ukryty",
+    "few": "{n} elementy są tu ukryte",
+    "many": "{n} elementów jest tu ukrytych"
   },
   "{n} item moved to \"{0}\"": {
     "one": "Przeniesiono {n} element do folderu „{0}”",

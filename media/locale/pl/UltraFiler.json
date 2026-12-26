@@ -124,6 +124,7 @@
   "Computer: drives and main folders": "Komputer: dyski i główne foldery",
   "Configuration": "Konfiguracja",
   "Configure drive": "Skonfiguruj dysk",
+  "Connecting to {0} and reading {1}": "Łączenie z {0} i odczyt {1}",
   "Connection log": "Dziennik połączeń",
   "Connection log - every step of the connections to the drives": "Dziennik połączeń – każdy krok połączeń z dyskami",
   "Connection log - remote drives": "Dziennik połączeń – dyski zdalne",
@@ -165,6 +166,9 @@
   "Drive \"{0}\" saved": "Dysk „{0}” zapisano",
   "Drive background colour": "Kolor tła dysków",
   "Drive background colour:": "Kolor tła dysków:",
+  "drive space|Free": "Wolne",
+  "drive space|Used": "Zajęte",
+  "drive space|used": "zajęte",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Upuszczenie na folder – co się dzieje, gdy pliki zostaną przeciągnięte na folder w obszarze plików:",
   "e.g. *.bak": "np. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "np. *.cpp; *.h  (puste: wszystkie pliki)",
@@ -190,6 +194,7 @@
   "Every change applies straight away and is saved; there is nothing to confirm.": "Każda zmiana jest stosowana od razu i zapisywana; nie trzeba niczego potwierdzać.",
   "every core": "wszystkie rdzenie",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Każde pytanie oferuje odpowiedzi jako przyciski – „Przenieś” lub „Kopiuj”, „Zachowaj oba” / „Zamień” / „Pomiń”, „Przenieś do kosza” lub „Usuń trwale” – z bezpieczną odpowiedzią wyróżnioną kolorem; Return ją wybiera, Escape przerywa. Pole wyboru „Zastosuj do wszystkich” obok przycisków od razu odpowiada na pozostałe elementy tej samej operacji.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "każdy krok i kody błędów są w dzienniku połączeń (przycisk sieci w lewym dolnym rogu)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Każdy krok połączenia wraz z kodami błędów jest w dzienniku połączeń – okrągły przycisk sieci w lewym dolnym rogu widoku folderu.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Każdy tekst, który pokazuje UltraFiler, w jednej siatce z zestawami, z których pochodzi: jego własny zestaw, zestaw bazowy Computer i zestaw standardowy. Zmiana jest zapisywana w folderze ustawień i pojawia się przy następnym uruchomieniu UltraFiler.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Każdy kafelek w rzędzie jest tak wysoki jak najdłuższy podpis w tym rzędzie, więc więcej wierszy na nazwę oznacza mniej kafelków na ekranie. Widoki „Szczegóły”, „Lista” i „Paski rozmiarów” mają jeden wiersz na plik.",
@@ -335,6 +340,8 @@
   "New RAM disc": "Nowy dysk RAM",
   "New tab": "Nowa karta",
   "No command line program was found on this system - choose one above.": "W tym systemie nie znaleziono programu wiersza poleceń – wybierz go powyżej.",
+  "No match for \"{0}\" in {1}.": "Brak wyników dla „{0}” ({1}).",
+  "No match for \"{0}\".": "Brak wyników dla „{0}”.",
   "No preview of {0}": "Brak podglądu {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Brak podglądu {0} – plik jest zbyt duży, by pobierać go tylko do obejrzenia; skopiuj go na ten komputer, aby go otworzyć",
   "No preview of {0}: {1}": "Brak podglądu {0}: {1}",
@@ -408,6 +415,7 @@
   "Reading ...": "Odczytywanie ...",
   "Reading the folder ...": "Odczytywanie folderu ...",
   "Reading the folder tree ...": "Odczytywanie drzewa folderów ...",
+  "Reading {0} from {1}": "Odczyt {0} z {1}",
   "receiving folder data...": "odbieranie danych folderu...",
   "Refresh drives": "Odśwież dyski",
   "Relative to the preview's width": "Względem szerokości podglądu",
@@ -432,6 +440,7 @@
   "Save export": "Zapisz eksport",
   "Saved application: {0}": "Zapisana aplikacja: {0}",
   "Saved to {0}": "Zapisano w {0}",
+  "saving as \"{0}\"": "zapisywanie jako „{0}”",
   "Scan sub folder": "Przeszukaj podfoldery",
   "Search every sub folder of this folder (Enter)": "Przeszukaj wszystkie podfoldery tego folderu (Enter)",
   "Search for \"{0}\"{1} stopped": "Zatrzymano wyszukiwanie „{0}”{1}",
@@ -464,6 +473,7 @@
   "Show the file extension in the name": "Pokazuj rozszerzenie pliku w nazwie",
   "Show the first pictures inside a folder on its icon": "Pokazuj pierwsze obrazy z folderu na jego ikonie",
   "Show the heart (as before)": "Pokaż serce (jak dotąd)",
+  "Show this folder in the folder display": "Pokaż ten folder w widoku folderów",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Ich pokazanie pokazuje też cały folder domowy, niezależnie od ustawienia „Widok > Folder domowy” – ten przełącznik oznacza „pokaż mi wszystko”.",
   "Simple modern - flat tabs, with a blue line under the open one": "Prosty nowoczesny – płaskie karty, z niebieską linią pod otwartą",
   "Size bars": "Paski rozmiarów",
@@ -538,12 +548,14 @@
   "To Treeview": "Do drzewa folderów",
   "Translate UltraFiler...": "Przetłumacz UltraFiler...",
   "Treeview": "Drzewo folderów",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Aby przeszukać także te foldery, włącz {0} (menu kontekstowe > {1}) lub\n{2}.",
   "UltraFiler - Settings": "UltraFiler – Ustawienia",
   "UltraFiler settings": "Ustawienia UltraFiler",
   "UltraFiler simple - the drawn folder and sheet icons": "Proste UltraFiler – rysowane ikony folderów i arkuszy",
   "UltraViewer could not be started: {0}": "Nie można uruchomić UltraViewer: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer pokazuje obraz, plik dźwiękowy lub wideo w pełnym rozmiarze, a resztę folderu w zasięgu jednego naciśnięcia klawisza. Gdy UltraViewer nie jest zainstalowany lub ta opcja jest wyłączona, taki plik jest obsługiwany jak każdy inny, zgodnie z wyborem poniżej.",
   "Unlock the phone and allow file transfer": "Odblokuj telefon i zezwól na przesyłanie plików",
+  "updating: {0}": "aktualizowanie: {0}",
   "Upload failed": "Przesyłanie nie powiodło się",
   "Upload: the name is already taken": "Przesyłanie: nazwa jest już zajęta",
   "Uploaded: a folder": "Przesyłany: folder",
@@ -555,6 +567,7 @@
   "Use system default": "Użyj domyślnego programu systemu",
   "User fonts": "Czcionki użytkownika",
   "Waiting after it: ": "Oczekujące po nim: ",
+  "Waiting for {0}": "Oczekiwanie na {0}",
   "Waiting: ": "Oczekujące: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "To, co jest na ekranie, jest odczytywane ponownie i wraca do pamięci podręcznej w miarę napływania – naciśnij „Odśwież”, aby zobaczyć, na czym się ustabilizuje.",
   "What the \"+\" at the end of the tab strip opens:": "Co otwiera „+” na końcu paska kart:",
@@ -584,16 +597,28 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Tryb długi Zstandard: dopasowania w obrębie 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (domyślnie)",
   "{0} - not supported by this build": "{0} – nieobsługiwane w tej kompilacji",
+  "{0} - this list keeps its own order": "{0} - ta lista zachowuje własną kolejność",
   "{0} can be pulled out now": "Dysk {0} można teraz odłączyć",
   "{0} could not be started: {1}": "Nie można uruchomić {0}: {1}",
+  "{0} free of {1}": "{0} wolne z {1}",
   "{0} free of {1} in total": "wolne {0} z łącznie {1}",
   "{0} is free now.": "Dysk {0} jest teraz wolny.",
   "{0} is still in use": "Dysk {0} jest nadal używany",
   "{0} is still in use and cannot be removed yet.": "Dysk {0} jest nadal używany i nie można go jeszcze usunąć.",
   "{0} items": "Elementy: {0}",
+  "{0} of {1}": "{0} z {1}",
   "{0} of {1} selected": "Zaznaczono {0} z {1}",
+  "{0} received": "odebrano {0}",
+  "{0} sent": "wysłano {0}",
   "{0} was not removed": "Nie usunięto dysku {0}",
+  "{0}% used": "zajęte {0}%",
+  "{0}, modified {1}": "{0}, zmodyfikowano {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (miejsce na {2})",
+  "{n} connection": {
+    "one": "{n} połączenie",
+    "few": "{n} połączenia",
+    "many": "{n} połączeń"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} pobieranie nadal trwa lub czeka – zakończyć mimo to?",
     "few": "{n} pobierania nadal trwają lub czekają – zakończyć mimo to?",
@@ -613,6 +638,16 @@
     "one": "{n} dysk",
     "few": "{n} dyski",
     "many": "{n} dysków"
+  },
+  "{n} failed": {
+    "one": "{n} nieudane",
+    "few": "{n} nieudane",
+    "many": "{n} nieudanych"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} nieobejrzany błąd - kliknij, aby zobaczyć kody błędów.",
+    "few": "{n} nieobejrzane błędy - kliknij, aby zobaczyć kody błędów.",
+    "many": "{n} nieobejrzanych błędów - kliknij, aby zobaczyć kody błędów."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} plik zawiera „{0}”{1} – {2}",
@@ -639,6 +674,11 @@
     "few": "przeszukano {n} foldery",
     "many": "przeszukano {n} folderów"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} ukryty folder nie został przeszukany ({0})",
+    "few": "{n} ukryte foldery nie zostały przeszukane ({0})",
+    "many": "{n} ukrytych folderów nie zostało przeszukanych ({0})"
+  },
   "{n} icon": {
     "one": "{n} ikona",
     "few": "{n} ikony",
@@ -654,6 +694,11 @@
     "few": "Wycięto {n} elementy – wklej je w miejscu docelowym",
     "many": "Wycięto {n} elementów – wklej je w miejscu docelowym"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} element niepobrany:",
+    "few": "{n} elementy niepobrane:",
+    "many": "{n} elementów niepobranych:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} element nieprzesłany:",
     "few": "{n} elementy nieprzesłane:",
@@ -663,6 +708,16 @@
     "one": "Pominięto {n} element, którego nie można wydrukować.",
     "few": "Pominięto {n} elementy, których nie można wydrukować.",
     "many": "Pominięto {n} elementów, których nie można wydrukować."
+  },
+  "{n} more queued": {
+    "one": "jeszcze {n} w kolejce",
+    "few": "jeszcze {n} w kolejce",
+    "many": "jeszcze {n} w kolejce"
+  },
+  "{n} request ahead": {
+    "one": "{n} żądanie wcześniej",
+    "few": "{n} żądania wcześniej",
+    "many": "{n} żądań wcześniej"
   },
   "{n} result": {
     "one": "{n} wynik",

@@ -124,6 +124,7 @@
   "Computer: drives and main folders": "Computer: unități și dosare principale",
   "Configuration": "Configurație",
   "Configure drive": "Configurare unitate",
+  "Connecting to {0} and reading {1}": "Se conectează la {0} și se citește {1}",
   "Connection log": "Jurnal de conexiune",
   "Connection log - every step of the connections to the drives": "Jurnal de conexiune - fiecare pas al conexiunilor la unități",
   "Connection log - remote drives": "Jurnal de conexiune - unități la distanță",
@@ -165,6 +166,9 @@
   "Drive \"{0}\" saved": "Unitatea „{0}” a fost salvată",
   "Drive background colour": "Culoare de fundal a unităților",
   "Drive background colour:": "Culoare de fundal a unităților:",
+  "drive space|Free": "Liber",
+  "drive space|Used": "Ocupat",
+  "drive space|used": "ocupat",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Plasare pe dosar - ce face tragerea fișierelor pe un dosar din panoul de fișiere:",
   "e.g. *.bak": "de ex. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "de ex. *.cpp; *.h  (gol: toate fișierele)",
@@ -190,6 +194,7 @@
   "Every change applies straight away and is saved; there is nothing to confirm.": "Fiecare modificare se aplică imediat și este salvată; nu este nimic de confirmat.",
   "every core": "toate nucleele",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Fiecare întrebare își oferă răspunsurile ca butoane - Mutare sau Copiere, Păstrați ambele / Înlocuire / Omitere, Mutare în Coșul de gunoi sau Ștergere definitivă - cu răspunsul sigur colorat; Return îl alege, Escape oprește. O casetă de selectare „Aplicare pentru toate” de lângă butoane răspunde dintr-odată la intrările rămase ale aceleiași operații.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "fiecare pas și codurile de eroare sunt în jurnalul de conexiune (butonul de rețea din stânga jos)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Fiecare pas al conexiunii, cu codurile de eroare, se află în jurnalul de conexiune - butonul rotund de rețea din colțul din stânga jos al panoului de dosare.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Fiecare text afișat de UltraFiler, într-un singur tabel cu seturile din care provine: setul propriu, setul de bază Computer și setul standard. O modificare este salvată în dosarul de setări și apare la următoarea pornire a UltraFiler.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Toate dalele unui rând sunt la fel de înalte ca cea mai lungă etichetă a lor, deci mai multe rânduri pe nume înseamnă mai puține dale pe ecran. Vizualizările Detalii, Listă și Bare de dimensiune păstrează un singur rând pe fișier.",
@@ -335,6 +340,8 @@
   "New RAM disc": "Disc RAM nou",
   "New tab": "Filă nouă",
   "No command line program was found on this system - choose one above.": "Nu s-a găsit niciun program de linie de comandă pe acest sistem - alegeți unul mai sus.",
+  "No match for \"{0}\" in {1}.": "Nicio potrivire pentru „{0}” în {1}.",
+  "No match for \"{0}\".": "Nicio potrivire pentru „{0}”.",
   "No preview of {0}": "Nu există previzualizare pentru {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Nicio previzualizare pentru {0} - este prea mare pentru a fi preluat doar pentru vizualizare; copiați-l pe acest computer pentru a-l deschide",
   "No preview of {0}: {1}": "Nu există previzualizare pentru {0}: {1}",
@@ -408,6 +415,7 @@
   "Reading ...": "Se citește ...",
   "Reading the folder ...": "Se citește dosarul ...",
   "Reading the folder tree ...": "Se citește arborele de dosare ...",
+  "Reading {0} from {1}": "Se citește {0} de pe {1}",
   "receiving folder data...": "se primesc datele dosarului...",
   "Refresh drives": "Reîmprospătare unități",
   "Relative to the preview's width": "Relativă la lățimea previzualizării",
@@ -432,6 +440,7 @@
   "Save export": "Salvare export",
   "Saved application: {0}": "Aplicație salvată: {0}",
   "Saved to {0}": "Salvat în {0}",
+  "saving as \"{0}\"": "se salvează ca „{0}”",
   "Scan sub folder": "Scanare subdosare",
   "Search every sub folder of this folder (Enter)": "Căutare în fiecare subdosar al acestui dosar (Enter)",
   "Search for \"{0}\"{1} stopped": "Căutarea „{0}”{1} a fost oprită",
@@ -464,6 +473,7 @@
   "Show the file extension in the name": "Afișare extensie fișier în nume",
   "Show the first pictures inside a folder on its icon": "Afișarea primelor imagini dintr-un dosar pe pictograma acestuia",
   "Show the heart (as before)": "Afișează inima (ca înainte)",
+  "Show this folder in the folder display": "Arată acest dosar în afișarea dosarelor",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Afișarea lor arată și dosarul personal complet, indiferent de Afișare > Dosar personal - comutatorul înseamnă „arată-mi totul”.",
   "Simple modern - flat tabs, with a blue line under the open one": "Modern simplu - file plate, cu o linie albastră sub cea deschisă",
   "Size bars": "Bare de dimensiune",
@@ -538,12 +548,14 @@
   "To Treeview": "În vizualizarea arbore",
   "Translate UltraFiler...": "Traducere UltraFiler...",
   "Treeview": "Vizualizare arbore",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Activați {0} (meniul contextual > {1}) sau\n{2} pentru a căuta și în ele.",
   "UltraFiler - Settings": "UltraFiler - Setări",
   "UltraFiler settings": "Setări UltraFiler",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler simplu - pictogramele desenate de dosar și foaie",
   "UltraViewer could not be started: {0}": "UltraViewer nu a putut fi pornit: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer afișează imaginea, fișierul audio sau videoclipul la dimensiune completă, cu restul dosarului la o apăsare de tastă distanță. Când UltraViewer nu este instalat sau această opțiune este dezactivată, un astfel de fișier este tratat ca oricare altul, conform alegerii de mai jos.",
   "Unlock the phone and allow file transfer": "Deblocați telefonul și permiteți transferul de fișiere",
+  "updating: {0}": "se actualizează: {0}",
   "Upload failed": "Încărcarea a eșuat",
   "Upload: the name is already taken": "Încărcare: numele este deja folosit",
   "Uploaded: a folder": "Încărcat: un dosar",
@@ -555,6 +567,7 @@
   "Use system default": "Utilizare implicit de sistem",
   "User fonts": "Fonturile utilizatorului",
   "Waiting after it: ": "În așteptare după aceasta: ",
+  "Waiting for {0}": "Se așteaptă {0}",
   "Waiting: ": "În așteptare: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "Ce este pe ecran este citit din nou și revine în cache pe măsură ce sosește - apăsați Reîmprospătare pentru a vedea unde se stabilizează.",
   "What the \"+\" at the end of the tab strip opens:": "Ce deschide „+” de la capătul barei de file:",
@@ -584,16 +597,28 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Modul lung Zstandard: potriviri pe 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (implicit)",
   "{0} - not supported by this build": "{0} - neacceptat de această versiune",
+  "{0} - this list keeps its own order": "{0} - această listă își păstrează propria ordine",
   "{0} can be pulled out now": "Unitatea {0} poate fi scoasă acum",
   "{0} could not be started: {1}": "{0} nu a putut fi pornit: {1}",
+  "{0} free of {1}": "{0} liberi din {1}",
   "{0} free of {1} in total": "{0} liberi din {1} în total",
   "{0} is free now.": "{0} este acum liber.",
   "{0} is still in use": "Unitatea {0} este încă în uz",
   "{0} is still in use and cannot be removed yet.": "Unitatea {0} este încă în uz și nu poate fi eliminată încă.",
   "{0} items": "{0} elemente",
+  "{0} of {1}": "{0} din {1}",
   "{0} of {1} selected": "Selectate: {0} din {1}",
+  "{0} received": "{0} primiți",
+  "{0} sent": "{0} trimiși",
   "{0} was not removed": "Unitatea {0} nu a fost eliminată",
+  "{0}% used": "{0}% ocupat",
+  "{0}, modified {1}": "{0}, modificat {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (loc pentru {2})",
+  "{n} connection": {
+    "one": "{n} conexiune",
+    "few": "{n} conexiuni",
+    "other": "{n} de conexiuni"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} descărcare este încă în curs sau în așteptare — ieșiți oricum?",
     "few": "{n} descărcări sunt încă în curs sau în așteptare — ieșiți oricum?",
@@ -613,6 +638,16 @@
     "one": "{n} unitate",
     "few": "{n} unități",
     "other": "{n} de unități"
+  },
+  "{n} failed": {
+    "one": "{n} eșuată",
+    "few": "{n} eșuate",
+    "other": "{n} eșuate"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} eroare încă nevăzută - faceți clic pentru codurile de eroare.",
+    "few": "{n} erori încă nevăzute - faceți clic pentru codurile de eroare.",
+    "other": "{n} de erori încă nevăzute - faceți clic pentru codurile de eroare."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fișier conține „{0}”{1} - {2}",
@@ -639,6 +674,11 @@
     "few": "{n} dosare scanate",
     "other": "{n} de dosare scanate"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} dosar ascuns nu a fost căutat ({0})",
+    "few": "{n} dosare ascunse nu au fost căutate ({0})",
+    "other": "{n} de dosare ascunse nu au fost căutate ({0})"
+  },
   "{n} icon": {
     "one": "{n} pictogramă",
     "few": "{n} pictograme",
@@ -654,6 +694,11 @@
     "few": "{n} elemente decupate - lipiți-le unde trebuie să ajungă",
     "other": "{n} de elemente decupate - lipiți-le unde trebuie să ajungă"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} element nedescărcat:",
+    "few": "{n} elemente nedescărcate:",
+    "other": "{n} de elemente nedescărcate:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} element neîncărcat:",
     "few": "{n} elemente neîncărcate:",
@@ -663,6 +708,16 @@
     "one": "{n} element care nu se imprimă a fost omis.",
     "few": "{n} elemente care nu se imprimă au fost omise.",
     "other": "{n} de elemente care nu se imprimă au fost omise."
+  },
+  "{n} more queued": {
+    "one": "încă {n} în coadă",
+    "few": "încă {n} în coadă",
+    "other": "încă {n} în coadă"
+  },
+  "{n} request ahead": {
+    "one": "{n} cerere înainte",
+    "few": "{n} cereri înainte",
+    "other": "{n} de cereri înainte"
   },
   "{n} result": {
     "one": "{n} rezultat",

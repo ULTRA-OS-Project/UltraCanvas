@@ -124,6 +124,7 @@
   "Computer: drives and main folders": "Компьютер: диски и основные папки",
   "Configuration": "Конфигурация",
   "Configure drive": "Настроить диск",
+  "Connecting to {0} and reading {1}": "Подключение к {0} и чтение {1}",
   "Connection log": "Журнал подключений",
   "Connection log - every step of the connections to the drives": "Журнал подключений — каждый шаг подключения к дискам",
   "Connection log - remote drives": "Журнал подключений — удалённые диски",
@@ -165,6 +166,9 @@
   "Drive \"{0}\" saved": "Диск «{0}» сохранён",
   "Drive background colour": "Цвет фона дисков",
   "Drive background colour:": "Цвет фона дисков:",
+  "drive space|Free": "Свободно",
+  "drive space|Used": "Занято",
+  "drive space|used": "занято",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Перетаскивание на папку — что происходит, когда файлы перетаскивают на папку в области файлов:",
   "e.g. *.bak": "напр. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "напр. *.cpp; *.h  (пусто: все файлы)",
@@ -190,6 +194,7 @@
   "Every change applies straight away and is saved; there is nothing to confirm.": "Каждое изменение применяется сразу и сохраняется; подтверждать ничего не нужно.",
   "every core": "все ядра",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Каждый вопрос предлагает ответы в виде кнопок — «Переместить» или «Копировать», «Оставить оба» / «Заменить» / «Пропустить», «Переместить в корзину» или «Удалить безвозвратно», — причём безопасный ответ выделен цветом; Return выбирает его, Escape останавливает операцию. Флажок «Применить ко всем» рядом с кнопками сразу отвечает на оставшиеся элементы той же операции.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "все шаги и коды ошибок есть в журнале подключений (кнопка сети слева внизу)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Каждый шаг подключения с кодами ошибок записан в журнал подключений — круглая сетевая кнопка в левом нижнем углу области папок.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Все тексты, которые показывает UltraFiler, в одной таблице с наборами, из которых они взяты: собственный набор, базовый набор Computer и стандартный набор. Изменение сохраняется в папку настроек и отображается при следующем запуске UltraFiler.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Все плитки ряда такой же высоты, как самая длинная подпись в нём, поэтому чем больше строк на имя, тем меньше плиток на экране. Виды «Подробности», «Список» и «Полосы размеров» отводят одну строку на файл.",
@@ -335,6 +340,8 @@
   "New RAM disc": "Новый RAM-диск",
   "New tab": "Новая вкладка",
   "No command line program was found on this system - choose one above.": "В этой системе не найдена программа командной строки — выберите её выше.",
+  "No match for \"{0}\" in {1}.": "Нет совпадений для «{0}» ({1}).",
+  "No match for \"{0}\".": "Нет совпадений для «{0}».",
   "No preview of {0}": "Нет просмотра для «{0}»",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Нет предварительного просмотра {0} — файл слишком велик, чтобы загружать его только для просмотра; скопируйте его на этот компьютер, чтобы открыть",
   "No preview of {0}: {1}": "Нет просмотра для «{0}»: {1}",
@@ -408,6 +415,7 @@
   "Reading ...": "Чтение ...",
   "Reading the folder ...": "Чтение папки ...",
   "Reading the folder tree ...": "Чтение дерева папок ...",
+  "Reading {0} from {1}": "Чтение {0} с {1}",
   "receiving folder data...": "получение данных папки...",
   "Refresh drives": "Обновить диски",
   "Relative to the preview's width": "Относительно ширины области предварительного просмотра",
@@ -432,6 +440,7 @@
   "Save export": "Сохранить экспорт",
   "Saved application: {0}": "Сохранённое приложение: {0}",
   "Saved to {0}": "Сохранено в {0}",
+  "saving as \"{0}\"": "сохраняется как «{0}»",
   "Scan sub folder": "Поиск в подпапках",
   "Search every sub folder of this folder (Enter)": "Искать во всех подпапках этой папки (Enter)",
   "Search for \"{0}\"{1} stopped": "Поиск «{0}»{1} остановлен",
@@ -464,6 +473,7 @@
   "Show the file extension in the name": "Показывать расширение файла в имени",
   "Show the first pictures inside a folder on its icon": "Показывать первые изображения папки на её значке",
   "Show the heart (as before)": "Показывать сердечко (как раньше)",
+  "Show this folder in the folder display": "Показать эту папку в области папок",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Их показ также показывает домашнюю папку целиком, что бы ни было задано в «Отображение > Домашняя папка», — этот переключатель означает «покажи мне всё».",
   "Simple modern - flat tabs, with a blue line under the open one": "Простой современный — плоские вкладки, открытая подчёркнута синей линией",
   "Size bars": "Полосы размеров",
@@ -538,12 +548,14 @@
   "To Treeview": "В дерево папок",
   "Translate UltraFiler...": "Перевести UltraFiler...",
   "Treeview": "Дерево папок",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Чтобы искать и в них, включите {0} (контекстное меню > {1}) или\n{2}.",
   "UltraFiler - Settings": "UltraFiler — Настройки",
   "UltraFiler settings": "Настройки UltraFiler",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler простые — нарисованные значки папок и листов",
   "UltraViewer could not be started: {0}": "Не удалось запустить UltraViewer: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer показывает изображение, аудиофайл или видео в полном размере, а остальное содержимое папки — на расстоянии одного нажатия клавиши. Если UltraViewer не установлен или этот параметр выключен, такой файл обрабатывается как любой другой — согласно выбору ниже.",
   "Unlock the phone and allow file transfer": "Разблокируйте телефон и разрешите передачу файлов",
+  "updating: {0}": "обновление: {0}",
   "Upload failed": "Ошибка отправки",
   "Upload: the name is already taken": "Отправка на сервер: это имя уже занято",
   "Uploaded: a folder": "Отправляемый: папка",
@@ -555,6 +567,7 @@
   "Use system default": "Использовать системное значение по умолчанию",
   "User fonts": "Шрифты пользователя",
   "Waiting after it: ": "После неё ожидают: ",
+  "Waiting for {0}": "Ожидание {0}",
   "Waiting: ": "Ожидают: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "То, что на экране, читается заново и возвращается в кеш по мере поступления — нажмите «Обновить», чтобы увидеть, на чём всё остановится.",
   "What the \"+\" at the end of the tab strip opens:": "Что открывает «+» в конце полосы вкладок:",
@@ -584,16 +597,28 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Длинный режим Zstandard: совпадения в пределах 128 МБ (zstd --long=27)",
   "{0} (default)": "{0} (по умолчанию)",
   "{0} - not supported by this build": "{0} — не поддерживается этой сборкой",
+  "{0} - this list keeps its own order": "{0} - у этого списка свой порядок",
   "{0} can be pulled out now": "{0}: теперь можно извлечь",
   "{0} could not be started: {1}": "Не удалось запустить {0}: {1}",
+  "{0} free of {1}": "{0} свободно / {1}",
   "{0} free of {1} in total": "всего свободно {0} из {1}",
   "{0} is free now.": "{0} теперь свободен.",
   "{0} is still in use": "{0}: всё ещё используется",
   "{0} is still in use and cannot be removed yet.": "{0}: устройство всё ещё используется, и его пока нельзя извлечь.",
   "{0} items": "Элементов: {0}",
+  "{0} of {1}": "{0} из {1}",
   "{0} of {1} selected": "Выбрано {0} из {1}",
+  "{0} received": "получено {0}",
+  "{0} sent": "отправлено {0}",
   "{0} was not removed": "{0}: не извлечено",
+  "{0}% used": "занято {0} %",
+  "{0}, modified {1}": "{0}, изменён {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (лимит {2})",
+  "{n} connection": {
+    "one": "{n} подключение",
+    "few": "{n} подключения",
+    "many": "{n} подключений"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} скачивание ещё выполняется или ожидает — всё равно выйти?",
     "few": "{n} скачивания ещё выполняются или ожидают — всё равно выйти?",
@@ -613,6 +638,16 @@
     "one": "{n} диск",
     "few": "{n} диска",
     "many": "{n} дисков"
+  },
+  "{n} failed": {
+    "one": "{n} с ошибкой",
+    "few": "{n} с ошибкой",
+    "many": "{n} с ошибкой"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} непросмотренная ошибка - нажмите, чтобы увидеть коды ошибок.",
+    "few": "{n} непросмотренные ошибки - нажмите, чтобы увидеть коды ошибок.",
+    "many": "{n} непросмотренных ошибок - нажмите, чтобы увидеть коды ошибок."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} файл содержит «{0}»{1} — {2}",
@@ -639,6 +674,11 @@
     "few": "просмотрено {n} папки",
     "many": "просмотрено {n} папок"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} скрытая папка не просмотрена ({0})",
+    "few": "{n} скрытые папки не просмотрены ({0})",
+    "many": "{n} скрытых папок не просмотрено ({0})"
+  },
   "{n} icon": {
     "one": "{n} значок",
     "few": "{n} значка",
@@ -656,6 +696,11 @@
     "many": "Вырезано {n} элементов — вставьте в нужное место",
     "other": "Вырезано {n} элемента — вставьте в нужное место"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} элемент не загружен:",
+    "few": "{n} элемента не загружены:",
+    "many": "{n} элементов не загружено:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} элемент не отправлен:",
     "few": "{n} элемента не отправлены:",
@@ -665,6 +710,16 @@
     "one": "Пропущен {n} элемент, который не печатается.",
     "few": "Пропущено {n} элемента, которые не печатаются.",
     "many": "Пропущено {n} элементов, которые не печатаются."
+  },
+  "{n} more queued": {
+    "one": "ещё {n} в очереди",
+    "few": "ещё {n} в очереди",
+    "many": "ещё {n} в очереди"
+  },
+  "{n} request ahead": {
+    "one": "{n} запрос впереди",
+    "few": "{n} запроса впереди",
+    "many": "{n} запросов впереди"
   },
   "{n} result": {
     "one": "{n} результат",

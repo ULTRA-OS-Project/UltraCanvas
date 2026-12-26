@@ -43,6 +43,7 @@
   "(no applications)": "(no applications)",
   "(no character map: listed by glyph index)": "(no character map: listed by glyph index)",
   "(no dictionaries installed)": "(no dictionaries installed)",
+  "(no folder)": "(no folder)",
   "(no suggestions)": "(no suggestions)",
   "(no text)": "(no text)",
   "(none)": "(none)",
@@ -601,6 +602,7 @@
   "Delete anyway": "Delete anyway",
   "Delete anyway removes the protection first.": "Delete anyway removes the protection first.",
   "Delete as administrator": "Delete as administrator",
+  "Delete cancelled": "Delete cancelled",
   "Delete columns": "Delete columns",
   "Delete comment": "Delete comment",
   "Delete finished": "Delete finished",
@@ -634,6 +636,7 @@
     "one": "Deleted {0} of {n} item.",
     "other": "Deleted {0} of {n} items."
   },
+  "Deleted: {0}": "Deleted: {0}",
   "Deleting": "Deleting",
   "Deleting \"{0}\"": "Deleting \"{0}\"",
   "Deleting as Administrator": "Deleting as Administrator",
@@ -835,6 +838,7 @@
     "other": "Folder \"{0}\" contains {n} items"
   },
   "Folder \"{0}\" is empty.": "Folder \"{0}\" is empty.",
+  "Folder is empty!": "Folder is empty!",
   "folder name|Extracted": "Extracted",
   "folder name|New folder": "New folder",
   "Folder Not Found": "Folder Not Found",
@@ -1236,12 +1240,15 @@
   "no broker reachable on {0}": "no broker reachable on {0}",
   "No cloud account yet — add one to attach links.": "No cloud account yet — add one to attach links.",
   "No drafting provider: configure UltraAI in the host application.": "No drafting provider: configure UltraAI in the host application.",
+  "No entries": "No entries",
   "No event for the shortcut's thread.": "No event for the shortcut's thread.",
   "No file chosen": "No file chosen",
+  "No files of the chosen type": "No files of the chosen type",
   "No font loaded": "No font loaded",
   "No grouping": "No grouping",
   "No lines": "No lines",
   "No loudspeaker is set as the default output.": "No loudspeaker is set as the default output.",
+  "No matches for \"{0}\"": "No matches for \"{0}\"",
   "No media": "No media",
   "No network was named.": "No network was named.",
   "No proxy": "No proxy",
@@ -1550,6 +1557,7 @@
   "Sets...": "Sets...",
   "Settings": "Settings",
   "Settings for this type": "Settings for this type",
+  "Settings for what is hidden here": "Settings for what is hidden here",
   "Settings: .{0} files have none to choose": "Settings: .{0} files have none to choose",
   "Settings: the name has no type to choose settings for": "Settings: the name has no type to choose settings for",
   "several folders": "several folders",
@@ -2132,6 +2140,7 @@
   "{0} Video": "{0} Video",
   "{0} × {1} table": "{0} × {1} table",
   "{0} — show all drives": "{0} — show all drives",
+  "{0}% compressed": "{0}% compressed",
   "{0}: cell value between {1} and {2}": "{0}: cell value between {1} and {2}",
   "{0}: cell value equal to {1}": "{0}: cell value equal to {1}",
   "{0}: cell value greater than or equal to {1}": "{0}: cell value greater than or equal to {1}",
@@ -2209,6 +2218,10 @@
   "{n} item could not be deleted even with administrator permission.": {
     "one": "{n} item could not be deleted even with administrator permission.",
     "other": "{n} items could not be deleted even with administrator permission."
+  },
+  "{n} item is hidden here": {
+    "one": "{n} item is hidden here",
+    "other": "{n} items are hidden here"
   },
   "{n} item moved to \"{0}\"": {
     "one": "{n} item moved to \"{0}\"",

@@ -120,6 +120,7 @@
   "Computer: drives and main folders": "Dator: enheter och huvudmappar",
   "Configuration": "Konfiguration",
   "Configure drive": "Konfigurera enhet",
+  "Connecting to {0} and reading {1}": "Ansluter till {0} och läser {1}",
   "Connection log": "Anslutningslogg",
   "Connection log - every step of the connections to the drives": "Anslutningslogg - varje steg i anslutningarna till enheterna",
   "Connection log - remote drives": "Anslutningslogg - nätverksenheter",
@@ -161,6 +162,9 @@
   "Drive \"{0}\" saved": "Enheten ”{0}” sparades",
   "Drive background colour": "Bakgrundsfärg för enheter",
   "Drive background colour:": "Bakgrundsfärg för enheter:",
+  "drive space|Free": "Ledigt",
+  "drive space|Used": "Använt",
+  "drive space|used": "använt",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Släpp på mapp - vad det gör att dra filer till en mapp i filvyn:",
   "e.g. *.bak": "t.ex. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "t.ex. *.cpp; *.h  (tomt: alla filer)",
@@ -186,6 +190,7 @@
   "Every change applies straight away and is saved; there is nothing to confirm.": "Varje ändring tillämpas direkt och sparas; det finns inget att bekräfta.",
   "every core": "alla kärnor",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Varje fråga erbjuder sina svar som knappar – Flytta eller Kopiera, Behåll båda / Ersätt / Hoppa över, Flytta till papperskorgen eller Ta bort permanent – med det säkra svaret färgat; Retur väljer det, Escape avbryter. En kryssruta ”Tillämpa på alla” bredvid knapparna besvarar de återstående posterna i samma åtgärd på en gång.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "varje steg och felkoderna finns i anslutningsloggen (nätverksknappen längst ned till vänster)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Varje steg i anslutningen, med felkoderna, finns i anslutningsloggen – den runda nätverksknappen i mappvyns nedre vänstra hörn.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "All text som UltraFiler visar, i ett rutnät med de uppsättningar den kommer från: dess egen uppsättning, basuppsättningen Dator och standarduppsättningen. En ändring sparas i inställningsmappen och visas nästa gång UltraFiler startar.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Varje ruta i en rad är lika hög som dess längsta bildtext, så fler rader per namn innebär färre rutor på skärmen. Vyerna Detaljer, Lista och Storleksstaplar behåller en rad per fil.",
@@ -331,6 +336,8 @@
   "New RAM disc": "Ny RAM-disk",
   "New tab": "Ny flik",
   "No command line program was found on this system - choose one above.": "Inget kommandoradsprogram hittades på det här systemet - välj ett ovan.",
+  "No match for \"{0}\" in {1}.": "Inga träffar för ”{0}” i {1}.",
+  "No match for \"{0}\".": "Inga träffar för ”{0}”.",
   "No preview of {0}": "Ingen förhandsvisning av {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Ingen förhandsgranskning av {0} - den är för stor för att hämtas bara för att tittas på; kopiera den till den här datorn för att öppna den",
   "No preview of {0}: {1}": "Ingen förhandsvisning av {0}: {1}",
@@ -404,6 +411,7 @@
   "Reading ...": "Läser ...",
   "Reading the folder ...": "Läser mappen ...",
   "Reading the folder tree ...": "Läser mappträdet ...",
+  "Reading {0} from {1}": "Läser {0} från {1}",
   "receiving folder data...": "tar emot mappdata...",
   "Refresh drives": "Uppdatera enheter",
   "Relative to the preview's width": "Relativ till förhandsgranskningens bredd",
@@ -428,6 +436,7 @@
   "Save export": "Spara export",
   "Saved application: {0}": "Sparad applikation: {0}",
   "Saved to {0}": "Sparat till {0}",
+  "saving as \"{0}\"": "sparas som ”{0}”",
   "Scan sub folder": "Sök i undermappar",
   "Search every sub folder of this folder (Enter)": "Sök i varje undermapp till den här mappen (Enter)",
   "Search for \"{0}\"{1} stopped": "Sökning efter ”{0}”{1} stoppad",
@@ -459,6 +468,7 @@
   "Show the file extension in the name": "Visa filnamnstillägget i namnet",
   "Show the first pictures inside a folder on its icon": "Visa de första bilderna i en mapp på dess ikon",
   "Show the heart (as before)": "Visa hjärtat (som förut)",
+  "Show this folder in the folder display": "Visa den här mappen i mappvisningen",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Att visa dem visar också hemmappen i sin helhet, oavsett vad Visning > Hemmapp säger – brytaren betyder ”visa mig allt”.",
   "Simple modern - flat tabs, with a blue line under the open one": "Enkel modern - platta flikar, med en blå linje under den öppna",
   "Size bars": "Storleksstaplar",
@@ -533,12 +543,14 @@
   "To Treeview": "Till trädvyn",
   "Translate UltraFiler...": "Översätt UltraFiler...",
   "Treeview": "Trädvy",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Slå på {0} (snabbmeny > {1}) eller\n{2} för att söka i dem också.",
   "UltraFiler - Settings": "UltraFiler - Inställningar",
   "UltraFiler settings": "UltraFiler-inställningar",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler enkel - de ritade mapp- och arkikonerna",
   "UltraViewer could not be started: {0}": "UltraViewer kunde inte startas: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer visar bilden, ljudfilen eller videon i full storlek, med resten av dess mapp en tangenttryckning bort. När UltraViewer inte är installerat, eller detta är avstängt, hanteras en sådan fil som alla andra, enligt valet nedanför.",
   "Unlock the phone and allow file transfer": "Lås upp telefonen och tillåt filöverföring",
+  "updating: {0}": "uppdaterar: {0}",
   "Upload failed": "Uppladdningen misslyckades",
   "Upload: the name is already taken": "Ladda upp: namnet används redan",
   "Uploaded: a folder": "Uppladdad: en mapp",
@@ -550,6 +562,7 @@
   "Use system default": "Använd systemstandard",
   "User fonts": "Användarens teckensnitt",
   "Waiting after it: ": "Väntar efter den: ",
+  "Waiting for {0}": "Väntar på {0}",
   "Waiting: ": "Väntar: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "Det som visas på skärmen läses in igen och går tillbaka in i cachen allteftersom det kommer in - tryck på Uppdatera för att se var det landar.",
   "What the \"+\" at the end of the tab strip opens:": "Vad ”+” i slutet av flikfältet öppnar:",
@@ -579,16 +592,27 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard långt läge: matchningar över 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (standard)",
   "{0} - not supported by this build": "{0} - stöds inte av den här versionen",
+  "{0} - this list keeps its own order": "{0} - den här listan behåller sin egen ordning",
   "{0} can be pulled out now": "{0} kan dras ut nu",
   "{0} could not be started: {1}": "{0} kunde inte startas: {1}",
+  "{0} free of {1}": "{0} ledigt av {1}",
   "{0} free of {1} in total": "{0} ledigt av totalt {1}",
   "{0} is free now.": "{0} är ledigt nu.",
   "{0} is still in use": "{0} används fortfarande",
   "{0} is still in use and cannot be removed yet.": "{0} används fortfarande och kan inte tas bort än.",
   "{0} items": "{0} objekt",
+  "{0} of {1}": "{0} av {1}",
   "{0} of {1} selected": "{0} av {1} markerade",
+  "{0} received": "{0} mottaget",
+  "{0} sent": "{0} skickat",
   "{0} was not removed": "{0} togs inte bort",
+  "{0}% used": "{0} % använt",
+  "{0}, modified {1}": "{0}, ändrad {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (plats för {2})",
+  "{n} connection": {
+    "one": "{n} anslutning",
+    "other": "{n} anslutningar"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} nedladdning pågår eller väntar fortfarande — avsluta ändå?",
     "other": "{n} nedladdningar pågår eller väntar fortfarande — avsluta ändå?"
@@ -604,6 +628,14 @@
   "{n} drive": {
     "one": "{n} enhet",
     "other": "{n} enheter"
+  },
+  "{n} failed": {
+    "one": "{n} misslyckades",
+    "other": "{n} misslyckades"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} fel har inte visats än - klicka för felkoderna.",
+    "other": "{n} fel har inte visats än - klicka för felkoderna."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fil innehåller ”{0}”{1} - {2}",
@@ -625,6 +657,10 @@
     "one": "{n} mapp genomsökt",
     "other": "{n} mappar genomsökta"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} dold mapp genomsöktes inte ({0})",
+    "other": "{n} dolda mappar genomsöktes inte ({0})"
+  },
   "{n} icon": {
     "one": "{n} ikon",
     "other": "{n} ikoner"
@@ -637,6 +673,10 @@
     "one": "{n} objekt har klippts ut - klistra in det där det ska vara",
     "other": "{n} objekt har klippts ut - klistra in dem där de ska vara"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} objekt laddades inte ner:",
+    "other": "{n} objekt laddades inte ner:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} objekt laddades inte upp:",
     "other": "{n} objekt laddades inte upp:"
@@ -644,6 +684,14 @@
   "{n} item that does not print was skipped.": {
     "one": "{n} objekt som inte kan skrivas ut hoppades över.",
     "other": "{n} objekt som inte kan skrivas ut hoppades över."
+  },
+  "{n} more queued": {
+    "one": "{n} till i kö",
+    "other": "{n} till i kö"
+  },
+  "{n} request ahead": {
+    "one": "{n} begäran före",
+    "other": "{n} begäran före"
   },
   "{n} result": {
     "one": "{n} resultat",

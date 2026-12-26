@@ -120,6 +120,7 @@
   "Computer: drives and main folders": "Ordinador: unitats i carpetes principals",
   "Configuration": "Fitxers de configuració",
   "Configure drive": "Configura la unitat",
+  "Connecting to {0} and reading {1}": "S'està connectant a {0} i llegint {1}",
   "Connection log": "Registre de connexions",
   "Connection log - every step of the connections to the drives": "Registre de connexions - cada pas de les connexions a les unitats",
   "Connection log - remote drives": "Registre de connexions - unitats remotes",
@@ -161,6 +162,9 @@
   "Drive \"{0}\" saved": "S'ha desat la unitat «{0}»",
   "Drive background colour": "Color de fons de les unitats",
   "Drive background colour:": "Color de fons de les unitats:",
+  "drive space|Free": "Lliure",
+  "drive space|Used": "Usat",
+  "drive space|used": "usat",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Deixar anar en una carpeta - què fa arrossegar fitxers a una carpeta de la vista de fitxers:",
   "e.g. *.bak": "p. ex. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "p. ex. *.cpp; *.h  (buit: tots els fitxers)",
@@ -186,6 +190,7 @@
   "Every change applies straight away and is saved; there is nothing to confirm.": "Cada canvi s'aplica immediatament i es desa; no hi ha res a confirmar.",
   "every core": "tots els nuclis",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Cada pregunta ofereix les respostes com a botons - Mou o Copia, Conserva'ls tots dos / Substitueix / Omet, Mou a la paperera o Suprimeix permanentment - amb la resposta segura acolorida; Retorn la tria, Esc atura. Una casella «Aplica a tots» al costat dels botons respon d'una vegada les entrades restants de la mateixa operació.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "tots els passos i els codis d'error són al registre de connexions (el botó de xarxa, a baix a l'esquerra)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Cada pas de la connexió, amb els codis d'error, és al registre de connexions - el botó rodó de xarxa a l'angle inferior esquerre de la vista de carpetes.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Tots els textos que mostra UltraFiler, en una graella amb els conjunts d'on provenen: el seu propi conjunt, el conjunt base Computer i el conjunt estàndard. Un canvi es desa a la carpeta de configuració i es mostra la pròxima vegada que s'inicia UltraFiler.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Totes les caselles d'una fila són tan altes com la seva llegenda més llarga, de manera que més files per nom vol dir menys caselles a la pantalla. Les vistes Detalls, Llista i Barres de mida mantenen una línia per fitxer.",
@@ -331,6 +336,8 @@
   "New RAM disc": "Disc RAM nou",
   "New tab": "Pestanya nova",
   "No command line program was found on this system - choose one above.": "No s'ha trobat cap programa de línia d'ordres en aquest sistema - trieu-ne un a dalt.",
+  "No match for \"{0}\" in {1}.": "Cap coincidència per a «{0}» en {1}.",
+  "No match for \"{0}\".": "Cap coincidència per a «{0}».",
   "No preview of {0}": "Sense previsualització de {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "No hi ha previsualització de {0} - és massa gran per obtenir-lo només per mirar-lo; copieu-lo en aquest ordinador per obrir-lo",
   "No preview of {0}: {1}": "Sense previsualització de {0}: {1}",
@@ -404,6 +411,7 @@
   "Reading ...": "S'està llegint…",
   "Reading the folder ...": "S'està llegint la carpeta…",
   "Reading the folder tree ...": "S'està llegint l'arbre de carpetes…",
+  "Reading {0} from {1}": "S'està llegint {0} de {1}",
   "receiving folder data...": "s'estan rebent les dades de la carpeta…",
   "Refresh drives": "Actualitza les unitats",
   "Relative to the preview's width": "Relativa a l'amplada de la previsualització",
@@ -428,6 +436,7 @@
   "Save export": "Desa l'exportació",
   "Saved application: {0}": "Aplicació desada: {0}",
   "Saved to {0}": "S'ha desat a {0}",
+  "saving as \"{0}\"": "es desa com a «{0}»",
   "Scan sub folder": "Analitza les subcarpetes",
   "Search every sub folder of this folder (Enter)": "Cerca a totes les subcarpetes d'aquesta carpeta (Retorn)",
   "Search for \"{0}\"{1} stopped": "Cerca de «{0}»{1} aturada",
@@ -459,6 +468,7 @@
   "Show the file extension in the name": "Mostra l'extensió del fitxer al nom",
   "Show the first pictures inside a folder on its icon": "Mostra les primeres imatges d'una carpeta a la seva icona",
   "Show the heart (as before)": "Mostra el cor (com abans)",
+  "Show this folder in the folder display": "Mostra aquesta carpeta a la vista de carpetes",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Mostrar-los també mostra la carpeta personal sencera, digui el que digui Visualització > Carpeta personal - l'interruptor vol dir «mostra-m'ho tot».",
   "Simple modern - flat tabs, with a blue line under the open one": "Modern senzill - pestanyes planes, amb una línia blava sota l'oberta",
   "Size bars": "Barres de mida",
@@ -533,12 +543,14 @@
   "To Treeview": "A la vista d'arbre",
   "Translate UltraFiler...": "Tradueix UltraFiler…",
   "Treeview": "Vista d'arbre",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Activeu {0} (menú contextual > {1}) o\n{2} per cercar-hi també.",
   "UltraFiler - Settings": "UltraFiler - Configuració",
   "UltraFiler settings": "Configuració d'UltraFiler",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler senzill - les icones dibuixades de carpeta i full",
   "UltraViewer could not be started: {0}": "No s'ha pogut iniciar UltraViewer: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer mostra la imatge, el fitxer d'àudio o el vídeo a mida completa, amb la resta de la seva carpeta a una tecla de distància. Quan UltraViewer no està instal·lat, o aquesta opció està desactivada, aquest fitxer es tracta com qualsevol altre, segons l'opció de sota.",
   "Unlock the phone and allow file transfer": "Desbloquegeu el telèfon i permeteu la transferència de fitxers",
+  "updating: {0}": "s'està actualitzant: {0}",
   "Upload failed": "La pujada ha fallat",
   "Upload: the name is already taken": "Pujada: el nom ja està en ús",
   "Uploaded: a folder": "Pujat: una carpeta",
@@ -550,6 +562,7 @@
   "Use system default": "Utilitza el valor per defecte del sistema",
   "User fonts": "Lletres de l'usuari",
   "Waiting after it: ": "En espera després d'aquest: ",
+  "Waiting for {0}": "S'està esperant {0}",
   "Waiting: ": "En espera: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "El que hi ha a la pantalla es torna a llegir i torna a la memòria cau a mesura que arriba - premeu Actualitza per veure on s'estabilitza.",
   "What the \"+\" at the end of the tab strip opens:": "Què obre el «+» del final de la barra de pestanyes:",
@@ -579,16 +592,27 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Mode llarg de Zstandard: coincidències en 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (per defecte)",
   "{0} - not supported by this build": "{0} - no compatible amb aquesta compilació",
+  "{0} - this list keeps its own order": "{0} - aquesta llista manté el seu propi ordre",
   "{0} can be pulled out now": "Ja podeu desconnectar {0}",
   "{0} could not be started: {1}": "No s'ha pogut iniciar {0}: {1}",
+  "{0} free of {1}": "{0} lliures de {1}",
   "{0} free of {1} in total": "{0} lliures de {1} en total",
   "{0} is free now.": "{0} és lliure ara.",
   "{0} is still in use": "{0} encara està en ús",
   "{0} is still in use and cannot be removed yet.": "{0} encara està en ús i encara no es pot extreure.",
   "{0} items": "{0} elements",
+  "{0} of {1}": "{0} de {1}",
   "{0} of {1} selected": "Selecció: {0} de {1}",
+  "{0} received": "{0} rebuts",
+  "{0} sent": "{0} enviats",
   "{0} was not removed": "No s'ha extret {0}",
+  "{0}% used": "{0} % usat",
+  "{0}, modified {1}": "{0}, modificat {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (espai per a {2})",
+  "{n} connection": {
+    "one": "{n} connexió",
+    "other": "{n} connexions"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} baixada encara està en curs o en espera — voleu sortir igualment?",
     "other": "{n} baixades encara estan en curs o en espera — voleu sortir igualment?"
@@ -604,6 +628,14 @@
   "{n} drive": {
     "one": "{n} unitat",
     "other": "{n} unitats"
+  },
+  "{n} failed": {
+    "one": "{n} ha fallat",
+    "other": "{n} han fallat"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} error encara no revisat - feu clic per veure els codis d'error.",
+    "other": "{n} errors encara no revisats - feu clic per veure els codis d'error."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fitxer conté «{0}»{1} - {2}",
@@ -625,6 +657,10 @@
     "one": "{n} carpeta analitzada",
     "other": "{n} carpetes analitzades"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} carpeta amagada no s'ha cercat ({0})",
+    "other": "{n} carpetes amagades no s'han cercat ({0})"
+  },
   "{n} icon": {
     "one": "{n} icona",
     "other": "{n} icones"
@@ -637,6 +673,10 @@
     "one": "{n} element retallat - enganxeu-lo on hagi d'anar",
     "other": "{n} elements retallats - enganxeu-los on hagin d'anar"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} element no baixat:",
+    "other": "{n} elements no baixats:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} element no pujat:",
     "other": "{n} elements no pujats:"
@@ -644,6 +684,14 @@
   "{n} item that does not print was skipped.": {
     "one": "S'ha omès {n} element que no s'imprimeix.",
     "other": "S'han omès {n} elements que no s'imprimeixen."
+  },
+  "{n} more queued": {
+    "one": "{n} més a la cua",
+    "other": "{n} més a la cua"
+  },
+  "{n} request ahead": {
+    "one": "{n} sol·licitud al davant",
+    "other": "{n} sol·licituds al davant"
   },
   "{n} result": {
     "one": "{n} resultat",

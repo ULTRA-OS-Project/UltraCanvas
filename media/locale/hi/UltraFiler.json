@@ -120,6 +120,7 @@
   "Computer: drives and main folders": "कंप्यूटर: ड्राइव और मुख्य फ़ोल्डर",
   "Configuration": "कॉन्फ़िगरेशन",
   "Configure drive": "ड्राइव कॉन्फ़िगर करें",
+  "Connecting to {0} and reading {1}": "{0} से कनेक्ट हो रहा है और {1} पढ़ा जा रहा है",
   "Connection log": "कनेक्शन लॉग",
   "Connection log - every step of the connections to the drives": "कनेक्शन लॉग - ड्राइव से कनेक्शन का हर चरण",
   "Connection log - remote drives": "कनेक्शन लॉग - रिमोट ड्राइव",
@@ -161,6 +162,9 @@
   "Drive \"{0}\" saved": "ड्राइव “{0}” सहेजी गई",
   "Drive background colour": "ड्राइव का पृष्ठभूमि रंग",
   "Drive background colour:": "ड्राइव का पृष्ठभूमि रंग:",
+  "drive space|Free": "ख़ाली",
+  "drive space|Used": "प्रयुक्त",
+  "drive space|used": "प्रयुक्त",
   "Drop on folder - what dragging files onto a folder of the file display does:": "फ़ोल्डर पर ड्रॉप - फ़ाइल डिस्प्ले के किसी फ़ोल्डर पर फ़ाइलें खींचकर छोड़ने से क्या होता है:",
   "e.g. *.bak": "जैसे *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "जैसे *.cpp; *.h  (खाली: सभी फ़ाइलें)",
@@ -186,6 +190,7 @@
   "Every change applies straight away and is saved; there is nothing to confirm.": "हर बदलाव तुरंत लागू होता है और सहेजा जाता है; पुष्टि करने को कुछ नहीं है।",
   "every core": "हर कोर",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "हर प्रश्न अपने उत्तर बटनों के रूप में देता है - ले जाएँ या कॉपी करें, दोनों रखें / बदलें / छोड़ें, ट्रैश में ले जाएँ या स्थायी रूप से हटाएँ - सुरक्षित उत्तर रंगीन होता है; Return उसे चुनता है, Escape रोक देता है। बटनों के बगल का “सभी पर लागू करें” चेकबॉक्स उसी ऑपरेशन की शेष प्रविष्टियों का एक साथ उत्तर देता है।",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "हर चरण और त्रुटि कोड कनेक्शन लॉग में हैं (नीचे बाईं ओर नेटवर्क बटन)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "कनेक्शन का हर चरण, त्रुटि कोड के साथ, कनेक्शन लॉग में है - फ़ोल्डर डिस्प्ले के नीचे-बाएँ कोने में गोल नेटवर्क बटन।",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "UltraFiler द्वारा दिखाया गया हर टेक्स्ट, एक ग्रिड में उन सेटों के साथ जिनसे वह आता है: उसका अपना सेट, Computer आधार सेट और मानक सेट। बदलाव सेटिंग्स फ़ोल्डर में सहेजा जाता है और UltraFiler के अगली बार शुरू होने पर दिखता है।",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "एक पंक्ति की हर टाइल उसके सबसे लंबे कैप्शन जितनी ऊँची होती है, इसलिए प्रति नाम अधिक पंक्तियों का मतलब है स्क्रीन पर कम टाइलें। विवरण, सूची और आकार बार दृश्य हर फ़ाइल के लिए एक ही पंक्ति रखते हैं।",
@@ -331,6 +336,8 @@
   "New RAM disc": "नई RAM डिस्क",
   "New tab": "नया टैब",
   "No command line program was found on this system - choose one above.": "इस सिस्टम पर कोई कमांड लाइन प्रोग्राम नहीं मिला - ऊपर से कोई चुनें।",
+  "No match for \"{0}\" in {1}.": "{1} में “{0}” के लिए कोई मिलान नहीं।",
+  "No match for \"{0}\".": "“{0}” के लिए कोई मिलान नहीं।",
   "No preview of {0}": "{0} का कोई पूर्वावलोकन नहीं",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "{0} का पूर्वावलोकन नहीं - यह केवल देखने के लिए लाने के हिसाब से बहुत बड़ा है; इसे खोलने के लिए इस कंप्यूटर पर कॉपी करें",
   "No preview of {0}: {1}": "{0} का कोई पूर्वावलोकन नहीं: {1}",
@@ -404,6 +411,7 @@
   "Reading ...": "पढ़ा जा रहा है ...",
   "Reading the folder ...": "फ़ोल्डर पढ़ा जा रहा है ...",
   "Reading the folder tree ...": "फ़ोल्डर ट्री पढ़ा जा रहा है ...",
+  "Reading {0} from {1}": "{1} से {0} पढ़ा जा रहा है",
   "receiving folder data...": "फ़ोल्डर डेटा प्राप्त हो रहा है...",
   "Refresh drives": "ड्राइव रीफ़्रेश करें",
   "Relative to the preview's width": "पूर्वावलोकन की चौड़ाई के सापेक्ष",
@@ -428,6 +436,7 @@
   "Save export": "निर्यात सहेजें",
   "Saved application: {0}": "सहेजा गया ऐप्लिकेशन: {0}",
   "Saved to {0}": "{0} में सहेजा गया",
+  "saving as \"{0}\"": "“{0}” नाम से सहेजा जा रहा है",
   "Scan sub folder": "सब फ़ोल्डर स्कैन करें",
   "Search every sub folder of this folder (Enter)": "इस फ़ोल्डर के हर सब फ़ोल्डर में खोजें (Enter)",
   "Search for \"{0}\"{1} stopped": "खोज रोकी गई: “{0}”{1}",
@@ -459,6 +468,7 @@
   "Show the file extension in the name": "नाम में फ़ाइल एक्सटेंशन दिखाएँ",
   "Show the first pictures inside a folder on its icon": "फ़ोल्डर के भीतर के पहले चित्र उसके आइकन पर दिखाएँ",
   "Show the heart (as before)": "दिल दिखाएँ (पहले की तरह)",
+  "Show this folder in the folder display": "यह फ़ोल्डर फ़ोल्डर दृश्य में दिखाएँ",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "उन्हें दिखाने से होम फ़ोल्डर भी पूरा दिखता है, चाहे दृश्य > होम फ़ोल्डर कुछ भी कहे - इस स्विच का मतलब है “मुझे सब कुछ दिखाओ”।",
   "Simple modern - flat tabs, with a blue line under the open one": "सरल आधुनिक - सपाट टैब, खुले टैब के नीचे एक नीली रेखा के साथ",
   "Size bars": "आकार बार",
@@ -533,12 +543,14 @@
   "To Treeview": "ट्री व्यू में",
   "Translate UltraFiler...": "UltraFiler का अनुवाद करें...",
   "Treeview": "ट्री व्यू",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "इनमें भी खोजने के लिए {0} चालू करें (संदर्भ मेन्यू > {1}) या\n{2}।",
   "UltraFiler - Settings": "UltraFiler - सेटिंग्स",
   "UltraFiler settings": "UltraFiler सेटिंग",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler सरल - बनाए गए फ़ोल्डर और शीट आइकन",
   "UltraViewer could not be started: {0}": "UltraViewer शुरू नहीं किया जा सका: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer चित्र, ऑडियो फ़ाइल या वीडियो को पूरे आकार में दिखाता है, और उसके फ़ोल्डर की बाकी फ़ाइलें बस एक कुंजी दबाने की दूरी पर होती हैं। जब UltraViewer इंस्टॉल न हो, या यह बंद हो, तो ऐसी फ़ाइल को किसी अन्य फ़ाइल की तरह, उसके नीचे के विकल्प के अनुसार संभाला जाता है।",
   "Unlock the phone and allow file transfer": "फ़ोन अनलॉक करें और फ़ाइल स्थानांतरण की अनुमति दें",
+  "updating: {0}": "अपडेट हो रहा है: {0}",
   "Upload failed": "अपलोड विफल रहा",
   "Upload: the name is already taken": "अपलोड करें: नाम पहले से लिया हुआ है",
   "Uploaded: a folder": "अपलोड की जा रही: एक फ़ोल्डर",
@@ -550,6 +562,7 @@
   "Use system default": "सिस्टम डिफ़ॉल्ट उपयोग करें",
   "User fonts": "उपयोगकर्ता के फ़ॉन्ट",
   "Waiting after it: ": "इसके बाद प्रतीक्षा में: ",
+  "Waiting for {0}": "{0} की प्रतीक्षा है",
   "Waiting: ": "प्रतीक्षा में: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "स्क्रीन पर जो है उसे फिर से पढ़ा जा रहा है और आते ही वह कैश में वापस जाता है - यह देखने के लिए कि यह कहाँ ठहरता है, रीफ़्रेश करें दबाएँ।",
   "What the \"+\" at the end of the tab strip opens:": "टैब पट्टी के अंत का “+” क्या खोलता है:",
@@ -579,16 +592,27 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard लॉन्ग मोड: 128 MB तक मिलान (zstd --long=27)",
   "{0} (default)": "{0} (डिफ़ॉल्ट)",
   "{0} - not supported by this build": "{0} - यह बिल्ड समर्थित नहीं करता",
+  "{0} - this list keeps its own order": "{0} - यह सूची अपना क्रम बनाए रखती है",
   "{0} can be pulled out now": "{0} को अब निकाला जा सकता है",
   "{0} could not be started: {1}": "{0} शुरू नहीं किया जा सका: {1}",
+  "{0} free of {1}": "{1} में से {0} ख़ाली",
   "{0} free of {1} in total": "कुल {1} में से {0} खाली",
   "{0} is free now.": "{0} अब खाली है।",
   "{0} is still in use": "{0} अब भी उपयोग में है",
   "{0} is still in use and cannot be removed yet.": "{0} अब भी उपयोग में है और अभी हटाया नहीं जा सकता।",
   "{0} items": "{0} आइटम",
+  "{0} of {1}": "{1} में से {0}",
   "{0} of {1} selected": "{1} में से {0} चयनित",
+  "{0} received": "{0} प्राप्त",
+  "{0} sent": "{0} भेजा गया",
   "{0} was not removed": "{0} हटाया नहीं गया",
+  "{0}% used": "{0}% प्रयुक्त",
+  "{0}, modified {1}": "{0}, संशोधित {1}",
   "{0}, {1} (room for {2})": "{0}, {1} ({2} की जगह)",
+  "{n} connection": {
+    "one": "{n} कनेक्शन",
+    "other": "{n} कनेक्शन"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} डाउनलोड अभी भी चल रहा है या प्रतीक्षा में है — फिर भी बाहर निकलें?",
     "other": "{n} डाउनलोड अभी भी चल रहे हैं या प्रतीक्षा में हैं — फिर भी बाहर निकलें?"
@@ -604,6 +628,14 @@
   "{n} drive": {
     "one": "{n} ड्राइव",
     "other": "{n} ड्राइव"
+  },
+  "{n} failed": {
+    "one": "{n} विफल",
+    "other": "{n} विफल"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} विफलता अभी नहीं देखी गई - त्रुटि कोड के लिए क्लिक करें।",
+    "other": "{n} विफलताएँ अभी नहीं देखी गईं - त्रुटि कोड के लिए क्लिक करें।"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} फ़ाइल में “{0}” है{1} - {2}",
@@ -625,6 +657,10 @@
     "one": "{n} फ़ोल्डर स्कैन किया गया",
     "other": "{n} फ़ोल्डर स्कैन किए गए"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} छिपे फ़ोल्डर में खोज नहीं हुई ({0})",
+    "other": "{n} छिपे फ़ोल्डरों में खोज नहीं हुई ({0})"
+  },
   "{n} icon": {
     "one": "{n} आइकन",
     "other": "{n} आइकन"
@@ -637,6 +673,10 @@
     "one": "{n} आइटम काटा गया - इसे वहाँ चिपकाएँ जहाँ इसे जाना है",
     "other": "{n} आइटम काटे गए - इन्हें वहाँ चिपकाएँ जहाँ इन्हें जाना है"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} आइटम डाउनलोड नहीं हुआ:",
+    "other": "{n} आइटम डाउनलोड नहीं हुए:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} आइटम अपलोड नहीं हुआ:",
     "other": "{n} आइटम अपलोड नहीं हुए:"
@@ -644,6 +684,14 @@
   "{n} item that does not print was skipped.": {
     "one": "प्रिंट न होने वाला {n} आइटम छोड़ दिया गया।",
     "other": "प्रिंट न होने वाले {n} आइटम छोड़ दिए गए।"
+  },
+  "{n} more queued": {
+    "one": "कतार में {n} और",
+    "other": "कतार में {n} और"
+  },
+  "{n} request ahead": {
+    "one": "इससे पहले {n} अनुरोध",
+    "other": "इससे पहले {n} अनुरोध"
   },
   "{n} result": {
     "one": "{n} परिणाम",

@@ -41,6 +41,7 @@
   "(no applications)": "(tidak ada aplikasi)",
   "(no character map: listed by glyph index)": "(tanpa peta karakter: diurutkan menurut indeks glif)",
   "(no dictionaries installed)": "(tidak ada kamus yang terpasang)",
+  "(no folder)": "(tidak ada folder)",
   "(no suggestions)": "(tidak ada saran)",
   "(no text)": "(tanpa teks)",
   "(none)": "(tidak ada)",
@@ -878,6 +879,7 @@
   "Delete anyway": "Tetap hapus",
   "Delete anyway removes the protection first.": "\"Tetap hapus\" melepas perlindungan terlebih dahulu.",
   "Delete as administrator": "Hapus sebagai administrator",
+  "Delete cancelled": "Penghapusan dibatalkan",
   "Delete columns": "Hapus kolom",
   "Delete comment": "Hapus komentar",
   "Delete finished": "Penghapusan selesai",
@@ -907,6 +909,7 @@
   "Deleted {0} of {n} item.": {
     "other": "{0} dari {n} item dihapus."
   },
+  "Deleted: {0}": "Dihapus: {0}",
   "Deleting": "Menghapus",
   "Deleting \"{0}\"": "Menghapus \"{0}\"",
   "Deleting as Administrator": "Menghapus sebagai Administrator",
@@ -1066,6 +1069,7 @@
     "other": "Folder \"{0}\" berisi {n} item"
   },
   "Folder \"{0}\" is empty.": "Folder \"{0}\" kosong.",
+  "Folder is empty!": "Folder kosong!",
   "folder name|Extracted": "Diekstrak",
   "folder name|New folder": "Folder baru",
   "Folder Not Found": "Folder Tidak Ditemukan",
@@ -1387,10 +1391,13 @@
   "no broker reachable on {0}": "tidak ada broker yang dapat dijangkau di {0}",
   "No cloud account yet — add one to attach links.": "Belum ada akun cloud — tambahkan akun untuk melampirkan tautan.",
   "No drafting provider: configure UltraAI in the host application.": "Tidak ada penyedia draf: konfigurasikan UltraAI di aplikasi host.",
+  "No entries": "Tidak ada item",
   "No file chosen": "Tidak ada file yang dipilih",
+  "No files of the chosen type": "Tidak ada file dengan jenis yang dipilih",
   "No font loaded": "Tidak ada font yang dimuat",
   "No lines": "Tanpa garis",
   "No loudspeaker is set as the default output.": "Tidak ada pengeras suara yang diatur sebagai output bawaan.",
+  "No matches for \"{0}\"": "Tidak ada yang cocok dengan \"{0}\"",
   "No media": "Tidak ada media",
   "No proxy": "Tanpa proxy",
   "No proxy for": "Tanpa proxy untuk",
@@ -1635,6 +1642,7 @@
   "Sets...": "Set...",
   "Settings": "Pengaturan",
   "Settings for this type": "Pengaturan untuk jenis ini",
+  "Settings for what is hidden here": "Pengaturan untuk yang disembunyikan di sini",
   "Settings: .{0} files have none to choose": "Pengaturan: file .{0} tidak punya pengaturan untuk dipilih",
   "Settings: the name has no type to choose settings for": "Pengaturan: nama tidak memiliki jenis untuk dipilihkan pengaturan",
   "several folders": "beberapa folder",
@@ -2040,6 +2048,7 @@
   "{0} Video": "Video {0}",
   "{0} × {1} table": "Tabel {0} × {1}",
   "{0} — show all drives": "{0} — tampilkan semua drive",
+  "{0}% compressed": "terkompresi {0}%",
   "{0}: cell value between {1} and {2}": "{0}: nilai sel antara {1} dan {2}",
   "{0}: cell value equal to {1}": "{0}: nilai sel sama dengan {1}",
   "{0}: cell value greater than or equal to {1}": "{0}: nilai sel lebih besar dari atau sama dengan {1}",
@@ -2104,6 +2113,9 @@
   },
   "{n} item could not be deleted even with administrator permission.": {
     "other": "{n} item tidak dapat dihapus bahkan dengan izin administrator."
+  },
+  "{n} item is hidden here": {
+    "other": "{n} item disembunyikan di sini"
   },
   "{n} item moved to \"{0}\"": {
     "other": "{n} item dipindahkan ke \"{0}\""

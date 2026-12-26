@@ -61,6 +61,7 @@
     "Date",
     "Default",
     "Delete",
+    "Deleted: {0}",
     "Descending",
     "Desktop",
     "Details",
@@ -2197,7 +2198,6 @@
     "other": "Delete {n} clips on {0}, ripple"
   },
   "Deleted {0} and {1}.": "Deleted {0} and {1}.",
-  "Deleted: {0}": "Deleted: {0}",
   "Deliver": "Deliver",
   "Delivery": "Delivery",
   "Delta": "Delta",

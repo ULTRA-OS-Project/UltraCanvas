@@ -128,6 +128,7 @@
   "Computer: drives and main folders": "מחשב: כוננים ותיקיות ראשיות",
   "Configuration": "תצורה",
   "Configure drive": "הגדרת כונן",
+  "Connecting to {0} and reading {1}": "מתחבר אל {0} וקורא את {1}",
   "Connection log": "יומן חיבורים",
   "Connection log - every step of the connections to the drives": "יומן חיבורים - כל שלב בחיבורים לכוננים",
   "Connection log - remote drives": "יומן חיבורים - כוננים מרוחקים",
@@ -169,6 +170,9 @@
   "Drive \"{0}\" saved": "הכונן \"{0}\" נשמר",
   "Drive background colour": "צבע הרקע של הכוננים",
   "Drive background colour:": "צבע הרקע של הכוננים:",
+  "drive space|Free": "פנוי",
+  "drive space|Used": "בשימוש",
+  "drive space|used": "בשימוש",
   "Drop on folder - what dragging files onto a folder of the file display does:": "שחרור על תיקייה - מה עושה גרירת קבצים אל תיקייה בתצוגת הקבצים:",
   "e.g. *.bak": "לדוגמה *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "לדוגמה *.cpp; *.h  (ריק: כל הקבצים)",
@@ -194,6 +198,7 @@
   "Every change applies straight away and is saved; there is nothing to confirm.": "כל שינוי חל מיד ונשמר; אין מה לאשר.",
   "every core": "כל הליבות",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "כל שאלה מציעה את התשובות שלה כלחצנים - העברה או העתקה, שמירת שניהם / החלפה / דילוג, העברה לאשפה או מחיקה לצמיתות - כשהתשובה הבטוחה צבועה; Enter בוחר בה, Escape עוצר. תיבת סימון \"החלה על הכול\" לצד הלחצנים עונה בבת אחת על הפריטים הנותרים של אותה פעולה.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "כל שלב וקודי השגיאה נמצאים ביומן החיבורים (לחצן הרשת בפינה השמאלית התחתונה)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "כל שלב בחיבור, עם קודי השגיאה, נמצא ביומן החיבורים - הלחצן העגול של הרשת בפינה השמאלית התחתונה של תצוגת התיקייה.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "כל טקסט ש-UltraFiler מציג, ברשת אחת עם הערכות שמהן הוא מגיע: הערכה שלו עצמו, ערכת הבסיס Computer והערכה הסטנדרטית. שינוי נשמר בתיקיית ההגדרות ומופיע בפעם הבאה ש-UltraFiler מופעל.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "כל אריח בשורה גבוה כמו הכיתוב הארוך ביותר בה, כך שיותר שורות לכל שם פירושן פחות אריחים על המסך. התצוגות פרטים, רשימה ופסי גודל שומרות על שורה אחת לכל קובץ.",
@@ -339,6 +344,8 @@
   "New RAM disc": "כונן RAM חדש",
   "New tab": "כרטיסייה חדשה",
   "No command line program was found on this system - choose one above.": "לא נמצאה תוכנית שורת פקודה במערכת זו - יש לבחור אחת למעלה.",
+  "No match for \"{0}\" in {1}.": "אין התאמות עבור \"{0}\" ({1}).",
+  "No match for \"{0}\".": "אין התאמות עבור \"{0}\".",
   "No preview of {0}": "אין תצוגה מקדימה של {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "אין תצוגה מקדימה של {0} - הוא גדול מכדי לאחזר אותו רק כדי להציץ בו; כדי לפתוח אותו יש להעתיק אותו למחשב זה",
   "No preview of {0}: {1}": "אין תצוגה מקדימה של {0}: {1}",
@@ -412,6 +419,7 @@
   "Reading ...": "קורא ...",
   "Reading the folder ...": "קורא את התיקייה ...",
   "Reading the folder tree ...": "קורא את עץ התיקיות ...",
+  "Reading {0} from {1}": "קורא את {0} מתוך {1}",
   "receiving folder data...": "מקבל נתוני תיקייה...",
   "Refresh drives": "רענון הכוננים",
   "Relative to the preview's width": "יחסי לרוחב התצוגה המקדימה",
@@ -436,6 +444,7 @@
   "Save export": "שמירת הייצוא",
   "Saved application: {0}": "היישום שנשמר: {0}",
   "Saved to {0}": "נשמר אל {0}",
+  "saving as \"{0}\"": "נשמר בשם \"{0}\"",
   "Scan sub folder": "סריקת תיקיות משנה",
   "Search every sub folder of this folder (Enter)": "חיפוש בכל תיקיות המשנה של תיקייה זו (Enter)",
   "Search for \"{0}\"{1} stopped": "החיפוש נעצר: \"{0}\"{1}",
@@ -469,6 +478,7 @@
   "Show the file extension in the name": "הצגת סיומת הקובץ בשם",
   "Show the first pictures inside a folder on its icon": "הצגת התמונות הראשונות שבתוך תיקייה על הסמל שלה",
   "Show the heart (as before)": "הצגת הלב (כמו קודם)",
+  "Show this folder in the folder display": "הצגת תיקייה זו בתצוגת התיקיות",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "הצגתם מציגה גם את תיקיית הבית במלואה, בלי קשר למה שמוגדר בתצוגה > תיקיית הבית - המתג פירושו \"הראה לי הכול\".",
   "Simple modern - flat tabs, with a blue line under the open one": "מודרני פשוט - כרטיסיות שטוחות, עם קו כחול מתחת לפתוחה",
   "Size bars": "פסי גודל",
@@ -543,12 +553,14 @@
   "To Treeview": "לתצוגת העץ",
   "Translate UltraFiler...": "תרגום UltraFiler...",
   "Treeview": "תצוגת עץ",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "כדי לחפש גם בהן, יש להפעיל את {0} (תפריט הקשר > {1}) או\n{2}.",
   "UltraFiler - Settings": "UltraFiler - הגדרות",
   "UltraFiler settings": "הגדרות UltraFiler",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler פשוט - סמלי התיקייה והדף המצוירים",
   "UltraViewer could not be started: {0}": "לא ניתן היה להפעיל את UltraViewer: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer מציג את התמונה, קובץ השמע או הסרטון בגודל מלא, ושאר התיקייה שלו במרחק הקשה אחת. כש-UltraViewer אינו מותקן, או שאפשרות זו כבויה, קובץ כזה מטופל כמו כל קובץ אחר, לפי הבחירה שמתחתיה.",
   "Unlock the phone and allow file transfer": "יש לבטל את נעילת הטלפון ולאפשר העברת קבצים",
+  "updating: {0}": "מתעדכן: {0}",
   "Upload failed": "ההעלאה נכשלה",
   "Upload: the name is already taken": "העלאה: השם כבר תפוס",
   "Uploaded: a folder": "הועלה: תיקייה",
@@ -560,6 +572,7 @@
   "Use system default": "שימוש בברירת המחדל של המערכת",
   "User fonts": "גופני המשתמש",
   "Waiting after it: ": "ממתינות אחריה: ",
+  "Waiting for {0}": "ממתין אל {0}",
   "Waiting: ": "ממתינות: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "מה שעל המסך נקרא מחדש וחוזר למטמון כשהוא מגיע - יש ללחוץ על \"רענון\" כדי לראות היכן זה מתייצב.",
   "What the \"+\" at the end of the tab strip opens:": "מה פותח ה-\"+\" שבסוף פס הכרטיסיות:",
@@ -589,16 +602,29 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "מצב ארוך של Zstandard: התאמות לאורך 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (ברירת מחדל)",
   "{0} - not supported by this build": "{0} - לא נתמך בגרסה זו",
+  "{0} - this list keeps its own order": "{0} - רשימה זו שומרת על הסדר שלה",
   "{0} can be pulled out now": "כעת אפשר לנתק את {0}",
   "{0} could not be started: {1}": "לא ניתן היה להפעיל את {0}: {1}",
+  "{0} free of {1}": "{0} פנויים מתוך {1}",
   "{0} free of {1} in total": "{0} פנויים מתוך {1} בסך הכול",
   "{0} is free now.": "{0} פנוי עכשיו.",
   "{0} is still in use": "{0} עדיין בשימוש",
   "{0} is still in use and cannot be removed yet.": "{0} עדיין בשימוש ועדיין לא ניתן להסיר אותו.",
   "{0} items": "{0} פריטים",
+  "{0} of {1}": "{0} מתוך {1}",
   "{0} of {1} selected": "נבחרו {0} מתוך {1}",
+  "{0} received": "התקבלו {0}",
+  "{0} sent": "נשלחו {0}",
   "{0} was not removed": "{0} לא הוסר",
+  "{0}% used": "{0}% בשימוש",
+  "{0}, modified {1}": "{0}, שונה {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (מקום ל-{2})",
+  "{n} connection": {
+    "one": "חיבור {n}",
+    "two": "{n} חיבורים",
+    "many": "{n} חיבורים",
+    "other": "{n} חיבורים"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} הורדה עדיין פועלת או ממתינה — לצאת בכל זאת?",
     "two": "{n} הורדות עדיין פועלות או ממתינות — לצאת בכל זאת?",
@@ -622,6 +648,18 @@
     "two": "{n} כוננים",
     "many": "{n} כוננים",
     "other": "{n} כוננים"
+  },
+  "{n} failed": {
+    "one": "{n} נכשלו",
+    "two": "{n} נכשלו",
+    "many": "{n} נכשלו",
+    "other": "{n} נכשלו"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} כשלים שטרם נצפו - יש ללחוץ כדי לראות את קודי השגיאה.",
+    "two": "{n} כשלים שטרם נצפו - יש ללחוץ כדי לראות את קודי השגיאה.",
+    "many": "{n} כשלים שטרם נצפו - יש ללחוץ כדי לראות את קודי השגיאה.",
+    "other": "{n} כשלים שטרם נצפו - יש ללחוץ כדי לראות את קודי השגיאה."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} קובץ מכיל את \"{0}\"{1} - {2}",
@@ -653,6 +691,12 @@
     "many": "נסרקו {n} תיקיות",
     "other": "נסרקו {n} תיקיות"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "לא בוצע חיפוש ב-{n} תיקיות מוסתרות ({0})",
+    "two": "לא בוצע חיפוש ב-{n} תיקיות מוסתרות ({0})",
+    "many": "לא בוצע חיפוש ב-{n} תיקיות מוסתרות ({0})",
+    "other": "לא בוצע חיפוש ב-{n} תיקיות מוסתרות ({0})"
+  },
   "{n} icon": {
     "one": "{n} סמל",
     "two": "{n} סמלים",
@@ -671,6 +715,12 @@
     "many": "{n} פריטים נגזרו - יש להדביק אותם במקום שבו הם צריכים להיות",
     "other": "{n} פריטים נגזרו - יש להדביק אותם במקום שבו הם צריכים להיות"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} פריט לא הורד:",
+    "two": "{n} פריטים לא הורדו:",
+    "many": "{n} פריטים לא הורדו:",
+    "other": "{n} פריטים לא הורדו:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} פריט לא הועלה:",
     "two": "{n} פריטים לא הועלו:",
@@ -682,6 +732,18 @@
     "two": "{n} פריטים שאינם ניתנים להדפסה דולגו.",
     "many": "{n} פריטים שאינם ניתנים להדפסה דולגו.",
     "other": "{n} פריטים שאינם ניתנים להדפסה דולגו."
+  },
+  "{n} more queued": {
+    "one": "{n} נוספים בתור",
+    "two": "{n} נוספים בתור",
+    "many": "{n} נוספים בתור",
+    "other": "{n} נוספים בתור"
+  },
+  "{n} request ahead": {
+    "one": "בקשה {n} לפניו",
+    "two": "{n} בקשות לפניו",
+    "many": "{n} בקשות לפניו",
+    "other": "{n} בקשות לפניו"
   },
   "{n} result": {
     "one": "{n} תוצאה",

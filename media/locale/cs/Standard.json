@@ -41,6 +41,7 @@
   "(no applications)": "(žádné aplikace)",
   "(no character map: listed by glyph index)": "(bez mapy znaků: glyfy podle indexu)",
   "(no dictionaries installed)": "(nejsou nainstalovány žádné slovníky)",
+  "(no folder)": "(žádná složka)",
   "(no suggestions)": "(žádné návrhy)",
   "(no text)": "(bez textu)",
   "(none)": "(žádný)",
@@ -900,6 +901,7 @@
   "Delete anyway": "Přesto odstranit",
   "Delete anyway removes the protection first.": "„Přesto odstranit“ nejprve odebere ochranu.",
   "Delete as administrator": "Odstranit jako správce",
+  "Delete cancelled": "Mazání zrušeno",
   "Delete columns": "Odstranit sloupce",
   "Delete comment": "Smazat komentář",
   "Delete finished": "Odstranění dokončeno",
@@ -933,6 +935,7 @@
     "few": "Odstraněno {0} z {n} položek.",
     "other": "Odstraněno {0} z {n} položek."
   },
+  "Deleted: {0}": "Odstraněno: {0}",
   "Deleting": "Odstraňování",
   "Deleting \"{0}\"": "Odstraňování „{0}“",
   "Deleting as Administrator": "Mazání jako správce",
@@ -1096,6 +1099,7 @@
     "other": "Složka „{0}“ obsahuje {n} položek"
   },
   "Folder \"{0}\" is empty.": "Složka „{0}“ je prázdná.",
+  "Folder is empty!": "Složka je prázdná!",
   "folder name|Extracted": "Rozbaleno",
   "folder name|New folder": "Nová složka",
   "Folder Not Found": "Složka nebyla nalezena",
@@ -1435,10 +1439,13 @@
   "no broker reachable on {0}": "na {0} není dosažitelný žádný broker",
   "No cloud account yet — add one to attach links.": "Zatím nemáte žádný cloudový účet – přidejte ho, abyste mohli připojovat odkazy.",
   "No drafting provider: configure UltraAI in the host application.": "Chybí poskytovatel konceptů: nastavte UltraAI v hostitelské aplikaci.",
+  "No entries": "Žádné položky",
   "No file chosen": "Není vybrán žádný soubor",
+  "No files of the chosen type": "Žádné soubory vybraného typu",
   "No font loaded": "Není načteno žádné písmo",
   "No lines": "Bez čar",
   "No loudspeaker is set as the default output.": "Jako výchozí výstup není nastaven žádný reproduktor.",
+  "No matches for \"{0}\"": "Žádná shoda pro „{0}“",
   "No media": "Žádná média",
   "No proxy": "Bez proxy",
   "No proxy for": "Bez proxy pro",
@@ -1685,6 +1692,7 @@
   "Sets...": "Sady...",
   "Settings": "Nastavení",
   "Settings for this type": "Nastavení pro tento typ",
+  "Settings for what is hidden here": "Nastavení toho, co je zde skryto",
   "Settings: .{0} files have none to choose": "Nastavení: soubory .{0} žádné nastavení nemají",
   "Settings: the name has no type to choose settings for": "Nastavení: název nemá typ, pro který by bylo možné zvolit nastavení",
   "several folders": "několik složek",
@@ -2098,6 +2106,7 @@
   "{0} Video": "Video {0}",
   "{0} × {1} table": "Tabulka {0} × {1}",
   "{0} — show all drives": "{0} – zobrazit všechny jednotky",
+  "{0}% compressed": "komprimováno o {0} %",
   "{0}: cell value between {1} and {2}": "{0}: hodnota buňky je mezi {1} a {2}",
   "{0}: cell value equal to {1}": "{0}: hodnota buňky je rovna {1}",
   "{0}: cell value greater than or equal to {1}": "{0}: hodnota buňky je větší nebo rovna {1}",
@@ -2193,6 +2202,11 @@
     "one": "{n} položku nelze odstranit ani s oprávněním správce.",
     "few": "{n} položky nelze odstranit ani s oprávněním správce.",
     "other": "{n} položek nelze odstranit ani s oprávněním správce."
+  },
+  "{n} item is hidden here": {
+    "one": "{n} položka je zde skryta",
+    "few": "{n} položky jsou zde skryty",
+    "other": "{n} položek je zde skryto"
   },
   "{n} item moved to \"{0}\"": {
     "one": "{n} položka přesunuta do složky „{0}“",

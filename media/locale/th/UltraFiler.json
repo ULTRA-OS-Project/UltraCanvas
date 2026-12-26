@@ -116,6 +116,7 @@
   "Computer: drives and main folders": "คอมพิวเตอร์: ไดรฟ์และโฟลเดอร์สำคัญ",
   "Configuration": "การกำหนดค่า",
   "Configure drive": "กำหนดค่าไดรฟ์",
+  "Connecting to {0} and reading {1}": "กำลังเชื่อมต่อกับ {0} และอ่าน {1}",
   "Connection log": "บันทึกการเชื่อมต่อ",
   "Connection log - every step of the connections to the drives": "บันทึกการเชื่อมต่อ - ทุกขั้นตอนของการเชื่อมต่อกับไดรฟ์",
   "Connection log - remote drives": "บันทึกการเชื่อมต่อ - ไดรฟ์ระยะไกล",
@@ -157,6 +158,9 @@
   "Drive \"{0}\" saved": "บันทึกไดรฟ์ “{0}” แล้ว",
   "Drive background colour": "สีพื้นหลังของไดรฟ์",
   "Drive background colour:": "สีพื้นหลังของไดรฟ์:",
+  "drive space|Free": "ว่าง",
+  "drive space|Used": "ใช้แล้ว",
+  "drive space|used": "ใช้แล้ว",
   "Drop on folder - what dragging files onto a folder of the file display does:": "วางบนโฟลเดอร์ - สิ่งที่เกิดขึ้นเมื่อลากไฟล์ไปวางบนโฟลเดอร์ในส่วนแสดงไฟล์:",
   "e.g. *.bak": "เช่น *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "เช่น *.cpp; *.h  (ว่าง: ไฟล์ทั้งหมด)",
@@ -182,6 +186,7 @@
   "Every change applies straight away and is saved; there is nothing to confirm.": "การเปลี่ยนแปลงทุกอย่างมีผลทันทีและถูกบันทึกไว้ ไม่มีอะไรต้องยืนยัน",
   "every core": "ทุกคอร์",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "ทุกคำถามมีคำตอบให้เลือกเป็นปุ่ม - ย้าย หรือ คัดลอก, เก็บทั้งสอง / แทนที่ / ข้าม, ย้ายไปที่ถังขยะ หรือ ลบอย่างถาวร - โดยคำตอบที่ปลอดภัยจะมีสี Return เลือกคำตอบนั้น Escape หยุด ช่องทำเครื่องหมาย “ใช้กับทั้งหมด” ข้างปุ่มจะตอบรายการที่เหลือของการดำเนินการเดียวกันทั้งหมดในครั้งเดียว",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "ทุกขั้นตอนและรหัสข้อผิดพลาดอยู่ในบันทึกการเชื่อมต่อ (ปุ่มเครือข่ายที่มุมซ้ายล่าง)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "ทุกขั้นตอนของการเชื่อมต่อ พร้อมรหัสข้อผิดพลาด อยู่ในบันทึกการเชื่อมต่อ - ปุ่มเครือข่ายทรงกลมที่มุมซ้ายล่างของส่วนแสดงโฟลเดอร์",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "ข้อความทุกข้อความที่ UltraFiler แสดง ในตารางเดียวพร้อมชุดที่มา: ชุดของตัวเอง ชุดฐานคอมพิวเตอร์ และชุดมาตรฐาน การเปลี่ยนแปลงจะถูกบันทึกลงในโฟลเดอร์การตั้งค่าและแสดงผลในครั้งถัดไปที่เริ่ม UltraFiler",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "ไทล์ทุกอันในแถวจะสูงเท่ากับคำบรรยายที่ยาวที่สุด ดังนั้นยิ่งมีแถวต่อชื่อมาก ก็ยิ่งมีไทล์บนหน้าจอน้อยลง มุมมองรายละเอียด รายการ และแถบขนาด ยังคงใช้หนึ่งบรรทัดต่อไฟล์",
@@ -327,6 +332,8 @@
   "New RAM disc": "ดิสก์ RAM ใหม่",
   "New tab": "แท็บใหม่",
   "No command line program was found on this system - choose one above.": "ไม่พบโปรแกรมบรรทัดคำสั่งในระบบนี้ - เลือกโปรแกรมด้านบน",
+  "No match for \"{0}\" in {1}.": "ไม่พบรายการที่ตรงกับ “{0}” ใน {1}",
+  "No match for \"{0}\".": "ไม่พบรายการที่ตรงกับ “{0}”",
   "No preview of {0}": "ไม่มีตัวอย่างของ {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "ไม่มีการแสดงตัวอย่างของ {0} - ไฟล์ใหญ่เกินกว่าจะดึงมาเพียงเพื่อดู คัดลอกไปยังคอมพิวเตอร์เครื่องนี้เพื่อเปิด",
   "No preview of {0}: {1}": "ไม่มีตัวอย่างของ {0}: {1}",
@@ -400,6 +407,7 @@
   "Reading ...": "กำลังอ่าน ...",
   "Reading the folder ...": "กำลังอ่านโฟลเดอร์ ...",
   "Reading the folder tree ...": "กำลังอ่านแผนผังโฟลเดอร์ ...",
+  "Reading {0} from {1}": "กำลังอ่าน {0} จาก {1}",
   "receiving folder data...": "กำลังรับข้อมูลโฟลเดอร์...",
   "Refresh drives": "รีเฟรชไดรฟ์",
   "Relative to the preview's width": "สัมพัทธ์กับความกว้างของการแสดงตัวอย่าง",
@@ -424,6 +432,7 @@
   "Save export": "บันทึกการส่งออก",
   "Saved application: {0}": "แอปพลิเคชันที่บันทึกไว้: {0}",
   "Saved to {0}": "บันทึกไปยัง {0} แล้ว",
+  "saving as \"{0}\"": "บันทึกเป็น “{0}”",
   "Scan sub folder": "สแกนโฟลเดอร์ย่อย",
   "Search every sub folder of this folder (Enter)": "ค้นหาในโฟลเดอร์ย่อยทั้งหมดของโฟลเดอร์นี้ (Enter)",
   "Search for \"{0}\"{1} stopped": "หยุดการค้นหา “{0}”{1}",
@@ -454,6 +463,7 @@
   "Show the file extension in the name": "แสดงนามสกุลไฟล์ในชื่อ",
   "Show the first pictures inside a folder on its icon": "แสดงรูปภาพแรกๆ ภายในโฟลเดอร์บนไอคอนของโฟลเดอร์",
   "Show the heart (as before)": "แสดงหัวใจ (เหมือนเดิม)",
+  "Show this folder in the folder display": "แสดงโฟลเดอร์นี้ในการแสดงโฟลเดอร์",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "การแสดงไฟล์เหล่านี้จะแสดงโฟลเดอร์หลักทั้งหมดด้วย ไม่ว่า การแสดงผล > โฟลเดอร์หลัก จะตั้งไว้อย่างไร - สวิตช์นี้หมายถึง “แสดงทุกอย่างให้ฉันดู”",
   "Simple modern - flat tabs, with a blue line under the open one": "โมเดิร์นแบบเรียบง่าย - แท็บแบน มีเส้นสีน้ำเงินใต้แท็บที่เปิดอยู่",
   "Size bars": "แถบขนาด",
@@ -528,12 +538,14 @@
   "To Treeview": "ไปยังมุมมองแบบต้นไม้",
   "Translate UltraFiler...": "แปล UltraFiler...",
   "Treeview": "มุมมองแบบต้นไม้",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "เปิด {0} (เมนูบริบท > {1}) หรือ\n{2} เพื่อค้นหาในนั้นด้วย",
   "UltraFiler - Settings": "UltraFiler - การตั้งค่า",
   "UltraFiler settings": "การตั้งค่า UltraFiler",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler แบบง่าย - ไอคอนโฟลเดอร์และแผ่นกระดาษที่วาดขึ้น",
   "UltraViewer could not be started: {0}": "ไม่สามารถเริ่ม UltraViewer ได้: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer แสดงรูปภาพ ไฟล์เสียง หรือวิดีโอแบบเต็มขนาด โดยไฟล์อื่นในโฟลเดอร์อยู่ห่างไปเพียงการกดแป้นครั้งเดียว เมื่อไม่ได้ติดตั้ง UltraViewer หรือปิดตัวเลือกนี้ ไฟล์ดังกล่าวจะได้รับการจัดการเหมือนไฟล์อื่นๆ ตามตัวเลือกด้านล่าง",
   "Unlock the phone and allow file transfer": "ปลดล็อกโทรศัพท์และอนุญาตการโอนไฟล์",
+  "updating: {0}": "กำลังอัปเดต: {0}",
   "Upload failed": "อัปโหลดไม่สำเร็จ",
   "Upload: the name is already taken": "อัปโหลด: ชื่อนี้ถูกใช้แล้ว",
   "Uploaded: a folder": "ที่อัปโหลด: โฟลเดอร์",
@@ -545,6 +557,7 @@
   "Use system default": "ใช้ค่าเริ่มต้นของระบบ",
   "User fonts": "ฟอนต์ของผู้ใช้",
   "Waiting after it: ": "รอต่อจากนั้น: ",
+  "Waiting for {0}": "กำลังรอ {0}",
   "Waiting: ": "รออยู่: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "สิ่งที่อยู่บนหน้าจอกำลังถูกอ่านใหม่และกลับเข้าไปในแคชเมื่อเสร็จ - กดรีเฟรชเพื่อดูผลลัพธ์สุดท้าย",
   "What the \"+\" at the end of the tab strip opens:": "สิ่งที่ “+” ที่ท้ายแถบแท็บเปิด:",
@@ -574,16 +587,26 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "โหมด long ของ Zstandard: จับคู่ข้ามช่วง 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (ค่าเริ่มต้น)",
   "{0} - not supported by this build": "{0} - บิลด์นี้ไม่รองรับ",
+  "{0} - this list keeps its own order": "{0} - รายการนี้คงลำดับของตัวเองไว้",
   "{0} can be pulled out now": "ถอด {0} ออกได้แล้ว",
   "{0} could not be started: {1}": "ไม่สามารถเริ่ม {0} ได้: {1}",
+  "{0} free of {1}": "ว่าง {0} จาก {1}",
   "{0} free of {1} in total": "ว่าง {0} จากทั้งหมด {1}",
   "{0} is free now.": "{0} ว่างแล้ว",
   "{0} is still in use": "{0} ยังถูกใช้งานอยู่",
   "{0} is still in use and cannot be removed yet.": "{0} ยังถูกใช้งานอยู่ จึงยังนำออกไม่ได้",
   "{0} items": "{0} รายการ",
+  "{0} of {1}": "{0} จาก {1}",
   "{0} of {1} selected": "เลือก {0} จาก {1}",
+  "{0} received": "รับแล้ว {0}",
+  "{0} sent": "ส่งแล้ว {0}",
   "{0} was not removed": "ไม่ได้นำ {0} ออก",
+  "{0}% used": "ใช้แล้ว {0}%",
+  "{0}, modified {1}": "{0}, แก้ไขเมื่อ {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (รองรับได้ {2})",
+  "{n} connection": {
+    "other": "{n} การเชื่อมต่อ"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "other": "การดาวน์โหลด {n} รายการยังทำงานอยู่หรือรออยู่ — ออกต่อไปหรือไม่"
   },
@@ -595,6 +618,12 @@
   },
   "{n} drive": {
     "other": "{n} ไดรฟ์"
+  },
+  "{n} failed": {
+    "other": "ล้มเหลว {n}"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "other": "มีความล้มเหลว {n} รายการที่ยังไม่ได้ดู - คลิกเพื่อดูรหัสข้อผิดพลาด"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} ไฟล์มี “{0}”{1} - {2}"
@@ -611,6 +640,9 @@
   "{n} folder scanned": {
     "other": "สแกนแล้ว {n} โฟลเดอร์"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "other": "ไม่ได้ค้นหาโฟลเดอร์ที่ซ่อนอยู่ {n} โฟลเดอร์ ({0})"
+  },
   "{n} icon": {
     "other": "{n} ไอคอน"
   },
@@ -620,11 +652,20 @@
   "{n} item cut - paste them where they should go": {
     "other": "ตัด {n} รายการแล้ว - วางในตำแหน่งที่ต้องการ"
   },
+  "{n} item not downloaded:": {
+    "other": "{n} รายการไม่ได้ดาวน์โหลด:"
+  },
   "{n} item not uploaded:": {
     "other": "{n} รายการไม่ได้อัปโหลด:"
   },
   "{n} item that does not print was skipped.": {
     "other": "ข้าม {n} รายการที่พิมพ์ไม่ได้"
+  },
+  "{n} more queued": {
+    "other": "อีก {n} รายการในคิว"
+  },
+  "{n} request ahead": {
+    "other": "มี {n} คำขอก่อนหน้า"
   },
   "{n} result": {
     "other": "{n} ผลลัพธ์"

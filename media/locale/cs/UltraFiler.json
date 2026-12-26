@@ -124,6 +124,7 @@
   "Computer: drives and main folders": "Počítač: jednotky a hlavní složky",
   "Configuration": "Konfigurace",
   "Configure drive": "Nastavit jednotku",
+  "Connecting to {0} and reading {1}": "Připojování k {0} a čtení {1}",
   "Connection log": "Protokol připojení",
   "Connection log - every step of the connections to the drives": "Protokol připojení – každý krok připojení k jednotkám",
   "Connection log - remote drives": "Protokol připojení – vzdálené jednotky",
@@ -165,6 +166,9 @@
   "Drive \"{0}\" saved": "Jednotka „{0}“ uložena",
   "Drive background colour": "Barva pozadí jednotek",
   "Drive background colour:": "Barva pozadí jednotek:",
+  "drive space|Free": "Volné",
+  "drive space|Used": "Využito",
+  "drive space|used": "využito",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Upuštění na složku – co udělá přetažení souborů na složku v zobrazení souborů:",
   "e.g. *.bak": "např. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "např. *.cpp; *.h  (prázdné: všechny soubory)",
@@ -190,6 +194,7 @@
   "Every change applies straight away and is saved; there is nothing to confirm.": "Každá změna se projeví okamžitě a uloží se; není co potvrzovat.",
   "every core": "všechna jádra",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Každý dotaz nabízí odpovědi jako tlačítka – Přesunout nebo Kopírovat, Ponechat oba / Nahradit / Přeskočit, Přesunout do koše nebo Trvale odstranit – s barevně zvýrazněnou bezpečnou odpovědí; Enter ji zvolí, Escape zastaví. Zaškrtávací políčko „Použít pro všechny“ vedle tlačítek odpoví najednou na zbývající položky téže operace.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "každý krok i kódy chyb jsou v protokolu připojení (tlačítko sítě vlevo dole)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Každý krok připojení i s kódy chyb je v protokolu připojení – kulaté síťové tlačítko v levém dolním rohu zobrazení složky.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Každý text, který UltraFiler zobrazuje, v jedné mřížce se sadami, ze kterých pochází: jeho vlastní sada, základní sada Computer a standardní sada. Změna se uloží do složky nastavení a projeví se při příštím spuštění UltraFileru.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Všechny dlaždice v řádku jsou vysoké jako jejich nejdelší popisek, takže více řádků na název znamená méně dlaždic na obrazovce. Zobrazení Podrobnosti, Seznam a Pruhy velikosti zachovávají jeden řádek na soubor.",
@@ -335,6 +340,8 @@
   "New RAM disc": "Nový RAM disk",
   "New tab": "Nová karta",
   "No command line program was found on this system - choose one above.": "V tomto systému nebyl nalezen žádný program příkazového řádku – vyberte jeden výše.",
+  "No match for \"{0}\" in {1}.": "Žádná shoda pro „{0}“ ({1}).",
+  "No match for \"{0}\".": "Žádná shoda pro „{0}“.",
   "No preview of {0}": "Žádný náhled souboru {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Žádný náhled {0} – soubor je příliš velký na to, aby se stahoval jen kvůli prohlédnutí; chcete-li ho otevřít, zkopírujte ho do tohoto počítače",
   "No preview of {0}: {1}": "Žádný náhled souboru {0}: {1}",
@@ -408,6 +415,7 @@
   "Reading ...": "Čtení ...",
   "Reading the folder ...": "Čtení složky ...",
   "Reading the folder tree ...": "Čtení stromu složek ...",
+  "Reading {0} from {1}": "Čtení {0} z {1}",
   "receiving folder data...": "přijímání dat složky...",
   "Refresh drives": "Obnovit jednotky",
   "Relative to the preview's width": "Relativně k šířce náhledu",
@@ -432,6 +440,7 @@
   "Save export": "Uložit export",
   "Saved application: {0}": "Uložená aplikace: {0}",
   "Saved to {0}": "Uloženo do {0}",
+  "saving as \"{0}\"": "ukládá se jako „{0}“",
   "Scan sub folder": "Prohledat podsložky",
   "Search every sub folder of this folder (Enter)": "Prohledat všechny podsložky této složky (Enter)",
   "Search for \"{0}\"{1} stopped": "Hledání „{0}“{1} zastaveno",
@@ -464,6 +473,7 @@
   "Show the file extension in the name": "Zobrazovat příponu souboru v názvu",
   "Show the first pictures inside a folder on its icon": "Zobrazovat první obrázky ve složce na její ikoně",
   "Show the heart (as before)": "Zobrazovat srdce (jako dříve)",
+  "Show this folder in the folder display": "Zobrazit tuto složku v zobrazení složek",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Jejich zobrazení ukáže také celou domovskou složku bez ohledu na nastavení Zobrazení > Domovská složka – přepínač znamená „ukaž mi všechno“.",
   "Simple modern - flat tabs, with a blue line under the open one": "Jednoduchý moderní – ploché karty s modrou čárou pod otevřenou kartou",
   "Size bars": "Pruhy velikosti",
@@ -538,12 +548,14 @@
   "To Treeview": "Do stromového zobrazení",
   "Translate UltraFiler...": "Přeložit UltraFiler...",
   "Treeview": "Stromové zobrazení",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Chcete-li hledat i v nich, zapněte {0} (místní nabídka > {1}) nebo\n{2}.",
   "UltraFiler - Settings": "UltraFiler – Nastavení",
   "UltraFiler settings": "Nastavení UltraFiler",
   "UltraFiler simple - the drawn folder and sheet icons": "Jednoduché UltraFiler – kreslené ikony složek a listů",
   "UltraViewer could not be started: {0}": "UltraViewer nelze spustit: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer zobrazí obrázek, zvukový soubor nebo video v plné velikosti a zbytek jeho složky je na stisk klávesy. Když UltraViewer není nainstalován nebo je tato volba vypnutá, zachází se s takovým souborem jako s každým jiným, podle volby pod ní.",
   "Unlock the phone and allow file transfer": "Odemkněte telefon a povolte přenos souborů",
+  "updating: {0}": "aktualizuje se: {0}",
   "Upload failed": "Nahrávání selhalo",
   "Upload: the name is already taken": "Nahrávání: název je již obsazen",
   "Uploaded: a folder": "Nahráno: složka",
@@ -555,6 +567,7 @@
   "Use system default": "Použít výchozí nastavení systému",
   "User fonts": "Písma uživatele",
   "Waiting after it: ": "Za ním čeká: ",
+  "Waiting for {0}": "Čeká se na {0}",
   "Waiting: ": "Čeká: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "To, co je na obrazovce, se čte znovu a vrací se do mezipaměti, jak dorazí – stiskněte Obnovit a uvidíte, kde se ustálí.",
   "What the \"+\" at the end of the tab strip opens:": "Co otevře „+“ na konci pruhu karet:",
@@ -584,16 +597,28 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Dlouhý režim Zstandard: shody přes 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (výchozí)",
   "{0} - not supported by this build": "{0} – toto sestavení nepodporuje",
+  "{0} - this list keeps its own order": "{0} - tento seznam si zachovává vlastní pořadí",
   "{0} can be pulled out now": "Jednotku {0} teď můžete vytáhnout",
   "{0} could not be started: {1}": "{0} nelze spustit: {1}",
+  "{0} free of {1}": "{0} volných z {1}",
   "{0} free of {1} in total": "celkem volných {0} z {1}",
   "{0} is free now.": "{0} je nyní volný.",
   "{0} is still in use": "Jednotka {0} se stále používá",
   "{0} is still in use and cannot be removed yet.": "Jednotka {0} se stále používá a zatím ji nelze odebrat.",
   "{0} items": "Položek: {0}",
+  "{0} of {1}": "{0} z {1}",
   "{0} of {1} selected": "Vybráno {0} z {1}",
+  "{0} received": "přijato {0}",
+  "{0} sent": "odesláno {0}",
   "{0} was not removed": "Jednotka {0} nebyla odebrána",
+  "{0}% used": "využito {0} %",
+  "{0}, modified {1}": "{0}, změněno {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (místo pro {2})",
+  "{n} connection": {
+    "one": "{n} připojení",
+    "few": "{n} připojení",
+    "other": "{n} připojení"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} stahování stále probíhá nebo čeká — přesto ukončit?",
     "few": "{n} stahování stále probíhají nebo čekají — přesto ukončit?",
@@ -613,6 +638,16 @@
     "one": "{n} jednotka",
     "few": "{n} jednotky",
     "other": "{n} jednotek"
+  },
+  "{n} failed": {
+    "one": "{n} selhalo",
+    "few": "{n} selhala",
+    "other": "{n} selhalo"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} dosud neprohlédnuté selhání - kliknutím zobrazíte kódy chyb.",
+    "few": "{n} dosud neprohlédnutá selhání - kliknutím zobrazíte kódy chyb.",
+    "other": "{n} dosud neprohlédnutých selhání - kliknutím zobrazíte kódy chyb."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} soubor obsahuje „{0}“{1} – {2}",
@@ -639,6 +674,11 @@
     "few": "Prohledány {n} složky",
     "other": "Prohledáno {n} složek"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} skrytá složka nebyla prohledána ({0})",
+    "few": "{n} skryté složky nebyly prohledány ({0})",
+    "other": "{n} skrytých složek nebylo prohledáno ({0})"
+  },
   "{n} icon": {
     "one": "{n} ikona",
     "few": "{n} ikony",
@@ -654,6 +694,11 @@
     "few": "{n} položky vyjmuty – vložte je tam, kam patří",
     "other": "{n} položek vyjmuto – vložte je tam, kam patří"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} položka nestažena:",
+    "few": "{n} položky nestaženy:",
+    "other": "{n} položek nestaženo:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} položka nenahrána:",
     "few": "{n} položky nenahrány:",
@@ -663,6 +708,16 @@
     "one": "{n} položka, kterou nelze vytisknout, byla přeskočena.",
     "few": "{n} položky, které nelze vytisknout, byly přeskočeny.",
     "other": "{n} položek, které nelze vytisknout, bylo přeskočeno."
+  },
+  "{n} more queued": {
+    "one": "{n} dalších ve frontě",
+    "few": "{n} další ve frontě",
+    "other": "{n} dalších ve frontě"
+  },
+  "{n} request ahead": {
+    "one": "{n} požadavek před ním",
+    "few": "{n} požadavky před ním",
+    "other": "{n} požadavků před ním"
   },
   "{n} result": {
     "one": "{n} výsledek",
