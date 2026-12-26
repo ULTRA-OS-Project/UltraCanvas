@@ -114,3 +114,8 @@ built (`BUILD_ULTRAFEEDBACK`, `BUILD_ULTRAACCOUNT`): it signs in through
 UltraFeedback's core and uses its element helpers. The test
 `UltraNewsAdminClientTest` checks the client against answers of the
 service, without a network.
+
+It is one of the team's admin tools (the `admin` group of
+`.github/ci-apps.json`), so it is in no public package and not in the SDK.
+The Build workflow builds and tests it on a pull request labelled
+`ci:admin`; to run it, build it from the source.
