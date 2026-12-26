@@ -90,7 +90,7 @@ jobs:
         if: always() && hashFiles('feeds.txt') != ''
         run: |
           python3 - <<'PY'
-          import re, urllib.error, urllib.parse, urllib.request
+          import concurrent.futures, re, urllib.error, urllib.parse, urllib.request
           AGENT = "Mozilla/5.0 (compatible; UltraDesktop widgets)"   # as FetchBody sends
           def get(url):
               ask = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "*/*"})
@@ -101,20 +101,23 @@ jobs:
                   return e.code, e.url, e.headers.get("Content-Type"), e.read(2000)
               except Exception as e:
                   return type(e).__name__, url, str(e), b""
-          for line in open("feeds.txt", encoding="utf-8"):
-              if "[FAIL]" not in line and "[ ?? ]" not in line: continue
-              print("\n" + line.strip())
+          def look(line):
+              out = ["\n" + line.strip()]
               address = line.split(" | ")[3]
               status, final, kind, body = get(address)
-              print(f"  {status}  {kind}  {final}")
-              print("  " + repr(body[:160].decode("utf-8", "replace")))
+              out.append(f"  {status}  {kind}  {final}")
+              out.append("  " + repr(body[:160].decode("utf-8", "replace")))
               front = "{0.scheme}://{0.netloc}/".format(urllib.parse.urlparse(address))
               status, final, kind, body = get(front)
-              print(f"  {front}: {status}  {final}")
+              out.append(f"  {front}: {status}  {final}")
               page = body.decode("utf-8", "replace")
               for tag in re.findall(r"<link\b[^>]*application/(?:rss|atom)\+xml[^>]*>", page)[:6]:
                   href = re.search(r"href=[\"']?([^\"' >]+)", tag)
-                  if href: print("    names " + urllib.parse.urljoin(final, href.group(1)))
+                  if href: out.append("    names " + urllib.parse.urljoin(final, href.group(1)))
+              return "\n".join(out)
+          lines = [l for l in open("feeds.txt", encoding="utf-8") if "[FAIL]" in l or "[ ?? ]" in l]
+          with concurrent.futures.ThreadPoolExecutor(8) as pool:
+              for text in pool.map(look, lines): print(text, flush=True)
           PY
 
       - name: Ask the radio directory and listen to stations
