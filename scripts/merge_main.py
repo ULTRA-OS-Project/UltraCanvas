@@ -42,6 +42,12 @@ already in progress) and then, for every conflicted file:
     both sides changed differently is a real conflict), in the order of the
     English catalogue.
 
+And one thing git merges without any conflict: a catalogue that now holds a
+key twice, because both sides added the same text and the two lines did not
+land next to each other. The earlier entry is removed (the program reads the
+later one) and the file staged; check_locale_catalogues.py would fail the
+pull request for it otherwise.
+
 Everything else - two changes to the same lines of code, a hand-curated base
 set under media/locale/en/base/ - is a real conflict and stays as git left it,
 listed at the end. Exit code 0 when nothing is left conflicted (the merge is
@@ -432,6 +438,55 @@ def resolve_all():
     return resolved, conflicted_files(), notes
 
 
+def without_duplicates(text):
+    """A catalogue's text with the earlier of two entries for one key
+    removed, and the pairs found: (text, [(key, earlier, later)]). The same
+    text and [] when no key is held twice or it is not JSON. git merges two
+    branches that each added one text to an unsorted catalogue into a file
+    with both lines and no conflict; a parser - and the program - keeps the
+    later entry, so that is the one kept here."""
+    found = []
+
+    def pairs(items):
+        seen = {}
+        for key, value in items:
+            if key in seen:
+                found.append((key, seen[key], value))
+            seen[key] = value
+        return seen
+
+    try:
+        data = json.loads(text, object_pairs_hook=pairs)
+    except ValueError:
+        return text, []
+    if not found:
+        return text, []
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n", found
+
+
+def dedupe_catalogues():
+    """Rewrite and stage every catalogue the merge left with a key twice.
+    Returns the notes to print."""
+    notes = []
+    listed = git("ls-files", "--", "media/locale", check=False).stdout.splitlines()
+    for path in listed:
+        if not path.endswith(".json") or not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        if "<<<<<<<" in text:
+            continue
+        fixed, twice = without_duplicates(text)
+        if not twice:
+            continue
+        write(path, fixed)
+        git("add", "--", path)
+        differed = [key for key, earlier, later in twice if earlier != later]
+        notes.append(f"  {path}: {len(twice)} key(s) were in it twice after the merge - the later entry kept"
+                     + (f"; the two texts differed for {', '.join(repr(k) for k in differed[:3])}" if differed else ""))
+    return notes
+
+
 def merging():
     return git("rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0
 
@@ -475,6 +530,9 @@ def main():
         print(f"merge_main: merging {args.base} ({behind} commit(s))")
 
     resolved, left, notes = resolve_all()
+    # What git merged without a conflict can still be wrong: the same new
+    # text on both sides of an unsorted catalogue lands in it twice.
+    notes += dedupe_catalogues()
     labels = (("generated", "generated file(s), main's copy taken"),
               ("history", "header histor(ies) - both sides' Version entries kept"),
               ("english", "English catalogue(s) rebuilt from the sources"),

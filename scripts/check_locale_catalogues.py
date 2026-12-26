@@ -5,6 +5,13 @@ Docs/UltraCanvas/UltraCanvasLocalisationProposal.md §8. For every language
 folder but en, every <Set>.json and base/<Base>.json:
 
 - it parses, and is a JSON object;
+- it holds no key twice: a JSON parser keeps the later entry and says
+  nothing, so the earlier one is a translation nobody sees - and two
+  branches that each add the same text to an unsorted catalogue merge into
+  exactly that (the English catalogues are held to this too). A pull
+  request is failed for it; on main, where it can only come from two clean
+  pull requests meeting, --duplicates note reports it without failing and
+  .github/workflows/locale-dedupe.yml removes the earlier entry;
 - every key is in the matching English source catalogue (a key the
   source no longer has is stale: a changed English string wants a new
   translation, not an old one under a key nobody looks up). Where the
@@ -95,12 +102,40 @@ class Finding:
         return "%s::%s" % (self.path.relative_to(ROOT).as_posix(), self.message)
 
 
+def duplicate_keys(text: str) -> list:
+    """The keys a JSON text holds twice in one object: (key, earlier value,
+    later value); a plural entry's forms are looked at too (a form held
+    twice is reported by its own name, "one", "other"). A JSON parser keeps the later entry and
+    says nothing, and so does the program (UltraLocalisation reads into a
+    map), so the earlier one is a line that looks like a translation and is
+    never shown. Raises ValueError for a text that is not JSON."""
+    found = []
+
+    def pairs(items):
+        seen = {}
+        for key, value in items:
+            if key in seen:
+                found.append((key, seen[key], value))
+            seen[key] = value
+        return seen
+
+    json.loads(text, object_pairs_hook=pairs)
+    return found
+
+
 def read(path: Path, findings):
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+        data = json.loads(text)
     except (OSError, ValueError) as err:
         findings.append(Finding(path, "does not parse: %s" % err))
         return None
+    for key, earlier, later in duplicate_keys(text):
+        findings.append(Finding(path, "duplicate key: %r is in the file twice, %s - the program reads the later "
+                                      "entry; python3 scripts/locale_gaps.py dedupe removes the earlier one"
+                                      % (key, "with the same text" if earlier == later
+                                         else "as %s and as %s" % (json.dumps(earlier, ensure_ascii=False),
+                                                                   json.dumps(later, ensure_ascii=False)))))
     if not isinstance(data, dict):
         findings.append(Finding(path, "is not a JSON object"))
         return None
@@ -215,6 +250,10 @@ def main():
     parser.add_argument("--baseline", type=Path, default=BASELINE)
     parser.add_argument("--update-baseline", action="store_true", help="rewrite the baseline from the tree and exit")
     parser.add_argument("--no-sync", action="store_true", help="skip the extraction sync check")
+    parser.add_argument("--duplicates", choices=("fail", "note"), default="fail",
+                        help="a key a catalogue holds twice: a finding (the default, and what a pull "
+                             "request is held to), or only a note - for the run on main, where "
+                             "locale-dedupe.yml removes the earlier entry in a commit of its own")
     parser.add_argument("--base", metavar="REF",
                         help="also fail on a text the branch adds to any set and a language cannot "
                              "show translated (e.g. --base origin/main)")
@@ -339,6 +378,12 @@ def main():
     baseline = set()
     if args.baseline.exists():
         baseline = {l.strip() for l in args.baseline.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")}
+    if args.duplicates == "note":
+        # two pull requests that were each clean can merge into a duplicate:
+        # on main that is repaired by a job, not held against the commit
+        notes += ["%s: %s" % (f.path.relative_to(ROOT).as_posix(), f.message)
+                  for f in findings if f.message.startswith("duplicate key:")]
+        findings = [f for f in findings if not f.message.startswith("duplicate key:")]
     fresh = [f for f in findings if f.key not in baseline]
     for note in notes:
         print("note: " + note)

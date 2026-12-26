@@ -143,7 +143,6 @@
   "Fit to window (Ctrl+0)": "适合窗口 (Ctrl+0)",
   "Flow": "流量",
   "From Layer Alpha": "从图层 Alpha",
-  "Gamma": "伽马",
   "Gamma...": "伽马…",
   "Gaussian Blur...": "高斯模糊…",
   "Grow by (pixels):": "扩展量（像素）：",
@@ -371,7 +370,6 @@
   "Top right": "右上",
   "Transparency %": "透明度 %",
   "Type a password.": "请输入密码。",
-  "Type the password.": "请输入密码。",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "正在输入新文字：按 Escape、Ctrl+Enter 或单击外部完成；Ctrl+Z 撤销输入",
   "UltraFeedback could not be started.": "无法启动 UltraFeedback。",
   "UltraPaint - Fatal Error": "UltraPaint - 严重错误",
@@ -383,14 +381,11 @@
   "Unknown exception occurred": "发生未知异常",
   "Unsharp Mask...": "USM 锐化…",
   "Untitled {0}": "无标题 {0}",
-  "Vector drawing": "矢量绘图",
   "Vector drawing, {0} at its natural size": "矢量绘图，原始大小 {0}",
   "Width:": "宽度：",
   "Window size:": "窗口大小：",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "使用静态工具栏时，只要正在使用组中的任一工具，按钮就保持高亮，并在工具条中标出正在使用的工具。",
   "Without a selection the whole layer moves": "没有选区时移动整个图层",
-  "Zoom in (+)": "放大 (+)",
-  "Zoom out (-)": "缩小 (-)",
   "{0}  [locked]": "{0}  [已锁定]",
   "{0} and one more file": "{0} 及另外 1 个文件",
   "{0} and {n} more file": {
@@ -398,8 +393,5 @@
   },
   "{0} could not be applied": "无法应用 {0}",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px，{2}",
-  "{n} layer": {
-    "other": "{n} 个图层"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px，{2}"
 }

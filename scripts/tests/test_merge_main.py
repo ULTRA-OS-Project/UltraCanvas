@@ -210,6 +210,25 @@ def run(*args, cwd):
     subprocess.run(args, cwd=cwd, check=True, capture_output=True)
 
 
+class Duplicates(unittest.TestCase):
+    """Two branches that each add one text to a catalogue out of sorted
+    order: git merges both lines in, and nothing conflicts."""
+
+    def test_the_later_entry_stays_and_the_file_keeps_its_order(self):
+        text = ('{\n  "@language": "de",\n  "Save": "Speichern",\n  "Interlaced": "Zeilensprung",\n'
+                '  "Cancel": "Abbrechen",\n  "Interlaced": "Interlaced"\n}\n')
+        fixed, twice = merge.without_duplicates(text)
+        self.assertEqual(twice, [("Interlaced", "Zeilensprung", "Interlaced")])
+        self.assertEqual(fixed, '{\n  "@language": "de",\n  "Save": "Speichern",\n  "Interlaced": "Interlaced",\n'
+                                '  "Cancel": "Abbrechen"\n}\n')
+
+    def test_a_clean_catalogue_and_a_conflicted_one_are_left_alone(self):
+        clean = '{\n  "Save": "Speichern"\n}\n'
+        self.assertEqual(merge.without_duplicates(clean), (clean, []))
+        conflicted = '{\n<<<<<<< ours\n  "Save": "a",\n=======\n  "Save": "b",\n>>>>>>> theirs\n}\n'
+        self.assertEqual(merge.without_duplicates(conflicted), (conflicted, []))
+
+
 class WholeRun(unittest.TestCase):
     """A repository with a main branch and a work branch that main overtook."""
 

@@ -66,7 +66,7 @@ glyph. That is what makes a row read as text rather than as unrelated
 pictures: an `A` sits above the baseline and a `g` hangs below it.
 
 The **range picker** lists the runs of coverage the font actually has, named
-after their Unicode blocks. That is what makes a 20 000-glyph CJK font
+after their Unicode blocks in the person's language (each range's `label`). That is what makes a 20 000-glyph CJK font
 navigable — scrolling to Hiragana is one choice rather than a long drag. It
 also follows the grid: a wheel out of Basic Latin and into Latin Extended-A
 moves it, so it always names what you are looking at rather than the last
