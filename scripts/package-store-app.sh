@@ -308,11 +308,23 @@ esac
 
 # ── Shared helpers ──────────────────────────────────────────────────────────
 
+# With $3 = "app" the translations are the application's and its companions'
+# alone (scripts/locale_bundle.py), not every application's: a runtime, which
+# many applications share, keeps them all.
 copy_media() {
-    local from="$1" to="$2" m
+    local from="$1" to="$2" for="${3:-}" m py c
     mkdir -p "$to"
     for m in "${MEDIA[@]}"; do
-        if [ -d "$from/$m" ]; then
+        if [ "$m" = "locale" ] && [ "$for" = "app" ] && [ -d "$from/$m" ]; then
+            py="$(command -v python3 || command -v python || true)"
+            if [ -z "$py" ]; then
+                echo "Error: python3 is needed to package $APP's translations (scripts/locale_bundle.py)" >&2
+                exit 1
+            fi
+            set -- --app "$APP"
+            for c in $COMPANIONS; do set -- "$@" --app "$c"; done
+            "$py" "$SCRIPT_DIR/locale_bundle.py" "$@" --locale "$from/$m" --out "$to/$m"
+        elif [ -d "$from/$m" ]; then
             cp -R "$from/$m" "$to/$m"
         else
             echo "  Warning: $from/$m is not in the suite package"
@@ -599,7 +611,7 @@ if [ "$OS" = "linux" ]; then
         if [ -z "$EXCLUDE" ]; then
             echo "  $COLLECTED libraries from the suite's lib/"
             mkdir -p "$PKG/share"
-            copy_media "$SOURCE/share/media" "$PKG/share/media"
+            copy_media "$SOURCE/share/media" "$PKG/share/media" app
         else
             echo "  $COLLECTED libraries the runtime does not carry"
         fi
@@ -760,7 +772,7 @@ elif [ "$OS" = "windows" ]; then
                 [ -f "$dll" ] && [ -f "$EXCLUDE/$(basename "$dll")" ] && rm -f "$dll"
             done
         else
-            copy_media "$SOURCE/Resources/media" "$PKG/Resources/media"
+            copy_media "$SOURCE/Resources/media" "$PKG/Resources/media" app
         fi
         # The CA bundle the bundled libcurl verifies HTTPS against: beside the
         # executable, where UltraNet looks for it.
