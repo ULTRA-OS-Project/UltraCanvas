@@ -34,6 +34,7 @@
 #include "UltraAILocalRuntime.h"
 #include "UltraAIAppSettings.h"
 #include "UltraAIColibriPage.h"
+#include "UltraAIPoolPages.h"
 #include "UltraAILocalModelsPage.h"
 #include "UltraAITopicsPage.h"
 #include "UltraAISettingsWidgets.h"
@@ -90,6 +91,9 @@ namespace {
     constexpr const char* kPageTopics           = "services/topics";
     constexpr const char* kPageColibri          = "services/colibri";
     constexpr const char* kPageProxy            = "services/proxy";
+    constexpr const char* kPagePool             = "pool";
+    constexpr const char* kPagePoolShare        = "pool/share";
+    constexpr const char* kPagePoolMap          = "pool/map";
     constexpr const char* kPageAccounts         = "accounts";
     constexpr const char* kPageEndpointEditor   = "accounts/editor";
     constexpr const char* kPageDisplay          = "display";
@@ -131,6 +135,8 @@ namespace {
         std::shared_ptr<UltraAILocalModelsPage> localModels;
         std::shared_ptr<UltraAITopicsPage>      topics;
         std::shared_ptr<UltraAIColibriPage>     colibri;
+        std::shared_ptr<UltraAIPoolSharePage>   poolShare;
+        std::shared_ptr<UltraAIPoolMapPage>     poolMap;
 
         // Inline endpoint editor (the one reusable "accounts/editor" page).
         std::shared_ptr<UltraCanvasTextInput> epName;
@@ -595,6 +601,8 @@ namespace {
         if (target == kPageLocalModels && d->localModels) d->localModels->Refresh();
         if (target == kPageTopics && d->topics) d->topics->Refresh();
         if (target == kPageColibri && d->colibri) d->colibri->Refresh();
+        if (target == kPagePoolShare && d->poolShare) d->poolShare->Refresh();
+        if (target == kPagePoolMap && d->poolMap) d->poolMap->Refresh();
         UpdateRestoreButton(d);
     }
 
@@ -926,6 +934,9 @@ namespace {
         AddTreeNode(d, kPageServices, kPageTopics, Tr("Model topics"));
         AddTreeNode(d, kPageServices, kPageColibri, Tr("Colibri"));
         AddTreeNode(d, kPageServices, kPageLocalAndCloud, Tr("Local & cloud"));
+        AddTreeNode(d, "settings", kPagePool, "Ultra AI Pool");
+        AddTreeNode(d, kPagePool, kPagePoolShare, Tr("Share this computer"));
+        AddTreeNode(d, kPagePool, kPagePoolMap, Tr("Capacity and map"));
         AddTreeNode(d, "settings", kPageAccounts, Tr("Accounts"));
         // Accounts' children — "New endpoint" plus one node per endpoint — are
         // built dynamically (and rebuilt after every Save/Delete). No selection
@@ -968,6 +979,13 @@ namespace {
         d->resets[kPageColibri] = {Tr("Restore default"), 150, [d]() {
             if (d->colibri) d->colibri->RestoreDefaults();
         }};
+        d->poolShare = std::make_shared<UltraAIPoolSharePage>(d->alive);
+        AddPage(d, kPagePoolShare, d->poolShare->Build(d->window.get()));
+        d->resets[kPagePoolShare] = {Tr("Restore defaults"), 150, [d]() {
+            if (d->poolShare) d->poolShare->RestoreDefaults();
+        }};
+        d->poolMap = std::make_shared<UltraAIPoolMapPage>(d->alive);
+        AddPage(d, kPagePoolMap, d->poolMap->Build(d->window.get()));
         AddPage(d, kPageLocalAndCloud, BuildLocalAndCloudPage(d));
         // Every provider is reached over UltraNet, so through this proxy; a
         // local model on this machine never is.
@@ -1085,6 +1103,8 @@ void UltraAISettingsWindow::Show(UltraCanvasWindowBase* parent, Page page) {
         case Page::LocalModels:      pageId = kPageLocalModels; break;
         case Page::Topics:           pageId = kPageTopics; break;
         case Page::Colibri:          pageId = kPageColibri; break;
+        case Page::PoolShare:        pageId = kPagePoolShare; break;
+        case Page::PoolMap:          pageId = kPagePoolMap; break;
         case Page::LocalAndCloud:    pageId = kPageLocalAndCloud; break;
         case Page::Endpoints:        pageId = kNodeNewEndpoint; break;
         default: break;

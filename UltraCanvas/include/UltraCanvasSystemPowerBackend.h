@@ -2,8 +2,9 @@
 // Internal contract between UltraCanvasSystemPower and its per-platform
 // backend. Applications include UltraCanvasSystemPower.h instead. The core
 // checks the arguments and fills a missing reason.
+// Version: 1.1.0 - Windows and macOS have a backend of their own
 // Version: 1.0.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASSYSTEMPOWERBACKEND_H
@@ -13,7 +14,8 @@
 
 // A platform has a native backend when one of the OS/<Platform> files is
 // compiled into the build; everything else links the fallback in the core.
-#if defined(__linux__) && !defined(__ANDROID__)
+#if (defined(__linux__) && !defined(__ANDROID__)) || defined(_WIN32) || \
+    (defined(__APPLE__) && !defined(ULTRACANVAS_IOS))
     #define ULTRACANVAS_SYSTEMPOWER_NATIVE 1
 #endif
 
