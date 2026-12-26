@@ -495,6 +495,7 @@
   "Organization, e.g. chat.zulip.org": "Organizzazione, ad es. chat.zulip.org",
   "Pairing code, like ABCD-EFGH": "Codice di collegamento, ad esempio ABCD-EFGH",
   "Password (only for a registered nickname)": "Password (solo per un nickname registrato)",
+  "People from your chats": "Persone dalle sue chat",
   "person|verified": "verificato",
   "Phone": "Telefono",
   "Phone number with + and country code, for recovery": "Numero di telefono con + e prefisso internazionale, per il recupero",

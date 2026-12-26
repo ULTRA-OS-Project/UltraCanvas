@@ -492,6 +492,7 @@
   "Organization, e.g. chat.zulip.org": "องค์กร เช่น chat.zulip.org",
   "Pairing code, like ABCD-EFGH": "รหัสจับคู่ เช่น ABCD-EFGH",
   "Password (only for a registered nickname)": "รหัสผ่าน (เฉพาะชื่อเล่นที่ลงทะเบียน)",
+  "People from your chats": "ผู้คนจากแชตของคุณ",
   "person|verified": "ยืนยันแล้ว",
   "Phone": "โทรศัพท์",
   "Phone number with + and country code, for recovery": "หมายเลขโทรศัพท์พร้อม + และรหัสประเทศ สำหรับการกู้คืน",

@@ -507,6 +507,7 @@
   "Organization, e.g. chat.zulip.org": "المؤسسة، مثل chat.zulip.org",
   "Pairing code, like ABCD-EFGH": "رمز الاقتران، مثل ABCD-EFGH",
   "Password (only for a registered nickname)": "كلمة المرور (للاسم المسجّل فقط)",
+  "People from your chats": "أشخاص من محادثاتك",
   "person|verified": "تم التحقق",
   "Phone": "الهاتف",
   "Phone number with + and country code, for recovery": "رقم الهاتف مع + ورمز البلد، للاسترداد",

@@ -492,6 +492,7 @@
   "Organization, e.g. chat.zulip.org": "組織 (例: chat.zulip.org)",
   "Pairing code, like ABCD-EFGH": "ペアリングコード (例: ABCD-EFGH)",
   "Password (only for a registered nickname)": "パスワード (登録済みニックネームのみ)",
+  "People from your chats": "チャットの相手",
   "person|verified": "確認済み",
   "Phone": "スマートフォン",
   "Phone number with + and country code, for recovery": "電話番号 (+ と国番号付き、復元用)",

@@ -501,6 +501,7 @@
   "Organization, e.g. chat.zulip.org": "Організація, наприклад chat.zulip.org",
   "Pairing code, like ABCD-EFGH": "Код прив'язки, наприклад ABCD-EFGH",
   "Password (only for a registered nickname)": "Пароль (лише для зареєстрованого ніка)",
+  "People from your chats": "Люди з ваших чатів",
   "person|verified": "перевірено",
   "Phone": "Телефон",
   "Phone number with + and country code, for recovery": "Номер телефону з + і кодом країни, для відновлення",

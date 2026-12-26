@@ -492,6 +492,7 @@
   "Organization, e.g. chat.zulip.org": "組織，例如 chat.zulip.org",
   "Pairing code, like ABCD-EFGH": "配對碼，例如 ABCD-EFGH",
   "Password (only for a registered nickname)": "密碼（僅限已註冊的暱稱）",
+  "People from your chats": "聊天中的聯絡人",
   "person|verified": "已驗證",
   "Phone": "手機",
   "Phone number with + and country code, for recovery": "電話號碼，含 + 和國碼，用於復原",
