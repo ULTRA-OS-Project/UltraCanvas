@@ -1,6 +1,7 @@
 // Plugins/UltraIM/direct/DirectHistory.cpp
 // ChatCube Direct - the history from one of the owner's devices to another:
 // how a conversation and a message are written for the way (DirectHistory.h)
+// Version: 0.2.0 - a sender is a person's ID, a file's id what a sender makes: or the message is not taken
 // Version: 0.1.0
 // Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
@@ -10,6 +11,8 @@
 #include "DirectCrypto.h"
 #include "DirectShared.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <vector>
 
@@ -24,6 +27,9 @@ constexpr size_t kNameLimit = 512;      // a name, a file's name, a kind of file
 constexpr int    kMembersLimit = 2000;
 
 bool IsId(const std::string& text) { return !text.empty() && text.size() <= kIdLimit; }
+
+// A person's ID, as ChatCube writes it: nothing else is a sender.
+bool IsPerson(const std::string& text) { return !text.empty() && NormalizeUserId(text) == text; }
 
 std::string Text(const JSONValue& value, size_t limit, bool& ok) {
     const std::string text = value.GetString();
@@ -91,11 +97,13 @@ bool HistoryRecordFromJson(const JSONValue& json, const std::string& conversatio
     const int64_t status = json["st"].GetInteger(-1);
     m.text = Text(json["text"], kHistoryTextLimit, ok);
     m.replyTo.messageId = Text(json["re"], kIdLimit, ok);
-    if (!ok || !IsId(m.clientMessageId) || !IsId(m.senderId) || m.timestampMs < 0 || record.place <= 0 ||
+    if (!ok || !IsId(m.clientMessageId) || m.timestampMs < 0 || record.place <= 0 ||
         type < 0 || type > static_cast<int64_t>(UltraIMMessageType::SystemEvent) || status < 0 ||
         status > static_cast<int64_t>(UltraIMDeliveryStatus::Failed))
         return false;
     m.type = static_cast<UltraIMMessageType>(type);
+    // Somebody sent it - a notice in the chat may be nobody's.
+    if (!IsPerson(m.senderId) && !(m.type == UltraIMMessageType::SystemEvent && m.senderId.empty())) return false;
     m.deliveryStatus = static_cast<UltraIMDeliveryStatus>(status);
     // The owner's own is what the owner sent: by its sender, whatever is said beside it.
     m.isOwn = m.senderId == ownerId;
@@ -133,6 +141,8 @@ bool HistoryRecordFromJson(const JSONValue& json, const std::string& conversatio
         a.isDownloaded = false;                 // the file itself is where it was
         record.fileHash = Text(file["sha"], kIdLimit, ok);
         if (!ok || a.fileSizeBytes < 0 || a.width < 0 || a.height < 0 || a.durationSeconds < 0) return false;
+        // (A file's id names the file its preview is kept in: what a sender makes, or nothing.)
+        if (!a.remoteUrl.empty() && !IsFileId(a.remoteUrl)) return false;
         const std::string packed = file["preview"].GetString();
         if (!packed.empty()) {
             // (Base64 is a third longer than what it holds.)

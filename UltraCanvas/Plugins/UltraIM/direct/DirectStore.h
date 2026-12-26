@@ -1,6 +1,7 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
+// Version: 0.5.1 - FirstMissingPart: which part of a file is asked for next
 // Version: 0.5.0 - a message's place in its conversation (schema 9): the order messages arrived in, kept as a
 //                  number, so that older messages brought from another of the owner's devices stand where they
 //                  belong (HistoryPage, ImportHistory, HistoryRecord); Messages and Search follow it
@@ -326,6 +327,8 @@ public:
     void AddPart(const std::string& sender, const std::string& fileId, int seq, const std::vector<uint8_t>& data,
                  int64_t nowMs);
     int  CountParts(const std::string& sender, const std::string& fileId);
+    // The first part that is not here yet (0: none is; the count: all are).
+    int  FirstMissingPart(const std::string& sender, const std::string& fileId);
     std::vector<std::vector<uint8_t>> Parts(const std::string& sender, const std::string& fileId);     // by seq
     void RemoveParts(const std::string& sender, const std::string& fileId);
     // The parts someone sent whose message is not here (yet).

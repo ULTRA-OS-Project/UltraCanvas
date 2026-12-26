@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
+// Version: 0.5.1 - FirstMissingPart
 // Version: 0.5.0 - a message's place in its conversation (schema 9, FillPlaces); HistoryPage, ImportHistory
 // Version: 0.4.4 - MarkReadElsewhere, NewestIncomingMs; a message that was read elsewhere before it got here is
 //                  added as read (AddMessage)
@@ -958,6 +959,20 @@ int Store::CountParts(const std::string& sender, const std::string& fileId) {
         rows.Empty())
         return 0;
     return rows.Row(0)["n"].AsInt();
+}
+
+int Store::FirstMissingPart(const std::string& sender, const std::string& fileId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    int next = 0;
+    if (!UltraDb_Query(connection_, "SELECT seq FROM parts WHERE sender=? AND file_id=? ORDER BY seq", {sender, fileId},
+                       rows))
+        return 0;
+    for (const auto& r : rows) {
+        if (r["seq"].AsInt() != next) break;
+        ++next;
+    }
+    return next;
 }
 
 std::vector<std::vector<uint8_t>> Store::Parts(const std::string& sender, const std::string& fileId) {

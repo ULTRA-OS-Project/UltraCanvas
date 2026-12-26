@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectLinks.cpp
 // ChatCube Direct - one WebRTC data channel per device of a contact
+// Version: 0.2.1 - GiveUp
 // Version: 0.2.0 - a link is between two devices (see DirectLinks.h)
 // Version: 0.1.0
 // Last Modified: 2026-10-21
@@ -248,6 +249,17 @@ void LinkManager::Close(const std::string& peerId) {
     }
     if (sendSignal) sendSignal(peerId, "hangup", session, std::string());
     Drop(peerId, false);
+}
+
+void LinkManager::GiveUp(const std::string& session) {
+    std::string peer;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto& entry : links_) {
+            if (entry.second.session == session && !entry.second.open) peer = entry.first;
+        }
+    }
+    if (!peer.empty()) Drop(peer, true);
 }
 
 void LinkManager::CloseAll() {

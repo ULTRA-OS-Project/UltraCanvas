@@ -9,6 +9,8 @@
 // is told, so that it stops the same things sooner (relay 1.8), but its word
 // lets nobody in - except the first time, on a device that knows nobody yet.
 //
+// Version: 0.3.2 - NoteRelay: how long the relay keeps a message (keeps_seconds), and that this device is connected
+//                  again (NoteOnline: after a long absence it catches up)
 // Version: 0.3.1 - a block, and its end, are told to the owner's other devices (BlockLocally,
 //                  TellOwnDevicesBlocked)
 // Version: 0.3.0 - whom the owner lets in is told to their other devices (TellOwnDevicesAccepted); a
@@ -156,6 +158,8 @@ void DirectProvider::NoteRelay(const JSONValue& login, const std::string& url) {
     relayKnowsDevices_ = login["devices"].GetBoolean(false);
     relayTakesDeviceEntries_ = login["device_entries"].GetBoolean(false);
     relayPassesOwnSignals_ = login["own_signals"].GetBoolean(false);
+    relayKeepsMs_ = std::max<int64_t>(0, login["keeps_seconds"].GetInteger(0)) * 1000;
+    NoteOnline(NowMs(), true);
     // Groups were signed with this relay once: it does not lose that, and one
     // that says so would put people into new groups on its own again.
     if (knows) store_.SetSetting("relay_signs", url);

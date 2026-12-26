@@ -1,5 +1,10 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.17.0 - a file of an earlier message is fetched from another of the owner's devices when it is asked
+//                   for (DirectOwnFiles.cpp): DownloadAttachment, "file-request" / "file-part"; a device that
+//                   was away for long catches up (NoteOnline at sign-in, sign-out and now and then)
+// Version: 0.16.0 - the history from another of the owner's devices (DirectOwnHistory.cpp): its bodies, TendHistory;
+//                   ReadHistoryPreview, KeepHistoryPreview
 // Version: 0.15.0 - LinkWithOwnDevice: two devices of the owner link through the relay too (relay 1.15)
 // Version: 0.10.0 - a call rings on every device of the person called: a signal to a person names no device
 //                   ("*", for calls alone), a call is taken from any device of theirs, and a linked device
@@ -58,6 +63,7 @@
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
+#include "DirectHistory.h"
 #include "DirectShared.h"
 
 #include "UltraCanvasPathUtf8.h"
@@ -1389,6 +1395,10 @@ void DirectProvider::ChangeProtection(const UltraIMProtectionChange& change, Ult
 }
 
 void DirectProvider::SignOut() {
+    if (HasRelaySession()) {        // (from when it is away is counted from here)
+        lastOnlineNotedMs_ = 0;
+        NoteOnline(NowMs(), false);
+    }
     calls_.EndAll("signed out");      // while the relay and the local network can still carry the hang-ups
     links_.CloseAll();
     lan_.Stop();
@@ -1984,6 +1994,10 @@ void DirectProvider::OnFrame(const JSONValue& frame) {
     } else if (type == "signal.undeliverable") {
         const std::string session = frame["session"].GetString();
         if (CallManager::IsCallSession(session)) calls_.HandleUndeliverable(frame["to"].GetString(), session);
+        // A link with another of the owner's devices, and none of them is
+        // connected: given up now, so that what waits for it (the history)
+        // says so, or turns to another way, at once.
+        else if (frame["to"].GetString() == identity_.userId) links_.GiveUp(session);
     } else if (type == "typing") {
         const std::string from = frame["from"].GetString();
         const std::string conversation = frame["conversation"].GetString();
@@ -2364,6 +2378,25 @@ void DirectProvider::HandleOwnBody(const Envelope& envelope, const JSONValue& bo
     }
     // The spare key, between the main device and the one that keeps it.
     if (HandleSpareBody(envelope, body)) return;
+    // The history, asked for and given (DirectOwnHistory.cpp). Nothing of it
+    // is confirmed or kept to be sent again: what got lost is asked for again.
+    if (type == "history-request") {
+        HandleHistoryRequest(envelope, body);
+        return;
+    }
+    if (type == "history") {
+        HandleHistoryAnswer(envelope, body);
+        return;
+    }
+    // A file of an earlier message, asked for and given (DirectOwnFiles.cpp).
+    if (type == "file-request") {
+        HandleFileRequest(envelope, body);
+        return;
+    }
+    if (type == "file-part") {
+        HandleFilePart(envelope, body);
+        return;
+    }
     // What the owner did there: read a chat, deleted something for
     // themselves, blocked somebody (DirectOwnState.cpp).
     if (type == "state") {
@@ -2424,20 +2457,12 @@ void DirectProvider::ConfirmOwnBody(const Envelope& envelope) {
 
 namespace {
 
-constexpr size_t kChunkBytes = 32 * 1024;          // raw bytes per part: base64 and sealed, under the relay's 64 KiB
+constexpr size_t kChunkBytes = kFilePartBytes;     // raw bytes per part: base64 and sealed, under the relay's 64 KiB
 constexpr int64_t kMaxFileBytes = 64 * 1024 * 1024;
 constexpr size_t kMaxPreviewBytes = 24 * 1024;     // a preview picture that still fits the file body
 constexpr int kPreviewSide = 320;
 constexpr int kMaxParts = static_cast<int>(kMaxFileBytes / static_cast<int64_t>(kChunkBytes));
 constexpr int kMaxOrphanParts = kMaxParts;         // from one person, for files whose message is not here
-
-// The id a sender gives a file: what UltraIM_NewClientMessageId makes, and
-// nothing that could be a path.
-bool IsFileId(const std::string& id) {
-    if (id.empty() || id.size() > 64) return false;
-    return std::all_of(id.begin(), id.end(),
-                       [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '-'; });
-}
 
 // A file is its sender's: the same id from someone else is another file.
 std::string FileKey(const std::string& sender, const std::string& fileId) {
@@ -2461,9 +2486,7 @@ std::string ChunkBody(const std::string& fileId, int seq, int parts, const std::
     return UltraCanvas::JSON::Serialize(chunk);
 }
 
-int ChunkCount(int64_t size) {
-    return size <= 0 ? 0 : static_cast<int>((size + static_cast<int64_t>(kChunkBytes) - 1) / static_cast<int64_t>(kChunkBytes));
-}
+int ChunkCount(int64_t size) { return FilePartCount(size); }
 
 bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& out) {
     std::FILE* f = UltraCanvas::OpenFileUtf8(path, "rb");
@@ -2527,6 +2550,26 @@ UltraIMMessageType TypeOfKind(const std::string& kind) {
 }
 
 } // namespace
+
+// The preview pictures of the messages that come from another of the
+// owner's devices (DirectOwnHistory.cpp): where a file's preview is kept.
+std::string DirectProvider::ReadHistoryPreview(const std::string& path) const {
+    if (path.empty()) return std::string();
+    std::error_code ec;
+    const auto size = std::filesystem::file_size(UltraCanvas::PathFromUtf8(path), ec);
+    if (ec || size == 0 || size > kHistoryPreviewLimit) return std::string();
+    std::vector<uint8_t> bytes;
+    if (!ReadWholeFile(path, bytes)) return std::string();
+    return std::string(bytes.begin(), bytes.end());
+}
+
+std::string DirectProvider::KeepHistoryPreview(const std::string& sender, const std::string& fileId,
+                                               const std::string& bytes) const {
+    // (Who sent it and the file's id are what DirectHistory.h takes for one: no path is made of anything else.)
+    if (bytes.empty() || fileId.empty()) return std::string();
+    const std::string path = MediaPath(sender + "-" + fileId, ".preview.jpg");
+    return WriteWholeFile(path, std::vector<uint8_t>(bytes.begin(), bytes.end())) ? path : std::string();
+}
 
 std::string DirectProvider::MediaPath(const std::string& fileId, const std::string& suffix) const {
     namespace fs = std::filesystem;
@@ -3057,34 +3100,36 @@ void DirectProvider::HandleChunkBody(const Envelope& envelope, const JSONValue& 
               : store_.CountOrphanParts(from) >= kMaxOrphanParts)
         return;
     store_.AddPart(from, fileId, static_cast<int>(seq), data, NowMs());
-    // How far the file is: TransferProgress at each percent.
-    if (known && message.attachment.fileSizeBytes > 0) {
-        const int64_t total = message.attachment.fileSizeBytes;
-        const int64_t here = std::min<int64_t>(total, static_cast<int64_t>(store_.CountParts(from, fileId)) *
-                                                          static_cast<int64_t>(kChunkBytes));
-        const int percent = static_cast<int>(here * 100 / total);
-        bool report = false;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            int& last = downloadPercent_[FileKey(from, fileId)];
-            report = percent > last || here == total;
-            if (report) last = percent;
-            if (here == total) downloadPercent_.erase(FileKey(from, fileId));
-        }
-        if (report) {
-            UltraIMEvent progress;
-            progress.type = UltraIMEventType::TransferProgress;
-            progress.providerId = providerId_;
-            progress.conversationId = message.conversationId;
-            progress.contactId = message.senderId;
-            progress.message = message;
-            progress.transferredBytes = here;
-            progress.totalBytes = total;
-            progress.isUpload = false;
-            Emit(progress);
-        }
-    }
+    if (known) ReportDownload(message, from, fileId);
     if (known) TryAssemble(from, fileId);
+}
+
+void DirectProvider::ReportDownload(const UltraIMMessage& message, const std::string& sender,
+                                    const std::string& fileId) {
+    const int64_t total = message.attachment.fileSizeBytes;
+    if (total <= 0) return;
+    const int64_t here = std::min<int64_t>(total, static_cast<int64_t>(store_.CountParts(sender, fileId)) *
+                                                      static_cast<int64_t>(kChunkBytes));
+    const int percent = static_cast<int>(here * 100 / total);
+    bool report = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        int& last = downloadPercent_[FileKey(sender, fileId)];
+        report = percent > last || here == total;
+        if (report) last = percent;
+        if (here == total) downloadPercent_.erase(FileKey(sender, fileId));
+    }
+    if (!report) return;
+    UltraIMEvent progress;
+    progress.type = UltraIMEventType::TransferProgress;
+    progress.providerId = providerId_;
+    progress.conversationId = message.conversationId;
+    progress.contactId = message.senderId;
+    progress.message = message;
+    progress.transferredBytes = here;
+    progress.totalBytes = total;
+    progress.isUpload = false;
+    Emit(progress);
 }
 
 void DirectProvider::NotePartLeft(const std::string& outboxId) {
@@ -3184,6 +3229,9 @@ void DirectProvider::DownloadAttachment(const std::string& conversationId, const
         mediaWaiters_[FileKey(message.senderId, message.attachment.remoteUrl)].push_back(finish);
     }
     TryAssemble(message.senderId, message.attachment.remoteUrl);
+    // A message brought from another of the owner's devices came without
+    // its file: fetched from there, now that it is asked for (DirectOwnFiles.cpp).
+    if (store_.FindMessage(conversationId, messageId, message) && !message.attachment.isDownloaded) WantFile(message);
 }
 
 // ============================================================================
@@ -4030,6 +4078,9 @@ void DirectProvider::WorkerLoop() {
         jobs.clear();
         TendLinking(NowMs());
         TendSession(NowMs());
+        if (HasRelaySession()) NoteOnline(NowMs(), false);
+        TendHistory(NowMs());
+        TendFiles(NowMs());
         Pump();
     }
 }

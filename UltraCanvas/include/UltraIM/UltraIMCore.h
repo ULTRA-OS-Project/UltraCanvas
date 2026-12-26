@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.13 - the history from another device of the account: UltraIM_RequestHistory, _GetHistoryState
 // Version: 0.1.12 - a logout confirmed by an authenticator's code: UltraIM_LogOutDevice and _AskBackIn take the
 //                   code; UltraIM_StartLogOutCodeSetup, _FinishLogOutCodeSetup, _RemoveLogOutCode
 // Version: 0.1.10 - a device removed, signed out or logged out, and the spare key: UltraIM_GetDeviceSafety,
@@ -467,6 +468,18 @@ UltraIMResult UltraIM_StartLogOutCodeSetup(const std::string& providerId, std::s
 void UltraIM_FinishLogOutCodeSetup(const std::string& providerId, const std::string& code,
                                    UltraIMResultCallback onResult);
 void UltraIM_RemoveLogOutCode(const std::string& providerId, UltraIMResultCallback onResult);
+
+// The history from another device of the account (UltraIMTypes.h:
+// UltraIMHistoryScope, UltraIMHistoryState). UltraIM_RequestHistory, on a
+// device of an account that is on others too - a device that was just
+// linked, above all: the messages from before are brought from one of the
+// other devices, the newest first, chat by chat. It goes on by itself -
+// across restarts, and whenever such a device can be reached - until all
+// that was asked for is here; HistoryChange events tell of it. Asking for
+// Everything after Recent brings the rest; Nothing calls it off (what is here
+// stays). Ok says it was begun, not that anything has arrived.
+void UltraIM_RequestHistory(const std::string& providerId, UltraIMHistoryScope scope, UltraIMResultCallback onResult);
+UltraIMHistoryState UltraIM_GetHistoryState(const std::string& providerId);
 
 // The spare key: so that a lost main device does not cost the account, one
 // linked device keeps a copy of the account's key that only a passphrase
