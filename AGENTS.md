@@ -1180,15 +1180,7 @@ and never introduce a new literal copy of one:
    (`is now a text of the standard set`) and the two repairs: remove the
    entries, or - where the application means something else by the word -
    give its text an entry of its own (`TrC("applications", "Pinned")`) and
-   rename the key in every language. **A key a catalogue holds twice is
-   a finding too:** two branches that each add the same text to a catalogue
-   that is not in sorted order merge, without a conflict, into a file with
-   both lines; a JSON parser and the program keep the later one and say
-   nothing, so the earlier is a translation nobody sees (2026-12-16:
-   "Interlaced" and "RLE compression" in 29 standard catalogues, 9 of them
-   with two different translations). `python3 scripts/locale_gaps.py dedupe`
-   removes the earlier entry and prints the pairs that differed.
-   `python3 scripts/locale_gaps.py list` says what is
+   rename the key in every language. `python3 scripts/locale_gaps.py list` says what is
    missing, `export <folder>` writes a work list per language, `check` and
    `merge` put the translations back; `scripts/translate_catalogue.py`
    drafts through UltraAI where a provider is configured, and where none is,

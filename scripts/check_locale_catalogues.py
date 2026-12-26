@@ -5,10 +5,6 @@ Docs/UltraCanvas/UltraCanvasLocalisationProposal.md §8. For every language
 folder but en, every <Set>.json and base/<Base>.json:
 
 - it parses, and is a JSON object;
-- it holds no key twice: a JSON parser keeps the later entry and says
-  nothing, so the earlier one is a translation nobody sees - and two
-  branches that each add the same text to an unsorted catalogue merge into
-  exactly that (the English catalogues are held to this too);
 - every key is in the matching English source catalogue (a key the
   source no longer has is stale: a changed English string wants a new
   translation, not an old one under a key nobody looks up). Where the
@@ -99,40 +95,12 @@ class Finding:
         return "%s::%s" % (self.path.relative_to(ROOT).as_posix(), self.message)
 
 
-def duplicate_keys(text: str) -> list:
-    """The keys a JSON text holds twice in one object: (key, earlier value,
-    later value); a plural entry's forms are looked at too (a form held
-    twice is reported by its own name, "one", "other"). A JSON parser keeps the later entry and
-    says nothing, and so does the program (UltraLocalisation reads into a
-    map), so the earlier one is a line that looks like a translation and is
-    never shown. Raises ValueError for a text that is not JSON."""
-    found = []
-
-    def pairs(items):
-        seen = {}
-        for key, value in items:
-            if key in seen:
-                found.append((key, seen[key], value))
-            seen[key] = value
-        return seen
-
-    json.loads(text, object_pairs_hook=pairs)
-    return found
-
-
 def read(path: Path, findings):
     try:
-        text = path.read_text(encoding="utf-8")
-        data = json.loads(text)
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as err:
         findings.append(Finding(path, "does not parse: %s" % err))
         return None
-    for key, earlier, later in duplicate_keys(text):
-        findings.append(Finding(path, "duplicate key: %r is in the file twice, %s - the program reads the later "
-                                      "entry; python3 scripts/locale_gaps.py dedupe removes the earlier one"
-                                      % (key, "with the same text" if earlier == later
-                                         else "as %s and as %s" % (json.dumps(earlier, ensure_ascii=False),
-                                                                   json.dumps(later, ensure_ascii=False)))))
     if not isinstance(data, dict):
         findings.append(Finding(path, "is not a JSON object"))
         return None

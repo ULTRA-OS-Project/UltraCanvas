@@ -4,5 +4,5 @@
   the German standard catalogue replaced "Zeilensprung" with the
   untranslated "Interlaced" the file held twice. `check` and `merge` now
   refuse a language whose catalogue holds a key twice, name both entries and
-  leave the file untouched; after `locale_gaps.py dedupe` (or removing one
-  entry by hand) the merge goes through.
+  leave the file untouched; once one of the two is removed, the merge goes
+  through.
