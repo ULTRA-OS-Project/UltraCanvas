@@ -84,11 +84,31 @@ class Parse(unittest.TestCase):
         self.assertEqual([(p[0], p[3]) for p in gen.parse(src)["chartBuilder"]],
                          [("Waveform Chart", True), ("Browser Chart", False), ("Heat map", False)])
 
-    def test_other_builders_are_not_read(self):
-        src = page("bitmapBuilder", "PNG Images", "PNG") + page("widgetsBuilder", "Album", "Photos")
+    def test_left_out_builder_is_not_read(self):
+        src = (page("dependenciesBuilder", "Dependencies", "Libraries")
+               + page("widgetsBuilder", "Album", "Photos"))
         pages = gen.parse(src)
-        self.assertNotIn("bitmapBuilder", pages)
+        self.assertNotIn("dependenciesBuilder", pages)
         self.assertEqual([p[0] for p in pages["widgetsBuilder"]], ["Album"])
+
+
+class Categories(unittest.TestCase):
+    def test_a_new_category_must_be_placed(self):
+        src = ("auto chartBuilder = DemoCategoryBuilder(this, DemoCategory::Charts);\n"
+               "auto dependenciesBuilder = DemoCategoryBuilder(this, DemoCategory::Dependencies);\n"
+               "auto gamesBuilder = DemoCategoryBuilder(this, DemoCategory::Games);\n"
+               "// auto oldBuilder = DemoCategoryBuilder(this, DemoCategory::Old);\n")
+        self.assertEqual(gen.unplaced_categories(src), ["gamesBuilder"])
+
+    def test_every_category_of_the_real_tree_is_placed(self):
+        self.assertEqual(gen.unplaced_categories(gen.SOURCE.read_text(encoding="utf-8")), [])
+
+    def test_formats_and_modules_are_read(self):
+        src = (page("bitmapBuilder", "PNG Images", "PNG display")
+               + page("modulesBuilder", "Ultra Crypt", "Hashing"))
+        pages = gen.parse(src)
+        self.assertEqual([p[0] for p in pages["bitmapBuilder"]], ["PNG Images"])
+        self.assertEqual([p[0] for p in pages["modulesBuilder"]], ["Ultra Crypt"])
 
 
 class Render(unittest.TestCase):

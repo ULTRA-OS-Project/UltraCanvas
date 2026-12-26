@@ -1,9 +1,9 @@
-# UltraCanvas showcase catalogue - every element, chart and diagram by name
+# UltraCanvas showcase catalogue - every element, chart, diagram and format by name
 
-Every element, chart, diagram, infographic, widget and tool the DemoApp
-shows, by its name, with the variants its page demonstrates. Use it to see
-at a glance what UltraCanvas can draw. To find the class and header for one
-of them, look it up in the element catalogue,
+Every element, format, chart, diagram, infographic, widget, tool and module
+the DemoApp shows, by its name, with the variants its page demonstrates.
+Use it to see at a glance what UltraCanvas and ULTRA OS can do. To find the
+class and header for an element, look it up in the element catalogue,
 [`UltraCanvas/UltraCanvasUIElements.md`](UltraCanvas/UltraCanvasUIElements.md),
 which is the authoritative list for programming.
 
@@ -11,7 +11,8 @@ One entry per page of the DemoApp's component tree
 (`Apps/DemoApp/UltraCanvasDemo.cpp`), with its description and then the
 variants the page shows. Pages commented out there are left out; a page
 registered twice, for a build with a plugin and one without, is listed
-once.
+once. The tree's last category, *Dependencies & Third Party*, is not here:
+it is one page showing [Dependencies.md](Dependencies.md).
 
 **Generated** by `scripts/generate_showcase_catalogue.py` from the DemoApp's
 source - do not edit it by hand. After adding, renaming or removing a demo
@@ -22,11 +23,18 @@ page, run the script and commit this file; CI runs it with `--check`.
 - [Counts](#counts)
 - [Basic UI elements](#basic-ui-elements)
 - [Complex UI elements](#complex-ui-elements)
+- [Bitmap formats](#bitmap-formats)
+- [Vector graphics](#vector-graphics)
 - [Charts](#charts)
 - [Diagrams](#diagrams)
 - [Infographics](#infographics)
-- [Widgets](#widgets)
+- [3D graphics](#3d-graphics)
+- [Audio elements](#audio-elements)
+- [Video elements](#video-elements)
+- [Documents](#documents)
 - [Tools](#tools)
+- [Widgets](#widgets)
+- [ULTRA OS modules](#ultra-os-modules)
 
 ## Counts
 
@@ -34,12 +42,19 @@ page, run the script and commit this file; CI runs it with `--check`.
 |---|---|
 | Basic UI elements | 32 |
 | Complex UI elements | 4 |
+| Bitmap formats | 11 |
+| Vector graphics | 6 |
 | Charts | 36 (34 chart types and the 2 chart-engine pages) |
 | Diagrams | 26 |
 | Infographics | 6 |
-| Widgets | 13 |
+| 3D graphics | 2 |
+| Audio elements | 2 |
+| Video elements | 2 |
+| Documents | 10 |
 | Tools | 5 |
-| **Total** | **122** |
+| Widgets | 13 |
+| ULTRA OS modules | 18 |
+| **Total** | **173** |
 
 Diagrams and infographics together are 32 diagram types.
 Many pages show several variants, so the number of distinct looks is far
@@ -90,6 +105,33 @@ Larger elements with an engine of their own.
 2. **Tree View**: Hierarchical data display with icons. Variants: File Explorer Style, Multi-Selection Tree (arrow expanders), Debugger Variables (columns), Connecting Lines (none / dotted / solid), Checkable Nodes.
 3. **Spreadsheet engine**: Editable spreadsheet grid with an Open button that loads .ods/.csv files. Variants: Sample Data, Open ODS / CSV.
 4. **List View**: Model-view-delegate lists: columns, styling, icons, tooltips, a custom-delegate dashboard. Variants: Simple List, Detail View (columns + header), Styled List, Icon List, Domain Dashboard (custom delegate).
+
+## Bitmap formats
+
+Bitmap pictures the framework reads and shows, through libvips.
+
+1. **PNG Images**: PNG Image display and manipulation. Variants: PNG/JPEG Display.
+2. **JPEG Images**: JPEG Image display and manipulation. Variants: PNG/JPEG Display.
+3. **AVIF Images**: AVIF next-gen format with superior compression and HDR support. Variants: Modern Formats.
+4. **WEBP Images**: Google WebP format with excellent compression and web optimization. Variants: Modern Formats.
+5. **HEIF/HEIC Images**: HEIF high efficiency format with HEVC compression. Variants: Modern Formats.
+6. **JPEG XL Images**: JPEG XL: lossy and lossless, HDR, and lossless JPEG recompression. Variants: Modern Formats.
+7. **GIF Images**: GIF animated format with 256 color palette. Variants: Animation Support.
+8. **TIFF Images**: TIFF professional format for archival and print. Variants: Professional Formats.
+9. **BMP Images**: BMP Windows native bitmap format. Variants: Legacy Formats.
+10. **QOI Images**: QOI Image display and manipulation.
+11. **Image Performance Test**: Benchmark image loading, decompression, and rendering speed. Variants: Full Pipeline Test, Decompress + Draw Test, Draw Only Test.
+
+## Vector graphics
+
+Vector drawings the framework reads and draws, from SVG to CorelDRAW, Xara and AutoCAD.
+
+1. **SVG Graphics**: Scalable vector graphics rendering. Variants: SVG File Display, Interactive SVG, SVG Animations.
+2. **CDR Images**: CDR (CorelDraw) images display and manipulation.
+3. **XAR Images**: XAR Image display and manipulation.
+4. **EPS Images**: EPS (Encapsulated PostScript) display via the built-in PostScript interpreter.
+5. **DWG / DXF Drawings**: AutoCAD drawings decoded natively (R13 to R2018) through the Vector plugin's converter matrix.
+6. **AI Artwork**: Adobe Illustrator .ai artwork - the Vector plugin's AIConverter reads Illustrator's art language out of the file's private data, with the PDF engine for PDF-compatible files.
 
 ## Charts
 
@@ -174,6 +216,52 @@ Diagrams made for presenting.
 5. **Circle diagram**: Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines. Variants: Satellite Wheel, Banded Wheel, Node Count Sweep, Outside Labels.
 6. **Performance Matrix**: 9-box, performance vs potential, performance management and talent review matrices: named categories where two rated axes cross. Variants: Calibration (move people, open and save files), 9-Box (Grid), Performance vs Potential (Tiles), Performance Management (Header Tabs), Talent Review (Cards), Skill / Will.
 
+## 3D graphics
+
+OpenGL surfaces and 3D models.
+
+1. **OpenGL 3D support**: 3D models, shader playground, and a Zarch-style simulation.
+2. **STL 3D Models**: Stereolithography meshes (ASCII and binary) read by the self-contained STL loader and shaded in an orbiting OpenGL view (not in the browser build).
+
+## Audio elements
+
+Playing and metering sound.
+
+1. **Audio Player**: Audio playback and waveform display (not in the browser build). Variants: FLAC Support, MP3 Playback, Waveform Visualization.
+2. **Level Meter / VU Strip**: Three-zone VU meter and scrolling waveform strip with themeable colours, driven by playback, synthetic or manual levels (not in the browser build). Variants: Three-zone VU Meter, Scrolling Waveform Strip, Custom Colour Themes, Live Playback Levels, Manual Control & Reset.
+
+## Video elements
+
+Playing and cutting video.
+
+1. **Video Player**: Video playback and recording (not in the browser build). Variants: MP4 Playback, Camera Recording, Custom Controls.
+2. **Video Timeline**: A media timeline to edit: clips on tracks under a ruler, trim, reorder, split, transitions, markers, beats, a playhead; every edit reported, never applied. Variants: Magnetic main track, free lanes, Trim, split, transitions, Light and dark palettes.
+
+## Documents
+
+Text, word-processing, presentation and e-book documents the framework opens, shows and edits.
+
+1. **Markdown**: Markdown document rendering.
+2. **Text Documents**: Plain text and source-code file rendering via UltraCanvasTextArea's syntax renderer.
+3. **WYSIWYG Editor**: Formatted documents edited as they look — the caret sits in rendered text and bold is a state of the selection, over the same UCRichDocument the ODT/DOCX/LaTeX readers produce. Variants: Character formatting, Paragraph styles & lists, Tables, rules & pictures, Open & save .odt / .docx, Read-only preview.
+4. **WYSIWYG — Chinese, Arabic & Myanmar**: The WYSIWYG editor on Chinese, Arabic and Myanmar text: Chinese lines break between any two characters, Arabic paragraphs run right to left, Myanmar syllables are shaped from stacked letters, and one line can mix both directions.
+5. **eBook Reader**: EPUB/FB2/MOBI/TXT reading with chapters, TOC, themes and font scaling rendered natively through the CSSLayout engine. Variants: EPUB 2 / EPUB 3, FictionBook 2 (FB2), Kindle (MOBI / AZW), Plain Text.
+6. **LaTeX Documents**: LaTeX documents typeset live from source by the UltraCanvas math engine — rendered output and source per document.
+7. **PDF Documents**: PDF document viewing, navigation, zoom & search.
+8. **ODS Documents**: OpenDocument Spreadsheet (.ods) viewing & editing: opens the bundled media/docs/spreadsheet.ods demo in the Spreadsheet widget with live SUM totals, and loads any .ods/.xlsx/.csv via a file dialog.
+9. **Word Documents (.docx, .doc, .odt)**: Word (.docx, and Word 97-2003 .doc) and OpenDocument Text (.odt) documents shown read-only in the WYSIWYG view, in their own page size, margins, headers and footers: media/docs/document.odt on entry, any other through the file dialog. Variants: Word (.docx), Word 97-2003 (.doc), OpenDocument Text (.odt).
+10. **Presentations (.pptx, .ppt, .odp)**: PowerPoint (.pptx, and PowerPoint 97-2003 .ppt) and OpenDocument (.odp) decks: the slides in the slide editor, the slide sorter, a slide show with transitions in the page or full screen, and Save As .pptx or .odp. Variants: PowerPoint (.pptx), PowerPoint 97-2003 (.ppt), OpenDocument Presentation (.odp), Slide sorter, Slide show.
+
+## Tools
+
+Codes, recognition and rendering tools.
+
+1. **QR code**: QR code generator and decoder.
+2. **Bar code**: 1D barcode widget — 12 symbologies. Variants: Code 39, Code 93, Code 128 / GS1-128, EAN-13 / EAN-8, UPC-A / UPC-E, ISBN-13, ITF / ITF-14, Standard 2 of 5, Codabar, MSI Plessey, Pharmacode.
+3. **OCR**: Optical Character Recognition.
+4. **Vectorizer**: Raster image to SVG vector tracer.
+5. **Text Rendering**: Configure text antialiasing, hinting style, and hint metrics.
+
 ## Widgets
 
 Ready-made assemblies of elements for a whole task.
@@ -192,12 +280,25 @@ Ready-made assemblies of elements for a whole task.
 12. **Album**: Photo / video / music album with selectable layout designs, crop / zoom / stretch fitting, action icons and visitor / edit / admin modes. Variants: Uniform Grid, Justified, Masonry, Mosaic, Filmstrip, Cards.
 13. **Filer**: Folder-content widget with details / list / thumbnail / bar-size / treemap view types, sorting by name / size / type / dates, hover icon menu and a full file context menu (Copy, Cut, Delete, Duplicate, Rename, New, Display, Open with, Compress, Extract, Print, Extras, Settings). Variants: Details, List, Thumbnails (S/M/B/XL), Bar size, Treemap, Force-directed tree (planned), 3D (planned).
 
-## Tools
+## ULTRA OS modules
 
-Codes, recognition and rendering tools.
+The modules beside the UI framework, each shown at work on a page of its own.
 
-1. **QR code**: QR code generator and decoder.
-2. **Bar code**: 1D barcode widget — 12 symbologies. Variants: Code 39, Code 93, Code 128 / GS1-128, EAN-13 / EAN-8, UPC-A / UPC-E, ISBN-13, ITF / ITF-14, Standard 2 of 5, Codabar, MSI Plessey, Pharmacode.
-3. **OCR**: Optical Character Recognition.
-4. **Vectorizer**: Raster image to SVG vector tracer.
-5. **Text Rendering**: Configure text antialiasing, hinting style, and hint metrics.
+1. **Audio FX** (not in the browser build).
+2. **File Loader**
+3. **Localisation**: UltraLocalisation - Tr, TrC, TrN and TrF in a picked language, with the layer that answered each; the catalogue files of the three layers.
+4. **Theme**: UltraCanvasTheme - the roles of the current theme, what it follows and what the host said, the fonts by role, elements following it, Appearance.conf.
+5. **IODeviceManager support**: IODeviceManager - the printers, scanners and cameras on this computer, shown by the DeviceExplorer application's panel.
+6. **Pixel FX**
+7. **Smart Home module**: UltraCanvas Smart Home Module.
+8. **System dialogs**: ULTRA OS system dialogs — File Open, File Save, Select Folder, Print, messages and input, as ULTRA OS or native dialogs. Variants: File Open / Open multiple, File Save, Select folder, Print settings / test page, Messages and input.
+9. **Ultra AI**: Ultra AI Module.
+10. **Ultra Cloud**: Ultra Cloud Module — cloud accounts, uploads and share links (Nextcloud/ownCloud, WebDAV, Dropbox, OneDrive, Google Drive).
+11. **Ultra Crypt**: Ultra Crypt Module — hashing, HMAC, AEAD, key derivation and secure random for every ULTRA OS module.
+12. **Ultra Database**: Ultra Database Module — named connections, parameterized queries, transactions and migrations over SQLite (Stage 1).
+13. **Ultra Message**: Ultra Message Module — the message channel and its Message Centre: chats, mail and notifications with sources, filters, search and actions. Variants: All / Chats / Mail / System, Sources tree and service chips, Detail pane with actions, Live: post a sample message.
+14. **Ultra Net**: Ultra Net Module — overview, documentation and a live remote-resource loader (UltraCanvasFileLoader::LoadFile + UltraNet_HttpGet + UCImageRaster::LoadFromMemory).
+15. **Ultra Vault**: Ultra Vault Module — the system-level home for API keys, tokens and passphrases (memory and encrypted-file backends).
+16. **Ultra Win**: Ultra Win Module — Windows applications on Linux / ULTRA OS as single native windows (Wine tier).
+17. **VideoFX**: VideoFX Module.
+18. **VirtualFS**: VirtualFS Module.

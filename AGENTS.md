@@ -29,9 +29,10 @@ before adding cross-module code.
 - `Docs/UltraCanvas/UltraCanvasUIElements.md` — **the UI element catalogue:
   what exists, and which element to use for what.** Start here when building
   UI; the per-component docs below only help once you know the name.
-- `Docs/UltraCanvasShowcaseCatalogue.md` — every element, chart, diagram,
-  infographic, widget and tool the DemoApp shows, by name, with its variants
-  and the counts per category. **Generated** from
+- `Docs/UltraCanvasShowcaseCatalogue.md` — every page of the DemoApp's tree
+  (elements, bitmap and vector formats, charts, diagrams, infographics, 3D,
+  audio, video, documents, tools, widgets, modules) by name, with its
+  variants and the counts per category. **Generated** from
   `Apps/DemoApp/UltraCanvasDemo.cpp`: after adding, renaming or removing a demo
   page, run `python3 scripts/generate_showcase_catalogue.py` and commit the
   page; CI runs it with `--check`.

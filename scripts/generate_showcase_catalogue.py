@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Writes Docs/UltraCanvasShowcaseCatalogue.md from the DemoApp's component tree.
 
-The showcase catalogue lists every page of seven of the DemoApp's categories -
-basic and complex UI elements, charts, diagrams, infographics, widgets and
-tools - by name, with the description and the variants the page shows, and
-counts them. It was written by hand from Apps/DemoApp/UltraCanvasDemo.cpp on
+The showcase catalogue lists every page of the DemoApp's component tree - UI
+elements, bitmap and vector formats, charts, diagrams, infographics, 3D,
+audio, video, documents, tools, widgets and the ULTRA OS modules - by name,
+with the description and the variants the page shows, and counts them. The
+one category left out is Dependencies & Third Party, a single page that shows
+Docs/Dependencies.md. It was written by hand from Apps/DemoApp/UltraCanvasDemo.cpp on
 2026-12-23 (#1635), and a hand-made list of a tree that keeps growing is out of
 date by the next page added. So the page is generated: this reads the
 DemoCategoryBuilder calls (`chartBuilder.AddItem("id", Tr("Name"),
@@ -13,7 +15,7 @@ document; CI runs it with --check, which fails when the document is not what
 the source gives. Adding a page to the demo therefore means running this once.
 
 What it reads:
-- An AddItem of one of the seven builders, its name and description (one
+- An AddItem of one of the CATEGORIES' builders, its name and description (one
   string literal or several in a row, as C++ joins them) and its AddVariant
   calls; a variant equal to the page's name is left out.
 - Lines commented out with // are left out, as are /* ... */ blocks.
@@ -23,13 +25,16 @@ What it reads:
   browser build.
 - The first two chart pages whose name starts with "Chart Engine" are not
   chart types; the counts say so.
+- A category builder the source declares (`auto xBuilder =
+  DemoCategoryBuilder(...)`) that is neither in CATEGORIES nor in LEFT_OUT
+  fails --check: a new category of the demo has to be placed here.
 
 Usage:
     python3 scripts/generate_showcase_catalogue.py           # rewrite the doc
     python3 scripts/generate_showcase_catalogue.py --check   # CI: fail if stale
 
-Version: 1.0.0
-Last Modified: 2026-12-25
+Version: 1.1.0
+Last Modified: 2026-12-26
 Author: UltraCanvas Framework / ULTRA OS
 """
 import argparse
@@ -42,21 +47,41 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Apps" / "DemoApp" / "UltraCanvasDemo.cpp"
 DOC = ROOT / "Docs" / "UltraCanvasShowcaseCatalogue.md"
 
-# (builder variable, heading, sentence under the heading)
+# (builder variable, heading, sentence under the heading), in the order the
+# DemoApp's tree shows them (SetupTreeView's categoryNames).
 CATEGORIES = [
     ("basicBuilder", "Basic UI elements",
      "The everyday controls every application is built from."),
     ("extendedBuilder", "Complex UI elements",
      "Larger elements with an engine of their own."),
+    ("bitmapBuilder", "Bitmap formats",
+     "Bitmap pictures the framework reads and shows, through libvips."),
+    ("vectorBuilder", "Vector graphics",
+     "Vector drawings the framework reads and draws, from SVG to CorelDRAW, "
+     "Xara and AutoCAD."),
     ("chartBuilder", "Charts",
      "Data charts. The *Chart Engine* pages are not chart types: one shows how "
      "to write a new chart type on the shared engine, the other compares it "
      "with the charts it replaces."),
     ("diagramBuilder", "Diagrams", "Diagrams for structure, flow and relations."),
     ("infoBuilder", "Infographics", "Diagrams made for presenting."),
-    ("widgetsBuilder", "Widgets", "Ready-made assemblies of elements for a whole task."),
+    ("graphics3DBuilder", "3D graphics", "OpenGL surfaces and 3D models."),
+    ("audioBuilder", "Audio elements", "Playing and metering sound."),
+    ("videoBuilder", "Video elements", "Playing and cutting video."),
+    ("textDocBuilder", "Documents",
+     "Text, word-processing, presentation and e-book documents the framework "
+     "opens, shows and edits."),
     ("toolsBuilder", "Tools", "Codes, recognition and rendering tools."),
+    ("widgetsBuilder", "Widgets", "Ready-made assemblies of elements for a whole task."),
+    ("modulesBuilder", "ULTRA OS modules",
+     "The modules beside the UI framework, each shown at work on a page of its own."),
 ]
+
+# Category builders deliberately not in the catalogue, with the reason.
+LEFT_OUT = {
+    "dependenciesBuilder": "one page showing Docs/Dependencies.md, a list of libraries",
+}
+DECLARED = re.compile(r'auto\s+(\w+Builder)\s*=\s*DemoCategoryBuilder\(')
 
 LITERAL = r'"((?:[^"\\]|\\.)*)"'
 # One string argument: Tr("...") or a bare "..."; several adjacent literals
@@ -155,6 +180,14 @@ def parse(source_text):
     return pages
 
 
+def unplaced_categories(source_text):
+    """Category builders the source declares that are neither catalogued
+    nor deliberately left out."""
+    known = {var for var, _, _ in CATEGORIES} | set(LEFT_OUT)
+    declared = DECLARED.findall(strip_comments(source_text))
+    return [var for var in dict.fromkeys(declared) if var not in known]
+
+
 def entry(number, page):
     name, description, variants, browser_excluded = page
     line = f"{number}. **{name}**"
@@ -183,12 +216,12 @@ def render(pages):
     total = sum(c for _, c in counts)
 
     out = [
-        "# UltraCanvas showcase catalogue - every element, chart and diagram by name",
+        "# UltraCanvas showcase catalogue - every element, chart, diagram and format by name",
         "",
-        "Every element, chart, diagram, infographic, widget and tool the DemoApp",
-        "shows, by its name, with the variants its page demonstrates. Use it to see",
-        "at a glance what UltraCanvas can draw. To find the class and header for one",
-        "of them, look it up in the element catalogue,",
+        "Every element, format, chart, diagram, infographic, widget, tool and module",
+        "the DemoApp shows, by its name, with the variants its page demonstrates.",
+        "Use it to see at a glance what UltraCanvas and ULTRA OS can do. To find the",
+        "class and header for an element, look it up in the element catalogue,",
         "[`UltraCanvas/UltraCanvasUIElements.md`](UltraCanvas/UltraCanvasUIElements.md),",
         "which is the authoritative list for programming.",
         "",
@@ -196,7 +229,8 @@ def render(pages):
         "(`Apps/DemoApp/UltraCanvasDemo.cpp`), with its description and then the",
         "variants the page shows. Pages commented out there are left out; a page",
         "registered twice, for a build with a plugin and one without, is listed",
-        "once.",
+        "once. The tree's last category, *Dependencies & Third Party*, is not here:",
+        "it is one page showing [Dependencies.md](Dependencies.md).",
         "",
         "**Generated** by `scripts/generate_showcase_catalogue.py` from the DemoApp's",
         "source - do not edit it by hand. After adding, renaming or removing a demo",
@@ -232,7 +266,14 @@ def main(argv=None):
                         help="fail when the document is not what the source gives")
     args = parser.parse_args(argv)
 
-    wanted = render(parse(SOURCE.read_text(encoding="utf-8")))
+    source_text = SOURCE.read_text(encoding="utf-8")
+    unplaced = unplaced_categories(source_text)
+    if unplaced:
+        print(f"{SOURCE.relative_to(ROOT)} declares a demo category this script does not "
+              f"know: {', '.join(unplaced)}. Add it to CATEGORIES (or, with the reason, "
+              "to LEFT_OUT) in scripts/generate_showcase_catalogue.py.", file=sys.stderr)
+        return 1
+    wanted = render(parse(source_text))
     current = DOC.read_text(encoding="utf-8") if DOC.exists() else ""
     if args.check:
         if current != wanted:
