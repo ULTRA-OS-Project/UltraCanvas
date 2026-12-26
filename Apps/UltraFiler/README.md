@@ -133,7 +133,9 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   done in it** — a file opened there, or something created, pasted, dropped in
   or out, renamed, duplicated, deleted, packed or extracted; browsing through
   a folder does not put it in the list. An entry whose file has meanwhile been
-  deleted drops out of the list.
+  deleted drops out of the list. One whose drive is not connected - a USB stick
+  pulled out, a network drive switched off - is only left out, and is back in
+  its place when the drive is.
   **What other programs used is listed too.** A document saved from a word
   processor, a download, a picture a messenger wrote were never opened
   through UltraFiler, so its own record cannot hold them - the system's list

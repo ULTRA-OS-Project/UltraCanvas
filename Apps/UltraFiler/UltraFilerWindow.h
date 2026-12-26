@@ -81,6 +81,8 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.57.0 - the History keeps what is on a drive that is not connected and leaves it out
+//                  until the drive is back (ReadHistory; HistoryReason::ViewOpened went)
 // Version: 1.56.0 - ReadPins: which pins are there is read behind the window; one whose drive is
 //                  away stays, greyed out (PinIsAway, ShowPinIsAway)
 // Version: 1.55.0 - WirePagePreview, MakePageSplit: the preview pane beside the Favorites view's
@@ -184,7 +186,7 @@
 #include "UltraFilerFolderViews.h"
 #include "UltraFilerHistory.h"
 #include "UltraFilerOpenRules.h"
-#include "UltraFilerPinReading.h"
+#include "UltraFilerPathReading.h"
 #include "UltraFilerSystemRecents.h"
 #include "UltraFilerRemoteDrives.h"
 #include "UltraFilerRemoteThumbnails.h"
@@ -867,15 +869,17 @@ private:
     // Why the lists are read again; the later ones ask for more.
     enum class HistoryReason {
         WindowActivated,   // back from another program: read on only when the system's list moved
-        ListsNeeded,       // start-up, another limit: everything is read
-        ViewOpened         // looked at: everything is read, and what is gone is forgotten
+        ListsNeeded        // start-up, another limit, a drive that came or went, the view
+                           // looked at: everything is read
     };
     // Reads what the History view shows on a worker thread: the system's own
     // recent files (UltraFilerSystemRecents.h), which of the recorded ones
     // are still there, and each entry's size, date and type. None of it is
     // asked on the UI thread - a few hundred files, on Windows each a
     // shortcut to open first and any of them on a drive that is gone, held
-    // the window up for seconds when the clock button was pressed.
+    // the window up for seconds when the clock button was pressed. An entry
+    // that was deleted is forgotten; one whose drive is not connected is left
+    // out of the view and back in its place when the drive is.
     void ReadHistory(HistoryReason reason);
     // Hands page `index` the list as it is in memory. A page that shows it
     // already is left alone, unless `fromTop`.
@@ -884,8 +888,10 @@ private:
     // are what it shows (`shown`, brought up to date) - always with `fromTop`.
     static void ShowPageEntries(UltraCanvasFilerWidget& page, std::vector<FilerEntry>& shown,
                                 std::vector<FilerEntry> entries, bool fromTop);
-    // An entry recorded just now is read here, so its page can show it.
-    void NoteHistoryEntry(const std::string& path);
+    // An entry about to be recorded is read here, so its page can show it.
+    // False when there is no such file on this computer's disk - it is in an
+    // archive, or on a remote drive - and it is not to be recorded.
+    bool NoteHistoryEntry(const std::string& path);
     // Remembers an entry the user just opened, in the list its kind belongs to.
     void RecordEntryInHistory(const FilerEntry& entry);
 #ifdef ULTRACANVAS_HAS_ULTRAWIN
@@ -933,7 +939,7 @@ private:
     UltraCanvasFilerWidget* ActiveFavoritesFiler() const;
     // Looks at every pin on a worker thread - the Favorites view's and the
     // tree's: a deleted one is forgotten, one whose drive is not connected
-    // stays and is shown greyed out (UltraFilerPinReading.h). Asked for at
+    // stays and is shown greyed out (UltraFilerPathReading.h). Asked for at
     // start, when a drive comes or goes, when a folder was changed here, when
     // the window comes to the front, and whenever pins are shown again.
     // Never on the UI thread: a network drive that is switched off holds the
@@ -2054,6 +2060,8 @@ private:
     std::shared_ptr<const std::vector<SystemRecentFile>> systemRecentsSeen;
     // The entries the pages show, by path, as they were read.
     std::unordered_map<std::string, FilerEntry> historyEntries;
+    // The volume each recorded entry was last seen on (CheckHistoryItems).
+    FilerVolumesSeen historySeenOn;
     // What each page was last handed.
     std::vector<FilerEntry> historyEntriesShown[HistoryTabCount];
     bool previewUpdateQueued = false;      // QueuePreviewUpdate posted, not run yet
@@ -2066,7 +2074,7 @@ private:
     // What the last look at the disk said of a pin (ReadPins).
     struct KnownPin {
         FilerEntry entry;      // as it was read last; `unavailable` while its drive is away
-        uint64_t seenOn = 0;   // LookUpPin
+        uint64_t seenOn = 0;   // LookUpPath
     };
     std::unordered_map<std::string, KnownPin> knownPins;
     // As with ReadHistory: under way, asked for meanwhile, done once.

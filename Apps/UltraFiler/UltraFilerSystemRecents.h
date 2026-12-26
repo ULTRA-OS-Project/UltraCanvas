@@ -12,13 +12,14 @@
 //            and a file used there is work - while a folder the system saw
 //            merely opened was looked into, and stays out as it does when it
 //            is browsed in UltraFiler.
-// MissingHistoryItems() asks the same question of what UltraFiler recorded
-// itself: which of it is still on the disk.
+// What UltraFiler recorded itself is looked up by CheckHistoryItems()
+// (UltraFilerPathReading.h), through the same FilerDiskProbe.
 // Everything here touches the disk - one status per entry - and an entry on
 // a share that is gone can take the system many seconds to give up on, so it
 // runs on a worker thread, never on the UI thread. A root that turned out to
 // be unreachable is asked once (FilerDiskProbe), not once per file below it.
-// Version: 1.2.0 - FilerDiskProbe::RootAnswers
+// Version: 1.2.0 - FilerDiskProbe::RootAnswers; MissingHistoryItems gave way to
+//                  CheckHistoryItems (UltraFilerPathReading.h)
 // Version: 1.1.0 - FilerDiskProbe, one per reading: the system's list and UltraFiler's own ask
 //                  an unreachable drive once between them; MissingHistoryItems
 // Version: 1.0.0
@@ -88,17 +89,6 @@ private:
     std::unordered_set<std::string> reachableRoots;
     std::unordered_set<std::string> unreachableRoots;
 };
-
-// Which of the entries UltraFiler recorded are not on the disk now
-// (UltraFilerHistory::SetMissing).
-inline std::vector<FilerHistoryItem> MissingHistoryItems(
-        const std::vector<FilerHistoryItem>& items, FilerDiskProbe& disk) {
-    std::vector<FilerHistoryItem> gone;
-    std::filesystem::file_status status;
-    for (const FilerHistoryItem& item : items)
-        if (!disk.StatusOf(PathFromUtf8(item.path), status)) gone.push_back(item);
-    return gone;
-}
 
 // `recent` as ListSystemRecentFiles() gives it, newest first. Each list ends
 // up with at most `limitPerKind` entries.

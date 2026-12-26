@@ -65,6 +65,8 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.70.0 - what the History holds of a USB stick or network drive that is not connected
+//                  is left out and back with the drive; opening the view forgot it for good
 // Version: 1.69.0 - a favorite on a USB stick or network drive that is not connected stays,
 //                  greyed out; it was forgotten. Pins are read behind the window (ReadPins)
 // Version: 1.68.0 - Favorites: a selected file (or folder) shows in the preview pane, as in the
@@ -1963,8 +1965,10 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     window->onWindowFocus = [this]() {
         if (historyReadBusy || std::chrono::steady_clock::now() - historyReadAt <
                                kHistoryReadInterval) return;
-        ReadHistory(HistoryReason::WindowActivated);
-        ReadPins();   // a network drive back on the network reports nothing
+        // A network drive back on the network reports nothing, so what it
+        // holds of the pins, and of the History on screen, is looked for now.
+        ReadHistory(historyShown ? HistoryReason::ListsNeeded : HistoryReason::WindowActivated);
+        ReadPins();
     };
     favorites.Load();
     // Applications pinned before FavoriteKindOf knew them are filed under
@@ -6750,7 +6754,9 @@ void UltraFilerWindow::StartVolumeMonitor() {
             if (!alive->load()) return;   // window destroyed meanwhile
             volumeRefreshPending.store(false);
             RefreshDriveNodes();
-            ReadPins();   // those on the drive that came or went
+            // What is pinned and remembered on the drive that came or went.
+            ReadPins();
+            ReadHistory(HistoryReason::ListsNeeded);
         });
     });
 }
@@ -8827,7 +8833,7 @@ void UltraFilerWindow::SetHistoryVisible(bool visible) {
 
 void UltraFilerWindow::RefreshHistoryTabs(bool fromTop) {
     for (int i = 0; i < HistoryTabCount; ++i) ShowHistoryPage(i, fromTop);
-    ReadHistory(HistoryReason::ViewOpened);
+    ReadHistory(HistoryReason::ListsNeeded);
 }
 
 void UltraFilerWindow::ShowHistoryPage(int index, bool fromTop) {
@@ -8871,7 +8877,8 @@ namespace {
     struct HistoryReading {
         std::shared_ptr<const std::vector<SystemRecentFile>> systemList;   // as the system gave it
         FilerSystemRecents system;                                         // ... sorted into the pages
-        std::vector<FilerHistoryItem> missing[kFilerHistoryKindCount];     // recorded, but gone
+        FilerHistoryCheck recorded[kFilerHistoryKindCount];                // which of its own are there
+        FilerVolumesSeen seenOn;                                           // ... and on which volume
         std::unordered_map<std::string, FilerEntry> entries;               // what the pages show
         bool nothingNew = false;   // the system's list is the one read before
         bool failed = false;
@@ -8904,7 +8911,8 @@ void UltraFilerWindow::ReadHistory(HistoryReason reason) {
     // hold the system up for many seconds, and closing the window must not
     // wait for that. The thread works on its own copy of the lists and reaches
     // the window only through PostToUIThread, guarded by the alive flag.
-    std::thread([this, alive, reason, seen = systemRecentsSeen, lists = history]() mutable {
+    std::thread([this, alive, reason, seen = systemRecentsSeen, lists = history,
+                 seenOn = historySeenOn]() mutable {
         auto reading = std::make_shared<HistoryReading>();
         try {
             // More than one list's worth is asked for: entries whose file is
@@ -8919,9 +8927,10 @@ void UltraFilerWindow::ReadHistory(HistoryReason reason) {
                                                     IsApplicationPath, disk);
                 for (FilerHistoryKind kind : kHistoryKinds) {
                     const size_t k = static_cast<size_t>(kind);
-                    reading->missing[k] = MissingHistoryItems(lists.Items(kind), disk);
+                    reading->recorded[k] = CheckHistoryItems(lists.Items(kind), seenOn, disk);
+                    reading->seenOn.merge(reading->recorded[k].seenOn);
                     lists.SetSystemItems(kind, reading->system.lists[k]);
-                    lists.SetMissing(kind, reading->missing[k]);
+                    lists.SetMissing(kind, reading->recorded[k].missing);
                     for (const std::string& path : lists.ShownPaths(kind)) {
                         FilerEntry entry;
                         if (UltraCanvasFilerWidget::StatEntryForPath(path, entry))
@@ -8936,7 +8945,7 @@ void UltraFilerWindow::ReadHistory(HistoryReason reason) {
         }
         UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
         if (!app) return;
-        app->PostToUIThread([this, alive, reason, reading]() {
+        app->PostToUIThread([this, alive, reading]() {
             if (!alive->load()) return;   // window destroyed meanwhile
             historyReadBusy = false;
             historyReadOnce = true;
@@ -8945,19 +8954,23 @@ void UltraFilerWindow::ReadHistory(HistoryReason reason) {
                 for (FilerHistoryKind kind : kHistoryKinds) {
                     const size_t k = static_cast<size_t>(kind);
                     history.SetSystemItems(kind, std::move(reading->system.lists[k]));
-                    history.SetMissing(kind, reading->missing[k]);
-                    // What is gone is forgotten when the view is looked at. A
-                    // reading behind the window only leaves it out: the stick
-                    // or the network drive it is on may be back by then.
-                    if (reason == HistoryReason::ViewOpened) history.ForgetMissing(kind);
+                    // Left out while it is not there; forgotten only when it
+                    // was deleted, not when the stick or the network drive it
+                    // is on is away.
+                    history.SetMissing(kind, reading->recorded[k].missing);
+                    history.Forget(kind, reading->recorded[k].deleted);
                     // Recorded while the reading was under way: read then.
                     for (const std::string& path : history.ShownPaths(kind)) {
                         auto known = historyEntries.find(path);
                         if (known != historyEntries.end())
                             reading->entries.emplace(path, std::move(known->second));
+                        auto volume = historySeenOn.find(path);
+                        if (volume != historySeenOn.end())
+                            reading->seenOn.emplace(path, volume->second);
                     }
                 }
                 historyEntries = std::move(reading->entries);
+                historySeenOn = std::move(reading->seenOn);
             }
             for (int i = 0; i < HistoryTabCount; ++i) ShowHistoryPage(i);
             if (historyReadPending) {
@@ -8968,10 +8981,12 @@ void UltraFilerWindow::ReadHistory(HistoryReason reason) {
     }).detach();
 }
 
-void UltraFilerWindow::NoteHistoryEntry(const std::string& path) {
+bool UltraFilerWindow::NoteHistoryEntry(const std::string& path) {
     FilerEntry entry;
-    if (UltraCanvasFilerWidget::StatEntryForPath(path, entry))
-        historyEntries[path] = std::move(entry);
+    if (!UltraCanvasFilerWidget::StatEntryForPath(path, entry)) return false;
+    historyEntries[path] = std::move(entry);
+    historySeenOn[path] = VolumeIdOf(path);
+    return true;
 }
 
 void UltraFilerWindow::RecordEntryInHistory(const FilerEntry& entry) {
@@ -8981,10 +8996,10 @@ void UltraFilerWindow::RecordEntryInHistory(const FilerEntry& entry) {
         RecordFolderInHistory(entry.path);
         return;
     }
+    if (!NoteHistoryEntry(entry.path)) return;
     history.Record(IsApplicationEntry(entry) ? FilerHistoryKind::App
                                              : FilerHistoryKind::File,
                    entry.path);
-    NoteHistoryEntry(entry.path);
 }
 
 #ifdef ULTRACANVAS_HAS_ULTRAWIN
@@ -9074,12 +9089,11 @@ void UltraFilerWindow::StartWindowsLaunch(const FilerEntry& entry,
 #endif
 
 void UltraFilerWindow::RecordFolderInHistory(const std::string& folder) {
-    // Archive interiors are not real directories - they would only be pruned
-    // from the list again on the next read.
+    // Archive interiors are not real directories, and could not be shown.
     std::error_code ec;
     if (folder.empty() || !fs::is_directory(UltraCanvas::PathFromUtf8(folder), ec) || ec) return;
+    if (!NoteHistoryEntry(folder)) return;
     history.Record(FilerHistoryKind::Folder, folder);
-    NoteHistoryEntry(folder);
     // The Folders tab is stale now if it is on screen.
     if (historyShown) ShowHistoryPage(HistoryFolders);
 }
@@ -9326,7 +9340,7 @@ void UltraFilerWindow::ReadPins() {
     struct PinRead {
         bool isFolder = false;
         KnownPin pin;
-        FilerPinState state = FilerPinState::Away;
+        FilerPathState state = FilerPathState::Away;
     };
     std::unordered_map<std::string, PinRead> pins;
     for (FilerFavoriteKind kind : {FilerFavoriteKind::File, FilerFavoriteKind::Folder,
@@ -9348,14 +9362,14 @@ void UltraFilerWindow::ReadPins() {
             FilerDiskProbe disk;
             for (auto& [path, read] : pins) {
                 FilerEntry& entry = read.pin.entry;
-                read.state = LookUpPin(path, read.pin.seenOn, disk);
-                if (read.state == FilerPinState::Present) {
+                read.state = LookUpPath(path, read.pin.seenOn, disk);
+                if (read.state == FilerPathState::Present) {
                     FilerEntry there;
                     if (UltraCanvasFilerWidget::StatEntryForPath(path, there)) {
                         entry = std::move(there);
                         continue;
                     }
-                    read.state = FilerPinState::Away;   // it went between the two questions
+                    read.state = FilerPathState::Away;   // it went between the two questions
                 }
                 // Seen before in this run, it keeps its icon, size and date.
                 if (entry.path.empty())
@@ -9377,7 +9391,7 @@ void UltraFilerWindow::ReadPins() {
                 std::vector<std::string> deleted;
                 knownPins.clear();
                 for (auto& [path, read] : pins) {
-                    if (read.state == FilerPinState::Deleted) deleted.push_back(path);
+                    if (read.state == FilerPathState::Deleted) deleted.push_back(path);
                     else knownPins[path] = std::move(read.pin);
                 }
                 if (favorites.Forget(deleted) > 0) RepaintFavoriteMarks();

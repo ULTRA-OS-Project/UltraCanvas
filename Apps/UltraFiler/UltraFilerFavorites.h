@@ -4,12 +4,12 @@
 // folder tree's "Pinned" section. Unlike the history, nothing enters these
 // lists on its own: every entry was pinned deliberately (menu bar "Pin") and
 // stays until it is unpinned or its file is deleted - a pin whose drive is not
-// connected stays too (UltraFilerPinReading.h tells the two apart). Entries
+// connected stays too (UltraFilerPathReading.h tells the two apart). Entries
 // keep the order they were pinned in. Persisted next to the settings
 // (UltraFilerSettings::GetConfigDirectory()) as a tab separated text file,
 // so paths keep their '=' and spaces.
 // Version: 1.3.0 - a pin whose drive is not connected is no longer forgotten: Forget() replaces
-//                  the dropping Paths() did, on the word of UltraFilerPinReading.h
+//                  the dropping Paths() did, on the word of UltraFilerPathReading.h
 // Version: 1.2.0 - Reclassify: moves pins that were filed under the wrong kind
 // Version: 1.1.1 - a name outside the Windows code page is no longer forgotten
 // Last Modified: 2026-12-26
@@ -127,7 +127,7 @@ public:
     }
 
     // Takes `paths` off every list, and saves once: what turned out to have
-    // been deleted (UltraFilerPinReading.h). Returns how many pins went.
+    // been deleted (UltraFilerPathReading.h). Returns how many pins went.
     size_t Forget(const std::vector<std::string>& paths) {
         size_t gone = 0;
         for (std::vector<FilerFavoriteItem>& list : lists)
@@ -140,7 +140,7 @@ public:
 
     // ===== READING =====
     // The pins of one kind, in pin order. The disk is not asked: whether a pin
-    // is there now is UltraFilerPinReading.h's to say, on a worker thread.
+    // is there now is UltraFilerPathReading.h's to say, on a worker thread.
     const std::vector<FilerFavoriteItem>& Items(FilerFavoriteKind kind) const {
         return lists[IndexOf(kind)];
     }
