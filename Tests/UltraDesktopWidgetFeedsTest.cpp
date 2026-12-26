@@ -20,8 +20,8 @@
 // `--check-sources [text]` does use the network: it reads every feed the board
 // offers (or those of the country or language `text`, or with it in their address) the way a news
 // card does and names the ones that do not answer with headlines.
-// Version: 1.14.1 - --check-sources: a page for robots in place of a feed, a cut connection and a server's own
-//                  trouble are undecided, as a 403 is
+// Version: 1.14.1 - --check-sources: a feed is gone only when something proves it (IsGone); whatever else a
+//                  publisher answers the machine that asks is undecided
 // Version: 1.14.0 - the news feeds by country (NewsCountries, NewsIn), the countries themselves
 // Version: 1.13.0 - the first board laid out (LayOutFirstBoard, FirstNewsSource), a weather card's own
 //                  place, the clock's designs
@@ -343,16 +343,20 @@ void TestNews() {
     Check(NewsSiteHost("", "").empty() && NewsSiteHost("", "https://localhost/rss").empty(), "no site");
 }
 
-// What a publisher that takes the reader for a robot sends in place of its feed: a small page with a riddle, or one
-// that search engines are told not to keep. A site's own page, to which a feed that is gone may lead, is larger.
-bool IsPageForRobots(std::string page) {
-    if (page.empty() || page.size() > 32768) return false;
-    for (char& c : page) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    if (page.find("<html") == std::string::npos) return false;
-    for (const char* words : {"captcha", "challenge", "noindex"}) {
-        if (page.find(words) != std::string::npos) return true;
+// Whether a feed that gave no headlines is gone, by what was wrong and what stands at its address. A publisher may
+// turn away the machine that asks - a data centre's, a country's - and still serve a reader's, and does it in many
+// ways: a refusal, a riddle, a word on cookies, a cut connection, no answer. So it takes proof: the server says that
+// it is gone, there is no such server, a website's own page has taken its place, it is more than is read, or it is
+// a feed with nothing in it.
+bool IsGone(const NewsFeed& feed, const std::string& page) {
+    for (const char* words : {"answered 404", "answered 410", "resolve host", "maxReceiveSize"}) {
+        if (!feed.ok && feed.error.find(words) != std::string::npos) return true;
     }
-    return false;
+    for (const char* start : {"<rss", "<feed", "<rdf:RDF"}) {
+        if (feed.ok && page.find(start) != std::string::npos) return true;
+    }
+    // What a robot is sent is small.
+    return page.size() > 32768 && page.find("<html") != std::string::npos;
 }
 
 void TestNewsSources() {
@@ -434,14 +438,31 @@ void TestNewsSources() {
     Check(bbc && bbc->name == "BBC News - World" && !FindNewsSource("https://feeds.example.org/rss") && !FindNewsSource(""),
           "a feed found by its address: the board's first one is on offer");
 
-    // The first is what Khaama Press sent GitHub's machine in place of its feed.
-    Check(IsPageForRobots("<html><head><meta http-equiv=\"refresh\" content=\"0;/.well-known/sgcaptcha/?r=%2Ffeed%2F\"></meta></head></html>") &&
-                  IsPageForRobots("<!DOCTYPE html>\r\n<HTML><head><meta name=\"robots\" content=\"noindex, nofollow\"></head></HTML>"),
-          "--check-sources: a page for robots is told");
-    Check(!IsPageForRobots("<html><head><title>News</title></head><body>Not found</body></html>") && !IsPageForRobots("") &&
-                  !IsPageForRobots("<rss><channel><title>The challenge</title></channel></rss>") &&
-                  !IsPageForRobots("<html>captcha" + std::string(40000, 'x') + "</html>"),
-          "--check-sources: a site's own page, no answer and a feed are not");
+    const auto answer = [](const std::string& error) {
+        NewsFeed none;
+        none.ok = error.empty();
+        none.error = error;
+        return none;
+    };
+    const std::string noFeed = "This is not a news feed";
+    const std::string website = "<!DOCTYPE html><html>" + std::string(40000, ' ') + "</html>";
+    Check(IsGone(answer("The server answered 404"), "") && IsGone(answer("Could not resolve host: feeds.example.org"), "") &&
+                  IsGone(answer("response exceeded maxReceiveSize"), "") && IsGone(answer(noFeed), website) &&
+                  IsGone(answer(""), website) && IsGone(answer(""), "<?xml version=\"1.0\"?><rss><channel></channel></rss>"),
+          "--check-sources: a feed that is gone, moved or empty is told");
+    // As publishers answered GitHub's machines on 2026-12-26 that had answered others minutes before.
+    bool open = true;
+    for (const char* error : {"The server answered 403", "The server answered 500", "The server answered 503",
+                              "Operation timed out after 15002 milliseconds with 0 bytes received",
+                              "OpenSSL SSL_read: error:0A000126:SSL routines::unexpected eof while reading, errno 0",
+                              "Recv failure: Connection reset by peer", "The server asks to wait: too many requests"}) {
+        open = open && !IsGone(answer(error), "");
+    }
+    for (const char* page : {"<html><head><meta http-equiv=\"refresh\" content=\"0;/.well-known/sgcaptcha/?r=%2Ffeed%2F\"></meta></head></html>",
+                             "Please enable cookies in your browser and reload the main page.\r\n", ""}) {
+        open = open && !IsGone(answer(noFeed), page) && !IsGone(answer(""), page);
+    }
+    Check(open, "--check-sources: a machine that is turned away proves nothing");
 }
 
 std::string PageAt(const std::string& address) {
@@ -467,7 +488,7 @@ int CheckSources(const std::string& only) {
         std::string country;
         const NewsSource* source = nullptr;
         NewsFeed feed;
-        bool robots = false;   // a page for robots came in its place
+        bool gone = false;
     };
     std::vector<Asked> asked;
     for (const NewsCountry& country : NewsCountries()) {
@@ -486,7 +507,7 @@ int CheckSources(const std::string& only) {
         for (int attempt = 0; attempt < 2 && (!one.feed.ok || one.feed.items.empty()); ++attempt) {
             one.feed = FetchNewsFeed(one.source->address, 5);
         }
-        if (one.feed.items.empty()) one.robots = IsPageForRobots(PageAt(one.source->address));
+        if (one.feed.items.empty()) one.gone = IsGone(one.feed, PageAt(one.source->address));
     };
     read(asked[0]);   // alone: it starts UltraNet for the others
     std::atomic<size_t> next{1};
@@ -497,30 +518,17 @@ int CheckSources(const std::string& only) {
         });
     }
     for (std::thread& worker : workers) worker.join();
-    // A publisher may turn away the address asked from - a data centre's, a country's - and serve a
-    // reader's: a refusal, a page for robots, a connection cut off, no answer at all or a server in trouble
-    // of its own is printed as undecided. Everything else - gone, no such server, not a feed, no headlines -
-    // is a failure.
-    const auto undecided = [](const Asked& one) {
-        if (one.robots) return true;
-        for (const char* words : {"answered 401", "answered 403", "answered 451", "answered 5", "too many requests",
-                                  "timed out", "reset", "unexpected eof", "Empty reply", "No answer from the server"}) {
-            if (!one.feed.ok && one.feed.error.find(words) != std::string::npos) return true;
-        }
-        return false;
-    };
     size_t failed = 0;
     size_t open = 0;
     for (const Asked& one : asked) {
         const bool good = one.feed.ok && !one.feed.items.empty();
-        const bool unknown = !good && undecided(one);
+        const bool unknown = !good && !one.gone;   // see IsGone
         if (unknown) ++open;
         else if (!good) ++failed;
         std::cout << (good ? "  [ OK ] " : unknown ? "  [ ?? ] " : "  [FAIL] ") << (one.country.empty() ? "--" : one.country) << " | "
                   << one.source->language << " | " << one.source->name << " | "
                   << one.source->address << " | "
                   << (good ? one.feed.title + " | " + one.feed.items[0].published
-                           : one.robots ? std::string("a page for robots in its place")
                            : one.feed.ok ? std::string("no headlines") : one.feed.error)
                   << "\n";
     }
