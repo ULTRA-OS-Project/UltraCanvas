@@ -12,10 +12,16 @@
     had alone, is a standard text now and its translations moved with it.
 - **The word for a font's face, checked against other software.** "Face 2"
   for an unnamed face of a collection was compared, language by language,
-  with GNOME Fonts, LibreOffice's Character dialog and Qt's font dialog. 22
-  of 29 languages use the word those do; Swedish, Polish, Greek, Japanese
-  and Korean now use their word for a font style ("Stil", "Styl", "Στιλ",
-  "スタイル", "스타일"), as FontFinder's "Styles" row already did.
+  with GNOME Fonts, LibreOffice's Character dialog and Qt's font dialog,
+  and then with Apple's Font Book help and Microsoft's font pages. 22 of 29
+  languages already used a word those do; Swedish, Polish, Greek, Japanese,
+  Korean and Norwegian now use their word for a font style ("Stil", "Styl",
+  "Στιλ", "スタイル", "스타일", "Stil"), as FontFinder's "Styles" row
+  already did. Danish "Snit" is on none of the pages read and stays until a
+  Danish reader decides.
+- **The video player's placeholder text is centred.** "Buffering..." was
+  drawn 50 px left of the stage's middle, which centred the English and
+  nothing longer.
 - **The whole media viewer reads in the person's language.** After the
   information bar, the rest: the toolbar's tooltips and its dropdowns (the
   slideshow transitions, "Fit"), the adjustment captions, the Details pane

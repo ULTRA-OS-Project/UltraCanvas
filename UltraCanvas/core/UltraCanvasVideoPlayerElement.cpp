@@ -1,5 +1,6 @@
 // core/UltraCanvasVideoPlayerElement.cpp
 // Composite UI control wrapping UltraCanvasVideoPlayer: video surface + transport bar
+// Version: 0.2.2 - the placeholder text is centred in the stage: at a fixed offset only the English sat in the middle
 // Version: 0.2.1 - the placeholder texts ("Buffering...", "No video loaded") and the open dialog's title and
 //          filter names go through Tr
 // Version: 0.2.0 - full screen: the button at the bar's end, a double click on the picture, the keys of a player
@@ -419,8 +420,13 @@ void UltraCanvasVideoPlayerElement::DrawVideoSurface(IRenderContext* ctx) {
         std::string msg = player->IsLoaded() ? Tr("Buffering...") : Tr("No video loaded");
         ctx->SetFontSize(14);
         ctx->SetTextPaint(Color(160, 160, 160));
-        ctx->DrawText(msg, Point2Dd(videoRect.x + videoRect.width / 2 - 50,
-                                    videoRect.y + videoRect.height / 2));
+        // Centred in the stage whatever its length: at a fixed 50 px left of
+        // the middle, only the English "Buffering..." sat in the middle.
+        ctx->SetTextAlignment(TextAlignment::Center);
+        ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
+        ctx->DrawTextInRect(msg, Rect2Dd(videoRect.x, videoRect.y, videoRect.width, videoRect.height));
+        ctx->SetTextAlignment(TextAlignment::Left);
+        ctx->SetTextVerticalAlignment(VerticalAlignment::Top);
     }
 }
 
