@@ -4,6 +4,7 @@
     python3 scripts/fetch_translation_models.py <folder> de ru
     python3 scripts/fetch_translation_models.py <folder> de-en
     python3 scripts/fetch_translation_models.py --copy <folder>
+    python3 scripts/fetch_translation_models.py --release-tag
 
 A language is both its directions, to and from English: de, es, fr, pt, ru.
 Any two of them are translated through English. One direction alone is written
@@ -17,9 +18,11 @@ them and the addresses they are read from, asked in turn, are the engine's own
 its SHA-256, which is that of the attachment Mozilla publishes.
 
 Mozilla's own hosting is provisioned for Firefox, so a shipped application has
-to serve the files from a host of its own. --copy makes the folder for one: every
-file under the name the engine asks for, SHA256SUMS and a README with the
-licence. Files --from names (a folder filled by this script) are taken from
+to serve the files from a host of its own. ULTRA OS's is a release of this
+repository, which .github/workflows/translation-models.yml makes; --release-tag
+prints its name, read from the engine's first address. --copy makes the folder
+for such a host: every file under the name the engine asks for, SHA256SUMS and a
+README with the licence. Files --from names (a folder filled by this script) are taken from
 there and not downloaded. --base-url names an address to read from instead, to
 try a new copy.
 """
@@ -55,6 +58,15 @@ def read_models(path=SOURCE):
     if not models or not addresses:
         raise RuntimeError(f"no list of models in {path}")
     return addresses, models
+
+
+def release_tag(addresses):
+    """The release of this repository the engine asks first."""
+    named = re.fullmatch(r'https://github\.com/ULTRA-OS-Project/UltraCanvas/releases/download/([\w.-]+)',
+                         addresses[0])
+    if not named:
+        raise RuntimeError(f"the first address is no release of this repository: {addresses[0]}")
+    return named.group(1)
 
 
 def sha256_of(path):
@@ -140,7 +152,7 @@ SHA256SUMS lists every file.
 def main():
     addresses, models = read_models()
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("folder")
+    parser.add_argument("folder", nargs="?")
     parser.add_argument("wanted", nargs="*", metavar="language",
                         help="a language (de) or one direction (de-en)")
     parser.add_argument("--base-url", help="read from this address instead of the engine's")
@@ -148,7 +160,14 @@ def main():
                         help="make the folder a further address has to serve, with all languages")
     parser.add_argument("--from", dest="have", metavar="folder",
                         help="with --copy: a folder this script has filled before")
+    parser.add_argument("--release-tag", action="store_true",
+                        help="print the name of the release with ULTRA OS's own copy")
     args = parser.parse_args()
+    if args.release_tag:
+        print(release_tag(addresses))
+        return 0
+    if not args.folder:
+        parser.error("name the folder")
     if args.base_url:
         addresses = [args.base_url]
     if args.copy == bool(args.wanted):

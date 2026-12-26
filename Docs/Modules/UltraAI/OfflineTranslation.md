@@ -184,12 +184,21 @@ languages besides English need both of theirs: German and Spanish is 130 MB.
 file against the SHA-256 of the one Mozilla publishes; the one table of files,
 and the addresses they are read from (`kMirrors`), are in `MarianModels.cpp`.
 
-### A copy of your own
+### ULTRA OS's own copy
 
-Mozilla's own host serves Firefox and is not meant for other programs, and the
-address in the list so far is somebody else's copy on Hugging Face, which limits
-how often it answers. So **an application that ships this needs a copy of its
-own**, as FontFinder has for fonts:
+Mozilla's own host serves Firefox and is not meant for other programs. The first
+address is therefore a release of the UltraCanvas repository with the same files,
+`translation-models-r1`. The second, for the day that one cannot be reached, is
+somebody else's copy on Hugging Face, at a fixed revision; it limits how often it
+answers.
+
+`.github/workflows/translation-models.yml` makes the release. It takes its name
+and the files from `MarianModels.cpp`, and publishes when `main` names a release
+that is not there. A published one is never changed, since applications in use
+read it: after a change in the list of files, name the next one (`-r2`) in
+`kMirrors`, and the merge does the rest.
+
+An application outside ULTRA OS that ships this should have a copy of its own:
 
 1. `python3 scripts/fetch_translation_models.py --copy <folder>` makes it: one
    flat folder with the 20 files (335 MB) under the names the engine asks for,
@@ -199,8 +208,8 @@ own**, as FontFinder has for fonts:
    folder of a web server, or the files of a release on GitHub. The server
    should answer range requests, so that a cut-off download goes on.
 3. Try it: `ULTRAAI_MARIAN_MODEL_URL=<address>`, then download a language.
-4. Name the address first in `kMirrors`. The one there now stays behind it, for
-   the day yours cannot be reached.
+4. Name it in `MarianInstallOptions::mirrors`, with others behind it for the day
+   it cannot be reached.
 
 ## Speed and size
 
@@ -358,9 +367,5 @@ Without 2 and 3 it translates too, with times in words left to the model.
 ## Not there yet
 
 - "du" or "Sie": `TranslateRequest::formality` is not looked at.
-- A mirror of ULTRA OS's own to fetch the models from: until then they come
-  from somebody else's on Hugging Face, at a fixed revision. Hugging Face
-  limits how much one address may fetch; it answered "too many requests" (429)
-  once in two downloads tried from ChatCube.
 - iPhone and iPad, where ChatCube is built without UltraAI.
 - A reading of the table above by native speakers of the five languages.

@@ -519,7 +519,7 @@ bundled file of code and one of data (the last row).
 | Anthropic adapter JSON (`ULTRAAI_ADAPTER_ANTHROPIC`, default ON) | vendored nlohmann/json | vendored nlohmann/json | vendored nlohmann/json |
 | Local llama.cpp adapter (`ULTRAAI_ADAPTER_LLAMACPP`, default OFF) | llama.cpp + ggml (FetchContent, pinned commit) | llama.cpp + ggml (FetchContent, pinned commit) | llama.cpp + ggml (FetchContent, pinned commit) |
 | Local text-to-speech adapter (`ULTRAAI_ADAPTER_MOONSHINE`, default OFF) | Moonshine Voice with ONNX Runtime (prebuilt archive fetched at configure time, SHA-256 checked) | the same | the same |
-| Offline translation adapter (`UltraAI/adapters/marian`), ChatCube's *Translate* | Firefox Translations models (data, MPL 2.0; **downloaded only when the user asks**, from Hugging Face); the engine that runs them is in-tree | the same | the same |
+| Offline translation adapter (`UltraAI/adapters/marian`), ChatCube's *Translate* | Firefox Translations models (data, MPL 2.0; **downloaded only when the user asks**, from a release of this repository, else from Hugging Face); the engine that runs them is in-tree | the same | the same |
 | Local runtime and `local` provider (`ULTRAAI_LOCAL_RUNTIME`, default ON, in-tree only) | llama.cpp `llama-server` (**runtime only** — a release archive downloaded on demand, hash-verified, spawned as a child process; never linked), through UltraNet, UltraCrypt and VirtualFS | same | same |
 
 > The local runtime links nothing new: the engine it runs is a prebuilt
@@ -784,7 +784,8 @@ names it next to the data.
 | Share prices | [Yahoo Finance](https://finance.yahoo.com/) (not an official interface), [Finnhub](https://finnhub.io/) (with the user's own key) | UltraDesktop's stocks widget | the provider's |
 | News | [BBC News](https://www.bbc.co.uk/news) (the preset feed), any feed the user enters | UltraDesktop | the publisher's |
 | Fonts to install | [Google Fonts](https://fonts.google.com/), directly or through the ULTRA OS font mirror | FontFinder | each font's own open licence |
-| AI models, the translation models | [Hugging Face](https://huggingface.co/) | UltraAI, ChatCube | each model's own, shown before it is installed |
+| AI models | [Hugging Face](https://huggingface.co/) | UltraAI | each model's own, shown before it is installed |
+| Translation models | A release of this repository, else [Hugging Face](https://huggingface.co/) | ChatCube | MPL 2.0 (Mozilla) |
 | Check of a VAT number | [VIES](https://ec.europa.eu/taxation_customs/vies/) (European Commission), [BZSt](https://www.bzst.de/) | UltraFIBU | the authorities' |
 | Mail servers of a provider | [Thunderbird ISPDB](https://wiki.mozilla.org/Thunderbird:Autoconfiguration) | UltraMail | the project's |
 

@@ -288,7 +288,9 @@ speaks only the reviewed ones (`Docs/Modules/UltraAI/Adapters.md`,
 - **Upstream:** Mozilla's published model files, fetched by the application
   or by `scripts/fetch_translation_models.py` and checked against the SHA-256
   in `UltraAI/adapters/marian/src/MarianModels.cpp`; not vendored in this
-  repository and not in any package.
+  repository and not in any package. A release of this repository
+  (`translation-models-r1`) carries them unchanged, with the licence and the
+  address of their sources.
 - **License:** Mozilla Public License 2.0.
 
 The engine that reads them (`UltraAI/adapters/marian/`) is this project's own

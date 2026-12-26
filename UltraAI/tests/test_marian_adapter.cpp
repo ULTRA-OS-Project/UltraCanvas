@@ -253,7 +253,8 @@ void TestInstall() {
     MarianInstallOptions options;
     options.mirrors = {"https://models.example/translation//", "https://other.example"};
     EXPECT_TEXT(MarianDownloadHost(options), std::string("models.example, other.example"));
-    EXPECT_TRUE(!MarianDownloadHost().empty());
+    if (UltraCanvas::GetEnvUtf8("ULTRAAI_MARIAN_MODEL_URL").empty())
+        EXPECT_TEXT(MarianDownloadHost(), std::string("github.com, huggingface.co"));
     if (!CanInstallMarianLanguages()) {
         std::cout << "SKIP: fetching a language (no UltraNet or no UltraCrypt in this build)" << std::endl;
         return;

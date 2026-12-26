@@ -1,5 +1,5 @@
 // UltraAI/adapters/marian/src/MarianModels.cpp
-// Version: 0.2.0 - several addresses, tried in order; waits when a server asks to come back later
+// Version: 0.2.0 - several addresses, tried in order, a release of UltraCanvas first; waits when a server asks to come back later
 // Version: 0.1.0
 // Last Modified: 2026-12-26
 // Author: UltraAI Module
@@ -102,6 +102,10 @@ constexpr ModelFileEntry kModelFiles[] = {
 // too, and its --copy makes the folder for a further address. Mozilla's own
 // host is there for Firefox, not for other programs.
 constexpr const char* kMirrors[] = {
+    // Our own copy. .github/workflows/translation-models.yml makes the release
+    // named here from the list above when `main` has none of that name. It is
+    // never changed: with other files above, name the next one here (-r2 ...).
+    "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/translation-models-r1",
     // Somebody else's byte-identical copy, pinned to one revision.
     "https://huggingface.co/seungduk/bergamot-translation-models/resolve/"
     "04f683efab044e5679099c73099dbef92e778dde/main-workspace/translations-models",

@@ -44,6 +44,13 @@ class FetchTranslationModelsTest(unittest.TestCase):
         addresses, _ = models.read_models(source)
         self.assertEqual(addresses, ["https://one.example/a", "https://two.example/b"])
 
+    def test_the_first_address_is_our_release(self):
+        addresses, _ = models.read_models()
+        self.assertRegex(models.release_tag(addresses), r"^translation-models-r\d+$")
+        self.assertGreater(len(addresses), 1)       # and there is another for the day it is not reached
+        with self.assertRaises(RuntimeError):
+            models.release_tag(addresses[1:])
+
     def test_copy(self):
         have = self.folder / "have"
         (have / "de-en").mkdir(parents=True)

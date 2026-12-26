@@ -631,8 +631,9 @@ ai:
       required: false
       priority: "medium"
       platforms: ["all"]
-      # Not a system package and in no package: downloaded from Hugging Face
-      # only when the user asks for a language.
+      # Not a system package and in no package: downloaded from a release of
+      # this repository (else from Hugging Face) only when the user asks for a
+      # language.
     llama_server:
       min_version: "release b11669 (UltraAI/runtime/src/LocalRuntimeBuiltinData.cpp pins the archives by SHA-256)"
       purpose: "The inference engine the UltraAI local runtime downloads on demand and runs as a child process for the `local` provider (llama.cpp, MIT)"
