@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.68 - ChatCube's own network that cannot connect keeps nobody from the others: they start as soon as
+//                   the ID is open, the chats show after a few seconds at the latest, and a notice over them
+//                   says why ChatCube is not connected while it is tried again (OnOwnFailed, ScheduleOwnRetry)
 // Version: 0.3.67 - earlier messages come when the reader scrolls up to the oldest ones shown, a page at a time
 //                   (LoadEarlierMessages), where a chat showed its newest 200 and no more
 // Version: 0.3.66 - no "Edit in UltraPaint" in the macOS App Sandbox (RunsInMacAppSandbox): a program from
@@ -257,6 +260,12 @@ namespace ChatCube {
 namespace {
 
 constexpr int   kSidebarWidth = 320;
+// ChatCube's own network not connected: how long the Connecting page is
+// shown before the chats are, and how soon it is tried again - twice as late
+// each time, up to the last.
+constexpr int   kConnectWaitMs = 5000;
+constexpr int   kOwnRetryFirstMs = 15 * 1000;
+constexpr int   kOwnRetryLastMs = 5 * 60 * 1000;
 // The name ChatCube's unread count is published under for the desktop
 // (UltraCanvasDesktopShell::PublishNotice); UltraDesktop reads it by this name.
 const char* const kDesktopNoticeName = "ChatCube";
@@ -554,6 +563,8 @@ ChatCubeWindow::~ChatCubeWindow() {
         if (keptSaveTimer_) app->StopTimer(keptSaveTimer_);
         if (failureTimer_) app->StopTimer(failureTimer_);
         if (paintTimer_) app->StopTimer(paintTimer_);
+        if (connectWaitTimer_) app->StopTimer(connectWaitTimer_);
+        if (ownRetryTimer_) app->StopTimer(ownRetryTimer_);
 #if defined(__ANDROID__)
         if (testPlacesTimer_) app->StopTimer(testPlacesTimer_);
 #endif
@@ -1055,15 +1066,24 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
         return true;
     };
     sidebar->AddChild(chatSearch_);
-    // ChatCube not connected: why, in words, while it tries again.
-    banner_ = MakeLabel("cc-banner", "", 9.5f, &Look::ink);
-    banner_->SetWrap(TextWrap::WrapWord);
-    banner_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    // ChatCube not connected: why, in words, while it tries again - or at
+    // once, with the button.
+    banner_ = std::make_shared<UltraCanvasContainer>("cc-banner");
+    banner_->layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    banner_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     banner_->SetPadding(8, 12, 8, 12);
-    OnLook(banner_, [](UltraCanvasLabel& l) {
-        l.SetBackgroundColor(L().accentSoft);
-        l.SetBorderRadius(10.0f);
+    OnLook(banner_, [](UltraCanvasContainer& c) {
+        c.SetBackgroundColor(L().accentSoft);
+        c.SetBorders(0.0f, Colors::Transparent, 10.0f);
     });
+    bannerText_ = MakeLabel("cc-banner-text", "", 9.5f, &Look::ink);
+    bannerText_->SetWrap(TextWrap::WrapWord);
+    bannerText_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    banner_->AddChild(bannerText_);
+    bannerRetry_ = MakeButton("cc-banner-retry", Tr("Try again"), 130);
+    bannerRetry_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
+    bannerRetry_->SetOnClick([this]() { SignIn(); });
+    banner_->AddChild(bannerRetry_);
     sidebar->AddChild(banner_);
     // Me, New chat, Messengers: the way back (to the chats, or to Me) and the page's name.
     pageHeader_ = MakeRow("cc-page-header", 6);
@@ -2334,6 +2354,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
 
 std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildChatView() {
     chatView_ = std::make_shared<UltraCanvasContainer>("cc-chat");
+    chatView_->SetVisible(false);          // until the ID is open (ShowChatView)
     chatView_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     chatView_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
@@ -2572,7 +2593,7 @@ void ChatCubeWindow::ApplySidebarPage() {
     show(idRow_, !phone);
     show(phoneBar_, phone && page == SidebarPage::Chats);
     show(chatSearch_, phone && page == SidebarPage::Chats && chatSearchOpen_);
-    show(banner_, phone && page == SidebarPage::Chats && banner_ && !banner_->GetText().empty());
+    show(banner_, chats && bannerText_ && !bannerText_->GetText().empty() && (phone || !ownProblem_.empty()));
     show(pageHeader_, phone && page != SidebarPage::Chats);
     show(mePage_, phone && page == SidebarPage::Me);
     show(newChatCaption_, newChat);
@@ -2685,13 +2706,22 @@ void ChatCubeWindow::UpdateMessengerList() {
 
 void ChatCubeWindow::UpdateBanner() {
     if (!banner_) return;
-    // ChatCube's own state while it is not connected: what it does about it.
+    // ChatCube's own state while it is not connected: why, once it could not
+    // - and what it does about it, on a phone (ApplySidebarPage): that has
+    // no status line for it.
     std::string text;
-    const auto own = providerStatus_.find(providerId_);
-    if (own != providerStatus_.end() && !own->second.empty() && own->second != Tr("connected"))
-        text = TrF("Not connected: {0}", own->second);
-    if (banner_->GetText() == text) return;
-    banner_->SetText(text);
+    if (!ownProblem_.empty()) {
+        text = TrF("ChatCube is not connected and tries again by itself: {0}", ownProblem_);
+    } else {
+        const auto own = providerStatus_.find(providerId_);
+        if (own != providerStatus_.end() && !own->second.empty() && own->second != Tr("connected"))
+            text = TrF("Not connected: {0}", own->second);
+    }
+    bannerRetry_->SetVisible(!ownProblem_.empty());
+    bannerRetry_->SetDisabled(signingIn_);
+    if (bannerText_->GetText() == text) return;
+    bannerText_->SetText(text);
+    banner_->InvalidateLayout();
     ApplySidebarPage();
 }
 
@@ -3071,6 +3101,14 @@ void ChatCubeWindow::OnAccountGone(const std::string& why) {
     if (activeProvider_ == providerId_ && !activeConversation_.empty()) CloseConversationView();
     for (const std::string& id : gone) DropDraft(id);
     StopRecoveryPolling();
+    // Nothing to connect with any more (a sign-in under way answers no one).
+    StopOwnTimers();
+    signingIn_ = false;
+    ownOpen_ = false;
+    ownOnline_ = false;
+    ownProblem_.clear();
+    unlockStep_ = UltraIMAuthStep::Idle;
+    UpdateBanner();
     hasIdentity_ = false;
     linkingDevice_ = false;
     recovering_ = false;
@@ -3170,6 +3208,7 @@ void ChatCubeWindow::PollRecovery() {
 }
 
 void ChatCubeWindow::SignIn() {
+    if (signingIn_) return;
     if (!hasIdentity_ && linkingDevice_) return LinkThisDevice();
     if (!hasIdentity_ && recovering_) return Recover();
     UltraIMCredentials credentials;
@@ -3227,9 +3266,17 @@ void ChatCubeWindow::SignIn() {
     SetSignInStatus(unlockStep_ == UltraIMAuthStep::Password ? Tr("Opening the key vault\xE2\x80\xA6")
                     : !hasIdentity_ ? Tr("Making your ChatCube ID\xE2\x80\xA6")
                                : std::string());
-    ShowConnectingPage();
+    // (Tried again behind the chats: they stay.)
+    if (!chatView_->IsVisible()) ShowConnectingPage();
+    if (ownRetryTimer_) {
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->StopTimer(ownRetryTimer_);
+        ownRetryTimer_ = 0;
+    }
+    signingIn_ = true;
+    UpdateBanner();
     const bool created = !hasIdentity_;
     UltraIM_SignIn(providerId_, credentials, [this, created, chosen, password](const UltraIMResult& r) {
+        signingIn_ = false;
         signIn_->SetDisabled(false);
         if (!r) {
             // A protected ID: the password, then the code, on this page.
@@ -3246,70 +3293,151 @@ void ChatCubeWindow::SignIn() {
                 (unlockStep_ == UltraIMAuthStep::Password ? unlockPassword_ : unlockCode_)->SetFocus(true);
             }
             SetSignInStatus(r.message);
-            // A new ID, or a password or code to type: the form again. An
-            // ID that could not connect: the Connecting page says why, with
-            // Try again and the Settings to change the relay.
-            if (unlock || !hasIdentity_) ShowSignInPage();
-            else ShowConnectingPage(true);
+            // A new ID, or a password or code to type: the form again.
+            if (unlock || !hasIdentity_) return ShowSignInPage();
+            // The ID is open - what it asks for was right - and only its
+            // network cannot be reached: the chats and the other messengers
+            // are there without it, and it is tried again.
+            const bool open = UltraIM_GetProviderInfo(providerId_, asked) && !asked.localUserId.empty();
+            if (open) {
+                ForgetTypedSecrets();
+                OnOwnFailed(r.message);
+                ScheduleOwnRetry();
+                return;
+            }
+            // The ID itself could not be opened: the Connecting page says
+            // why, with Try again and the Settings.
+            ShowConnectingPage(true);
             return;
         }
-        unlockStep_ = UltraIMAuthStep::Idle;
-        unlockPassword_->SetText(std::string());
-        unlockCode_->SetText(std::string());
-        newPassword_->SetText(std::string());
-        repeatPassword_->SetText(std::string());
+        ForgetTypedSecrets();
         SetSignInStatus(std::string());
         hasIdentity_ = true;
         UpdateSignInForm();
-        UltraIMProviderInfo info;
-        if (UltraIM_GetProviderInfo(providerId_, info)) {
-            myId_->SetText(GroupUserId(info.localUserId));
-            // Me: four groups a line.
-            std::string lines;
-            for (size_t i = 0; i < info.localUserId.size(); ++i) {
-                if (i > 0 && i % 16 == 0) lines += '\n';
-                else if (i > 0 && i % 4 == 0) lines += ' ';
-                lines += info.localUserId[i];
-            }
-            if (meId_) meId_->SetText(lines);
-        }
-        RefreshMyPicture();
-        ShowChatView();
-        SetProviderStatus(providerId_, Tr("connected"));
+        OnOwnConnected();
         if (created) FinishCreatedProtection(chosen, password);
-        RefreshConversations();
-        RefreshNearby();
-        // The public groups now, and again every few minutes: new ones appear.
-        RefreshPublicGroups();
-        if (auto* app = UltraCanvasApplicationBase::GetCurrent(); app && !publicTimer_)
-            publicTimer_ = app->StartTimer(5 * 60 * 1000, true, [this](TimerId) { RefreshPublicGroups(); });
-        UltraIMProviderInfo matrixInfo;
-        if (UltraIM_GetProviderInfo(matrixProviderId_, matrixInfo) && matrixInfo.hasStoredSession &&
-            matrixInfo.connectionState == UltraIMConnectionState::Disconnected)
-            SignInToMatrix(true);
-        UltraIMProviderInfo mastodonInfo;
-        if (UltraIM_GetProviderInfo(mastodonProviderId_, mastodonInfo) && mastodonInfo.hasStoredSession &&
-            mastodonInfo.connectionState == UltraIMConnectionState::Disconnected)
-            SignInToMastodon(true);
-        UltraIMProviderInfo signalInfo;
-        if (UltraIM_GetProviderInfo(signalProviderId_, signalInfo) && signalInfo.hasStoredSession &&
-            signalInfo.connectionState == UltraIMConnectionState::Disconnected)
-            SignInToSignal(true);
-        for (AccountForm* f : {&mattermost_, &zulip_, &xmpp_, &irc_}) {
-            UltraIMProviderInfo stored;
-            if (UltraIM_GetProviderInfo(f->providerId, stored) && stored.hasStoredSession &&
-                stored.connectionState == UltraIMConnectionState::Disconnected)
-                SignInToAccount(*f, true);
-        }
-        // The relay's Telegram keys first: a stored Telegram session resumes
-        // with them, so a change of keys on the relay reaches it.
-        FetchTelegramCredentials([this]() {
-            UltraIMProviderInfo telegramInfo;
-            if (UltraIM_GetProviderInfo(telegramProviderId_, telegramInfo) && telegramInfo.hasStoredSession &&
-                telegramInfo.connectionState == UltraIMConnectionState::Disconnected)
-                SignInToTelegram(true);
-        });
     });
+}
+
+void ChatCubeWindow::ForgetTypedSecrets() {
+    unlockStep_ = UltraIMAuthStep::Idle;
+    unlockPassword_->SetText(std::string());
+    unlockCode_->SetText(std::string());
+    newPassword_->SetText(std::string());
+    repeatPassword_->SetText(std::string());
+}
+
+// ================================= ChatCube's own network, and the others
+
+void ChatCubeWindow::OnOwnOpened() {
+    // Its password and code, if it has them, were right: the relay is asked
+    // now, and nothing else waits for its answer.
+    ownOpen_ = true;
+    StartOtherNetworks();
+    if (connectWaitTimer_ || !connectingPage_->IsVisible()) return;
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) return;
+    connectWaitTimer_ = app->StartTimer(kConnectWaitMs, false, [this](TimerId) {
+        connectWaitTimer_ = 0;
+        if (!ownOpen_) return;
+        if (connectingPage_->IsVisible()) ShowChatsMeanwhile();
+        ResumeTelegram();
+    });
+}
+
+void ChatCubeWindow::OnOwnConnected() {
+    StopOwnTimers();
+    ownRetryMs_ = 0;
+    ownOpen_ = true;
+    ownProblem_.clear();
+    ShowChatView();
+    SetProviderStatus(providerId_, Tr("connected"));
+    if (ownOnline_) return;             // its socket opened, again perhaps
+    ownOnline_ = true;
+    ShowMyId();
+    RefreshMyPicture();
+    RefreshConversations();
+    RefreshNearby();
+    // The public groups now, and again every few minutes: new ones appear.
+    RefreshPublicGroups();
+    if (auto* app = UltraCanvasApplicationBase::GetCurrent(); app && !publicTimer_)
+        publicTimer_ = app->StartTimer(5 * 60 * 1000, true, [this](TimerId) { RefreshPublicGroups(); });
+    StartOtherNetworks();
+    // The relay's Telegram keys first: a stored Telegram session resumes
+    // with them, so a change of keys on the relay reaches it.
+    FetchTelegramCredentials([this]() { ResumeTelegram(); });
+}
+
+void ChatCubeWindow::OnOwnFailed(const std::string& why) {
+    StopOwnTimers();
+    ownOpen_ = true;
+    ownOnline_ = false;
+    ownProblem_ = why;
+    SetProviderStatus(providerId_, TrF("error: {0}", why));     // and the notice (UpdateBanner)
+    if (!chatView_->IsVisible()) ShowChatsMeanwhile();
+    StartOtherNetworks();
+    ResumeTelegram();                   // with the keys of its last sign-in
+}
+
+void ChatCubeWindow::ScheduleOwnRetry() {
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app || ownRetryTimer_) return;
+    ownRetryMs_ = ownRetryMs_ == 0 ? kOwnRetryFirstMs : std::min(ownRetryMs_ * 2, kOwnRetryLastMs);
+    ownRetryTimer_ = app->StartTimer(ownRetryMs_, false, [this](TimerId) {
+        ownRetryTimer_ = 0;
+        if (hasIdentity_ && !ownOnline_) SignIn();
+    });
+}
+
+void ChatCubeWindow::StopOwnTimers() {
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    for (uint64_t* timer : {&connectWaitTimer_, &ownRetryTimer_}) {
+        if (*timer && app) app->StopTimer(*timer);
+        *timer = 0;
+    }
+}
+
+void ChatCubeWindow::ShowChatsMeanwhile() {
+    ShowMyId();
+    RefreshMyPicture();
+    ShowChatView();
+    RefreshConversations();
+    RefreshNearby();
+}
+
+void ChatCubeWindow::ShowMyId() {
+    UltraIMProviderInfo info;
+    if (!UltraIM_GetProviderInfo(providerId_, info)) return;
+    myId_->SetText(GroupUserId(info.localUserId));
+    // Me: four groups a line.
+    std::string lines;
+    for (size_t i = 0; i < info.localUserId.size(); ++i) {
+        if (i > 0 && i % 16 == 0) lines += '\n';
+        else if (i > 0 && i % 4 == 0) lines += ' ';
+        lines += info.localUserId[i];
+    }
+    if (meId_) meId_->SetText(lines);
+}
+
+bool ChatCubeWindow::CanResume(const std::string& providerId) const {
+    UltraIMProviderInfo info;
+    return UltraIM_GetProviderInfo(providerId, info) && info.hasStoredSession &&
+           info.connectionState == UltraIMConnectionState::Disconnected;
+}
+
+void ChatCubeWindow::StartOtherNetworks() {
+    if (othersStarted_) return;
+    othersStarted_ = true;
+    if (CanResume(matrixProviderId_)) SignInToMatrix(true);
+    if (CanResume(mastodonProviderId_)) SignInToMastodon(true);
+    if (CanResume(signalProviderId_)) SignInToSignal(true);
+    for (AccountForm* f : {&mattermost_, &zulip_, &xmpp_, &irc_}) {
+        if (CanResume(f->providerId)) SignInToAccount(*f, true);
+    }
+}
+
+void ChatCubeWindow::ResumeTelegram() {
+    if (CanResume(telegramProviderId_)) SignInToTelegram(true);
 }
 
 void ChatCubeWindow::FinishCreatedProtection(UltraIMSignInProtection chosen, const std::string& password) {
@@ -9500,6 +9628,10 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
         UpdateNetworkRows();
         // Edit profile, when open, reads again what the relay says.
         if (e.providerId == providerId_) profileWindow_->ConnectionChanged();
+        // Another messenger is there while ChatCube still connects: its
+        // chats are not kept waiting.
+        else if (e.connectionState == UltraIMConnectionState::Connected && ownOpen_ && connectingPage_->IsVisible())
+            ShowChatsMeanwhile();
     }
     if (OnAccountEvent(e) || OnSignalEvent(e)) return;
     const bool matrix = e.providerId == matrixProviderId_;
@@ -9694,14 +9826,33 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                 break;
             }
             switch (e.connectionState) {
-                case UltraIMConnectionState::Connected:    SetProviderStatus(providerId_, Tr("connected")); break;
-                case UltraIMConnectionState::Connecting:   SetProviderStatus(providerId_, Tr("connecting\xE2\x80\xA6")); break;
-                case UltraIMConnectionState::Reconnecting: SetProviderStatus(providerId_, Tr("connection lost - reconnecting\xE2\x80\xA6")); break;
+                case UltraIMConnectionState::Connected:
+                    SetProviderStatus(providerId_, Tr("connected"));
+                    // Not by a sign-in of ours, which says so itself: let in
+                    // again after it was not (a device that was logged out).
+                    if (ownOpen_ && !signingIn_) OnOwnConnected();
+                    break;
+                case UltraIMConnectionState::Connecting:
+                    SetProviderStatus(providerId_, Tr("connecting\xE2\x80\xA6"));
+                    if (hasIdentity_ && signingIn_) OnOwnOpened();
+                    break;
+                case UltraIMConnectionState::Reconnecting:
+                    ownProblem_.clear();
+                    SetProviderStatus(providerId_, Tr("connection lost - reconnecting\xE2\x80\xA6"));
+                    break;
                 case UltraIMConnectionState::Error:
                     SetProviderStatus(providerId_, TrF("error: {0}", e.errorText));
                     SetSignInStatus(e.errorText);
+                    // The provider's own word, no sign-in of ours failed: it
+                    // goes on asking by itself.
+                    if (ownOpen_ && !signingIn_) OnOwnFailed(e.errorText);
                     break;
-                case UltraIMConnectionState::Disconnected: SetProviderStatus(providerId_, Tr("signed out")); break;
+                case UltraIMConnectionState::Disconnected:
+                    // (A sign-in under way is answered no more.)
+                    signingIn_ = false;
+                    ownOnline_ = false;
+                    SetProviderStatus(providerId_, Tr("signed out"));
+                    break;
             }
             UpdateHeader();         // whether a call can be placed follows the connection
             break;
@@ -9740,8 +9891,14 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                 break;
             }
             SetSignInStatus(Tr("The connection ended - sign in again."));
-            if (hasIdentity_) ShowConnectingPage(true);
-            else ShowSignInPage();
+            if (ownOpen_) {
+                OnOwnFailed(Tr("The connection ended - sign in again."));
+                ScheduleOwnRetry();
+            } else if (hasIdentity_) {
+                ShowConnectingPage(true);
+            } else {
+                ShowSignInPage();
+            }
             break;
         default:
             break;

@@ -130,6 +130,7 @@
   "ChatCube - the ULTRA OS messenger": "ChatCube - trình nhắn tin của ULTRA OS",
   "ChatCube asks for the 6-digit code that UltraAuthenticator (or any authenticator app) shows, at every start - each code works once. It keeps someone at this computer out of ChatCube; the key itself is encrypted as without a password.": "ChatCube hỏi mã 6 chữ số mà UltraAuthenticator (hoặc bất kỳ ứng dụng xác thực nào) hiển thị, mỗi lần khởi động - mỗi mã chỉ dùng được một lần. Điều này ngăn người khác ngồi ở máy tính này vào ChatCube; bản thân khóa được mã hóa như khi không có mật khẩu.",
   "ChatCube ID": "ChatCube ID",
+  "ChatCube is not connected and tries again by itself: {0}": "ChatCube chưa kết nối và đang tự thử lại: {0}",
   "ChatCube is not connected to its relay, which keeps this choice.": "ChatCube không kết nối với máy chủ chuyển tiếp, nơi lưu lựa chọn này.",
   "ChatCube may not use the camera: allow it in the system's settings for ChatCube.": "ChatCube không được dùng camera: hãy cho phép trong cài đặt hệ thống cho ChatCube.",
   "ChatCube may not use the microphone: allow it in the system's settings for ChatCube.": "ChatCube không được dùng micrô: hãy cho phép trong cài đặt hệ thống cho ChatCube.",

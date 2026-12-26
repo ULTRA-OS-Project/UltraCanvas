@@ -130,6 +130,7 @@
   "ChatCube - the ULTRA OS messenger": "ChatCube - ULTRA OS 메신저",
   "ChatCube asks for the 6-digit code that UltraAuthenticator (or any authenticator app) shows, at every start - each code works once. It keeps someone at this computer out of ChatCube; the key itself is encrypted as without a password.": "ChatCube는 시작할 때마다 UltraAuthenticator(또는 다른 인증 앱)에 표시되는 6자리 코드를 묻습니다. 각 코드는 한 번만 사용할 수 있습니다. 이 컴퓨터 앞에 있는 다른 사람이 ChatCube를 열지 못하게 하며, 키 자체는 암호가 없을 때와 같은 방식으로 암호화됩니다.",
   "ChatCube ID": "ChatCube ID",
+  "ChatCube is not connected and tries again by itself: {0}": "ChatCube가 연결되어 있지 않으며 자동으로 다시 시도합니다: {0}",
   "ChatCube is not connected to its relay, which keeps this choice.": "ChatCube가 이 설정을 보관하는 릴레이 서버에 연결되어 있지 않습니다.",
   "ChatCube may not use the camera: allow it in the system's settings for ChatCube.": "ChatCube에서 카메라를 사용할 수 없습니다. 시스템 설정에서 ChatCube에 허용하세요.",
   "ChatCube may not use the microphone: allow it in the system's settings for ChatCube.": "ChatCube에서 마이크를 사용할 수 없습니다. 시스템 설정에서 ChatCube에 허용하세요.",

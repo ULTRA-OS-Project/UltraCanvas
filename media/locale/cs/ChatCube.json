@@ -132,6 +132,7 @@
   "ChatCube - the ULTRA OS messenger": "ChatCube – komunikátor ULTRA OS",
   "ChatCube asks for the 6-digit code that UltraAuthenticator (or any authenticator app) shows, at every start - each code works once. It keeps someone at this computer out of ChatCube; the key itself is encrypted as without a password.": "ChatCube při každém spuštění žádá 6místný kód, který zobrazuje UltraAuthenticator (nebo jiná ověřovací aplikace) – každý kód funguje jednou. Chrání to ChatCube před někým u tohoto počítače; samotný klíč je zašifrován stejně jako bez hesla.",
   "ChatCube ID": "ChatCube ID",
+  "ChatCube is not connected and tries again by itself: {0}": "ChatCube není připojen a zkouší to sám znovu: {0}",
   "ChatCube is not connected to its relay, which keeps this choice.": "ChatCube není připojen ke svému relay serveru, který tuto volbu uchovává.",
   "ChatCube may not use the camera: allow it in the system's settings for ChatCube.": "ChatCube nesmí používat kameru: povolte to v nastavení systému pro ChatCube.",
   "ChatCube may not use the microphone: allow it in the system's settings for ChatCube.": "ChatCube nesmí používat mikrofon: povolte to v nastavení systému pro ChatCube.",

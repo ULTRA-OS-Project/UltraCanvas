@@ -130,6 +130,7 @@
   "ChatCube - the ULTRA OS messenger": "ChatCube - ULTRA OS 的通訊軟體",
   "ChatCube asks for the 6-digit code that UltraAuthenticator (or any authenticator app) shows, at every start - each code works once. It keeps someone at this computer out of ChatCube; the key itself is encrypted as without a password.": "每次啟動時，ChatCube 都會要求輸入 UltraAuthenticator（或任何驗證器 App）顯示的 6 位數驗證碼，每組驗證碼只能使用一次。這可以防止在這部電腦前的其他人開啟 ChatCube；金鑰本身的加密方式與無密碼時相同。",
   "ChatCube ID": "ChatCube ID",
+  "ChatCube is not connected and tries again by itself: {0}": "ChatCube 未連線，正在自動重試：{0}",
   "ChatCube is not connected to its relay, which keeps this choice.": "ChatCube 未連線到儲存此選項的中繼伺服器。",
   "ChatCube may not use the camera: allow it in the system's settings for ChatCube.": "ChatCube 無法使用相機：請在系統設定中允許 ChatCube 使用。",
   "ChatCube may not use the microphone: allow it in the system's settings for ChatCube.": "ChatCube 無法使用麥克風：請在系統設定中允許 ChatCube 使用。",

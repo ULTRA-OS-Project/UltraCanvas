@@ -81,12 +81,19 @@ instead.
    further one. Without a password, later starts sign in by themselves.
    While ChatCube connects - at every start with an ID on the computer, and
    after *Create* or *Unlock* - a **Connecting** page of its own shows the
-   relay it is reaching; when that fails, it says why and offers *Try
-   again* and *Settings* (to change the relay). **No relay?** Empty the
-   field in *Settings > Networks > Relay* before your ID is made: ChatCube
-   then works on your local network alone - the ChatCubes there find each other (mDNS) and
-   talk directly. *Also find people on this network* does that next to a
-   relay.
+   relay it is reaching. **The relay cannot be reached?** That keeps you
+   from nothing else: your chats open all the same, and the other messengers
+   sign in as soon as your ID is open - after the password and the code,
+   when it asks for them. Over the chats a notice says why ChatCube is not
+   connected, with *Try again*; it also tries again by itself, after 15
+   seconds and then less and less often, every five minutes in the end. You
+   can read your ChatCube chats meanwhile, and what you write goes once it
+   is connected. (Only when the ID itself cannot be opened does the
+   Connecting page stay, says why and offers *Try again* and *Settings*.)
+   **No relay?** Empty the field in *Settings > Networks > Relay* before
+   your ID is made: ChatCube then works on your local network alone - the
+   ChatCubes there find each other (mDNS) and talk directly. *Also find
+   people on this network* does that next to a relay.
 2. **Edit profile** - the person button beside your ID, or your picture at
    its left (the ChatCube logo until you set one) - changes your
    picture, name, e-mail address and phone number, and how signing in is

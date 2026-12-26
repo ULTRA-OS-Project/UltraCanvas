@@ -83,6 +83,7 @@
   "ChatCube - the ULTRA OS messenger": "ChatCube - o mensageiro do ULTRA OS",
   "ChatCube asks for the 6-digit code that UltraAuthenticator (or any authenticator app) shows, at every start - each code works once. It keeps someone at this computer out of ChatCube; the key itself is encrypted as without a password.": "O ChatCube pede o código de 6 dígitos que o UltraAuthenticator (ou qualquer app autenticador) mostra, a cada inicialização - cada código funciona uma vez. Isso mantém quem está neste computador fora do ChatCube; a chave em si é criptografada como sem senha.",
   "ChatCube ID": "ChatCube ID",
+  "ChatCube is not connected and tries again by itself: {0}": "O ChatCube não está conectado e tenta de novo sozinho: {0}",
   "ChatCube is not connected to its relay, which keeps this choice.": "O ChatCube não está conectado ao seu servidor retransmissor, que guarda esta opção.",
   "Check now": "Verificar agora",
   "Choose a password of 8 characters or more.": "Escolha uma senha de 8 caracteres ou mais.",

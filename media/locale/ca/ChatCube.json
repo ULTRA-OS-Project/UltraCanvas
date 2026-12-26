@@ -131,6 +131,7 @@
   "ChatCube - the ULTRA OS messenger": "ChatCube - el missatger d'ULTRA OS",
   "ChatCube asks for the 6-digit code that UltraAuthenticator (or any authenticator app) shows, at every start - each code works once. It keeps someone at this computer out of ChatCube; the key itself is encrypted as without a password.": "ChatCube demana el codi de 6 xifres que mostra UltraAuthenticator (o qualsevol aplicació d'autenticació) a cada inici - cada codi funciona una sola vegada. Així es manté fora de ChatCube qui sigui en aquest ordinador; la clau mateixa es xifra com sense contrasenya.",
   "ChatCube ID": "ChatCube ID",
+  "ChatCube is not connected and tries again by itself: {0}": "El ChatCube no està connectat i ho torna a provar tot sol: {0}",
   "ChatCube is not connected to its relay, which keeps this choice.": "El ChatCube no està connectat al seu servidor retransmissor, que és qui desa aquesta opció.",
   "ChatCube may not use the camera: allow it in the system's settings for ChatCube.": "ChatCube no pot utilitzar la càmera: permeteu-ho a la configuració del sistema per a ChatCube.",
   "ChatCube may not use the microphone: allow it in the system's settings for ChatCube.": "ChatCube no pot utilitzar el micròfon: permeteu-ho a la configuració del sistema per a ChatCube.",

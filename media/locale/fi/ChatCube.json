@@ -131,6 +131,7 @@
   "ChatCube - the ULTRA OS messenger": "ChatCube – ULTRA OS:n pikaviestin",
   "ChatCube asks for the 6-digit code that UltraAuthenticator (or any authenticator app) shows, at every start - each code works once. It keeps someone at this computer out of ChatCube; the key itself is encrypted as without a password.": "ChatCube pyytää jokaisella käynnistyskerralla 6-numeroista koodia, jonka UltraAuthenticator (tai mikä tahansa todennussovellus) näyttää – kukin koodi toimii kerran. Se pitää tämän tietokoneen ääressä olevat ulkopuoliset poissa ChatCubesta; itse avain salataan kuten ilman salasanaa.",
   "ChatCube ID": "ChatCube ID",
+  "ChatCube is not connected and tries again by itself: {0}": "ChatCube ei ole yhteydessä ja yrittää itsestään uudelleen: {0}",
   "ChatCube is not connected to its relay, which keeps this choice.": "ChatCube ei ole yhteydessä relepalvelimeensa, joka säilyttää tämän valinnan.",
   "ChatCube may not use the camera: allow it in the system's settings for ChatCube.": "ChatCube ei saa käyttää kameraa: salli se järjestelmän asetuksissa ChatCubelle.",
   "ChatCube may not use the microphone: allow it in the system's settings for ChatCube.": "ChatCube ei saa käyttää mikrofonia: salli se järjestelmän asetuksissa ChatCubelle.",
