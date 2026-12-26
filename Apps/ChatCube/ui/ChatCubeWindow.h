@@ -129,6 +129,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.62 - a file larger than the relay takes goes through the owner's ULTRA OS Cloud (ChatCubeCloud.h),
+//                   or a question says what it needs (LargeFilesMayGo, AskAboutCloud)
 // Version: 0.3.61 - copying several messages: Copy chooses messages as Forward does (StartCopying), and the
 //                   bar's Copy puts their words on the clipboard (CopyChosenMessages); the choosing is one
 //                   mechanism for both (Choosing, StartChoosing, EndChoosing, ToggleChoice, UpdateChoosingBar)
@@ -277,7 +279,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -285,6 +287,7 @@
 #include "ChatCubeForwardWindow.h"
 #include "ChatCubeGroupWindow.h"
 #include "ChatCubeProfileWindow.h"
+#include "ChatCubeCloud.h"
 #include "ChatCubeSettings.h"
 #include "ChatCubeSettingsWindow.h"
 #include "ChatCubeSheet.h"
@@ -340,8 +343,10 @@ namespace ChatCube {
 class ChatCubeWindow {
 public:
     // `settings`: what the Settings window set last (read by main.cpp,
-    // which takes the look from it before the window is built).
-    ChatCubeWindow(std::string version, std::string providerId, Settings settings = Settings());
+    // which takes the look from it before the window is built). `cloud`: the
+    // storage large files go through, which outlives the window; null: none.
+    ChatCubeWindow(std::string version, std::string providerId, Settings settings = Settings(),
+                   std::shared_ptr<CloudStorage> cloud = nullptr);
     ~ChatCubeWindow();
 
     bool Create();
@@ -642,6 +647,13 @@ private:
     // one smaller the person is asked - with the size of the originals and
     // of the copies - which is to go; then what waits is sent.
     void AskPictureTransfer();
+    // Whether what waits in the strip may go: a file larger than the relay
+    // takes needs the owner's ULTRA OS Cloud. False: it is being asked how
+    // it stands (then this is sent again), or the person is asked.
+    bool LargeFilesMayGo(bool originalPictures);
+    void AskAboutCloud(const std::string& path, int64_t bytes);
+    // `why` in the owner's language when it is that the file is too large.
+    std::string WhyNotSent(const std::string& providerId, const std::string& path, const std::string& why) const;
 
     // ---- reply and edit --------------------------------------------------------
     // The composer answers a message (Reply), or changes one of ours (Edit:
@@ -1078,7 +1090,7 @@ private:
 
     // ---- settings ------------------------------------------------------------
     // The gear: the Settings window, opened or raised.
-    void OpenSettings();
+    void OpenSettings(const std::string& page = std::string());    // (ChatCubeSettingsWindow::Show)
     // The settings as they are now, onto the window: the send key's words,
     // the nearby list, the typing line, the times and dates in the lists.
     void ApplySettings();
@@ -1125,6 +1137,7 @@ private:
 
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     Settings settings_;
+    std::shared_ptr<CloudStorage> cloud_;
     std::string dataFolder_;
     std::unique_ptr<ChatCubeSettingsWindow> settingsWindow_;   // made when the gear is first pressed
 
@@ -1371,6 +1384,8 @@ private:
     // What goes with the next message, in the strip above the field.
     bool pictureAsking_ = false;        // the pictures are being measured, or the question is open
     bool pictureAnswered_ = false;      // answered, for the send that follows
+    bool cloudAsking_ = false;          // the storage is being asked how it stands
+    bool cloudAsked_ = false;           // it was, for the send that follows
     bool pictureOriginal_ = false;      // ... with "Send original"
     struct StagedAttachment {
         std::string path;

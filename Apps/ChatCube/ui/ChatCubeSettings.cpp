@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeSettings.cpp
 // ChatCube's preferences in <settings folder>/ChatCube/settings.json.
+// Version: 0.13.0 - cloud.large-files, cloud.delete-after-days, cloud.told
 // Version: 0.12.0 - handling.copy-messages.bar, handling.copy-messages.menu
 // Version: 0.11.0 - messages.markdown (words written in Markdown shown formatted)
 // Version: 0.10.0 - display.video-share (25 to 90 percent)
@@ -113,6 +114,9 @@ void Settings::Load() {
     copyChoosesFromMenu = file.GetBool("handling.copy-messages.menu", defaults.copyChoosesFromMenu);
     showNearby = file.GetBool("networks.show-nearby", defaults.showNearby);
     relayServer = file.GetString("networks.relay", defaults.relayServer);
+    cloudFiles = file.GetBool("cloud.large-files", defaults.cloudFiles);
+    cloudDeleteAfterDays = std::clamp(file.GetInt("cloud.delete-after-days", defaults.cloudDeleteAfterDays), 0, 3650);
+    cloudTold = file.GetBool("cloud.told", defaults.cloudTold);
     for (Feature f : kAllFeatures) {
         features.Set(f, PlaceFromKey(file.GetString(std::string("features.") + FeatureKey(f), ""),
                                      defaults.features.Get(f)));
@@ -146,6 +150,9 @@ bool Settings::Save() const {
     file.Set("handling.copy-messages.menu", copyChoosesFromMenu);
     file.Set("networks.show-nearby", showNearby);
     file.Set("networks.relay", relayServer);
+    file.Set("cloud.large-files", cloudFiles);
+    file.Set("cloud.delete-after-days", cloudDeleteAfterDays);
+    file.Set("cloud.told", cloudTold);
     for (Feature f : kAllFeatures) file.Set(std::string("features.") + FeatureKey(f), PlaceKey(features.Get(f)));
     file.Set("features.emoji-set", emojiSet);
     file.Set("display.video-share", videoShare);

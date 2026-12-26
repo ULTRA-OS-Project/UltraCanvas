@@ -4,6 +4,7 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
+# Version: 0.1.19 - ChatCubeCloud.cpp (large files through the ULTRA OS Cloud) and UltraCloud, where there is one
 # Version: 0.1.18 - ChatCubeScreenShare.cpp (the screen shared in a call)
 # Version: 0.1.17 - ChatCubeMarkdown.cpp (a message written in Markdown, formatted) and
 #                   ChatCubeMessageWindow.cpp (a message whole, in a window of its own)
@@ -40,6 +41,7 @@ endif()
 set(CHATCUBE_SOURCES
     main.cpp
     ui/ChatCubeAlerts.cpp
+    ui/ChatCubeCloud.cpp
     ui/ChatCubeSettings.cpp
     ui/ChatCubeSettingsWindow.cpp
     ui/ChatCubeSheet.cpp
@@ -139,6 +141,23 @@ target_include_directories(ChatCube PRIVATE
     ${ULTRACANVAS_INCLUDE_DIRS}
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/ui)
+# Files larger than the relay takes go through the ULTRA OS Cloud
+# (ui/ChatCubeCloud.h), by UltraCloud's engine. On a phone the module is off
+# (the root CMakeLists.txt), and only its engine is built here, for fetching
+# such a file: that needs no account, and signing in to one is still to come.
+# Linked before the core library, whose UltraCanvasJSON it needs.
+if(NOT TARGET UltraCloud AND CHATCUBE_LINK_PROVIDERS AND TARGET UltraDatabase AND TARGET UltraVault)
+    add_subdirectory(${CMAKE_SOURCE_DIR}/UltraCloud ${CMAKE_BINARY_DIR}/UltraCloud EXCLUDE_FROM_ALL)
+endif()
+if(TARGET UltraCloud)
+    target_link_libraries(ChatCube PRIVATE UltraCloud)
+    target_compile_definitions(ChatCube PRIVATE CHATCUBE_HAVE_ULTRACLOUD=1)
+    if(NOT ANDROID AND NOT IOS)
+        target_compile_definitions(ChatCube PRIVATE CHATCUBE_CLOUD_SIGN_IN=1)
+    endif()
+else()
+    message(STATUS "  ChatCube: UltraCloud not built (no files larger than 64 MB)")
+endif()
 target_link_libraries(ChatCube PRIVATE ${ULTRACANVAS_LIBRARY} UltraIM UltraRTC UltraNet)
 # A new message's notification on the desktop goes on the UltraMessage bus,
 # which hands it to the desktop's notification service (ChatCubeAlerts.h);

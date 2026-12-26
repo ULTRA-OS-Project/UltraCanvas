@@ -941,8 +941,56 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   length (`UltraIMSendOptions::durationSeconds`, for a video too) rides
   in the body as `ms`. Only the relay's text queue is involved, so a relay in service
   needs no change.
+- **Large files** (over 64 MiB) go through an online storage of the sender's,
+  which the application gives (*A storage for large files*, below); without
+  one, or without room in it, sending one is `Unsupported` or
+  `PermissionDenied` as before. The file is sealed on the disk first
+  (`DirectFileSeal.h`): segments of 64 KiB, each XChaCha20-Poly1305 under a
+  key drawn for this one file, with the segment's number and whether it is the
+  last as its nonce - none can be left out, exchanged or cut off. Then it is
+  stored, and only then the message leaves, as every message does, with the
+  key and the word the storage gives the file out for:
+
+  ```
+  {"type": "text", "text": "...", "cloud_file":
+     {what a "file" body has, "cloud": {"store", "share", "key", "alg", "size"}}}
+  ```
+
+  It is a text to a ChatCube that does not know large files, which shows it.
+  The receiver fetches the file with `DownloadAttachment`, from a storage the
+  application knows and from no address the message names; nothing of it is
+  handed out before its last segment has opened. Both directions run on
+  threads of their own, tell their progress as `TransferProgress`, go on after a
+  restart (`cloud_files` in the store) and are tried again, later each time,
+  after a failure of the network. Deleting the message for everyone deletes
+  the file in the storage.
 - **Not yet:** group calls, several devices per identity, groups without a
   relay, a file asked for later rather than pushed.
+
+### A storage for large files
+
+A network whose own way of sending ends at some size can hand larger files to
+an online storage of the owner's. The application has the storage and the
+account in it; a provider has the interface, `IUltraIMFileStore`
+(`UltraIMTypes.h`), set once before `UltraIM_Initialize`:
+
+```cpp
+UltraIM_SetFileStore(storage);      // std::shared_ptr<IUltraIMFileStore>; null: none
+```
+
+| Call | Is |
+|---|---|
+| `State()` | whether it is ready, and the largest file it takes; answers at once |
+| `Put(localPath, name, watch, stored)` | stores a file and answers with the storage's name and the word somebody else fetches it by |
+| `Fetch(stored, localPath, expectedBytes, watch)` | a file somebody else stored, without an account; goes on with what is at `localPath` |
+| `Remove(name)` | deletes it; asked for whether the storage is ready or not |
+
+All but `State` wait for the network and are called from a thread that may.
+`NetworkError`, `Timeout` and `RateLimited` are worth another try, every other
+failure is not, and its message is for the owner to read. The storage encrypts
+nothing: the provider does, before `Put`. ChatCube's is the ULTRA OS Cloud
+(`Apps/ChatCube/ui/ChatCubeCloud.h`, over
+[UltraCloud](../UltraCloud/README.md)).
 
 Tests: `Tests/UltraIM/DirectProviderTests.cpp` - the envelope and the store,
 then two providers against a relay started from `Server/ChatCubeRelay` (P2P

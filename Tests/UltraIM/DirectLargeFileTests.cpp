@@ -519,12 +519,18 @@ void TestDeleted(const std::string& url, const fs::path& base, const std::shared
 
     // Signed out of the storage meanwhile: it goes as soon as she is back.
     CHECK(SendFile(alice, bob.id, base / "del.bin", "", &first) && Arrives(bob, alice.id, first, m));
-    storage->ready = false;
+    storage->signedIn = false;
     CHECK(Delete(alice, bob.id, first, UltraIMDeleteScope::ForEveryone));
     Nap(300);
     CHECK(storage->Files().size() == had + 2);
-    storage->ready = true;
+    storage->signedIn = true;
     CHECK(WaitUntil([&]() { return storage->Files().size() == had + 1; }));
+    // Switched off for new files: what is there goes all the same.
+    CHECK(SendFile(alice, bob.id, base / "del.bin", "", &first) && Arrives(bob, alice.id, first, m));
+    storage->ready = false;
+    CHECK(Delete(alice, bob.id, first, UltraIMDeleteScope::ForEveryone));
+    CHECK(WaitUntil([&]() { return storage->Files().size() == had + 1; }));
+    storage->ready = true;
     // Bob blocked, and the chat with him gone, while one goes up: nobody hears of it, and
     // nothing of it is left - not in the storage, not on her disk.
     storage->hold = true;

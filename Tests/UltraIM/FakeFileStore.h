@@ -21,7 +21,8 @@ class FakeStorage : public IUltraIMFileStore {
 public:
     explicit FakeStorage(const fs::path& folder) : folder_(folder) { fs::create_directories(folder); }
 
-    std::atomic<bool>    ready{true};
+    std::atomic<bool>    ready{true};                // its owner uses it
+    std::atomic<bool>    signedIn{true};
     std::atomic<int64_t> largest{200 * kMiB};
     std::atomic<int>     puts{0}, fetches{0}, removes{0};
     std::atomic<int>     putFailures{0};            // of the network, before one gets through
@@ -35,7 +36,7 @@ public:
         refusal_ = with;
     }
 
-    UltraIMFileStoreState State() override { return {ready, largest}; }
+    UltraIMFileStoreState State() override { return {ready && signedIn, largest}; }
 
     UltraIMResult Put(const std::string& localPath, const std::string& name, const UltraIMTransferWatch& watch,
                       UltraIMStoredFile& stored) override {
@@ -90,6 +91,7 @@ public:
 
     UltraIMResult Remove(const std::string& name) override {
         ++removes;
+        if (!signedIn) return UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "sign in first");
         std::error_code ec;
         fs::remove(folder_ / name, ec);
         return UltraIMResult::Ok();

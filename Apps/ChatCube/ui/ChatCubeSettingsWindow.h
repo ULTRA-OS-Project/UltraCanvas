@@ -22,6 +22,7 @@
 //   | Networks       |                                                    |
 //   |   Accounts     |                                                    |
 //   |   Local network|                                                    |
+//   |   Cloud storage|                                                    |
 //   | Extras         |                                                    |
 //   |   Data folder  |                                                    |
 //   |   About        |                                                    |
@@ -33,6 +34,7 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
+// Version: 0.1.10 - Networks > Cloud storage: the ULTRA OS Cloud, for files over 64 MB; Show at a page
 // Version: 0.1.9 - Networks > Devices: a device's own menu - rename, remove, sign out, log out, let back in,
 //                  the spare key
 // Version: 0.1.8 - Networks > Devices: the ID's devices, and one more linked
@@ -44,10 +46,11 @@
 // Version: 0.1.2 - General > Startup: manually, or when the computer starts
 // Version: 0.1.1 - the look applies at once too
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "ChatCubeCloud.h"
 #include "ChatCubeSettings.h"
 
 #include "UltraIM/UltraIMTypes.h"
@@ -66,6 +69,9 @@ namespace ChatCube {
 
 class ChatCubeSettingsWindow {
 public:
+    // Networks > Cloud storage, for Show.
+    static constexpr const char* kCloudPage = "networks/cloud";
+
     // One network on the Accounts page.
     struct Account {
         std::string providerId;
@@ -142,6 +148,9 @@ public:
         std::function<void(const std::string& typed, std::function<void(const std::string& error)> done)>
             giveSpareKey, becomeMainDevice;
         std::function<void(std::function<void(const std::string& error)> done)> deleteSpareKey;
+        // Networks > Cloud storage; null, or one with no account on this
+        // device: no such page.
+        std::shared_ptr<CloudStorage> cloud;
     };
 
     ChatCubeSettingsWindow(Settings& settings, std::string version, std::string dataFolder, Hooks hooks);
@@ -149,8 +158,9 @@ public:
     ChatCubeSettingsWindow(const ChatCubeSettingsWindow&) = delete;
     ChatCubeSettingsWindow& operator=(const ChatCubeSettingsWindow&) = delete;
 
-    // Opens the window, or raises it when it is open.
-    void Show(UltraCanvas::UltraCanvasWindowBase* parent);
+    // Opens the window, or raises it when it is open; at `page` ("": where
+    // it is, or the start page).
+    void Show(UltraCanvas::UltraCanvasWindowBase* parent, const std::string& page = std::string());
     // Closes it when open.
     void Close();
     // The Accounts page read again - a network signed in or out. Nothing

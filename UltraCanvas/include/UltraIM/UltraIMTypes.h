@@ -842,7 +842,8 @@ public:
     // NotFound: it was deleted there. Unsupported: a storage unknown here.
     virtual UltraIMResult Fetch(const UltraIMStoredFile& stored, const std::string& localPath, int64_t expectedBytes,
                                 const UltraIMTransferWatch& watch) = 0;
-    // Ok also when there is none of this name.
+    // Ok also when there is none of this name. Asked for whether the storage
+    // is ready or not: what is stored has to go also when nothing new is.
     virtual UltraIMResult Remove(const std::string& name) = 0;
 };
 

@@ -377,7 +377,9 @@ instead.
    *Send original*, *Cancel*), or always sends the original file. To Telegram
    the original goes as a file, since Telegram compresses every photo again;
    and should Telegram not take an optimized picture as a photo, it goes as a
-   file by itself, shown with its picture all the same. A photo shows as its picture,
+   file by itself, shown with its picture all the same. In a ChatCube Direct
+   chat a file of up to 64 MB goes as a message does; a larger one, up to
+   2 GB, goes through your ULTRA OS Cloud (*Large files*, below). A photo shows as its picture,
    a video as its preview under a play mark with its length, a file as its
    name and size - an SVG drawing, which goes as a file, with its picture
    over them, as a photo; a click on a picture opens it full size, on a
@@ -699,6 +701,10 @@ instead.
    Copy messages*: whether Copy chooses several messages before it copies -
    one switch for the Copy icon over a message, one for *Copy text* in its
    menu (both on by default).
+   *Networks > Cloud storage*: signing in to your ULTRA OS Cloud, how much
+   of it is used and how much of that by ChatCube, whether files over 64 MB
+   go through it, and whether what ChatCube stored there is deleted after a
+   time (*Large files*, below).
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are
@@ -706,6 +712,33 @@ instead.
    version. A change applies at once and is kept in
    `<settings folder>/ChatCube/settings.json` (`~/.config/UltraCanvas`,
    `%APPDATA%\UltraCanvas`, `~/Library/Application Support/UltraCanvas`).
+
+### Large files
+
+A file over 64 MB to a ChatCube Direct chat goes through **your ULTRA OS
+Cloud**, the storage of your ULTRA OS account. How large it may be is part of
+the storage plan: up to 2 GB with a paid one, unless the store's operator set
+another size. Without one ChatCube sends up to 64 MB, as before.
+
+- **Once:** *Settings > Networks > Cloud storage > Sign in* opens your
+  account's page in the browser. Sending a file that needs it says so too, and
+  leads there; the file waits in the strip meanwhile.
+- **It is encrypted on this computer**, with a key drawn for this one file. The
+  key goes to the chat in the encrypted message and nowhere else: the storage
+  has bytes under a name of chance, and neither it nor ULTRA OS can open them
+  or see the file's name.
+- **Whoever receives it needs no account.** They see the message at once and
+  the file is fetched when they open it. A download that breaks off goes on
+  where it was; an upload that breaks off is sent again from its beginning, by
+  itself. Both go on after ChatCube was closed.
+- **It stays in your storage, and counts there,** until you delete its message
+  for everyone - or by itself after 30 days, 90 days, half a year or a year,
+  when you choose so on the same page. Then it can no longer be fetched; who
+  has it already keeps it. *Delete for me* leaves it for the others.
+- A plan that ends takes nothing away: what was sent can still be fetched.
+- A ChatCube from before this shows a line of text in the file's place, saying
+  that it needs a newer one. On a phone, ChatCube fetches large files and does
+  not send them yet.
 
 ## The networks at a glance
 
@@ -853,6 +886,7 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeControls.*` | the elements in ChatCube's look, shared by both windows |
 | `ui/ChatCubeViews.*` | list models and delegates: conversation rows, chat bubbles, date separators |
 | `ui/ChatCubeSettings.*` | the preferences the Settings window sets, in `settings.json` |
+| `ui/ChatCubeCloud.*` | large files through the ULTRA OS Cloud (UltraCloud): the sign-in, what the plan has, storing, fetching and deleting them for ChatCube Direct (`IUltraIMFileStore`) |
 | `ui/ChatCubeAlerts.*` | a new message announced: the chime, the desktop notification over UltraMessage and a click on it |
 | `ui/ChatCubeSettingsWindow.*` | the Settings window: the tree of pages, each page, Restore defaults |
 | `ui/ChatCubeFeatures.*` | the feature icons around the message field and where each one is (the field, behind the +, off) |

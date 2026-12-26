@@ -7,6 +7,8 @@
 // Everything but the look applies at once; the look is read when ChatCube
 // starts, since every element of the window takes its colours as it is built.
 //
+// Version: 0.13.0 - cloudFiles, cloudDeleteAfterDays, cloudTold: files over 64 MB through the ULTRA OS Cloud
+//                   (Networks > Cloud storage)
 // Version: 0.12.0 - copyChoosesFromBar, copyChoosesFromMenu: Copy on a message chooses messages, more of them
 //                   by a click, before it copies - from the bar over a message, from its menu (Handling >
 //                   Copy messages)
@@ -29,7 +31,7 @@
 // Version: 0.3.0 - the relay server is a setting (Networks > Relay), ULTRA OS's own relay by default
 // Version: 0.2.0 - the look is system, light or dark; system follows the desktop
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -110,6 +112,12 @@ struct Settings {
     // or the local network only when there was none.
     static constexpr const char* kDefaultRelay = "https://relay-chatcube.ultraos.eu";
     std::string relayServer = kDefaultRelay;
+    // Files larger than the relay takes go through the owner's ULTRA OS Cloud
+    // (ChatCubeCloud.h), once they are signed in there; what ChatCube stored
+    // longer ago than so many days goes from it (0: never by itself).
+    bool      cloudFiles = true;
+    int       cloudDeleteAfterDays = 0;
+    bool      cloudTold = false;                    // that they do was said once
 
     // Reads the file; a missing one leaves the defaults.
     void Load();

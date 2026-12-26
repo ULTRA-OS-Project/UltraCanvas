@@ -336,9 +336,8 @@ void CloudFiles::RemoveFromStorage(const StoredCloudFile& file) {
     RemoveOne(SealedPath(file));
     const std::shared_ptr<IUltraIMFileStore> storage = UltraIM_GetFileStore();
     const UltraIMResult removed =
-        storage && storage->State().isReady
-            ? storage->Remove(file.fileId)
-            : UltraIMResult::Error(UltraIMResultCode::NetworkError, "Not signed in to the storage");
+        storage ? storage->Remove(file.fileId)      // (also when it takes no new ones)
+                : UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "There is no storage");
     if (IsStopped(file)) return;
     if (!removed && removed.code != UltraIMResultCode::NotFound) {
         // Whatever the storage says, the owner wants it gone: asked again.

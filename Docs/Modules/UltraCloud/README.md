@@ -59,7 +59,7 @@ What already existed and stays where it is:
 | Dropbox | `files/upload` up to 150 MB, an upload session (`upload_session/start` → `append_v2` → `finish`) in 8 MiB chunks above | `sharing/create_shared_link_with_settings` (password + expiry on paid plans); an existing link is reused | OAuth2 + PKCE, offline access | `https://www.dropbox.com/scl/fi/…` |
 | OneDrive | Graph `PUT …:/content` up to 4 MB, an upload session in 10 MiB chunks above | Graph `createLink` (anonymous view; password + expiry on personal accounts) | OAuth2 + PKCE, `offline_access` | `https://1drv.ms/…` |
 | Google Drive | multipart `files.create` (or a media update when the name exists) up to 5 MB, a resumable upload in 8 MiB chunks above | `permissions.create` (anyone with the link) + the file's `webViewLink`; no password / expiry | OAuth2 + PKCE, `access_type=offline` | `https://drive.google.com/file/d/<id>/view` |
-| ULTRA OS Cloud | a link of the store portal's for this one file, then `PUT` to the object storage behind it, up to just under 5 GB | — (not built yet) | the account's own sign-in, OAuth2 + PKCE | not possible yet |
+| ULTRA OS Cloud | a link of the store portal's for this one file, then `PUT` to the object storage behind it, up to just under 5 GB | — (not built yet); a stored file can be handed over to another copy of an application (*A file for somebody without an account*) | the account's own sign-in, OAuth2 + PKCE | not possible yet |
 | FTP / FTPS / SFTP | `UltraNet_FtpUpload`, missing folders created on the way | — (no FTP request mints a link) | user + password (`CURLOPT_USERNAME` / `CURLOPT_PASSWORD`); on `sftp://` a private key too (`Credentials::privateKeyFile`, the password as its passphrase); implicit TLS on `ftps://`, explicit on `ftpes://` | not possible from an app |
 | iCloud Drive | — | Finder / share sheet only | — | not possible from an app |
 | Demo (in memory) | in process | in process | — | `https://demo.ultra-os.local/s/<n>` |
@@ -79,7 +79,7 @@ names none.
 | Dropbox | `users/get_space_usage`; in a team, the member's own limit or the space the team shares |
 | OneDrive | the drive's `quota` |
 | Google Drive | `about.storageQuota` (Drive, Gmail and Photos together) |
-| ULTRA OS Cloud | `GET /v1/storage` of the store portal; `moreUrl` is the page to get more |
+| ULTRA OS Cloud | `GET /v1/storage` of the store portal; `moreUrl` is the page to get more, `handOverBytes` the largest file the account may hand over |
 | Demo (in memory) | the sum of its files, against `MemoryProvider::SetLimit` |
 | FTP / FTPS / SFTP | `Unsupported`: there is no such request |
 
@@ -214,6 +214,9 @@ it (Cloudflare R2), and the service is described in
   does not begin with `https://` is not followed.
 - **Not encrypted by the provider.** An application that promises that only
   the person can read a file encrypts it before `Upload`.
+- **An upload longer than the sign-in lasts** is not sent again: when the
+  portal rejects the token after the file is through, the token is renewed and
+  the portal is told once more (`RenewThreadCredentials`).
 - `ULTRACLOUD_ULTRAOS_ACCOUNT_URL` and `ULTRACLOUD_ULTRAOS_STORE_URL` name
   another installation, both the same address when its account has no host of
   its own. Without a storage connected there, adding the account says so.
@@ -222,6 +225,40 @@ To try it without an account anywhere, run the portal with the storage
 stand-in behind it (`Server/UltraStorePortal/tests/s3_stand_in.py`); the last
 test of `Tests/UltraCloud/test_ultraos.cpp` runs against it when
 `ULTRACLOUD_TEST_ULTRAOS_URL` and `ULTRACLOUD_TEST_ULTRAOS_TOKEN` are set.
+
+### A file for somebody without an account
+
+Not a share link, which anyone opens in a browser: a **word**, 43 random
+characters, that an application passes to another copy of itself over a way of
+its own - ChatCube in an encrypted message.
+
+```cpp
+std::string word;
+Result r = service->HandOver(accountId, "/ChatCube/0f6b...", word);     // asked again: the same word
+// ... on the other side, without an account:
+r = CloudService::FetchHandedOver("ultraos", word, expectedBytes, localPath);
+```
+
+`HandOver` answers `ResultCode::NotInPlan` when the account's plan does not
+have it for a file of this size; `StorageUsage::handOverBytes` is the largest
+one, 0 for none. `FetchHandedOver` refuses another size than the one expected
+before anything is fetched, goes on with a partial copy at `localPath` and
+leaves one when it fails; `NotFound` when the file is gone. `TakeBack` ends the
+word, and so does deleting the file. The service keeps files as they are given:
+an application that promises more encrypts them first and sends the key along
+with the word. A provider offers all this by implementing `IHandOverProvider`
+beside `ICloudProvider`; the ULTRA OS Cloud does.
+
+### Watching a transfer, and calling it off
+
+`SetThreadTransferProgress` hears, on the calling thread and several times a
+second, how many bytes of a file are through and how large it is; the HTTP
+providers tell it, FTP and SFTP do not. `UltraNet_SetThreadAbortCheck` ends a
+transfer, as `ResultCode::Cancelled`.
+
+A token that runs out is renewed once for all the transfers of an account:
+they wait for one renewal instead of each spending the refresh token. No
+network while renewing is `ResultCode::Network`, not a sign-in that ended.
 
 ### Provider plug-ins
 
@@ -554,8 +591,8 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 
 | Header | Contents |
 |---|---|
-| `UltraCloudTypes.h` | `Result` / `ResultCode` (`RateLimited` for a throttled request, `StorageFull` for an upload the account has no room for, `Cancelled` for a sign-in called off; a failure carries `diagnostics` - the HTTP providers' status, reason, request ID and timing, and the transport's connection chain, which the FTP provider fills from `UltraNetResult::diagnostics`), `Account`, `Credentials` (password or token + refresh token + expiry, and the SFTP private key's path), `Entry`, `StorageUsage` (used, limit, unlimited, `FreeBytes`), `ShareLinkOptions`, `ShareLink`, `ProviderCapabilities` |
-| `UltraCloudProvider.h` | `ICloudProvider` (Verify, List, MakeDirectory, Upload, Download, CreateShareLink, SignIn, RefreshCredentials, AccountInfo, and the optional Delete / Rename); `IStorageUsageProvider` (`GetUsage`); `RegisterProvider`, `GetProvider`, `ListProviders`, `RegisterBuiltInProviders`; `UltraCloudPluginHost`, `LoadProviderPlugins`, `Get/SetPluginDirectory`; `SetThreadSignInCancel`, `SignInCancelled` |
+| `UltraCloudTypes.h` | `Result` / `ResultCode` (`RateLimited` for a throttled request, `StorageFull` for an upload the account has no room for, `NotInPlan` for what the account's plan does not include, `Cancelled` for a sign-in or a transfer called off; a failure carries `diagnostics` - the HTTP providers' status, reason, request ID and timing, and the transport's connection chain, which the FTP provider fills from `UltraNetResult::diagnostics`), `Account`, `Credentials` (password or token + refresh token + expiry, and the SFTP private key's path), `Entry`, `StorageUsage` (used, limit, unlimited, `FreeBytes`, `handOverBytes`), `ShareLinkOptions`, `ShareLink`, `ProviderCapabilities` |
+| `UltraCloudProvider.h` | `ICloudProvider` (Verify, List, MakeDirectory, Upload, Download, CreateShareLink, SignIn, RefreshCredentials, AccountInfo, and the optional Delete / Rename); `IStorageUsageProvider` (`GetUsage`); `IHandOverProvider` (`HandOver`, `TakeBack`, `FetchHandedOver`); `SetThreadTransferProgress`, `SetThreadCredentialRenewal`, `RenewThreadCredentials`; `RegisterProvider`, `GetProvider`, `ListProviders`, `RegisterBuiltInProviders`; `UltraCloudPluginHost`, `LoadProviderPlugins`, `Get/SetPluginDirectory`; `SetThreadSignInCancel`, `SignInCancelled` |
 | `UltraCloudHttp.h` | `HttpFn`, `HttpProviderBase` (auth from credentials, every request logged, a throttled request sent again, HTTP → Result with the service's reason; `DownloadToFile` writes a download to disk as it arrives, never holding the file in memory, with no whole-transfer time limit and a half-written file removed; uploads send their bytes from the file as they go - `UltraNetHttpRequest::bodyFilePath`, a range of it per upload-session chunk - except Google Drive's multipart body, at most 5 MB), `RateLimitPolicy`, `SetThreadRateLimitPolicy` |
 | `UltraCloudLog.h` | The session log: `LogKind`, `LogLine`, `LogCallback`, `SetThreadLog`, `ThreadLogActive`, `LogToThread`; `LoggableUrl`, `ServerErrorReason`, `RetryAfterSeconds` |
 | `UltraCloudOAuth.h` | `OAuthApp` (= `UltraNetOAuth2App`), `SetOAuthApp` / `GetOAuthApp` / `HasOAuthApp` / `UsesSignInService` / `CanSignIn` / `DefaultRedirectUri` / `EnsureOAuthAppsRegistered` (the profile of UltraNet's shared app registry and its sign-in service), `OAuthHooks`, `OAuthProviderBase` (`OAuthConfig`, `SignInServiceProviderId`, `OAuthServiceConfig`) |
@@ -567,7 +604,7 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 | `UltraCloudAccounts.h` | `AccountStore` (Open, Upsert, Remove, Get, List, SetDefault, GetDefault; the uploads' records: `AddPendingUpload`, `RemovePendingUpload`, `ListPendingUploads`, `SetUploadsDirect`, `UploadsDirect`), `MakeAccountId` |
 | `UltraCloudUploads.h` | Uploads to a server that writes them as they arrive: `UploadPartName`, `UploadNameOfPart`, `UploadSetAsideName`, `IsAnonymousFtpLogin`, `InPlaceOps` / `InPlace` / `PutUploadInPlace`, `PendingUpload`, `IsLeftByPendingUpload`, `kPendingUploadMaxAgeSeconds`, `kPendingCleanupTriesPerRun`; a complete upload whose rename was cut off: `IsCompletePart`, `CompletePartReplaces`, `kCompleteUploadReplacesSeconds`, `UploadKeptName`, `AtName` / `CompletePart` / `PlaceCompletePart` |
 | `UltraCloudSecrets.h` | `ISecretStore`, `VaultSecretStore`, `MemorySecretStore`, `MigrateLegacyFileSecrets` (carries the obfuscated per-account files of earlier builds into a store once) |
-| `UltraCloudService.h` | `CloudService` (over stores the caller keeps, or owning shared ones; AddAccount, SignInAccount, RemoveAccount, List, Upload, Download, CreateShareLink, UploadAndShare, `GetUsage`, and the change verbs Delete / Rename / MakeDirectory); `TransfersInProgress` - the uploads and downloads under way, for a host that asks before it quits |
+| `UltraCloudService.h` | `CloudService` (over stores the caller keeps, or owning shared ones; AddAccount, SignInAccount, RemoveAccount, List, Upload, Download, CreateShareLink, UploadAndShare, `GetUsage`, `HandOver` / `TakeBack` / `FetchHandedOver`, and the change verbs Delete / Rename / MakeDirectory); `TransfersInProgress` - the uploads and downloads under way, for a host that asks before it quits |
 | `UltraCloudWebDav.h` | `WebDavProvider` (with `Delete` and `Rename`: DELETE and MOVE) and the helpers `EncodePath`, `JoinUrl`, `NormalizePath`, `ParseMultistatus`, `ParseQuota`, `PublicFolderLink`, `WebDavErrorMessage` |
 | `UltraCloudNextcloud.h` | `NextcloudProvider`, `NextcloudDavUrl`, `BuildOcsShareForm`, `ParseOcsShareResponse` |
 | `UltraCloudMemory.h` | `MemoryProvider` (+ `Seed` / `SetLimit` / `Clear`) |
@@ -609,5 +646,4 @@ sent; a large upload never holds more than one chunk in memory.
 3. **Sync-folder shortcut**: offer `GetCloudStorageFolders()` results as a
    place to pick a local file from, then upload + link through the matching
    account.
-4. The ULTRA OS own storage service as one more provider, shipped as the
-   default account.
+4. The ULTRA OS Cloud, which is a provider already, as the default account.

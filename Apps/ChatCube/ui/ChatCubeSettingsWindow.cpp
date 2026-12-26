@@ -22,6 +22,8 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.15.0 - Networks > Cloud storage: signing in to the ULTRA OS Cloud, what ChatCube keeps there, and
+//                   whether files over 64 MB go through it
 // Version: 0.14.0 - Handling > Copy messages: whether Copy chooses several messages before it copies - from
 //                   the bar over a message, from its menu
 // Version: 0.13.0 - Networks > Devices: each device has a menu - rename, remove, sign out of this device, log
@@ -63,7 +65,7 @@
 // Version: 0.2.0 - Networks > Proxy: the proxy Matrix and the relay are
 //                  reached through, shared by every ULTRA OS application
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettingsWindow.h"
@@ -158,6 +160,7 @@ constexpr const char* kPageLocal       = "networks/local";
 constexpr const char* kPageProxy       = "networks/proxy";
 constexpr const char* kPageRelay       = "networks/relay";
 constexpr const char* kPageDevices     = "networks/devices";
+constexpr const char* kPageCloud       = ChatCubeSettingsWindow::kCloudPage;
 constexpr const char* kPageExtras      = "extras";
 constexpr const char* kPageDataFolder  = "extras/data";
 constexpr const char* kPageAbout       = "extras/about";
@@ -249,6 +252,11 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     std::shared_ptr<UltraCanvasSwitch> showNearbySwitch;
     // Networks > Relay
     std::shared_ptr<UltraCanvasTextInput> relayInput;
+    // Networks > Cloud storage: the account filled again by FillCloud
+    std::shared_ptr<UltraCanvasContainer> cloudBox;
+    std::shared_ptr<UltraCanvasSwitch>    cloudSwitch;
+    std::shared_ptr<UltraCanvasDropdown>  cloudKeepDrop;
+    std::string                           cloudProblem;     // what the last question came to
     // Extras > Data folder
     std::shared_ptr<UltraCanvasLabel>  dataStatus;
 };
@@ -1753,6 +1761,183 @@ std::shared_ptr<UltraCanvasContainer> BuildDevicesPage(State* d) {
     return parts.page;
 }
 
+// ===== NETWORKS > CLOUD STORAGE =====
+// The ULTRA OS Cloud, which files larger than the relay takes go through
+// (ChatCubeCloud.h). The page shows what ChatCube heard last and asks again
+// each time it is opened.
+
+void FillCloud(State* d);
+void ApplyNarrow(State* d);
+
+// The answer of a question asked from the page: the page may be gone.
+CloudStorage::Answer CloudAnswer(State* d) {
+    std::weak_ptr<State> weak = d->weak_from_this();
+    return [weak](const std::string& error) {
+        const auto state = weak.lock();
+        if (!state || state->closed) return;
+        state->cloudProblem = error;
+        FillCloud(state.get());
+    };
+}
+
+void FillCloud(State* d) {
+    const std::shared_ptr<CloudStorage>& cloud = d->hooks->cloud;
+    if (!d->cloudBox || !cloud) return;
+    d->cloudBox->ClearChildren();
+    const CloudStorage::Info info = cloud->GetInfo();
+    const bool waiting = cloud->IsSigningIn();
+    const auto line = [d](const char* id, const std::string& text) {
+        d->cloudBox->AddChild(MakeText(std::string("cc-set-cloud-") + id, text, kTextWidth - 26, kTextFontSize,
+                                       &Look::inkMuted));
+    };
+    // "5 GB" as the store writes it: units of 1024.
+    const auto size = [](int64_t bytes) { return UltraLocalisation::FormatFileSize(static_cast<uint64_t>(bytes)); };
+    auto name = MakeLabel("cc-set-cloud-name", "ULTRA OS Cloud", 11.0f);
+    name->SetFontWeight(FontWeight::Bold);
+    d->cloudBox->AddChild(name);
+    if (waiting) line("state", Tr("Waiting for the sign-in in your browser\xE2\x80\xA6"));
+    else if (!info.signedIn) line("state", Tr("Not signed in."));
+    else line("state", TrF("Signed in as {0}.", info.account));
+    if (info.signedIn && !waiting) {
+        if (info.usedBytes >= 0) {
+            std::string used = info.limitBytes >= 0
+                                   ? TrF("{0} of {1} used.", size(info.usedBytes), size(info.limitBytes))
+                                   : TrF("{0} used.", size(info.usedBytes));
+            if (info.ownFiles > 0)
+                used += " " + TrF("By ChatCube: {0} in {1}.", size(info.ownBytes),
+                                  TrN("{n} file", "{n} files", info.ownFiles));
+            line("used", used);
+            line("largest", info.largestFile > 0
+                                ? TrF("ChatCube can send files up to {0} through it.", size(info.largestFile))
+                                : Tr("It does not take files over 64 MB for ChatCube: that comes with a storage plan."));
+        }
+    }
+    if (!d->cloudProblem.empty() && !waiting) {
+        auto problem = MakeText("cc-set-cloud-problem", d->cloudProblem, kTextWidth - 26);
+        d->cloudBox->AddChild(problem);
+    }
+    auto row = MakeButtonRow("cc-set-cloud-row");
+    row->size.width = CSSLayout::Dimension::Px(kTextWidth - 26);
+    if (waiting) {
+        row->AddChild(MakeButton("cc-set-cloud-cancel", Tr("Cancel"), 110, [cloud]() { cloud->CancelSignIn(); }));
+    } else {
+        if (!info.signedIn || info.signInAgain) {
+            row->AddChild(MakeButton("cc-set-cloud-sign-in", Tr("Sign in"), 130, [d, cloud]() {
+                d->cloudProblem.clear();
+                cloud->SignIn([](const std::string& url) { OpenURL(url); }, CloudAnswer(d));
+                FillCloud(d);
+            }, "sign-in"));
+        }
+        if (info.signedIn && info.moreUrl.rfind("http", 0) == 0) {
+            row->AddChild(MakeButton("cc-set-cloud-more", Tr("Get more storage"), 160,
+                                     [url = info.moreUrl]() { OpenURL(url); }));
+        }
+        if (info.signedIn) {
+            row->AddChild(MakeButton("cc-set-cloud-sign-out", Tr("Sign out"), 110, [d, cloud]() {
+                UltraCanvasAlert::Confirm(
+                    Tr("Sign out of your ULTRA OS Cloud? What ChatCube stored there stays, and can still be fetched; "
+                       "files over 64 MB are not sent any more."),
+                    Tr("ChatCube - Sign out"),
+                    [weak = d->weak_from_this(), cloud](bool yes) {
+                        const auto state = weak.lock();
+                        if (yes && state && !state->closed) cloud->SignOut(CloudAnswer(state.get()));
+                    },
+                    d->window.get());
+            }));
+        }
+    }
+    d->cloudBox->AddChild(row);
+    if (d->window) {
+        ApplyNarrow(d);         // the new texts fit the room there is
+        d->window->RequestRedraw();
+    }
+}
+
+void RefreshCloud(State* d) {
+    d->cloudProblem.clear();
+    FillCloud(d);
+    if (d->hooks->cloud && d->hooks->cloud->GetInfo().signedIn) d->hooks->cloud->Refresh(CloudAnswer(d));
+}
+
+constexpr int kCloudKeepDays[] = {0, 30, 90, 180, 365};
+
+std::string CloudKeepName(int days) {
+    switch (days) {
+        case 30:  return Tr("After 30 days");
+        case 90:  return Tr("After 90 days");
+        case 180: return Tr("After half a year");
+        case 365: return Tr("After a year");
+        default:  return Tr("Never by itself");
+    }
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildCloudPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-cloud", Tr("Cloud storage"),
+                               Tr("ChatCube sends files up to 64 MB by itself. Larger ones go through your ULTRA OS "
+                                  "Cloud:"));
+    d->cloudBox = std::make_shared<UltraCanvasContainer>("cc-set-cloud");
+    d->cloudBox->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    d->cloudBox->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    d->cloudBox->size.width = CSSLayout::Dimension::Px(kTextWidth);
+    OnLook(d->cloudBox, [](UltraCanvasContainer& c) {
+        c.SetBackgroundColor(L().panel);
+        c.SetBorders(1.0f, L().line, 8.0f);
+    });
+    d->cloudBox->SetPadding(8, 12, 8, 12);
+    parts.body->AddChild(d->cloudBox);
+
+    d->cloudSwitch = MakeSwitch("cc-set-cloud-switch", Tr("Send files over 64 MB through it"), d->settings->cloudFiles,
+                                [d](bool on) {
+        d->settings->cloudFiles = on;
+        ApplyAndSave(d);
+    });
+    d->cloudSwitch->SetMargin(6, 0, 0, 0);
+    parts.body->AddChild(d->cloudSwitch);
+
+    auto row = std::make_shared<UltraCanvasContainer>("cc-set-cloud-keep");
+    row->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    row->size.width = CSSLayout::Dimension::Px(kTextWidth);
+    auto words = MakeText("cc-set-cloud-keep-text", Tr("Delete the files ChatCube stored there:"), 250);
+    row->AddChild(words);
+    d->cloudKeepDrop = std::make_shared<UltraCanvasDropdown>("cc-set-cloud-keep-drop", 0, 0, 180, kControlHeight);
+    d->cloudKeepDrop->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    OnLook(d->cloudKeepDrop, [](UltraCanvasDropdown& dd) {
+        DropdownStyle st = DropdownStyle::FromTheme(UltraCanvasTheme::Current(), dd.GetStyle());
+        st.fontSize = kTextFontSize;
+        st.cornerRadius = 6.0f;
+        dd.SetStyle(st);
+    });
+    int selected = 0, n = 0;
+    for (int days : kCloudKeepDays) {
+        d->cloudKeepDrop->AddItem(CloudKeepName(days), std::to_string(days));
+        if (d->settings->cloudDeleteAfterDays >= days) selected = n;
+        ++n;
+    }
+    d->cloudKeepDrop->SetSelectedIndex(selected, false);
+    d->cloudKeepDrop->onSelectionChanged = [d](int index, const DropdownItem&) {
+        if (index < 0 || index >= static_cast<int>(std::size(kCloudKeepDays))) return;
+        d->settings->cloudDeleteAfterDays = kCloudKeepDays[index];
+        ApplyAndSave(d);
+    };
+    row->AddChild(d->cloudKeepDrop);
+    parts.body->AddChild(row);
+    d->resets[kPageCloud] = [d]() {
+        d->settings->cloudFiles = true;
+        d->settings->cloudDeleteAfterDays = 0;
+        d->cloudSwitch->SetChecked(true);
+        d->cloudKeepDrop->SetSelectedIndex(0, false);
+    };
+
+    AddNote(parts, "cc-set-cloud-note1",
+            Tr("A file is encrypted on this computer before it leaves, and its key goes to the chat alone: neither "
+               "the storage nor ULTRA OS can open it or see its name."));
+    AddNote(parts, "cc-set-cloud-note2",
+            Tr("Whoever receives a file needs no account. The file stays in your storage, and counts there, until "
+               "you delete its message for everyone or its time is over; then it can no longer be fetched."));
+    return parts.page;
+}
+
 // ===== NETWORKS > RELAY =====
 
 std::shared_ptr<UltraCanvasContainer> BuildRelayPage(State* d) {
@@ -1960,6 +2145,7 @@ void ShowPage(State* d, const std::string& nodeId) {
     if (nodeId == kPageLastSeen) FillLastSeen(d);     // what the relay says now
     if (nodeId == kPageBlocked) FillBlocked(d);       // who is blocked now
     if (nodeId == kPageDevices) FillDevices(d);       // the ID's devices now
+    if (nodeId == kPageCloud) RefreshCloud(d);        // how full it is now
     UpdateRestoreButton(d);
     ApplyNarrow(d);
     if (d->window) d->window->RequestRedraw();
@@ -2085,6 +2271,8 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddTreeNode(d, kPageNetworks, kPageLocal, Tr("Local network"));
     AddTreeNode(d, kPageNetworks, kPageProxy, Tr("Proxy"));
     AddTreeNode(d, kPageNetworks, kPageRelay, Tr("Relay"));
+    const bool hasCloud = d->hooks->cloud && d->hooks->cloud->GetInfo().canSignIn;
+    if (hasCloud) AddTreeNode(d, kPageNetworks, kPageCloud, Tr("Cloud storage"));
     AddTreeNode(d, "settings", kPageExtras, Tr("Extras"));
     AddTreeNode(d, kPageExtras, kPageDataFolder, Tr("Data folder"));
     AddTreeNode(d, kPageExtras, kPageAbout, Tr("About"));
@@ -2117,6 +2305,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageLocal, BuildLocalNetworkPage(d));
     AddPage(d, kPageProxy, MakeProxySettingsPage("cc-set-proxy", d->window.get()));
     AddPage(d, kPageRelay, BuildRelayPage(d));
+    if (hasCloud) AddPage(d, kPageCloud, BuildCloudPage(d));
     AddPage(d, kPageDataFolder, BuildDataFolderPage(d));
     AddPage(d, kPageAbout, BuildAboutPage(d));
     AddPage(d, kPageStart, BuildStartPage());
@@ -2198,10 +2387,18 @@ ChatCubeSettingsWindow::~ChatCubeSettingsWindow() {
     Close();
 }
 
-void ChatCubeSettingsWindow::Show(UltraCanvasWindowBase* parent) {
+void ChatCubeSettingsWindow::Show(UltraCanvasWindowBase* parent, const std::string& page) {
+    // The page's place in the list, which opens the page.
+    const auto showPage = [&page](State* d) {
+        TreeNode* node = page.empty() ? nullptr : d->tree->FindNode(page);
+        if (!node) return;
+        if (TreeNode* section = node->parent) d->tree->ExpandNode(section);
+        d->tree->SelectNode(node);
+    };
     // Raise the open one instead of opening a second.
     if (state_ && state_->window && !state_->closed) {
         state_->window->Show();
+        showPage(state_.get());
         return;
     }
     auto state = std::make_shared<State>();
@@ -2212,6 +2409,7 @@ void ChatCubeSettingsWindow::Show(UltraCanvasWindowBase* parent) {
     BuildWindow(state.get(), parent);
     if (!state->window) return;
     state_ = std::move(state);      // keeps the widgets alive, the last closed one's going now
+    showPage(state_.get());
 }
 
 void ChatCubeSettingsWindow::Close() {
