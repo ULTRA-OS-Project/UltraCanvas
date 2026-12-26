@@ -834,7 +834,9 @@ framework on top. The rules:
   `MacOS/entitlements.plist`, which every app is signed with. Every app gets
   the local-network reason and `NSBonjourServices`, because any app that
   prints browses for IPP printers. A new Bonjour service type the framework
-  browses goes into `BONJOUR_SERVICES` there.
+  browses goes into `BONJOUR_SERVICES` there; one an app announces or looks
+  for itself (ChatCube Direct's `_chatcube._tcp`) into
+  `app_bonjour_services`, with its reason in `local_network_usage`.
 - **An app that loads UltraNet's plug-ins (IMAP, SMTP, mDNS, ...) gets a line
   in `ultranet_plugins_of`** in `package-macos.sh`, naming the plug-ins it
   loads (`all`, or names such as `mdns`): its bundle gets them from
@@ -855,6 +857,18 @@ framework on top. The rules:
   `scripts/package-store-app.sh <App>` zips (`Docs/UltraStore/README.md`,
   *Packaging an application for the store*). It is never put back into the
   suite.
+- **An app for the Mac App Store is cut out with `--mas-app <App>`** the
+  same way, then made the store's: the identifier of its App Store Connect
+  record in `mas_record_id` (exactly - App Store Connect compares the case;
+  the suite's bundle is built with it), the App Sandbox with what the app
+  does in `mas_sandbox_of` (the devices come from the usage lines above),
+  what the sandbox cannot run in `mas_left_out_of`, and an installer
+  package in `dist-mas/`, signed for the store when `MAS_PROVISIONING_PROFILE`
+  names its profile. In the code, `RunsInMacAppSandbox()` is that program:
+  the framework's file dialogs are the system's panels there, `OpenURL`
+  goes through `NSWorkspace` and `SetLaunchAtLogin` through `SMAppService`;
+  an app must not start another program there. ChatCube is the one so far
+  (`Apps/ChatCube/macos/README.md`).
 - **A library a new app needs goes into `MacOS/deps/vcpkg.json`**, not into
   a `brew install` in CI: the libraries CI bundles are built with vcpkg for
   that macOS (`MacOS/deps/README.md`), and one taken from Homebrew carries the

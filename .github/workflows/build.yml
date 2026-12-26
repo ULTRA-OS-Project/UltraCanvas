@@ -143,6 +143,16 @@ on:
         description: "Build the Windows ARM row too (always on with release)"
         type: boolean
         default: false
+      # ChatCube for the Mac App Store: the macOS arm64 row signs its store
+      # package (package-macos.sh --mas-app; the MACOS_APPSTORE_* secrets)
+      # and uploads it to App Store Connect (the APPSTORE_API_* secrets, as
+      # ios-build.yml's testflight box). Only when a person asks: an upload is
+      # a build in App Store Connect, which nothing takes back. With
+      # macos-arm64 set as well, that row is the only one built.
+      mac-app-store:
+        description: "Upload ChatCube to App Store Connect for the Mac App Store (macOS arm64 row; MACOS_APPSTORE_* and APPSTORE_API_* secrets)"
+        type: boolean
+        default: false
       # The apps of .github/ci-apps.json to build as well - those the
       # standard build leaves out (the gate's `apps` step). `admin` is the
       # team's back-office tools; they are never packaged.
@@ -3605,6 +3615,51 @@ jobs:
 
           rm $RUNNER_TEMP/certificate.p12
 
+      # ChatCube's Mac App Store signature (package-macos.sh --mas-app,
+      # Apps/ChatCube/macos/README.md), on the arm64 row - the store package
+      # is arm64 only. Like the Developer ID above it reaches a runner only
+      # when it is used: a release build, or a dispatch with the
+      # mac-app-store box. MACOS_APPSTORE_CERTIFICATES_P12 holds the Apple
+      # Distribution and the Mac Installer Distribution identities, in a
+      # keychain of their own; MACOS_APPSTORE_PROFILE is the Mac App Store
+      # profile of eu.ultraos.chatcube. Without them a release makes the
+      # package unsigned, as a pull request does; the box asks for an upload,
+      # so there they are an error.
+      - name: Import the Mac App Store signing (macOS arm64)
+        if: runner.os == 'macOS' && matrix.arch_label == 'arm64' && (env.RELEASE_BUILD == 'true' || inputs.mac-app-store == true)
+        env:
+          CERTIFICATES_P12: ${{ secrets.MACOS_APPSTORE_CERTIFICATES_P12 }}
+          CERTIFICATES_PASSWORD: ${{ secrets.MACOS_APPSTORE_CERTIFICATES_PASSWORD }}
+          PROFILE: ${{ secrets.MACOS_APPSTORE_PROFILE }}
+          UPLOAD: ${{ inputs.mac-app-store == true }}
+        run: |
+          if [ -z "$CERTIFICATES_P12" ] || [ -z "$PROFILE" ]; then
+            if [ "$UPLOAD" = "true" ]; then
+              echo "::error::the Mac App Store upload needs the secrets MACOS_APPSTORE_CERTIFICATES_P12, MACOS_APPSTORE_CERTIFICATES_PASSWORD and MACOS_APPSTORE_PROFILE (Apps/ChatCube/macos/README.md)"
+              exit 1
+            fi
+            echo "No Mac App Store signing secrets: ChatCube's store package is made unsigned."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/mas-signing.keychain-db"
+          keychain_password="$(uuidgen)"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          printf '%s' "$CERTIFICATES_P12" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/mas-certificates.p12"
+          security import "$RUNNER_TEMP/mas-certificates.p12" -P "$CERTIFICATES_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          rm -f "$RUNNER_TEMP/mas-certificates.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+          # In front of the keychains already searched.
+          # shellcheck disable=SC2046  # one word per keychain
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          echo "MAS_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "The identities in it:"
+          security find-identity -v "$keychain"
+          profile="$RUNNER_TEMP/ChatCube-MacAppStore.provisionprofile"
+          printf '%s' "$PROFILE" | tr -d '[:space:]' | base64 --decode > "$profile"
+          echo "MAS_PROVISIONING_PROFILE=$profile" >> "$GITHUB_ENV"
+
       # A pull request packages the same bundle without the Developer ID -
       # which is what the Windows row above has always done with --no-sign.
       # On macOS --no-sign signs ad hoc (no certificate, no network), so the
@@ -3628,9 +3683,16 @@ jobs:
       # still assembled, the dylibs still collected and relinked, the artifact
       # still uploaded. Only the two steps that ask Apple a question are gone,
       # so a PR still proves package-macos.sh runs end to end.
+      # On the arm64 row ChatCube's Mac App Store package as well
+      # (--mas-app, into dist-mas/): signed for the store when the step above
+      # left a profile, else *-unsigned.pkg - which still proves the
+      # sandboxed bundle runs and the package is made. Its build number is
+      # the run's: App Store Connect takes each only once.
       - name: Package (macOS, unsigned - pull requests and manual runs)
         if: runner.os == 'macOS' && env.RELEASE_BUILD != 'true'
-        run: ./package-macos.sh --no-sign --dmg --start-app
+        env:
+          MAS_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: ./package-macos.sh --no-sign --dmg --start-app ${{ matrix.arch_label == 'arm64' && '--mas-app ChatCube' || '' }}
 
       - name: Package (macOS, signed and notarized - push to main)
         if: runner.os == 'macOS' && env.RELEASE_BUILD == 'true'
@@ -3639,7 +3701,8 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-        run: ./package-macos.sh --notarize --dmg --start-app
+          MAS_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: ./package-macos.sh --notarize --dmg --start-app ${{ matrix.arch_label == 'arm64' && '--mas-app ChatCube' || '' }}
 
       # Unconditional on macOS, and `|| true` inside: on a run that never
       # imported a certificate there is no keychain to delete, and this must
@@ -3648,6 +3711,8 @@ jobs:
         if: always() && runner.os == 'macOS'
         run: |
           security delete-keychain $RUNNER_TEMP/build.keychain || true
+          if [ -n "${MAS_KEYCHAIN:-}" ]; then security delete-keychain "$MAS_KEYCHAIN" || true; fi
+          rm -f "${MAS_PROVISIONING_PROFILE:-}"
 
       # The UltraCanvas runtime as an UltraStore component of its own, cut out
       # of the suite package just made and checked from inside
@@ -3763,6 +3828,57 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+      # ChatCube's Mac App Store package: the signed one, or *-unsigned.pkg
+      # (which App Store Connect would refuse). A .pkg is compressed already.
+      - name: Upload ChatCube for the Mac App Store (macOS arm64)
+        if: runner.os == 'macOS' && matrix.arch_label == 'arm64'
+        uses: actions/upload-artifact@v6
+        with:
+          name: ChatCube-MacAppStore-${{ env.VERSION }}-arm64
+          path: dist-mas/*.pkg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      # Only when a person asks (the dispatch's mac-app-store box), never on
+      # a push: an upload is a build in App Store Connect, which nothing takes
+      # back. The record is UltraChatCube's (eu.ultraos.chatcube, the iOS
+      # app's), whose macOS version takes it; altool checks the package as it
+      # uploads. The key is ios-build.yml's.
+      - name: Upload ChatCube to App Store Connect (Mac App Store)
+        if: runner.os == 'macOS' && matrix.arch_label == 'arm64' && inputs.mac-app-store == true
+        env:
+          API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+        run: |
+          if [ -z "$API_KEY_ID" ] || [ -z "$API_ISSUER_ID" ] || [ -z "$API_PRIVATE_KEY" ]; then
+            echo "::error::an upload needs the secrets APPSTORE_API_KEY_ID, APPSTORE_API_ISSUER_ID and APPSTORE_API_PRIVATE_KEY (Apps/ChatCube/macos/README.md)"
+            exit 1
+          fi
+          shopt -s nullglob
+          pkgs=(dist-mas/*-arm64.pkg)
+          if [ "${#pkgs[@]}" -eq 0 ]; then
+            echo "::error::there is no signed Mac App Store package to upload (dist-mas/ has: $(ls dist-mas 2>/dev/null | tr '\n' ' '))"
+            exit 1
+          fi
+          # altool looks for the key by its name in this folder.
+          keys="$HOME/.appstoreconnect/private_keys"
+          key="$keys/AuthKey_$API_KEY_ID.p8"
+          mkdir -p "$keys"
+          trap 'rm -f "$key"' EXIT
+          if grep -q "BEGIN PRIVATE KEY" <<<"$API_PRIVATE_KEY"; then
+            printf '%s\n' "$API_PRIVATE_KEY" > "$key"
+          else
+            printf '%s' "$API_PRIVATE_KEY" | tr -d '[:space:]' | base64 --decode > "$key"
+          fi
+          chmod 600 "$key"
+          for pkg in "${pkgs[@]}"; do
+            echo "Uploading $pkg"
+            xcrun altool --upload-app -f "$pkg" -t macos --apiKey "$API_KEY_ID" --apiIssuer "$API_ISSUER_ID"
+            echo "Uploaded \`$(basename "$pkg")\` to App Store Connect as build ${{ github.run_number }}.${{ github.run_attempt }}; it shows under the macOS app's TestFlight once Apple has processed it." >> "$GITHUB_STEP_SUMMARY"
+          done
 
       - name: Upload the runtime for the store
         if: runner.os != 'macOS' && env.SKIP_WINDOWS_PACKAGE != 'true'

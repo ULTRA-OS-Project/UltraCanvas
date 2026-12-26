@@ -595,6 +595,11 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
     # screenshot button. Not REQUIRED: without it the capture is compiled
     # out (__has_include) and says why.
     find_library(SCREENCAPTUREKIT_FRAMEWORK ScreenCaptureKit)
+    # ServiceManagement's SMAppService (macOS 13+) makes a program from the
+    # Mac App Store its own login item (OS/MacOS/UltraCanvasMacOSLoginItem.mm):
+    # in the App Sandbox no LaunchAgent can be written. Not REQUIRED: without
+    # it (__has_include) a sandboxed program cannot start at sign-in.
+    find_library(SERVICEMANAGEMENT_FRAMEWORK ServiceManagement)
     # A recording reads ScreenCaptureKit's stream of one area: its frames
     # are CoreMedia sample buffers holding CoreVideo pixel buffers. The
     # video backend links both as well, but only when video is enabled.
@@ -3221,7 +3226,8 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
                 ${UNIFORMTYPEIDENTIFIERS_FRAMEWORK})
     endif()
     foreach(_uc_wireless_fw COREWLAN_FRAMEWORK IOBLUETOOTH_FRAMEWORK CORELOCATION_FRAMEWORK DISKARBITRATION_FRAMEWORK
-                            SCREENCAPTUREKIT_FRAMEWORK COREMEDIA_FRAMEWORK COREVIDEO_FRAMEWORK)
+                            SCREENCAPTUREKIT_FRAMEWORK COREMEDIA_FRAMEWORK COREVIDEO_FRAMEWORK
+                            SERVICEMANAGEMENT_FRAMEWORK)
         if(${_uc_wireless_fw})
             target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC ${${_uc_wireless_fw}})
         endif()

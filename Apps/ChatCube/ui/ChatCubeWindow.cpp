@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.64 - no "Edit in UltraPaint" in the macOS App Sandbox (RunsInMacAppSandbox): a program from
+//                   the Mac App Store starts no other program
 // Version: 0.3.63 - Copy on a message chooses messages the way Forward does - a box beside each, more ticked by
 //                   a click - and the bar in the field's place has Copy, which puts the words of them all on
 //                   the clipboard: several each with its time and who wrote it. Where Settings > Handling >
@@ -175,7 +177,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -8106,7 +8108,9 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byF
                                                    [this, message]() { SaveAttachment(message); }));
         entries += 2;
     }
-    if (picture) {
+    // A program from the Mac App Store starts no other program, and
+    // UltraPaint is not in the store.
+    if (picture && !RunsInMacAppSandbox()) {
         messageMenu_->AddItem(MenuItemData::Action(Tr("Edit in UltraPaint"), MenuIconPath("paint"),
                                                    [this, message]() { EditPicture(message); }));
         ++entries;
