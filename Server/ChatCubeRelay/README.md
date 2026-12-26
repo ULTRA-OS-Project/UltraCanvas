@@ -69,7 +69,7 @@ too, in its upgrade request).
 |---|---|
 | `POST /v1/register` | `{public_key, display_name, signature}` → `{user_id}` (idempotent for the same key) |
 | `POST /v1/login/challenge` | `{user_id}` → `{nonce, expires_in}` |
-| `POST /v1/login` | `{user_id, device, nonce, signature, requests?}` → `{token, expires_at, user_id, device, display_name, requests, devices, device_entries}` — the device's signature, by its own key (1.11.0); `device_entries`: a group's entry may be signed by a device (1.14.0). 403 `unknown_device` for one that is not on the ID's list; 403 `device_removed`, with `devices` - the ID's list - for one that was on it and proved its key, and 403 `logged_out` for one its owner had logged out (1.13.0; see *A device that is out*); 426 `upgrade_required` for a ChatCube from before devices, which names none. `requests: true` from both sides (1.8.0): the client asks its owner before someone new is a contact, and the relay knows contact requests, blocks and signed groups. `devices: true`: the relay keeps device lists (1.10.0) |
+| `POST /v1/login` | `{user_id, device, nonce, signature, requests?}` → `{token, expires_at, user_id, device, display_name, requests, devices, device_entries, own_signals}` — the device's signature, by its own key (1.11.0); `device_entries`: a group's entry may be signed by a device (1.14.0); `own_signals`: signalling between the ID's own devices is passed on (1.15.0). 403 `unknown_device` for one that is not on the ID's list; 403 `device_removed`, with `devices` - the ID's list - for one that was on it and proved its key, and 403 `logged_out` for one its owner had logged out (1.13.0; see *A device that is out*); 426 `upgrade_required` for a ChatCube from before devices, which names none. `requests: true` from both sides (1.8.0): the client asks its owner before someone new is a contact, and the relay knows contact requests, blocks and signed groups. `devices: true`: the relay keeps device lists (1.10.0) |
 | `POST /v1/logout` | ends this session |
 | `PUT /v1/profile` | `{display_name?, email?, phone?, share_last_seen?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). ChatCube sends them right after an ID is made, so a new user gets the link at registration |
 | `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, emergency_logout_available, emergency_logout, authenticator_available, recovery_available, phone_codes_available, recovery_enabled, share_last_seen, sent}` — the caller's own |
@@ -133,7 +133,7 @@ WebSocket `/v1/ws`, JSON frames:
 | server → | `devices.update {user_id, seq, skip}` — a device list changed, or who of its devices is logged out (`skip`, 1.13.0): its owner's devices are told, and whoever sees whether the owner is online; they read it again (1.10.0) |
 | server → | `device.logged_out {device, by}` — to the owner's devices: one of them was logged out, asked for by another (1.13.0) |
 | ↔ | `typing {to, conversation, typing}` (arrives with `from`) |
-| ↔ | `signal {to, kind, session, payload}` — `kind` is `offer`, `answer`, `ice`, `hangup`, `call-invite`, `call-accept`, `call-reject` or `call-update` (a call's camera on or off); `payload` is forwarded untouched (arrives with `from`). Not online, or it has not accepted you: `signal.undeliverable {to, session}` comes back |
+| ↔ | `signal {to, kind, session, payload}` — `kind` is `offer`, `answer`, `ice`, `hangup`, `call-invite`, `call-accept`, `call-reject` or `call-update` (a call's camera on or off); `payload` is forwarded untouched (arrives with `from`). Not online, or it has not accepted you: `signal.undeliverable {to, session}` comes back. With `to` the sender's own ID (1.15.0) it goes to that ID's **other** devices - two devices of one owner link directly this way, to hand each other the history; `signal.undeliverable` when none of them is connected |
 | ↔ | `ping` → `pong` |
 
 ## When someone was last online
@@ -567,6 +567,11 @@ WebSocket upgrade in front of it), `deploy/turnserver.conf` (coturn, sharing
 
 ### Updating a running relay
 
+The history going from one of an owner's devices to another when the two
+are not on one local network needs relay 1.15.0: it passes the signalling
+for their direct link (the history itself never goes through the relay).
+With an older relay ChatCube brings the history over the local network
+only, and says so. 1.15.0 changes nothing in the database.
 A linked device making a group, or changing who is in one, needs relay
 1.14.0 ("This relay takes a group's changes from your main device only - it
 needs ChatCube relay 1.14.0 or later"), and so does a logout confirmed by
@@ -609,7 +614,7 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.14.0","calls":{"stun":true,"turn":true}}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.15.0","calls":{"stun":true,"turn":true}}
 ```
 
 (The database's file is whatever `CHATCUBE_RELAY_DB` names in

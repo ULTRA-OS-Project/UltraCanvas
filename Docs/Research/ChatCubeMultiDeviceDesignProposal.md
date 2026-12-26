@@ -820,6 +820,55 @@ Step 2e, as built, and where it differs from §7 and §11.2:
   and set up a new one. And an authenticator kept only on the device that
   is stolen is lost with it; the set-up says to keep it elsewhere.
 
+Phase 3 comes in steps too - commits on one branch, each verified and pushed
+with no pull request open, and one pull request when the phase is complete
+(rule 11 of `AGENTS.md`):
+
+| Step | | |
+|---|---|---|
+| 3a | The record: a message's place in its conversation, so that older messages stand where they belong; a conversation's messages in pages, and the form they travel in | done |
+| 3b | Two devices of one owner link directly through the relay too, not only on a local network (relay 1.15: it passes their signalling) | relay done |
+| 3c | The history between devices: `history-request` / `history`, over a direct link only, pulled by the device that wants it, in pages, going on where it stopped (§10) | |
+| 3d | At linking: *Copy my chats to this device?* - everything, the last 30 days, or nothing; its progress; and saying when no device is there to give it | |
+| 3e | Files on demand: a file of an older message is fetched from another of the owner's devices when it is opened | |
+| 3f | Catching up after a long absence | |
+
+Step 3a, as built:
+
+- **A message has a place** (`messages.ord`, schema 9). Until now the order
+  of a conversation was the order of the rows, which is right while every
+  message is added as it arrives and wrong once older ones come from
+  another device. The place follows the arrivals - it never goes back, so a
+  message that comes late still stands last, as before - and is the
+  message's own time wherever that is later. A message brought from another
+  device keeps the place it had there: the history is shown in the order
+  the device it came from showed it in, and a message from in between
+  stands in between. The pages of a chat, its last line and the search go
+  by place. A record from before gets its places when it is first opened.
+- **Sender time alone would not do**: somebody whose clock runs ahead would
+  have every answer to them sorted above what it answers.
+- **A page** is a conversation's messages before a place, newest first, and
+  never ends between two messages of one place. What was deleted on the
+  device that gets it stays deleted; what is unread on the device that has
+  it arrives unread, and is reported read from wherever it is read.
+- **What travels** (`DirectHistory.h`) is the message as the record keeps
+  it and its small preview picture - not its file (3e), and not where the
+  file is on the other device. Whether a message is the owner's own is read
+  from who sent it, not from what the other device says beside it.
+- **What it does not prove:** who wrote a message. The history is the word
+  of one of the owner's own devices - which holds the chats, and could show
+  them any text. A device taken out of the ID is asked for nothing more.
+
+Step 3b, as built (the relay's half):
+
+- **Relay 1.15** passes a signal that a device sends to its own ID on to
+  that ID's other devices - not back to the sender, and to nobody else. The
+  signalling is signed by the device and names the device it is for, as
+  between two people (2b). Before, two devices of one owner could only link
+  on a local network, which carries its own signalling.
+- The history itself never goes through the relay - only the few messages
+  that set the link up.
+
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside
 `DirectSessionTests` - two and three devices of one ID against a contact
 with two, over the relay, a link and the local network; a device linked

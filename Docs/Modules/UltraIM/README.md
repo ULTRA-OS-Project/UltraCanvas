@@ -877,6 +877,14 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   `direct.json` beside it. The folder and its files are the user's alone
   (0700, 0600). Not encrypted: the pictures and files that arrived, in
   `media` and `pictures`.
+  A message has a **place** in its conversation (`messages.ord`, schema 9):
+  the order messages arrived in, as a number that never goes back and is
+  the message's own time where that is later. The pages of a chat, its last
+  line and the search go by it. It is what lets older messages from another
+  of the owner's devices stand where they belong (`Store::HistoryPage`,
+  `ImportHistory`; `DirectHistory.h` is the form they travel in): such a
+  message keeps the place it had on the device it came from. A record from
+  before gets its places when it is opened (`FillPlaces`).
 - **Deleting** (`DeleteMessage`, `GetDeleteChoices`): anyone deletes any
   message for themselves. For everyone, its sender deletes a text until
   the other person has read it, a picture, video or file at any time, and
