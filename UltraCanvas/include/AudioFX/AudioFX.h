@@ -3,8 +3,9 @@
 // float samples, one function per effect that changes the buffer in place, a
 // chain that runs several in a row, and the envelope a waveform display draws.
 //
-// The module has no user interface, no third-party code and no file format:
-// it links nothing of UltraCanvas, so a command-line tool can use it alone.
+// The module has no user interface and no file format, and it links nothing of
+// UltraCanvas, so a command-line tool can use it alone. Its one piece of
+// third-party code, KissFFT for the noise reduction, is compiled into it.
 // An application gets its sound through UltraCanvasAudioFXBridge.h, which
 // loads, saves and converts the framework's UCAudio.
 //
@@ -21,6 +22,7 @@
 //
 // What is built and what is still a plan: Docs/Modules/AudioFX/README.md.
 //
+// Version: 1.2.0 - loudness measured and brought to a target; noise reduction
 // Version: 1.1.0 - a limiter, a parametric and a graphic equaliser, a high shelf
 // Version: 1.0.0 - the buffer, 18 effects, the effect chain, the waveform
 // Last Modified: 2026-12-26
@@ -235,6 +237,66 @@ AudioFXResult AudioFX_BitCrush(AudioFXBuffer& buffer, int bits, int downsample =
 AudioFXResult AudioFX_ChangeSpeed(AudioFXBuffer& buffer, float factor);
 // Back to front.
 AudioFXResult AudioFX_Reverse(AudioFXBuffer& buffer);
+
+// ===== NOISE REDUCTION =====
+// Takes out noise that goes on through the whole recording - hiss, hum, a fan, a
+// motorway far away - and leaves what rises above it.
+
+// The sound of a noise, as AudioFX_LearnNoise finds it.
+struct AudioFXNoiseProfile {
+    int sampleRate = 0;
+    // For each channel the strength of the noise in narrow bands, from 0 Hz to
+    // half the sample rate.
+    std::vector<std::vector<float>> bands;
+
+    bool IsValid() const { return sampleRate > 0 && !bands.empty(); }
+};
+// Learns the noise from a stretch of the recording where nothing else is heard:
+// `seconds` from `startSeconds` on, 0.1 seconds of it at least; half a second
+// or more is better.
+AudioFXResult AudioFX_LearnNoise(const AudioFXBuffer& buffer, float startSeconds, float seconds,
+                                 AudioFXNoiseProfile& profile);
+
+struct AudioFXNoiseReductionParams {
+    float reductionDb = 12.0f;     // 0 to 60: how much quieter the noise gets
+    float sensitivityDb = 0.0f;    // -20 to 20: more takes more of the noise and also of quiet
+                                   // sounds; less spares them and lets some noise flicker through
+};
+// Makes the learnt noise quieter wherever and whenever nothing else is louder.
+// The profile is of a sound with the same sample rate and as many channels, or
+// with one channel, which then stands for all. All channels get the same gain,
+// as in AudioFX_Compress.
+AudioFXResult AudioFX_ReduceNoise(AudioFXBuffer& buffer, const AudioFXNoiseProfile& profile,
+                                  const AudioFXNoiseReductionParams& params = {});
+// The same without a profile: takes for noise what is steady and never stops in
+// each band of frequencies. Good for speech, whose pauses show the noise. Of
+// music without pauses it also takes a little, and a tone that lasts through the
+// whole recording counts as noise: learn the noise from a quiet moment then.
+AudioFXResult AudioFX_ReduceNoise(AudioFXBuffer& buffer, const AudioFXNoiseReductionParams& params = {});
+
+// ===== LOUDNESS =====
+// How loud a sound is to the ear, which its peak does not say: measured the way
+// broadcasters and streaming services do (ITU-R BS.1770, EBU R 128), in LUFS.
+// Two sounds with the same number are about equally loud; 1 LU of difference is
+// 1 dB. Below -70 LUFS there is only silence, which is -70 here.
+struct AudioFXLoudness {
+    float integratedLufs = -70.0f;     // the whole sound, without its pauses
+    float maxShortTermLufs = -70.0f;   // the loudest 3 seconds
+    float maxMomentaryLufs = -70.0f;   // the loudest 0.4 seconds
+    float rangeLu = 0.0f;              // from the quiet passages to the loud ones; 0 below 3 seconds
+    // The highest point of the wave a player rebuilds between the samples, in
+    // decibels against full scale: it can be above 0 when no sample is.
+    float truePeakDb = -200.0f;
+};
+// Channels count in the order of a WAV file (left, right, centre, low bass, ...).
+AudioFXResult AudioFX_MeasureLoudness(const AudioFXBuffer& buffer, AudioFXLoudness& loudness);
+
+// Louder or quieter as a whole, so that it measures `targetLufs` (-70 to 0; -23
+// is broadcasting, -16 podcasts, -14 the streaming services) - but never so loud
+// that the true peak passes `maxPeakDb` (-120 to 0): a sound with high peaks
+// stays quieter than the target. AudioFX_Limit before it takes the peaks down.
+AudioFXResult AudioFX_NormalizeLoudness(AudioFXBuffer& buffer, float targetLufs = -16.0f,
+                                        float maxPeakDb = -1.0f);
 
 // ===== MEASURING =====
 

@@ -1,6 +1,7 @@
 // core/AudioFX/AudioFXFilters.cpp
 // AudioFX: the second-order filters (Robert Bristow-Johnson's audio EQ
 // cookbook formulas) and the equalisers, which are rows of them.
+// Version: 1.1.1 - the row of filters is AudioFXInternal.h's, for the loudness meter too
 // Version: 1.1.0 - high shelf, parametric and graphic equaliser
 // Version: 1.0.0
 // Last Modified: 2026-12-26
@@ -20,18 +21,10 @@ using namespace AudioFXDetail;
 
 namespace {
 
-// y[n] = b0 x[n] + b1 x[n-1] + b2 x[n-2] - a1 y[n-1] - a2 y[n-2]
-struct FilterCoefficients {
-    double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0;
-};
-
 struct FilterAngle {
     double cosine;
     double sine;
 };
-
-// The highest frequency a filter is tuned to, against the sample rate.
-constexpr double HighestFrequency = 0.49;
 
 // From half the sample rate on, the cookbook's poles leave the unit circle and
 // the filter answers with noise that grows without end: a 15 kHz low-pass on a
@@ -88,37 +81,18 @@ FilterCoefficients ShelfFilter(const FilterAngle& angle, double q, double gainDb
 // A shelf without a dip or a hump beside its slope.
 constexpr double FlattestQ = 1.0 / std::numbers::sqrt2;
 
-// One filter after another, all in one pass over the sound: the processor
-// works on several of them at once, and ten filters take half the time of a
-// pass for each.
+// One filter after another, all in one pass over the sound.
 void ApplyFilters(AudioFXBuffer& buffer, std::vector<FilterCoefficients> filters) {
     // A band at 0 dB is left out: the sound stays as it is, to the bit.
     std::erase_if(filters, [](const FilterCoefficients& f) {
         return f.b0 == 1.0 && f.b1 == f.a1 && f.b2 == f.a2; });
     if (filters.empty()) return;
 
-    // The two values before this one, for the input of each filter and the
-    // output of the last. What one filter gives is what the next one takes.
-    struct Past { double last = 0.0, beforeLast = 0.0; };
     const size_t channels = static_cast<size_t>(buffer.channels);
     for (size_t channel = 0; channel < channels; ++channel) {
-        std::vector<Past> past(filters.size() + 1);
-        for (size_t i = channel; i < buffer.samples.size(); i += channels) {
-            double value = buffer.samples[i];
-            Past* in = past.data();
-            for (const FilterCoefficients& f : filters) {
-                Past* out = in + 1;
-                const double result = f.b0 * value + f.b1 * in->last + f.b2 * in->beforeLast
-                                      - f.a1 * out->last - f.a2 * out->beforeLast;
-                in->beforeLast = in->last;
-                in->last = value;
-                value = WithoutUnderflow(result);
-                in = out;
-            }
-            in->beforeLast = in->last;
-            in->last = value;
-            buffer.samples[i] = static_cast<float>(value);
-        }
+        FilterRow row(filters);
+        for (size_t i = channel; i < buffer.samples.size(); i += channels)
+            buffer.samples[i] = static_cast<float>(row.Next(buffer.samples[i]));
     }
 }
 

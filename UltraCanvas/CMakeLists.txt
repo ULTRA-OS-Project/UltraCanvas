@@ -1,5 +1,6 @@
 # UltraCanvas/CMakeLists.txt
 # UltraCanvas Core Library - Builds as separate static library with optional plugins
+# Version: 1.5.6 - uc-audiofx: loudness, noise reduction; KissFFT is compiled there, once
 # Version: 1.5.5 - uc-audiofx: the AudioFX module, effects on decoded sound, in every build
 # Version: 1.5.4 - WebAssembly builds keep the XAR plugin (zlib only): the Vector plugin reads .xar there too
 # Version: 1.5.3 - uc-localisation links CoreFoundation on Apple (the system's number and date formats)
@@ -1193,9 +1194,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasBubbleChart.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasSTFT.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasSpectrogram.cpp
-        # Vendored KissFFT (BSD-3-Clause) - real-input FFT for the spectrogram
-        ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/FFT/kiss_fft.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/FFT/kiss_fftr.c
+        # (The FFT of the spectrogram, KissFFT, is compiled into uc-audiofx.)
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasArcDiagram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasAdjacencyDiagram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasAdjacencyMatrix.cpp
@@ -3779,7 +3778,7 @@ if(NOT ULTRACANVAS_BUILD_SHARED)
 endif()
 
 # Effects on decoded sound (Docs/Modules/AudioFX/README.md): float buffers,
-# one function per effect. UI-free, links nothing and needs no third-party
+# one function per effect. UI-free, links nothing and needs no installed
 # library, so it is in every build on every platform; the core's
 # UltraCanvasAudioFXBridge.cpp turns its buffers into UCAudio and back.
 add_library(uc-audiofx STATIC
@@ -3788,8 +3787,14 @@ add_library(uc-audiofx STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXDistortion.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXDynamics.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXFilters.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXLoudness.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXModulation.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXTime.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXNoise.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXTime.cpp
+    # Vendored KissFFT (BSD-3-Clause), a real-input FFT: for the noise
+    # reduction here and the core's spectrogram (Plugins/Charts/UltraCanvasSTFT.cpp).
+    ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/FFT/kiss_fft.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/FFT/kiss_fftr.c)
 set_target_properties(uc-audiofx PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     OUTPUT_NAME "AudioFX")

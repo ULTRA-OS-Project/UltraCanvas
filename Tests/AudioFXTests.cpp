@@ -7,6 +7,7 @@
 //
 // Self-contained: no test framework, no UI stack, links only AudioFX.
 //
+// Version: 1.2.0 - loudness and noise reduction
 // Version: 1.1.0 - the limiter, the equalisers, the high shelf
 // Version: 1.0.0
 // Last Modified: 2026-12-26
@@ -20,6 +21,7 @@
 #include <functional>
 #include <limits>
 #include <numbers>
+#include <random>
 #include <string>
 #include <utility>
 #include <vector>
@@ -57,6 +59,33 @@ static AudioFXBuffer Tone(double hz, double seconds, float amplitude, int channe
 
 static AudioFXBuffer Level(float value, size_t frames, int channels = 1) {
     return { Rate, channels, std::vector<float>(frames * static_cast<size_t>(channels), value) };
+}
+
+// White noise of a mean (RMS) level, the same at every call with that `seed`;
+// each channel has its own.
+static AudioFXBuffer Noise(double level, double seconds, int channels = 1, int rate = Rate, unsigned seed = 1) {
+    AudioFXBuffer buffer{ rate, channels, {} };
+    const size_t samples = static_cast<size_t>(seconds * rate) * static_cast<size_t>(channels);
+    std::minstd_rand random(seed);
+    // Evenly spread from -1 to 1, the mean level is one over the root of 3.
+    const double scale = level * std::sqrt(3.0) * 2.0 / static_cast<double>(random.max());
+    for (size_t i = 0; i < samples; ++i)
+        buffer.samples.push_back(static_cast<float>(scale * random() - level * std::sqrt(3.0)));
+    return buffer;
+}
+
+static AudioFXBuffer Mixed(AudioFXBuffer sound, const AudioFXBuffer& other) {
+    for (size_t i = 0; i < sound.samples.size() && i < other.samples.size(); ++i)
+        sound.samples[i] += other.samples[i];
+    return sound;
+}
+
+// One sound after another.
+static AudioFXBuffer Joined(const std::vector<AudioFXBuffer>& parts) {
+    AudioFXBuffer sound = parts.front();
+    for (size_t i = 1; i < parts.size(); ++i)
+        sound.samples.insert(sound.samples.end(), parts[i].samples.begin(), parts[i].samples.end());
+    return sound;
 }
 
 static AudioFXBuffer Impulse(size_t frames) {
@@ -100,6 +129,13 @@ struct NamedEffect {
     std::function<AudioFXResult(AudioFXBuffer&)> apply;
 };
 
+// The profile of a quiet hiss in one channel.
+static AudioFXNoiseProfile SomeNoise(int rate) {
+    AudioFXNoiseProfile profile;
+    if (rate > 0) AudioFX_LearnNoise(Noise(0.01, 0.5, 1, rate), 0.0f, 0.5f, profile);
+    return profile;
+}
+
 static std::vector<NamedEffect> AllEffects() {
     return {
         { "Gain", [](AudioFXBuffer& b) { return AudioFX_Gain(b, 6.0f); } },
@@ -118,6 +154,9 @@ static std::vector<NamedEffect> AllEffects() {
                                            { AudioFXBandType::Notch, 1000.0f } }); } },
         { "GraphicEqualizer", [](AudioFXBuffer& b) {
               return AudioFX_GraphicEqualizer(b, { 6, 3, 0, -3, -6, -3, 0, 3, 6, 9 }); } },
+        { "ReduceNoise", [](AudioFXBuffer& b) { return AudioFX_ReduceNoise(b, { .reductionDb = 20.0f }); } },
+        { "ReduceNoise, learnt", [](AudioFXBuffer& b) { return AudioFX_ReduceNoise(b, SomeNoise(b.sampleRate)); } },
+        { "NormalizeLoudness", [](AudioFXBuffer& b) { return AudioFX_NormalizeLoudness(b, -20.0f); } },
         { "Delay", [](AudioFXBuffer& b) { return AudioFX_Delay(b, { .delayMs = 10.0f }); } },
         { "Reverb", [](AudioFXBuffer& b) { return AudioFX_Reverb(b); } },
         { "Tremolo", [](AudioFXBuffer& b) { return AudioFX_Tremolo(b, 5.0f, 0.8f); } },
@@ -134,7 +173,7 @@ static void TestEveryEffect() {
     const float broken[] = { std::numeric_limits<float>::quiet_NaN(),
                              std::numeric_limits<float>::infinity(),
                              -std::numeric_limits<float>::infinity() };
-    Check(AllEffects().size() == 22, "twenty-two effects");
+    Check(AllEffects().size() == 25, "twenty-four effects, one of them in two ways");
     for (const NamedEffect& effect : AllEffects()) {
         const std::string name = effect.name;
 
@@ -215,6 +254,25 @@ static void TestRefusedParameters() {
         { "slider above 24 dB", [](AudioFXBuffer& b) {
               return AudioFX_GraphicEqualizer(b, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 24.5f }); } },
         { "slider NaN", [=](AudioFXBuffer& b) { return AudioFX_GraphicEqualizer(b, { notANumber }); } },
+        { "noise reduction above 60 dB", [](AudioFXBuffer& b) { return AudioFX_ReduceNoise(b, { .reductionDb = 61.0f }); } },
+        { "noise sensitivity NaN", [=](AudioFXBuffer& b) {
+              return AudioFX_ReduceNoise(b, SomeNoise(Rate), { .sensitivityDb = notANumber }); } },
+        { "noise profile that is empty", [](AudioFXBuffer& b) { return AudioFX_ReduceNoise(b, AudioFXNoiseProfile()); } },
+        { "noise profile of another rate", [](AudioFXBuffer& b) { return AudioFX_ReduceNoise(b, SomeNoise(48000)); } },
+        { "noise profile of other channels", [](AudioFXBuffer& b) {
+              AudioFXNoiseProfile profile = SomeNoise(Rate);
+              profile.bands.resize(3, profile.bands[0]);
+              return AudioFX_ReduceNoise(b, profile); } },
+        { "noise profile that is damaged", [=](AudioFXBuffer& b) {
+              AudioFXNoiseProfile profile = SomeNoise(Rate);
+              profile.bands[0][7] = notANumber;
+              return AudioFX_ReduceNoise(b, profile); } },
+        { "noise profile cut short", [](AudioFXBuffer& b) {
+              AudioFXNoiseProfile profile = SomeNoise(Rate);
+              profile.bands[0].pop_back();
+              return AudioFX_ReduceNoise(b, profile); } },
+        { "loudness above 0", [](AudioFXBuffer& b) { return AudioFX_NormalizeLoudness(b, 1.0f); } },
+        { "loudness peak NaN", [=](AudioFXBuffer& b) { return AudioFX_NormalizeLoudness(b, -16.0f, notANumber); } },
         { "feedback 1", [](AudioFXBuffer& b) { return AudioFX_Delay(b, { .feedback = 1.0f }); } },
         { "delay 0", [](AudioFXBuffer& b) { return AudioFX_Delay(b, { .delayMs = 0.0f }); } },
         { "tail below 0", [](AudioFXBuffer& b) { return AudioFX_Delay(b, { .tailSeconds = -1.0f }); } },
@@ -552,6 +610,366 @@ static void TestGraphicEqualizer() {
     }
 }
 
+// ===== LOUDNESS =====
+
+static AudioFXLoudness LoudnessOf(const AudioFXBuffer& buffer) {
+    AudioFXLoudness loudness;
+    Check(static_cast<bool>(AudioFX_MeasureLoudness(buffer, loudness)), "the loudness is measured");
+    return loudness;
+}
+
+static float FromDecibels(double decibels) { return static_cast<float>(std::pow(10.0, decibels / 20.0)); }
+
+// A 1 kHz tone in both channels, as the EBU's test signals are.
+static AudioFXBuffer TestTone(double levelDb, double seconds) {
+    return Tone(1000.0, seconds, FromDecibels(levelDb), 2, 48000);
+}
+
+static void TestLoudness() {
+    // The signals and the results of EBU Tech 3341, table 1 (within 0.1 LU).
+    AudioFXLoudness loudness = LoudnessOf(TestTone(-23.0, 20.0));
+    CheckClose(loudness.integratedLufs, -23.0, 0.1, "EBU 3341, signal 1: the whole");
+    CheckClose(loudness.maxShortTermLufs, -23.0, 0.1, "EBU 3341, signal 1: short-term");
+    CheckClose(loudness.maxMomentaryLufs, -23.0, 0.1, "EBU 3341, signal 1: momentary");
+    CheckClose(loudness.rangeLu, 0.0, 0.1, "a constant tone has no range");
+    CheckClose(LoudnessOf(TestTone(-33.0, 20.0)).integratedLufs, -33.0, 0.1, "EBU 3341, signal 2");
+    CheckClose(LoudnessOf(Joined({ TestTone(-36.0, 10.0), TestTone(-23.0, 60.0), TestTone(-36.0, 10.0) }))
+                   .integratedLufs, -23.0, 0.1, "EBU 3341, signal 3");
+    CheckClose(LoudnessOf(Joined({ TestTone(-72.0, 10.0), TestTone(-36.0, 10.0), TestTone(-23.0, 60.0),
+                                   TestTone(-36.0, 10.0), TestTone(-72.0, 10.0) }))
+                   .integratedLufs, -23.0, 0.1, "EBU 3341, signal 4");
+    CheckClose(LoudnessOf(Joined({ TestTone(-26.0, 20.0), TestTone(-20.0, 20.1), TestTone(-26.0, 20.0) }))
+                   .integratedLufs, -23.0, 0.1, "EBU 3341, signal 5");
+    AudioFXBuffer surround = Tone(1000.0, 20.0, 1.0f, 5, 48000);
+    const double levels[] = { -28.0, -28.0, -24.0, -30.0, -30.0 };
+    for (size_t i = 0; i < surround.samples.size(); ++i) surround.samples[i] *= FromDecibels(levels[i % 5]);
+    CheckClose(LoudnessOf(surround).integratedLufs, -23.0, 0.1, "EBU 3341, signal 6: five channels");
+    std::vector<AudioFXBuffer> pulses;
+    for (int i = 0; i < 5; ++i) { pulses.push_back(TestTone(-20.0, 1.34)); pulses.push_back(TestTone(-30.0, 1.66)); }
+    CheckClose(LoudnessOf(Joined(pulses)).maxShortTermLufs, -23.0, 0.1, "EBU 3341, signal 9: short-term");
+    pulses.clear();
+    for (int i = 0; i < 25; ++i) { pulses.push_back(TestTone(-20.0, 0.18)); pulses.push_back(TestTone(-30.0, 0.22)); }
+    CheckClose(LoudnessOf(Joined(pulses)).maxMomentaryLufs, -23.0, 0.1, "EBU 3341, signal 12: momentary");
+
+    // EBU Tech 3342, table 1 (within 1 LU).
+    CheckClose(LoudnessOf(Joined({ TestTone(-20.0, 20.0), TestTone(-30.0, 20.0) })).rangeLu, 10.0, 0.2,
+               "EBU 3342, signal 1");
+    CheckClose(LoudnessOf(Joined({ TestTone(-20.0, 20.0), TestTone(-15.0, 20.0) })).rangeLu, 5.0, 0.2,
+               "EBU 3342, signal 2");
+    CheckClose(LoudnessOf(Joined({ TestTone(-40.0, 20.0), TestTone(-20.0, 20.0) })).rangeLu, 20.0, 0.2,
+               "EBU 3342, signal 3");
+    CheckClose(LoudnessOf(Joined({ TestTone(-50.0, 20.0), TestTone(-35.0, 20.0), TestTone(-20.0, 20.0),
+                                   TestTone(-35.0, 20.0), TestTone(-50.0, 20.0) })).rangeLu, 15.0, 0.2,
+               "EBU 3342, signal 4");
+
+    // ITU-R BS.1770: 997 Hz at full scale in one channel is -3.01 LUFS, at any rate.
+    for (int rate : { 8000, 11025, 22050, 44100, 48000, 96000, 192000 }) {
+        CheckClose(LoudnessOf(Tone(997.0, 2.0, 1.0f, 1, rate)).integratedLufs, -3.01, 0.05,
+                   "997 Hz at full scale, rate " + std::to_string(rate));
+    }
+    // The filters of the standard, with the coefficients it prints for 48 kHz.
+    const AudioFXBuffer hiss = Noise(0.1, 5.0, 1, 48000);
+    double x1 = 0, x2 = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0, sum = 0;
+    for (float sample : hiss.samples) {
+        const double y = 1.53512485958697 * sample - 2.69169618940638 * x1 + 1.19839281085285 * x2
+                         + 1.69065929318241 * y1 - 0.73248077421585 * y2;
+        const double z = y - 2.0 * y1 + y2 + 1.99004745483398 * z1 - 0.99007225036621 * z2;
+        x2 = x1; x1 = sample; y2 = y1; y1 = y; z2 = z1; z1 = z;
+        sum += z * z;
+    }
+    CheckClose(LoudnessOf(hiss).integratedLufs,
+               -0.691 + 10.0 * std::log10(sum / static_cast<double>(hiss.samples.size())), 0.01,
+               "the filters are the standard's");
+
+    // What each channel counts, in the order of a WAV file.
+    auto oneOf = [](size_t channel, int channels) {
+        AudioFXBuffer buffer = Tone(997.0, 1.0, 1.0f, channels, 48000);
+        for (size_t i = 0; i < buffer.samples.size(); ++i)
+            if (i % static_cast<size_t>(channels) != channel) buffer.samples[i] = 0.0f;
+        return LoudnessOf(buffer).integratedLufs;
+    };
+    CheckClose(oneOf(1, 2), -3.01, 0.03, "the right channel counts like the left");
+    CheckClose(oneOf(2, 6), -3.01, 0.03, "5.1: the centre");
+    CheckClose(oneOf(3, 6), -70.0, 0.0, "5.1: the low bass does not count");
+    CheckClose(oneOf(5, 6), -1.52, 0.03, "5.1: the surround counts more");
+    CheckClose(oneOf(4, 8), -3.01, 0.03, "7.1: behind");
+    CheckClose(oneOf(7, 8), -1.52, 0.03, "7.1: at the side");
+    CheckClose(oneOf(3, 4), -1.52, 0.03, "four channels: behind");
+
+    // Pauses do not count, whichever way they are silent.
+    const double alone = LoudnessOf(TestTone(-23.0, 10.0)).integratedLufs;
+    CheckClose(LoudnessOf(Joined({ TestTone(-23.0, 10.0), TestTone(-200.0, 30.0) })).integratedLufs, alone, 0.1,
+               "a pause does not make it quieter");
+    CheckClose(LoudnessOf(Joined({ TestTone(-73.0, 20.0), TestTone(-66.0, 10.0) })).integratedLufs, -66.0, 0.2,
+               "what is below -70 LUFS is silence");
+    // A bang does not widen the range, and counts where it is: at the very end.
+    loudness = LoudnessOf(Joined({ TestTone(-30.0, 90.0), TestTone(-20.0, 0.4) }));
+    CheckClose(loudness.rangeLu, 0.0, 0.1, "a single bang does not widen the range");
+    CheckClose(loudness.maxMomentaryLufs, -20.0, 0.1, "the last moment is measured too");
+
+    loudness = LoudnessOf(Level(0.0f, Rate, 2));
+    Check(loudness.integratedLufs == -70.0f && loudness.maxShortTermLufs == -70.0f &&
+          loudness.maxMomentaryLufs == -70.0f && loudness.rangeLu == 0.0f && loudness.truePeakDb == -200.0f,
+          "silence measures as silence");
+    CheckClose(LoudnessOf(Tone(997.0, 0.1, 1.0f, 1, 48000)).integratedLufs, -3.01, 0.15,
+               "a sound shorter than a window is measured as a whole");
+    LoudnessOf(Level(0.5f, 1, 2));   // one frame: no crash, whatever it says
+    AudioFXBuffer damaged = TestTone(-23.0, 5.0);
+    damaged.samples[1000] = std::numeric_limits<float>::quiet_NaN();
+    damaged.samples[2001] = std::numeric_limits<float>::infinity();
+    loudness = LoudnessOf(damaged);
+    CheckClose(loudness.integratedLufs, -23.0, 0.1, "a broken sample does not count");
+    Check(loudness.truePeakDb < -20.0f, "a broken sample is no peak");
+    loudness.integratedLufs = -5.0f;
+    Check(AudioFX_MeasureLoudness({}, loudness).code == AudioFXResultCode::EmptyBuffer &&
+          loudness.integratedLufs == -70.0f, "no sound has no loudness");
+}
+
+static void TestTruePeak() {
+    // The signals of EBU Tech 3341 for the true peak: +0.2, -0.4 dB. The
+    // samples of the second are all 3 dB below the wave's top.
+    auto peakOf = [](double part, double phaseDegrees, double amplitude, int rate) {
+        AudioFXBuffer buffer{ rate, 1, {} };
+        for (int i = 0; i < rate; ++i)
+            buffer.samples.push_back(static_cast<float>(
+                amplitude * std::sin(2.0 * std::numbers::pi * (i * part + phaseDegrees / 360.0))));
+        AudioFX_FadeIn(buffer, 0.1f);
+        AudioFX_FadeOut(buffer, 0.1f);
+        return LoudnessOf(buffer).truePeakDb;
+    };
+    CheckClose(peakOf(1.0 / 4, 0.0, 0.5, 48000), -6.0, 0.1, "EBU 3341, signal 15");
+    CheckClose(peakOf(1.0 / 4, 45.0, 0.5, 48000), -6.0, 0.1, "EBU 3341, signal 16");
+    CheckClose(peakOf(1.0 / 6, 60.0, 0.5, 48000), -6.0, 0.1, "EBU 3341, signal 17");
+    CheckClose(peakOf(1.0 / 8, 67.5, 0.5, 48000), -6.0, 0.1, "EBU 3341, signal 18");
+    CheckClose(peakOf(1.0 / 4, 45.0, 1.41, 48000), 3.0, 0.1, "EBU 3341, signal 19");
+    CheckClose(peakOf(1.0 / 4, 22.5, 0.5, 44100), -6.02, 0.05, "a top at a quarter between two samples");
+    CheckClose(peakOf(1.0 / 4, 45.0, 0.5, 96000), -6.0, 0.1, "the true peak at 96 kHz");
+    CheckClose(peakOf(1.0 / 16, 11.25, 0.5, 192000), -6.0, 0.2, "the true peak at 192 kHz");
+
+    // In any channel, at any place: the very last samples too.
+    AudioFXBuffer early = Level(0.0f, 5000, 2), late = early;
+    early.samples[0] = early.samples[2] = 0.5f;
+    late.samples[late.samples.size() - 1] = late.samples[late.samples.size() - 3] = 0.5f;
+    CheckClose(LoudnessOf(early).truePeakDb, -3.92, 0.1, "a peak between the first two samples");
+    CheckClose(LoudnessOf(late).truePeakDb, -3.92, 0.1, "a peak between the last two samples of the right channel");
+    AudioFXBuffer single = Level(0.0f, 700);
+    single.samples[300] = 0.5f;
+    CheckClose(LoudnessOf(single).truePeakDb, -6.02, 0.01, "a sample itself is the peak");
+}
+
+static void TestNormalizeLoudness() {
+    for (float target : { -23.0f, -16.0f, -30.0f }) {
+        AudioFXBuffer quiet = Noise(0.02, 5.0, 2), tone = Tone(300.0, 5.0, 0.4f, 2);
+        Check(AudioFX_NormalizeLoudness(quiet, target) && AudioFX_NormalizeLoudness(tone, target), "loudness set");
+        CheckClose(LoudnessOf(quiet).integratedLufs, target, 0.05, "a quiet hiss at the target");
+        CheckClose(LoudnessOf(tone).integratedLufs, target, 0.05, "a loud tone at the target");
+    }
+    // A peak that would pass the limit holds the whole sound back.
+    AudioFXBuffer peaky = Noise(0.001, 5.0, 1);
+    peaky.samples[100000] = 0.5f;
+    AudioFX_NormalizeLoudness(peaky, -16.0f, -3.0f);
+    AudioFXLoudness loudness = LoudnessOf(peaky);
+    CheckClose(loudness.truePeakDb, -3.0, 0.05, "the peak is at its limit");
+    Check(loudness.integratedLufs < -30.0f, "and the sound quieter than the target");
+    AudioFXBuffer silence = Level(0.0f, Rate);
+    Check(AudioFX_NormalizeLoudness(silence) && AudioFX_GetPeak(silence) == 0.0f, "silence stays silent");
+    AudioFXBuffer rounding = Noise(1e-5, 2.0);
+    const std::vector<float> asItWas = rounding.samples;
+    AudioFX_NormalizeLoudness(rounding);
+    Check(rounding.samples == asItWas, "the noise of a conversion is not made audible");
+}
+
+// ===== NOISE REDUCTION =====
+
+// Short tones of several pitches with pauses between, as speech has them.
+static AudioFXBuffer Calls(double seconds, int rate = Rate) {
+    AudioFXBuffer sound = Level(0.0f, 0);
+    sound.sampleRate = rate;
+    for (int i = 0; sound.GetDuration() < seconds; ++i) {
+        AudioFXBuffer call = Tone(300.0 + 170.0 * (i * 7 % 11), 0.3, 0.2f, 1, rate);
+        AudioFX_FadeIn(call, 0.02f);
+        AudioFX_FadeOut(call, 0.02f);
+        AudioFXBuffer pause = Level(0.0f, static_cast<size_t>(rate * (0.15 + 0.1 * (i % 3))));
+        sound = Joined({ sound, call, pause });
+    }
+    return sound;
+}
+
+// How far `sound` is from `wanted`, in decibels below it: larger is closer.
+static double Closeness(const AudioFXBuffer& sound, const AudioFXBuffer& wanted) {
+    if (sound.samples.size() != wanted.samples.size()) return -100.0;
+    double signal = 0.0, rest = 0.0;
+    for (size_t i = 0; i < sound.samples.size(); ++i) {
+        const double apart = static_cast<double>(sound.samples[i]) - wanted.samples[i];
+        signal += static_cast<double>(wanted.samples[i]) * wanted.samples[i];
+        rest += apart * apart;
+    }
+    return 10.0 * std::log10(signal / std::max(rest, 1e-30));
+}
+
+static AudioFXNoiseProfile ProfileOf(const AudioFXBuffer& noise) {
+    AudioFXNoiseProfile profile;
+    Check(static_cast<bool>(AudioFX_LearnNoise(noise, 0.0f, 100.0f, profile)), "the noise is learnt");
+    return profile;
+}
+
+static void TestNoiseReduction() {
+    // Noise alone becomes quieter by what was asked, evenly.
+    for (int rate : { 8000, 16000, 44100, 48000, 96000 }) {
+        const AudioFXBuffer hiss = Noise(0.01, 8.0, 1, rate);
+        const AudioFXNoiseProfile profile = ProfileOf(Noise(0.01, 1.0, 1, rate, 77));
+        const std::string at = " at " + std::to_string(rate) + " Hz";
+        for (float reduction : { 6.0f, 12.0f }) {
+            AudioFXBuffer learnt = hiss, itself = hiss, wanted = hiss;
+            AudioFX_Gain(wanted, -reduction);
+            AudioFX_ReduceNoise(learnt, profile, { .reductionDb = reduction });
+            AudioFX_ReduceNoise(itself, { .reductionDb = reduction });
+            Check(Closeness(learnt, wanted) > 20.0, "learnt noise is evenly quieter" + at);
+            Check(Closeness(itself, wanted) > 20.0, "noise it finds itself is evenly quieter" + at);
+        }
+    }
+
+    // A sound in the noise: nearer to what it was without it, the noise in the
+    // pauses down, the sound itself at its level.
+    const AudioFXBuffer calls = Calls(12.0), hiss = Noise(0.01, calls.GetDuration());
+    const AudioFXBuffer noisy = Mixed(calls, hiss);
+    const double before = Closeness(noisy, calls);
+    AudioFXBuffer learnt = noisy, itself = noisy;
+    AudioFX_ReduceNoise(learnt, ProfileOf(Noise(0.01, 1.0, 1, Rate, 77)));
+    AudioFX_ReduceNoise(itself);
+    Check(Closeness(learnt, calls) > before + 7.0, "a learnt noise is taken out of the sound");
+    Check(Closeness(itself, calls) > before + 7.0, "and one it finds itself");
+    AudioFXBuffer muted = Joined({ noisy, Level(0.0f, noisy.samples.size()) });
+    AudioFX_ReduceNoise(muted);
+    muted.samples.resize(noisy.samples.size());
+    Check(Closeness(muted, calls) > before + 7.0, "a part without any sound does not hide the noise");
+    CheckClose(Decibels(RmsBetween(learnt, 0.05, 0.25) / RmsBetween(calls, 0.05, 0.25)), 0.0, 0.1,
+               "the sound keeps its level");
+    CheckClose(Decibels(RmsBetween(learnt, 0.36, 0.42) / RmsBetween(noisy, 0.36, 0.42)), -12.0, 0.5,
+               "the pause is 12 dB quieter");
+
+    // The beginning of a sound is not cut off.
+    AudioFXBuffer start = Joined({ Level(0.0f, Rate), Tone(1000.0, 0.5, 0.1f) });
+    AudioFXBuffer cleaned = Mixed(start, Noise(0.01, 1.5));
+    AudioFX_ReduceNoise(cleaned, ProfileOf(Noise(0.01, 1.0, 1, Rate, 77)));
+    CheckClose(Decibels(RmsBetween(cleaned, 1.0, 1.01) / RmsBetween(start, 1.0, 1.01)), 0.0, 1.0,
+               "the first hundredth of a second of a tone is there");
+    start = Joined({ Level(0.0f, Rate), Tone(1000.0, 0.5, 0.03f) });
+    cleaned = Mixed(start, Noise(0.01, 1.5));
+    AudioFXBuffer uncleaned = cleaned;
+    AudioFX_ReduceNoise(cleaned, ProfileOf(Noise(0.01, 1.0, 1, Rate, 77)));
+    CheckClose(Decibels(RmsBetween(cleaned, 1.0, 1.01) / RmsBetween(uncleaned, 1.0, 1.01)), 0.0, 1.5,
+               "... of one hardly louder than the noise too");
+
+    // Hum: a tone in the noise profile goes, another one stays.
+    AudioFXBuffer hum = Mixed(Tone(50.0, 3.0, 0.1f), Tone(1000.0, 3.0, 0.1f));
+    AudioFX_ReduceNoise(hum, ProfileOf(Tone(50.0, 1.0, 0.1f)), { .reductionDb = 30.0f });
+    CheckClose(Decibels(AmplitudeAt(hum, 50.0) / 0.1), -30.0, 1.0, "the learnt hum is 30 dB quieter");
+    CheckClose(Decibels(AmplitudeAt(hum, 1000.0) / 0.1), 0.0, 0.05, "the tone above it stays");
+
+    // Where there is no noise nothing happens.
+    AudioFXBuffer clean = calls;
+    AudioFX_ReduceNoise(clean, ProfileOf(Noise(1e-6, 1.0)));
+    Check(Closeness(clean, calls) > 60.0, "far above the noise a sound stays as it is");
+    clean = calls;
+    AudioFX_ReduceNoise(clean, ProfileOf(Level(0.0f, Rate)));
+    Check(clean.samples == calls.samples, "a silent profile changes nothing");
+    clean = noisy;
+    AudioFX_ReduceNoise(clean, { .reductionDb = 0.0f });
+    Check(clean.samples == noisy.samples, "a reduction of 0 dB changes nothing");
+    clean = calls;
+    AudioFX_ReduceNoise(clean);
+    Check(Closeness(clean, calls) > 40.0, "a sound without noise is left alone");
+
+    // Music without a pause is not a noise: plucked strings, a new one before
+    // the last has died away.
+    AudioFXBuffer music = Level(0.0f, 20 * Rate);
+    std::minstd_rand random(5);
+    for (size_t start = 0; start < music.samples.size(); start += Rate / 5) {
+        const double pitch = 110.0 * std::pow(2.0, static_cast<double>(random() % 25) / 12.0);
+        const double loud = 0.02 + 0.1 * static_cast<double>(random() % 100) / 100.0;
+        for (size_t i = 0; i < Rate && start + i < music.samples.size(); ++i) {
+            const double time = static_cast<double>(i) / Rate;
+            double string = 0.0;
+            for (int overtone = 1; overtone * pitch < 12000.0; ++overtone)
+                string += std::sin(2.0 * std::numbers::pi * overtone * pitch * time) / overtone *
+                          std::exp(-time * (3.0 + overtone));
+            music.samples[start + i] += static_cast<float>(loud * string);
+        }
+    }
+    clean = music;
+    AudioFX_ReduceNoise(clean);
+    Check(Closeness(clean, music) > 25.0, "music is not taken for noise");
+    // Nor is a rushing sound that is loud and quiet by turns.
+    AudioFXBuffer waves = Level(0.0f, 0);
+    for (unsigned i = 0; i < 80; ++i) {
+        AudioFXBuffer wave = Noise(0.1, 0.2, 1, Rate, 100 + i);
+        AudioFX_Gain(wave, -static_cast<float>(random() % 30));
+        waves = Joined({ waves, wave });
+    }
+    clean = waves;
+    AudioFX_ReduceNoise(clean);
+    Check(Closeness(clean, waves) > 30.0, "what changes all the time is not taken for noise");
+    // Music in much noise: the quiet overtones survive because they last.
+    AudioFXBuffer drowned = Mixed(music, Noise(0.02, 20.0));
+    const double drownedBefore = Closeness(drowned, music);
+    AudioFX_ReduceNoise(drowned, ProfileOf(Noise(0.02, 1.0, 1, Rate, 77)));
+    Check(Closeness(drowned, music) > drownedBefore + 8.5, "music comes out of the noise");
+
+    // All channels get the same gain, and a silent one has no say.
+    AudioFXBuffer stereo{ Rate, 2, {} }, half{ Rate, 2, {} };
+    for (float sample : noisy.samples) {
+        stereo.samples.insert(stereo.samples.end(), { sample, 0.25f * sample });
+        half.samples.insert(half.samples.end(), { 0.0f, sample });
+    }
+    AudioFX_ReduceNoise(stereo);
+    AudioFX_ReduceNoise(half);
+    double worst = 0.0;
+    bool same = true;
+    for (size_t frame = 0; frame < noisy.samples.size(); ++frame) {
+        worst = std::max(worst, std::fabs(0.25 * stereo.samples[2 * frame] - stereo.samples[2 * frame + 1]));
+        same = same && half.samples[2 * frame + 1] == itself.samples[frame] && half.samples[2 * frame] == 0.0f;
+    }
+    Check(worst < 1e-5, "the stereo image does not move");
+    Check(same, "a silent channel does not change the other");
+    // Another noise in each channel, each learnt for itself.
+    AudioFXBuffer uneven = Noise(0.01, 2.0, 2), unevenLead = Noise(0.01, 1.0, 2, Rate, 77);
+    for (AudioFXBuffer* sound : { &uneven, &unevenLead })
+        for (size_t i = 1; i < sound->samples.size(); i += 2) sound->samples[i] *= 30.0f;
+    AudioFXBuffer wanted = uneven;
+    AudioFX_Gain(wanted, -12.0f);
+    AudioFX_ReduceNoise(uneven, ProfileOf(unevenLead));
+    Check(Closeness(uneven, wanted) > 20.0, "each channel has its own noise");
+
+    // Shorter than a window, or than half of one.
+    for (size_t frames : { size_t{ 1 }, size_t{ 100 }, size_t{ 1500 }, size_t{ 2049 } }) {
+        AudioFXBuffer brief = Level(0.5f, frames, 2);
+        Check(AudioFX_ReduceNoise(brief) && brief.samples.size() == 2 * frames, "a sound of a few samples");
+        brief = Level(0.5f, frames, 2);
+        AudioFX_ReduceNoise(brief, ProfileOf(Noise(1e-6, 1.0)));
+        Check(Closeness(brief, Level(0.5f, frames, 2)) > 60.0, "... is put together again as it was");
+    }
+
+    // Learning from a part, and what cannot be learnt from.
+    AudioFXBuffer lead = Joined({ Tone(1000.0, 1.0, 0.5f), Noise(0.01, 1.0), Tone(1000.0, 1.0, 0.5f) });
+    AudioFXNoiseProfile part;
+    Check(static_cast<bool>(AudioFX_LearnNoise(lead, 1.1f, 0.8f, part)), "a part of the sound is learnt");
+    cleaned = lead;
+    AudioFX_ReduceNoise(cleaned, part);
+    CheckClose(Decibels(RmsBetween(cleaned, 1.2, 1.8) / RmsBetween(lead, 1.2, 1.8)), -12.0, 0.2, "from that part only");
+    CheckClose(Decibels(AmplitudeAt(cleaned, 1000.0) / AmplitudeAt(lead, 1000.0)), 0.0, 0.1, "the tones around it stay");
+    const float notANumber = std::numeric_limits<float>::quiet_NaN();
+    const std::pair<float, float> refused[] = { { 3.0f, 1.0f }, { 1e30f, 1.0f }, { 2.95f, 1.0f }, { 0.0f, 0.05f },
+                                                { -1.0f, 1.0f }, { notANumber, 1.0f }, { 0.0f, notANumber } };
+    for (const auto& [from, seconds] : refused) {
+        part = SomeNoise(Rate);
+        Check(AudioFX_LearnNoise(lead, from, seconds, part).code == AudioFXResultCode::InvalidArgument,
+              "too little sound to learn from, or a time that is none");
+        Check(!part.IsValid(), "... leaves no profile");
+    }
+    Check(AudioFX_LearnNoise({}, 0.0f, 1.0f, part).code == AudioFXResultCode::EmptyBuffer, "no sound to learn from");
+}
+
 // ===== DELAY AND REVERB =====
 
 static void TestDelay() {
@@ -817,6 +1235,10 @@ int main() {
     TestFilters();
     TestEqualizer();
     TestGraphicEqualizer();
+    TestLoudness();
+    TestTruePeak();
+    TestNormalizeLoudness();
+    TestNoiseReduction();
     TestDelay();
     TestReverb();
     TestModulation();
