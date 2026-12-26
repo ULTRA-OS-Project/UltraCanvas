@@ -345,7 +345,8 @@ void AffiliateWindow::ShowStatement(const Statement& statement) {
     if (p.vat.IsPositive())
         section->AddContent(Ui::MakeWrapped("uaStatementVat", TrF("With {0} VAT, {1}: {2} transferred.", PercentText(p.vatPercent), MoneyText(p.vat), MoneyText(p.gross)),
                                             Ui::SizeBody()));
-    const std::string to = !p.skrillEmail.empty() ? "Skrill, " + p.skrillEmail : p.details;
+    std::string to = !p.skrillEmail.empty() ? "Skrill, " + p.skrillEmail : p.details;
+    for (size_t at = to.find('\n'); at != std::string::npos; at = to.find('\n', at)) to.replace(at, 1, ", ");   // the lines typed, on one
     section->AddContent(Ui::MakeWrapped("uaStatementTo",
                                         to.empty() ? Tr("There were no bank details when this was made: add them under Your details, and write to the store.")
                                                    : TrF("To: {0}", to),
@@ -406,7 +407,7 @@ void AffiliateWindow::BuildRecruits() {
     if (profile.recruits.empty()) {
         list->AddContent(Ui::MakeWrapped("uaRecruitsNone", Tr("Nobody yet."), Ui::SizeBody(), LabelVariant::Muted));
     } else {
-        auto table = std::make_shared<Ui::Table>("uaRecruitTable", std::vector<Ui::Column>{{Tr("Name")}, {Tr("State")}, {Tr("Earned for you"), true}});
+        auto table = std::make_shared<Ui::Table>("uaRecruitTable", std::vector<Ui::Column>{{TrC("affiliate", "Name")}, {Tr("State")}, {Tr("Earned for you"), true}});
         std::vector<std::vector<std::string>> rows;
         for (const Recruit& recruit : profile.recruits) rows.push_back({recruit.handle, StateLabel(recruit.state), MoneyList(recruit.earned)});
         table->SetRows(rows);

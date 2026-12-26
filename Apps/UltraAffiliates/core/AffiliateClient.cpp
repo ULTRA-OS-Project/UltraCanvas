@@ -303,7 +303,9 @@ const Sanction* Profile::InForce() const {
 // ===========================================================================
 // Links and their QR codes
 // ===========================================================================
-std::string CampaignName(const std::string& typed) {
+namespace {
+// Letters, digits, ".", "_" and "-", with one "-" for whatever else is between them.
+std::string PlainName(const std::string& typed) {
     std::string out;
     bool gap = false;
     for (unsigned char c : typed) {
@@ -315,9 +317,11 @@ std::string CampaignName(const std::string& typed) {
     }
     const size_t first = out.find_first_not_of('-');
     if (first == std::string::npos) return {};
-    out = out.substr(first, out.find_last_not_of('-') - first + 1);
-    return out.substr(0, kCampaignMost);
+    return out.substr(first, out.find_last_not_of('-') - first + 1);
 }
+} // namespace
+
+std::string CampaignName(const std::string& typed) { return PlainName(typed).substr(0, kCampaignMost); }
 
 std::string WithCampaign(const std::string& link, const std::string& campaign) {
     std::string out = link.substr(0, link.find('?'));
@@ -342,7 +346,7 @@ std::string QrFileName(const std::string& link, const std::string& format) {
     const std::string path = TrimSlash(link.substr(0, query));
     std::string name = path.substr(path.rfind('/') + 1);
     if (query != std::string::npos && link.compare(query, 3, "?s=") == 0) name += "-" + link.substr(query + 3);
-    name = CampaignName(name);
+    name = PlainName(name);
     return "ultraaffiliates" + (name.empty() ? std::string() : "-" + name) + "." + format;
 }
 

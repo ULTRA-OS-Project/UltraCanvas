@@ -92,7 +92,7 @@ Then the profile is active and the links count.
   scan, with a line of text under it, saved as SVG for print or as PNG.
 - **Products** - every paid product of the store, the shops' included, with
   what a link to it earns: from the store, from the publisher, together. A
-  double click, or **Make a link**, opens it on the page *Links*.
+  double click, Enter or **Make a link** opens it on the page *Links*.
 - **Payouts** - each payout with its state and the bank's reference; the
   chosen one with the account it went to and the commissions in it, saved as
   CSV, and its credit note in the browser, to print or keep as PDF.

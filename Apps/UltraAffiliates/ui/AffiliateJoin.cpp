@@ -187,7 +187,7 @@ void AffiliateWindow::BuildApply() {
     section->AddContent(accept_);
     if (programme_ && !programme_->terms.empty())
         section->AddContent(Ui::MakeWrapped("uaTermsText", programme_->terms, Ui::SizeSmall(), LabelVariant::Muted));
-    submit_ = section->AddActionButton("uaSubmit", Tr("Apply"), [this]() { SendApplication(); }, 120.0f);
+    submit_ = section->AddActionButton("uaSubmit", Tr("Send the application"), [this]() { SendApplication(); }, 120.0f);
     submit_->SetThemeVariant(ButtonVariant::Primary);
     pane_->AddChild(section);
     AddTerms(*pane_);

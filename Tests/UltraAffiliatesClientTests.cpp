@@ -156,6 +156,8 @@ static void TestTheLinks() {
     Check(!Has(QrAddress(link, "svg", QrLook{"", "", 0}), "size="), "a drawing has no size");
     const std::string name = QrFileName(link + "?s=spring", "svg");
     Check(name.size() > 4 && name.compare(name.size() - 4, 4, ".svg") == 0 && !Has(name, "/") && Has(name, "spring"), "a name to save it under");
+    Check(QrFileName("https://store.example/r/anna/org.ultraos.ultravideo/?s=spring-sale-2027", "png") == "ultraaffiliates-org.ultraos.ultravideo-spring-sale-2027.png",
+          "a long one in full");
 
     FakeStore store;
     store.reply.body = std::string("\x89PNG\r\n\0\x01", 8);

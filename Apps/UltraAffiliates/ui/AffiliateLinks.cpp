@@ -263,7 +263,8 @@ void AffiliateWindow::BuildProducts() {
     };
     make->onClick = take;
     productTable_->onSelectionChanged = [button = make.get()](const std::vector<int>& rows) { button->SetDisabled(rows.empty()); };
-    productTable_->onItemActivated = [take](int) { take(); };
+    productTable_->onItemActivated = [take](int) { take(); };       // Enter
+    productTable_->onItemDoubleClicked = [take](int) { take(); };
     productTable_->SetVisible(false);
     pane.AddChild(productTable_);
     pane.AddChild(Ui::MakeWrapped("uaProductsNone", Tr("Loading…"), Ui::SizeBody(), LabelVariant::Muted));
