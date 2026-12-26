@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.67 - earlier messages come when the reader scrolls up to the oldest ones shown, a page at a time
+//                   (LoadEarlierMessages), where a chat showed its newest 200 and no more
 // Version: 0.3.66 - no "Edit in UltraPaint" in the macOS App Sandbox (RunsInMacAppSandbox): a program from
 //                   the Mac App Store starts no other program
 // Version: 0.3.65 - a device that is being linked may choose "Also find people on this network" as well: a
@@ -5247,6 +5249,7 @@ void ChatCubeWindow::LoadMessages() {
     const int serial = ++searchSerial_;
     const std::string provider = activeProvider_;
     olderShown_ = false;
+    earlierEmpty_ = 0;
     auto history = [this, conversationId, serial, provider]() {
         UltraIM_FetchMessages(provider, conversationId, "", kHistoryPage,
                               [this, conversationId, serial](const UltraIMResult& r, const std::vector<UltraIMMessage>& list) {
@@ -5814,7 +5817,61 @@ void ChatCubeWindow::FollowNewMessage(bool added) {
     UpdateJumpDown();
 }
 
+namespace {
+// How near the oldest message shown the reader has to scroll for the page
+// before it to be fetched: a screen, and this at least.
+constexpr int kEarlierWithin = 600;
+} // namespace
+
+void ChatCubeWindow::LoadEarlierMessages() {
+    if (activeConversation_.empty() || !searchText_.empty() || shownKind_ != UltraIMSearchKind::AnyKind) return;
+    const int serial = searchSerial_;
+    if (earlierLoading_ == serial || earlierEnd_ == serial) return;
+    const std::string before = messages_->OldestMessageId();
+    if (before.empty()) return;
+    earlierLoading_ = serial;
+    const std::string conversationId = activeConversation_;
+    std::weak_ptr<bool> alive = alive_;
+    UltraIM_FetchMessages(activeProvider_, conversationId, before, kHistoryPage,
+                          [this, alive, conversationId, serial, before](const UltraIMResult& r,
+                                                                        const std::vector<UltraIMMessage>& page) {
+        if (auto a = alive.lock(); !a || !*a) return;
+        if (earlierLoading_ == serial) earlierLoading_ = -1;
+        // The user moved on, or searches - or it did not come: asked again at the next scroll.
+        if (conversationId != activeConversation_ || serial != searchSerial_ || !r || !messageList_) return;
+        std::vector<UltraIMMessage> older;
+        // (A jump put older messages there meanwhile: from those, at the next scroll.)
+        if (!messages_->OlderOf(page, before, older)) return;
+        if (older.empty()) {
+            // Nothing older in it. A page may come empty though there is
+            // more (Matrix, of a stretch without messages): asked again a
+            // few times, then this is the chat's beginning.
+            if (page.empty() && ++earlierEmpty_ < kLookEmpty) LoadEarlierMessages();
+            else earlierEnd_ = serial;
+            return;
+        }
+        earlierEmpty_ = 0;
+        // The reader stays where they are: as far from the end as before.
+        const bool held = RevealHeld();
+        const MessageListView::ScrollMetrics was = messageList_->GetScrollMetrics();
+        const int fromEnd = was.maxScroll - was.scrollOffset;
+        messages_->Prepend(older);
+        olderShown_ = true;
+        if (held) HoldReveal();
+        else messageList_->SetVerticalScrollOffset(std::max(0, messageList_->GetScrollMetrics().maxScroll - fromEnd));
+        for (const UltraIMMessage& m : older) EnsureVideoPreview(m);
+        FindQuoted();
+        if (window_) window_->RequestRedraw();
+    });
+}
+
 void ChatCubeWindow::OnMessagesScrolled(bool atEnd) {
+    // Scrolled up to within a screen of the oldest message shown: the page
+    // before it is fetched, to be there when the reader gets to it.
+    if (!atEnd && messageList_) {
+        const MessageListView::ScrollMetrics at = messageList_->GetScrollMetrics();
+        if (at.scrollOffset <= std::max(kEarlierWithin, at.viewportHeight)) LoadEarlierMessages();
+    }
     if (atEnd == followEnd_ && !(atEnd && unseenBelow_ > 0)) return;
     followEnd_ = atEnd;
     if (atEnd) SeeMessagesBelow();     // scrolled down to them
