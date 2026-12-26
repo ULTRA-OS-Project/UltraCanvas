@@ -937,6 +937,28 @@ else()
     message(STATUS "  FontChangeRepaintTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== PARTIAL REPAINT TEST =====
+# What an element asks to have drawn again covers everything it draws, also at a
+# fraction of a pixel: the frame of a change leaves the screen a frame of
+# everything would, headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building PartialRepaintTest...")
+    add_executable(PartialRepaintTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/PartialRepaintTest.cpp
+    )
+    target_include_directories(PartialRepaintTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(PartialRepaintTest PRIVATE cxx_std_20)
+    target_link_libraries(PartialRepaintTest PRIVATE UltraCanvas)
+    set_target_properties(PartialRepaintTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME PartialRepaintTest COMMAND PartialRepaintTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: PartialRepaintTest")
+else()
+    message(STATUS "  PartialRepaintTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== FONT COVERAGE TEST =====
 # CountCharactersWithoutFont(): the characters of a text no font covers,
 # headless.
