@@ -1,4 +1,5 @@
 // UltraCloud/core/UltraCloudRegistry.cpp
+// Version: 0.5.0 - SetThreadCredentialRenewal
 // Version: 0.4.0 - SetThreadTransferProgress
 // Version: 0.3.0 - the ULTRA OS Cloud
 // Version: 0.2.0 - SetThreadDownloadContinues / DownloadContinues
@@ -39,6 +40,7 @@ namespace UltraCloud {
 namespace {
 thread_local bool t_downloadContinues = false;
 thread_local TransferProgressCallback t_transferProgress;
+thread_local CredentialRenewal t_credentialRenewal;
 } // namespace
 
 bool SetThreadDownloadContinues(bool continues) {
@@ -56,6 +58,17 @@ TransferProgressCallback SetThreadTransferProgress(TransferProgressCallback prog
 }
 
 const TransferProgressCallback& ThreadTransferProgress() { return t_transferProgress; }
+
+CredentialRenewal SetThreadCredentialRenewal(CredentialRenewal renew) {
+    CredentialRenewal previous = std::move(t_credentialRenewal);
+    t_credentialRenewal = std::move(renew);
+    return previous;
+}
+
+Result RenewThreadCredentials(Credentials& credentials) {
+    return t_credentialRenewal ? t_credentialRenewal(credentials)
+                               : Result::Error(ResultCode::Unsupported, "nothing renews the sign-in here");
+}
 
 namespace {
 std::mutex& RegistryMutex() { static std::mutex m; return m; }

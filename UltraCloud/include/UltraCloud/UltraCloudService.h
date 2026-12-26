@@ -1,6 +1,8 @@
 // UltraCloud/include/UltraCloud/UltraCloudService.h
 // The app-facing facade: accounts + secrets + providers behind one object.
 // "Share this file through my default cloud account" is one call.
+// Version: 0.9.1 - two threads whose token ran out renew it once: a refresh token used
+//                  twice signs the account out
 // Version: 0.9.0 - HandOver, TakeBack, FetchHandedOver: a stored file for somebody without an account
 // Version: 0.8.0 - GetUsage: how much an account holds and how much it may
 // Version: 0.7.0 - uploads to FTP / SFTP by way of a part name; what an
@@ -188,7 +190,10 @@ private:
                               ICloudProvider& provider, const std::string& localPath,
                               const std::string& remoteFolder, const ShareLinkOptions& options,
                               ShareLink& out, std::string* remotePathOut);
-    // Renews the access token and stores it, saying so in the log.
+    // Renews the access token and stores it, saying so in the log. One thread
+    // at a time: many services change the refresh token with every renewal,
+    // and one that is shown an old one once more takes it for stolen and ends
+    // the sign-in. A thread that waited here takes the token the other got.
     Result RenewToken(const std::string& accountId, const Account& account,
                       Credentials& credentials, ICloudProvider& provider,
                       const std::string& why);
@@ -200,6 +205,7 @@ private:
     AccountStore& accounts_;
     ISecretStore& secrets_;
 
+    std::mutex renewalMutex_;
     mutable std::mutex transfersMutex_;
     std::map<uint64_t, Transfer> transfers_;   // by start order
     uint64_t nextTransferId_ = 0;

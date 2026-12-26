@@ -236,8 +236,16 @@ Result UltraOsProvider::Upload(const Account&, const Credentials& credentials,
         Ask(credentials, "cancel", ToJson(which), ignored, "cancel " + remotePath);
         return r;
     }
+    // The file is there; saying so must not fail because it took longer than
+    // the sign-in's token lasts - all of it would be sent once more.
     UltraNetResponse finished;
-    return Ask(credentials, "finish", ToJson(which), finished, what);
+    r = Ask(credentials, "finish", ToJson(which), finished, what);
+    Credentials fresh = credentials;
+    if (r.code == ResultCode::AuthFailed && finished.statusCode == 401 && RenewThreadCredentials(fresh)) {
+        finished = {};
+        r = Ask(fresh, "finish", ToJson(which), finished, what);
+    }
+    return r;
 }
 
 Result UltraOsProvider::Download(const Account&, const Credentials& credentials,

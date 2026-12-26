@@ -2,6 +2,8 @@
 // The provider interface every cloud storage backend implements, and the
 // process-wide provider registry. Providers are stateless: every call gets
 // the account and the resolved credentials.
+// Version: 0.7.0 - SetThreadCredentialRenewal / RenewThreadCredentials: a token that runs
+//                  out while a long upload is under way
 // Version: 0.6.0 - IHandOverProvider: a stored file for somebody without an account;
 //                  SetThreadTransferProgress: how far an upload or a download is
 // Version: 0.5.0 - IStorageUsageProvider: how much an account holds and may hold
@@ -148,6 +150,16 @@ public:
 using TransferProgressCallback = std::function<void(int64_t done, int64_t total)>;
 TransferProgressCallback SetThreadTransferProgress(TransferProgressCallback progress);
 const TransferProgressCallback& ThreadTransferProgress();
+
+// ---- A token that runs out during a call --------------------------------------
+// A large file on a slow line takes longer to upload than an access token
+// lasts. A provider that has to ask the service something after the file is
+// through renews the token here when it is rejected, instead of failing - which
+// would have the whole file sent once more. CloudService sets it for the length
+// of every call; without one, RenewThreadCredentials answers Unsupported.
+using CredentialRenewal = std::function<Result(Credentials& credentials)>;
+CredentialRenewal SetThreadCredentialRenewal(CredentialRenewal renew);
+Result RenewThreadCredentials(Credentials& credentials);
 
 // ---- Calling a sign-in off ---------------------------------------------------
 // A sign-in can wait minutes for the user to answer in the browser, and the

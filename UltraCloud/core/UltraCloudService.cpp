@@ -1,4 +1,6 @@
 // UltraCloud/core/UltraCloudService.cpp
+// Version: 0.10.1 - a token renewed by one thread at a time, and during an upload that
+//                  outlasts it (SetThreadCredentialRenewal)
 // Version: 0.10.0 - HandOver, TakeBack, FetchHandedOver
 // Version: 0.9.1 - UploadAndShare to a service without share links is refused before the upload
 // Version: 0.9.0 - GetUsage
@@ -89,6 +91,15 @@ Result CloudService::Resolve(const std::string& accountId, Account& account,
 Result CloudService::RenewToken(const std::string& accountId, const Account& account,
                                 Credentials& credentials, ICloudProvider& provider,
                                 const std::string& why) {
+    std::lock_guard<std::mutex> one(renewalMutex_);
+    Credentials kept;
+    if (secrets_.Retrieve(accountId, kept) && kept.HasToken() && kept.token != credentials.token &&
+        !kept.TokenExpired(static_cast<int64_t>(std::time(nullptr)))) {
+        if (kept.username.empty()) kept.username = credentials.username;
+        credentials = kept;
+        LogToThread(LogKind::Step, "The access token was renewed by another call meanwhile");
+        return Result::Ok();
+    }
     LogToThread(LogKind::Step, why);
     Result refreshed = provider.RefreshCredentials(account, credentials);
     if (!refreshed) {
@@ -110,6 +121,18 @@ Result CloudService::Run(const std::string& accountId, const AccountCall& call,
     // first: before a listing would show it, before a change trips over it.
     const bool partial = p->Capabilities().partialUploadsRemain;
     if (partial) CleanUpPendingUploads(a, c, *p, removed);
+    // For a provider that finds the token run out in the middle of a call
+    // (RenewThreadCredentials): what it renewed is what a second try uses.
+    struct Renewal {
+        CredentialRenewal before;
+        ~Renewal() { SetThreadCredentialRenewal(std::move(before)); }
+    } renewal{SetThreadCredentialRenewal([&](Credentials& current) {
+        renewed = true;
+        const Result got = RenewToken(accountId, a, current, *p,
+                                      "The access token ran out during the transfer - renewing it");
+        if (got) c = current;
+        return got;
+    })};
     r = call(a, c, *p);
     // A 401 for a token that had not expired here: revoked early, a clock
     // that is off, or one that ran out while a request waited on a service

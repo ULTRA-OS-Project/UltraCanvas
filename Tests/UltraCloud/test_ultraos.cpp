@@ -5,6 +5,7 @@
 // Everything against a fake portal and storage in this file; the last test
 // runs against real ones when it is told where they are
 // (ULTRACLOUD_TEST_ULTRAOS_URL, _TOKEN).
+// Version: 0.3.0 - a sign-in that runs out during an upload
 // Version: 0.2.0 - a file handed over to somebody without an account
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -111,6 +112,46 @@ const std::string kPutLink = std::string(R"({"upload":"u1","method":"PUT","url":
     R"(1?X-Amz-Signature=s","headers":{"Content-Length":"5","If-None-Match":"*"},"expires_in":900})";
 
 } // namespace
+
+TEST(ultraos_a_token_that_runs_out_during_an_upload) {
+    // The file is through when the portal finds the token too old: that is
+    // renewed, and the file is not sent once more.
+    TempDir dir("slow");
+    Fake fake;
+    fake.answer = [&fake](const std::string& what, const JSONValue&) -> std::pair<int, std::string> {
+        if (what == "upload") return {200, kPutLink};
+        if (what == "PUT")    return {200, ""};
+        return fake.asked.back().authorization == "Bearer next-token"
+                   ? std::pair<int, std::string>{200, R"({"item":{"name":"a.txt"}})"}
+                   : std::pair<int, std::string>{401, R"({"error":"unauthorized"})"};
+    };
+    int renewals = 0;
+    OAuthHooks hooks;
+    hooks.refresh = [&renewals](const UltraNetOAuth2Config&, const std::string& spent, UltraNetOAuth2Token& out) {
+        ++renewals;
+        REQUIRE_EQ(spent, std::string("r1"));
+        out.accessToken = "next-token"; out.refreshToken = "r2"; out.expiresInSeconds = 3600;
+        UltraNetResult r; r.success = true; r.code = UltraNetResultCode::Ok;
+        return r;
+    };
+    RegisterProvider(std::make_shared<UltraOsProvider>(fake.Http(), hooks, "", kStore));
+    AccountStore accounts;
+    REQUIRE(accounts.Open("uctest-ultraos-slow", ":memory:"));
+    MemorySecretStore secrets;
+    CloudService service(accounts, secrets);
+    Account account; account.providerId = "ultraos"; account.username = "erika@example.org";
+    Credentials first = Token(); first.refreshToken = "r1";
+    REQUIRE(service.AddAccount(account, first, /*verify=*/false));
+
+    REQUIRE(service.Upload(account.accountId, dir.Write("a.txt", "hello"), "/a.txt"));
+    REQUIRE_EQ(fake.Order(), std::string("upload PUT finish finish"));
+    REQUIRE_EQ(renewals, 1);
+    Credentials kept;
+    REQUIRE(secrets.Retrieve(account.accountId, kept));
+    REQUIRE_EQ(kept.token, std::string("next-token"));
+    REQUIRE_EQ(kept.refreshToken, std::string("r2"));
+    RegisterProvider(std::make_shared<UltraOsProvider>());
+}
 
 TEST(ultraos_upload_through_a_link) {
     TempDir dir("up");
