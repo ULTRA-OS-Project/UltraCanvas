@@ -635,7 +635,11 @@ instead.
    any member changes the name and description; in a public one, the owner. What the chat's network
    cannot do is not offered, and what it refuses the account (in most
    Telegram groups only administrators rename or take people out) says so
-   on the status line. Pins, unread marks and muted chats are kept in the
+   on the status line. **Add members** (in the menu, and in the editor)
+   opens a small window with the people of your chats on the group's
+   network who are not in it yet, to tick, and a field for anyone else's
+   ID or address; *Add* adds them all, and if the network refuses, the
+   window says why and stays open. Pins, unread marks and muted chats are kept in the
    settings file.
 
    **Who a chat is with**: a click on the picture or the name over the open
