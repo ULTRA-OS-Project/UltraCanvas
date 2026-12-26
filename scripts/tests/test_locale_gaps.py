@@ -113,6 +113,31 @@ class Catalogues(unittest.TestCase):
         merged = json.loads((self.locale / "pt" / "Editor.json").read_text(encoding="utf-8"))
         self.assertEqual(merged["Word count"], "Outra coisa")
 
+    def test_merge_refuses_a_catalogue_that_holds_a_key_twice(self):
+        # merging used to rewrite this file from its parsed form: the later
+        # "Cancel" stayed, the earlier translation went without a word
+        path = self.locale / "pl" / "Standard.json"
+        path.write_text('{\n  "@language": "pl",\n  "Cancel": "Anuluj",\n  "Save": "Zapisz",\n'
+                        '  "Cancel": "Cancel"\n}\n', encoding="utf-8")
+        before = path.read_bytes()
+        work = self.locale / "work"
+        write(self.locale / "en" / "Standard.json",
+              {"@language": "en", "Save": "Save", "Cancel": "Cancel", "Close": "Close"})
+        write(work / "pl.json", {"Standard": {"Close": "Zamknij"}})
+        self.assertEqual(locale_gaps.keys_held_twice(path), [("Cancel", "Anuluj", "Cancel")])
+        problems, ready = locale_gaps.check_work(self.locale, work, "pl", False)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("'Cancel' is in pl/Standard.json twice, as \"Anuluj\" and as \"Cancel\"", problems[0])
+        self.assertEqual(locale_gaps.main(["--locale", str(self.locale), "check", str(work), "pl"]), 1)
+        self.assertEqual(locale_gaps.main(["--locale", str(self.locale), "merge", str(work), "pl"]), 1)
+        self.assertEqual(path.read_bytes(), before)                               # not written
+        # one of the two removed, it merges and keeps the translation
+        write(path, {"@language": "pl", "Cancel": "Anuluj", "Save": "Zapisz"})
+        self.assertEqual(locale_gaps.keys_held_twice(path), [])
+        self.assertEqual(locale_gaps.main(["--locale", str(self.locale), "merge", str(work), "pl"]), 0)
+        merged = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual((merged["Close"], merged["Cancel"]), ("Zamknij", "Anuluj"))
+
     def test_only_what_a_branch_adds_is_held_against_it(self):
         missing = locale_gaps.gaps(self.locale, ["pl", "pt"])
         before = {"Editor": {"Bold", "Word count", "Open...", "{0} of {1}"}, "base/Text": {"Bold", "Save"}}

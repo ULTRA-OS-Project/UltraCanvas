@@ -35,6 +35,11 @@ A regional variant (pt-BR) holds only what differs from its parent (pt): it
 lacks an entry only where the parent lacks it too, and gets no work list of
 its own unless --variants asks for one.
 
+`check` and `merge` refuse a language whose catalogue holds a key twice,
+naming both entries: writing the file would keep the later one and drop the
+other without a word - in German, "Zeilensprung" under the English
+"Interlaced". Remove one of the two, then merge again.
+
 Who translates: scripts/translate_catalogue.py drafts through UltraAI where a
 provider is configured. Without one, give each language's work list to a
 translator - a person or a model - who first reads that language's existing
@@ -54,6 +59,26 @@ from check_locale_catalogues import CATEGORIES, LOCALE, PLACEHOLDER, ROOT, base_
 
 def load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def keys_held_twice(path: Path) -> list:
+    """(key, earlier value, later value) for each key a JSON object in the
+    file holds twice, a plural entry's forms included. A parser keeps the
+    later entry and says nothing, so a catalogue written back from its parsed
+    form loses the earlier one."""
+    found = []
+
+    def pairs(items):
+        seen = {}
+        for key, value in items:
+            if key in seen:
+                found.append((key, seen[key], value))
+            seen[key] = value
+        return seen
+
+    if path.exists():
+        json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=pairs)
+    return found
 
 
 def set_names(locale: Path) -> list:
@@ -177,7 +202,16 @@ def check_work(locale: Path, folder: Path, lang: str, replace: bool) -> tuple:
             problems.append("%s: is not an object of key: translation" % name)
             continue
         source = entries_of(load(locale / "en" / (name + ".json")))
-        have = entries_of(load(locale / lang / (name + ".json")))
+        target = locale / lang / (name + ".json")
+        have = entries_of(load(target))
+        # Writing a catalogue that holds a key twice keeps the later entry
+        # and drops the earlier one unseen: let a person choose first.
+        for key, earlier, later in keys_held_twice(target):
+            problems.append("%s: %r is in %s/%s.json twice, %s - merging would keep only the later one; "
+                            "remove one of the two, then merge again"
+                            % (name, key, lang, name, "with the same text" if earlier == later
+                               else "as %s and as %s" % (json.dumps(earlier, ensure_ascii=False),
+                                                         json.dumps(later, ensure_ascii=False))))
         for key, value in entries.items():
             if key not in source:
                 problems.append("%s: %r is not a key of the English set (changed, or removed since the export)" % (name, key))
