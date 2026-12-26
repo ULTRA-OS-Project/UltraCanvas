@@ -1,3 +1,31 @@
+#### 2026-12-26 *1.107.59*
+- **A favorite on a USB stick or a network drive is no longer lost when the
+  drive is not connected.** Opening the Favorites view threw away every entry
+  it did not find on the disk, and starting UltraFiler did the same to the
+  folders pinned in the tree. Such an entry now stays, greyed out, and is back
+  by itself when the drive is; a double-click on it says why it does not open.
+  - An entry is taken off the list when what it leads to was deleted for
+    certain: its drive is there and it is not. A file deleted while UltraFiler
+    was not running stays greyed out until it is unpinned, which its context
+    menu offers with one click.
+  - Files and folders on a drive of the **Remote Drives** section, and on a
+    connected phone, can be pinned; those pins were gone at once.
+  - Pins are looked up behind the window, so a network drive that is switched
+    off does not hold up the start or the Favorites view.
+- **The Favorites view has the preview pane.** A file selected on its **Files**
+  page is shown beside the list, and so is the content of a folder selected on
+  **Folders** - as in the History view and the folder display, with the same
+  Preview button. Opening or leaving the view takes the pane down first, so a
+  video does not play on behind the other view.
+  - Refresh keeps the view's selection and scroll position, and so does an
+    entry unpinned from it; the list jumped back to its top.
+- **The History keeps what is on a USB stick or a network drive that is not
+  connected.** Opening the History view threw away every entry it did not find
+  on the disk, so a look at it with the stick pulled out cost all entries on
+  the stick. They are now left out while the drive is away and are back in
+  their place with it, also while the view is open. An entry is forgotten when
+  its file was deleted for certain.
+
 #### 2026-12-26 *1.107.58*
 - **A click on a toolbar button leaves the keyboard in the folder listing.**
   Back, Forward, Up, Home, Refresh, Cut, Copy, Paste, Delete, the view and

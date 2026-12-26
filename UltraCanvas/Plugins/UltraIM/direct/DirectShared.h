@@ -1,6 +1,8 @@
 // Plugins/UltraIM/direct/DirectShared.h
 // ChatCube Direct - the small helpers the provider's source files share
 // (DirectProvider.cpp, DirectPeople.cpp, DirectGroups.cpp, DirectKeys.cpp)
+// Version: 0.1.5 - OlderRelayForGroups: what a linked device answers with a relay before 1.14 (in MainDeviceOnly's place)
+// Version: 0.1.4 - ReadMarkWithin: how far a read mark from another device may reach
 // Version: 0.1.3 - kOwnDevicesSetting
 // Version: 0.1.2 - MainDeviceOnly
 // Version: 0.1.1 - AttemptKey; RelayLacksIt knows a relay's plain 404
@@ -28,6 +30,15 @@ inline constexpr const char* kOwnDevicesSetting = "own_devices";
 inline int64_t NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
                std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+// A chat read on another of the owner's devices "up to" the time a message
+// was sent: no further than a little past this device's now - a mark far
+// ahead would read what is yet to be written.
+constexpr int64_t kReadMarkSlackMs = 5 * 60 * 1000;
+inline int64_t ReadMarkWithin(int64_t saidMs, int64_t nowMs) {
+    if (saidMs <= 0) return 0;
+    return saidMs < nowMs + kReadMarkSlackMs ? saidMs : nowMs + kReadMarkSlackMs;
 }
 
 inline bool IsGroupId(const std::string& id) {
@@ -60,12 +71,13 @@ inline UltraIMResult RelayError(const RelayResponse& r, UltraIMResultCode fallba
     return UltraIMResult::Error(code, r.error.empty() ? "The relay refused the request" : r.error);
 }
 
-// What a linked device answers where the ID's key is needed (a group's
-// signed member list): the main device holds it, and this one does not.
-inline UltraIMResult MainDeviceOnly() {
-    return UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
-                                "A group is made, and its members changed, on your main device for now - "
-                                "this is a linked device");
+// What a linked device answers when its relay does not take a group's entry
+// from a device yet (before 1.14): there the main device, which signs with
+// the ID's key, makes groups and changes them.
+inline UltraIMResult OlderRelayForGroups() {
+    return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
+                                "This relay takes a group's changes from your main device only - it needs "
+                                "ChatCube relay 1.14.0 or later");
 }
 
 // A user id typed or pasted by a person: spaces and case do not matter.

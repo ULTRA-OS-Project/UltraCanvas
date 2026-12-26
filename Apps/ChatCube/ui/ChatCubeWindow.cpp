@@ -1,7 +1,9 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
-// Version: 0.3.65 - no "Edit in UltraPaint" in the macOS App Sandbox (RunsInMacAppSandbox): a program from
+// Version: 0.3.66 - no "Edit in UltraPaint" in the macOS App Sandbox (RunsInMacAppSandbox): a program from
 //                   the Mac App Store starts no other program
+// Version: 0.3.65 - a device that is being linked may choose "Also find people on this network" as well: a
+//                   linked device takes part on the local network now
 // Version: 0.3.64 - Add members: a window with the people of the chat list on the group's network who are not in
 //                   it, to tick, and the field for anyone else - over the group's editor when it asked
 // Version: 0.3.63 - Copy on a message chooses messages the way Forward does - a box beside each, more ticked by
@@ -2913,7 +2915,8 @@ void ChatCubeWindow::UpdateSignInForm() {
     phone_->SetVisible(safetyStep);
     protectionRow_->SetVisible(safetyStep);
     newPasswordRow_->SetVisible(safetyStep && UltraIM_ProtectionHasPassword(protection));
-    localNetwork_->SetVisible(!recovering && !nameStep && !linking);
+    // (A device that is being linked chooses it too: it takes part there with its own key.)
+    localNetwork_->SetVisible(!recovering && !nameStep);
     signUpBack_->SetVisible(safetyStep);
     unlockPassword_->SetVisible(!hasIdentity_ ? false : unlockStep_ == UltraIMAuthStep::Password);
     unlockCode_->SetVisible(!hasIdentity_ ? false : unlockStep_ == UltraIMAuthStep::Code);
@@ -9239,15 +9242,26 @@ void ChatCubeWindow::OpenSettings() {
         hooks.leaveDevice = [this, told](bool erase, std::function<void(const std::string&)> done) {
             UltraIM_LeaveDevice(providerId_, erase, told(done));
         };
-        hooks.logOutDevice = [this, told](const std::string& deviceId, std::function<void(const std::string&)> done) {
-            UltraIM_LogOutDevice(providerId_, deviceId, told(done));
+        hooks.logOutDevice = [this, told](const std::string& deviceId, const std::string& code,
+                                          std::function<void(const std::string&)> done) {
+            UltraIM_LogOutDevice(providerId_, deviceId, code, told(done));
+        };
+        hooks.startLogOutCode = [this](std::string& link) {
+            const UltraIMResult r = UltraIM_StartLogOutCodeSetup(providerId_, link);
+            return r ? std::string() : r.message;
+        };
+        hooks.finishLogOutCode = [this, told](const std::string& code, std::function<void(const std::string&)> done) {
+            UltraIM_FinishLogOutCodeSetup(providerId_, code, told(done));
+        };
+        hooks.removeLogOutCode = [this, told](std::function<void(const std::string&)> done) {
+            UltraIM_RemoveLogOutCode(providerId_, told(done));
         };
         hooks.letDeviceBackIn = [this, told](const std::string& deviceId,
                                              std::function<void(const std::string&)> done) {
             UltraIM_LetDeviceBackIn(providerId_, deviceId, told(done));
         };
-        hooks.askBackIn = [this, told](std::function<void(const std::string&)> done) {
-            UltraIM_AskBackIn(providerId_, told(done));
+        hooks.askBackIn = [this, told](const std::string& code, std::function<void(const std::string&)> done) {
+            UltraIM_AskBackIn(providerId_, code, told(done));
         };
         hooks.makeSpareKey = [this](const std::string& deviceId,
                                     std::function<void(const std::string&, std::vector<std::string>)> done) {
