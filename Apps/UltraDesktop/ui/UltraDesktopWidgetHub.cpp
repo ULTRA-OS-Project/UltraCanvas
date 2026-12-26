@@ -1,6 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.cpp
 // The widgets' data, fetched in the background. See the header.
-// Version: 0.9.0 - currencies, and the European Central Bank's daily rates
+// Version: 0.9.0 - currencies, and the daily rates of central banks
 // Version: 0.8.0 - the logo of each news feed's website, asked for once
 // Version: 0.7.0 - commodities, the pictures of the Earth and the CO2 level
 // Version: 0.6.0 - stock indexes
@@ -138,13 +138,16 @@ void UltraDesktopWidgetHub::Tick() {
     bool airShown = false;
     bool systemShown = false;
     bool co2Shown = false;
-    bool pastRatesShown = false;
+    std::set<std::string> pastRates;       // the currencies whose past days a graph shows
     std::set<std::string> earthViews;
     std::set<std::string> feeds;
     std::set<std::string> ultraFeeds;
     std::map<std::string, bool> symbols;   // true: wanted with its past closes (an index, a commodity, a currency)
     for (const DesktopWidget& card : w.board) {
-        if (card.kind == "currencies" && card.display == "graphs") pastRatesShown = true;
+        if (card.kind == "currencies" && card.display == "graphs") {
+            pastRates.insert(card.base.empty() ? "EUR" : card.base);
+            pastRates.insert(card.symbols.begin(), card.symbols.end());
+        }
         if (card.kind == "weather") weatherShown = true;
         else if (card.kind == "air") airShown = true;
         else if (card.kind == "system" || card.kind == "memory") systemShown = true;
@@ -272,7 +275,9 @@ void UltraDesktopWidgetHub::Tick() {
             Notify();
         });
     }
-    if (pastRatesShown &&
+    // A cryptocurrency has its past days with its price.
+    std::erase_if(pastRates, [](const std::string& code) { return code == "USD" || IsCryptocurrency(code); });
+    if (!pastRates.empty() &&
         Due(ecbRates_.have, ecbRates_.data.ok, ecbRates_.inFlight, ecbRates_.fetched, kDailyEvery)) {
         ecbRates_.inFlight = true;
         work_.Run<OfficialRates>([]() { return FetchEcbRates(); }, [this](OfficialRates rates) {
@@ -281,6 +286,24 @@ void UltraDesktopWidgetHub::Tick() {
             else ecbRates_.data.error = rates.error;
             ecbRates_.have = true;
             ecbRates_.fetched = std::chrono::steady_clock::now();
+            Notify();
+        });
+    }
+    // The currencies it has none for - or, while it cannot be read, all of
+    // them - of the other central banks; not a code no price came for.
+    for (const std::string& code : pastRates) {
+        const StockQuote* quote = Quote(CurrencySymbol(code));
+        if (!ecbRates_.have || ecbRates_.data.Covers(code) || !quote || !quote->ok) continue;
+        Slot<OfficialRates>& slot = bankRates_[code];
+        if (!Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched, kDailyEvery)) continue;
+        slot.inFlight = true;
+        work_.Run<OfficialRates>([code]() { return FetchBankRates(code); }, [this, code](OfficialRates rates) {
+            Slot<OfficialRates>& done = bankRates_[code];
+            done.inFlight = false;
+            if (rates.ok || !done.data.ok) done.data = std::move(rates);
+            else done.data.error = rates.error;
+            done.have = true;
+            done.fetched = std::chrono::steady_clock::now();
             Notify();
         });
     }
@@ -384,6 +407,11 @@ const EarthPicture* UltraDesktopWidgetHub::Earth(const std::string& view) const 
 }
 
 const OfficialRates* UltraDesktopWidgetHub::EcbRates() const { return ecbRates_.have ? &ecbRates_.data : nullptr; }
+
+const OfficialRates* UltraDesktopWidgetHub::BankRates(const std::string& code) const {
+    const auto it = bankRates_.find(code);
+    return it != bankRates_.end() && it->second.have ? &it->second.data : nullptr;
+}
 
 const Co2Report* UltraDesktopWidgetHub::Co2() const { return co2_.have ? &co2_.data : nullptr; }
 

@@ -972,7 +972,7 @@ bool WidgetSettings::IsWidgetKind(const std::string& kind) {
 }
 
 bool WidgetSettings::IsCurrencyCode(const std::string& code) {
-    return code.size() == 3 && std::all_of(code.begin(), code.end(), [](char c) { return c >= 'A' && c <= 'Z'; });
+    return (code.size() == 3 || code.size() == 4) && std::all_of(code.begin(), code.end(), [](char c) { return c >= 'A' && c <= 'Z'; });
 }
 
 bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string& display) {

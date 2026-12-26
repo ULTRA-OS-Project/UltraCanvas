@@ -7,6 +7,7 @@
 // the graph of a load the system monitor and the memory card draw, and the
 // month of a stock index the board's indexes card draws, the scale of a map's
 // colours, the years of the CO2 level and the pictures of the Earth, decoded.
+// Version: 0.8.0 - PricePlaces: a price of less than one with four figures
 // Version: 0.7.0 - EarthImage
 // Version: 0.6.0 - BuildDayGraph over years, lines with gaps
 // Version: 0.5.0 - BuildDayGraph: several lines over the same days (BuildIndexGraph is one);
@@ -84,6 +85,9 @@ private:
 // A text field in the panels' colours: inset, the edge, the accent when focused.
 void StyleWidgetInput(UltraCanvas::UltraCanvasTextInput& input);
 
+// The decimals of a price: two, none from 1000 on, and below one as many as
+// show four of its figures ("0.8173", "0.05022").
+int PricePlaces(double price);
 // A price as people read it, in their own number format: "189.84".
 std::string FormatPrice(double value);
 // "+1.25 (+0.66 %)", "-3.10 (-1.20 %)".

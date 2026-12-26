@@ -593,12 +593,17 @@ button, **Close** or Escape close it. The cards:
     field. The one you had until then takes its place among the others.
   - **Values** shows the rate and its change since the day before, **Graphs** the
     last month under each currency as well. For about thirty currencies its past
-    days are the European Central Bank's official rates. For the others they are
-    Yahoo Finance's, which are wrong for a few smaller ones, such as the Saudi
-    riyal; the card then says so instead of drawing them.
+    days are the European Central Bank's official rates, for the others what
+    other central banks publish, put together by Frankfurter (frankfurter.dev).
+    The foot of the card says whose they are.
+  - **Cryptocurrencies** - Bitcoin, Ethereum and eighteen others - are in the same
+    lists, so an amount can be converted into them and out of them. Their change is
+    the one of the last 24 hours. They are traded at weekends too; the others then
+    stand at Friday's rate.
   - **Currencies** opens a list by region to tick the ones to show; **Other
-    currencies...** in it takes any other by its three-letter code (`KWD, BHD`), and
-    is also where you put them in another order.
+    currencies...** in it takes any other by its three-letter code (`KWD, BHD`), or a
+    cryptocurrency of the list by its own (`BTC, DOGE`), and is also where you put
+    them in another order.
 
   These are the rates banks trade at, delayed, from Yahoo Finance. Your bank or
   card uses a rate of its own and may charge a fee, so what you pay in the end

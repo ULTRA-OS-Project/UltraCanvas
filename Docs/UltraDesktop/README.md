@@ -770,9 +770,13 @@ UOS-Settings is followed within a second.
   `RateBetween`: Yahoo Finance lacks some pairs, has others without their past
   days or with wrong ones, and rounds a small one to nothing. A graph's past days
   are the European Central Bank's reference rates for the currencies it sets one
-  for (`OfficialRates`, about thirty) and Yahoo's for the others: there a day
-  that does not fit the days around it is left out, and a currency whose past
-  does not fit today's rate has no graph, `StockQuote::closesDoubtful`), the Earth (one of
+  for (about thirty) and for the others the rates of other central banks, which
+  frankfurter.dev puts together (`OfficialRates`; no key, an open project).
+  Where neither answers they are Yahoo's: there a day that does not fit the days
+  around it is left out, and a currency whose past does not fit today's rate has
+  no graph, `StockQuote::closesDoubtful`. Twenty cryptocurrencies are on the same
+  list, `IsCryptocurrency`, read by their price in dollars, `BTC-USD`; over a
+  weekend the other currency's last rate stands), the Earth (one of
   nine pictures, no key: from NASA's Global Imagery Browse Services the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
   the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
@@ -817,7 +821,7 @@ UOS-Settings is followed within a second.
   indexes, commodities and exchange rates are asked of Yahoo Finance first whatever
   the setting says, as Finnhub's free quotes have none of them, and no past closes;
   the card's foot names the source. NASA's daily pictures, NOAA's figure and the
-  European Central Bank's rates (read only while a card shows graphs of exchange rates)
+  central banks' rates (read only while a card shows graphs of exchange rates)
   are new once a day and asked for every three hours at most; a picture is fetched only
   when its time is newer than the one on the card. *Widget settings...* under **Add widget** opens
   UOS-Settings on *Desktop > Widgets*.

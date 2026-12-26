@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
 // The weather's shared pieces. See the header.
+// Version: 0.9.0 - a price of less than one with four figures
 // Version: 0.8.1 - as many decimals beside a graph's lines as tell them apart
 // Version: 0.8.0 - a picture of the Earth, with the space around a globe black (EarthImage)
 // Version: 0.7.0 - a text too long for its place is drawn smaller, not cut
@@ -13,6 +14,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWidgetViews.h"
+#include "UltraDesktopCurrencies.h"   // RatePlaces
 #include "UltraDesktopPanelTheme.h"
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineLineChart.h"
@@ -336,9 +338,13 @@ void StyleWidgetInput(UltraCanvasTextInput& input) {
     input.SetStyle(style);
 }
 
-std::string FormatPrice(double value) {
-    return UltraLocalisation::FormatNumber(value, std::fabs(value) >= 1000 ? 0 : 2);
+int PricePlaces(double price) {
+    const double size = std::fabs(price);
+    if (size >= 1000) return 0;
+    return size >= 1 || size <= 0 ? 2 : RatePlaces(size);
 }
+
+std::string FormatPrice(double value) { return UltraLocalisation::FormatNumber(value, PricePlaces(value)); }
 
 std::string FormatPriceChange(double change, double percent, int places) {
     const std::string sign = change > 0 ? "+" : "";

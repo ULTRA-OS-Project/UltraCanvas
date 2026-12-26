@@ -1,6 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
-// Version: 0.14.0 - the European Central Bank's daily rates
+// Version: 0.14.0 - the daily rates of the European Central Bank and of other central banks; a
+//                  cryptocurrency's change over the last 24 hours
 // Version: 0.13.0 - a currency's day against the close in New York, and each past rate on the day it closed
 // Version: 0.12.0 - Europe and Africa as a globe, from straight above it; a news feed's logo, found by
 //                  UltraNet and kept in the cache folder
@@ -700,10 +701,11 @@ StockQuote ParseStockChart(const std::string& json, const std::string& symbol) {
     // A futures price is compared with the last settlement, which is not the
     // day's last trade the closes hold - and those are another contract's
     // after a change to the next one. Yahoo reckons that change itself.
-    // So it does for a currency, against the close in New York.
+    // So it does for a currency, against the close in New York, and for a
+    // cryptocurrency, against its price a day earlier to the minute.
     const JSONValue& settled = meta.Get("regularMarketChangePercent");
     const std::string instrument = meta.Get("instrumentType").GetString();
-    if ((instrument == "FUTURE" || instrument == "CURRENCY") && settled.IsNumber() && settled.GetNumber(0) > -100) {
+    if ((instrument == "FUTURE" || instrument == "CURRENCY" || instrument == "CRYPTOCURRENCY") && settled.IsNumber() && settled.GetNumber(0) > -100) {
         quote.previousClose = quote.price / (1.0 + settled.GetNumber(0) / 100.0);
         if (instrument == "CURRENCY" && dated && !quote.closeDays.empty()) {
             DateCurrencyCloses(quote, quote.day);
@@ -1341,6 +1343,7 @@ OfficialRates ParseEcbRates(const std::string& xml) {
         return end == std::string::npos ? std::string() : tag.substr(from + 1, end - from - 1);
     };
     OfficialRates rates;
+    rates.source = "ecb";
     std::string day;
     for (size_t at = xml.find("<Cube"); at != std::string::npos; at = xml.find("<Cube", at + 1)) {
         const size_t end = xml.find('>', at);
@@ -1358,6 +1361,33 @@ OfficialRates ParseEcbRates(const std::string& xml) {
         }
         rates.days[day][code] = rate;
         rates.days[day]["EUR"] = 1;
+    }
+    rates.ok = !rates.days.empty();
+    if (!rates.ok) rates.error = Tr("The service's answer could not be read");
+    return rates;
+}
+
+std::string BankRatesUrl(const std::string& code, const std::string& today) {
+    // A month and some days.
+    return "https://api.frankfurter.dev/v2/rates?base=USD&quotes=" + EncodeQueryValue(code) +
+           "&from=" + IsoDay(MomentSeconds(today) - 35 * kDaySeconds);
+}
+
+OfficialRates ParseBankRates(const std::string& json) {
+    OfficialRates rates;
+    rates.source = "frankfurter";
+    // [{"date":"2026-12-24","base":"USD","quote":"SAR","rate":3.75}, ...]
+    const JSONValue root = JSON::Parse(json);
+    for (const JSONValue& row : root.GetElements()) {
+        const std::string day = row.Get("date").GetString(), code = row.Get("quote").GetString();
+        const double rate = row.Get("rate").GetNumber(0);
+        const long long moment = day.size() == 10 ? MomentSeconds(day) : -1;
+        if (moment < 0 || code.empty() || rate <= 0 || row.Get("base").GetString() != "USD") continue;
+        using namespace std::chrono;
+        const weekday on{sys_days{days{moment / kDaySeconds}}};
+        if (on == Saturday || on == Sunday) continue;
+        rates.days[day][code] = rate;
+        rates.days[day]["USD"] = 1;
     }
     rates.ok = !rates.days.empty();
     if (!rates.ok) rates.error = Tr("The service's answer could not be read");
@@ -1592,6 +1622,19 @@ OfficialRates FetchEcbRates() {
         return rates;
     }
     return ParseEcbRates(body);
+}
+
+OfficialRates FetchBankRates(const std::string& code) {
+    using namespace std::chrono;
+    std::string error;
+    const std::string body = FetchBody(
+            BankRatesUrl(code, IsoDay(duration_cast<seconds>(system_clock::now().time_since_epoch()).count())), error);
+    if (!error.empty()) {
+        OfficialRates rates;
+        rates.error = error;
+        return rates;
+    }
+    return ParseBankRates(body);
 }
 
 AirQualityReport FetchAirQuality(double latitude, double longitude) {

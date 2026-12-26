@@ -62,6 +62,7 @@
 #include <cmath>
 #include <iterator>
 #include <optional>
+#include <set>
 #include <sstream>
 
 using namespace UltraCanvas;
@@ -237,7 +238,7 @@ std::string AmountOf(double amount, int places, const std::string& code) {
 }
 std::string CurrencyWithCode(const std::string& code) {
     const std::string name = CurrencyName(code);
-    return name.empty() ? code : name + " (" + code + ")";
+    return name.empty() || name == code ? code : name + " (" + code + ")";
 }
 
 // "1880–2026", in any language.
@@ -366,7 +367,8 @@ std::vector<SymbolGroup> SymbolGroups(const std::string& kind) {
              {std::pair<Region, std::string>{Region::Americas, Tr("Americas")},
               std::pair<Region, std::string>{Region::Europe, Tr("Europe")},
               std::pair<Region, std::string>{Region::AsiaPacific, Tr("Asia and Pacific")},
-              std::pair<Region, std::string>{Region::MiddleEastAfrica, Tr("Middle East and Africa")}}) {
+              std::pair<Region, std::string>{Region::MiddleEastAfrica, Tr("Middle East and Africa")},
+              std::pair<Region, std::string>{Region::Crypto, Tr("Cryptocurrencies")}}) {
             SymbolGroup list{title, {}};
             for (const Currency& currency : Currencies()) {
                 if (currency.region == region) list.entries.emplace_back(currency.code, CurrencyWithCode(currency.code));
@@ -1607,7 +1609,11 @@ void UltraDesktopWidgetBoard::FillStocks(const DesktopWidget& widget, CardView& 
             auto price = Line(rowId + ".Price", FormatPrice(quote->price) + currency, narrow ? 104 : 96,
                               narrow ? 16 : 18, 10.0f, colors.text);
             price->SetAlignment(TextAlignment::Right);
-            auto change = Line(rowId + ".Change", FormatPriceChange(quote->change, quote->changePercent),
+            // A change with more places than that says less than its percent.
+            const int places = PricePlaces(quote->price);
+            auto change = Line(rowId + ".Change",
+                               places > 4 ? FormatPercentChange(quote->changePercent)
+                                          : FormatPriceChange(quote->change, quote->changePercent, std::max(places, 2)),
                                narrow ? 104 : 110, narrow ? 14 : 18, narrow ? 8.5f : 9.0f, ChangeColor(quote->change));
             change->SetAlignment(TextAlignment::Right);
             if (narrow) {
@@ -1691,7 +1697,7 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWidgetBoard::IndexTile(const s
                              : known                      ? known->name
                              : ok && !quote->name.empty() ? quote->name
                                                           : symbol;
-    const int places = commodity && ok ? CommodityPlaces(quote->price) : 2;
+    const int places = !ok ? 2 : commodity ? CommodityPlaces(quote->price) : std::max(PricePlaces(quote->price), 2);
 
     auto tile = MarketTile(id, width, (name == symbol ? symbol : name + " (" + symbol + ")") +
                                               (unit.empty() ? "" : "\n" + unit));
@@ -1716,7 +1722,7 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWidgetBoard::IndexTile(const s
     else if (!graph) detail = quote->closeDays.empty() ? symbol : FormatDay(quote->closeDays.back());
     else if (history) detail = TrF("One month: {0}", FormatPercentChange(quote->MonthPercent()));
     // Beside the month's change a narrow card has room for the day's percent alone.
-    const bool narrow = graph && inner < 230;
+    const bool narrow = (graph && inner < 230) || places > 4;
     pair(".Detail", detail,
          narrow ? FormatPercentChange(quote->changePercent)
                 : FormatPriceChange(quote->change, quote->changePercent, places),
@@ -1725,7 +1731,7 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWidgetBoard::IndexTile(const s
         if (history) {
             if (commodity) tile->AddChild(Line(id + ".Unit", unit, inner, 14, 8.0f, colors.muted));
             tile->AddChild(BuildIndexGraph(id + ".Graph", *quote, name, inner,
-                                           std::clamp(std::round(inner * 0.3f), 88.0f, 150.0f), colors.row));
+                                           std::clamp(std::round(inner * 0.3f), 88.0f, 150.0f), colors.row, places));
         } else {
             tile->AddChild(Note(id + ".NoGraph", Tr("No past closes were given to draw a graph from."), inner));
         }
@@ -1756,27 +1762,36 @@ void UltraDesktopWidgetBoard::FillCurrencies(const DesktopWidget& widget, CardVi
     }
     auto [tiles, width] = MarketTiles(id + ".Tiles", view.inner);
     int index = 0;
-    bool official = false;
+    std::set<std::string> official;
     for (const std::string& code : others) {
-        if (const CurrencyRate rate = RateOf(base, code); rate.official && rate.quote.closes.size() >= 2) official = true;
+        if (CurrencyRate rate = RateOf(base, code); rate.quote.closes.size() >= 2) official.merge(rate.official);
         tiles->AddChild(CurrencyTile(id + ".Currency" + std::to_string(index++), widget, code, width, graphs));
     }
     view.data->AddChild(tiles);
     auto credit = Line(id + ".Source", Tr("Rates from Yahoo Finance, delayed"), view.inner, 16, 8.0f,
                        PanelColors().muted);
-    credit->SetTooltip(Tr("The rate banks trade at. Your bank or card uses a rate of its own and may charge a fee."));
+    std::string about = Tr("The rate banks trade at. Your bank or card uses a rate of its own and may charge a fee.");
+    if (IsCryptocurrency(base) || std::any_of(others.begin(), others.end(), IsCryptocurrency)) {
+        about += "\n" + Tr("A cryptocurrency's change is that of the last 24 hours.");
+    }
+    credit->SetTooltip(about);
     view.data->AddChild(credit);
-    if (graphs && official) {
-        auto past = Line(id + ".PastSource", Tr("Past days: European Central Bank"), view.inner, 16, 8.0f,
-                         PanelColors().muted);
-        past->SetTooltip(Tr("The reference rates it sets each working day, for about thirty currencies. "
-                            "The past days of the others are Yahoo Finance's."));
+    if (!graphs) return;
+    for (const std::string& source : official) {
+        const bool ecb = source == "ecb";
+        auto past = Line(id + ".Past." + source,
+                         ecb ? Tr("Past days: European Central Bank") : Tr("Past days: central banks, by Frankfurter"),
+                         view.inner, 16, 8.0f, PanelColors().muted);
+        past->SetTooltip(ecb ? Tr("The reference rates it sets each working day, for about thirty currencies.")
+                             : Tr("Put together by frankfurter.dev from the rates of many central banks, for the "
+                                  "currencies the European Central Bank sets none for."));
         view.data->AddChild(past);
     }
 }
 
 CurrencyRate UltraDesktopWidgetBoard::RateOf(const std::string& base, const std::string& code) const {
-    return RateBetween(base, code, hub_.Quote(CurrencySymbol(base)), hub_.Quote(CurrencySymbol(code)), hub_.EcbRates());
+    return RateBetween(base, code, hub_.Quote(CurrencySymbol(base)), hub_.Quote(CurrencySymbol(code)),
+                       {hub_.EcbRates(), hub_.BankRates(base), hub_.BankRates(code)});
 }
 
 std::shared_ptr<UltraCanvasContainer> UltraDesktopWidgetBoard::CurrencyTile(const std::string& id,

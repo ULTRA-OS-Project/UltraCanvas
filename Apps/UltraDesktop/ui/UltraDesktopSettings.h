@@ -195,8 +195,9 @@ struct WidgetSettings {
     // Whether a card of `kind` can show `display`, and what it shows at first
     // ("" for a kind that has no choice).
     static bool IsWidgetDisplay(const std::string& kind, const std::string& display);
-    // Three capital letters, as every currency's code is (not that there is one),
-    // and the largest amount the converter takes.
+    // Three capital letters, as every currency's code is, or four, as some
+    // cryptocurrencies' are (not that there is one); and the largest amount the
+    // converter takes.
     static bool IsCurrencyCode(const std::string& code);
     static constexpr double kMaxAmount = 1e12;
     static std::string DefaultDisplay(const std::string& kind);

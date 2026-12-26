@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <map>
 #include <utility>
 
@@ -21,9 +22,45 @@ using namespace UltraCanvas;
 
 namespace UltraDesktop {
 
+namespace {
+
+struct Cryptocurrency {
+    const char* code;
+    const char* name;          // its own, the same in every language
+    const char* symbol;        // Yahoo Finance's, with a number where another has the code too
+};
+// The largest whose price Yahoo gives with four figures or more, and each of the last month's days.
+constexpr Cryptocurrency kCryptocurrencies[] = {
+        {"BTC", "Bitcoin", "BTC-USD"},      {"ETH", "Ethereum", "ETH-USD"},
+        {"USDT", "Tether", "USDT-USD"},     {"BNB", "BNB", "BNB-USD"},
+        {"XRP", "XRP", "XRP-USD"},          {"SOL", "Solana", "SOL-USD"},
+        {"USDC", "USD Coin", "USDC-USD"},   {"TRX", "TRON", "TRX-USD"},
+        {"DOGE", "Dogecoin", "DOGE-USD"},   {"ADA", "Cardano", "ADA-USD"},
+        {"BCH", "Bitcoin Cash", "BCH-USD"}, {"LINK", "Chainlink", "LINK-USD"},
+        {"XLM", "Stellar", "XLM-USD"},      {"XMR", "Monero", "XMR-USD"},
+        {"LTC", "Litecoin", "LTC-USD"},     {"AVAX", "Avalanche", "AVAX-USD"},
+        {"HBAR", "Hedera", "HBAR-USD"},     {"SUI", "Sui", "SUI20947-USD"},
+        {"DOT", "Polkadot", "DOT-USD"},     {"ETC", "Ethereum Classic", "ETC-USD"},
+};
+
+const Cryptocurrency* FindCryptocurrency(const std::string& code) {
+    const auto found = std::find_if(std::begin(kCryptocurrencies), std::end(kCryptocurrencies),
+                                    [&code](const Cryptocurrency& one) { return code == one.code; });
+    return found != std::end(kCryptocurrencies) ? found : nullptr;
+}
+
+std::vector<Currency> WithCryptocurrencies(std::vector<Currency> currencies) {
+    for (const Cryptocurrency& one : kCryptocurrencies) currencies.push_back({one.code, Currency::Region::Crypto});
+    return currencies;
+}
+
+} // namespace
+
+bool IsCryptocurrency(const std::string& code) { return FindCryptocurrency(code) != nullptr; }
+
 const std::vector<Currency>& Currencies() {
     using Region = Currency::Region;
-    static const std::vector<Currency> currencies = {
+    static const std::vector<Currency> currencies = WithCryptocurrencies({
             {"USD", Region::Americas},         {"CAD", Region::Americas},
             {"MXN", Region::Americas},         {"BRL", Region::Americas},
             {"ARS", Region::Americas},         {"CLP", Region::Americas},
@@ -47,7 +84,7 @@ const std::vector<Currency>& Currencies() {
             {"ILS", Region::MiddleEastAfrica}, {"EGP", Region::MiddleEastAfrica},
             {"MAD", Region::MiddleEastAfrica}, {"NGN", Region::MiddleEastAfrica},
             {"KES", Region::MiddleEastAfrica}, {"ZAR", Region::MiddleEastAfrica},
-    };
+    });
     return currencies;
 }
 
@@ -96,14 +133,16 @@ std::string CurrencyName(const std::string& code) {
     if (code == "NGN") return Tr("Nigerian naira");
     if (code == "KES") return Tr("Kenyan shilling");
     if (code == "ZAR") return Tr("South African rand");
-    return {};
+    const Cryptocurrency* crypto = FindCryptocurrency(code);
+    return crypto ? crypto->name : std::string();
 }
 
 std::vector<std::string> ParseCurrencyCodes(const std::string& text, size_t max) {
     std::vector<std::string> codes;
     // Read as symbols are (capitals, once each), all of them: what is no code takes no place.
     for (const std::string& word : ParseStockSymbols(text, text.size())) {
-        if (WidgetSettings::IsCurrencyCode(word) && codes.size() < max) codes.push_back(word);
+        const bool code = (word.size() == 3 && WidgetSettings::IsCurrencyCode(word)) || IsCryptocurrency(word);
+        if (code && codes.size() < max) codes.push_back(word);
     }
     return codes;
 }
@@ -160,7 +199,7 @@ namespace {
 
 // Quoted in dollars for one of it; every other currency as so many for a dollar.
 bool QuotedInDollars(const std::string& code) {
-    return code == "EUR" || code == "GBP" || code == "AUD" || code == "NZD";
+    return code == "EUR" || code == "GBP" || code == "AUD" || code == "NZD" || IsCryptocurrency(code);
 }
 
 // "2026-12-25" -> "2026-11-25". Only to compare days with: there may be no such day.
@@ -178,22 +217,23 @@ std::string MonthBefore(const std::string& isoDay) {
 // How many of a currency a dollar was on each day.
 struct PastDays {
     std::map<std::string, double> days;
-    bool official = false;
+    std::string official;      // whose they are; "" for the quote's own
     bool doubtful = false;
 };
 
-PastDays DaysForADollar(const std::string& code, const StockQuote& quote, const OfficialRates* official) {
+PastDays DaysForADollar(const std::string& code, const StockQuote& quote,
+                        const std::vector<const OfficialRates*>& official) {
     PastDays past;
     auto forADollar = [&code](double rate) { return QuotedInDollars(code) ? 1 / rate : rate; };
-    if (official && official->Covers(code) && quote.day.size() == 10) {
-        for (auto day = official->days.lower_bound(MonthBefore(quote.day));
-             day != official->days.end() && day->first < quote.day; ++day) {
+    for (const OfficialRates* source : official) {
+        if (!source || !source->Covers(code) || quote.day.size() != 10) continue;
+        for (auto day = source->days.lower_bound(MonthBefore(quote.day));
+             day != source->days.end() && day->first < quote.day; ++day) {
             const auto one = day->second.find(code), dollar = day->second.find("USD");
             if (one != day->second.end() && dollar != day->second.end()) past.days[day->first] = one->second / dollar->second;
         }
-        past.official = !past.days.empty();
-    }
-    if (past.official) {
+        if (past.days.empty()) continue;
+        past.official = source->source;
         past.days[quote.day] = forADollar(quote.price);
         return past;
     }
@@ -204,15 +244,25 @@ PastDays DaysForADollar(const std::string& code, const StockQuote& quote, const 
     return past;
 }
 
+// The rate on a day; with `standing` the last one before it where the day has
+// none (over a weekend, over a holiday). 0 for none.
+double RateOn(const std::map<std::string, double>& days, const std::string& day, bool standing) {
+    const auto after = days.upper_bound(day);
+    if (after == days.begin()) return 0;
+    const auto last = std::prev(after);
+    return standing || last->first == day ? last->second : 0;
+}
+
 } // namespace
 
 std::string CurrencySymbol(const std::string& code) {
     if (code == "USD") return {};
+    if (const Cryptocurrency* crypto = FindCryptocurrency(code)) return crypto->symbol;
     return QuotedInDollars(code) ? code + "USD=X" : code + "=X";
 }
 
 CurrencyRate RateBetween(const std::string& from, const std::string& to, const StockQuote* fromQuote,
-                         const StockQuote* toQuote, const OfficialRates* official) {
+                         const StockQuote* toQuote, const std::vector<const OfficialRates*>& official) {
     // The dollar against itself: one, on any day.
     StockQuote dollar;
     dollar.ok = true;
@@ -241,8 +291,13 @@ CurrencyRate RateBetween(const std::string& from, const std::string& to, const S
     // dollars is what was read, to the last figure.
     quote.price = 1;
     double day = 1;   // the rate against the one of the last close
+    // Of a currency and a cryptocurrency, on a weekend, Friday's change is not today's.
+    const bool fromCrypto = IsCryptocurrency(from), toCrypto = IsCryptocurrency(to);
+    const bool mixed = fromCrypto != toCrypto;
+    const std::string newest = !mixed ? std::string() : (fromCrypto ? fromQuote : toQuote)->day;
     auto times = [&](const StockQuote& one, bool over) {
-        const double change = 1 + one.changePercent / 100;
+        const bool stands = mixed && !one.day.empty() && one.day < newest;
+        const double change = stands ? 1 : 1 + one.changePercent / 100;
         quote.price = over ? quote.price / one.price : quote.price * one.price;
         day = over ? day / change : day * change;
     };
@@ -252,17 +307,23 @@ CurrencyRate RateBetween(const std::string& from, const std::string& to, const S
     quote.previousClose = quote.price / day;
     quote.change = quote.price - quote.previousClose;
 
-    // The days both have: a currency's holiday leaves its row out.
+    // The days both have: a currency's holiday leaves its row out. A
+    // cryptocurrency has every day, and the other's last rate stands until its next.
     const PastDays fromPast = DaysForADollar(from, *fromQuote, official), toPast = DaysForADollar(to, *toQuote, official);
     const std::map<std::string, double>&fromDays = fromPast.days, &toDays = toPast.days;
     quote.closesDoubtful = fromPast.doubtful || toPast.doubtful;
-    rate.official = fromPast.official || toPast.official;
-    for (const auto& [date, one] : from == "USD" ? toDays : fromDays) {
-        const auto a = fromDays.find(date), b = toDays.find(date);
-        if ((from != "USD" && a == fromDays.end()) || (to != "USD" && b == toDays.end())) continue;
-        quote.closeDays.push_back(date);
-        quote.closes.push_back((to == "USD" ? 1 : b->second) / (from == "USD" ? 1 : a->second));
+    for (const std::string& source : {fromPast.official, toPast.official}) {
+        if (!source.empty()) rate.official.insert(source);
     }
+    for (const auto& [date, one] : from == "USD" || (mixed && toCrypto) ? toDays : fromDays) {
+        const double a = from == "USD" ? 1 : RateOn(fromDays, date, mixed && toCrypto);
+        const double b = to == "USD" ? 1 : RateOn(toDays, date, mixed && fromCrypto);
+        if (a <= 0 || b <= 0) continue;
+        quote.closeDays.push_back(date);
+        quote.closes.push_back(b / a);
+    }
+    // The two may begin their newest day an hour apart; the last is the rate as it is.
+    if (mixed && !quote.closes.empty()) quote.closes.back() = quote.price;
     return rate;
 }
 
@@ -287,8 +348,9 @@ int RatePlaces(double rate) {
 }
 
 int AmountPlaces(const std::string& code, double amount) {
-    const int usual = MoneyDecimals(code);
     const double size = std::fabs(amount);
+    if (size > 0 && IsCryptocurrency(code)) return std::clamp(4 - static_cast<int>(std::floor(std::log10(size))), 2, 8);
+    const int usual = MoneyDecimals(code);
     if (size <= 0 || size >= std::pow(10.0, -usual)) return usual;
     // Less than the smallest coin: two of its figures, not "0.00".
     return std::min(1 - static_cast<int>(std::floor(std::log10(size))), 10);

@@ -16,7 +16,7 @@
 // few seconds while a system or a memory card is on the board - and keeps a
 // short history of the processor's load and of what the memory is used for,
 // for the cards' graphs.
-// Version: 0.9.0 - currencies, each against the dollar, and the European Central Bank's daily rates (EcbRates)
+// Version: 0.9.0 - currencies, each against the dollar, and the daily rates of central banks (EcbRates, BankRates)
 // Version: 0.8.0 - the logo of each news feed's website (NewsLogo)
 // Version: 0.7.0 - commodities, the pictures of the Earth (Earth) and the CO2 level (Co2), asked
 //                  for every few hours
@@ -82,6 +82,9 @@ public:
     // The European Central Bank's rates of the last months, read while a
     // currencies card shows graphs; nullptr before the first answer.
     const OfficialRates* EcbRates() const;
+    // Other central banks' rates of one currency, read when the European
+    // Central Bank has none; nullptr before the first answer.
+    const OfficialRates* BankRates(const std::string& code) const;
     // The air quality at the settings' place; nullptr before the first answer.
     const AirQualityReport* AirQuality() const;
     // The newest picture of a view (EarthView::id); nullptr before the first answer.
@@ -138,6 +141,7 @@ private:
     std::map<std::string, Slot<EarthPicture>> earth_;     // by view
     Slot<Co2Report> co2_;
     Slot<OfficialRates> ecbRates_;
+    std::map<std::string, Slot<OfficialRates>> bankRates_;   // by the currency's code
     // The system monitor: one sampler (it keeps the snapshot between
     // readings), read on a worker thread one reading at a time.
     std::shared_ptr<SystemSampler> sampler_;
