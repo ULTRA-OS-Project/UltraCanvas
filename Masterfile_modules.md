@@ -1940,7 +1940,10 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   targets, autolinks, inline HTML, math and YAML front matter, with the
   application half in `Apps/Texter/UltraCanvasTextEditorSpellCheck.cpp`).
   UltraOffice checks its documents and spreadsheets the same way
-  (`Apps/UltraOffice/UltraOfficeSpelling.h`).
+  (`Apps/UltraOffice/UltraOfficeSpelling.h`). A one-line field has the text
+  area's two switches, `UltraCanvasTextInput::SetSpellCheckEnabled` and
+  `SetAutoCorrectEnabled` (UltraMail's subject line); a password never reaches
+  the checker.
   See `Docs/UltraCanvas/UltraCanvasSpellChecker.md`.
 
 **Raster editing section** — the editable-bitmap layer under UltraPaint

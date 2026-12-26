@@ -746,6 +746,27 @@ else()
     message(STATUS "  TextAreaSpellCheckTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== TEXT INPUT SPELL CHECK RUNTIME TEST =====
+# A one-line field: marks, the menu by mouse and key, words corrected as they
+# are typed. Has a dictionary of its own; skips itself when there is no DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextInputSpellCheckTest...")
+    add_executable(TextInputSpellCheckTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextInputSpellCheckTest.cpp
+    )
+    target_include_directories(TextInputSpellCheckTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextInputSpellCheckTest PRIVATE cxx_std_20)
+    target_link_libraries(TextInputSpellCheckTest PRIVATE UltraCanvas)
+    set_target_properties(TextInputSpellCheckTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextInputSpellCheckTest COMMAND TextInputSpellCheckTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextInputSpellCheckTest")
+else()
+    message(STATUS "  TextInputSpellCheckTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== RICH TEXT EDIT ELEMENT TEST =====
 # UltraCanvasRichTextEdit against a real render context: block layout geometry,
 # click-to-caret hit testing, drag selection, visual-line motion and typed

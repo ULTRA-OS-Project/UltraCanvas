@@ -14,8 +14,8 @@ and the element drains the finished result while it draws.
 **Implementation:** `UltraCanvasSpellChecker.cpp`
 **Its windows:** `UltraCanvasSpellCheckDialogs.h` (the replacement list; "no dictionary")
 **Backend interface:** `ISpellCheckBackend.h`
-**Version:** 1.6.0 - suggestions closest first; the user's own replacement list; a Spelling menu for an element
-**Last Modified:** 2026-12-23
+**Version:** 1.7.0 - a space in the wrong place is put right
+**Last Modified:** 2026-12-26
 **Author:** UltraCanvas Framework
 
 ## Backends
@@ -213,9 +213,9 @@ spell.onSpellAutoCorrectChange = [](bool on) { /* keep it in the settings */ };
 
 `BuildSpellCheckMenu()` has the same switch as *Correct Spelling as You Type*
 (`SpellMenuOptions::showAutoCorrectToggle`, `autoCorrectLabel`). That is all an
-application has to do: `UltraCanvasTextArea`, `UltraCanvasRichTextEdit` and
-`UltraCanvasSpreadsheet` correct while their own spell check is on. One of them
-is left out with `SetAutoCorrectEnabled(false)` on the element - UltraTexter
+application has to do: `UltraCanvasTextArea`, `UltraCanvasTextInput`,
+`UltraCanvasRichTextEdit` and `UltraCanvasSpreadsheet` correct while their own
+spell check is on. One of them is left out with `SetAutoCorrectEnabled(false)` on the element - UltraTexter
 does so for source code.
 
 **When.** At the character that ends the word: a space, a line break, or
@@ -411,7 +411,8 @@ misspelled word.
 
 Both work in `UltraCanvasTextArea`, `UltraCanvasRichTextEdit` and
 `UltraCanvasSpreadsheet` while their spell check is on, also with the
-application's own menu (`onContextMenu`). The key is one setting for all:
+application's own menu (`onContextMenu`); F7 also in a one-line
+`UltraCanvasTextInput`. The key is one setting for all:
 
 ```cpp
 SpellSuggestionShortcut shortcut;          // F7
@@ -782,7 +783,10 @@ That is the whole integration: the element queues on every edit, drains and
 draws while rendering, and offers suggestions on right-click. Between an edit
 and the result for it, the marks it already has are carried across the edit
 with `SpellCheckText::RebaseErrors()`; a result for an older job than the last
-one queued is ignored. `UltraCanvasRichTextEdit` does the same.
+one queued is ignored. `UltraCanvasRichTextEdit` does the same, and so does the
+one-line `UltraCanvasTextInput`, whose right-click menu has Cut, Copy and Paste
+below the suggestions; see
+[UltraCanvasTextInputExamples.md](UltraCanvasTextInputExamples.md#spell-checking).
 
 ### Taking over the right-click menu
 
@@ -865,6 +869,7 @@ UltraCanvasSpellChecker::Instance().SetStyle(SpellCheckStyle::FromTheme(UltraCan
 |---|---|
 | `Tests/SpellCheckerTest.cpp` | Tokenizer, skip rules, the order of the suggestions, which words are corrected and which are not, a space in the wrong place, the replacement list and its file, the suggestion key, language names, dictionary, async queue, rebasing errors across an edit, language detection (against a word-list backend, so no dictionary is needed), shutdown. Framework-independent |
 | `Tests/TextAreaSpellCheckTest.cpp` | The element: results reaching it, byte-offset → screen-rectangle mapping, applying a suggestion, words corrected while typing and taken back, the suggestions by keyboard. Needs a display; runs under Xvfb. `RichTextEditElementTest` (with the replacement list's window) and `SpreadsheetEntryWindowTest` do the same for those elements |
+| `Tests/TextInputSpellCheckTest.cpp` | The one-line field: marks, the menu by mouse and by F7, words corrected while typing and taken back, and what is never checked - a password above all. Has a dictionary of its own; needs a display |
 | `Tests/TexterMarkdownSpellRangesTest.cpp` | UltraTexter's markdown skip scanner: what counts as code, a link target, math or front matter. No dictionary or display needed |
 
 Both skip rather than fail when no dictionary (or no display) is present.
@@ -878,5 +883,6 @@ xvfb-run -a ./build/bin/TextAreaSpellCheckTest
 ## See also
 
 - [UltraCanvasTextAreaExamples.md](UltraCanvasTextAreaExamples.md) — the element integration
+- [UltraCanvasTextInputExamples.md](UltraCanvasTextInputExamples.md#spell-checking) — in a one-line field
 - [UltraCanvasMenu.md](UltraCanvasMenuExamples.md) — `MenuItemData`, radio groups, lambda-provided submenus
 - [../Dependencies.md](../Dependencies.md) — installing hunspell / enchant and dictionaries
