@@ -8,7 +8,10 @@ folder but en, every <Set>.json and base/<Base>.json:
 - it holds no key twice: a JSON parser keeps the later entry and says
   nothing, so the earlier one is a translation nobody sees - and two
   branches that each add the same text to an unsorted catalogue merge into
-  exactly that (the English catalogues are held to this too);
+  exactly that (the English catalogues are held to this too). A pull
+  request is failed for it; on main, where it can only come from two clean
+  pull requests meeting, --duplicates note reports it without failing and
+  .github/workflows/locale-dedupe.yml removes the earlier entry;
 - every key is in the matching English source catalogue (a key the
   source no longer has is stale: a changed English string wants a new
   translation, not an old one under a key nobody looks up). Where the
@@ -247,6 +250,10 @@ def main():
     parser.add_argument("--baseline", type=Path, default=BASELINE)
     parser.add_argument("--update-baseline", action="store_true", help="rewrite the baseline from the tree and exit")
     parser.add_argument("--no-sync", action="store_true", help="skip the extraction sync check")
+    parser.add_argument("--duplicates", choices=("fail", "note"), default="fail",
+                        help="a key a catalogue holds twice: a finding (the default, and what a pull "
+                             "request is held to), or only a note - for the run on main, where "
+                             "locale-dedupe.yml removes the earlier entry in a commit of its own")
     parser.add_argument("--base", metavar="REF",
                         help="also fail on a text the branch adds to any set and a language cannot "
                              "show translated (e.g. --base origin/main)")
@@ -371,6 +378,12 @@ def main():
     baseline = set()
     if args.baseline.exists():
         baseline = {l.strip() for l in args.baseline.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")}
+    if args.duplicates == "note":
+        # two pull requests that were each clean can merge into a duplicate:
+        # on main that is repaired by a job, not held against the commit
+        notes += ["%s: %s" % (f.path.relative_to(ROOT).as_posix(), f.message)
+                  for f in findings if f.message.startswith("duplicate key:")]
+        findings = [f for f in findings if not f.message.startswith("duplicate key:")]
     fresh = [f for f in findings if f.key not in baseline]
     for note in notes:
         print("note: " + note)

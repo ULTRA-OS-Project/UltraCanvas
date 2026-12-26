@@ -685,7 +685,9 @@ run in CI:
 - **`check_locale_catalogues.py`** (CI, `source-checks.yml`): the `en`
   catalogues are in sync with the sources; every other language's file
   parses, holds no key twice (a parser keeps the later entry silently;
-  `locale_gaps.py dedupe` repairs it), has no key the source lacks (stale - and where the key has only
+  `locale_gaps.py dedupe` repairs it, `merge_main.py` does so after a merge,
+  and on `main` the check only notes it while `locale-dedupe.yml` commits
+  the repair), has no key the source lacks (stale - and where the key has only
   moved into the standard set or a base set, because another program came
   to use the text, the finding says so: remove the entry, or give the
   application's text its own `TrC` entry), repeats no entry of a set
