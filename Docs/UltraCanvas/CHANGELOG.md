@@ -1,3 +1,8 @@
+#### 2026-12-26 *0.9.774*
+- **`UCRasterDocument::ExportToFile`** writes the file `SaveToFile` would, flat
+  or layered, as a copy: the document keeps its own file (`GetFilePath`) and its
+  unsaved changes.
+
 #### 2026-12-26 *0.9.773*
 - **CI: "Build result" no longer re-runs the build of a commit that a push
   has replaced.** A build job GitHub never started is repeated at once - but
