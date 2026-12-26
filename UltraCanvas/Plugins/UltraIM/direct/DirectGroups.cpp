@@ -10,6 +10,9 @@
 // before there were logs gets one from the first ChatCube that can write it;
 // until then every change the relay makes is said in the chat.
 //
+// Version: 0.2.0 - a linked device makes a group and changes who is in it: it signs the entry with its own
+//                  key, and shows the ID's certificate for it (SignRosterEntry); with a relay before 1.14
+//                  it says that this is the main device's there
 // Version: 0.1.2 - a chat with one person that is deleted is deleted on the owner's other devices too
 //                  (LeaveConversation, TellOwnDevicesGone)
 // Version: 0.1.1 - a linked device signs no entry of a group's list: it says so (MainDeviceOnly); the notices
@@ -337,17 +340,32 @@ void DirectProvider::ReadLog(const std::string& conversationId, int64_t since,
     });
 }
 
+UltraIMResult DirectProvider::SignRosterEntry(const std::string& groupId, const RosterState& state,
+                                              const std::string& action, const std::string& subject,
+                                              const std::string& note, RosterEntry& out) {
+    const UltraIMResult unsigned_ = UltraIMResult::Error(UltraIMResultCode::PluginError, "The change could not be signed");
+    // The main device holds the ID's key and signs with it, as ever.
+    if (!IsLinkedDevice())
+        return MakeRosterEntry(identity_, groupId, state, action, subject, note, NowMs(), out) ? UltraIMResult::Ok()
+                                                                                                : unsigned_;
+    // A linked device signs with its own, and shows that it is the ID's.
+    if (!relayTakesDeviceEntries_) return OlderRelayForGroups();
+    return MakeRosterEntry(identity_.userId, identity_.signPublic, device_, OwnCert(), groupId, state, action, subject,
+                           note, NowMs(), out)
+               ? UltraIMResult::Ok()
+               : unsigned_;
+}
+
 void DirectProvider::PostRosterEntry(const std::string& conversationId, const std::string& action,
                                      const std::string& subject, UltraIMConversationCallback onResult, int triesLeft) {
     std::shared_ptr<RelayClient> relay = Relay();
     if (!relay) return onResult(UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in"), {});
-    if (IsLinkedDevice()) return onResult(MainDeviceOnly(), {});
     const std::string groupId = RelayGroupId(conversationId);
     StoredRoster roster;
     store_.GetRoster(conversationId, roster);
     RosterEntry entry;
-    if (!MakeRosterEntry(identity_, groupId, StateOf(roster), action, subject, std::string(), NowMs(), entry))
-        return onResult(UltraIMResult::Error(UltraIMResultCode::PluginError, "The change could not be signed"), {});
+    const UltraIMResult signedEntry = SignRosterEntry(groupId, StateOf(roster), action, subject, std::string(), entry);
+    if (!signedEntry) return onResult(signedEntry, {});
     JSONValue body = JSONValue::MakeObject();
     body.Set("entry", entry.ToJson());
     relay->Request("POST", "/v1/groups/" + groupId + "/log", &body,
@@ -366,7 +384,9 @@ void DirectProvider::PostRosterEntry(const std::string& conversationId, const st
 void DirectProvider::AdoptGroup(const std::string& conversationId, const std::vector<std::string>& members,
                                 const std::string& owner, bool isPublic) {
     std::shared_ptr<RelayClient> relay = Relay();
-    if (IsLinkedDevice()) return;               // signed with the ID's key: the main device does it
+    // (A group from before the lists is written down by a main device: one
+    // of its members has one, and the lists are older than linked devices.)
+    if (IsLinkedDevice()) return;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!relay || !adopting_.insert(conversationId).second) return;
@@ -561,13 +581,11 @@ void DirectProvider::CreateGroup(const std::string& title, const std::vector<std
         const std::string nonce = NewRosterNonce();
         const std::string groupId = SignedGroupId(identity_.userId, nonce);
         RosterEntry entry;
-        if (IsLinkedDevice()) {
-            onResult(MainDeviceOnly(), {});
-            return;
-        }
-        if (nonce.empty() || !MakeRosterEntry(identity_, groupId, RosterState(), "create", Joined(everyone), nonce,
-                                              NowMs(), entry)) {
-            onResult(UltraIMResult::Error(UltraIMResultCode::PluginError, "The group could not be signed"), {});
+        const UltraIMResult signedEntry = nonce.empty()
+            ? UltraIMResult::Error(UltraIMResultCode::PluginError, "The group could not be signed")
+            : SignRosterEntry(groupId, RosterState(), "create", Joined(everyone), nonce, entry);
+        if (!signedEntry) {
+            onResult(signedEntry, {});
             return;
         }
         body.Set("group_id", JSONValue(groupId));
@@ -868,9 +886,8 @@ void DirectProvider::BlockMemberNow(const std::string& conversationId, const std
     };
     if (isSigned && (in(conversation.memberIds) || in(roster.unconfirmed))) {
         RosterEntry entry;
-        if (IsLinkedDevice()) return onResult(MainDeviceOnly());
-        if (!MakeRosterEntry(identity_, groupId, StateOf(roster), "remove", id, std::string(), NowMs(), entry))
-            return onResult(UltraIMResult::Error(UltraIMResultCode::PluginError, "The change could not be signed"));
+        const UltraIMResult signedEntry = SignRosterEntry(groupId, StateOf(roster), "remove", id, std::string(), entry);
+        if (!signedEntry) return onResult(signedEntry);
         body.Set("entry", entry.ToJson());
     }
     relay->Request("PUT", "/v1/groups/" + groupId + "/blocked/" + id, isSigned ? &body : nullptr,

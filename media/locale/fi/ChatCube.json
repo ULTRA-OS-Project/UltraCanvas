@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "Sinulle lähetettiin linkki sähköpostilla. Avaa se ja vahvista siellä: silloin ”{0}” kirjataan heti ulos.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "ChatCube ID:si osoitteeseen lähetettiin linkki sähköpostilla. Avaa se ja vahvista siellä: silloin tämä laite päästetään takaisin sisään, ja se muodostaa yhteyden itsestään.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "Osoitteeseen {1} lähetettiin linkki sähköpostilla. Avaa se ja vahvista siellä: silloin ”{0}” kirjataan heti ulos.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "Yhdistetty laite saa viestisi yhdistämishetkestä alkaen. Toistaiseksi sillä ei voi soittaa puheluita eikä muuttaa ryhmän jäseniä.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "Yhdistetty laite saa viestisi yhdistämishetkestä alkaen, ei aiempia. Muuten se tekee saman kuin päälaite: se soittaa puheluita sekä luo ryhmiä ja muuttaa niitä.",
   "A message cannot be empty - delete it instead.": "Viesti ei voi olla tyhjä – poista se sen sijaan.",
   "A message could not be sent - click it for the details.": "Viestiä ei voitu lähettää – napsauta sitä nähdäksesi tiedot.",
   "A message not shown here": "Viesti, jota ei näytetä tässä",

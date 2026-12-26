@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "V-a fost trimis un link prin e-mail. Deschideți-l și confirmați acolo: „{0}” este atunci deconectat imediat.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "A fost trimis un link prin e-mail la adresa ChatCube ID-ului dumneavoastră. Deschideți-l și confirmați acolo: acestui dispozitiv i se permite atunci din nou să se conecteze și se conectează singur.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "A fost trimis un link prin e-mail la {1}. Deschideți-l și confirmați acolo: „{0}” este atunci deconectat imediat.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "Un dispozitiv asociat primește mesajele dumneavoastră din momentul în care este asociat. Deocamdată nu efectuează apeluri și nu modifică membrii niciunui grup.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "Un dispozitiv asociat primește mesajele dumneavoastră din momentul în care este asociat, nu și pe cele anterioare. În rest, face ce face și dispozitivul principal: efectuează apeluri, creează grupuri și le modifică.",
   "A message cannot be empty - delete it instead.": "Un mesaj nu poate fi gol – ștergeți-l în schimb.",
   "A message could not be sent - click it for the details.": "Un mesaj nu a putut fi trimis - faceți clic pe el pentru detalii.",
   "A message not shown here": "Un mesaj care nu este afișat aici",

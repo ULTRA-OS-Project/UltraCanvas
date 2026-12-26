@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "Tautan telah dikirim ke e-mail Anda. Buka tautan itu dan konfirmasikan di sana: saat itu juga \"{0}\" dikeluarkan.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "Tautan telah dikirim ke alamat e-mail ChatCube ID Anda. Buka tautan itu dan konfirmasikan di sana: saat itu perangkat ini diizinkan masuk lagi, dan terhubung dengan sendirinya.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "Tautan telah dikirim lewat e-mail ke {1}. Buka tautan itu dan konfirmasikan di sana: saat itu juga \"{0}\" dikeluarkan.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "Perangkat tertaut menerima pesan Anda sejak saat ditautkan. Untuk saat ini, perangkat tertaut tidak dapat melakukan panggilan atau mengubah anggota grup.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "Perangkat tertaut menerima pesan Anda sejak saat ditautkan, bukan pesan sebelumnya. Selain itu, perangkat tertaut melakukan apa yang dilakukan perangkat utama: melakukan panggilan, serta membuat dan mengubah grup.",
   "A message cannot be empty - delete it instead.": "Pesan tidak boleh kosong – hapus saja pesannya.",
   "A message could not be sent - click it for the details.": "Sebuah pesan tidak dapat dikirim - klik pesan itu untuk detailnya.",
   "A message not shown here": "Pesan yang tidak ditampilkan di sini",

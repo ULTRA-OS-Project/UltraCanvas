@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "أُرسل إليك رابط بالبريد الإلكتروني. افتحه وأكّد هناك: عندها يُسجَّل خروج \"{0}\" فورًا.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "أُرسل رابط بالبريد الإلكتروني إلى عنوان ChatCube ID الخاص بك. افتحه وأكّد هناك: عندها يُسمح لهذا الجهاز بالدخول مجددًا، ويتصل تلقائيًا.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "أُرسل رابط بالبريد الإلكتروني إلى {1}. افتحه وأكّد هناك: عندها يُسجَّل خروج \"{0}\" فورًا.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "تصل رسائلك إلى الجهاز المرتبط منذ لحظة ربطه. وحاليًا لا يُجري مكالمات ولا يغيّر أعضاء أي مجموعة.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "تصل رسائلك إلى الجهاز المرتبط منذ لحظة ربطه، لا الرسائل السابقة. وفيما عدا ذلك يفعل ما يفعله الجهاز الرئيسي: يُجري المكالمات، وينشئ المجموعات ويغيّرها.",
   "A message cannot be empty - delete it instead.": "لا يمكن أن تكون الرسالة فارغة – احذفها بدلاً من ذلك.",
   "A message could not be sent - click it for the details.": "تعذّر إرسال رسالة - انقر عليها لعرض التفاصيل.",
   "A message not shown here": "رسالة غير معروضة هنا",

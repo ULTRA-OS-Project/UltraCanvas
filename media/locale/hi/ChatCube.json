@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "आपको एक लिंक ई-मेल किया गया है। उसे खोलें और वहाँ पुष्टि करें: तब \"{0}\" तुरंत लॉग आउट हो जाएगा।",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "आपकी ChatCube ID के पते पर एक लिंक ई-मेल किया गया है। उसे खोलें और वहाँ पुष्टि करें: तब इस डिवाइस को फिर से कनेक्ट होने दिया जाएगा, और यह अपने आप कनेक्ट हो जाएगा।",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "{1} पर एक लिंक ई-मेल किया गया है। उसे खोलें और वहाँ पुष्टि करें: तब \"{0}\" तुरंत लॉग आउट हो जाएगा।",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "लिंक किए गए डिवाइस को आपके संदेश लिंक होने के समय से मिलते हैं। फ़िलहाल वह न कॉल करता है, न किसी समूह के सदस्य बदलता है।",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "लिंक किए गए डिवाइस को आपके संदेश लिंक होने के समय से मिलते हैं, पहले के नहीं। इसके अलावा वह वही करता है जो मुख्य डिवाइस करता है: कॉल करता है, और समूह बनाता और बदलता है।",
   "A message cannot be empty - delete it instead.": "संदेश खाली नहीं हो सकता – इसके बजाय इसे हटाएँ।",
   "A message could not be sent - click it for the details.": "एक संदेश भेजा नहीं जा सका - विवरण के लिए उस पर क्लिक करें।",
   "A message not shown here": "एक संदेश जो यहाँ नहीं दिखाया गया",

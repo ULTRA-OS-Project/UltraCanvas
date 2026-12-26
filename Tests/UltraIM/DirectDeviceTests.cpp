@@ -5,6 +5,8 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.8.0 - a group's entry signed by a device (units), and a linked device that makes a group and
+//                  changes who is in it (part "groups")
 // Version: 0.7.0 - a call rings on every device (part "calls"): the first to answer has it, a linked device
 //                  calls, declined and missed on every device, no other device heard in a call
 // Version: 0.6.0 - the local network between devices (part "home"): the owner's own devices linked at home, two
@@ -28,6 +30,7 @@
 #include "DirectLinking.h"
 #include "DirectLinks.h"
 #include "DirectRatchet.h"
+#include "DirectRoster.h"
 #include "DirectSessions.h"
 #include "DirectShared.h"
 #include "DirectSpareKey.h"
@@ -970,6 +973,96 @@ void TestASpareKeyOpensWithItsWordsOnItsDevice() {
     CHECK(!SealSpareKey(publicOnly, phoneId, words, 1, forged, error) && forged.empty());
 }
 
+// A group's entry signed by a device of its actor: it names the device and
+// carries its key and the ID's certificate for it, so that whoever reads the
+// log sees that the device was the actor's - and nothing else passes for it.
+void TestAGroupsEntrySignedByADevice() {
+    std::printf("  a group's entry signed by a device: its key, the ID's certificate for it, and nothing else\n");
+    std::string error;
+    Identity alice, bob;
+    CHECK(CreateIdentity(alice, error) && CreateIdentity(bob, error));
+    const Identity phone = NewKey(), other = NewKey();
+    const std::string cert = MakeDeviceCert(alice, phone.signPublic);
+    const std::string nonce = NewRosterNonce();
+    const std::string group = SignedGroupId(alice.userId, nonce);
+    const std::string both = alice.userId + "," + bob.userId;
+
+    // Made on the phone: the group's first entry is the phone's, and holds.
+    RosterEntry first;
+    CHECK(MakeRosterEntry(alice.userId, alice.signPublic, phone, cert, group, RosterState(), "create", both, nonce, 1000, first));
+    CHECK(first.device == IdOf(phone) && first.actor == alice.userId && first.key == Base64(alice.signPublic));
+    const std::string said = first.Statement(group);
+    CHECK(said.rfind("chatcube-group-v2\n", 0) == 0 && said.size() > first.device.size() &&
+          said.compare(said.size() - first.device.size() - 1, std::string::npos, "\n" + first.device) == 0);
+    RosterState state;
+    CHECK(ApplyRosterEntry(group, first, state, error) && state.owner == alice.userId && state.members.size() == 2);
+    // It is the same entry when it comes back from the relay.
+    const RosterEntry back = RosterEntry::FromJson(first.ToJson());
+    CHECK(back.device == first.device && back.deviceKey == first.deviceKey && back.cert == first.cert &&
+          back.Hash(group) == first.Hash(group));
+    // One log, both kinds: the main device signs with the ID's key, the phone again after it.
+    RosterEntry second, third;
+    CHECK(MakeRosterEntry(alice, group, state, "public", alice.userId, "", 2000, second) && second.device.empty());
+    CHECK(second.Statement(group).rfind("chatcube-group-v1\n", 0) == 0 && !second.ToJson().Contains("device") &&
+          first.ToJson().Contains("device") && first.ToJson().Contains("dkey") && first.ToJson().Contains("cert"));
+    CHECK(ApplyRosterEntry(group, second, state, error) && state.isPublic);
+    CHECK(MakeRosterEntry(alice.userId, alice.signPublic, phone, cert, group, state, "remove", bob.userId, "", 3000, third));
+    CHECK(ApplyRosterEntry(group, third, state, error) && state.members.size() == 1 && state.seq == 3);
+
+    // What does not pass. Each is the fourth entry, and leaves the list as it is.
+    const auto refused = [&](const std::function<void(RosterEntry&)>& change, bool signAgain, const Identity* signer) {
+        RosterEntry e;
+        if (!MakeRosterEntry(alice.userId, alice.signPublic, phone, cert, group, state, "private", alice.userId, "", 4000, e))
+            return false;
+        change(e);
+        if (signAgain) e.signature = Sign(signer ? *signer : phone, e.Statement(group));
+        RosterState after = state;
+        std::string why;
+        return !ApplyRosterEntry(group, e, after, why) && after.seq == state.seq && !why.empty();
+    };
+    // (As it is made, it holds - so what follows fails for what was changed.)
+    {
+        RosterEntry e;
+        RosterState after = state;
+        CHECK(MakeRosterEntry(alice.userId, alice.signPublic, phone, cert, group, state, "private", alice.userId, "", 4000, e));
+        CHECK(ApplyRosterEntry(group, e, after, error) && !after.isPublic);
+    }
+    // A certificate that is another ID's word for the device.
+    CHECK(refused([&](RosterEntry& e) { e.cert = MakeDeviceCert(bob, phone.signPublic); }, true, nullptr));
+    // Her certificate for another device than the one that signs.
+    CHECK(refused([&](RosterEntry& e) { e.cert = MakeDeviceCert(alice, other.signPublic); }, true, nullptr));
+    // Another device's key under this device's name.
+    CHECK(refused([&](RosterEntry& e) {
+        e.deviceKey = Base64(other.signPublic);
+        e.cert = MakeDeviceCert(alice, other.signPublic);
+    }, true, &other));
+    // The right device, signed with another key - or with the ID's: a device's entry is the device's.
+    CHECK(refused([](RosterEntry&) {}, true, &other));
+    CHECK(refused([](RosterEntry&) {}, true, &alice));
+    // Said to be another device's afterwards: what was signed names the device.
+    CHECK(refused([&](RosterEntry& e) { e.device = IdOf(other); }, false, nullptr));
+    // The device taken out of it: what is left is no entry of the ID's key.
+    CHECK(refused([](RosterEntry& e) {
+        e.device.clear();
+        e.deviceKey.clear();
+        e.cert.clear();
+    }, false, nullptr));
+    // An entry of the ID's key, said to be a device's.
+    {
+        RosterEntry e;
+        RosterState after = state;
+        CHECK(MakeRosterEntry(alice, group, state, "private", alice.userId, "", 4000, e));
+        e.device = IdOf(phone);
+        e.deviceKey = Base64(phone.signPublic);
+        e.cert = cert;
+        CHECK(!ApplyRosterEntry(group, e, after, error) && after.seq == state.seq);
+    }
+    // Nothing is signed without the certificate, or for an ID the key is not.
+    RosterEntry none;
+    CHECK(!MakeRosterEntry(alice.userId, alice.signPublic, phone, std::string(), group, state, "private", alice.userId, "", 1, none));
+    CHECK(!MakeRosterEntry(bob.userId, alice.signPublic, phone, cert, group, state, "private", alice.userId, "", 1, none));
+}
+
 // A chat read on another of the owner's devices: read here too, up to the
 // message the mark names - what is still on its way to this device included,
 // and nothing written after it.
@@ -1726,11 +1819,8 @@ void TestWhatTheOwnerWritesIsOnAllTheirDevices(const std::string& relayUrl, cons
     CHECK(WaitUntil([&]() { return Has(phone, team.conversationId, "hello team") && Has(alice, team.conversationId, "hello team"); }));
 
     // What needs the ID's key is the main device's, and the phone says so.
-    UltraIMConversation none;
+    // (Making a group is not among it: a linked device signs for itself - part "groups".)
     UltraIMResult refused;
-    CHECK(!WaitConversation([&](UltraIMConversationCallback cb) { phone.provider->CreateGroup("Mine", {bob.id}, cb); },
-                            none, &refused));
-    CHECK(refused.code == UltraIMResultCode::PermissionDenied && refused.message.find("main device") != std::string::npos);
     UltraIMDeviceLinkRequest request;
     request.code = "ABCD-EFGH";
     UltraIMDeviceLink link;
@@ -3662,6 +3752,92 @@ void TestACallRingsOnEveryDevice(const std::string& relayUrl, const fs::path& ba
     laptop.provider->Shutdown();
 }
 
+// ============================================================================
+// GROUPS FROM ANY DEVICE
+// A linked device makes a group and changes who is in it: it signs the entry
+// itself, and the others follow the group's list as ever.
+// ============================================================================
+
+bool IsIn(Person& p, const std::string& group, const std::string& member) {
+    const UltraIMConversation chat = ChatOf(p, group);
+    return std::find(chat.memberIds.begin(), chat.memberIds.end(), member) != chat.memberIds.end();
+}
+
+void TestALinkedDeviceMakesAGroupAndChangesIt(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a linked device makes a group and changes who is in it\n");
+    Person alice, bob, carol, phone;
+    CHECK(alice.Join("GroupAlice", relayUrl, base, LinkTimings()) && bob.Join("GroupBob", relayUrl, base, Quick()) &&
+          carol.Join("GroupCarol", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && Befriend(alice, carol) && ListSettled(alice, 1));
+    CHECK(LinkByCode(alice, phone, "GroupAlicePhone", base, relayUrl));
+    CHECK(WaitUntil([&]() { return IsContactAt(phone, bob.id) && IsContactAt(phone, carol.id); }));
+
+    // Made on the phone (the relay said at its sign-in that it takes a
+    // device's entry): hers on her desk too, and Bob is in it.
+    UltraIMConversation none, team;
+    UltraIMResult refused;
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { phone.provider->CreateGroup("Team", {bob.id}, cb); }, team));
+    const std::string group = team.conversationId;
+    CHECK(IsGroupId(group));
+    CHECK(WaitUntil([&]() {
+        return !ChatOf(alice, group).conversationId.empty() && !ChatOf(bob, group).conversationId.empty();
+    }));
+    CHECK(IsIn(bob, group, alice.id) && IsIn(alice, group, bob.id));
+    // Bob follows the list the phone signed: what he writes is sealed for her devices.
+    CHECK(Say(bob, group, "hello team"));
+    CHECK(WaitUntil([&]() { return Has(phone, group, "hello team") && Has(alice, group, "hello team"); }));
+    CHECK(Say(phone, group, "from the phone"));
+    CHECK(WaitUntil([&]() { return Has(bob, group, "from the phone") && Has(alice, group, "from the phone"); }));
+
+    // The phone adds Carol: she is in it for everybody, and reads what is written from then on.
+    UltraIMConversation changed;
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { phone.provider->AddGroupMembers(group, {carol.id}, cb); },
+                           changed));
+    CHECK(WaitUntil([&]() {
+        return !ChatOf(carol, group).conversationId.empty() && IsIn(bob, group, carol.id) && IsIn(alice, group, carol.id);
+    }));
+    CHECK(Say(bob, group, "welcome Carol"));
+    CHECK(WaitUntil([&]() { return Has(carol, group, "welcome Carol") && Has(phone, group, "welcome Carol"); }));
+    // Her desk - with the ID's key, as before - and her phone take turns in one list.
+    UltraIMResult done;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->RemoveGroupMember(group, bob.id, cb); }, done) && done);
+    CHECK(WaitUntil([&]() { return ChatOf(bob, group).conversationId.empty() && !IsIn(phone, group, bob.id); }));
+    // The phone opens the group; Bob comes back by himself.
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { phone.provider->SetGroupPublic(group, true, cb); }, changed));
+    CHECK(WaitUntil([&]() { return ChatOf(carol, group).isPublic; }));
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { bob.provider->JoinGroup(group, cb); }, changed));
+    CHECK(WaitUntil([&]() { return IsIn(phone, group, bob.id) && IsIn(carol, group, bob.id); }));
+    // The phone takes Carol out: she is out for everybody.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->RemoveGroupMember(group, carol.id, cb); }, done) && done);
+    CHECK(WaitUntil([&]() {
+        return ChatOf(carol, group).conversationId.empty() && !IsIn(bob, group, carol.id) && !IsIn(alice, group, carol.id);
+    }));
+    CHECK(Say(phone, group, "the three of us"));
+    CHECK(WaitUntil([&]() { return Has(bob, group, "the three of us") && Has(alice, group, "the three of us"); }));
+    Nap(500);
+    CHECK(!Has(carol, group, "the three of us"));
+
+    // With a relay from before 1.14 all this is the main device's to do,
+    // and the phone says so - for a new group, and for a change to this one.
+    phone.provider->SetRelayTakesDeviceEntries(false);
+    CHECK(!WaitConversation([&](UltraIMConversationCallback cb) { phone.provider->CreateGroup("Later", {bob.id}, cb); },
+                            none, &refused));
+    CHECK(refused.code == UltraIMResultCode::CapabilityMissing && refused.message.find("1.14.0") != std::string::npos);
+    CHECK(!WaitConversation([&](UltraIMConversationCallback cb) { phone.provider->AddGroupMembers(group, {carol.id}, cb); },
+                            none, &refused));
+    CHECK(refused.code == UltraIMResultCode::CapabilityMissing);
+    // Her desk signs with the ID's key, whatever the relay.
+    alice.provider->SetRelayTakesDeviceEntries(false);
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { alice.provider->AddGroupMembers(group, {carol.id}, cb); },
+                           changed));
+    CHECK(WaitUntil([&]() { return IsIn(bob, group, carol.id); }));
+
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    carol.provider->Shutdown();
+    phone.provider->Shutdown();
+}
+
 #endif
 
 } // namespace
@@ -3697,13 +3873,14 @@ int main(int argc, char** argv) {
         TestAPassphraseIsSixWordsOfTheList();
         TestASpareKeyOpensWithItsWordsOnItsDevice();
         TestAReadMarkFromAnotherDevice();
+        TestAGroupsEntrySignedByADevice();
     }
 #if defined(_WIN32)
     std::printf("DirectDeviceTests: end-to-end part skipped on Windows\n");
 #else
     // (The parts with a relay, each by its name, for running one alone.)
     const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
-                                                "out", "logout", "spare", "state", "links", "home", "calls"};
+                                                "out", "logout", "spare", "state", "links", "home", "calls", "groups"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
     if (anyWithRelay) {
@@ -3740,6 +3917,7 @@ int main(int argc, char** argv) {
             if (wanted("links")) TestALinkIsBetweenTwoDevices(relay.url, base);
             if (wanted("home")) TestDevicesAtHome(relay.url, base);
             if (wanted("calls")) TestACallRingsOnEveryDevice(relay.url, base);
+            if (wanted("groups")) TestALinkedDeviceMakesAGroupAndChangesIt(relay.url, base);
             UltraRtc_Shutdown();
             relay.Stop();
         } else {

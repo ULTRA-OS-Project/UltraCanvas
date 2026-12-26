@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "링크가 담긴 이메일을 보냈습니다. 링크를 열고 거기서 확인하십시오. 확인하는 즉시 \"{0}\"이(가) 로그아웃됩니다.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "링크가 담긴 이메일을 ChatCube ID의 주소로 보냈습니다. 링크를 열고 거기서 확인하십시오. 확인하면 이 기기의 접속이 다시 허용되고, 기기가 자동으로 접속합니다.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "링크가 담긴 이메일을 {1}(으)로 보냈습니다. 링크를 열고 거기서 확인하십시오. 확인하는 즉시 \"{0}\"이(가) 로그아웃됩니다.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "연결된 기기는 연결된 시점부터 메시지를 받습니다. 지금은 통화를 걸 수 없고 그룹의 구성원을 바꿀 수도 없습니다.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "연결된 기기는 연결된 시점부터 메시지를 받습니다. 이전 메시지는 받지 않습니다. 그 밖에는 기본 기기가 하는 일을 똑같이 합니다: 통화를 걸고, 그룹을 만들고 바꿉니다.",
   "A message cannot be empty - delete it instead.": "메시지는 비워 둘 수 없습니다. 대신 삭제하세요.",
   "A message could not be sent - click it for the details.": "메시지를 보내지 못했습니다. 메시지를 클릭하면 세부 정보가 표시됩니다.",
   "A message not shown here": "여기에 표시되지 않은 메시지",

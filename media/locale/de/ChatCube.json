@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "Ein Link wurde Ihnen per E-Mail gesendet. Öffnen Sie ihn und bestätigen Sie dort: „{0}“ wird dann sofort abgemeldet.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "Ein Link wurde per E-Mail an die Adresse Ihrer ChatCube ID gesendet. Öffnen Sie ihn und bestätigen Sie dort: Dieses Gerät wird dann wieder zugelassen und verbindet sich von selbst.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "Ein Link wurde per E-Mail an {1} gesendet. Öffnen Sie ihn und bestätigen Sie dort: „{0}“ wird dann sofort abgemeldet.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "Ein verknüpftes Gerät erhält Ihre Nachrichten ab dem Moment der Verknüpfung. Vorerst kann es weder anrufen noch die Mitglieder einer Gruppe ändern.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "Ein verknüpftes Gerät erhält Ihre Nachrichten ab dem Moment der Verknüpfung, die früheren nicht. Ansonsten tut es, was das Hauptgerät tut: Es ruft an, erstellt Gruppen und ändert sie.",
   "A message cannot be empty - delete it instead.": "Eine Nachricht kann nicht leer sein – löschen Sie sie stattdessen.",
   "A message could not be sent - click it for the details.": "Eine Nachricht konnte nicht gesendet werden – klicken Sie sie an, um die Einzelheiten zu sehen.",
   "A message not shown here": "Eine hier nicht angezeigte Nachricht",

@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "Na váš e-mail byl odeslán odkaz. Otevřete ho a potvrďte to tam: zařízení „{0}“ pak bude ihned odhlášeno.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "Na adresu vašeho ChatCube ID byl odeslán odkaz. Otevřete ho a potvrďte to tam: toto zařízení pak bude vpuštěno zpět a připojí se samo.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "Na adresu {1} byl odeslán odkaz. Otevřete ho a potvrďte to tam: zařízení „{0}“ pak bude ihned odhlášeno.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "Propojené zařízení dostává vaše zprávy od okamžiku propojení. Zatím nemůže volat ani měnit členy skupin.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "Propojené zařízení dostává vaše zprávy od okamžiku propojení – dřívější ne. Jinak dělá totéž co hlavní zařízení: volá, vytváří skupiny a mění je.",
   "A message cannot be empty - delete it instead.": "Zpráva nemůže být prázdná – raději ji smažte.",
   "A message could not be sent - click it for the details.": "Zprávu se nepodařilo odeslat – podrobnosti zobrazíte kliknutím na ni.",
   "A message not shown here": "Zpráva, která zde není zobrazena",

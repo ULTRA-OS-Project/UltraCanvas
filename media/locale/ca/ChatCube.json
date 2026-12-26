@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "Se us ha enviat un enllaç per correu. Obriu-lo i confirmeu-ho allà: aleshores la sessió de «{0}» es tanca immediatament.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "S'ha enviat un enllaç per correu a l'adreça del vostre ChatCube ID. Obriu-lo i confirmeu-ho allà: aleshores aquest dispositiu es torna a admetre, i es connecta tot sol.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "S'ha enviat un enllaç per correu a {1}. Obriu-lo i confirmeu-ho allà: aleshores la sessió de «{0}» es tanca immediatament.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "Un dispositiu vinculat rep els vostres missatges des que es vincula. De moment no fa trucades ni canvia els membres de cap grup.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "Un dispositiu vinculat rep els vostres missatges des que es vincula, no els anteriors. Per la resta, fa el mateix que el dispositiu principal: fa trucades, crea grups i els canvia.",
   "A message cannot be empty - delete it instead.": "Un missatge no pot estar buit; suprimiu-lo en lloc d’això.",
   "A message could not be sent - click it for the details.": "No s'ha pogut enviar un missatge - feu-hi clic per veure'n els detalls.",
   "A message not shown here": "Un missatge que no es mostra aquí",

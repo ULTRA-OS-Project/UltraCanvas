@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "Ссылка отправлена на вашу электронную почту. Откройте её и подтвердите там: после этого устройство «{0}» будет сразу отключено.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "Ссылка отправлена на адрес вашего ChatCube ID. Откройте её и подтвердите там: тогда это устройство снова впустят, и оно подключится само.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "Ссылка отправлена на адрес {1}. Откройте её и подтвердите там: после этого устройство «{0}» будет сразу отключено.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "Привязанное устройство получает ваши сообщения с момента привязки. Пока что с него нельзя ни звонить, ни менять состав групп.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "Привязанное устройство получает ваши сообщения с момента привязки, но не более ранние. В остальном оно делает то же, что и основное устройство: звонит, создаёт группы и изменяет их.",
   "A message cannot be empty - delete it instead.": "Сообщение не может быть пустым — лучше удалите его.",
   "A message could not be sent - click it for the details.": "Не удалось отправить сообщение — щёлкните его, чтобы узнать подробности.",
   "A message not shown here": "Сообщение, которое здесь не показано",

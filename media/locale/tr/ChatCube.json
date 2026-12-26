@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "Size e-postayla bir bağlantı gönderildi. Bağlantıyı açın ve orada onaylayın: o zaman \"{0}\" cihazının oturumu hemen kapatılır.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "ChatCube ID'nizin adresine e-postayla bir bağlantı gönderildi. Bağlantıyı açın ve orada onaylayın: o zaman bu cihaza yeniden izin verilir ve cihaz kendiliğinden oturum açar.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "{1} adresine e-postayla bir bağlantı gönderildi. Bağlantıyı açın ve orada onaylayın: o zaman \"{0}\" cihazının oturumu hemen kapatılır.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "Bağlı bir cihaz, iletilerinizi bağlandığı andan itibaren alır. Şimdilik arama yapamaz ve hiçbir grubun üyelerini değiştiremez.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "Bağlı bir cihaz, iletilerinizi bağlandığı andan itibaren alır, öncekileri değil. Bunun dışında ana cihazın yaptığını yapar: arama yapar, grup oluşturur ve grupları değiştirir.",
   "A message cannot be empty - delete it instead.": "Bir mesaj boş olamaz – bunun yerine silin.",
   "A message could not be sent - click it for the details.": "Bir mesaj gönderilemedi - ayrıntılar için üzerine tıklayın.",
   "A message not shown here": "Burada gösterilmeyen bir mesaj",

@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "ส่งลิงก์ให้คุณทางอีเมลแล้ว เปิดลิงก์แล้วยืนยันที่นั่น เมื่อยืนยันแล้ว \"{0}\" จะถูกออกจากระบบทันที",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "ส่งลิงก์ทางอีเมลไปยังที่อยู่ของ ChatCube ID ของคุณแล้ว เปิดลิงก์แล้วยืนยันที่นั่น เมื่อยืนยันแล้ว อุปกรณ์เครื่องนี้จะได้รับอนุญาตให้เชื่อมต่ออีกครั้ง และจะเชื่อมต่อเอง",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "ส่งลิงก์ไปที่ {1} ทางอีเมลแล้ว เปิดลิงก์แล้วยืนยันที่นั่น เมื่อยืนยันแล้ว \"{0}\" จะถูกออกจากระบบทันที",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "อุปกรณ์ที่เชื่อมโยงจะได้รับข้อความของคุณนับตั้งแต่เชื่อมโยง ในตอนนี้อุปกรณ์ที่เชื่อมโยงยังโทรออกไม่ได้ และเปลี่ยนสมาชิกของกลุ่มใดไม่ได้",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "อุปกรณ์ที่เชื่อมโยงจะได้รับข้อความของคุณนับตั้งแต่เชื่อมโยง ไม่รวมข้อความก่อนหน้านั้น นอกเหนือจากนั้นจะทำได้เหมือนอุปกรณ์หลัก: โทรออก สร้างกลุ่ม และเปลี่ยนแปลงกลุ่มได้",
   "A message cannot be empty - delete it instead.": "ข้อความต้องไม่ว่างเปล่า – ให้ลบข้อความแทน",
   "A message could not be sent - click it for the details.": "มีข้อความหนึ่งที่ส่งไม่ได้ - คลิกที่ข้อความเพื่อดูรายละเอียด",
   "A message not shown here": "ข้อความที่ไม่ได้แสดงที่นี่",

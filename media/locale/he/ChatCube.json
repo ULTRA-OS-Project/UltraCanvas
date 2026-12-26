@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "קישור נשלח אליך בדוא״ל. יש לפתוח אותו ולאשר שם: אז \"{0}\" ינותק מיד.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "קישור נשלח לכתובת הדוא״ל של ה-ChatCube ID שלך. יש לפתוח אותו ולאשר שם: אז יתאפשר למכשיר הזה להתחבר שוב, והוא יתחבר מעצמו.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "קישור נשלח בדוא״ל אל {1}. יש לפתוח אותו ולאשר שם: אז \"{0}\" ינותק מיד.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "מכשיר מקושר מקבל את ההודעות שלך מרגע הקישור. בינתיים הוא לא מבצע שיחות ולא משנה חברים באף קבוצה.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "מכשיר מקושר מקבל את ההודעות שלך מרגע הקישור, לא את הקודמות. חוץ מזה הוא עושה מה שהמכשיר הראשי עושה: מבצע שיחות, ויוצר קבוצות ומשנה אותן.",
   "A message cannot be empty - delete it instead.": "הודעה לא יכולה להיות ריקה – מחקו אותה במקום זאת.",
   "A message could not be sent - click it for the details.": "לא ניתן היה לשלוח הודעה - לחיצה עליה תציג את הפרטים.",
   "A message not shown here": "הודעה שאינה מוצגת כאן",

@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "Er is een link naar u gemaild. Open die en bevestig daar: \"{0}\" wordt dan meteen uitgelogd.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "Er is een link naar het adres van uw ChatCube ID gemaild. Open die en bevestig daar: dit apparaat wordt dan weer toegelaten en maakt vanzelf verbinding.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "Er is een link naar {1} gemaild. Open die en bevestig daar: \"{0}\" wordt dan meteen uitgelogd.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "Een gekoppeld apparaat ontvangt uw berichten vanaf het moment van koppelen. Voorlopig kan het niet bellen en geen groepsleden wijzigen.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "Een gekoppeld apparaat ontvangt uw berichten vanaf het moment van koppelen, de eerdere niet. Verder doet het wat het hoofdapparaat doet: het belt, en maakt groepen en wijzigt ze.",
   "A message cannot be empty - delete it instead.": "Een bericht kan niet leeg zijn – verwijder het in plaats daarvan.",
   "A message could not be sent - click it for the details.": "Een bericht kon niet worden verzonden - klik erop voor de details.",
   "A message not shown here": "Een bericht dat hier niet wordt getoond",

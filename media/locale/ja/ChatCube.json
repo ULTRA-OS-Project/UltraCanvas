@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "リンクをメールで送信しました。リンクを開いて、そこで確認してください。確認するとすぐに「{0}」がログアウトされます。",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "あなたの ChatCube ID のアドレスにリンクをメールで送信しました。リンクを開いて、そこで確認してください。確認すると、このデバイスは再び接続を許可され、自動的に接続します。",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "{1} 宛てにリンクをメールで送信しました。リンクを開いて、そこで確認してください。確認するとすぐに「{0}」がログアウトされます。",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "リンク済みデバイスには、リンクした時点からのメッセージが届きます。現時点では、通話の発信やグループのメンバーの変更はできません。",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "リンク済みデバイスには、リンクした時点からのメッセージが届きます。それより前のメッセージは届きません。それ以外はメインデバイスと同じことができます: 通話を発信でき、グループの作成と変更もできます。",
   "A message cannot be empty - delete it instead.": "メッセージを空にすることはできません。代わりに削除してください。",
   "A message could not be sent - click it for the details.": "送信できなかったメッセージがあります。クリックすると詳細を表示します。",
   "A message not shown here": "ここに表示されていないメッセージ",

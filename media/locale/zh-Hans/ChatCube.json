@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "链接已通过电子邮件发送给您。请打开链接并在其中确认：确认后，“{0}”会立即被登出。",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "链接已通过电子邮件发送到您的 ChatCube ID 的地址。请打开链接并在其中确认：确认后，此设备会被允许重新接入，并自动连接。",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "链接已通过电子邮件发送到 {1}。请打开链接并在其中确认：确认后，“{0}”会立即被登出。",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "已关联设备从关联时起接收您的消息。目前它不能发起通话，也不能更改任何群组的成员。",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "已关联设备从关联时起接收您的消息，不会收到之前的消息。除此之外，它能做主设备所做的事：发起通话、创建群组和更改群组。",
   "A message cannot be empty - delete it instead.": "消息不能为空，请改为删除它。",
   "A message could not be sent - click it for the details.": "有一条消息无法发送 - 单击该消息查看详细信息。",
   "A message not shown here": "此处未显示的消息",

@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "Et link er sendt til dig pr. e-mail. Åbn det, og bekræft der: så bliver »{0}« logget ud med det samme.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "Et link er sendt pr. e-mail til dit ChatCube ID's adresse. Åbn det, og bekræft der: så bliver denne enhed lukket ind igen og opretter selv forbindelse.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "Et link er sendt pr. e-mail til {1}. Åbn det, og bekræft der: så bliver »{0}« logget ud med det samme.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "En tilknyttet enhed modtager dine beskeder fra det øjeblik, den tilknyttes. Indtil videre kan den ikke foretage opkald eller ændre medlemmerne i en gruppe.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "En tilknyttet enhed modtager dine beskeder fra det øjeblik, den tilknyttes, ikke de tidligere. Ellers gør den det, hovedenheden gør: den foretager opkald, og den opretter grupper og ændrer dem.",
   "A message cannot be empty - delete it instead.": "En besked kan ikke være tom – slet den i stedet.",
   "A message could not be sent - click it for the details.": "En besked kunne ikke sendes – klik på den for at se detaljerne.",
   "A message not shown here": "En besked, der ikke vises her",

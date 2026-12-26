@@ -543,8 +543,9 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         # "requests": this relay knows contact requests, blocks and signed
         # groups (1.8) - a client that finds it does things that way.
         # "devices": it keeps the list of an ID's devices (1.10).
+        # "device_entries": a group's entry may be signed by a device (1.14).
         return {"token": token, "expires_at": expires, "user_id": user.user_id, "device": body.device,
-                "display_name": user.display_name, "requests": True, "devices": True}
+                "display_name": user.display_name, "requests": True, "devices": True, "device_entries": True}
 
     @app.post("/v1/logout")
     async def logout(authorization: str = Header(default=""), user_id: str = Depends(current_user)):
@@ -1401,7 +1402,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     # ---- groups --------------------------------------------------------------
 
     @app.post("/v1/groups")
-    async def create_group(body: GroupBody, user_id: str = Depends(current_user)):
+    async def create_group(body: GroupBody, session: Session = Depends(current_session)):
+        user_id = session.user_id
         members = [m for m in dict.fromkeys(body.members) if m != user_id]
         if len(members) + 1 > settings.max_group_members:
             raise error(400, "too_many_members", "A group holds at most %d members" % settings.max_group_members)
@@ -1409,7 +1411,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             may_bring(user_id, m)
         entry = state = None
         if body.entry is not None:
-            entry, state = checked_entry(body.group_id or "", body.entry, roster.State(), user_id)
+            entry, state = checked_entry(body.group_id or "", body.entry, roster.State(), user_id, session.device)
             if entry["action"] != "create" or set(state.members) != {user_id, *members}:
                 raise error(400, "invalid_entry", "The first entry names the group's members")
             if store.get_group(body.group_id):
@@ -1436,12 +1438,17 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
 
     # ---- the signed member list (roster.py) ----------------------------------
 
-    def checked_entry(group_id: str, raw: dict[str, Any], state: roster.State, user_id: str):
+    def checked_entry(group_id: str, raw: dict[str, Any], state: roster.State, user_id: str, device: str):
         """The entry and the state after it; 409 when the log has moved on."""
         try:
             entry = roster.clean(raw)
             if entry["actor"] != user_id:
                 raise error(403, "forbidden", "An entry is posted by whoever signed it")
+            # One a device signed comes from that device, signed in here: a
+            # device its ID's list took out, or its owner logged out, is not.
+            # (Its certificate would still hold - which is why this is asked.)
+            if entry.get("device") and entry["device"] != device:
+                raise error(403, "forbidden", "An entry a device signed is posted by that device")
             if entry["seq"] != state.seq + 1 or entry["prev"] != state.head:
                 raise error(409, "conflict", "The group has changed; read its log and sign again")
             return entry, roster.apply(group_id, entry, state)
@@ -1467,12 +1474,13 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         return {"group": group_json(group), "entries": store.group_log(group_id, max(0, since))}
 
     @app.post("/v1/groups/{group_id}/log")
-    async def post_group_log(group_id: str, body: LogEntryBody, user_id: str = Depends(current_user)):
+    async def post_group_log(group_id: str, body: LogEntryBody, session: Session = Depends(current_session)):
+        user_id = session.user_id
         group = store.get_group(group_id)
         action = str(body.entry.get("action"))
         if not group or (user_id not in group.members and not (action == "join" and group.public)):
             raise error(404, "unknown_group", "No such group")
-        entry, state = checked_entry(group_id, body.entry, group.roster, user_id)
+        entry, state = checked_entry(group_id, body.entry, group.roster, user_id, session.device)
         subject = entry["subject"]
         limit = settings.max_public_group_members if group.public else settings.max_group_members
         if action == "adopt":
@@ -1607,7 +1615,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
 
     @app.put("/v1/groups/{group_id}/blocked/{member}")
     async def block_member(group_id: str, member: str, body: BlockMemberBody | None = None,
-                           user_id: str = Depends(current_user)):
+                           session: Session = Depends(current_session)):
+        user_id = session.user_id
         group = owned_group(group_id, user_id)
         if member == user_id:
             raise error(400, "invalid_request", "You cannot block yourself")
@@ -1616,7 +1625,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         if member in group.members and group.log_seq:
             if not body or body.entry is None:
                 needs_signature(group)
-            entry, state = checked_entry(group_id, body.entry, group.roster, user_id)
+            entry, state = checked_entry(group_id, body.entry, group.roster, user_id, session.device)
             if entry["action"] != "remove" or entry["subject"] != member:
                 raise error(400, "invalid_entry", "The entry takes out the member who is blocked")
             store.ban(group_id, member)

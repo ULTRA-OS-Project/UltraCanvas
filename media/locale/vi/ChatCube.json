@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "Một liên kết đã được gửi đến e-mail của bạn. Hãy mở liên kết đó và xác nhận tại đó: khi ấy \"{0}\" sẽ bị đăng xuất ngay.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "Một liên kết đã được gửi qua e-mail đến địa chỉ của ChatCube ID của bạn. Hãy mở liên kết đó và xác nhận tại đó: khi ấy thiết bị này được cho phép kết nối lại và tự kết nối.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "Một liên kết đã được gửi qua e-mail đến {1}. Hãy mở liên kết đó và xác nhận tại đó: khi ấy \"{0}\" sẽ bị đăng xuất ngay.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "Thiết bị đã liên kết nhận tin nhắn của bạn kể từ lúc được liên kết. Hiện tại thiết bị đó không thực hiện cuộc gọi và không thay đổi thành viên của nhóm nào.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "Thiết bị đã liên kết nhận tin nhắn của bạn kể từ lúc được liên kết, không nhận các tin nhắn trước đó. Ngoài ra, nó làm được những gì thiết bị chính làm: gọi, tạo nhóm và thay đổi nhóm.",
   "A message cannot be empty - delete it instead.": "Tin nhắn không thể để trống – hãy xóa nó thay vào đó.",
   "A message could not be sent - click it for the details.": "Không thể gửi một tin nhắn - hãy nhấp vào tin nhắn đó để xem chi tiết.",
   "A message not shown here": "Một tin nhắn không hiển thị ở đây",

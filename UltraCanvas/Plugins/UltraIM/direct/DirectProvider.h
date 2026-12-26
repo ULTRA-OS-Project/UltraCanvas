@@ -24,6 +24,8 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.13.0 - a linked device makes a group and changes its members: it signs the entry itself
+//                   (SignRosterEntry; relay 1.14)
 // Version: 0.12.0 - a call rings on every device of the person called, and a linked device calls
 // Version: 0.11.0 - the local network is between devices: a linked device takes part, the owner's own devices
 //                   connect and link to each other (AcceptsLanDevice, OnLanPeerUp by address)
@@ -106,6 +108,7 @@
 #include "DirectLinking.h"
 #include "DirectLinks.h"
 #include "DirectRelayClient.h"
+#include "DirectRoster.h"
 #include "DirectSessions.h"
 #include "DirectStore.h"
 
@@ -371,6 +374,9 @@ public:
     void AddLanAddress(const std::string& host, int port) { lan_.AddAddress(host, port); }
     bool IsOnLan(const std::string& userId) { return lan_.IsUserConnected(userId); }       // any device of theirs
     bool IsOnLanWith(const std::string& address) { return lan_.IsConnected(address); }
+    // As if the relay were one from before 1.14 (false), which takes a
+    // group's entry from the main device only.
+    void SetRelayTakesDeviceEntries(bool takes) { relayTakesDeviceEntries_ = takes; }
 
 private:
     struct Attempt {
@@ -501,6 +507,11 @@ private:
     void ReadLog(const std::string& conversationId, int64_t since,
                  std::function<void(bool ok, const UltraCanvas::JSONValue& group)> onDone,
                  std::shared_ptr<UltraCanvas::JSONValue> soFar = nullptr);
+    // An entry of a group's list that this device signs: with the ID's key
+    // on the main device, with its own - and the ID's certificate for it - on
+    // a linked one, which a relay before 1.14 does not take.
+    UltraIMResult SignRosterEntry(const std::string& groupId, const RosterState& state, const std::string& action,
+                                  const std::string& subject, const std::string& note, RosterEntry& out);
     // A change of the members, signed and sent; again when somebody else's came first.
     void PostRosterEntry(const std::string& conversationId, const std::string& action, const std::string& subject,
                          UltraIMConversationCallback onResult, int triesLeft = 3);
@@ -845,6 +856,7 @@ private:
     std::atomic<bool> relaySignsGroups_{false};
     std::atomic<bool> relayKnowsPrekeys_{true};     // relay 1.9; until it says it does not
     std::atomic<bool> relayKnowsDevices_{false};    // relay 1.10: it keeps the IDs' device lists
+    std::atomic<bool> relayTakesDeviceEntries_{false};  // relay 1.14: a group's entry signed by a device
     std::mutex      namesMutex_;
     bool            namesRead_ = false;
     std::map<std::string, std::set<std::string>> contactNames_;    // how a name looks -> the contacts with it

@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "E-mailben hivatkozást küldtünk Önnek. Nyissa meg, és ott erősítse meg: „{0}” kijelentkeztetése ekkor azonnal megtörténik.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "E-mailben hivatkozást küldtünk a ChatCube ID-jához tartozó címre. Nyissa meg, és ott erősítse meg: ekkor ezt az eszközt visszaengedik, és magától csatlakozik.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "E-mailben hivatkozást küldtünk erre a címre: {1}. Nyissa meg, és ott erősítse meg: „{0}” kijelentkeztetése ekkor azonnal megtörténik.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "A társított eszköz a társítás pillanatától kapja meg az Ön üzeneteit. Egyelőre nem lehet róla hívást indítani, és a csoportok tagjait sem lehet vele módosítani.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "A társított eszköz a társítás pillanatától kapja meg az Ön üzeneteit, a korábbiakat nem. Egyébként ugyanazt teszi, mint a fő eszköz: hívást indít, csoportokat hoz létre, és módosítja őket.",
   "A message cannot be empty - delete it instead.": "Az üzenet nem lehet üres – inkább törölje.",
   "A message could not be sent - click it for the details.": "Egy üzenetet nem sikerült elküldeni – a részletekért kattintson rá.",
   "A message not shown here": "Itt nem látható üzenet",

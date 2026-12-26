@@ -22,6 +22,7 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.14.1 - Networks > Devices: a linked device calls and makes groups now, and the note says so
 // Version: 0.14.0 - Handling > Copy messages: whether Copy chooses several messages before it copies - from
 //                   the bar over a message, from its menu
 // Version: 0.13.0 - Networks > Devices: each device has a menu - rename, remove, sign out of this device, log
@@ -1745,8 +1746,8 @@ std::shared_ptr<UltraCanvasContainer> BuildDevicesPage(State* d) {
             Tr("Your ChatCube ID's key stays on the main device, which links and removes the others. Every device "
                "has a key of its own."));
     AddNote(parts, "cc-set-devices-note2",
-            Tr("A linked device receives your messages from when it is linked. For now it makes no calls and "
-               "changes no group's members."));
+            Tr("A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it "
+               "does what the main device does: it calls, and makes groups and changes them."));
     AddNote(parts, "cc-set-devices-note3",
             Tr("If the main device is lost, a linked device that keeps a spare key takes its place. Any device has "
                "another logged out at once."));

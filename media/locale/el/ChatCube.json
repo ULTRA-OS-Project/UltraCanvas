@@ -28,7 +28,7 @@
   "A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out at once then.": "Σας στάλθηκε ένας σύνδεσμος με e-mail. Ανοίξτε τον και επιβεβαιώστε εκεί: τότε η συσκευή «{0}» αποσυνδέεται αμέσως.",
   "A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this device is let back in then, and connects by itself.": "Στάλθηκε ένας σύνδεσμος με e-mail στη διεύθυνση του ChatCube ID σας. Ανοίξτε τον και επιβεβαιώστε εκεί: τότε σε αυτή τη συσκευή επιτρέπεται ξανά η είσοδος, και συνδέεται μόνη της.",
   "A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out at once then.": "Στάλθηκε ένας σύνδεσμος με e-mail στη διεύθυνση {1}. Ανοίξτε τον και επιβεβαιώστε εκεί: τότε η συσκευή «{0}» αποσυνδέεται αμέσως.",
-  "A linked device receives your messages from when it is linked. For now it makes no calls and changes no group's members.": "Μια συνδεδεμένη συσκευή λαμβάνει τα μηνύματά σας από τη στιγμή που συνδέεται. Προς το παρόν δεν κάνει κλήσεις και δεν αλλάζει τα μέλη καμίας ομάδας.",
+  "A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it does what the main device does: it calls, and makes groups and changes them.": "Μια συνδεδεμένη συσκευή λαμβάνει τα μηνύματά σας από τη στιγμή που συνδέεται, όχι τα προηγούμενα. Κατά τα άλλα κάνει ό,τι και η κύρια συσκευή: κάνει κλήσεις, δημιουργεί ομάδες και τις αλλάζει.",
   "A message cannot be empty - delete it instead.": "Ένα μήνυμα δεν μπορεί να είναι κενό – διαγράψτε το.",
   "A message could not be sent - click it for the details.": "Δεν ήταν δυνατή η αποστολή ενός μηνύματος - κάντε κλικ σε αυτό για λεπτομέρειες.",
   "A message not shown here": "Ένα μήνυμα που δεν εμφανίζεται εδώ",
