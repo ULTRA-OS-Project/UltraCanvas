@@ -1,6 +1,9 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.44.1 - the information bar reads in the person's language: what the file is (VIDEO, FONT,
+//                   DRAWING ...), password-protected / unlocked, page n / m, fps, bit depth, channels, a
+//                   damaged clip's reason, a picture that cannot be decoded; sizes as the language writes them
 // Version: 1.44.0 - right-click on the path bar: Open folder (in the file manager, with the file
 //                   on show selected), Copy path
 // Version: 1.43.0 - Save as for every kind of file, as a similar type: documents, pages, text, decks,
@@ -6049,6 +6052,39 @@ void UltraCanvasMediaViewer::SetInfoZoom(double percent) {
     if (bottomBar) bottomBar->InvalidateLayout();
 }
 
+// The information bar speaks the person's language; the Details pane and the
+// helpers it shares with other code (DescribeAudioChannels, VideoFileDamageLabel,
+// HumanSize) stay as they are. A size with the language's decimal separator
+// and unit names ("7,5 Mo").
+static std::string BarSize(uintmax_t bytes) {
+    return UltraLocalisation::FormatFileSize(static_cast<unsigned long long>(bytes));
+}
+
+// "Mono", "Stereo", "5.1", "4 channels".
+static std::string BarChannels(int channels) {
+    switch (channels) {
+        case 0: return {};
+        case 1: return TrC("sound channels", "Mono");     // not the demo's one-colour palette
+        case 2: return TrC("sound channels", "Stereo");
+        case 3: return "2.1";
+        case 6: return "5.1";
+        case 8: return "7.1";
+        default: return TrN("{n} channel", "{n} channels", channels);
+    }
+}
+
+// What is wrong with a clip, after "DAMAGED:".
+static std::string BarDamage(VideoFileDamage damage) {
+    switch (damage) {
+        case VideoFileDamage::Intact:                 return {};
+        case VideoFileDamage::NoMovieHeader:          return TrC("video damage", "no movie header");
+        case VideoFileDamage::CutShort:               return TrC("video damage", "cut short");
+        case VideoFileDamage::UnfinishedRecording:    return TrC("video damage", "unfinished recording");
+        case VideoFileDamage::MovieHeaderUnreachable: return TrC("video damage", "index out of reach");
+    }
+    return {};
+}
+
 void UltraCanvasMediaViewer::UpdateInfoBar() {
     UpdateZoomBox();
     UpdatePhoneHeader();
@@ -6081,12 +6117,12 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         // A *.ucd container is showing (as its preview thumbnail or its header
         // summary) — label it as a UCD regardless of which view carries it.
         std::ostringstream os;
-        os << BaseName(path) << "   \xC2\xB7   UC DOCUMENT";
-        if (locked != MediaLock::NotLocked) os << "   \xC2\xB7   password-protected";
-        else if (unlocked) os << "   \xC2\xB7   unlocked";
+        os << BaseName(path) << "   \xC2\xB7   " << TrC("file kind", "UC DOCUMENT");
+        if (locked != MediaLock::NotLocked) os << "   \xC2\xB7   " << Tr("password-protected");
+        else if (unlocked) os << "   \xC2\xB7   " << Tr("unlocked");
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         infoLabel->SetText(os.str());
         return;
@@ -6097,9 +6133,9 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         // protected (locked, or opened with its password), the slide shown
         // and its speaker notes.
         std::ostringstream os;
-        os << BaseName(path) << "   \xC2\xB7   PRESENTATION";
-        if (locked != MediaLock::NotLocked) os << "   \xC2\xB7   password-protected";
-        else if (unlocked) os << "   \xC2\xB7   unlocked";
+        os << BaseName(path) << "   \xC2\xB7   " << TrC("file kind", "PRESENTATION");
+        if (locked != MediaLock::NotLocked) os << "   \xC2\xB7   " << Tr("password-protected");
+        else if (unlocked) os << "   \xC2\xB7   " << Tr("unlocked");
         std::string notes;
 #ifdef ULTRACANVAS_PLUGIN_PDF
         if (activeKind == MediaKind::Document && pdfView && locked == MediaLock::NotLocked) {
@@ -6113,7 +6149,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
 #endif
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         if (!notes.empty()) {
             // The speaker notes, on one line.
@@ -6128,10 +6164,10 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
 #ifdef ULTRACANVAS_PLUGIN_PDF
     if (locked == MediaLock::PDF) {
         std::ostringstream os;
-        os << BaseName(path) << "   \xC2\xB7   PDF   \xC2\xB7   password-protected";
+        os << BaseName(path) << "   \xC2\xB7   PDF   \xC2\xB7   " << Tr("password-protected");
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         infoLabel->SetText(os.str());
         return;
@@ -6139,16 +6175,15 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
     if (activeKind == MediaKind::Document && pdfView) {
         auto* pv = static_cast<UltraCanvasPDFView*>(pdfView.get());
         std::ostringstream os;
-        os << BaseName(path) << "   \xC2\xB7   " << (IsWordProcessingFile(path) ? "DOCUMENT" : "PDF");
+        os << BaseName(path) << "   \xC2\xB7   " << (IsWordProcessingFile(path) ? TrC("file kind", "DOCUMENT") : std::string("PDF"));
         // Opened with its password: protected, though it looks like any other.
-        if (unlocked) os << "   \xC2\xB7   unlocked";
+        if (unlocked) os << "   \xC2\xB7   " << Tr("unlocked");
         if (pv->HasDocument()) {
-            os << "   \xC2\xB7   page " << pv->GetCurrentPage()
-               << " / " << pv->GetPageCount();
+            os << "   \xC2\xB7   " << TrF("page {0} / {1}", pv->GetCurrentPage(), pv->GetPageCount());
         }
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         if (pv->HasDocument()) zoomPercent = pv->GetZoomPercent();
         infoLabel->SetText(os.str());
@@ -6163,7 +6198,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         auto* fv = static_cast<UltraCanvasFontViewer*>(fontView.get());
         const UltraCanvasFontFace& face = fv->GetFace();
         std::ostringstream os;
-        os << BaseName(path) << "   \xC2\xB7   FONT";
+        os << BaseName(path) << "   \xC2\xB7   " << TrC("file kind", "FONT");
         if (face.IsOpen()) {
             const FontFaceInfo& info = face.Info();
             if (!info.family.empty()) os << "   \xC2\xB7   " << info.family;
@@ -6173,7 +6208,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         }
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         infoLabel->SetText(os.str());
         return;
@@ -6185,32 +6220,32 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         const VideoFileInfo& vi = ShownVideoInfo(path);
         const char* sep = "   \xC2\xB7   ";
         std::ostringstream os;
-        os << BaseName(path) << sep << "VIDEO";
+        os << BaseName(path) << sep << TrC("file kind", "VIDEO");
         if (vi.width > 0 && vi.height > 0) {
             os << sep << vi.width << " x " << vi.height;
             if (vi.displayWidth > 0 && vi.displayHeight > 0 &&
                 (vi.displayWidth != vi.width || vi.displayHeight != vi.height))
                 os << " (" << vi.displayWidth << " x " << vi.displayHeight << ")";
         }
-        if (vi.frameRate > 0) os << sep << FormatFrameRate(vi.frameRate) << " fps";
+        if (vi.frameRate > 0) os << sep << TrF("{0} fps", FormatFrameRate(vi.frameRate));
         if (!vi.videoCodec.empty()) os << sep << vi.videoCodec;
         if (vi.hasAudio) {
-            std::string audio = vi.audioCodec.empty() ? std::string("audio") : vi.audioCodec;
+            std::string audio = vi.audioCodec.empty() ? TrC("sound track", "audio") : vi.audioCodec;
             if (vi.sampleRate > 0) audio += " " + FormatSampleRate(vi.sampleRate);
-            const std::string channels = DescribeAudioChannels(vi.channels);
+            const std::string channels = BarChannels(vi.channels);
             if (!channels.empty()) audio += " " + channels;
             os << sep << audio;
         } else if (!vi.container.empty() && vi.hasMovieHeader) {
-            os << sep << "no audio";   // the header was read and has no sound track
+            os << sep << Tr("no audio");   // the header was read and has no sound track
         }
         // A damaged file says so first thing: without it a clip that will
         // not play looks merely silent.
         if (vi.damage != VideoFileDamage::Intact)
-            os << sep << "DAMAGED: " << VideoFileDamageLabel(vi.damage);
+            os << sep << TrF("DAMAGED: {0}", BarDamage(vi.damage));
         if (vi.duration > 0) os << sep << FormatMediaDuration(vi.duration);
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << sep << HumanSize(sz);
+        if (!ec) os << sep << BarSize(sz);
         if (vi.rotation) os << sep << vi.rotation << "\xC2\xB0";
         os << sep << (currentIndex + 1) << " / " << playlist.size();
         infoLabel->SetText(os.str());
@@ -6224,22 +6259,22 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         const AudioFileInfo& ai = ShownAudioInfo(path);
         const char* sep = "   \xC2\xB7   ";
         std::ostringstream os;
-        os << BaseName(path) << sep << "AUDIO";
+        os << BaseName(path) << sep << TrC("file kind", "AUDIO");
         const std::string artist = ai.Tag("Artist"), title = ai.Tag("Title");
         if (!artist.empty() && !title.empty()) os << sep << artist << " - " << title;
         else if (!title.empty())               os << sep << title;
         std::string sound = ai.codec;
         if (sound == "MPEG-1 Layer III" || sound == "MPEG-2 Layer III" || sound == "MPEG-2.5 Layer III") sound = "MP3";
         if (ai.bitRate > 0 && ai.bitsPerSample == 0) sound += (sound.empty() ? "" : " ") + FormatBitRate(ai.bitRate);
-        if (ai.bitsPerSample > 0) sound += (sound.empty() ? "" : " ") + std::to_string(ai.bitsPerSample) + "-bit";
+        if (ai.bitsPerSample > 0) sound += (sound.empty() ? "" : " ") + TrF("{0}-bit", ai.bitsPerSample);
         if (ai.sampleRate > 0) sound += (sound.empty() ? "" : " ") + FormatSampleRate(ai.sampleRate);
-        const std::string channels = DescribeAudioChannels(ai.channels);
+        const std::string channels = BarChannels(ai.channels);
         if (!channels.empty()) sound += (sound.empty() ? "" : " ") + channels;
         if (!sound.empty()) os << sep << sound;
         if (ai.duration > 0) os << sep << FormatMediaDuration(ai.duration);
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << sep << HumanSize(sz);
+        if (!ec) os << sep << BarSize(sz);
         os << sep << (currentIndex + 1) << " / " << playlist.size();
         infoLabel->SetText(os.str());
         return;
@@ -6247,18 +6282,19 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
 
     if (activeKind == MediaKind::Sheet || activeKind == MediaKind::Model ||
         activeKind == MediaKind::Text || activeKind == MediaKind::Book) {
-        std::string kindLabel = activeKind == MediaKind::Audio ? "AUDIO"
-                              : activeKind == MediaKind::Model ? "3D MODEL"
-                              : activeKind == MediaKind::Book  ? "EBOOK"
-                              : activeKind == MediaKind::Text  ? (!webShown ? "TEXT"
-                                                                  : IsMailMessageFile(path) ? "EMAIL"
-                                                                  : IsWebArchiveFile(path) ? "WEB ARCHIVE" : "HTML")
-                                                               : "SHEET";
+        std::string kindLabel = activeKind == MediaKind::Audio ? TrC("file kind", "AUDIO")
+                              : activeKind == MediaKind::Model ? TrC("file kind", "3D MODEL")
+                              : activeKind == MediaKind::Book  ? TrC("file kind", "EBOOK")
+                              : activeKind == MediaKind::Text  ? (!webShown ? TrC("file kind", "TEXT")
+                                                                  : IsMailMessageFile(path) ? TrC("file kind", "EMAIL")
+                                                                  : IsWebArchiveFile(path) ? TrC("file kind", "WEB ARCHIVE")
+                                                                                           : std::string("HTML"))
+                                                               : TrC("file kind", "SHEET");
         std::ostringstream os;
         os << BaseName(path) << "   \xC2\xB7   " << kindLabel;
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         infoLabel->SetText(os.str());
         return;
@@ -6269,7 +6305,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         // (CorelDRAW through libcdr): there is no bitmap on the image surface,
         // so the branch below would call it "No media".
         std::ostringstream os;
-        os << BaseName(path) << "   \xC2\xB7   DRAWING";
+        os << BaseName(path) << "   \xC2\xB7   " << TrC("file kind", "DRAWING");
         std::string ext = LowerExt(path);
         if (!ext.empty()) {
             std::transform(ext.begin(), ext.end(), ext.begin(),
@@ -6285,7 +6321,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         }
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         if (vv && vv->GetDocument()) zoomPercent = vv->GetZoom() * 100.0;
         infoLabel->SetText(os.str());
@@ -6300,8 +6336,10 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
            << "   \xC2\xB7   " << img->GetWidth() << " x " << img->GetHeight();
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
-        os << "   \xC2\xB7   cannot decode - " << DecodeFailureReason(img->errorMessage)
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
+        std::string why = DecodeFailureReason(img->errorMessage);
+        if (why == "unknown error") why = Tr("unknown error");   // the decoder's own words stay as they are
+        os << "   \xC2\xB7   " << TrF("cannot decode - {0}", why)
            << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         infoLabel->SetText(os.str());
         return;
@@ -6321,7 +6359,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
 
     std::error_code ec;
     auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-    if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+    if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
 
     std::string ext = LowerExt(path);
     if (!ext.empty()) {

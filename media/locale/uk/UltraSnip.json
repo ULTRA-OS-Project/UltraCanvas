@@ -130,7 +130,6 @@
   "Window: the window you click": "Вікно: вікно, яке ви клацнете",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Якщо обидва параметри вимкнено, знімок лише показується у вікні, де решту роблять «Зберегти як» і «Копіювати». «Зберегти як» завжди пропонує будь-який тип і будь-яку папку, незалежно від цих налаштувань.",
   "Write every picture to the folder below": "Записувати кожне зображення до папки нижче",
-  "{0} fps": "{0} кадр/с",
   "{0} recorded": "Записано: {0}",
   "{0} × {1} px": "{0} × {1} px"
 }
