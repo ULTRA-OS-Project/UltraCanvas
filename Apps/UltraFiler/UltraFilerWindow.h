@@ -81,6 +81,8 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.56.0 - ReadPins: which pins are there is read behind the window; one whose drive is
+//                  away stays, greyed out (PinIsAway, ShowPinIsAway)
 // Version: 1.55.0 - WirePagePreview, MakePageSplit: the preview pane beside the Favorites view's
 //                  pages, as beside the History's; RefreshFavoritesTabs(fromTop)
 // Version: 1.54.0 - ShowFileSelected: a file handed over is selected in its folder
@@ -182,6 +184,7 @@
 #include "UltraFilerFolderViews.h"
 #include "UltraFilerHistory.h"
 #include "UltraFilerOpenRules.h"
+#include "UltraFilerPinReading.h"
 #include "UltraFilerSystemRecents.h"
 #include "UltraFilerRemoteDrives.h"
 #include "UltraFilerRemoteThumbnails.h"
@@ -877,6 +880,10 @@ private:
     // Hands page `index` the list as it is in memory. A page that shows it
     // already is left alone, unless `fromTop`.
     void ShowHistoryPage(int index, bool fromTop = false);
+    // Puts `entries` on a page of the History or Favorites view, unless they
+    // are what it shows (`shown`, brought up to date) - always with `fromTop`.
+    static void ShowPageEntries(UltraCanvasFilerWidget& page, std::vector<FilerEntry>& shown,
+                                std::vector<FilerEntry> entries, bool fromTop);
     // An entry recorded just now is read here, so its page can show it.
     void NoteHistoryEntry(const std::string& path);
     // Remembers an entry the user just opened, in the list its kind belongs to.
@@ -917,12 +924,34 @@ private:
     // Leaves whichever of the History / Favorites views is shown - the folder
     // browsing has to be visible for navigation and file commands.
     void ShowBrowsingView();
-    // Re-reads the pinned paths into the three favorites filers (dropping the
-    // ones that no longer exist).
+    // Hands the three favorites filers the pins as last read, and reads them
+    // again (ReadPins).
     // `fromTop` is for the view being opened: scrolled to the top, nothing
     // selected; otherwise both stay as they are.
     void RefreshFavoritesTabs(bool fromTop = false);
+    void ShowFavoritesPages(bool fromTop = false);
     UltraCanvasFilerWidget* ActiveFavoritesFiler() const;
+    // Looks at every pin on a worker thread - the Favorites view's and the
+    // tree's: a deleted one is forgotten, one whose drive is not connected
+    // stays and is shown greyed out (UltraFilerPinReading.h). Asked for at
+    // start, when a drive comes or goes, when a folder was changed here, when
+    // the window comes to the front, and whenever pins are shown again.
+    // Never on the UI thread: a network drive that is switched off holds the
+    // caller up for many seconds, every time.
+    void ReadPins();
+    // Is a pin's drive away (or, with a drive of the Remote Drives section, no
+    // longer set up)? As last read; never asks the disk.
+    bool PinIsAway(const std::string& path) const;
+    // The tile of a pin: as last read, or - on a remote drive, which the disk
+    // knows nothing of - made from its path. False: not read yet.
+    bool PinEntry(const std::string& path, bool isFolder, FilerEntry& entry) const;
+    // Something was asked of a pin whose drive is away: says so, and looks
+    // whether it is back.
+    void ShowPinIsAway(const std::string& path);
+    static std::string PinIsAwayNote(const std::string& path);
+    // The list a selected entry is pinned to or would be. An entry that is not
+    // there cannot be asked what it is; the list that holds it knows.
+    FilerFavoriteKind PinKindOf(const FilerEntry& entry) const;
     // The filer the user is looking at: a Favorites / History page while one
     // of those views is shown, else the active tab's filer.
     UltraCanvasFilerWidget* VisibleFiler() const;
@@ -1132,9 +1161,10 @@ private:
     void RefreshFolderIcons(const std::vector<std::string>& folders);
 
     // ===== FOLDER TREE: PINNED SECTION + CONTEXT MENU =====
-    // Rebuilds the children of the tree's "Pinned" node from the pinned
-    // folder paths (dropping the ones that no longer exist).
+    // Brings the children of the tree's "Pinned" node in line with the pinned
+    // folders, and reads which of those are there (ReadPins).
     void RefreshPinnedTreeNodes();
+    void ShowPinnedTreeNodes();   // the first half: the pins as last read
     // Expands the tree's "Pinned" node, so a fresh pin is seen rather than
     // left behind a collapsed header.
     void RevealPinnedTreeSection();
@@ -2033,6 +2063,17 @@ private:
     Point2Di previewClickAt{};
     std::chrono::steady_clock::time_point previewClickTime{};
     UltraFilerFavorites favorites;         // pinned files / folders / apps + tree pins
+    // What the last look at the disk said of a pin (ReadPins).
+    struct KnownPin {
+        FilerEntry entry;      // as it was read last; `unavailable` while its drive is away
+        uint64_t seenOn = 0;   // LookUpPin
+    };
+    std::unordered_map<std::string, KnownPin> knownPins;
+    // As with ReadHistory: under way, asked for meanwhile, done once.
+    bool pinReadBusy = false;
+    bool pinReadPending = false;
+    bool pinsReadOnce = false;
+    std::vector<FilerEntry> favoritesEntriesShown[HistoryTabCount];   // what each page was last handed
     UltraFilerFolderIcons folderIcons;     // user-set icons of individual folders
     UltraFilerFolderViews folderViews;     // per-folder view type + sort order
     // Set while a stored folder state is being pushed into a filer, so the

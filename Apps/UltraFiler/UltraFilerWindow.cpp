@@ -65,6 +65,8 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.69.0 - a favorite on a USB stick or network drive that is not connected stays,
+//                  greyed out; it was forgotten. Pins are read behind the window (ReadPins)
 // Version: 1.68.0 - Favorites: a selected file (or folder) shows in the preview pane, as in the
 //                  History (WirePagePreview, MakePageSplit); Refresh and unpinning keep the
 //                  scroll position and the selection
@@ -1445,6 +1447,10 @@ namespace {
                      fs::perms::others_exec)) != fs::perms::none;
     }
 
+    // The lists behind the Favorites view's tabs, in tab order.
+    constexpr FilerFavoriteKind kFavoritesPageKinds[] = {
+        FilerFavoriteKind::File, FilerFavoriteKind::Folder, FilerFavoriteKind::App};
+
     // The favorites list (= Favorites tab) an entry belongs to when pinned.
     // An application bundle is an application here, not the folder it is on
     // disk - it was pinned under Folders, and its tile there opened the
@@ -1958,6 +1964,7 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
         if (historyReadBusy || std::chrono::steady_clock::now() - historyReadAt <
                                kHistoryReadInterval) return;
         ReadHistory(HistoryReason::WindowActivated);
+        ReadPins();   // a network drive back on the network reports nothing
     };
     favorites.Load();
     // Applications pinned before FavoriteKindOf knew them are filed under
@@ -2935,8 +2942,21 @@ std::vector<FilerEntry> UltraFilerWindow::PinTargets() const {
     return {};
 }
 
+FilerFavoriteKind UltraFilerWindow::PinKindOf(const FilerEntry& entry) const {
+    if (entry.unavailable)
+        for (FilerFavoriteKind kind : kFavoritesPageKinds)
+            if (favorites.IsPinned(kind, entry.path)) return kind;
+    return FavoriteKindOf(entry);
+}
+
 std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
     const std::vector<FilerEntry> targets = PinTargets();
+    // A favorite whose drive is away: the one thing to do with it here is to
+    // take it off the list, so that is one click and nothing else is offered.
+    if (std::any_of(targets.begin(), targets.end(),
+                    [](const FilerEntry& e) { return e.unavailable; }))
+        return {MenuItemData::Action(Tr("Unpin"), MenuIconPath("unpin.svg"),
+                                     [this]() { UnpinTargetsFromFavorites(); })};
     const bool allFolders = !targets.empty() &&
             std::all_of(targets.begin(), targets.end(), CanPinToTree);
 
@@ -2946,7 +2966,7 @@ std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
     // reads as "partly pinned" when a flag is off but Unpin is enabled.
     bool allInFavorites = !targets.empty(), anyInFavorites = false;
     for (const FilerEntry& e : targets) {
-        const bool pinned = favorites.IsPinned(FavoriteKindOf(e), e.path);
+        const bool pinned = favorites.IsPinned(PinKindOf(e), e.path);
         allInFavorites = allInFavorites && pinned;
         anyInFavorites = anyInFavorites || pinned;
     }
@@ -3332,6 +3352,8 @@ void UltraFilerWindow::SyncPinnedTreeRows() {
         const std::string icon = FolderIconPath(path);
         entry->data.leftIcon = TreeIcon(
                 icon.empty() ? IconPath(DefaultTreeIconFile(entry.get())) : icon);
+        entry->data.dimmed = PinIsAway(path);
+        entry->data.tooltip = entry->data.dimmed ? PinIsAwayNote(path) : std::string();
     }
     folderTree->RequestRedraw();
 }
@@ -3376,7 +3398,7 @@ void UltraFilerWindow::RefreshFolderIcons(const std::vector<std::string>& folder
 void UltraFilerWindow::PinTargetsToFavorites() {
     bool changed = false;
     for (const FilerEntry& e : PinTargets())
-        changed |= favorites.Pin(FavoriteKindOf(e), e.path);
+        changed |= favorites.Pin(PinKindOf(e), e.path);
     if (changed) RepaintFavoriteMarks();
     if (changed && favoritesShown) {
         RefreshFavoritesTabs();
@@ -3398,7 +3420,7 @@ void UltraFilerWindow::PinTargetsToTree() {
 void UltraFilerWindow::UnpinTargetsFromFavorites() {
     bool changed = false;
     for (const FilerEntry& e : PinTargets())
-        changed |= favorites.Unpin(FavoriteKindOf(e), e.path);
+        changed |= favorites.Unpin(PinKindOf(e), e.path);
     if (changed) RepaintFavoriteMarks();
     if (changed && favoritesShown) {
         RefreshFavoritesTabs();
@@ -4257,6 +4279,7 @@ void UltraFilerWindow::RefreshRemoteDriveNodes() {
     // A drive added or removed has its card on the Computer page.
     if (computerShown) RefreshComputerPage();
     SyncPinnedTreeRows();   // a pinned copy of a row just added takes its icon and name
+    ShowFavoritesPages();   // and a favorite on the drive is there, or no longer is
 }
 
 void UltraFilerWindow::ConfirmRemoveRemoteDrive(const std::string& rootPath) {
@@ -5822,6 +5845,14 @@ void UltraFilerWindow::BuildFolderTree() {
         // A pinned entry navigates to its target folder, like a bookmark.
         const std::string path = TreeNodeTargetPath(node);
         if (path.empty()) return;
+        // ... unless its drive is away: said, and looked for behind the window
+        // - asked here, a switched-off network drive would hold the window up.
+        // On the status line, not in a dialog: the arrow keys come by here.
+        if (node->data.dimmed && PinIsAway(path)) {
+            if (statusLabel) statusLabel->SetText(PinIsAwayNote(path));
+            ReadPins();
+            return;
+        }
         // A computer is not a folder: its shares are listed and shown.
         if (IsNetworkServerPath(path)) { OpenNetworkServer(path); return; }
         // A remote drive's row is not a local folder, and asking the local
@@ -6719,6 +6750,7 @@ void UltraFilerWindow::StartVolumeMonitor() {
             if (!alive->load()) return;   // window destroyed meanwhile
             volumeRefreshPending.store(false);
             RefreshDriveNodes();
+            ReadPins();   // those on the drive that came or went
         });
     });
 }
@@ -6840,6 +6872,8 @@ void UltraFilerWindow::RefreshDeviceNodes() {
     ApplyTreeColors();
     folderTree->RequestRedraw();
     ScheduleTreeFit();
+    SyncPinnedTreeRows();   // a pin on the phone is there, or no longer is
+    ShowFavoritesPages();
 }
 
 // ===== LINUX (WSL) AND NETWORK =====
@@ -7338,6 +7372,9 @@ void UltraFilerWindow::HandleFolderModified(const std::string& folder,
                                             UltraCanvasFilerWidget* source) {
     RecordFolderInHistory(folder);
     RefreshTreeFolder(folder);
+    // A pinned file deleted here is forgotten now, while that is certain: the
+    // next start could not tell it from one whose drive is away.
+    ReadPins();
     // A folder cut away in one tab and pasted in another changed both folders,
     // and only the pasting widget knows it: without this the tab the folder
     // came from went on listing it until it was navigated away from.
@@ -7613,20 +7650,34 @@ std::string UltraFilerWindow::TreeNodeTargetPath(const TreeNode* node) const {
 }
 
 void UltraFilerWindow::RefreshPinnedTreeNodes() {
+    ShowPinnedTreeNodes();
+    ReadPins();
+}
+
+void UltraFilerWindow::ShowPinnedTreeNodes() {
     if (!folderTree) return;
     TreeNode* pinned = folderTree->FindNode(kPinnedNodeId);
     if (!pinned) return;
-    while (!pinned->children.empty())
-        folderTree->RemoveNode(pinned->children.front()->data.nodeId);
-    // Paths() drops pins whose folder no longer exists, so the section heals
-    // itself like the History lists do.
-    for (const std::string& path : favorites.Paths(FilerFavoriteKind::Tree)) {
-        folderTree->AddNode(kPinnedNodeId, MakeFolderNodeData(kPinnedChildPrefix + path,
-                                                              PinnedTreeLabel(path),
-                                                              "folder-brown.svg"));
+    // The rows are made again only when the pins changed: a reading that finds
+    // everything where it was leaves the selection alone.
+    const std::vector<FilerFavoriteItem>& items = favorites.Items(FilerFavoriteKind::Tree);
+    const bool current = std::equal(
+            pinned->children.begin(), pinned->children.end(), items.begin(), items.end(),
+            [](const std::unique_ptr<TreeNode>& row, const FilerFavoriteItem& item) {
+        return row->data.nodeId == kPinnedChildPrefix + item.path;
+    });
+    if (!current) {
+        while (!pinned->children.empty())
+            folderTree->RemoveNode(pinned->children.front()->data.nodeId);
+        for (const FilerFavoriteItem& item : items)
+            folderTree->AddNode(kPinnedNodeId, MakeFolderNodeData(kPinnedChildPrefix + item.path,
+                                                                  PinnedTreeLabel(item.path),
+                                                                  "folder-brown.svg"));
     }
-    // Each bookmark shows the icon and name of the folder's own row.
+    // Each bookmark shows the icon and name of the folder's own row, and
+    // whether its drive is away.
     SyncPinnedTreeRows();
+    if (current && pinned->data.visible == !pinned->children.empty()) return;
     // An empty section is just a header over nothing: hide it entirely while
     // nothing is pinned, and show it open — its entries are the point of it.
     // SetNodeVisible measures the rows again: setting data.visible by hand
@@ -7749,14 +7800,16 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
         if (isRemoteDriveRow) ConfirmRemoveRemoteDrive(target);
         else ConfirmDeleteTreeFolder(target);
     });
-    deleteItem.enabled = isFolder && (!isTopLevelRoot || isRemoteDriveRow);
+    // A pin whose drive is away: nothing there to delete or to paste into.
+    const bool isAway = isPinnedEntry && PinIsAway(target);
+    deleteItem.enabled = isFolder && (!isTopLevelRoot || isRemoteDriveRow) && !isAway;
 
     // Paste needs a target folder under the cursor - and files to paste.
     MenuItemData pasteItem = MenuItemData::Action(Tr("Paste"), MenuIconPath("paste.svg"),
             [this, target]() {
         PasteIntoFolder(target);
     });
-    pasteItem.enabled = isFolder && !clipboardFiles.empty();
+    pasteItem.enabled = isFolder && !clipboardFiles.empty() && !isAway;
 
     MenuItemData pinSubmenu = BuildPinSubmenu(target, isFolder);
 
@@ -8793,20 +8846,24 @@ void UltraFilerWindow::ShowHistoryPage(int index, bool fromTop) {
         auto it = historyEntries.find(path);
         if (it != historyEntries.end()) entries.push_back(it->second);
     }
+    ShowPageEntries(*page, historyEntriesShown[index], std::move(entries), fromTop);
+}
+
+void UltraFilerWindow::ShowPageEntries(UltraCanvasFilerWidget& page, std::vector<FilerEntry>& shown,
+                                       std::vector<FilerEntry> entries, bool fromTop) {
     // A page opened on a folder tile shows that folder until it is handed its
     // list again.
-    std::vector<FilerEntry>& shown = historyEntriesShown[index];
-    const bool current = page->IsShowingFileList() &&
+    const bool current = page.IsShowingFileList() &&
             std::equal(entries.begin(), entries.end(), shown.begin(), shown.end(),
                        [](const FilerEntry& a, const FilerEntry& b) {
                 return a.path == b.path && a.modifiedTime == b.modifiedTime &&
                        a.createdTime == b.createdTime && a.size == b.size &&
                        a.isDirectory == b.isDirectory && a.isReadOnly == b.isReadOnly &&
-                       a.isHidden == b.isHidden;
+                       a.isHidden == b.isHidden && a.unavailable == b.unavailable;
             });
     if (current && !fromTop) return;
     shown = entries;
-    page->UpdateFileList(std::move(entries), fromTop);
+    page.UpdateFileList(std::move(entries), fromTop);
 }
 
 namespace {
@@ -9036,7 +9093,10 @@ void UltraFilerWindow::OpenHistoryEntry(const std::string& path, bool isFolder) 
                                         : PathToUtf8(PathFromUtf8(path).parent_path());
     if (target.empty()) return;
     NavigateTo(target);
-    if (!isFolder && filer) filer->SelectPath(path);
+    if (isFolder || !filer) return;
+    // A folder on a drive may still be on its way: selected when it is in.
+    if (IsRemoteFilerPath(path)) ShowFileSelected(path);
+    else filer->SelectPath(path);
 }
 
 UltraCanvasFilerWidget* UltraFilerWindow::ActiveHistoryFiler() const {
@@ -9104,6 +9164,7 @@ void UltraFilerWindow::BuildFavoritesView() {
             RecordFolderInHistory(PathToUtf8(PathFromUtf8(entry.path).parent_path()));
             OpenHistoryEntry(entry.path, false);
         };
+        favFiler->onUnavailableUsed = [this](const FilerEntry& entry) { ShowPinIsAway(entry.path); };
         // A folder tile is activated by the widget itself (it navigates into
         // the folder); hand that folder to the browsing view instead of
         // browsing it inside the Favorites view.
@@ -9181,18 +9242,155 @@ void UltraFilerWindow::ShowBrowsingView() {
 }
 
 void UltraFilerWindow::RefreshFavoritesTabs(bool fromTop) {
-    static const FilerFavoriteKind kinds[HistoryTabCount] = {
-        FilerFavoriteKind::File, FilerFavoriteKind::Folder, FilerFavoriteKind::App};
+    ShowFavoritesPages(fromTop);
+    ReadPins();
+}
+
+void UltraFilerWindow::ShowFavoritesPages(bool fromTop) {
     for (int i = 0; i < HistoryTabCount; ++i) {
-        if (!favoritesFilers[i]) continue;
+        UltraCanvasFilerWidget* page = favoritesFilers[i].get();
+        if (!page) continue;
+        const FilerFavoriteKind kind = kFavoritesPageKinds[i];
         std::vector<FilerEntry> entries;
-        for (const std::string& path : favorites.Paths(kinds[i])) {
+        for (const FilerFavoriteItem& item : favorites.Items(kind)) {
+            // Not read yet: it joins the page with the reading that has it.
             FilerEntry entry;
-            if (UltraCanvasFilerWidget::StatEntryForPath(path, entry))
+            if (PinEntry(item.path, kind == FilerFavoriteKind::Folder, entry))
                 entries.push_back(std::move(entry));
         }
-        favoritesFilers[i]->UpdateFileList(std::move(entries), fromTop);
+        const bool loading = !pinsReadOnce && entries.empty();
+        ShowPageEntries(*page, favoritesEntriesShown[i], std::move(entries), fromTop);
+        page->SetFileListEmptyMessage(loading ? Tr("Loading") : std::string());
     }
+}
+
+namespace {
+    // Not on this computer's disk, and never to be asked for there: a drive of
+    // the Remote Drives section, a computer on the network.
+    bool IsPinOffDisk(const std::string& path) {
+        return IsRemoteFilerPath(path) || IsNetworkServerPath(path);
+    }
+}
+
+bool UltraFilerWindow::PinIsAway(const std::string& path) const {
+    if (IsNetworkServerPath(path)) return false;   // asked when it is opened
+    if (IsRemoteFilerPath(path)) {
+        if (!remoteDrives) return true;
+        const std::vector<RemoteDrive> drives = remoteDrives->Drives();
+        return std::none_of(drives.begin(), drives.end(), [&path](const RemoteDrive& drive) {
+            return IsPathInside(path, drive.rootPath);
+        });
+    }
+    const auto known = knownPins.find(path);
+    return known != knownPins.end() && known->second.entry.unavailable;
+}
+
+bool UltraFilerWindow::PinEntry(const std::string& path, bool isFolder, FilerEntry& entry) const {
+    if (IsPinOffDisk(path)) {
+        entry = UltraCanvasFilerWidget::UnavailableEntry(path, isFolder);
+        if (IsRemoteFilerPath(path)) entry.name = RemoteFilerName(path);
+        entry.unavailable = PinIsAway(path);
+        return true;
+    }
+    const auto known = knownPins.find(path);
+    if (known == knownPins.end()) return false;
+    entry = known->second.entry;
+    return true;
+}
+
+std::string UltraFilerWindow::PinIsAwayNote(const std::string& path) {
+    std::string name = IsRemoteFilerPath(path) ? RemoteFilerName(path)
+                                               : PathToUtf8(PathFromUtf8(path).filename());
+    return TrF("\"{0}\" is not available at the moment.", name.empty() ? path : name);
+}
+
+void UltraFilerWindow::ShowPinIsAway(const std::string& path) {
+    ReadPins();   // it may be back
+    AlertOptions alert;
+    alert.severity = AlertSeverity::Info;
+    alert.parent = window.get();
+    alert.title = Tr("Favorites");
+    alert.message = PinIsAwayNote(path);
+    alert.details = Tr("Its drive may not be connected, or it was moved or deleted. "
+                       "It stays pinned until you unpin it.");
+    UltraCanvasAlert::Show(alert);
+}
+
+void UltraFilerWindow::ReadPins() {
+    // One reading at a time; a request made during one is served when it
+    // lands, so the newest state of the pins is what ends up shown.
+    if (pinReadBusy) {
+        pinReadPending = true;
+        return;
+    }
+    struct PinRead {
+        bool isFolder = false;
+        KnownPin pin;
+        FilerPinState state = FilerPinState::Away;
+    };
+    std::unordered_map<std::string, PinRead> pins;
+    for (FilerFavoriteKind kind : {FilerFavoriteKind::File, FilerFavoriteKind::Folder,
+                                   FilerFavoriteKind::App, FilerFavoriteKind::Tree}) {
+        for (const FilerFavoriteItem& item : favorites.Items(kind)) {
+            if (IsPinOffDisk(item.path)) continue;
+            PinRead& read = pins[item.path];
+            read.isFolder = kind == FilerFavoriteKind::Folder || kind == FilerFavoriteKind::Tree;
+            if (auto known = knownPins.find(item.path); known != knownPins.end())
+                read.pin = known->second;
+        }
+    }
+    pinReadBusy = true;
+    auto alive = probeAlive;
+    // Detached, not joined at shutdown, for the reason ReadHistory's is.
+    std::thread([this, alive, pins = std::move(pins)]() mutable {
+        bool failed = false;
+        try {
+            FilerDiskProbe disk;
+            for (auto& [path, read] : pins) {
+                FilerEntry& entry = read.pin.entry;
+                read.state = LookUpPin(path, read.pin.seenOn, disk);
+                if (read.state == FilerPinState::Present) {
+                    FilerEntry there;
+                    if (UltraCanvasFilerWidget::StatEntryForPath(path, there)) {
+                        entry = std::move(there);
+                        continue;
+                    }
+                    read.state = FilerPinState::Away;   // it went between the two questions
+                }
+                // Seen before in this run, it keeps its icon, size and date.
+                if (entry.path.empty())
+                    entry = UltraCanvasFilerWidget::UnavailableEntry(path, read.isFolder);
+                entry.unavailable = true;
+            }
+        } catch (const std::exception&) {
+            // An exception leaving a std::thread ends the process; a reading
+            // that failed leaves the pins as they were.
+            failed = true;
+        }
+        UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        app->PostToUIThread([this, alive, failed, pins = std::move(pins)]() mutable {
+            if (!alive->load()) return;   // window destroyed meanwhile
+            pinReadBusy = false;
+            pinsReadOnce = true;
+            if (!failed) {
+                std::vector<std::string> deleted;
+                knownPins.clear();
+                for (auto& [path, read] : pins) {
+                    if (read.state == FilerPinState::Deleted) deleted.push_back(path);
+                    else knownPins[path] = std::move(read.pin);
+                }
+                if (favorites.Forget(deleted) > 0) RepaintFavoriteMarks();
+            }
+            ShowPinnedTreeNodes();
+            ShowFavoritesPages();
+            if (favoritesShown) UpdateStatusBar();
+            if (pinReadPending) {
+                pinReadPending = false;
+                ReadPins();
+            }
+        });
+    }).detach();
 }
 
 UltraCanvasFilerWidget* UltraFilerWindow::ActiveFavoritesFiler() const {
@@ -11799,12 +11997,16 @@ void UltraFilerWindow::UpdatePreviewPane() {
     // while it is shown (the History or Favorites view may be up in front of
     // it).
     if (previewEnabled && (historyShown || favoritesShown || !computerShown)) {
-        if (const FilerEntry* e = SingleSelectedEntry()) {
+        if (const FilerEntry* e = SingleSelectedEntry(); e && !e->unavailable) {
             if (e->isDirectory) folderPath = e->path;
             else if (CanShowInDetailView(*e))
                 mediaPath = e->path;
         }
     }
+    // A favorite whose drive is away has nothing to preview: the status line
+    // says why the pane stays shut.
+    if (const FilerEntry* e = SingleSelectedEntry(); e && e->unavailable)
+        previewNote = PinIsAwayNote(e->path);
     // The file whose failure was put in a dialog stays the one asked about
     // only while it stays selected: choosing it again asks again.
     if (const FilerEntry* e = SingleSelectedEntry(); !e || e->path != remoteFileAlertPath)

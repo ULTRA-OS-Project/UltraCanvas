@@ -184,7 +184,13 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   bookmark on click. The entries are check items whose flag shows whether the
   selection is pinned there right now; Pin is enabled while something is
   still unpinned, Unpin while something is pinned. Entries keep the order
-  they were pinned in and drop out when their path disappears from disk.
+  they were pinned in, and drop out when what they lead to is deleted. An
+  entry whose drive is not connected - a USB stick pulled out, a network
+  drive switched off - stays, greyed out, in the view and in the tree's
+  **Pinned** section, and is back the moment the drive is; until then a
+  double-click says why it does not open, and its context menu has **Copy
+  path** and **Unpin**. The same goes for a file that was deleted while
+  UltraFiler was not running: it cannot be told from one whose drive is away.
   Right-clicking the folder tree opens its context menu: **Copy** /
   **Delete** (with confirmation) / **Paste** act on the folder under the
   cursor — Paste only when a folder is under the cursor and the clipboard

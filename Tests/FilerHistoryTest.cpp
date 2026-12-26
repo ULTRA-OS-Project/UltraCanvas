@@ -31,6 +31,7 @@
 // And Settings > Handling > Opening files' rule for what a double-click on a
 // media file starts (UltraFilerOpenRules.h): UltraViewer for what is looked
 // at, the registered program for a drawing program's own document.
+// Version: 1.10.0 - pins whose drive is away: LookUpPin, VolumeIdOf, Forget, FoldersThatAnswer
 // Version: 1.9.0 - the lists shown from memory: ShownPaths, SetMissing, ForgetMissing, MissingHistoryItems
 // Version: 1.8.0 - what a double-click starts: MediaUseOf, UltraViewerTakes
 // Version: 1.7.0 - the system's recent files: the merged lists, the cleared mark, SortSystemRecents,
@@ -41,16 +42,18 @@
 // Version: 1.3.0 - Favorites: Reclassify moves misfiled pins
 // Version: 1.2.0 - Handling > Protected files: the minutes before passwords are forgotten
 // Version: 1.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 // The config directory is read from the environment, so it is pointed at a
 // temporary folder before the header that caches nothing from it is used.
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <ctime>
 #include <string>
 #include <thread>
@@ -60,6 +63,7 @@
 #include "UltraCanvasFilerPins.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraFilerFavorites.h"
+#include "UltraFilerPinReading.h"
 #include "UltraFilerHistory.h"
 #include "UltraFilerOpenRules.h"
 #include "UltraFilerSystemRecents.h"
@@ -525,17 +529,130 @@ void TestNonAsciiNameStays() {
     CheckEq(reloaded.Paths(FilerHistoryKind::File).size(), 1u,
             "and is still there after a restart");
 
-    // Favorites prune their dead pins the same way.
+    // Pinned to Favorites under the same name, it is found there too.
     UltraFilerFavorites favorites;
     favorites.ClearAll();
     Check(favorites.Pin(FilerFavoriteKind::File, PathToUtf8(file)),
           "the same file can be pinned to Favorites");
-    CheckEq(favorites.Paths(FilerFavoriteKind::File).size(), 1u,
-            "the pin is listed while the file exists");
     UltraFilerFavorites reloadedFavorites;
     reloadedFavorites.Load();
-    CheckEq(reloadedFavorites.Paths(FilerFavoriteKind::File).size(), 1u,
+    CheckEq(reloadedFavorites.Items(FilerFavoriteKind::File).size(), 1u,
             "and the pin is still there after a restart");
+    FilerDiskProbe disk;
+    uint64_t seenOn = 0;
+    Check(LookUpPin(reloadedFavorites.Items(FilerFavoriteKind::File).front().path, seenOn, disk) ==
+                  FilerPinState::Present,
+          "and leads to the file");
+    favorites.ClearAll();
+}
+
+// A pin is thrown away only when its file was deleted. A USB stick pulled out
+// and a network drive switched off made every pin on them look deleted, and
+// opening the Favorites view - or just starting UltraFiler, for the tree's
+// Pinned section - forgot them for good. The drives here are folders with
+// volume numbers of the test's own; VolumeIdOf's are looked at at the end.
+void TestPinsWhoseDriveIsAway() {
+    std::printf("\n-- pins whose drive is away --\n");
+    namespace fs = std::filesystem;
+    const fs::path base = PathFromUtf8(UltraFilerSettings::GetConfigDirectory()) / "drives";
+    const fs::path stick = base / "media" / PathFromUtf8("USB รูปภาพ");
+    const fs::path pocket = base / "pocket";   // where the stick is while it is pulled out
+    const fs::path nas = base / "nas";         // a mount point that stays when nothing is mounted
+    for (const fs::path& folder : {base / "docs", stick / "trip", nas}) fs::create_directories(folder);
+    for (const fs::path& file : {base / "docs" / "letter.txt", stick / "photo.jpg",
+                                 stick / "trip" / "beach.jpg", nas / "film.mp4"})
+        std::ofstream(file) << "x";
+
+    uint64_t stickVolume = 2, nasVolume = 3;
+    const auto volumeOf = [&](const std::string& path) -> uint64_t {
+        if (!fs::exists(PathFromUtf8(path))) return 0;
+        if (path.rfind(PathToUtf8(stick), 0) == 0) return stickVolume;
+        if (path.rfind(PathToUtf8(nas), 0) == 0) return nasVolume;
+        return 1;
+    };
+    std::map<std::string, uint64_t> seenOn;
+    const auto look = [&](const fs::path& pin) {
+        FilerDiskProbe disk;   // one per reading, as UltraFiler has it
+        const std::string path = PathToUtf8(pin);
+        return LookUpPin(path, seenOn[path], disk, volumeOf);
+    };
+    const std::vector<fs::path> onStick = {stick, stick / "photo.jpg", stick / "trip",
+                                           stick / "trip" / "beach.jpg"};
+    const auto allOnStick = [&](FilerPinState state) {
+        return std::all_of(onStick.begin(), onStick.end(),
+                           [&](const fs::path& pin) { return look(pin) == state; });
+    };
+
+    // UltraFiler started without the stick: nothing is known of it.
+    fs::rename(stick, pocket);
+    Check(allOnStick(FilerPinState::Away), "a pin never seen in this run is away, not deleted");
+    fs::rename(pocket, stick);
+    Check(allOnStick(FilerPinState::Present), "plugged in, it is there");
+    fs::rename(stick, pocket);
+    Check(allOnStick(FilerPinState::Away) && allOnStick(FilerPinState::Away),
+          "pulled out - the stick itself, a file, a folder, a file in it - it is away, and stays so");
+    fs::rename(pocket, stick);
+    Check(allOnStick(FilerPinState::Present), "and it is there again when the stick is back");
+
+    // Another stick at the same place, even one given the same number.
+    fs::rename(stick, pocket);
+    look(stick / "photo.jpg");
+    fs::create_directories(stick);
+    Check(look(stick / "photo.jpg") == FilerPinState::Away,
+          "another stick at the same place does not make it deleted");
+    fs::remove_all(stick);
+    fs::rename(pocket, stick);
+    look(stick / "photo.jpg");
+    stickVolume = 7;
+    fs::rename(stick / "photo.jpg", stick / "gone.jpg");
+    Check(look(stick / "photo.jpg") == FilerPinState::Away, "nor does one plugged in unnoticed");
+    fs::rename(stick / "gone.jpg", stick / "photo.jpg");
+
+    // A network drive's mount point is an empty folder of the disk's own.
+    Check(look(nas / "film.mp4") == FilerPinState::Present, "a file on a mounted network drive is there");
+    fs::remove(nas / "film.mp4");
+    nasVolume = 1;
+    Check(look(nas / "film.mp4") == FilerPinState::Away,
+          "with the drive gone and its empty mount point left, it is away");
+
+    // Deleted for certain: the drive is there, the file is not.
+    look(base / "docs" / "letter.txt");
+    fs::remove(base / "docs" / "letter.txt");
+    Check(look(base / "docs" / "letter.txt") == FilerPinState::Deleted, "a file deleted from the disk is deleted");
+    allOnStick(FilerPinState::Present);
+    fs::remove_all(stick / "trip");
+    Check(look(stick / "trip") == FilerPinState::Deleted &&
+          look(stick / "trip" / "beach.jpg") == FilerPinState::Deleted,
+          "so are a folder deleted from the stick, and the file that was in it");
+
+    // A drive that does not answer at all is asked no further.
+    FilerDiskProbe disk;
+    uint64_t seen = 1;
+    Check(LookUpPin("no root/file.txt", seen, disk, volumeOf) == FilerPinState::Away && seen == 0,
+          "a pin whose root does not answer is away");
+
+    // Only what was deleted leaves the lists - all of them, and the file.
+    UltraFilerFavorites favorites;
+    favorites.ClearAll();
+    const std::string trip = PathToUtf8(stick / "trip"), photo = PathToUtf8(stick / "photo.jpg");
+    favorites.Pin(FilerFavoriteKind::Folder, trip);
+    favorites.Pin(FilerFavoriteKind::Tree, trip);
+    favorites.Pin(FilerFavoriteKind::File, photo);
+    CheckEq(favorites.Forget({trip}), 2u, "a deleted folder leaves both lists it was pinned to");
+    CheckEq(favorites.Forget({trip}), 0u, "once");
+    UltraFilerFavorites reloaded;
+    reloaded.Load();
+    Check(!reloaded.IsFavorite(trip) && reloaded.IsFavorite(photo), "and the file is written");
+    favorites.ClearAll();
+
+    // The numbers of real volumes.
+    const uint64_t home = VolumeIdOf(PathToUtf8(base));
+    Check(home != 0 && VolumeIdOf(photo) == home, "a file and a folder on one volume have its number");
+    CheckEq(VolumeIdOf(trip), 0u, "and what is not there has none");
+
+    Check(FoldersThatAnswer({PathToUtf8(nas), trip, photo, PathToUtf8(base)}) ==
+                  std::vector<std::string>{PathToUtf8(nas), PathToUtf8(base)},
+          "the file dialog is given the folders that are there, in order");
 }
 
 // A pin filed under the wrong kind - a macOS application pinned under Folders
@@ -1111,6 +1228,7 @@ int main() {
     TestShownWithoutTheDisk();
     TestNonAsciiNameStays();
     TestReclassifyMovesPins();
+    TestPinsWhoseDriveIsAway();
     TestFileDialogReadsTreePins();
     TestWhatADoubleClickStarts();
     TestSystemRecentsJoinTheLists();

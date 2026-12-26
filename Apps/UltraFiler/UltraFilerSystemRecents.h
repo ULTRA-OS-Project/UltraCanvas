@@ -18,10 +18,11 @@
 // a share that is gone can take the system many seconds to give up on, so it
 // runs on a worker thread, never on the UI thread. A root that turned out to
 // be unreachable is asked once (FilerDiskProbe), not once per file below it.
+// Version: 1.2.0 - FilerDiskProbe::RootAnswers
 // Version: 1.1.0 - FilerDiskProbe, one per reading: the system's list and UltraFiler's own ask
 //                  an unreachable drive once between them; MissingHistoryItems
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -76,6 +77,11 @@ public:
                 reachableRoots.insert(root);
         }
         return false;
+    }
+
+    // Did the root of a path StatusOf() was asked about answer?
+    bool RootAnswers(const std::filesystem::path& path) const {
+        return !unreachableRoots.count(PathToUtf8(path.root_path()));
     }
 
 private:
