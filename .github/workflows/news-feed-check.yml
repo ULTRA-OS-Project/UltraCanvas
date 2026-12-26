@@ -1,0 +1,111 @@
+name: News feed check
+
+# Reads every news feed UltraDesktop's widget board offers
+# (Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp) from its publisher, the
+# way a news card does: UltraDesktopWidgetFeedsTest --check-sources. ctest
+# runs that test without the network, so it cannot say that a publisher has
+# moved or closed a feed. The job fails when one does not answer with
+# headlines and names it, with what the server sent and the feeds its site
+# names now.
+#
+# A publisher may refuse a data centre's address and still serve a reader's:
+# "403" here is a reason to look, not yet one to drop the feed.
+#
+# Runs on a push that changes the list or this file (on any branch, as
+# sdk-website-check.yml: it needs no pull request and changes nothing), and
+# by hand from the Actions tab, for all feeds or for one language or site.
+#
+# Only the core and UltraNet are built, every app and other module off.
+on:
+  push:
+    paths:
+      - 'Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp'
+      - '.github/workflows/news-feed-check.yml'
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "A language (de, pt, zh-Hant) or a part of an address; empty: every feed"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  feeds:
+    name: Read every feed from its publisher
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install the core's and UltraNet's dependencies
+        run: |
+          scripts/ci-apt.sh update
+          scripts/ci-apt.sh install --no-install-recommends \
+            cmake ninja-build clang pkg-config build-essential \
+            libcairo2-dev libpango1.0-dev libharfbuzz-dev libvips-dev \
+            libglib2.0-dev libfreetype-dev libtinyxml2-dev libfmt-dev zlib1g-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxfixes-dev \
+            libgl1-mesa-dev libgtk-3-dev \
+            libssl-dev libpsl-dev libc-ares-dev libsodium-dev libsecret-1-dev
+
+      # Every BUILD_* option and every ULTRACANVAS_{PLUGIN,USE,ENABLE}_*
+      # option off, read from the CMake files so a new app or module is off
+      # here too, then UltraNet and the tests on.
+      - name: Configure the core and UltraNet
+        run: |
+          off=$(grep -h -oE '^option\((BUILD_[A-Z_]+|ULTRACANVAS_(PLUGIN|USE|ENABLE)_[A-Z_]+)' \
+                  CMakeLists.txt UltraCanvas/CMakeLists.txt |
+                sed 's/^option(/-D/; s/$/=OFF/' | sort -u)
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ $off \
+                -DBUILD_TESTS=ON -DULTRACANVAS_ENABLE_NET=ON
+
+      - name: Build the reader
+        run: cmake --build build --target UltraDesktopWidgetFeedsTest
+
+      - name: Read the feeds
+        env:
+          ONLY: ${{ inputs.only }}
+          LC_ALL: C.UTF-8
+        run: |
+          set -o pipefail
+          build/bin/UltraDesktopWidgetFeedsTest --check-sources "$ONLY" | tee feeds.txt
+
+      # For each that failed: the server's answer to the same request, its
+      # first characters, and the feeds the site's front page names.
+      - name: What the ones that failed answer
+        if: failure() && hashFiles('feeds.txt') != ''
+        run: |
+          python3 - <<'PY'
+          import re, urllib.error, urllib.parse, urllib.request
+          AGENT = "Mozilla/5.0 (compatible; UltraDesktop widgets)"   # as FetchBody sends
+          def get(url):
+              ask = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "*/*"})
+              try:
+                  with urllib.request.urlopen(ask, timeout=20) as r:
+                      return r.status, r.url, r.headers.get("Content-Type"), r.read(400000)
+              except urllib.error.HTTPError as e:
+                  return e.code, e.url, e.headers.get("Content-Type"), e.read(2000)
+              except Exception as e:
+                  return type(e).__name__, url, str(e), b""
+          for line in open("feeds.txt", encoding="utf-8"):
+              if "[FAIL]" not in line: continue
+              print("\n" + line.strip())
+              address = line.split(" | ")[2]
+              status, final, kind, body = get(address)
+              print(f"  {status}  {kind}  {final}")
+              print("  " + repr(body[:160].decode("utf-8", "replace")))
+              front = "{0.scheme}://{0.netloc}/".format(urllib.parse.urlparse(address))
+              status, final, kind, body = get(front)
+              print(f"  {front}: {status}  {final}")
+              page = body.decode("utf-8", "replace")
+              for tag in re.findall(r"<link\b[^>]*application/(?:rss|atom)\+xml[^>]*>", page)[:6]:
+                  href = re.search(r"href=[\"']?([^\"' >]+)", tag)
+                  if href: print("    names " + urllib.parse.urljoin(final, href.group(1)))
+          PY
