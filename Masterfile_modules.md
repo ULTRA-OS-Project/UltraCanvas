@@ -3826,7 +3826,7 @@ Effects on decoded sound: a buffer of float samples (`AudioFXBuffer`, the
 channels interleaved), one function per effect that changes it in place, a
 chain that runs several in a row, and the envelope a waveform display draws.
 Whole buffers in memory; no live processing and no streaming yet. UI-free,
-no third-party code: the archive `uc-audiofx` under the home `AudioFX`,
+KissFFT compiled in and no library to link: the archive `uc-audiofx` under the home `AudioFX`,
 absorbed into the shared core, so an application that links UltraCanvas has
 it on every platform. Sources under `UltraCanvas/{include,core}/AudioFX`,
 header `<AudioFX/AudioFX.h>`; see `Docs/Modules/AudioFX/README.md`, which
@@ -3842,13 +3842,16 @@ also lists what is planned and has no code.
 - Volume and dynamics: `AudioFX_Gain`, `AudioFX_Normalize`,
   `AudioFX_Compress` (`AudioFXCompressorParams`, presets `Vocal`, `Music`),
   `AudioFX_Limit` (`AudioFXLimiterParams`; looks ahead, nothing above the
-  ceiling), `AudioFX_FadeIn`, `AudioFX_FadeOut`
+  ceiling), `AudioFX_NormalizeLoudness` (to a loudness in LUFS, no true
+  peak above a limit), `AudioFX_FadeIn`, `AudioFX_FadeOut`
 - Filters: `AudioFX_LowPass`, `AudioFX_HighPass`, `AudioFX_BandPass`,
   `AudioFX_LowShelf`, `AudioFX_HighShelf`
 - Equalisers: `AudioFX_Equalize` (any number of `AudioFXEqualizerBand`: peak,
   shelves, passes, notch), `AudioFX_GetEqualizerCurve` (what they do, for the
   curve on the screen), `AudioFX_GraphicEqualizer` (ten bands,
   `AudioFXGraphicBandsHz`, each at the gain it says)
+- Clean-up: `AudioFX_ReduceNoise` (`AudioFXNoiseReductionParams`; steady
+  noise), with an `AudioFXNoiseProfile` from `AudioFX_LearnNoise` or by itself
 - Delay and reverb: `AudioFX_Delay` (`AudioFXDelayParams`),
   `AudioFX_Reverb` (`AudioFXReverbParams`, presets `Room`, `Hall`), each
   with a tail on request
@@ -3856,7 +3859,8 @@ also lists what is planned and has no code.
 - Distortion: `AudioFX_Saturation`, `AudioFX_BitCrush`
 - Time: `AudioFX_ChangeSpeed` (tempo and pitch together, band-limited),
   `AudioFX_Reverse`
-- Measuring: `AudioFX_GetPeak`, `AudioFX_GetWaveform`
+- Measuring: `AudioFX_MeasureLoudness` (`AudioFXLoudness`: LUFS, range, true
+  peak, as ITU-R BS.1770 and EBU R 128 say), `AudioFX_GetPeak`, `AudioFX_GetWaveform`
   (`AudioFXWaveformData`, taken by `UltraCanvasWaveformElement::SetFromAudioFX`)
 - Chain: `AudioFXEffectChain` (`AddEffect`, `Clear`, `GetEffectCount`,
   `Process`; all or nothing)

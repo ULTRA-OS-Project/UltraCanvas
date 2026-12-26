@@ -414,7 +414,8 @@ The vendored copy is unmodified upstream source (`yyjson.h` / `yyjson.c`).
 
 ## KissFFT (fast Fourier transform)
 
-- **Used by:** the waveform and spectrogram elements.
+- **Used by:** the waveform and spectrogram elements, and AudioFX for its noise
+  reduction.
 - **Upstream:** https://github.com/mborgerding/kissfft
 - **Vendored at:** `UltraCanvas/libspecific/FFT`
 - **License:** BSD 3-Clause — Copyright (c) 2003-2010 Mark Borgerding.

@@ -34,12 +34,12 @@
 
 <!-- Built -->
 <rect class="teal-fill" x="40" y="106" width="1200" height="240" rx="10" stroke-width="0.5"/>
-<text class="th teal-t" x="62" y="129" dominant-baseline="central">Built: 22 effects</text>
+<text class="th teal-t" x="62" y="129" dominant-baseline="central">Built: 24 effects</text>
 <rect class="teal-sub" x="60" y="146" width="184" height="94" rx="6" stroke-width="0.5"/>
 <text class="th teal-t" x="152" y="166" text-anchor="middle" dominant-baseline="central">Volume and dynamics</text>
-<text class="ts teal-s" x="152" y="188" text-anchor="middle" dominant-baseline="central">Gain, normalize</text>
-<text class="ts teal-s" x="152" y="208" text-anchor="middle" dominant-baseline="central">Compressor, limiter</text>
-<text class="ts teal-s" x="152" y="228" text-anchor="middle" dominant-baseline="central">Fade in, fade out</text>
+<text class="ts teal-s" x="152" y="188" text-anchor="middle" dominant-baseline="central">Gain, normalize, fades</text>
+<text class="ts teal-s" x="152" y="208" text-anchor="middle" dominant-baseline="central">Match loudness</text>
+<text class="ts teal-s" x="152" y="228" text-anchor="middle" dominant-baseline="central">Compressor, limiter</text>
 <rect class="teal-sub" x="255" y="146" width="184" height="94" rx="6" stroke-width="0.5"/>
 <text class="th teal-t" x="347" y="166" text-anchor="middle" dominant-baseline="central">Filters</text>
 <text class="ts teal-s" x="347" y="188" text-anchor="middle" dominant-baseline="central">Low-pass, high-pass</text>
@@ -63,18 +63,22 @@
 <text class="th teal-t" x="1127" y="166" text-anchor="middle" dominant-baseline="central">Time</text>
 <text class="ts teal-s" x="1127" y="188" text-anchor="middle" dominant-baseline="central">Speed, pitch moving along</text>
 <text class="ts teal-s" x="1127" y="208" text-anchor="middle" dominant-baseline="central">Reverse</text>
-<rect class="teal-sub" x="60" y="252" width="379" height="74" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="249.5" y="272" text-anchor="middle" dominant-baseline="central">Equalisers</text>
-<text class="ts teal-s" x="249.5" y="294" text-anchor="middle" dominant-baseline="central">Parametric: any number of bands, and their curve</text>
-<text class="ts teal-s" x="249.5" y="314" text-anchor="middle" dominant-baseline="central">Graphic: ten bands, each at the gain it says</text>
-<rect class="teal-sub" x="450" y="252" width="379" height="74" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="639.5" y="272" text-anchor="middle" dominant-baseline="central">AudioFXEffectChain</text>
-<text class="ts teal-s" x="639.5" y="294" text-anchor="middle" dominant-baseline="central">Several effects in a row, on any number of buffers</text>
-<text class="ts teal-s" x="639.5" y="314" text-anchor="middle" dominant-baseline="central">All or nothing: a refused step changes nothing</text>
-<rect class="teal-sub" x="840" y="252" width="379" height="74" rx="6" stroke-width="0.5"/>
-<text class="th teal-t" x="1029.5" y="272" text-anchor="middle" dominant-baseline="central">Measuring</text>
-<text class="ts teal-s" x="1029.5" y="294" text-anchor="middle" dominant-baseline="central">Peak: would the sound be clipped?</text>
-<text class="ts teal-s" x="1029.5" y="314" text-anchor="middle" dominant-baseline="central">Waveform envelope: what a display draws</text>
+<rect class="teal-sub" x="60" y="252" width="281" height="74" rx="6" stroke-width="0.5"/>
+<text class="th teal-t" x="200.5" y="272" text-anchor="middle" dominant-baseline="central">Equalisers</text>
+<text class="ts teal-s" x="200.5" y="294" text-anchor="middle" dominant-baseline="central">Parametric, and its curve</text>
+<text class="ts teal-s" x="200.5" y="314" text-anchor="middle" dominant-baseline="central">Graphic: ten bands</text>
+<rect class="teal-sub" x="352.67" y="252" width="281" height="74" rx="6" stroke-width="0.5"/>
+<text class="th teal-t" x="493.17" y="272" text-anchor="middle" dominant-baseline="central">Noise reduction</text>
+<text class="ts teal-s" x="493.17" y="294" text-anchor="middle" dominant-baseline="central">Hiss, fan, hum: learnt from a</text>
+<text class="ts teal-s" x="493.17" y="314" text-anchor="middle" dominant-baseline="central">quiet moment or found by itself</text>
+<rect class="teal-sub" x="645.33" y="252" width="281" height="74" rx="6" stroke-width="0.5"/>
+<text class="th teal-t" x="785.83" y="272" text-anchor="middle" dominant-baseline="central">Measuring</text>
+<text class="ts teal-s" x="785.83" y="294" text-anchor="middle" dominant-baseline="central">Loudness, range, true peak</text>
+<text class="ts teal-s" x="785.83" y="314" text-anchor="middle" dominant-baseline="central">Peak, waveform envelope</text>
+<rect class="teal-sub" x="938" y="252" width="281" height="74" rx="6" stroke-width="0.5"/>
+<text class="th teal-t" x="1078.5" y="272" text-anchor="middle" dominant-baseline="central">AudioFXEffectChain</text>
+<text class="ts teal-s" x="1078.5" y="294" text-anchor="middle" dominant-baseline="central">Several effects in a row</text>
+<text class="ts teal-s" x="1078.5" y="314" text-anchor="middle" dominant-baseline="central">All or nothing</text>
 <line x1="640" y1="346" x2="640" y2="374" class="arr" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
 
 <!-- Bridge -->
@@ -110,12 +114,12 @@
 <text class="ts amber-s" x="542" y="593" text-anchor="middle" dominant-baseline="central">Pitch shift</text>
 <rect class="plan" x="645" y="540" width="184" height="68" rx="6" stroke-width="1"/>
 <text class="th amber-t" x="737" y="556" text-anchor="middle" dominant-baseline="central">Analysis</text>
-<text class="ts amber-s" x="737" y="575" text-anchor="middle" dominant-baseline="central">Loudness, spectrum</text>
+<text class="ts amber-s" x="737" y="575" text-anchor="middle" dominant-baseline="central">Spectrum</text>
 <text class="ts amber-s" x="737" y="593" text-anchor="middle" dominant-baseline="central">Tempo (BPM)</text>
 <rect class="plan" x="840" y="540" width="184" height="68" rx="6" stroke-width="1"/>
 <text class="th amber-t" x="932" y="556" text-anchor="middle" dominant-baseline="central">Clean-up</text>
-<text class="ts amber-s" x="932" y="575" text-anchor="middle" dominant-baseline="central">Noise reduction</text>
-<text class="ts amber-s" x="932" y="593" text-anchor="middle" dominant-baseline="central">Clicks, hum</text>
+<text class="ts amber-s" x="932" y="575" text-anchor="middle" dominant-baseline="central">Clicks</text>
+<text class="ts amber-s" x="932" y="593" text-anchor="middle" dominant-baseline="central">Pops</text>
 <rect class="plan" x="1035" y="540" width="184" height="68" rx="6" stroke-width="1"/>
 <text class="th amber-t" x="1127" y="556" text-anchor="middle" dominant-baseline="central">Streams</text>
 <text class="ts amber-s" x="1127" y="575" text-anchor="middle" dominant-baseline="central">Long files in blocks</text>
@@ -123,6 +127,6 @@
 
 <!-- What it needs -->
 <rect class="purple-fill" x="40" y="636" width="1200" height="54" rx="10" stroke-width="0.5"/>
-<text class="th purple-t" x="640" y="655" text-anchor="middle" dominant-baseline="central">Third-party code: none</text>
+<text class="th purple-t" x="640" y="655" text-anchor="middle" dominant-baseline="central">Nothing to install: KissFFT (BSD) is compiled in</text>
 <text class="ts purple-s" x="640" y="675" text-anchor="middle" dominant-baseline="central">Part of the framework's library on Linux, Windows, macOS, Android, iOS and in the browser · files are read and written by the core's decoders</text>
 </svg>

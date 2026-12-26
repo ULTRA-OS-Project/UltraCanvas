@@ -9,7 +9,7 @@
     UltraNet's plug-in libraries, the audio codecs, spell checking, the fonts, the
     servers' Python packages, and the online sources (OpenStreetMap, Open-Meteo,
     NASA, EUMETSAT, Hugging Face, ...) with their terms.
-  - Corrected: AudioFX names no library, because it uses none; QOI is
+  - Corrected: AudioFX names KissFFT, the only library it uses; QOI is
     Dominic Szablewski's code, not the framework's own; the CorelDRAW reader is
     built on Windows; UltraNet's TLS is the system's on Windows and macOS; OCR
     downloads its language data and has no ONNX engine.

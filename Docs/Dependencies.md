@@ -394,9 +394,10 @@ for the full search order.
 
 | Purpose | Linux | macOS | Windows |
 |---|---|---|---|
-| Audio effects | (core only) | (core only) | (core only) |
+| Audio effects | KissFFT (bundled) | KissFFT (bundled) | KissFFT (bundled) |
 
-> The effects (`Docs/Modules/AudioFX/`) are written in-tree and use no library.
+> The effects (`Docs/Modules/AudioFX/`) are written in-tree; the noise reduction
+> takes its Fourier transform from KissFFT, the copy the spectrogram uses.
 > Sound files are read and written by what decodes and encodes audio for the whole
 > framework, in the core table above. For the planned spectrum analysis FFTW3 is
 > GPL, so KissFFT (BSD, already bundled) is the one to use.

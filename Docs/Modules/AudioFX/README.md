@@ -9,6 +9,8 @@
 - [The effects](#the-effects)
   - [Compressor, limiter, echo and reverb](#compressor-limiter-echo-and-reverb)
   - [Equalisers](#equalisers)
+  - [Loudness](#loudness)
+  - [Noise reduction](#noise-reduction)
 - [Several effects in a row](#several-effects-in-a-row)
 - [Loading, saving and playing](#loading-saving-and-playing)
 - [Drawing the waveform](#drawing-the-waveform)
@@ -20,29 +22,30 @@
 AudioFX is the UltraCanvas module for effects on decoded sound: a buffer of
 float samples, one function per effect, a chain that runs several in a row, and
 the envelope a waveform display draws. It is part of the framework's library on
-every platform and uses no third-party code, so an application that links
-UltraCanvas has it already.
+every platform, so an application that links UltraCanvas has it already. The one
+piece of third-party code in it is KissFFT (BSD), which the noise reduction uses
+and which is compiled in: there is no library to install.
 
 It works on whole buffers in memory: a clip, a recording, a track. It does not
 process sound while it plays or records, and it does not read a file in pieces.
 
 | | Built | Planned |
 |---|---|---|
-| Volume and dynamics | Gain, normalize, compressor, limiter, fades | Gate, expander, automatic gain, limiting the peaks between the samples |
+| Volume and dynamics | Gain, normalize, match loudness, compressor, limiter, fades | Gate, expander, automatic gain, limiting the peaks between the samples |
 | Filters | Low-pass, high-pass, band-pass, low shelf, high shelf | De-esser |
 | Equalisers | Parametric (any number of bands), graphic (ten bands), the curve to draw | |
 | Delay and reverb | Echo, reverb | Convolution reverb |
 | Modulation | Tremolo, flanger, vibrato | Chorus, phaser |
 | Distortion | Saturation, bit crush | |
 | Time and pitch | Speed (tempo and pitch together), reverse | Time stretch, pitch shift |
-| Measuring | Peak, waveform envelope | Loudness (LUFS), spectrum, tempo (BPM), silence detection |
-| Clean-up | | Noise reduction, clicks, hum |
+| Measuring | Loudness (LUFS), loudness range, true peak, peak, waveform envelope | Spectrum, tempo (BPM), silence detection |
+| Clean-up | Noise reduction, for steady noise | Clicks and pops |
 | Editing | | Cut, join, mix, change of sample rate and channels |
 | Synthesis | | Tones, sweeps, noise |
 | Processing | Whole buffers, effect chains | Streams in blocks, for long files and live sound |
 
 "Planned" means there is no code for it yet: the *Built* column is the whole
-module today, 22 effects with the measuring and the chains.
+module today, 24 effects with the measuring and the chains.
 
 ## A first example
 
@@ -111,6 +114,7 @@ Each one changes the buffer in place.
 |---|---|---|
 | `AudioFX_Gain` | Louder or quieter | `gainDb` -120 to 120 |
 | `AudioFX_Normalize` | Scales the loudest sample to a level; silence stays silence | `peakDb` -120 to 0, normally -1 |
+| `AudioFX_NormalizeLoudness` | Brings the sound to a loudness as the ear hears it | `targetLufs` -70 to 0, normally -16; `maxPeakDb` -120 to 0, normally -1 |
 | `AudioFX_Compress` | Reduces what is above a threshold, all channels alike | `AudioFXCompressorParams` |
 | `AudioFX_Limit` | Turns the volume down around the peaks, so that nothing is above a ceiling | `AudioFXLimiterParams` |
 | `AudioFX_FadeIn`, `AudioFX_FadeOut` | A straight ramp from or to silence | `seconds` 0 or more |
@@ -119,6 +123,7 @@ Each one changes the buffer in place.
 | `AudioFX_LowShelf`, `AudioFX_HighShelf` | Bass or treble up or down | `cornerHz` above 0, `gainDb` -60 to 60 |
 | `AudioFX_Equalize` | The parametric equaliser | a list of `AudioFXEqualizerBand` |
 | `AudioFX_GraphicEqualizer` | The graphic equaliser | ten gains, -24 to 24 dB |
+| `AudioFX_ReduceNoise` | Makes steady noise quieter: hiss, a fan, hum | a learnt `AudioFXNoiseProfile` or none, `AudioFXNoiseReductionParams` |
 | `AudioFX_Delay` | Echo | `AudioFXDelayParams` |
 | `AudioFX_Reverb` | The sound in a room | `AudioFXReverbParams` |
 | `AudioFX_Tremolo` | The volume swings | `rateHz` above 0 to 100, `depth` 0 to 1 |
@@ -169,7 +174,8 @@ before a peak and is there when it arrives, so no sample is above the ceiling an
 none is cut off. It is the last step before a file is written, after everything
 that made the sound louder. A sound that stays below the ceiling comes out bit
 for bit as it went in. The wave a player rebuilds *between* two samples can still
-rise a little above both; the ceiling of -1 dB leaves room for that.
+rise a little above both; the ceiling of -1 dB leaves room for that, and
+`AudioFX_MeasureLoudness` says how far it does (`truePeakDb`).
 
 ### Equalisers
 
@@ -216,6 +222,86 @@ works out what each filter has to do for the sum to be right, and between two
 equal sliders the curve stays within a few tenths of a decibel (at 6 dB). A band
 the sample rate cannot hold - 8 and 16 kHz on a recording at 16 kHz - does
 nothing.
+
+### Loudness
+
+`AudioFX_Normalize` looks at the highest sample, and two tracks with the same
+peak can be far apart for the ear. Loudness is what the ear compares. It is
+measured the way broadcasters and streaming services do it (ITU-R BS.1770-4,
+EBU R 128):
+
+```cpp
+AudioFXLoudness loudness;
+AudioFX_MeasureLoudness(buffer, loudness);
+debugOutput << loudness.integratedLufs << " LUFS, range " << loudness.rangeLu
+            << " LU, true peak " << loudness.truePeakDb << " dB" << std::endl;
+
+AudioFX_NormalizeLoudness(buffer);                 // -16 LUFS, no peak above -1 dB
+AudioFX_NormalizeLoudness(buffer, -23.0f, -1.0f);  // European broadcasting
+```
+
+| `AudioFXLoudness` | Meaning |
+|---|---|
+| `integratedLufs` | The whole sound, its pauses left out; -70 for silence |
+| `maxShortTermLufs` | The loudest three seconds |
+| `maxMomentaryLufs` | The loudest 0.4 seconds |
+| `rangeLu` | How far quiet and loud passages are apart, 0 for a sound of less than three seconds |
+| `truePeakDb` | The highest point of the wave, also between two samples; it can be above 0, -200 for silence |
+
+Usual targets are -14 LUFS for music on streaming services, -16 for podcasts and
+-23 (Europe) or -24 (North America) for broadcasting. `AudioFX_NormalizeLoudness`
+only changes the volume. When the peaks leave no room for the target it stops at
+`maxPeakDb`, and the sound remains quieter than asked. To get there all the
+same, limit first and match afterwards:
+
+```cpp
+AudioFX_Limit(buffer, { .ceilingDb = -2.0f, .gainDb = 6.0f });   // takes the peaks down
+AudioFX_NormalizeLoudness(buffer, -14.0f);
+```
+
+Every sample rate is measured alike. With four channels or more the order is that
+of a WAV file: the ones at the side and behind count a little more, the low bass
+channel (LFE) does not count.
+
+### Noise reduction
+
+Steady noise - hiss, a fan, the hum of a device - is found in the spectrum of the
+sound and turned down there, while speech and music around it stay. When a
+stretch of the recording holds nothing but the noise, let the module learn it:
+
+```cpp
+AudioFXNoiseProfile noise;
+if (AudioFX_LearnNoise(buffer, 0.0f, 1.0f, noise))   // the first second is noise alone
+    AudioFX_ReduceNoise(buffer, noise);
+
+AudioFX_ReduceNoise(buffer, noise, { .reductionDb = 20.0f, .sensitivityDb = 3.0f });
+```
+
+Without such a stretch it looks for the noise by itself, in the quietest moments
+of the sound:
+
+```cpp
+AudioFX_ReduceNoise(buffer);
+```
+
+| `AudioFXNoiseReductionParams` | Meaning |
+|---|---|
+| `reductionDb` (12) | How much quieter the noise becomes, 0 to 60. A little noise left sounds more natural than none; above 20 the difference is small and what is left can start to bubble |
+| `sensitivityDb` (0) | -20 to 20. Higher takes the noise for louder than it is: more of it goes, and quiet detail of the sound with it |
+
+- **Learning is the better way** whenever it is possible, and the only good one
+  for music without pauses: a held chord is as steady as a hum. By itself the
+  module is careful there and rather leaves noise in than takes music out.
+- At least 0.1 seconds are needed to learn from, one second is good. A profile
+  belongs to one sample rate; it works on any sound of that rate with the same
+  number of channels, and a profile learnt from one channel fits any number.
+- Noise that comes and goes - a passing car, a cough, clicks - is not steady and
+  stays.
+- The noise becomes quieter during pauses and speech alike, but where a voice is
+  as quiet as the noise, the two cannot be told apart.
+
+Measured on a text read by a computer voice, with noise added 20 dB below it:
+the noise ends up 25 dB below it with a learnt profile and 23 dB without.
 
 ## Several effects in a row
 
@@ -278,7 +364,8 @@ on different threads. One buffer belongs to one thread at a time.
 On a 2.1 GHz server processor, one minute of stereo at 44.1 kHz takes between
 0.01 seconds (gain) and 0.1 seconds (saturation, a speed of 1.5), the graphic
 equaliser 0.2. Slowing down takes longer because more sound comes out: 0.3
-seconds at a quarter of the speed.
+seconds at a quarter of the speed. Measuring the loudness takes 0.1 seconds,
+noise reduction 0.25 with a learnt profile and 0.4 without.
 An application that works on long tracks calls the effects from a background
 thread.
 
@@ -294,7 +381,7 @@ the target as `UltraCanvas::AudioFX`.
 | Part | Where |
 |---|---|
 | Header | `UltraCanvas/include/AudioFX/AudioFX.h` |
-| Code | `UltraCanvas/core/AudioFX/` |
+| Code | `UltraCanvas/core/AudioFX/`; KissFFT in `UltraCanvas/libspecific/FFT/` |
 | Bridge | `UltraCanvas/include/UltraCanvasAudioFXBridge.h`, `UltraCanvas/core/UltraCanvasAudioFXBridge.cpp` |
 | Tests | `Tests/AudioFXTests.cpp`, `Tests/AudioFXBridgeTest.cpp` |
 | Playground | the *Audio FX* page of the demo application |
