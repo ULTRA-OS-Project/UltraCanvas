@@ -1327,6 +1327,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   wheel zoom, a pin by a click), `DrawMap` into any rectangle (a map card in
   a list's row) and `RenderMapToRgba` (a map picture); one tile cache for
   the program, fetched through UltraNet within OpenStreetMap's usage policy.
+  `SetMarkers` puts many places on it at once (`MapMarker`: colour, radius,
+  circle or diamond, tooltip; `onMarkerClicked`), as UltraAI's pool map does.
   Moved from ChatCube's location window. Core in `core/UltraCanvasMapView.cpp`.
   See `Docs/UltraCanvas/UltraCanvasMapView.md`.
 
@@ -1540,12 +1542,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `ServeIdleInhibition` serves it); `GetScreenBrightness` /
   `SetScreenBrightness` (the backlight, 1..100); `IsOnBattery`;
   `CanSuspend` / `Suspend`. Core in `core/UltraCanvasSystemPower.cpp`
-  (argument checks, the fallback that says "the system does it" on Windows
-  and macOS); backend `OS/Linux/UltraCanvasLinuxSystemPower.cpp` (the X
+  (argument checks); on Windows and macOS the idle time, the inhibitors and
+  the battery only, since the system dims and suspends itself
+  (`OS/MSWindows/UltraCanvasWindowsSystemPower.cpp`,
+  `OS/MacOS/UltraCanvasMacOSSystemPower.cpp`); backend
+  `OS/Linux/UltraCanvasLinuxSystemPower.cpp` (the X
   server's `IDLETIME` counter and its screen saver's state, or the
   compositor's `ext-idle-notify` in a Wayland build; logind over GDBus,
   `/sys/class/backlight`, `/sys/class/power_supply`); internal `UltraCanvasSystemPowerBackend.h`.
-  Used by UltraDesktop (dimming and suspend on idle) and UOS-Settings. See
+  Used by UltraDesktop (dimming and suspend on idle), UOS-Settings and UltraAI
+  (sharing with the Ultra AI Pool while nobody is there). See
   `Docs/UltraCanvas/UltraCanvasSystemPower.md`.
 
 - **UltraCanvasClipboardHistory** (`UltraCanvasClipboardHistory.h`,
@@ -1735,6 +1741,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   without it nothing is reported. Used by `UltraCanvasMediaViewer` to forget
   Unlock's passwords, and by UltraPaint for the passwords of a drop. See
   `Docs/UltraCanvas/UltraCanvasSessionLock.md`.
+
+- **UltraCanvasTrayIcon** (`UltraCanvasTrayIcon.h`) — a program's own icon in
+  the notification area (the tray on Windows, a panel's StatusNotifierItem
+  area on Linux, the menu bar on macOS): a click (`onActivate`) and a menu of
+  `TrayMenuEntry` items (`Item`, `Check`, `Separator`), callbacks on the UI
+  thread. `Show(id, iconFile, tooltip, &error)` / `Hide()` / `SetTooltip` /
+  `SetMenu` / `IsAvailable`. Shared half and fallback in
+  `core/UltraCanvasTrayIcon.cpp`, the contract in
+  `UltraCanvasTrayIconBackend.h`; backends `OS/Linux/UltraCanvasLinuxTrayIcon.cpp`
+  (StatusNotifierItem + dbusmenu on a thread and private GDBus connection of
+  its own, re-registered when a watcher appears),
+  `OS/MSWindows/UltraCanvasWindowsTrayIcon.cpp` (`Shell_NotifyIcon`, a pop-up
+  menu, `TaskbarCreated`), `OS/MacOS/UltraCanvasMacOSTrayIcon.mm`
+  (`NSStatusItem`). The hosting side is `UltraCanvasTrayHost`
+  (UltraCanvasDesktopShell). Tested by `Tests/TrayIconTest.cpp` against that
+  host under `dbus-run-session`. Used by UltraClipboard. See
+  `Docs/UltraCanvas/UltraCanvasTrayIcon.md`.
 
 - **UltraCanvasSmoothScroll** (`UltraCanvasSmoothScroll.h`) — framework-wide
   smooth scrolling and wheel zoom. Scrolling glides to its target instead of
@@ -2063,10 +2086,19 @@ engine; these classes hold the pixels being edited and hand them to it.
 - **UltraCanvasDrawnMarks** (`UltraCanvasDrawnMarks.h`) — marks drawn as
   shapes for self-rendered elements, in place of symbol characters the
   bundled UI font lacks (which show as hex boxes on Windows):
-  `DrawTickMark`, `DrawCrossMark`, `DrawSortTriangle`, and `DrawBulletMark` /
-  `IsDrawnBullet` for the list bullets "•", "◦", "▪". Used by the password
+  `DrawTickMark`, `DrawCrossMark`, `DrawSortTriangle`, `DrawCheckboxMark`, and
+  `DrawBulletMark` / `IsDrawnBullet` for the list bullets "•", "◦", "▪". Used by the password
   rule legend, the Markdown and rich-text lists, the Filer's details header
   and the new-document dialog. Doc: `Docs/UltraCanvas/UltraCanvasDrawnMarks.md`.
+- **UltraCanvasMarkdownLineFormat** / **UltraCanvasMarkdownInlineFormat**
+  (`UltraCanvasMarkdownLineFormat.h`, `UltraCanvasMarkdownInlineFormat.h`) —
+  Markdown source edited as a toolbar does, on plain lines of text with no
+  element: list, quote and heading markers, and bold, italic, strike-through,
+  super- and subscript, switched on and off; and where a task's checkbox is.
+  Used by `UltraCanvasTextArea` (`ToggleMarkdownLineFormat`,
+  `ToggleMarkdownInlineFormat`, `ToggleMarkdownCheckbox`), whose renderer reads
+  the inline formats with it. Doc:
+  `Docs/UltraCanvas/UltraCanvasTextAreaExamples.md`.
 - **IRenderContext compositing and geometry** (`UltraCanvasRenderContext.h`,
   doc `Docs/UltraCanvas/UltraCanvasRenderContext.md`) — `SetBlendMode` /
   `GetBlendMode` (the 16 PDF / CSS modes), groups `BeginGroup` /
@@ -2199,7 +2231,12 @@ this computer. `Docs/Modules/UltraAI/LocalRuntime.md`. The model server
 those catalogues and topics come from is `Server/UltraAIModelServer`
 (FastAPI on SQLite), managed with UltraAI ServerAdmin
 (`Apps/UltraAIServerAdmin`, `ModelServerClient.h`: the admin API's client;
-`Docs/UltraAIServerAdmin/README.md`).
+`Docs/UltraAIServerAdmin/README.md`). The Ultra AI Pool (`UltraAIPool.h`,
+`UltraAI/pool/`, `UltraAI_Pool`): `PoolClient` (`GetCapacity`, `Join`,
+`GetDonor`, `ChangeDonor`, `Leave`) and `PoolShare`, the worker that answers
+universities' and schools' questions with this computer's models or an AI API
+(`PoolOffer`, `PoolShareOptions::mayWork`, `GetStatus`); the server is
+`Server/UltraAIPool` (FastAPI on SQLite); `Docs/Modules/UltraAI/Pool.md`.
 
 ### **3. FileLoader**
 

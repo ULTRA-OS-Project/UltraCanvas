@@ -1,5 +1,14 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.31.0 - Markdown task lists show real checkboxes that a click ticks (ToggleMarkdownCheckbox,
+//                  MarkdownHybridStyle::checkbox...); ToggleMarkdownInlineFormat /
+//                  HasMarkdownInlineFormat: bold, italic, strike-through, super- and subscript of the
+//                  selection or the word at the caret switched on and off; ToggleMarkdownCodeBlock;
+//                  InsertTextAroundSelection; formats inside one another are shown
+// Version: 3.30.0 - ToggleMarkdownLineFormat / HasMarkdownLineFormat: lists, quotes and headings of
+//                  the selected lines switched on and off (ApplyMarkdownLinePrefix only ever adds);
+//                  in Markdown mode a selection over several lines shows the caret's line rendered
+//                  like the others
 // Version: 3.29.0 - SetAccessibleValueText: assistive technology and scripts replace the text
 // Version: 3.28.0 - error and warning markers show: a wavy line, a bar beside the line number, the
 //                  message as a tooltip (GetMarkerMessageAt, TextAreaStyle::errorMarkerColor /
@@ -61,7 +70,7 @@
 // Version: 3.9.2 - SetCursorPosition(pos, true) extends the selection from its anchor
 //                 (the flag was ignored); GetCursorPosition() is const
 // Version: 3.9.1 - TextAreaStyle: scrollbarWidth, scrollbarCornerRadius, scrollbarThumbInset
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -71,6 +80,8 @@
 #include "UltraCanvasCommonTypes.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasInlineMath.h"
+#include "UltraCanvasMarkdownInlineFormat.h"
+#include "UltraCanvasMarkdownLineFormat.h"
 #include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasSmoothScroll.h"
 #include "UltraCanvasSyntaxLineState.h"
@@ -83,6 +94,7 @@
 #include <set>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <chrono>
 #include <atomic>
@@ -112,6 +124,14 @@ namespace UltraCanvas {
         bool isAbbreviation = false;
         bool isFootnote = false;
         bool isAnchorReturn = false;   // ↩ return icon on {#id} headings — scrolls back to jump source
+    };
+
+    // The checkbox of a task list item ("- [ ] text"): a drawn box, or in the caret's line,
+    // which shows its source, the "[ ]" itself.
+    struct MarkdownCheckboxMark {
+        Rect2Df bounds;                 // in layout coordinates, as MarkdownHitRect's; left of the text
+        bool checked = false;
+        bool drawn = true;              // false: the "[ ]" is part of the layout's text
     };
 
     // A formula typeset by the LaTeX module and placed inline in a text layout: the layout
@@ -238,10 +258,10 @@ namespace UltraCanvas {
         Color footnoteRefColor = Color(0, 102, 204);
 
         // Task list checkbox
-        Color checkboxBorderColor = Color(150, 150, 150);
+        Color checkboxBorderColor = Color(130, 130, 130);
         Color checkboxCheckedColor = Color(0, 120, 215);
         Color checkboxCheckmarkColor = Color(255, 255, 255);
-        int checkboxSize = 12;
+        int checkboxSize = 12;          // in pixels beside 12-point text; follows the font size
 
         // Image placeholder
         Color imagePlaceholderBackground = Color(230, 230, 240);
@@ -475,6 +495,7 @@ namespace UltraCanvas {
         Rect2Df bounds = {0,0,0,0};
         std::vector<MarkdownHitRect> hitRects; // bounds inside layout
         std::vector<MarkdownInlineMath> inlineMath; // $...$ formulas placed in `layout`
+        std::optional<MarkdownCheckboxMark> checkbox; // a task list item's
         std::unique_ptr<ITextLayout> layout;
         Point2Df layoutShift = {0, 0}; // for MD mode some elements render text layout shifted to right or bottom
         // Visible-cp ↔ source-line-cp mapping. See CpRun. Use VisibleCpToSourceCp /
@@ -672,14 +693,63 @@ namespace UltraCanvas {
         // Prepends `prefix` to every line touched by the current selection
         // (or the cursor's line when no selection exists). Adjusts cursor
         // and selection columns so they remain over the same logical text.
-        // Used by the markdown toolbar's list / quote / heading buttons.
+        // Always adds, whatever the line starts with already: a list, quote or
+        // heading button wants ToggleMarkdownLineFormat.
         // Pushes undo state. No-op when the area is read-only or `prefix` is empty.
         void ApplyMarkdownLinePrefix(const std::string& prefix);
 
+        // Makes the lines the selection touches (the caret's line without one)
+        // list items, quotes or headings, or plain lines again when all of
+        // them are that already. A marker is replaced by another, never put in
+        // front of it, numbers go on from the list above, and blank lines in
+        // the selection stay blank. The caret and the selection stay on their
+        // text; one undo step. On an empty line `sampleText` is put behind the
+        // marker and selected, to be typed over; a line with text never gets
+        // it. No-op when the area is read-only.
+        void ToggleMarkdownLineFormat(MarkdownLineFormat format, const std::string& sampleText = {});
+        // All of those lines have the format: a button for it is shown pressed,
+        // and ToggleMarkdownLineFormat would take it away.
+        bool HasMarkdownLineFormat(MarkdownLineFormat format) const;
+
+        // Gives the selected text a format, or takes it away when all of it has
+        // it already; line by line, behind the list and heading markers, since
+        // no format of Markdown goes over the end of one. Without a selection
+        // the word at the caret is meant, and between words the empty markup is
+        // put around the caret to type into. The caret and the selection stay on
+        // their text, so a second call undoes the first; one undo step. Only an
+        // empty line gets `sampleText`, selected to be typed over. No-op when
+        // the area is read-only. The rules are in UltraCanvasMarkdownInlineFormat.h.
+        void ToggleMarkdownInlineFormat(MarkdownInlineFormat format, const std::string& sampleText = {});
+        // All of the selected text has the format, or the caret stands in it: a
+        // button for it is shown pressed.
+        bool HasMarkdownInlineFormat(MarkdownInlineFormat format) const;
+
+        // Puts the selected lines (the caret's without a selection) between two
+        // "```" lines, or takes the fences of the block they are in away. An
+        // empty line gets `sampleText` in the block, selected. One undo step;
+        // no-op when the area is read-only.
+        void ToggleMarkdownCodeBlock(const std::string& sampleText = {});
+
+        // Puts `before` and `after` around the selection, or the word at the
+        // caret when `wordAtCaret`, or else `sampleText`; and selects what is
+        // between them - the sample, to be typed over, or the text it was put
+        // around. A sample goes behind the word the caret is in. `before` and
+        // `after` may have several lines. One undo step; no-op when the area
+        // is read-only.
+        void InsertTextAroundSelection(const std::string& before, const std::string& after,
+                                       const std::string& sampleText, bool wordAtCaret = false);
+
+        // Ticks the task list item ("- [ ] text") of a line, or takes the tick
+        // away, as a click on its box in Markdown mode does. The caret and the
+        // selection stay where they are; one undo step. False, changing nothing,
+        // when the line has no checkbox or the area is read-only.
+        bool ToggleMarkdownCheckbox(int lineIndex);
+
         // Markdown auto-list-continuation. If the cursor is on a line whose
         // visible prefix is a markdown list marker ("- ", "* ", "+ ", "N. ",
-        // "N) ", "- [ ] ", "- [x] "), splits the line and prepends the same
-        // marker (or the next number for ordered lists) to the new line.
+        // "N) ", each with a "[ ] " or "[x] " behind it or not), splits the line
+        // and prepends the same marker (or the next number for ordered lists, and
+        // an unticked box) to the new line.
         // If the current item is empty (only marker + whitespace), instead
         // clears the line so the user exits the list. Returns true when
         // a continuation/exit happened, false to let the regular Enter
@@ -1252,8 +1322,31 @@ namespace UltraCanvas {
         friend struct EditStep;
 
 
+        // The logical lines the selection touches, or the caret's: the index
+        // in `lines` of each one's first piece, top to bottom.
+        std::vector<int> SelectedLogicalLines() const;
+        // The part of each stored line the selection covers, in bytes; without
+        // one the caret's place, start == end.
+        struct LineRange {
+            int line = 0;
+            size_t start = 0;
+            size_t end = 0;
+        };
+        std::vector<LineRange> SelectedLineRanges() const;
+        // Ends an edit that wrote `changed` (indices in `lines`, ascending):
+        // splits the lines that became too long for one piece, puts the caret
+        // and the selection where they belong on the text as it is now, and
+        // reports the change.
+        void FinishLineEdits(const std::vector<int>& changed, LineColumnIndex caret,
+                             LineColumnIndex start, LineColumnIndex end);
+
         // parse the line text and create/update line layout
         void UpdateLineLayouts(IRenderContext* ctx);
+        // MarkdownHybrid: the caret's line is shown rendered like its
+        // neighbours, not as source - a selection covers several lines, so
+        // nothing is being edited at the caret. Not while the mouse still
+        // draws the selection: its end is found on the source.
+        bool ShowsCaretLineRendered() const;
         // Fills rawBlockLines when the caret sits in a MarkdownHybrid display-math block.
         void UpdateRawMathBlockLines(IRenderContext* ctx);
 
@@ -1324,7 +1417,8 @@ namespace UltraCanvas {
         // substitution of the commands),
         // [text](url), ![alt](url), [^footnote], `:shortcode:` emoji, ASCII emoticons
         // (`:-)`, `;)`, `8-)`, `<3`, …), and backslash escapes. Sub/superscript content must
-        // be non-empty and contain no whitespace. No nested inline.
+        // be non-empty and contain no whitespace. Formats nest: the runs of what is inside
+        // another run follow it (`depth` counts the levels).
         // If `outCpMap` is non-null it is filled with codepoint-mapping segments (visible-cp
         // → rawLine-cp boundaries), with a sentinel entry at the end. Caller is responsible
         // for shifting sourceCp values when the rawLine here is a payload of a larger source
@@ -1332,7 +1426,8 @@ namespace UltraCanvas {
         static void ParseInlineMarkdownRuns(const std::string& rawLine,
                                             std::string& visibleText,
                                             std::vector<InlineRun>& runs,
-                                            std::vector<CpRun>* outCpMap = nullptr);
+                                            std::vector<CpRun>* outCpMap = nullptr,
+                                            int depth = 0);
 
         // Apply inline-run attributes (bold/italic/code/strike/link/image/footnote) to `layout`
         // and record link/image/footnote hit rects on `outHitRects`. Also scans `visibleText`
@@ -1552,6 +1647,11 @@ namespace UltraCanvas {
         // ... and landed on the selection, which stays until the finger lifts
         // there (a tap) or drags: resting opens the menu that copies it.
         bool fingerOnSelection = false;
+        // The line whose checkbox was pressed, until the button is let go there
+        // (which ticks it) or drags away (which selects text); -1 for none.
+        // And where in the element that was.
+        int pressedCheckboxLine = -1;
+        Point2Di checkboxPressAt;
 
         // Click counting for double/triple click detection
         int clickCount = 0;
@@ -1778,6 +1878,12 @@ namespace UltraCanvas {
         // to the matching rect or nullptr. The pointer is only valid until the layout cache is
         // invalidated, so callers should use it immediately and not store it.
         const MarkdownHitRect* FindHitRectAtScreenPos(int mouseX, int mouseY) const;
+
+        // The line whose checkbox a press at this point in the element is on,
+        // -1 for none or in a read-only area. A finger may miss by more.
+        int FindCheckboxAt(const Point2Di& point, bool finger);
+        // A press on a checkbox: remembered, and ticked when it is let go there.
+        bool PressCheckbox(const UCEvent& event);
 
         /**
          * @brief Check if a line is a markdown list item

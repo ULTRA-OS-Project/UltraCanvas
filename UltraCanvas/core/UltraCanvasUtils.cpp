@@ -1,5 +1,6 @@
 // core/UltraCanvasUtils.h
 // Utils
+// Version: 1.4.0 - RunsInMacAppSandbox; OpenURL in the macOS App Sandbox through NSWorkspace (OpenURLMacOS)
 // Version: 1.3.0 - OpenURL: the address as xdg-open's / open's own argument (LaunchDetachedProcess), not
 //                  through a shell; an address starting with '-' or holding a control character refused;
 //                  Android through OpenURLAndroid
@@ -7,7 +8,7 @@
 // Version: 1.1.0 - UltraCanvas_LibraryVersion(): the version, with C linkage
 // Version: 1.0.1 - NormalizePath: a '\' at the end is a separator only on Windows
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #if defined(_WIN32) || defined(_WIN64)
@@ -503,6 +504,16 @@ namespace UltraCanvas {
         return ".";
     }
 
+    bool RunsInMacAppSandbox() {
+#if defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
+        // macOS gives every sandboxed program its container's name.
+        static const bool sandboxed = std::getenv("APP_SANDBOX_CONTAINER_ID") != nullptr;
+        return sandboxed;
+#else
+        return false;
+#endif
+    }
+
     void OpenURL(const std::string& url) {
         // An address is often someone else's text - a link in a message. One
         // that starts with '-' would be taken for an option by the program
@@ -532,6 +543,12 @@ namespace UltraCanvas {
         // system("xdg-open \"" + url + "\"") ran whatever a "$(...)" or a
         // quote in the address said.
 #if defined(__APPLE__)
+        // A program from the Mac App Store starts no other program: the
+        // system's NSWorkspace opens the address for it.
+        if (RunsInMacAppSandbox()) {
+            OpenURLMacOS(url);
+            return;
+        }
         const char* opener = "open";
 #else
         const char* opener = "xdg-open";

@@ -3,7 +3,7 @@
 // window of its own as the Sticker board is - shown and hidden from the
 // organiser's widgets button, from the weather panel and from the desktop's
 // menu. A bar across the top adds a card (ULTRA OS News, weather, news, share
-// prices, stock indexes, commodities, the Earth from space, the CO2 level, a
+// prices, stock indexes, commodities, exchange rates, the Earth from space, the CO2 level, a
 // clock, the system monitor, the memory, air quality), reads everything again and closes the page; the cards follow each
 // other in rows, as many to a row as the screen is wide.
 //
@@ -12,7 +12,8 @@
 // prices of a list of shares with the day's change, a list of stock indexes
 // as values (the level and the day's change) or as graphs (the last month's
 // closes as well), switched on the card, commodities in the same two ways,
-// each with the unit its price is for, a picture of the Earth (the sea's
+// each with the unit its price is for, exchange rates in the same two ways
+// with a converter (an amount of one currency in each of the others), a picture of the Earth (the sea's
 // temperature against normal, which shows El Nino; a day's rain and snow; the
 // whole Earth; the Americas), the carbon dioxide in the air with its change
 // over a year and ten and the years as a graph, the clock, the system
@@ -42,6 +43,7 @@
 // cards back in rows, at the sizes they have. A card follows the pointer
 // freely and settles on a 16 px grid - the board's gap - when it is let go,
 // unless Shift is held then.
+// Version: 0.8.0 - the currencies card (FillCurrencies): exchange rates and a converter
 // Version: 0.7.0 - the commodities card (as the stock indexes'), the Earth card (FillEarth) and
 //                  the CO2 card (FillCo2)
 // Version: 0.6.0 - the stock indexes card (FillIndexes): values or graphs, chosen on a menu
@@ -77,6 +79,7 @@ namespace UltraCanvas {
 
 namespace UltraDesktop {
 
+struct CurrencyRate;
 struct DesktopSettings;
 struct DesktopWidget;
 struct StockQuote;
@@ -111,6 +114,8 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> data;    // what the hub's answers fill
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> edit;    // the address / symbols row, hidden
         std::shared_ptr<UltraCanvas::UltraCanvasTextInput> input;
+        std::shared_ptr<UltraCanvas::UltraCanvasTextInput> amount;   // currencies: how much is converted
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> base;        // currencies: of which one, opens its menu
         std::shared_ptr<UltraCanvas::UltraCanvasImageElement> grip;   // the size grip, bottom right
         std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> display;   // indexes, commodities: Values | Graphs; co2: 1880-2026 | 2016-2026; news: how the headlines are shown, as icons beside the buttons
         std::shared_ptr<UltraCanvas::UltraCanvasButton> change;   // indexes, commodities, earth: opens the card's menu
@@ -138,11 +143,19 @@ private:
     void FillStocks(const DesktopWidget& widget, CardView& view);
     // The stock indexes and the commodities cards.
     void FillIndexes(const DesktopWidget& widget, CardView& view);
+    void FillCurrencies(const DesktopWidget& widget, CardView& view);
     void FillEarth(const DesktopWidget& widget, CardView& view);
     void FillCo2(const DesktopWidget& widget, CardView& view);
     // One index or commodity: its name, level and day's change, with the last month under them when `graph`.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> IndexTile(const std::string& id, const std::string& symbol,
                                                                  float width, bool graph) const;
+    // One currency: what the card's amount is in it, the rate and its change of the day.
+    CurrencyRate RateOf(const std::string& base, const std::string& code) const;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> CurrencyTile(const std::string& id, const DesktopWidget& widget,
+                                                                    const std::string& code, float width,
+                                                                    bool graph) const;
+    // The converter's line on a new currencies card: the amount and its currency.
+    void AddConverter(const DesktopWidget& widget, CardView& view);
     // Where the prices shown came from, as the card's last line.
     void AddPriceSource(CardView& view, const std::vector<std::string>& symbols, const std::string& preferred);
     void FillClock(const DesktopWidget& widget, CardView& view);
@@ -162,6 +175,11 @@ private:
     // where the card shows them.
     void ShowSymbolMenu(const std::string& id);
     void ShowSymbol(const std::string& id, const std::string& symbol, bool show);
+    // The converter's menu: the currency the card's amount is of.
+    void ShowBaseMenu(const std::string& id);
+    void SetBase(const std::string& id, const std::string& code);
+    void SetAmount(const std::string& id, double amount);
+    void SaveAmount();
     // The Earth card's menu: its pictures, and the one shown in a larger size in the browser.
     void ShowEarthMenu(const std::string& id);
     void SetDisplay(const std::string& id, const std::string& display);
@@ -210,6 +228,7 @@ private:
     std::map<std::string, std::pair<std::string, std::shared_ptr<UltraCanvas::UCImage>>> earthPictures_;
     std::vector<std::string> order_;          // the ids in the order cards_ holds them
     bool light_ = false;                       // the palette the board was styled for
+    bool amountUnsaved_ = false;               // an amount typed since the settings were written
     bool laidOut_ = false;                     // cards_ has been filled once
 };
 

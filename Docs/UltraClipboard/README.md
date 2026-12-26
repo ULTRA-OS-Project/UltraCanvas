@@ -51,6 +51,17 @@ and the next start shows the window again at once; *Quit* in the *More* menu
 ends it. *Save and copy* in the edit dialog and *Extract text* leave the
 window open.
 
+**The tray icon.** While UltraClipboard runs, its icon is in the notification
+area (the system tray on Windows, the panel on Linux, the menu bar on macOS),
+so a window closed after a copy, or one started in the background, is a click
+away. A click on the icon opens the window; its menu has *Open UltraClipboard*,
+*Recording* (a check mark, the same as the switch in the window) and *Quit
+UltraClipboard*. When recording is paused, the icon's tooltip says so. On
+macOS a click opens the menu, as every menu bar item's does. Settings,
+*Display → Show an icon in the notification area*, turns it off. A Linux
+desktop without a notification area (GNOME without the AppIndicator
+extension) shows no icon, and the setting says *this desktop has none*.
+
 The buttons stand right of the entry's text, or left of it between the
 thumbnail and the text: Settings, *Display → Icons*. The desktop's quick
 panel follows the same setting.
@@ -123,7 +134,8 @@ nothing copied is kept (the desktop's clipboard button shows it crossed out).
 how much in all and the largest single copy, whether images get thumbnails,
 how an image previews, *Display → Icons* (the row's buttons left or right of
 the item text), *Display → After copying an entry* (the window stays open,
-minimizes or closes), and the programs whose copies are never recorded. The dialog also says where
+minimizes or closes), *Display → Show an icon in the notification area* (the
+tray icon; on by default), and the programs whose copies are never recorded. The dialog also says where
 the key is kept and what the encryption protects.
 
 **More** (`⋯`): *Find*, *Settings* and *Clear history*, which removes every
@@ -164,7 +176,8 @@ UltraClipboard --version
 `--background` starts it with the history open and no window - UltraDesktop
 does so when *Start with the desktop* names it - and the next start shows the
 window at once. While it runs this way, closing the window only hides it;
-*Quit* in the More menu (Ctrl+Q) ends the program. A background start while
+*Quit* in the More menu (Ctrl+Q) or *Quit UltraClipboard* in the tray icon's
+menu ends the program. A background start while
 it runs changes nothing.
 
 ## Privacy

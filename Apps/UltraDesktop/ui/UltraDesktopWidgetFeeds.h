@@ -35,11 +35,17 @@
 //   The desktop's background asks for the same pictures at its own size
 //   (EarthFormat; UltraDesktopLiveWallpaper.h);
 // - carbon dioxide: the daily worldwide average NOAA's Global Monitoring
-//   Laboratory publishes as a text file.
+//   Laboratory publishes as a text file;
+// - the past days of exchange rates: the reference rates the European Central
+//   Bank sets each working day, of the last three months in one file; for the
+//   currencies it sets none for, what frankfurter.dev, an open project,
+//   reckons from the rates more than a hundred central banks publish.
 //
 // Without UltraNet in the build (WebAssembly, an iOS build without the net
 // feature) ULTRADESKTOP_HAVE_NET is not defined: the fetch calls answer at
 // once with an error that says so, and the parsers still work.
+// Version: 0.13.0 - the daily rates of the European Central Bank and of other central banks (OfficialRates,
+//                  FetchEcbRates, FetchBankRates); StockQuote::day, closesDoubtful
 // Version: 0.12.0 - Europe and Africa as a globe; a news feed's website and its logo (NewsSiteHost,
 //                  FetchNewsLogo)
 // Version: 0.11.0 - a round Earth in space (EarthView::globe) is a whole picture on any screen
@@ -65,6 +71,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -230,11 +237,13 @@ struct StockQuote {
     std::string name;          // "Apple Inc."
     std::string currency;      // "USD"
     double price = 0;
+    std::string day;           // the price's day at the exchange, "2026-12-04" (Yahoo only)
     double previousClose = 0;  // the last close before today's
     double change = 0;         // price - previousClose
     double changePercent = 0;  // change / previousClose * 100
     std::vector<double> closes;   // the daily closes, oldest first (Yahoo only)
     std::vector<std::string> closeDays;   // each close's day at the exchange, "2026-12-04"; empty: not given
+    bool closesDoubtful = false;   // a currency's past days did not fit today's rate: none are given
     std::string source;        // where the price came from: "yahoo" | "finnhub"
 
     // The price against the first of the closes, in percent: the last month's
@@ -428,6 +437,34 @@ struct Co2Report {
 // Reads the file: "#" lines, then year, month, day, level, trend.
 Co2Report ParseCo2(const std::string& text);
 
+// ===== OFFICIAL EXCHANGE RATES =====
+
+// The European Central Bank's reference rates: what a euro was in about thirty
+// currencies, set at a quarter past two in the afternoon in Frankfurt on each
+// day its banks work, out by four. The file holds the last 90 days.
+inline constexpr const char* kEcbRatesUrl = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml";
+
+// What a dollar was in one currency, by frankfurter.dev: one rate a day, put
+// together from those of the central banks that publish one. No key. Asked for
+// a currency at a time: a code it does not know fails the whole request.
+std::string BankRatesUrl(const std::string& code, const std::string& today);
+
+struct OfficialRates {
+    bool ok = false;
+    std::string error;
+    std::string source;        // "ecb" | "frankfurter"
+    // By day, "2026-12-24": how many of each currency, by its code, one of the
+    // source's own was - the euro or the dollar, itself among them with 1.
+    std::map<std::string, std::map<std::string, double>> days;
+
+    // Whether the newest day has the currency: one no longer published (the
+    // rouble since 2022) is none.
+    bool Covers(const std::string& code) const;
+};
+OfficialRates ParseEcbRates(const std::string& xml);
+// Weekends, for which it has a rate too, are left out: nothing is traded then.
+OfficialRates ParseBankRates(const std::string& json);
+
 // ===== FETCHING (blocking: on a worker thread) =====
 
 // Whether this build can fetch at all (UltraNet is in it).
@@ -454,5 +491,7 @@ StockQuote FetchStockQuote(const std::string& symbol, const StockSourceOptions& 
 EarthPicture FetchEarthPicture(const std::string& view, const std::string& known = {},
                                const EarthFormat& format = {});
 Co2Report FetchCo2();
+OfficialRates FetchEcbRates();
+OfficialRates FetchBankRates(const std::string& code);
 
 } // namespace UltraDesktop

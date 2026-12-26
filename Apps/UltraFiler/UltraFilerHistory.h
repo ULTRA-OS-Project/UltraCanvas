@@ -14,7 +14,7 @@
 // used in any other program - a document saved from a word processor, a
 // download, a picture a messenger wrote - is in the system's own recent-files
 // list, which the window reads off the UI thread and hands over with
-// SetSystemItems(). Paths() answers with both: one list, newest first, one
+// SetSystemItems(). ShownPaths() answers with both: one list, newest first, one
 // row per file, as long as the limit allows. The system's entries are never
 // written to history.txt - the list is the system's, and is read again each
 // in the background. "Clear History" cannot empty that list (it serves
@@ -24,15 +24,19 @@
 //
 // Showing the lists asks nothing of the disk: ShownPaths() answers from
 // memory. Which recorded entries are still there is found out off the UI
-// thread (UltraFilerSystemRecents.h) and handed over with SetMissing() - a
-// share that is gone takes the system many seconds to say so, and the clock
-// button used to wait for it.
+// thread (UltraFilerPathReading.h) and handed over - a share that is gone
+// takes the system many seconds to say so, and the clock button used to wait
+// for it. An entry that is not there now is left out of the view but stays
+// recorded (SetMissing): the stick or the network drive it is on may come
+// back. Only one that was deleted for certain is forgotten (Forget).
+// Version: 1.4.0 - Forget: only what was deleted leaves the lists. An entry whose drive was not
+//                  connected was dropped for good (ForgetMissing, Paths)
 // Version: 1.3.0 - ShownPaths: the lists without touching the disk; SetMissing / ForgetMissing,
 //                  which entries are gone being found out on a worker thread
 // Version: 1.2.0 - the system's own recent files join the lists (SetSystemItems, a merged
 //                  Paths()); Clear / ClearAll remember when, so they hide those too
 // Version: 1.1.1 - a name outside the Windows code page is no longer forgotten
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -181,46 +185,29 @@ public:
         }
     }
 
-    // Forgets the entries found missing, so the lists heal themselves as the
-    // filesystem changes. Asked for when the view is looked at, not each time
-    // the disk is checked behind it.
-    void ForgetMissing(FilerHistoryKind kind) {
-        std::unordered_set<std::string>& gone = missing[IndexOf(kind)];
-        if (gone.empty()) return;
+    // Forgets entries whose file was deleted for certain (CheckHistoryItems),
+    // as they were when they were looked for: one used again since stays.
+    // Returns how many went.
+    size_t Forget(FilerHistoryKind kind, const std::vector<FilerHistoryItem>& deleted) {
         std::vector<FilerHistoryItem>& list = ListOf(kind);
-        const size_t before = list.size();
-        list.erase(std::remove_if(list.begin(), list.end(),
-                [&gone](const FilerHistoryItem& i) { return gone.count(i.path) > 0; }),
-                list.end());
-        gone.clear();
-        if (list.size() != before) Save();
+        size_t forgotten = 0;
+        for (const FilerHistoryItem& item : deleted) {
+            auto it = std::find_if(list.begin(), list.end(),
+                    [&item](const FilerHistoryItem& i) { return i.path == item.path; });
+            if (it == list.end() || it->lastUsed != item.lastUsed) continue;
+            missing[IndexOf(kind)].erase(item.path);
+            list.erase(it);
+            ++forgotten;
+        }
+        if (forgotten > 0) Save();
+        return forgotten;
     }
 
     // ===== READING =====
     // The remembered paths, most recently used first: what UltraFiler
     // recorded and what the system lists (SetSystemItems), as one list with
-    // one row per file, cut at the limit. Recorded entries that have
-    // meanwhile disappeared from disk are forgotten here rather than shown as
-    // dead tiles. Asks the disk for every recorded entry, on the calling
-    // thread: the window shows ShownPaths() instead.
-    std::vector<std::string> Paths(FilerHistoryKind kind) {
-        std::vector<FilerHistoryItem> gone;
-        std::error_code ec;
-        for (const FilerHistoryItem& item : ListOf(kind)) {
-            // The path is UTF-8. Handed over as a plain string, Windows read
-            // it in the ANSI code page, found no such file for any name the
-            // code page cannot hold (Thai, CJK, emoji) and dropped the entry.
-            if (!std::filesystem::exists(UltraCanvas::PathFromUtf8(item.path), ec) || ec)
-                gone.push_back(item);
-            ec.clear();
-        }
-        SetMissing(kind, gone);
-        ForgetMissing(kind);
-        return ShownPaths(kind);
-    }
-
-    // The same list from memory: what was last found missing left out, and
-    // nothing asked of the disk.
+    // one row per file, cut at the limit. From memory: what was last found
+    // missing (SetMissing) is left out, and nothing is asked of the disk.
     std::vector<std::string> ShownPaths(FilerHistoryKind kind) const {
         const std::vector<FilerHistoryItem>& list = lists[IndexOf(kind)];
         const std::unordered_set<std::string>& gone = missing[IndexOf(kind)];
@@ -348,9 +335,8 @@ public:
         }
         // A file longer than the limit in force - the limit was lowered while
         // UltraFiler was not running, or the file was edited by hand - is
-        // written back at its new length, the way Paths() writes back the
-        // entries it found gone. What the view shows and what the file holds
-        // then stay the same thing.
+        // written back at its new length, so what the view shows and what the
+        // file holds stay the same thing.
         if (TrimToLimit()) Save();
         return true;
     }

@@ -1,10 +1,13 @@
 // Plugins/UltraIM/direct/DirectRoster.cpp
 // ChatCube Direct - a group's signed member list (see DirectRoster.h)
+// Version: 0.2.0 - an entry signed by a device of its actor (see DirectRoster.h)
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectRoster.h"
+
+#include "DirectDevices.h"
 
 #include <algorithm>
 
@@ -33,8 +36,10 @@ std::string Sha256Hex(const std::string& text) {
 } // namespace
 
 std::string RosterEntry::Statement(const std::string& groupId) const {
-    return "chatcube-group-v1\n" + groupId + "\n" + std::to_string(seq) + "\n" + prev + "\n" + action + "\n" + actor +
-           "\n" + subject + "\n" + std::to_string(atMs) + "\n" + note;
+    // What a device signs says so, and names the device.
+    const std::string said = groupId + "\n" + std::to_string(seq) + "\n" + prev + "\n" + action + "\n" + actor + "\n" +
+                             subject + "\n" + std::to_string(atMs) + "\n" + note;
+    return device.empty() ? "chatcube-group-v1\n" + said : "chatcube-group-v2\n" + said + "\n" + device;
 }
 
 std::string RosterEntry::Hash(const std::string& groupId) const {
@@ -65,6 +70,11 @@ UltraCanvas::JSONValue RosterEntry::ToJson() const {
     o.Set("note", JSONValue(note));
     o.Set("key", JSONValue(key));
     o.Set("sig", JSONValue(signature));
+    if (!device.empty()) {
+        o.Set("device", JSONValue(device));
+        o.Set("dkey", JSONValue(deviceKey));
+        o.Set("cert", JSONValue(cert));
+    }
     return o;
 }
 
@@ -79,6 +89,9 @@ RosterEntry RosterEntry::FromJson(const UltraCanvas::JSONValue& json) {
     e.note = json["note"].GetString();
     e.key = json["key"].GetString();
     e.signature = json["sig"].GetString();
+    e.device = json["device"].GetString();
+    e.deviceKey = json["dkey"].GetString();
+    e.cert = json["cert"].GetString();
     return e;
 }
 
@@ -119,6 +132,29 @@ bool MakeRosterEntry(const Identity& me, const std::string& groupId, const Roste
     return true;
 }
 
+bool MakeRosterEntry(const std::string& userId, const std::vector<uint8_t>& idKey, const Identity& device,
+                     const std::string& cert, const std::string& groupId, const RosterState& state,
+                     const std::string& action, const std::string& subject, const std::string& note, int64_t nowMs,
+                     RosterEntry& out) {
+    if (!device.IsValid() || cert.empty() || UserIdFor(idKey) != userId) return false;
+    RosterEntry e;
+    e.seq = state.seq + 1;
+    e.prev = state.head;
+    e.action = action;
+    e.actor = userId;
+    e.subject = subject;
+    e.atMs = nowMs;
+    e.note = note;
+    e.key = Base64(idKey);
+    e.device = DeviceIdFor(device.signPublic);
+    e.deviceKey = Base64(device.signPublic);
+    e.cert = cert;
+    e.signature = Sign(device, e.Statement(groupId));
+    if (e.signature.empty()) return false;
+    out = std::move(e);
+    return true;
+}
+
 bool ApplyRosterEntry(const std::string& groupId, const RosterEntry& entry, RosterState& state, std::string& error) {
     const auto refuse = [&error](const char* why) {
         error = why;
@@ -132,6 +168,15 @@ bool ApplyRosterEntry(const std::string& groupId, const RosterEntry& entry, Rost
         if (!IsUserId(id)) return refuse("the entry names someone who is none");
     const std::vector<uint8_t> key = FromBase64(entry.key);
     if (UserIdFor(key) != entry.actor) return refuse("the key is not its actor's");
+    // Signed by a device: its key is the one named, and the actor's own key
+    // says that it is the actor's device.
+    std::vector<uint8_t> signer = key;
+    if (!entry.device.empty()) {
+        signer = FromBase64(entry.deviceKey);
+        if (signer.size() != 32 || DeviceIdFor(signer) != entry.device ||
+            !VerifyDeviceCert(key, entry.actor, signer, entry.cert))
+            return refuse("the device is not its actor's");
+    }
 
     RosterState next = state;
     const std::string& who = subjects.front();
@@ -182,7 +227,7 @@ bool ApplyRosterEntry(const std::string& groupId, const RosterEntry& entry, Rost
         }
         if (next.members.size() > kMaxMembers) return refuse("the group is full");
     }
-    if (!Verify(key, entry.Statement(groupId), entry.signature)) return refuse("the signature does not hold");
+    if (!Verify(signer, entry.Statement(groupId), entry.signature)) return refuse("the signature does not hold");
     next.seq = entry.seq;
     next.head = entry.Hash(groupId);
     if (next.head.empty()) return refuse("the entry could not be hashed");

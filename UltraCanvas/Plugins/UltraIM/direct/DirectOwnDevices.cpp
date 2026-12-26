@@ -311,11 +311,7 @@ void DirectProvider::TendOwnDevices(bool again) {
             return;
         }
         NoteSkipped(identity_.userId, r.body["skip"]);
-        if (r.body["logout_available"].IsBoolean()) {
-            std::lock_guard<std::mutex> lock(accountMutex_);
-            logoutOffered_ = r.body["logout_available"].GetBoolean(false);
-            logoutAddress_ = r.body["logout_address"].GetString();
-        }
+        NoteLogoutOffer(r.body);
         std::vector<DeviceEntry> shown;
         for (const auto& entry : r.body["entries"].GetElements()) shown.push_back(DeviceEntry::FromJson(entry));
         if (shown.empty()) {

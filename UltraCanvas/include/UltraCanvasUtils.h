@@ -1,5 +1,6 @@
 // include/UltraCanvasUtils.h
 // Utils
+// Version: 1.6.0 - RunsInMacAppSandbox (a Mac App Store program); OpenURLMacOS, OpenURL's half there
 // Version: 1.5.0 - OpenURL: never through a shell; OpenURLAndroid, its Android half
 // Version: 1.4.0 - ShellLaunchProcess (a program or shortcut as administrator, with extra
 //                  variables), CanLaunchElevated
@@ -9,7 +10,7 @@
 // Version: 1.2.0 - RunProcessCaptured takes an onOutput callback: the output as it comes
 // Version: 1.1.1 - NormalizePath: '\' is a separator only on Windows (comment)
 // Version: 1.1.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -117,6 +118,20 @@ namespace UltraCanvas {
     // (OS/Android). Not for callers.
     void OpenURLAndroid(const std::string& url);
 #endif
+#if defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
+    // OpenURL's half in the macOS App Sandbox: NSWorkspace's openURL
+    // (OS/MacOS/UltraCanvasMacOSOpenURL.mm). Not for callers.
+    void OpenURLMacOS(const std::string& url);
+#endif
+
+    // Whether this program runs in the macOS App Sandbox - every program
+    // from the Mac App Store does (package-macos.sh --mas-app). There it sees
+    // only its own container and what the person hands it: a file chosen in
+    // the system's open or save panel, a file dropped on it. It starts no
+    // program of its own outside its bundle, and its sign-in item is the
+    // system's (SMAppService). False on every other platform and for a Mac
+    // program from anywhere else.
+    bool RunsInMacAppSandbox();
 
     // Starts argv[0] with the given arguments, fully detached from the
     // calling process: closing this application never takes the launched one
