@@ -35,15 +35,16 @@ value is empty or padded with blanks.
 `dedupe` repairs what check_locale_catalogues.py reports as a duplicate key:
 two branches that each add the same text to a catalogue can merge into a file
 that holds it twice. The program reads the later entry, so that one stays;
-where the two differ, both are printed for whoever wants to choose. `check`
-and `merge` refuse a language whose catalogue holds a key twice, naming both
-entries: writing the file would keep the later one and drop the other
-without a word - in German, "Zeilensprung" under the English "Interlaced".
-Run `dedupe` (or remove one entry by hand), then merge again.
+where the two differ, both are printed for whoever wants to choose.
 
 A regional variant (pt-BR) holds only what differs from its parent (pt): it
 lacks an entry only where the parent lacks it too, and gets no work list of
 its own unless --variants asks for one.
+
+`check` and `merge` refuse a language whose catalogue holds a key twice,
+naming both entries: writing the file would keep the later one and drop the
+other without a word - in German, "Zeilensprung" under the English
+"Interlaced". Run `dedupe` (or remove one entry by hand), then merge again.
 
 Who translates: scripts/translate_catalogue.py drafts through UltraAI where a
 provider is configured. Without one, give each language's work list to a
