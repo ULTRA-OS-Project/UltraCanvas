@@ -1,0 +1,50 @@
+AU|en|SBS News|https://www.sbs.com.au/news/feed
+AU|en|The Guardian - Australia|https://www.theguardian.com/australia-news/rss
+FJ|en|The Fiji Times|https://www.fijitimes.com.fj/feed/
+FJ|en|FBC News|https://www.fbcnews.com.fj/feed/
+FJ|en|Islands Business|https://islandsbusiness.com/feed/
+KI|en|The Guardian - Kiribati|https://www.theguardian.com/world/kiribati/rss
+KI|en|PINA - Kiribati|https://pina.com.fj/category/kiribati/feed/
+KI|en|PINA tag Kiribati|https://pina.com.fj/tag/kiribati/feed/
+KI|en|Islands Business tag Kiribati|https://islandsbusiness.com/tag/kiribati/feed/
+KI|en|Asia Pacific Report - Kiribati|https://asiapacificreport.nz/tag/kiribati/feed/
+KI|en|RNZ Pacific|https://www.rnz.co.nz/rss/pacific.xml
+MH|en|The Marshall Islands Journal|https://marshallislandsjournal.com/feed/
+MH|en|PINA tag Marshall Islands|https://pina.com.fj/tag/marshall-islands/feed/
+MH|en|Asia Pacific Report - Marshall Islands|https://asiapacificreport.nz/tag/marshall-islands/feed/
+FM|en|The Kaselehlie Press|https://www.kpress.info/
+FM|en|Marianas Variety|https://www.mvariety.com/
+FM|en|Pacific Island Times|https://www.pacificislandtimes.com/blog-feed.xml
+FM|en|PINA tag FSM|https://pina.com.fj/tag/federated-states-of-micronesia/feed/
+FM|en|Asia Pacific Report - Micronesia|https://asiapacificreport.nz/tag/federated-states-of-micronesia/feed/
+FM|en|The Guardian - Micronesia|https://www.theguardian.com/world/micronesia/rss
+NR|en|The Guardian - Nauru|https://www.theguardian.com/world/nauru/rss
+NR|en|PINA tag Nauru|https://pina.com.fj/tag/nauru/feed/
+NR|en|Asia Pacific Report - Nauru|https://asiapacificreport.nz/tag/nauru/feed/
+NR|en|Islands Business tag Nauru|https://islandsbusiness.com/tag/nauru/feed/
+NZ|en|RNZ|https://www.rnz.co.nz/rss/national.xml
+NZ|en|The New Zealand Herald|https://www.nzherald.co.nz/arc/outboundfeeds/rss/curated/78/?outputType=xml
+NZ|en|Stuff|https://www.stuff.co.nz/rss
+NZ|en|The Spinoff|https://thespinoff.co.nz/feed
+PW|en|Island Times|https://islandtimes.org/feed/
+PW|en|PINA tag Palau|https://pina.com.fj/tag/palau/feed/
+PG|en|Post-Courier|https://www.postcourier.com.pg/feed/
+PG|en|The National|https://www.thenational.com.pg/feed/
+PG|en|EMTV|https://emtv.com.pg/feed/
+WS|en|Samoa Observer|https://www.samoaobserver.ws/
+WS|en|Samoa Global News|https://samoaglobalnews.com/feed/
+WS|en|Talamua|https://talamua.com/feed/
+SB|en|Solomon Star|https://www.solomonstarnews.com/feed/
+SB|en|SIBC|https://www.sibconline.com.sb/feed/
+SB|en|The Island Sun|https://theislandsun.com.sb/feed/
+SB|en|In-depth Solomons|https://indepthsolomons.com.sb/feed/
+TO|en|Matangi Tonga|https://matangitonga.to/rss.xml
+TO|en|Kaniva Tonga|https://www.kanivatonga.co.nz/feed/
+TO|en|Talanoa 'o Tonga|https://talanoaotonga.to/feed/
+TV|en|The Guardian - Tuvalu|https://www.theguardian.com/world/tuvalu/rss
+TV|en|PINA tag Tuvalu|https://pina.com.fj/tag/tuvalu/feed/
+TV|en|Asia Pacific Report - Tuvalu|https://asiapacificreport.nz/tag/tuvalu/feed/
+TV|en|Islands Business tag Tuvalu|https://islandsbusiness.com/tag/tuvalu/feed/
+VU|en|Vanuatu Daily Post|https://www.dailypost.vu/search/?f=rss&t=article&c=news&l=50&s=start_time&sd=desc
+VU|en|VBTC|https://www.vbtc.vu/feed
+VU|en|PINA tag Vanuatu|https://pina.com.fj/tag/vanuatu/feed/

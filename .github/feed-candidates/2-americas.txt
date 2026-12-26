@@ -1,0 +1,117 @@
+AG|en|Antigua Observer|https://antiguaobserver.com/feed/
+AG|en|Antigua News Room|https://antiguanewsroom.com/feed/
+AR|es|La Nación|https://www.lanacion.com.ar/arc/outboundfeeds/rss/?outputType=xml
+AR|es|Infobae|https://www.infobae.com/arc/outboundfeeds/rss/
+AR|es|Página/12|https://www.pagina12.com.ar/rss/portada
+BS|en|The Tribune|https://www.tribune242.com/
+BS|en|Our News|https://ournews.bs/feed/
+BS|en|Eyewitness News|https://ewnews.com/feed/
+BS|en|The Nassau Guardian|https://www.thenassauguardian.com/
+BB|en|Barbados Today|https://barbadostoday.bb/feed/
+BB|en|Nation News|https://nationnews.com/feed/
+BZ|en|Amandala|https://amandala.com.bz/news/feed/
+BZ|en|Breaking Belize News|https://www.breakingbelizenews.com/feed/
+BZ|en|LOVE FM|https://lovefm.com/feed/
+BO|es|Los Tiempos|https://www.lostiempos.com/
+BO|es|La Razón|https://larazon.bo/feed/
+BO|es|El Deber|https://eldeber.com.bo/
+BO|es|Erbol|https://erbol.com.bo/
+BO|es|ABI|https://abi.bo/feed
+CL|es|La Tercera|https://www.latercera.com/arc/outboundfeeds/rss/?outputType=xml
+CL|es|El Mostrador|https://www.elmostrador.cl/feed/
+CL|es|BioBioChile|https://www.biobiochile.cl/
+CL|es|Cooperativa|https://www.cooperativa.cl/
+CO|es|El Tiempo|https://www.eltiempo.com/rss/colombia.xml
+CO|es|El Espectador|https://www.elespectador.com/arc/outboundfeeds/rss/?outputType=xml
+CO|es|Semana|https://www.semana.com/arc/outboundfeeds/rss/?outputType=xml
+CR|es|CRHoy|https://www.crhoy.com/feed/
+CR|es|La Nación|https://www.nacion.com/arc/outboundfeeds/rss/?outputType=xml
+CR|es|El Observador|https://observador.cr/feed/
+CR|es|Semanario Universidad|https://semanariouniversidad.com/feed/
+CR|en|The Tico Times|https://ticotimes.net/feed
+CU|es|Granma|https://www.granma.cu/feed
+CU|es|Cubadebate|http://www.cubadebate.cu/feed/
+CU|es|14ymedio|https://www.14ymedio.com/
+CU|es|CiberCuba|https://www.cibercuba.com/rss.xml
+CU|es|Diario de Cuba|https://diariodecuba.com/rss.xml
+DM|en|Dominica News Online|https://dominicanewsonline.com/news/feed/
+DM|en|Emonews|https://emonewsdm.com/feed/
+DO|es|Listín Diario|https://listindiario.com/rss/portada/
+DO|es|Diario Libre|https://www.diariolibre.com/rss/portada.xml
+DO|es|Hoy|https://hoy.com.do/feed/
+DO|es|Acento|https://acento.com.do/
+EC|es|El Universo|https://www.eluniverso.com/arc/outboundfeeds/rss/?outputType=xml
+EC|es|El Comercio|https://www.elcomercio.com/feed/
+EC|es|Primicias|https://www.primicias.ec/
+EC|es|La Hora|https://www.lahora.com.ec/feed
+SV|es|La Prensa Gráfica|https://www.laprensagrafica.com/rss/
+SV|es|El Faro|https://elfaro.net/es
+SV|es|Diario El Mundo|https://diario.elmundo.sv/feed
+SV|es|elsalvador.com|https://www.elsalvador.com/feed/
+SV|es|Diario Co Latino|https://www.diariocolatino.com/feed/
+GD|en|NOW Grenada|https://nowgrenada.com/feed/
+GD|en|The New Today|https://thenewtodaygrenada.com/feed
+GT|es|Prensa Libre|https://www.prensalibre.com/feed/
+GT|es|La Hora|https://lahora.gt/feed/
+GT|es|Prensa Comunitaria|https://prensacomunitaria.org/feed/
+GT|es|República|https://republica.gt/
+GY|en|Stabroek News|https://www.stabroeknews.com/feed/
+GY|en|Kaieteur News|https://www.kaieteurnewsonline.com/feed/
+GY|en|Guyana Chronicle|https://guyanachronicle.com/feed/
+GY|en|News Room|https://newsroom.gy/feed/
+HT|fr|Le Nouvelliste|https://lenouvelliste.com/
+HT|fr|AlterPresse|https://www.alterpresse.org/spip.php?page=backend
+HT|fr|Gazette Haïti|https://www.gazettehaiti.com/rss.xml
+HT|fr|HaïtiLibre|https://www.haitilibre.com/rss-flash-fr.xml
+HT|en|The Haitian Times|https://haitiantimes.com/feed/
+HN|es|La Prensa|https://www.laprensa.hn/
+HN|es|Proceso Digital|https://proceso.hn/feed/
+HN|es|La Tribuna|https://www.latribuna.hn/feed/
+HN|es|Criterio|https://criterio.hn/feed/
+JM|en|Jamaica Gleaner|https://jamaica-gleaner.com/feed/rss.xml
+JM|en|Jamaica Observer|https://www.jamaicaobserver.com/feed/
+JM|en|Our Today|https://our.today/feed/
+MX|es|El Universal|https://www.eluniversal.com.mx/arc/outboundfeeds/rss/?outputType=xml
+MX|es|La Jornada|https://www.jornada.com.mx/rss/edicion.xml
+MX|es|El Financiero|https://www.elfinanciero.com.mx/arc/outboundfeeds/rss/?outputType=xml
+MX|es|Animal Político|https://animalpolitico.com/feed
+MX|en|Mexico News Daily|https://mexiconewsdaily.com/feed/
+NI|es|La Prensa|https://www.laprensani.com/feed/
+NI|es|Confidencial|https://confidencial.digital/feed/
+NI|es|100% Noticias|https://100noticias.com.ni/
+NI|es|Despacho 505|https://www.despacho505.com/feed/
+PA|es|La Prensa|https://www.prensa.com/arc/outboundfeeds/rss/?outputType=xml
+PA|es|La Estrella de Panamá|https://www.laestrella.com.pa/
+PA|es|TVN|https://www.tvn-2.com/
+PA|es|Panamá América|https://www.panamaamerica.com.pa/
+PY|es|ABC Color|https://www.abc.com.py/arc/outboundfeeds/rss/
+PY|es|Última Hora|https://www.ultimahora.com/
+PY|es|La Nación|https://www.lanacion.com.py/arc/outboundfeeds/rss/
+PE|es|RPP|https://rpp.pe/rss
+PE|es|El Comercio|https://elcomercio.pe/arc/outboundfeeds/rss/?outputType=xml
+PE|es|Gestión|https://gestion.pe/arc/outboundfeeds/rss/?outputType=xml
+KN|en|WINN FM|https://www.winnmediaskn.com/feed/
+KN|en|The St Kitts Nevis Observer|https://www.thestkittsnevisobserver.com/feed/
+KN|en|ZIZ|https://zizonline.com/feed/
+LC|en|The Voice|https://thevoiceslu.com/feed/
+LC|en|St. Lucia Times|https://stluciatimes.com/feed/
+LC|en|St. Lucia News Online|https://www.stlucianewsonline.com/feed/
+VC|en|Searchlight|https://www.searchlight.vc/feed/
+VC|en|iWitness News|https://www.iwnsvg.com/feed/
+VC|en|St Vincent Times|https://www.stvincenttimes.com/feed/
+SR|nl|Starnieuws|https://www.starnieuws.com/rss/starnieuws.rss
+SR|nl|Suriname Herald|https://www.srherald.com/feed/
+SR|nl|De Ware Tijd|https://dwtonline.com/feed/
+SR|nl|Waterkant|https://www.waterkant.net/feed/
+TT|en|Trinidad and Tobago Newsday|https://newsday.co.tt/feed/
+TT|en|Trinidad and Tobago Guardian|https://www.guardian.co.tt/
+TT|en|CNC3|https://www.cnc3.co.tt/feed/
+TT|en|Wired868|https://wired868.com/feed/
+UY|es|El País|https://www.elpais.com.uy/rss/
+UY|es|la diaria|https://ladiaria.com.uy/feeds/articulos/
+UY|es|El Observador|https://www.elobservador.com.uy/
+UY|es|Montevideo Portal|https://www.montevideo.com.uy/anxml.aspx?58
+VE|es|El Nacional|https://www.elnacional.com/feed/
+VE|es|Efecto Cocuyo|https://efectococuyo.com/feed/
+VE|es|El Pitazo|https://elpitazo.net/feed/
+VE|es|TalCual|https://talcualdigital.com/feed/

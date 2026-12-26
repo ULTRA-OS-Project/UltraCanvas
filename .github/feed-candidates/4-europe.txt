@@ -1,0 +1,233 @@
+AL|sq|Balkanweb|https://www.balkanweb.com/feed/
+AL|sq|Gazeta Shqiptare|https://gsh.al/feed/
+AL|sq|Top Channel|https://top-channel.tv/feed/
+AL|sq|Reporter.al|https://www.reporter.al/feed/
+AL|sq|Gazeta Tema|https://www.gazetatema.net/feed
+AL|en|Tirana Times|https://www.tiranatimes.com/feed/
+AL|en|Euronews Albania|https://euronews.al/en/feed/
+AD|ca|Diari d'Andorra|https://www.diariandorra.ad/rss
+AD|ca|Bondia|https://www.bondia.ad/rss.xml
+AD|ca|Altaveu|https://www.altaveu.com/rss/
+AD|ca|El Periòdic|https://www.elperiodic.ad/rss
+AT|de|Die Presse|https://www.diepresse.com/rss
+AT|de|Kurier|https://kurier.at/xml/rssd
+AT|en|The Local Austria|https://feeds.thelocal.com/rss/at
+BY|be|Радыё Свабода|https://www.svaboda.org/api/
+BY|be|Наша Ніва|https://nashaniva.com/?c=rss
+BY|be|Новы час|https://novychas.online/rss
+BY|be|Белсат|https://belsat.eu/feed
+BY|ru|Зеркало|https://news.zerkalo.io/rss/all.rss
+BY|ru|Naviny|https://naviny.online/rss/all.xml
+BY|en|Belsat|https://en.belsat.eu/feed
+BY|en|Viasna|https://spring96.org/en/rss
+BE|nl|De Standaard|https://www.standaard.be/rss/section/1f2838d4-99ea-49f0-9102-138784c7ea7c
+BE|nl|Het Laatste Nieuws|https://www.hln.be/home/rss.xml
+BE|nl|De Morgen|https://www.demorgen.be/in-het-nieuws/rss.xml
+BE|fr|Le Soir|https://www.lesoir.be/rss/81853/cible_principale_gratuit
+BE|fr|La Libre|https://www.lalibre.be/arc/outboundfeeds/rss/?outputType=xml
+BE|de|BRF Nachrichten|https://brf.be/feed/
+BE|en|The Brussels Times|https://www.brusselstimes.com/feed
+BA|bs|Klix|https://www.klix.ba/rss
+BA|bs|N1|https://n1info.ba/feed/
+BA|bs|Oslobođenje|https://www.oslobodjenje.ba/feed
+BA|bs|Radio Sarajevo|https://radiosarajevo.ba/rss
+BA|bs|Al Jazeera Balkans|https://balkans.aljazeera.net/rss.xml
+BA|sr|Nezavisne novine|https://www.nezavisne.com/rss
+BA|en|Sarajevo Times|https://sarajevotimes.com/feed/
+BG|bg|Дневник|https://www.dnevnik.bg/rss/
+BG|bg|БНР|https://bnr.bg/rss
+BG|bg|Свободна Европа|https://www.svobodnaevropa.bg/api/
+BG|bg|Капитал|https://www.capital.bg/rss/
+BG|bg|Mediapool|https://www.mediapool.bg/rss
+BG|bg|24 часа|https://www.24chasa.bg/rss
+BG|en|Novinite|https://www.novinite.com/services/news_rdf.php
+BG|en|The Sofia Globe|https://sofiaglobe.com/feed/
+HR|hr|Index.hr|https://www.index.hr/rss
+HR|hr|HRT Vijesti|https://vijesti.hrt.hr/rss
+HR|hr|24sata|https://www.24sata.hr/feeds/najnovije.xml
+HR|hr|Jutarnji list|https://www.jutarnji.hr/feed
+HR|hr|N1|https://n1info.hr/feed/
+HR|en|Croatia Week|https://www.croatiaweek.com/feed/
+HR|en|Total Croatia News|https://total-croatia-news.com/feed/
+CZ|en|Radio Prague International|https://english.radio.cz/rss
+CZ|en|Expats.cz|https://www.expats.cz/rss
+DK|en|The Local Denmark|https://feeds.thelocal.com/rss/dk
+DK|en|The Copenhagen Post|https://cphpost.dk/feed/
+EE|et|ERR|https://www.err.ee/rss
+EE|et|Postimees|https://www.postimees.ee/rss
+EE|et|Delfi|https://feeds.delfi.ee/rss/delfi/viimased_uudised_et.xml
+EE|et|Õhtuleht|https://www.ohtuleht.ee/rss
+EE|ru|ERR|https://rus.err.ee/rss
+EE|en|ERR News|https://news.err.ee/rss
+FI|sv|Svenska Yle|https://yle.fi/rss/t/18-221192/sv
+FI|sv|Hufvudstadsbladet|https://www.hbl.fi/feeds/feed.rss
+FI|en|Yle News|https://yle.fi/rss/news
+FI|en|Helsinki Times|https://www.helsinkitimes.fi/?format=feed&type=rss
+DE|en|The Local Germany|https://feeds.thelocal.com/rss/de
+ES|en|El País in English|https://feeds.elpais.com/mrss-s/pages/ep/site/english.elpais.com/portada
+FR|en|The Local France|https://feeds.thelocal.com/rss/fr
+GR|en|ekathimerini|https://www.ekathimerini.com/feed/
+GR|en|Greek Reporter|https://greekreporter.com/feed/
+HU|en|Hungary Today|https://hungarytoday.hu/feed/
+HU|en|Daily News Hungary|https://dailynewshungary.com/feed/
+IS|is|RÚV|https://www.ruv.is/rss/frettir
+IS|is|Morgunblaðið|https://www.mbl.is/feeds/fp/
+IS|is|Vísir|https://www.visir.is/rss/allt
+IS|is|Heimildin|https://heimildin.is/rss/
+IS|en|Iceland Review|https://www.icelandreview.com/feed/
+IS|en|The Reykjavík Grapevine|https://grapevine.is/feed/
+IE|en|RTÉ News|https://www.rte.ie/feeds/rss/?index=/news/
+IE|en|The Irish Times|https://www.irishtimes.com/arc/outboundfeeds/feed-irish-news/?from=0&size=20
+IE|en|TheJournal.ie|https://www.thejournal.ie/feed/
+IE|en|Irish Independent|https://www.independent.ie/rss
+IE|ga|Tuairisc|https://tuairisc.ie/feed/
+IT|en|ANSA English|https://www.ansa.it/english/news/english_nr_rss.xml
+IT|en|Wanted in Rome|https://www.wantedinrome.com/rss.xml
+IT|de|Rai News Südtirol|https://www.rainews.it/tgr/tagesschau/
+IT|de|Salto|https://salto.bz/de/rss.xml
+IT|de|Südtirol News|https://www.suedtirolnews.it/feed
+XK|sq|Koha|https://www.koha.net/feed
+XK|sq|Gazeta Express|https://www.gazetaexpress.com/feed/
+XK|sq|Telegrafi|https://telegrafi.com/feed/
+XK|sq|Kallxo|https://kallxo.com/feed/
+XK|en|Prishtina Insight|https://prishtinainsight.com/feed/
+XK|en|Kosovo Online|https://www.kosovo-online.com/en/rss.xml
+LV|lv|LSM|https://www.lsm.lv/rss/
+LV|lv|Delfi|https://www.delfi.lv/rss/index.xml
+LV|lv|Apollo|https://www.apollo.lv/rss
+LV|lv|TVNET|https://www.tvnet.lv/rss
+LV|lv|Diena|https://www.diena.lv/rss/visi/
+LV|ru|LSM|https://rus.lsm.lv/rss/
+LV|en|LSM|https://eng.lsm.lv/rss/
+LI|de|Liechtensteiner Vaterland|https://www.vaterland.li/rss.xml
+LI|de|Volksblatt|https://www.volksblatt.li/
+LI|de|Radio Liechtenstein|https://www.radio.li/feed/
+LI|de|Landesspiegel|https://landesspiegel.li/feed/
+LI|de|Lie:zeit|https://www.lie-zeit.li/feed/
+LT|lt|LRT|https://www.lrt.lt/?rss
+LT|lt|Delfi|https://www.delfi.lt/rss/feeds/daily.xml
+LT|lt|15min|https://www.15min.lt/rss
+LT|lt|Lrytas|https://www.lrytas.lt/rss/
+LT|lt|Verslo žinios|https://www.vz.lt/rss
+LT|en|LRT English|https://www.lrt.lt/en/news-in-english?rss
+LU|de|Luxemburger Wort|https://www.wort.lu/rss
+LU|de|Tageblatt|https://www.tageblatt.lu/feed/
+LU|fr|L'essentiel|https://www.lessentiel.lu/fr/rss
+LU|fr|Le Quotidien|https://lequotidien.lu/feed/
+LU|fr|Virgule|https://www.virgule.lu/rss
+LU|lb|RTL|https://www.rtl.lu/rss/headlines
+LU|en|RTL Today|https://today.rtl.lu/rss/headlines
+LU|en|Luxembourg Times|https://www.luxtimes.lu/rss
+MT|en|Times of Malta|https://timesofmalta.com/rss
+MT|en|MaltaToday|https://www.maltatoday.com.mt/rss
+MT|en|Lovin Malta|https://lovinmalta.com/feed/
+MT|en|The Malta Independent|https://www.independent.com.mt/
+MT|mt|Newsbook|https://newsbook.com.mt/feed/
+MT|mt|TVM News|https://tvmnews.mt/feed/
+MT|mt|iNews Malta|https://inewsmalta.com/feed/
+MD|ro|Ziarul de Gardă|https://www.zdg.md/feed/
+MD|ro|NewsMaker|https://newsmaker.md/ro/feed/
+MD|ro|Agora|https://agora.md/rss
+MD|ro|Unimedia|https://unimedia.info/ro/rss
+MD|ru|NewsMaker|https://newsmaker.md/feed/
+MD|en|Moldova 1|https://moldova1.md/rss
+MC|fr|Monaco-Matin|https://www.monacomatin.mc/rss
+MC|fr|Monaco Hebdo|https://monaco-hebdo.com/feed/
+MC|fr|Monaco Tribune|https://www.monaco-tribune.com/feed/
+MC|fr|La Gazette de Monaco|https://lagazettedemonaco.com/feed
+MC|en|Monaco Life|https://monacolife.net/feed/
+MC|en|NEWS.MC|https://news.mc/feed/
+ME|sr|Vijesti|https://www.vijesti.me/rss
+ME|sr|RTCG|https://rtcg.me/rss.xml
+ME|sr|CdM|https://www.cdm.me/feed/
+ME|sr|Dan|https://www.dan.co.me/rss
+ME|en|CdM English|https://www.cdm.me/english/feed/
+NL|en|DutchNews|https://www.dutchnews.nl/feed/
+NL|en|NL Times|https://nltimes.nl/rssfeed2
+MK|mk|МКД|https://www.mkd.mk/feed
+MK|mk|360 степени|https://360stepeni.mk/feed/
+MK|mk|Слободен печат|https://www.slobodenpecat.mk/feed/
+MK|mk|Нова Македонија|https://novamakedonija.com.mk/feed/
+MK|mk|МИА|https://mia.mk/feed
+MK|sq|TV21|https://tv21.tv/feed/
+MK|en|Meta.mk|https://meta.mk/en/feed/
+MK|en|Truthmeter|https://truthmeter.mk/feed/
+NO|nn|Framtida|https://framtida.no/feed
+NO|nn|Dag og Tid|https://www.dagogtid.no/rss
+NO|en|The Local Norway|https://feeds.thelocal.com/rss/no
+NO|en|Norway's News in English|https://www.newsinenglish.no/feed/
+PL|en|Notes from Poland|https://notesfrompoland.com/feed/
+PL|en|TVP World|https://tvpworld.com/rss
+PT|en|The Portugal News|https://www.theportugalnews.com/rss
+PT|en|Portugal Resident|https://www.portugalresident.com/feed/
+RO|en|Romania Insider|https://www.romania-insider.com/feed
+RO|hu|Maszol|https://maszol.ro/rss
+RO|hu|Transtelex|https://transtelex.ro/rss
+RU|ru|Коммерсантъ|https://www.kommersant.ru/RSS/news.xml
+RU|ru|Новая газета Европа|https://novayagazeta.eu/feed/rss
+RU|ru|ТАСС|https://tass.ru/rss/v2.xml
+RU|ru|РБК|https://rssexport.rbc.ru/rbcnews/news/30/full.rss
+RU|en|The Moscow Times|https://www.themoscowtimes.com/rss/news
+RU|en|Meduza|https://meduza.io/rss/en/all
+SM|it|San Marino RTV|https://www.sanmarinortv.sm/rss
+SM|it|Libertas|https://www.libertas.sm/feed/
+SM|it|San Marino Fixing|https://www.sanmarinofixing.com/
+SM|it|Giornale.sm|https://giornale.sm/feed/
+SM|it|La Serenissima|https://www.laserenissima.sm/feed
+RS|sr|N1|https://n1info.rs/feed/
+RS|sr|Danas|https://www.danas.rs/feed/
+RS|sr|RTS|https://www.rts.rs/rss/sr.html
+RS|sr|Blic|https://www.blic.rs/rss/danasnje-vesti
+RS|sr|BBC News na srpskom|https://feeds.bbci.co.uk/serbian/lat/rss.xml
+RS|sr|B92|https://www.b92.net/rss/b92/info
+RS|en|Balkan Insight|https://balkaninsight.com/feed/
+RS|en|European Western Balkans|https://europeanwesternbalkans.com/feed/
+SK|sk|SME|https://rss.sme.sk/rss/rss.asp?sek=smeonline
+SK|sk|Aktuality.sk|https://www.aktuality.sk/rss/
+SK|sk|Denník N|https://dennikn.sk/feed/
+SK|sk|Pravda|https://spravy.pravda.sk/rss/xml/
+SK|sk|STVR Správy|https://spravy.stvr.sk/feed/
+SK|en|The Slovak Spectator|https://spectator.sme.sk/rss
+SK|en|Radio Slovakia International|https://enrsi.stvr.sk/feed
+SI|sl|RTV SLO|https://img.rtvslo.si/feeds/00.xml
+SI|sl|24ur|https://www.24ur.com/rss
+SI|sl|Delo|https://www.delo.si/rss/
+SI|sl|Dnevnik|https://www.dnevnik.si/rss
+SI|sl|N1|https://n1info.si/feed/
+SI|en|STA|https://english.sta.si/rss
+SI|en|Total Slovenia News|https://www.total-slovenia-news.com/?format=feed&type=rss
+SE|en|The Local Sweden|https://feeds.thelocal.com/rss/se
+SE|en|Radio Sweden|https://api.sr.se/api/rss/program/2054
+CH|it|RSI News|https://www.rsi.ch/news/rss
+CH|it|Ticinonline|https://www.tio.ch/rss
+CH|it|Corriere del Ticino|https://www.cdt.ch/rss
+CH|fr|Le Temps|https://www.letemps.ch/articles.rss
+CH|en|Swissinfo|https://www.swissinfo.ch/eng/feed/
+CH|en|The Local Switzerland|https://feeds.thelocal.com/rss/ch
+TR|en|Hürriyet Daily News|https://www.hurriyetdailynews.com/rss/news
+TR|en|Bianet English|https://bianet.org/rss/english
+TR|en|Daily Sabah|https://www.dailysabah.com/rss/home-page
+TR|ku|BBC News Kurdî|https://feeds.bbci.co.uk/kurdi/rss.xml
+UA|en|The Kyiv Independent|https://kyivindependent.com/feed/rss/
+UA|en|Ukrainska Pravda|https://www.pravda.com.ua/eng/rss/
+UA|en|Ukrinform|https://www.ukrinform.net/rss/block-lastnews
+GB|cy|Golwg360|https://golwg.360.cymru/feed
+GB|cy|BBC Cymru Fyw|https://feeds.bbci.co.uk/cymrufyw/rss.xml
+GB|gd|BBC Naidheachdan|https://feeds.bbci.co.uk/naidheachdan/rss.xml
+GB|en|Sky News|https://feeds.skynews.com/feeds/rss/home.xml
+VA|en|Vatican News|https://www.vaticannews.va/en.rss.xml
+VA|it|Vatican News|https://www.vaticannews.va/it.rss.xml
+VA|es|Vatican News|https://www.vaticannews.va/es.rss.xml
+VA|de|Vatican News|https://www.vaticannews.va/de.rss.xml
+VA|fr|Vatican News|https://www.vaticannews.va/fr.rss.xml
+VA|pt|Vatican News|https://www.vaticannews.va/pt.rss.xml
+VA|pl|Vatican News|https://www.vaticannews.va/pl.rss.xml
+GL|kl|Sermitsiaq|https://www.sermitsiaq.ag/rss
+GL|kl|KNR|https://knr.gl/kl/rss.xml
+GL|da|Sermitsiaq|https://www.sermitsiaq.ag/feed
+GL|da|KNR|https://knr.gl/da/rss.xml
+FO|fo|Kringvarp Føroya|https://kvf.fo/rss.xml
+FO|fo|Dimmalætting|https://www.dimma.fo/rss
+FO|fo|Norðlýsið|https://www.nordlysid.fo/feed
+PR|es|El Nuevo Día|https://www.elnuevodia.com/arc/outboundfeeds/rss/?outputType=xml
+PR|es|Primera Hora|https://www.primerahora.com/arc/outboundfeeds/rss/?outputType=xml
