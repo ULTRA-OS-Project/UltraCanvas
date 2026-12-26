@@ -2706,6 +2706,9 @@ jobs:
       # beside it: the console companion (<App>.com) the command-line apps
       # are typed through, redirected and on a console of its own - typed
       # input read, output on the screen, Ctrl+C reaching the program.
+      # CrashReporterTest: a copy of itself per way a program can crash -
+      # abort(), an exception nothing catches, a corrupted heap, a stack
+      # overflow - each of which has to leave one dump and a report.
       - name: Run DesktopShellTest (Windows)
         if: runner.os == 'Windows'
         working-directory: build
@@ -2713,6 +2716,7 @@ jobs:
           set -e
           ctest --output-on-failure --no-tests=error -R "^DesktopShellTest$"
           ctest --output-on-failure --no-tests=error -R "^ConsoleCompanionTest$"
+          ctest --output-on-failure --no-tests=error -R "^CrashReporterTest$"
 
       # EmailCleaner's and UltraMail's engine suites on Windows. Both were
       # built here (see the note above "Run UltraNet tests") but only Linux
@@ -4034,7 +4038,8 @@ jobs:
   # over. Over SFTP, into <ULTRAOS_SFTP_DIR>/<version>/ with a SHA256SUMS
   # beside them, then <ULTRAOS_SFTP_DIR>/LATEST set to the version, which
   # UltraCanvasStart's update check reads
-  # (scripts/upload-sdk-website.sh, which documents every setting). After
+  # (scripts/upload-sdk-website.sh, which documents every setting - this
+  # workflow's copy of it, not the released commit's). After
   # publish-sdk, so the website never has a version the release lacks; a job
   # of its own, so an unreachable server turns this job red, not the
   # release, and it can be re-run alone.
@@ -4077,11 +4082,22 @@ jobs:
             echo "::notice::ULTRAOS_SFTP_HOST is not set (as a variable or a secret) - the SDKs were not uploaded to the website"
           fi
 
-      - name: Checkout repository
+      # The upload script of this workflow's own commit (github.workflow_sha:
+      # main's head when a release of an older version is dispatched with
+      # `sha`), not of the commit released. Nothing else of that commit is
+      # read here - the version comes from publish-sdk - and the step below
+      # calls the script with the options this workflow's copy takes. At
+      # the released commit, which this job checked out until 2026-12-26, a
+      # release of picked rows for a version older than --keep-latest (the
+      # macOS Intel archives of 0.9.730) would get a script that refuses
+      # the option: usage, exit 2, and no Intel SDK on the website.
+      - name: Checkout this workflow's upload script
         if: steps.configured.outputs.upload == 'true'
         uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.sha || github.sha }}
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: scripts/upload-sdk-website.sh
+          sparse-checkout-cone-mode: false
 
       - name: Download the SDK artifacts
         if: steps.configured.outputs.upload == 'true'

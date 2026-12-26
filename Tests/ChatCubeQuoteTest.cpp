@@ -17,7 +17,11 @@
 // And the chat list (ConversationListModel): a chat that changed goes alone
 // to its place - pinned first, newest first - in the order a sort of every
 // chat gives, through the filters, its row alone redrawn when it stays.
+// And the date floating at the top of the messages (MessageListView::DateAtTop):
+// while the line of the day in sight is scrolled out, and pushed out by the
+// next day's.
 // Opens no window.
+// Version: 1.3.0 - the floating date
 // Version: 1.2.0 - CopiedText: what several messages chosen are copied as
 // Version: 1.1.0 - the chat list: one chat put in its place by Upsert, against a whole sort
 // Version: 1.0.0
@@ -28,6 +32,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <memory>
 #include <random>
 #include <string>
 #include <vector>
@@ -109,6 +114,63 @@ static void OlderHistory() {
     model.SetMessages({Message(8, 1)});
     model.Prepend({Message(7, 0)});
     TEST("each day has its date line", Rows(model) == "| m7 | m8");
+}
+
+static void FloatingDates() {
+    auto model = std::make_shared<MessageListModel>();
+    std::vector<UltraIMMessage> messages;
+    for (int day = 0; day < 2; ++day)
+        for (int i = 0; i < 20; ++i) messages.push_back(Message(day * 20 + i, day));
+    model->SetMessages(messages);
+    // Rows: the first day's line, its 20 messages, the second day's, its 20.
+    TEST("a message stands under its day's line", model->DateRowOf(1) == 0 && model->DateRowOf(20) == 0);
+    TEST("a day's line under itself", model->DateRowOf(0) == 0 && model->DateRowOf(21) == 21);
+    TEST("the next day's messages under theirs", model->DateRowOf(22) == 21 && model->DateRowOf(41) == 21);
+    TEST("no row, no line", model->DateRowOf(-1) == -1 && model->DateRowOf(42) == -1);
+    MessageListModel undated;
+    UltraIMMessage noTime = Message(1);
+    noTime.timestampMs = 0;
+    undated.SetMessages({noTime});
+    TEST("a message without a time has none over it", Rows(undated) == "m1" && undated.DateRowOf(0) == -1);
+
+    MessageListView list("messages", 0, 0, 500, 300);
+    list.SetVariableRowHeights(true);
+    list.SetModel(model);
+    auto bubbles = std::make_shared<MessageBubbleDelegate>();
+    list.SetDelegate(bubbles);
+    list.SetBubbles(bubbles);
+    list.Arrange(UltraCanvas::Rect2Df(0, 0, 500, 300), UltraCanvas::CSSLayout::LayoutContext());
+    const int lineHeight = list.GetCellRect(0, 0).height;
+    const int top = list.GetCellRect(0, 0).y;             // under the list's own border
+    std::cerr << "      (the rows start at y " << top << ")" << std::endl;
+    const int secondDay = list.GetCellRect(21, 0).y - top;    // the offset that puts its line at the top
+    TEST("the messages are taller than the view", list.GetScrollMetrics().maxScroll > secondDay);
+    const auto at = [&list](int offset) {
+        list.SetVerticalScrollOffset(offset);
+        return list.DateAtTop();
+    };
+    TEST("its own line at the top: none floats", at(0).row == -1);
+    auto date = at(1);
+    TEST("the line scrolled a little: it is held at the top", date.row == 0 && date.rect.y == top);
+    date = at(secondDay / 2);
+    TEST("among the day's messages: its date floats", date.row == 0 && date.rect.y == top &&
+                                                          date.rect.height == lineHeight);
+    TEST("as wide as the rows, so centred as its line is", date.rect.width == list.GetCellRect(5, 0).width);
+    date = at(secondDay - lineHeight);
+    TEST("the next day's line just under it: still in place", date.row == 0 && date.rect.y == top);
+    date = at(secondDay - lineHeight + 10);
+    TEST("that line coming up pushes it out", date.row == 0 && date.rect.y == top - 10);
+    TEST("at the top, the next day's own line shows", at(secondDay).row == -1);
+    date = at(secondDay + 1);
+    TEST("scrolled out, its date floats in turn", date.row == 21 && date.rect.y == top);
+    list.ScrollToEnd();
+    TEST("and at the end of the chat", list.DateAtTop().row == 21);
+
+    // Everything in sight: the lines themselves show.
+    model->SetMessages({Message(1), Message(2, 1)});
+    TEST("a short chat: none floats", list.DateAtTop().row == -1);
+    model->Clear();
+    TEST("an empty one neither", list.DateAtTop().row == -1);
 }
 
 static void Gists() {
@@ -291,6 +353,7 @@ int main() {
     QuotedMessages();
     Colours();
     OlderHistory();
+    FloatingDates();
     Gists();
     ChatList();
     CopiedWords();
