@@ -3,6 +3,9 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.13.0 - the tab strip's "+" shows the start page, in a tab of its own that the image made,
+//                   pasted or opened there takes over, in place of asking for a new image's size; a
+//                   preview (Adjust, a filter) leaves the image with its own pixels when its tab is left
 // Version: 2.12.0 - Export writes a copy: the image keeps its own file and its unsaved changes, so Save
 //                   goes on writing there; a layered image's export is proposed as .png
 // Version: 2.11.0 - Export asks for its settings in FileLoader's window, with the preview, in place of
@@ -1306,7 +1309,7 @@ void UltraPaintWindow::BuildDocumentTabs() {
         CloseTab(index);
         return false;                  // CloseTab removes it once it may go
     };
-    tabStrip->onNewTabRequest = [this]() { CmdNew(); };
+    tabStrip->onNewTabRequest = [this]() { ShowStartTab(); };
     tabStrip->onTabReorder = [this](int from, int to) {
         const int count = static_cast<int>(documentTabs.size());
         if (from < 0 || from >= count || to < 0 || to >= count) return;
@@ -1319,25 +1322,27 @@ void UltraPaintWindow::BuildDocumentTabs() {
 
 void UltraPaintWindow::WireSurface(const std::shared_ptr<UltraCanvasPaintSurface>& s) {
     // Only the active tab's surface is on show, so whichever reports is the
-    // one `surface` names.
-    s->onToolPress = [this](const PaintPointerEvent& e) { if (auto* t = ActiveTool()) t->OnPress(toolContext, e); };
-    s->onToolDrag = [this](const PaintPointerEvent& e) {
+    // one `surface` names. While the start page shows there is none, and the
+    // tools, which draw on it, are not asked.
+    auto tool = [this]() { return surface ? ActiveTool() : nullptr; };
+    s->onToolPress = [this, tool](const PaintPointerEvent& e) { if (auto* t = tool()) t->OnPress(toolContext, e); };
+    s->onToolDrag = [this, tool](const PaintPointerEvent& e) {
         pointerX = e.x; pointerY = e.y; pointerInside = e.insideImage;
-        if (auto* t = ActiveTool()) t->OnDrag(toolContext, e);
+        if (auto* t = tool()) t->OnDrag(toolContext, e);
         UpdateStatus();
         UpdateMagnifier(e.x, e.y, e.view);
     };
-    s->onToolRelease = [this](const PaintPointerEvent& e) { if (auto* t = ActiveTool()) t->OnRelease(toolContext, e); };
-    s->onToolHover = [this](const PaintPointerEvent& e) {
+    s->onToolRelease = [this, tool](const PaintPointerEvent& e) { if (auto* t = tool()) t->OnRelease(toolContext, e); };
+    s->onToolHover = [this, tool](const PaintPointerEvent& e) {
         pointerX = e.x; pointerY = e.y; pointerInside = e.insideImage;
-        if (auto* t = ActiveTool()) t->OnHover(toolContext, e);
+        if (auto* t = tool()) t->OnHover(toolContext, e);
         UpdateStatus();
         UpdateMagnifier(e.x, e.y, e.view);
     };
-    s->onToolDoubleClick = [this](const PaintPointerEvent& e) { if (auto* t = ActiveTool()) t->OnDoubleClick(toolContext, e); };
-    s->onToolKey = [this](const UCEvent& ev) { auto* t = ActiveTool(); return t && t->OnKey(toolContext, ev); };
-    s->onDrawOverlay = [this](IRenderContext* ctx, const PaintViewTransform& v) {
-        if (auto* t = ActiveTool()) t->DrawOverlay(toolContext, ctx, v);
+    s->onToolDoubleClick = [this, tool](const PaintPointerEvent& e) { if (auto* t = tool()) t->OnDoubleClick(toolContext, e); };
+    s->onToolKey = [this, tool](const UCEvent& ev) { auto* t = tool(); return t && t->OnKey(toolContext, ev); };
+    s->onDrawOverlay = [this, tool](IRenderContext* ctx, const PaintViewTransform& v) {
+        if (auto* t = tool()) t->DrawOverlay(toolContext, ctx, v);
         DrawTextBoxes(ctx, v);
     };
     s->onViewChanged = [this]() {
@@ -1353,7 +1358,9 @@ void UltraPaintWindow::WireSurface(const std::shared_ptr<UltraCanvasPaintSurface
 void UltraPaintWindow::AddDocumentTab(std::shared_ptr<UCRasterDocument> doc) {
     if (!doc || !tabStrip) return;
     ShowStartPage(false);
-    auto tab = std::make_shared<DocumentTab>();
+    // Begun on the start page's tab, the image takes that tab.
+    const bool takesStartTab = IsStartTab(activeTab);
+    auto tab = takesStartTab ? documentTabs[activeTab] : std::make_shared<DocumentTab>();
     tab->surface = CreatePaintSurface("up-surface-" + std::to_string(++surfaceSerial));
     tab->surface->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     WireSurface(tab->surface);
@@ -1370,10 +1377,16 @@ void UltraPaintWindow::AddDocumentTab(std::shared_ptr<UCRasterDocument> doc) {
         while (taken(n)) ++n;
         tab->untitledNumber = n;
     }
-    documentTabs.push_back(tab);
-    const int index = tabStrip->AddTab(Tr("Untitled"), tab->surface);
+    int index = activeTab;
+    if (takesStartTab) {
+        tabStrip->SetTabContent(index, tab->surface);
+    } else {
+        documentTabs.push_back(tab);
+        index = tabStrip->AddTab(Tr("Untitled"), tab->surface);
+    }
     // The first tab is made active by AddTab itself, without a change to
-    // report; any later one is switched to here (onTabChange does the rest).
+    // report, and the start page's tab is the active one already; any other
+    // is switched to here (onTabChange does the rest).
     if (tabStrip->GetActiveTab() != index) tabStrip->SetActiveTab(index);
     else SwitchToTab(index);
     SetDocument(std::move(doc), std::string());
@@ -1453,13 +1466,33 @@ void UltraPaintWindow::BuildStartPage() {
 #endif
 }
 
+bool UltraPaintWindow::IsStartTab(int index) const {
+    return index >= 0 && index < static_cast<int>(documentTabs.size()) && !documentTabs[index]->surface;
+}
+
+void UltraPaintWindow::ShowStartTab() {
+    if (!tabStrip || documentTabs.empty()) return;   // the start page has the window already
+    for (int i = 0; i < static_cast<int>(documentTabs.size()); ++i) {
+        if (!IsStartTab(i)) continue;
+        tabStrip->SetActiveTab(i);   // one is enough
+        return;
+    }
+    documentTabs.push_back(std::make_shared<DocumentTab>());
+    tabStrip->SetActiveTab(tabStrip->AddTab(Tr("New Image"), nullptr));   // SwitchToTab through onTabChange
+}
+
 void UltraPaintWindow::ShowStartPage(bool show) {
-    if (!startPage || startPage->IsVisible() == show) return;
+    if (!startPage) return;
+    // With images open the start page is a tab, and the strip stays over it.
+    const bool strip = !show || !documentTabs.empty();
+    if (startPage->IsVisible() == show && (!tabStrip || tabStrip->IsVisible() == strip)) return;
     startPage->SetVisible(show);
-    if (tabStrip) tabStrip->SetVisible(!show);
+    if (tabStrip) tabStrip->SetVisible(strip);
     if (tabPages) tabPages->SetVisible(!show);
     if (show) {
-        // Nothing is open: the panels that show an image are emptied.
+        // The canvas that goes out of sight gives the keyboard back.
+        if (window) window->ClearFocus();
+        // No image is on show: the panels that show one are emptied.
         if (magnifierFrame) magnifierFrame->SetVisible(false);
         if (layerRows) layerRows->ClearChildren();
         if (undoButton) undoButton->SetDisabled(true);
@@ -1565,6 +1598,9 @@ void UltraPaintWindow::SwitchToTab(int index) {
     // being typed goes into its layer, the tool lets go of what it holds.
     CommitTextEdit();
     if (auto* t = ActiveTool()) if (surface) t->Deactivate(toolContext);
+#ifdef HAS_LIBVIPS
+    LiftPreview();
+#endif
     renamingLayer = -1;
     activeTab = index;
     const auto& tab = documentTabs[index];
@@ -1573,6 +1609,11 @@ void UltraPaintWindow::SwitchToTab(int index) {
     toolContext.surface = surface.get();
     pointerInside = false;
     if (magnifier) magnifier->SetDocument(document);
+    ShowStartPage(IsStartTab(index));
+    if (!surface) {
+        ScheduleAdjustHistogram();   // of no image: empty
+        return;
+    }
     if (auto* t = ActiveTool()) {
         t->Activate(toolContext);
         surface->SetToolCursor(t->Cursor());
@@ -1721,9 +1762,9 @@ void UltraPaintWindow::ReviewUnsavedFrom(std::shared_ptr<std::vector<const UCRas
 void UltraPaintWindow::RemoveTabNow(int index) {
     if (index < 0 || index >= static_cast<int>(documentTabs.size()) || !tabStrip) return;
     auto tab = documentTabs[index];
-    // The image on show stays on show when another tab closes.
-    std::shared_ptr<UCRasterDocument> keep = tab->document == document ? nullptr : document;
-    if (!keep) {
+    // The tab on show stays on show when another one closes.
+    const bool onShow = index == activeTab;
+    if (onShow) {
         CommitTextEdit();
         if (auto* t = ActiveTool()) if (surface) t->Deactivate(toolContext);
         // Nothing points at the closing image while the next is chosen.
@@ -1737,9 +1778,15 @@ void UltraPaintWindow::RemoveTabNow(int index) {
     tab->listener = 0;
     if (tab->surface) tab->surface->SetDocument(nullptr);
     documentTabs.erase(documentTabs.begin() + index);
-    if (keep) activeTab = TabIndexOf(keep.get());
+    if (!onShow && activeTab > index) --activeTab;
     closingTab = true;
     tabStrip->RemoveTab(index);
+    if (documentTabs.size() == 1 && IsStartTab(0)) {
+        // No image is left: the start page needs no tab any more.
+        documentTabs.clear();
+        tabStrip->RemoveTab(0);
+        activeTab = -1;
+    }
     closingTab = false;
     if (documentTabs.empty()) {
         // The window stays, with the start page.
@@ -1749,7 +1796,7 @@ void UltraPaintWindow::RemoveTabNow(int index) {
     // The strip keeps its active index where it was, which after a removal
     // can name another image: it is told which one is on show.
     const int last = static_cast<int>(documentTabs.size()) - 1;
-    const int target = keep ? activeTab : std::clamp(tabStrip->GetActiveTab(), 0, last);
+    const int target = !onShow ? activeTab : std::clamp(tabStrip->GetActiveTab(), 0, last);
     tabStrip->SetActiveTab(target);   // SwitchToTab through onTabChange
 }
 
@@ -4003,6 +4050,21 @@ std::shared_ptr<UCRasterLayer> UltraPaintWindow::SyncPreviewTarget() {
     previewShownHash = PixelHash(*active);
     if (previewSourceChanged) previewSourceChanged(*active);
     return active;
+}
+
+void UltraPaintWindow::LiftPreview() {
+    if (!previewActive) return;
+    auto shownOn = previewLayer.lock();
+    // Unless something else changed the layer since: then its pixels are the
+    // user's (see SyncPreviewTarget).
+    if (document && shownOn && previewOriginal && previewDocument.lock() == document &&
+        PixelHash(*shownOn) == previewShownHash && LayerIndexOf(*document, shownOn) >= 0) {
+        shownOn->CopyFrom(*previewOriginal, 0, 0);
+        document->NotifyChanged(shownOn->GetRect());
+    }
+    previewOriginal.reset();
+    previewLayer.reset();
+    previewDocument.reset();
 }
 
 void UltraPaintWindow::SchedulePreviewRefresh() {

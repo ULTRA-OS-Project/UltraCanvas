@@ -11,6 +11,7 @@
 // second start hands over add a tab rather than a window. The class also
 // holds the registry of open windows - File > New Window still opens one -
 // and the application exits with the last of them.
+// Version: 2.10.0 - ShowStartTab: the tab strip's "+" shows the start page in a tab; LiftPreview
 // Version: 2.9.0 - the Adjust panel (UltraPaintAdjustPanel) in the right panel's place: CmdAdjust,
 //                  its preview, Apply and Reset, its histogram; CmdCurves and CmdColourToAlpha are gone
 // Version: 2.8.0 - ApplyLook: what the window styled by hand follows a change of the look
@@ -172,7 +173,7 @@ private:
     // ----- documents in tabs -----
     // One open image: its document and the surface that shows it (each tab
     // keeps its own zoom and scroll). `document` and `surface` below are the
-    // active tab's.
+    // active tab's. The start page's tab (ShowStartTab) has neither.
     struct DocumentTab {
         std::shared_ptr<UCRasterDocument> document;
         std::shared_ptr<UltraCanvasPaintSurface> surface;
@@ -191,9 +192,14 @@ private:
     // The start page: what the window shows while no image is open (at the
     // start, and once the last tab has closed) - Create new bitmap, Paste
     // image and Clipboard history, one under the other in the middle of the
-    // canvas area. `document` and `surface` are null while it shows.
+    // canvas area. `document` and `surface` are null while it shows. With
+    // images open it is a tab of its own, under the strip.
     void BuildStartPage();
     void ShowStartPage(bool show);
+    // The strip's "+": the start page in a tab, the one already there or a
+    // new one. The image made, pasted or opened from it takes that tab.
+    void ShowStartTab();
+    bool IsStartTab(int index) const;
     // The images copied last (the clipboard history's 20 newest), as
     // thumbnails to pick one from: it opens as a new image.
     void CmdClipboardHistory();
@@ -511,6 +517,9 @@ private:
     // Shows the open adjustment again on the image as it is now, once the
     // current event has been handled.
     void SchedulePreviewRefresh();
+    // The image on show is about to be left for another tab: its layer gets
+    // its own pixels back. The preview goes on on the next image shown.
+    void LiftPreview();
 #endif
 
     // ----- the Adjust panel -----
@@ -538,7 +547,7 @@ private:
     std::shared_ptr<UltraCanvasContainer>      canvasColumn;  // the tab strip over the pages
     std::shared_ptr<UltraCanvasTabbedContainer> tabStrip;
     std::shared_ptr<UltraCanvasContainer>      tabPages;      // the tabs' surfaces, the glass, the text editor
-    std::shared_ptr<UltraCanvasContainer>      startPage;     // in place of the strip and pages while no image is open
+    std::shared_ptr<UltraCanvasContainer>      startPage;     // in place of the pages while no image is on show
     std::vector<std::shared_ptr<DocumentTab>>  documentTabs;  // in the strip's order
     int activeTab = -1;
     int surfaceSerial = 0;                                    // names each tab's surface

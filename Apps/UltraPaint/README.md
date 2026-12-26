@@ -31,9 +31,9 @@ A window holds several images, one tab each, in the strip over the canvas
 (`UltraCanvasTabbedContainer` with its pages in the canvas area). Each tab
 has its own paint surface, so it keeps its zoom and scroll; the panels, the
 title and the tools follow the tab on show. *File ▸ New*, *Open*, *Paste as
-New Image*, the **+** at the end of the strip and *Open in new tab* on a
-dropped image each add a tab - nothing open is replaced, so none of them asks
-to discard changes.
+New Image* and *Open in new tab* on a dropped image each add a tab - nothing
+open is replaced, so none of them asks to discard changes. The **+** at the
+end of the strip shows the start page in a tab of its own.
 
 ### The start page
 
@@ -55,6 +55,11 @@ its own.
 The first image made, pasted or opened takes the start page's place; the
 commands that work on an image do nothing until then. Files dropped anywhere
 on the window while the start page shows open as a drop on the canvas does.
+
+With images open, the **+** at the end of the tab strip shows the same page in
+a tab named *New Image*. The image made, pasted or opened there takes that
+tab; another tab, or its **×**, leaves it with nothing made. There is one such
+tab at most - **+** goes back to it - and it goes with the last image.
 
 A dot on a tab marks unsaved changes. Its **×**, or *File ▸ Close Tab*
 (`Ctrl+W`), closes it. With unsaved changes it asks **Save**, **Don't save**
@@ -292,6 +297,8 @@ found in a menu and opened in a window of its own:
   set in: Auto Contrast and Equalize first, then Levels, Brightness /
   Contrast, Gamma, Curves, Hue / Saturation, the effects, Desaturate, Sepia,
   Invert, and Colour to Alpha last.
+- Another tab chosen with adjustments not applied: the image left gets its own
+  colours back, and the adjustments show on the image that comes instead.
 - Leaving the panel with adjustments not applied asks: apply them, drop
   them, or stay. Saving applies them first - the file holds what is shown.
 - The image can still be painted on while the panel is open; the preview
