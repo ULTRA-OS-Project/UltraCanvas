@@ -5,6 +5,7 @@
 // middle), and - where a GeoClue answers on the system bus (Linux) - one
 // position asked of the platform backend. Without a location service that
 // part is skipped, not failed: CI machines have none.
+// Version: 0.2.0 - markers: where they are hit, across the date line too, and clicked
 // Version: 0.1.0
 // Author: UltraCanvas Framework
 
@@ -59,6 +60,44 @@ int main() {
         const uint8_t* red = &image.pixels[(24u * 64u + 38u) * 4u];
         Check(red[0] == 220 && red[1] == 50, "the pin's red disc around it");
         Check(!RenderMapToRgba(at, 5, 0, 10, nullptr, image), "no picture of no size");
+    }
+
+    std::printf("Markers\n");
+    {
+        // Zoom 1: the world is 512 pixels, so a map of 700 shows some places twice
+        UltraCanvasMapView map("map", 0, 0, 700, 300);
+        map.SetBounds(Rect2Df(0, 0, 700, 300));
+        map.CentreOn(GeoPoint{0, 0}, 1);
+        MapMarker a, b;
+        a.at = GeoPoint{0, 0};
+        b.at = GeoPoint{0, 170};
+        b.shape = MapMarkerShape::Diamond;
+        map.SetMarkers({a, b});
+        Check(map.MarkerAt(Point2Di(350, 150)) == 0, "the marker in the middle");
+        Check(map.MarkerAt(Point2Di(355, 154)) == 0 && map.MarkerAt(Point2Di(350, 165)) == -1,
+              "a little beside it still, further off not");
+        // 170 degrees east lies 241.8 pixels to the right - and again 512 to the left of that
+        Check(map.MarkerAt(Point2Di(592, 150)) == 1 && map.MarkerAt(Point2Di(80, 150)) == 1,
+              "a place across the date line is there on both sides");
+        map.SetMarkers({a, a});
+        Check(map.MarkerAt(Point2Di(350, 150)) == 1, "the topmost of two at one place");
+        size_t clicked = 99;
+        bool pinned = false;
+        map.onPinMoved = [&](const GeoPoint&) { pinned = true; };
+        map.onMarkerClicked = [&](size_t index) { clicked = index; };
+        UCEvent press;
+        press.type = UCEventType::MouseDown;
+        press.button = UCMouseButton::Left;
+        press.pointer = Point2Di(350, 150);
+        UCEvent release = press;
+        release.type = UCEventType::MouseUp;
+        map.OnEvent(press);
+        map.OnEvent(release);
+        Check(clicked == 1 && !pinned && !map.HasPin(), "a click on a marker puts no pin");
+        press.pointer = release.pointer = Point2Di(450, 60);
+        map.OnEvent(press);
+        map.OnEvent(release);
+        Check(pinned && map.HasPin(), "a click beside them does");
     }
 
     std::printf("Accuracy in words\n");

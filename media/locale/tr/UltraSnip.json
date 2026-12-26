@@ -130,7 +130,6 @@
   "Window: the window you click": "Pencere: tıkladığınız pencere",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "İkisi de kapalıyken alıntı yalnızca pencerede görünür; gerisini Farklı kaydet ve Kopyala yapar. Farklı kaydet, burada ne ayarlanmış olursa olsun her zaman her türü ve her klasörü sunar.",
   "Write every picture to the folder below": "Her resmi aşağıdaki klasöre yaz",
-  "{0} fps": "{0} fps",
   "{0} recorded": "{0} kaydedildi",
   "{0} × {1} px": "{0} × {1} px"
 }

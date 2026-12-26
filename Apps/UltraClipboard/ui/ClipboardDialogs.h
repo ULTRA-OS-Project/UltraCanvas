@@ -28,7 +28,8 @@ void ShowEditDialog(UltraCanvas::UltraCanvasWindowBase* parent, UltraCanvas::Ult
                     std::function<void(int64_t newEntryId, bool copyIt)> onSaved);
 
 // The history's settings: limits, thumbnails, excluded programs, and what
-// the encryption protects. `onChanged` after OK.
+// the encryption protects, and UltraClipboard's own tray icon. `onChanged`
+// after OK.
 void ShowSettingsDialog(UltraCanvas::UltraCanvasWindowBase* parent, UltraCanvas::UltraCanvasClipboardHistory& history,
                         std::function<void()> onChanged);
 

@@ -1,3 +1,91 @@
+#### 2026-12-26 *0.9.777*
+- **`locale_gaps.py merge` no longer loses a translation to a key the
+  catalogue holds twice.** It rewrote the catalogue from its parsed form,
+  which keeps only the later of two entries with one key: adding one text to
+  the German standard catalogue replaced "Zeilensprung" with the
+  untranslated "Interlaced" the file held twice. `check` and `merge` now
+  refuse a language whose catalogue holds a key twice, name both entries and
+  leave the file untouched; once one of the two is removed, the merge goes
+  through.
+
+#### 2026-12-26 *0.9.776*
+- **Programs from the Mac App Store, in the App Sandbox
+  (`RunsInMacAppSandbox()`).**
+  - `UltraCanvasFileLoader`'s file dialogs are macOS's open and save panels
+    there, whatever `SetUseNativeDialogs` says. The framework's own dialog
+    lists the disk itself, and in the sandbox it would see only the
+    program's container.
+  - `OpenURL` hands the address to `NSWorkspace` instead of starting
+    `/usr/bin/open`.
+  - `SetLaunchAtLogin` makes the application the system's login item through
+    `SMAppService` (macOS 13 and later; the ServiceManagement framework is
+    linked when the SDK has it). A LaunchAgent would land in the container,
+    where launchd never reads it.
+- **`package-macos.sh --mas-app <App>`** cuts an app out of the suite for
+  the Mac App Store:
+  - the identifier of its App Store Connect record (`mas_record_id`),
+    checked with its case;
+  - the App Sandbox with the app's entitlements (`mas_sandbox_of` and the
+    device usage lines), first signed ad hoc and run in the sandbox;
+  - then the store's signature from `MAS_PROVISIONING_PROFILE`, and an
+    installer package in `dist-mas/`.
+  - `scripts/ios-profile.py` reads macOS profiles too: `--platform ios|macos`,
+    the `platforms` field.
+  - An app's own Bonjour service types go into its Info.plist
+    (`app_bonjour_services`).
+- **CI**: the macOS arm64 row builds ChatCube's store package. The
+  `mac-app-store` dispatch input signs it (the `MACOS_APPSTORE_*` secrets)
+  and uploads it to App Store Connect (`APPSTORE_API_*`).
+- **Many places on one map.** `UltraCanvasMapView::SetMarkers` draws a list of
+  `MapMarker` - a colour, a size, a circle or a diamond, a tooltip - over the
+  tiles, and `onMarkerClicked` says which one was clicked. `DrawMap` takes the
+  same list. UltraAI's Ultra AI Pool map uses it.
+- **Idle time and battery on Windows and macOS.**
+  `UltraCanvasSystemPower::GetIdleSeconds`, `IsIdleInhibited` and
+  `IsOnBattery` answered "not available" there; they now read the system.
+
+#### 2026-12-26 *0.9.775*
+- **UltraCanvasTrayIcon: a program's own icon in the notification area.** Until
+  now the framework could only *host* other programs' icons
+  (`UltraCanvasTrayHost`); a program that keeps running without a window had no
+  way to show one. `UltraCanvasTrayIcon` puts an icon in the system tray on
+  Windows (`Shell_NotifyIcon`, a pop-up menu on right click, back after
+  Explorer restarts), as a StatusNotifierItem with a dbusmenu on Linux and the
+  BSDs (KDE, Xfce, Cinnamon, MATE, LXQt, UltraDesktop, GNOME with the
+  AppIndicator extension; served on a thread of its own, and registered again
+  when the panel restarts) and in the macOS menu bar (`NSStatusItem`). A click
+  and the menu's entries - plain items, check marks, separators - call back on
+  the UI thread. Where there is no notification area `Show` says why.
+  - Tested by `TrayIconTest` against `UltraCanvasTrayHost` under
+    `dbus-run-session`. See `Docs/UltraCanvas/UltraCanvasTrayIcon.md`.
+
+#### 2026-12-26 *0.9.774*
+- **`UCRasterDocument::ExportToFile`** writes the file `SaveToFile` would, flat
+  or layered, as a copy: the document keeps its own file (`GetFilePath`) and its
+  unsaved changes.
+
+#### 2026-12-26 *0.9.773*
+- **CI: "Build result" no longer re-runs the build of a commit that a push
+  has replaced.** A build job GitHub never started is repeated at once - but
+  "at once" is when the status job gets its machine, and by then a push can
+  have made another commit the pull request's head. The re-run then joined
+  the branch's build queue and cancelled the new head's build, which was
+  left with no build at all (#1643, 2026-12-24). The pull request's head is
+  now read first: a replaced commit's run is left alone. On `main`, where
+  there is no pull request to ask, a run that a newer build has followed is
+  not repeated either, and says so in red.
+- **UltraIM: a device logged out with an authenticator's code** (plug-in
+  interface 22). `UltraIM_LogOutDevice` and `UltraIM_AskBackIn` take a
+  `code`: where the owner has a logout confirmed by an authenticator
+  (`UltraIMDeviceSafety::logOutByCode`) it is what the authenticator shows,
+  and the device is logged out - or let back in - at once; `NeedsInput`
+  asks for it, `AuthFailed` says it was wrong. `UltraIM_StartLogOutCodeSetup`
+  (the `otpauth://` link of a new key, to show as a QR code),
+  `UltraIM_FinishLogOutCodeSetup` (the first code) and
+  `UltraIM_RemoveLogOutCode` choose it on the main device
+  (`canSetLogOutCode`). Modules built for interface 21 are skipped until
+  they are rebuilt.
+
 #### 2026-12-26 *0.9.772*
 - **The file display can keep entries whose drive is not connected.**
   `FilerEntry::unavailable` draws an entry of a file list greyed out; opening,

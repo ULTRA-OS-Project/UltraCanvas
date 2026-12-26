@@ -37,6 +37,23 @@ target_link_libraries(ultraai_test_adapter_shared PRIVATE UltraAI_AdapterShared)
 target_compile_features(ultraai_test_adapter_shared PRIVATE cxx_std_20)
 add_test(NAME ultraai.adapter_shared COMMAND ultraai_test_adapter_shared)
 
+if(TARGET UltraAI_Pool)
+    # The pool worker against a pool played in the process.
+    find_package(Threads REQUIRED)
+    add_executable(ultraai_test_pool test_pool.cpp)
+    target_link_libraries(ultraai_test_pool PRIVATE UltraAI_Pool Threads::Threads)
+    target_include_directories(ultraai_test_pool PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/third_party"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/include")
+    target_compile_features(ultraai_test_pool PRIVATE cxx_std_20)
+    add_test(NAME ultraai.pool COMMAND ultraai_test_pool)
+    # A donor on the command line, for a trial against a real pool server:
+    # Server/UltraAIPool/tests/test_share.py runs it.
+    add_executable(ultraai_pool_share pool_share.cpp)
+    target_link_libraries(ultraai_pool_share PRIVATE UltraAI_Pool Threads::Threads)
+    target_compile_features(ultraai_pool_share PRIVATE cxx_std_20)
+endif()
+
 # Cassette support exists only when the vendored nlohmann/json was found
 # (same probe as _shared/CMakeLists.txt).
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/third_party/nlohmann/json.hpp")

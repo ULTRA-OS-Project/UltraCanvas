@@ -27,6 +27,15 @@
 #                      disk image of its own, <NAME>-MacOS-<version>-<arch>.dmg
 #                      in --store-dir: the download of that one application
 #   --store-dir DIR    Where those go (default: dist-store-macos)
+#   --mas-app NAME     Also make the Mac App Store package of the app NAME: cut
+#                      out of the suite as --store-app does, under the App
+#                      Sandbox, with the identifier of its App Store Connect
+#                      record (mas_record_id), as
+#                      <NAME>-MacAppStore-<version>-<arch>.pkg in --mas-dir -
+#                      signed for the store with MAS_PROVISIONING_PROFILE,
+#                      else ad hoc and named *-unsigned.pkg (see "The Mac App
+#                      Store" below); repeatable
+#   --mas-dir DIR      Where that goes (default: dist-mas)
 #
 # Environment variables:
 #   MACOSX_DEPLOYMENT_TARGET  Oldest macOS the apps must run on (CI: 15.0).
@@ -40,6 +49,18 @@
 #   APPLE_ID             Apple ID email (for --notarize)
 #   APPLE_TEAM_ID        Apple Developer Team ID (for --notarize)
 #   APPLE_APP_PASSWORD   App-specific password (for --notarize)
+#   MAS_PROVISIONING_PROFILE  A Mac App Store provisioning profile for the
+#                        --mas-app identifier (.provisionprofile): with it the
+#                        bundle and the package are signed for App Store Connect
+#   MAS_SIGN_ID          The identity the bundle is signed with for the store
+#                        (default: the keychain's identity whose certificate
+#                        the profile names - Apple Distribution)
+#   MAS_INSTALLER_ID     The identity the package is signed with (default: the
+#                        keychain's Mac Installer Distribution identity of the
+#                        profile's team)
+#   MAS_BUILD_NUMBER     CFBundleVersion of the Mac App Store bundle, new for
+#                        every upload (CI: the run's number); default the app's
+#                        own version
 
 set -e -x -o pipefail
 
@@ -55,6 +76,9 @@ START_OUTPUT_DIR="dist-start"
 STORE_APPS=()
 STORE_BUNDLES=()
 STORE_OUTPUT_DIR="dist-store-macos"
+MAS_APPS=()
+MAS_PACKAGES=()
+MAS_OUTPUT_DIR="dist-mas"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ENTITLEMENTS_PATH="MacOS/entitlements.plist"
 IDENTITY="${APPLE_SIGN_ID:-Developer ID Application: ULTRA OS Devolopment GmbH (29638T25M9)}"
@@ -104,8 +128,10 @@ while [[ $# -gt 0 ]]; do
         --start-dir)  START_OUTPUT_DIR="$2"; shift 2 ;;
         --store-app)  STORE_APPS+=("$2"); shift 2 ;;
         --store-dir)  STORE_OUTPUT_DIR="$2"; shift 2 ;;
+        --mas-app)    MAS_APPS+=("$2"); shift 2 ;;
+        --mas-dir)    MAS_OUTPUT_DIR="$2"; shift 2 ;;
         -h|--help)
-            sed -n '2,42p' "$0" | sed 's/^# \?//'
+            sed -n '2,/^$/p' "$0" | sed 's/^# \?//'
             exit 0
             ;;
         *) echo "Unknown option: $1"; exit 1 ;;
@@ -175,6 +201,21 @@ is_bundled_source() {
     return 1
 }
 
+# The identifier of an app's App Store Connect record, exactly as the record
+# has it: App Store Connect refuses an upload whose identifier differs from
+# its record's, in case too ("The bundle identifier cannot be changed from the
+# current value") - ChatCube's first iOS upload was refused on 2026-12-19 for
+# eu.ultraos.ChatCube against eu.ultraos.chatcube. The suite's bundle is given
+# the same identifier (build_app_bundle), so the Developer ID app and the
+# store's are one app to macOS, and build_mas_app refuses a bundle whose
+# identifier is not this one. An app with no line here has no Mac App Store
+# package (--mas-app refuses it).
+mas_record_id() {
+    case "$1" in
+        ChatCube) echo "eu.ultraos.chatcube" ;;
+    esac
+}
+
 # The oldest macOS the apps must run on - the same variable the compiler,
 # CMake and cargo read, so the code and this promise agree. See
 # check_min_macos for what is checked against it.
@@ -195,6 +236,7 @@ echo "  Notarize:        $NOTARIZE"
 echo "  Create DMG:      $CREATE_DMG"
 echo "  UltraCanvasStart on its own: $($START_APP && echo "yes, to $START_OUTPUT_DIR" || echo no)"
 echo "  For UltraStore on their own: ${STORE_APPS[*]:-none}${STORE_APPS[*]:+, to $STORE_OUTPUT_DIR}"
+echo "  For the Mac App Store: ${MAS_APPS[*]:-none}${MAS_APPS[*]:+, to $MAS_OUTPUT_DIR ($([ -n "${MAS_PROVISIONING_PROFILE:-}" ] && echo "signed for the store" || echo "ad hoc, the package unsigned"))}"
 echo ""
 
 # ── Validate prerequisites ───────────────────────────────────────────────────
@@ -215,6 +257,27 @@ fi
 if $CREATE_DMG && ! command -v hdiutil &>/dev/null; then
     echo "Error: hdiutil not found (required for --dmg)."
     exit 1
+fi
+
+# The Mac App Store package (build_mas_app): productbuild makes it, and an app
+# without an App Store Connect record has nothing to be uploaded to.
+if [ "${#MAS_APPS[@]}" -gt 0 ]; then
+    for tool in productbuild pkgutil python3; do
+        if ! command -v "$tool" &>/dev/null; then
+            echo "Error: $tool not found (required for --mas-app)."
+            exit 1
+        fi
+    done
+    for mas_app in "${MAS_APPS[@]}"; do
+        if [ -z "$(mas_record_id "$mas_app")" ]; then
+            echo "Error: --mas-app $mas_app: $mas_app has no App Store Connect record in mas_record_id"
+            exit 1
+        fi
+    done
+    if [ -n "${MAS_PROVISIONING_PROFILE:-}" ] && [ ! -f "$MAS_PROVISIONING_PROFILE" ]; then
+        echo "Error: MAS_PROVISIONING_PROFILE names no file: $MAS_PROVISIONING_PROFILE"
+        exit 1
+    fi
 fi
 
 if $NOTARIZE; then
@@ -291,12 +354,14 @@ camera_usage() {
     case "$1" in
         UltraAuthenticator) echo "UltraAuthenticator uses the camera to read the QR code of an account you add. No picture is saved." ;;
         UltraCanvasDemo)    echo "The UltraCanvas Demo shows and records the camera in its video examples." ;;
+        ChatCube)           echo "ChatCube uses the camera for video calls and for the video messages you record. Nothing is sent unless you send it." ;;
     esac
 }
 
 microphone_usage() {
     case "$1" in
         UltraCanvasDemo) echo "The UltraCanvas Demo records from the microphone and shows its level in its audio and video examples." ;;
+        ChatCube)        echo "ChatCube uses the microphone for calls and for the voice and video messages you record. Nothing is sent unless you send it." ;;
     esac
 }
 
@@ -325,6 +390,23 @@ location_usage() {
 # Apple's TN3179, "Understanding local network privacy", has the rules.
 BONJOUR_SERVICES=(_ipp._tcp _ipps._tcp _uscan._tcp _uscans._tcp)
 
+# The service types app $1 announces or looks for itself, after the
+# framework's: ChatCube Direct finds the people on the same network as
+# _chatcube._tcp (kServiceType in Plugins/UltraIM/direct/DirectLan.cpp).
+app_bonjour_services() {
+    case "$1" in
+        ChatCube) echo "_chatcube._tcp" ;;
+    esac
+}
+
+# Why app $1 (display name $2) uses the local network, as macOS asks it.
+local_network_usage() {
+    case "$1" in
+        ChatCube) echo "ChatCube finds the people on your network who use ChatCube, to chat and call with them directly, and connects to the printers and servers you choose." ;;
+        *) echo "$2 looks for printers and scanners on your network and connects to the devices and servers on it that you choose." ;;
+    esac
+}
+
 # $1 with &, < and > escaped for a plist <string>. sed rather than ${s//...}:
 # bash 5.2 reads an & in a substitution's replacement as the matched text.
 xml_escape() {
@@ -335,10 +417,12 @@ xml_escape() {
 privacy_plist_entries() {
     local exe_name="$1" display_name="$2" reason service
     printf '    <key>NSLocalNetworkUsageDescription</key>\n'
-    printf '    <string>%s</string>\n' "$(xml_escape "$display_name looks for printers and scanners on your network and connects to the devices and servers on it that you choose.")"
+    printf '    <string>%s</string>\n' "$(xml_escape "$(local_network_usage "$exe_name" "$display_name")")"
     printf '    <key>NSBonjourServices</key>\n'
     printf '    <array>\n'
-    for service in "${BONJOUR_SERVICES[@]}"; do
+    # shellcheck disable=SC2207 # one service type a word
+    local services=("${BONJOUR_SERVICES[@]}" $(app_bonjour_services "$exe_name"))
+    for service in "${services[@]}"; do
         printf '        <string>%s</string>\n' "$service"
     done
     printf '    </array>\n'
@@ -1020,7 +1104,7 @@ DEMO_SAMPLE_MEDIA=(3D videos images vector audios ebooks textsamples LaTex diagr
 # substituted) when the module is absent - and their dialogs carry only their
 # own status and error text. An app added to the bundle list keeps LaTeX by
 # default; add it here only after checking the same.
-NO_LATEX_APPS=(UltraNetMonitor DeviceExplorer SmartHomeCenter UltraMail)
+NO_LATEX_APPS=(UltraNetMonitor DeviceExplorer SmartHomeCenter UltraMail ChatCube)
 
 # The UltraNet plug-ins an app loads - the MODULE libraries of
 # <build>/Plugins/UltraNet, named ultranet_<name> - which go into the
@@ -1047,7 +1131,17 @@ ultranet_plugins_of() {
     case "$1" in
         UltraMail)      echo "all" ;;
         DeviceExplorer|Texter|UltraFiler|UltraCanvasDemo) echo "mdns" ;;
+        # ChatCube Direct finds and announces ChatCubes on the local network.
+        ChatCube)       echo "mdns" ;;
     esac
+}
+
+# True when app $1 loads UltraIM's provider modules - the MODULE libraries of
+# <build>/Plugins/UltraIM, ultraim_<network> - and TDLib with them
+# (build_app_bundle puts them in Contents/PlugIns/UltraIM/). ChatCube alone,
+# as on Linux and Windows (package-linux.sh, package-win.sh).
+app_loads_ultraim() {
+    [ "$1" = "ChatCube" ]
 }
 
 # True when the app $1 is in NO_LATEX_APPS.
@@ -1079,6 +1173,19 @@ copy_media() {
         fi
         $skip || cp -R "$entry" "$dest/"
     done
+}
+
+# app_own_version APP - line 1 of the app's own changelog,
+# Docs/<APP>/CHANGELOG.md (what scripts/package-store-app.sh names the store
+# archive and the Windows installer after); the framework's version for an
+# app that has none there. Defined before the bundles are made: the Mac
+# App Store package (build_mas_app) is named and versioned with it too.
+app_own_version() {
+    local changelog="$SCRIPT_DIR/Docs/$1/CHANGELOG.md" own=""
+    if [ -f "$changelog" ]; then
+        own=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+(\.[0-9]+)+)\*.*/\1/p' "$changelog")
+    fi
+    echo "${own:-$VERSION}"
 }
 
 # ── Finding built executables ────────────────────────────────────────────────
@@ -1244,6 +1351,49 @@ build_app_bundle() {
         echo "  Copied UltraNet plug-ins: $(ls "$contents_dir/PlugIns/UltraNet" | tr '\n' ' ')"
     fi
 
+    # UltraIM's provider modules (app_loads_ultraim) in Contents/PlugIns/UltraIM/,
+    # where ChatCube looks inside a bundle (ResolvePluginDirectory in
+    # Apps/ChatCube/main.cpp), their dylibs in the shared Frameworks/ (below);
+    # and TDLib, which the Telegram provider dlopens from tdlib/ there, as
+    # cmake/UltraCanvasTdlib.cmake left it: libtdjson beside an OpenSSL 1.1 of
+    # its own, the three reaching each other through @loader_path/. They go
+    # as they are - that OpenSSL is not the suite's, so it stays out of the
+    # shared Frameworks/ - but for their install names, the paths of the
+    # wheel's build machine (/DLC/tdjson/.dylibs/...), which become
+    # @loader_path/<name>. TDLib's notice goes to Resources/UltraIM/tdlib/:
+    # a file that is no code has no place among the nested code. Without
+    # ultraim_direct ChatCube can only report "The ChatCube Direct module was
+    # not found", so a bundle without it fails here, as on Linux and Windows.
+    if app_loads_ultraim "$exe_name"; then
+        local im_dir="$contents_dir/PlugIns/UltraIM" im_module td
+        mkdir -p "$im_dir"
+        for im_module in "$BUILD_DIR"/Plugins/UltraIM/*.so "$BUILD_DIR"/Plugins/UltraIM/*.dylib; do
+            [ -f "$im_module" ] || continue
+            cp "$im_module" "$im_dir/"
+            chmod 644 "$im_dir/$(basename "$im_module")"
+        done
+        if ! compgen -G "$im_dir/ultraim_direct.*" >/dev/null; then
+            echo "Error: $display_name is packaged without ultraim_direct, its ChatCube Direct provider ($BUILD_DIR/Plugins/UltraIM has none)" >&2
+            return 1
+        fi
+        echo "  Copied UltraIM providers: $(ls "$im_dir" | tr '\n' ' ')"
+        if compgen -G "$BUILD_DIR/Plugins/UltraIM/tdlib/*.dylib" >/dev/null; then
+            mkdir -p "$im_dir/tdlib"
+            for td in "$BUILD_DIR"/Plugins/UltraIM/tdlib/*.dylib; do
+                cp "$td" "$im_dir/tdlib/"
+                chmod 644 "$im_dir/tdlib/$(basename "$td")"
+                install_name_tool -id "@loader_path/$(basename "$td")" "$im_dir/tdlib/$(basename "$td")"
+            done
+            if [ -f "$BUILD_DIR/Plugins/UltraIM/tdlib/README.txt" ]; then
+                mkdir -p "$contents_dir/Resources/UltraIM/tdlib"
+                cp "$BUILD_DIR/Plugins/UltraIM/tdlib/README.txt" "$contents_dir/Resources/UltraIM/tdlib/"
+            fi
+            echo "  Copied TDLib: $(ls "$im_dir/tdlib" | tr '\n' ' ')"
+        else
+            echo "  No TDLib in $BUILD_DIR/Plugins/UltraIM/tdlib (none for this platform): Telegram signs in only where a libtdjson is found at run time"
+        fi
+    fi
+
     # Bundle Homebrew dylibs into the shared suite Frameworks/
     bundle_dylibs "$contents_dir/MacOS/$exe_name" "$SHARED_FW" "$APP_FW_REF"
 
@@ -1253,6 +1403,15 @@ build_app_bundle() {
         local net_plugin
         for net_plugin in "$contents_dir"/PlugIns/UltraNet/*; do
             [ -f "$net_plugin" ] && bundle_dylibs "$net_plugin" "$SHARED_FW" "$APP_FW_REF"
+        done
+    fi
+
+    # The UltraIM providers' own dependencies (libsodium, Opus, ...), the
+    # same way. TDLib is not among them: its OpenSSL is beside it.
+    if [ -d "$contents_dir/PlugIns/UltraIM" ]; then
+        local im_plugin
+        for im_plugin in "$contents_dir"/PlugIns/UltraIM/*; do
+            [ -f "$im_plugin" ] && bundle_dylibs "$im_plugin" "$SHARED_FW" "$APP_FW_REF"
         done
     fi
 
@@ -1378,6 +1537,14 @@ verify_suite() {
                         errors=$((errors + 1))
                     fi
                     ;;
+                @loader_path/*)
+                    # TDLib and its OpenSSL (build_app_bundle): the file
+                    # beside the one that loads it - or its own install name.
+                    if [ ! -f "$(dirname "$bin")/${dep#@loader_path/}" ]; then
+                        echo "  ERROR: $(basename "$bin") needs ${dep#@loader_path/} beside it, which is not there"
+                        errors=$((errors + 1))
+                    fi
+                    ;;
                 /*)
                     if is_bundled_source "$dep"; then
                         echo "  ERROR: $(basename "$bin") still loads $dep from the build machine"
@@ -1499,8 +1666,10 @@ STORE_MEDIA=(fonts icons appicon lib locale emoji microtex)
 STANDALONE_APP=""
 LAST_STANDALONE_APP=""
 # The programs build_standalone_app puts beside the app's executable; set for
-# --store-app only (UltraCanvasStart has no "Report a problem").
+# --store-app and --mas-app only (UltraCanvasStart has no "Report a problem").
 STANDALONE_COMPANIONS=""
+# True while build_standalone_app makes a Mac App Store bundle (build_mas_app).
+STANDALONE_FOR_MAS=false
 # How long the proof run of an app on its own may take (build_standalone_app):
 # an app that does not know --version opens its window and is stopped then.
 STANDALONE_RUN_LIMIT=30
@@ -1647,6 +1816,12 @@ build_standalone_app() {
                         echo "  ERROR: $(basename "$bin") needs $name, which is not in the bundle" >&2
                         errors=$((errors + 1))
                     fi ;;
+                @loader_path/*)
+                    # TDLib and its OpenSSL, beside each other (build_app_bundle).
+                    if [ ! -f "$(dirname "$bin")/${dep#@loader_path/}" ]; then
+                        echo "  ERROR: $(basename "$bin") needs ${dep#@loader_path/} beside it, which is not there" >&2
+                        errors=$((errors + 1))
+                    fi ;;
                 *)
                     echo "  ERROR: $(basename "$bin") still loads $dep" >&2
                     errors=$((errors + 1)) ;;
@@ -1667,12 +1842,20 @@ build_standalone_app() {
 
     # Signed inside out like the suite: the dylibs, then the plug-in, the
     # executable and the bundle (codesign_bundle, with the entitlements
-    # build_app_bundle wrote for this app).
-    local dylib
-    for dylib in "$fw"/*.dylib; do
-        [ -f "$dylib" ] && sign_code "$dylib"
-    done
-    codesign_bundle "$app"
+    # build_app_bundle wrote for this app). For the Mac App Store
+    # (build_mas_app) the bundle is made the store's first - its identifier,
+    # its versions - and signed ad hoc under the App Sandbox, so that the run
+    # below is the sandboxed program's.
+    if $STANDALONE_FOR_MAS; then
+        mas_prepare_bundle "$app"
+        mas_sign_bundle "$app" ""
+    else
+        local dylib
+        for dylib in "$fw"/*.dylib; do
+            [ -f "$dylib" ] && sign_code "$dylib"
+        done
+        codesign_bundle "$app"
+    fi
 
     # Proof that the closure loads: the bundle runs from where it is.
     # UltraCanvasStart answers --version and ends; an app that does not know
@@ -1684,9 +1867,12 @@ build_standalone_app() {
     # loader refusing a library fails the package either way; for any other
     # app than UltraCanvasStart, not answering is not a failure: every
     # reference was checked against the bundle above.
-    # Each companion is run the same way, from the bundle it is now in.
-    local run_name run_out run_pid run_status waited limit
-    for run_name in "$exe_name" $companions; do
+    # Each companion is run the same way, from the bundle it is now in - but
+    # not in a Mac App Store bundle, where it is signed to inherit the app's
+    # sandbox and stops at once when nothing sandboxed started it.
+    local run_name run_out run_pid run_status waited limit run_names="$exe_name"
+    $STANDALONE_FOR_MAS || run_names+=" $companions"
+    for run_name in $run_names; do
         echo "  Running the packaged $run_name..."
         run_status=0
         waited=0
@@ -1726,12 +1912,271 @@ build_standalone_app() {
         rm -f "$run_out"
     done
 
-    if $NOTARIZE; then
+    # The store's signature and the installer package (build_mas_app); the
+    # Mac App Store takes no notarized bundle - Apple signs it again.
+    if $STANDALONE_FOR_MAS; then
+        mas_package "$app"
+    elif $NOTARIZE; then
         notarize_bundle "$app"
     fi
     LAST_STANDALONE_APP="$app"
     echo "  Bundle size: $(du -sh "$app" | cut -f1)"
     echo ""
+}
+
+# ── The Mac App Store ────────────────────────────────────────────────────────
+#
+# --mas-app NAME makes, out of the finished suite's NAME.app, what App Store
+# Connect takes for a Mac app. build_mas_app cuts it out as --store-app does
+# (build_standalone_app: its own Frameworks/, the store's media, the
+# companions beside its executable) with STANDALONE_FOR_MAS set, which makes
+# it the store's:
+#   - the identifier of its App Store Connect record, exactly (mas_record_id:
+#     one that differs, if only in case, is refused at upload);
+#   - its own version, line 1 of Docs/<NAME>/CHANGELOG.md, as
+#     CFBundleShortVersionString, and MAS_BUILD_NUMBER - CI gives the run's
+#     number - as CFBundleVersion, which App Store Connect wants new for
+#     every upload of one version (mas_prepare_bundle);
+#   - the App Sandbox, in which every program from the Mac App Store runs,
+#     with the entitlements of what the app does (mas_write_entitlements); a
+#     companion is signed to inherit the app's sandbox, the one sandbox a
+#     helper program inside a store app may have;
+#   - no hardened runtime: the store does not ask for it, and under it an ad
+#     hoc program could not load its ad hoc libraries;
+#   - an installer package, <NAME>-MacAppStore-<version>-<arch>.pkg in
+#     --mas-dir: the file `xcrun altool --upload-app -t macos` uploads
+#     (mas_package).
+#
+# The bundle is first signed ad hoc and run so (build_standalone_app's proof
+# run): the sandbox applies to an ad hoc program as to a signed one, so a
+# library it keeps the program from loading fails the packaging here and not
+# in App Review. A bundle signed for the store does not run on this Mac at
+# all - Apple signs it again for each Mac that installs it - so that run is
+# the last. With MAS_PROVISIONING_PROFILE (a Mac App Store profile for the
+# identifier, checked with scripts/ios-profile.py) the bundle is then signed
+# again: the profile embedded as Contents/embedded.provisionprofile, the
+# identity whose certificate the profile names (Apple Distribution), and
+# com.apple.application-identifier and the team among its entitlements; the
+# package is signed with the team's Mac Installer Distribution identity.
+# Without the profile the package is *-unsigned.pkg, which App Store Connect
+# would refuse: a pull request proves that the bundle, its sandbox and the
+# package are made, as --no-sign proves the suite.
+#
+# Only the arm64 bundle is uploaded (.github/workflows/build.yml): a Mac with
+# an Intel processor does not get it until the package is made universal.
+
+# What the App Sandbox allows app $1 besides the devices it gives a reason for
+# (camera_usage, microphone_usage, location_usage): com.apple.security.<key>
+# for each key printed. ChatCube: its networks and ChatCube Direct's
+# connections both ways (the relay, ICE, mDNS), the files a person picks to
+# send or to save (the system's panels hand the sandbox those), printing.
+mas_sandbox_of() {
+    case "$1" in
+        ChatCube) echo "network.client network.server files.user-selected.read-write print" ;;
+    esac
+}
+
+# mas_write_entitlements NAME [PREFIX TEAM] - the entitlements of NAME's Mac
+# App Store bundle, as a property list on stdout: the App Sandbox, what
+# mas_sandbox_of allows, the devices; with the profile's PREFIX and TEAM (the
+# store's signature) the application identifier and the team, which an ad
+# hoc signature must not carry - macOS ends a program that claims them
+# without a profile that grants them.
+mas_write_entitlements() {
+    local name="$1" prefix="${2:-}" team="${3:-}" key
+    local keys=(app-sandbox)
+    # shellcheck disable=SC2207 # one entitlement a word
+    keys+=($(mas_sandbox_of "$name"))
+    if [ -n "$(camera_usage "$name")" ]; then keys+=(device.camera); fi
+    if [ -n "$(microphone_usage "$name")" ]; then keys+=(device.audio-input); fi
+    if [ -n "$(bluetooth_usage "$name")" ]; then keys+=(device.bluetooth); fi
+    if [ -n "$(location_usage "$name")" ]; then keys+=(personal-information.location); fi
+    printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+        '<plist version="1.0">' '<dict>'
+    for key in "${keys[@]}"; do
+        printf '    <key>com.apple.security.%s</key>\n    <true/>\n' "$key"
+    done
+    if [ -n "$prefix" ]; then
+        printf '    <key>com.apple.application-identifier</key>\n    <string>%s.%s</string>\n' \
+            "$prefix" "$(mas_record_id "$name")"
+        printf '    <key>com.apple.developer.team-identifier</key>\n    <string>%s</string>\n' "$team"
+    fi
+    printf '%s\n' '</dict>' '</plist>'
+}
+
+# The entitlements of a companion in a Mac App Store bundle (UltraFeedback):
+# the app's sandbox, inherited - nothing of its own, as Apple requires of a
+# helper program a sandboxed app starts.
+mas_write_helper_entitlements() {
+    printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+        '<plist version="1.0">' '<dict>' \
+        '    <key>com.apple.security.app-sandbox</key>' '    <true/>' \
+        '    <key>com.apple.security.inherit</key>' '    <true/>' \
+        '</dict>' '</plist>'
+}
+
+# What app $1's Mac App Store bundle leaves out, as paths under Contents/
+# (patterns, one a word): ChatCube's Signal module, which starts signal-cli -
+# a program outside the bundle, which the sandbox does not let it run; with
+# no module ChatCube offers no Signal.
+mas_left_out_of() {
+    case "$1" in
+        ChatCube) echo "PlugIns/UltraIM/ultraim_signal.*" ;;
+    esac
+}
+
+# mas_bundle_version VERSION [BUILD] - the CFBundleVersion of a store bundle:
+# BUILD (MAS_BUILD_NUMBER) when given, else VERSION; up to three numbers
+# separated by dots, as App Store Connect reads it, or nothing and status 1.
+mas_bundle_version() {
+    local build="${2:-$1}"
+    if [[ "$build" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+        echo "$build"
+    else
+        return 1
+    fi
+}
+
+# The bundle as the store has it, before any signature: the record's
+# identifier (refused if the suite gave it another), the app's own version
+# and the build number.
+mas_prepare_bundle() {
+    local app="$1" name plist want have version build
+    name="$(basename "$app" .app)"
+    plist="$app/Contents/Info.plist"
+    want="$(mas_record_id "$name")"
+    have="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")"
+    if [ "$have" != "$want" ]; then
+        echo "  ERROR: $name.app is $have, its App Store Connect record $want (mas_record_id) - App Store Connect refuses an identifier that differs, in case too" >&2
+        exit 1
+    fi
+    local patterns pattern f
+    read -r -a patterns <<<"$(mas_left_out_of "$name")"
+    for pattern in "${patterns[@]}"; do
+        for f in "$app/Contents/"$pattern; do
+            [ -e "$f" ] || continue
+            rm -rf "$f"
+            echo "  Left out of the Mac App Store bundle: ${f#"$app/"}"
+        done
+    done
+    version="$(app_own_version "$name")"
+    if ! build="$(mas_bundle_version "$version" "${MAS_BUILD_NUMBER:-}")"; then
+        echo "  ERROR: the build number '${MAS_BUILD_NUMBER:-$version}' is not up to three numbers separated by dots (MAS_BUILD_NUMBER)" >&2
+        exit 1
+    fi
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" \
+                            -c "Set :CFBundleVersion $build" "$plist"
+    plutil -lint "$plist"
+    echo "  For the Mac App Store: $want, version $version, build $build"
+}
+
+# mas_sign_bundle APP IDENTITY [PREFIX TEAM] - sign the Mac App Store bundle
+# inside out: its dylibs and plug-ins, the companions (to inherit the app's
+# sandbox), then the bundle with its entitlements. IDENTITY "" signs ad hoc.
+# No timestamp: Apple signs a store app again, and it is one network call to
+# Apple fewer.
+mas_sign_bundle() {
+    local app="$1" identity="$2" prefix="${3:-}" team="${4:-}" name f exe
+    name="$(basename "$app" .app)"
+    local ent="$APP_ENTITLEMENTS_DIR/$name.mas.entitlements"
+    local helper_ent="$APP_ENTITLEMENTS_DIR/mas-helper.entitlements"
+    mas_write_entitlements "$name" "$prefix" "$team" > "$ent"
+    mas_write_helper_entitlements > "$helper_ent"
+    plutil -lint "$ent" "$helper_ent"
+    local sign=(codesign --force --timestamp=none --sign "${identity:--}")
+    echo "  Signing for the Mac App Store ($([ -n "$identity" ] && echo "identity $identity" || echo "ad hoc"))..."
+    while IFS= read -r -d '' f; do
+        case "$(file -b "$f")" in Mach-O*) "${sign[@]}" "$f" ;; esac
+    done < <(find "$app/Contents/Frameworks" "$app/Contents/PlugIns" -type f -print0 2>/dev/null)
+    for exe in "$app/Contents/MacOS/"*; do
+        [ "$(basename "$exe")" = "$name" ] && continue
+        "${sign[@]}" --entitlements "$helper_ent" "$exe"
+    done
+    "${sign[@]}" --entitlements "$ent" "$app"
+    codesign --verify --strict --verbose=2 "$app"
+    codesign --display --entitlements - "$app"
+}
+
+# The identity in the keychain whose certificate profile $1 names, as the
+# SHA-1 codesign takes; status 1 when the keychain has none.
+mas_identity_for_profile() {
+    local have sha
+    have="$(security find-identity -v -p codesigning 2>/dev/null || true)"
+    for sha in $(python3 "$SCRIPT_DIR/scripts/ios-profile.py" field "$1" certificates); do
+        if grep -q "$sha" <<<"$have"; then echo "$sha"; return 0; fi
+    done
+    return 1
+}
+
+# The keychain's Mac Installer Distribution identity of team $1 (the
+# certificate is still named "3rd Party Mac Developer Installer"), by name, as
+# productbuild takes it; status 1 when there is none.
+mas_installer_identity() {
+    local line
+    line="$(security find-identity -v 2>/dev/null \
+        | grep -E "\"(3rd Party Mac Developer Installer|Mac Installer Distribution): .*\\($1\\)\"" \
+        | head -1)" || true
+    [ -n "$line" ] || return 1
+    sed -E 's/^[^"]*"(.*)"[^"]*$/\1/' <<<"$line"
+}
+
+# The store's signature (with MAS_PROVISIONING_PROFILE) and the installer
+# package, into --mas-dir.
+mas_package() {
+    local app="$1" name version profiler kind platforms prefix team identity installer pkg
+    name="$(basename "$app" .app)"
+    version="$(app_own_version "$name")"
+    mkdir -p "$MAS_OUTPUT_DIR"
+    if [ -z "${MAS_PROVISIONING_PROFILE:-}" ]; then
+        pkg="$MAS_OUTPUT_DIR/$name-MacAppStore-$version-$PKG_ARCH-unsigned.pkg"
+        productbuild --component "$app" /Applications "$pkg"
+        echo "  Package (unsigned - App Store Connect takes only a signed one): $pkg"
+        MAS_PACKAGES+=("$pkg")
+        return 0
+    fi
+
+    # The profile: an App Store one, for macOS, for this identifier, not expired.
+    profiler="$SCRIPT_DIR/scripts/ios-profile.py"
+    kind="$(python3 "$profiler" field "$MAS_PROVISIONING_PROFILE" kind)"
+    platforms="$(python3 "$profiler" field "$MAS_PROVISIONING_PROFILE" platforms)"
+    if [ "$kind" != "appstore" ] || [[ " $platforms " != *" OSX "* ]]; then
+        echo "  ERROR: MAS_PROVISIONING_PROFILE is a $kind profile for ${platforms:-iOS}; the Mac App Store needs a Mac App Store one (macOS, App Store distribution)" >&2
+        exit 1
+    fi
+    if ! python3 "$profiler" pick --bundle-id "$(mas_record_id "$name")" --kind appstore \
+            --platform macos "$MAS_PROVISIONING_PROFILE" >/dev/null; then
+        echo "  ERROR: MAS_PROVISIONING_PROFILE is for $(python3 "$profiler" field "$MAS_PROVISIONING_PROFILE" pattern), not $(mas_record_id "$name"), or it has expired" >&2
+        exit 1
+    fi
+    prefix="$(python3 "$profiler" field "$MAS_PROVISIONING_PROFILE" prefix)"
+    team="$(python3 "$profiler" field "$MAS_PROVISIONING_PROFILE" team)"
+    identity="${MAS_SIGN_ID:-}"
+    if [ -z "$identity" ] && ! identity="$(mas_identity_for_profile "$MAS_PROVISIONING_PROFILE")"; then
+        echo "  ERROR: no identity in the keychain for the certificate(s) the profile names ($(python3 "$profiler" field "$MAS_PROVISIONING_PROFILE" certificates | tr '\n' ' ')) - import the Apple Distribution certificate with its private key" >&2
+        exit 1
+    fi
+    installer="${MAS_INSTALLER_ID:-}"
+    if [ -z "$installer" ] && ! installer="$(mas_installer_identity "$team")"; then
+        echo "  ERROR: no Mac Installer Distribution identity of team $team in the keychain - import that certificate with its private key" >&2
+        exit 1
+    fi
+
+    cp "$MAS_PROVISIONING_PROFILE" "$app/Contents/embedded.provisionprofile"
+    mas_sign_bundle "$app" "$identity" "$prefix" "$team"
+    pkg="$MAS_OUTPUT_DIR/$name-MacAppStore-$version-$PKG_ARCH.pkg"
+    productbuild --component "$app" /Applications --sign "$installer" "$pkg"
+    pkgutil --check-signature "$pkg"
+    echo "  Package (signed for the Mac App Store): $pkg"
+    MAS_PACKAGES+=("$pkg")
+}
+
+# build_mas_app NAME - NAME's Mac App Store bundle and package, into --mas-dir.
+build_mas_app() {
+    STANDALONE_FOR_MAS=true
+    build_standalone_app "$1" "$MAS_OUTPUT_DIR" "${STORE_MEDIA[@]}"
+    STANDALONE_FOR_MAS=false
 }
 
 # ── Main ─────────────────────────────────────────────────────────────────────
@@ -2034,6 +2479,20 @@ package_if_built "UltraCanvasStart" build_app_bundle \
     "public.app-category.developer-tools" \
     ""
 
+# Package ChatCube (Apps/ChatCube), the messenger, as on Linux and Windows:
+# its network providers and TDLib in PlugIns/UltraIM/ (app_loads_ultraim),
+# mDNS in PlugIns/UltraNet/ for ChatCube Direct on the local network, the
+# camera and the microphone for calls and messages, and the identifier of its
+# App Store Connect record (mas_record_id) - with --mas-app ChatCube its Mac
+# App Store package is cut out of the finished suite (build_mas_app).
+package_if_built "ChatCube" build_app_bundle \
+    "ChatCube" \
+    "ChatCube" \
+    "$(mas_record_id ChatCube)" \
+    "media/appicon/ChatCube.png" \
+    "public.app-category.social-networking" \
+    ""
+
 # Package the UltraMessage command line (Apps/UltraMessageCli)
 package_if_built "ultramsg" build_cli_tool "ultramsg"
 
@@ -2079,6 +2538,15 @@ if [ "${#STORE_APPS[@]}" -gt 0 ]; then
     for store_app in "${STORE_APPS[@]}"; do
         build_standalone_app "$store_app" "$STORE_OUTPUT_DIR" "${STORE_MEDIA[@]}"
         STORE_BUNDLES+=("$LAST_STANDALONE_APP")
+    done
+    STANDALONE_COMPANIONS=""
+fi
+# And each app for the Mac App Store (--mas-app), with the same companions.
+if [ "${#MAS_APPS[@]}" -gt 0 ]; then
+    rm -rf "$MAS_OUTPUT_DIR"
+    STANDALONE_COMPANIONS="$(sed -e 's/#.*//' "$SCRIPT_DIR/scripts/companion_programs.txt" | awk 'NF { print $1 }')"
+    for mas_app in "${MAS_APPS[@]}"; do
+        build_mas_app "$mas_app"
     done
     STANDALONE_COMPANIONS=""
 fi
@@ -2192,18 +2660,6 @@ README
     echo ""
 }
 
-# app_own_version APP - line 1 of the app's own changelog,
-# Docs/<APP>/CHANGELOG.md (what scripts/package-store-app.sh names the store
-# archive and the Windows installer after); the framework's version for an
-# app that has none there.
-app_own_version() {
-    local changelog="$SCRIPT_DIR/Docs/$1/CHANGELOG.md" own=""
-    if [ -f "$changelog" ]; then
-        own=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+(\.[0-9]+)+)\*.*/\1/p' "$changelog")
-    fi
-    echo "${own:-$VERSION}"
-}
-
 if $CREATE_DMG; then
     # An ad-hoc build says so in its file and volume name: Gatekeeper refuses
     # it once downloaded, and it must not pass for the notarized release of
@@ -2302,6 +2758,10 @@ if [ "${#STORE_BUNDLES[@]}" -gt 0 ]; then
         SIZE_TABLE+=$'\n'"| **$(basename "$dmg")** on its own (download) | $(du -sh "$dmg" | cut -f1) | | |"
     done
 fi
+for mas_pkg in "${MAS_PACKAGES[@]}"; do
+    echo "  $(basename "$mas_pkg"): $(du -sh "$mas_pkg" | cut -f1) ($MAS_OUTPUT_DIR/, for the Mac App Store)"
+    SIZE_TABLE+=$'\n'"| **$(basename "$mas_pkg")** (Mac App Store) | $(du -sh "$mas_pkg" | cut -f1) | | |"
+done
 rm -f "$MIN_MACOS_LOG"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     {

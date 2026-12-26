@@ -958,6 +958,20 @@ fuller wording under *About the picture...* on the wallpaper's menu.
 
 ---
 
+## The world map of the Ultra AI Pool's page (Natural Earth, world-atlas)
+
+- **Used by:** the Ultra AI Pool server (`Server/UltraAIPool/ultraai_pool/web/world.svg`),
+  the land its map of offers and users draws. `tools/make_world.py` made it
+  once; nothing is fetched when the server runs.
+- **Upstream:** Natural Earth, 1:110m land, https://www.naturalearthdata.com/,
+  as packaged by world-atlas 2.0.2, https://github.com/topojson/world-atlas -
+  Copyright 2013-2019 Michael Bostock.
+- **License:** Natural Earth's data is in the public domain; world-atlas is
+  under the ISC license. No file of world-atlas is redistributed, only the
+  outline computed from its data. Listed so the source is on the record.
+
+---
+
 ## External services UltraAI talks to (no code bundled)
 
 These are separate programs or hosted APIs that UltraAI adapters

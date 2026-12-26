@@ -130,7 +130,6 @@
   "Window: the window you click": "Fenêtre : la fenêtre sur laquelle vous cliquez",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Les deux désactivés, une capture n'apparaît que dans la fenêtre, où Enregistrer sous et Copier font le reste. Enregistrer sous propose toujours tous les types et n'importe quel dossier, quels que soient les réglages ici.",
   "Write every picture to the folder below": "Écrire chaque image dans le dossier ci-dessous",
-  "{0} fps": "{0} fps",
   "{0} recorded": "Enregistré : {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

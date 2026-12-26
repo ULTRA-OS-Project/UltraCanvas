@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""scripts/ios-profile.py - read iOS provisioning profiles (.mobileprovision).
+"""scripts/ios-profile.py - read iOS provisioning profiles (.mobileprovision),
+and macOS ones (.provisionprofile) for the Mac App Store package
+(package-macos.sh --mas-app).
 
 What scripts/ios-sign-app.sh and scripts/ios-make-ipas.sh ask of a profile:
 which app it is for, what kind it is, which certificates sign with it, and
@@ -11,15 +13,16 @@ Usage:
   ios-profile.py list <profile or folder>...
       One line per profile: kind, bundle identifier pattern, team, expiry,
       devices, name, file.
-  ios-profile.py pick --bundle-id <id> [--kind <kind>] <profile or folder>...
+  ios-profile.py pick --bundle-id <id> [--kind <kind>] [--platform ios|macos] <profile or folder>...
       Prints the file of the best profile for that app: an exact identifier
       before a wildcard, a longer wildcard before a shorter one, expired
       ones never. Exit status 1 when there is none.
-  ios-profile.py kinds --bundle-id <id> <profile or folder>...
+  ios-profile.py kinds --bundle-id <id> [--platform ios|macos] <profile or folder>...
       One line per kind that has a profile for that app: "<kind>\\t<file>".
-  ios-profile.py field <profile> <kind|team|prefix|pattern|uuid|name|expires|certificates>
+  ios-profile.py field <profile> <kind|team|prefix|pattern|uuid|name|expires|certificates|platforms>
       One value; certificates is one SHA-1 per line (upper case), the form
-      `security find-identity` prints.
+      `security find-identity` prints; platforms the profile's Platform
+      list, space-separated, as Apple writes it (iOS, OSX, xrOS, ...).
   ios-profile.py entitlements --bundle-id <id> <profile> <out.plist>
       The entitlements to sign that app with: the profile's own, with the
       wildcard in application-identifier and keychain-access-groups replaced
@@ -31,6 +34,12 @@ Kinds: development (installs on the profile's devices, debuggable), adhoc
 (installs on the profile's devices), appstore (for App Store Connect and
 TestFlight only: installs on no device directly), enterprise (in-house, any
 device).
+
+Platforms: --platform macos takes only a profile whose Platform list has
+OSX; --platform ios one without it (a profile that names no platform counts
+as iOS's, as the older ones do). A macOS profile names its app in
+com.apple.application-identifier rather than application-identifier; both
+are read.
 """
 import argparse
 import datetime
@@ -40,6 +49,7 @@ import plistlib
 import sys
 
 KINDS = ("development", "adhoc", "appstore", "enterprise")
+PLATFORMS = ("ios", "macos")
 
 
 class ProfileError(Exception):
@@ -65,7 +75,9 @@ class Profile:
         self.path = path
         self.plist = read_plist(path)
         self.entitlements = self.plist.get("Entitlements") or {}
-        app_id = self.entitlements.get("application-identifier")
+        # A macOS profile writes it com.apple.application-identifier.
+        app_id = (self.entitlements.get("application-identifier")
+                  or self.entitlements.get("com.apple.application-identifier"))
         if not app_id or "." not in app_id:
             raise ProfileError(f"{path}: no application-identifier in its entitlements")
         # <prefix>.<bundle id or pattern>; the prefix is the team's id, or an
@@ -77,6 +89,7 @@ class Profile:
         self.uuid = self.plist.get("UUID", "")
         self.expires = self.plist.get("ExpirationDate")
         self.devices = self.plist.get("ProvisionedDevices")
+        self.platforms = [str(p) for p in self.plist.get("Platform") or []]
         self.certificates = [hashlib.sha1(bytes(c)).hexdigest().upper()
                              for c in self.plist.get("DeveloperCertificates") or []]
 
@@ -87,6 +100,13 @@ class Profile:
         if self.devices is not None:
             return "development" if self.entitlements.get("get-task-allow") else "adhoc"
         return "appstore"
+
+    def for_platform(self, platform):
+        """Whether the profile is for `platform` (ios, macos; None: any)."""
+        if platform is None:
+            return True
+        is_macos = "OSX" in self.platforms
+        return is_macos if platform == "macos" else not is_macos
 
     def expired(self, now=None):
         if self.expires is None:
@@ -114,7 +134,7 @@ class Profile:
         app_id = f"{self.prefix}.{bundle_id}"
         result, dropped = {}, []
         for key, value in self.entitlements.items():
-            if key == "application-identifier":
+            if key in ("application-identifier", "com.apple.application-identifier"):
                 result[key] = app_id
             elif key == "keychain-access-groups":
                 result[key] = [app_id if str(group).endswith("*") else group for group in value]
@@ -152,10 +172,12 @@ def collect(paths):
     return profiles
 
 
-def best(profiles, bundle_id, kind=None, now=None):
+def best(profiles, bundle_id, kind=None, now=None, platform=None):
     chosen, chosen_score = None, None
     for profile in profiles:
         if kind and profile.kind != kind:
+            continue
+        if not profile.for_platform(platform):
             continue
         if profile.expired(now):
             continue
@@ -168,7 +190,7 @@ def best(profiles, bundle_id, kind=None, now=None):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Read iOS provisioning profiles.")
+    parser = argparse.ArgumentParser(description="Read iOS and macOS provisioning profiles.")
     commands = parser.add_subparsers(dest="command", required=True)
 
     listing = commands.add_parser("list")
@@ -177,16 +199,18 @@ def main(argv=None):
     pick = commands.add_parser("pick")
     pick.add_argument("--bundle-id", required=True)
     pick.add_argument("--kind", choices=KINDS)
+    pick.add_argument("--platform", choices=PLATFORMS)
     pick.add_argument("paths", nargs="+")
 
     kinds = commands.add_parser("kinds")
     kinds.add_argument("--bundle-id", required=True)
+    kinds.add_argument("--platform", choices=PLATFORMS)
     kinds.add_argument("paths", nargs="+")
 
     field = commands.add_parser("field")
     field.add_argument("profile")
     field.add_argument("name", choices=("kind", "team", "prefix", "pattern", "uuid", "name",
-                                        "expires", "certificates"))
+                                        "expires", "certificates", "platforms"))
 
     entitlements = commands.add_parser("entitlements")
     entitlements.add_argument("--bundle-id", required=True)
@@ -207,9 +231,10 @@ def main(argv=None):
         return 0 if profiles else 1
 
     if args.command == "pick":
-        chosen = best(collect(args.paths), args.bundle_id, args.kind)
+        chosen = best(collect(args.paths), args.bundle_id, args.kind, platform=args.platform)
         if chosen is None:
             wanted = f"{args.kind} " if args.kind else ""
+            wanted += f"{args.platform} " if args.platform else ""
             print(f"ios-profile: no {wanted}profile for '{args.bundle_id}' that has not expired",
                   file=sys.stderr)
             return 1
@@ -219,7 +244,7 @@ def main(argv=None):
     if args.command == "kinds":
         profiles = collect(args.paths)
         for kind in KINDS:
-            chosen = best(profiles, args.bundle_id, kind)
+            chosen = best(profiles, args.bundle_id, kind, platform=args.platform)
             if chosen is not None:
                 print(f"{kind}\t{chosen.path}")
         return 0
@@ -235,6 +260,8 @@ def main(argv=None):
             print("\n".join(profile.certificates))
         elif args.name == "expires":
             print(profile.expires.strftime("%Y-%m-%d") if profile.expires else "")
+        elif args.name == "platforms":
+            print(" ".join(profile.platforms))
         else:
             print(getattr(profile, args.name))
         return 0

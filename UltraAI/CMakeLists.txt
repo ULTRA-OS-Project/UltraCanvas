@@ -188,6 +188,12 @@ if(ULTRAAI_BUILD_ADAPTERS)
     endif()
 endif()
 
+# This computer as a donor of an Ultra AI Pool (UltraAIPool.h). Applications
+# link UltraAI_Pool beside UltraAI_Core.
+if(TARGET UltraAI_Core AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/pool/CMakeLists.txt")
+    add_subdirectory(pool)
+endif()
+
 # The one library of the module that draws: the "Get a local model" dialog
 # (UltraAI_UI). Applications link it beside UltraAI_Core; it is not part
 # of the core, which stays free of the UI.
