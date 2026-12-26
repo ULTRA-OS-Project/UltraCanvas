@@ -455,7 +455,7 @@ int CheckSources(const std::string& only) {
     // reader's: a refusal or no answer at all is printed as undecided. Everything else - gone, no such
     // server, not a feed, no headlines - is a failure.
     const auto undecided = [](const NewsFeed& feed) {
-        for (const char* words : {"refused the request", "too many requests", "answered 451", "answered 503",
+        for (const char* words : {"answered 401", "answered 403", "answered 451", "answered 503", "too many requests",
                                   "timed out", "reset", "No answer from the server"}) {
             if (!feed.ok && feed.error.find(words) != std::string::npos) return true;
         }

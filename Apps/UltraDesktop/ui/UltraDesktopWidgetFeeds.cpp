@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.14.1 - a publisher that refuses a news feed is not a wrong key
 // Version: 0.14.0 - the daily rates of the European Central Bank and of other central banks; a
 //                  cryptocurrency's change over the last 24 hours
 // Version: 0.13.0 - a currency's day against the close in New York, and each past rate on the day it closed
@@ -1430,7 +1431,8 @@ std::string FetchBody(const std::string& url, std::string& error, const Headers&
         error = result.message.empty() ? Tr("No answer from the server") : result.message;
         return {};
     }
-    if (response.statusCode == 401 || response.statusCode == 403) {
+    // Only a request that carries a key can have a wrong one.
+    if (!headers.empty() && (response.statusCode == 401 || response.statusCode == 403)) {
         error = TrF("The server refused the request ({0}): check the key", response.statusCode);
         return {};
     }
