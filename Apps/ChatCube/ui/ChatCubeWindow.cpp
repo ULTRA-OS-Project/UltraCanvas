@@ -9283,15 +9283,26 @@ void ChatCubeWindow::OpenSettings() {
         hooks.leaveDevice = [this, told](bool erase, std::function<void(const std::string&)> done) {
             UltraIM_LeaveDevice(providerId_, erase, told(done));
         };
-        hooks.logOutDevice = [this, told](const std::string& deviceId, std::function<void(const std::string&)> done) {
-            UltraIM_LogOutDevice(providerId_, deviceId, told(done));
+        hooks.logOutDevice = [this, told](const std::string& deviceId, const std::string& code,
+                                          std::function<void(const std::string&)> done) {
+            UltraIM_LogOutDevice(providerId_, deviceId, code, told(done));
+        };
+        hooks.startLogOutCode = [this](std::string& link) {
+            const UltraIMResult r = UltraIM_StartLogOutCodeSetup(providerId_, link);
+            return r ? std::string() : r.message;
+        };
+        hooks.finishLogOutCode = [this, told](const std::string& code, std::function<void(const std::string&)> done) {
+            UltraIM_FinishLogOutCodeSetup(providerId_, code, told(done));
+        };
+        hooks.removeLogOutCode = [this, told](std::function<void(const std::string&)> done) {
+            UltraIM_RemoveLogOutCode(providerId_, told(done));
         };
         hooks.letDeviceBackIn = [this, told](const std::string& deviceId,
                                              std::function<void(const std::string&)> done) {
             UltraIM_LetDeviceBackIn(providerId_, deviceId, told(done));
         };
-        hooks.askBackIn = [this, told](std::function<void(const std::string&)> done) {
-            UltraIM_AskBackIn(providerId_, told(done));
+        hooks.askBackIn = [this, told](const std::string& code, std::function<void(const std::string&)> done) {
+            UltraIM_AskBackIn(providerId_, code, told(done));
         };
         hooks.makeSpareKey = [this](const std::string& deviceId,
                                     std::function<void(const std::string&, std::vector<std::string>)> done) {

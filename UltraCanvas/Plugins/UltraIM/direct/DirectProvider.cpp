@@ -1218,19 +1218,22 @@ UltraIMResult DirectProvider::StartAuthenticatorSetup(std::string& outOtpAuthUri
     if (!made) return UltraIMResult::Error(UltraIMResultCode::PluginError, "No authenticator secret: " + made.message);
     Otp::Parameters params;                 // TOTP, SHA-1, 6 digits, 30 s: what every authenticator reads
     params.issuer = "ChatCube";
-    // The name the authenticator lists it under: the person's, and the
-    // start of the ID so two identities on one phone differ.
-    std::string account;
-    for (const char c : displayName_)
-        if (c != ':' && static_cast<unsigned char>(c) >= 0x20) account += c;
-    account = Trimmed(account);
-    account += (account.empty() ? "" : " ") + ("(" + identity_.userId.substr(0, 8) + ")");
-    params.accountName = account;
+    params.accountName = AuthenticatorAccount();
     const Otp::Result built = Otp::BuildOtpAuthUri(params, secret, outOtpAuthUri);
     if (!built) return UltraIMResult::Error(UltraIMResultCode::PluginError, built.message);
     std::lock_guard<std::mutex> lock(accountMutex_);
     pendingTotp_ = std::move(secret);
     return UltraIMResult::Ok();
+}
+
+// The name an authenticator lists the ID under: the person's, and the start
+// of the ID so two identities on one phone differ.
+std::string DirectProvider::AuthenticatorAccount() const {
+    std::string account;
+    for (const char c : displayName_)
+        if (c != ':' && static_cast<unsigned char>(c) >= 0x20) account += c;
+    account = Trimmed(account);
+    return account + (account.empty() ? "" : " ") + ("(" + identity_.userId.substr(0, 8) + ")");
 }
 
 bool DirectProvider::CheckCode(const UltraCryptSecureBuffer& secret, const std::string& code, uint64_t lastStep,

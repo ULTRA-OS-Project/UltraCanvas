@@ -5,6 +5,7 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.9.0 - a logout confirmed by an authenticator's code, and the main device back with it (part "code")
 // Version: 0.8.0 - a group's entry signed by a device (units), and a linked device that makes a group and
 //                  changes who is in it (part "groups")
 // Version: 0.7.0 - a call rings on every device (part "calls"): the first to answer has it, a linked device
@@ -39,6 +40,7 @@
 
 #include <cctype>
 #include <chrono>
+#include <ctime>
 #include <functional>
 #include <initializer_list>
 #include <utility>
@@ -2557,13 +2559,13 @@ void TestADeviceIsLoggedOutFromAnother(const std::string& relayUrl, const fs::pa
 
     // Not itself; not a device that is not hers.
     UltraIMResult r;
-    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(phoneDevice, cb); }, r) && !r);
-    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice("0123456789abcdef", cb); }, r) && !r);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(phoneDevice, "", cb); }, r) && !r);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice("0123456789abcdef", "", cb); }, r) && !r);
 
     // The phone asks for the main device to be logged out.
     alice.events.Clear();
     phone.events.Clear();
-    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, cb); }, r) && r);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, "", cb); }, r) && r);
     const std::string link = OutboxLink(outbox, "logout-alice@example.org", 2);
     CHECK(link.find("/logout-device?token=") != std::string::npos);
     // Asked, and the link opened (a mail scanner does that): nothing is logged out.
@@ -2619,9 +2621,9 @@ void TestADeviceIsLoggedOutFromAnother(const std::string& relayUrl, const fs::pa
           r.code == UltraIMResultCode::PermissionDenied);
     CHECK(alice.provider->GetDeviceSafety().isLoggedOutHere && DeviceOf(alice, mainDevice).isLoggedOut);
     CHECK(!phone.provider->GetDeviceSafety().isLoggedOutHere);
-    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->AskBackIn(cb); }, r) && !r);    // it is not out
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->AskBackIn("", cb); }, r) && !r);    // it is not out
     alice.events.Clear();
-    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn(cb); }, r) && r);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn("", cb); }, r) && r);
     const std::string back = OutboxLink(outbox, "logout-alice@example.org", 4);
     CHECK(back.find("/let-device-in?token=") != std::string::npos);
     // Asked, and the link opened: still out.
@@ -2642,7 +2644,7 @@ void TestADeviceIsLoggedOutFromAnother(const std::string& relayUrl, const fs::pa
 
     // Now the main device has the phone logged out, and lets it back in:
     // the phone, running all the while, is connected again by itself.
-    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->LogOutDevice(phoneDevice, cb); }, r) && r);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->LogOutDevice(phoneDevice, "", cb); }, r) && r);
     const std::string second = OutboxLink(outbox, "logout-alice@example.org", 5);
     CHECK(second.find("/logout-device?token=") != std::string::npos && second != link);
     phone.events.Clear();
@@ -3838,6 +3840,179 @@ void TestALinkedDeviceMakesAGroupAndChangesIt(const std::string& relayUrl, const
     phone.provider->Shutdown();
 }
 
+// ============================================================================
+// A LOGOUT CONFIRMED BY AN AUTHENTICATOR'S CODE
+// For an owner whose e-mail can be read on the devices that may be stolen:
+// the main device registers an authenticator, and from then on its code -
+// and no e-mailed link - confirms a logout, at once; a main device that was
+// logged out comes back with the code too.
+// ============================================================================
+
+// The authenticator its owner holds: what it shows for the key of an
+// otpauth:// link - now, or `ahead` half minutes from now.
+struct Authenticator {
+    UltraCryptSecureBuffer secret;
+    UltraCanvas::Otp::Parameters params;
+
+    bool Add(const std::string& link) { return static_cast<bool>(UltraCanvas::Otp::ParseOtpAuthUri(link, params, secret)); }
+    std::string Code(int ahead = 0) const {
+        std::string code;
+        UltraCanvas::Otp::GenerateTotp(secret, params, static_cast<int64_t>(std::time(nullptr)) + 30 * ahead, code);
+        return code;
+    }
+    // Six digits that are none of the codes around now.
+    std::string Wrong() const {
+        for (const char* guess : {"000000", "111111", "222222", "333333"}) {
+            if (guess != Code(-1) && guess != Code() && guess != Code(1)) return guess;
+        }
+        return "444444";
+    }
+};
+
+void TestALogoutConfirmedByAnAuthenticatorsCode(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a logout confirmed by an authenticator's code, and the main device back with it\n");
+    const fs::path outbox = base / "outbox.jsonl";
+    Person alice, bob, phone;
+    CHECK(JoinWithEmail(alice, "CodeAlice", "code-alice@example.org", relayUrl, base));
+    CHECK(bob.Join("CodeBob", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
+    CHECK(LinkByCode(alice, phone, "CodePhone", base, relayUrl));
+    const std::string mainDevice = alice.provider->GetDeviceId(), phoneDevice = phone.provider->GetDeviceId();
+    CHECK(DevicesOfOwner(alice).size() == 2 && DevicesOfOwner(phone).size() == 2);
+    // As it stands: the link, to her address; and the main device may choose.
+    UltraIMDeviceSafety onMain = alice.provider->GetDeviceSafety(), onPhone = phone.provider->GetDeviceSafety();
+    CHECK(!onMain.logOutByCode && !onPhone.logOutByCode && onPhone.logOutAddress == "code-alice@example.org");
+    CHECK(onMain.canSetLogOutCode && !onPhone.canSetLogOutCode);
+
+    // Choosing is the main device's: the phone sets up nothing, and takes nothing off.
+    std::string link;
+    UltraIMResult r = phone.provider->StartLogOutCodeSetup(link);
+    CHECK(r.code == UltraIMResultCode::PermissionDenied && link.empty());
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->FinishLogOutCodeSetup("123456", cb); }, r) &&
+          r.code == UltraIMResultCode::PermissionDenied);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->RemoveLogOutCode(cb); }, r) &&
+          r.code == UltraIMResultCode::PermissionDenied);
+    // Nothing to finish before it was begun.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->FinishLogOutCodeSetup("123456", cb); }, r) &&
+          r.code == UltraIMResultCode::InvalidState);
+    // A relay that keeps no authenticator (one before 1.14, or without a recovery key): said, and nothing begun.
+    alice.provider->SetRelayKeepsLogoutCode(false);
+    r = alice.provider->StartLogOutCodeSetup(link);
+    CHECK(r.code == UltraIMResultCode::CapabilityMissing && link.empty() && !alice.provider->GetDeviceSafety().canSetLogOutCode);
+    alice.provider->SetRelayKeepsLogoutCode(true);
+
+    // The main device sets one up: the link for the authenticator, then its first code.
+    Authenticator hers;
+    CHECK(alice.provider->StartLogOutCodeSetup(link) && link.rfind("otpauth://totp/", 0) == 0);
+    CHECK(link.find("ChatCube%20logout") != std::string::npos && hers.Add(link));
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->FinishLogOutCodeSetup("", cb); }, r) &&
+          r.code == UltraIMResultCode::NeedsInput);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->FinishLogOutCodeSetup(hers.Wrong(), cb); }, r) &&
+          r.code == UltraIMResultCode::AuthFailed);
+    CHECK(!alice.provider->GetDeviceSafety().logOutByCode);
+    phone.events.Clear();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->FinishLogOutCodeSetup(hers.Code(), cb); }, r) && r);
+    // Every device of hers knows what confirms a logout now, and no address is named.
+    CHECK(WaitUntil([&]() { return phone.provider->GetDeviceSafety().logOutByCode; }));
+    onMain = alice.provider->GetDeviceSafety();
+    onPhone = phone.provider->GetDeviceSafety();
+    CHECK(onMain.logOutByCode && onMain.canLogOutDevices && onMain.logOutAddress.empty() && onMain.canSetLogOutCode);
+    CHECK(onPhone.canLogOutDevices && onPhone.logOutAddress.empty() && !onPhone.canSetLogOutCode);
+    // (She was told by e-mail: whoever has her main device could have done it.)
+    CHECK(OutboxLink(outbox, "code-alice@example.org", 2).empty());
+    // The set-up is over: its key is kept no longer, and nothing is left to finish.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->FinishLogOutCodeSetup(hers.Code(), cb); }, r) &&
+          r.code == UltraIMResultCode::InvalidState);
+    // A device that has not heard of it yet learns it from the relay's refusal.
+    phone.provider->AssumeLogoutByCode(false);
+    CHECK(!phone.provider->GetDeviceSafety().logOutByCode);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, "", cb); }, r) &&
+          r.code == UltraIMResultCode::NeedsInput && phone.provider->GetDeviceSafety().logOutByCode);
+
+    // The phone has the main device logged out. Not without the code, and not with a wrong one -
+    // and no link is sent in its place.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, "", cb); }, r) &&
+          r.code == UltraIMResultCode::NeedsInput);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, hers.Wrong(), cb); }, r) &&
+          r.code == UltraIMResultCode::AuthFailed);
+    Nap(800);
+    CHECK(alice.provider->GetConnectionState() == UltraIMConnectionState::Connected && !DeviceOf(phone, mainDevice).isLoggedOut);
+    CHECK(MailsTo(outbox, "code-alice@example.org") == 2);
+    // With the code: at once.
+    alice.events.Clear();
+    const std::string used = hers.Code();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, " " + used.substr(0, 3) + " " + used.substr(3), cb); }, r) && r);
+    CHECK(alice.events.WaitFor([](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::ConnectionStateChange && e.connectionState == UltraIMConnectionState::Error &&
+               e.errorText.find("logged out") != std::string::npos;
+    }));
+    CHECK(WaitUntil([&]() { return DeviceOf(phone, mainDevice).isLoggedOut; }));
+    CHECK(WaitUntil([&]() { return alice.provider->GetDeviceSafety().isLoggedOutHere; }));
+    // (She gets a notice of it - which carries no link.)
+    CHECK(OutboxLink(outbox, "code-alice@example.org", 3).empty() && MailsTo(outbox, "code-alice@example.org") == 3);
+    // Nobody seals for it: Bob's next message is the phone's alone.
+    Nap(500);
+    const std::string before = Waiting(base, alice.id, mainDevice);
+    CHECK(Say(bob, alice.id, "while the main device is out"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "while the main device is out"); }));
+    Nap(800);
+    CHECK(Waiting(base, alice.id, mainDevice) == before);
+
+    // The main device knows what to ask its owner for, logged out as it is - and comes back
+    // by the code alone: not without one, not with a wrong one, not with the one that was used.
+    CHECK(alice.provider->GetDeviceSafety().logOutByCode);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn("", cb); }, r) &&
+          r.code == UltraIMResultCode::NeedsInput);
+    // (Had it not known: the relay's refusal says so.)
+    alice.provider->AssumeLogoutByCode(false);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn("  ", cb); }, r) &&
+          r.code == UltraIMResultCode::NeedsInput && alice.provider->GetDeviceSafety().logOutByCode);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn(hers.Wrong(), cb); }, r) &&
+          r.code == UltraIMResultCode::AuthFailed);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn(used, cb); }, r) &&
+          r.code == UltraIMResultCode::AuthFailed);
+    Nap(1200);
+    CHECK(alice.provider->GetDeviceSafety().isLoggedOutHere);
+    CHECK(MailsTo(outbox, "code-alice@example.org") == 3);        // (the notice of the logout, and no link)
+    alice.events.Clear();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn(hers.Code(1), cb); }, r) && r);
+    CHECK(alice.events.WaitFor([](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::ConnectionStateChange &&
+               e.connectionState == UltraIMConnectionState::Connected;
+    }));
+    CHECK(!alice.provider->GetDeviceSafety().isLoggedOutHere);
+    CHECK(WaitUntil([&]() { return !DeviceOf(phone, mainDevice).isLoggedOut; }));
+    CHECK(Say(bob, alice.id, "the main device is back"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "the main device is back"); }));
+
+    // Whoever has the phone guesses: five tries an hour, the right code among them or not ...
+    for (int tries = 0; tries < 3; ++tries) {
+        CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, hers.Wrong(), cb); }, r) &&
+              r.code == UltraIMResultCode::AuthFailed);
+    }
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, hers.Wrong(), cb); }, r) &&
+          r.code == UltraIMResultCode::RateLimited);
+    // ... and her main device's tries are its own.
+    CHECK(alice.provider->GetConnectionState() == UltraIMConnectionState::Connected);
+
+    // The main device takes the authenticator off: the link confirms a logout again.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->RemoveLogOutCode(cb); }, r) && r);
+    CHECK(WaitUntil([&]() { return !phone.provider->GetDeviceSafety().logOutByCode; }));
+    CHECK(!alice.provider->GetDeviceSafety().logOutByCode);
+    CHECK(WaitUntil([&]() { return phone.provider->GetDeviceSafety().logOutAddress == "code-alice@example.org"; }));
+    // (None is there to take off now: that is what was asked for.)
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->RemoveLogOutCode(cb); }, r) && r);
+    const int mails = MailsTo(outbox, "code-alice@example.org");
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->LogOutDevice(phoneDevice, "", cb); }, r) && r);
+    CHECK(OutboxLink(outbox, "code-alice@example.org", mails + 1).find("/logout-device?token=") != std::string::npos);
+    Nap(500);
+    CHECK(phone.provider->GetConnectionState() == UltraIMConnectionState::Connected);     // asked, not done
+
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    phone.provider->Shutdown();
+}
+
 #endif
 
 } // namespace
@@ -3880,7 +4055,7 @@ int main(int argc, char** argv) {
 #else
     // (The parts with a relay, each by its name, for running one alone.)
     const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
-                                                "out", "logout", "spare", "state", "links", "home", "calls", "groups"};
+                                                "out", "logout", "spare", "state", "links", "home", "calls", "groups", "code"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
     if (anyWithRelay) {
@@ -3918,6 +4093,7 @@ int main(int argc, char** argv) {
             if (wanted("home")) TestDevicesAtHome(relay.url, base);
             if (wanted("calls")) TestACallRingsOnEveryDevice(relay.url, base);
             if (wanted("groups")) TestALinkedDeviceMakesAGroupAndChangesIt(relay.url, base);
+            if (wanted("code")) TestALogoutConfirmedByAnAuthenticatorsCode(relay.url, base);
             UltraRtc_Shutdown();
             relay.Stop();
         } else {

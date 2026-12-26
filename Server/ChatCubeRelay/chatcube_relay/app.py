@@ -34,7 +34,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from . import devices, pages, roster
+from . import devices, pages, roster, totp
 from .identity import decode_b64, login_message, prekeys_hold, register_message, user_id_for, verify
 from .notify import Notifier
 from .store import GROUP_PREFIX, Store, hash_token, normalize_email, normalize_phone
@@ -265,6 +265,23 @@ class DeviceEntryBody(BaseModel):
 
 class DeviceNameBody(BaseModel):
     name: str = Field(max_length=40)
+
+
+class LogoutBody(BaseModel):
+    # The authenticator's code, for an owner who has a logout confirmed by
+    # one (relay 1.14). Left out, the confirming link is e-mailed.
+    code: str | None = Field(default=None, max_length=16)
+
+
+class BackInBody(LoginBody):
+    code: str | None = Field(default=None, max_length=16)
+
+
+class AuthenticatorBody(BaseModel):
+    # The key as an authenticator app reads it (Base32), and the first code
+    # the app shows for it: whoever registers it has it set up.
+    secret: str = Field(max_length=160)
+    code: str = Field(max_length=16)
 
 
 # A pairing code (README: "Linking a device"): eight characters a person
@@ -565,6 +582,11 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     # approved, the asking computer, which polls with a token only it holds,
     # gets the key.
 
+    def logout_code_offered() -> bool:
+        """Whether an owner can have a logout confirmed by an authenticator's
+        code: its secret is kept sealed with the recovery key."""
+        return recovery_key is not None
+
     def recovery_offered() -> bool:
         return recovery_key is not None and notifier.can_email
 
@@ -618,9 +640,12 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
 
     def own_profile(user_id: str, sent: list[str] | None = None) -> dict[str, Any]:
         c = store.get_contacts(user_id)
+        by_code = store.has_authenticator(user_id)
         return {**user_json(store.get_user(user_id)), "email": c.email, "phone": c.phone,
                 "email_verified": c.email_verified, "phone_verified": c.phone_verified,
-                "emergency_logout_available": notifier.can_email and c.email_verified,
+                "emergency_logout_available": bool(by_code or (notifier.can_email and c.email_verified)),
+                "emergency_logout": "code" if by_code else "email",
+                "authenticator_available": logout_code_offered(),
                 "recovery_available": recovery_offered(), "phone_codes_available": notifier.can_sms,
                 "recovery_enabled": store.get_escrow(user_id) is not None,
                 "share_last_seen": store.shares_last_seen(user_id),
@@ -894,11 +919,17 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         shown = devices_json(store.get_user(user_id), state, since)
         shown["devices"] = [dict(d, online=hub.is_device_online(user_id, d["device"]))
                             for d in store.own_devices(user_id)]
-        # Whether one of them can be logged out from another (and where the
-        # link that confirms it goes: the owner's own address).
+        # Whether one of them can be logged out from another, and what
+        # confirms it: the code of the authenticator the owner registered for
+        # it, or else a link to the owner's own address (which is said, so
+        # that they know where to look).
         contacts = store.get_contacts(user_id)
-        shown["logout_available"] = bool(notifier.can_email and contacts.email_verified)
-        shown["logout_address"] = contacts.email if shown["logout_available"] else ""
+        by_code = store.has_authenticator(user_id)
+        by_mail = bool(notifier.can_email and contacts.email_verified)
+        shown["logout_available"] = by_code or by_mail
+        shown["logout_by"] = "code" if by_code else "email"
+        shown["logout_address"] = contacts.email if by_mail and not by_code else ""
+        shown["logout_code_available"] = logout_code_offered()
         return shown
 
     @app.get("/v1/devices")
@@ -928,6 +959,62 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     # address, with a page and a button as recovery has. The main device lets
     # a device back in; what makes a logout final is the list (a `remove`
     # entry, or a new main device).
+    #
+    # Somebody who steals a device and reads the owner's e-mail has both. An
+    # owner whose mailbox is open on every device has a logout confirmed by
+    # the code of an authenticator instead (1.14.0): one the ID's main device
+    # registers here, so that the relay can check its codes - the secret is
+    # kept sealed with the recovery key, as the recovery copy is. With one
+    # registered the link is no way around it: a logout takes the code.
+
+    def authenticator_secret(user_id: str) -> bytes:
+        kept = store.get_authenticator(user_id)
+        if kept is None or recovery_key is None:
+            raise error(503, "not_configured",
+                        "This relay cannot check the authenticator's code any more - turn the code off on your "
+                        "main device (Settings > Networks > Devices)")
+        try:
+            return AESGCM(recovery_key).decrypt(kept[0], kept[1], b"authenticator:" + user_id.encode())
+        except InvalidTag:
+            raise error(503, "not_configured",
+                        "This relay cannot check the authenticator's code any more - turn the code off on your "
+                        "main device (Settings > Networks > Devices)")
+
+    def confirm_by_code(user_id: str, device: str, code: str | None) -> None:
+        """Passes when `code` is what the ID's authenticator shows now, and
+        was not used before. `device` is the one asking: what it may try in
+        an hour is its own, so that a stolen device cannot use up the tries
+        of the one that is to log it out."""
+        if not code or not code.strip():
+            raise error(403, "code_required", "This ChatCube ID confirms it with the code of its authenticator")
+        if rate_limited((f"logout:{user_id}:{device}", settings.logouts_per_hour)):
+            raise error(429, "too_many_tries", "Too many codes were tried on this device - try again in an hour")
+        # A code is good once: the store takes each half minute's a single time.
+        step = totp.verify(authenticator_secret(user_id), code, time.time())
+        if step is None or not store.take_authenticator_step(user_id, step):
+            raise error(403, "wrong_code", "That is not the code the authenticator shows now")
+
+    async def log_out_now(user_id: str, device: str, by: str, confirmed: str) -> bool:
+        """The logout itself, once the owner confirmed it: the device is let
+        in no more, its connections close, and who has to know is told."""
+        what, asked_on = device_label(user_id, device), device_label(user_id, by)
+        if not store.log_device_out(user_id, device, by):
+            return False
+        await hub.close_device(user_id, device)
+        await hub.send(user_id, {"type": "device.logged_out", "device": device, "by": by})
+        # Whoever seals for the ID is told who is skipped from now on.
+        await push_devices(user_id, store.device_state(user_id))
+        contacts = store.get_contacts(user_id)
+        if notifier.can_email and contacts.email_verified:
+            when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+            email = contacts.email
+            send_later(lambda: notifier.send_email(
+                email, "ChatCube: a device was logged out",
+                f"At {when}, {what} was logged out of your ChatCube ID: asked on {asked_on} and confirmed "
+                f"{confirmed}.\n\n"
+                "If the device is lost, remove it on your main device (Settings > Networks > Devices). If "
+                "this was a mistake, your main device lets it back in there."))
+        return True
 
     def logout_link_page(token: str):
         link = store.find_link(token, "logout") if token else None
@@ -952,18 +1039,25 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         return "your main device" if main else f"your device {device[:8]}"
 
     @app.post("/v1/devices/{device}/logout", status_code=202)
-    async def ask_device_logout(device: str, request: Request, session: Session = Depends(current_session)):
+    async def ask_device_logout(device: str, request: Request, body: LogoutBody | None = None,
+                                session: Session = Depends(current_session)):
         user_id = session.user_id
         if device == session.device:
             raise error(400, "invalid_request", "A device logs another one out, not itself")
         if device not in store.device_state(user_id).devices:
             raise error(404, "unknown_device", "This device is not on the ID's list of devices")
+        if store.has_authenticator(user_id):
+            # Confirmed here and now, by the code - and by nothing else.
+            confirm_by_code(user_id, session.device, body.code if body else None)
+            await log_out_now(user_id, device, session.device, "with the code of your authenticator")
+            return JSONResponse(status_code=200, content={"status": "done"})
         contacts = store.get_contacts(user_id)
         if not notifier.can_email or not contacts.email_verified:
             raise error(503, "not_configured",
                         "A device is logged out by a link e-mailed to the ID's confirmed address - this ID has "
                         "none, or this relay sends no e-mail")
-        if rate_limited((f"logout:{user_id}", settings.logouts_per_hour)):
+        # (Per asking device, as the codes are: see confirm_by_code.)
+        if rate_limited((f"logout:{user_id}:{session.device}", settings.logouts_per_hour)):
             raise error(429, "too_many_links", "Too many links were sent - try again in an hour")
         token = secrets.token_urlsafe(32)
         store.put_link(token, "logout", user_id, contacts.email, settings.logout_link_ttl_seconds,
@@ -1017,19 +1111,13 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             return HTMLResponse(pages.page("This link does not work any more",
                                            ["It was used already."], bad=True), status_code=410)
         what = device_label(user_id, device)
-        if store.log_device_out(user_id, device, by):
-            await hub.close_device(user_id, device)
-            await hub.send(user_id, {"type": "device.logged_out", "device": device, "by": by})
-            # Whoever seals for the ID is told who is skipped from now on.
-            await push_devices(user_id, store.device_state(user_id))
-            when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
-            email = link["email"]
-            send_later(lambda: notifier.send_email(
-                email, "ChatCube: a device was logged out",
-                f"At {when}, {what} was logged out of your ChatCube ID: asked on {device_label(user_id, by)} "
-                "and confirmed through the link e-mailed to you.\n\n"
-                "If the device is lost, remove it on your main device (Settings > Networks > Devices). If "
-                "this was a mistake, your main device lets it back in there."))
+        # (A link from before the owner chose the code confirms nothing.)
+        if store.has_authenticator(user_id):
+            return HTMLResponse(pages.page(
+                "This link does not work any more",
+                ["This ChatCube ID confirms a logout with the code of its authenticator now. Ask again in "
+                 "ChatCube (Settings > Networks > Devices, \"Log out now\")."], bad=True), status_code=410)
+        await log_out_now(user_id, device, by, "through the link e-mailed to you")
         return HTMLResponse(pages.page(
             "The device is logged out",
             [f"{what[0].upper() + what[1:]} is let in no more and is sent nothing from now on.",
@@ -1042,7 +1130,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     # sent it away. It has no sign-in: it shows that it is that device as it
     # does to sign in, with a challenge it signs.
     @app.post("/v1/devices/back-in", status_code=202)
-    async def ask_back_in(body: LoginBody, request: Request):
+    async def ask_back_in(body: BackInBody, request: Request):
         entry = challenges.pop(body.nonce, None)
         if not entry or entry[0] != body.user_id or entry[1] < time.time():
             raise error(401, "invalid_challenge", "Unknown or expired challenge")
@@ -1056,10 +1144,16 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             raise error(409, "conflict", "This device is not logged out")
         if state.main != device:
             raise error(403, "not_main", "A linked device is let back in from the ID's main device")
+        if store.has_authenticator(user_id):
+            # As the logout was confirmed: by the code, here and now.
+            confirm_by_code(user_id, device, body.code)
+            if store.let_device_in(user_id, device):
+                await push_devices(user_id, store.device_state(user_id))
+            return JSONResponse(status_code=200, content={"status": "done"})
         contacts = store.get_contacts(user_id)
         if not notifier.can_email or not contacts.email_verified:
             raise error(503, "not_configured", "This relay cannot e-mail the ID's owner")
-        if rate_limited((f"logout:{user_id}", settings.logouts_per_hour)):
+        if rate_limited((f"logout:{user_id}:{device}", settings.logouts_per_hour)):
             raise error(429, "too_many_links", "Too many links were sent - try again in an hour")
         token = secrets.token_urlsafe(32)
         store.put_link(token, "backin", user_id, contacts.email, settings.logout_link_ttl_seconds,
@@ -1122,6 +1216,11 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             return HTMLResponse(pages.page("This link does not work any more",
                                            ["It was used already."], bad=True), status_code=410)
         what = device_label(user_id, device)
+        if store.has_authenticator(user_id):
+            return HTMLResponse(pages.page(
+                "This link does not work any more",
+                ["This ChatCube ID confirms it with the code of its authenticator now. Ask again on the device "
+                 "that was logged out."], bad=True), status_code=410)
         if store.let_device_in(user_id, device):
             await push_devices(user_id, store.device_state(user_id))
         return HTMLResponse(pages.page(
@@ -1138,6 +1237,60 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         state = store.device_state(session.user_id)
         await push_devices(session.user_id, state)
         return own_devices_json(session.user_id, state, state.seq)
+
+    # What confirms a logout is the main device's to choose, as the list of
+    # devices is its to change: a linked device that could register an
+    # authenticator of its own would need nothing else to log the others out.
+    async def authenticator_changed(user_id: str, subject: str, text: str) -> dict[str, Any]:
+        state = store.device_state(user_id)
+        # Every device of the owner asks again what confirms a logout.
+        await hub.send(user_id, {"type": "devices.update", "user_id": user_id, "seq": state.seq})
+        contacts = store.get_contacts(user_id)
+        if notifier.can_email and contacts.email_verified:
+            email = contacts.email
+            send_later(lambda: notifier.send_email(email, subject, text))
+        return own_devices_json(user_id, state, state.seq)
+
+    @app.put("/v1/profile/authenticator")
+    async def set_authenticator(body: AuthenticatorBody, session: Session = Depends(current_session)):
+        user_id = session.user_id
+        if not logout_code_offered():
+            raise error(503, "not_configured", "This relay keeps no authenticator - it has no recovery key")
+        if not is_main(session):
+            raise error(403, "not_main", "What confirms a logout is chosen on the ID's main device")
+        secret = totp.decode_secret(body.secret)
+        if secret is None:
+            raise error(400, "invalid_request", "secret must be an authenticator's key: Base32, 80 bits or more")
+        # The first code shows that the authenticator has the key. (It is
+        # not used up: the next logout may come within the same half minute.)
+        if totp.verify(secret, body.code, time.time()) is None:
+            raise error(403, "wrong_code", "That is not the code the authenticator shows for this key")
+        nonce = secrets.token_bytes(12)
+        store.put_authenticator(user_id, nonce,
+                                AESGCM(recovery_key).encrypt(nonce, secret, b"authenticator:" + user_id.encode()))
+        when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+        return await authenticator_changed(
+            user_id, "ChatCube: a logout is confirmed by an authenticator's code now",
+            f"At {when}, {device_label(user_id, session.device)} registered an authenticator for your ChatCube "
+            "ID. From now on, logging one of your devices out is confirmed by the code it shows - no link is "
+            "e-mailed for it any more.\n\n"
+            "If this was not you, somebody else has your main device: log it out from another of your devices "
+            "if you still can, or make a device that keeps a spare key the main one.")
+
+    @app.delete("/v1/profile/authenticator")
+    async def remove_authenticator(session: Session = Depends(current_session)):
+        user_id = session.user_id
+        if not is_main(session):
+            raise error(403, "not_main", "What confirms a logout is chosen on the ID's main device")
+        if not store.remove_authenticator(user_id):
+            raise error(404, "not_found", "No authenticator is registered")
+        when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+        return await authenticator_changed(
+            user_id, "ChatCube: a logout is confirmed by an e-mailed link again",
+            f"At {when}, {device_label(user_id, session.device)} took the authenticator off your ChatCube ID. "
+            "From now on, logging one of your devices out is confirmed by a link e-mailed to this address.\n\n"
+            "If this was not you, somebody else has your main device: log it out from another of your devices, "
+            "or make a device that keeps a spare key the main one.")
 
     # ---- linking a device ------------------------------------------------------
     # A new device has no ID yet, so it cannot sign in: it opens a pairing

@@ -24,6 +24,8 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.14.0 - a logout confirmed by an authenticator's code (relay 1.14): LogOutDevice and AskBackIn take
+//                   the code; StartLogOutCodeSetup, FinishLogOutCodeSetup, RemoveLogOutCode (DirectDevicesOut.cpp)
 // Version: 0.13.0 - a linked device makes a group and changes its members: it signs the entry itself
 //                   (SignRosterEntry; relay 1.14)
 // Version: 0.12.0 - a call rings on every device of the person called, and a linked device calls
@@ -330,9 +332,12 @@ public:
     UltraIMDeviceSafety GetDeviceSafety() const override;
     void RemoveDevice(const std::string& deviceId, bool eraseHistory, UltraIMResultCallback onResult) override;
     void LeaveDevice(bool eraseHistory, UltraIMResultCallback onResult) override;
-    void LogOutDevice(const std::string& deviceId, UltraIMResultCallback onResult) override;
+    void LogOutDevice(const std::string& deviceId, const std::string& code, UltraIMResultCallback onResult) override;
     void LetDeviceBackIn(const std::string& deviceId, UltraIMResultCallback onResult) override;
-    void AskBackIn(UltraIMResultCallback onResult) override;
+    void AskBackIn(const std::string& code, UltraIMResultCallback onResult) override;
+    UltraIMResult StartLogOutCodeSetup(std::string& outOtpAuthUri) override;
+    void FinishLogOutCodeSetup(const std::string& code, UltraIMResultCallback onResult) override;
+    void RemoveLogOutCode(UltraIMResultCallback onResult) override;
     void MakeSpareKey(const std::string& deviceId, UltraIMSpareKeyCallback onResult) override;
     void GiveSpareKey(const std::string& typedPassphrase, UltraIMResultCallback onResult) override;
     void BecomeMainDevice(const std::string& passphrase, UltraIMResultCallback onResult) override;
@@ -377,6 +382,10 @@ public:
     // As if the relay were one from before 1.14 (false), which takes a
     // group's entry from the main device only.
     void SetRelayTakesDeviceEntries(bool takes) { relayTakesDeviceEntries_ = takes; }
+    // As if the relay kept no authenticator for logging a device out (false);
+    // and as if this device had not heard yet what confirms a logout.
+    void SetRelayKeepsLogoutCode(bool keeps) { logoutCodeOffered_ = keeps; }
+    void AssumeLogoutByCode(bool byCode) { SetLogoutByCode(byCode); }
 
 private:
     struct Attempt {
@@ -878,9 +887,19 @@ private:
     // person's id - the owner's own too - and their devices.
     std::map<std::string, std::set<std::string>> skipped_;
     // Whether the relay offers to log a device out, and where it sends the
-    // link that confirms it (accountMutex_).
+    // link that confirms it (accountMutex_). With an authenticator
+    // registered for it, its code confirms a logout instead - that is among
+    // the start settings ("logout_by_code"), for a main device that was
+    // logged out and has to know what to ask its owner for.
     std::atomic<bool> logoutOffered_{false};
     std::string     logoutAddress_;
+    std::atomic<bool> logoutCodeOffered_{false};    // relay 1.14, with a recovery key: it keeps an authenticator
+    std::string     pendingLogoutKey_;              // of one being set up: its key, as the relay is given it
+    // What the relay says of logging a device out, from its answer about the
+    // owner's devices; and what a refused logout says of it.
+    void NoteLogoutOffer(const UltraCanvas::JSONValue& body);
+    void SetLogoutByCode(bool byCode);
+    std::string AuthenticatorAccount() const;
     std::atomic<bool> checkingSession_{false};
     // Logged out while it ran: it goes on asking, and is connected again by
     // itself once its main device let it back in.
