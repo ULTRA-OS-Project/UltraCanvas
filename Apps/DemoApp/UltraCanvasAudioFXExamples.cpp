@@ -9,6 +9,7 @@
 //                 choose an effect from the category tree in the middle, tune
 //                 its options on the right and hear / see the processed result
 //                 in the waveform + player on the left.
+// Version: 1.6.0 - gate, tempo; says that it is working before a slow effect
 // Version: 1.5.0 - noise reduction, loudness: matched to a target, and shown for
 //                  what is heard
 // Version: 1.4.0 - limiter, treble boost, equalizer and graphic equalizer
@@ -129,6 +130,13 @@ namespace {
                   { { Tr("Target LUFS"), -40.0f, -6.0f, -16.0f, 0.5f },
                     { Tr("Highest peak dB"), -12.0f, 0.0f, -1.0f, 0.5f } },
                   [](AudioFXBuffer& b, const std::vector<float>& p) { return AudioFX_NormalizeLoudness(b, p[0], p[1]); } },
+                { "gate", Tr("Gate"), Tr("Turns the pauses down: what stays below the threshold gets quieter, what is between is untouched (AudioFX_Gate)."),
+                  { { Tr("Threshold dB"), -60.0f, 0.0f, -30.0f, 1.0f },
+                    { Tr("Reduction dB"), 0.0f, 80.0f, 60.0f, 1.0f },
+                    { Tr("Hold ms"), 0.0f, 1000.0f, 100.0f, 10.0f },
+                    { Tr("Release ms"), 0.0f, 1000.0f, 200.0f, 10.0f } },
+                  [](AudioFXBuffer& b, const std::vector<float>& p) {
+                      return AudioFX_Gate(b, { .thresholdDb = p[0], .reductionDb = p[1], .holdMs = p[2], .releaseMs = p[3] }); } },
                 { "fadein", Tr("Fade in"), Tr("Ramps the volume up from silence at the start (AudioFX_FadeIn)."),
                   { { Tr("Seconds"), 0.5f, 15.0f, 4.0f, 0.5f } },
                   [](AudioFXBuffer& b, const std::vector<float>& p) { return AudioFX_FadeIn(b, p[0]); } },
@@ -224,6 +232,12 @@ namespace {
                 { "speed", Tr("Speed"), Tr("Tape-style resampling — tempo and pitch shift together (AudioFX_ChangeSpeed)."),
                   { { Tr("Factor"), 0.25f, 3.0f, 1.5f, 0.05f } },
                   [](AudioFXBuffer& b, const std::vector<float>& p) { return AudioFX_ChangeSpeed(b, p[0]); } },
+                { "tempo", Tr("Tempo"), Tr("Faster or slower at the same pitch — time stretching (AudioFX_ChangeTempo)."),
+                  { { Tr("Factor"), 0.5f, 2.0f, 1.25f, 0.05f } },
+                  [](AudioFXBuffer& b, const std::vector<float>& p) {
+                      AudioFXResult result = AudioFX_ChangeTempo(b, p[0]);
+                      // The peaks of a loud track end up higher, and the player would cut them off.
+                      return result && p[0] != 1.0f ? AudioFX_Limit(b, { .ceilingDb = 0.0f }) : result; } },
                 { "reverse", Tr("Reverse"), Tr("Plays the track backwards (AudioFX_Reverse)."), {},
                   [](AudioFXBuffer& b, const std::vector<float>&) { return AudioFX_Reverse(b); } },
             } },
@@ -246,6 +260,7 @@ namespace {
         std::string originalLoudness;   // DescribeLoudness of it
         const Effect* effect = nullptr;
         std::vector<float> params;
+        TimerId waiting = InvalidTimerId;   // the effect is about to run
     };
 
     // Longest stretch of audio the playground processes. Every slider tick
@@ -511,16 +526,8 @@ namespace {
             return true;
         };
 
-        // Run the selected effect (or none) on the loaded source and present it.
-        auto applyCurrent = [state, showAudio, setStatus]() {
-            if (!state->original.IsValid()) return;
-            if (!state->effect) {
-                if (showAudio(state->original)) {
-                    setStatus(Tr("Original track — pick an effect from the tree to process it.") + "\n" +
-                              state->originalLoudness);
-                }
-                return;
-            }
+        // Run the selected effect on the loaded source and present the result.
+        auto runEffect = [state, showAudio, setStatus]() {
             AudioFXBuffer processed = state->original;
             if (AudioFXResult result = state->effect->apply(processed, state->params); !result) {
                 setStatus(result.message);
@@ -538,6 +545,28 @@ namespace {
                 text += ")";
             }
             setStatus(text + " — " + state->effect->description + "\n" + DescribeLoudness(processed));
+        };
+
+        // Present the loaded source: with the selected effect, or as it is.
+        auto applyCurrent = [state, showAudio, setStatus, runEffect]() {
+            if (!state->original.IsValid()) return;
+            if (!state->effect) {
+                if (showAudio(state->original)) {
+                    setStatus(Tr("Original track — pick an effect from the tree to process it.") + "\n" +
+                              state->originalLoudness);
+                }
+                return;
+            }
+            // A slow effect takes seconds on a long track, in which nothing is
+            // drawn: first the note that it is working, then the effect.
+            auto* app = UltraCanvasApplication::GetInstance();
+            if (!app) return runEffect();
+            setStatus(TrF("Working: {0}…", state->effect->name));
+            if (state->waiting != InvalidTimerId) app->StopTimer(state->waiting);
+            state->waiting = app->StartTimer(40, false, [state, runEffect](TimerId) {
+                state->waiting = InvalidTimerId;
+                runEffect();
+            });
         };
 
         // Decode a source track, truncated to a length that keeps slider drags
