@@ -203,7 +203,9 @@ const std::vector<NewsCountry>& NewsCountries() {
                     {"en", "CBC Barbados", "https://www.cbc.bb/feed/"}}},
             {"BD", {
                     {"bn", "প্রথম আলো", "https://www.prothomalo.com/feed/"},
-                    {"bn", "বিবিসি বাংলা", "https://feeds.bbci.co.uk/bengali/rss.xml"}}},
+                    {"bn", "বিবিসি বাংলা", "https://feeds.bbci.co.uk/bengali/rss.xml"},
+                    {"en", "The Daily Star", "https://www.thedailystar.net/news/bangladesh/rss.xml"},
+                    {"en", "The Business Standard", "https://www.tbsnews.net/top-news/rss.xml"}}},
             {"BE", {
                     {"fr", "RTBF Info", "https://rss.rtbf.be/article/rss/highlight_rtbf_info.xml"},
                     {"fr", "Le Soir", "https://www.lesoir.be/rss/2/cible_principale"},
