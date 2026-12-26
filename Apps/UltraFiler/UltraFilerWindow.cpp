@@ -1039,6 +1039,11 @@ namespace {
             b->SetUseIconAsMask(IconDrawnAsMask(iconFile));   // line art in the theme's ink
         }
         if (onClick) b->SetOnClick(std::move(onClick));
+        // A click leaves the keyboard where it was - in the folder display,
+        // usually: after Copy, Back, Up or Refresh, Ctrl+V, Ctrl+A, Delete
+        // and the arrow keys still reach the listing, as in Explorer. Tab
+        // still reaches the button, and Space / Enter click it then.
+        b->SetFocusOnClick(false);
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         return b;
     }
@@ -1148,6 +1153,9 @@ namespace {
         b.SetIconSpacing(0);
         b.SetUseIconAsMask(IconDrawnAsMask(iconFile));   // line art in the theme's ink
         b.SetTooltip(tooltip);
+        // It floats over a folder display: a click must leave the keyboard
+        // in the display (see MakeToolButton).
+        b.SetFocusOnClick(false);
         if (onClick) b.SetOnClick(std::move(onClick));
     }
 
@@ -2055,6 +2063,7 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     statusShowButton->SetText(Tr("Show"));
     statusShowButton->SetFontSize(UiFontSize());
     statusShowButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    statusShowButton->SetFocusOnClick(false);   // the listing keeps the keyboard
     statusShowButton->SetVisible(false);
     statusShowButton->onClick = [this]() {
         if (backgroundOpSource) backgroundOpSource->BringOperationToFront();
