@@ -225,7 +225,7 @@ namespace UltraCanvas {
         bool vpnConnected = false;      // a tunnel interface that is up
         bool internetInterfaceUp = false;  // any non-loopback interface with carrier
 
-        uint64_t bytesReceived = 0;     // over every non-loopback interface
+        uint64_t bytesReceived = 0;     // over the network, each byte once (TotalNetworkTraffic)
         uint64_t bytesSent = 0;
 
         int usbDeviceCount = 0;         // attached devices, hubs not counted

@@ -490,6 +490,7 @@
   "Organization, e.g. chat.zulip.org": "Organizacja, np. chat.zulip.org",
   "Pairing code, like ABCD-EFGH": "Kod parowania, np. ABCD-EFGH",
   "Password (only for a registered nickname)": "Hasło (tylko dla zarejestrowanego nicku)",
+  "People from your chats": "Osoby z Twoich czatów",
   "person|verified": "zweryfikowano",
   "Phone": "Telefon",
   "Phone number with + and country code, for recovery": "Numer telefonu z + i kodem kraju, do odzyskiwania",

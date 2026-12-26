@@ -484,6 +484,7 @@
   "Organization, e.g. chat.zulip.org": "Szervezet, pl. chat.zulip.org",
   "Pairing code, like ABCD-EFGH": "Párosítási kód, például ABCD-EFGH",
   "Password (only for a registered nickname)": "Jelszó (csak regisztrált becenévhez)",
+  "People from your chats": "Személyek a csevegéseiből",
   "person|verified": "ellenőrizve",
   "Phone": "Telefon",
   "Phone number with + and country code, for recovery": "Telefonszám + jellel és országkóddal, a helyreállításhoz",

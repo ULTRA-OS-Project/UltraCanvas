@@ -22,6 +22,7 @@
 //                  given yet, a future's settlement
 // Version: 1.4.0 - stock indexes: the closes' days, a day listed twice, the "indexes" card
 // Version: 1.3.0 - the memory widget: SharesOfMemory, the "memory" card across a save
+// Version: 1.2.1 - the system monitor's network rates (TrafficBetween)
 // Version: 1.2.0 - ULTRA OS News (ParseUltraNews, NewsDay), the "ultranews" card on the first board
 // Version: 1.1.0 - air quality, the system monitor
 // Version: 1.0.0
@@ -30,6 +31,7 @@
 
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopSystemReading.h"
+#include "UltraDesktopTraffic.h"
 #include "UltraDesktopWidgetFeeds.h"
 
 #include <clocale>
@@ -218,6 +220,20 @@ void TestSystemReading() {
 #else
     (void)first;
 #endif
+}
+
+void TestTraffic() {
+    std::cout << "Network rates\n";
+    const TrafficSample steady = TrafficBetween(1000, 5000, 200, 1200, 2.0);
+    Check(Near(steady.down, 2000) && Near(steady.up, 500), "what came and went in two seconds, a second");
+    const TrafficSample slow = TrafficBetween(1000, 5000, 200, 1200, 2.5);
+    Check(Near(slow.down, 1600) && Near(slow.up, 400), "over the time that passed, not the poll's two seconds");
+    const TrafficSample unplugged = TrafficBetween(5000, 1000, 200, 1200, 2.0);
+    Check(Near(unplugged.down, 0) && Near(unplugged.up, 500), "a total that went back is no traffic");
+    const TrafficSample large = TrafficBetween(4294967000ull, 4294968000ull, 0, 0, 1.0);
+    Check(Near(large.down, 1000), "past 4 GB as before it");
+    const TrafficSample noTime = TrafficBetween(0, 1000, 0, 1000, 0.0);
+    Check(Near(noTime.down, 0) && Near(noTime.up, 0), "no time between two readings is no rate");
 }
 
 void TestNews() {
@@ -843,6 +859,7 @@ int main() {
     TestCo2();
     TestAirQuality();
     TestSystemReading();
+    TestTraffic();
     TestSettings();
     TestStocksKey();
     std::cout << (g_failures == 0 ? "All widget feed tests passed\n" : "Widget feed tests FAILED\n");

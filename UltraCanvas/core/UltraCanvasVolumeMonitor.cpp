@@ -11,11 +11,12 @@
 // /media, /mnt and /Volumes, and neither looked at /run/media, where udisks2
 // mounts on Fedora, RHEL, Arch and openSUSE. A stick was then missing from
 // one list, from both, or shown in one and not the other.
+// Version: 1.3.0 - VolumeIdOf: which volume a path is on
 // Version: 1.2.0 - ReadVolumeName: a drive letter's own volume name
 // Version: 1.1.0 - ListGvfsVolumes: the phones, cameras and shares GVFS
 //                  mounted below $XDG_RUNTIME_DIR/gvfs
 // Version: 1.0.0
-// Last Modified: 2026-11-09
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVolumeMonitor.h"
@@ -365,6 +366,34 @@ namespace UltraCanvas {
 #else
         (void)path;
         return {};
+#endif
+    }
+
+    uint64_t VolumeIdOf(const std::string& path) {
+        if (path.empty()) return 0;
+        // Both answers are shifted out of the way of 0, which says "unknown".
+#ifdef _WIN32
+        // No access rights asked for: enough to be told the volume, and it
+        // works on a file another program holds open. The flag opens folders.
+        const HANDLE file = ::CreateFileW(PathFromUtf8(path).c_str(), 0,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (file == INVALID_HANDLE_VALUE) return 0;
+        BY_HANDLE_FILE_INFORMATION info{};
+        const BOOL ok = ::GetFileInformationByHandle(file, &info);
+        ::CloseHandle(file);
+        return ok ? (uint64_t{1} << 32) + info.dwVolumeSerialNumber : 0;
+#else
+        struct stat sb {};
+        if (::lstat(path.c_str(), &sb) != 0) return 0;
+        // A file is on the volume its folder is on, and the folder is asked:
+        // on a layered filesystem (a container's overlay) a file reports the
+        // layer it lies in, which is not what its folder reports.
+        if (!S_ISDIR(sb.st_mode)) {
+            const std::string folder = PathToUtf8(PathFromUtf8(path).parent_path());
+            if (::stat(folder.empty() ? "." : folder.c_str(), &sb) != 0) return 0;
+        }
+        return static_cast<uint64_t>(sb.st_dev) + 1;
 #endif
     }
 

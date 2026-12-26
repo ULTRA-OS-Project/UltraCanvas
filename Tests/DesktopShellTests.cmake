@@ -13,6 +13,9 @@
 # exist): the .com an application's command line runs through, on real
 # Windows - redirected, and on a console of its own with typed input and
 # Ctrl+C.
+#
+# And CrashReporterTest (Windows): every way a program can crash leaves a
+# dump and a report, those the unhandled-exception filter never hears of too.
 
 set(_DST_DIR "${CMAKE_CURRENT_LIST_DIR}")
 set(_DST_INCLUDE_DIR "${CMAKE_CURRENT_LIST_DIR}/../UltraCanvas/include")
@@ -109,6 +112,21 @@ if(TARGET UltraCanvas)
         else()
             message(STATUS "    DesktopShellTrayTest skipped (no gio-2.0)")
         endif()
+    endif()
+
+    # ===== CRASH REPORTER TEST (Windows) =====
+    # Crashes copies of itself, one per kind of crash, with the crash reporter
+    # of the core DLL installed (OS/MSWindows/UltraCanvasWindowsDiagnostics.h).
+    if(WIN32)
+        add_executable(CrashReporterTest ${_DST_DIR}/CrashReporterTest.cpp)
+        target_include_directories(CrashReporterTest PRIVATE ${_DST_INCLUDE_DIR}
+            ${_DST_DIR}/../UltraCanvas/OS/MSWindows)
+        target_compile_features(CrashReporterTest PRIVATE cxx_std_20)
+        target_link_libraries(CrashReporterTest PRIVATE UltraCanvas)
+        set_target_properties(CrashReporterTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${_DST_BIN_DIR})
+        add_test(NAME CrashReporterTest COMMAND CrashReporterTest
+                 WORKING_DIRECTORY ${_DST_BIN_DIR})
+        message(STATUS "    Test registered: CrashReporterTest")
     endif()
 
     # ===== CONSOLE COMPANION TEST (Windows Release) =====

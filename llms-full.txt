@@ -2254,10 +2254,19 @@ engine; these classes hold the pixels being edited and hand them to it.
 - **UltraCanvasDrawnMarks** (`UltraCanvasDrawnMarks.h`) — marks drawn as
   shapes for self-rendered elements, in place of symbol characters the
   bundled UI font lacks (which show as hex boxes on Windows):
-  `DrawTickMark`, `DrawCrossMark`, `DrawSortTriangle`, and `DrawBulletMark` /
-  `IsDrawnBullet` for the list bullets "•", "◦", "▪". Used by the password
+  `DrawTickMark`, `DrawCrossMark`, `DrawSortTriangle`, `DrawCheckboxMark`, and
+  `DrawBulletMark` / `IsDrawnBullet` for the list bullets "•", "◦", "▪". Used by the password
   rule legend, the Markdown and rich-text lists, the Filer's details header
   and the new-document dialog. Doc: `Docs/UltraCanvas/UltraCanvasDrawnMarks.md`.
+- **UltraCanvasMarkdownLineFormat** / **UltraCanvasMarkdownInlineFormat**
+  (`UltraCanvasMarkdownLineFormat.h`, `UltraCanvasMarkdownInlineFormat.h`) —
+  Markdown source edited as a toolbar does, on plain lines of text with no
+  element: list, quote and heading markers, and bold, italic, strike-through,
+  super- and subscript, switched on and off; and where a task's checkbox is.
+  Used by `UltraCanvasTextArea` (`ToggleMarkdownLineFormat`,
+  `ToggleMarkdownInlineFormat`, `ToggleMarkdownCheckbox`), whose renderer reads
+  the inline formats with it. Doc:
+  `Docs/UltraCanvas/UltraCanvasTextAreaExamples.md`.
 - **IRenderContext compositing and geometry** (`UltraCanvasRenderContext.h`,
   doc `Docs/UltraCanvas/UltraCanvasRenderContext.md`) — `SetBlendMode` /
   `GetBlendMode` (the 16 PDF / CSS modes), groups `BeginGroup` /
@@ -5371,7 +5380,7 @@ is the only place the whole framework is compiled for everyone:
 | Leg | Platform | What it also does |
 |---|---|---|
 | ubuntu-22.04, ubuntu-22.04-arm | Linux, x86_64 and arm64 (arm64 on main and with `ci:distro`), shared core | runs the unit tests, the multi-user database tests, installs the CMake package and builds `Tests/PackageConsumer` against it |
-| macos-15, macos-15-intel | Apple Silicon and Intel (Intel only with the `ci:macos-intel` label, or a dispatch with `intel` set; built for x86_64 on the Apple Silicon runner, its tests run under Rosetta) | builds the bundled libraries for macOS 14 (vcpkg, cached) and packages the app suite for macOS 14 and later; signs and notarises on `main` |
+| macos-15, macos-15-intel | Apple Silicon and Intel (Intel only with the `ci:macos-intel` label, or a dispatch with `intel` set, or with `macos-intel` for that row alone - with `release` too, the Intel archives added to a release made without them; built for x86_64 on the Apple Silicon runner, its tests run under Rosetta) | builds the bundled libraries for macOS 14 (vcpkg, cached) and packages the app suite for macOS 14 and later; signs and notarises on `main` |
 | windows-latest, windows-11-arm | MSYS2 CLANG64 and CLANGARM64 (ARM on release dispatches and with `ci:distro`) | packages the standalone zip and the installer (on ARM in release builds only) |
 | Android backend check | syntax check against the NDK | — |
 
@@ -7772,7 +7781,8 @@ tool, never in a public package.
 
 **Purpose:** where the team writes ULTRA OS News: releases, updates, security
 notices, events. Published posts appear in UltraDesktop's *ULTRA OS News*
-widget, on the store's news page and in its Atom feed. An internal tool.
+widget, on the store's news page and in its Atom feed. An internal tool,
+never in a public package.
 
 **Built on:** UltraAccount core; the UltraStore portal.
 **Version:** 0.1.0 (2026-12-16).
@@ -18883,8 +18893,8 @@ FILE: Docs/UltraCanvas/UltraCanvasButtonExamples.md
 
 <!-- doc-check: void CreateFolder(); void ShowNewEntryMenu(); -->
 
-**Version:** 1.6.0 - a wrapped text and an automatic height: the button is as tall as its lines  
-**Last Modified:** 2026-11-11  
+**Version:** 1.7.0 - `SetFocusOnClick()`: a button a click does not give the keyboard to  
+**Last Modified:** 2026-12-26  
 **Author:** UltraCanvas Framework
 
 ## Contents
@@ -19022,6 +19032,8 @@ void SetDisabled(bool disabled);
 // UltraCanvasButton
 bool AcceptsFocus() const override;    // true unless SetAcceptsFocus(false)
 void SetAcceptsFocus(bool accept);
+void SetFocusOnClick(bool on);         // false: a click leaves the keyboard where it was
+bool GetFocusOnClick() const;
 void SetCanToggled(bool tgl);          // a press latches instead of clicking
 bool CanToggle() const;
 ```
@@ -19474,6 +19486,15 @@ disabledBtn->SetDisabled(true);
 Buttons support keyboard interaction:
 - **Space/Enter**: Activates the button when focused
 - **Tab**: Navigate to button (if focus enabled)
+- **A click takes the keyboard** unless `SetFocusOnClick(false)`: then Tab
+  still reaches the button, but a click leaves the focus where it was. A
+  toolbar beside a list wants this - after its Copy or Back is clicked,
+  Ctrl+V and the arrow keys still go to the list:
+
+  ```cpp
+  auto back = std::make_shared<UltraCanvasButton>("back", 0, 0, 30, 28, "");
+  back->SetFocusOnClick(false);
+  ```
 - **Mnemonic letter**: set with `SetMnemonicChar()`, drawn underlined. The
   button renders the accent; the owner matches the key — dialogs do this
   automatically, see [`UltraCanvasDialogKeyboard.md`](UltraCanvasDialogKeyboard.md).
@@ -19523,6 +19544,7 @@ label, the badge and the segmented control centre one character the same way
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.7.0 | 2026-12-26 | `SetFocusOnClick()`: a button a click does not give the keyboard to (Keyboard Support) |
 | 1.6.0 | 2026-12-24 | A wrapped text and an automatic height: the button is as tall as its lines (A Tile: an Icon over a Wrapped Name) |
 | 1.5.0 | 2026-11-17 | A one-character label is centred on its ink (Rendering) |
 | 1.4.0 | 2026-11-14 | `SetColors` / `SetTextColors` with fewer colours derive the other states for the look (a dark theme's disabled button sinks toward the ground); a font size set by hand survives a theme change (Style Configuration, The theme and the button's variant) |
@@ -29616,7 +29638,7 @@ best-effort and `warnings` saying in words what could not be read:
 | `microphoneInUse`, `speakerPlaying` | `/proc/asound/card*/pcm*c/sub*/status` (capture) and `pcm*p` (playback) say `state: RUNNING` — no sound-server dependency | an active Core Audio session on any capture or render endpoint |
 | `bluetoothPresent`, `bluetoothPowered`, `bluetoothConnectedDevices` | `UltraCanvasHardwareInfo::ListBluetoothAdapters` | the same |
 | `wifiPresent`, `wifiConnected`, `wifiSsid`, `lanConnected`, `vpnConnected`, `internetInterfaceUp` | `UltraCanvasHardwareInfo::ListNetworkInterfaces`; a tunnel is the `Tunnel` link type or a `tun`/`tap`/`wg`/`ppp`/`vpn`/`tailscale`… name | the same |
-| `bytesReceived`, `bytesSent` | running totals over every non-loopback interface — keep the previous reading and show the difference | the same |
+| `bytesReceived`, `bytesSent` | running totals over the network, each byte once: `UltraCanvasHardwareInfo::TotalNetworkTraffic` over the hardware adapters, so a VPN's bytes are not in them twice — keep the previous reading and show the difference over the time between the two (a reading takes a while of its own) | the same |
 | `usbDeviceCount` | `UltraCanvasHardwareInfo::ListUSBDevices`, hubs not counted | the same |
 | `batteryPresent`, `batteryPercent`, `batteryCharging` | `/sys/class/power_supply/*` of type `Battery` (a wireless mouse's or keyboard's, scope `Device`, is not the computer's) | `GetSystemPowerStatus`; on the mains and full counts as charging, as Linux's `Full` does |
 | `batterySecondsToEmpty`, `batterySecondsToFull` | how long the battery lasts at the rate it is drained right now, and how long until it is full at the rate it is charged: `energy_now` over `power_now` (or `charge_now` over `current_now`), and what is missing to `energy_full` over the same rate; `-1` while the battery reports no rate | `SYSTEM_POWER_STATUS::BatteryLifeTime` for the time to empty (`-1` while Windows has no estimate); no time to full |
@@ -31434,7 +31456,7 @@ FILE: Docs/UltraCanvas/UltraCanvasDrawnMarks.md
 
 `#include "UltraCanvasDrawnMarks.h"` — small marks drawn as shapes for
 elements that paint themselves: a tick, a cross, a column header's sort
-triangle and the list bullets "•", "◦", "▪".
+triangle, a checkbox and the list bullets "•", "◦", "▪".
 
 ## Why draw them
 
@@ -31457,6 +31479,8 @@ inline void DrawTickMark(IRenderContext* ctx, const Point2Dd& centre, double siz
 inline void DrawCrossMark(IRenderContext* ctx, const Point2Dd& centre, double size, const Color& color);
 inline void DrawSortTriangle(IRenderContext* ctx, const Point2Dd& centre, double size, bool up,
                              const Color& color);
+inline void DrawCheckboxMark(IRenderContext* ctx, const Rect2Dd& box, bool checked, const Color& border,
+                             const Color& fill, const Color& tick);
 inline bool IsDrawnBullet(const std::string& bullet);
 inline bool DrawBulletMark(IRenderContext* ctx, const std::string& bullet, const Point2Dd& topLeft,
                            const FontStyle& font, const Color& color, double scale = 1.0);
@@ -31467,6 +31491,9 @@ inline bool DrawBulletMark(IRenderContext* ctx, const std::string& bullet, const
   caps; the stroke grows with the size (at least 1.5 px).
 * `DrawSortTriangle` — a filled triangle `size` wide, pointing up when
   `up` is true, down otherwise.
+* `DrawCheckboxMark` — a checkbox in `box`: an outline in `border`, or when
+  `checked` a box filled with `fill` and a tick on it. For a box that is part
+  of a self-rendered text; a form uses `UltraCanvasCheckbox`.
 * `DrawBulletMark` — draws "•" (a disc), "◦" (a ring) or "▪" (a square)
   where `DrawText(bullet, topLeft)` in `font` would put the character:
   centred on the font's capitals (`GetCapCentreOffset`) and as large as
@@ -31524,7 +31551,7 @@ void DrawListItem(IRenderContext* ctx, const std::string& bullet, const Point2Dd
 * `UltraCanvasPasswordRuleLegend` — the met and unmet icons ("✓", "✗", and
   "✔", "✘", "✕", "×", "○", "●" when a config sets them).
 * `UltraCanvasTextArea` (Markdown lists) and `UltraCanvasRichTextEdit` —
-  the nested list bullets.
+  the nested list bullets; the text area also the checkboxes of a task list.
 * `UltraCanvasFilerWidget` — the details header's sort direction.
 * `UltraCanvasNewDocumentDialog` — the close cross and the selected item's
   tick.
@@ -47213,6 +47240,29 @@ if (cpu.cpu.utilizationPercent)
 `UltraCanvasHardwareInfo::CPUUtilization(previousBusy, previousTotal, busy,
 total)` is the arithmetic on its own: nothing when there is no earlier
 reading, no time passed or the counters went back.
+
+**What went over the network** is `TotalNetworkTraffic` over
+`ListNetworkTraffic`: two running totals, each byte in them once.
+
+```cpp
+const NetworkTraffic traffic =
+    UltraCanvasHardwareInfo::TotalNetworkTraffic(UltraCanvasHardwareInfo::ListNetworkTraffic());
+```
+
+Adding up every adapter's `bytesReceived` does not give that: what comes
+through a VPN has come through the network card under it as well. So only the
+adapters that are hardware are summed - `NetworkAdapterTraffic::hardware`:
+
+| | An adapter is hardware when |
+|---|---|
+| Linux | a device is behind it (`/sys/class/net/<name>/device`) |
+| Windows | Windows says so (`HardwareInterface` of `MIB_IF_ROW2`); the list has every interface, also a card a Hyper-V switch has taken over, which `ListNetworkInterfaces` leaves out |
+| macOS | its name is `en` and a number |
+
+Where no hardware adapter has carried anything - in a container, or on a
+modem's dial-up connection - the total is that of the busiest other adapter.
+For a speed, keep a reading and divide the difference to the next by the time
+between them.
 
 **What the memory is used for** is `memory.usage`, four parts that add up to
 `memory.totalBytes`:
@@ -89681,6 +89731,9 @@ FILE: Docs/UltraCanvas/UltraCanvasTextAreaExamples.md
 - [Character Range Geometry](#character-range-geometry)
 - [Links in Markdown mode](#links-in-markdown-mode)
 - [The caret's line in Markdown mode](#the-carets-line-in-markdown-mode)
+- [List, quote and heading buttons](#list-quote-and-heading-buttons)
+- [Bold, italic, code and link buttons](#bold-italic-code-and-link-buttons)
+- [Task lists](#task-lists)
 - [Math in Markdown mode](#math-in-markdown-mode)
 - [Accessibility](#accessibility)
 - [Notes and Best Practices](#notes-and-best-practices)
@@ -90971,7 +91024,120 @@ md.styleCaretLine = true;                // false: the caret's line is plain sou
 ```
 
 A selection covers the rendered lines too: inside a table's cells, and as a
-tint across a rule, a picture or a display formula.
+tint across a rule, a picture or a display formula. While it covers more than
+one line, the caret's line is shown rendered like the others - except a line
+with no text of its own to put the caret in, such as a table row - and as its
+source again once the selection is gone.
+
+## List, quote and heading buttons
+
+`ToggleMarkdownLineFormat` is what a toolbar button for a list, a quote or a
+heading calls. It works on the lines the selection touches, or on the caret's
+line: the first call makes all of them list items, the next makes them plain
+lines again. Another format replaces the marker instead of being put in front
+of it, so *Numbered list* on a bullet list renumbers it and *Heading 2* on a
+list item gives a heading. `HasMarkdownLineFormat` is the button's pressed
+state: true when a click would take the format away.
+
+```cpp
+auto bullets = CreateButton("Bullets", 0, 0, 32, 32, "");
+bullets->SetOnClick([area, bullets]() {
+    area->ToggleMarkdownLineFormat(MarkdownLineFormat::BulletList, "list item");
+    bullets->SetPressed(area->HasMarkdownLineFormat(MarkdownLineFormat::BulletList));
+});
+area->SetOnCursorPositionChanged([area, bullets](const LineColumnIndex&) {
+    bullets->SetPressed(area->HasMarkdownLineFormat(MarkdownLineFormat::BulletList));
+});
+```
+
+- The formats are `BulletList`, `NumberedList`, `Checklist`, `Quote` and
+  `Heading1` to `Heading6`. A quote goes around the others: a quoted list
+  stays a list.
+- The second argument is a sample for an **empty** line, selected so that
+  typing replaces it. A line that has text never gets it.
+- Numbers go on from the list right above, each indent counting for itself.
+- Ticks, indents, blank lines, the caret and the selection stay as they are;
+  the call is one undo step.
+- Markers piled up in front of a line (`1. 1. - - text`) are taken for one,
+  and a checkbox typed as `- [ x]` is written as `- [x]`.
+
+The same without a text area, on lines of text, is `ToggleMarkdownLines` in
+`UltraCanvasMarkdownLineFormat.h`.
+
+## Bold, italic, code and link buttons
+
+`ToggleMarkdownInlineFormat` is the same for a format inside a line: `Bold`,
+`Italic`, `Strikethrough`, `Superscript` and `Subscript` of
+`MarkdownInlineFormat`. The first call gives the format to the selection, or
+to the word the caret is in; the next takes it away.
+`HasMarkdownInlineFormat` is the button's pressed state.
+
+```cpp
+auto bold = CreateButton("Bold", 0, 0, 32, 32, "B");
+bold->SetOnClick([area, bold]() {
+    area->ToggleMarkdownInlineFormat(MarkdownInlineFormat::Bold, "bold text");
+    bold->SetPressed(area->HasMarkdownInlineFormat(MarkdownInlineFormat::Bold));
+});
+auto code = CreateButton("Code", 40, 0, 32, 32, "{ }");
+code->SetOnClick([area]() { area->ToggleMarkdownCodeBlock("code"); });
+auto link = CreateButton("Link", 80, 0, 32, 32, "Link");
+link->SetOnClick([area]() {
+    area->InsertTextAroundSelection("[", "](https://www.example.com/)", "title", /*wordAtCaret=*/true);
+});
+```
+
+- The second argument is a sample for an **empty** line, selected so that
+  typing replaces it. In a line that has text and with the caret between two
+  words, the markers go around the caret, to type between them.
+- A selection of several lines is formatted line by line, behind the list and
+  heading markers. Part of a bold stretch can be made plain, and a selection
+  that is partly bold becomes bold as a whole. Code, links and the other
+  formats are never cut by a marker: they are taken in whole.
+- Superscript and subscript have no spaces inside (`x^2^`), so each selected
+  word gets its own.
+- `ToggleMarkdownCodeBlock` puts the selected lines between two ` ``` ` lines,
+  and takes them away when the caret is in a block already.
+- `InsertTextAroundSelection` is for everything else that goes around a text:
+  the selection, the word at the caret or the sample stays selected.
+- Each call is one undo step, and the caret and the selection stay on their
+  text.
+
+The same for a single line of text, without a text area, is
+`UltraCanvasMarkdownInlineFormat.h`. The renderer reads the formats with it
+too, so formats inside one another are shown (`***both***`,
+`**bold *and italic***`), while the underscores of `my_file_name` and the
+stars of `2 * 3 * 4` stay text.
+
+## Task lists
+
+A list item that begins with `[ ]` or `[x]` shows a checkbox in Markdown mode,
+whatever its marker:
+
+```markdown
+- [ ] open
+- [x] done
+1. [ ] a numbered step
+```
+
+A click on the box writes the `x` into the text, or takes it out again: one
+undo step, raising `onTextChanged` like typing. The caret, the selection and
+the scroll position stay where they are. In the caret's line, which is shown as
+source, the click goes on the `[ ]` itself. A press that is dragged off the box
+ticks nothing, and in a read-only area the boxes are shown but not ticked.
+
+Enter in a task goes on with an open one. Brackets typed another way (`[]`,
+`[ x]`) are text; the *Checklist* format above puts them right.
+
+```cpp
+area->ToggleMarkdownCheckbox(3);          // the fourth line, false when it has no box
+auto& md = area->GetMarkdownStyleMutable();
+md.checkboxSize = 14;                     // beside 12-point text; follows the font size
+md.checkboxCheckedColor = Color(40, 167, 69);
+md.checkboxCheckmarkColor = Colors::White;
+md.checkboxBorderColor = Color(130, 130, 130);
+```
+
+A list inside a quote is not rendered as a list, so its tasks have no box.
 
 ## Math in Markdown mode
 
@@ -91075,6 +91241,8 @@ if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.31.0** (2026-12-26): Task lists show checkboxes that a click ticks (`ToggleMarkdownCheckbox()`); `ToggleMarkdownInlineFormat()`, `HasMarkdownInlineFormat()`, `ToggleMarkdownCodeBlock()` and `InsertTextAroundSelection()`; formats inside one another are shown, and underscores in a name and stars between spaces stay text
+- **3.30.0** (2026-12-25): `ToggleMarkdownLineFormat()` and `HasMarkdownLineFormat()` - list, quote and heading markers of the selected lines switched on, off or for one another; a selection over several lines shows the caret's line rendered in Markdown mode
 - **3.27.0** (2026-12-23): A misspelled word is corrected once it has been typed (`SetAutoCorrectEnabled()`, with the spell checker's `SetAutoCorrectEnabled()`); F7 opens the suggestions of a misspelled word (`OpenSpellSuggestions()`), the context-menu key and Shift+F10 the context menu at the caret (`OpenContextMenuAtCaret()`); applying a suggestion leaves the caret and the view where they were
 - **3.25.0** (2026-12-07): One action is one undo step (typing over a selection, Replace and a spelling correction were two or three); typing joins into a step per word, a run of Backspace / Delete into one; `TextEditStep` / `TextEditKind`, `GetUndoSteps()`, `GetRedoSteps()`, `Undo(n)`, `Redo(n)`
 - **3.24.0** (2026-12-05): `ApplyDarkTheme` sets the punctuation, assembly and register colours (they stayed black, unreadable on the dark ground); `ApplyTheme` draws punctuation in the ink; `ApplyLightTheme` puts them and the default colour back after the dark preset
@@ -103980,7 +104148,51 @@ that call. The walk stops at a frame it cannot unwind, and is skipped for a
 stack overflow, whose filter runs on what is left of the exhausted stack;
 ARM64 builds name the faulting function without the call stack.
 
-**The crash dump.** The same filter writes a minidump before it shows the
+**A program that ended itself.** `abort()` is no fault, so there is no address
+to name; the report gives the reason instead, and the call stack the way there
+(the names and numbers are made up):
+
+```
+MyApp crashed: the program ended itself (abort). Windows 11 (10.0 build 26200)
+
+Reason: a C++ exception that nothing could catch: std::bad_alloc
+Call stack:
+  #0 libUltraCanvas.dll+0x3A71C4 UltraCanvas::(anonymous namespace)::AbortReporter+0x34
+  #1 ucrtbase.dll+0x220BD raise+0xED
+  #2 ucrtbase.dll+0x25DCF abort+0x1F
+  ...
+  #9 libUltraCanvas.dll+0x12F0A2 UltraCanvas::UltraCanvasExample::Load+0x5B2
+Memory: 7912 MB in use by the program; 24102 of 24410 MB by all
+```
+
+Everything that ends in `abort()` arrives here:
+
+- a C++ exception that nothing catches - on a worker thread, or leaving a
+  destructor or a `noexcept` function. The reason is the exception's text.
+- a `std::thread` destroyed while it still runs, a failed `assert()`, a pure
+  virtual call.
+- a GLib fatal error. A block of memory GLib (and with it libvips and Pango)
+  cannot get is one.
+
+`HEAP_CORRUPTION` (0xC0000374) is the other end Windows makes without asking
+the filter: the program wrote outside a block of memory or freed one twice.
+The call stack names the code that noticed, which is rarely the code that did
+it.
+
+The *Memory* line is in every report: what the program had committed, and what
+all programs had of what the system can give. The second pair close together
+means the system had run out, which ends several programs in the same moment.
+
+Up to version 1.2.1 of the reporter these ends closed the window with no
+message, no log line and no dump. A stack overflow could do the same: its
+report runs on what is left of the exhausted stack, which Windows keeps to a
+few kilobytes unless asked for more. The interface's thread now asks for
+128 KB; any other thread has Windows' own reserve, so its stack overflow may
+go unreported.
+`CrashReporterTest` crashes a program in each of these ways on the Windows CI
+rows.
+
+**The crash dump.** The reporter writes a minidump before it shows the
 message box, and the box (and the log line after the crash line) names the
 file:
 
@@ -104016,8 +104228,8 @@ program: Windows Error Reporting only keeps a `Report.wer` (the exception code
 and the faulting module, no stack) under `%LOCALAPPDATA%\Microsoft\Windows\WER\ReportArchive`,
 and **Event Viewer → Windows Logs → Application** records the same two facts
 as an *Application Error* event. A second dump from Windows itself, for a
-crash the filter could not reach (one in the loader, or before
-`InstallWindowsCrashReporter` ran), needs the LocalDumps registry key:
+crash the reporter could not see (one in the loader, one before
+`InstallWindowsCrashReporter` ran, or a direct `__fastfail`), needs the LocalDumps registry key:
 
 ```
 reg add "HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\UltraFiler.exe" /v DumpFolder /t REG_EXPAND_SZ /d "%LOCALAPPDATA%\CrashDumps" /f
@@ -104639,7 +104851,7 @@ bool        AttachParentConsole();
 bool        ReleaseOwnConsole();     // closes a console only this process is attached to, unless debugOutput is on
 std::string GetWindowsVersionString();
 void        LogWindowsStartupBanner(const std::string& appName);
-void        InstallWindowsCrashReporter(const std::string& appName);   // the filter, the log line and the minidump
+void        InstallWindowsCrashReporter(const std::string& appName);   // the filter, abort(), a corrupted heap: the log line, the minidump, the box
 void        ReportWindowsStartupFailure(const std::string& stage, const std::string& detail);
 std::string DescribeWin32Error(unsigned long error);
 void        ArmWindowsExitWatchdog();      // RunAfterMainLoop(): end the process if it does not end
@@ -127695,6 +127907,36 @@ a **reviewer** write the news (the portal's permission `news.post`);
 **support** and an **auditor** read the posts, and the editor's fields and
 buttons stay closed to them.
 
+*Help with signing in*, at the foot of the sign-in window, opens this
+section in the web browser.
+
+**Becoming an operator.** Once per person, at the portal:
+
+1. The person registers an ordinary account at `https://store.ultraos.eu`
+   and confirms its email address.
+2. An operator who is a superuser opens the portal's admin site
+   (`/admin/`, *Users*, the account, *Permissions*), ticks *Operator* and
+   chooses the role - **admin** or **reviewer** to write the news. The very
+   first operator is made on the server with `ultrastore-portal
+   createsuperuser`.
+3. The person should turn on two-factor sign-in
+   (`/account/two-factor/`, any authenticator app such as
+   UltraAuthenticator); the window then asks for its six digits, or one of
+   the recovery codes, in *Code*.
+
+**When the sign-in is refused:**
+
+| The window says | Because |
+|---|---|
+| the email or the password is wrong | they are - or the address is not confirmed yet, or the account is closed |
+| the account is not an operator's | *Operator* is not ticked on it in `/admin/` |
+| the account has two-factor sign-in | *Code* was empty or the code wrong: enter the authenticator's current six digits |
+| too many tries | ten failed tries in a quarter of an hour: wait a little |
+| the service cannot be reached | *News service* or *Sign-in service* names the wrong address, or the machine is offline |
+
+A script can skip the window: `ULTRANEWS_ADMIN_TOKEN` gives an operator's
+session (the `token` of `POST /v1/operators/signin`) to use.
+
 ## Writing a post
 
 - **New post** opens an empty editor. **Title** is what the widget shows
@@ -127769,6 +128011,11 @@ built (`BUILD_ULTRAFEEDBACK`, `BUILD_ULTRAACCOUNT`): it signs in through
 UltraFeedback's core and uses its element helpers. The test
 `UltraNewsAdminClientTest` checks the client against answers of the
 service, without a network.
+
+It is one of the team's admin tools (the `admin` group of
+`.github/ci-apps.json`), so it is in no public package and not in the SDK.
+The Build workflow builds and tests it on a pull request labelled
+`ci:admin`; to run it, build it from the source.
 
 ==============================================================================
 FILE: Docs/UltraPassword/README.md
