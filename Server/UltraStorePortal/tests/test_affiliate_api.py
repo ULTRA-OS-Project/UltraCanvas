@@ -88,8 +88,12 @@ class SignInTests(ApiCase):
                                                          "holdback_months", "payout_minimum", "can_text", "periods", "caption_most")},
                          {"base_percent": "5", "super_percent": "10", "link_days": 90, "approval_days": 30, "holdback_percent": "5",
                           "holdback_months": 6, "payout_minimum": "25.00", "can_text": True, "periods": [7, 30, 90, 365], "caption_most": 48})
+        self.assertEqual((found["own_software_percent"], found["own_hardware_percent"]), ("30", "10"))   # as the settings come
         self.assertEqual(found["qr_colours"][0], "#000000")
         self.assertIn("eighteen", found["terms"])
+        with override_settings(AFFILIATE_OWN_PUBLISHERS=[]):   # a store with no products of its own promises none
+            found = self.ask("/v1/affiliates/programme")
+        self.assertEqual((found["own_software_percent"], found["own_hardware_percent"]), ("", ""))
 
 
 class ApplyTests(ApiCase):

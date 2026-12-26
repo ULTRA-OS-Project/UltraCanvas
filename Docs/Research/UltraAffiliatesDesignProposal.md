@@ -5,7 +5,8 @@
 (§9). **Phases 1 to 3 - product links, the customer's binding, the money -
 and the first of phase 4, the risk score, are built** in the store portal
 (0.10.0 to 0.15.0, its README's *Affiliates*; §8 says what of each phase
-is in and what is not); the rest
+is in and what is not), and **the affiliate's side has an application**,
+[`Apps/UltraAffiliates`](../UltraAffiliates/README.md) (0.25.0); the rest
 is not. §3 says what the repository already has that
 it builds on. **No question to the owner is open** (§9.1); what remains
 before building is the lawyer's and the tax adviser's (§7). **Rechecked on the same date**, claim by
@@ -1020,6 +1021,7 @@ And those the owner added:
 | N9 | **The minimum affiliate commission is 5 %**, paid by the operator out of its fee of 15 % whatever the merchant offers | §5.2, §5.3 |
 | N10 | **The merchant may add +1 to +45 %** to boost its sales, taken in full from the merchant's proceeds | §5.2 |
 | N11 | **The general shop fee is 15 %** | §5.3, §5.12 |
+| N12 | **ULTRA OS's own products pay more, on all sales** (added 2026-12-26): 30 % on its software and 10 % on its hardware, everything else 5 %. The 5 % stay the operator's; the other 25 and 5 points come out of the ULTRA OS Project's proceeds, as a boost would - but for a bound customer and a renewal too, which a boost is not for. Built in portal 0.25.0, as settings | the portal's README, *Affiliates* |
 
 ### 9.1 Nothing is open
 

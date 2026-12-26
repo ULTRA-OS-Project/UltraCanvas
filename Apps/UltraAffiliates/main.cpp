@@ -14,6 +14,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSingleInstance.h"
 #include "UltraCanvasUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cstdlib>
 #include <iostream>
@@ -51,6 +52,8 @@ int main(int argc, char* argv[]) {
     const auto start = instance.Claim();
     if (start == UltraCanvas::UltraCanvasSingleInstance::Start::HandedOff) return EXIT_SUCCESS;
 
+    // What the sign-in answers (UltraAccountCore) is in UltraAccount's own catalogue.
+    UltraCanvas::UltraLocalisation::AddSet("UltraAccount");
     UltraCanvas::UltraCanvasApplication app;
     if (!app.Initialize("UltraAffiliates")) {
         std::cerr << "Failed to initialize UltraCanvas application\n";

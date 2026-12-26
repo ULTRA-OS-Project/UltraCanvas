@@ -377,7 +377,8 @@ runs before any language is loaded.
 > [`Docs/Research/UltraAffiliatesDesignProposal.md`](../Research/UltraAffiliatesDesignProposal.md)).
 > Product links that win their product for 90 days; a new customer bound to
 > the affiliate who brought them; 5 % of every affiliate sale paid from the
-> store's fee of 15 %, plus a boost a merchant may add; the superaffiliate in
+> store's fee of 15 %, plus a boost a merchant may add; 30 % on ULTRA OS
+> software and 10 % on ULTRA OS hardware on every sale; the superaffiliate in
 > place of the recruit share below; a holdback, monthly payouts with their
 > credit note, Skrill; the merchant's report, a block or a ban with its
 > record, the numbers and a risk score. It is switched on by the operator
