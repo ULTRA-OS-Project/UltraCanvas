@@ -38,6 +38,7 @@ constexpr const char* kServers[] = {"https://de1.api.radio-browser.info", "https
                                     "https://fi1.api.radio-browser.info", "https://all.api.radio-browser.info"};
 
 // The directory's own words for the languages: English, in small letters.
+// Only those it has a station in that sends MP3 (none in Gujarati, Marathi and Greenlandic, 2026-12-26).
 const std::vector<std::pair<std::string, std::string>>& RadioLanguages() {
     static const std::vector<std::pair<std::string, std::string>> languages = {
             {"af", "afrikaans"}, {"am", "amharic"}, {"ar", "arabic"}, {"az", "azerbaijani"}, {"be", "belarusian"},
@@ -45,12 +46,12 @@ const std::vector<std::pair<std::string, std::string>>& RadioLanguages() {
             {"cy", "welsh"}, {"da", "danish"}, {"de", "german"}, {"el", "greek"}, {"en", "english"},
             {"es", "spanish"}, {"et", "estonian"}, {"eu", "basque"}, {"fa", "persian"}, {"fi", "finnish"},
             {"fil", "tagalog"}, {"fo", "faroese"}, {"fr", "french"}, {"ga", "irish"}, {"gd", "gaelic"},
-            {"gl", "galician"}, {"gu", "gujarati"}, {"ha", "hausa"}, {"he", "hebrew"}, {"hi", "hindi"},
+            {"gl", "galician"}, {"ha", "hausa"}, {"he", "hebrew"}, {"hi", "hindi"},
             {"hr", "croatian"}, {"hu", "hungarian"}, {"hy", "armenian"}, {"id", "indonesian"}, {"ig", "igbo"},
             {"is", "icelandic"}, {"it", "italian"}, {"ja", "japanese"}, {"ka", "georgian"}, {"kk", "kazakh"},
-            {"kl", "greenlandic"}, {"km", "khmer"}, {"kn", "kannada"}, {"ko", "korean"}, {"ku", "kurdish"},
+            {"km", "khmer"}, {"kn", "kannada"}, {"ko", "korean"}, {"ku", "kurdish"},
             {"ky", "kyrgyz"}, {"lb", "luxembourgish"}, {"lo", "lao"}, {"lt", "lithuanian"}, {"lv", "latvian"},
-            {"mk", "macedonian"}, {"ml", "malayalam"}, {"mn", "mongolian"}, {"mr", "marathi"}, {"ms", "malay"},
+            {"mk", "macedonian"}, {"ml", "malayalam"}, {"mn", "mongolian"}, {"ms", "malay"},
             {"mt", "maltese"}, {"my", "burmese"}, {"nb", "norwegian"}, {"ne", "nepali"}, {"nl", "dutch"},
             {"nn", "norwegian"}, {"om", "oromo"}, {"pa", "punjabi"}, {"pl", "polish"}, {"ps", "pashto"},
             {"pt", "portuguese"}, {"ro", "romanian"}, {"ru", "russian"}, {"rw", "kinyarwanda"}, {"si", "sinhala"},
