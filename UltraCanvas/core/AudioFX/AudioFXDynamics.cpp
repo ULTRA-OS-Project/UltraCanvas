@@ -1,5 +1,6 @@
 // core/AudioFX/AudioFXDynamics.cpp
-// AudioFX: volume and dynamics - gain, normalize, compressor, limiter, fades.
+// AudioFX: volume and dynamics - gain, normalize, compressor, limiter, gate, fades.
+// Version: 1.2.0 - the gate
 // Version: 1.1.0 - the limiter
 // Version: 1.0.0
 // Last Modified: 2026-12-26
@@ -21,6 +22,10 @@ namespace {
 float DecayPerFrame(float milliseconds, int sampleRate) {
     if (milliseconds <= 0.0f) return 0.0f;
     return std::exp(-1.0f / (milliseconds * 0.001f * static_cast<float>(sampleRate)));
+}
+
+size_t FramesIn(float milliseconds, int sampleRate) {
+    return static_cast<size_t>(milliseconds * 0.001 * sampleRate);
 }
 
 AudioFXResult Fade(const char* functionName, AudioFXBuffer& buffer, float seconds, bool atStart) {
@@ -96,8 +101,7 @@ AudioFXResult AudioFX_Limit(AudioFXBuffer& buffer, const AudioFXLimiterParams& p
                        { "releaseMs", params.releaseMs, 0.0f, 10000.0f } }, [&] {
         const size_t frames = buffer.GetFrameCount();
         const size_t channels = static_cast<size_t>(buffer.channels);
-        const size_t lookahead = std::min(
-            frames, static_cast<size_t>(params.lookaheadMs * 0.001 * buffer.sampleRate));
+        const size_t lookahead = std::min(frames, FramesIn(params.lookaheadMs, buffer.sampleRate));
         const double ceiling = DecibelsToFactor(params.ceilingDb);
         const double gain = DecibelsToFactor(params.gainDb);
         const double release = DecayPerFrame(params.releaseMs, buffer.sampleRate);
@@ -140,6 +144,68 @@ AudioFXResult AudioFX_Limit(AudioFXBuffer& buffer, const AudioFXLimiterParams& p
                 float& sample = buffer.samples[frame * channels + channel];
                 sample = static_cast<float>(std::clamp(sample * volume, -ceiling, ceiling));
             }
+        }
+    });
+}
+
+AudioFXResult AudioFX_Gate(AudioFXBuffer& buffer, const AudioFXGateParams& params) {
+    return RunEffect("AudioFX_Gate", buffer,
+                     { { "thresholdDb", params.thresholdDb, -120.0f, 0.0f },
+                       { "reductionDb", params.reductionDb, 0.0f, 120.0f },
+                       { "attackMs", params.attackMs, 0.0f, 1000.0f },
+                       { "holdMs", params.holdMs, 0.0f, 10000.0f },
+                       { "releaseMs", params.releaseMs, 0.0f, 10000.0f },
+                       { "hysteresisDb", params.hysteresisDb, 0.0f, 60.0f } }, [&] {
+        // A wave passes through zero twice in each of its turns. Half a turn of
+        // the lowest tone there is, 20 Hz, is no pause yet.
+        constexpr float HalfWaveMs = 25.0f;
+        const size_t frames = buffer.GetFrameCount();
+        const size_t channels = static_cast<size_t>(buffer.channels);
+        const float opensAt = DecibelsToFactor(params.thresholdDb);
+        const float closesAt = DecibelsToFactor(params.thresholdDb - params.hysteresisDb);
+        const size_t linger = FramesIn(HalfWaveMs + params.holdMs, buffer.sampleRate);
+
+        // When the gate is open: from the first loud frame to some time after the last.
+        struct Opening { size_t from, to; };
+        std::vector<Opening> openings;
+        bool isOpen = false;
+        size_t lastLoud = 0;
+        for (size_t frame = 0; frame < frames; ++frame) {
+            float level = 0.0f;
+            for (size_t channel = 0; channel < channels; ++channel)
+                level = std::max(level, std::fabs(buffer.samples[frame * channels + channel]));
+            if (!isOpen && level > opensAt) {
+                openings.push_back({ frame, frames });
+                isOpen = true;
+            }
+            if (!isOpen) continue;
+            if (level > closesAt) {
+                lastLoud = frame;
+            } else if (frame - lastLoud > linger) {
+                openings.back().to = frame;
+                isOpen = false;
+            }
+        }
+
+        // The volume between two openings: down from the one before, evenly in
+        // decibels, and in time up to the next one, evenly in amplitude.
+        const float closed = DecibelsToFactor(-params.reductionDb);
+        const float attack = static_cast<float>(FramesIn(params.attackMs, buffer.sampleRate));
+        const float release = static_cast<float>(FramesIn(params.releaseMs, buffer.sampleRate));
+        size_t from = 0;
+        for (size_t next = 0; next <= openings.size(); ++next) {
+            const bool hasBefore = next > 0, hasNext = next < openings.size();
+            const size_t to = hasNext ? openings[next].from : frames;
+            for (size_t frame = from; frame < to; ++frame) {
+                float volume = closed;
+                const float since = static_cast<float>(frame - from), until = static_cast<float>(to - frame);
+                if (hasBefore && since < release)
+                    volume = DecibelsToFactor(-params.reductionDb * since / release);
+                if (hasNext && until < attack) volume = std::max(volume, 1.0f - until / attack);
+                for (size_t channel = 0; channel < channels; ++channel)
+                    buffer.samples[frame * channels + channel] *= volume;
+            }
+            if (hasNext) from = openings[next].to;
         }
     });
 }

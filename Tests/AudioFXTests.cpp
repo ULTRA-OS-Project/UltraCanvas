@@ -7,6 +7,7 @@
 //
 // Self-contained: no test framework, no UI stack, links only AudioFX.
 //
+// Version: 1.3.0 - the gate and the time stretch
 // Version: 1.2.0 - loudness and noise reduction
 // Version: 1.1.0 - the limiter, the equalisers, the high shelf
 // Version: 1.0.0
@@ -142,6 +143,7 @@ static std::vector<NamedEffect> AllEffects() {
         { "Normalize", [](AudioFXBuffer& b) { return AudioFX_Normalize(b, -3.0f); } },
         { "Compress", [](AudioFXBuffer& b) { return AudioFX_Compress(b); } },
         { "Limit", [](AudioFXBuffer& b) { return AudioFX_Limit(b, { .ceilingDb = -12.0f }); } },
+        { "Gate", [](AudioFXBuffer& b) { return AudioFX_Gate(b, { .thresholdDb = -10.0f }); } },
         { "FadeIn", [](AudioFXBuffer& b) { return AudioFX_FadeIn(b, 0.01f); } },
         { "FadeOut", [](AudioFXBuffer& b) { return AudioFX_FadeOut(b, 0.01f); } },
         { "LowPass", [](AudioFXBuffer& b) { return AudioFX_LowPass(b, 1200.0f); } },
@@ -165,6 +167,7 @@ static std::vector<NamedEffect> AllEffects() {
         { "Saturation", [](AudioFXBuffer& b) { return AudioFX_Saturation(b, 6.0f); } },
         { "BitCrush", [](AudioFXBuffer& b) { return AudioFX_BitCrush(b, 6, 4); } },
         { "ChangeSpeed", [](AudioFXBuffer& b) { return AudioFX_ChangeSpeed(b, 1.5f); } },
+        { "ChangeTempo", [](AudioFXBuffer& b) { return AudioFX_ChangeTempo(b, 1.3f); } },
         { "Reverse", [](AudioFXBuffer& b) { return AudioFX_Reverse(b); } },
     };
 }
@@ -173,7 +176,7 @@ static void TestEveryEffect() {
     const float broken[] = { std::numeric_limits<float>::quiet_NaN(),
                              std::numeric_limits<float>::infinity(),
                              -std::numeric_limits<float>::infinity() };
-    Check(AllEffects().size() == 25, "twenty-four effects, one of them in two ways");
+    Check(AllEffects().size() == 27, "twenty-six effects, one of them in two ways");
     for (const NamedEffect& effect : AllEffects()) {
         const std::string name = effect.name;
 
@@ -239,6 +242,12 @@ static void TestRefusedParameters() {
         { "limiter gain NaN", [=](AudioFXBuffer& b) { return AudioFX_Limit(b, { .gainDb = notANumber }); } },
         { "look-ahead below 0", [](AudioFXBuffer& b) { return AudioFX_Limit(b, { .lookaheadMs = -1.0f }); } },
         { "release infinite", [=](AudioFXBuffer& b) { return AudioFX_Limit(b, { .releaseMs = infinite }); } },
+        { "gate threshold above full scale", [](AudioFXBuffer& b) { return AudioFX_Gate(b, { .thresholdDb = 1.0f }); } },
+        { "gate reduction NaN", [=](AudioFXBuffer& b) { return AudioFX_Gate(b, { .reductionDb = notANumber }); } },
+        { "gate attack below 0", [](AudioFXBuffer& b) { return AudioFX_Gate(b, { .attackMs = -1.0f }); } },
+        { "gate hold infinite", [=](AudioFXBuffer& b) { return AudioFX_Gate(b, { .holdMs = infinite }); } },
+        { "gate release above 10 s", [](AudioFXBuffer& b) { return AudioFX_Gate(b, { .releaseMs = 10001.0f }); } },
+        { "gate hysteresis below 0", [](AudioFXBuffer& b) { return AudioFX_Gate(b, { .hysteresisDb = -1.0f }); } },
         { "fade below 0", [](AudioFXBuffer& b) { return AudioFX_FadeIn(b, -1.0f); } },
         { "fade NaN", [=](AudioFXBuffer& b) { return AudioFX_FadeOut(b, notANumber); } },
         { "cutoff 0", [](AudioFXBuffer& b) { return AudioFX_LowPass(b, 0.0f); } },
@@ -287,6 +296,9 @@ static void TestRefusedParameters() {
         { "speed 0", [](AudioFXBuffer& b) { return AudioFX_ChangeSpeed(b, 0.0f); } },
         { "speed below 0", [](AudioFXBuffer& b) { return AudioFX_ChangeSpeed(b, -2.0f); } },
         { "speed NaN", [=](AudioFXBuffer& b) { return AudioFX_ChangeSpeed(b, notANumber); } },
+        { "tempo below a quarter", [](AudioFXBuffer& b) { return AudioFX_ChangeTempo(b, 0.24f); } },
+        { "tempo above 4", [](AudioFXBuffer& b) { return AudioFX_ChangeTempo(b, 4.1f); } },
+        { "tempo NaN", [=](AudioFXBuffer& b) { return AudioFX_ChangeTempo(b, notANumber); } },
     };
     for (const NamedEffect& effect : refused) {
         const std::string name = effect.name;
@@ -370,6 +382,100 @@ static void TestCompressor() {
     AudioFX_Compress(stereo, plain);
     CheckClose(stereo.samples[stereo.samples.size() - 2] / stereo.samples.back(), 100.0, 0.01,
                "the channels keep their balance");
+}
+
+// The volume a constant level was given at one frame.
+static double VolumeAt(const AudioFXBuffer& after, const AudioFXBuffer& before, size_t frame) {
+    return static_cast<double>(after.samples[frame]) / before.samples[frame];
+}
+
+static void TestGate() {
+    // Quiet, loud from second 1 to 2, quiet: constant levels, so that every
+    // sample shows the volume.
+    const size_t second = static_cast<size_t>(Rate);
+    const AudioFXBuffer sound = Joined({ Level(0.001f, second), Level(0.5f, second), Level(0.001f, 2 * second) });
+    const AudioFXGateParams params{ .thresholdDb = -40.0f, .reductionDb = 40.0f, .attackMs = 10.0f,
+                                    .holdMs = 100.0f, .releaseMs = 200.0f };
+    AudioFXBuffer gated = sound;
+    Check(static_cast<bool>(AudioFX_Gate(gated, params)), "gate");
+    const auto decibelsAt = [&](double seconds) {
+        return Decibels(VolumeAt(gated, sound, static_cast<size_t>(seconds * Rate)));
+    };
+    CheckClose(decibelsAt(0.0), -40.0, 0.01, "closed at the start");
+    CheckClose(decibelsAt(0.98), -40.0, 0.01, "closed until just before the sound");
+    CheckClose(VolumeAt(gated, sound, second - Rate / 200), 0.5, 0.01, "half open half the attack before it");
+    CheckClose(VolumeAt(gated, sound, second - 1), 1.0, 0.01, "open when it comes");
+    bool untouched = true;
+    for (size_t i = second; i < static_cast<size_t>(2.12 * Rate); ++i)
+        untouched = untouched && gated.samples[i] == sound.samples[i];
+    Check(untouched, "the sound and the hold after it are not touched");
+    // Half a wave of 20 Hz (25 ms) and the hold, then evenly in decibels.
+    CheckClose(decibelsAt(2.125 + 0.050), -10.0, 0.1, "a quarter closed");
+    CheckClose(decibelsAt(2.125 + 0.150), -30.0, 0.1, "three quarters closed");
+    CheckClose(decibelsAt(2.125 + 0.205), -40.0, 0.01, "closed again");
+    CheckClose(decibelsAt(3.9), -40.0, 0.01, "closed to the end");
+
+    // At once, without a hold and the ramps.
+    gated = sound;
+    AudioFX_Gate(gated, { .thresholdDb = -40.0f, .reductionDb = 12.0f, .attackMs = 0.0f, .holdMs = 0.0f, .releaseMs = 0.0f });
+    CheckClose(Decibels(VolumeAt(gated, sound, second - 1)), -12.0, 0.01, "no attack");
+    CheckClose(VolumeAt(gated, sound, second), 1.0, 0.0, "the first loud sample is there");
+    CheckClose(decibelsAt(2.024), 0.0, 0.0, "open for half a wave more");
+    CheckClose(decibelsAt(2.026), -12.0, 0.01, "no release");
+
+    // It opens above the threshold and closes further below it.
+    const auto volumeAfter = [](double levelDb, float hysteresisDb) {
+        const AudioFXBuffer before = Joined({ Level(0.5f, 1000), Level(static_cast<float>(std::pow(10.0, levelDb / 20.0)), Rate) });
+        AudioFXBuffer after = before;
+        AudioFX_Gate(after, { .thresholdDb = -40.0f, .reductionDb = 20.0f, .hysteresisDb = hysteresisDb });
+        return Decibels(VolumeAt(after, before, before.samples.size() - 1));
+    };
+    CheckClose(volumeAfter(-45.0, 6.0f), 0.0, 0.0, "a little below the threshold it stays open");
+    CheckClose(volumeAfter(-47.0, 6.0f), -20.0, 0.01, "further below it closes");
+    CheckClose(volumeAfter(-41.0, 0.0f), -20.0, 0.01, "without hysteresis it closes right below");
+    AudioFXBuffer below = Level(0.0099f, Rate), above = Level(0.0101f, Rate);
+    AudioFX_Gate(below, { .thresholdDb = -40.0f, .reductionDb = 20.0f });
+    AudioFX_Gate(above, { .thresholdDb = -40.0f, .reductionDb = 20.0f });
+    CheckClose(below.samples[Rate / 2], 0.00099, 1e-7, "right below the threshold it does not open");
+    Check(above.samples[Rate / 2] == 0.0101f, "right above it does");
+
+    // A pause shorter than the hold is part of the sound; in a longer one the
+    // volume goes down and comes up again without a jump.
+    for (double pause : { 0.12, 0.2, 0.33, 0.6 }) {
+        const AudioFXBuffer before = Joined({ Level(0.5f, 5000), Level(0.001f, static_cast<size_t>(pause * Rate)), Level(0.5f, 5000) });
+        AudioFXBuffer after = before;
+        AudioFX_Gate(after, params);
+        double lowest = 1.0, jump = 0.0;
+        for (size_t i = 1; i < before.samples.size(); ++i) {
+            lowest = std::min(lowest, VolumeAt(after, before, i));
+            jump = std::max(jump, std::fabs(VolumeAt(after, before, i) - VolumeAt(after, before, i - 1)));
+        }
+        Check((pause < 0.125) == (lowest == 1.0), "the hold bridges a short pause");
+        Check(jump < 0.0025, "the volume never jumps");
+    }
+
+    // The zeros of a low tone are no pauses.
+    AudioFXBuffer hum = Tone(20.0, 1.0, 0.5f);
+    const std::vector<float> asItWas = hum.samples;
+    AudioFX_Gate(hum, { .thresholdDb = -8.0f, .attackMs = 100.0f, .holdMs = 0.0f, .releaseMs = 0.0f, .hysteresisDb = 0.0f });
+    Check(std::equal(asItWas.begin() + Rate / 10, asItWas.end(), hum.samples.begin() + Rate / 10), "a tone of 20 Hz passes");
+
+    // All channels go together.
+    AudioFXBuffer stereo{ Rate, 2, {} };
+    for (size_t i = 0; i < 2 * second; ++i) {
+        stereo.samples.push_back(i < second ? 0.001f : 0.5f);
+        stereo.samples.push_back(0.0005f);
+    }
+    AudioFX_Gate(stereo, params);
+    CheckClose(stereo.samples[1], 0.000005, 1e-9, "a quiet channel is closed with the other");
+    Check(stereo.samples[3 * second + 1] == 0.0005f, "and open with it");
+
+    gated = sound;
+    AudioFX_Gate(gated, { .thresholdDb = -40.0f, .reductionDb = 0.0f });
+    Check(gated.samples == sound.samples, "a reduction of 0 changes nothing");
+    gated = Level(0.001f, 1000);
+    AudioFX_Gate(gated);
+    CheckClose(gated.samples[999] * 1e6, 1.0, 1e-4, "what never gets loud is 60 dB quieter");
 }
 
 static void TestLimiter() {
@@ -1159,6 +1265,173 @@ static void TestSpeed() {
 
 // ===== MEASURING AND THE CHAIN =====
 
+// ===== TIME STRETCHING =====
+
+// What is in the middle of a mono sound besides these tones, in decibels below
+// them: each tone is fitted and taken out, a few times over, since tones close
+// to each other are taken for one another a little.
+static double BesidesTones(const AudioFXBuffer& buffer, const std::vector<double>& tones) {
+    const size_t from = buffer.samples.size() / 4;
+    std::vector<double> rest(buffer.samples.begin() + static_cast<std::ptrdiff_t>(from),
+                             buffer.samples.end() - static_cast<std::ptrdiff_t>(from));
+    const auto power = [&rest] {
+        double sum = 0.0;
+        for (double value : rest) sum += value * value;
+        return sum;
+    };
+    const double before = power();
+    for (int round = 0; round < 5; ++round) {
+        for (double hz : tones) {
+            const double step = 2.0 * std::numbers::pi * hz / buffer.sampleRate;
+            double sine = 0.0, cosine = 0.0;
+            for (size_t i = 0; i < rest.size(); ++i) {
+                sine += rest[i] * std::sin(step * static_cast<double>(i));
+                cosine += rest[i] * std::cos(step * static_cast<double>(i));
+            }
+            sine *= 2.0 / static_cast<double>(rest.size());
+            cosine *= 2.0 / static_cast<double>(rest.size());
+            for (size_t i = 0; i < rest.size(); ++i)
+                rest[i] -= sine * std::sin(step * static_cast<double>(i)) + cosine * std::cos(step * static_cast<double>(i));
+        }
+    }
+    return 10.0 * std::log10(power() / before + 1e-30);
+}
+
+static void TestTempo() {
+    for (float factor : { 0.25f, 0.5f, 0.8f, 1.25f, 2.0f, 4.0f }) {
+        const std::string at = " at a tempo of " + std::to_string(factor);
+        AudioFXBuffer tone = Tone(440.0, 3.0, 0.4f);
+        const size_t frames = tone.samples.size();
+        Check(AudioFX_ChangeTempo(tone, factor) &&
+              tone.samples.size() == static_cast<size_t>(std::llround(static_cast<double>(frames) / factor)),
+              "the length" + at);
+        const double amplitude = AmplitudeAt(tone, 440.0);
+        CheckClose(Decibels(amplitude / 0.4), 0.0, 0.1, "a tone keeps its pitch and its strength" + at);
+        const double besides = BesidesTones(tone, { 440.0 });
+        Check(besides < -45.0, "nothing is added to a tone" + at + ": " + std::to_string(besides));
+
+        // A low fifth, E2 and B2: both tones go on evenly, which they do not
+        // when the window is too short to tell them apart.
+        AudioFXBuffer fifth = Mixed(Tone(82.41, 4.0, 0.2f), Tone(123.47, 4.0, 0.2f));
+        AudioFX_ChangeTempo(fifth, factor);
+        for (double hz : { 82.41, 123.47 })
+            CheckClose(Decibels(AmplitudeAt(fifth, hz) / 0.2), 0.0, 1.0, "a low fifth" + at);
+        const double besidesFifth = BesidesTones(fifth, { 82.41, 123.47 });
+        Check(besidesFifth < -26.0, "little is added to a low fifth" + at + ": " + std::to_string(besidesFifth));
+
+        // Clicks: each at its own moment, short, and none lost between two windows.
+        constexpr size_t Apart = 9001;
+        AudioFXBuffer clicks = Level(0.0f, 12 * Apart);
+        for (size_t i = 1; i < 12; ++i) clicks.samples[i * Apart] = 1.0f;
+        AudioFX_ChangeTempo(clicks, factor);
+        double weakest = 1.0, share = 1.0;
+        for (size_t i = 1; i < 12; ++i) {
+            const size_t place = static_cast<size_t>(std::lround(static_cast<double>(i * Apart) / factor));
+            const size_t around = static_cast<size_t>(static_cast<double>(Apart) / factor / 2.0);
+            double closeBy = 0.0, total = 0.0, highest = 0.0;
+            for (size_t k = place - around; k < std::min(place + around, clicks.samples.size()); ++k) {
+                const double value = clicks.samples[k];
+                total += value * value;
+                if (k + 44 >= place && k <= place + 44) {   // a millisecond before and after
+                    closeBy += value * value;
+                    highest = std::max(highest, std::fabs(value));
+                }
+            }
+            weakest = std::min(weakest, highest);
+            share = std::min(share, total > 0.0 ? closeBy / total : 0.0);
+        }
+        Check(share > 0.95, "a click stays a click, at its own moment" + at + ": " + std::to_string(share));
+        Check(weakest > 0.15, "no click is lost" + at + ": " + std::to_string(weakest));
+
+        // Also where the first window begins and the last one ends.
+        for (size_t place : { size_t{ 0 }, size_t{ 220 }, size_t{ 882 }, size_t{ Rate } - 220, size_t{ Rate } - 1 }) {
+            AudioFXBuffer click = Level(0.0f, Rate);
+            click.samples[place] = 1.0f;
+            AudioFX_ChangeTempo(click, factor);
+            double closeBy = 0.0, total = 0.0;
+            for (size_t k = 0; k < click.samples.size(); ++k) {
+                const double value = click.samples[k];
+                total += value * value;
+                if (std::fabs(static_cast<double>(k) - static_cast<double>(place) / factor) < 44.0) closeBy += value * value;
+            }
+            Check(total > 0.005 && closeBy > 0.95 * total, "a click at the edge is at its own moment" + at + ": " +
+                  std::to_string(place) + ", " + std::to_string(closeBy / total));
+        }
+    }
+
+    // Every sample rate has windows of the same length in time.
+    for (int rate : { 8000, 22050, 96000 }) {
+        AudioFXBuffer fifth = Mixed(Tone(82.41, 4.0, 0.2f, 1, rate), Tone(123.47, 4.0, 0.2f, 1, rate));
+        AudioFX_ChangeTempo(fifth, 0.8f);
+        for (double hz : { 82.41, 123.47 })
+            CheckClose(Decibels(AmplitudeAt(fifth, hz) / 0.2), 0.0, 0.5, "a low fifth at " + std::to_string(rate) + " Hz");
+    }
+
+    // One thing after another: the change comes when it should.
+    AudioFXBuffer two = Joined({ Tone(440.0, 1.0, 0.4f), Tone(1000.0, 1.0, 0.4f) });
+    AudioFX_ChangeTempo(two, 0.5f);
+    AudioFXBuffer first{ Rate, 1, { two.samples.begin(), two.samples.begin() + static_cast<std::ptrdiff_t>(1.95 * Rate) } };
+    AudioFXBuffer second{ Rate, 1, { two.samples.begin() + static_cast<std::ptrdiff_t>(2.05 * Rate), two.samples.end() } };
+    CheckClose(AmplitudeAt(first, 440.0), 0.4, 0.01, "the first tone is in the first half");
+    CheckClose(AmplitudeAt(second, 1000.0), 0.4, 0.01, "the second tone is in the second half");
+
+    // Noise stays as loud as it was.
+    for (float factor : { 0.5f, 1.5f }) {
+        AudioFXBuffer hiss = Noise(0.1, 4.0);
+        AudioFX_ChangeTempo(hiss, factor);
+        CheckClose(Decibels(RmsBetween(hiss, 0.2, hiss.GetDuration() - 0.2) / 0.1), 0.0, 2.0, "the loudness of noise");
+    }
+
+    // The channels stay together: a tone that is a quarter turn ahead on the
+    // right is that afterwards, and three times as strong as on the left.
+    AudioFXBuffer stereo{ Rate, 2, {} };
+    for (int i = 0; i < 3 * Rate; ++i) {
+        const double angle = 2.0 * std::numbers::pi * 500.0 * i / Rate;
+        stereo.samples.push_back(static_cast<float>(0.1 * std::sin(angle)));
+        stereo.samples.push_back(static_cast<float>(0.3 * std::cos(angle)));
+    }
+    AudioFX_ChangeTempo(stereo, 0.7f);
+    AudioFXBuffer sum{ Rate, 1, {} }, right = sum;
+    for (size_t i = 0; i < stereo.samples.size(); i += 2) {
+        sum.samples.push_back(3.0f * stereo.samples[i] + stereo.samples[i + 1]);
+        right.samples.push_back(stereo.samples[i + 1]);
+    }
+    CheckClose(AmplitudeAt(right, 500.0), 0.3, 0.005, "the right channel keeps its strength");
+    CheckClose(AmplitudeAt(sum, 500.0), 0.3 * std::sqrt(2.0), 0.005, "the channels stay in step");
+
+    // The two together change the pitch alone, as the documentation shows.
+    AudioFXBuffer higher = Tone(440.0, 2.0, 0.4f);
+    const float up = std::pow(2.0f, 3.0f / 12.0f);
+    Check(AudioFX_ChangeTempo(higher, 1.0f / up) && AudioFX_ChangeSpeed(higher, up), "three semitones up");
+    CheckClose(static_cast<double>(higher.samples.size()), 2.0 * Rate, 1.0, "as long as before");
+    CheckClose(AmplitudeAt(higher, 440.0 * up), 0.4, 0.01, "and a minor third higher");
+
+    // As it is, a hair faster, and what is no sound worth stretching.
+    AudioFXBuffer same = Noise(0.1, 0.5, 2);
+    const std::vector<float> asItWas = same.samples;
+    Check(AudioFX_ChangeTempo(same, 1.0f) && same.samples == asItWas, "a tempo of 1 changes nothing");
+    AudioFXBuffer hair = Tone(440.0, 2.0, 0.4f), untouched = hair;
+    AudioFX_ChangeTempo(hair, 1.000001f);
+    double furthest = 0.0;
+    for (size_t i = 0; i < std::min(hair.samples.size(), untouched.samples.size()); ++i)
+        furthest = std::max(furthest, std::fabs(static_cast<double>(hair.samples[i]) - untouched.samples[i]));
+    Check(furthest < 0.001, "next to a tempo of 1 the sound is next to what it was: " + std::to_string(furthest));
+    for (size_t frames : { 1, 2, 3, 100 }) {
+        for (int rate : { 1, 100, Rate }) {
+            AudioFXBuffer brief = Level(0.5f, frames, 2);
+            brief.sampleRate = rate;
+            Check(AudioFX_ChangeTempo(brief, 0.3f) && brief.IsValid(), "a sound of a few samples");
+        }
+    }
+    AudioFXBuffer broken = Tone(440.0, 4.0, 0.4f);
+    for (size_t i = Rate / 2; i < Rate; i += 3) broken.samples[i] = -std::numeric_limits<float>::max();
+    AudioFX_ChangeTempo(broken, 0.9f);
+    Check(std::all_of(broken.samples.begin(), broken.samples.end(), [](float value) { return std::isfinite(value); }),
+          "samples beyond all measure leave numbers");
+    broken.samples.erase(broken.samples.begin(), broken.samples.begin() + 2 * Rate);
+    CheckClose(AmplitudeAt(broken, 440.0), 0.4, 0.01, "and the sound after them as it is");
+}
+
 static void TestWaveform() {
     AudioFXWaveformData waveform;
     AudioFXBuffer buffer = Level(0.5f, 1000);
@@ -1232,6 +1505,7 @@ int main() {
     TestVolume();
     TestCompressor();
     TestLimiter();
+    TestGate();
     TestFilters();
     TestEqualizer();
     TestGraphicEqualizer();
@@ -1244,6 +1518,7 @@ int main() {
     TestModulation();
     TestDistortion();
     TestSpeed();
+    TestTempo();
     TestWaveform();
     TestChain();
     std::printf("=== %s ===\n", g_failures == 0 ? "all tests passed" : "FAILURES");

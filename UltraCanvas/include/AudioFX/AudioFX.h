@@ -5,7 +5,8 @@
 //
 // The module has no user interface and no file format, and it links nothing of
 // UltraCanvas, so a command-line tool can use it alone. Its one piece of
-// third-party code, KissFFT for the noise reduction, is compiled into it.
+// third-party code, KissFFT for the noise reduction and the time stretch, is
+// compiled into it.
 // An application gets its sound through UltraCanvasAudioFXBridge.h, which
 // loads, saves and converts the framework's UCAudio.
 //
@@ -22,6 +23,7 @@
 //
 // What is built and what is still a plan: Docs/Modules/AudioFX/README.md.
 //
+// Version: 1.3.0 - a noise gate; another tempo at the same pitch
 // Version: 1.2.0 - loudness measured and brought to a target; noise reduction
 // Version: 1.1.0 - a limiter, a parametric and a graphic equaliser, a high shelf
 // Version: 1.0.0 - the buffer, 18 effects, the effect chain, the waveform
@@ -121,6 +123,21 @@ struct AudioFXLimiterParams {
 // The wave a player rebuilds between the samples can rise a little above them;
 // the ceiling of -1 dB leaves room for that.
 AudioFXResult AudioFX_Limit(AudioFXBuffer& buffer, const AudioFXLimiterParams& params = {});
+
+struct AudioFXGateParams {
+    float thresholdDb = -45.0f;   // -120 to 0: a sample louder than this opens the gate
+    float reductionDb = 60.0f;    // 0 to 120: how much quieter it is behind the closed gate
+    float attackMs = 5.0f;        // 0 to 1000: how long before a sound the gate starts to open
+    float holdMs = 100.0f;        // 0 to 10000: how long it stays open after the sound
+    float releaseMs = 200.0f;     // 0 to 10000: how long it takes to close then
+    float hysteresisDb = 6.0f;    // 0 to 60: how far below the threshold counts as the end of
+                                  // the sound, so that the gate does not flutter around it
+};
+// Makes the pauses quiet: what stays below the threshold is turned down, what is
+// between is not touched. The gate opens ahead of a sound, so no word loses its
+// beginning. All channels get the same volume, as in AudioFX_Compress. It does
+// nothing about the noise under a voice; AudioFX_ReduceNoise does.
+AudioFXResult AudioFX_Gate(AudioFXBuffer& buffer, const AudioFXGateParams& params = {});
 
 // A linear ramp from silence over the first / to silence over the last
 // `seconds` (0 or more; longer than the sound means all of it).
@@ -232,9 +249,13 @@ AudioFXResult AudioFX_BitCrush(AudioFXBuffer& buffer, int bits, int downsample =
 
 // Plays faster (`factor` above 1) or slower (0.0625 to 16) the way a tape does:
 // the pitch moves with the tempo - 2 is half as long and an octave higher. The
-// result has frames / factor frames. (Changing one without the other is time
-// stretching, which is not built yet.)
+// result has frames / factor frames.
 AudioFXResult AudioFX_ChangeSpeed(AudioFXBuffer& buffer, float factor);
+// Time stretching: faster or slower at the same pitch, by a `factor` of 0.25 to
+// 4. What happens at a time t happens at t / factor afterwards. The further from
+// 1, the more of their clearness voices and drums lose. The peaks can end up
+// higher than they were: AudioFX_Limit takes care of that.
+AudioFXResult AudioFX_ChangeTempo(AudioFXBuffer& buffer, float factor);
 // Back to front.
 AudioFXResult AudioFX_Reverse(AudioFXBuffer& buffer);
 

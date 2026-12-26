@@ -1,5 +1,6 @@
 # UltraCanvas/CMakeLists.txt
 # UltraCanvas Core Library - Builds as separate static library with optional plugins
+# Version: 1.5.7 - uc-audiofx: the time stretch
 # Version: 1.5.6 - uc-audiofx: loudness, noise reduction; KissFFT is compiled there, once
 # Version: 1.5.5 - uc-audiofx: the AudioFX module, effects on decoded sound, in every build
 # Version: 1.5.4 - WebAssembly builds keep the XAR plugin (zlib only): the Vector plugin reads .xar there too
@@ -3790,9 +3791,11 @@ add_library(uc-audiofx STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXLoudness.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXModulation.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXNoise.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXTempo.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXTime.cpp
     # Vendored KissFFT (BSD-3-Clause), a real-input FFT: for the noise
-    # reduction here and the core's spectrogram (Plugins/Charts/UltraCanvasSTFT.cpp).
+    # reduction and the time stretch here, and the core's spectrogram
+    # (Plugins/Charts/UltraCanvasSTFT.cpp).
     ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/FFT/kiss_fft.c
     ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/FFT/kiss_fftr.c)
 set_target_properties(uc-audiofx PROPERTIES
