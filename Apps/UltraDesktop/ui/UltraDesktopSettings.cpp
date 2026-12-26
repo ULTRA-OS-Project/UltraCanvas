@@ -2,6 +2,9 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.44.0 - a widget kind "radio": the station, the stations listed and the volume
+// Version: 0.43.0 - a first board that fills the screen (DefaultBoard, LayOutFirstBoard, firstBoard); a
+//                  weather card's own place; the clock card's designs; news with their text at first
 // Version: 0.42.0 - a widget kind "currencies": the currency the others are worth and an amount of it
 // Version: 0.41.0 - how a news card shows its headlines ("short", "full", "summary"); the Earth
 //                  card's "europe-globe"
@@ -68,10 +71,12 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <utility>
 
 namespace fs = std::filesystem;
 using namespace UltraCanvas;
@@ -286,9 +291,25 @@ std::string DesktopSettings::ToJson() const {
         }
         if (w.width > 0) card.Set("width", static_cast<double>(w.width));
         if (w.height > 0) card.Set("height", static_cast<double>(w.height));
+        if (w.ownPlace) {
+            card.Set("ownPlace", true);
+            card.Set("placeName", w.placeName);
+            card.Set("latitude", w.latitude);
+            card.Set("longitude", w.longitude);
+        }
+        if (w.kind == "radio") {
+            if (!w.station.empty()) card.Set("station", w.station);
+            if (!w.stationName.empty()) card.Set("stationName", w.stationName);
+            if (!w.stationId.empty()) card.Set("stationId", w.stationId);
+            if (!w.country.empty()) card.Set("country", w.country);
+            if (!w.language.empty()) card.Set("language", w.language);
+            if (!w.search.empty()) card.Set("search", w.search);
+            card.Set("volume", std::round(static_cast<double>(w.volume) * 100) / 100);
+        }
         cards.Append(std::move(card));
     }
     widgetsJson.Set("board", std::move(cards));
+    if (widgets.firstBoard) widgetsJson.Set("firstBoard", true);
     root.Set("widgets", std::move(widgetsJson));
     JSONValue pinned = JSONValue::MakeArray();
     for (const std::string& key : pinnedApps) pinned.Append(JSONValue(key));
@@ -492,6 +513,7 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
         if (cards.IsArray()) {
             // The file's cards, not the defaults: an empty board stays empty.
             ws.board.clear();
+            ws.firstBoard = widgetsJson.Get("firstBoard").GetBoolean(false);
             for (const JSONValue& card : cards.GetElements()) {
                 const std::string kind = card.Get("kind").GetString();
                 if (!WidgetSettings::IsWidgetKind(kind)) continue;   // a newer desktop's kind
@@ -516,6 +538,16 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
                     const double amount = card.Get("amount").GetNumber(1);
                     if (amount >= 0 && amount <= WidgetSettings::kMaxAmount) w.amount = amount;
                 }
+                if (kind == "radio") {
+                    w.station = card.Get("station").GetString();
+                    w.stationName = card.Get("stationName").GetString();
+                    w.stationId = card.Get("stationId").GetString();
+                    w.country = card.Get("country").GetString();
+                    w.language = card.Get("language").GetString();
+                    w.search = card.Get("search").GetString();
+                    const double volume = card.Get("volume").GetNumber(w.volume);
+                    if (volume >= 0 && volume <= 1) w.volume = static_cast<float>(volume);
+                }
                 // A place or size out of reason (a hand-edited file) is dropped.
                 const float x = static_cast<float>(card.Get("x").GetNumber(-1));
                 const float y = static_cast<float>(card.Get("y").GetNumber(-1));
@@ -527,6 +559,16 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
                 const float height = static_cast<float>(card.Get("height").GetNumber(0));
                 if (width > 0 && width < 10000) w.width = width;
                 if (height > 0 && height < 10000) w.height = height;
+                if (kind == "weather" && card.Get("ownPlace").GetBoolean(false)) {
+                    w.ownPlace = true;
+                    const double north = card.Get("latitude").GetNumber(0);
+                    const double east = card.Get("longitude").GetNumber(0);
+                    if (north >= -90 && north <= 90 && east >= -180 && east <= 180) {
+                        w.placeName = card.Get("placeName").GetString();
+                        w.latitude = north;
+                        w.longitude = east;
+                    }
+                }
             }
         }
     }
@@ -968,7 +1010,7 @@ std::string DesktopSettings::NewStickerId() const {
 bool WidgetSettings::IsWidgetKind(const std::string& kind) {
     return kind == "weather" || kind == "news" || kind == "stocks" || kind == "clock" || kind == "system" ||
            kind == "memory" || kind == "air" || kind == "ultranews" || kind == "indexes" ||
-           kind == "commodities" || kind == "currencies" || kind == "earth" || kind == "co2";
+           kind == "commodities" || kind == "currencies" || kind == "earth" || kind == "co2" || kind == "radio";
 }
 
 bool WidgetSettings::IsCurrencyCode(const std::string& code) {
@@ -986,6 +1028,10 @@ bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string&
     }
     if (kind == "co2") return display == "history" || display == "recent";
     if (kind == "news") return display == "short" || display == "full" || display == "summary";
+    if (kind == "clock") {
+        return display == "classic" || display == "station" || display == "minimal" || display == "roman" ||
+               display == "digital" || display == "rings";
+    }
     return false;
 }
 
@@ -993,7 +1039,8 @@ std::string WidgetSettings::DefaultDisplay(const std::string& kind) {
     if (kind == "indexes" || kind == "commodities" || kind == "currencies") return "values";
     if (kind == "earth") return "sea";
     if (kind == "co2") return "history";
-    if (kind == "news") return "short";
+    if (kind == "news") return "summary";
+    if (kind == "clock") return "classic";
     return {};
 }
 
@@ -1053,17 +1100,68 @@ bool SaveStocksKey(const std::string& key, std::string* error) {
     return stored;
 }
 
+float WidgetSettings::UsualHeight(const std::string& kind) {
+    constexpr std::pair<const char*, float> kHeights[] = {
+            {"clock", 320},  {"weather", 432}, {"news", 480},       {"co2", 480},   {"memory", 352},
+            {"air", 400},    {"earth", 464},   {"currencies", 464}, {"stocks", 384}, {"ultranews", 240},
+            {"indexes", 464}, {"commodities", 512}, {"system", 400}, {"radio", 464}};
+    for (const auto& [name, height] : kHeights) {
+        if (kind == name) return height;
+    }
+    return 304;
+}
+
 std::vector<DesktopWidget> WidgetSettings::DefaultBoard() {
-    // A first board to show what there is: the clock, the weather, the
-    // world news, a handful of the largest companies and ULTRA OS News.
+    // A first board to show what there is, in the order LayOutFirstBoard puts
+    // the cards down: on a full-HD screen the clock over the air, the weather
+    // over the Earth, the news, the CO2 over the shares and the memory over the
+    // exchange rates, with ULTRA OS News in the room that is left. The news feed
+    // and the currencies are the reader's own, so they are chosen when the board
+    // is first opened.
     std::vector<DesktopWidget> board;
-    board.push_back({"widget1", "clock", "", {}});
-    board.push_back({"widget2", "weather", "", {}});
-    board.push_back({"widget3", "news", "https://feeds.bbci.co.uk/news/world/rss.xml", {}});
-    board.push_back({"widget4", "stocks", "", {"AAPL", "MSFT", "NVDA", "SAP.DE", "^GSPC"}});
-    board.push_back({"widget5", "ultranews", "", {}});
-    for (DesktopWidget& widget : board) widget.display = DefaultDisplay(widget.kind);
+    const auto add = [&board](const char* kind) -> DesktopWidget& {
+        DesktopWidget widget;
+        widget.id = "widget" + std::to_string(board.size() + 1);
+        widget.kind = kind;
+        widget.display = DefaultDisplay(kind);
+        widget.height = UsualHeight(kind);
+        board.push_back(std::move(widget));
+        return board.back();
+    };
+    for (const char* kind : {"clock", "weather", "news", "co2", "memory", "air", "currencies"}) add(kind);
+    add("earth").display = "asia";
+    add("stocks").symbols = {"AAPL", "MSFT", "NVDA", "SAP.DE", "^GSPC"};
+    add("ultranews");
     return board;
+}
+
+void WidgetSettings::LayOutFirstBoard(float width, float height) {
+    firstBoard = false;
+    constexpr float kScrollbar = 12;   // a board longer than the screen shows one
+    const float step = kCardWidth + kCardGrid;
+    const int columns = std::max(1, static_cast<int>(std::floor((width - kCardGrid - kScrollbar) / step)));
+    const float bottom = std::floor((height - kCardGrid) / kCardGrid) * kCardGrid;
+    std::vector<float> ends(static_cast<size_t>(columns), kCardGrid);   // where each column's next card goes
+    const auto shortest = [&ends]() { return std::min_element(ends.begin(), ends.end()); };
+    const auto put = [&](DesktopWidget& w, float tall) {
+        const auto column = shortest();
+        w.x = kCardGrid + static_cast<float>(column - ends.begin()) * step;
+        w.y = *column;
+        w.height = tall;
+        *column += tall + kCardGrid;
+    };
+    const auto isLast = [](const DesktopWidget& w) { return w.kind == "ultranews"; };
+    // The news and ULTRA OS News scroll, so they take what is left of a column.
+    const auto toBottom = [&](const DesktopWidget& w) { return std::max(w.height, bottom - *shortest()); };
+    for (DesktopWidget& w : board) {
+        if (!isLast(w)) put(w, w.kind == "news" ? toBottom(w) : w.height);
+    }
+    for (const char* kind : {"indexes", "commodities", "system"}) {
+        if (const float tall = UsualHeight(kind); *shortest() + tall <= bottom) put(AddWidget(kind), tall);
+    }
+    for (DesktopWidget& w : board) {
+        if (isLast(w)) put(w, toBottom(w));
+    }
 }
 
 DesktopWidget* WidgetSettings::FindWidget(const std::string& id) {

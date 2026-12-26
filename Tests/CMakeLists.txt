@@ -1557,12 +1557,16 @@ endif()
 # Yahoo Finance's chart answer, the symbols a person types and the stock
 # indexes' closes with their days; the request addresses in a comma-decimal
 # locale; the widget settings across a save;
-# Open-Meteo's air quality answer, the system monitor's readings and what the memory is used for.
+# Open-Meteo's air quality answer, the system monitor's readings and what the memory is used for;
+# the news feeds the board offers. ctest runs it with no network; by hand,
+# `UltraDesktopWidgetFeedsTest --check-sources [text]` reads those feeds from their publishers.
 if(TARGET UltraCanvas)
     message(STATUS "  Building UltraDesktopWidgetFeedsTest...")
     add_executable(UltraDesktopWidgetFeedsTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopWidgetFeedsTest.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCurrencies.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCountries.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSystemReading.cpp
@@ -1571,7 +1575,12 @@ if(TARGET UltraCanvas)
         ${ULTRACANVAS_INCLUDE_DIR}
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
     target_compile_features(UltraDesktopWidgetFeedsTest PRIVATE cxx_std_20)
-    target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraCanvas)
+    # UltraClipboardHistory: the folding the countries are ordered by.
+    target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraClipboardHistory UltraCanvas)
+    if(TARGET UltraNet)
+        target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraNet)
+        target_compile_definitions(UltraDesktopWidgetFeedsTest PRIVATE ULTRADESKTOP_HAVE_NET=1)
+    endif()
     set_target_properties(UltraDesktopWidgetFeedsTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
@@ -1580,6 +1589,34 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: UltraDesktopWidgetFeedsTest")
 else()
     message(STATUS "  UltraDesktopWidgetFeedsTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ULTRADESKTOP RADIO TEST =====
+# The widget board's radio with no internet and no sound card: Radio Browser's
+# answer, playlists, the titles between the sound, and the player against a
+# station on this machine. By hand, `UltraDesktopRadioTest --check-radio DE`
+# asks the directory for a country's stations and plays the first of them.
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_AUDIO)
+    message(STATUS "  Building UltraDesktopRadioTest...")
+    add_executable(UltraDesktopRadioTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopRadioTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopRadio.cpp
+    )
+    target_include_directories(UltraDesktopRadioTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopRadioTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopRadioTest PRIVATE UltraCanvas)
+    if(TARGET UltraNet)
+        target_link_libraries(UltraDesktopRadioTest PRIVATE UltraNet)
+        target_compile_definitions(UltraDesktopRadioTest PRIVATE ULTRADESKTOP_HAVE_NET=1)
+    endif()
+    set_target_properties(UltraDesktopRadioTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopRadioTest COMMAND UltraDesktopRadioTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopRadioTest")
 endif()
 
 # ===== ULTRA OS NEWS ADMIN CLIENT TEST =====
@@ -10333,6 +10370,24 @@ set_target_properties(AudioStreamingTest PROPERTIES
 add_test(NAME AudioStreamingTest COMMAND AudioStreamingTest
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
+
+# ===== AUDIO STREAM DECODER TEST =====
+# MP3 decoded as it comes in (UCAudioStreamDecoder), as an internet radio
+# needs it. The audio backend is used, but no sound device is opened.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building AudioStreamDecoderTest...")
+    add_executable(AudioStreamDecoderTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/AudioStreamDecoderTest.cpp
+    )
+    target_link_libraries(AudioStreamDecoderTest PRIVATE UltraCanvas)
+    target_compile_features(AudioStreamDecoderTest PRIVATE cxx_std_20)
+    set_target_properties(AudioStreamDecoderTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AudioStreamDecoderTest COMMAND AudioStreamDecoderTest
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+endif()
 
 # ===== MEDIA VIEWER TOOLS TEST =====
 # The viewer's second toolbar row offers only what the shown file takes: no

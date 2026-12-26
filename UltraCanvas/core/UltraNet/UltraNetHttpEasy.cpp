@@ -1,6 +1,7 @@
 // core/UltraNet/UltraNetHttpEasy.cpp
 // Shared libcurl easy-handle plumbing: callbacks, option-setting,
 // finalisation. Used by both the sync and the async HTTP code paths.
+// Version: 0.5.5 - a proxy's answer to CONNECT is not taken for the server's (onHeaders fired for it)
 // Version: 0.5.4 - Android: libcurl trusts the platform's roots (CAINFO_BLOB);
 //                  ApplyCaTrust shared with the WebSocket; a failed transfer
 //                  says curl's specific reason, not only its error class
@@ -18,7 +19,7 @@
 // Version: 0.4.0 - OpenBodyFile / ApplyBodyFile: a request body read from a file as it is sent
 // Version: 0.3.2 - a synchronous transfer ends when its thread's abort check
 //                  says so (UltraNet_SetThreadAbortCheck)
-// Last Modified: 2026-12-11
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNetHttpEasy.h"
@@ -819,6 +820,8 @@ curl_slist* ConfigureEasyHandle(CURL* easy,
     curl_easy_setopt(easy, CURLOPT_WRITEDATA, sink);
     curl_easy_setopt(easy, CURLOPT_HEADERFUNCTION, &HeaderCallback);
     curl_easy_setopt(easy, CURLOPT_HEADERDATA, sink);
+    // The "200" with which a proxy opens the tunnel is not the server's answer.
+    curl_easy_setopt(easy, CURLOPT_SUPPRESS_CONNECT_HEADERS, 1L);
 
     curl_easy_setopt(easy, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(easy, CURLOPT_FAILONERROR, 0L);

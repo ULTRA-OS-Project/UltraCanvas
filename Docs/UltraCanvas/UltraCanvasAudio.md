@@ -1,6 +1,6 @@
 # UltraCanvas Audio
 
-<!-- doc-check: namespace MyApp { std::shared_ptr<UCAudio> DecodeApe(const std::string& path); } std::shared_ptr<UCAudio> audio; std::string path; -->
+<!-- doc-check: namespace MyApp { std::shared_ptr<UCAudio> DecodeApe(const std::string& path); } std::shared_ptr<UCAudio> audio; std::string path; size_t NextBytes(uint8_t* out, size_t wanted); void PushAll(const float* samples, size_t frames); -->
 
 Cross-platform audio **playback** and **recording** for UltraCanvas.
 
@@ -243,6 +243,31 @@ ring), `Seek` returns false, `GetDuration()` is 0 and `GetPosition()` is the
 seconds played. Frames pushed beyond `bufferMs` are dropped and counted, never
 partially written, so latency cannot creep up; an underrun plays silence and
 fires `onSinkUnderrun` once per episode, on the audio thread.
+
+#### Decoding a stream (internet radio)
+
+`UCAudioStreamDecoder` (`UltraCanvasAudio.h`) decodes MP3 while it is still
+coming in, for audio without an end or a length. It pulls the bytes through a
+function and gives interleaved float at the rate and channel count asked for,
+ready for the sink:
+
+```cpp
+// On a worker thread; NextBytes waits for the network and returns 0 at the end.
+auto decoder = UCAudioStreamDecoder::Open(
+        [&](uint8_t* out, size_t wanted) { return NextBytes(out, wanted); }, 48000, 2);
+if (!decoder) return;                     // no MP3
+std::vector<float> samples(1024 * 2);
+while (size_t frames = decoder->ReadFrames(samples.data(), 1024)) {
+    PushAll(samples.data(), frames);      // PushSinkFrames until all are taken
+}
+```
+
+`Open` returns null when the stream is no MP3, ends at once, or the build has
+no audio. `Open` and `ReadFrames` wait as long as the function does, so the
+function must return 0 when the listening ends. The decoder holds about 16 KB
+of the stream before the first sample, which is a second of a 128 kbit/s
+station. UltraDesktop's radio (`Apps/UltraDesktop/ui/UltraDesktopRadio.cpp`) is
+the full example, with the buffering, gaps and titles.
 
 ### Recording (non-visual)
 

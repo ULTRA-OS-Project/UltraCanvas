@@ -1,7 +1,9 @@
 // OS/Linux/UltraCanvasLinuxCursor.cpp
 // Linux X11/XCursor implementation for custom cursor support
+// Version: 1.2.1 - the diagonal resize cursors by their theme names: both were XC_sizing, which is
+//                  no double arrow and the same for either diagonal
 // Version: 1.2.0 - image cursors kept per screen scaling
-// Last Modified: 2026-10-05
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindow.h"
@@ -15,6 +17,7 @@
 #include <vips/vips8>
 #endif
 
+#include <initializer_list>
 #include <iostream>
 #include <vector>
 #include <cstring>
@@ -155,6 +158,14 @@ namespace UltraCanvas {
             return true;
         };
 
+        // A shape by the names cursor themes give it, the first one there is.
+        auto themed = [this](std::initializer_list<const char*> names, unsigned int fontShape) {
+            for (const char* name : names) {
+                if (Cursor shape = XcursorLibraryLoadCursor(display, name)) return shape;
+            }
+            return XCreateFontCursor(display, fontShape);
+        };
+
         Cursor newCursor = None;
 
         // Map MousePointer enum to X11 cursor font shapes
@@ -222,12 +233,14 @@ namespace UltraCanvas {
                 newCursor = XCreateFontCursor(display, XC_sb_h_double_arrow);
                 break;
 
+            // The X core cursor font has no diagonal double arrow; cursor
+            // themes do. Without a theme, the arrow into that corner.
             case UCMouseCursor::SizeNWSE:
-                newCursor = XCreateFontCursor(display, XC_sizing);
+                newCursor = themed({"nwse-resize", "bd_double_arrow", "size_fdiag"}, XC_bottom_right_corner);
                 break;
 
             case UCMouseCursor::SizeNESW:
-                newCursor = XCreateFontCursor(display, XC_sizing);
+                newCursor = themed({"nesw-resize", "fd_double_arrow", "size_bdiag"}, XC_bottom_left_corner);
                 break;
 
             case UCMouseCursor::LookingGlass:

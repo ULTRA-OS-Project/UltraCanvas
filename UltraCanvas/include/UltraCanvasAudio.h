@@ -1,13 +1,16 @@
 // include/UltraCanvasAudio.h
 // Base interface for cross-platform audio resources (PCM buffers, format metadata)
+// Version: 0.2.0 - UCAudioStreamDecoder: MP3 decoded as it comes in (an internet radio)
+// Last Modified: 2026-12-26
 // Version: 0.1.0
-// Last Modified: 2026-06-12
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASAUDIO_H
 #define ULTRACANVASAUDIO_H
 
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 #include <memory>
@@ -96,6 +99,28 @@ private:
     std::string sourcePath;
     std::vector<uint8_t> data;
     bool valid = false;
+};
+
+// ===== STREAM DECODER =====
+// MP3 decoded while it is still coming in, for audio that has no end and no
+// length - an internet radio. The bytes are pulled through a function, the
+// samples come out as interleaved float at the rate and channel count asked
+// for, ready for UltraCanvasAudioPlayer::PushSinkFrames. For one worker
+// thread: Open and ReadFrames wait as long as the function does.
+class UCAudioStreamDecoder {
+public:
+    // Writes up to `wanted` bytes to `out` and returns how many, waiting for
+    // at least one; 0 ends the stream.
+    using ReadBytes = std::function<size_t(uint8_t* out, size_t wanted)>;
+
+    // Reads the stream's start. nullptr when it is not MP3, ends there, or
+    // the build has no audio.
+    static std::unique_ptr<UCAudioStreamDecoder> Open(ReadBytes read, int sampleRate = 48000, int channels = 2);
+
+    virtual ~UCAudioStreamDecoder() = default;
+    // Up to `frames` frames (a sample for each channel) into `out`; fewer only
+    // at the stream's end.
+    virtual size_t ReadFrames(float* out, size_t frames) = 0;
 };
 
 } // namespace UltraCanvas

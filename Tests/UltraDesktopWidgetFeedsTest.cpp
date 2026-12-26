@@ -15,7 +15,17 @@
 // and NOAA's CO2 file; exchange rates - the days Yahoo's rows are of, the rate
 // between two currencies from both against the dollar, past days that do
 // not fit, the past days of central banks, cryptocurrencies, an amount as it
-// is typed.
+// is typed; the news feeds the board offers, by country and language.
+//
+// `--check-sources [text]` does use the network: it reads every feed the board
+// offers (or those of the country or language `text`, or with it in their address) the way a news
+// card does and names the ones that do not answer with headlines.
+// Version: 1.14.1 - --check-sources: a feed is gone only when something proves it (IsGone); whatever else a
+//                  publisher answers the machine that asks is undecided
+// Version: 1.14.0 - the news feeds by country (NewsCountries, NewsIn), the countries themselves
+// Version: 1.13.0 - the first board laid out (LayOutFirstBoard, FirstNewsSource), a weather card's own
+//                  place, the clock's designs
+// Version: 1.12.0 - the news feeds offered (NewsLanguages, NewsLanguagesFor); --check-sources
 // Version: 1.11.0 - exchange rates, the "currencies" card across a save
 // Version: 1.10.0 - Europe and Africa as a globe; the site of a news feed, how a news card shows its headlines
 // Version: 1.9.0 - a round Earth is shown whole as the background, with black space
@@ -30,17 +40,26 @@
 // Version: 1.2.0 - ULTRA OS News (ParseUltraNews, NewsDay), the "ultranews" card on the first board
 // Version: 1.1.0 - air quality, the system monitor
 // Version: 1.0.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
+#include "UltraDesktopCountries.h"
 #include "UltraDesktopCurrencies.h"
+#include "UltraDesktopNewsSources.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopSystemReading.h"
 #include "UltraDesktopTraffic.h"
 #include "UltraDesktopWidgetFeeds.h"
 
 #include "UltraLocalisation/UltraLocalisation.h"
+#ifdef ULTRADESKTOP_HAVE_NET
+#include "UltraNet/UltraNetCore.h"
+#include "UltraNet/UltraNetHttp.h"
+#endif
 
+#include <algorithm>
+#include <atomic>
+#include <cctype>
 #include <clocale>
 #include <cmath>
 #include <cstdlib>
@@ -52,6 +71,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace UltraDesktop;
@@ -321,6 +341,205 @@ void TestNews() {
     Check(NewsSiteHost("http://reader:secret@news.example.org:8080", "") == "news.example.org",
           "the host alone, with no name, password or port");
     Check(NewsSiteHost("", "").empty() && NewsSiteHost("", "https://localhost/rss").empty(), "no site");
+}
+
+// Whether a feed that gave no headlines is gone, by what was wrong and what stands at its address. A publisher may
+// turn away the machine that asks - a data centre's, a country's - and still serve a reader's, and does it in many
+// ways: a refusal, with a page or without, a riddle, a word on cookies, a cut connection, no answer. So it takes
+// proof: the server says that it is gone, there is no such server, it is more than is read, it is a feed with
+// nothing in it, or a website's own page is served in its place.
+bool IsGone(const NewsFeed& feed, std::string page) {
+    const auto wrong = [&feed](const char* words) { return !feed.ok && feed.error.find(words) != std::string::npos; };
+    if (wrong("answered 404") || wrong("answered 410") || wrong("resolve host") || wrong("maxReceiveSize")) return true;
+    // Any other refusal or trouble on the way says nothing of the feed, whatever page comes with it.
+    if (!feed.ok && !wrong("not a news feed")) return false;
+    for (char& c : page) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    const auto has = [&page](const char* words) { return page.find(words) != std::string::npos; };
+    if (has("<rss") || has("<feed") || has("<rdf:rdf")) return feed.ok && !has("<item") && !has("<entry");
+    // What a robot is sent is small, or names its riddle.
+    return page.size() > 32768 && has("<html") && !has("captcha") && !has("challenge");
+}
+
+void TestNewsSources() {
+    std::cout << "The news feeds on offer\n";
+    std::set<std::string> tags, spoken, codes, addresses;
+    bool whole = true;
+    for (const NewsLanguage& language : NewsLanguages()) {
+        whole = whole && tags.insert(language.tag).second && !language.name.empty() &&
+                (language.home.empty() || CountryName(language.home) != language.home);
+    }
+    Check(whole, "each language has a name, and a home that is a country");
+
+    whole = true;
+    size_t feeds = 0;
+    for (const NewsCountry& country : NewsCountries()) {
+        whole = whole && codes.insert(country.code).second && !country.sources.empty() &&
+                (country.code.empty() ? codes.size() == 1 : CountryName(country.code) != country.code);
+        for (const NewsSource& source : country.sources) {
+            ++feeds;
+            spoken.insert(source.language);
+            const bool good = !source.name.empty() && tags.count(source.language) &&
+                              source.address.rfind("https://", 0) == 0 && !NewsSiteHost("", source.address).empty() &&
+                              addresses.insert(source.address).second;
+            if (!good) std::cout << "    " << country.code << ": " << source.name << "\n";
+            whole = whole && good;
+        }
+    }
+    Check(whole, "each has a name, a country, a language and an https address of its own (" + std::to_string(feeds) +
+                         " feeds)");
+    Check(spoken == tags, "each language on the list has a feed");
+
+    size_t parts = 0;
+    for (const Country& country : Countries()) {
+        if (!codes.count(country.code)) Check(false, "a feed for " + country.name);
+        parts += static_cast<size_t>(std::count(WorldParts().begin(), WorldParts().end(), country.part));
+    }
+    Check(Countries().size() == 202 && codes.size() == 203 && parts == 202,
+          "every country has a feed, and is in one part of the world");
+    Check(CountryName("AT") == "Austria" && CountryName("XX") == "XX", "a country's name");
+    Check(RegionOfLocale("de_AT.UTF-8") == "AT" && RegionOfLocale("zh-Hant-HK") == "HK" &&
+                  RegionOfLocale("en-US@currency=EUR") == "US" && RegionOfLocale("de").empty(),
+          "the region a locale names");
+
+    // Every language the desktop speaks; Brazil's Portuguese is under Portuguese.
+    for (const char* tag : {"ar", "ca", "cs", "da", "de", "el", "en", "es", "fi", "fr", "he", "hi", "hu", "id", "it", "ja",
+                            "ko", "nb", "nl", "pl", "pt", "ro", "ru", "sv", "th", "tr", "uk", "vi", "zh-Hans", "zh-Hant"}) {
+        size_t own = 0;
+        for (const NewsCountry& country : NewsIn(tag, "")) own += country.sources.size();
+        if (own < 3) Check(false, std::string("three feeds or more in ") + tag);
+    }
+
+    const auto first = [](const std::string& language, const std::string& locale) {
+        const std::vector<NewsCountry> countries = NewsIn(language, locale);
+        return countries.empty() ? std::string("none") : countries.front().sources.front().language + " " + countries.front().code;
+    };
+    Check(first("de", "de-DE") == "de DE" && first("de", "de_AT.UTF-8") == "de AT" && first("de", "de-CH") == "de CH",
+          "a language's feeds: the reader's country first");
+    Check(first("pt-BR", "pt-BR") == "pt BR" && first("pt-BR", "") == "pt BR" && first("pt", "pt-PT") == "pt PT",
+          "Portuguese of Brazil: Portuguese, Brazil first");
+    Check(first("zh-Hant", "zh-Hant-HK") == "zh-Hant HK" && first("en", "en-US@currency=EUR") == "en US",
+          "a region behind a script, and before a modifier");
+    Check(first("de", "ja-JP") == "de DE" && first("en", "") == "en GB" && first("ar", "") == "ar ",
+          "a country with no feeds in the language: the language's home, or no one country");
+    Check(first("tlh", "") == "none", "a language with no feeds");
+    bool same = true;
+    for (const NewsCountry& country : NewsIn("fr", "fr-FR")) {
+        for (const NewsSource& source : country.sources) same = same && source.language == "fr";
+    }
+    Check(same && NewsIn("fr", "fr-FR").back().code.empty(), "in one language alone, and no one country's at the end");
+
+    const std::vector<NewsSource> swiss = NewsOf("CH", "fr-CH");
+    Check(!swiss.empty() && swiss.front().language == "fr" && swiss.back().language != "fr" &&
+                  swiss.size() == NewsOf("CH", "ja").size() && NewsOf("XX", "de").empty(),
+          "a country's feeds: those in the reader's language first, and the others too");
+    Check(FirstNewsSource("de", "de-DE").name == "tagesschau" && FirstNewsSource("tlh", "").name == "BBC News - World",
+          "the feed a new desktop starts with");
+
+    const NewsSource* bbc = FindNewsSource("https://feeds.bbci.co.uk/news/world/rss.xml");
+    Check(bbc && bbc->name == "BBC News - World" && !FindNewsSource("https://feeds.example.org/rss") && !FindNewsSource(""),
+          "a feed found by its address: the board's first one is on offer");
+
+    const auto answer = [](const std::string& error) {
+        NewsFeed none;
+        none.ok = error.empty();
+        none.error = error;
+        return none;
+    };
+    const std::string noFeed = "This is not a news feed";
+    const std::string website = "<!DOCTYPE html><html>" + std::string(40000, ' ') + "</html>";
+    Check(IsGone(answer("The server answered 404"), "") && IsGone(answer("Could not resolve host: feeds.example.org"), "") &&
+                  IsGone(answer("response exceeded maxReceiveSize"), "") && IsGone(answer(noFeed), website) &&
+                  IsGone(answer(""), website) && IsGone(answer(""), "<?xml version=\"1.0\"?><rss><channel></channel></rss>"),
+          "--check-sources: a feed that is gone, moved or empty is told");
+    // As publishers answered GitHub's machines on 2026-12-26 that had answered others minutes before.
+    bool open = true;
+    for (const char* error : {"The server answered 403", "The server answered 500", "The server answered 503",
+                              "Operation timed out after 15002 milliseconds with 0 bytes received",
+                              "OpenSSL SSL_read: error:0A000126:SSL routines::unexpected eof while reading, errno 0",
+                              "Recv failure: Connection reset by peer", "The server asks to wait: too many requests"}) {
+        open = open && !IsGone(answer(error), "") && !IsGone(answer(error), website);
+    }
+    for (const char* page : {"<html><head><meta http-equiv=\"refresh\" content=\"0;/.well-known/sgcaptcha/?r=%2Ffeed%2F\"></meta></head></html>",
+                             "Please enable cookies in your browser and reload the main page.\r\n", ""}) {
+        open = open && !IsGone(answer(noFeed), page) && !IsGone(answer(""), page);
+    }
+    // The feed itself, once it is asked for again; a large page with a riddle.
+    const std::string feed = "<?xml version=\"1.0\"?><rss><channel><item><title>One</title></item></channel></rss>";
+    open = open && !IsGone(answer(noFeed), feed) && !IsGone(answer(""), feed) &&
+           !IsGone(answer(noFeed), website + "<!-- hCaptcha -->");
+    Check(open, "--check-sources: a machine that is turned away proves nothing");
+}
+
+std::string PageAt(const std::string& address) {
+#ifdef ULTRADESKTOP_HAVE_NET
+    UltraNetHttpRequest request;
+    request.url = address;
+    request.options.timeoutMs = 15000;
+    request.options.httpsOnlyRedirects = false;
+    request.headers.Set("User-Agent", "UltraDesktop/1.0");   // as FetchNewsFeed
+    UltraNetResponse response;
+    UltraNet_HttpRequest(request, response);
+    return response.IsComplete() ? response.GetBodyAsString() : std::string();
+#else
+    (void)address;
+    return {};
+#endif
+}
+
+// Reads the feeds on offer from their publishers, eight at a time, a failed
+// one twice. The exit code: 0 when every one answered with headlines.
+int CheckSources(const std::string& only) {
+    struct Asked {
+        std::string country;
+        const NewsSource* source = nullptr;
+        NewsFeed feed;
+        bool gone = false;
+    };
+    std::vector<Asked> asked;
+    for (const NewsCountry& country : NewsCountries()) {
+        for (const NewsSource& source : country.sources) {
+            if (only.empty() || country.code == only || source.language == only ||
+                source.address.find(only) != std::string::npos) {
+                asked.push_back({country.code, &source, {}, false});
+            }
+        }
+    }
+    if (!WidgetNetworkAvailable() || asked.empty()) {
+        std::cout << (asked.empty() ? "No feed on offer matches\n" : "This build has no network\n");
+        return 2;
+    }
+    const auto read = [](Asked& one) {
+        for (int attempt = 0; attempt < 2 && (!one.feed.ok || one.feed.items.empty()); ++attempt) {
+            one.feed = FetchNewsFeed(one.source->address, 5);
+        }
+        if (one.feed.items.empty()) one.gone = IsGone(one.feed, PageAt(one.source->address));
+    };
+    read(asked[0]);   // alone: it starts UltraNet for the others
+    std::atomic<size_t> next{1};
+    std::vector<std::thread> workers;
+    for (int i = 0; i < 8; ++i) {
+        workers.emplace_back([&]() {
+            for (size_t at = next++; at < asked.size(); at = next++) read(asked[at]);
+        });
+    }
+    for (std::thread& worker : workers) worker.join();
+    size_t failed = 0;
+    size_t open = 0;
+    for (const Asked& one : asked) {
+        const bool good = one.feed.ok && !one.feed.items.empty();
+        const bool unknown = !good && !one.gone;   // see IsGone
+        if (unknown) ++open;
+        else if (!good) ++failed;
+        std::cout << (good ? "  [ OK ] " : unknown ? "  [ ?? ] " : "  [FAIL] ") << (one.country.empty() ? "--" : one.country) << " | "
+                  << one.source->language << " | " << one.source->name << " | "
+                  << one.source->address << " | "
+                  << (good ? one.feed.title + " | " + one.feed.items[0].published
+                           : one.feed.ok ? std::string("no headlines") : one.feed.error)
+                  << "\n";
+    }
+    std::cout << asked.size() - failed - open << " of " << asked.size() << " feeds answer with headlines, " << open
+              << " refuse this machine or do not answer it, " << failed << " fail\n";
+    return failed == 0 ? 0 : 1;
 }
 
 void TestUltraNews() {
@@ -943,8 +1162,8 @@ void TestSettings() {
     std::cout << "Widget settings\n";
     DesktopSettings fresh;
     Check(!fresh.widgets.HasPlace() && fresh.widgets.weatherOnBar, "no place at first, the weather on the bar");
-    Check(fresh.widgets.board.size() == 5 && fresh.widgets.board[4].kind == "ultranews",
-          "a first board of five cards, ULTRA OS News last");
+    Check(fresh.widgets.firstBoard && fresh.widgets.board.size() == 10 && fresh.widgets.board[9].kind == "ultranews",
+          "a first board of ten cards, ULTRA OS News last");
 
     DesktopSettings settings;
     settings.widgets.placeName = "Berlin, Land Berlin, Germany";
@@ -993,6 +1212,8 @@ void TestSettings() {
                   w.board[7].symbols == std::vector<std::string>({"^GSPC", "^GDAXI"}),
           "stock indexes, shown as graphs");
     Check(w.board.size() == 8 && w.board[1].display.empty(), "no choice of how for the other cards");
+    Check(w.board.size() == 8 && !w.board[2].ownPlace && w.board[2].placeName.empty(),
+          "a weather card is for the desktop's place");
     Check(w.board.size() == 8 && w.board[0].id != w.board[1].id && w.board[1].id != w.board[2].id &&
                   w.board[3].id != w.board[4].id,
           "the ids differ");
@@ -1036,23 +1257,163 @@ void TestSettings() {
           "a way to show prices is no picture of the Earth");
     DesktopSettings news;
     news.widgets.board.clear();
-    Check(news.widgets.AddWidget("news").display == "short", "a news card shows short headlines at first");
+    Check(news.widgets.AddWidget("news").display == "summary", "a news card shows headlines with their text at first");
     news.widgets.AddWidget("news").display = "full";
-    news.widgets.AddWidget("news").display = "summary";
+    news.widgets.AddWidget("news").display = "short";
     news.widgets.AddWidget("earth").display = "europe-globe";
-    Check(again.FromJson(news.ToJson()) && again.widgets.board.size() == 4 && again.widgets.board[0].display == "short" &&
-                  again.widgets.board[1].display == "full" && again.widgets.board[2].display == "summary" &&
+    Check(again.FromJson(news.ToJson()) && again.widgets.board.size() == 4 && again.widgets.board[0].display == "summary" &&
+                  again.widgets.board[1].display == "full" && again.widgets.board[2].display == "short" &&
                   again.widgets.board[3].display == "europe-globe",
           "how each shows them, and Europe as a globe, across a save");
     Check(again.FromJson(R"({"widgets":{"board":[{"kind":"news","feed":"https://a.example/rss"}]}})") &&
-                  again.widgets.board.size() == 1 && again.widgets.board[0].display == "short",
-          "a news card saved before there was a choice: short headlines");
+                  again.widgets.board.size() == 1 && again.widgets.board[0].display == "summary",
+          "a news card saved before there was a choice: with their text");
     Check(!odd.widgets.HasPlace(), "a latitude out of range drops the place");
     Check(odd.widgets.board.size() == 1 && odd.widgets.board[0].id == "c1", "an unknown kind is left out");
     Check(odd.widgets.board.size() == 1 && !odd.widgets.board[0].IsPlaced() && odd.widgets.board[0].width == 0,
           "a place or size out of reason is dropped");
     DesktopSettings emptied;
     Check(emptied.FromJson(R"({"widgets":{"board":[]}})") && emptied.widgets.board.empty(), "an empty board stays empty");
+}
+
+// The first board on screens of several sizes, and what is on it.
+void TestFirstBoard() {
+    std::cout << "The first board\n";
+    const auto count = [](const WidgetSettings& w, const std::string& kind) {
+        return std::count_if(w.board.begin(), w.board.end(), [&](const DesktopWidget& c) { return c.kind == kind; });
+    };
+    struct Screen {
+        const char* name;
+        float width, height;   // the board below its bar
+        size_t columns;
+    };
+    for (const Screen& screen : {Screen{"a full-HD screen", 1820, 1028, 5}, Screen{"a small laptop", 1266, 716, 3},
+                                 Screen{"a 2560 x 1440 screen", 2460, 1388, 6}, Screen{"a phone", 400, 700, 1}}) {
+        WidgetSettings w;
+        w.LayOutFirstBoard(screen.width, screen.height);
+        bool placed = !w.firstBoard, inside = true, apart = true, onGrid = true, reaches = false;
+        std::set<float> columns;
+        for (size_t i = 0; i < w.board.size(); ++i) {
+            const DesktopWidget& c = w.board[i];
+            placed = placed && c.IsPlaced() && c.height > 0;
+            inside = inside && c.x + WidgetSettings::kCardWidth + WidgetSettings::kCardGrid <= std::max(screen.width, 368.0f);
+            onGrid = onGrid && std::fmod(c.x, WidgetSettings::kCardGrid) == 0 && std::fmod(c.y, WidgetSettings::kCardGrid) == 0 &&
+                     std::fmod(c.height, WidgetSettings::kCardGrid) == 0;
+            columns.insert(c.x);
+            if (c.kind == "news") {
+                const float left = screen.height - c.y - c.height;   // under it: the padding, on the grid
+                reaches = left >= WidgetSettings::kCardGrid && left < 2 * WidgetSettings::kCardGrid;
+            }
+            for (size_t j = 0; j < i; ++j) {
+                const DesktopWidget& other = w.board[j];
+                if (c.x != other.x) continue;
+                apart = apart && (c.y >= other.y + other.height + WidgetSettings::kCardGrid ||
+                                  other.y >= c.y + c.height + WidgetSettings::kCardGrid);
+            }
+        }
+        const std::string on = std::string(screen.name) + ": ";
+        Check(placed && onGrid, on + "every card has a place on the grid");
+        Check(inside && apart, on + "inside the board, and none over another");
+        Check(columns.size() == screen.columns, on + std::to_string(columns.size()) + " columns, all of them used");
+        if (screen.columns > 1) Check(reaches, on + "the news reaches down to the bottom");
+    }
+    WidgetSettings hd;
+    hd.LayOutFirstBoard(1820, 1028);
+    float lowest = 0;
+    for (const DesktopWidget& c : hd.board) lowest = std::max(lowest, c.y + c.height);
+    Check(hd.board.size() == 10 && lowest <= 1028 - WidgetSettings::kCardGrid, "full HD: ten cards, nothing to scroll");
+    const auto of = [&hd](const std::string& kind) {
+        return *std::find_if(hd.board.begin(), hd.board.end(), [&](const DesktopWidget& c) { return c.kind == kind; });
+    };
+    Check(of("air").x == of("clock").x && of("earth").x == of("weather").x && of("stocks").x == of("co2").x &&
+                  of("currencies").x == of("memory").x,
+          "the air under the clock, the Earth under the weather, the shares under the CO2, the rates under the memory");
+    Check(of("earth").display == "asia" && of("stocks").symbols.size() == 5 && of("news").display == "summary",
+          "Asia on the Earth card, five shares, the news with its text");
+    WidgetSettings large;
+    large.LayOutFirstBoard(2460, 1388);
+    Check(count(large, "indexes") == 1 && count(large, "commodities") == 1 && count(large, "system") == 1,
+          "more room, more cards");
+
+    DesktopSettings unseen, back;
+    Check(back.FromJson(unseen.ToJson()) && back.widgets.firstBoard && !back.widgets.board[0].IsPlaced(),
+          "a board nobody has opened stays the first one across a save");
+    back.widgets.LayOutFirstBoard(1820, 1028);
+    DesktopSettings seen;
+    Check(seen.FromJson(back.ToJson()) && !seen.widgets.firstBoard && seen.widgets.board[0].IsPlaced(),
+          "one that was opened does not");
+    Check(seen.FromJson(R"({"widgets":{"board":[{"kind":"clock"}]}})") && !seen.widgets.firstBoard &&
+                  seen.widgets.board.size() == 1 && seen.widgets.board[0].display == "classic",
+          "nor does a board from before there was one: it stays as it is, its clock too");
+
+    Check(FirstNewsSource("de", "de-AT").address == "https://rss.orf.at/news.xml" &&
+                  FirstNewsSource("de", "de-DE").name == "tagesschau" && FirstNewsSource("pt-BR", "").address == FirstNewsSource("pt", "pt-BR").address,
+          "the news of the reader's language and country");
+    Check(FirstNewsSource("tlh", "de-DE").address == "https://feeds.bbci.co.uk/news/world/rss.xml" &&
+                  FirstNewsSource("en", "de-DE").name == "The Local Germany",
+          "a language without feeds: the BBC's; English in Germany: German news in English");
+}
+
+// A weather card for a place of its own, and the clock's designs, across a save.
+void TestPlacesAndDesigns() {
+    std::cout << "Weather cards for other places, the clock's designs\n";
+    DesktopSettings settings, loaded;
+    settings.widgets.board.clear();
+    settings.widgets.AddWidget("weather");
+    DesktopWidget& other = settings.widgets.AddWidget("weather");
+    other.ownPlace = true;
+    other.placeName = "Tokyo, Japan";
+    other.latitude = 35.6895;
+    other.longitude = 139.69171;
+    settings.widgets.AddWidget("weather").ownPlace = true;   // its place is not chosen yet
+    for (const char* design : {"classic", "station", "minimal", "roman", "digital", "rings"}) {
+        settings.widgets.AddWidget("clock").display = design;
+    }
+    Check(loaded.FromJson(settings.ToJson()) && loaded.widgets.board.size() == 9, "read back");
+    const std::vector<DesktopWidget>& board = loaded.widgets.board;
+    Check(board.size() == 9 && !board[0].ownPlace && board[1].ownPlace && board[1].placeName == "Tokyo, Japan" &&
+                  Near(board[1].latitude, 35.6895) && Near(board[1].longitude, 139.69171),
+          "the place a card has of its own");
+    Check(board.size() == 9 && board[2].ownPlace && board[2].placeName.empty(), "one still asking for its place");
+    bool designs = board.size() == 9;
+    for (size_t i = 3; designs && i < 9; ++i) designs = board[i].display == settings.widgets.board[i].display;
+    Check(designs, "six designs of the clock");
+    Check(loaded.FromJson(R"({"widgets":{"board":[
+                  {"kind":"weather","ownPlace":true,"placeName":"X","latitude":95,"longitude":0},
+                  {"kind":"clock","display":"sundial"}]}})") &&
+                  loaded.widgets.board.size() == 2 && loaded.widgets.board[0].placeName.empty() &&
+                  loaded.widgets.board[1].display == "classic",
+          "a latitude out of range is no place, an unknown design the classic one");
+}
+
+// A radio card's station, the stations it lists and its volume, across a save.
+void TestRadioCard() {
+    std::cout << "The radio card's settings\n";
+    DesktopSettings settings, loaded;
+    settings.widgets.board.clear();
+    settings.widgets.AddWidget("radio").country = "AT";
+    DesktopWidget& played = settings.widgets.AddWidget("radio");
+    played.station = "https://sender.example/live.mp3";
+    played.stationName = "Radio \"Größe\"";
+    played.stationId = "0000-1";
+    played.search = "größe";
+    played.volume = 0.35f;
+    settings.widgets.AddWidget("radio").language = "pt-BR";
+    settings.widgets.AddWidget("clock");
+    const std::string json = settings.ToJson();
+    Check(loaded.FromJson(json) && loaded.widgets.board.size() == 4, "read back");
+    const std::vector<DesktopWidget>& board = loaded.widgets.board;
+    if (board.size() != 4) return;
+    Check(board[0].country == "AT" && board[0].station.empty() && Near(board[0].volume, 0.7), "a country's stations");
+    Check(board[1].station == played.station && board[1].stationName == played.stationName &&
+                  board[1].stationId == "0000-1" && board[1].search == "größe" && board[1].country.empty() &&
+                  Near(board[1].volume, 0.35),
+          "the station played last, what was looked for, how loud");
+    Check(board[2].language == "pt-BR" && json.find("0.34") == std::string::npos, "a language's; the volume in hundredths");
+    Check(loaded.FromJson(R"({"widgets":{"board":[{"kind":"radio","volume":7},{"kind":"radio","volume":0}]}})") &&
+                  loaded.widgets.board.size() == 2 && Near(loaded.widgets.board[0].volume, 0.7) &&
+                  loaded.widgets.board[1].volume == 0,
+          "a volume out of range is the usual one, none is none");
 }
 
 // The Finnhub key in its vault, in a settings folder of the test's own.
@@ -1093,10 +1454,12 @@ void TestStocksKey() {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "--check-sources") return CheckSources(argc > 2 ? argv[2] : "");
     TestWeather();
     TestAddresses();
     TestNews();
+    TestNewsSources();
     TestUltraNews();
     TestStocks();
     TestIndexes();
@@ -1109,6 +1472,9 @@ int main() {
     TestSystemReading();
     TestTraffic();
     TestSettings();
+    TestFirstBoard();
+    TestPlacesAndDesigns();
+    TestRadioCard();
     TestStocksKey();
     std::cout << (g_failures == 0 ? "All widget feed tests passed\n" : "Widget feed tests FAILED\n");
     return g_failures == 0 ? 0 : 1;

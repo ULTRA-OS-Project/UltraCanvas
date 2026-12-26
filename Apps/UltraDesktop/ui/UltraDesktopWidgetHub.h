@@ -16,6 +16,8 @@
 // few seconds while a system or a memory card is on the board - and keeps a
 // short history of the processor's load and of what the memory is used for,
 // for the cards' graphs.
+// Version: 0.10.0 - the weather of more than one place (Weather(card)); nothing is read for a board
+//                  nobody has opened yet
 // Version: 0.9.0 - currencies, each against the dollar, and the daily rates of central banks (EcbRates, BankRates)
 // Version: 0.8.0 - the logo of each news feed's website (NewsLogo)
 // Version: 0.7.0 - commodities, the pictures of the Earth (Earth) and the CO2 level (Co2), asked
@@ -64,6 +66,8 @@ public:
     // The weather at the settings' place in its units; nullptr before the
     // first answer for them (or with no place chosen).
     const WeatherReport* Weather() const;
+    // The same for a weather card: at its own place when it has one.
+    const WeatherReport* Weather(const DesktopWidget& card) const;
     bool WeatherLoading() const;
     // A feed's headlines; nullptr before the first answer.
     const NewsFeed* News(const std::string& url) const;
@@ -121,7 +125,8 @@ private:
     // `atLeast`: not more often than that, whatever the settings say.
     bool Due(bool have, bool ok, bool inFlight, std::chrono::steady_clock::time_point fetched,
              std::chrono::minutes atLeast = {}) const;
-    std::string WeatherKey() const;
+    std::string WeatherKey(double latitude, double longitude) const;
+    std::string WeatherKey() const;   // the settings' place's; "" with none chosen
     std::string PlaceKey() const;   // "lat,lon": the air quality's
     void TickSystem(std::chrono::steady_clock::time_point now);
     void Notify();
