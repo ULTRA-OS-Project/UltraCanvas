@@ -2052,10 +2052,19 @@ engine; these classes hold the pixels being edited and hand them to it.
 - **UltraCanvasDrawnMarks** (`UltraCanvasDrawnMarks.h`) — marks drawn as
   shapes for self-rendered elements, in place of symbol characters the
   bundled UI font lacks (which show as hex boxes on Windows):
-  `DrawTickMark`, `DrawCrossMark`, `DrawSortTriangle`, and `DrawBulletMark` /
-  `IsDrawnBullet` for the list bullets "•", "◦", "▪". Used by the password
+  `DrawTickMark`, `DrawCrossMark`, `DrawSortTriangle`, `DrawCheckboxMark`, and
+  `DrawBulletMark` / `IsDrawnBullet` for the list bullets "•", "◦", "▪". Used by the password
   rule legend, the Markdown and rich-text lists, the Filer's details header
   and the new-document dialog. Doc: `Docs/UltraCanvas/UltraCanvasDrawnMarks.md`.
+- **UltraCanvasMarkdownLineFormat** / **UltraCanvasMarkdownInlineFormat**
+  (`UltraCanvasMarkdownLineFormat.h`, `UltraCanvasMarkdownInlineFormat.h`) —
+  Markdown source edited as a toolbar does, on plain lines of text with no
+  element: list, quote and heading markers, and bold, italic, strike-through,
+  super- and subscript, switched on and off; and where a task's checkbox is.
+  Used by `UltraCanvasTextArea` (`ToggleMarkdownLineFormat`,
+  `ToggleMarkdownInlineFormat`, `ToggleMarkdownCheckbox`), whose renderer reads
+  the inline formats with it. Doc:
+  `Docs/UltraCanvas/UltraCanvasTextAreaExamples.md`.
 - **IRenderContext compositing and geometry** (`UltraCanvasRenderContext.h`,
   doc `Docs/UltraCanvas/UltraCanvasRenderContext.md`) — `SetBlendMode` /
   `GetBlendMode` (the 16 PDF / CSS modes), groups `BeginGroup` /
