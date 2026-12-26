@@ -91,7 +91,9 @@ and UltraRTC include no UltraCanvas UI header.
   is told so by the relay and believes the list - which must continue its
   own under the ID's key - not the relay; then it forgets the ID. Any device
   has another logged out at the relay at once, confirmed by a link e-mailed
-  to the owner: the relay names it (`skip`) and nobody seals for it; that is
+  to the owner - or, for an owner who registered one for it on the main
+  device, by the code of an authenticator the relay checks (relay 1.14):
+  the relay names it (`skip`) and nobody seals for it; that is
   the relay's doing and undone by the main device, and made final only by
   the list. So that a lost main device does not cost the ID, one linked
   device keeps a copy of the ID's key under a passphrase of six words drawn

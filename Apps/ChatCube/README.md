@@ -160,6 +160,16 @@ instead.
    back in itself (*Manage > Ask to be let back in*), which you confirm the
    same way.
 
+   If your e-mail can be read on the very devices that might be stolen, the
+   link protects little. On the main device, *Manage > Confirm device
+   logouts with an authenticator* sets up an authenticator app instead
+   (UltraAuthenticator, or the one on your phone): scan the code, type the
+   six digits it shows, and from then on *Log out now* asks for the
+   authenticator's code and logs the device out at once - no link is
+   e-mailed any more. Keep that authenticator on a device you would still
+   have if another one were lost. *Manage > Confirm device logouts by
+   e-mail again* goes back. (Needs relay 1.14.)
+
    **If the main device is lost: the spare key.** Your ID's key is on the
    main device alone, so losing that device would lose the ID. Give one
    linked device a spare key while you have both: on the main device,

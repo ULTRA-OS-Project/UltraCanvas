@@ -691,7 +691,7 @@ Phase 2 comes in steps too:
 | 2b | Signalling, direct links and the local network per device (§8): a link is between two devices, a linked device links directly and takes part at home, the owner's own devices link to each other there | done |
 | 2c | Calls ring on every device; the first to answer takes the call, the others stop ("answered elsewhere"); a linked device calls | done |
 | 2d | Groups made and changed from any device: an entry signed by the device that makes it (§9; relay 1.14) | done |
-| 2e | The emergency logout confirmed by an authenticator's code (M9) | |
+| 2e | The emergency logout confirmed by an authenticator's code (M9; relay 1.14) | done |
 
 Step 2a, as built, and where it differs from §6.5:
 
@@ -788,6 +788,37 @@ Step 2d, as built, and where it differs from §9:
   the main device is the stolen one.
 - **A group from before the lists** is still written down (`adopt`) by a
   main device.
+
+Step 2e, as built, and where it differs from §7 and §11.2:
+
+- **Registering the authenticator is choosing it.** §7 has a separate
+  `emergency_logout` setting (`email` or `code`) beside the authenticator.
+  There is none: with an authenticator registered a logout takes its code,
+  and taking it off goes back to the link. The profile and the owner's
+  device list say which (`emergency_logout`, `logout_by`).
+- **The link is no way around the code.** With an authenticator registered
+  no link is sent, and one from before confirms nothing - otherwise the
+  code would protect nothing from somebody who reads the mailbox.
+- **Only the main device registers one or takes it off.** A linked device
+  that could would need nothing else to log the others out. (A stolen main
+  device can - as it can remove every other device. That case is the spare
+  key's, §11.3.)
+- **A code is good once**, and for its own half minute and the one either
+  side. The first code, which shows that the authenticator is set up, is
+  not used up.
+- **Tries are counted per device, and so are the e-mailed links now** (five
+  an hour). Step 1d counted links for the ID as a whole, which let a stolen
+  device use them up and keep its owner from logging it out.
+- **A relay without a recovery key keeps no authenticator** (the key is
+  sealed with it), and says so; an owner with no e-mail address but an
+  authenticator can log a device out all the same.
+- **In the app** the choice is in the main device's own *Manage* menu, and
+  a line under the list says what confirms a logout: the page has no room
+  for more.
+- **Not done:** the owner cannot tell from the app which authenticator
+  entry is the registered one after the set-up is closed - they take it off
+  and set up a new one. And an authenticator kept only on the device that
+  is stolen is lost with it; the set-up says to keep it elsewhere.
 
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside
 `DirectSessionTests` - two and three devices of one ID against a contact

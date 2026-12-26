@@ -492,16 +492,21 @@ the other person's devices change (`UltraIMNotice::DeviceLinked`,
 
 **A device taken out, and the spare key.** `UltraIM_GetDeviceSafety(provider)`
 says what the device at hand can do (`UltraIMDeviceSafety`: main or linked,
-whether a device can be logged out from here and to which address the
-confirmation goes, whether this device keeps the spare key).
+whether a device can be logged out from here and what confirms it - a link
+to which address, or the code of an authenticator (`logOutByCode`) - whether
+this device may choose that (`canSetLogOutCode`), and whether it keeps the
+spare key).
 
 | | on | |
 |---|---|---|
 | `UltraIM_RemoveDevice(provider, device, eraseHistory, cb)` | the main device | the device is off the account: sent nothing more, and told so when it connects. `eraseHistory` asks it to delete its chats |
 | `UltraIM_LeaveDevice(provider, eraseHistory, cb)` | a linked device | it signs itself out. The account is then on it no more - an `AccountGone` event, `errorText` saying why |
-| `UltraIM_LogOutDevice(provider, device, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent. `UltraIMDevice::isLoggedOut` then |
+| `UltraIM_LogOutDevice(provider, device, code, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent. `UltraIMDevice::isLoggedOut` then. Where the owner has it confirmed by an authenticator (`logOutByCode`), `code` is what it shows now and `Ok` says the device is logged out; `NeedsInput` asks for the code, `AuthFailed` says it was wrong |
 | `UltraIM_LetDeviceBackIn(provider, device, cb)` | the main device | undoes a logout |
-| `UltraIM_AskBackIn(provider, cb)` | a main device that was logged out | asks to be let back in, confirmed the same way (`UltraIMDeviceSafety::isLoggedOutHere`) |
+| `UltraIM_AskBackIn(provider, code, cb)` | a main device that was logged out | asks to be let back in, confirmed the same way (`UltraIMDeviceSafety::isLoggedOutHere`) - with `code`, at once |
+| `UltraIM_StartLogOutCodeSetup(provider, outOtpAuthUri)` | the main device | a logout is to be confirmed by an authenticator's code instead of the e-mailed link: answers the `otpauth://` link of a new key, to show as a QR code. Nothing changes yet |
+| `UltraIM_FinishLogOutCodeSetup(provider, code, cb)` | the main device | the first code the authenticator shows for it: the service keeps the key from then on and checks the codes |
+| `UltraIM_RemoveLogOutCode(provider, cb)` | the main device | the e-mailed link confirms a logout again |
 | `UltraIM_MakeSpareKey(provider, device, cb)` | the main device | draws the passphrase of a spare key for a linked device: six words, answered once, to show and have written down |
 | `UltraIM_GiveSpareKey(provider, typed, cb)` | the main device | the words typed back: only then is the copy made and sent. `AuthFailed` says what is wrong with what was typed |
 | `UltraIM_BecomeMainDevice(provider, passphrase, cb)` | the device that keeps it | opens the copy and makes this device the account's main one; the device that was main is out |
@@ -834,6 +839,20 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     (`IsSkipped`) - the relay's word, and so only ever a reason to send
     less. A device that was logged out keeps everything and goes on asking,
     so that it is connected again by itself once it is let back in.
+  - *A logout confirmed by an authenticator's code* (relay 1.14.0). The
+    confirming link goes to the owner's mailbox, which whoever took a device
+    may read on it. So the main device can register an authenticator with
+    the relay (`StartLogOutCodeSetup` makes the key and its `otpauth://`
+    link, issuer "ChatCube logout"; `FinishLogOutCodeSetup` sends the key
+    and the first code): from then on `LogOutDevice` and `AskBackIn` take
+    the code, the device is logged out or let back in at once, and no link
+    is e-mailed. The relay checks the code and so keeps the key - unlike
+    the authenticator that protects a device's sign-in, whose key stays in
+    the device's vault. Only the main device chooses; every device learns
+    what confirms a logout with the owner's device list (`NoteLogoutOffer`:
+    `logout_by`, `logout_code_available`) and keeps it among its start
+    settings (`logout_by_code`), so that a main device that was logged out
+    knows what to ask its owner for.
   - *The spare key* (`DirectSpareKey.h`, `DirectSpareDevices.cpp`,
     `DirectWordList.cpp`): six words drawn evenly from the EFF's long list
     of 7776 - about 77 bits; ChatCube draws them and takes none of the
