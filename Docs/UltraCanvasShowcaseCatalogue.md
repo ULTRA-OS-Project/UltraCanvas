@@ -37,8 +37,8 @@ a partial page when the build has no plugin for them.
 | Diagrams | 26 |
 | Infographics | 6 |
 | Widgets | 13 |
-| Tools | 5 |
-| **Total** | **122** |
+| Tools | 6 |
+| **Total** | **123** |
 
 Diagrams and infographics together are 32 diagram types.
 Many pages show several variants, so the number of distinct looks is far
@@ -200,3 +200,4 @@ Codes, recognition and rendering tools.
 3. **OCR**: Optical Character Recognition.
 4. **Vectorizer**: Raster image to SVG vector tracer.
 5. **Text Rendering**: Configure text antialiasing, hinting style, and hint metrics.
+6. **Spell checker and auto-correction**: Misspelled words are marked, and corrected as you type. A space in the wrong place is put right too.

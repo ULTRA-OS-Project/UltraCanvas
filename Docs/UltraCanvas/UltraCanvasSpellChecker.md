@@ -2,6 +2,46 @@
 
 <!-- doc-check: void ShowWordCount(); void OnDictionaryPicked(const std::string& code); std::string GetConfigDir(); struct TextByteSpan { size_t startByte = 0; size_t byteLength = 0; }; std::vector<TextByteSpan> ScanMarkdownNoSpellRanges(const std::string& text); bool SpanCoversRange(const std::vector<TextByteSpan>& spans, size_t startByte, size_t byteLength); std::shared_ptr<UltraCanvasMenu> menuBar; bool darkMode; -->
 
+## Contents
+
+- [Overview](#overview)
+- [Backends](#backends)
+  - [Dictionary discovery (Hunspell backend)](#dictionary-discovery-hunspell-backend)
+- [Quick start](#quick-start)
+  - [Host application menu](#host-application-menu)
+  - [Spelling menu of one element](#spelling-menu-of-one-element)
+  - [Settings and style](#settings-and-style)
+  - [Callbacks](#callbacks)
+- [The order of the suggestions](#the-order-of-the-suggestions)
+- [Correcting words as they are typed](#correcting-words-as-they-are-typed)
+  - [A space in the wrong place](#a-space-in-the-wrong-place)
+  - [The replacement list](#the-replacement-list)
+  - [In an element of your own](#in-an-element-of-your-own)
+- [Choosing a correction by keyboard](#choosing-a-correction-by-keyboard)
+- [Threading model](#threading-model)
+  - [What a backend must survive](#what-a-backend-must-survive)
+  - [Diagnosing "nothing is marked"](#diagnosing-nothing-is-marked)
+- [Types](#types)
+  - [Skip rules](#skip-rules)
+- [API summary](#api-summary)
+  - [Lifecycle](#lifecycle)
+  - [Language](#language)
+  - [Automatic language detection](#automatic-language-detection)
+  - [Mode and style](#mode-and-style)
+  - [Checking](#checking)
+  - [Correcting and the suggestion key](#correcting-and-the-suggestion-key)
+  - [Replacement list](#replacement-list)
+  - [Dictionary](#dictionary)
+  - [Menus](#menus)
+  - [Text utilities — `namespace SpellCheckText`](#text-utilities--namespace-spellchecktext)
+  - [Rendering — `namespace SpellCheckRendering`](#rendering--namespace-spellcheckrendering)
+- [Using it in a text element](#using-it-in-a-text-element)
+  - [Taking over the right-click menu](#taking-over-the-right-click-menu)
+  - [Skipping regions the check should not see](#skipping-regions-the-check-should-not-see)
+- [Following the theme](#following-the-theme)
+- [Testing](#testing)
+- [See also](#see-also)
+
 ## Overview
 **UltraCanvasSpellChecker** is the framework's cross-platform spell checking
 service. It owns a backend, a user dictionary, a session ignore list and one
@@ -58,6 +98,10 @@ other encoding is reported `isAvailable = false` rather than loaded and left to
 flag every accented word.
 
 ## Quick start
+
+To see it at work, open *Tools > Spell checker and auto-correction* in the demo
+app (`Apps/DemoApp/UltraCanvasSpellCheckerExamples.cpp`): it types example
+mistakes by itself, in the language of the dictionary you pick.
 
 ```cpp
 #include "UltraCanvasSpellChecker.h"

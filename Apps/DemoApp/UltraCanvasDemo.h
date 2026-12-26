@@ -1,5 +1,6 @@
 // Apps/DemoApp/UltraCanvasDemo.h
 // Comprehensive demonstration program showing all UltraCanvas display elements
+// Version: 1.0.17 - CreateSpellCheckerExamples
 // Version: 1.0.16 - CreateSpiralChartExamples
 // Version: 1.0.15 - pageRebuildPending: the page shown is rebuilt on a theme switch
 // Version: 1.0.14 - the header and the legend follow the theme (OnThemeChanged)
@@ -19,7 +20,7 @@
 // Version: 1.0.3 - CreateDomainTableDemo is gone with UltraCanvasTableDemo.cpp, which
 //                 was in no build
 // Version: 1.0.2
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 //
 // One rule that every example file here follows, because the demo is the
@@ -553,6 +554,7 @@ namespace UltraCanvas {
         std::shared_ptr<UltraCanvasUIElement> CreateVectorizerExamples();
 #endif
         std::shared_ptr<UltraCanvasUIElement> CreateTextRenderingSettingsExamples();
+        std::shared_ptr<UltraCanvasUIElement> CreateSpellCheckerExamples();
         std::shared_ptr<UltraCanvasUIElement> CreateImagePerformanceTest();
         std::shared_ptr<UltraCanvasContainer> CreateBitmapFormatDemoPage(
                 const std::string& format,

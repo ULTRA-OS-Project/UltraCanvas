@@ -940,6 +940,9 @@ static SpellError NeighbourOf(const SpellError& error, bool isBefore) {
 
 bool UltraCanvasSpellChecker::Initialize() {
     if (initialized.load()) return true;
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+    return false;   // the browser build without threads has nowhere to run the worker
+#endif
 
     std::unique_ptr<ISpellCheckBackend> selected = CreateNativeSpellCheckBackend();
     if (!selected || !selected->Initialize()) {
