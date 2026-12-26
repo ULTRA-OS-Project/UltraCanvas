@@ -24,6 +24,8 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.15.1 - a copy for a device that is logged out as far as is known is held back and the relay asked
+//                  (HoldBack, AskAboutWithheld): a device that is back before everybody knows misses nothing
 // Version: 0.15.0 - files larger than 64 MiB go through an online storage of the application's, encrypted before
 //                  they leave (DirectCloudFiles.h, DirectFileSeal.h, DirectLargeFiles.cpp); a file's size is
 //                  looked at before it is read
@@ -391,6 +393,11 @@ public:
     // and as if this device had not heard yet what confirms a logout.
     void SetRelayKeepsLogoutCode(bool keeps) { logoutCodeOffered_ = keeps; }
     void AssumeLogoutByCode(bool byCode) { SetLogoutByCode(byCode); }
+    // As if the last word this device had of somebody - the owner too - were
+    // that these devices of theirs are logged out: the relay's next one, that
+    // they are back, has not come yet.
+    void AssumeSkipped(const std::string& userId, const std::set<std::string>& devices);
+    bool BelievesLoggedOut(const std::string& userId, const std::string& deviceId) const { return IsSkipped(userId, deviceId); }
 
 private:
     struct Attempt {
@@ -671,6 +678,18 @@ private:
     // their owner. The relay's word, and so only ever a reason to send less.
     void NoteSkipped(const std::string& userId, const UltraCanvas::JSONValue& list);
     bool IsSkipped(const std::string& userId, const std::string& deviceId) const;
+    std::vector<std::string> SkippedAddressesOf(const std::string& userId);     // not this device itself
+    // That word may be old: a device that was let back in a moment ago is
+    // skipped here until the relay has said so, and what is written meanwhile
+    // would never reach it. So a copy for a skipped device is held back
+    // (OutboxEntry::withheld) and the relay asked who is logged out now
+    // (AskAboutWithheld, from the worker's pass): a device that is back gets
+    // it, for one that is still out it is dropped.
+    void HoldBack(const std::string& conversation, const std::vector<std::string>& skipped,
+                  const std::string& clientId, const std::string& bodyJson, int64_t timestampMs);
+    void AskAboutWithheld(int64_t nowMs);
+    void SettleWithheld(const std::string& userId, const RelayResponse& answer);
+    void SendHeldBack(const OutboxEntry& copy);
     // Whether this device is still let in: asked when its connection to the
     // relay ended or does not come back (TendSession), and signed in again
     // when its sign-in is what ended.
@@ -837,6 +856,10 @@ private:
     // files it as its owner's own message in that chat. `peer` is the other
     // person of a 1:1 chat, and empty in a group (the conversation says which).
     std::vector<std::string> OwnOtherDevices();
+    // `bodyJson` as it is, for each of them (one that is logged out: HoldBack).
+    void QueueForOwnDevices(const std::string& conversation, const std::string& clientId, const std::string& bodyJson,
+                            int64_t timestampMs);
+    static std::string OwnCopyOf(const std::string& peer, const std::string& bodyJson);     // the wrapping ("": no JSON)
     void QueueOwnCopies(const std::string& conversation, const std::string& peer, const std::string& clientId,
                         const std::string& bodyJson, int64_t timestampMs);
     // What another device of the owner sealed for this one.
@@ -909,6 +932,14 @@ private:
     // Whom the relay says nobody seals for just now (devicesMutex_): a
     // person's id - the owner's own too - and their devices.
     std::map<std::string, std::set<std::string>> skipped_;
+    // Of whom copies are held back, and how far the question about them is
+    // (devicesMutex_).
+    struct WithheldAsk {
+        bool    wanted = false;         // held back since the last question
+        int64_t askedMs = 0;            // the question on its way (0: none)
+        int64_t notBeforeMs = 0;
+    };
+    std::map<std::string, WithheldAsk> withheldAsks_;
     // Whether the relay offers to log a device out, and where it sends the
     // link that confirms it (accountMutex_). With an authenticator
     // registered for it, its code confirms a logout instead - that is among

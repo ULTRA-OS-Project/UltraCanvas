@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.11.1 - a copy for a device that is logged out as far as is known is held back, not left out (HoldBack:
+//                  QueueBody, QueueForOwnDevices, Pump); OwnCopyOf
 // Version: 0.11.0 - SendMedia looks at a file's size before it reads it, and gives one over 64 MiB to a storage
 //                  (DirectLargeFiles.cpp); FileArrived, ArrivedPath, TakeMediaWaiters: what TryAssemble shares with it
 // Version: 0.10.0 - a call rings on every device of the person called: a signal to a person names no device
@@ -535,6 +537,13 @@ bool DirectProvider::OpenContent(std::string& error) {
     }
     // Parts of files whose message never came.
     store_.RemoveOrphanParts(NowMs() - kOrphanPartsKeptMs);
+    // Copies held back when ChatCube was closed: asked about now.
+    {
+        const std::vector<std::string> users = store_.WithheldUsers();
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        withheldAsks_.clear();
+        for (const std::string& user : users) withheldAsks_[user].wanted = true;
+    }
     // The pictures first: they leave the media folder for one of their own.
     MovePicturesOutOfCache();
     MoveMediaOutOfCache();
@@ -2307,17 +2316,31 @@ std::vector<std::string> DirectProvider::OwnOtherDevices() {
     return out;
 }
 
-void DirectProvider::QueueOwnCopies(const std::string& conversation, const std::string& peer,
-                                    const std::string& clientId, const std::string& bodyJson, int64_t timestampMs) {
-    const std::vector<std::string> others = OwnOtherDevices();
-    if (others.empty()) return;
+std::string DirectProvider::OwnCopyOf(const std::string& peer, const std::string& bodyJson) {
     UltraCanvas::JSONParseResult parsed;
     JSONValue wrapped = JSONValue::MakeObject();
     wrapped.Set("type", JSONValue("own"));
     wrapped.Set("peer", JSONValue(peer));
     wrapped.Set("body", UltraCanvas::JSON::Parse(bodyJson, &parsed));
-    if (!parsed.success) return;
-    QueueBody(conversation, others, clientId, UltraCanvas::JSON::Serialize(wrapped), timestampMs);
+    return parsed.success ? UltraCanvas::JSON::Serialize(wrapped) : std::string();
+}
+
+void DirectProvider::QueueOwnCopies(const std::string& conversation, const std::string& peer,
+                                    const std::string& clientId, const std::string& bodyJson, int64_t timestampMs) {
+    if (SkippedAddressesOf(identity_.userId).empty() && OwnOtherDevices().empty()) return;
+    const std::string wrapped = OwnCopyOf(peer, bodyJson);
+    if (!wrapped.empty()) QueueForOwnDevices(conversation, clientId, wrapped, timestampMs);
+}
+
+void DirectProvider::QueueForOwnDevices(const std::string& conversation, const std::string& clientId,
+                                        const std::string& bodyJson, int64_t timestampMs) {
+    // (First who is skipped, then who is not: one the relay says is back in
+    // between is among both - and gets the second copy, which takes the
+    // first one's place - never among neither.)
+    HoldBack(conversation, SkippedAddressesOf(identity_.userId), clientId, bodyJson, timestampMs);
+    const std::vector<std::string> others = OwnOtherDevices();
+    if (!others.empty()) QueueBody(conversation, others, clientId, bodyJson, timestampMs);
+    else Wake();
 }
 
 // The owner's own message, just here from another of their devices: the
@@ -3762,9 +3785,15 @@ void DirectProvider::QueueBody(const std::string& conversation, const std::vecto
     // already). Somebody whose devices are not known yet gets one row under
     // their user id, which the pump turns into their devices' once it knows.
     for (const auto& recipient : recipients) {
-        std::vector<std::string> addresses;
-        if (DeviceOfAddress(recipient).empty()) addresses = AddressesOf(recipient);
+        std::vector<std::string> addresses, skipped;
+        if (DeviceOfAddress(recipient).empty()) {
+            skipped = SkippedAddressesOf(recipient);        // first: QueueForOwnDevices
+            addresses = AddressesOf(recipient);
+        }
+        // (All of them logged out: the row under their id waits for one that
+        // is not, and is turned into copies then.)
         if (addresses.empty()) addresses.push_back(recipient);
+        else HoldBack(conversation, skipped, clientId, bodyJson, timestampMs);
         for (const std::string& address : addresses) {
             OutboxEntry entry;
             entry.clientId = clientId;
@@ -3928,6 +3957,7 @@ void DirectProvider::Pump() {
     CompletePendingAdds(now);
     TendSessions(now);
     AskAgain(now);
+    AskAboutWithheld(now);
 
     // Whom a copy can be sealed for now, and whose prekeys the relay is to be
     // asked for first; a group's copies wait for all of theirs.
@@ -3951,12 +3981,14 @@ void DirectProvider::Pump() {
         // For somebody whose devices were not known when it was written: a
         // copy for each of them now, or their list is asked for.
         if (DeviceOfAddress(entry.recipient).empty()) {
+            const std::vector<std::string> skipped = SkippedAddressesOf(user);      // first: QueueForOwnDevices
             const std::vector<std::string> addresses = AddressesOf(user);
             if (addresses.empty()) {
                 RefreshDevices(user);
                 continue;
             }
             store_.RemoveOutbox(entry.clientId, entry.recipient);
+            HoldBack(entry.conversation, skipped, entry.clientId, entry.body, entry.timestampMs);
             for (const std::string& address : addresses) {
                 OutboxEntry copy = entry;
                 copy.recipient = address;

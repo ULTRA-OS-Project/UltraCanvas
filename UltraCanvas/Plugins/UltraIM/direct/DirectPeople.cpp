@@ -9,6 +9,7 @@
 // is told, so that it stops the same things sooner (relay 1.8), but its word
 // lets nobody in - except the first time, on a device that knows nobody yet.
 //
+// Version: 0.3.2 - a stranger's words are passed on through QueueForOwnDevices
 // Version: 0.3.1 - a block, and its end, are told to the owner's other devices (BlockLocally,
 //                  TellOwnDevicesBlocked)
 // Version: 0.3.0 - whom the owner lets in is told to their other devices (TellOwnDevicesAccepted); a
@@ -18,7 +19,7 @@
 // Version: 0.2.0 - FetchSecurityCode, SetContactVerified
 // Version: 0.1.1 - blocked: the copies the relay took go too
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -345,16 +346,13 @@ void DirectProvider::HandleRequestBody(const Envelope& envelope, const JSONValue
     // few words reach only this one: passed on to the owner's other devices,
     // where the request is to be seen - and answered - as well.
     if (!group && type == "text" && GetOwnDevices().mainDevice == GetDeviceId()) {
-        const std::vector<std::string> others = OwnOtherDevices();
-        if (!others.empty()) {
-            JSONValue passed = JSONValue::MakeObject();
-            passed.Set("type", JSONValue("own"));
-            passed.Set("peer", JSONValue(envelope.from));
-            passed.Set("via", JSONValue("main"));
-            passed.Set("body", body);
-            QueueBody(kDirectConversation, others, envelope.id, UltraCanvas::JSON::Serialize(passed),
-                      envelope.timestampMs);
-        }
+        JSONValue passed = JSONValue::MakeObject();
+        passed.Set("type", JSONValue("own"));
+        passed.Set("peer", JSONValue(envelope.from));
+        passed.Set("via", JSONValue("main"));
+        passed.Set("body", body);
+        QueueForOwnDevices(kDirectConversation, envelope.id, UltraCanvas::JSON::Serialize(passed),
+                           envelope.timestampMs);
     }
 
     UltraIMEvent received;

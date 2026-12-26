@@ -839,6 +839,20 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     (`IsSkipped`) - the relay's word, and so only ever a reason to send
     less. A device that was logged out keeps everything and goes on asking,
     so that it is connected again by itself once it is let back in.
+  - *A device that is back before everybody knows.* The relay tells the
+    people who write to an ID one after the other that a device was let back
+    in, and until it has told somebody they skip that device. So a message
+    for a skipped device is not left out but held back in the outbox
+    (`HoldBack`, `OutboxEntry::withheld`), and the relay is asked at once
+    who is logged out now (`AskAboutWithheld`: `GET
+    /v1/users/{id}/devices`, whose `skip` every relay since 1.13 sends). A
+    device that is back gets the copy, a file's parts cut from the file
+    again; for one that is still out the copy is dropped, and does not reach
+    it later either (`SettleWithheld`). This holds for the owner's own other
+    devices as for anybody's, for a message that went over a direct link,
+    and over a restart. Receipts and pictures are not held back. A message
+    written with no relay in reach is asked about once there is one, when it
+    leaves: it is for the devices that are let in then.
   - *A logout confirmed by an authenticator's code* (relay 1.14.0). The
     confirming link goes to the owner's mailbox, which whoever took a device
     may read on it. So the main device can register an authenticator with
@@ -1096,7 +1110,10 @@ a relay without prekeys.
 a device (not another ID, not a device, not the relay), a device taken out
 stays out, a list is only ever continued; and against the relay: begun at
 sign-in, read on another computer, a list begun with no relay, two
-beginnings, a relay that lacks entries, a relay that made a device up.
+beginnings, a relay that lacks entries, a relay that made a device up. Part
+`back` has somebody write who still takes a device that is back for logged
+out - words, a change, a file, to a group, over a link, from the owner's own
+other device - and to one that really is out, which gets none of it.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local

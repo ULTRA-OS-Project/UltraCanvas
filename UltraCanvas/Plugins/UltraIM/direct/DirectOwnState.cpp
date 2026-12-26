@@ -24,8 +24,9 @@
 //
 // Kept per device, on purpose: what the look is, what is notified, and the
 // sign-ins to other networks.
+// Version: 0.1.1 - told through QueueForOwnDevices: a device that is back a moment longer hears of it too
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -54,13 +55,12 @@ constexpr size_t kMaxNamed = 500;
 // ============================================================================
 
 void DirectProvider::TellOwnDevices(const char* what, const JSONValue& said) {
-    const std::vector<std::string> others = OwnOtherDevices();
-    if (others.empty()) return;
+    if (SkippedAddressesOf(identity_.userId).empty() && OwnOtherDevices().empty()) return;
     JSONValue body = JSONValue::MakeObject();
     body.Set("type", JSONValue("state"));
     body.Set(what, said);
-    QueueBody(kDirectConversation, others, "s-" + UltraIM_NewClientMessageId(), UltraCanvas::JSON::Serialize(body),
-              NowMs());
+    QueueForOwnDevices(kDirectConversation, "s-" + UltraIM_NewClientMessageId(), UltraCanvas::JSON::Serialize(body),
+                       NowMs());
 }
 
 void DirectProvider::TellOwnDevicesRead(const std::string& conversationId) {

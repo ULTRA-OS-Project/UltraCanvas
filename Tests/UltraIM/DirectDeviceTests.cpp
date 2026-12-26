@@ -5,6 +5,8 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.11.0 - a message written before it was known that a logged-out device is back (part "back"); part
+//                  "links" waits for the word that somebody is back before it writes to them
 // Version: 0.10.0 - a file too large for the relay, on all the owner's devices
 // Version: 0.9.0 - a logout confirmed by an authenticator's code, and the main device back with it (part "code")
 // Version: 0.8.0 - a group's entry signed by a device (units), and a linked device that makes a group and
@@ -1065,6 +1067,63 @@ void TestAGroupsEntrySignedByADevice() {
     RosterEntry none;
     CHECK(!MakeRosterEntry(alice.userId, alice.signPublic, phone, std::string(), group, state, "private", alice.userId, "", 1, none));
     CHECK(!MakeRosterEntry(bob.userId, alice.signPublic, phone, cert, group, state, "private", alice.userId, "", 1, none));
+}
+
+// A copy for a device that is logged out as far as is known: in the record,
+// not sent, and settled only by a question asked after it was written.
+void TestACopyHeldBackIsNeitherSentNorLost() {
+    std::printf("  a copy held back for a device that is logged out\n");
+    Store store;
+    std::string error;
+    CHECK(store.Open(":memory:", "direct", error));
+    const std::string bob = "0123456789abcdef0123456789abcdef", carol = "fedcba9876543210fedcba9876543210";
+    const auto add = [&](const std::string& id, const std::string& to, bool withheld) {
+        OutboxEntry e;
+        e.clientId = id;
+        e.conversation = kDirectConversation;
+        e.recipient = to;
+        e.body = "{\"type\":\"text\"}";
+        e.timestampMs = 1000;
+        e.withheld = withheld;
+        store.AddOutbox(e);
+    };
+    const auto ids = [](const std::vector<OutboxEntry>& rows) {
+        std::set<std::string> out;
+        for (const OutboxEntry& e : rows) out.insert(e.clientId + ">" + e.recipient.substr(e.recipient.find('/')));
+        return out;
+    };
+    using Ids = std::set<std::string>;
+    CHECK(store.WithheldUsers().empty() && !store.AskedWithheld(bob));
+    add("one", bob + "/desk", false);
+    add("one", bob + "/phone", true);
+    add("two", carol + "/phone", true);
+    // Not among what is to be sent, nor among what the relay took.
+    CHECK(ids(store.Outbox()) == Ids{"one>/desk"} && store.CountKeptOutbox(bob) == 0);
+    CHECK(!store.SendAgain("one", bob + "/phone"));
+    CHECK(store.WithheldUsers().size() == 2);
+    // Settled by a question are the copies it was asked about: not one that
+    // came after it, nor somebody else's.
+    CHECK(store.Withheld(bob).empty() && store.AskedWithheld(bob));
+    add("three", bob + "/phone", true);
+    CHECK(ids(store.Withheld(bob)) == Ids{"one>/phone"} && store.Withheld(bob).front().withheld);
+    CHECK(store.Withheld(carol).empty());
+    // The device is back: the copy is one like any other.
+    store.ReleaseWithheld("one", bob + "/phone");
+    CHECK(ids(store.Outbox()) == (Ids{"one>/desk", "one>/phone"}) && store.Withheld(bob).empty());
+    // The next question, and it is out still: dropped, and with it nothing else.
+    CHECK(store.AskedWithheld(bob) && ids(store.Withheld(bob)) == Ids{"three>/phone"});
+    store.DropWithheld(bob + "/phone");
+    CHECK(store.Withheld(bob).empty() && store.WithheldUsers() == std::vector<std::string>{carol});
+    CHECK(ids(store.Outbox()) == (Ids{"one>/desk", "one>/phone"}));
+    // A copy that turns out to be for a device that is in takes its place.
+    add("two", carol + "/phone", false);
+    CHECK(store.WithheldUsers().empty() && ids(store.Outbox(carol + "/phone")) == Ids{"two>/phone"});
+    // Nobody ever said: gone with what is too old to matter, and not before.
+    add("four", carol + "/phone", true);
+    store.PurgeSessions(900, 900);
+    CHECK(store.WithheldUsers() == std::vector<std::string>{carol});
+    store.PurgeSessions(2000, 2000);
+    CHECK(store.WithheldUsers().empty() && ids(store.Outbox()) == (Ids{"one>/desk", "one>/phone", "two>/phone"}));
 }
 
 // A chat read on another of the owner's devices: read here too, up to the
@@ -2643,6 +2702,7 @@ void TestADeviceIsLoggedOutFromAnother(const std::string& relayUrl, const fs::pa
     CHECK(WaitUntil([&]() { return !DeviceOf(alice, mainDevice).isLoggedOut && !DeviceOf(phone, mainDevice).isLoggedOut; }));
     CHECK(Say(bob, alice.id, "the main device is back"));
     CHECK(WaitUntil([&]() { return Has(alice, bob.id, "the main device is back"); }));
+    CHECK(!Has(alice, bob.id, "while it is logged out") && !Has(alice, bob.id, "from the phone meanwhile"));
 
     // Now the main device has the phone logged out, and lets it back in:
     // the phone, running all the while, is connected again by itself.
@@ -3395,8 +3455,14 @@ void TestALinkIsBetweenTwoDevices(const std::string& relayUrl, const fs::path& b
     CHECK(Say(alice, bob.id, "while he is away"));
     Nap(300);
     const int beforeBack = alice.provider->CountLinkAttemptsTo(toDesk);
+    alice.events.Clear();
     CHECK(bob.Back());
     CHECK(WaitUntil([&]() { return Has(bob, alice.id, "while he is away"); }, 30));
+    // (Alice's ChatCube has to know that he is back: until the relay has told
+    // it, what she writes goes the way it goes to somebody who is away.)
+    CHECK(alice.events.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::PresenceChange && e.contactId == bob.id && e.presence == UltraIMPresence::Online;
+    }));
     CHECK(alice.provider->CountLinkAttemptsTo(toDesk) == beforeBack);
     CHECK(Say(alice, bob.id, "now that he is back"));
     CHECK(WaitUntil([&]() { return alice.provider->CountLinkAttemptsTo(toDesk) > beforeBack; }, 4));
@@ -3419,6 +3485,155 @@ void TestALinkIsBetweenTwoDevices(const std::string& relayUrl, const fs::path& b
     alice.provider->Shutdown();
     bob.provider->Shutdown();
     carol.provider->Shutdown();
+}
+
+// ============================================================================
+// A DEVICE THAT IS BACK, BEFORE EVERYBODY KNOWS
+// ============================================================================
+
+bool HasFile(Person& p, const std::string& chat, const std::string& clientId, const std::vector<uint8_t>& bytes) {
+    if (!WaitUntil([&]() {
+            for (const UltraIMMessage& m : History(p, chat)) {
+                if (m.clientMessageId == clientId) return true;
+            }
+            return false;
+        }))
+        return false;
+    UltraIMAttachment got;
+    return WaitAttachment([&](UltraIMAttachmentCallback cb) { p.provider->DownloadAttachment(chat, clientId, cb); }, got,
+                          40) &&
+           got.isDownloaded && ReadBytes(got.localPath) == bytes;
+}
+
+// A device that was let back in, and somebody who has not heard so yet: what
+// they write in that moment - words, a change of them, a file, to a group,
+// over a direct link - reaches it all the same. What is written while it
+// really is logged out does not, then or later.
+void TestADeviceThatIsBackMissesNothing(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  written before it was known that a device is back, and there all the same\n");
+    Person alice, bob, phone;
+    CHECK(alice.Join("BackAlice", relayUrl, base, LinkTimings()) && bob.Join("BackBob", relayUrl, base, LinkTimings()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
+    CHECK(LinkByCode(alice, phone, "BackPhone", base, relayUrl));
+    const std::string mainDevice = alice.provider->GetDeviceId(), phoneDevice = phone.provider->GetDeviceId();
+    CHECK(WaitUntil([&]() { return bob.provider->DevicesOf(alice.id).devices.size() == 2; }));
+    CHECK(Say(bob, alice.id, "to both"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "to both") && Has(phone, bob.id, "to both"); }));
+    const std::set<std::string> thePhone = {phoneDevice};
+    // The next step is another one's message only when the relay's answer to
+    // this one's question has come: Bob knows that the phone is back.
+    const auto known = [&](Person& who) {
+        return WaitUntil([&]() { return !who.provider->BelievesLoggedOut(alice.id, phoneDevice); });
+    };
+
+    // Bob's last word is that her phone is out - and it is not.
+    bob.provider->AssumeSkipped(alice.id, thePhone);
+    CHECK(Say(bob, alice.id, "just as it came back"));
+    UltraIMMessage there;
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "just as it came back") &&
+                                   Find(phone, bob.id, "just as it came back", there); }));
+    CHECK(there.senderId == bob.id && !there.isOwn && known(bob));
+    int copies = 0;
+    for (const UltraIMMessage& m : History(phone, bob.id)) copies += m.text == "just as it came back" ? 1 : 0;
+    CHECK(copies == 1);
+    // A change of it.
+    bob.provider->AssumeSkipped(alice.id, thePhone);
+    CHECK(bob.provider->EditMessage(alice.id, there.clientMessageId, "just as it came back, corrected"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "just as it came back, corrected") &&
+                                   Has(phone, bob.id, "just as it came back, corrected"); }));
+    CHECK(known(bob));
+    // Over a direct link the relay carries nothing, and has no message to answer.
+    CHECK(LinkedTo(bob, alice.id, {DeviceAddress(alice.id, mainDevice), DeviceAddress(alice.id, phoneDevice)}));
+    const int overRelay = bob.provider->CountSentOverRelay();
+    bob.provider->AssumeSkipped(alice.id, thePhone);
+    CHECK(Say(bob, alice.id, "over the link"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "over the link") && Has(phone, bob.id, "over the link"); }));
+    CHECK(bob.provider->CountSentOverRelay() == overRelay && known(bob));
+    // A file, whose parts are messages of their own.
+    const fs::path file = base / "back-notes.bin";
+    const std::vector<uint8_t> bytes = WritePattern(file, 150 * 1024, 9);
+    UltraIMSendOptions options;
+    options.clientMessageId = "back-file-1";
+    bob.provider->AssumeSkipped(alice.id, thePhone);
+    CHECK(bob.provider->SendFile(alice.id, UltraCanvas::PathToUtf8(file), options));
+    CHECK(HasFile(alice, bob.id, "back-file-1", bytes) && HasFile(phone, bob.id, "back-file-1", bytes) && known(bob));
+    // A group.
+    UltraIMConversation team;
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { bob.provider->CreateGroup("Team", {alice.id}, cb); }, team));
+    CHECK(WaitUntil([&]() { return !ChatOf(phone, team.conversationId).conversationId.empty() &&
+                                   !ChatOf(alice, team.conversationId).conversationId.empty(); }));
+    bob.provider->AssumeSkipped(alice.id, thePhone);
+    CHECK(Say(bob, team.conversationId, "to the team"));
+    CHECK(WaitUntil([&]() { return Has(alice, team.conversationId, "to the team") && Has(phone, team.conversationId, "to the team"); }));
+    CHECK(known(bob));
+
+    // Her own main device, which has not heard it either: what she writes
+    // there is on the phone, as hers - words, a file, and what she did.
+    alice.provider->AssumeSkipped(alice.id, thePhone);
+    CHECK(Say(alice, bob.id, "hers, from the desk"));
+    CHECK(WaitUntil([&]() { return Has(bob, alice.id, "hers, from the desk") && Find(phone, bob.id, "hers, from the desk", there); }));
+    CHECK(there.isOwn && known(alice));
+    options.clientMessageId = "back-file-2";
+    alice.provider->AssumeSkipped(alice.id, thePhone);
+    CHECK(alice.provider->SendFile(bob.id, UltraCanvas::PathToUtf8(file), options));
+    CHECK(HasFile(bob, alice.id, "back-file-2", bytes) && HasFile(phone, bob.id, "back-file-2", bytes) && known(alice));
+    alice.provider->AssumeSkipped(alice.id, thePhone);
+    CHECK(alice.provider->DeleteMessage(bob.id, there.clientMessageId, UltraIMDeleteScope::ForMe));
+    CHECK(WaitUntil([&]() { return !Has(phone, bob.id, "hers, from the desk"); }) && known(alice));
+
+    // Written while Bob's ChatCube could not ask any more: closed with the
+    // copy held back, and asked about at the next start.
+    CHECK(LinkedTo(bob, alice.id, {DeviceAddress(alice.id, phoneDevice)}));
+    bob.provider->Shutdown();
+    {
+        Store store;
+        std::string error;
+        const fs::path home = HomeOf(base, "BackBob");
+        CHECK(store.Open(UltraCanvas::PathToUtf8(home / "direct.sqlite3"), "BackBob", error, KeyOfStore(home, "BackBob")));
+        // (Nothing is left of the ones before.)
+        CHECK(store.WithheldUsers().empty());
+        OutboxEntry held;
+        held.clientId = "back-held-1";
+        held.conversation = kDirectConversation;
+        held.recipient = DeviceAddress(alice.id, phoneDevice);
+        held.body = "{\"type\":\"text\",\"text\":\"held back over night\"}";
+        held.timestampMs = NowMs();
+        held.withheld = true;
+        store.AddOutbox(held);
+        CHECK(store.WithheldUsers() == std::vector<std::string>{alice.id} && !store.HasOutbox("", alice.id));
+        store.Close();
+    }
+    CHECK(Start(bob, "BackBob", base, relayUrl));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "held back over night"); }));
+    CHECK(!Has(alice, bob.id, "held back over night"));     // the phone's copy alone
+
+    // The phone really is logged out now. (Written into the relay's record:
+    // its connection stays, and a copy sealed for it would arrive at once.)
+    const std::string where = " WHERE user_id='" + alice.id + "' AND device='" + phoneDevice + "'";
+    CHECK(Sql(base / "relay.sqlite3", {"UPDATE devices SET logged_out_at=1, logged_out_by=''" + where}));
+    bob.provider->AssumeSkipped(alice.id, thePhone);
+    alice.provider->AssumeSkipped(alice.id, thePhone);
+    const int before = static_cast<int>(History(phone, bob.id).size());
+    CHECK(Say(bob, alice.id, "while it is out") && Say(alice, bob.id, "hers, while it is out"));
+    options.clientMessageId = "back-file-3";
+    CHECK(bob.provider->SendFile(alice.id, UltraCanvas::PathToUtf8(file), options));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "while it is out") && Has(bob, alice.id, "hers, while it is out"); }));
+    CHECK(HasFile(alice, bob.id, "back-file-3", bytes));
+    Nap(1500);
+    CHECK(static_cast<int>(History(phone, bob.id).size()) == before && Waiting(base, alice.id, phoneDevice) == "0");
+    CHECK(bob.provider->BelievesLoggedOut(alice.id, phoneDevice) && alice.provider->BelievesLoggedOut(alice.id, phoneDevice));
+    // Back again, and the relay's word has not reached them: the next
+    // message is on it, and those from the time between are not.
+    CHECK(Sql(base / "relay.sqlite3", {"UPDATE devices SET logged_out_at=NULL" + where}));
+    CHECK(Say(bob, alice.id, "and back") && Say(alice, bob.id, "hers, and back"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "and back") && Has(phone, bob.id, "hers, and back"); }));
+    CHECK(known(bob) && known(alice));
+    Nap(500);
+    CHECK(static_cast<int>(History(phone, bob.id).size()) == before + 2);
+
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    phone.provider->Shutdown();
 }
 
 // ============================================================================
@@ -4033,6 +4248,7 @@ void TestALogoutConfirmedByAnAuthenticatorsCode(const std::string& relayUrl, con
     CHECK(WaitUntil([&]() { return !DeviceOf(phone, mainDevice).isLoggedOut; }));
     CHECK(Say(bob, alice.id, "the main device is back"));
     CHECK(WaitUntil([&]() { return Has(alice, bob.id, "the main device is back"); }));
+    CHECK(!Has(alice, bob.id, "while the main device is out"));
 
     // Whoever has the phone guesses: five tries an hour, the right code among them or not ...
     for (int tries = 0; tries < 3; ++tries) {
@@ -4097,6 +4313,7 @@ int main(int argc, char** argv) {
         TestAPassphraseIsSixWordsOfTheList();
         TestASpareKeyOpensWithItsWordsOnItsDevice();
         TestAReadMarkFromAnotherDevice();
+        TestACopyHeldBackIsNeitherSentNorLost();
         TestAGroupsEntrySignedByADevice();
     }
 #if defined(_WIN32)
@@ -4104,7 +4321,7 @@ int main(int argc, char** argv) {
 #else
     // (The parts with a relay, each by its name, for running one alone.)
     const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
-                                                "out", "logout", "spare", "state", "links", "home", "calls",
+                                                "out", "logout", "back", "spare", "state", "links", "home", "calls",
                                                 "groups", "code", "files"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
@@ -4134,6 +4351,7 @@ int main(int argc, char** argv) {
                 TestARelayAloneMakesNoDeviceForget(relay.url, base);
             }
             if (wanted("logout")) TestADeviceIsLoggedOutFromAnother(relay.url, base);
+            if (wanted("back")) TestADeviceThatIsBackMissesNothing(relay.url, base);
             if (wanted("spare")) {
                 TestASpareKeyMakesALinkedDeviceTheMainOne(relay.url, base);
                 TestASpareKeyComesFromTheMainDeviceAndGoesAtItsOwn(relay.url, base);

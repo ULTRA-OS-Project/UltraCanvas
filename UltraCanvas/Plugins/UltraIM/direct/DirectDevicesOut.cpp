@@ -26,6 +26,8 @@
 // sessions go, and so do the chats when the entry said "erase". A relay
 // alone can lock a device out; it cannot make one forget anything.
 //
+// Version: 0.3.0 - a copy for a device that is logged out as far as is known is held back and asked about, not
+//                  left out (HoldBack, AskAboutWithheld): a device that is back a moment longer misses nothing
 // Version: 0.2.0 - a logout confirmed by an authenticator's code instead of the e-mailed link (relay 1.14): the
 //                  main device registers one (StartLogOutCodeSetup, FinishLogOutCodeSetup, RemoveLogOutCode);
 //                  LogOutDevice and AskBackIn take its code
@@ -52,6 +54,11 @@ using UltraCanvas::JSONValue;
 namespace {
 
 constexpr int kWriteTries = 3;
+
+// The question about copies held back for a device that is logged out as far
+// as is known here (AskAboutWithheld).
+constexpr int64_t kWithheldRetryMs = 10 * 1000;         // the relay did not answer
+constexpr int64_t kWithheldPatienceMs = 60 * 1000;      // no answer at all
 
 const char* const kNotConnected = "The relay is not connected - try again when it is";
 const char* const kMainOnly = "That is done on your main device - this is a linked device";
@@ -439,6 +446,144 @@ bool DirectProvider::IsSkipped(const std::string& userId, const std::string& dev
     return it != skipped_.end() && it->second.count(deviceId) != 0;
 }
 
+void DirectProvider::AssumeSkipped(const std::string& userId, const std::set<std::string>& devices) {
+    std::lock_guard<std::mutex> lock(devicesMutex_);
+    skipped_[userId] = devices;
+}
+
+// ============================================================================
+// WHAT A DEVICE THAT IS BACK WOULD MISS
+// The relay tells everybody that a device was let back in, one after the
+// other, and what somebody writes before it has told them has no copy for
+// that device. Such a copy is therefore held back, not left out, and the
+// relay asked at once: its answer is about that moment, just after the
+// message was written. Still out, the copy is dropped - what is written
+// while a device is logged out does not reach it when it comes back. (With
+// no relay in reach the question waits, as the message itself does, and is
+// about the moment the message can leave in.)
+// ============================================================================
+
+std::vector<std::string> DirectProvider::SkippedAddressesOf(const std::string& userId) {
+    std::vector<std::string> out;
+    const bool own = userId == identity_.userId;
+    for (const ListedDevice& device : DevicesOf(userId).devices) {
+        if (IsSkipped(userId, device.id) && !(own && device.id == GetDeviceId()))
+            out.push_back(DeviceAddress(userId, device.id));
+    }
+    return out;
+}
+
+void DirectProvider::HoldBack(const std::string& conversation, const std::vector<std::string>& skipped,
+                              const std::string& clientId, const std::string& bodyJson, int64_t timestampMs) {
+    if (skipped.empty()) return;
+    OutboxEntry entry;
+    entry.clientId = clientId;
+    entry.conversation = conversation;
+    entry.body = bodyJson;
+    entry.timestampMs = timestampMs;
+    entry.withheld = true;
+    // What a device must not miss: messages, and what changes them - not
+    // receipts or pictures, which would have the relay asked for each of
+    // them. (Nor a file's parts, which can be sixty-four megabytes: they are
+    // cut from the file again when its message is sent after all.)
+    if (!IsKeptUntilArrived(entry)) return;
+    for (const std::string& address : skipped) {
+        entry.recipient = address;
+        store_.AddOutbox(entry);
+    }
+    std::lock_guard<std::mutex> lock(devicesMutex_);
+    withheldAsks_[UserOfAddress(skipped.front())].wanted = true;
+}
+
+void DirectProvider::AskAboutWithheld(int64_t nowMs) {
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (!relay || !HasRelaySession()) return;
+    std::vector<std::string> ask;
+    {
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        for (auto& entry : withheldAsks_) {
+            WithheldAsk& a = entry.second;
+            const bool lost = a.askedMs != 0 && nowMs - a.askedMs >= kWithheldPatienceMs;
+            if ((a.askedMs != 0 && !lost) || !(a.wanted || lost) || nowMs < a.notBeforeMs) continue;
+            a.wanted = false;
+            a.askedMs = nowMs;
+            ask.push_back(entry.first);
+        }
+    }
+    for (const std::string& userId : ask) {
+        // Settled with the answer are the copies that are here now: one held
+        // back from here on is a question of its own.
+        if (!store_.AskedWithheld(userId)) {
+            std::lock_guard<std::mutex> lock(devicesMutex_);
+            withheldAsks_[userId].askedMs = 0;
+            continue;
+        }
+        relay->Request("GET", "/v1/users/" + userId + "/devices?since=" + std::to_string(DevicesOf(userId).seq),
+                       nullptr, [this, userId](const RelayResponse& r) {
+            const bool retry = r.status == 0 || r.status >= 500 || r.status == 401 || r.status == 429;
+            if (!retry) SettleWithheld(userId, r);
+            {
+                std::lock_guard<std::mutex> lock(devicesMutex_);
+                WithheldAsk& a = withheldAsks_[userId];
+                a.askedMs = 0;
+                if (retry) {
+                    a.wanted = true;
+                    a.notBeforeMs = NowMs() + kWithheldRetryMs;
+                }
+            }
+            Wake();
+        });
+    }
+}
+
+void DirectProvider::SettleWithheld(const std::string& userId, const RelayResponse& answer) {
+    if (answer.Ok()) {
+        if (userId != identity_.userId) {
+            TakeDevices(userId, answer.body);
+        } else {
+            NoteSkipped(userId, answer.body["skip"]);
+            if (answer.body["seq"].GetInteger(0) > GetOwnDevices().seq) TendOwnDevices();
+        }
+    }
+    // Who is out by this answer - and by what was known before, when it does
+    // not say (we may not see their devices any more).
+    std::set<std::string> out;
+    const bool said = answer.Ok() && answer.body["skip"].IsArray();
+    if (said) {
+        for (const auto& device : answer.body["skip"].GetElements()) out.insert(device.GetString());
+    }
+    std::set<std::string> dropped;
+    for (const OutboxEntry& copy : store_.Withheld(userId)) {
+        const std::string device = DeviceOfAddress(copy.recipient);
+        if (said ? out.count(device) != 0 : IsSkipped(userId, device)) dropped.insert(copy.recipient);
+        else SendHeldBack(copy);
+    }
+    for (const std::string& address : dropped) store_.DropWithheld(address);
+}
+
+void DirectProvider::SendHeldBack(const OutboxEntry& copy) {
+    UltraCanvas::JSONParseResult parsed;
+    const JSONValue body = UltraCanvas::JSON::Parse(copy.body, &parsed);
+    const bool own = body["type"].GetString() == "own";
+    const JSONValue& said = own ? body["body"] : body;
+    // A file of ours: its parts too, from the file as it lies here.
+    if (said["type"].GetString() == "file" && said["parts"].GetInteger(0) > 0) {
+        const std::string fileId = said["file"].GetString();
+        UltraIMMessage message;
+        if (store_.FindMessageByFile(identity_.userId, fileId, message) && message.isOwn) {
+            for (int64_t seq = 0; seq < said["parts"].GetInteger(0); ++seq) {
+                std::string part = PartBody(message.attachment.localPath, message.attachment.fileSizeBytes, fileId,
+                                            static_cast<int>(seq));
+                if (own && !part.empty()) part = OwnCopyOf(body["peer"].GetString(), part);
+                if (part.empty()) break;
+                QueueBody(copy.conversation, {copy.recipient}, "c-" + fileId + "-" + std::to_string(seq), part,
+                          copy.timestampMs, false);
+            }
+        }
+    }
+    store_.ReleaseWithheld(copy.clientId, copy.recipient);
+}
+
 void DirectProvider::TellDevices(const std::string& note) {
     UltraIMEvent event;
     event.type = UltraIMEventType::DevicesChange;
@@ -626,6 +771,7 @@ void DirectProvider::ForgetIdentityNow(bool erase, bool keepSpare) {
         mainToken_.clear();
         recoveredEntries_.clear();
         skipped_.clear();
+        withheldAsks_.clear();
     }
     {
         std::lock_guard<std::mutex> lock(accountMutex_);

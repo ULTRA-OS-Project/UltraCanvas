@@ -1,6 +1,8 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
+// Version: 0.5.1 - OutboxEntry::withheld: a copy held back until the relay has said whether its device is still
+//                  logged out (WithheldUsers, AskedWithheld, Withheld, ReleaseWithheld, DropWithheld)
 // Version: 0.5.0 - the files that go through a storage (cloud_files, schema 9)
 // Version: 0.4.4 - MarkReadElsewhere, NewestIncomingMs: a chat read on another of the owner's devices counts as
 //                  read here, the messages still on their way to this device included
@@ -80,6 +82,9 @@ struct OutboxEntry {
     std::string body;               // plaintext body JSON, sealed when sent
     int64_t     timestampMs = 0;
     int         attempts = 0;
+    // For a device that is logged out as far as is known here: not sent, but
+    // held until the relay has said whether it still is (Store::AskedWithheld).
+    bool        withheld = false;
 };
 
 // ---- what a session with forward secrecy keeps (DirectSessions.h) -----------------
@@ -305,6 +310,15 @@ public:
     // kept until their arrival is confirmed - all of them, or those whose
     // id starts with `idPrefix`.
     int CountKeptOutbox(const std::string& userId, const std::string& idPrefix = std::string());
+    // Copies held back (OutboxEntry::withheld): for whose devices there are
+    // any; those of one person marked as asked about - whether there were
+    // any - and, with the answer, the marked ones, which are then sent after
+    // all (each on its own) or, a device's together, dropped.
+    std::vector<std::string> WithheldUsers();
+    bool AskedWithheld(const std::string& userId);
+    std::vector<OutboxEntry> Withheld(const std::string& userId);
+    void ReleaseWithheld(const std::string& clientId, const std::string& recipient);
+    void DropWithheld(const std::string& address);
 
     // Every message's file and preview picture passed through `moved`, which
     // answers where a path is now ("" or the same path: where it was); the
