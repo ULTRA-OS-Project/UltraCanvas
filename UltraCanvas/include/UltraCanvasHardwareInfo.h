@@ -2,12 +2,14 @@
 // Read-only hardware inventory and sensor readings: CPU (caches, temperature),
 // GPU, NPU, memory, storage (temperature, connector), network (Ethernet/Wi-Fi),
 // USB controllers and attached devices, Bluetooth adapters and connections.
+// Version: 0.4.0 - ListNetworkTraffic, TotalNetworkTraffic: what went over the network, each byte
+//                  once (a VPN's bytes are its network card's too)
 // Version: 0.3.0 - MemoryInfo::usage: what the memory is used for (applications, the system, the
 //                  file cache, nothing), read again by RefreshSensors; DivideMemory
 // Version: 0.2.0 - CPUInfo::utilizationPercent: the share of time the processors were busy between
 //                  two readings (a snapshot and its RefreshSensors), from the platform's CPU time counters
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASHARDWAREINFO_H
@@ -322,6 +324,22 @@ struct NetworkInterfaceInfo {
     uint64_t bytesSent     = 0;
 };
 
+// The running totals of one adapter, as ListNetworkTraffic reads them.
+struct NetworkAdapterTraffic {
+    std::string name;
+    // A network card, a USB stick, a virtual machine's card: what the bytes
+    // really leave through. Not what the system lays over another adapter -
+    // a VPN, a bridge, a VLAN, a virtual switch, a container's network.
+    bool     hardware      = false;
+    uint64_t bytesReceived = 0;
+    uint64_t bytesSent     = 0;
+};
+
+struct NetworkTraffic {
+    uint64_t bytesReceived = 0;
+    uint64_t bytesSent     = 0;
+};
+
 // ===== USB =====
 struct USBControllerInfo {
     std::string name;              // "xHCI Host Controller"
@@ -467,6 +485,18 @@ public:
     // them (or the counters went back: a reset).
     static std::optional<double> CPUUtilization(uint64_t previousBusy, uint64_t previousTotal,
                                                 uint64_t busy, uint64_t total);
+
+    // Every adapter's running totals, without the loopback. Also adapters
+    // ListNetworkInterfaces leaves out because they have no address of their
+    // own: on Windows a card a virtual switch or a team has taken over.
+    static std::vector<NetworkAdapterTraffic> ListNetworkTraffic();
+
+    // What went over the network as a whole, each byte once: the sum over the
+    // hardware adapters. What went through a VPN went through one of them
+    // too. Where none of them carried anything (a container has none, a
+    // modem's dial-up connection is none) it is the busiest of the others -
+    // not their sum, since one may lie over another there as well.
+    static NetworkTraffic TotalNetworkTraffic(const std::vector<NetworkAdapterTraffic>& adapters);
 
     // Divides `totalBytes` into the four parts of a MemoryUsage from the three
     // a platform counts: the system has whatever they leave. Counters read a

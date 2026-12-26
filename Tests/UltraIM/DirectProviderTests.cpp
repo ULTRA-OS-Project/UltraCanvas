@@ -92,9 +92,13 @@ void TestEnvelope() {
     // The identity survives the round trip through its secret.
     Identity restored;
     CHECK(IdentityFromSecret(alice.signSecret, restored, error) && restored.userId == alice.userId);
-    const std::string sig = Sign(alice, SignalMessage(alice.userId, bob.userId, "s", "offer", "x"));
-    CHECK(Verify(alice.signPublic, SignalMessage(alice.userId, bob.userId, "s", "offer", "x"), sig));
-    CHECK(!Verify(alice.signPublic, SignalMessage(alice.userId, bob.userId, "s", "answer", "x"), sig));
+    // A signal is signed over who sends it and to whom - the devices too.
+    const std::string sig = Sign(alice, SignalMessage(alice.userId, "a1", bob.userId, "b1", "s", "offer", "x"));
+    CHECK(Verify(alice.signPublic, SignalMessage(alice.userId, "a1", bob.userId, "b1", "s", "offer", "x"), sig));
+    CHECK(!Verify(alice.signPublic, SignalMessage(alice.userId, "a1", bob.userId, "b1", "s", "answer", "x"), sig));
+    CHECK(!Verify(alice.signPublic, SignalMessage(alice.userId, "a2", bob.userId, "b1", "s", "offer", "x"), sig));
+    CHECK(!Verify(alice.signPublic, SignalMessage(alice.userId, "a1", bob.userId, "b2", "s", "offer", "x"), sig));
+    CHECK(!Verify(alice.signPublic, SignalMessage(alice.userId, "a1", eve.userId, "b1", "s", "offer", "x"), sig));
 }
 
 void TestStore() {

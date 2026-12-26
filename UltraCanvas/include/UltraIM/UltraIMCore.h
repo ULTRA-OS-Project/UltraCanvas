@@ -1,6 +1,8 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
 // Version: 0.1.22 - UltraIM_SetFileStore, UltraIM_GetFileStore: a storage for files too large for a network's own way
+// Version: 0.1.12 - a logout confirmed by an authenticator's code: UltraIM_LogOutDevice and _AskBackIn take the
+//                   code; UltraIM_StartLogOutCodeSetup, _FinishLogOutCodeSetup, _RemoveLogOutCode
 // Version: 0.1.10 - a device removed, signed out or logged out, and the spare key: UltraIM_GetDeviceSafety,
 //                   _RemoveDevice, _LeaveDevice, _LogOutDevice, _LetDeviceBackIn, _AskBackIn, _MakeSpareKey,
 //                   _GiveSpareKey, _BecomeMainDevice, _DeleteSpareKey
@@ -427,6 +429,11 @@ UltraIMDeviceLink UltraIM_GetDeviceLink(const std::string& providerId);
 //                            (UltraIMDeviceSafety::logOutAddress); Ok says
 //                            the link was sent, and nothing is logged out
 //                            before it is used. A DevicesChange event follows.
+//                            An owner who set up an authenticator for it
+//                            (UltraIMDeviceSafety::logOutByCode) confirms it
+//                            with `code`, what the authenticator shows now:
+//                            Ok then says the device is logged out. NeedsInput
+//                            asks for the code; AuthFailed says it was wrong.
 //   UltraIM_LetDeviceBackIn  on the main device: undoes a logout.
 //   UltraIM_AskBackIn        on a main device that was itself logged out
 //                            (UltraIMDeviceSafety::isLoggedOutHere) - by
@@ -434,17 +441,33 @@ UltraIMDeviceLink UltraIM_GetDeviceLink(const std::string& providerId);
 //                            in, so it asks, and the owner confirms it as
 //                            they confirmed the logout. Ok says the link
 //                            was sent; the device is connected again by
-//                            itself once they did.
+//                            itself once they did. With `code` (logOutByCode)
+//                            it is let back in at once.
+//   UltraIM_StartLogOutCodeSetup  on the main device: a logout is to be
+//                            confirmed by an authenticator's code from now
+//                            on, not by the e-mailed link - for an owner
+//                            whose mailbox is open on the very devices that
+//                            may be stolen. Answers the otpauth:// link to
+//                            show as a QR code; nothing changes before
+//   UltraIM_FinishLogOutCodeSetup  is given the first code the authenticator
+//                            shows for it. The service keeps the
+//                            authenticator's key to check the codes with.
+//   UltraIM_RemoveLogOutCode on the main device: the e-mailed link again.
 // What makes a logout final is the list: the main device removes the device,
 // or - when it was the main device - another becomes the main one.
 UltraIMDeviceSafety UltraIM_GetDeviceSafety(const std::string& providerId);
 void UltraIM_RemoveDevice(const std::string& providerId, const std::string& deviceId, bool eraseHistory,
                           UltraIMResultCallback onResult);
 void UltraIM_LeaveDevice(const std::string& providerId, bool eraseHistory, UltraIMResultCallback onResult);
-void UltraIM_LogOutDevice(const std::string& providerId, const std::string& deviceId, UltraIMResultCallback onResult);
+void UltraIM_LogOutDevice(const std::string& providerId, const std::string& deviceId, const std::string& code,
+                          UltraIMResultCallback onResult);
 void UltraIM_LetDeviceBackIn(const std::string& providerId, const std::string& deviceId,
                              UltraIMResultCallback onResult);
-void UltraIM_AskBackIn(const std::string& providerId, UltraIMResultCallback onResult);
+void UltraIM_AskBackIn(const std::string& providerId, const std::string& code, UltraIMResultCallback onResult);
+UltraIMResult UltraIM_StartLogOutCodeSetup(const std::string& providerId, std::string& outOtpAuthUri);
+void UltraIM_FinishLogOutCodeSetup(const std::string& providerId, const std::string& code,
+                                   UltraIMResultCallback onResult);
+void UltraIM_RemoveLogOutCode(const std::string& providerId, UltraIMResultCallback onResult);
 
 // The spare key: so that a lost main device does not cost the account, one
 // linked device keeps a copy of the account's key that only a passphrase

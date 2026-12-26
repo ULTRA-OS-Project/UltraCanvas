@@ -1,3 +1,37 @@
+#### 2026-12-26 *1.106*
+- **Checkboxes in Markdown are real ones.** `- [ ]` and `- [x]` show a box, and a
+  click on it ticks the item or takes the tick away - in the text too, so there
+  is no `x` to type any more. Undo takes a click back, and the caret stays where
+  it is. Enter after a ticked item goes on with an open box.
+- **Bold, Italic, Superscript and Subscript switch the format on and off.** With
+  the caret in a word and nothing selected, the button formats that word; it no
+  longer writes "bold text" into a line that has text. A second click takes the
+  format off again, and the button is shown pressed where the text has it.
+  - The example text comes only on an empty line, and is selected whole in every
+    language; with accented or non-Latin letters the selection was off.
+  - A selection of several lines is formatted line by line, and a list's markers
+    are left out of it.
+  - *Code* puts the selected lines in a code block and takes them out again.
+    *Link* makes the selection or the word at the caret the title and leaves the
+    address selected. A table goes below the line the caret is in.
+- **Formats inside one another are shown**, such as bold and italic at once. The
+  underscores of `my_file_name` and the stars of `2 * 3 * 4` stay as typed.
+- **The list buttons of the Markdown toolbar switch a list on and off.** Every
+  click put another marker in front of the line, until it read
+  `1. 1. - - - - text`. Now the second click takes the list off all the selected
+  lines again, and another list button changes the kind of list: bullets become
+  numbers, numbers a checklist. Quote and the headings work the same way.
+  - A line that already has markers piled up is put right by the next click on a
+    list button, and a checkbox typed as `[ x]` becomes a proper `[x]`.
+  - Numbers count up through the selected lines and go on from the list above.
+  - With the caret in a line of text and nothing selected, the button makes that
+    line a list item. It no longer writes "list item" into it: only an empty
+    line gets the example text, and a second click takes that away as well.
+  - A button is shown pressed when all the selected lines have its format,
+    which is when a click takes it away.
+- **Two rows selected from the bottom up both show their bullet.** The first one,
+  where the caret is, showed the `-` it is typed with.
+
 #### 2026-12-25 *1.105*
 - **UltraTexter has a desktop entry on Linux.** `make install` puts it in the
   application menu with its icon, and a desktop offers it under *Open with* for

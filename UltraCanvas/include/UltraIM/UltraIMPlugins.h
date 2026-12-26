@@ -1,6 +1,8 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
-// Version: 0.1.27 - ABI 22: a storage of the application's for large files (IUltraIMFileStore)
+// Version: 0.1.27 - ABI 23: a storage of the application's for large files (IUltraIMFileStore)
+// Version: 0.1.12 - a logout confirmed by an authenticator's code: LogOutDevice and AskBackIn take the code;
+//                   StartLogOutCodeSetup, FinishLogOutCodeSetup, RemoveLogOutCode (plug-in interface 22)
 // Version: 0.1.26 - ABI 21: a device removed, signed out or logged out, and the spare key (RemoveDevice,
 //                   LeaveDevice, LogOutDevice, LetDeviceBackIn, AskBackIn, GetDeviceSafety, MakeSpareKey,
 //                   GiveSpareKey, BecomeMainDevice, DeleteSpareKey)
@@ -467,8 +469,11 @@ public:
         (void)eraseHistory;
         if (onResult) onResult(Unsupported("several devices"));
     }
-    virtual void LogOutDevice(const std::string& deviceId, UltraIMResultCallback onResult) {
-        (void)deviceId;
+    // `code`: what the owner's authenticator shows, where a logout is
+    // confirmed by one (UltraIMDeviceSafety::logOutByCode) - Ok then says
+    // the device is logged out; "" where a link is e-mailed.
+    virtual void LogOutDevice(const std::string& deviceId, const std::string& code, UltraIMResultCallback onResult) {
+        (void)deviceId; (void)code;
         if (onResult) onResult(Unsupported("logging a device out"));
     }
     virtual void LetDeviceBackIn(const std::string& deviceId, UltraIMResultCallback onResult) {
@@ -478,8 +483,25 @@ public:
     // On a main device that was logged out (UltraIMDeviceSafety::
     // isLoggedOutHere): asks the service to let it back in, which the owner
     // confirms as they confirmed the logout. Ok: the confirmation was sent.
-    virtual void AskBackIn(UltraIMResultCallback onResult) {
+    virtual void AskBackIn(const std::string& code, UltraIMResultCallback onResult) {
+        (void)code;
         if (onResult) onResult(Unsupported("logging a device out"));
+    }
+    // On the main device: a logout confirmed by an authenticator's code
+    // instead of the e-mailed link. StartLogOutCodeSetup answers the
+    // otpauth:// link of a new key; FinishLogOutCodeSetup registers it with
+    // the first code the authenticator shows; RemoveLogOutCode goes back to
+    // the link.
+    virtual UltraIMResult StartLogOutCodeSetup(std::string& outOtpAuthUri) {
+        outOtpAuthUri.clear();
+        return Unsupported("an authenticator's code for logging a device out");
+    }
+    virtual void FinishLogOutCodeSetup(const std::string& code, UltraIMResultCallback onResult) {
+        (void)code;
+        if (onResult) onResult(Unsupported("an authenticator's code for logging a device out"));
+    }
+    virtual void RemoveLogOutCode(UltraIMResultCallback onResult) {
+        if (onResult) onResult(Unsupported("an authenticator's code for logging a device out"));
     }
     // The spare key. MakeSpareKey, on the main device, draws the passphrase
     // for a copy that `deviceId` is to keep and answers its words, to show
@@ -713,11 +735,15 @@ protected:
 // LetDeviceBackIn, AskBackIn, MakeSpareKey, GiveSpareKey, BecomeMainDevice,
 // DeleteSpareKey; UltraIMDeviceSafety; UltraIMDevice::isLoggedOut,
 // loggedOutMs, keepsSpareKey; the AccountGone event).
-// Version 22 (2026-12): a storage of the application's for large files
+// Version 22 (2026-12): a logout confirmed by an authenticator's code
+// (LogOutDevice and AskBackIn take the code; StartLogOutCodeSetup,
+// FinishLogOutCodeSetup, RemoveLogOutCode; UltraIMDeviceSafety::
+// logOutByCode, canSetLogOutCode).
+// Version 23 (2026-12): a storage of the application's for large files
 // (IUltraIMFileStore, UltraIM_GetFileStore).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 22;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 23;
 
 struct UltraIMPluginHost {
     int abiVersion;

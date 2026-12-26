@@ -104,6 +104,8 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.72.0 - FilerEntry::unavailable: a file list's entry whose drive is away stays on
+//                  display, greyed out (UnavailableEntry, onUnavailableUsed)
 // Version: 1.71.0 - UpdateFileList / StatEntryForPath: a file list read on a worker thread put on
 //                  display without looking its entries up again, the scroll position, the
 //                  selection and the thumbnails kept; ActivateSelectedEntry
@@ -709,6 +711,14 @@ namespace UltraCanvas {
         // put on this device: listed under its own name and size from the
         // provider's stand-in, and fetched before it is opened (iOS).
         bool notDownloaded = false;
+        // An entry of a file list (UpdateFileList) the host keeps although it
+        // is not there now - a bookmark into a drive that is not connected.
+        // It is drawn greyed out and can be selected, but not opened, copied,
+        // dragged, renamed or deleted: those go to onUnavailableUsed. The
+        // widget does not look for it on the disk; the host says when it is
+        // back, with the next UpdateFileList. Always false for what a folder
+        // lists.
+        bool unavailable = false;
         std::string linkTarget;
         // The name a shortcut calls itself, when that is not its file name:
         // a desktop entry's `Name=` ("Firefox Web Browser" for a file called
@@ -1047,6 +1057,10 @@ namespace UltraCanvas {
         // a worker thread, which is where a list from all over the filesystem
         // is best read: a share that is gone can take many seconds to say so.
         static bool StatEntryForPath(const std::string& path, FilerEntry& e);
+        // An entry for a path that is not there now (FilerEntry::unavailable):
+        // its name, and the type and icon the name says. Safe on a worker
+        // thread too.
+        static FilerEntry UnavailableEntry(const std::string& path, bool isDirectory);
         // The file list on display becomes `read`, in that order: entries the
         // caller has read with StatEntryForPath(). Unlike ShowFileList() it
         // does not look them up on the disk again, and what the user is
@@ -2063,6 +2077,10 @@ namespace UltraCanvas {
 
         // ===== CALLBACKS =====
         std::function<void(const FilerEntry&)> onFileActivated;   // double-click / Enter on a file
+        // Something was asked of an entry that is not there now
+        // (FilerEntry::unavailable) - opening, copying, renaming, deleting it.
+        // Nothing was done; the host says why.
+        std::function<void(const FilerEntry&)> onUnavailableUsed;
         // Double-click / Enter on an entry the widget would enter: a folder,
         // or an archive it can browse (entry.isArchive). Return true when the
         // host has done the navigating itself - the widget then stays where
@@ -3511,7 +3529,11 @@ namespace UltraCanvas {
         // add them to typeFilteredCount; a ShowDimmed filter only counts the
         // files it will dim. A no-op without a filter.
         void ApplyFileTypeFilter(std::vector<FilerEntry>& list);
-        // Drawn greyed out: a file a ShowDimmed type filter does not ask for.
+        // Tells onUnavailableUsed about the first of `targets` that is not there
+        // now, and answers whether there was one: the operation then stops.
+        bool RefuseUnavailable(const std::vector<FilerEntry>& targets) const;
+        // Drawn greyed out: a file a ShowDimmed type filter does not ask for, and
+        // an entry that is not there now (FilerEntry::unavailable).
         bool IsDimmedEntry(const FilerEntry& e) const;
         // Create / show / hide the "no matches" action button to match the
         // current filter and listing; positioned under the notice each frame
@@ -3769,6 +3791,8 @@ namespace UltraCanvas {
         bool FetchBeforeOpening(const FilerEntry& e,
                                 std::function<void(const FilerEntry&)> open);
         void OpenContextMenu(const Point2Di& localPoint);
+        void OpenPopupMenuAt(const Point2Di& localPoint);   // activePopupMenu, once it is filled
+        void CopySelectedPaths();   // the selection's paths as text, one per line
         std::vector<size_t> SelectionOrItem(int index) const;
         void SelectionToClipboard(bool cut);
         void EntriesToClipboard(const std::vector<FilerEntry>& targets, bool cut);

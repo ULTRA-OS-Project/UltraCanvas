@@ -2,6 +2,7 @@
 // UltraIM - data types shared by the instant-messaging API and its providers
 // Version: 0.1.27 - IUltraIMFileStore, UltraIMFileStoreState, UltraIMStoredFile, UltraIMTransferWatch: a storage
 //                   the application has for files too large for a network's own way
+// Version: 0.1.12 - UltraIMDeviceSafety: logOutByCode, canSetLogOutCode (a logout confirmed by an authenticator's code)
 // Version: 0.1.26 - a device removed, signed out or logged out, and the spare key: UltraIMDevice::isLoggedOut,
 //                   loggedOutMs and keepsSpareKey; UltraIMDeviceSafety; UltraIMSpareKeyCallback; the AccountGone
 //                   event
@@ -503,6 +504,12 @@ struct UltraIMDeviceSafety {
     bool        isLinkedDevice = false;
     bool        canLogOutDevices = false;
     std::string logOutAddress;          // where the confirming link goes ("" when it cannot)
+    // What confirms a logout: a link e-mailed to logOutAddress, or - for an
+    // owner who set one up for it (UltraIM_StartLogOutCodeSetup, on the main
+    // device) - the code of an authenticator, typed where the logout is
+    // asked for. With a code, nothing is e-mailed and the logout is at once.
+    bool        logOutByCode = false;
+    bool        canSetLogOutCode = false;   // this device may choose (the main device, and the service keeps one)
     // This device itself was logged out from another one: it is let in no
     // more, and keeps what it has. A linked device is let back in on the
     // main device; the main device asks for it itself (UltraIM_AskBackIn).

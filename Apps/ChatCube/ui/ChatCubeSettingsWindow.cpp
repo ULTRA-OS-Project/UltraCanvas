@@ -22,8 +22,11 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
-// Version: 0.15.0 - Networks > Cloud storage: signing in to the ULTRA OS Cloud, what ChatCube keeps there, and
+// Version: 0.16.0 - Networks > Cloud storage: signing in to the ULTRA OS Cloud, what ChatCube keeps there, and
 //                   whether files over 64 MB go through it
+// Version: 0.15.0 - Networks > Devices: what confirms a logout - the e-mailed link, or the code of an authenticator
+//                   the main device sets up there; Log out now and Ask to be let back in ask for the code then
+// Version: 0.14.1 - Networks > Devices: a linked device calls and makes groups now, and the note says so
 // Version: 0.14.0 - Handling > Copy messages: whether Copy chooses several messages before it copies - from
 //                   the bar over a message, from its menu
 // Version: 0.13.0 - Networks > Devices: each device has a menu - rename, remove, sign out of this device, log
@@ -94,6 +97,7 @@
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
+#include "Plugins/QRCode/UltraCanvasQRCode.h"   // the authenticator that confirms a logout
 
 #include <cctype>
 #include <functional>
@@ -244,6 +248,17 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     std::shared_ptr<UltraCanvasMenu>      deviceMenu;       // what can be done about one device
     std::shared_ptr<UltraCanvasLabel>     linkStatus, linkNumber, linkQuestion, linkOnlyMain;
     std::shared_ptr<UltraCanvasContainer> linkAskBox;
+    // What confirms logging a device out - the e-mailed link, or the code of
+    // an authenticator - and, on the main device, choosing it: the
+    // authenticator to add (its QR code and key) and its first code.
+    // (Chosen from the main device's own "Manage" menu: the page has no
+    // room for one more button.)
+    std::shared_ptr<UltraCanvasContainer> logoutSetup, devicesNotes;
+    std::shared_ptr<UltraCanvasLabel>     logoutHow, logoutKey, logoutStatus;
+    std::shared_ptr<UltraCanvasQRCode>    logoutQr;
+    std::shared_ptr<UltraCanvasTextInput> logoutCodeInput;
+    bool                                  logoutByCode = false;
+    bool                                  linkShown = false, linkOnlyMainShown = false;
     // What gives way while a pairing asks its question: the page has room
     // for the list and the question, not for everything at once.
     std::vector<std::shared_ptr<UltraCanvasUIElement>> linkGivesWay;
@@ -1262,6 +1277,7 @@ std::shared_ptr<UltraCanvasContainer> BuildAccountsPage(State* d) {
 
 void ShowLinkStep(State* d, const UltraIMDeviceLink& link);
 void FillDevices(State* d);
+void ChangeLogoutHow(State* d);
 
 using DeviceRow = ChatCubeSettingsWindow::Device;
 
@@ -1367,6 +1383,29 @@ void SignOutOfThisDevice(State* d, bool keepsSpareKey) {
 void LogOutDevice(State* d, const DeviceRow& device, const UltraIMDeviceSafety& safety) {
     if (!d->hooks->logOutDevice) return;
     const std::string id = device.id, name = NameOf(device), address = safety.logOutAddress;
+    // Confirmed by the code of the authenticator the owner set up for it:
+    // typed here, and the device is logged out at once.
+    if (safety.logOutByCode) {
+        AskDevice(d, TrF("Log \"{0}\" out now?", name),
+                  device.isMain
+                      ? Tr("Do this when your main device is lost or stolen. It is let in no more and is sent "
+                           "nothing; a device that keeps a spare key can then take its place. You confirm it with "
+                           "the code of your authenticator.")
+                      : Tr("Do this when the device is lost or stolen. It is let in no more and is sent nothing, "
+                           "until your main device lets it back in or removes it. You confirm it with the code of "
+                           "your authenticator."),
+                  [d, id, name](bool yes) {
+            if (!yes) return;
+            TypeForDevice(d, Tr("The 6-digit code your authenticator shows for \"ChatCube logout\":"), std::string(), 12,
+                          [d, id, name](const std::string& code) {
+                d->hooks->logOutDevice(id, code, AfterDeviceAction(d, [d, name]() {
+                    UltraCanvasAlert::Info(TrF("\"{0}\" is logged out.", name), DeviceTitle(), nullptr,
+                                           d->window.get());
+                }));
+            });
+        });
+        return;
+    }
     AskDevice(d, TrF("Log \"{0}\" out now?", name),
               device.isMain
                   ? Tr("Do this when your main device is lost or stolen. It is let in no more and is sent nothing; a "
@@ -1377,7 +1416,7 @@ void LogOutDevice(State* d, const DeviceRow& device, const UltraIMDeviceSafety& 
                        "to you - nothing is logged out before."),
               [d, id, name, address](bool yes) {
         if (!yes) return;
-        d->hooks->logOutDevice(id, AfterDeviceAction(d, [d, name, address]() {
+        d->hooks->logOutDevice(id, std::string(), AfterDeviceAction(d, [d, name, address]() {
             UltraCanvasAlert::Info(
                 address.empty() ? TrF("A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out "
                                       "at once then.", name)
@@ -1501,8 +1540,19 @@ void OpenDeviceMenu(State* d, const DeviceRow& device, const UltraIMDeviceSafety
         // back itself (a linked one is let back in on the main device).
         if (safety.isLoggedOutHere && safety.isMainDevice && d->hooks->askBackIn) {
             item(Tr("Ask to be let back in\xE2\x80\xA6"), [d, safety]() {
+                // As the logout was confirmed: by the authenticator's code, at once - or by a link.
+                if (safety.logOutByCode) {
+                    TypeForDevice(d, Tr("The 6-digit code your authenticator shows for \"ChatCube logout\":"),
+                                  std::string(), 12, [d](const std::string& code) {
+                        d->hooks->askBackIn(code, AfterDeviceAction(d, [d]() {
+                            UltraCanvasAlert::Info(Tr("This device is let back in, and connects by itself."),
+                                                   DeviceTitle(), nullptr, d->window.get());
+                        }));
+                    });
+                    return;
+                }
                 const std::string address = safety.logOutAddress;
-                d->hooks->askBackIn(AfterDeviceAction(d, [d, address]() {
+                d->hooks->askBackIn(std::string(), AfterDeviceAction(d, [d, address]() {
                     UltraCanvasAlert::Info(
                         Tr("A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this "
                            "device is let back in then, and connects by itself."),
@@ -1511,6 +1561,12 @@ void OpenDeviceMenu(State* d, const DeviceRow& device, const UltraIMDeviceSafety
             });
         }
         item(Tr("Rename\xE2\x80\xA6"), [d, device]() { RenameDevice(d, device); });
+        // What confirms logging a device out is the main device's to choose.
+        if (safety.canSetLogOutCode && d->hooks->startLogOutCode) {
+            item(safety.logOutByCode ? Tr("Confirm device logouts by e-mail again\xE2\x80\xA6")
+                                     : Tr("Confirm device logouts with an authenticator\xE2\x80\xA6"),
+                 [d]() { ChangeLogoutHow(d); });
+        }
         if (safety.isLinkedDevice) {
             const bool keeps = safety.keepsSpareKey;
             if (keeps) {
@@ -1538,6 +1594,105 @@ void OpenDeviceMenu(State* d, const DeviceRow& device, const UltraIMDeviceSafety
     d->deviceMenu->OpenMenuAnchored(Rect2Di(static_cast<int>(at.x), static_cast<int>(at.y), static_cast<int>(at.width),
                                             static_cast<int>(at.height)),
                                     *d->window, settings, 2, MenuAnchorAlign::Right);
+}
+
+// ---- what confirms logging a device out ----
+
+// The Base32 key out of an otpauth:// link, in groups of four, for an
+// authenticator that has no camera: typed by hand.
+std::string KeyOfAuthenticatorLink(const std::string& link) {
+    const size_t at = link.find("secret=");
+    if (at == std::string::npos) return std::string();
+    const size_t end = link.find('&', at);
+    const std::string key = link.substr(at + 7, end == std::string::npos ? std::string::npos : end - at - 7);
+    std::string grouped;
+    for (size_t i = 0; i < key.size(); ++i) {
+        if (i && i % 4 == 0) grouped += ' ';
+        grouped += key[i];
+    }
+    return grouped;
+}
+
+// The page has room for the list and one more thing: an authenticator being
+// set up takes the place of "Link a device" and the notes.
+void PlaceDevicesPage(State* d) {
+    const bool setup = d->logoutSetup && d->logoutSetup->IsVisible();
+    if (d->linkBox) d->linkBox->SetVisible(d->linkShown && !setup);
+    if (d->linkOnlyMain) d->linkOnlyMain->SetVisible(d->linkOnlyMainShown && !setup);
+    if (d->devicesNotes) d->devicesNotes->SetVisible(!setup);
+    if (d->window) d->window->RequestRedraw();
+}
+
+void CloseLogoutSetup(State* d) {
+    if (!d->logoutSetup) return;
+    d->logoutQr->SetContent(std::string());     // the link holds the authenticator's secret
+    d->logoutKey->SetText(std::string());
+    d->logoutCodeInput->SetText(std::string());
+    d->logoutStatus->SetText(std::string());
+    d->logoutSetup->SetVisible(false);
+    PlaceDevicesPage(d);
+}
+
+void ShowLogoutHow(State* d, const UltraIMDeviceSafety& safety, bool listed) {
+    if (!d->logoutHow) return;
+    d->logoutByCode = safety.logOutByCode;
+    std::string how;
+    if (safety.logOutByCode) how = Tr("Logging a device out is confirmed by the code of your authenticator.");
+    else if (!safety.logOutAddress.empty())
+        how = TrF("Logging a device out is confirmed by a link e-mailed to {0}.", safety.logOutAddress);
+    else if (safety.canLogOutDevices) how = Tr("Logging a device out is confirmed by a link e-mailed to you.");
+    else how = Tr("To log a device out from another one, confirm your e-mail address in Edit profile first.");
+    d->logoutHow->SetText(how);
+    d->logoutHow->SetVisible(listed && !safety.isLoggedOutHere);
+    if (d->logoutSetup->IsVisible() && (!listed || !safety.canSetLogOutCode)) CloseLogoutSetup(d);
+    PlaceDevicesPage(d);
+}
+
+void ChangeLogoutHow(State* d) {
+    if (d->logoutByCode) {
+        if (!d->hooks->removeLogOutCode) return;
+        AskDevice(d, Tr("Confirm device logouts by the e-mailed link again?"),
+                  Tr("The authenticator is not asked for any more. Whoever has one of your devices and can read "
+                     "your e-mail can then log the others out."),
+                  [d](bool yes) {
+            if (yes) d->hooks->removeLogOutCode(AfterDeviceAction(d));
+        });
+        return;
+    }
+    if (!d->hooks->startLogOutCode) return;
+    std::string link;
+    const std::string why = d->hooks->startLogOutCode(link);
+    if (!why.empty()) {
+        UltraCanvasAlert::Error(why, DeviceTitle(), nullptr, d->window.get());
+        return;
+    }
+    d->logoutQr->SetContent(link);
+    d->logoutKey->SetText(TrF("Key: {0}", KeyOfAuthenticatorLink(link)));
+    d->logoutCodeInput->SetText(std::string());
+    d->logoutStatus->SetText(Tr("From then on no link is e-mailed: logging a device out takes the code."));
+    d->logoutSetup->SetVisible(true);
+    PlaceDevicesPage(d);
+}
+
+void FinishLogoutCode(State* d) {
+    if (!d->hooks->finishLogOutCode) return;
+    const std::string code = d->logoutCodeInput->GetText();
+    if (code.find_first_not_of(" \t") == std::string::npos) {
+        d->logoutStatus->SetText(Tr("Type the code the authenticator shows."));
+        if (d->window) d->window->RequestRedraw();
+        return;
+    }
+    d->logoutStatus->SetText(Tr("Asking the relay\xE2\x80\xA6"));
+    d->hooks->finishLogOutCode(code, [d](const std::string& why) {
+        if (d->closed) return;
+        if (!why.empty()) {
+            d->logoutStatus->SetText(why);
+            if (d->window) d->window->RequestRedraw();
+            return;
+        }
+        CloseLogoutSetup(d);
+        FillDevices(d);
+    });
 }
 
 void FillDevices(State* d) {
@@ -1600,8 +1755,9 @@ void FillDevices(State* d) {
         }
         // A device is linked from the main one - and what protects signing
         // in here is asked for again first.
-        if (d->linkBox) d->linkBox->SetVisible(error.empty() && onMain);
-        if (d->linkOnlyMain) d->linkOnlyMain->SetVisible(error.empty() && !onMain && !devices.empty());
+        d->linkShown = error.empty() && onMain;
+        d->linkOnlyMainShown = error.empty() && !onMain && !devices.empty();
+        ShowLogoutHow(d, safety, error.empty() && !devices.empty());
         d->linkProtection = protection;
         if (d->linkPasswordInput) d->linkPasswordInput->SetVisible(UltraIM_ProtectionHasPassword(protection));
         if (d->linkOtpInput) d->linkOtpInput->SetVisible(UltraIM_ProtectionHasCode(protection));
@@ -1689,6 +1845,55 @@ std::shared_ptr<UltraCanvasContainer> BuildDevicesPage(State* d) {
     d->devicesBox->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     parts.body->AddChild(d->devicesBox);
 
+    // What confirms logging a device out (chosen in the main device's menu).
+    d->logoutHow = MakeText("cc-set-logout-how", "", kTextWidth, kTextFontSize, &Look::inkMuted);
+    d->logoutHow->SetVisible(false);
+    parts.body->AddChild(d->logoutHow);
+    // The authenticator to add: its QR code, the key for one that types it,
+    // and the first code it shows. (It takes the place of what is below it.)
+    constexpr int kLogoutQrSide = 150;
+    d->logoutSetup = std::make_shared<UltraCanvasContainer>("cc-set-logout-setup");
+    d->logoutSetup->layout.SetFlexRow().SetFlexGap(14).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    d->logoutSetup->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    d->logoutSetup->size.width = CSSLayout::Dimension::Px(kTextWidth);
+    d->logoutSetup->SetVisible(false);
+    d->logoutQr = std::make_shared<UltraCanvasQRCode>("cc-set-logout-qr", 0, 0, kLogoutQrSide, kLogoutQrSide);
+    d->logoutQr->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    d->logoutQr->size.width = CSSLayout::Dimension::Px(static_cast<float>(kLogoutQrSide));
+    d->logoutQr->size.height = CSSLayout::Dimension::Px(static_cast<float>(kLogoutQrSide));
+    d->logoutQr->SetForegroundColor(Colors::Black);
+    d->logoutQr->SetBackgroundColor(Colors::White);
+    d->logoutQr->SetQuietZoneModules(2);
+    d->logoutSetup->AddChild(d->logoutQr);
+    const int stepsWidth = kTextWidth - kLogoutQrSide - 14;
+    auto steps = std::make_shared<UltraCanvasContainer>("cc-set-logout-steps");
+    steps->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    steps->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    steps->AddChild(MakeText("cc-set-logout-step1",
+                             Tr("1. In UltraAuthenticator choose Add account and scan this code - from the screen, "
+                                "or with your phone's authenticator app. Without a camera, type the key below."),
+                             stepsWidth, kNoteFontSize));
+    d->logoutKey = MakeText("cc-set-logout-key", "", stepsWidth, kNoteFontSize);
+    steps->AddChild(d->logoutKey);
+    steps->AddChild(MakeText("cc-set-logout-step2",
+                             Tr("2. Keep that authenticator on a device you would still have if another one were "
+                                "lost. Then type the 6-digit code it shows for \"ChatCube logout\":"),
+                             stepsWidth, kNoteFontSize));
+    d->logoutCodeInput = MakeTextField("cc-set-logout-code", "123 456", 140);
+    d->logoutCodeInput->onEnterPressed = [d](const std::string&) { FinishLogoutCode(d); return true; };
+    steps->AddChild(d->logoutCodeInput);
+    auto setupRow = MakeButtonRow("cc-set-logout-row");
+    setupRow->AddChild(MakeButton("cc-set-logout-on", Tr("Turn it on"), 140, [d]() { FinishLogoutCode(d); }));
+    setupRow->AddChild(MakeButton("cc-set-logout-cancel", Tr("Cancel"), 110, [d]() {
+        CloseLogoutSetup(d);
+        FillDevices(d);
+    }));
+    steps->AddChild(setupRow);
+    d->logoutStatus = MakeText("cc-set-logout-status", "", stepsWidth, kNoteFontSize, &Look::inkMuted);
+    steps->AddChild(d->logoutStatus);
+    d->logoutSetup->AddChild(steps);
+    parts.body->AddChild(d->logoutSetup);
+
     d->linkGivesWay.clear();
 
     // Linking one more, on the main device.
@@ -1753,11 +1958,12 @@ std::shared_ptr<UltraCanvasContainer> BuildDevicesPage(State* d) {
             Tr("Your ChatCube ID's key stays on the main device, which links and removes the others. Every device "
                "has a key of its own."));
     AddNote(parts, "cc-set-devices-note2",
-            Tr("A linked device receives your messages from when it is linked. For now it makes no calls and "
-               "changes no group's members."));
+            Tr("A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it "
+               "does what the main device does: it calls, and makes groups and changes them."));
     AddNote(parts, "cc-set-devices-note3",
             Tr("If the main device is lost, a linked device that keeps a spare key takes its place. Any device has "
                "another logged out at once."));
+    d->devicesNotes = parts.notes;
     return parts.page;
 }
 

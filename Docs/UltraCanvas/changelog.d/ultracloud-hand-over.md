@@ -16,4 +16,4 @@
 - **UltraIM: a storage for files too large for a network**
   (`IUltraIMFileStore`, `UltraIM_SetFileStore`), given by the application.
   ChatCube Direct uses it for files over 64 MiB. Provider modules built before
-  this have to be built again (plug-in ABI 22).
+  this have to be built again (plug-in ABI 23).

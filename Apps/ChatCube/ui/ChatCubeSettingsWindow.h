@@ -34,7 +34,9 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
-// Version: 0.1.10 - Networks > Cloud storage: the ULTRA OS Cloud, for files over 64 MB; Show at a page
+// Version: 0.9.1 - Networks > Cloud storage: the ULTRA OS Cloud, for files over 64 MB; Show at a page
+// Version: 0.9.0 - Networks > Devices: a logout confirmed by an authenticator's code - the hooks startLogOutCode,
+//                  finishLogOutCode, removeLogOutCode; logOutDevice and askBackIn take the code
 // Version: 0.1.9 - Networks > Devices: a device's own menu - rename, remove, sign out, log out, let back in,
 //                  the spare key
 // Version: 0.1.8 - Networks > Devices: the ID's devices, and one more linked
@@ -139,9 +141,23 @@ public:
                            std::function<void(const std::string& error)> done)> removeDevice;
         std::function<void(bool eraseHistory, std::function<void(const std::string& error)> done)> leaveDevice;
         std::function<void(const std::string& deviceId, std::function<void(const std::string& error)> done)>
-            logOutDevice, letDeviceBackIn;
+            letDeviceBackIn;
+        // `code`: what the owner's authenticator shows, where a logout is
+        // confirmed by one (UltraIMDeviceSafety::logOutByCode) - the device
+        // is logged out at once then; "" where a link is e-mailed.
+        std::function<void(const std::string& deviceId, const std::string& code,
+                           std::function<void(const std::string& error)> done)> logOutDevice;
         // On a main device that was logged out: asks to be let back in.
-        std::function<void(std::function<void(const std::string& error)> done)> askBackIn;
+        std::function<void(const std::string& code, std::function<void(const std::string& error)> done)> askBackIn;
+        // A logout confirmed by an authenticator's code instead of the
+        // e-mailed link, chosen on the main device. `startLogOutCode` answers
+        // why it cannot be ("" when it can) and the otpauth:// link to show
+        // as a QR code; `finishLogOutCode` is given the first code the
+        // authenticator shows; `removeLogOutCode` goes back to the link.
+        std::function<std::string(std::string& outLink)> startLogOutCode;
+        std::function<void(const std::string& code, std::function<void(const std::string& error)> done)>
+            finishLogOutCode;
+        std::function<void(std::function<void(const std::string& error)> done)> removeLogOutCode;
         // The spare key: its passphrase drawn for a device (`done` with the
         // words), the words typed back, and - on the device that keeps it -
         // used to make that device the main one, or deleted.

@@ -697,6 +697,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasDirtyRectManager.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextArea.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextArea_Markdown.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMarkdownInlineFormat.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMarkdownLineFormat.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasInlineMath.cpp
         # Spell checking. The per-platform backend that defines
         # CreateNativeSpellCheckBackend() is picked up by the
@@ -5121,6 +5123,7 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
         ${_ultraim_direct_dir}/DirectLinkDevices.cpp
         ${_ultraim_direct_dir}/DirectDevicesOut.cpp
         ${_ultraim_direct_dir}/DirectSpareKey.cpp
+        ${_ultraim_direct_dir}/DirectOwnState.cpp
         ${_ultraim_direct_dir}/DirectSpareDevices.cpp
         ${_ultraim_direct_dir}/DirectWordList.cpp
         ${_ultraim_direct_dir}/DirectFileSeal.cpp

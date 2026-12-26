@@ -1,6 +1,8 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
-// Version: 0.1.21 - UltraIM_SetFileStore, UltraIM_GetFileStore
+// Version: 0.1.22 - UltraIM_SetFileStore, UltraIM_GetFileStore
+// Version: 0.1.21 - a logout confirmed by an authenticator's code: UltraIM_LogOutDevice and _AskBackIn pass the
+//                   code on; UltraIM_StartLogOutCodeSetup, _FinishLogOutCodeSetup, _RemoveLogOutCode
 // Version: 0.1.20 - UltraIM_GetDeviceSafety, _RemoveDevice, _LeaveDevice, _LogOutDevice, _LetDeviceBackIn,
 //                   _AskBackIn, _MakeSpareKey, _GiveSpareKey, _BecomeMainDevice, _DeleteSpareKey
 // Version: 0.1.19 - UltraIM_FetchDevices, _RenameDevice, _StartDeviceLink, _JoinDeviceLink, _ConfirmDeviceLink,
@@ -1587,9 +1589,10 @@ void UltraIM_LeaveDevice(const std::string& providerId, bool eraseHistory, Ultra
     });
 }
 
-void UltraIM_LogOutDevice(const std::string& providerId, const std::string& deviceId, UltraIMResultCallback onResult) {
+void UltraIM_LogOutDevice(const std::string& providerId, const std::string& deviceId, const std::string& code,
+                          UltraIMResultCallback onResult) {
     ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
-        p.LogOutDevice(deviceId, std::move(cb));
+        p.LogOutDevice(deviceId, code, std::move(cb));
     });
 }
 
@@ -1600,9 +1603,29 @@ void UltraIM_LetDeviceBackIn(const std::string& providerId, const std::string& d
     });
 }
 
-void UltraIM_AskBackIn(const std::string& providerId, UltraIMResultCallback onResult) {
+void UltraIM_AskBackIn(const std::string& providerId, const std::string& code, UltraIMResultCallback onResult) {
     ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
-        p.AskBackIn(std::move(cb));
+        p.AskBackIn(code, std::move(cb));
+    });
+}
+
+UltraIMResult UltraIM_StartLogOutCodeSetup(const std::string& providerId, std::string& outOtpAuthUri) {
+    outOtpAuthUri.clear();
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) return NotFound(providerId);
+    return provider->StartLogOutCodeSetup(outOtpAuthUri);
+}
+
+void UltraIM_FinishLogOutCodeSetup(const std::string& providerId, const std::string& code,
+                                   UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.FinishLogOutCodeSetup(code, std::move(cb));
+    });
+}
+
+void UltraIM_RemoveLogOutCode(const std::string& providerId, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.RemoveLogOutCode(std::move(cb));
     });
 }
 

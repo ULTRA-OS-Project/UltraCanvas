@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectLinks.cpp
-// ChatCube Direct - one WebRTC data channel per contact
+// ChatCube Direct - one WebRTC data channel per device of a contact
+// Version: 0.2.0 - a link is between two devices (see DirectLinks.h)
 // Version: 0.1.0
 // Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
@@ -101,7 +102,7 @@ void LinkManager::HandleSignal(const std::string& from, const std::string& kind,
             std::lock_guard<std::mutex> lock(mutex_);
             auto it = links_.find(from);
             if (it != links_.end() && it->second.session != session) {
-                // Both sides offered at once: the smaller user id keeps its own.
+                // Both sides offered at once: the smaller address keeps its own.
                 if (!it->second.open && localUserId_ < from) return;
                 replace = true;
             }
@@ -200,6 +201,11 @@ void LinkManager::OnPeerEvent(const std::string& peerId, const std::string& sess
         default:
             break;
     }
+}
+
+bool LinkManager::Has(const std::string& peerId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return links_.count(peerId) != 0;
 }
 
 bool LinkManager::IsOpen(const std::string& peerId) {

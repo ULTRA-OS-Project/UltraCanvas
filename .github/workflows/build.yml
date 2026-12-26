@@ -2621,11 +2621,12 @@ jobs:
       #
       # The suites that sign in to a fake server need python3 and fork.
       # Windows prints "skipped" for them and is not asked either; of
-      # DirectProviderTests, DirectSecurityTests, DirectSessionTests and
-      # DirectDeviceTests it runs
+      # DirectProviderTests, DirectSecurityTests, DirectSessionTests,
+      # DirectDeviceTests and DirectLargeFileTests it runs
       # what needs neither - envelopes, the sessions, the message store and its
       # encryption, through Windows' file names, a group's signed member
-      # list and an ID's signed device list. On macOS they run on the
+      # list, an ID's signed device list and a large file encrypted piece by
+      # piece. On macOS they run on the
       # Apple silicon row alone: the Intel runner is five to ten times slower
       # (see "Restore ccache"), these suites wait on clocks, and what they add
       # over Linux - the system's sockets, its LibreSSL, its python - does not
@@ -2666,6 +2667,7 @@ jobs:
           esac
           if [ "${{ runner.os }}" = "Windows" ]; then
             suites="$suites DirectProviderTests DirectSecurityTests DirectSessionTests DirectDeviceTests"
+            suites="$suites DirectLargeFileTests"
           fi
           # Which WebSocket client this row's UltraNet runs on: libcurl's
           # where the libcurl it links lists ws, its own where not.
@@ -2822,8 +2824,8 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: build
         env:
-          # DirectProviderTests, DirectSecurityTests, DirectSessionTests, DirectDeviceTests: no relay is a
-          # failure, not a skip.
+          # DirectProviderTests, DirectSecurityTests, DirectSessionTests, DirectDeviceTests,
+          # DirectLargeFileTests: no relay is a failure, not a skip.
           ULTRAIM_TEST_RELAY_REQUIRED: 1
           # Avahi is up (started for the IPP test): DirectProviderTests' two
           # ChatCubes must find each other over mDNS, not skip.
@@ -3117,7 +3119,9 @@ jobs:
             TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
             TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest
-            TextAreaMarkdownCaretLineTest TextAreaMarkdownSelectionTest TextAreaMarkerTest
+            TextAreaMarkdownCaretLineTest TextAreaMarkdownCheckboxTest
+            TextAreaMarkdownInlineFormatTest TextAreaMarkdownListToggleTest
+            TextAreaMarkdownSelectionTest TextAreaMarkerTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
             TextAreaSyntaxStateTest TextAreaUndoStepsTest
             TextMetricsScreenshotTest UltraAlbumWindowTest UltraScriptApplicationsTest
@@ -4038,7 +4042,8 @@ jobs:
   # over. Over SFTP, into <ULTRAOS_SFTP_DIR>/<version>/ with a SHA256SUMS
   # beside them, then <ULTRAOS_SFTP_DIR>/LATEST set to the version, which
   # UltraCanvasStart's update check reads
-  # (scripts/upload-sdk-website.sh, which documents every setting). After
+  # (scripts/upload-sdk-website.sh, which documents every setting - this
+  # workflow's copy of it, not the released commit's). After
   # publish-sdk, so the website never has a version the release lacks; a job
   # of its own, so an unreachable server turns this job red, not the
   # release, and it can be re-run alone.
@@ -4081,11 +4086,22 @@ jobs:
             echo "::notice::ULTRAOS_SFTP_HOST is not set (as a variable or a secret) - the SDKs were not uploaded to the website"
           fi
 
-      - name: Checkout repository
+      # The upload script of this workflow's own commit (github.workflow_sha:
+      # main's head when a release of an older version is dispatched with
+      # `sha`), not of the commit released. Nothing else of that commit is
+      # read here - the version comes from publish-sdk - and the step below
+      # calls the script with the options this workflow's copy takes. At
+      # the released commit, which this job checked out until 2026-12-26, a
+      # release of picked rows for a version older than --keep-latest (the
+      # macOS Intel archives of 0.9.730) would get a script that refuses
+      # the option: usage, exit 2, and no Intel SDK on the website.
+      - name: Checkout this workflow's upload script
         if: steps.configured.outputs.upload == 'true'
         uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.sha || github.sha }}
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: scripts/upload-sdk-website.sh
+          sparse-checkout-cone-mode: false
 
       - name: Download the SDK artifacts
         if: steps.configured.outputs.upload == 'true'
