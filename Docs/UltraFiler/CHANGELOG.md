@@ -1,3 +1,13 @@
+#### 2026-12-26 *1.107.58*
+- **A click on a toolbar button leaves the keyboard in the folder listing.**
+  Back, Forward, Up, Home, Refresh, Cut, Copy, Paste, Delete, the view and
+  sort buttons, the round buttons over the listing and the rest each took
+  the keyboard when clicked, so the listing's shortcuts went to the button:
+  clicking Copy and then pressing Ctrl+V pasted nothing, and the arrow keys
+  stopped moving the selection after Back. The buttons now leave the focus
+  where it was, as Explorer's do; Tab still reaches them, and Space / Enter
+  click them then.
+
 #### 2026-12-25 *1.107.57*
 - **UltraFiler has a desktop entry on Linux.** `UltraFiler.desktop`, installed
   by `make install` with its icon, puts it in the application menu and

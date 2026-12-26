@@ -1,3 +1,27 @@
+#### 2026-12-26 *0.9.770*
+- **`UltraCanvasButton::SetFocusOnClick(false)`: a button a click does not
+  give the keyboard to.** A press always took the focus, so a toolbar beside
+  a list kept it after the click and the list's shortcuts stopped working -
+  in UltraFiler, Ctrl+V reached the Copy button just clicked instead of the
+  folder listing. With the switch off the click leaves the focus where it
+  was; Tab still reaches the button and Space / Enter still click it.
+  `SetAcceptsFocus(false)` stays the way to take a button out of the Tab
+  order altogether. On by default, so every other button behaves as before.
+- **Windows: the bytes the network received and sent are read.**
+  `NetworkInterfaceInfo::bytesReceived` and `bytesSent`, and with them
+  `DesktopDeviceActivity`'s totals, were always 0 there, so whoever showed a
+  rate showed none. They come from each adapter's 64-bit counters
+  (`GetIfEntry2`) now, as Linux and macOS already had theirs.
+  - `UltraCanvasHardwareInfo::RefreshSensors` reads them again on Windows,
+    and with them whether an adapter is connected.
+- **What went over the network is counted once.** `DesktopDeviceActivity`'s
+  `bytesReceived` and `bytesSent` summed every adapter, so with a VPN on, the
+  same bytes were in them twice: through the VPN and through the network card
+  under it. They are the hardware adapters' totals now, on every system.
+  - New: `UltraCanvasHardwareInfo::ListNetworkTraffic` lists every adapter's
+    totals and says which are hardware (`NetworkAdapterTraffic::hardware`),
+    `TotalNetworkTraffic` is their sum with each byte in it once.
+
 #### 2026-12-26 *0.9.769*
 - **ULTRA OS News Admin is out of the standard build**, and so out of the
   Windows package and the SDK, with the team's other admin tools
