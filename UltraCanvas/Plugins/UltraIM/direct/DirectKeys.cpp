@@ -2,8 +2,13 @@
 // ChatCube Direct - the provider's side of the sessions with forward secrecy:
 // the owner's prekeys published, the others' asked for, which key a copy is
 // sealed with, and what could not be read asked for again
+// Version: 0.2.1 - a copy for the owner's own device is kept until that device confirms it; a device whose
+//                  keys are not there yet is asked about again soon
+// Version: 0.2.0 - prekeys and sessions are a device's: published with this device's key, asked for by person
+//                  and taken by device; a copy is sealed for the device it is addressed to, never under the
+//                  two IDs' one key; what could not be read is asked of the device it came from
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -24,6 +29,7 @@ namespace {
 
 constexpr int64_t kPrekeysFreshMs = 10 * 60 * 1000;     // an answer of the relay's is good for this long
 constexpr int64_t kPrekeysRetryMs = 10 * 1000;
+constexpr int64_t kPrekeysMissingMs = 15 * 1000;        // while a device's keys are not there at all
 constexpr int64_t kPrekeysPatienceMs = 60 * 1000;       // an answer that never came
 constexpr size_t  kMostAsked = 100;                     // people, in one request
 constexpr int64_t kTendMs = 3600 * 1000;
@@ -46,7 +52,8 @@ std::string TypeOf(const std::string& body) {
 void DirectProvider::PublishPrekeys() {
     PrekeyBundle bundle;
     std::string error;
-    if (!identity_.IsValid() || !sessions_.OwnPrekeys(identity_, NowMs(), bundle, error)) return;
+    // This device's own, signed with its key: a session is with a device.
+    if (!device_.IsValid() || !sessions_.OwnPrekeys(device_, NowMs(), bundle, error)) return;
     const JSONValue json = bundle.ToJson();
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -81,10 +88,16 @@ void DirectProvider::TendSessions(int64_t nowMs) {
     if (purge) sessions_.Purge(nowMs);
 }
 
-// To a ChatCube on the local network, once its key is proven: no relay needed.
+// To a ChatCube on the local network, once its ID's key is proven: no relay
+// needed. With them goes this device's key and its certificate - the ID's
+// word that the device is one of its own.
 void DirectProvider::SendPrekeysNearby(const std::string& peerId) {
+    const std::string cert = OwnCert();
+    if (cert.empty()) return;
     JSONValue frame = JSONValue::MakeObject();
     frame.Set("t", JSONValue("prekeys"));
+    frame.Set("dk", JSONValue(Base64(device_.signPublic)));
+    frame.Set("cert", JSONValue(cert));
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!ownPrekeys_.IsObject()) return;
@@ -107,7 +120,13 @@ void DirectProvider::AskForPrekeys(const std::set<std::string>& people) {
             const bool lacks = RelayLacksIt(r);
             if (lacks) relayKnowsPrekeys_ = false;
             if (r.Ok()) {
-                for (const auto& id : some) sessions_.TakePrekeys(id, KeyOf(id), r.body["prekeys"][id]);
+                // Each device's own, signed with that device's key - which
+                // their list of devices names.
+                for (const auto& id : some) {
+                    for (const std::string& address : AddressesOf(id))
+                        sessions_.TakePrekeys(address, DeviceKeyOf(address),
+                                              r.body["prekeys"][id][DeviceOfAddress(address)]);
+                }
             }
             {
                 std::lock_guard<std::mutex> lock(mutex_);
@@ -127,51 +146,46 @@ void DirectProvider::AskForPrekeys(const std::set<std::string>& people) {
 // SEALING
 // ============================================================================
 
+// `to` is a device's address: a copy is sealed for one device, in the session
+// with it. The relay is asked by person, and answers for each of their devices.
 DirectProvider::Sealing DirectProvider::SealingFor(const std::string& to, int64_t nowMs, std::set<std::string>& ask) {
     if (sessions_.HasSession(to)) return Sealing::Now;
     // The relay is asked at the start of every session: prekeys are renewed,
     // and whoever has a new device has new ones.
-    const bool linked = links_.IsOpen(to);
+    const std::string user = UserOfAddress(to);
+    const bool linked = links_.IsOpen(user);
     if (Relay() && relayKnowsPrekeys_ && !HasRelaySession()) {
         if (!linked) return Sealing::Asking;        // what is here has to do for a link
     } else if (Relay() && relayKnowsPrekeys_) {
         std::lock_guard<std::mutex> lock(mutex_);
-        PrekeyAsk& a = prekeyAsks_[to];
+        PrekeyAsk& a = prekeyAsks_[user];
         if (a.askedMs != 0 && nowMs - a.askedMs < kPrekeysPatienceMs) return Sealing::Asking;
-        if (a.answeredMs == 0 || nowMs - a.answeredMs > kPrekeysFreshMs) {
+        // (A device nothing is known of yet - linked a moment ago, not signed
+        // in since - is asked about again soon: its keys come when it does.)
+        const int64_t fresh = sessions_.HasPrekeys(to) ? kPrekeysFreshMs : kPrekeysMissingMs;
+        if (a.answeredMs == 0 || nowMs - a.answeredMs > fresh) {
             if (nowMs - a.failedMs > kPrekeysRetryMs) {
                 a.askedMs = nowMs;
-                ask.insert(to);
+                ask.insert(user);
                 return Sealing::Asking;
             }
             if (!linked) return Sealing::Asking;
         }
     }
     if (sessions_.HasPrekeys(to)) return Sealing::Now;
-    // They had sessions with us and nobody has prekeys of theirs: not under
-    // the old key for that - it waits until they are online again.
-    return sessions_.KnowsSessions(to) ? Sealing::Held : Sealing::Now;
+    // Nobody has prekeys of that device: nothing is sealed any other way -
+    // the copy waits until they are there.
+    return Sealing::Held;
 }
 
+// From this device, with its own key, for the device the copy is addressed
+// to. Never with the ID's key: that signs the list of devices and no message.
 bool DirectProvider::SealCopy(const OutboxEntry& copy, Envelope& envelope) {
-    const std::vector<uint8_t> key = KeyOf(copy.recipient);
+    const std::vector<uint8_t> key = DeviceKeyOf(copy.recipient);
+    if (key.empty() || !(sessions_.HasSession(copy.recipient) || sessions_.HasPrekeys(copy.recipient))) return false;
     std::string error;
-    if (sessions_.HasSession(copy.recipient) || sessions_.HasPrekeys(copy.recipient))
-        return sessions_.Seal(identity_, key, copy.recipient, copy.conversation, copy.clientId, copy.timestampMs,
-                              NowMs(), copy.body, envelope, error);
-    if (sessions_.KnowsSessions(copy.recipient)) return false;
-    // A ChatCube from before there were sessions - or a relay that has no
-    // prekeys of theirs for us: an old one, or one that keeps them back. So a
-    // message brings ours along ("pk"), and the answer comes in a session. It
-    // is no message of its own, which such a relay could keep back too.
-    std::string body = copy.body;
-    const std::string type = TypeOf(body);
-    if ((type == "text" || type == "file") && body.size() > 2 && body.front() == '{') {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (ownPrekeys_.IsObject()) body.insert(1, "\"pk\":" + UltraCanvas::JSON::Serialize(ownPrekeys_) + ",");
-    }
-    return keyRing_.Seal(identity_, key, copy.recipient, copy.conversation, copy.clientId, copy.timestampMs, body,
-                         envelope, error);
+    return sessions_.Seal(device_, identity_.userId, key, copy.recipient, copy.conversation, copy.clientId,
+                          copy.timestampMs, NowMs(), copy.body, envelope, error);
 }
 
 // What a recipient who could not read it needs again: words and files' names,
@@ -180,7 +194,10 @@ bool DirectProvider::SealCopy(const OutboxEntry& copy, Envelope& envelope) {
 bool DirectProvider::IsKeptUntilArrived(const OutboxEntry& copy) {
     if (copy.clientId.rfind("c-", 0) == 0) return false;
     const std::string type = TypeOf(copy.body);
-    return type == "text" || type == "file" || type == "edit" || type == "delete" || type == "resend";
+    // (A copy for the owner's other device - a message, or whom they let
+    // in: until that device confirms it.)
+    return type == "text" || type == "file" || type == "edit" || type == "delete" || type == "resend" ||
+           type == "own";
 }
 
 // ============================================================================
@@ -204,8 +221,10 @@ bool DirectProvider::IsHeard(const std::string& userId) {
 // from an old copy), or altered on the way: it is asked for again. The relay
 // lets go of it only when the question is in the outbox.
 void DirectProvider::NoteUnreadable(const Envelope& envelope, int64_t relayId) {
+    // By the device it came from - or, from before devices, by the person:
+    // then every device of theirs is asked, and the one that has it answers.
     std::lock_guard<std::mutex> lock(mutex_);
-    Unreadable& u = unreadable_[envelope.from];
+    Unreadable& u = unreadable_[DeviceAddress(envelope.from, envelope.fromDevice)];
     u.lastMs = NowMs();
     if (std::find(u.ids.begin(), u.ids.end(), envelope.id) == u.ids.end()) u.ids.push_back(envelope.id);
     if (relayId > 0) u.relayIds.push_back(relayId);
@@ -229,7 +248,7 @@ void DirectProvider::AskAgain(int64_t nowMs) {
         const Unreadable& u = entry.second;
         if (sessions_.BeginAnew(from, nowMs)) {
             std::lock_guard<std::mutex> lock(mutex_);
-            prekeyAsks_.erase(from);        // theirs as they are now
+            prekeyAsks_.erase(UserOfAddress(from));     // theirs as they are now
         }
         for (size_t at = 0; at < u.ids.size(); at += kMostIds) {
             JSONValue ids = JSONValue::MakeArray();
@@ -252,9 +271,10 @@ void DirectProvider::AskAgain(int64_t nowMs) {
 
 // They could not read these: again, in the session they ask in.
 void DirectProvider::HandleResend(const Envelope& envelope, const JSONValue& body) {
-    const std::string& to = envelope.from;
-    if (IsGroupId(envelope.conversation) || !IsHeard(to)) return;
-    if (envelope.version == 2) sessions_.Use(to, envelope.ratchet.session, NowMs());
+    // The device that asks is the one that gets it again.
+    const std::string to = DeviceAddress(envelope.from, envelope.fromDevice);
+    if (IsGroupId(envelope.conversation) || !(envelope.from == identity_.userId || IsHeard(envelope.from))) return;
+    sessions_.Use(to, envelope.ratchet.session, NowMs());
     size_t count = 0;
     for (const auto& entry : body["ids"].GetElements()) {
         if (++count > kMostIds) break;
@@ -279,10 +299,11 @@ void DirectProvider::QueuePartAgain(const std::string& outboxId, const std::stri
         NowMs() - message.timestampMs > Sessions::kKeepGroupCopyMs || message.attachment.localPath.empty() ||
         !store_.GetConversation(message.conversationId, conversation))
         return;
+    const std::string user = UserOfAddress(to);
     const bool theirs = conversation.isGroup
-                            ? std::find(conversation.memberIds.begin(), conversation.memberIds.end(), to) !=
+                            ? std::find(conversation.memberIds.begin(), conversation.memberIds.end(), user) !=
                                   conversation.memberIds.end()
-                            : conversation.conversationId == to;
+                            : conversation.conversationId == user;
     if (!theirs) return;
     {
         std::lock_guard<std::mutex> lock(mutex_);

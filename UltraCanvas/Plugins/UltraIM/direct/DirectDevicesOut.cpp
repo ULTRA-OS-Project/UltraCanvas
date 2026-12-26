@@ -1,0 +1,512 @@
+// Plugins/UltraIM/direct/DirectDevicesOut.cpp
+// ChatCube Direct - a device taken out of its ID: removed on the main
+// device, signed out by itself, or logged out at the relay
+//
+// Three ways out, and who may take which:
+//
+//   remove   the main device signs the device off the ID's list
+//            (RemoveDevice). From then on nobody seals for it - on the
+//            list's word, which the ID's key signed - and the relay lets it
+//            in no more. With "erase" the device is asked to delete its
+//            chats as well.
+//   leave    a linked device signs itself off the list, with its own key
+//            (LeaveDevice): "Sign out of this device".
+//   log out  any device asks the relay to let another one in no more, at
+//            once (LogOutDevice) - the main device too, which may be the one
+//            that was stolen. That is the relay's doing and not the list's:
+//            it holds as far as the relay is honest, it needs the owner's
+//            confirmation by a link e-mailed to them, and the main device
+//            undoes it (LetDeviceBackIn). What makes it final is the list.
+//
+// A device that is out learns so from the relay - at its sign-in, or when
+// its connection ends and it asks why (CheckSession). It believes the relay
+// only as far as the ID's key bears it out: the relay shows the list, and
+// the device follows it from the entries it has itself. Then the ID is on
+// this device no more (ForgetIdentityHere): its keys leave the vault, its
+// sessions go, and so do the chats when the entry said "erase". A relay
+// alone can lock a device out; it cannot make one forget anything.
+//
+// Version: 0.1.0
+// Last Modified: 2026-12-25
+// Author: UltraCanvas Framework
+
+#include "DirectProvider.h"
+#include "DirectShared.h"
+#include "DirectSpareKey.h"
+
+#include "UltraCanvasPathUtf8.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <utility>
+
+namespace UltraIMDirect {
+
+using UltraCanvas::JSONValue;
+
+namespace {
+
+constexpr int kWriteTries = 3;
+
+const char* const kNotConnected = "The relay is not connected - try again when it is";
+const char* const kMainOnly = "That is done on your main device - this is a linked device";
+const char* const kLoggedOut =
+    "This device was logged out from another of your devices. Your main device lets it back in - Settings > "
+    "Networks > Devices there.";
+
+UltraIMResult LogoutError(const RelayResponse& r) {
+    if (RelayLacksIt(r))
+        return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
+                                    "This relay cannot log a device out yet - it needs ChatCube relay 1.13.0 or later");
+    if (r.body["error"].GetString() == "not_configured")
+        return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
+                                    "A device is logged out by a link e-mailed to you. Give your e-mail address in "
+                                    "Edit profile and confirm it first - or remove the device on your main device.");
+    return RelayError(r, UltraIMResultCode::InvalidArgument);
+}
+
+} // namespace
+
+// ============================================================================
+// WHAT THIS DEVICE CAN DO
+// ============================================================================
+
+UltraIMDeviceSafety DirectProvider::GetDeviceSafety() const {
+    UltraIMDeviceSafety safety;
+    if (!identity_.IsKnown()) return safety;
+    safety.isLinkedDevice = IsLinkedDevice();
+    safety.isMainDevice = !safety.isLinkedDevice && GetOwnDevices().mainDevice == GetDeviceId();
+    safety.isLoggedOutHere = loggedOutHere_;
+    std::string copy;
+    {
+        std::lock_guard<std::mutex> lock(accountMutex_);
+        safety.canLogOutDevices = logoutOffered_;
+        if (safety.canLogOutDevices) safety.logOutAddress = logoutAddress_;
+        copy = spareCopy_;
+    }
+    // (A copy made for this device as it is now: one from before it was
+    // linked anew is another device's, and opens nothing here.)
+    SpareKeyNote note;
+    if (!copy.empty() && ReadSpareKeyNote(copy, note) && note.userId == identity_.userId &&
+        note.deviceId == GetDeviceId()) {
+        safety.keepsSpareKey = true;
+        safety.spareKeyMadeMs = note.madeMs;
+    }
+    if (safety.isMainDevice) {
+        safety.spareKeyDeviceId = start_.Get("spare_device");
+        safety.spareKeyPendingId = start_.Get("spare_pending");
+    }
+    return safety;
+}
+
+// ============================================================================
+// AN ENTRY INTO THE ID'S LIST
+// ============================================================================
+
+void DirectProvider::WriteOwnEntry(MakeEntry make, int tries, std::function<void(const UltraIMResult&)> finish) {
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (!relay || !HasRelaySession())
+        return finish(UltraIMResult::Error(UltraIMResultCode::NotConnected, kNotConnected));
+    DeviceListState list;
+    std::vector<DeviceEntry> entries;
+    {
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        list = ownDevices_;
+        entries = ownEntries_;
+    }
+    DeviceEntry entry;
+    DeviceListState after = list;
+    std::string error;
+    if (!make(list, entry, error) ||
+        !ApplyDeviceEntry(identity_.userId, identity_.signPublic, entry, after, error))
+        return finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
+                                           error.empty() ? "The list of devices could not be changed" : error));
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("entry", entry.ToJson());
+    RelayClient* client = relay.get();      // its callbacks run before Stop() returns
+    client->Request("POST", "/v1/devices", &body,
+                    [this, client, make, tries, finish, after, entries, entry](const RelayResponse& r) {
+        if (r.status == 409 && tries > 1) {
+            // The list moved on meanwhile - another entry got there first:
+            // read it, and sign again over what it is now.
+            client->Request("GET", "/v1/devices?since=0", nullptr,
+                            [this, make, tries, finish](const RelayResponse& g) {
+                if (!g.Ok()) return finish(RelayError(g, UltraIMResultCode::NetworkError));
+                std::vector<DeviceEntry> shown;
+                for (const auto& e : g.body["entries"].GetElements()) shown.push_back(DeviceEntry::FromJson(e));
+                DeviceListState theirs;
+                std::string ignored;
+                if (FollowDeviceList(identity_.userId, identity_.signPublic, shown, theirs, ignored) ==
+                    DeviceListStep::Followed)
+                    KeepOwnDevices(theirs, shown);
+                WriteOwnEntry(make, tries - 1, finish);
+            });
+            return;
+        }
+        if (!r.Ok()) return finish(RelayError(r, UltraIMResultCode::InvalidArgument));
+        std::vector<DeviceEntry> all = entries;
+        all.push_back(entry);
+        KeepOwnDevices(after, all);
+        finish(UltraIMResult::Ok());
+    });
+}
+
+// ============================================================================
+// REMOVED, ON THE MAIN DEVICE
+// ============================================================================
+
+void DirectProvider::RemoveDevice(const std::string& deviceId, bool eraseHistory, UltraIMResultCallback onResult) {
+    auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
+    if (!identity_.IsKnown()) return finish(UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in"));
+    if (IsLinkedDevice()) return finish(UltraIMResult::Error(UltraIMResultCode::PermissionDenied, kMainOnly));
+    if (deviceId == GetDeviceId())
+        return finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
+                                           "The main device is replaced by another, not removed"));
+    const Identity& id = identity_;
+    WriteOwnEntry([&id, deviceId, eraseHistory](const DeviceListState& list, DeviceEntry& entry, std::string& error) {
+        if (!list.Has(deviceId)) {
+            error = "That device is not one of this ChatCube ID's devices any more";
+            return false;
+        }
+        return MakeDeviceRemoval(id, list, deviceId, eraseHistory, NowMs(), entry);
+    }, kWriteTries, finish);
+}
+
+// ============================================================================
+// SIGNED OUT, BY ITSELF
+// ============================================================================
+
+void DirectProvider::LeaveDevice(bool eraseHistory, UltraIMResultCallback onResult) {
+    auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
+    if (!identity_.IsKnown()) return finish(UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in"));
+    if (!IsLinkedDevice())
+        return finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
+                                           "This is your main device: it holds your ChatCube ID's key, and is "
+                                           "replaced by another device rather than signed out"));
+    const std::string me = identity_.userId;
+    const Identity& device = device_;
+    WriteOwnEntry([&device, me](const DeviceListState& list, DeviceEntry& entry, std::string&) {
+        return MakeDeviceLeave(device, me, list, NowMs(), entry);
+    }, kWriteTries, [this, eraseHistory, finish](const UltraIMResult& r) {
+        if (!r) return finish(r);
+        // The owner is at this device and sends it away: a spare key it
+        // keeps goes with the rest.
+        ForgetIdentityHere(eraseHistory, false, "You signed this device out of your ChatCube ID.",
+                           [finish]() { finish(UltraIMResult::Ok()); });
+    });
+}
+
+// ============================================================================
+// LOGGED OUT, AT THE RELAY
+// ============================================================================
+
+void DirectProvider::LogOutDevice(const std::string& deviceId, UltraIMResultCallback onResult) {
+    auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (!relay || !HasRelaySession())
+        return finish(UltraIMResult::Error(UltraIMResultCode::NotConnected, kNotConnected));
+    if (deviceId == GetDeviceId() || !GetOwnDevices().Has(deviceId))
+        return finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
+                                           "A device logs out another of the ChatCube ID's devices"));
+    // Asked for, not done: the relay mails the owner a link, and logs the
+    // device out when they confirmed there (a DevicesChange follows then).
+    relay->Request("POST", "/v1/devices/" + deviceId + "/logout", nullptr, [finish](const RelayResponse& r) {
+        finish(r.Ok() ? UltraIMResult::Ok() : LogoutError(r));
+    });
+}
+
+void DirectProvider::LetDeviceBackIn(const std::string& deviceId, UltraIMResultCallback onResult) {
+    auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
+    if (IsLinkedDevice()) return finish(UltraIMResult::Error(UltraIMResultCode::PermissionDenied, kMainOnly));
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (!relay || !HasRelaySession())
+        return finish(UltraIMResult::Error(UltraIMResultCode::NotConnected, kNotConnected));
+    relay->Request("DELETE", "/v1/devices/" + deviceId + "/logout", nullptr, [this, finish](const RelayResponse& r) {
+        if (!r.Ok()) return finish(LogoutError(r));
+        NoteSkipped(identity_.userId, r.body["skip"]);
+        finish(UltraIMResult::Ok());
+    });
+}
+
+// The main device itself, logged out: nobody is there to let it back in, so
+// it asks the relay, which asks the owner - by the link it e-mails them, as
+// for the logout. It has no sign-in; it shows that it is that device as it
+// does to sign in.
+void DirectProvider::AskBackIn(UltraIMResultCallback onResult) {
+    auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
+    if (!loggedOutHere_)
+        return finish(UltraIMResult::Error(UltraIMResultCode::InvalidState, "This device is not logged out"));
+    if (IsLinkedDevice())
+        return finish(UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
+                                           "A linked device is let back in on your main device - Settings > "
+                                           "Networks > Devices there"));
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (!relay) return finish(UltraIMResult::Error(UltraIMResultCode::NotConnected, kNotConnected));
+    RelayClient* client = relay.get();      // its callbacks run before Stop() returns
+    JSONValue challenge = JSONValue::MakeObject();
+    challenge.Set("user_id", JSONValue(identity_.userId));
+    client->Request("POST", "/v1/login/challenge", &challenge, [this, client, finish](const RelayResponse& c) {
+        if (!c.Ok()) return finish(RelayError(c, UltraIMResultCode::NetworkError));
+        const std::string nonce = c.body["nonce"].GetString();
+        const std::string device = GetDeviceId();
+        JSONValue ask = JSONValue::MakeObject();
+        ask.Set("user_id", JSONValue(identity_.userId));
+        ask.Set("device", JSONValue(device));
+        ask.Set("nonce", JSONValue(nonce));
+        ask.Set("signature", JSONValue(Sign(device_, LoginMessage(nonce, device))));
+        client->Request("POST", "/v1/devices/back-in", &ask, [this, finish](const RelayResponse& r) {
+            if (r.Ok()) return finish(UltraIMResult::Ok());
+            // Let back in meanwhile: the next look signs it in (TendSession).
+            if (r.status == 409) {
+                sessionCheckedMs_ = 0;
+                Wake();
+                return finish(UltraIMResult::Ok());
+            }
+            finish(LogoutError(r));
+        });
+    });
+}
+
+void DirectProvider::NoteSkipped(const std::string& userId, const JSONValue& list) {
+    if (!list.IsArray()) return;        // a relay from before logouts says nothing: nobody is skipped
+    std::set<std::string> now;
+    for (const auto& device : list.GetElements()) now.insert(device.GetString());
+    bool changed = false;
+    {
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        const auto it = skipped_.find(userId);
+        changed = it == skipped_.end() ? !now.empty() : it->second != now;
+        if (now.empty()) skipped_.erase(userId);
+        else skipped_[userId] = std::move(now);
+    }
+    // The owner's own: the list they look at says who is logged out.
+    if (changed && userId == identity_.userId) TellDevices();
+}
+
+bool DirectProvider::IsSkipped(const std::string& userId, const std::string& deviceId) const {
+    std::lock_guard<std::mutex> lock(devicesMutex_);
+    const auto it = skipped_.find(userId);
+    return it != skipped_.end() && it->second.count(deviceId) != 0;
+}
+
+void DirectProvider::TellDevices(const std::string& note) {
+    UltraIMEvent event;
+    event.type = UltraIMEventType::DevicesChange;
+    event.providerId = providerId_;
+    event.errorText = note;
+    Emit(event);
+}
+
+void DirectProvider::ForgetDevice(const std::string& address) {
+    sessions_.ForgetPeer(address);
+}
+
+// ============================================================================
+// IS THIS DEVICE STILL LET IN?
+// ============================================================================
+
+void DirectProvider::TendSession(int64_t nowMs) {
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (!relay || !(HasRelaySession() || loggedOutHere_) || relay->IsSocketOpen()) return;
+    if (nowMs - sessionCheckedMs_ < timings_.sessionCheckMs) return;
+    CheckSession();
+}
+
+void DirectProvider::CheckSession() {
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (!relay || !(HasRelaySession() || loggedOutHere_) || checkingSession_.exchange(true)) return;
+    sessionCheckedMs_ = NowMs();
+    RelayClient* client = relay.get();      // its callbacks run before Stop() returns
+    client->Request("GET", "/v1/devices?since=" + std::to_string(GetOwnDevices().seq), nullptr,
+                    [this, client](const RelayResponse& r) {
+        // Not let in with the sign-in it has: it ended - or this device is out.
+        if (r.status == 401) return RenewSession(client);
+        checkingSession_ = false;
+    });
+}
+
+void DirectProvider::RenewSession(RelayClient* relay) {
+    JSONValue challenge = JSONValue::MakeObject();
+    challenge.Set("user_id", JSONValue(identity_.userId));
+    relay->Request("POST", "/v1/login/challenge", &challenge, [this, relay](const RelayResponse& c) {
+        if (!c.Ok()) {
+            checkingSession_ = false;
+            return;
+        }
+        const std::string nonce = c.body["nonce"].GetString();
+        const std::string device = GetDeviceId();
+        JSONValue login = JSONValue::MakeObject();
+        login.Set("user_id", JSONValue(identity_.userId));
+        login.Set("device", JSONValue(device));
+        login.Set("nonce", JSONValue(nonce));
+        login.Set("signature", JSONValue(Sign(device_, LoginMessage(nonce, device))));
+        login.Set("requests", JSONValue(true));
+        relay->Request("POST", "/v1/login", &login, [this, relay](const RelayResponse& l) {
+            checkingSession_ = false;
+            const std::string refused = l.body["error"].GetString();
+            if (l.Ok()) {
+                // Only the sign-in had ended - or this device was let back
+                // in: the connection comes back with the new one.
+                relay->SetToken(l.body["token"].GetString());
+                if (loggedOutHere_.exchange(false)) {
+                    // Away for a while - or never in, when it was logged out
+                    // before it started: what a sign-in does, done now.
+                    SetState(UltraIMConnectionState::Reconnecting);
+                    AfterLogin();
+                }
+                relay->ReconnectNow();
+            } else if (l.status == 403 && refused == "device_removed") {
+                bool erase = false;
+                std::string why;
+                if (WasTakenOut(l.body["devices"], erase, why)) ForgetIdentityHere(erase, true, why);
+                else SetState(UltraIMConnectionState::Error, why);
+            } else if (l.status == 403 && refused == "logged_out") {
+                // Said once; asked again from time to time (TendSession).
+                if (!loggedOutHere_.exchange(true)) SetState(UltraIMConnectionState::Error, kLoggedOut);
+            } else if (l.status == 403 && refused == "unknown_device") {
+                SetState(UltraIMConnectionState::Error,
+                         "This device is no longer one of this ChatCube ID's devices.");
+            }
+        });
+    });
+}
+
+bool DirectProvider::WasTakenOut(const JSONValue& shown, bool& erase, std::string& why) {
+    erase = false;
+    const std::string mine = GetDeviceId();
+    DeviceListState state;
+    std::vector<DeviceEntry> held;
+    {
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        state = ownDevices_;
+        held = ownEntries_;
+    }
+    const bool wasMain = state.mainDevice == mine;
+    std::vector<DeviceEntry> entries;
+    for (const auto& entry : shown["entries"].GetElements()) entries.push_back(DeviceEntry::FromJson(entry));
+    // The relay's word is not enough to forget an ID: the list it shows has
+    // to continue the one this device holds, entry by entry under the ID's
+    // key, and has to be what takes this device off.
+    std::string error;
+    const DeviceListStep step = FollowDeviceList(identity_.userId, identity_.signPublic, entries, state, error);
+    if ((step != DeviceListStep::Followed && step != DeviceListStep::Same) || state.Has(mine) ||
+        !state.WasRemoved(mine)) {
+        why = "The relay says this device was taken off your ChatCube ID, but cannot show that your ID said so. "
+              "Nothing was changed on this device.";
+        return false;
+    }
+    for (const DeviceEntry& entry : entries) {
+        if (entry.device == mine && entry.action == "remove") erase = entry.note == "erase";
+    }
+    if (wasMain) {
+        why = "Your ChatCube ID has a new main device, and this device is no longer one of its devices. To use "
+              "it again, link it from the new main device.";
+    } else if (erase) {
+        why = "This device was removed from your ChatCube ID on the main device, and the chats kept on it were "
+              "deleted, as was asked there.";
+    } else {
+        why = "This device was removed from your ChatCube ID on the main device. To use it again, link it again "
+              "from there.";
+    }
+    return true;
+}
+
+// ============================================================================
+// THE ID IS ON THIS DEVICE NO MORE
+// ============================================================================
+
+void DirectProvider::ForgetIdentityHere(bool erase, bool keepSpare, const std::string& why,
+                                        std::function<void()> done) {
+    Enqueue([this, erase, keepSpare, why, done]() {
+        ForgetIdentityNow(erase, keepSpare);
+        if (done) done();
+        UltraIMEvent event;
+        event.type = UltraIMEventType::AccountGone;
+        event.providerId = providerId_;
+        event.errorText = why;
+        Emit(event);
+    });
+}
+
+void DirectProvider::ForgetIdentityNow(bool erase, bool keepSpare) {
+    SignOut();
+    {
+        std::lock_guard<std::mutex> lock(linkMutex_);
+        linking_ = Linking();
+    }
+    // The chats first, while the vault still has their key.
+    if (erase) {
+        EraseContent();
+    } else if (store_.IsOpen()) {
+        // Kept, should the ID come back to this device. What goes is what
+        // was this device's as a device of the ID: its sessions - they were
+        // with the key it had - what waited to go out, and the list.
+        store_.DropSessions();
+        store_.DropOutbox();
+        store_.SetSetting(kOwnDevicesSetting, std::string());
+        store_.Close();
+    }
+    std::string password;
+    {
+        std::lock_guard<std::mutex> lock(accountMutex_);
+        password = vaultPassword_;
+    }
+    WithVault([keepSpare](UltraVault::DeviceKeyVault& v) {
+        for (const char* item : {"identity", "linked", "device", "totp", "profile"}) v.Remove(item);
+        // A spare key stays where a device was only told that it is out -
+        // "erase" too leaves it: the main device that says so may be the one
+        // in the wrong hands, and the copy is what its owner comes back with.
+        if (!keepSpare) v.Remove("spare");
+    });
+    // A password that protected the ID's sign-in protects nothing now: the
+    // vault opens with this device's key again, as a new one does.
+    if (!password.empty()) {
+        vault_.ChangePassphrase(password, UltraVault::DeviceKeyVault::NewDeviceKey(), true);
+        vault_.Lock();
+    }
+    UltraCrypt_SecureZero(password.data(), password.size());
+    identity_ = Identity();
+    device_ = Identity();
+    {
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        ownDevices_ = DeviceListState();
+        ownEntries_.clear();
+        mainToken_.clear();
+        recoveredEntries_.clear();
+        skipped_.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lock(accountMutex_);
+        vaultPassword_.clear();
+        totpSecret_ = UltraCryptSecureBuffer();
+        pendingTotp_.Clear();
+        codeAccepted_ = false;
+        email_.clear();
+        phone_.clear();
+        logoutAddress_.clear();
+        spareWords_.clear();
+        spareFor_.clear();
+        if (!keepSpare) spareCopy_.clear();
+    }
+    logoutOffered_ = false;
+    loggedOutHere_ = false;
+    for (const char* key : {"device_name", "device_name_sent", "spare_device", "spare_pending"})
+        start_.Set(key, std::string());
+    start_.Set("signin_code", "0");
+    start_.Set("totp_last_step", "0");
+}
+
+void DirectProvider::EraseContent() {
+    namespace fs = std::filesystem;
+    store_.Close();
+    std::error_code ec;
+    for (const char* suffix : {"", "-wal", "-shm", "-journal"})
+        fs::remove(UltraCanvas::PathFromUtf8(databasePath_ + suffix), ec);
+    const fs::path dir = UltraCanvas::PathFromUtf8(config_.dataDirectory) / UltraCanvas::PathFromUtf8(providerId_);
+    for (const char* folder : {"media", "pictures"}) fs::remove_all(dir / folder, ec);
+    WithVault([](UltraVault::DeviceKeyVault& v) { v.Remove("store-key"); });
+    std::lock_guard<std::mutex> lock(accountMutex_);
+    storeKey_.reset();
+}
+
+} // namespace UltraIMDirect

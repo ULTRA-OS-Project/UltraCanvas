@@ -4725,6 +4725,7 @@ built by `scripts/macos-deps.sh` - see `MacOS/deps/README.md`. Mirrors the in-ap
   - [AudioFX module](#audiofx-module)
   - [FileLoader module](#fileloader-module)
   - [IODeviceManager module](#iodevicemanager-module)
+  - [OCR module](#ocr-module)
   - [PixelFX module](#pixelfx-module)
   - [Smart Home module](#smart-home-module)
   - [Ultra AI module](#ultra-ai-module)
@@ -4732,10 +4733,14 @@ built by `scripts/macos-deps.sh` - see `MacOS/deps/README.md`. Mirrors the in-ap
   - [UltraCrypt module](#ultracrypt-module)
   - [UltraMail: signed and encrypted mail](#ultramail-signed-and-encrypted-mail)
   - [UltraDatabase module](#ultradatabase-module)
+  - [UltraIM module](#ultraim-module)
+  - [UltraLocalisation module](#ultralocalisation-module)
   - [Ultra Net module](#ultra-net-module)
+  - [UltraRTC module](#ultrartc-module)
   - [UltraSite module](#ultrasite-module)
   - [UltraVault module](#ultravault-module)
   - [UltraWin module](#ultrawin-module)
+  - [Vectorizer module](#vectorizer-module)
   - [VideoFX module](#videofx-module)
   - [VirtualFS module](#virtualfs-module)
   - [WasmHost module](#wasmhost-module)
@@ -4798,6 +4803,7 @@ their *License* is likewise marked **—** (OS component).
 | Keychain Services (macOS) | [developer.apple.com](https://developer.apple.com/documentation/security/keychain_services) | — | — |
 | KissFFT | [github.com/mborgerding/kissfft](https://github.com/mborgerding/kissfft) | [github.com/mborgerding/kissfft](https://github.com/mborgerding/kissfft) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | LAME (libmp3lame) | [lame.sourceforge.io](https://lame.sourceforge.io/) | [sourceforge.net/projects/lame](https://sourceforge.net/projects/lame/) | [LGPL 2](https://spdx.org/licenses/LGPL-2.0-or-later.html) |
+| llama.cpp (+ ggml) | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | [MIT](https://spdx.org/licenses/MIT.html) |
 | Latin Modern Math | [gust.org.pl](https://www.gust.org.pl/projects/e-foundry/lm-math) | — | [LPPL](https://spdx.org/licenses/LPPL-1.3c.html) |
 | LCMS2 (Little CMS) | [littlecms.com](https://www.littlecms.com/) | [github.com/mm2/Little-CMS](https://github.com/mm2/Little-CMS) | [MIT](https://spdx.org/licenses/MIT.html) |
 | Leptonica | [leptonica.org](http://www.leptonica.org/) | [github.com/DanBloomberg/leptonica](https://github.com/DanBloomberg/leptonica) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
@@ -4838,6 +4844,8 @@ their *License* is likewise marked **—** (OS component).
 | OpenCV frontal-face Haar cascade (data only, bundled) | [opencv.org](https://opencv.org/) | [github.com/opencv/opencv](https://github.com/opencv/opencv/tree/4.x/data/haarcascades) | Intel License Agreement (BSD 3 style) |
 | OpenGL | [opengl.org](https://www.opengl.org/) | [github.com/KhronosGroup/OpenGL-Registry](https://github.com/KhronosGroup/OpenGL-Registry) | — |
 | OpenJPEG (openjp2) | [openjpeg.org](https://www.openjpeg.org/) | [github.com/uclouvain/openjpeg](https://github.com/uclouvain/openjpeg) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
+| Moonshine Voice (UltraAI local text-to-speech, optional) | [github.com/moonshine-ai/moonshine](https://github.com/moonshine-ai/moonshine) | [github.com/moonshine-ai/moonshine](https://github.com/moonshine-ai/moonshine) | [MIT](https://spdx.org/licenses/MIT.html) |
+| ONNX Runtime (Moonshine Voice; OCR's optional second engine) | [onnxruntime.ai](https://onnxruntime.ai/) | [github.com/microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) | [MIT](https://spdx.org/licenses/MIT.html) |
 | OpenSSL | [openssl.org](https://www.openssl.org/) | [github.com/openssl/openssl](https://github.com/openssl/openssl) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) |
 | Opus (libopus) | [opus-codec.org](https://opus-codec.org/) | [github.com/xiph/opus](https://github.com/xiph/opus) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | opusfile | [opus-codec.org](https://opus-codec.org/) | [github.com/xiph/opusfile](https://github.com/xiph/opusfile) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
@@ -4848,10 +4856,12 @@ their *License* is likewise marked **—** (OS component).
 | qrcodegen | [nayuki.io](https://www.nayuki.io/page/qr-code-generator-library) | [github.com/nayuki/QR-Code-generator](https://github.com/nayuki/QR-Code-generator) | [MIT](https://spdx.org/licenses/MIT.html) |
 | QuartzCore | [developer.apple.com](https://developer.apple.com/documentation/quartzcore) | — | — |
 | SANE | [sane-project.org](http://www.sane-project.org/) | [gitlab.com/sane-project/backends](https://gitlab.com/sane-project/backends) | [GPL 2](https://spdx.org/licenses/GPL-2.0-or-later.html) |
+| signal-cli (UltraIM's Signal provider; runtime, not linked) | [github.com/AsamK/signal-cli](https://github.com/AsamK/signal-cli) | [github.com/AsamK/signal-cli](https://github.com/AsamK/signal-cli) | [GPL 3](https://spdx.org/licenses/GPL-3.0-only.html) |
 | SQLite | [sqlite.org](https://www.sqlite.org/) | [github.com/sqlite/sqlite](https://github.com/sqlite/sqlite) | [public domain](https://spdx.org/licenses/blessing.html) |
 | Tesseract | [tesseract-ocr.github.io](https://tesseract-ocr.github.io/) | [github.com/tesseract-ocr/tesseract](https://github.com/tesseract-ocr/tesseract) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) |
 | TDLib - Telegram Database Library (loaded at run time, not linked; the prebuilt 1.8.69 fetched at configure time by `cmake/UltraCanvasTdlib.cmake`) | [core.telegram.org/tdlib](https://core.telegram.org/tdlib) | [github.com/tdlib/td](https://github.com/tdlib/td) | [BSL 1.0](https://spdx.org/licenses/BSL-1.0.html) |
 | TinyXML2 | [leethomason.github.io/tinyxml2](https://leethomason.github.io/tinyxml2/) | [github.com/leethomason/tinyxml2](https://github.com/leethomason/tinyxml2) | [zlib](https://spdx.org/licenses/Zlib.html) |
+| TweetNaCl (Z-Wave S2's X25519, bundled) | [tweetnacl.cr.yp.to](https://tweetnacl.cr.yp.to/) | [tweetnacl.cr.yp.to](https://tweetnacl.cr.yp.to/software.html) | public domain |
 | TWAIN | [twain.org](https://www.twain.org/) | [github.com/twain](https://github.com/twain) | — |
 | V4L2 (Video4Linux2) | [docs.kernel.org](https://docs.kernel.org/userspace-api/media/v4l/v4l2.html) | [git.linuxtv.org/v4l-utils.git](https://git.linuxtv.org/v4l-utils.git) | — |
 | visioncortex | [visioncortex.org](https://www.visioncortex.org/) | [github.com/visioncortex/visioncortex](https://github.com/visioncortex/visioncortex) | [MIT](https://spdx.org/licenses/MIT.html) |
@@ -5012,6 +5022,15 @@ reaches DeviceExplorer too: without libudev its tree only changes when the user
 presses **Rescan**. macOS and Windows have no watcher yet, so the same applies
 there whatever is installed.
 
+### OCR module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| Text recognition (tier 1, the default engine) | Tesseract 5 (`libtesseract-dev`) with its `tessdata` language files | Tesseract 5 (`brew install tesseract`) | Tesseract 5 (MSYS2 / vcpkg) |
+| Second engine (tier 2, optional) | ONNX Runtime (`OnnxOCREngine`) | the same | the same |
+
+> See `Docs/Modules/OCR/` for the engine choice and the language catalogue.
+
 ### PixelFX module
 
 | Purpose | Linux | macOS | Windows |
@@ -5080,6 +5099,7 @@ build of this module pulls in no third party at all.
 | Interfaces, registry, mock + shared adapter infrastructure (uses UltraNet / UltraVault siblings) | (core only) | (core only) | (core only) |
 | Anthropic adapter JSON (`ULTRAAI_ADAPTER_ANTHROPIC`, default ON) | vendored nlohmann/json | vendored nlohmann/json | vendored nlohmann/json |
 | Local llama.cpp adapter (`ULTRAAI_ADAPTER_LLAMACPP`, default OFF) | llama.cpp + ggml (FetchContent, pinned commit) | llama.cpp + ggml (FetchContent, pinned commit) | llama.cpp + ggml (FetchContent, pinned commit) |
+| Local text-to-speech adapter (`ULTRAAI_ADAPTER_MOONSHINE`, default OFF) | Moonshine Voice with ONNX Runtime (prebuilt archive fetched at configure time, SHA-256 checked) | the same | the same |
 | Local runtime and `local` provider (`ULTRAAI_LOCAL_RUNTIME`, default ON, in-tree only) | llama.cpp `llama-server` (**runtime only** — a release archive downloaded on demand, hash-verified, spawned as a child process; never linked), through UltraNet, UltraCrypt and VirtualFS | same | same |
 
 > The local runtime links nothing new: the engine it runs is a prebuilt
@@ -5154,6 +5174,20 @@ build of this module pulls in no third party at all.
 > the shared library - CMake asks for it by name and leaves the driver out
 > when only `libmariadb.a` is there (`THIRD_PARTY_LICENSES.md`).
 
+### UltraIM module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| Telegram provider | TDLib's libtdjson (downloaded by `cmake/UltraCanvasTdlib.cmake`, loaded at run time, not linked) | the same | the same |
+| Signal provider | signal-cli (**runtime only**, started as a program) | the same | the same |
+| ChatCube Direct, Matrix, Mastodon, Mattermost, Zulip, XMPP, IRC | (core only) - written in-tree over UltraNet | (core only) | (core only) |
+
+### UltraLocalisation module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| Translation catalogues (JSON) | yyjson (bundled) | yyjson (bundled) | yyjson (bundled) |
+
 ### Ultra Net module
 
 | Purpose | Linux | macOS | Windows |
@@ -5170,6 +5204,13 @@ build of this module pulls in no third party at all.
 > core and needs only **nlohmann/json** ([json.nlohmann.me](https://json.nlohmann.me/),
 > [github.com/nlohmann/json](https://github.com/nlohmann/json), MIT), vendored
 > as a single header at `UltraCanvas/third_party/nlohmann/json.hpp`.
+
+### UltraRTC module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| WebRTC: ICE, DTLS, SCTP data channels, SRTP media | libdatachannel with libjuice, usrsctp, libsrtp and plog (vendored under `UltraCanvas/third_party/libdatachannel`, built statically, linked privately) | the same | the same |
+| DTLS | OpenSSL (the module is built only where OpenSSL is found; elsewhere every call reports `Unsupported`) | OpenSSL | OpenSSL |
 
 ### UltraSite module
 
@@ -5208,6 +5249,15 @@ build of this module pulls in no third party at all.
 > dependency and appears in no package manifest as required. The Stage 2 VM
 > tier will add QEMU/KVM (runtime, child process) and FreeRDP (linked,
 > Apache 2) — tracked when that stage lands.
+
+### Vectorizer module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| Bitmap-to-SVG tracing | VTracer (Rust, built with Cargo through Corrosion) | the same | the same |
+
+> Building the plugin needs a Rust toolchain (`cargo`); see
+> `Docs/Modules/Vectorizer/README.md` §6.
 
 ### VideoFX module
 
@@ -6807,6 +6857,213 @@ with `SameMajorVersion` compatibility, so `find_package(UltraCanvas 0.9)`
 accepts any 0.x SDK.
 
 ==============================================================================
+FILE: Docs/UltraCanvasShowcaseCatalogue.md
+==============================================================================
+
+# UltraCanvas showcase catalogue - every element, chart and diagram by name
+
+Every element, chart, diagram, infographic, widget and tool the DemoApp
+shows, by its name, with the variants its page demonstrates. Use it to see
+at a glance what UltraCanvas can draw. To find the class and header for one
+of them, look it up in the element catalogue,
+[`UltraCanvas/UltraCanvasUIElements.md`](UltraCanvas/UltraCanvasUIElements.md),
+which is the authoritative list for programming.
+
+The list follows the DemoApp's component tree
+(`Apps/DemoApp/UltraCanvasDemo.cpp`): one entry per page with its
+description, then the variants the page shows. Pages that are commented out
+there (PlantUML, Mermaid, an infographics overview) are left out. Every page
+listed is marked fully implemented in the demo; OCR and the Vectorizer show
+a partial page when the build has no plugin for them.
+
+**Last checked against the source:** 2026-12-23.
+
+## Contents
+
+- [Counts](#counts)
+- [Basic UI elements](#basic-ui-elements)
+- [Complex UI elements](#complex-ui-elements)
+- [Charts](#charts)
+- [Diagrams](#diagrams)
+- [Infographics](#infographics)
+- [Widgets](#widgets)
+- [Tools](#tools)
+
+## Counts
+
+| Category | Pages |
+|---|---|
+| Basic UI elements | 32 |
+| Complex UI elements | 4 |
+| Charts | 36 (34 chart types and the 2 chart-engine pages) |
+| Diagrams | 26 |
+| Infographics | 6 |
+| Widgets | 13 |
+| Tools | 5 |
+| **Total** | **122** |
+
+Diagrams and infographics together are 32 diagram types.
+Many pages show several variants, so the number of distinct looks is far
+higher than the number of pages.
+
+## Basic UI elements
+
+The everyday controls every application is built from.
+
+1. **Menus**: Various menu types and styles. Variants: Context Menu, Main Menu Bar, Popup Menu, Submenu Navigation, Checkbox/Radio Items, Styled Menus.
+2. **Toolbar**: Tool and action bars. Variants: Horizontal Toolbar, Vertical Toolbar, Ribbon Style.
+3. **Tabs**: Tabbed interface containers. Variants: Top Tabs, Side Tabs, Closable Tabs.
+4. **Split Pane**: Resizable horizontal/vertical pane splitter (VSCode-style). Variants: Horizontal Split, Vertical Split, Nested Splits, Splitter Handles, Split Line Action Icons.
+5. **Layout System**: Box, Grid, and Flex layout examples. Variants: Vertical Box Layout, Horizontal Box Layout, Grid Layout, Flex Layout.
+6. **Segmented Control**: Compact control for selecting between mutually exclusive options. Variants: Bordered Style, iOS Style, Flat Style, Bar Style, Toggle Mode, FitContent Width.
+7. **Group Box**: Titled container that frames a set of child elements. Variants: Framed Style, Header Style, Flat Style, Title Alignment, Checkable Group, Collapsible Group.
+8. **Tooltips**: Hover tooltips: plain text, inline markup and structured content. Variants: Plain Text, Inline Pango Markup, Title + Label/Value Table, Color Swatch Rows, Bullet List + Separator, Light/Custom Style Presets.
+9. **Text Input**: Text input fields with validation and formatting. Variants: Single Line Input, Multi-line Text Area, Password Field, Numeric Input, Clear / "Reset" Button in the Field.
+10. **AutoComplete**: Text input with auto-complete suggestions. Variants: Static Items, Dynamic Provider, Interactive Demo.
+11. **Label**: Text display with formatting and styling. Variants: Basic Label, Header Text, Status Label.
+12. **Button**: Interactive buttons with various styles and states. Variants: Standard Button, Icon Button, Toggle Button, Three-Section Button.
+13. **Dropdown / ComboBox**: Dropdown selection controls. Variants: Simple Dropdown, Editable ComboBox, Multi-Select.
+14. **Checkbox / Radio / Switch**: Interactive checkbox controls with multiple states and styles. Variants: Standard Checkbox, Tri-State Checkbox, Switch Toggle, Radio Button.
+15. **Slider**: Range and value selection sliders. Variants: Horizontal Slider, Vertical Slider, Range Slider.
+16. **Spinner / SpinBox**: Select a value with up/down (or left/right) arrow buttons, arrow keys, the mouse wheel, or by typing. Variants: Integer Spinner, Decimal Spinner, List / Value Cycle, Horizontal Stepper.
+17. **Scrollbars**: Standalone scrollbars: preset styles, colour options, corner-radius / end-shape control and a custom SVG handle. Variants: Preset Styles, Colour Options, Corner Radius / End Shape, Custom SVG Handle, Horizontal Orientation.
+18. **Breadcrumb**: Hierarchical path navigation with clickable segments. Variants: Default Style, Compact Style, Pills Style, File Explorer Style, Web Docs Style, Separator Styles, Dropdown Items, Icons, Live Navigation, Collapse Overflow, Ellipsize Overflow, ShrinkText Overflow, Rounded Strip.
+19. **Gauges**: Mode-driven gauges: analog dials, progress/LED bars, circular rings, batteries, thermometers, clocks and digital panels. Variants: Round Gauges, Progress & Linear, Specialized, Analog.
+20. **Alert / Message Box**: Modal, always-on-top alert dialogs (info, success, warning, error, confirm). Variants: Info / Success, Warning / Error, Confirm (Yes/No), Rich (details / buttons).
+21. **Notification Toast**: Non-modal notifications in a screen corner, never focused, gone by themselves - how ULTRA OS shows every application's notification. Variants: The element, On the screen (host), Updates in place, Toast or Alert?.
+22. **Pagination**: Page-navigation strip with ellipsis windowing, compact and simple modes. Variants: Numbered / Ellipsis, From Item Count, Compact, Simple.
+23. **Rating**: Star/shape rating with half steps and custom SVG on/off/half symbols. Variants: Stars (whole / half), Circle / Square, Read-only, Custom SVG symbols.
+24. **Stepper / Wizard**: Multi-step progress indicator: numbered/icon/dot markers, horizontal & vertical, linear & non-linear. Variants: Horizontal Wizard, Descriptions / Error, Vertical, Dot / Non-linear.
+25. **Chip / Tag Input**: Compact chips (filled/outlined/closable/selectable) and a wrapping tag/token input field. Variants: Filled / Outlined, Closable, Filter (selectable), Tag Input.
+26. **Chip Group**: A row of chips with one selection rule: single (categories, filters) or multiple (tags). Variants: Single selection, Single, none allowed, Multiple selection.
+27. **Card**: A raised surface with header, content and a row of real buttons; clickable, highlighted, selected. Variants: Header, content, actions, Clickable surface, Highlighted / Selected.
+28. **Collapsible Panel**: A panel that folds to its header strip: chevron, title, detail text, header buttons, a resizable top edge. Variants: Fold / unfold, Header buttons, Bottom dock, resizable.
+29. **Tool Panel Stack**: A column of tool panels beside a document: context panels, an order of the user's own, an icon rail with flyouts, editable value rows. Variants: Panels and value rows, Context panel, Icon rail and flyouts.
+30. **Sidebar Navigation**: The navigation column of a window: sections of items with icon, label and badge; keyboard; compact mode. Variants: Sections and badges, Compact mode, Keyboard.
+31. **Badge**: Count / status indicators: coloured pills, dots, and overlay badges anchored to icons. Variants: Status Pills, Count (99+), Status Dots, Overlay on Icon.
+32. **Busy Indicator**: "Working on it" with no percentage: a turning ring, two counter-turning rings, swelling dots, a sliding bar, a pulsing circle or a ring of circling dots. Variants: Ring, Dual Ring, Dots, Bar, Pulse, Dot Ring.
+
+## Complex UI elements
+
+Larger elements with an engine of their own.
+
+1. **Advanced Text Area**: Advanced text editing with syntax highlighting. Variants: C++ Syntax Highlighting, Python Syntax Highlighting, Pascal Syntax Highlighting, Line Numbers Display, Theme Support.
+2. **Tree View**: Hierarchical data display with icons. Variants: File Explorer Style, Multi-Selection Tree (arrow expanders), Debugger Variables (columns), Connecting Lines (none / dotted / solid), Checkable Nodes.
+3. **Spreadsheet engine**: Editable spreadsheet grid with an Open button that loads .ods/.csv files. Variants: Sample Data, Open ODS / CSV.
+4. **List View**: Model-view-delegate lists: columns, styling, icons, tooltips, a custom-delegate dashboard. Variants: Simple List, Detail View (columns + header), Styled List, Icon List, Domain Dashboard (custom delegate).
+
+## Charts
+
+Data charts. The first two pages are not chart types: *Chart Engine* shows how to write a new chart type, *Chart Engine Comparison* compares it with other chart engines.
+
+1. **Chart Engine**: The shared chart engine on one minimal bar chart: projections, axis scales (linear / log / symlog), grid, limiters, legend, label plan, tooltips and animation, all switchable live.
+2. **Chart Engine Comparison**: Every chart ported to the chart engine next to the legacy chart it replaces, on the same data: line, area, cumulative flow, scatter, bubble, waterfall, diverging, population, dumbbell, Mekko, financial, heatmap, radar, radial bar, pie and polar.
+3. **Line Chart**: Line chart data visualization. Variants: Control Chart (X-bar-R, I-MR).
+4. **Bar Chart**: Bar chart data visualization.
+5. **Scatter Plot Chart**: Scatter plot chart data visualization.
+6. **Area Chart**: Area chart data visualization.
+7. **Pie Chart**: Pie chart data visualization.
+8. **Radar Chart**: Radar / spider chart data visualization.
+9. **Parallel Coordinates**: Multi-dimensional records as polylines across parallel axes.
+10. **Candlestick Chart**: Stock market OHLC and candlestick charts. Variants: OHLC Bar Chart, Heikin-Ashi Chart, Volume Analysis, Multi-Market View.
+11. **Diverging Bar Charts**: Likert scale and population pyramid charts. Variants: Likert Scale, Population Pyramid, Tornado Chart.
+12. **Waterfall Charts**: Cumulative flow visualization. Variants: Revenue Flow, Cash Flow with Subtotals, Performance Impact.
+13. **Mekko Chart**: Marimekko / mosaic chart with variable-width stacked columns. Variants: Market Share by Sector, Product vs Region Sales Mix, Bar-Mekko Absolute Mode.
+14. **Nested Chart**: Nested proportional area comparison chart. Variants: Rectangle Mode, Circle Mode, Theme Showcase.
+15. **Population Chart**: Population chart data visualization.
+16. **Sunburst Chart**: Hierarchical radial partition charts with drill-down zoom, depth shading, partial sweeps and auto-fitting labels. Variants: Three-Level Sales Hierarchy, Demographic Sunburst, Partial-Sweep Fan, Depth-Limited Overview.
+17. **Chord Chart**: Directed flows between categories: throughput-sized arcs, proportional bezier ribbons, hover isolation and flow tooltips. Variants: Global Merchandise Trade, Asymmetric Migration Corridors, Project Phase Handovers, Cross-Team Handovers.
+18. **Radial Bar Chart**: Value-driven rays around a circle: bar and line styles, cap shapes, gradient fade, ring guides and peak labels. Variants: Multi-Sensor Radial Bars, Geographic Radial Lines, Partial-Sweep Fan, Arrow Rays / Manual Range.
+19. **Circular Progress Chart**: Angle-encoded progress: concentric rings, single ring and progress pie with tracks, tip callouts, centre disc and legend. Variants: Circular Infographic Rings, Stacked Start Labels, Completion Ring & Progress Pie, Donut KPI Pie.
+20. **Gantt Chart**: Project schedules with task table, hierarchy, dependencies, milestones, progress, critical path and design presets. Variants: Design Studio (all options), Modern Design, Professional / Critical Path, Classic Print Style, Soft Pastel Style, Minimal Project Table, Dark Theme, Palette Gallery.
+21. **Timeline Chart**: Chronological timeline: milestones and spans to scale, packed or in swimlanes. Variants: Modern, Classic, Minimal, Roadmap, Dark, Swimlanes.
+22. **Polar Chart**: Angle/radius plots: scatter, line, spline, area and column series with categorical or numeric angle axes, tolerance bands, stacking and dual angle axes. Variants: Polar Scatter, Dual Angle Axis Curves, Overlapping Polar Areas, Categorical Spline Area, Radial Tolerance Bands, Stacked Polar Columns.
+23. **Heat map**: Heatmap, spectrogram, calendar & hexbin variants. Variants: Interactive Heatmap, Spectrogram (STFT), Calendar Heatmap, Hexbin Density, Job Gains & Losses.
+24. **Contour Chart**: Isolines, filled contour bands, kernel-density contours of a point cloud, inline labelled curves, zoom/pan with crosshair read-out, and 3D contour surfaces (software painter's algorithm and the UC OpenGL element) with isolines traced onto the terrain. Variants: Interactive Contour, Filled + Labels, Density (KDE), Line Contour, Dark Density, 3D Bands (software), 3D Terrain (software), 3D Surface (UC OpenGL).
+25. **Jitter chart**
+26. **Waveform Chart**: Audio amplitude min/max envelope with RMS overlay, a click-to-seek playhead, and a selectable display range (not in the browser build). Variants: Filled / Outline / Bars, RMS Overlay, Display Range, Click-to-seek Playhead.
+27. **Spectrogram Chart**: STFT time x frequency analysis of audio signals with every transform and display option adjustable live (not in the browser build). Variants: Sample Track & Synthetic Signals, FFT Size & Overlap, Window Functions, Magnitude & Dynamic Range, Frequency Cap & Colour Maps.
+28. **Audio Analysis Charts**: Spectrum plot, amplitude envelope and correlogram built with the generic area / bar chart elements (not in the browser build). Variants: Spectrum Plot (Averaged FFT), Amplitude Envelope (RMS), Correlogram (Autocorrelation).
+29. **Dumbbell Chart**: Paired value comparison with connected dots - gender gaps, before/after studies and min/max ranges. Variants: Social Media by Age & Gender, Before / After, Min / Max Range, Gap Analysis & Sorting.
+30. **Funnel Chart**: Staged process funnels - segmented bars with conversion necks, solid cones, card rows, presentation infographics and horizontal pipelines. Variants: Segmented Funnel, Continuous Cone, Card Rows, Presentation Infographic, Horizontal Funnel, Playground.
+31. **Bubble Chart**: Scatter bubbles, packed bubbles, bubble matrix and an OpenGL 3D bubble chart. Variants: Bubble Matrix (Mrs. President), Scatter Bubbles (Travel Concerns), Packed Bubbles, Hierarchical Packing, Bubble Timeline, 3D Bubbles (OpenGL).
+32. **Importance-Performance Chart**: Slack's importance-performance matrix: service factors over urgent action / improve / appropriate / excess zones. Variants: Slack Zones (smooth), Slack Zones (stepped).
+33. **Ternary Chart**: Three-part compositions in a triangle: vote shares, soil texture, alloys - every point's three shares add up to 100%. Variants: Three-Party Votes (anticlockwise), Vote Swings (paths), USDA Soil Texture (regions), De Finetti (bubbles, Hardy-Weinberg curve), Density (2,400 points, contours, zoom).
+34. **Histogram Chart**: A picture's histogram: how many pixels have each level of red, green and blue - combined or one channel at a time, linear or logarithmic. Variants: Combined (red, green, blue), Red, green or blue channel, Luminosity.
+35. **Ridgeline Chart**: One curve per row on its own baseline, rising over the rows above: how a value is spread in each of many groups (a joyplot). Variants: Word ratings (densities of the answers), Times of day (curves, each to its own peak), Sleep (two series, a 24-hour axis that wraps).
+36. **Spiral Chart**: A time series wound along a spiral, one turn per period, so a daily, weekly or yearly rhythm lines up from the centre outward. Variants: Temperatures (a year a turn, ribbon), Website visits (a week a turn, band).
+
+## Diagrams
+
+Diagrams for structure, flow and relations.
+
+1. **Sankey Flow**: Interactive flow diagrams showing relationships and value distributions. Variants: Energy Flow, Financial Flow, Web Traffic, Custom Data, Performance Test.
+2. **Flow chart**: Interactive flowchart with decision points.
+3. **PERT chart**: Project network with critical path analysis, node designs and palettes.
+4. **Venn Diagram**: Interactive Venn diagram for set visualization.
+5. **Parliament Diagram**: Legislature seat chart: hemicycle, horseshoe, circle, Westminster benches and grid layouts with majority marker, legend and coalition building. Variants: Bundestag, European Parliament, House of Commons, Coalition Builder.
+6. **Packet Diagram**: Bit-accurate protocol header and frame structure: RFC word grid with fields wrapping across rows, proportional byte strips, layer brackets, bit and byte rulers, word gutters, dimension rails, stacked flag bits, sub-fields, and a Mermaid-compatible text spec. Variants: TCP/IP Stack, Rails + Payload, RFC Monochrome, Proportional Strip, Byte Columns + Values, Text Spec (Mermaid).
+7. **Word Cloud**: Frequency word cloud with shapes, masks and center image.
+8. **Dendrogram**: Interactive dendrogram / phylogenetic tree visualization.
+9. **TreeMap**: Hierarchical TreeMap data visualization.
+10. **Block Diagram**: Interactive block diagram with shapes and connections.
+11. **Node Diagram**: Network/graph visualization with nodes and edges.
+12. **Force-Directed Tree**: Radial tree visualization for file systems inspired by Gource.
+13. **Git Graph**: Commit graph: git-flow swimlanes, branch operations and the repository lane view.
+14. **Adjacency Diagram**: Architectural Adjacency Diagram.
+15. **Arc Diagram**
+16. **Compositor Diagram**: Node-based compositor with subgraph, visual scripting, and feature playground. Variants: Image Compositor, Subgraph / Groups, Visual Scripting, Feature Playground, Logic Diagram, Marketing Funnel.
+17. **Quadrant Chart**: Strategic 2x2 matrices: SWOT, BCG, Eisenhower, risk, priority and custom quadrants. Variants: SWOT Analysis, BCG Matrix, Eisenhower Matrix, Risk Matrix, Priority Matrix, Custom Quadrants.
+18. **Mind Map**: Rooted topic tree with balanced, logic, org chart and radial structures, editing and collapse. Variants: Editable map, Logic chart, Radial, Relationships, Presentation, Themes & structures.
+19. **ER Diagram**: Entity-Relationship Diagram. Variants: Internet Sales (Chen + crow's foot), Dense Schema (attribute haloes), Student / Course (annotated), Hospital (pastel, spine layout), Academic (min,max + ternary), Crow's Foot (physical schema), Relational (min,max + arrowheads), IDEF1X (key compartment, FK1/FK2).
+20. **Sequence Diagram**: UML sequence diagram: lifelines, execution bars, seven message forms, combined fragments and PlantUML/Mermaid export. Variants: Card Game, User Login, Authentication, Online Shop (loop + alt), Lifecycle (create/destroy), UltraCanvas Event Flow.
+21. **Class Diagram**: UML class diagram: compartment boxes, seven relationship kinds, automatic layout and C++ reverse engineering. Variants: Banking System, Interfaces, Service Metadata, Domain Model, Reverse Engineered.
+22. **Requirement Diagram**: SysML requirement diagram: compartmented requirements, containment trees and traceability relationships. Variants: HybridSUV (compartments), Specification + callout, SysML taxonomy + legend, Smart Home traceability, Coverage + compartments, Mermaid import + editing, ReqIF + overlays.
+23. **Matrix Diagram**: Relationships between two to four ordered lists, marked from a named scale and rolled up into weighted row and column totals. Variants: L-Shaped, T-Shaped, Weighted (QFD), X-Shaped, Y-Shaped, House of Quality, C-Shaped (Cube).
+24. **Kanban Board**: Workflow boards with WIP limits, swimlanes, drag & drop, a built-in card editor, Mermaid text definitions and design presets. Variants: Interactive Editor, Sticky Notes, Poster, Schematic, Timeline / Swimlanes, Dark Theme, Text Definition, Cumulative Flow.
+25. **Pyramid Diagram**: Level hierarchies - extruded 3D tiers, colour ribbon and icon callouts, outlined and flat presentation layouts, and area-proportional data pyramids with a reference shape. Variants: 3D Ribbon Pyramid, Spectrum 3D, Outline Hierarchy, Flat & Minimal, Alternating Infographic, Data Pyramid, Playground.
+26. **Ticker Board**: Labels, values and changes crawling across a band: set in a font, or lit on a 5x7 LED dot grid that the text steps across. Variants: Market Quotes, LED Sign, Live Dot-Matrix Quotes, Headline Crawl.
+
+## Infographics
+
+Diagrams made for presenting.
+
+1. **SWOT Diagram**: Classic four-panel SWOT analysis infographic with six design presets. Variants: Corner Badges, Classic Matrix, Cards, Center Diamond, Rows, Columns.
+2. **Fishbone Diagram**: Ishikawa cause-and-effect analysis with eight design presets, category checklists and Mermaid ishikawa-beta interchange. Variants: Spine Chips, Classic, Bracket, Crossed Ribs, Chevron Spine, Columns, Vertical, Compact.
+3. **Timeline Diagram**: Narrative timeline infographic with ten design presets. Variants: Bar, Line, Alternating, Cards, Vertical, Serpentine, Hanging, Chevron, Steps, Wave.
+4. **Circular info graphic**: Concentric rings of styled cells with value tracks, decorative rings, group outlines and cross-ring connections. Variants: Corporate Hierarchy, Technology Ecosystem (270°), Multi-Track Genomic Style, Decorative Mandala.
+5. **Circle diagram**: Hub-and-spoke nodes threaded onto a backbone ring, each with a fan of satellites on leader lines. Variants: Satellite Wheel, Banded Wheel, Node Count Sweep, Outside Labels.
+6. **Performance Matrix**: 9-box, performance vs potential, performance management and talent review matrices: named categories where two rated axes cross. Variants: Calibration (move people, open and save files), 9-Box (Grid), Performance vs Potential (Tiles), Performance Management (Header Tabs), Talent Review (Cards), Skill / Will.
+
+## Widgets
+
+Ready-made assemblies of elements for a whole task.
+
+1. **Vector Editing**: Edit a vector drawing on an UltraCanvasVectorCanvas: select, move, scale, rotate, draw, undo, group, gradients.
+2. **Menus and Toolbars**: One editor for a program's menus and toolbars: command registry, groups, live Apply.
+3. **Settings Window**: A settings window from the framework's kit: the tree of pages, the page skeleton and the controls in one type scale, with Restore defaults per page.
+4. **Localisation Editor**: Every set an application's texts come from in one grid: edit, take a base set, promote, demote, save.
+5. **Colour Picker**: HSV colour wheel with saturation/value square, preview swatches, hex input, HSV/HSL/RGB channel sliders and alpha; hue x lightness field and colour + intensity + transparency slider styles. Variants: Full Picker (Wheel + Sliders), HSV / HSL / RGB Modes.
+6. **Colour Palettes**: Palette rows under a colour picker: a gallery of colour schemes (up to 256-colour GIF palettes) behind +, - to remove a row, and a right click that edits one entry. Variants: Under a Colour Picker, Several Palettes, Indexed (GIF) Palettes.
+7. **Profile Picture**: A person's picture in a circle or their initials on a colour; choose a picture, place it in the crop dialog, change or remove it. Variants: On a Profile Page, Sizes and Initials, The Cropper.
+8. **Date Picker / Calendar**: Calendar widgets covering single, range, multiple and week selection. Variants: Dropdown Calendar, Inline Calendar, Date Range, Multiple Dates, Keyboard / Text Entry, Hotel Stay / Blocked Dates, Multi-Month / Scroll.
+9. **Time Picker**: Time-of-day field with hour/minute/second spinners, 12/24h and AM/PM. Variants: 24-Hour, 12-Hour AM/PM, With Seconds, Minute Step / Constraints, Clock Dial (24h / 12h AM-PM).
+10. **Media Viewer**: Comprehensive media viewer for images, documents (PDF), audio and video: folder browsing, next/previous (arrows or mouse, even while zoomed), slideshow with transitions, manual + automatic zoom, rotation, mirroring, gamma / brightness / colour correction, auto-optimise, sharpening, save-as and a detailed info popup. PDFs render via UltraCanvasPDFView and audio/video via the player elements. Drag a folder or files onto it.
+11. **Slideshow**: Timed image slideshow with info text panel and selectable indicator styles. Variants: Bars Indicator, Dots Indicator, Progress Bar, Story Bars, Counter, Thumbnails, Labels.
+12. **Album**: Photo / video / music album with selectable layout designs, crop / zoom / stretch fitting, action icons and visitor / edit / admin modes. Variants: Uniform Grid, Justified, Masonry, Mosaic, Filmstrip, Cards.
+13. **Filer**: Folder-content widget with details / list / thumbnail / bar-size / treemap view types, sorting by name / size / type / dates, hover icon menu and a full file context menu (Copy, Cut, Delete, Duplicate, Rename, New, Display, Open with, Compress, Extract, Print, Extras, Settings). Variants: Details, List, Thumbnails (S/M/B/XL), Bar size, Treemap, Force-directed tree (planned), 3D (planned).
+
+## Tools
+
+Codes, recognition and rendering tools.
+
+1. **QR code**: QR code generator and decoder.
+2. **Bar code**: 1D barcode widget — 12 symbologies. Variants: Code 39, Code 93, Code 128 / GS1-128, EAN-13 / EAN-8, UPC-A / UPC-E, ISBN-13, ITF / ITF-14, Standard 2 of 5, Codabar, MSI Plessey, Pharmacode.
+3. **OCR**: Optical Character Recognition.
+4. **Vectorizer**: Raster image to SVG vector tracer.
+5. **Text Rendering**: Configure text antialiasing, hinting style, and hint metrics.
+
+==============================================================================
 FILE: Docs/UltraOSApplicationOverview.md
 ==============================================================================
 
@@ -6820,7 +7077,10 @@ changelog and its build file. The modules themselves are summarised in
 
 Every application versions itself: the first line of its changelog,
 `Docs/<App>/CHANGELOG.md`, is its version. The versions below are those
-first lines as of 2026-10-18.
+first lines as of 2026-10-18; for the applications added on 2026-12-23
+(UltraSnip, FontFinder, UltraCharMap, UltraAccount, SmartHomeCenter, MobilePC,
+UltraFeedback, the three internal admin tools, UltraDBAdmin and
+ultralocalisation-draft) as of that day, with the date beside each.
 
 ---
 
@@ -6833,11 +7093,15 @@ first lines as of 2026-10-18.
 | [ArtCreator](#artcreator) | Vector drawing editor (Xara Designer / ArtWorks class) | 0.7.3 | VectorEdit, Vector plugin |
 | [UltraVideo](#ultravideo) | Video editor with timeline and one-button export | 0.7.0 | VideoFX |
 | [UltraViewer](#ultraviewer) | Universal media viewer | 1.0.7 | MediaViewer |
+| [UltraSnip](#ultrasnip) | Screenshots and screen recordings | 0.1.19 | DesktopShell, VideoFX |
+| [UltraAlbum](#ultraalbum) | Photo and video album for phones, by day, month and year | 0.1.0 | PhotoLibrary, Album, MediaViewer |
 | **Documents and files** | | | |
 | [UltraOffice](#ultraoffice) | Documents, spreadsheets and presentations in one window | 0.1.0 | RichTextEdit, Spreadsheet, SlideEdit, FileLoader |
 | [Texter](#texter) | Text, code and word-processing editor | 1.67 | TextArea, RichTextEdit, FileLoader |
 | [UltraFiler](#ultrafiler) | Windows Explorer-style file manager | 1.75.0 | FilerWidget, VirtualFS, UltraCloud |
 | [AnchorPoint](#anchorpoint) | Peer-to-peer file transfer | 0.2.4 | UltraCrypt |
+| [FontFinder](#fontfinder) | Openly licensed fonts to try and install | 0.1.4 | UltraNet, UltraCrypt |
+| [UltraCharMap](#ultracharmap) | Every character of a font, to insert or copy | 0.1.2 | core |
 | **Web and publishing** | | | |
 | [UltraWeb](#ultraweb) | Browser for web pages and WebAssembly apps | 0.8.3 | HTMLReader, WasmHost, UltraNet |
 | [UltraPress](#ultrapress) | Website and shop builder (WordPress class) | 0.8.2 | UltraCloud, UltraNet |
@@ -6849,18 +7113,28 @@ first lines as of 2026-10-18.
 | **Security** | | | |
 | [UltraPassword](#ultrapassword) | Password vault | 0.1.4 | UltraCrypt |
 | [UltraAuthenticator](#ultraauthenticator) | TOTP / HOTP two-factor codes | 0.2.8 | UltraCrypt |
+| [UltraAccount](#ultraaccount) | The one ULTRA OS account: purchases, recovery, cloud and AI services | 0.2.2 | UltraNet |
 | **AI** | | | |
 | [UltraAIApp](#ultraaiapp) | Dashboard for the UltraAI services | 0.1.15 | UltraAI |
 | [UltraClaude](#ultraclaude) | Desktop chat with Claude on a Pro / Max subscription | 0.4.2 | core |
 | **Business** | | | |
 | [UltraFIBU](#ultrafibu) | German double-entry bookkeeping | 0.24.5 | UltraDatabase, UltraCrypt |
+| **Home** | | | |
+| [SmartHomeCenter](#smarthomecenter) | Every room and device of the home in one window | 0.1.4 | SmartHome |
+| [MobilePC](#mobilepc) | An Android phone as a desktop computer on a TV or monitor | 0.1.7 | Android back end, UltraDesktop |
 | **Desktop and system** | | | |
 | [UltraDesktop](#ultradesktop) | The ULTRA OS desktop | 0.4.1 | DesktopShell, ClipboardHistory, UltraMessage |
 | [UltraStore](#ultrastore) | The app store: the window, a signed catalog, per-user installs, updates | 0.1.2 | UltraNet, UltraCrypt, UltraDatabase |
 | [UltraStoreAdmin](#ultrastoreadmin) | The store's admin backend: apps and settings, packages, the signing key, translations, the signed catalog | 0.1.0 | UltraStore core, UltraDatabase, UltraCrypt, UltraAI |
+| [UltraFeedback Admin](#ultrafeedback-admin) | The team's side of UltraFeedback (internal) | 0.1.3 | UltraFeedback core |
+| [UltraNewsAdmin](#ultranewsadmin) | Writes ULTRA OS News (internal) | 0.1.0 | UltraAccount core |
+| [UltraAI ServerAdmin](#ultraai-serveradmin) | Which models an UltraAI model server offers (internal) | 0.1.4 | UltraNet, UltraCrypt |
 | [UOS-Settings](#uos-settings) | System settings | 0.5.0 | core |
 | [UOS-Localisation](#uos-localisation) | The translation editor: every set of an application's texts in one grid | 0.1.0 | core, UltraLocalisation |
 | [UltraClipboard](#ultraclipboard) | Clipboard history | 0.1.5 | ClipboardHistory |
+| [UltraNotifications](#ultranotifications) | Every notification after its pop-up has gone | 0.1.6 | UltraMessage |
+| [UltraToDo](#ultratodo) | Task list, the most urgent first | 0.1.4 | UltraMessage, FileLoader |
+| [UltraFeedback](#ultrafeedback) | Error reports, wishes and proposals to the ULTRA OS team | 0.1.5 | UltraAccount core |
 | [UltraCleaner](#ultracleaner) | Removes caches, temporary files and leftovers | 0.66 | core |
 | [UltraNetMonitor](#ultranetmonitor) | Which process holds which network connection | 0.17 | NetworkMonitor |
 | [DeviceExplorer](#deviceexplorer) | Printers, scanners and cameras | 0.2.2 | IODeviceManager |
@@ -6871,6 +7145,8 @@ first lines as of 2026-10-18.
 | [UltraCanvasStart](#ultracanvasstart) | Sets a computer up for UltraCanvas development | 0.4.3 | core |
 | [DemoApp](#demoapp) | Showcase of every element, chart and format | 0.9.337 (framework) | everything |
 | [CoderBox](#coderbox) | Programming environment: C, C++ and Pascal, build, run and debug (own repository) | 0.0.2 | core, GDB |
+| [UltraDBAdmin](#ultradbadmin) | Database browser and SQL console (phpMyAdmin class), also in a browser | 0.17 | UltraDatabase, UltraVault |
+| [ultralocalisation-draft](#ultralocalisation-draft) | Drafts a language's translation catalogue with UltraAI | 1.0.0 (no changelog) | UltraLocalisation, UltraAI |
 | [CSSLayoutTests](#csslayouttests) | Tests for the CSS layout engine | no changelog | CSSLayout |
 
 ---
@@ -6970,6 +7246,22 @@ rendering is planned for the UCD v2 engine.
 
 ---
 
+### UltraSnip
+
+**Purpose:** screenshots and screen recordings, what the Snipping Tool is on
+Windows.
+
+**Capabilities:**
+- A picture or a video of an area you drag out, a window you click, or the
+  whole screen.
+- Started from the screenshot button on UltraDesktop's right bar or with
+  `Super+Shift+S` in any window.
+- A picture goes to the clipboard and the Pictures folder; a video is
+  written to the Videos folder while it is recorded.
+
+**Built on:** DesktopShell (the screen capture), VideoFX (the recording).
+**Version:** 0.1.19 (2026-12-16).
+
 ## Documents and files
 
 ### Texter
@@ -7057,6 +7349,35 @@ punching, a relay, end-to-end encryption, pairing codes) is planned for
 milestone 3.
 
 ---
+
+### FontFinder
+
+**Purpose:** openly licensed fonts that are not installed yet, to try with
+your own words and install with one click.
+
+**Capabilities:**
+- Only fonts under the SIL Open Font License, Apache 2.0 or the Ubuntu Font
+  Licence, from the ULTRA OS font mirror (a copy of Google Fonts).
+- Previews in your own text, fonts that go well together, side-by-side
+  comparison.
+- The font list is signed and every downloaded file is checked against it.
+
+**Built on:** UltraNet, UltraCrypt; the font mirror server
+(`Server/FontMirror`).
+**Version:** 0.1.4 (2026-12-16).
+
+### UltraCharMap
+
+**Purpose:** the character map: every character of any font, installed or
+not, to put into a text or on the clipboard.
+
+**Capabilities:**
+- Accented letters, currency signs, arrows, mathematical signs, dingbat
+  symbols and emoji.
+- Finding a character by name, with what is known about it shown beside it.
+
+**Built on:** core.
+**Version:** 0.1.2 (2026-12-16).
 
 ## Web and publishing
 
@@ -7248,6 +7569,22 @@ master password.
 
 ---
 
+### UltraAccount
+
+**Purpose:** the one account a person has across ULTRA OS: the store's
+purchases, UltraAuthenticator's recovery from a forgotten master password,
+and next cloud storage and the paid AI services.
+
+**Capabilities:**
+- A small window to sign up, sign in and manage the profile.
+- `UltraAccountCore`, the client every application that needs the account
+  links.
+- Kept by the UltraStore portal, an OpenID Connect provider
+  (`https://account.ultraos.eu`).
+
+**Built on:** UltraNet; the UltraStore portal.
+**Version:** 0.2.2 (2026-12-12).
+
 ## AI
 
 ### UltraAIApp
@@ -7317,6 +7654,39 @@ UltraCrypt, UltraVault, the PDF writer.
 file for manual upload; the ERiC library is not included.
 
 ---
+
+## Home
+
+### SmartHomeCenter
+
+**Purpose:** the home control window: every room and device, the scenes, the
+power drawn and what happened, in one window.
+
+**Capabilities:**
+- The same view whatever radio the SmartHome module drives: Matter, Thread,
+  Zigbee, Z-Wave or KNX.
+- Rooms, devices, scenes, power use and a history of events.
+- With no radio enabled it opens a simulated demo home (30 devices in 8
+  rooms) and says so.
+
+**Built on:** SmartHome (`SmartHomeAPI`, SmartHomeUI).
+**Version:** 0.1.4 (2026-12-17).
+
+### MobilePC
+
+**Purpose:** turns an Android phone or tablet into a desktop computer on a TV
+or monitor.
+
+**Capabilities:**
+- Shows UltraDesktop at full size on the screen and runs the UltraCanvas
+  desktop applications in windows on it.
+- The phone becomes the control pad: a touchpad and a keyboard. A Bluetooth
+  or USB mouse and keyboard work too.
+- One Android app carrying the desktop and the applications it starts.
+
+**Built on:** the Android back end's desktop mode, EmbeddedWindowManager,
+HostedApps, UltraDesktop.
+**Version:** 0.1.7 (2026-12-16).
 
 ## Desktop and system
 
@@ -7388,6 +7758,35 @@ the commands when given one.
   removed 2026-12-04: the UltraStore portal (`Server/UltraStorePortal`)
   sells - Stripe or Skrill Quick Checkout, the signed report verified, the licence
   and the receipt, the signed download URLs - and keeps its own sales.
+
+### UltraFeedback Admin
+
+**Purpose:** the team's side of UltraFeedback: what people sent is looked
+at, assigned, answered, merged and moved through its statuses. An internal
+tool, never in a public package.
+
+**Built on:** UltraFeedback core; the UltraStore portal's feedback service.
+**Version:** 0.1.3 (2026-12-16).
+
+### UltraNewsAdmin
+
+**Purpose:** where the team writes ULTRA OS News: releases, updates, security
+notices, events. Published posts appear in UltraDesktop's *ULTRA OS News*
+widget, on the store's news page and in its Atom feed. An internal tool.
+
+**Built on:** UltraAccount core; the UltraStore portal.
+**Version:** 0.1.0 (2026-12-16).
+
+### UltraAI ServerAdmin
+
+**Purpose:** the super administrator's tool for an UltraAI model server:
+which AI models clients may install, the files behind them, which models
+are offered for which topic, and who may change it. A window and the same
+operations on the command line. An internal tool.
+
+**Built on:** UltraNet, UltraCrypt; the UltraAI model server
+(`Server/UltraAIModelServer`).
+**Version:** 0.1.4 (2026-12-12).
 
 ### UltraDesktop
 
@@ -7549,6 +7948,20 @@ behind, and shows the exact paths before it deletes anything.
 decoding.
 **Version:** 0.66 (2026-10-17).
 
+### UltraFeedback
+
+**Purpose:** where a person tells the ULTRA OS project something: an error,
+a feature wish, an app or service proposal, or a programming task to ask
+about.
+
+**Capabilities:**
+- The public board and roadmap, readable without signing in.
+- Sending, voting, following and commenting with an ULTRA OS account.
+- `UltraFeedbackCore`, the client of the store portal's feedback service.
+
+**Built on:** UltraAccount core; the UltraStore portal (`/feedback/`).
+**Version:** 0.1.5 (2026-12-16).
+
 ### UltraNetMonitor
 
 **Purpose:** shows live which processes hold which network connections, the
@@ -7707,6 +8120,38 @@ and auto tracks, spans), invalidation and caching, and intrinsic sizing.
 **Built on:** CSSLayout.
 **Version:** no changelog (source header 1.4.0).
 
+### UltraDBAdmin
+
+**Purpose:** browse and query databases in the spirit of phpMyAdmin, as a
+desktop application and, compiled to WebAssembly, in a browser.
+
+**Capabilities:**
+- SQLite, PostgreSQL, MySQL / MariaDB and Microsoft SQL Server, and the
+  documents of MongoDB servers.
+- A SQL console; editing rows and table structure; importing rows and SQL
+  files; exporting tables, results and whole schemas.
+- Create, copy, rename, empty and drop objects; a schema's relations as an
+  ER diagram, its triggers and routines; the server's sessions and settings.
+
+**Built on:** UltraDatabase, UltraVault.
+**Version:** 0.17 (2026-12-15).
+
+### ultralocalisation-draft
+
+**Purpose:** a command-line tool that drafts a translation catalogue with
+UltraAI (`Apps/UltraLocalisationDraft`).
+
+**Capabilities:**
+- Translates every entry of an English catalogue that the target language
+  lacks, through any text-LLM or translation provider UltraAI has.
+- Marks the result as a draft until a person reviews it; keeps plural forms
+  and placeholders intact, and leaves out a translation that lost one.
+- `scripts/translate_catalogue.py` runs it over every set of a language; the
+  localisation editor's drafting button is the same step.
+
+**Built on:** UltraLocalisation, UltraAI.
+**Version:** 1.0.0 (source header; no changelog).
+
 ==============================================================================
 FILE: Docs/UltraOSModuleOverview.md
 ==============================================================================
@@ -7721,6 +8166,14 @@ own documentation is under `Docs/Modules/<Name>/` or `Docs/UltraCanvas/`. For
 how UltraCanvas compares with Qt, GTK and others, see
 [UltraCanvasComparison.md](UltraCanvasComparison.md).
 
+Most modules are built on well-established open-source libraries rather
+than written from scratch: the module gives applications one stable API and
+keeps the library behind it out of its public headers, so a library can be
+replaced without touching the applications. A few, such as SmartHome,
+UltraCloud and FileLoader, need no third-party library at all. The libraries
+each module uses are listed at the end of this document, in
+[Open-source libraries the modules build on](#open-source-libraries-the-modules-build-on).
+
 **Status legend:** ✅ implemented and in the build · 🟡 partly implemented ·
 📝 specified or proposed only
 
@@ -7732,6 +8185,7 @@ how UltraCanvas compares with Qt, GTK and others, see
 |---|---|---|
 | [UltraCanvas core](#ultracanvas-core) | Cross-platform C++20 UI, rendering, layout and events | ✅ |
 | [Chart and diagram plugins](#chart-diagram-and-code-plugins) | About 70 charts, diagrams, gauges and codes as UI elements | ✅ |
+| [UltraLocalisation](#ultralocalisation) | The text of every application in the person's language: `Tr`, catalogues, plurals, regional formats | ✅ |
 | [FileLoader](#fileloader) | Loads, saves and converts every user file through one facade | ✅ |
 | [File-format plugins](#file-format-plugins) | Vector, document, 3D-model, video and text format readers and writers | ✅ |
 | [HTMLReader](#htmlreader) | HTML + CSS parsed and laid out as native elements | ✅ |
@@ -7749,14 +8203,16 @@ how UltraCanvas compares with Qt, GTK and others, see
 | [UltraVault](#ultravault) | System-wide store for credentials and secrets | 🟡 |
 | [VirtualFS](#virtualfs) | Archives as folders, compression, RAM discs | ✅ |
 | [UltraCloud](#ultracloud) | Cloud storage accounts, uploads and share links | ✅ |
+| [UltraSite](#ultrasite) | Builds a website's finished HTML, CSS and scripts for any static host | ✅ |
 | [UltraAI](#ultraai) | Provider-agnostic AI: LLM, speech, vision, generation | ✅ |
 | [UltraMessage](#ultramessage) | Messages, notifications and commands between applications | 🟡 |
 | [UltraIM](#ultraim) | Instant messaging: one API over ChatCube Direct, Matrix, Telegram, Mastodon, Mattermost, Zulip, Signal, XMPP and IRC | ✅ |
+| [UltraRTC](#ultrartc) | Real-time communication (WebRTC): peer-to-peer links, data channels, audio and video calls | ✅ |
 | [WasmHost](#wasmhost) | Sandboxed WebAssembly runtime for applications | 🟡 |
 | [UltraWin](#ultrawin) | Windows applications on Linux as native windows | 🟡 |
 | [UltraAndroid](#ultraandroid) | Android applications on Linux as native windows | 📝 |
 | [UltraScript](#ultrascript) | Scripting and automation language (an AppleScript equivalent) | 🟡 |
-| [SmartHome](#smarthome) | Smart-home devices: Matter, Thread, Zigbee, Z-Wave, KNX | 🟡 |
+| [SmartHome](#smarthome) | Smart-home devices: Matter, Thread, Zigbee, Z-Wave, KNX | ✅ |
 | [OAuth sign-in service](#oauth-sign-in-service) | Server that brokers OAuth2 sign-ins for mail and cloud | ✅ |
 
 ---
@@ -7802,10 +8258,39 @@ and about 100 component docs in `Docs/UltraCanvas/`.
   sunburst, treemap, bubble, funnel, waterfall, Marimekko, radar, polar,
   heatmap, contour and 3D surface, 3D scatter, spectrogram, candlesticks,
   Gantt, Kanban, timeline. A chart engine lets you write new chart types.
-- **About 30 diagram types:** flow chart, UML class and sequence, ER, SysML
+- **32 diagram types (26 diagrams and 6 infographics):** flow chart, UML class and sequence, ER, SysML
   requirements, PERT, mind map, Sankey, Venn, word cloud, fishbone, git
   graph, node editor, parliament, matrices / House of Quality, ticker board,
   gauges (including the framework's progress bar).
+
+**Docs:** every chart, diagram and infographic by name, with its variants:
+[UltraCanvasShowcaseCatalogue.md](UltraCanvasShowcaseCatalogue.md).
+
+### UltraLocalisation
+
+**Purpose:** shows the text of every application in the person's language.
+`Tr("Save")` looks up the translation of the English text written in the
+code, so no application has its own translation system.
+
+**Capabilities:**
+- Four calls: `Tr`, `TrC` (with a context, `"button|Open"`), `TrN` (plurals
+  by the language's CLDR rule) and `TrF` (placeholders `{0}`, `{1}`, ...).
+- Three layers of JSON catalogues, looked up in order: the application's own
+  set, the base sets of its kind (video editing, banking, shopping, ...) and
+  the standard set, then the English text itself. A catalogue in the
+  settings folder's `locale/` overrides the shipped one.
+- Regional tags fall back step by step (`zh-Hant-TW` → `zh-Hant` → `zh`).
+- The language comes from `--lang`, `ULTRACANVAS_LANG`, `Language.conf` or
+  the desktop's languages, and can change while the application runs.
+- Numbers, dates, times and sizes written the way the person's region writes
+  them.
+- Catalogues in about thirty languages, drafted with UltraAI
+  (`ultralocalisation-draft`) and checked in CI; the localisation editor
+  (`UltraCanvasLocalisationEditor`, the UOS-Localisation app) shows every
+  set in one grid to review and merge.
+
+**Docs:** `Docs/Modules/UltraLocalisation/README.md`,
+`Docs/UltraCanvas/UltraCanvasLocalisationEditor.md`.
 
 ---
 
@@ -8056,6 +8541,24 @@ no application talks to a cloud provider on its own.
 
 **Docs:** `Docs/Modules/UltraCloud/README.md`.
 
+### UltraSite
+
+**Purpose:** turns a list of a website's pages into a folder any static host
+serves: finished HTML pages, one stylesheet and small script modules.
+
+**Capabilities:**
+- Every page is final HTML when it reaches the browser and works with
+  JavaScript turned off; the scripts only add behaviour.
+- Content-hashed assets cached for good, the sitemap, the 404 page and the
+  host's cache and security rules.
+- The build fails on a broken link or anchor, or a page over its size budget.
+- Compressed `.gz` and `.br` copies, picture variants in AVIF and WebP, and a
+  preview server.
+- Used by UltraPress and the UltraStore web store; also builds documentation
+  sites.
+
+**Docs:** `Docs/Modules/UltraSite/README.md`.
+
 ---
 
 ## AI, messaging and runtimes
@@ -8107,6 +8610,20 @@ Telegram (TDLib), Mastodon, Mattermost, Zulip, Signal (signal-cli), XMPP
 (TCP or WebSocket) and IRC, each tested against a stand-in server.
 
 **Docs:** `Docs/Modules/UltraIM/README.md`.
+
+### UltraRTC
+
+**Purpose:** real-time communication (WebRTC) behind an UltraCanvas-owned
+API (`UltraRtc_*`), so no engine type appears in an application.
+
+**Capabilities:**
+- Peer connections, data channels, and audio and video calls.
+- DTLS always on, with the remote certificate checked against the
+  fingerprint in the signed offer, so a relay in the middle cannot listen in.
+- Events delivered through one dispatcher onto the UI thread.
+- First user: ChatCube Direct, for peer-to-peer chat and calls.
+
+**Docs:** `Docs/Modules/UltraRTC/README.md`.
 
 ### WasmHost
 
@@ -8169,8 +8686,11 @@ reach other applications are specified only
 threads), a dashboard panel, device cards and other widgets. It has
 protocol back ends for Matter, Thread, Zigbee, Z-Wave and KNX.
 
-**Status:** the engine and UI targets build. Every protocol back end is
-switched off until its vendor SDK is vendored.
+**Status:** the engine and UI targets build, and all five protocol back
+ends are on by default. Each is written in-tree (Matter's controller stack and
+crypto, Thread discovery over mDNS, Zigbee's ASH / EZSP, the Z-Wave Serial API
+with S0 / S2 security, KNXnet/IP), so no vendor SDK is needed.
+SmartHomeCenter is the application on it.
 
 **Docs:** `SmartHome/STATUS.md`, `Docs/Modules/Smarthome/README.md`.
 
@@ -8218,7 +8738,73 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | UOS-Settings | System settings of ULTRA OS | core |
 | UltraWinManager / UltraWinSetup | Windows-application management | UltraWin |
 | UltraCanvasStart | Sets a computer up for writing UltraCanvas apps | core |
+| CoderBox | Programming environment for C, C++ and Pascal: build, run and debug (own repository) | core, GDB |
 | UltraMessageCli | Command-line client for UltraMessage | UltraMessage |
+| UltraOffice | Documents, spreadsheets and presentations in one window | core, FileLoader |
+| UltraStore | The app store | UltraNet, UltraCrypt, UltraDatabase |
+| UOS-Localisation | The translation editor | UltraLocalisation |
+| UltraNotifications | Every notification after its pop-up has gone | UltraMessage |
+| UltraToDo | Task list, the most urgent first | UltraMessage, FileLoader |
+| UltraSnip | Screenshots and screen recordings | core (`DesktopShell`), VideoFX |
+| UltraAlbum | Photo and video album for phones | core (`UltraCanvasPhotoLibrary`, `UltraCanvasAlbum`, `UltraCanvasMediaViewer`) |
+| FontFinder | Openly licensed fonts to try and install | UltraNet, UltraCrypt |
+| UltraCharMap | Every character of a font, to insert or copy | core |
+| UltraAccount | The one ULTRA OS account | UltraNet |
+| UltraFeedback | Error reports, wishes and proposals to the team | UltraNet (through UltraAccount) |
+| SmartHomeCenter | Every room and device of the home in one window | SmartHome |
+| MobilePC | An Android phone as a desktop computer on a TV or monitor | core (Android back end) |
+| UltraDBAdmin | Database browser and SQL console, also in a browser | UltraDatabase, UltraVault |
+| ultralocalisation-draft | Drafts a translation catalogue | UltraLocalisation, UltraAI |
+| UltraStoreAdmin, UltraFeedback Admin, UltraNewsAdmin, UltraAI ServerAdmin | The team's internal admin tools | UltraNet, UltraCrypt, UltraDatabase |
+
+---
+
+## Open-source libraries the modules build on
+
+The libraries behind each module. *Optional* means the module still builds
+without the library and reports the missing feature at run time; *runtime
+only* means the program is started as a separate process, never linked;
+*bundled* means a copy is kept in the repository. Versions, platforms and
+packages are in [Dependencies.md](Dependencies.md), and the licences in
+[`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md).
+
+| Module | Open-source libraries |
+|---|---|
+| UltraCanvas core | Cairo (2D rendering), Pango, HarfBuzz, FreeType and FontConfig (text and fonts), GLib, GTK 3 (Linux dialogs and printing), libvips with libpng, libjpeg-turbo, libtiff, libwebp, giflib, libheif and libjxl (images), TinyXML2, fmt, miniaudio (bundled), GStreamer (optional, video on Linux), yyjson, miniz, KissFFT and qrcodegen (bundled), Hunspell and Enchant (optional, spell checking) |
+| Chart and diagram plugins | None beyond the core |
+| UltraLocalisation | yyjson (bundled) |
+| FileLoader | None beyond the core |
+| File-format plugins | MuPDF with mujs and gumbo (PDF), libcdr and librevenge (CorelDRAW, bundled and patched), LCMS2 and ICU (optional), MicroTeX (LaTeX formulas) |
+| HTMLReader | None beyond the core |
+| PixelFX | libvips |
+| AudioFX | FFmpeg, libsndfile, FFTW3, libFLAC, libvorbis and libogg, libopusenc and opusfile, LAME (optional) |
+| VideoFX | FFmpeg (libavformat, libavcodec, libavfilter, libavutil, libswscale; optional), nlohmann/json (bundled), OpenCV's face-detection data (no OpenCV code linked) |
+| IODeviceManager | CUPS (printers), SANE (scanners), V4L2 (cameras), libudev (hot-plug); all optional |
+| OCR | Tesseract, ONNX Runtime (optional second engine) |
+| Vectorizer | VTracer |
+| QRCode and Barcode | qrcodegen (bundled), zbar (optional, decoding) |
+| UltraNet | libcurl, OpenSSL (on Linux; Windows and macOS use the system's TLS), nlohmann/json (bundled, JMAP) |
+| NetworkMonitor | None beyond the core |
+| UltraDatabase | SQLite, libpq (PostgreSQL, optional), MariaDB Connector/C (MySQL / MariaDB, optional) |
+| UltraCrypt | libsodium, OpenSSL 3 libcrypto (X.509, S/MIME, PKCS #12; optional) |
+| UltraVault | None beyond the core (encryption through UltraCrypt) |
+| VirtualFS | libarchive, zlib, Zstandard and LZ4 (optional) |
+| UltraCloud | None beyond the core (yyjson for the providers' JSON) |
+| UltraSite | zlib, Brotli (optional), libsodium through UltraCrypt (optional), libvips (picture variants) |
+| UltraAI | nlohmann/json (bundled), llama.cpp and ggml (local models; the local runtime is runtime only), Moonshine Voice with ONNX Runtime (local text-to-speech, optional) |
+| UltraMessage | None beyond the core |
+| UltraIM | TDLib (Telegram; downloaded and loaded at run time), signal-cli (Signal, runtime only) |
+| UltraRTC | libdatachannel with libjuice, usrsctp, libsrtp and plog (bundled), OpenSSL |
+| WasmHost | wasmtime |
+| UltraWin | Wine and winetricks (runtime only), QEMU with KVM (VM tier, runtime only), FreeRDP (VM tier), yyjson (bundled) |
+| UltraAndroid | Not built yet |
+| UltraScript | None: the parser, executor and standard library are written in-tree, part of the core |
+| SmartHome | None: Matter, Thread, Zigbee, Z-Wave and KNX are written in-tree; TweetNaCl (bundled, Z-Wave security) and the Matter root certificates are the only outside parts |
+| OAuth sign-in service | FastAPI (a Python server) |
+
+Two applications add libraries of their own: UltraMail's signed and
+encrypted mail uses GPGME with GnuPG (OpenPGP), and ChatCube uses rlottie
+for animated stickers.
 
 ==============================================================================
 FILE: Docs/UltraOSNotJustALinuxDistro.md
@@ -10801,9 +11387,11 @@ option decides whether the PDF page carries the artwork at all:
 | **On** | A normal PDF page that draws the artwork, *plus* the private `AIPrivateData` streams Illustrator edits from | Any PDF engine |
 | **Off** | A valid PDF whose page content stream draws **nothing** — the artwork exists only in `AIPrivateData` | The private data has to be read |
 
-Both samples under `media/vector/AI/` are the second kind (CorelDRAW exports;
-several other applications write them too). Their page content stream is 47
-bytes that set a transform and a graphics state and draw nothing, so a PDF
+Both samples under `media/vector/AI/` are the second kind: `turtle.ai` is a
+CorelDRAW export (several other applications write such files too), and
+`lighthouse.ai` is written the same way by `media/vector/make_samples.py`.
+Their page content stream is a few dozen bytes that set a transform and draw
+nothing, so a PDF
 viewer correctly renders a blank page — which is what UltraCanvas, and the
 online `.ai` viewers this was checked against, used to show.
 
@@ -10836,8 +11424,8 @@ render of such a file needs checking:
   the private data into the same `VectorDocument` and draw it with
   `VectorRenderer`.
 - **Why the samples look faint:** they are line art for cutting and plotting
-  — outlines only, no fills, 0.26 pt (`turtle.ai`) and 0.51 pt
-  (`mandalorian-star-wars.ai`) wide. `VectorRenderer` never draws a stroke
+  — outlines only, no fills, 0.26 pt (`turtle.ai`) and 0.7 to
+  1.8 pt (`lighthouse.ai`) wide. `VectorRenderer` never draws a stroke
   thinner than `VectorRenderOptions::MinStrokePixels` (one device pixel by
   default), so they stay visible zoomed out, but they are meant to be thin.
   A drawing of strokes alone like these keeps such hairlines solid; in
@@ -10972,7 +11560,7 @@ fallback route, not the private-data one.
 | File | Notes |
 |---|---|
 | `turtle.ai` | 319 KB, `%PDF-1.5`, empty page, 868 stroked paths in the private data |
-| `mandalorian-star-wars.ai` | 74 KB, `%PDF-1.5`, empty page, 72 stroked paths in the private data |
+| `lighthouse.ai` | 12 KB, `%PDF-1.5`, empty page, 120 stroked paths on three layers in the private data; written by `media/vector/make_samples.py` |
 
 ## See also
 
@@ -18295,7 +18883,7 @@ FILE: Docs/UltraCanvas/UltraCanvasButtonExamples.md
 
 <!-- doc-check: void CreateFolder(); void ShowNewEntryMenu(); -->
 
-**Version:** 1.3.1 - a container sized to its content grows with a button grown to its text  
+**Version:** 1.6.0 - a wrapped text and an automatic height: the button is as tall as its lines  
 **Last Modified:** 2026-11-11  
 **Author:** UltraCanvas Framework
 
@@ -18861,6 +19449,19 @@ tile->SetFontSize(12);
 tile->SetGrowToFitText(false);   // the tile keeps its width: the name wraps instead
 ```
 
+A button that is given no height is as tall as the lines its wrapped text takes
+at the width it gets - a headline in a list, shown whole:
+
+```cpp
+auto headline = std::make_shared<UltraCanvasButton>("headline", 0, 0, 312, 40,
+                                                    "Night trains between the north coast and the mountains return after eleven years");
+headline->SetTextAlign(TextAlignment::Left);
+headline->SetWrap(TextWrap::WrapWord);
+headline->SetGrowToFitText(false);
+headline->size.height = CSSLayout::Dimension::Auto();
+headline->layoutItem.SetFlexShrink(0);   // in a column: never squeezed to fewer lines
+```
+
 ### Disabled Button
 
 ```cpp
@@ -18922,6 +19523,7 @@ label, the badge and the segmented control centre one character the same way
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.6.0 | 2026-12-24 | A wrapped text and an automatic height: the button is as tall as its lines (A Tile: an Icon over a Wrapped Name) |
 | 1.5.0 | 2026-11-17 | A one-character label is centred on its ink (Rendering) |
 | 1.4.0 | 2026-11-14 | `SetColors` / `SetTextColors` with fewer colours derive the other states for the look (a dark theme's disabled button sinks toward the ground); a font size set by hand survives a theme change (Style Configuration, The theme and the button's variant) |
 | 1.3.1 | 2026-11-11 | A container sized to its content grows with its buttons: one more layout pass, run at the next frame (A Fixed Width Is a Minimum) |
@@ -19702,7 +20304,7 @@ buttons laid out as a flex column; the card adds the structure, the states and
 the surface.
 
 **File Location**: `include/UltraCanvasCard.h`
-**Version**: 1.1.0 - `CardStyle::FromTheme`, `ApplyTheme`: the card follows the theme
+**Version**: 1.2.0 - `CardStyle::iconBackgroundColor`: a tile behind the icon; 1.1.0 - `CardStyle::FromTheme`, `ApplyTheme`: the card follows the theme
 **Author**: UltraCanvas Framework
 
 ---
@@ -19785,6 +20387,21 @@ std::function<void()> onDoubleClick;
 corner radius, the padding and gaps, the icon size and the title / subtitle
 fonts and colours; `CardStyle::Default()` is white on a light border with a
 14 pt bold title.
+
+An icon that would not be seen on the card - a website's dark logo on a dark
+one - gets a rounded tile behind it: `iconBackgroundColor` (transparent, the
+default: no tile), `iconPadding`, the space the tile leaves around the icon, and
+`iconCornerRadius`. The tile takes `iconSize`; the icon is drawn inside it.
+
+```cpp
+auto news = std::make_shared<UltraCanvasCard>("news", 336, 200, "World news", "example.org");
+news->SetIcon("media/icons/ultravideo.svg");
+CardStyle look = news->GetStyle();
+look.iconSize = 28;
+look.iconBackgroundColor = Color(244, 246, 248);
+look.iconPadding = 3;
+news->SetStyle(look);
+```
 
 ## Following the theme
 
@@ -50562,6 +51179,7 @@ struct LabelStyle {
     VerticalAlignment verticalAlign = VerticalAlignment::Middle;
     TextWrap wrap = TextWrap::WrapNone;    // WrapNone, WrapWord, WrapChar, WrapWordChar
     bool insertHyphens = true;             // false: no hyphen where a word is broken across lines
+    float minFontSize = 0.f;               // a line too wide is drawn smaller, down to this; 0 = cut
     float lineHeightPx = 0.f;              // CSS line-height; 0 = the font's own
 
     bool hasShadow = false;                // the text drawn once more, offset, under it
@@ -50681,11 +51299,27 @@ void SetAlignment(TextAlignment horizontal,
                   VerticalAlignment vertical = VerticalAlignment::Middle);
 void SetWrap(TextWrap wrap);
 void SetInsertHyphens(bool insert);     // false: a word broken across lines reads as written
+void SetMinFontSize(float fontSize);    // a line too wide is drawn smaller, down to this; 0 = cut
+float GetShownFontSize() const;         // the size drawn: the style's, or a smaller one
 ```
 
 A word too long for a line is broken inside (`WrapChar`, `WrapWordChar`)
 with a hyphen at the break. A file name, a code or an address must read as
 it is written: `SetInsertHyphens(false)` breaks it without one.
+
+A single line (`WrapNone`) wider than its box is cut with an ellipsis. Where
+the box is as wide as it can be and the text is not known beforehand - a
+caption that is longer in another language, a price - `SetMinFontSize` draws
+it smaller instead, and cuts it only if it does not fit at that size either:
+
+```cpp
+auto name = CreateLabel("name", 0, 0, 140, 18, "Depuis l'ère préindustrielle");
+name->SetFontSize(9.5f);
+name->SetMinFontSize(7.0f);
+```
+
+The label still asks its layout for the room of the full size, so it is made
+smaller only where that room is not there.
 
 Every setter that changes the text's size (font, wrap, text, markup)
 re-measures the label and redraws it; a colour only redraws it. A shadow is
@@ -61756,7 +62390,10 @@ the package did not have. So:
 - the package of one application makes each companion that is an application
   of the suite (`scripts/companion_programs.txt`) one of its own
   applications too, hidden from the Start menu (`AppListEntry="none"`), with
-  its activator declared as above;
+  its activator declared as above. The package for the Microsoft Store
+  (`--mode store`) does not: Partner Center refuses a hidden application, so
+  there the companion runs as a plain process under the application's ID, as
+  described above;
 - `UltraCanvasDesktopShell::LaunchProgram`, from a package, starts a program
   the manifest makes an application of as that application
   (`IApplicationActivationManager`, the arguments passed on), so it runs
@@ -98498,6 +99135,10 @@ dialog painted its own name field, so the name could only be appended to and
 backspaced at the end, and it stopped answering the keyboard entirely as soon as
 another element took the focus. It is an `UltraCanvasTextInput` child now.
 
+To see every element, chart and diagram the DemoApp shows by name, with the
+variants of each, see the showcase catalogue,
+[`UltraCanvasShowcaseCatalogue.md`](../UltraCanvasShowcaseCatalogue.md).
+
 The **header** column is authoritative — it is checked by the compiler, unlike a
 doc file name. For the prose on a given element, use
 `grep -l <Class> Docs/UltraCanvas/*.md` or search `llms.txt`.
@@ -104139,12 +104780,28 @@ Center's identity in its Actions **variables**:
 
 | Variable | Partner Center, the app's *Product identity* page |
 |---|---|
-| `MSIX_IDENTITY_NAME` | *Package/Identity/Name* |
+| `MSIX_IDENTITY_NAME` | *Package/Identity/Name* **without** its last part, `.UltraCanvas` (see below) |
 | `MSIX_PUBLISHER` | *Package/Identity/Publisher* (`CN=` and a GUID) |
 | `MSIX_PUBLISHER_DISPLAY_NAME` | *Package/Properties/PublisherDisplayName* |
 
 These values are public: they are written into every package. Keep them in
 variables, not secrets.
+
+`MSIX_IDENTITY_NAME` is only the first part of the identity name.
+`package-win-msix.sh` adds a dot and the package's name to it, in every mode:
+
+| Package | Partner Center shows, for example | Set `MSIX_IDENTITY_NAME` to | The package gets |
+|---|---|---|---|
+| the suite | `12345Example.UltraCanvas` | `12345Example` | `12345Example.UltraCanvas` |
+| `--app Texter` | `12345Example.UltraTexter` | `12345Example` | `12345Example.UltraTexter` |
+| `--app UltraCanvasDemo` | `12345Example.UltraCanvasDemo` | `12345Example` | `12345Example.UltraCanvasDemo` |
+
+With the full name in it, the last part is there twice
+(`12345Example.UltraTexter.UltraTexter`), and Partner Center refuses the
+upload because the identity is not the product's. The package's name is the
+one its file name starts with. If Partner Center's name ends in anything else,
+no value of the variable gives the right identity: the name has to be changed
+in the `case` beside Texter's in `package-win-msix.sh`.
 
 ### One application on its own
 
@@ -104165,7 +104822,7 @@ work as for the suite. What differs:
 | | The suite | `--app Texter` |
 |---|---|---|
 | Files | everything in `dist/` | `Texter.exe`, `UltraFeedback.exe` and what they load (below) |
-| Start menu | one entry for each application | one entry, **UltraTexter** (UltraFeedback is an application of the package without one) |
+| Start menu | one entry for each application | one entry, **UltraTexter** (UltraFeedback is an application of the package without one; in the Store package only a file) |
 | Version | the framework's (`Docs/UltraCanvas/CHANGELOG.md`) | the application's own (`Docs/Texter/CHANGELOG.md`): 1.94 becomes 1.94.0.0 |
 | Identity | `ULTRAOSDevelopment.UltraCanvas`, or the suite product's from Partner Center | `ULTRAOSDevelopment.UltraTexter`, or the UltraTexter product's from Partner Center |
 | Package name | UltraCanvas | UltraTexter (`MSIX_DISPLAY_NAME` for another) |
@@ -104183,7 +104840,9 @@ UltraStore:
   (`AppListEntry="none"`) and with its toast activator, and UltraTexter
   starts it as that application, under its own AppUserModelID - see *From
   the MSIX package* in
-  [UltraCanvasNotificationActivation](UltraCanvasNotificationActivation.md);
+  [UltraCanvasNotificationActivation](UltraCanvasNotificationActivation.md).
+  The `--mode store` package is the exception: there it is only a file (see
+  *"Specifies a headless app"* below);
 - the DLLs the import tables of these reach inside `dist/`, and theirs in turn
   (`scripts/pe_imports.py`);
 - every plug-in family under `Plugins/` except UltraIM, which is ChatCube's,
@@ -104193,7 +104852,10 @@ UltraStore:
   coders and their configuration), with the DLLs they import;
 - `Resources/media/`: `fonts`, `icons`, `appicon`, `lib`, `locale`, `emoji`,
   `microtex` and `docs` (`APP_MEDIA` in the script). The demo's samples,
-  videos and 3D scenes stay out, and so does `Resources/Docs`;
+  videos and 3D scenes stay out, and so does `Resources/Docs`. The demo's own
+  package (`--app UltraCanvasDemo`) has what its pages show: the complete
+  `Resources/media/`, `Resources/Docs/` and `Resources/DemoApp/` (*View
+  Source*) - `APP_RESOURCES` in the script;
 - `cacert.pem` and `UltraCanvas-Package.ini`.
 
 The other programs are not in it. An application that starts another program
@@ -104206,20 +104868,22 @@ installed.
 
 Adding a second application means nothing in the scripts, unless the Store
 is to list it under another name than its program's: that name goes into the
-`case` beside Texter's in `package-win-msix.sh`.
+`case` beside Texter's in `package-win-msix.sh`. It is also the last part of
+the package's identity name.
 
 CI builds UltraTexter's test package on every packaged Windows run, into the
 same `UltraCanvas-Windows-MSIX-<version>-<arch>` artifact. A release build
 also builds its Store package once the repository has the UltraTexter
-product's *Package/Identity/Name* in the Actions variable
-`MSIX_TEXTER_IDENTITY_NAME`. The publisher and its display name belong to the
+product's *Package/Identity/Name*, without the `.UltraTexter` at its end, in
+the Actions variable `MSIX_TEXTER_IDENTITY_NAME`. The publisher and its display name belong to the
 Partner Center account, not to the product, so `MSIX_PUBLISHER` and
 `MSIX_PUBLISHER_DISPLAY_NAME` serve both.
 
 ## Into the Store
 
 1. In Partner Center, create the app and reserve its name. Copy the three
-   identity values above into the repository's Actions variables.
+   identity values above into the repository's Actions variables, the identity
+   name without its last part.
 2. Let a release build run, or run `--mode store` locally. Take
    `UltraCanvas-Windows-<version>-x86_64-store.msix` and the `arm64` one.
 3. In the submission's *Packages* page, upload both. The Store offers each
@@ -104236,17 +104900,18 @@ Partner Center account, not to the product, so `MSIX_PUBLISHER` and
    Center refuses a package whose name is not one the product has reserved.
    For another name, build with `MSIX_DISPLAY_NAME` set to it.
 2. Open the product's *Product identity* page. Locally, build the package
-   with its three values:
+   with its three values, the identity name without the `.UltraTexter` at its
+   end (the script adds it):
 
    ```bash
-   export MSIX_IDENTITY_NAME="<Package/Identity/Name>"
+   export MSIX_IDENTITY_NAME="<Package/Identity/Name without .UltraTexter>"
    export MSIX_PUBLISHER="<Package/Identity/Publisher>"
    export MSIX_PUBLISHER_DISPLAY_NAME="<Package/Properties/PublisherDisplayName>"
    ./package-win.sh --no-sign
    ./package-win-msix.sh --app Texter --mode store
    ```
 
-   Or put the name into the Actions variable `MSIX_TEXTER_IDENTITY_NAME`
+   Or put the same value into the Actions variable `MSIX_TEXTER_IDENTITY_NAME`
    (the other two are set for the suite already) and take
    `UltraTexter-Windows-<version>-x86_64-store.msix` and the `arm64` one from
    a release build's `UltraCanvas-Windows-MSIX-<version>-<arch>` artifacts.
@@ -104256,6 +104921,25 @@ Partner Center account, not to the product, so `MSIX_PUBLISHER` and
    UltraTexter's own: it does not rise when only the framework changed. To
    resubmit such a build, set `MSIX_VERSION` to a higher `x.y.z`, for example
    `MSIX_VERSION=1.94.1` after 1.94.
+
+### "Specifies a headless app"
+
+Partner Center refuses an upload with *Package acceptance validation error:
+The package file ... specifies a headless app. You don't have permission to
+create a headless app* when **any** `<Application>` in the manifest has
+`AppListEntry="none"`, also one beside an application with a Start menu entry.
+The message reads as if the attribute were missing. It is the attribute that
+has to go, unless Microsoft has given the product the *HeadlessAppBypass*
+waiver.
+
+A package of one application (`--app`) had such an entry: UltraFeedback, the
+companion beside the program. So `--mode store` (`make_msix_layout.py
+--store`) declares only the application itself. `UltraFeedback.exe` is still
+in the package, and *Report a problem* starts it as a plain process. What that
+costs: its notifications are headed with the application's name, and a click
+on one after UltraFeedback has quit does not start it again. The `test` and
+`signed` packages, which do not go through Partner Center, keep the hidden
+application.
 
 ## What changes inside a package
 
@@ -117645,6 +118329,52 @@ computer; an ordinary `UltraIM_SignIn` follows. Only the computer that
 started the recovery can finish it. A computer that has an account refuses
 both.
 
+**One account on several devices.** A provider whose
+`UltraIMProviderInfo::deviceLinking` is set (ChatCube Direct) lists the
+account's devices - `UltraIM_FetchDevices(provider, cb)`: an `UltraIMDevice`
+each, the main one first, with its name, whether it is this device, whether
+it is online and when it was last - and lets the owner name one
+(`UltraIM_RenameDevice`). One more is linked in a *pairing*
+(`UltraIMDeviceLink`): `UltraIM_StartDeviceLink(provider, server, deviceName,
+cb)` on the new device, which has no account yet, answers a pairing code and
+the text of a QR code to show; `UltraIM_JoinDeviceLink(provider, {code,
+password, otpCode}, cb)` on the account's main device takes that code - typed,
+or the QR code's text - after what protects sign-in there (`NeedsInput` says
+what is missing, `AuthFailed` that it is wrong). From then on each step is a
+`DeviceLinkChange` event (`UltraIMEvent::deviceLink`, and
+`UltraIM_GetDeviceLink`): `Compare` - both devices show `number`, and the
+owner says on each whether it is the same - or, after a QR code, `Approve`
+on the main device alone; `UltraIM_ConfirmDeviceLink(provider, true, cb)`
+is the owner's yes, `false` or `UltraIM_CancelDeviceLink` ends the pairing.
+`Done` on the new device means the account is on it and `UltraIM_SignIn`
+signs in; `Failed` carries why. A `DevicesChange` event says the list
+changed, with the id of a device that was just linked in `contactId` - an
+application tells its owner on every device. In a 1:1 chat a line says when
+the other person's devices change (`UltraIMNotice::DeviceLinked`,
+`DeviceRemoved`, `MainDeviceChanged`, `DeviceListConflict`).
+
+**A device taken out, and the spare key.** `UltraIM_GetDeviceSafety(provider)`
+says what the device at hand can do (`UltraIMDeviceSafety`: main or linked,
+whether a device can be logged out from here and to which address the
+confirmation goes, whether this device keeps the spare key).
+
+| | on | |
+|---|---|---|
+| `UltraIM_RemoveDevice(provider, device, eraseHistory, cb)` | the main device | the device is off the account: sent nothing more, and told so when it connects. `eraseHistory` asks it to delete its chats |
+| `UltraIM_LeaveDevice(provider, eraseHistory, cb)` | a linked device | it signs itself out. The account is then on it no more - an `AccountGone` event, `errorText` saying why |
+| `UltraIM_LogOutDevice(provider, device, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent. `UltraIMDevice::isLoggedOut` then |
+| `UltraIM_LetDeviceBackIn(provider, device, cb)` | the main device | undoes a logout |
+| `UltraIM_AskBackIn(provider, cb)` | a main device that was logged out | asks to be let back in, confirmed the same way (`UltraIMDeviceSafety::isLoggedOutHere`) |
+| `UltraIM_MakeSpareKey(provider, device, cb)` | the main device | draws the passphrase of a spare key for a linked device: six words, answered once, to show and have written down |
+| `UltraIM_GiveSpareKey(provider, typed, cb)` | the main device | the words typed back: only then is the copy made and sent. `AuthFailed` says what is wrong with what was typed |
+| `UltraIM_BecomeMainDevice(provider, passphrase, cb)` | the device that keeps it | opens the copy and makes this device the account's main one; the device that was main is out |
+| `UltraIM_DeleteSpareKey(provider, cb)` | the device that keeps it | forgets the copy |
+
+An `AccountGone` event also comes to a device that was removed, or replaced
+as the main device, when it learns so: the application is back at its first
+page. A `DevicesChange` event with an `errorText` carries something to tell
+the owner (a spare key the other device did not take).
+
 **Online, and when last.** A contact and a 1:1 conversation carry the other
 person's `presence` and `lastSeenMs`, when they were last online in
 milliseconds since the Unix epoch; a `PresenceChange` event brings both. It
@@ -117827,9 +118557,9 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     says so.
     Somebody who only asks to be let in is not answered, here neither: what
     they wrote for a record that is lost is gone.
-  - *One device at a time*: a session belongs to one device. With the same
-    identity on two, only the one the session is with reads a message at
-    once; the other asks for it.
+  - *Between devices*: a session is between two devices, each with a key of
+    its own (*Devices* below), and a message is sealed once for every device
+    of its recipient. Nothing is sealed under the two IDs' keys.
 - **Devices** (`DirectDevices.h`, `DirectOwnDevices.cpp`; the design:
   `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`): the first step
   towards one ID on several devices. Every device has a key of its own, made
@@ -117842,8 +118572,88 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   at each start) and in step with the relay's copy (relay 1.10.0): what the relay has more of is checked and taken, what the device
   has more of is handed over, and an entry the ID's key did not sign is not
   followed. `GetDeviceId()` and `GetOwnDevices()` on the provider say where
-  it stands. Nothing is sealed for a device yet, and signing in is still the
-  ID's: linking a second device comes with the next steps.
+  it stands.
+  - *Everything is a device's* (relay 1.11.0): the device signs in with its
+    own key (`LoginToRelay`), publishes its own prekeys, and the ID's key
+    registers the ID and signs the list - a computer that only has the ID's
+    key is not one of its devices and is told so, unless a recovery its
+    owner approved makes it the main device (`EnrollDevice`).
+  - *Others' devices* (`DirectPeerDevices.cpp`): the list of everyone a copy
+    is sealed for is read from the relay, followed by the same rules and
+    kept (the setting `devices:<user>`); of someone who has not let the
+    owner in, and of a ChatCube on the local network, one device is known by
+    its certificate. A device the relay names and the ID did not sign for
+    gets no copy.
+  - *Addresses*: the outbox, the sessions and what is on its way are kept by
+    `<user>/<device>` (`DeviceAddress`); an envelope names both devices
+    (`fd`, `td`), which are sealed in with the rest of it. A direct link
+    reaches the main device; a copy for another device goes through the relay.
+  - *Linking a device* (`DirectLinking.h`, `DirectLinkDevices.cpp`; relay
+    1.12.0): the new device opens a pairing at the relay with nobody signed
+    in and shows its code and a QR code; the main device joins with either.
+    In frames the relay carries and cannot read, the new device commits to a
+    key before it sees the other's and reveals it after, the two agree on a
+    key (X25519, HKDF over everything said), and both show six digits of it
+    all - somebody in between cannot make the two the same, so the owner
+    compares them, and each device asks. A QR code needs no number: it
+    carries the beginning of the new device's commitment and a secret the
+    main device proves it read. Then the new device says its key, with a
+    proof that it holds it; the main device signs it into the ID's list
+    (`add`), tells the relay, and hands over the grant: the ID's public key,
+    its name, the relay, the list - never the ID's key. The new device
+    checks that the list is that ID's own and names it, keeps it (the vault
+    item `linked`), and signs in with its device key.
+  - *A linked device* (`IsLinkedDevice`) holds no ID key, so what is signed
+    with it is the main device's to do, and the linked one says so: making a
+    group and changing its members, account recovery, linking another
+    device. It opens no direct link, takes no part on the local network and
+    makes no calls - all of that reaches it through the relay, until those
+    signatures move to device keys.
+  - *The owner's own devices* get a copy of what the owner writes -
+    `{"type": "own", "peer": whom it was for, "body": {...}}`, sealed for
+    each as for anybody (`QueueOwnCopies`, `HandleOwnBody`) - and file it as
+    their owner's own message: texts, files and their parts, edits, what was
+    taken back, and whom the owner let in (`accept`). Each confirms its copy
+    (`own-receipt`). A confirmation from the other person that arrives
+    before the copy is kept until it does. Somebody who is not let in is
+    shown the main device alone, so that device passes their words on
+    (`via: main`), and only it may: a linked device cannot put words into
+    anybody else's mouth.
+  - *A device that is out* (`DirectDevicesOut.cpp`; relay 1.13.0 for the
+    logout). `RemoveDevice` on the main device writes `remove` into the
+    list, `LeaveDevice` on a linked one `leave`, signed with its own key
+    (`WriteOwnEntry`: signed over the list as it stands, read again and
+    signed again when it moved meanwhile). Everybody forgets their sessions
+    with a device that left a list they follow (`ForgetDevice`). The device
+    itself learns from the relay - at its sign-in, or when its connection
+    ends and it asks why (`CheckSession`, `RenewSession`) - and believes it
+    as far as the list bears it out (`WasTakenOut`): then the ID is on it no
+    more (`ForgetIdentityHere`: the vault's `identity`, `linked`, `device`,
+    its sessions, and the chats when the entry said `erase`). The record
+    notes whose chats it holds (the setting `owner`): kept, they are there
+    again for the same ID and deleted before another one opens them.
+    `LogOutDevice` asks the relay to let another device in no more; the
+    relay names such devices (`skip`), and nothing is sealed for them
+    (`IsSkipped`) - the relay's word, and so only ever a reason to send
+    less. A device that was logged out keeps everything and goes on asking,
+    so that it is connected again by itself once it is let back in.
+  - *The spare key* (`DirectSpareKey.h`, `DirectSpareDevices.cpp`,
+    `DirectWordList.cpp`): six words drawn evenly from the EFF's long list
+    of 7776 - about 77 bits; ChatCube draws them and takes none of the
+    owner's making, since the copy can be tried against at leisure. The
+    ID's 64-byte key under Argon2id (64 MiB, 3 passes) and
+    XChaCha20-Poly1305, bound to the ID and to the device that keeps it.
+    `MakeSpareKey` draws, `GiveSpareKey` takes the words typed back and only
+    then seals the copy for that one device (`{"type": "spare"}`); the
+    device keeps it in its vault (`spare`), from its ID's main device alone
+    and only when it keeps none. `BecomeMainDevice` opens it, checks that
+    the key's hash is the ID, writes a `main` entry that names this device's
+    own key, keeps the ID's key as a main device does and begins its session
+    anew as one: the same device to everybody, now the main one.
+  - Still the ID's own until the next phase: signalling for links and calls,
+    the local network's handshake, and a group's member list. Not yet between
+    devices: what was read, what was deleted for oneself, blocks, the
+    owner's picture, the earlier history.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is
@@ -120327,6 +121137,7 @@ certificate problem: unable to get local issuer certificate", or "schannel:
 | Auth | The client of an OAuth2 *sign-in service* (Server/OAuthCallback): a web service that holds the client registrations and receives the providers' redirects, so the application ships no secret and a provider that refuses loopback redirects (Yahoo) redirects like any other; PKCE end to end | `UltraNet/UltraNetOAuth2Service.h` |
 | Proxy | The operating system's proxy by default (the environment, GNOME / KDE, Windows' WPAD and PAC, macOS' PAC), or HTTP / HTTPS / SOCKS4 / SOCKS5 with exceptions and a sign-in; decided per URL and applied to every libcurl transfer - HTTP, WebSocket, FTP / SFTP and the mail plug-ins (see [Proxies](#proxies)) | `UltraNet/UltraNetCore.h`, `UltraNet/UltraNetCurlProxy.h` |
 | URL | Parse, build, encode, query strings | `UltraNet/UltraNetUrl.h` |
+| Website icons | The picture a website shows for itself: the best `<link rel="icon">` its page names, else `/favicon.ico`; HTTPS, a time limit and a size limit, and nothing that is not a picture. UltraMail's sender badges and UltraDesktop's news cards use it | `UltraNet/UltraNetSiteIcon.h` |
 | MIME | base64 / quoted-printable, RFC 2047 headers, multipart parse + build; text in any charset iconv knows (ISO-2022-JP - also raw in headers -, Shift_JIS, GB18030, KOI8-R, windows-125x, ...) converted to UTF-8, UTF-8 and Latin-1 without iconv; unlabelled 8-bit header text read in the body's charset or the best-scoring guess | `UltraNet/UltraNetMime.h` |
 
 ### Plugin-supplied (Tier 2/3)
@@ -120620,6 +121431,7 @@ UltraCanvas/                      (or wherever the build places it)
 │   ├── UltraNetOAuth2Service.h
 │   ├── UltraNetCurlProxy.h       (header-only, the proxy on a libcurl handle)
 │   ├── UltraNetUrl.h
+│   ├── UltraNetSiteIcon.h        (a website's icon)
 │   ├── UltraNetSsh.h             (SSH tunnels, through the ssh plug-in)
 │   ├── UltraNetMailAddr.h        (header-only, shared by the mail plug-ins)
 │   ├── UltraNetCurlDebug.h       (header-only, opt-in protocol trace)
@@ -126350,14 +127162,6 @@ honestly and ultimately solved by ULTRA OS's per-app isolation and a
 secure-window compositor hint, for which this app is an ideal first customer.
 
 ==============================================================================
-FILE: Docs/UltraAuthenticator/changelog.d/no-scripts.md
-==============================================================================
-
-- **Scripts of other applications stay out.** UltraScripts can control the
-  UltraCanvas applications whose user allows it; UltraAuthenticator, whose window shows
-  secrets, does not ask and does not answer them.
-
-==============================================================================
 FILE: Docs/UltraAccount/README.md
 ==============================================================================
 
@@ -127121,14 +127925,6 @@ framework is built. `-DBUILD_TESTS=ON` adds `UltraPasswordTests`, which checks
 the model, the payload round trip, the vault file and its exports, wrong
 passwords and tampering, the unlock back-off, CSV in and out (Chrome and
 Bitwarden layouts included) and the generator.
-
-==============================================================================
-FILE: Docs/UltraPassword/changelog.d/no-scripts.md
-==============================================================================
-
-- **Scripts of other applications stay out.** UltraScripts can control the
-  UltraCanvas applications whose user allows it; UltraPassword, whose window shows
-  secrets, does not ask and does not answer them.
 
 ==============================================================================
 FILE: Docs/UltraClipboard/README.md
@@ -128674,20 +129470,6 @@ or undo are refused, with the reason.
 alpha of 0 to 255, `hsl(32, 100, 50)`.
 
 ==============================================================================
-FILE: Docs/ArtCreator/changelog.d/script-applications.md
-==============================================================================
-
-- **Scripts that control other applications** (`Docs/ArtCreator/Scripting.md`,
-  *Other applications*). `application("UltraPaint")` opens files, chooses from
-  menus, fills in dialogs and presses buttons in any UltraCanvas application
-  that runs one copy at a time. One that is not running is started, after
-  asking; and each asks, once, whether ArtCreator may control it. *Script >
-  Script Permissions* lists what has been allowed and takes it back.
-- **Scripts of other applications draw in ArtCreator**, too, once you allow it:
-  they find the same `document` as a script of its own, in the window used
-  last. One undo step, and nothing left behind when the script fails.
-
-==============================================================================
 FILE: Docs/DeviceExplorer/README.md
 ==============================================================================
 
@@ -129228,7 +130010,9 @@ way, and `UltraDesktop --screenshot <file>` saves to the file you name.
 
 ### 4.6 Notes on the wallpaper
 
-The notes button (🗒) shows and hides your sticky notes.
+The notes button (🗒) shows and hides your sticky notes. The notes, the
+Sticker board and the widget board show one at a time: opening one closes the
+one that was open.
 
 - **+** in the corner adds a note. Type straight into it.
 - Drag a note by its top bar; **◐** gives it the next of six paper colours;
@@ -129369,6 +130153,22 @@ Right-click the **wallpaper** for the desktop's menu:
 
 - **Change wallpaper...** picks a picture; **Default wallpaper** goes back
   to ULTRA OS's own picture.
+- **Live Earth** puts a picture of the Earth from space behind the desktop, and
+  keeps it new. Choose the picture: the ones of the **Earth** widget (section
+  4.14), or **Off**.
+  - **New picture** is how often the desktop looks for one: from every 10
+    minutes to once a day.
+  - **High resolution** loads a picture as sharp as your screen. It is a larger
+    download; with a slow connection choose a longer time between pictures, or
+    switch it off.
+  - **Look for a new one now** does not wait.
+  - The small line in the corner says when the picture was taken and by whom;
+    **About the picture...** says more.
+    With no network the last one stays.
+- **Wallpaper size**: **Fill the screen, edges cut off**, **Show the whole
+  picture** or **Stretch to the screen** - for your own pictures and for the live
+  Earth. The two round ones, **Europe and Africa as a globe** and **Asia and
+  Australia**, are always shown whole, in the middle of a black screen.
 - **Theme**: **Dark** (light icons on dark grey bars) or **Light** (dark
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
@@ -129455,10 +130255,16 @@ button, **Close** or Escape close it. The cards:
 - **Weather** - the place's weather now and the week ahead, as on the panel.
   **Place** chooses another.
 - **News** - the latest headlines of a news feed, the BBC's world news at
-  first. Click a headline to read the article in your browser. **Edit**, then
-  paste the address of any RSS or Atom feed and **Apply**.
+  first, under the logo and the name of the website they come from. Click a
+  headline to read the article in your browser.
+  - The three icons at the bottom choose how the headlines are shown: **short**,
+    two lines at most; **whole**, on as many lines as they need; or **whole with
+    the text under them**. Each card keeps its own.
+  - **Add feed** puts another news card beside this one. Paste the address of any
+    RSS or Atom feed into it and press **Apply**.
+  - The pencil changes the address of the card you are on.
 - **Stocks** - each share or index with its price and the day's change, green
-  when it rose and red when it fell. **Edit** takes the symbols as Yahoo
+  when it rose and red when it fell. **Symbols** takes the symbols as Yahoo
   Finance writes them, separated by commas or spaces: `AAPL, SAP.DE, ^GSPC`.
   Prices are delayed. They come from Yahoo Finance, which needs no key but
   does not promise its service to other programs: it may stop answering. For
@@ -129466,6 +130272,78 @@ button, **Close** or Escape close it. The cards:
   paste it on the **Widgets** page of the settings and choose **Finnhub**
   (it covers US shares; Yahoo still stands in for the others). The card's
   foot says which source its prices came from.
+- **Stock indexes** - how the markets are doing: S&P 500, Nasdaq Composite,
+  DAX, FTSE 100 and Nikkei 225 at first. Two buttons at the top of the card
+  choose how they are shown:
+  - **Values** - each index's level, the day it is of, and the day's change,
+    green when it rose and red when it fell;
+  - **Graphs** - the same, with the last month as a line under each and how
+    much the index changed over that month. Point anywhere on a graph to read
+    a day's close. The scale starts near the month's lowest close, not at
+    zero, so that a change of a few percent can be seen.
+
+  **Indexes** opens a list by region - Americas, Europe, Asia and Pacific:
+  tick the ones to show, untick the ones to leave out. **Other symbols...**
+  in it takes any other index as Yahoo Finance writes it (`^HSCE, ^OSEAX`),
+  and is also where you put them in another order. Make the card wider to see
+  the indexes side by side. The levels are delayed and come from Yahoo
+  Finance, whichever source you chose for share prices: Finnhub's free
+  service has no indexes.
+- **Commodities** - what raw materials cost: gold, silver, platinum, copper
+  and the two kinds of crude oil (WTI and Brent) at first. It works as the
+  stock indexes card does, with **Values** and **Graphs** at the top, and says
+  under each name what the price is for: a troy ounce of gold (31.1 g), a pound
+  of copper (454 g), a barrel of oil (159 litres). **Commodities** opens the
+  list - metals, energy, crops - to tick the ones to show. These are futures
+  prices, the ones the markets trade at, in US dollars or US cents; a shop or a
+  filling station asks another price. They are delayed and come from Yahoo
+  Finance.
+- **Earth** - our planet from space. **Pictures** chooses which picture:
+  - **Sea temperature against normal** - red where the sea is warmer than usual
+    for the time of the year, blue and violet where it is colder. A red band
+    along the equator west of South America is El Niño, a blue one La Niña;
+  - **Rain and snow** - how hard it rained over a day, over the oceans too,
+    from green for light rain to dark red for heavy rain. Snow is blue;
+  - **The whole Earth** - its clouds, seas and lands as a satellite saw them
+    yesterday. The far north is black in winter, the far south in the northern
+    summer: the sun does not rise there;
+  - **The Americas** - from a weather satellite, about an hour old, with a new
+    picture every ten minutes. City lights show where it is night;
+  - **Europe and Africa** - the same from the European weather satellite, about
+    half an hour old. Low clouds are blue where it is night;
+  - **Europe and Africa as a globe** - the same as the satellite sees it: the
+    round Earth in black space;
+  - **Europe** - a closer look from the same satellite. White coastlines show
+    where the land is, which clouds often hide in winter;
+  - **India and the Middle East** - from Turkey to Burma, from the European
+    satellite over the Indian Ocean, with coastlines. A picture by daylight:
+    the card keeps the one of 9:00 UTC until the next morning;
+  - **Asia and Australia** - the half of the Earth the Japanese weather
+    satellite sees, from India to Hawaii, in the colours an eye would
+    see. It is dark there at night, so the card keeps the last picture taken by
+    daylight, at 6:00 UTC, until the next morning.
+
+  The line under the picture says when it was taken. **Pictures ▸ Open the
+  large picture** shows it larger in your browser. The line also names who the
+  picture is from: NASA, EUMETSAT or the Japan Meteorological Agency (JMA) with
+  its partners. For two pictures side by side, add the card twice.
+- **CO₂ in the air** - how much carbon dioxide the air holds, averaged over the
+  whole world, in parts per million (ppm): 430 ppm means 430 of every million
+  molecules of dry air. Under it, how much it rose in one and in ten years,
+  since 1880, and since the time before industry, when it was about 280 ppm. Two
+  buttons at the top of the card choose the graph:
+  - **1880–2026** - one level for every year. Up to 1958 (green) it is known
+    from air that was enclosed in the ice of Antarctica as the snow fell; from
+    1959 on (blue) it was measured in the air, first on Mauna Loa in Hawaii and
+    from 1979 all over the world. The last point is the running year so far.
+  - **2016–2026** - the last ten years, week by week. The blue line goes up and
+    down each year, as the plants of the north take up CO₂ in summer and give it
+    back in winter; the orange line leaves that out and shows where the level is
+    heading.
+
+  Point at the graph to read a year or a day. The figures come from the US
+  weather and ocean agency NOAA, new each day; those from the ice were put
+  together for climate research by Meinshausen and others (2017).
 - **Clock** - an analog clock with today's date written out.
 - **System monitor** - how busy the processor is, how much of the memory is
   in use and how full the disk with your home folder is, as three rings that
@@ -129496,13 +130374,14 @@ button, **Close** or Escape close it. The cards:
   the same as the weather's. The figures come from Open-Meteo's air quality
   service (Copernicus CAMS data), with no key.
 
-**Add widget** adds a card of any kind, **Remove** on a card takes it away,
+**Add widget** adds a card of any kind, the wastebasket on a card takes it away,
 **Refresh** fetches everything again at once (the system monitor and the
 memory need no refreshing). **Add widget ▸ Widget
 settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
 again, and where share prices come from. You can have several news or
-stocks cards, each with its own feed or symbols. The board and its cards are
+stocks cards, each with its own feed or symbols, and several index,
+commodities and Earth cards. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
 **Moving and sizing the cards.** The cards start in rows, as many to a row as
@@ -130132,6 +131011,11 @@ stands for all UltraFiler windows.
   `UltraNotes.svg`, `UltraClipboard.svg`, `UltraSnip.svg`, `UltraToDo.svg`);
   the clipboard button turns to the bar's crossed-out glyph while recording
   is paused.
+  The three toggles show one at a time: opening one closes the one that was
+  open, also when it opens from a menu, the weather panel or a file dropped on
+  the wallpaper (`PutAwayOtherBoards`), and a click on the open one closes it.
+  The other three are applications with windows of their own and leave the
+  boards as they are.
   The tools are ordered by how often they are used (`toolOrder` `"use"`, the
   default): a click on one counts as a use (a toggle when it opens its
   board, not when it closes it), and a tool moves up past the one above it
@@ -130394,7 +131278,8 @@ already.
 
 - **The wallpaper** (right click): *Change wallpaper...* (an Open dialog
   with every picture type this build reads, through FileLoader), *Default
-  wallpaper* (when another is set), *Theme* (*Dark*, *Light*, *As the system*), *Taskbar
+  wallpaper* (when another or the live Earth is set), *Live Earth* and *Wallpaper
+  size* (below), *Theme* (*Dark*, *Light*, *As the system*), *Taskbar
   position* (*on the left*, *at the top*, *at the bottom*), *Drop files*
   (*Drop on sticker board*, *Drop on desktop*; below), *Arrange icons* (with
   the desktop icons), *Notes on the wallpaper*, *Display settings...* and *Desktop settings...* (UOS-Settings).
@@ -130410,6 +131295,41 @@ already.
   virtual desktop, a service icon): the taskbar's edge, the theme and
   *Desktop settings...*. The ⚙ button's menu has *Taskbar position* and
   *Theme* as submenus.
+
+**The background** is a picture file (`wallpaper`) or the *live Earth*
+(`liveEarth`): the newest picture of one of the Earth widget's nine views,
+fetched again at an interval (*New picture*: every 10 or 30 minutes, every
+hour, every 3 - the default - or 6 hours, once a day).
+`UltraDesktopLiveWallpaper` does it on a worker thread.
+
+- *High resolution* (the default) asks for as many pixels as the largest screen
+  shows of it, at most those of a 4K screen: a few hundred kilobytes on a Full HD
+  screen, up to a few megabytes on a 4K one, for which EUMETSAT's servers take
+  about a minute, so a smaller one comes first. Without it the picture has half as many pixels each way.
+- Two views are the round Earth in space (`EarthView::globe`), Europe and Africa
+  and Asia and Australia: shown whole whatever *Wallpaper size* says, in the
+  middle of the screen, with black around it. The space in the picture itself,
+  in Himawari's a very dark gray, is made black too (`EarthImage`), so it has no
+  edge. Europe and Africa is asked for as high as the screen, 2160 x 2160 pixels
+  on a 4K one (EUMETView's picture seen from straight above 0° N 0° E,
+  `EarthView::srs` `AUTO:42003`); Asia and Australia comes in one size,
+  601 x 601 pixels, and is soft on a large screen.
+- The last picture is kept in the cache folder (`UltraDesktop/live-earth.jpg`
+  and its facts beside it): it shows at once when the desktop starts, with or
+  without a network, and a new one is looked for only when it is due. A failed
+  try keeps it and is repeated after five minutes. Before the first picture is
+  there, the picture file shows.
+- A line in the bottom right corner names the moment the picture shows and its
+  source; *About the picture...* on the menu has the credit in full. *Look for a
+  new one now* does not wait for the interval.
+- *Change wallpaper...* and *Default wallpaper* end it.
+
+*Wallpaper size* (`wallpaperFit`) is for both kinds: *Fill the screen, edges cut
+off* (the default), *Show the whole picture* (bars where the proportions differ,
+black beside the Earth) and *Stretch to the screen*. To fill a screen the live
+Earth is asked for a landscape of its region (`EarthView::landscape`), so nothing
+is cut off at the top and the bottom. While a round Earth is shown there is
+nothing to choose, and the menu and UOS-Settings gray the choice out.
 
 **Files dropped on the wallpaper** go where `dropFilesOn` says:
 
@@ -130585,8 +131505,30 @@ UOS-Settings is followed within a second.
   day, pinned ones first, a pinned post's cover small beside its title -
   written by the team on the store portal's operator pages or in ULTRA OS
   News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather, a
-  news feed (RSS or Atom; the headlines open in the browser), stocks (price
-  and the day's change from Yahoo Finance's chart API, delayed), a clock, a
+  news feed (RSS or Atom; the headlines open in the browser; under the logo of
+  its website, found the way UltraMail finds a sender's, `UltraNetSiteIcon.h`,
+  and kept two weeks in the cache folder `site-icons`; the headlines short, whole
+  or whole with their text, chosen with three icons beside the card's buttons;
+  **Add feed** puts another news card beside it), stocks (price
+  and the day's change from Yahoo Finance's chart API, delayed), stock
+  indexes (S&P 500, DAX, Nikkei 225, ...: the level and the day's change as
+  *Values*, or with the last month's closes under each as *Graphs*, on the
+  chart engine's line chart; **Indexes** ticks them on a menu by region or
+  takes any symbol; side by side on a card wide enough), commodities (the
+  same card for gold, silver, platinum, copper, oil, gas and crops: futures
+  prices from Yahoo Finance, each with the unit it is for), the Earth (one of
+  nine pictures, no key: from NASA's Global Imagery Browse Services the sea's
+  temperature against normal, in which El Nino shows, a day's rain and snow,
+  the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
+  a map and as a globe,
+  Europe alone with its coastlines, which show under winter's clouds too, and, by
+  daylight, India and the Middle East; Asia and Australia, by daylight, from the
+  Japan Meteorological Agency; the satellites' ones every ten or fifteen minutes;
+  `EarthViews`), the CO2 in
+  the air (NOAA's worldwide daily figure, its change over one and ten years
+  and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
+  cores up to 1958, measured in the air after it, the newest years from NOAA's
+  daily file - or of the last ten years with and without the seasons), a clock, a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
   rates between the desktop's last two device readings; read every three seconds on a
@@ -130597,8 +131539,9 @@ UOS-Settings is followed within a second.
   `MemoryInfo::usage` of the same reading) and air quality at the
   weather's place (Open-Meteo's air quality API: the European or, with
   imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
-  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; **Edit** and
-  **Remove** on each card. A card is dragged by its surface (a press no
+  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; on each card a
+  wastebasket that removes it and, where there is something to choose, a button
+  for it. A card is dragged by its surface (a press no
   button, headline or field takes bubbles to the board, which moves the
   card after four pixels) and sized at a grip in its bottom-right corner;
   the first drag gives every card a place of its own (`position: absolute`
@@ -130614,8 +131557,12 @@ UOS-Settings is followed within a second.
   same thing twice. Open-Meteo needs no key. Share prices come from Yahoo
   Finance's chart API (no key, undocumented, so it may change or refuse) or
   Finnhub's quote API (documented, with a free key kept in a vault), each
-  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); the card's
-  foot names the source. *Widget settings...* under **Add widget** opens
+  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); stock
+  indexes and commodities are asked of Yahoo Finance first whatever the
+  setting says, as Finnhub's free quotes have neither, and no past closes;
+  the card's foot names the source. NASA's daily pictures and NOAA's figure are new once
+  a day and asked for every three hours at most; a picture is fetched only
+  when its time is newer than the one on the card. *Widget settings...* under **Add widget** opens
   UOS-Settings on *Desktop > Widgets*.
 - **Sticker board** (the pinboard button): files and notes sorted into
   categories on a Kanban board that fills the whole space between the bars.
@@ -130665,7 +131612,9 @@ UOS-Settings is followed within a second.
 - **Notes** (the note button below it): free sticky notes over the
   wallpaper. *+* in the corner adds one; each note is edited in place,
   dragged by its top bar, cycled through six paper colours and closed with
-  ×. Notes come back where they were.
+  ×. Notes come back where they were. Between the notes the wallpaper is as
+  it is without them: its right-click menu, files dropped on it, the desktop
+  icons (`UltraDesktopStickerboard::Contains`).
 
 ### Notifications
 
@@ -130775,6 +131724,10 @@ earlier versions kept under `~/.config` is moved on the first start):
   "appOrderVertical": "top",
   "appOrderHorizontal": "right",
   "wallpaper": "",
+  "wallpaperFit": "fill",
+  "liveEarth": "",
+  "liveEarthMinutes": 180,
+  "liveEarthHighResolution": true,
   "ramDiscPath": "ultrafiler",
   "filerProgram": "UltraFiler",
   "virtualDesktops": 3,
@@ -130802,7 +131755,10 @@ earlier versions kept under `~/.config` is moved on the first start):
                "stocksSource": "yahoo", "stocksKeyStamp": 0,
                "board": [ { "id": "w1", "kind": "clock" }, { "id": "w2", "kind": "weather" },
                           { "id": "w3", "kind": "news", "feed": "https://feeds.bbci.co.uk/news/world/rss.xml" },
-                          { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] } ] },
+                          { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] },
+                          { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" },
+                          { "id": "w6", "kind": "commodities", "symbols": [ "GC=F", "BZ=F" ], "display": "values" },
+                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
 }
@@ -130812,7 +131768,11 @@ An empty wallpaper shows ULTRA OS's own picture, `media/images/desktop/ULTRA OS 
 Each of ULTRA OS's pictures there has a JPEG beside it (`ULTRA OS A.jpg`):
 a build that cannot read AVIF (no libheif - Android's, whose APK carries only
 the JPEGs) shows that, and the framework's `media/images/landscape.jpg` only
-where neither can be read. An
+where neither can be read. `wallpaperFit` is `fill` (the default), `whole` or
+`stretch`. `liveEarth` names a view of the Earth widget (`display` of an `earth`
+card, below) to show in the wallpaper's place, empty for none;
+`liveEarthMinutes`, 10 to 10080, is how often a new picture is looked for, and
+`liveEarthHighResolution` whether it has the screen's own pixels. An
 empty `ramDiscPath` leaves the RAM disc button out; `"ultrafiler"`, the
 default, asks UltraFiler for its RAM disc (with another `filerProgram` the
 button just opens it), and a folder opens that folder. A file holding the
@@ -130839,10 +131799,16 @@ search gave it and its coordinates; none until one is chosen), `units`
 `metric` or `imperial`, how often each reading is fetched again
 (`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
 whether the board was open; `board` lists its cards in order, each `kind`
-one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
-Yahoo Finance writes them), `clock`, `system` (the system monitor), `memory`
-(what the memory is used for) and `air` (air quality at the weather's
-place). A card dragged to a place of its own has `x` and `y` (pixels from
+one of `weather`, `news` (with its `feed`, and `display` `short`, the default,
+`full` or `summary`), `stocks` (with its `symbols`, as
+Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
+`display` `values`, the default, or `graphs`), `commodities` (the same two),
+`earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
+(with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
+(`display` `history`, the default, every year since 1880, or `recent`),
+`clock`, `system` (the system monitor), `memory`
+(what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air
+quality at the weather's place). A card dragged to a place of its own has `x` and `y` (pixels from
 the board's top left; without them it follows the others in rows), and one
 sized at its corner `width` and `height` (without them the standard 336 px
 wide, as tall as what it shows). Without `board` the board starts with a clock, the weather, the BBC's world news and five stocks.
@@ -132793,7 +133759,9 @@ holding two kinds of icon, each under a key:
   of the registrable domain it writes from (`https://example.com/`, then
   `https://www.example.com/`) is read for its `<link rel="icon">` — a size a
   badge can use first, then the home-screen icon, an icon of no stated size,
-  SVG, tiny ones — and `/favicon.ico` is the fallback (`FindSiteIconUrls`).
+  SVG, tiny ones — and `/favicon.ico` is the fallback
+  (`UltraNet_FetchSiteIcon`, `UltraNet/UltraNetSiteIcon.h`, shared with
+  UltraDesktop's news cards).
   Filed under `sites/example.com.png`. Key: `site:example.com` (`SiteIconKey`).
 
 How it is filled:
@@ -133257,6 +134225,7 @@ folder.
 |---|---|
 | Brand registry, domain helpers | `Apps/UltraMail/engine/UltraMailSenderBrands.{h,cpp}`; the table in `UltraMailSenderBrandTable.{h,cpp}` |
 | Icon cache | `Apps/UltraMail/engine/UltraMailSenderIconCache.{h,cpp}` |
+| Finding a website's icon | `UltraNet/UltraNetSiteIcon.h` |
 | Content scan | `Apps/UltraMail/engine/UltraMailThreatScan.{h,cpp}` |
 | Classification (address book + brand + verdict) | `Apps/UltraMail/engine/UltraMailSenderTrust.{h,cpp}` |
 | Collecting a sender into the address book | `Apps/UltraMail/engine/UltraMailContactCollector.{h,cpp}` |

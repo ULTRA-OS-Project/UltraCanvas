@@ -1,5 +1,8 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.cpp
 // The widgets' data, fetched in the background. See the header.
+// Version: 0.8.0 - the logo of each news feed's website, asked for once
+// Version: 0.7.0 - commodities, the pictures of the Earth and the CO2 level
+// Version: 0.6.0 - stock indexes
 // Version: 0.5.0 - the memory card: read with the system monitor
 // Version: 0.4.0 - ULTRA OS News
 // Version: 0.3.0 - air quality; the system monitor every few seconds
@@ -12,6 +15,7 @@
 
 #include "UltraCanvasTextUtils.h"   // FormatFixedClassic
 
+#include <algorithm>
 #include <climits>
 #include <mutex>
 #include <set>
@@ -25,6 +29,9 @@ namespace {
 constexpr auto kRetryAfter = std::chrono::minutes(2);
 // Tick runs four times a second; what is due is looked at once a second.
 constexpr auto kCheckEvery = std::chrono::seconds(1);
+// What its service brings once a day - a daily picture of the Earth, the CO2
+// level - at an hour of its own: a few looks a day find it soon enough.
+constexpr auto kDailyEvery = std::chrono::hours(3);
 } // namespace
 
 struct UltraDesktopWidgetHub::StocksKey {
@@ -68,13 +75,13 @@ void UltraDesktopWidgetHub::Notify() {
     }
 }
 
-bool UltraDesktopWidgetHub::Due(bool have, bool ok, bool inFlight,
-                                std::chrono::steady_clock::time_point fetched) const {
+bool UltraDesktopWidgetHub::Due(bool have, bool ok, bool inFlight, std::chrono::steady_clock::time_point fetched,
+                                std::chrono::minutes atLeast) const {
     if (inFlight) return false;
     if (!have || forceAll_) return true;
     const auto age = std::chrono::steady_clock::now() - fetched;
     if (!ok) return age >= kRetryAfter;
-    return age >= std::chrono::minutes(settings_.widgets.refreshMinutes);
+    return age >= std::max(atLeast, std::chrono::minutes(settings_.widgets.refreshMinutes));
 }
 
 std::string UltraDesktopWidgetHub::WeatherKey() const {
@@ -128,16 +135,22 @@ void UltraDesktopWidgetHub::Tick() {
     bool weatherShown = w.weatherOnBar;
     bool airShown = false;
     bool systemShown = false;
+    bool co2Shown = false;
+    std::set<std::string> earthViews;
     std::set<std::string> feeds;
     std::set<std::string> ultraFeeds;
-    std::set<std::string> symbols;
+    std::map<std::string, bool> symbols;   // true: wanted with its past closes (an index, a commodity)
     for (const DesktopWidget& card : w.board) {
         if (card.kind == "weather") weatherShown = true;
         else if (card.kind == "air") airShown = true;
         else if (card.kind == "system" || card.kind == "memory") systemShown = true;
         else if (card.kind == "news" && !card.feed.empty()) feeds.insert(card.feed);
         else if (card.kind == "ultranews") ultraFeeds.insert(card.feed);
-        else if (card.kind == "stocks") symbols.insert(card.symbols.begin(), card.symbols.end());
+        else if (card.kind == "earth") earthViews.insert(card.display);
+        else if (card.kind == "co2") co2Shown = true;
+        else if (card.kind == "stocks" || card.kind == "indexes" || card.kind == "commodities") {
+            for (const std::string& symbol : card.symbols) symbols[symbol] |= card.kind != "stocks";
+        }
     }
 
     const std::string key = WeatherKey();
@@ -193,6 +206,25 @@ void UltraDesktopWidgetHub::Tick() {
             Notify();
         });
     }
+    // Each feed's site is known once the feed is read. Its logo is asked for
+    // once; where there was none, again hours later.
+    for (const std::string& url : feeds) {
+        const NewsFeed& feed = news_[url].data;
+        const std::string host = feed.ok ? NewsSiteHost(feed.link, url) : std::string();
+        if (host.empty()) continue;
+        Slot<Logo>& slot = newsLogos_[host];
+        if (slot.inFlight || slot.data.ok || (slot.have && now - slot.fetched < kDailyEvery)) continue;
+        slot.inFlight = true;
+        work_.Run<std::string>([host]() { return FetchNewsLogo(host); }, [this, host](std::string file) {
+            Slot<Logo>& done = newsLogos_[host];
+            done.inFlight = false;
+            done.have = true;
+            done.fetched = std::chrono::steady_clock::now();
+            done.data.ok = !file.empty();
+            done.data.file = std::move(file);
+            if (done.data.ok) Notify();
+        });
+    }
     for (const std::string& url : ultraFeeds) {
         Slot<NewsFeed>& slot = ultraNews_[url];
         if (!Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched)) continue;
@@ -207,31 +239,66 @@ void UltraDesktopWidgetHub::Tick() {
             Notify();
         });
     }
+    for (const std::string& view : earthViews) {
+        Slot<EarthPicture>& slot = earth_[view];
+        const EarthView* known = FindEarthView(view);
+        const std::chrono::minutes atLeast =
+                known && known->everyMinutes > 0 ? std::chrono::minutes(known->everyMinutes) : kDailyEvery;
+        if (!Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched, atLeast)) continue;
+        slot.inFlight = true;
+        const std::string have = slot.data.ok ? slot.data.time : std::string();
+        work_.Run<EarthPicture>([view, have]() { return FetchEarthPicture(view, have); },
+                                [this, view](EarthPicture picture) {
+                                    Slot<EarthPicture>& done = earth_[view];
+                                    done.inFlight = false;
+                                    if (picture.unchanged) done.data.error.clear();
+                                    else if (picture.ok || !done.data.ok) done.data = std::move(picture);
+                                    else done.data.error = picture.error;
+                                    done.have = true;
+                                    done.fetched = std::chrono::steady_clock::now();
+                                    Notify();
+                                });
+    }
+    if (co2Shown && Due(co2_.have, co2_.data.ok, co2_.inFlight, co2_.fetched, kDailyEvery)) {
+        co2_.inFlight = true;
+        work_.Run<Co2Report>([]() { return FetchCo2(); }, [this](Co2Report report) {
+            co2_.inFlight = false;
+            if (report.ok || !co2_.data.ok) co2_.data = std::move(report);
+            else co2_.data.error = report.error;
+            co2_.have = true;
+            co2_.fetched = std::chrono::steady_clock::now();
+            Notify();
+        });
+    }
     // Another source or key (UOS-Settings): every price is asked for again.
     if (w.stocksSource != quoteSource_ || w.stocksKeyStamp != quoteKeyStamp_) {
         quoteSource_ = w.stocksSource;
         quoteKeyStamp_ = w.stocksKeyStamp;
         ++quoteGeneration_;
     }
-    for (const std::string& symbol : symbols) {
+    for (const auto& [symbol, withHistory] : symbols) {
+        // An index or a commodity is asked of Yahoo Finance first whatever the
+        // settings prefer: Finnhub's free quotes have neither, and no past closes.
+        const bool history = withHistory || quoteSource_ == "yahoo";
         Slot<StockQuote>& slot = quotes_[symbol];
-        const bool stale = slot.have && slot.generation != quoteGeneration_;
+        const bool stale = slot.have && (slot.generation != quoteGeneration_ || (history && !slot.history));
         if (!stale && !Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched)) continue;
         if (slot.inFlight) continue;
         slot.inFlight = true;
-        const std::string source = quoteSource_;
+        const std::string source = history ? std::string("yahoo") : quoteSource_;
         const int stamp = quoteKeyStamp_;
         const int generation = quoteGeneration_;
         std::shared_ptr<StocksKey> keys = stocksKey_;
-        work_.Run<StockQuote>([symbol, source, stamp, keys]() {
+        work_.Run<StockQuote>([symbol = symbol, source, stamp, keys]() {
             StockSourceOptions options;
             options.preferred = source;
             options.finnhubKey = keys->Get(stamp);
             return FetchStockQuote(symbol, options);
-        }, [this, symbol, generation](StockQuote quote) {
+        }, [this, symbol = symbol, generation, history](StockQuote quote) {
             Slot<StockQuote>& done = quotes_[symbol];
             done.inFlight = false;
             done.generation = generation;
+            done.history = history;
             if (quote.ok || !done.data.ok) done.data = std::move(quote);
             else done.data.error = quote.error;
             done.have = true;
@@ -267,6 +334,13 @@ bool UltraDesktopWidgetHub::NewsLoading(const std::string& url) const {
     return it != news_.end() && it->second.inFlight;
 }
 
+std::string UltraDesktopWidgetHub::NewsLogo(const std::string& url) const {
+    const auto feed = news_.find(url);
+    if (feed == news_.end() || !feed->second.data.ok) return {};
+    const auto logo = newsLogos_.find(NewsSiteHost(feed->second.data.link, url));
+    return logo != newsLogos_.end() ? logo->second.data.file : std::string();
+}
+
 const StockQuote* UltraDesktopWidgetHub::Quote(const std::string& symbol) const {
     const auto it = quotes_.find(symbol);
     return it != quotes_.end() && it->second.have ? &it->second.data : nullptr;
@@ -276,6 +350,13 @@ const AirQualityReport* UltraDesktopWidgetHub::AirQuality() const {
     const auto it = air_.find(PlaceKey());
     return it != air_.end() && it->second.have ? &it->second.data : nullptr;
 }
+
+const EarthPicture* UltraDesktopWidgetHub::Earth(const std::string& view) const {
+    const auto it = earth_.find(view);
+    return it != earth_.end() && it->second.have ? &it->second.data : nullptr;
+}
+
+const Co2Report* UltraDesktopWidgetHub::Co2() const { return co2_.have ? &co2_.data : nullptr; }
 
 const SystemReading* UltraDesktopWidgetHub::System() const { return haveSystem_ ? &system_ : nullptr; }
 

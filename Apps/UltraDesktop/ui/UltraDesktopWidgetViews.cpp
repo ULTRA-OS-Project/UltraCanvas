@@ -1,5 +1,11 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
 // The weather's shared pieces. See the header.
+// Version: 0.8.0 - a picture of the Earth, with the space around a globe black (EarthImage)
+// Version: 0.7.0 - a text too long for its place is drawn smaller, not cut
+// Version: 0.6.0 - a graph over years, lines with gaps; a graph of many days answers for the day
+//                  pointed at, not for one beside it
+// Version: 0.5.0 - several lines on one graph (BuildDayGraph), the scale of a map's colours
+// Version: 0.4.0 - a stock index's month (BuildIndexGraph)
 // Version: 0.3.0 - UsageGraph draws several loads, a line each
 // Version: 0.2.0 - UsageGraph
 // Version: 0.1.0
@@ -8,6 +14,7 @@
 #include "UltraDesktopWidgetViews.h"
 #include "UltraDesktopPanelTheme.h"
 
+#include "Plugins/Charts/Engine/Charts/UltraCanvasEngineLineChart.h"
 #include "UltraCanvasConfig.h"   // GetResourcesDir
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasImageElement.h"
@@ -19,8 +26,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
 #include <cstdlib>
+#include <ctime>
+#include <limits>
+#include <utility>
 #include <vector>
 
 using namespace UltraCanvas;
@@ -57,6 +66,8 @@ std::shared_ptr<UltraCanvasLabel> TextLabel(const std::string& id, const std::st
                                             float height, float size, const Color& color) {
     auto label = CreateLabel(id, 0, 0, width, height, text);
     label->SetFontSize(size);
+    // A text too long for its place in this language is smaller, not cut.
+    label->SetMinFontSize(std::max(6.5f, size * 0.7f));
     label->SetTextColor(color);
     label->SetPadding(0);
     label->layoutItem.SetFlexShrink(0.0f);
@@ -71,6 +82,80 @@ std::shared_ptr<UltraCanvasImageElement> Picture(const std::string& id, const st
     picture->layoutItem.SetFlexShrink(0.0f);
     return picture;
 }
+
+// Closes by the day on the framework's line chart, at a card's size: small
+// labels, three days named under the line instead of all of them, and a day
+// that is pointed at anywhere over the plot, not only on the line.
+class DayGraph : public UltraCanvasEngineLineChart {
+public:
+    DayGraph(const std::string& id, float width, float height)
+        : UltraCanvasEngineLineChart(id, 0, 0, static_cast<int>(width), static_cast<int>(height)) {
+        axisFontSize = 8.0f;
+        targetTickCount = 4;
+        tickLength = 3.0;
+        tickLabelGap = 3.0;
+        layoutItem.SetFlexShrink(0.0f);
+    }
+
+    // After the theme, which brings its own.
+    void SetAxisInk(const Color& labels, const Color& rules) {
+        axisLabelColor = labels;
+        axisLineColor = rules;
+        axisTickColor = rules;
+    }
+
+    void DescribeAxes(ChartAxisSet& axes) override {
+        UltraCanvasEngineLineChart::DescribeAxes(axes);
+        if (axes.Count() < 2) return;
+        double lowest = std::numeric_limits<double>::max(), highest = std::numeric_limits<double>::lowest();
+        for (const EngineLineSeries& line : GetSeries()) {
+            for (double value : line.values) {
+                if (std::isnan(value)) continue;
+                lowest = std::min(lowest, value);
+                highest = std::max(highest, value);
+            }
+        }
+        if (lowest > highest) return;
+        // The labels in the person's number format. A whole level needs no
+        // decimals beside the line unless the levels lie close together.
+        const bool close = highest - lowest < 10;
+        axes.At(0).formatter = [close](double value) {
+            const bool whole = std::fabs(value - std::round(value)) < 1e-6;
+            return UltraLocalisation::FormatNumber(value, whole && !close ? 0 : 2);
+        };
+        axes.At(1).tickValues = named;
+    }
+
+    // Which days are named under the lines, and what pointing at each says.
+    void SetDays(std::vector<double> namedDays, std::vector<std::string> dayTooltips) {
+        named = std::move(namedDays);
+        tooltips = std::move(dayTooltips);
+    }
+
+    void RenderChartContent(IRenderContext* ctx, const ChartEngineFrame& frame) override {
+        UltraCanvasEngineLineChart::RenderChartContent(ctx, frame);
+        if (!frame.axes || !frame.projection || frame.axes->Count() < 2 || tooltips.size() < 2) return;
+        // Each day's whole column answers for it. The points' own regions,
+        // which are wider than a day when there are many, lie under these.
+        const double half = frame.plotArea.width / static_cast<double>(tooltips.size() - 1) / 2.0;
+        for (size_t i = 0; i < tooltips.size(); ++i) {
+            for (size_t s = 0; s < GetSeries().size(); ++s) {
+                const std::vector<double>& values = GetSeries()[s].values;
+                if (i >= values.size() || std::isnan(values[i])) continue;
+                const Point2Dd at = frame.projection->ToScreen(ChartNormalizedPoint(
+                        frame.axes->At(1).Normalize(static_cast<double>(i)), frame.axes->At(0).Normalize(values[i])));
+                // The line chart's number for this point, so that it is the one marked.
+                AddHitRegion(Rect2Dd(at.x - half, frame.plotArea.y, half * 2.0, frame.plotArea.height),
+                             static_cast<int64_t>(s) * 1000000 + static_cast<int64_t>(i), tooltips[i]);
+                break;
+            }
+        }
+    }
+
+private:
+    std::vector<double> named;
+    std::vector<std::string> tooltips;
+};
 
 } // namespace
 
@@ -244,11 +329,172 @@ std::string FormatPrice(double value) {
     return UltraLocalisation::FormatNumber(value, std::fabs(value) >= 1000 ? 0 : 2);
 }
 
-std::string FormatPriceChange(double change, double percent) {
+std::string FormatPriceChange(double change, double percent, int places) {
     const std::string sign = change > 0 ? "+" : "";
     const std::string percentSign = percent > 0 ? "+" : "";
-    return sign + UltraLocalisation::FormatNumber(change, 2) + " (" + percentSign +
+    return sign + UltraLocalisation::FormatNumber(change, places) + " (" + percentSign +
            UltraLocalisation::FormatPercent(percent / 100.0, 2) + ")";
+}
+
+std::string FormatPercentChange(double percent, int places) {
+    return (percent > 0 ? "+" : "") + UltraLocalisation::FormatPercent(percent / 100.0, places);
+}
+
+std::string FormatIndexLevel(double value, int places) { return UltraLocalisation::FormatNumber(value, places); }
+
+int CommodityPlaces(double price) { return std::fabs(price) < 20 ? 3 : 2; }
+
+std::string FormatDay(const std::string& isoDate) {
+    if (WeekdayOf(isoDate) < 0) return isoDate;
+    std::tm day{};
+    day.tm_year = std::atoi(isoDate.substr(0, 4).c_str()) - 1900;
+    day.tm_mon = std::atoi(isoDate.substr(5, 2).c_str()) - 1;
+    day.tm_mday = std::atoi(isoDate.substr(8, 2).c_str());
+    day.tm_wday = WeekdayOf(isoDate);
+    return UltraLocalisation::FormatDate(day, UltraLocalisation::DateStyle::Short);
+}
+
+std::shared_ptr<UCImage> EarthImage(const EarthView& view, const std::string& bytes) {
+    auto image = UCImageRaster::LoadFromMemory(std::vector<uint8_t>(bytes.begin(), bytes.end()));
+    if (!image || !image->IsValid()) return nullptr;
+    if (!view.globe) return image;
+    const int width = image->GetWidth();
+    const int height = image->GetHeight();
+    // A pixmap of this picture's own, not the shared one others may draw.
+    const auto pixels = image->CreatePixmap(width, height, ImageFitMode::Fill);
+    uint32_t* data = pixels ? pixels->GetPixelData() : nullptr;
+    if (!data) return image;
+    // Space is 1 of 255, with the JPEG's noise up to 8 and beside the Earth a
+    // little more. Black below kBlack, and up to kFade it fades into the
+    // picture, so the night side has no edge. Deep sea by day is lighter.
+    constexpr int kBlack = 6;
+    constexpr int kFade = 18;
+    const size_t count = static_cast<size_t>(pixels->GetRawWidth()) * static_cast<size_t>(pixels->GetRawHeight());
+    for (size_t i = 0; i < count; ++i) {
+        const int red = (data[i] >> 16) & 0xFF;
+        const int green = (data[i] >> 8) & 0xFF;
+        const int blue = data[i] & 0xFF;
+        const int brightest = std::max({red, green, blue});
+        if (brightest >= kFade) continue;
+        const int share = std::max(brightest - kBlack, 0);
+        const auto dimmed = [share](int value) {
+            return static_cast<uint32_t>(value * share / (kFade - kBlack));
+        };
+        data[i] = 0xFF000000u | dimmed(red) << 16 | dimmed(green) << 8 | dimmed(blue);
+    }
+    auto black = UCImageRaster::FromBgra(reinterpret_cast<const uint8_t*>(data), pixels->GetRawWidth(),
+                                         pixels->GetRawHeight(), pixels->GetRawWidth() * 4, true);
+    return black ? black : image;
+}
+
+std::string FormatMoment(const std::string& iso) {
+    const long long moment = MomentSeconds(iso);
+    if (iso.size() <= 10 || moment < 0) return FormatDay(iso);
+    return UltraLocalisation::FormatDateTime(static_cast<std::time_t>(moment));
+}
+
+Color GraphLineColor() { return PanelColors().light ? Color(37, 125, 224) : Color(51, 140, 237); }
+
+std::shared_ptr<UltraCanvasUIElement> BuildIndexGraph(const std::string& id, const StockQuote& quote,
+                                                      const std::string& name, float width, float height,
+                                                      const Color& ground) {
+    return BuildDayGraph(id, quote.closeDays, {{name, quote.closes, GraphLineColor()}}, width, height, ground);
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildColourScale(const std::string& id, const std::vector<Color>& colours,
+                                                       const std::string& low, const std::string& middle,
+                                                       const std::string& high) {
+    const PanelPalette& colors = PanelColors();
+    auto scale = CreateContainer(id, 0, 0, 0, 0);
+    scale->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    scale->layoutItem.SetFlexShrink(0.0f);
+    auto bar = CreateContainer(id + ".Bar", 0, 0, 0, 8);
+    bar->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(8));
+    bar->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    bar->layoutItem.SetFlexShrink(0.0f);
+    for (size_t i = 0; i < colours.size(); ++i) {
+        auto swatch = CreateContainer(id + ".Colour" + std::to_string(i), 0, 0, 0, 8);
+        swatch->SetBackgroundColor(colours[i]);
+        swatch->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+        bar->AddChild(swatch);
+    }
+    scale->AddChild(bar);
+    auto words = CreateContainer(id + ".Words", 0, 0, 0, 14);
+    words->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(14));
+    words->layout.SetFlexRow()
+            .SetFlexAlignItems(CSSLayout::AlignItems::Center)
+            .SetFlexJustifyContent(CSSLayout::JustifyContent::SpaceBetween);
+    words->layoutItem.SetFlexShrink(0.0f);
+    // As wide as their text: a wider label would set an Arabic word at its
+    // other end, away from the colour it names.
+    auto word = [&](const char* name, const std::string& text) {
+        auto label = TextLabel(id + name, text, 0, 14, 8.0f, colors.muted);
+        label->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(14));
+        label->SetWrap(TextWrap::WrapNone);
+        words->AddChild(label);
+    };
+    word(".Low", low);
+    if (!middle.empty()) word(".Middle", middle);
+    word(".High", high);
+    scale->AddChild(words);
+    return scale;
+}
+
+std::shared_ptr<UltraCanvasUIElement> BuildDayGraph(const std::string& id, const std::vector<std::string>& isoDays,
+                                                    const std::vector<DayLine>& lines, float width, float height,
+                                                    const Color& ground, int places) {
+    const PanelPalette& colors = PanelColors();
+    auto graph = std::make_shared<DayGraph>(id, width, height);
+    graph->SetTheme(colors.light ? "Light" : "Dark");
+    graph->SetBackgroundColor(ground);
+    graph->SetPlotAreaColor(ground);
+    graph->SetGridColor(colors.edge);
+    graph->SetAxisInk(colors.muted, colors.edge);
+    graph->SetShowMarkers(false);
+    graph->SetMarkerRadius(3.0f);
+    graph->SetLineWidth(2.0f);
+    graph->SetShowValueLabels(false);
+    graph->SetCategoryPadding(0.0);
+    graph->SetAnimateOnDataChange(false);
+    graph->SetEnableTooltips(true);
+    auto isYear = [&isoDays](size_t i) { return i < isoDays.size() && isoDays[i].size() == 4; };
+    std::vector<std::string> days;
+    std::vector<EngineLineSeries> series;
+    for (const DayLine& line : lines) {
+        for (size_t i = days.size(); i < line.values.size(); ++i) {
+            days.push_back(i >= isoDays.size() ? std::to_string(i + 1) : isYear(i) ? isoDays[i] : FormatDay(isoDays[i]));
+        }
+        EngineLineSeries drawn;
+        drawn.name = line.name;
+        drawn.values = line.values;
+        drawn.color = line.color;
+        drawn.inLegend = false;             // a card names its lines itself, smaller
+        series.push_back(std::move(drawn));
+    }
+    std::vector<std::string> tooltips;
+    std::vector<double> named;
+    for (size_t i = 0; i < days.size(); ++i) {
+        std::string tip = lines.size() == 1 ? lines.front().name + "\n" + days[i] : days[i];
+        double said = std::nan("");
+        for (const DayLine& line : lines) {
+            // A line that only runs on to where the next begins adds nothing.
+            if (i >= line.values.size() || std::isnan(line.values[i]) || line.values[i] == said) continue;
+            said = line.values[i];
+            tip += (lines.size() == 1 ? ": " : "\n" + line.name + ": ") + UltraLocalisation::FormatNumber(said, places);
+        }
+        tooltips.push_back(std::move(tip));
+        const bool last = i + 1 == days.size();
+        const bool name = isYear(i) ? std::atoi(days[i].c_str()) % 40 == 0 || i == 0 : i == 0 || (i >= 4 && i == (days.size() - 1) / 2);
+        // The last always; the one before it gives way when they would touch.
+        if (last && isYear(i) && !named.empty() && static_cast<double>(i) - named.back() < 15 && named.size() > 1) {
+            named.pop_back();
+        }
+        if (name || last) named.push_back(static_cast<double>(i));
+    }
+    graph->SetDays(std::move(named), std::move(tooltips));
+    graph->SetCategories(days);
+    graph->SetSeries(series);
+    return graph;
 }
 
 } // namespace UltraDesktop

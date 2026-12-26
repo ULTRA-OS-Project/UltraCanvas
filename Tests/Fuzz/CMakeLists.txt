@@ -160,7 +160,7 @@ endif()
 # name: target stem; source: the LLVMFuzzerTestOneInput file; corpus: the
 # seed directory and dictionary under Tests/Fuzz; runs and max_len: the smoke
 # run's mutations and the longest input it makes. Further arguments are more
-# seeds - sample drawings under media/vector, too large to keep twice.
+# seeds - sample drawings under media/, too large to keep twice.
 function(ultracanvas_add_reader_fuzz_target name source corpus runs max_len)
     if(TARGET UltraCanvasVectorPlugin)
         add_executable(${name}FuzzSmoke ${FUZZ_DIR}/${source} ${FUZZ_DIR}/FuzzSmokeMain.cpp)
@@ -208,10 +208,10 @@ endfunction()
 
 set(FUZZ_SAMPLES_DIR "${FUZZ_REPO_ROOT}/media/vector")
 ultracanvas_add_reader_fuzz_target(AiReader AiReaderFuzz.cpp ai 1500 131072
-    ${FUZZ_SAMPLES_DIR}/AI/mandalorian-star-wars.ai)
+    ${FUZZ_SAMPLES_DIR}/AI/lighthouse.ai)
 ultracanvas_add_reader_fuzz_target(DxfReader DxfReaderFuzz.cpp dxf 1500 65536)
-ultracanvas_add_reader_fuzz_target(DwgReader DwgReaderFuzz.cpp dwg 1500 262144
-    ${FUZZ_SAMPLES_DIR}/DWG/Audi-Q5-DWGFree.com_.dwg)
+ultracanvas_add_reader_fuzz_target(DwgReader DwgReaderFuzz.cpp dwg 1500 1048576
+    ${FUZZ_REPO_ROOT}/media/3D/DWG/bagno_3d_1.dwg)
 
 ultracanvas_add_reader_fuzz_target(EmfReader EmfReaderFuzz.cpp emf 3000 65536)
 ultracanvas_add_reader_fuzz_target(WmfReader WmfReaderFuzz.cpp wmf 3000 65536)

@@ -1,3 +1,78 @@
+#### 2026-12-25 *0.4.56*
+- **A widget for commodity prices.** *Add widget ▸ Commodities* shows gold,
+  silver, platinum, copper and crude oil (WTI and Brent), each with the unit its
+  price is for and the day's change, as *Values* or as *Graphs* of the last
+  month. *Commodities* on the card ticks others: palladium, aluminium, natural
+  gas, wheat, corn, soybeans, coffee, sugar and cotton. The prices are futures
+  from Yahoo Finance, delayed.
+- **A widget with pictures of the Earth from space.** *Add widget ▸ Earth* shows
+  how much warmer or colder the sea is than usual, in which El Niño and La Niña
+  can be seen, with the scale of its colours. *Pictures* on the card switches to
+  a day's rain and snow, the whole Earth, or the weather satellites' pictures of
+  the Americas, of Europe and Africa - as a map or as a globe -, of Europe alone
+  with its coastlines, of India and the Middle East and of Asia and Australia,
+  new every ten or fifteen minutes, and opens a larger one in the browser. The pictures are NASA's,
+  EUMETSAT's and the Japan Meteorological Agency's.
+- **The live Earth as the desktop's background.** *Live Earth* on the
+  wallpaper's right-click menu, or in UOS-Settings ▸ Desktop, shows one of these
+  pictures in place of the wallpaper and keeps it new: every 10 minutes to once a
+  day, in the screen's own resolution or, for a smaller download, half of it. The
+  last picture is kept, so it is there at the next start and without a network. A
+  line in the corner says when it was taken and by whom. Europe and Africa
+  as a globe, sharp on a 4K screen too, and Asia and Australia are the round
+  Earth, whole, in the middle of a black screen.
+- **The wallpaper can fill the screen, show whole or be stretched.** *Wallpaper
+  size* on the same menu and in UOS-Settings; until now every picture filled the
+  screen with its edges cut off, which stays the default.
+- **A widget for the CO₂ in the air.** *Add widget ▸ CO₂ in the air* shows the
+  worldwide level of the day from NOAA, how much it rose in one and in ten
+  years, since 1880 and since before industry, and a graph: every year since
+  1880 - from ice cores up to 1958, measured in the air after that - or the last
+  ten years with and without the ups and downs of the seasons.
+- **Widgets: long texts are drawn smaller instead of being cut.** A name, a
+  price or a button's caption that is too long for its place on a card, as in
+  French or Turkish, stays readable to its end. On a narrow card two buttons
+  with long names go one under the other, and *Stocks* shows the change under
+  the price: it hid the share's symbol there.
+- **The news card shows the logo of its website** at the top, beside the feed's
+  name and the site's, and is easier to tell from the next one.
+- **Three ways to show the headlines**, chosen with icons at the bottom of a news
+  card: short ones of at most two lines, as until now, whole ones, or whole ones
+  with the text under them. Each card keeps its own.
+- **Add feed on a news card puts another one beside it**, open for the address of
+  its feed. The address of a card is changed with the pencil; the button for it
+  was *Feed*.
+- **A card is removed from the widget board with a wastebasket** in place of the
+  word *Remove*.
+- **A widget for stock indexes, as values or as graphs.** *Add widget ▸ Stock
+  indexes* puts a card on the widget board with S&P 500, Nasdaq Composite,
+  DAX, FTSE 100 and Nikkei 225. *Values* shows each one's level and the day's
+  change; *Graphs* adds the last month as a line under each, with the change
+  over that month, and a day's close where the mouse points. The card
+  remembers which is chosen.
+  - *Indexes* on the card ticks 27 of the best-known indexes by region, and
+    *Other symbols...* takes any other as Yahoo Finance writes it.
+  - A wider card shows the indexes side by side.
+- **The day's change is reckoned against the day before**, for shares too,
+  when Yahoo Finance lists the running day twice - its row so far and the
+  live price: the price was compared with the same day then. Also when it
+  has no close yet for a day that is over, as for hours after Tokyo, Hong Kong
+  or Seoul close: the change covered two days then.
+
+#### 2026-12-25 *0.4.55*
+- **The Sticker board, the notes and the widget board show one at a time.** A
+  click on one of their buttons opened it and left the others open too, one
+  covering the other with both buttons pressed. Opening one now closes the one
+  that was open, and its button comes up - also when it is opened from a
+  right-click menu, the weather panel or by dropping a file on the wallpaper.
+  Nothing on the boards is lost; a click on their button shows them again.
+- With bars on several screens, the notes button is pressed on all of them
+  while the notes show, as the other two already were.
+- **The wallpaper answers while the notes show.** With *Notes on the wallpaper*
+  on, a right click on the wallpaper opened no menu, a file dropped on it went
+  nowhere, and the desktop icons could not be clicked: the notes took
+  everything over the whole wallpaper, not only where a note is.
+
 #### 2026-12-24 *0.4.54*
 - **Paste onto the Sticker board.** Ctrl+V (Cmd+V, Shift+Insert) on the board
   asks for the category: "Select the category you want to paste the content

@@ -4,8 +4,10 @@
 // what was sent and takes a device or an identity key later reads none of it;
 // and nothing gets lost for that - messages out of order, both writing first,
 // a record that is gone, a relay that has no prekeys or keeps them back.
+// Version: 0.2.0 - a session is between two devices: TestACopyIsOneDevices; nothing is sealed under the two IDs'
+//                  one key (TestPrekeysKeptBack: the message waits for the keys)
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -242,8 +244,11 @@ void TestWrongHeaders() {
 // THE SESSIONS OF A DEVICE
 // ============================================================================
 
+// One device of one person: `me` is the device's own key - the only one a
+// session sees - and `user` the person it belongs to.
 struct Device {
     Identity me;
+    std::string user;
     Store store;
     std::unique_ptr<Sessions> sessions = std::make_unique<Sessions>(store);
     int64_t now = kStart;
@@ -251,13 +256,17 @@ struct Device {
 
     Device() {
         std::string error;
-        CHECK(CreateIdentity(me, error) && store.Open(":memory:", "direct", error));
+        Identity person;
+        CHECK(CreateIdentity(me, error) && CreateIdentity(person, error) && store.Open(":memory:", "direct", error));
+        user = person.userId;
     }
-    // The same person, and nothing of the record.
-    explicit Device(const Device& before) : now(before.now) {
+    // The same device of the same person, and nothing of the record.
+    explicit Device(const Device& before) : user(before.user), now(before.now) {
         std::string error;
         CHECK(IdentityFromSecret(before.me.signSecret, me, error) && store.Open(":memory:", "direct", error));
     }
+    // Where others' sessions with this device are kept.
+    std::string Address() const { return DeviceAddress(user, DeviceIdFor(me.signPublic)); }
     // What a relay would hand out.
     JSONValue Prekeys() {
         PrekeyBundle bundle;
@@ -266,13 +275,13 @@ struct Device {
         return bundle.ToJson();
     }
     bool Meet(Device& other) {
-        return sessions->TakePrekeys(other.me.userId, other.me.signPublic, other.Prekeys());
+        return sessions->TakePrekeys(other.Address(), other.me.signPublic, other.Prekeys());
     }
     Envelope Write(const Device& to, const std::string& text, bool* ok = nullptr) {
         Envelope e, wire;
         std::string error;
-        const bool sealed = sessions->Seal(me, to.me.signPublic, to.me.userId, "dm", "m" + std::to_string(++sent), now,
-                                           now, text, e, error);
+        const bool sealed = sessions->Seal(me, user, to.me.signPublic, to.Address(), "dm",
+                                           "m" + std::to_string(++sent), now, now, text, e, error);
         if (ok) *ok = sealed;
         else CHECK(sealed);
         if (sealed) CHECK(Envelope::FromJson(e.ToJson(), wire) && wire.version == 2);
@@ -280,7 +289,7 @@ struct Device {
     }
     Opened Read(const Device& from, const Envelope& e, std::string& text, bool done = true) {
         text.clear();
-        const Opened opened = sessions->Open(me, from.me.signPublic, e, now, text);
+        const Opened opened = sessions->Open(me, user, from.me.signPublic, e, now, text);
         if (done && opened == Opened::Yes) sessions->Done(e);
         return opened;
     }
@@ -292,15 +301,88 @@ struct Device {
     void Restart() { sessions = std::make_unique<Sessions>(store); }
 };
 
+// A copy is one device's. Another device of the same person - the same user,
+// a key of its own - reads none of it; and where a copy is from and for is
+// part of what is sealed, so one that was readdressed on the way is no copy.
+void TestACopyIsOneDevices() {
+    Device alice, phone, laptop;
+    laptop.user = phone.user;               // two devices of one person
+    CHECK(alice.Meet(phone) && alice.Meet(laptop));
+    const std::string phoneId = DeviceIdFor(phone.me.signPublic), laptopId = DeviceIdFor(laptop.me.signPublic);
+    const Envelope forPhone = alice.Write(phone, "for the phone");
+    CHECK(forPhone.from == alice.user && forPhone.fromDevice == DeviceIdFor(alice.me.signPublic));
+    CHECK(forPhone.to == phone.user && forPhone.toDevice == phoneId);
+    std::string text;
+    // The other device of the same person: this is not its copy.
+    CHECK(laptop.Read(alice, forPhone, text) == Opened::No && text.empty());
+    // Readdressed to it on the way.
+    Envelope moved = forPhone;
+    moved.toDevice = laptopId;
+    CHECK(laptop.Read(alice, moved, text) == Opened::No && phone.Read(alice, moved, text) == Opened::No);
+    moved.toDevice.clear();                 // or to nobody's device, as before there were devices
+    CHECK(phone.Read(alice, moved, text) == Opened::No);
+    // Said to come from another device, or from another person.
+    Envelope other = forPhone;
+    other.fromDevice = laptopId;
+    CHECK(phone.Read(alice, other, text) == Opened::No && phone.Read(laptop, other, text) == Opened::No);
+    other = forPhone;
+    other.from = laptop.user;
+    CHECK(phone.Read(alice, other, text) == Opened::No && text.empty());
+    // Untouched, the device it is for reads it.
+    CHECK(phone.Reads(alice, forPhone, "for the phone"));
+
+    // Each device has its own session: the laptop's copy is another envelope.
+    const Envelope forLaptop = alice.Write(laptop, "for the laptop");
+    CHECK(forLaptop.toDevice == laptopId && forLaptop.ratchet.session != forPhone.ratchet.session);
+    CHECK(phone.Read(alice, forLaptop, text) == Opened::No && laptop.Reads(alice, forLaptop, "for the laptop"));
+    CHECK(alice.sessions->HasSession(phone.Address()) && alice.sessions->HasSession(laptop.Address()));
+    CHECK(!alice.sessions->HasSession(phone.user));
+
+    // A key that is not the key of the device the address names seals
+    // nothing, nor does an address that names no device; and one device's
+    // prekeys are not taken for another's.
+    Envelope e;
+    std::string error;
+    CHECK(!alice.sessions->Seal(alice.me, alice.user, laptop.me.signPublic, phone.Address(), "dm", "x", kStart, kStart,
+                                "{}", e, error));
+    CHECK(!alice.sessions->Seal(alice.me, alice.user, phone.me.signPublic, phone.user, "dm", "x", kStart, kStart, "{}",
+                                e, error));
+    CHECK(!alice.sessions->TakePrekeys(phone.Address(), laptop.me.signPublic, laptop.Prekeys()));
+    CHECK(!alice.sessions->TakePrekeys(phone.user, phone.me.signPublic, phone.Prekeys()));
+
+    // The two devices are sealed in with the rest of the envelope: even the
+    // message's own key opens it only as it was addressed.
+    const std::vector<uint8_t> bytes(32, 7);
+    const UltraCryptSecureBuffer key(bytes.data(), bytes.size());
+    Envelope sealed;
+    sealed.version = 2;
+    sealed.id = "a";
+    sealed.from = alice.user;
+    sealed.fromDevice = DeviceIdFor(alice.me.signPublic);
+    sealed.to = phone.user;
+    sealed.toDevice = phoneId;
+    sealed.ratchet.session = "s";
+    sealed.ratchet.ratchetKey = "k";
+    CHECK(SealWith(key, "{}", sealed));
+    for (std::string Envelope::*field : {&Envelope::fromDevice, &Envelope::toDevice}) {
+        Envelope changed = sealed;
+        changed.*field = laptopId;
+        CHECK(!OpenWith(key, changed, text));
+        changed.*field = std::string();
+        CHECK(!OpenWith(key, changed, text));
+    }
+    CHECK(OpenWith(key, sealed, text) && text == "{}");
+}
+
 void TestSessionsTalk() {
     Device alice, bob;
     bool ok = true;
     alice.Write(bob, "too early", &ok);
-    CHECK(!ok && !alice.sessions->HasPrekeys(bob.me.userId) && !alice.sessions->KnowsSessions(bob.me.userId));
-    CHECK(alice.Meet(bob) && alice.sessions->HasPrekeys(bob.me.userId) && !alice.sessions->HasSession(bob.me.userId));
+    CHECK(!ok && !alice.sessions->HasPrekeys(bob.Address()) && !alice.sessions->KnowsSessions(bob.Address()));
+    CHECK(alice.Meet(bob) && alice.sessions->HasPrekeys(bob.Address()) && !alice.sessions->HasSession(bob.Address()));
     // Someone else's keys are not taken for Bob's.
-    CHECK(!alice.sessions->TakePrekeys(bob.me.userId, bob.me.signPublic, alice.Prekeys()));
-    CHECK(!alice.sessions->TakePrekeys(bob.me.userId, alice.me.signPublic, alice.Prekeys()));
+    CHECK(!alice.sessions->TakePrekeys(bob.Address(), bob.me.signPublic, alice.Prekeys()));
+    CHECK(!alice.sessions->TakePrekeys(bob.Address(), alice.me.signPublic, alice.Prekeys()));
 
     const Envelope one = alice.Write(bob, "one"), two = alice.Write(bob, "two"), three = alice.Write(bob, "three");
     std::string text;
@@ -310,7 +392,7 @@ void TestSessionsTalk() {
     CHECK(bob.Read(alice, one, text, false) == Opened::Yes);
     bob.Restart();
     CHECK(bob.Reads(alice, one, "one") && bob.Read(alice, one, text) == Opened::Before);
-    CHECK(bob.sessions->HasSession(alice.me.userId) && bob.sessions->KnowsSessions(alice.me.userId));
+    CHECK(bob.sessions->HasSession(alice.Address()) && bob.sessions->KnowsSessions(alice.Address()));
     CHECK(alice.Reads(bob, bob.Write(alice, "and back"), "and back"));
     alice.Restart();
     CHECK(bob.Reads(alice, alice.Write(bob, "again"), "again"));
@@ -378,7 +460,7 @@ void TestStolenDevice() {
     const auto thiefReads = [](Device& device, const Identity& from, const Identity& to, const Envelope& e) {
         std::string text;
         Sessions theirs(device.store);
-        if (theirs.Open(to, from.signPublic, e, device.now, text) == Opened::Yes) return true;
+        if (theirs.Open(to, device.user, from.signPublic, e, device.now, text) == Opened::Yes) return true;
         // By hand, too: every session kept, every prekey, with this header.
         std::vector<uint8_t> state;
         RatchetSession session;
@@ -405,7 +487,7 @@ void TestStolenDevice() {
     // Bob answers with a new key, Alice with hers, and the copy is behind.
     std::vector<uint8_t> state;
     RatchetSession copy;
-    CHECK(bob.store.GetSession(alice.me.userId, waiting.ratchet.session, state) && RatchetSession::Unpack(state, copy));
+    CHECK(bob.store.GetSession(alice.Address(), waiting.ratchet.session, state) && RatchetSession::Unpack(state, copy));
     UltraCryptSecureBuffer key;
     std::vector<SkippedKey> skipped;
     CHECK(copy.KeyFor(waiting.ratchet, bob.now, key, skipped) && OpenWith(key, waiting, text) &&
@@ -466,29 +548,29 @@ void TestLostRecord() {
     const Envelope unread = alice.Write(bob, "three");
     CHECK(bob.Read(alice, unread, text) == Opened::No);
     // He begins anew, once: what comes in the same moment does not begin more.
-    CHECK(bob.sessions->BeginAnew(alice.me.userId, bob.now) && bob.Meet(alice));
+    CHECK(bob.sessions->BeginAnew(alice.Address(), bob.now) && bob.Meet(alice));
     const Envelope ask = bob.Write(alice, "resend");
-    CHECK(!bob.sessions->BeginAnew(alice.me.userId, bob.now + 1000));
+    CHECK(!bob.sessions->BeginAnew(alice.Address(), bob.now + 1000));
     CHECK(alice.Reads(bob, ask, "resend"));
-    alice.sessions->Use(bob.me.userId, ask.ratchet.session, alice.now);
+    alice.sessions->Use(bob.Address(), ask.ratchet.session, alice.now);
     const Envelope again = alice.Write(bob, "three");
     CHECK(again.ratchet.session == ask.ratchet.session && bob.Reads(alice, again, "three"));
     CHECK(bob.Read(alice, unread, text) == Opened::No);
     // One that never was cannot be chosen.
-    alice.sessions->Use(bob.me.userId, std::string(32, 'a'), alice.now);
+    alice.sessions->Use(bob.Address(), std::string(32, 'a'), alice.now);
     CHECK(alice.Write(bob, "four").ratchet.session == ask.ratchet.session);
 
     // The old copy: Bob writes in a place Alice has read already. She must not
     // take that for the message she knows.
     std::vector<uint8_t> state;
-    CHECK(bob.store.GetSession(alice.me.userId, ask.ratchet.session, state));
+    CHECK(bob.store.GetSession(alice.Address(), ask.ratchet.session, state));
     CHECK(alice.Reads(bob, bob.Write(alice, "five"), "five"));
-    CHECK(bob.store.PutSession(alice.me.userId, ask.ratchet.session, state, bob.now, {}, nullptr));
+    CHECK(bob.store.PutSession(alice.Address(), ask.ratchet.session, state, bob.now, {}, nullptr));
     bob.Restart();
     const Envelope twice = bob.Write(alice, "six");
     CHECK(alice.Read(bob, twice, text) == Opened::No);
     alice.now += kHour;
-    CHECK(alice.sessions->BeginAnew(bob.me.userId, alice.now) && alice.Meet(bob));
+    CHECK(alice.sessions->BeginAnew(bob.Address(), alice.now) && alice.Meet(bob));
     CHECK(bob.Reads(alice, alice.Write(bob, "resend"), "resend"));
     CHECK(alice.Reads(bob, bob.Write(alice, "six"), "six"));
 }
@@ -522,16 +604,16 @@ void TestKeptAndPurged() {
     // A session nobody writes in any more: its keys go, and a late copy of its
     // first message does not begin it once more.
     bob.now += kHour;
-    CHECK(bob.sessions->BeginAnew(alice.me.userId, bob.now) && bob.Meet(alice));
+    CHECK(bob.sessions->BeginAnew(alice.Address(), bob.now) && bob.Meet(alice));
     const Envelope anew = bob.Write(alice, "anew");
     std::vector<uint8_t> state;
     CHECK(alice.Reads(bob, anew, "anew"));
     bob.now += 36 * kDay;
     bob.sessions->Purge(bob.now);
-    CHECK(bob.store.GetSession(alice.me.userId, quick.ratchet.session, state) && state.empty());
-    CHECK(bob.store.GetSession(alice.me.userId, anew.ratchet.session, state) && !state.empty());
+    CHECK(bob.store.GetSession(alice.Address(), quick.ratchet.session, state) && state.empty());
+    CHECK(bob.store.GetSession(alice.Address(), anew.ratchet.session, state) && !state.empty());
     CHECK(bob.Read(alice, quick, text) == Opened::No && text.empty());
-    CHECK(!bob.store.GetSession(alice.me.userId, std::string(32, 'a'), state));
+    CHECK(!bob.store.GetSession(alice.Address(), std::string(32, 'a'), state));
     CHECK(bob.Reads(alice, alice.Write(bob, "goes on"), "goes on"));
 
     // Copies wait for "arrived", and go out once more when they are asked for.
@@ -671,18 +753,28 @@ void TestOverTheRelay(const std::string& url, const fs::path& base) {
         std::string error;
         CHECK(store.Open(UltraCanvas::PathToUtf8(dir / "direct.sqlite3"), "direct", error,
                          KeyOfStore(dir, p == &alice ? "Alice" : "Bob")));
-        Identity me;
+        // Everything the vault has: the ID's key, and this device's own.
+        Identity me, device;
         UltraVault::DeviceKeyVault vault(UltraCanvas::PathToUtf8(dir),
                                          {"direct.vault", std::string("com.cloverleaf.chatcube.") +
                                                               (p == &alice ? "Alice" : "Bob") + "."});
-        std::string secret;
-        vault.Use([&](UltraVault::DeviceKeyVault& v) { v.Retrieve("identity", secret); });
-        const std::vector<uint8_t> key = FromBase64(secret);
+        std::string secret, deviceSecret;
+        vault.Use([&](UltraVault::DeviceKeyVault& v) {
+            v.Retrieve("identity", secret);
+            v.Retrieve("device", deviceSecret);
+        });
+        const std::vector<uint8_t> key = FromBase64(secret), deviceBytes = FromBase64(deviceSecret);
         CHECK(IdentityFromSecret(UltraCryptSecureBuffer(key.data(), key.size()), me, error) && me.userId == p->id);
+        CHECK(IdentityFromSecret(UltraCryptSecureBuffer(deviceBytes.data(), deviceBytes.size()), device, error));
         StoredContact other;
         CHECK(store.GetContact(from, other));
         const std::vector<uint8_t> theirKey = FromBase64(other.publicKey);
         CHECK(theirKey.size() == 32);
+        // The other's devices, as this record followed their list.
+        UltraCanvas::JSONParseResult parsedList;
+        const DeviceListState theirs = DeviceListState::FromJson(
+            UltraCanvas::JSON::Parse(store.GetSetting("devices:" + from), &parsedList));
+        CHECK(parsedList.success && theirs.devices.size() == 1);
         Sessions sessions(store);
         KeyRing ring;
         const int count = std::atoi(Taped(db, "recipient='" + p->id + "'").c_str());
@@ -691,7 +783,10 @@ void TestOverTheRelay(const std::string& url, const fs::path& base) {
             std::string text;
             CHECK(Envelope::FromJson(SqlText(db, "SELECT envelope AS x FROM taped WHERE recipient='" + p->id +
                                                      "' LIMIT 1 OFFSET " + std::to_string(i)), e));
-            CHECK(sessions.Open(me, theirKey, e, e.timestampMs, text) != Opened::Yes && text.empty());
+            CHECK(e.toDevice == DeviceIdFor(device.signPublic) && theirs.Has(e.fromDevice));
+            CHECK(sessions.Open(device, p->id, theirs.KeyOf(e.fromDevice), e, e.timestampMs, text) != Opened::Yes &&
+                  text.empty());
+            // Nor with the two IDs' keys, which once opened everything.
             CHECK(!ring.Open(me, theirKey, e, text, error) && text.empty());
             ++tried;
         }
@@ -701,9 +796,8 @@ void TestOverTheRelay(const std::string& url, const fs::path& base) {
     std::printf("  %d recorded envelopes: none opens with both devices in hand\n", tried);
 }
 
-// A relay that keeps the prekeys back - or knows none yet - gets one message
-// under the old key; it brings the writer's prekeys along, so the answer and
-// all that follows is sealed in a session.
+// A relay that keeps the prekeys back: nothing leaves under any other key.
+// The message waits until the keys are there, and goes in a session then.
 void TestPrekeysKeptBack(const std::string& url, const fs::path& base) {
     const fs::path db = base / "relay.sqlite3";
     CHECK(Sql(db, {"DELETE FROM prekeys", "CREATE TRIGGER keep_back AFTER INSERT ON prekeys BEGIN DELETE FROM prekeys; END"}));
@@ -714,23 +808,16 @@ void TestPrekeysKeptBack(const std::string& url, const fs::path& base) {
     dora.provider->SignOut();
     CHECK(WaitUntil([&]() { return ChatOf(carl, dora.id).presence != UltraIMPresence::Online; }));
     CHECK(Say(carl, dora.id, "first"));
-    CHECK(WaitUntil([&]() { return Taped(db, "recipient='" + dora.id + "'") == "1"; }));
-    CHECK(Taped(db, "envelope LIKE '%\"v\":2%'") == "0");
-    CHECK(dora.Back() && WaitUntil([&]() { return Has(dora, carl.id, "first"); }));
-    CHECK(carl.events.WaitFor([](const UltraIMEvent& e) {
-        return e.type == UltraIMEventType::MessageDelivered && e.deliveryStatus == UltraIMDeliveryStatus::Delivered;
-    }));
-    dora.provider->SignOut();
-    CHECK(WaitUntil([&]() { return ChatOf(carl, dora.id).presence != UltraIMPresence::Online; }));
-    CHECK(Sql(db, {"DELETE FROM taped"}));
-    CHECK(Say(carl, dora.id, "second"));
-    CHECK(WaitUntil([&]() { return Taped(db, "recipient='" + dora.id + "'") == "1"; }));
-    CHECK(Taped(db, "envelope LIKE '%\"v\":2%'") == "1");
-    CHECK(dora.Back() && WaitUntil([&]() { return Has(dora, carl.id, "second"); }));
+    Nap(3000);
+    CHECK(Taped(db, "recipient='" + dora.id + "'") == "0");
+    CHECK(SqlText(db, "SELECT COUNT(*) AS x FROM messages WHERE recipient='" + dora.id + "'") == "0");
+    // The relay hands them out again; she publishes hers when she signs in.
     CHECK(Sql(db, {"DROP TRIGGER keep_back"}));
+    CHECK(dora.Back() && WaitUntil([&]() { return Has(dora, carl.id, "first"); }, 30));
+    CHECK(Taped(db, "envelope NOT LIKE '%\"v\":2%'") == "0");
     carl.provider->Shutdown();
     dora.provider->Shutdown();
-    std::printf("  prekeys kept back: the second message is in a session all the same\n");
+    std::printf("  prekeys kept back: the message waits, and goes in a session once they are there\n");
 }
 
 // A group: every member's copy in that member's session; one whose record is
@@ -783,6 +870,7 @@ int main(int argc, char** argv) {
         TestRatchet();
         TestWrongHeaders();
         TestSessionsTalk();
+        TestACopyIsOneDevices();
         TestStolenDevice();
         TestBothBegin();
         TestLostRecord();

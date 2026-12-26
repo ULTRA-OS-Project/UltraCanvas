@@ -3995,6 +3995,7 @@ if(ULTRACANVAS_ENABLE_NET)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraNet/UltraNetCookieJar.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraNet/UltraNetDns.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraNet/UltraNetUrl.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraNet/UltraNetSiteIcon.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraNet/UltraNetMime.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraNet/UltraNetOAuth2.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraNet/UltraNetOAuth2Apps.cpp
@@ -5115,9 +5116,16 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
     add_library(UltraIMDirectCore STATIC
         ${_ultraim_direct_dir}/DirectCrypto.cpp
         ${_ultraim_direct_dir}/DirectDevices.cpp
+        ${_ultraim_direct_dir}/DirectLinking.cpp
+        ${_ultraim_direct_dir}/DirectLinkDevices.cpp
+        ${_ultraim_direct_dir}/DirectDevicesOut.cpp
+        ${_ultraim_direct_dir}/DirectSpareKey.cpp
+        ${_ultraim_direct_dir}/DirectSpareDevices.cpp
+        ${_ultraim_direct_dir}/DirectWordList.cpp
         ${_ultraim_direct_dir}/DirectGroups.cpp
         ${_ultraim_direct_dir}/DirectKeys.cpp
         ${_ultraim_direct_dir}/DirectOwnDevices.cpp
+        ${_ultraim_direct_dir}/DirectPeerDevices.cpp
         ${_ultraim_direct_dir}/DirectPeople.cpp
         ${_ultraim_direct_dir}/DirectRatchet.cpp
         ${_ultraim_direct_dir}/DirectRoster.cpp

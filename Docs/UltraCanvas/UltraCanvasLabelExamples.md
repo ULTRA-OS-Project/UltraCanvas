@@ -103,6 +103,7 @@ struct LabelStyle {
     VerticalAlignment verticalAlign = VerticalAlignment::Middle;
     TextWrap wrap = TextWrap::WrapNone;    // WrapNone, WrapWord, WrapChar, WrapWordChar
     bool insertHyphens = true;             // false: no hyphen where a word is broken across lines
+    float minFontSize = 0.f;               // a line too wide is drawn smaller, down to this; 0 = cut
     float lineHeightPx = 0.f;              // CSS line-height; 0 = the font's own
 
     bool hasShadow = false;                // the text drawn once more, offset, under it
@@ -222,11 +223,27 @@ void SetAlignment(TextAlignment horizontal,
                   VerticalAlignment vertical = VerticalAlignment::Middle);
 void SetWrap(TextWrap wrap);
 void SetInsertHyphens(bool insert);     // false: a word broken across lines reads as written
+void SetMinFontSize(float fontSize);    // a line too wide is drawn smaller, down to this; 0 = cut
+float GetShownFontSize() const;         // the size drawn: the style's, or a smaller one
 ```
 
 A word too long for a line is broken inside (`WrapChar`, `WrapWordChar`)
 with a hyphen at the break. A file name, a code or an address must read as
 it is written: `SetInsertHyphens(false)` breaks it without one.
+
+A single line (`WrapNone`) wider than its box is cut with an ellipsis. Where
+the box is as wide as it can be and the text is not known beforehand - a
+caption that is longer in another language, a price - `SetMinFontSize` draws
+it smaller instead, and cuts it only if it does not fit at that size either:
+
+```cpp
+auto name = CreateLabel("name", 0, 0, 140, 18, "Depuis l'ère préindustrielle");
+name->SetFontSize(9.5f);
+name->SetMinFontSize(7.0f);
+```
+
+The label still asks its layout for the room of the full size, so it is made
+smaller only where that room is not there.
 
 Every setter that changes the text's size (font, wrap, text, markup)
 re-measures the label and redraws it; a colour only redraws it. A shadow is

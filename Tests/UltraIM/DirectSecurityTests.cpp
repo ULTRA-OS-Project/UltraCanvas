@@ -6,15 +6,19 @@
 // operator could do is done in its database. The stranger is a client of its
 // own making (Stranger), so it sends what ChatCube would not.
 // Version: 0.2.0 - the security code two people compare
+// Version: 0.2.0 - the stranger's client is a device too: its own key, signed in with it, its copies sealed in
+//                  sessions for the main device of whom it writes to
 // Version: 0.1.1 - what DirectSessionTests.cpp needs too moved to DirectTestSupport.h
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
 
+#include "DirectDevices.h"
 #include "DirectLinks.h"
 #include "DirectRoster.h"
+#include "DirectSessions.h"
 #include "UltraDatabase/UltraDatabaseEncryption.h"
 
 namespace {
@@ -370,14 +374,18 @@ RelayResponse Call(RelayClient& client, const char* method, const std::string& p
     return wait->out;
 }
 
-// Someone at the relay with a client of their own.
+// Someone at the relay with a client of their own: an ID, one device of it
+// with its own key, and the sessions that device has.
 struct Stranger {
     Identity me;
+    Identity device;
+    Store store;
+    Sessions sessions{store};
     RelayClient relay;
-    KeyRing ring;
     LinkManager links;
     std::mutex mutex;
     std::map<std::string, std::vector<uint8_t>> keys;
+    std::map<std::string, std::string> read;    // message id -> what it said
     int signalsBack = 0;
     std::atomic<bool> linksAnswered{true};      // off: everything comes to him through the relay
     int number = 0;
@@ -388,7 +396,8 @@ struct Stranger {
     }
     bool Join(const std::string& url, const std::string& name) {
         std::string error;
-        if (!CreateIdentity(me, error)) return false;
+        if (!CreateIdentity(me, error) || !CreateIdentity(device, error) || !store.Open(":memory:", "direct", error))
+            return false;
         relay.SetBaseUrl(url);
         const std::string key = Base64(me.signPublic);
         JSONValue reg = JSONValue::MakeObject();
@@ -396,16 +405,30 @@ struct Stranger {
         reg.Set("display_name", JSONValue(name));
         reg.Set("signature", JSONValue(Sign(me, RegisterMessage(key, name))));
         if (!Call(relay, "POST", "/v1/register", &reg).Ok()) return false;
+        // The ID's list of devices begins with this one; then the device signs in.
+        DeviceEntry first;
+        JSONValue begin = JSONValue::MakeObject();
+        begin.Set("user_id", JSONValue(me.userId));
+        if (!MakeDeviceEntry(me, DeviceListState(), "main", device.signPublic, 1, first)) return false;
+        begin.Set("entry", first.ToJson());
+        if (!Call(relay, "POST", "/v1/devices", &begin).Ok()) return false;
         JSONValue who = JSONValue::MakeObject();
         who.Set("user_id", JSONValue(me.userId));
         const std::string nonce = Call(relay, "POST", "/v1/login/challenge", &who).body["nonce"].GetString();
         JSONValue login = who;
+        login.Set("device", JSONValue(DeviceIdFor(device.signPublic)));
         login.Set("nonce", JSONValue(nonce));
-        login.Set("signature", JSONValue(Sign(me, LoginMessage(nonce))));
+        login.Set("signature", JSONValue(Sign(device, LoginMessage(nonce, DeviceIdFor(device.signPublic)))));
         login.Set("requests", JSONValue(true));
         const RelayResponse in = Call(relay, "POST", "/v1/login", &login);
         if (!in.Ok()) return false;
         relay.SetToken(in.body["token"].GetString());
+        // The keys others begin a session with this device with.
+        PrekeyBundle own;
+        JSONValue publish = JSONValue::MakeObject();
+        if (!sessions.OwnPrekeys(device, Now(), own, error)) return false;
+        publish.Set("prekeys", own.ToJson());
+        if (!Call(relay, "PUT", "/v1/prekeys", &publish).Ok()) return false;
         links.SetLocalUserId(me.userId);
         links.sendSignal = [this](const std::string& to, const std::string& kind, const std::string& session,
                                   const std::string& data) { Signal(to, kind, session, data); };
@@ -438,6 +461,10 @@ struct Stranger {
         std::lock_guard<std::mutex> lock(mutex);
         return signalsBack;
     }
+    static int64_t Now() {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+                   std::chrono::system_clock::now().time_since_epoch()).count();
+    }
     std::vector<uint8_t> KeyOf(const std::string& id) {
         auto it = keys.find(id);
         if (it == keys.end())
@@ -445,16 +472,52 @@ struct Stranger {
                                                  .body["public_key"].GetString())).first;
         return it->second;
     }
+    // Somebody's devices as the relay shows them to us: the whole list, or -
+    // to someone they have not let in - the main device by its certificate.
+    // Either way only what their ID's key signed.
+    DeviceListState DevicesOf(const std::string& id) {
+        const RelayResponse r = Call(relay, "GET", "/v1/users/" + id + "/devices", nullptr);
+        DeviceListState list;
+        std::string error;
+        if (r.body["entries"].IsArray()) {
+            std::vector<DeviceEntry> entries;
+            for (const auto& entry : r.body["entries"].GetElements()) entries.push_back(DeviceEntry::FromJson(entry));
+            FollowDeviceList(id, KeyOf(id), entries, list, error);
+        } else {
+            const std::vector<uint8_t> key = FromBase64(r.body["main"]["key"].GetString());
+            if (VerifyDeviceCert(KeyOf(id), id, key, r.body["main"]["cert"].GetString())) {
+                list.devices = {{DeviceIdFor(key), Base64(key)}};
+                list.mainDevice = DeviceIdFor(key);
+            }
+        }
+        return list;
+    }
     // The relay's answer (its HTTP status).
     int Send(const std::string& to, const std::string& conversation, const JSONValue& body, std::string id = "") {
         if (id.empty()) id = "x-" + std::to_string(++number);
+        // For their main device, in a session with it - begun with the keys
+        // it left at the relay.
+        const DeviceListState theirs = DevicesOf(to);
+        const std::string address = DeviceAddress(to, theirs.mainDevice);
+        const std::vector<uint8_t> key = theirs.KeyOf(theirs.mainDevice);
+        if (key.empty()) return -1;
+        if (!sessions.HasSession(address)) {
+            JSONValue ask = JSONValue::MakeObject();
+            JSONValue ids = JSONValue::MakeArray();
+            ids.Append(JSONValue(to));
+            ask.Set("ids", ids);
+            const RelayResponse keys = Call(relay, "POST", "/v1/prekeys/query", &ask);
+            if (!sessions.TakePrekeys(address, key, keys.body["prekeys"][to][theirs.mainDevice])) return -1;
+        }
         Envelope e;
         std::string error;
-        const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                std::chrono::system_clock::now().time_since_epoch()).count();
-        if (!ring.Seal(me, KeyOf(to), to, conversation, id, now, UltraCanvas::JSON::Serialize(body), e, error)) return -1;
+        const int64_t now = Now();
+        if (!sessions.Seal(device, me.userId, key, address, conversation, id, now, now,
+                           UltraCanvas::JSON::Serialize(body), e, error))
+            return -1;
         JSONValue m = JSONValue::MakeObject();
         m.Set("to", JSONValue(to));
+        m.Set("device", JSONValue(theirs.mainDevice));
         m.Set("message_id", JSONValue(id));
         m.Set("conversation", JSONValue(conversation));
         m.Set("envelope", JSONValue(e.ToJson()));
@@ -488,10 +551,18 @@ struct Stranger {
         const RelayResponse r = Call(relay, "GET", "/v1/messages?since=0", nullptr);
         for (const auto& m : r.body["messages"].GetElements()) {
             Envelope e;
-            std::string body, error;
-            if (Envelope::FromJson(m["envelope"].GetString(), e) && ring.Open(me, KeyOf(e.from), e, body, error))
-                out.push_back(UltraCanvas::JSON::Parse(body));
+            std::string body;
+            if (!Envelope::FromJson(m["envelope"].GetString(), e)) continue;
+            const std::vector<uint8_t> key = DevicesOf(e.from).KeyOf(e.fromDevice);
+            if (key.empty() || sessions.Open(device, me.userId, key, e, Now(), body) == Sessions::Opened::No) continue;
+            // A key opens once: what a copy said is kept here, for it stays
+            // at the relay and is looked at again.
+            if (!body.empty()) {
+                read[e.id] = body;
+                sessions.Done(e);
+            }
         }
+        for (const auto& entry : read) out.push_back(UltraCanvas::JSON::Parse(entry.second));
         return out;
     }
     bool Holds(const std::string& type, const std::string& text = "") {

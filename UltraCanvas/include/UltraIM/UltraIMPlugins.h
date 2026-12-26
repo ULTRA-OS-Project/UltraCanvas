@@ -1,5 +1,10 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.26 - ABI 21: a device removed, signed out or logged out, and the spare key (RemoveDevice,
+//                   LeaveDevice, LogOutDevice, LetDeviceBackIn, AskBackIn, GetDeviceSafety, MakeSpareKey,
+//                   GiveSpareKey, BecomeMainDevice, DeleteSpareKey)
+// Version: 0.1.25 - ABI 20: an account on several devices (HasDeviceLinking, FetchDevices, RenameDevice,
+//                   StartDeviceLink, JoinDeviceLink, ConfirmDeviceLink, CancelDeviceLink, GetDeviceLink)
 // Version: 0.1.24 - ABI 19: FetchSecurityCode, SetContactVerified (the security code two people compare)
 // Version: 0.1.23 - ABI 18 also: sharing the screen in a call (CanShareScreen, SetCallScreenShare,
 //                   SendCallScreenFrame; UltraIMEvent::isScreenShare)
@@ -32,7 +37,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -410,6 +415,93 @@ public:
         if (onResult) onResult(Unsupported("account recovery"));
     }
 
+    // ---- The account's devices ----------------------------------------------------
+    // (HasDeviceLinking.) FetchDevices lists the devices the account is on;
+    // RenameDevice says what the owner calls one. A device is linked in a
+    // pairing (UltraIMDeviceLink): StartDeviceLink on the new device, which
+    // has no account yet - `server` as for SignIn, `deviceName` what the
+    // owner may call it; JoinDeviceLink on the account's main device, with
+    // the new device's code. Both answer the pairing as it stands; every
+    // later step is a DeviceLinkChange event and GetDeviceLink, and
+    // ConfirmDeviceLink is the owner's answer where a step asks for one
+    // (false ends the pairing, as CancelDeviceLink does). When the new
+    // device's pairing is Done the account is on it, and SignIn signs in.
+    virtual bool HasDeviceLinking() const { return false; }
+    virtual void FetchDevices(UltraIMDevicesCallback onResult) {
+        if (onResult) onResult(Unsupported("several devices"), {});
+    }
+    virtual void RenameDevice(const std::string& deviceId, const std::string& name, UltraIMResultCallback onResult) {
+        (void)deviceId; (void)name;
+        if (onResult) onResult(Unsupported("several devices"));
+    }
+    virtual void StartDeviceLink(const std::string& server, const std::string& deviceName,
+                                 UltraIMDeviceLinkCallback onResult) {
+        (void)server; (void)deviceName;
+        if (onResult) onResult(Unsupported("linking a device"), UltraIMDeviceLink());
+    }
+    virtual void JoinDeviceLink(const UltraIMDeviceLinkRequest& request, UltraIMDeviceLinkCallback onResult) {
+        (void)request;
+        if (onResult) onResult(Unsupported("linking a device"), UltraIMDeviceLink());
+    }
+    virtual void ConfirmDeviceLink(bool confirmed, UltraIMResultCallback onResult) {
+        (void)confirmed;
+        if (onResult) onResult(Unsupported("linking a device"));
+    }
+    virtual void CancelDeviceLink() {}
+    virtual UltraIMDeviceLink GetDeviceLink() const { return UltraIMDeviceLink(); }
+
+    // Taking a device out (UltraIMCore.h says who may do which). RemoveDevice
+    // on the main device; LeaveDevice on a linked device, which signs itself
+    // out - the account is then on it no more (AccountGone). `eraseHistory`
+    // also deletes the chats kept on that device. LogOutDevice asks the
+    // service to let another device in no more, at once, and answers Ok when
+    // the confirmation was sent to the owner - nothing is logged out before
+    // they confirm; LetDeviceBackIn undoes it, on the main device.
+    virtual UltraIMDeviceSafety GetDeviceSafety() const { return UltraIMDeviceSafety(); }
+    virtual void RemoveDevice(const std::string& deviceId, bool eraseHistory, UltraIMResultCallback onResult) {
+        (void)deviceId; (void)eraseHistory;
+        if (onResult) onResult(Unsupported("several devices"));
+    }
+    virtual void LeaveDevice(bool eraseHistory, UltraIMResultCallback onResult) {
+        (void)eraseHistory;
+        if (onResult) onResult(Unsupported("several devices"));
+    }
+    virtual void LogOutDevice(const std::string& deviceId, UltraIMResultCallback onResult) {
+        (void)deviceId;
+        if (onResult) onResult(Unsupported("logging a device out"));
+    }
+    virtual void LetDeviceBackIn(const std::string& deviceId, UltraIMResultCallback onResult) {
+        (void)deviceId;
+        if (onResult) onResult(Unsupported("logging a device out"));
+    }
+    // On a main device that was logged out (UltraIMDeviceSafety::
+    // isLoggedOutHere): asks the service to let it back in, which the owner
+    // confirms as they confirmed the logout. Ok: the confirmation was sent.
+    virtual void AskBackIn(UltraIMResultCallback onResult) {
+        if (onResult) onResult(Unsupported("logging a device out"));
+    }
+    // The spare key. MakeSpareKey, on the main device, draws the passphrase
+    // for a copy that `deviceId` is to keep and answers its words, to show
+    // once; GiveSpareKey takes them typed back - only then is the copy made
+    // and sent (a passphrase nobody wrote down opens nothing). On the device
+    // that keeps it: BecomeMainDevice opens the copy with the passphrase and
+    // makes this device the account's main one; DeleteSpareKey forgets it.
+    virtual void MakeSpareKey(const std::string& deviceId, UltraIMSpareKeyCallback onResult) {
+        (void)deviceId;
+        if (onResult) onResult(Unsupported("a spare key"), {});
+    }
+    virtual void GiveSpareKey(const std::string& typedPassphrase, UltraIMResultCallback onResult) {
+        (void)typedPassphrase;
+        if (onResult) onResult(Unsupported("a spare key"));
+    }
+    virtual void BecomeMainDevice(const std::string& passphrase, UltraIMResultCallback onResult) {
+        (void)passphrase;
+        if (onResult) onResult(Unsupported("a spare key"));
+    }
+    virtual void DeleteSpareKey(UltraIMResultCallback onResult) {
+        if (onResult) onResult(Unsupported("a spare key"));
+    }
+
     // ---- Searching the history ---------------------------------------------------
     // (SearchMessages capability.) The messages matching search, newest
     // first, a page at a time (UltraIMMessageSearch, UltraIMSearchPage). Each
@@ -609,9 +701,20 @@ protected:
 // UltraIMEvent::isScreenShare).
 // Version 19 (2026-12): the security code (FetchSecurityCode,
 // SetContactVerified, UltraIMSecurityCode, UltraIMConversation::isVerified).
+// Version 20 (2026-12): an account on several devices (HasDeviceLinking,
+// FetchDevices, RenameDevice, StartDeviceLink, JoinDeviceLink,
+// ConfirmDeviceLink, CancelDeviceLink, GetDeviceLink; UltraIMDevice,
+// UltraIMDeviceLink, UltraIMDeviceLinkRequest; the DeviceLinkChange and
+// DevicesChange events, UltraIMEvent::deviceLink; the notices about a
+// contact's devices; UltraIMProviderInfo::deviceLinking).
+// Version 21 (2026-12): a device removed, signed out or logged out, and the
+// spare key (GetDeviceSafety, RemoveDevice, LeaveDevice, LogOutDevice,
+// LetDeviceBackIn, AskBackIn, MakeSpareKey, GiveSpareKey, BecomeMainDevice,
+// DeleteSpareKey; UltraIMDeviceSafety; UltraIMDevice::isLoggedOut,
+// loggedOutMs, keepsSpareKey; the AccountGone event).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 19;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 21;
 
 struct UltraIMPluginHost {
     int abiVersion;

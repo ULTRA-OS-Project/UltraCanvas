@@ -1,3 +1,12 @@
+#### 2026-12-25 *0.43.0*
+- **Desktop: how the wallpaper fits the screen.** *Wallpaper size* fills the
+  screen with the picture's edges cut off, as before, shows the whole picture or
+  stretches it to the screen.
+- **Desktop: the live Earth in the wallpaper's place.** *Live Earth* chooses one
+  of nine pictures of the Earth from space, *New picture* how often the desktop
+  looks for a newer one and *Picture quality* whether it is loaded in the
+  screen's own resolution.
+
 #### 2026-12-24 *0.42.0*
 - **Desktop: the screens.** With more than one monitor the page starts with a
   picture of them all, each with its bars; under it are the chosen screen's

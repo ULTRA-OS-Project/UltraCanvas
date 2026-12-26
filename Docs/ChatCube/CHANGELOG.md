@@ -1,3 +1,94 @@
+#### 2026-12-25 *0.1.76*
+- **The date stays in sight while you scroll.** When a day's own date line is
+  scrolled out of the chat, its date floats at the top centre, over the
+  messages, so you always see which day the messages at the top are from. The
+  next day's line pushes it out as it comes up, and with the day's own line
+  in sight nothing floats.
+
+#### 2026-12-25 *0.1.75*
+- **Copy several messages at once.** *Copy* on a message - the icon in the
+  bar over it, and *Copy text* in its menu - now chooses messages the way
+  *Forward* does: a box appears beside every message, the one you asked on
+  ticked, and a click ticks more. Where the message field was, a bar says
+  how many are chosen and has a **Copy** button; it (or Enter, or Ctrl+C)
+  puts them on the clipboard, and x or Escape stops with nothing copied.
+  - One message is copied as its words. Several are copied in the chat's
+    order, a line each with its time and who wrote it - `[14:05] Anna: the
+    words` - and with the date when they are not all of one day.
+  - *Settings > Handling > Copy messages* has a switch for the Copy icon
+    over a message and one for *Copy text* in the menu: off, that Copy
+    copies the one message at once, as before.
+  - Part of a message's words selected with the mouse is still copied at
+    once, and Copy on a picture still copies the picture.
+
+#### 2026-12-25 *0.1.74*
+- **A device can be removed, signed out and logged out - and a lost main
+  device no longer costs your ChatCube ID.** *Settings > Networks > Devices*
+  has a *Manage* menu beside each of your devices.
+  - **Remove** (on the main device): the linked device is off your ID. It
+    receives nothing more and is told so the moment it connects; it is then
+    a ChatCube with no ID and can be linked again. You choose whether it
+    should also delete the chats kept on it.
+  - **Sign out of this device** (on a linked device): the same, from the
+    device itself.
+  - **Log out now** (on any device, about another one - the main device
+    too): for a device that is lost or stolen. Your relay logs it out at
+    once: it is let in no more and is sent nothing. You confirm it by a link
+    the relay e-mails to your ID's address - nothing happens before - so
+    give and confirm an address in *Edit profile*. The main device lets a
+    device back in or removes it for good; a main device that was logged
+    out by mistake asks to be let back in itself, confirmed the same way.
+  - **The spare key.** On the main device, *Keep a spare key on it*
+    beside a linked device: ChatCube draws a passphrase of six
+    words, shows them once to write down, and has them typed back. That
+    device then keeps a copy of your ID's key that only the six words open.
+    Should the main device be lost, *Make this the main device* there, with
+    the six words: the same ID and the same chats, and the device that was
+    main is out.
+  - Your contacts see one line in their chat with you when a device of
+    yours is removed or your main device changes.
+  - Logging a device out needs relay 1.13; the rest works with 1.12.
+
+#### 2026-12-25 *0.1.73*
+- **One ChatCube ID on several devices.** A second computer or phone can now
+  be linked to your ChatCube ID and chat as you.
+  - **On the new device**, choose *Link this device to my ChatCube ID* on
+    ChatCube's first page. It shows a pairing code (and the same as a QR
+    code).
+  - **On your main device**, open *Settings > Networks > Devices*, type the
+    code and choose *Link a device*. Both devices then show the same
+    six-digit number: when they do, say so on both, and the device is linked.
+    If the numbers differ, somebody may be between the two - say no.
+  - The new device receives your messages from then on (not the earlier
+    ones), and what you write on one device appears on the others as yours -
+    texts, pictures and files, edits and what you take back.
+  - Your ChatCube ID's key stays on the main device: a linked device has a
+    key of its own and never gets the ID's. For now a linked device makes
+    no calls, makes no groups and does not change a group's members - that
+    is done on the main device.
+  - Your contacts see one line in their chat with you - *… linked a new
+    device* - and every device of yours tells you at once when one is
+    linked. What you call a device nobody else sees.
+  - A device cannot be removed yet: link only devices you keep. Removing
+    one, and logging out a lost one, come next.
+  - Needs relay 1.12.
+
+#### 2026-12-25 *0.1.72*
+- **Each device signs in by itself, and every message is sealed for a device.**
+  The next step towards one ChatCube ID on several devices. You still see
+  nothing of it - no second device can be linked yet - but underneath, your
+  computer or phone now signs in with a key of its own, and a message for you
+  is sealed for that device, not for your ID.
+  - **ChatCube and its server are updated together.** This version needs
+    relay 1.11, and relay 1.11 takes no older ChatCube: an older one is told
+    to update, and this one says so when the server is older.
+  - Messages still on their way when you update are asked for again by
+    themselves and arrive a moment later.
+  - *Recover my ChatCube ID* on another computer now makes that computer the
+    ID's main device; the computer it replaces can no longer sign in.
+  - A copy of your ID's key on another computer is no longer enough to sign
+    in as you: that computer is told that the ID's main device is elsewhere.
+
 #### 2026-12-25 *0.1.71*
 - **The ground for using one ChatCube ID on several devices.** Each computer
   or phone now has a key of its own beside your ID's key, and your ID keeps a

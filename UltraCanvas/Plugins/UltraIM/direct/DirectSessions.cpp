@@ -1,7 +1,9 @@
 // Plugins/UltraIM/direct/DirectSessions.cpp
 // ChatCube Direct - which session a message goes out in, and what is kept
+// Version: 0.2.1 - ForgetPeer
+// Version: 0.2.0 - sessions between devices, by the other device's address
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectSessions.h"
@@ -36,10 +38,10 @@ std::vector<uint8_t> KeyBytes(const UltraCryptSecureBuffer& key) {
 
 } // namespace
 
-StoredPeer& Sessions::Peer(const std::string& userId) {
-    const auto it = peers_.find(userId);
+StoredPeer& Sessions::Peer(const std::string& address) {
+    const auto it = peers_.find(address);
     if (it != peers_.end()) return it->second;
-    return peers_[userId] = store_.GetPeer(userId);
+    return peers_[address] = store_.GetPeer(address);
 }
 
 bool Sessions::Load(const std::string& peer, const std::string& id, RatchetSession& out) {
@@ -85,8 +87,8 @@ bool Sessions::OwnPrekeys(const Identity& me, int64_t nowMs, PrekeyBundle& out, 
 bool Sessions::TakePrekeys(const std::string& peer, const std::vector<uint8_t>& signPublic,
                            const UltraCanvas::JSONValue& json) {
     PrekeyBundle bundle;
-    if (signPublic.empty() || UserIdFor(signPublic) != peer || !PrekeyBundle::FromJson(json, bundle) ||
-        !bundle.IsFrom(signPublic))
+    if (signPublic.empty() || DeviceOfAddress(peer).empty() || DeviceIdFor(signPublic) != DeviceOfAddress(peer) ||
+        !PrekeyBundle::FromJson(json, bundle) || !bundle.IsFrom(signPublic))
         return false;
     std::lock_guard<std::mutex> lock(mutex_);
     StoredPeer& p = Peer(peer);
@@ -117,11 +119,11 @@ bool Sessions::KnowsSessions(const std::string& peer) {
 // MESSAGES
 // ============================================================================
 
-bool Sessions::Seal(const Identity& me, const std::vector<uint8_t>& theirSignPublic, const std::string& to,
-                    const std::string& conversation, const std::string& id, int64_t timestampMs, int64_t nowMs,
-                    const std::string& body, Envelope& out, std::string& error) {
-    if (UserIdFor(theirSignPublic) != to) {
-        error = "The key does not belong to the recipient";
+bool Sessions::Seal(const Identity& me, const std::string& fromUser, const std::vector<uint8_t>& theirSignPublic,
+                    const std::string& to, const std::string& conversation, const std::string& id,
+                    int64_t timestampMs, int64_t nowMs, const std::string& body, Envelope& out, std::string& error) {
+    if (DeviceOfAddress(to).empty() || DeviceIdFor(theirSignPublic) != DeviceOfAddress(to)) {
+        error = "The key does not belong to the recipient's device";
         return false;
     }
     std::lock_guard<std::mutex> lock(mutex_);
@@ -142,8 +144,10 @@ bool Sessions::Seal(const Identity& me, const std::vector<uint8_t>& theirSignPub
     Envelope e;
     e.version = 2;
     e.id = id;
-    e.from = me.userId;
-    e.to = to;
+    e.from = fromUser;
+    e.fromDevice = DeviceIdFor(me.signPublic);
+    e.to = UserOfAddress(to);
+    e.toDevice = DeviceOfAddress(to);
     e.conversation = conversation;
     e.timestampMs = timestampMs;
     UltraCryptSecureBuffer key;
@@ -164,15 +168,20 @@ bool Sessions::Seal(const Identity& me, const std::vector<uint8_t>& theirSignPub
     return true;
 }
 
-Sessions::Opened Sessions::Open(const Identity& me, const std::vector<uint8_t>& senderSignPublic,
-                                const Envelope& e, int64_t nowMs, std::string& body) {
-    if (e.version != 2 || e.to != me.userId || UserIdFor(senderSignPublic) != e.from) return Opened::No;
+Sessions::Opened Sessions::Open(const Identity& me, const std::string& myUser,
+                                const std::vector<uint8_t>& senderSignPublic, const Envelope& e, int64_t nowMs,
+                                std::string& body) {
+    // For this device of this person, from the device the key is of.
+    if (e.version != 2 || e.to != myUser || e.toDevice.empty() || e.toDevice != DeviceIdFor(me.signPublic) ||
+        e.fromDevice.empty() || DeviceIdFor(senderSignPublic) != e.fromDevice)
+        return Opened::No;
     const RatchetHeader& h = e.ratchet;
+    const std::string from = DeviceAddress(e.from, e.fromDevice);
     std::lock_guard<std::mutex> lock(mutex_);
 
     // Passed over before, or read before.
     StoredMessageKey known;
-    if (store_.GetMessageKey(e.from, h.session, h.ratchetKey, h.number, known)) {
+    if (store_.GetMessageKey(from, h.session, h.ratchetKey, h.number, known)) {
         if (known.key.empty()) return known.nonce == e.nonce ? Opened::Before : Opened::No;
         const bool opens = OpenWith(UltraCryptSecureBuffer(known.key.data(), known.key.size()), e, body);
         Wipe(known.key);
@@ -182,7 +191,7 @@ Sessions::Opened Sessions::Open(const Identity& me, const std::vector<uint8_t>& 
     std::vector<uint8_t> state;
     RatchetSession session;
     bool begun = false;
-    if (store_.GetSession(e.from, h.session, state)) {
+    if (store_.GetSession(from, h.session, state)) {
         // Over, its keys gone (Purge): not begun once more by an old copy of
         // its first message - and if they still write in it, they are asked.
         if (state.empty()) return Opened::No;
@@ -214,32 +223,33 @@ Sessions::Opened Sessions::Open(const Identity& me, const std::vector<uint8_t>& 
     // Which session goes on. One they begin: they have none of ours - unless
     // both began at the same time; then the one with the smaller id, which
     // both sides see alike. Otherwise the one in use stays.
-    StoredPeer peer = Peer(e.from);
+    StoredPeer peer = Peer(from);
     peer.secrecy = true;
     if (peer.session.empty()) {
         peer.session = session.Id();
         peer.startedMs = nowMs;
     } else if (begun) {
         RatchetSession current;
-        const bool both = Load(e.from, peer.session, current) && current.IsUnanswered();
+        const bool both = Load(from, peer.session, current) && current.IsUnanswered();
         if (!both || session.Id() < peer.session) {
             peer.session = session.Id();
             peer.startedMs = nowMs;
         }
     }
     state = session.Pack();
-    const bool kept = store_.PutSession(e.from, session.Id(), state, nowMs, keys, &peer);
+    const bool kept = store_.PutSession(from, session.Id(), state, nowMs, keys, &peer);
     Wipe(state);
     for (StoredMessageKey& k : keys) Wipe(k.key);
     // Not kept: read all the same - the relay's next copy finds the session
     // as it was.
-    if (kept) Peer(e.from) = peer;
+    if (kept) Peer(from) = peer;
     return Opened::Yes;
 }
 
 void Sessions::Done(const Envelope& e) {
     // A key passed over got no nonce; the message that used it leaves its own.
-    store_.EraseMessageKey(e.from, e.ratchet.session, e.ratchet.ratchetKey, e.ratchet.number, e.nonce);
+    store_.EraseMessageKey(DeviceAddress(e.from, e.fromDevice), e.ratchet.session, e.ratchet.ratchetKey,
+                           e.ratchet.number, e.nonce);
 }
 
 bool Sessions::BeginAnew(const std::string& peer, int64_t nowMs) {
@@ -274,6 +284,12 @@ void Sessions::Purge(int64_t nowMs) {
 void Sessions::Forget() {
     std::lock_guard<std::mutex> lock(mutex_);
     peers_.clear();
+}
+
+void Sessions::ForgetPeer(const std::string& address) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    peers_.erase(address);
+    store_.DropDevice(address);
 }
 
 } // namespace UltraIMDirect

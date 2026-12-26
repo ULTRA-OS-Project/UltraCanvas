@@ -1,5 +1,9 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.20 - UltraIM_GetDeviceSafety, _RemoveDevice, _LeaveDevice, _LogOutDevice, _LetDeviceBackIn,
+//                   _AskBackIn, _MakeSpareKey, _GiveSpareKey, _BecomeMainDevice, _DeleteSpareKey
+// Version: 0.1.19 - UltraIM_FetchDevices, _RenameDevice, _StartDeviceLink, _JoinDeviceLink, _ConfirmDeviceLink,
+//                   _CancelDeviceLink, _GetDeviceLink; UltraIMProviderInfo::deviceLinking
 // Version: 0.1.18 - UltraIM_FetchSecurityCode, UltraIM_SetContactVerified
 // Version: 0.1.17 - UltraIM_CanShareScreen, _SetCallScreenShare, _SendCallScreenFrame
 // Version: 0.1.16 - UltraIM_Report; UltraIMProviderInfo::reporting (CanReport)
@@ -24,7 +28,7 @@
 // Version: 0.1.2 - the account's profile and its sign-in protection
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraIM/UltraIMCore.h"
@@ -188,6 +192,7 @@ UltraIMProviderInfo DescribeProvider(const IUltraIMProviderPlugin& provider) {
     info.authResendHint = provider.GetAuthResendHint();
     info.contactRequests = provider.HasContactRequests();
     info.reporting = provider.CanReport();
+    info.deviceLinking = provider.HasDeviceLinking();
     info.hasStoredSession = provider.HasStoredSession();
     return info;
 }
@@ -1488,6 +1493,131 @@ void UltraIM_FinishRecovery(const std::string& providerId, const UltraIMRecovery
                             UltraIMResultCallback onResult) {
     ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
         p.FinishRecovery(answer, std::move(cb));
+    });
+}
+
+// ---- The account's devices ----------------------------------------------------
+
+void UltraIM_FetchDevices(const std::string& providerId, UltraIMDevicesCallback onResult) {
+    auto callback = Redispatch<UltraIMResult, std::vector<UltraIMDevice>>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId), {});
+        return;
+    }
+    provider->FetchDevices(callback ? callback : [](const UltraIMResult&, const std::vector<UltraIMDevice>&) {});
+}
+
+void UltraIM_RenameDevice(const std::string& providerId, const std::string& deviceId, const std::string& name,
+                          UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.RenameDevice(deviceId, name, std::move(cb));
+    });
+}
+
+void UltraIM_StartDeviceLink(const std::string& providerId, const std::string& server, const std::string& deviceName,
+                             UltraIMDeviceLinkCallback onResult) {
+    auto callback = Redispatch<UltraIMResult, UltraIMDeviceLink>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId), UltraIMDeviceLink());
+        return;
+    }
+    provider->StartDeviceLink(server, deviceName,
+                              callback ? callback : [](const UltraIMResult&, const UltraIMDeviceLink&) {});
+}
+
+void UltraIM_JoinDeviceLink(const std::string& providerId, const UltraIMDeviceLinkRequest& request,
+                            UltraIMDeviceLinkCallback onResult) {
+    auto callback = Redispatch<UltraIMResult, UltraIMDeviceLink>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId), UltraIMDeviceLink());
+        return;
+    }
+    provider->JoinDeviceLink(request, callback ? callback : [](const UltraIMResult&, const UltraIMDeviceLink&) {});
+}
+
+void UltraIM_ConfirmDeviceLink(const std::string& providerId, bool confirmed, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.ConfirmDeviceLink(confirmed, std::move(cb));
+    });
+}
+
+void UltraIM_CancelDeviceLink(const std::string& providerId) {
+    if (ProviderPtr provider = FindProvider(providerId)) provider->CancelDeviceLink();
+}
+
+UltraIMDeviceLink UltraIM_GetDeviceLink(const std::string& providerId) {
+    ProviderPtr provider = FindProvider(providerId);
+    return provider ? provider->GetDeviceLink() : UltraIMDeviceLink();
+}
+
+UltraIMDeviceSafety UltraIM_GetDeviceSafety(const std::string& providerId) {
+    ProviderPtr provider = FindProvider(providerId);
+    return provider ? provider->GetDeviceSafety() : UltraIMDeviceSafety();
+}
+
+void UltraIM_RemoveDevice(const std::string& providerId, const std::string& deviceId, bool eraseHistory,
+                          UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.RemoveDevice(deviceId, eraseHistory, std::move(cb));
+    });
+}
+
+void UltraIM_LeaveDevice(const std::string& providerId, bool eraseHistory, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.LeaveDevice(eraseHistory, std::move(cb));
+    });
+}
+
+void UltraIM_LogOutDevice(const std::string& providerId, const std::string& deviceId, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.LogOutDevice(deviceId, std::move(cb));
+    });
+}
+
+void UltraIM_LetDeviceBackIn(const std::string& providerId, const std::string& deviceId,
+                             UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.LetDeviceBackIn(deviceId, std::move(cb));
+    });
+}
+
+void UltraIM_AskBackIn(const std::string& providerId, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.AskBackIn(std::move(cb));
+    });
+}
+
+void UltraIM_MakeSpareKey(const std::string& providerId, const std::string& deviceId,
+                          UltraIMSpareKeyCallback onResult) {
+    auto callback = Redispatch<UltraIMResult, std::vector<std::string>>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId), {});
+        return;
+    }
+    provider->MakeSpareKey(deviceId, callback ? callback : [](const UltraIMResult&, const std::vector<std::string>&) {});
+}
+
+void UltraIM_GiveSpareKey(const std::string& providerId, const std::string& typedPassphrase,
+                          UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.GiveSpareKey(typedPassphrase, std::move(cb));
+    });
+}
+
+void UltraIM_BecomeMainDevice(const std::string& providerId, const std::string& passphrase,
+                              UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.BecomeMainDevice(passphrase, std::move(cb));
+    });
+}
+
+void UltraIM_DeleteSpareKey(const std::string& providerId, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.DeleteSpareKey(std::move(cb));
     });
 }
 

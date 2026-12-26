@@ -29,6 +29,9 @@ before adding cross-module code.
 - `Docs/UltraCanvas/UltraCanvasUIElements.md` — **the UI element catalogue:
   what exists, and which element to use for what.** Start here when building
   UI; the per-component docs below only help once you know the name.
+- `Docs/UltraCanvasShowcaseCatalogue.md` — every element, chart, diagram,
+  infographic, widget and tool the DemoApp shows, by name, with its variants
+  and the counts per category.
 - `Docs/UltraCanvas/` — ~100 per-component/per-subsystem docs with buildable
   C++ examples. Naming: `UltraCanvas<Component>.md` or
   `UltraCanvas<Component>Examples.md` (e.g. `UltraCanvasButtonExamples.md`,
@@ -468,6 +471,10 @@ Linux legs, the Wayland row (`wayland-build.yml`) and both rows of
 row's until it has one) also restore the packages the last run on `main` downloaded
 (`ci-apt.sh cache-in` / `cache-out`, saved on `main` only), so a slow mirror
 serves only what changed.
+The Windows rows run `scripts/ci-msys2-keyring.sh` before their first pacman
+call: MSYS2's first start can fail to make the keyring without anyone
+noticing, and without it every download fails its verification, however often
+it is repeated.
 The repository has 10 GB of Actions cache, and GitHub evicts past that.
 `cache-prune.yml` (`scripts/prune_actions_caches.py`) deletes every
 run-numbered entry (a key ending in `${{ github.run_id }}`) but the newest of
@@ -631,7 +638,14 @@ into `tar`), and a tool with no retry of its own - a `git clone`, a
 submodule update, `emsdk install`, an installer script - through
 `scripts/ci-retry.sh [--clean DIR] -- <command>`, three tries 30 s and 60 s
 apart, `--clean` emptying a clone's folder between them. A bare `wget` of
-`llvm.sh` once failed both Linux legs in under a second.
+`llvm.sh` once failed both Linux legs in under a second. A container image
+comes through `scripts/ci-pull-image.sh --as <local name> <image> [<image>
+...]`: the same image from several registries, the first that answers, then
+`docker run <local name>` - never a job `container:`, a `services:` entry or
+a `docker run` of a bare Docker Hub name, which hang on one registry (Docker
+Hub turned the SDK job away twice in a minute; Amazon's public registry
+limits by address too). `scripts/tests/test_ci_pull_image.py` fails a
+workflow that does.
 
 **Cloud sessions.** The Claude Code cloud image is a general Ubuntu 24.04
 without most of the libraries CI installs, and CMake leaves a missing optional

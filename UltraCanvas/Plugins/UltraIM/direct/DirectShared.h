@@ -1,9 +1,11 @@
 // Plugins/UltraIM/direct/DirectShared.h
 // ChatCube Direct - the small helpers the provider's source files share
 // (DirectProvider.cpp, DirectPeople.cpp, DirectGroups.cpp, DirectKeys.cpp)
+// Version: 0.1.3 - kOwnDevicesSetting
+// Version: 0.1.2 - MainDeviceOnly
 // Version: 0.1.1 - AttemptKey; RelayLacksIt knows a relay's plain 404
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -20,6 +22,8 @@ namespace UltraIMDirect {
 
 inline constexpr const char* kDirectConversation = "dm";   // the envelope's conversation for 1:1
 inline constexpr const char* kGroupPrefix = "group:";
+// Where the record keeps the owner's own list of devices (its entries, as signed).
+inline constexpr const char* kOwnDevicesSetting = "own_devices";
 
 inline int64_t NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -54,6 +58,14 @@ inline UltraIMResult RelayError(const RelayResponse& r, UltraIMResultCode fallba
     else if (r.status == 403) code = UltraIMResultCode::PermissionDenied;
     else if (r.status == 429) code = UltraIMResultCode::RateLimited;
     return UltraIMResult::Error(code, r.error.empty() ? "The relay refused the request" : r.error);
+}
+
+// What a linked device answers where the ID's key is needed (a group's
+// signed member list): the main device holds it, and this one does not.
+inline UltraIMResult MainDeviceOnly() {
+    return UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
+                                "A group is made, and its members changed, on your main device for now - "
+                                "this is a linked device");
 }
 
 // A user id typed or pasted by a person: spaces and case do not matter.

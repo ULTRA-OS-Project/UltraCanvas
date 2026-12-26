@@ -263,6 +263,68 @@ CREATE TABLE IF NOT EXISTS devices (
 )""")
 
 
+def _v10_per_device(db: sqlite3.Connection) -> None:
+    # Signing in, the queue and the keys for new sessions belong to a device
+    # of an ID, not to the ID (devices.py). Nothing from before carries over
+    # but the queue: who was signed in signs in again as a device, and the
+    # keys others begin a session with are published again, signed by one.
+    db.execute("DELETE FROM sessions")
+    if "device" not in _columns(db, "sessions"):
+        db.execute("ALTER TABLE sessions ADD COLUMN device TEXT NOT NULL DEFAULT ''")
+    _run(db, """
+DROP TABLE IF EXISTS prekeys;
+CREATE TABLE prekeys (
+    user_id    TEXT NOT NULL REFERENCES users(user_id),
+    device     TEXT NOT NULL,
+    prekeys    TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, device)
+)""")
+    # A copy waits for one device. What waited before ('' as its device) is
+    # the main device's, whichever that is when it asks.
+    if "device" not in _columns(db, "messages"):
+        _run(db, """
+CREATE TABLE messages_by_device (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    recipient    TEXT NOT NULL,
+    device       TEXT NOT NULL DEFAULT '',
+    sender       TEXT NOT NULL,
+    message_id   TEXT NOT NULL,
+    conversation TEXT NOT NULL,
+    envelope     TEXT NOT NULL,
+    created_at   INTEGER NOT NULL,
+    UNIQUE (recipient, device, message_id)
+);
+INSERT INTO messages_by_device(id, recipient, sender, message_id, conversation, envelope, created_at)
+    SELECT id, recipient, sender, message_id, conversation, envelope, created_at FROM messages;
+DROP TABLE messages;
+ALTER TABLE messages_by_device RENAME TO messages;
+CREATE INDEX IF NOT EXISTS messages_by_recipient ON messages(recipient, device, id)""")
+
+
+def _v11_device_names(db: sqlite3.Connection) -> None:
+    # What the owner sees of each device (GET /v1/devices): the name they
+    # gave it, and when it was last connected. Nobody else is shown either.
+    columns = _columns(db, "devices")
+    if "name" not in columns:
+        db.execute("ALTER TABLE devices ADD COLUMN name TEXT NOT NULL DEFAULT ''")
+    if "last_seen" not in columns:
+        db.execute("ALTER TABLE devices ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0")
+
+
+def _v12_logouts(db: sqlite3.Connection) -> None:
+    # The emergency logout: a device the relay lets in no more, since when and
+    # asked by which other device. And what a link e-mailed for it is about -
+    # which device, asked by which - beside the links recovery already has.
+    columns = _columns(db, "devices")
+    if "logged_out_at" not in columns:
+        db.execute("ALTER TABLE devices ADD COLUMN logged_out_at INTEGER")
+    if "logged_out_by" not in columns:
+        db.execute("ALTER TABLE devices ADD COLUMN logged_out_by TEXT NOT NULL DEFAULT ''")
+    if "detail" not in _columns(db, "links"):
+        db.execute("ALTER TABLE links ADD COLUMN detail TEXT NOT NULL DEFAULT ''")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "accounts, contacts, groups and the offline queue (relay 1.0)", _v1_accounts_and_messages),
     Migration(2, "the owner's e-mail address and phone number (relay 1.1)", _v2_recovery_contacts),
@@ -274,6 +336,9 @@ MIGRATIONS: list[Migration] = [
               _v7_requests_blocks_and_signed_groups),
     Migration(8, "the keys others begin a session with (relay 1.9)", _v8_prekeys),
     Migration(9, "the devices of an ID, in a list the ID signs (relay 1.10)", _v9_device_lists),
+    Migration(10, "sign-ins, the queue and the keys for new sessions per device (relay 1.11)", _v10_per_device),
+    Migration(11, "a device's name and when it was last online, for its owner (relay 1.12)", _v11_device_names),
+    Migration(12, "a device logged out by its owner; what an e-mailed link is about (relay 1.13)", _v12_logouts),
 ]
 LATEST = MIGRATIONS[-1].version
 

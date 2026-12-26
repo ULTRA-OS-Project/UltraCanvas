@@ -1,9 +1,10 @@
 // Plugins/UltraIM/direct/DirectCrypto.cpp
 // ChatCube Direct - identity keys, the end-to-end message envelope, signed signalling
+// Version: 0.3.0 - an envelope names its two devices, sealed in with the rest; a device's login message
 // Version: 0.2.1 - SecurityCode
 // Version: 0.2.0 - envelope version 2
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectCrypto.h"
@@ -27,7 +28,7 @@ std::string AssociatedData(const Envelope& e) {
         const RatchetHeader& h = e.ratchet;
         for (const std::string& field : {e.id, e.from, e.to, e.conversation, std::to_string(e.timestampMs), h.session,
                                          h.ratchetKey, std::to_string(h.number), std::to_string(h.previous), h.offer,
-                                         h.answer, h.prekeyId, h.ephemeral, h.ciphertext})
+                                         h.answer, h.prekeyId, h.ephemeral, h.ciphertext, e.fromDevice, e.toDevice})
             out += "\n" + std::to_string(field.size()) + ":" + field;
         return out;
     }
@@ -102,8 +103,8 @@ std::string RegisterMessage(const std::string& publicKeyBase64, const std::strin
     return "chatcube-register-v1\n" + publicKeyBase64 + "\n" + displayName;
 }
 
-std::string LoginMessage(const std::string& nonceBase64) {
-    return "chatcube-login-v1\n" + nonceBase64;
+std::string LoginMessage(const std::string& nonceBase64, const std::string& deviceId) {
+    return "chatcube-login-v2\n" + nonceBase64 + "\n" + deviceId;
 }
 
 std::string SignalMessage(const std::string& from, const std::string& to, const std::string& session,
@@ -160,6 +161,8 @@ std::string Envelope::ToJson() const {
     o.Set("id", UltraCanvas::JSONValue(id));
     o.Set("from", UltraCanvas::JSONValue(from));
     o.Set("to", UltraCanvas::JSONValue(to));
+    if (!fromDevice.empty()) o.Set("fd", UltraCanvas::JSONValue(fromDevice));
+    if (!toDevice.empty()) o.Set("td", UltraCanvas::JSONValue(toDevice));
     o.Set("conv", UltraCanvas::JSONValue(conversation));
     o.Set("ts", UltraCanvas::JSONValue(static_cast<int64_t>(timestampMs)));
     if (version == 2) {
@@ -193,6 +196,8 @@ bool Envelope::FromJson(const std::string& json, Envelope& out) {
     e.id = o["id"].GetString();
     e.from = o["from"].GetString();
     e.to = o["to"].GetString();
+    e.fromDevice = o["fd"].GetString();
+    e.toDevice = o["td"].GetString();
     e.conversation = o["conv"].GetString();
     e.timestampMs = o["ts"].GetInteger(0);
     e.nonce = o["nonce"].GetString();

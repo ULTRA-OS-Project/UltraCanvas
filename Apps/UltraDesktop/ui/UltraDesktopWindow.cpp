@@ -2,7 +2,10 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
-// Version: 0.22.3 - the network rates over the time that really passed between two device polls
+// Version: 0.23.2 - the network rates over the time that really passed between two device polls
+// Version: 0.23.1 - a globe as the background is shown whole on black (LoadWallpaper, WallpaperFitItems)
+// Version: 0.23.0 - the Earth from space as the background (liveWallpaper_), kept up to date; the
+//                  background whole, filling the screen or stretched to it (wallpaperFit)
 // Version: 0.22.2 - the Sticker board, the notes and the widget board show one at a time (PutAwayOtherBoards);
 //                  a press on the wallpaper between the desktop icons gives the icons the keys
 // Version: 0.22.1 - the paste key on the Sticker board's window is the board's (HandlePasteKey)
@@ -148,6 +151,7 @@
 #include "UltraDesktopWifiPanel.h"
 #include "UltraDesktopBluetoothPanel.h"
 #include "UltraDesktopDevicePanel.h"
+#include "UltraDesktopLiveWallpaper.h"
 #include "UltraDesktopWindowPreviews.h"
 #include "UltraDesktopWindowSwitcher.h"
 #include "UltraDesktopWeatherPanel.h"
@@ -534,6 +538,7 @@ UltraDesktopWindow::~UltraDesktopWindow() {
     }
     widgetBoard_.reset();
     widgetWindow_.reset();
+    liveWallpaper_.reset();
     if (widgetHub_ && widgetListener_) widgetHub_->RemoveListener(widgetListener_);
     widgetHub_.reset();
     volumePanel_.reset();
@@ -660,6 +665,9 @@ bool UltraDesktopWindow::Initialize(const std::string& settingsPath, const Taskb
     if (!main_->window) return false;
     AttachScreen(main_);
 
+    // The Earth behind the icons, for the wallpapers the bars are built around.
+    liveWallpaper_ = std::make_unique<UltraDesktopLiveWallpaper>(settings_, [this]() { ShowWallpaper(); });
+
     // The widgets' data, before the bars that show the weather.
     widgetHub_ = std::make_unique<UltraDesktopWidgetHub>(settings_);
     widgetListener_ = widgetHub_->AddListener([this]() { UpdateWeatherItem(); });
@@ -755,7 +763,18 @@ std::string UltraDesktopWindow::DefaultWallpaperPath() {
     return NormalizePath(GetResourcesDir() + kFallbackWallpaper);
 }
 
-void UltraDesktopWindow::LoadWallpaper(UltraCanvasImageElement& wallpaper) const {
+void UltraDesktopWindow::LoadWallpaper(UltraDesktopWallpaper& wallpaper) const {
+    const std::string fit = liveWallpaper_ ? liveWallpaper_->Fit() : settings_.wallpaperFit;
+    wallpaper.SetFitMode(fit == "whole"     ? ImageFitMode::Contain
+                         : fit == "stretch" ? ImageFitMode::Fill
+                                            : ImageFitMode::Cover);
+    if (const auto earth = liveWallpaper_ ? liveWallpaper_->Image() : nullptr; earth && wallpaper.LoadFromImage(earth)) {
+        wallpaper.SetBackgroundColor(Colors::Black);   // space, beside a whole picture
+        wallpaper.SetCaption(liveWallpaper_->Caption());
+        return;
+    }
+    wallpaper.SetBackgroundColor(Colors::Transparent);
+    wallpaper.SetCaption({});
     const std::string path = WallpaperPath();
     if (wallpaper.LoadFromFile(path)) return;
     // An AVIF this build cannot read (no libheif): the same picture as JPEG.
@@ -2723,8 +2742,7 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildWorkArea() {
 
     // The wallpaper fills the area; application windows float above the
     // desktop window itself, so nothing else lives here but the board.
-    at_->wallpaper = std::make_shared<UltraCanvasImageElement>("Wallpaper", 0, 0, 0, 0);
-    at_->wallpaper->SetFitMode(ImageFitMode::Cover);
+    at_->wallpaper = std::make_shared<UltraDesktopWallpaper>("Wallpaper", 0, 0, 0, 0);
     LoadWallpaper(*at_->wallpaper);
     // A right click on the wallpaper: the desktop's menu, on the release, so
     // the menu does not take that release as a pick.
@@ -2878,9 +2896,13 @@ void UltraDesktopWindow::ShowDesktopMenu(int windowX, int windowY) {
     popupMenu_ = std::make_shared<UltraCanvasMenu>("DesktopMenu", 0, 0, 260, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
     popupMenu_->AddItem(MenuItemData::Action(Tr("Change wallpaper..."), [this]() { ChooseWallpaper(); }));
-    if (!settings_.wallpaper.empty()) {
+    if (!settings_.wallpaper.empty() || !settings_.liveEarth.empty()) {
         popupMenu_->AddItem(MenuItemData::Action(Tr("Default wallpaper"), [this]() { SetWallpaper(""); }));
     }
+    if (WidgetNetworkAvailable()) {
+        popupMenu_->AddItem(MenuItemData::Submenu(Tr("Live Earth"), LiveEarthItems()));
+    }
+    popupMenu_->AddItem(MenuItemData::Submenu(Tr("Wallpaper size"), WallpaperFitItems()));
     popupMenu_->AddItem(MenuItemData::Submenu(Tr("Theme"), ThemeItems()));
     popupMenu_->AddItem(MenuItemData::Submenu(Tr("Desktop layout"), LayoutItems()));
     // The taskbar has an edge to choose only in the layout that has one.
@@ -3093,11 +3115,103 @@ void UltraDesktopWindow::ChooseWallpaper() {
 
 void UltraDesktopWindow::SetWallpaper(const std::string& path) {
     settings_.wallpaper = path;
+    settings_.liveEarth.clear();
     SaveSettings();
+    ShowWallpaper();
+}
+
+void UltraDesktopWindow::ShowWallpaper() {
     ForEachScreen([this]() {
         if (at_->wallpaper) LoadWallpaper(*at_->wallpaper);
-        at_->window->RequestRedraw();
+        if (at_->window) at_->window->RequestRedraw();
     });
+}
+
+std::vector<MenuItemData> UltraDesktopWindow::WallpaperFitItems() {
+    // A round Earth is always shown whole: nothing to choose while it is there.
+    const EarthView* earth = FindEarthView(settings_.liveEarth);
+    const bool globe = earth && earth->globe;
+    const std::string shown = globe ? "whole" : settings_.wallpaperFit;
+    const auto choice = [this, globe, shown](const std::string& label, const char* fit) {
+        MenuItemData item = MenuItemData::Radio(label, 5, shown == fit, [this, fit]() {
+            settings_.wallpaperFit = fit;
+            SaveSettings();
+            ShowWallpaper();
+        });
+        item.enabled = !globe;
+        return item;
+    };
+    return {choice(Tr("Fill the screen, edges cut off"), "fill"), choice(Tr("Show the whole picture"), "whole"),
+            choice(Tr("Stretch to the screen"), "stretch")};
+}
+
+std::vector<MenuItemData> UltraDesktopWindow::LiveEarthItems() {
+    const auto set = [this](const std::string& view) {
+        settings_.liveEarth = view;
+        SaveSettings();
+        ShowWallpaper();
+        TickLiveWallpaper();
+    };
+    std::vector<MenuItemData> items;
+    items.push_back(MenuItemData::Radio(Tr("Off"), 6, settings_.liveEarth.empty(), [set]() { set(""); }));
+    for (const EarthView& view : EarthViews()) {
+        items.push_back(MenuItemData::Radio(EarthViewName(view.id), 6, settings_.liveEarth == view.id,
+                                            [set, id = view.id]() { set(id); }));
+    }
+    items.push_back(MenuItemData::Separator());
+    std::vector<MenuItemData> often;
+    for (const int minutes : kLiveEarthMinutes) {
+        often.push_back(MenuItemData::Radio(LiveEarthEveryWords(minutes), 7, settings_.liveEarthMinutes == minutes,
+                                            [this, minutes]() {
+                                                settings_.liveEarthMinutes = minutes;
+                                                SaveSettings();
+                                                TickLiveWallpaper();
+                                            }));
+    }
+    items.push_back(MenuItemData::Submenu(Tr("New picture"), often));
+    items.push_back(MenuItemData::Checkbox(Tr("High resolution"), settings_.liveEarthHighResolution, [this](bool on) {
+        settings_.liveEarthHighResolution = on;
+        SaveSettings();
+        TickLiveWallpaper();
+    }));
+    if (settings_.liveEarth.empty() || !liveWallpaper_) return items;
+    items.push_back(MenuItemData::Action(Tr("Look for a new one now"), [this]() {
+        liveWallpaper_->Refresh();
+        TickLiveWallpaper();
+    }));
+    // What is shown, or why nothing newer is.
+    const std::string state = liveWallpaper_->Loading()   ? Tr("Reading...")
+                              : liveWallpaper_->Failed() ? Tr("No new picture could be fetched")
+                                                         : std::string();
+    const std::string caption = liveWallpaper_->Caption();
+    if (!state.empty() || !caption.empty()) items.push_back(MenuItemData::Separator());
+    if (!state.empty()) items.push_back(MenuItemData::Header(state));
+    if (!caption.empty()) {
+        items.push_back(MenuItemData::Header(caption));
+        // The credit in full: the line on the wallpaper has room for the name.
+        items.push_back(MenuItemData::Action(Tr("About the picture..."), [this]() {
+            if (!liveWallpaper_ || !at_->window) return;
+            UltraCanvasAlert::Info(liveWallpaper_->Caption() + "\n\n" + liveWallpaper_->Credit(), Tr("Live Earth"),
+                                   nullptr, at_->window.get());
+        }));
+    }
+    return items;
+}
+
+// The picture is as large as the largest screen shows it; the others scale it.
+void UltraDesktopWindow::TickLiveWallpaper() {
+    if (!liveWallpaper_) return;
+    int width = 0;
+    int height = 0;
+    ForEachScreen([&]() {
+        if (!at_->window) return;
+        const int across = at_->window->LogicalToPhysical(at_->window->GetWidth());
+        const int down = at_->window->LogicalToPhysical(at_->window->GetHeight());
+        if (static_cast<double>(across) * down <= static_cast<double>(width) * height) return;
+        width = across;
+        height = down;
+    });
+    if (width > 0) liveWallpaper_->Tick(width, height);
 }
 
 void UltraDesktopWindow::OpenDisplaySettings() {
@@ -3743,12 +3857,23 @@ void UltraDesktopWindow::CheckSettingsFile() {
     const bool changed = weatherOnBarChanged ||
                          written.MainBars() != settings_.MainBars() ||
                          written.screens != settings_.screens ||
-                         written.wallpaper != settings_.wallpaper ||
                          written.ramDiscPath != settings_.ramDiscPath ||
                          written.filerProgram != settings_.filerProgram ||
                          written.virtualDesktops != settings_.virtualDesktops ||
                          written.dropFilesOn != settings_.dropFilesOn ||
                          written.hiddenInfoItems != settings_.hiddenInfoItems;
+    // The background: shown at once, nothing to rebuild.
+    if (written.wallpaper != settings_.wallpaper || written.wallpaperFit != settings_.wallpaperFit ||
+        written.liveEarth != settings_.liveEarth || written.liveEarthMinutes != settings_.liveEarthMinutes ||
+        written.liveEarthHighResolution != settings_.liveEarthHighResolution) {
+        settings_.wallpaper = written.wallpaper;
+        settings_.wallpaperFit = written.wallpaperFit;
+        settings_.liveEarth = written.liveEarth;
+        settings_.liveEarthMinutes = written.liveEarthMinutes;
+        settings_.liveEarthHighResolution = written.liveEarthHighResolution;
+        ShowWallpaper();
+        TickLiveWallpaper();
+    }
     // The tool applications on the taskbar: the running list is re-read.
     if (written.toolAppsOnTaskbar != settings_.toolAppsOnTaskbar) {
         settings_.toolAppsOnTaskbar = written.toolAppsOnTaskbar;
@@ -3807,7 +3932,6 @@ void UltraDesktopWindow::CheckSettingsFile() {
     if (!changed) return;
     settings_.SetBarsOn(written.MainBars());
     settings_.screens = written.screens;
-    settings_.wallpaper = written.wallpaper;
     settings_.ramDiscPath = written.ramDiscPath;
     settings_.filerProgram = written.filerProgram;
     settings_.virtualDesktops = written.virtualDesktops;
@@ -3912,6 +4036,7 @@ void UltraDesktopWindow::OnTimer() {
     if (boardWindow_ && settings_.categoryBoard.visible) PlaceCategoryBoard();
     if (widgetWindow_ && settings_.widgets.boardVisible) PlaceWidgetBoard();
     if (widgetHub_) widgetHub_->Tick();
+    TickLiveWallpaper();
     if (desktopIcons_ && settings_.dropFilesOn == "desktop" && ++desktopIconTicks_ >= kDesktopIconTicks) {
         desktopIconTicks_ = 0;
         desktopIcons_->Refresh();

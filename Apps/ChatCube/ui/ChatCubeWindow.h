@@ -129,6 +129,12 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.61 - copying several messages: Copy chooses messages as Forward does (StartCopying), and the
+//                   bar's Copy puts their words on the clipboard (CopyChosenMessages); the choosing is one
+//                   mechanism for both (Choosing, StartChoosing, EndChoosing, ToggleChoice, UpdateChoosingBar)
+// Version: 0.3.60 - a device taken out, and the spare key: Settings > Networks > Devices gets its hooks; the ID
+//                   gone from this device (OnAccountGone)
+// Version: 0.3.59 - linking this device to an ID on another one (ToggleLinkForm, LinkThisDevice, OnDeviceLink)
 // Version: 0.3.58 - callNoMicrophone_, callNoSpeaker_: a device that would not open, said in the call bar
 // Version: 0.3.57 - SetCallFullWindow: the other side's picture across the whole window; BeginScreenShare
 //                   with the window picked, which the share follows
@@ -271,7 +277,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -430,6 +436,19 @@ private:
     // to it was opened and approved - signed in. While it waits, the relay is
     // asked every few seconds (PollRecovery).
     void ToggleRecoveryForm();
+    // "Link this device to my ChatCube ID": this device's name, then the
+    // pairing code and its QR code for the ID's main device - and, after a
+    // typed code, the number both show. Each step comes as a
+    // DeviceLinkChange event (OnDeviceLink); once it is Done, signed in.
+    void ToggleLinkForm();
+    void LinkThisDevice();
+    void OnDeviceLink(const UltraIMDeviceLink& link);
+    // The ID's devices changed; `newDeviceId`: one that was just linked - said
+    // on every device.
+    // `note`: something to tell the owner with it ("" nothing).
+    void OnDevicesChanged(const std::string& newDeviceId, const std::string& note);
+    // The ChatCube ID is on this device no more: the first page again.
+    void OnAccountGone(const std::string& why);
     void ShowSignUpStep(int step);     // a new ID's step: 0 the name, 1 the rest
     void Recover();
     void PollRecovery();
@@ -673,20 +692,35 @@ private:
     // file opened, its video played.
     void OpenQuoted(const UltraIMMessage& original);
 
-    // ---- forwarding ----------------------------------------------------------------
-    // Forward (the message menu, the hover bar) starts choosing: each
-    // message has a box beside it, the one it was asked on ticked, and in
-    // the field's place a bar - x, "2 selected", Forward. A click on a
-    // message ticks it or takes the tick away; x, Escape or another chat end
-    // it. Forward opens the forward window: the network (when more than one
-    // has chats), then its chats; Send there forwards the messages ticked,
-    // oldest first, to every chat ticked, and the words typed with them after.
+    // ---- choosing messages: to forward them, or to copy them ------------------------
+    // Forward and Copy (the message menu, the hover bar) start choosing:
+    // each message has a box beside it, the one it was asked on ticked, and
+    // in the field's place a bar - x, "2 selected", and Forward or Copy. A
+    // click on a message ticks it or takes the tick away; x, Escape or
+    // another chat end it.
+    //   Forward  opens the forward window: the network (when more than one
+    //            has chats), then its chats; Send there forwards the
+    //            messages ticked, oldest first, to every chat ticked, and
+    //            the words typed with them after.
+    //   Copy     puts the words of the messages ticked on the clipboard,
+    //            oldest first (CopiedText, ChatCubeViews.h: one message's
+    //            words as they are, several each with its time and who
+    //            wrote it) - the bar's Copy, Enter, or Ctrl+C.
+    enum class Choosing { Off, ToForward, ToCopy };
     bool CanForward(const UltraIMMessage& message) const;
+    // Words to copy: a message that has some.
+    bool CanCopyText(const UltraIMMessage& message) const;
     void StartForwarding(const UltraIMMessage& message);
-    void EndForwarding();
-    void ToggleForwardChoice(int row);
-    void UpdateForwardBar();
+    void StartCopying(const UltraIMMessage& message);
+    void StartChoosing(Choosing what, const UltraIMMessage& message);
+    void EndChoosing();
+    void ToggleChoice(int row);
+    void UpdateChoosingBar();
     void OpenForwardWindow();
+    void CopyChosenMessages();
+    // Who wrote a message, for a line of copied text: the owner's own name,
+    // the sender's, or - in a chat with one person - that person's.
+    std::string WriterOf(const UltraIMMessage& message) const;
     // The messages chosen, in the chat's order.
     std::vector<UltraIMMessage> ChosenMessages() const;
     // What is being forwarded, in words, for the window's preview.
@@ -1110,6 +1144,16 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    recoverToggle_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> recoverAddress_;
     bool        recovering_ = false;
+    // Linking this device to an ID that is on another one, instead of
+    // making or recovering one.
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    linkToggle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> linkName_;          // what the owner calls this device
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> linkBox_;           // the code, its QR code, the hint
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     linkCode_;          // the pairing code, then the number
+    std::shared_ptr<UltraCanvas::UltraCanvasQRCode>    linkQr_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     linkHint_;
+    bool               linkingDevice_ = false;
+    UltraIMDeviceLink  deviceLink_;        // where the pairing stands
     // Making an ID: 0 - the name (Next); 1 - recovery, network and protection
     // (Create my ChatCube ID, Back).
     int signUpStep_ = 0;
@@ -1367,12 +1411,13 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> recordBar_;
     // A phone's Select text: Copy, Select all, Done - in the field's place.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> selectBar_;
-    // Choosing messages to forward: x, the count, Forward - in the field's place.
+    // Choosing messages: x, the count, and Forward or Copy - in the field's place.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> forwardBar_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     forwardCount_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    forwardGo_;
-    bool                  forwarding_ = false;     // StartForwarding
-    std::set<std::string> forwardChosen_;          // the client ids ticked
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    copyGo_;
+    Choosing              choosing_ = Choosing::Off;   // StartChoosing: what the messages are chosen for
+    std::set<std::string> forwardChosen_;               // the client ids ticked
     std::unique_ptr<ChatCubeForwardWindow> forwardWindow_;
     // The press on a message's words, until its release (PressMessageText).
     struct TextPress {

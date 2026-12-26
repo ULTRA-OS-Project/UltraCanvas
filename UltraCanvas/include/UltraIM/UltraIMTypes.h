@@ -1,5 +1,11 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.26 - a device removed, signed out or logged out, and the spare key: UltraIMDevice::isLoggedOut,
+//                   loggedOutMs and keepsSpareKey; UltraIMDeviceSafety; UltraIMSpareKeyCallback; the AccountGone
+//                   event
+// Version: 0.1.25 - an account on several devices: UltraIMDevice, UltraIMDeviceLink, UltraIMDeviceLinkRequest,
+//                   the DeviceLinkChange and DevicesChange events, the notices about a contact's devices,
+//                   UltraIMProviderInfo::deviceLinking
 // Version: 0.1.24 - UltraIMSecurityCode; UltraIMConversation::isVerified
 // Version: 0.1.23 - UltraIMEvent::isScreenShare: a call's pictures are the other side's screen
 // Version: 0.1.22 - reporting a chat or its messages to the network's moderators: UltraIMReportOption,
@@ -36,7 +42,7 @@
 // Version: 0.1.2 - UltraIMAccountProfile (name, e-mail, phone), UltraIMSignInProtection, credentials.email
 // Version: 0.1.1 - UltraIMSharedCredentialsCallback: credentials one provider's service keeps for another
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -105,7 +111,13 @@ enum class UltraIMNotice {
     MemberLeft,         // {who}
     MemberRemoved,      // {who, whom}
     MemberUnconfirmed,  // {whom}: the server lists them, no member has signed for them - they are sent nothing
-    MemberListConflict  // {}: the server's member list is not the one the members signed
+    MemberListConflict, // {}: the server's member list is not the one the members signed
+    // In a 1:1 chat, of the other person's devices - so that one nobody
+    // expected is noticed ({who}).
+    DeviceLinked,       // they use one more device
+    DeviceRemoved,      // one of their devices is no longer theirs
+    MainDeviceChanged,  // another device is their main one now
+    DeviceListConflict  // their list of devices was rewritten: not followed
 };
 
 struct UltraIMMessage {
@@ -454,6 +466,96 @@ struct UltraIMRecoveryAnswer {
     std::string recoveryId;
 };
 
+// ---- The account's devices ---------------------------------------------------
+// One account on several devices (UltraIM_FetchDevices and the calls beside
+// it; a provider says so with HasDeviceLinking). ChatCube Direct: every
+// device has a key of its own, and which devices belong to the account is a
+// list its main device signs - only that device adds and removes the others.
+struct UltraIMDevice {
+    std::string deviceId;
+    std::string name;               // what the owner calls it ("Phone"); "" while it has no name
+    bool        isMain = false;     // the device that adds and removes the others
+    bool        isThisDevice = false;
+    bool        isOnline = false;
+    int64_t     addedMs = 0;        // since when it is one of the account's devices (0: not known)
+    int64_t     lastOnlineMs = 0;   // when it was last connected (0: never, or not known)
+    // Its owner had it logged out (UltraIM_LogOutDevice): it is let in no
+    // more and is sent nothing, until the main device lets it back in or
+    // removes it.
+    bool        isLoggedOut = false;
+    int64_t     loggedOutMs = 0;
+    // It keeps the spare copy of the account's key (UltraIM_MakeSpareKey), as
+    // far as this device knows: the main device of the one it gave it to,
+    // a device of itself.
+    bool        keepsSpareKey = false;
+};
+
+// What this device can do about the account's devices, as it stands
+// (UltraIM_GetDeviceSafety). The account's key is on its main device alone:
+// that one removes a device, lets one back in and makes the spare key; a
+// linked device signs itself out. Any of them has another one logged out at
+// once - which the service confirms with the owner, by a link e-mailed to the
+// account's address - where the service offers that.
+struct UltraIMDeviceSafety {
+    bool        isMainDevice = false;
+    bool        isLinkedDevice = false;
+    bool        canLogOutDevices = false;
+    std::string logOutAddress;          // where the confirming link goes ("" when it cannot)
+    // This device itself was logged out from another one: it is let in no
+    // more, and keeps what it has. A linked device is let back in on the
+    // main device; the main device asks for it itself (UltraIM_AskBackIn).
+    bool        isLoggedOutHere = false;
+    // The spare key: a copy of the account's key that only a passphrase
+    // opens, kept by one linked device, which becomes the main device with
+    // it (UltraIM_BecomeMainDevice) should the main device be lost.
+    bool        keepsSpareKey = false;  // this device keeps it
+    int64_t     spareKeyMadeMs = 0;
+    std::string spareKeyDeviceId;       // main device: the device that keeps it ("" none)
+    std::string spareKeyPendingId;      // main device: the device one is on its way to ("" none)
+};
+
+// Linking a device to the account: begun on the new device
+// (UltraIM_StartDeviceLink), which shows a pairing code and a QR code, and
+// joined on the account's main device (UltraIM_JoinDeviceLink) with that
+// code, typed, or with what the QR code says. The two then make sure they
+// talk to each other and to nobody in between: after a typed code both show
+// a number the owner compares, and each asks; a QR code that was read needs
+// none. Each step is told by a DeviceLinkChange event, and the owner's
+// answer given with UltraIM_ConfirmDeviceLink.
+//   Waiting   new device: showing its code, until the main device joins;
+//             main device: talking to the new one
+//   Compare   `number` is on both screens: the owner says whether it is the
+//             same (on the main device that also links - `deviceName` is
+//             what will receive the account's messages from now on)
+//   Approve   main device, after a QR code: nothing to compare, but the
+//             owner still says that `deviceName` is to be linked
+//   Linking   the owner said yes; the rest happens by itself
+//   Done      new device: the account is on it (`accountName`), and SignIn
+//             signs in; main device: the new device is on the account's list
+//   Failed    `errorText` says why; begin again
+enum class UltraIMDeviceLinkStep { Idle, Waiting, Compare, Approve, Linking, Done, Failed };
+
+struct UltraIMDeviceLink {
+    UltraIMDeviceLinkStep step = UltraIMDeviceLinkStep::Idle;
+    bool        isNewDevice = false;    // this is the device being linked
+    std::string code;                   // new device: its pairing code as it is shown ("ABCD-EFGH")
+    std::string qrText;                 // new device: what its QR code says
+    std::string number;                 // Compare: the digits both screens show
+    std::string deviceName;             // the new device's name
+    std::string accountName;            // new device, Done: whose account it is linked to
+    int64_t     expiresAtMs = 0;        // a pairing does not wait for ever
+    std::string errorText;              // Failed
+};
+
+// What the main device joins a pairing with.
+struct UltraIMDeviceLinkRequest {
+    std::string code;                   // the pairing code as typed, or what the QR code said
+    // Asked for first when sign-in is protected (UltraIM_GetSignInProtection):
+    // whoever sits at an open ChatCube does not link a device with it.
+    std::string password;
+    std::string otpCode;
+};
+
 // What signing in asks of the user on this device (ChatCube Direct, whose
 // identity is a key kept on the device). The password encrypts the key
 // vault (Argon2id, XChaCha20-Poly1305 - UltraCrypt through UltraVault), so
@@ -519,6 +621,9 @@ struct UltraIMProviderInfo {
     // A chat, or messages in it, can be reported to the network's
     // moderators (UltraIM_Report).
     bool                    reporting = false;
+    // The account's devices are listed, and one more is linked, from here
+    // (UltraIM_FetchDevices, UltraIM_StartDeviceLink).
+    bool                    deviceLinking = false;
 };
 
 // Reporting a chat, or some of its messages, to the network's moderators
@@ -610,10 +715,18 @@ enum class UltraIMEventType {
     CallMediaChange,        // callId, isVideo: the other side turned its camera on or off;
                             // isScreenShare: what it sends is its screen (on) or not (off)
     NearbyChange,           // the people on the local network changed: fetch them again
-    TransferProgress        // message (its clientMessageId, conversationId): a file on its way -
+    TransferProgress,       // message (its clientMessageId, conversationId): a file on its way -
                             // transferredBytes of totalBytes, isUpload (ours going out) or not
                             // (theirs coming in); it ends with the message's own events
                             // (MessageDelivered, or MessageUpdate with the attachment here)
+    DeviceLinkChange,       // deviceLink: a device being linked came a step further
+    DevicesChange,          // the account's devices changed (one linked, removed, renamed, logged out):
+                            // fetch them again; contactId names a device that was just linked ("" otherwise);
+                            // errorText, when not empty, is something to tell the owner (a spare key the
+                            // other device did not take)
+    AccountGone             // the account is on this device no more: it was removed on the main device,
+                            // replaced as the main device, or signed itself out. errorText says which, as
+                            // a sentence; the application is back at its first page
 };
 
 struct UltraIMEvent {
@@ -640,6 +753,7 @@ struct UltraIMEvent {
     int64_t                 transferredBytes = 0;
     int64_t                 totalBytes = 0;
     bool                    isUpload = false;
+    UltraIMDeviceLink       deviceLink;         // DeviceLinkChange
 };
 
 // ============================================================================
@@ -746,6 +860,13 @@ using UltraIMPreviewMaker = std::function<bool(const std::string& path, const st
                                                const std::string& outJpegPath, int& outWidth, int& outHeight)>;
 using UltraIMRecoveryChallengeCallback = std::function<void(const UltraIMResult& result,
                                                             const UltraIMRecoveryChallenge& challenge)>;
+using UltraIMDevicesCallback      = std::function<void(const UltraIMResult& result,
+                                                       const std::vector<UltraIMDevice>& devices)>;
+using UltraIMDeviceLinkCallback   = std::function<void(const UltraIMResult& result,
+                                                       const UltraIMDeviceLink& link)>;
+// The words of a spare key's passphrase, to show once (UltraIM_MakeSpareKey).
+using UltraIMSpareKeyCallback     = std::function<void(const UltraIMResult& result,
+                                                       const std::vector<std::string>& words)>;
 using UltraIMAccountProfileCallback = std::function<void(const UltraIMResult& result,
                                                          const UltraIMAccountProfile& profile)>;
 // Credentials a provider's service keeps for another provider (the ChatCube

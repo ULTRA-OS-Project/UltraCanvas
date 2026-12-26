@@ -4,6 +4,9 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.34 - MessageListView::DateAtTop: the date of the messages at the top floats there while its own
+//                   line is scrolled out; MessageListModel::DateRowOf
+// Version: 0.2.33 - CopiedText: the words of the messages chosen, as they go on the clipboard
 // Version: 0.2.32 - SetMarkdown, WholeMessageAt, IsCut: words written in Markdown formatted, too tall ones cut
 // Version: 0.2.31 - ConversationListModel::Before, Shows: the order and the filters, for one chat put in its place
 // Version: 0.2.30 - a line about a group's members (UltraIMNotice) centred, in the reader's language
@@ -58,7 +61,7 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -125,6 +128,20 @@ const std::string& MessagePicture(const UltraIMMessage& message);
 std::string MessageGist(const UltraIMMessage& message);
 // A text on one line, at most `max` bytes (never cut inside a letter).
 std::string OneLine(std::string text, size_t max);
+// A message chosen to be copied: its words, when it was written and by whom.
+struct CopiedMessage {
+    int64_t     timestampMs = 0;
+    std::string sender;
+    std::string text;
+};
+// The words of the messages chosen as they go on the clipboard, in the order
+// given (the chat's: oldest first). One message: its words, as they are.
+// Several: a line each (or as many as its words have), begun with when it
+// was written and by whom - "[14:05] Anna: the words" - so that a copied
+// stretch of a chat still says who said what. The date stands before the
+// time ("[21.10.2026, 14:05]") when they are not all of one day. A message
+// without words is left out.
+std::string CopiedText(const std::vector<CopiedMessage>& messages);
 // An emoji written so that it is drawn in colour: a heart, a dove or a
 // writing hand sent without its variation selector (as Telegram names its
 // reactions) is a black sign otherwise. To show only: what is sent back is
@@ -171,6 +188,9 @@ public:
     const UltraIMMessage* FindMessage(const std::string& id) const;
     // The row of the message with that id (or client id); -1 when it is not shown.
     int RowOfId(const std::string& id) const;
+    // The date line a row stands under - the row itself when it is one; -1
+    // when there is none over it (a message without a time).
+    int DateRowOf(int row) const;
     // The message a reply answers: the one shown, else the one kept for its
     // quote (KeepQuoted); nullptr when it is neither (older than what is
     // loaded, or deleted), or `reply` is no reply.
@@ -248,6 +268,12 @@ public:
     int GetRowHeight(const UltraCanvas::IListModel* model, int row) const override;
 
     void SetViewWidth(int width);
+    // The date line that floats at the top of the list now (its row; -1:
+    // none): not painted in its own place, but by PaintFloatingDate - in
+    // `rowRect`, the room its line has, over the bubbles.
+    void SetFloatingDate(int row) { floatingDate_ = row; }
+    void PaintFloatingDate(UltraCanvas::IRenderContext* ctx, const UltraCanvas::IListModel* model, int row,
+                           const UltraCanvas::Rect2Di& rowRect) const;
     // The voice message playing now (its client id; "" for none): its bubble
     // shows a pause mark instead of the play mark.
     void SetPlaying(const std::string& clientId) { playing_ = clientId; }
@@ -308,7 +334,7 @@ public:
     // range selects nothing. The list is not repainted by this.
     void SetTextSelection(const std::string& clientId, int begin, int end);
 
-    // Messages being chosen, to forward them: every message row has a box in
+    // Messages being chosen, to forward or to copy them: every message row has a box in
     // a gutter at its left (the bubbles laid out in the rest), ticked and the
     // row tinted for those in `chosen` (client ids). Off: no gutter. The
     // list is not repainted by this.
@@ -369,6 +395,10 @@ private:
     // play mark on a video's), else a mark of what it is on a shade.
     static void PaintQuoteTile(UltraCanvas::IRenderContext* ctx, const UltraIMMessage& original,
                                const UltraCanvas::Rect2Dd& box, const UltraCanvas::Color& ink);
+    // A date's pill, centred in its line; `floating`: over the bubbles, so
+    // with an edge and a shadow of its own.
+    static void PaintDate(UltraCanvas::IRenderContext* ctx, const std::string& label, const UltraCanvas::Rect2Di& line,
+                          bool floating);
     int BubbleMaxWidth() const;
     int EstimateHeight(const MessageRow& row, bool showSender) const;
     // The height a row was painted with, for the list.
@@ -378,6 +408,7 @@ private:
     UltraCanvas::Size2Di PictureSize(const UltraIMMessage& message, bool showSender) const;
 
     int viewWidth_ = 600;
+    int floatingDate_ = -1;                             // SetFloatingDate
     std::string playing_;
     std::map<std::string, int> measured_;               // client id -> height at viewWidth_
     std::map<std::string, UltraCanvas::Rect2Di> media_; // client id -> what MediaRect answers
@@ -443,6 +474,18 @@ public:
     // to - and lets it fade. FlashedMessage: whose is lit now ("" none).
     void FlashMessage(const std::string& clientId);
     const std::string& FlashedMessage() const { return litMessage_; }
+
+    // The date of the messages at the top of the view, while that day's own
+    // line is scrolled out above: it floats at the top, over the messages,
+    // until the next day's line comes up and pushes it out. row: the day's
+    // line (-1: none floats - its own is in sight at its place, or there is
+    // none); rect: where the line stands instead, element-local. Needs the
+    // bubbles' delegate, which paints it (SetBubbles).
+    struct FloatingDate {
+        int row = -1;
+        UltraCanvas::Rect2Di rect;
+    };
+    FloatingDate DateAtTop() const;
 
     // ---- the hover action bar --------------------------------------------
     // Over the top right corner of the bubble under the pointer, as a

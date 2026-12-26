@@ -71,17 +71,57 @@ and UltraRTC include no UltraCanvas UI header.
   \n prev \n action \n device \n key \n at \n note`. `main` (the installation
   that holds the ID's key), `add` and `remove` are signed with the ID's key,
   `leave` with the device's own; a device taken out is never listed again.
-  The relay keeps the list (1.10) and cannot add to it. So far it is the list
-  alone: messages are still sealed for the ID, and one device reads them.
+  The relay keeps the list (1.10) and cannot add to it. Since relay 1.11
+  everything else is a device's: it signs in with its own key
+  (`"chatcube-login-v2\n" nonce \n device`), publishes its own prekeys, and a
+  message is sealed for each device of its recipient, in a session between
+  the two devices - the envelope names both (`fd`, `td`). The ID's key
+  registers the ID and signs the list. Not yet a device's: signalling for
+  links and calls, the local network's handshake, a group's member list.
+- **A device that is out, and the spare key** (`DirectDevicesOut.cpp`,
+  `DirectSpareKey.h`; relay 1.13 for the logout): the main device takes a
+  device off the list (`remove`, with `erase` to have it delete its chats),
+  a linked device takes itself off (`leave`). A device that is off the list
+  is told so by the relay and believes the list - which must continue its
+  own under the ID's key - not the relay; then it forgets the ID. Any device
+  has another logged out at the relay at once, confirmed by a link e-mailed
+  to the owner: the relay names it (`skip`) and nobody seals for it; that is
+  the relay's doing and undone by the main device, and made final only by
+  the list. So that a lost main device does not cost the ID, one linked
+  device keeps a copy of the ID's key under a passphrase of six words drawn
+  from the EFF's list of 7776 (Argon2id, XChaCha20-Poly1305, bound to ID and
+  device): with it that device writes a `main` entry naming its own key and
+  is the main device - the one before is out.
+- **Linking a device** (`DirectLinking.h`, relay 1.12): the new device and
+  the ID's main device meet in a pairing the relay carries and cannot read.
+  The new device commits to an X25519 key (`SHA-256("chatcube-link-commit-v1\n"
+  key nonce)`), the main device answers with its key, the new one reveals;
+  the key for the rest is `HKDF-SHA256(X25519, salt = SHA-256("chatcube-link-v1\n"
+  commit keys nonces), "chatcube-link-key-v1")`, one half for each direction,
+  and both show six digits of `SHA-256("chatcube-link-number-v1\n" that
+  salt)`. Somebody in between has to fix both of its keys before it knows
+  either of theirs, so the numbers differ (one chance in a million): the
+  owner compares them, and each device asks. A QR code needs none - it
+  carries sixteen bytes of the commitment and a secret, which the main device
+  proves it read (`HMAC-SHA256(secret, "chatcube-link-qr-v1\n" commit key
+  nonce)`). The new device then says its device key and signs
+  `"chatcube-link-device-v1\n" salt \n key` with it; the main device writes
+  the `add` entry and hands over the ID's public key and list. A linked device
+  never holds the ID's key.
+- **What the owner writes is on all their devices**: a copy for each of the
+  owner's other devices, sealed like any other, its body wrapped
+  (`{"type": "own", "peer", "body"}`). A device takes such a copy from a
+  device on its own ID's list alone, as its owner's words and nobody else's.
 - **User id** = lowercase hex of the first 16 bytes of SHA-256 of the public
   key, shown grouped (`3f2a 9c01 …`) so two people can compare it.
-- **Key agreement** uses the X25519 form of the same key (`UltraCrypt_SignaturePublicKeyToKeyExchange` /
+- **Key agreement** uses the X25519 form of a key (`UltraCrypt_SignaturePublicKeyToKeyExchange` /
   `UltraCrypt_SignatureSecretKeyToKeyExchange`), so one key
-  pair both signs and encrypts.
+  pair both signs and encrypts. The keys that agree are the two **devices'**:
+  the ID's key signs the list of its devices, and seals nothing.
 - **Message envelope** (the same on every path — data channel, LAN, relay):
   ```json
-  { "v": 2, "id": "<uuid, the clientMessageId>", "from": "<userId>",
-    "to": "<userId>", "conv": "<conversationId>", "ts": 1760000000000,
+  { "v": 2, "id": "<uuid, the clientMessageId>", "from": "<userId>", "fd": "<device>",
+    "to": "<userId>", "td": "<device>", "conv": "<conversationId>", "ts": 1760000000000,
     "h": { "s": "<session>", "d": "<X25519 key>", "n": 4, "p": 7,
            "k": "<ML-KEM key offered>", "c": "<ML-KEM ciphertext>",
            "i": { "p": "<prekey id>", "e": "<X25519 key>", "c": "<ML-KEM ciphertext>" } },
@@ -94,9 +134,10 @@ and UltraRTC include no UltraCanvas UI header.
 - **A key for every message, thrown away after it** (*forward secrecy*,
   `DirectRatchet.h`): whoever recorded the envelopes and later gets an
   identity key, or the whole device, does not open what was read before.
-  - *The start*, after Signal's PQXDH: everyone leaves a **prekey bundle** at
-    the relay (`PUT /v1/prekeys`) - an X25519 and an ML-KEM-768 key, signed
-    with the identity, renewed every week. Whoever writes first derives the
+  - *The start*, after Signal's PQXDH: every device leaves a **prekey bundle**
+    at the relay (`PUT /v1/prekeys`) - an X25519 and an ML-KEM-768 key, signed
+    with the device's key ("identity" below is that key), renewed every week.
+    Whoever writes first derives the
     session's root key from three X25519 agreements and an ML-KEM secret:
     `HKDF-SHA256(DH(myId, theirPrekey) | DH(e, theirId) | DH(e, theirPrekey) |
     KEM, salt = SHA-256(both ids and keys, the bundle, e, the ciphertext))`.
@@ -113,12 +154,13 @@ and UltraRTC include no UltraCanvas UI header.
   and both would have to fall. Not covered: the *signatures* are Ed25519, so
   somebody who has such a computer **while** two people talk could pose as
   one of them. What was recorded before stays shut.
-- **ChatCubes and relays from before** (envelope `"v": 1`, one fixed key for
-  the two: `HKDF-SHA256(X25519(mySecret, theirPublic), "chatcube-msg-v1")`)
-  are written to as they always were. Such a message brings the writer's
-  prekeys along inside (`pk`), so a new ChatCube's answer begins a session
-  though the relay knows no prekeys, or keeps them back. Once someone was
-  seen to have sessions, nothing goes to them without one.
+- **Nothing is sealed any other way.** Until sessions were between devices,
+  a ChatCube or relay from before was written to under one fixed key for the
+  two IDs (envelope `"v": 1`:
+  `HKDF-SHA256(X25519(mySecret, theirPublic), "chatcube-msg-v1")`). That is
+  gone: ChatCube and the relay are updated together (relay 1.11), a message
+  for a device whose prekeys are not known waits for them, and an envelope
+  from before - no `td`, or `"v": 1` - is asked for again and sealed anew.
 - **Nothing gets lost for it** (`DirectSessions.h`, `DirectKeys.cpp`): a
   message this device has no key for - its record was lost, or restored from
   an old copy - is not acknowledged but asked for again (`resend`), in a new
@@ -156,9 +198,9 @@ and UltraRTC include no UltraCanvas UI header.
 - **Not yet**: hiding a message's size, signatures a quantum computer cannot
   forge.
 - **Login to the relay** is challenge–response: the relay sends a random
-  nonce, the client signs it with its identity key, the relay verifies
-  against the registered public key and issues a session token. No password
-  exists.
+  nonce, the device signs it with its own key, the relay verifies against
+  the key the ID's device list names for it and issues a session token for
+  that device. No password exists.
 - **P2P links are bound to the identity.** The DTLS fingerprint in every SDP
   offer/answer is signed with the identity key inside the signalling message,
   so the relay cannot sit in the middle of a call or a data channel.

@@ -437,6 +437,22 @@ Right-click the **wallpaper** for the desktop's menu:
 
 - **Change wallpaper...** picks a picture; **Default wallpaper** goes back
   to ULTRA OS's own picture.
+- **Live Earth** puts a picture of the Earth from space behind the desktop, and
+  keeps it new. Choose the picture: the ones of the **Earth** widget (section
+  4.14), or **Off**.
+  - **New picture** is how often the desktop looks for one: from every 10
+    minutes to once a day.
+  - **High resolution** loads a picture as sharp as your screen. It is a larger
+    download; with a slow connection choose a longer time between pictures, or
+    switch it off.
+  - **Look for a new one now** does not wait.
+  - The small line in the corner says when the picture was taken and by whom;
+    **About the picture...** says more.
+    With no network the last one stays.
+- **Wallpaper size**: **Fill the screen, edges cut off**, **Show the whole
+  picture** or **Stretch to the screen** - for your own pictures and for the live
+  Earth. The two round ones, **Europe and Africa as a globe** and **Asia and
+  Australia**, are always shown whole, in the middle of a black screen.
 - **Theme**: **Dark** (light icons on dark grey bars) or **Light** (dark
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
@@ -523,10 +539,16 @@ button, **Close** or Escape close it. The cards:
 - **Weather** - the place's weather now and the week ahead, as on the panel.
   **Place** chooses another.
 - **News** - the latest headlines of a news feed, the BBC's world news at
-  first. Click a headline to read the article in your browser. **Edit**, then
-  paste the address of any RSS or Atom feed and **Apply**.
+  first, under the logo and the name of the website they come from. Click a
+  headline to read the article in your browser.
+  - The three icons at the bottom choose how the headlines are shown: **short**,
+    two lines at most; **whole**, on as many lines as they need; or **whole with
+    the text under them**. Each card keeps its own.
+  - **Add feed** puts another news card beside this one. Paste the address of any
+    RSS or Atom feed into it and press **Apply**.
+  - The pencil changes the address of the card you are on.
 - **Stocks** - each share or index with its price and the day's change, green
-  when it rose and red when it fell. **Edit** takes the symbols as Yahoo
+  when it rose and red when it fell. **Symbols** takes the symbols as Yahoo
   Finance writes them, separated by commas or spaces: `AAPL, SAP.DE, ^GSPC`.
   Prices are delayed. They come from Yahoo Finance, which needs no key but
   does not promise its service to other programs: it may stop answering. For
@@ -534,6 +556,78 @@ button, **Close** or Escape close it. The cards:
   paste it on the **Widgets** page of the settings and choose **Finnhub**
   (it covers US shares; Yahoo still stands in for the others). The card's
   foot says which source its prices came from.
+- **Stock indexes** - how the markets are doing: S&P 500, Nasdaq Composite,
+  DAX, FTSE 100 and Nikkei 225 at first. Two buttons at the top of the card
+  choose how they are shown:
+  - **Values** - each index's level, the day it is of, and the day's change,
+    green when it rose and red when it fell;
+  - **Graphs** - the same, with the last month as a line under each and how
+    much the index changed over that month. Point anywhere on a graph to read
+    a day's close. The scale starts near the month's lowest close, not at
+    zero, so that a change of a few percent can be seen.
+
+  **Indexes** opens a list by region - Americas, Europe, Asia and Pacific:
+  tick the ones to show, untick the ones to leave out. **Other symbols...**
+  in it takes any other index as Yahoo Finance writes it (`^HSCE, ^OSEAX`),
+  and is also where you put them in another order. Make the card wider to see
+  the indexes side by side. The levels are delayed and come from Yahoo
+  Finance, whichever source you chose for share prices: Finnhub's free
+  service has no indexes.
+- **Commodities** - what raw materials cost: gold, silver, platinum, copper
+  and the two kinds of crude oil (WTI and Brent) at first. It works as the
+  stock indexes card does, with **Values** and **Graphs** at the top, and says
+  under each name what the price is for: a troy ounce of gold (31.1 g), a pound
+  of copper (454 g), a barrel of oil (159 litres). **Commodities** opens the
+  list - metals, energy, crops - to tick the ones to show. These are futures
+  prices, the ones the markets trade at, in US dollars or US cents; a shop or a
+  filling station asks another price. They are delayed and come from Yahoo
+  Finance.
+- **Earth** - our planet from space. **Pictures** chooses which picture:
+  - **Sea temperature against normal** - red where the sea is warmer than usual
+    for the time of the year, blue and violet where it is colder. A red band
+    along the equator west of South America is El Niño, a blue one La Niña;
+  - **Rain and snow** - how hard it rained over a day, over the oceans too,
+    from green for light rain to dark red for heavy rain. Snow is blue;
+  - **The whole Earth** - its clouds, seas and lands as a satellite saw them
+    yesterday. The far north is black in winter, the far south in the northern
+    summer: the sun does not rise there;
+  - **The Americas** - from a weather satellite, about an hour old, with a new
+    picture every ten minutes. City lights show where it is night;
+  - **Europe and Africa** - the same from the European weather satellite, about
+    half an hour old. Low clouds are blue where it is night;
+  - **Europe and Africa as a globe** - the same as the satellite sees it: the
+    round Earth in black space;
+  - **Europe** - a closer look from the same satellite. White coastlines show
+    where the land is, which clouds often hide in winter;
+  - **India and the Middle East** - from Turkey to Burma, from the European
+    satellite over the Indian Ocean, with coastlines. A picture by daylight:
+    the card keeps the one of 9:00 UTC until the next morning;
+  - **Asia and Australia** - the half of the Earth the Japanese weather
+    satellite sees, from India to Hawaii, in the colours an eye would
+    see. It is dark there at night, so the card keeps the last picture taken by
+    daylight, at 6:00 UTC, until the next morning.
+
+  The line under the picture says when it was taken. **Pictures ▸ Open the
+  large picture** shows it larger in your browser. The line also names who the
+  picture is from: NASA, EUMETSAT or the Japan Meteorological Agency (JMA) with
+  its partners. For two pictures side by side, add the card twice.
+- **CO₂ in the air** - how much carbon dioxide the air holds, averaged over the
+  whole world, in parts per million (ppm): 430 ppm means 430 of every million
+  molecules of dry air. Under it, how much it rose in one and in ten years,
+  since 1880, and since the time before industry, when it was about 280 ppm. Two
+  buttons at the top of the card choose the graph:
+  - **1880–2026** - one level for every year. Up to 1958 (green) it is known
+    from air that was enclosed in the ice of Antarctica as the snow fell; from
+    1959 on (blue) it was measured in the air, first on Mauna Loa in Hawaii and
+    from 1979 all over the world. The last point is the running year so far.
+  - **2016–2026** - the last ten years, week by week. The blue line goes up and
+    down each year, as the plants of the north take up CO₂ in summer and give it
+    back in winter; the orange line leaves that out and shows where the level is
+    heading.
+
+  Point at the graph to read a year or a day. The figures come from the US
+  weather and ocean agency NOAA, new each day; those from the ice were put
+  together for climate research by Meinshausen and others (2017).
 - **Clock** - an analog clock with today's date written out.
 - **System monitor** - how busy the processor is, how much of the memory is
   in use and how full the disk with your home folder is, as three rings that
@@ -564,13 +658,14 @@ button, **Close** or Escape close it. The cards:
   the same as the weather's. The figures come from Open-Meteo's air quality
   service (Copernicus CAMS data), with no key.
 
-**Add widget** adds a card of any kind, **Remove** on a card takes it away,
+**Add widget** adds a card of any kind, the wastebasket on a card takes it away,
 **Refresh** fetches everything again at once (the system monitor and the
 memory need no refreshing). **Add widget ▸ Widget
 settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
 again, and where share prices come from. You can have several news or
-stocks cards, each with its own feed or symbols. The board and its cards are
+stocks cards, each with its own feed or symbols, and several index,
+commodities and Earth cards. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
 **Moving and sizing the cards.** The cards start in rows, as many to a row as

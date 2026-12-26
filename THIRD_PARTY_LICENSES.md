@@ -20,6 +20,22 @@ its own license; the full license texts ship alongside the respective files.
 
 ---
 
+## EFF Large Wordlist for Passphrases (the words of a spare key)
+
+- **Used by:** ChatCube Direct
+  (`UltraCanvas/Plugins/UltraIM/direct/DirectWordList.cpp`): the 7776 words
+  the passphrase of a spare key is drawn from (`DirectSpareKey.h`).
+- **Upstream:** https://www.eff.org/dice - "EFF's New Wordlists for Random
+  Passphrases", Electronic Frontier Foundation, 2016 (the long list,
+  `eff_large_wordlist.txt`).
+- **Vendored:** the words alone, in the list's order, as a table in that
+  source file; the dice numbers beside them are left out.
+- **License:** Creative Commons Attribution 3.0 United States (CC BY 3.0 US)
+  - https://creativecommons.org/licenses/by/3.0/us/ - Copyright Electronic
+  Frontier Foundation.
+
+---
+
 ## Brotli (the .br copies of a site's files)
 
 - **Used by:** UltraSite (`UltraSite/core/UltraSiteAssets.cpp`), for the
@@ -633,6 +649,79 @@ one MPL file stays under it and its source is published here.
   Gastel, Wesley Janssen, Tanja Lange, Peter Schwabe and Sjaak Smetsers.
 - **License:** public domain; nothing to reproduce. Listed so the source of
   the design is on the record.
+
+---
+
+## Pictures of the Earth on UltraDesktop's Earth card (fetched, not bundled)
+
+The card shows the pictures as the services give them - but for the space around
+a round Earth, whose very dark gray is made black - and names the service and
+the time under each; the tooltip has the fuller wording. As the desktop's
+background (*Live Earth*) a picture has the same line in its corner, and the
+fuller wording under *About the picture...* on the wallpaper's menu.
+
+- **NASA** (sea temperature, rain and snow, the whole Earth, the Americas):
+  Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and
+  Information System (ESDIS). Open data, with the request to name the source.
+- **EUMETSAT** (Europe and Africa, also as a globe, Europe, India and the Middle East): Geo Colour
+  picture of the Meteosat satellite at 0 degrees and Natural Colour Enhanced
+  picture of the one over the Indian Ocean, from EUMETView, which draws the
+  coastlines on two of them (Natural Earth, public domain). "Core" data under EUMETSAT's Data Policy
+  (articles 4 to 6,
+  https://www-cdn.eumetsat.int/files/2026-01/45173%20-%20Data_Policy.pdf):
+  Creative Commons Attribution 4.0, with the attribution "EUMETSAT Meteosat
+  product" and the year.
+- **Japan Meteorological Agency** (Asia and Australia): True Color Reproduction
+  picture of the Himawari satellite, from the Meteorological Satellite Center of
+  JMA website, https://www.data.jma.go.jp/mscweb/data/himawari/. Its terms of use
+  (https://www.data.jma.go.jp/mscweb/en/general/note.html) are compatible with
+  Creative Commons Attribution 4.0 and allow commercial use. For these pictures
+  JMA asks for the following to be given, and at least for the names JMA,
+  NOAA/NESDIS and CSU/CIRA, which the card shows:
+  - *The pictures:* True Color Reproduction (TCR) technology enables the display
+    of earth images taken from space in a way that is familiar to the human eye.
+    The imagery consists of data from three visible bands (Band 1, 2 and 3), one
+    near-infrared band (Band 4) and one infrared band (Band 13). To reproduce
+    colors as seen by the human eye, RGB signals observed by AHI are converted
+    into CIE XYZ values and reconverted into RGB signals for output devices
+    compliant with sRGB (an international standard for RGB color space) (Murata
+    et al., 2018). In this process, as an alternative to the bi-spectral hybrid
+    green method outlined by Miller et al. (2016), the green band is optimally
+    adjusted using Band 2, 3 and 4. To make the imagery more vivid, atmospheric
+    correction (Rayleigh correction, Miller et al., 2016) is also applied to AHI
+    Bands 1-4. Software for this purpose was provided by the Cooperative
+    Institute for Research in the Atmosphere (CIRA) established by NOAA/NESDIS
+    and Colorado State University in United States of America.
+  - *Acknowledgement:* The imagery was developed on the basis of collaboration
+    between the JMA Meteorological Satellite Center and the NOAA/NESDIS/STAR
+    GOES-R Algorithm Working Group imagery team. We would like to acknowledge
+    them for the collaboration and their permission to use the software.
+  - *Reference:* Murata, H., K. Saitoh, Y. Sumida, 2018: True color imagery
+    rendering for Himawari-8 with a color reproduction approach based on the CIE
+    XYZ color system. J. Meteor. Soc. Japan. doi: 10.2151/jmsj.2018-049.
+    Miller, S., T. Schmit, C. Seaman, D. Lindsey, M. Gunshor, R. Kohrs, Y.
+    Sumida, and D. Hillger, 2016: A Sight for Sore Eyes - The Return of True
+    Color to Geostationary Satellites. Bull. Amer. Meteor. Soc. doi:
+    10.1175/BAMS-D-15-00154.1
+
+---
+
+## Yearly CO2 levels since 1880 (data of UltraDesktop's CO2 card)
+
+- **Used by:** UltraDesktop (`Co2History` in
+  `Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp`), 146 numbers.
+- **1880 to 1958:** M. Meinshausen et al., *Historical greenhouse gas
+  concentrations for climate modelling (CMIP6)*, Geosci. Model Dev. 10,
+  2057-2116, 2017, https://doi.org/10.5194/gmd-10-2057-2017 - the worldwide
+  yearly means, rounded to 0.1 ppm, as RCMIP 5.1.0 gives them.
+- **1959 to 2025:** X. Lan, P. Tans and K. W. Thoning, *Trends in
+  globally-averaged CO2 determined from NOAA Global Monitoring Laboratory
+  measurements*, https://doi.org/10.15138/9N0H-ZH07, and *Trends in Atmospheric
+  Carbon Dioxide* (Mauna Loa, 1959 to 1978; to April 1974 C. D. Keeling, Scripps
+  Institution of Oceanography).
+- **License:** the article Creative Commons Attribution 3.0; NOAA's data are
+  made freely available to the public, with the request to name the source. The
+  card names both.
 
 ---
 

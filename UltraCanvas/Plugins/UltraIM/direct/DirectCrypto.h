@@ -1,9 +1,12 @@
 // Plugins/UltraIM/direct/DirectCrypto.h
 // ChatCube Direct - identity keys, the end-to-end message envelope, signed signalling
+// Version: 0.3.1 - Identity::IsKnown (a linked device has its ID's public key alone); Envelope::ownCopy, ownPeer
+// Version: 0.3.0 - an envelope names the two devices it is between (fromDevice, toDevice: "fd", "td"), which
+//                  are authenticated with the rest of it
 // Version: 0.2.1 - SecurityCode
 // Version: 0.2.0 - the envelope of a session with forward secrecy (v 2, DirectRatchet.h); SealWith, OpenWith
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -27,6 +30,9 @@ struct Identity {
     std::string            userId;         // hex of SHA-256(signPublic)[0..16)
 
     bool IsValid() const { return signPublic.size() == 32 && signSecret.GetSize() == 64; }
+    // Whose key it is, with or without the secret half: a linked device knows
+    // its ID's public key and never holds the other (DirectDevices.h).
+    bool IsKnown() const { return signPublic.size() == 32 && !userId.empty(); }
 };
 
 // lowercase hex of the first 16 bytes of SHA-256 of an Ed25519 public key.
@@ -43,9 +49,10 @@ std::vector<uint8_t> FromBase64(const std::string& text);
 std::string Sign(const Identity& me, const std::string& message);
 bool Verify(const std::vector<uint8_t>& signPublic, const std::string& message, const std::string& signatureBase64);
 
-// What the relay signs for registration and login (Server/ChatCubeRelay/README.md).
+// What is signed for the relay (Server/ChatCubeRelay/README.md): by the ID's
+// key to register the ID, by a device's own key to sign that device in.
 std::string RegisterMessage(const std::string& publicKeyBase64, const std::string& displayName);
-std::string LoginMessage(const std::string& nonceBase64);
+std::string LoginMessage(const std::string& nonceBase64, const std::string& deviceId);
 // What a signalling payload is signed over: who, to whom, which link, what.
 std::string SignalMessage(const std::string& from, const std::string& to, const std::string& session,
                           const std::string& kind, const std::string& data);
@@ -89,11 +96,21 @@ struct Envelope {
     std::string id;             // client message id
     std::string from;
     std::string to;
+    // Which device of `from` sealed it, and for which device of `to`
+    // (DirectDevices.h): a session is between two devices. Empty in an
+    // envelope from before there were devices.
+    std::string fromDevice;
+    std::string toDevice;
     std::string conversation;
     int64_t     timestampMs = 0;
     std::string nonce;          // base64
     std::string ciphertext;     // base64
     RatchetHeader ratchet;      // version 2
+    // Never on the wire - what the provider notes once it has opened a copy
+    // of something its owner wrote on another device: that it is one, and (in
+    // a 1:1 chat) whom it was written to.
+    bool        ownCopy = false;
+    std::string ownPeer;
 
     std::string ToJson() const;
     static bool FromJson(const std::string& json, Envelope& out);
@@ -105,7 +122,9 @@ bool SealWith(const UltraCryptSecureBuffer& key, const std::string& body, Envelo
 bool OpenWith(const UltraCryptSecureBuffer& key, const Envelope& envelope, std::string& body);
 
 // Version 1's message keys, cached per peer: HKDF-SHA256 of the X25519 secret, salted
-// with both user ids in order, so the key is bound to the pair.
+// with both user ids in order, so the key is bound to the pair. No ChatCube
+// writes or reads with them any more (sessions are between devices); they
+// are here so that it can be shown that they open nothing that is written now.
 class KeyRing {
 public:
     // Seals `body` from `me` to the holder of `theirSignPublic`.

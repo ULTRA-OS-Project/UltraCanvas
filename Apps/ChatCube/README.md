@@ -108,6 +108,62 @@ instead.
    phone's authenticator app from across the desk, or type the key shown
    beside it - proven with the first code it shows.
 
+   **On a second device.** Your ChatCube ID can be used on several devices.
+   On the new one, choose *Link this device to my ChatCube ID* under the
+   sign-in card, give it a name ("Phone") and it shows a pairing code - and
+   the same as a QR code. On the device your ID is on (your *main device*),
+   open *Settings > Networks > Devices*, type the code and choose *Link a
+   device* (your password or authenticator code is asked first, when sign-in
+   is protected). Both devices then show a six-digit number: if it is the
+   same on both, say so on both, and the new device signs in as you. If it
+   is not the same, say no - somebody may be between the two.
+   The new device receives your messages from then on, not the earlier
+   ones, and what you write on one device is on the others as yours. Each
+   device has a key of its own; your ID's key stays on the main device, the
+   only one that links another. For now a linked device makes no calls and
+   no groups, and does not change a group's members. Your contacts see one
+   line in their chat with you when you link a device; the name you gave it
+   they never see. *Settings > Networks > Devices* lists your devices on
+   each of them, and *Manage* beside a device is what you can do about it
+   from the device you are at.
+
+   **Taking a device out.** On the main device, *Manage > Remove* takes a
+   linked device off your ID: it receives nothing more, and is told so the
+   moment it connects - it is then a ChatCube with no ID, and can be linked
+   again. You are asked whether it should delete its chats too (a device in
+   somebody else's hands will not; what was on it stays readable to them,
+   nothing written afterwards is). On a linked device, *Manage > Sign out of
+   this device* does the same from there, and needs no main device.
+
+   **A device that is lost or stolen.** Away from your main device - or when
+   the main device is the one that is gone - *Manage > Log out now* on any
+   of your devices has another one logged out at your relay at once. You
+   confirm it by a link the relay e-mails to your ID's address (give and
+   confirm one in *Edit profile*; without it a device can only be removed
+   on the main device); nothing is logged out before you open the link and
+   press its button. The device is then let in no more and is sent nothing.
+   Your main device lets it back in (*Manage > Let it back in*) or removes
+   it for good; a main device that was logged out by mistake asks to be let
+   back in itself (*Manage > Ask to be let back in*), which you confirm the
+   same way.
+
+   **If the main device is lost: the spare key.** Your ID's key is on the
+   main device alone, so losing that device would lose the ID. Give one
+   linked device a spare key while you have both: on the main device,
+   *Manage > Keep a spare key on it* beside it. ChatCube draws a
+   passphrase of six words, shows them once - write them down on paper, and
+   keep the paper away from that device - and has you type them back. The
+   linked device then keeps a copy of your ID's key that only those six
+   words open; it cannot open it itself. Should the main device be lost,
+   *Manage > Make this the main device* on that device asks for the six
+   words and makes it the main device: the same ID, the same chats, and the
+   device that was main is no device of your ID any more (should it turn up
+   again, it is told so and can be linked like a new one). One device keeps
+   the spare key; to move it, delete it there first (*Manage > Delete the
+   spare key*). Whoever has that device **and** the six words has your ID -
+   which is why ChatCube draws the words and takes none of your own.
+   Recovery by your relay (below) is the other way back; both can be on.
+
    **Getting your ID back.** Your relay confirms the e-mail address by the
    link it e-mails there (under the field in Edit profile: *Check* once you
    have opened it, *Send again* for a new one) and, if it can send SMS, the
@@ -365,11 +421,32 @@ instead.
    yours. A file deleted for everyone is removed from the other person's
    ChatCube as well; a copy they saved elsewhere is theirs. Matrix deletes
    for everyone only; Telegram has both.
+   Each day of a chat starts with its **date**, centred between the
+   messages. While that line is scrolled out of sight, the date of the
+   messages at the top floats at the top centre of the chat instead, over
+   them, until the next day's line comes up and pushes it out.
+
    Hovering over a message shows the most used of these as small icons
    standing on its top right corner, over its edge but not its words (under
    it when there is no room above): Reply, Forward, Edit, Copy, Delete and -
    on a picture, a video, a song or a file - Download, which is *Save as*.
    On a picture, Copy copies the picture; its words are *Copy text* in the menu.
+
+   **Copy** on a message's words (among those icons, and *Copy text* in the
+   menu) chooses messages the way Forward does, so that several can be
+   copied at once: a box appears beside every message, the one you asked on
+   ticked, and a click on another message ticks it or takes the tick away.
+   In the field's place a bar says how many are chosen, with a **Copy**
+   button: it - or Enter, or Ctrl+C - puts the words of the messages ticked
+   on the clipboard, and **×** or Escape stops with nothing copied. One
+   message is copied as its words. Several are copied in the chat's order,
+   a line each with its time and who wrote it (`[14:05] Anna: the words`),
+   and with the date before the time when they are not all of one day - so
+   that a stretch of a chat pasted elsewhere still says who said what. A
+   message without words (a picture with no caption) cannot be ticked. Part
+   of a message's words selected with the mouse is copied at once, as
+   before. *Settings > Handling > Copy messages* has a switch for each of
+   the two places: off, that Copy copies the one message at once.
 
    A message written in **Markdown** - pasted from a document, a note or an
    assistant's answer - shows formatted: headings, **bold**, *italic* and
@@ -618,7 +695,10 @@ instead.
    always as the original file. *Handling > Video previews*: which videos
    that came without a preview picture are fetched in the background to
    show one - never, up to 10 MB (the default), up to 50 MB or every video
-   (one whose size the network does not say counts as large).
+   (one whose size the network does not say counts as large). *Handling >
+   Copy messages*: whether Copy chooses several messages before it copies -
+   one switch for the Copy icon over a message, one for *Copy text* in its
+   menu (both on by default).
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are
@@ -689,8 +769,9 @@ Every message between two ChatCubes has a key of its own, thrown away once the
 message was read - made with X25519 and ML-KEM-768, which a quantum computer is
 not known to break. So whoever recorded your encrypted messages and gets hold of
 your key or your computer later does not open them; what they do find there is
-the history you keep (above). With somebody whose ChatCube is older the messages
-are encrypted as before, and the protection starts by itself once both have it.
+the history you keep (above). Each message is sealed for one device, by the
+device that writes it: your ID's key signs the list of your devices and no
+message, and ChatCube and its server (relay 1.11) are updated together.
 How it works and where it ends: `Docs/Research/ChatCubeDirectPlan.md`, section 4.
 
 `ChatCube --minimized` starts with the window minimized, so messages

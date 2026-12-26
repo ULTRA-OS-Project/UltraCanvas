@@ -1554,8 +1554,9 @@ endif()
 # ===== ULTRADESKTOP WIDGET FEEDS TEST =====
 # What the desktop's widgets read, with no network: Open-Meteo's forecast and
 # place search, RSS 2.0 / RSS 1.0 / Atom feeds through the HTMLReader parser,
-# Yahoo Finance's chart answer and the symbols a person types; the request
-# addresses in a comma-decimal locale; the widget settings across a save;
+# Yahoo Finance's chart answer, the symbols a person types and the stock
+# indexes' closes with their days; the request addresses in a comma-decimal
+# locale; the widget settings across a save;
 # Open-Meteo's air quality answer, the system monitor's readings and what the memory is used for.
 if(TARGET UltraCanvas)
     message(STATUS "  Building UltraDesktopWidgetFeedsTest...")
@@ -2018,8 +2019,9 @@ message(STATUS "    Test registered: ChatCubeMarkdownTest")
 # A reply's quote in ChatCube and the message it answers
 # (Apps/ChatCube/ui/ChatCubeViews.cpp, MessageListModel): found among those
 # shown, or kept for its quote when it is older; older history put before what
-# is shown; what stands for a message without words. The sources beside the
-# model are what its delegate paints with. Opens no window.
+# is shown; what stands for a message without words; the date floating at the
+# top of the messages. The sources beside the model are what its delegate
+# paints with. Opens no window.
 if(TARGET ChatCube)
     message(STATUS "  Building ChatCubeQuoteTest...")
     set(_cc_ui ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
@@ -7074,6 +7076,7 @@ if(TARGET UltraCanvasVectorPlugin)
     target_compile_features(DWGReaderTest PRIVATE cxx_std_20)
     target_compile_definitions(DWGReaderTest PRIVATE
         DWG_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/DataFormats"
+        DWG_SAMPLES_DIR="${ULTRACANVAS_ROOT}/media/vector/DWG"
     )
     target_link_libraries(DWGReaderTest PRIVATE UltraCanvasVectorPlugin UltraCanvas)
     set_target_properties(DWGReaderTest PROPERTIES

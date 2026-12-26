@@ -1,3 +1,156 @@
+#### 2026-12-25 *0.9.767*
+- **UltraIM: a device taken out of an account, and the spare key** (plug-in
+  interface 21). `UltraIM_RemoveDevice` (on the main device, optionally
+  asking the device to erase its history), `UltraIM_LeaveDevice` (a linked
+  device signs itself out), `UltraIM_LogOutDevice` (any device has another
+  logged out at the service at once, confirmed by the owner through a link
+  e-mailed to them), `UltraIM_LetDeviceBackIn` and `UltraIM_AskBackIn`;
+  `UltraIM_MakeSpareKey`, `UltraIM_GiveSpareKey`, `UltraIM_BecomeMainDevice`
+  and `UltraIM_DeleteSpareKey`: a copy of the account's key that only a
+  passphrase of six random words opens, kept by one linked device, which
+  becomes the main device with it. `UltraIM_GetDeviceSafety` says what the
+  device at hand can do; `UltraIMDevice::isLoggedOut` and `keepsSpareKey`;
+  the `AccountGone` event when the account is on a device no more.
+  Implemented by ChatCube Direct (relay 1.13 for the logout).
+
+#### 2026-12-25 *0.9.766*
+- **CI: a Windows row whose MSYS2 has no package keys makes them again.** MSYS2
+  makes its keyring the first time it starts, and nothing noticed when that
+  failed: the row then stopped at "key ... is unknown" five times over, before
+  a line was compiled. `scripts/ci-msys2-keyring.sh` looks at the keyring
+  before the first download and makes a new one when it is not whole.
+- **UltraCanvasLabel: text that shrinks to fit.** `LabelStyle::minFontSize` /
+  `SetMinFontSize`: a single line too wide for its box is drawn smaller, down
+  to this size, before it is cut with an ellipsis; `GetShownFontSize` says the
+  size drawn.
+- **UltraCanvasLabel: a size set by hand re-wraps the text.** After `SetSize`,
+  `SetWidth` or `SetBounds` a label kept the line breaks of its old width until
+  something else about it changed.
+- **UltraNet finds a website's icon** (`UltraNet/UltraNetSiteIcon.h`):
+  `UltraNet_FetchSiteIcon` reads a site's page for the best icon it names and
+  falls back to `/favicon.ico`. It was part of UltraMail's sender badges, which
+  use it from here now, as UltraDesktop's news cards do.
+- **UltraCanvasButton: a wrapped text and an automatic height.** With
+  `SetWrap(TextWrap::WrapWord)` and `size.height` set to `Auto` a button is as
+  tall as the lines its text takes; it had the height of one line and cut the
+  others off.
+- **UltraCanvasCard: a tile behind the icon** (`CardStyle::iconBackgroundColor`,
+  `iconPadding`, `iconCornerRadius`), for a logo that would not be seen on the
+  card's own colour.
+- **UltraIM: an account on several devices** (plug-in interface 20).
+  `UltraIM_FetchDevices`, `UltraIM_RenameDevice`, `UltraIM_StartDeviceLink`,
+  `UltraIM_JoinDeviceLink`, `UltraIM_ConfirmDeviceLink`,
+  `UltraIM_CancelDeviceLink`, `UltraIM_GetDeviceLink`; `UltraIMDevice`,
+  `UltraIMDeviceLink`, `UltraIMDeviceLinkRequest`; the `DeviceLinkChange` and
+  `DevicesChange` events; `UltraIMProviderInfo::deviceLinking`; the notices
+  `DeviceLinked`, `DeviceRemoved`, `MainDeviceChanged`, `DeviceListConflict`.
+  A provider module has to be rebuilt.
+- **ChatCube Direct: a device is linked** (step 1c of
+  `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`). The pairing
+  (`DirectLinking.h`: a commitment, X25519, a six-digit number to compare or
+  a QR code's proof, sealed frames), carried through the relay
+  (`DirectLinkDevices.cpp`); a linked device knows its ID's public key alone
+  (`IsLinkedDevice`) and says so where the ID's key is needed; what the owner
+  writes goes to their other devices (`own` bodies, each confirmed), whom they
+  let in too, and a stranger's first words are passed on by the main device.
+- **ChatCube relay 1.12.0:** `POST /v1/link`, `/v1/link/join`,
+  `/v1/link/{id}`, `/v1/link/{id}/close` - a pairing for linking a device;
+  `GET /v1/devices` tells the owner each device's name and when it was last
+  connected, `PUT /v1/devices/{device}` names one. Database schema 11.
+
+#### 2026-12-25 *0.9.765*
+- **The MSIX guide says what `MSIX_IDENTITY_NAME` really is: the first part of
+  the identity name.** `package-win-msix.sh` adds `.<package name>` to it, but
+  the guide, the script's own help and its error message asked for Partner
+  Center's full *Package/Identity/Name*. A package built that way was called
+  `....UltraTexter.UltraTexter`, which is not the product's identity. The same
+  goes for the Actions variable `MSIX_TEXTER_IDENTITY_NAME`.
+
+#### 2026-12-25 *0.9.764*
+- **Three demo drawings that were other companies' designs are replaced by
+  our own.** The AI Artwork page showed a Star Wars figure, and the DWG and
+  DXF page a Star Wars ship and an Audi from a download site. A package that
+  carries `media/`, such as the demo's for the Microsoft Store, published them
+  with it.
+  - In their place: `lighthouse.ai` (line art in Illustrator's private data,
+    behind an empty PDF page), `cable-stayed-bridge.dxf` (LWPOLYLINEs and
+    LINEs, declared in metres) and `bicycle.dwg` (AutoCAD 2000, a wheel block
+    inserted twice). `media/vector/make_samples.py` writes all three.
+  - The fuzzing of the DWG reader takes its compressed R2013 drawing from
+    `media/3D/DWG` now.
+- **UltraCanvasDemo's own MSIX package opened to empty pages.**
+  `package-win-msix.sh --app UltraCanvasDemo` cut the demo down to the media
+  every application reads, leaving out what the demo is there to show.
+  - The package now has the complete `media/` (images, vector drawings, 3D
+    scenes, videos, sounds) and `Docs/` folders and the source files behind
+    *View Source*. The packages of other applications are unchanged.
+  - A test compares the package's list with the paths the demo's sources name,
+    so a page added later cannot be left without its files.
+- **The Microsoft Store refused the package of one application as "a headless
+  app".** `package-win-msix.sh --app <Program> --mode store` declared
+  UltraFeedback, the program behind *Report a problem*, as a second
+  application of the package, hidden from the Start menu
+  (`AppListEntry="none"`). Partner Center refuses any hidden application,
+  beside a visible one too, without a waiver from Microsoft.
+  - The Store package now declares only the application itself.
+    `UltraFeedback.exe` is still in it, and *Report a problem* starts it as a
+    plain process. Its notifications are then headed with the application's
+    name, and a click on one after it has quit does not start it again.
+  - The `test` and `signed` packages are unchanged.
+
+#### 2026-12-25 *0.9.763*
+- **CI no longer hangs on Docker Hub for its container images.** The *Linux
+  SDK on a clean Ubuntu 22.04* job took its image as the job's `container:`,
+  from Docker Hub alone; when Docker Hub turned the pull away (it limits by
+  address, and a hosted runner shares its address with thousands of others)
+  none of the job's steps ran and a build whose every row had passed read
+  red. `scripts/ci-pull-image.sh` (new) takes an image from the first of
+  several registries that answers - Microsoft's mirror, Amazon's copy,
+  Docker Hub - and goes round again after a pause when none did; the SDK job
+  starts its container from that image in a step, and the database tests'
+  MariaDB and MongoDB containers come the same way.
+  The UltraStore portal's tests start their MySQL and PostgreSQL the same
+  way, in a step instead of as `services:`; a test fails any workflow that
+  takes a job container, a service or a `docker run` image from Docker Hub
+  alone.
+
+#### 2026-12-25 *0.9.762*
+- **UltraIM, ChatCube Direct: everything is a device's** (step 1b of
+  `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`). The device signs in
+  with its own key (`LoginToRelay`, `EnrollDevice`), publishes its own prekeys,
+  and a copy is sealed for each device of its recipient, in a session between
+  the two devices: the outbox and the sessions are kept by a device's address
+  (`DeviceAddress`), an envelope names both devices (`fd`, `td`), and others'
+  device lists are read, followed and kept (`DirectPeerDevices.cpp`,
+  `DirectProvider::DevicesOf`). Nothing is sealed under the two IDs' one key
+  any more; an envelope from before is asked for again. The ID's key still
+  signs signalling, the local network's handshake and a group's entries. The
+  plug-in interface is unchanged.
+- **ChatCube relay 1.11.0:** `POST /v1/login` takes a device and its signature
+  (426 `upgrade_required` without one); the queue and the keys for new
+  sessions are per device; `POST /v1/devices` takes a list's first entry, and
+  a new main device after a recovery (`main_token`), with nobody signed in; a
+  device off the list is out at once. Database schema 10.
+
+#### 2026-12-25 *0.9.761*
+- **A press where an element does not answer goes to what lies under it.** An
+  element says with `Contains` where in its rectangle it answers, but the hit
+  test (`FindElementAtPoint`) looked at the rectangle alone: a transparent
+  layer took every press over the elements it lay on, and UltraDesktop's notes
+  kept the right click from the wallpaper. It now asks `Contains` too, in the
+  element's own coordinates.
+  - `UltraCanvasSeparator`, `UltraCanvasSpacer`, `UltraCanvasWaveSeparator` and
+    `UltraCanvasStrokePreview`, which answer nowhere, are now passed over as
+    their headers say: a press on one is handed straight to what it lies on.
+  - Every other element answers in its whole rectangle, as before.
+- **Linux: a window hidden while it is on another virtual desktop stays
+  hidden.** `Hide()` only unmapped the window. The window manager had already
+  done that when its desktop was left, so it learned nothing, kept the window,
+  and showed it again - black, as nothing painted it - when the person went
+  back to that desktop. The same held for a window hidden while minimized.
+  `Hide()` now withdraws the window (`XWithdrawWindow`), which the window
+  manager is told of. `WindowCurrentDesktopTest` covers it.
+
 #### 2026-12-25 *0.9.760*
 - **UltraScript controls other applications** (`Docs/Modules/UltraScript/README.md`,
   *Other applications*): `application("UltraPaint")` in a script, and `tell

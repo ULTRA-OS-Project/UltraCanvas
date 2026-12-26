@@ -7,6 +7,9 @@
 // Everything but the look applies at once; the look is read when ChatCube
 // starts, since every element of the window takes its colours as it is built.
 //
+// Version: 0.12.0 - copyChoosesFromBar, copyChoosesFromMenu: Copy on a message chooses messages, more of them
+//                   by a click, before it copies - from the bar over a message, from its menu (Handling >
+//                   Copy messages)
 // Version: 0.11.0 - showMarkdown: messages written in Markdown shown formatted
 // Version: 0.10.0 - videoShare: how much of a chat a video played in it takes, as the bar over it was dragged
 // Version: 0.9.0 - videoPreviews: a video the network sends no preview picture of fetched in the
@@ -94,6 +97,12 @@ struct Settings {
     // Handling
     PictureTransfer pictureTransfer = PictureTransfer::Optimize;   // a picture on its way out
     VideoPreviews   videoPreviews = VideoPreviews::UpTo10MB;       // a video in, without a preview picture
+    // Copy on a message: it chooses that message and waits for more to be
+    // ticked, then copies them together - or, off, copies the one at once.
+    // One switch for the Copy in the bar over a message, one for Copy text
+    // in its menu.
+    bool      copyChoosesFromBar = true;
+    bool      copyChoosesFromMenu = true;
     // Networks
     bool      showNearby = true;                    // "On this network" in the sidebar
     // The relay ChatCube Direct signs in through, finds people and keeps

@@ -83,7 +83,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetAlignment` | `void SetAlignment(TextAlignment horizontal, VerticalAlignment vertical = VerticalAlignment::Middle)` |  |
 | `SetWrap` | `void SetWrap(TextWrap wrap)` |  |
 | `SetInsertHyphens` | `void SetInsertHyphens(bool insert)` | false: no hyphen where a word is broken across lines (LabelStyle::insertHyphens) |
+| `SetMinFontSize` | `void SetMinFontSize(float fontSize)` | Draws a single line too wide for its box smaller, down to `fontSize`, before cutting it; 0: never smaller (LabelStyle::minFontSize) |
 | `SetTextIsMarkup` | `void SetTextIsMarkup(bool markup)` |  |
+| `SetBounds` | `void SetBounds(const Rect2Df& b) override` |  |
 | `SetThemeVariant` | `void SetThemeVariant(LabelVariant variant)` | The label's part in the window for the theme (Body unless set); a following label re-styles at once |
 
 ## Queries
@@ -105,6 +107,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSelectedText` | `std::string GetSelectedText()` | The highlighted text as a reader would copy it: pictures in the text (their U+FFFC placeholders) and soft hyphens left out, a no-break space as a plain space. |
 | `GetRenderedText` | `std::string GetRenderedText()` | The text as laid out - markup parsed, entities decoded: the bytes the selection, link and image offsets count. Needs the text layout, so a markup label not in a window yet answers "". |
 | `GetStyle` | `const LabelStyle &GetStyle() const` |  |
+| `GetShownFontSize` | `float GetShownFontSize() const` | The size the text was last drawn at: the style's, or a smaller one down to minFontSize. |
 | `GetNaturalTextWidth` | `float GetNaturalTextWidth()` | The width the text takes on its own lines - its natural (max-content) width, line breaks kept - in pixels, without padding or border. For putting something right after the text rather than after the box, which is usually wider: a copy button after a code, a badge after a name. The text starts at GetBorderLeftWidth() + … |
 | `GetThemeVariant` | `LabelVariant GetThemeVariant() const` |  |
 | `GetMouseCursor` | `UCMouseCursor GetMouseCursor() const override` | A label with a click handler behaves like a hyperlink, so it reports the hand/pointer cursor automatically (for text links only while the pointer is over a link range); a selectable label shows the text I-beam elsewhere. An explicit SetMouseCursor() (i.e. a non-Default cursor) always takes precedence. |
@@ -153,6 +156,7 @@ A label's part in the window, which FromTheme maps the theme's ink onto: Body - 
 | `verticalAlign` | `VerticalAlignment verticalAlign = VerticalAlignment::Middle` |  |
 | `wrap` | `TextWrap wrap = TextWrap::WrapNone` | Word wrapping |
 | `insertHyphens` | `bool insertHyphens = true` | A word broken across lines (WrapChar, WrapWordChar) gets a hyphen at the break; false leaves the text as written - a file name, a code, an address. |
+| `minFontSize` | `float minFontSize = 0.f` | A single line (WrapNone) too wide for its box is drawn smaller, down to this size, and cut with an ellipsis only if it does not fit then either; 0: it is cut at its full size. The label asks for the room of its full size all the same. |
 | `lineHeightPx` | `float lineHeightPx = 0.f` | Height of each line in px (CSS line-height), the text centred in it; 0: the font's own. A line holding a taller inline image still grows to hold it. |
 | `selectionColor` | `Color selectionColor = Color(51, 153, 255, 100)` | Behind the selected text of a selectable label (the text area's selection colour). |
 | `hasShadow` | `bool hasShadow = false` | Text effects |

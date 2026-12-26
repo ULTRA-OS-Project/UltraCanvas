@@ -1,5 +1,14 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.63 - Copy on a message chooses messages the way Forward does - a box beside each, more ticked by
+//                   a click - and the bar in the field's place has Copy, which puts the words of them all on
+//                   the clipboard: several each with its time and who wrote it. Where Settings > Handling >
+//                   Copy messages says so; otherwise it copies the one message at once
+// Version: 0.3.62 - a device taken out and the spare key: the hooks of Settings > Networks > Devices; the ID
+//                   gone from this device - removed, replaced as the main device, signed out - back to the
+//                   first page (OnAccountGone)
+// Version: 0.3.61 - "Link this device to my ChatCube ID" on the sign-in card: its name, the pairing code and
+//                   its QR code, the number both devices show; every device says when one is linked
 // Version: 0.3.60 - "verified" over the chat with someone whose security code was compared
 // Version: 0.3.59 - a call answered or declined on another of our ChatCubes said so, not missed
 // Version: 0.3.58 - a video call that goes on as a voice call (the other ChatCube, or this one, cannot show
@@ -166,7 +175,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -177,6 +186,7 @@
 #include "ChatCubeProfileWindow.h"
 #include "ChatCubeTheme.h"
 
+#include "UltraCanvasAlert.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasAudioPlayer.h"
 #include "UltraCanvasAudioRecorder.h"
@@ -861,6 +871,38 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSignInPage() {
     recoverAddress_->onEnterPressed = [this](const std::string&) { SignIn(); return true; };
     card->AddChild(recoverAddress_);
 
+    // Linking this device to an ID that is on another one: what the owner
+    // calls it, then the pairing code and its QR code to show to the main
+    // device - and, after a typed code, the number both are to show.
+    linkName_ = MakeInput("cc-link-name", Tr("A name for this device, such as Phone or Laptop"),
+                          static_cast<int>(kFormWidth));
+    linkName_->SetShowPlaceholderAlways(true);
+    linkName_->onEnterPressed = [this](const std::string&) { SignIn(); return true; };
+    card->AddChild(linkName_);
+    linkBox_ = std::make_shared<UltraCanvasContainer>("cc-link-box");
+    linkBox_->layout.SetFlexColumn().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    linkBox_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    linkCode_ = MakeLabel("cc-link-code", "", 24.0f);
+    linkCode_->SetFontWeight(FontWeight::Bold);
+    linkCode_->SetAlignment(TextAlignment::Center);
+    linkBox_->AddChild(linkCode_);
+    // Black on white whatever the theme, which every scanner reads.
+    constexpr int linkQrSide = 170;         // the card, with it, still fits the window ChatCube opens
+    linkQr_ = std::make_shared<UltraCanvasQRCode>("cc-link-qr", 0, 0, linkQrSide, linkQrSide);
+    linkQr_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Center);
+    linkQr_->size.width = CSSLayout::Dimension::Px(static_cast<float>(linkQrSide));
+    linkQr_->size.height = CSSLayout::Dimension::Px(static_cast<float>(linkQrSide));
+    linkQr_->SetForegroundColor(Colors::Black);
+    linkQr_->SetBackgroundColor(Colors::White);
+    linkQr_->SetQuietZoneModules(2);
+    linkBox_->AddChild(linkQr_);
+    linkHint_ = MakeLabel("cc-link-hint", "", kTextFont, &Look::inkMuted);
+    linkHint_->SetWrap(TextWrap::WrapWord);
+    linkHint_->SetAlignment(TextAlignment::Center);
+    linkHint_->size.width = CSSLayout::Dimension::Px(kFormWidth);
+    linkBox_->AddChild(linkHint_);
+    card->AddChild(linkBox_);
+
     signIn_ = MakeButton("cc-signin-go", Tr("Create my ChatCube ID"), static_cast<int>(kFormWidth), true);
     signIn_->SetOnClick([this]() { SignIn(); });
     card->AddChild(signIn_);
@@ -872,6 +914,10 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSignInPage() {
     StyleButton(recoverToggle_, false, true);
     recoverToggle_->SetOnClick([this]() { ToggleRecoveryForm(); });
     card->AddChild(recoverToggle_);
+    linkToggle_ = MakeButton("cc-link-toggle", Tr("Link this device to my ChatCube ID"), static_cast<int>(kFormWidth));
+    StyleButton(linkToggle_, false, true);
+    linkToggle_->SetOnClick([this]() { ToggleLinkForm(); });
+    card->AddChild(linkToggle_);
 
     signInStatus_ = MakeLabel("cc-signin-status", "", kTextFont, &Look::inkMuted);
     signInStatus_->SetWrap(TextWrap::WrapWord);
@@ -1752,9 +1798,9 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     messageList_->onScrolled = [this](bool atEnd) { OnMessagesScrolled(atEnd); };
     // A click on a picture, or on a file's bubble, opens it.
     messageList_->onCellClicked = [this](int row, int, const Point2Di& posInCell) {
-        // Choosing what to forward: a click ticks the message, or takes the tick away.
-        if (forwarding_) {
-            ToggleForwardChoice(row);
+        // Choosing what to forward or to copy: a click ticks the message, or takes the tick away.
+        if (choosing_ != Choosing::Off) {
+            ToggleChoice(row);
             return;
         }
         const auto& all = messages_->Rows();
@@ -1815,7 +1861,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     // A double click on one of our own messages changes it; on other words
     // it selects the word under it, as in any text.
     messageList_->onCellDoubleClicked = [this](int row, int, const Point2Di& at) {
-        if (forwarding_) return;
+        if (choosing_ != Choosing::Off) return;
         // Its first click was on a reply's quote or a reaction, and the chat
         // may have moved since: the second is not one on the message now under it.
         if (std::chrono::steady_clock::now() - partClicked_ < std::chrono::milliseconds(2 * kDoubleClickWaitMs))
@@ -1830,13 +1876,13 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         else SelectMessageWord(row, at);
     };
     messageList_->onContextMenu = [this](int row, const UCEvent& event) {
-        if (forwarding_) return;
+        if (choosing_ != Choosing::Off) return;
         ShowMessageMenu(row, event.pointerWindow.x, event.pointerWindow.y, event.fromTouch);
     };
     // A message's words: a link opens, a drag selects part of them.
     messageList_->onCellPressed = [this](int row, int, const Point2Di& at, const UCEvent& event) {
-        // Choosing what to forward: the press is a click on the row (onCellClicked).
-        if (forwarding_) return false;
+        // Choosing messages: the press is a click on the row (onCellClicked).
+        if (choosing_ != Choosing::Off) return false;
         return PressMessageText(row, at, event);
     };
     messageList_->onCellDragged = [this](int row, int, const Point2Di& at) { DragMessageText(row, at); };
@@ -1854,10 +1900,17 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     };
     // Ctrl+C (Cmd+C) copies the words selected; Escape lets them go.
     messageList_->onKeyDown = [this](const UCEvent& e) {
-        // Escape ends choosing what to forward.
-        if (forwarding_ && e.type == UCEventType::KeyDown && e.virtualKey == UCKeys::Escape) {
-            EndForwarding();
-            return true;
+        // Escape ends choosing messages; Enter or Ctrl+C (Cmd+C) copies the ones chosen to be copied.
+        if (choosing_ != Choosing::Off && e.type == UCEventType::KeyDown) {
+            if (e.virtualKey == UCKeys::Escape) {
+                EndChoosing();
+                return true;
+            }
+            const bool copyKey = e.virtualKey == UCKeys::C && (e.ctrl || e.meta) && !e.alt && !e.shift;
+            if (choosing_ == Choosing::ToCopy && (copyKey || e.virtualKey == UCKeys::Return)) {
+                CopyChosenMessages();
+                return true;
+            }
         }
         if (e.type != UCEventType::KeyDown || selectedTextId_.empty()) return false;
         if (e.virtualKey == UCKeys::C && (e.ctrl || e.meta) && !e.alt && !e.shift) return CopyMessageSelection();
@@ -2141,13 +2194,13 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     selectBar_->AddChild(selectDone);
     selectBar_->SetVisible(false);
     composer->AddChild(selectBar_);
-    // Choosing messages to forward: in place of the field, x, how many, Forward.
+    // Choosing messages: in place of the field, x, how many, and Forward or Copy.
     forwardBar_ = MakeRow("cc-forward-bar", 8);
     forwardBar_->SetPadding(2, 4, 2, 4);
     forwardBar_->layout.SetFlexAlignItems(CSSLayout::AlignItems::Center);
     auto forwardCancel = MakeIconButton("cc-forward-cancel", "close", "", kIconButton, false, true);
     forwardCancel->SetTooltip(Tr("Stop choosing messages"));
-    forwardCancel->SetOnClick([this]() { EndForwarding(); });
+    forwardCancel->SetOnClick([this]() { EndChoosing(); });
     forwardBar_->AddChild(forwardCancel);
     forwardCount_ = MakeLabel("cc-forward-count", "", 11.0f);
     forwardCount_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -2156,6 +2209,11 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     forwardGo_->SetTooltip(Tr("Forward the messages chosen to other chats"));
     forwardGo_->SetOnClick([this]() { OpenForwardWindow(); });
     forwardBar_->AddChild(forwardGo_);
+    copyGo_ = MakeIconButton("cc-copy-go", "copy", Tr("Copy"), 120, true, false);
+    copyGo_->SetTooltip(Tr("Copy the words of the messages chosen"));
+    copyGo_->SetOnClick([this]() { CopyChosenMessages(); });
+    copyGo_->SetVisible(false);
+    forwardBar_->AddChild(copyGo_);
     forwardBar_->SetVisible(false);
     composer->AddChild(forwardBar_);
     auto composerRow = std::make_shared<UltraCanvasContainer>("cc-composer-row");
@@ -2829,8 +2887,26 @@ void ChatCubeWindow::SetSignInStatus(const std::string& text) {
 // =================================================================== actions
 
 void ChatCubeWindow::UpdateSignInForm() {
-    const bool recovering = !hasIdentity_ && recovering_;
-    const bool creating = !hasIdentity_ && !recovering_;
+    // Linking this device to an ID that is on another one, instead of making
+    // or recovering one: its name, then the pairing as far as it is.
+    const bool linking = !hasIdentity_ && linkingDevice_;
+    const UltraIMDeviceLinkStep linkStep = linking ? deviceLink_.step : UltraIMDeviceLinkStep::Idle;
+    const bool pairing = linkStep == UltraIMDeviceLinkStep::Waiting || linkStep == UltraIMDeviceLinkStep::Compare ||
+                         linkStep == UltraIMDeviceLinkStep::Linking;
+    const bool comparing = linkStep == UltraIMDeviceLinkStep::Compare;
+    linkName_->SetVisible(linking && !pairing);
+    linkBox_->SetVisible(pairing);
+    linkQr_->SetVisible(linkStep == UltraIMDeviceLinkStep::Waiting);
+    linkCode_->SetVisible(linkStep != UltraIMDeviceLinkStep::Linking);
+    linkCode_->SetText(comparing ? deviceLink_.number : deviceLink_.code);
+    linkHint_->SetText(
+        comparing ? Tr("Does your main device show this number? Then the two are talking to each other, and to "
+                       "nobody in between.")
+        : linkStep == UltraIMDeviceLinkStep::Linking ? Tr("Linking\xE2\x80\xA6")
+        : Tr("On your main device, open Settings > Networks > Devices and choose \"Link a device\". Type this "
+             "pairing code there, or scan the QR code."));
+    const bool recovering = !hasIdentity_ && recovering_ && !linking;
+    const bool creating = !hasIdentity_ && !recovering_ && !linking;
     const int chosen = protection_->GetSelectedIndex();
     const auto protection = static_cast<UltraIMSignInProtection>(std::clamp(chosen, 0, 3));
     // A new ID: the name on the first step, the rest on the second.
@@ -2843,16 +2919,24 @@ void ChatCubeWindow::UpdateSignInForm() {
     phone_->SetVisible(safetyStep);
     protectionRow_->SetVisible(safetyStep);
     newPasswordRow_->SetVisible(safetyStep && UltraIM_ProtectionHasPassword(protection));
-    localNetwork_->SetVisible(!recovering && !nameStep);
+    localNetwork_->SetVisible(!recovering && !nameStep && !linking);
     signUpBack_->SetVisible(safetyStep);
     unlockPassword_->SetVisible(!hasIdentity_ ? false : unlockStep_ == UltraIMAuthStep::Password);
     unlockCode_->SetVisible(!hasIdentity_ ? false : unlockStep_ == UltraIMAuthStep::Code);
     recoverAddress_->SetVisible(recovering && recoveryId_.empty());
-    recoverToggle_->SetVisible(!hasIdentity_ && !safetyStep);
+    recoverToggle_->SetVisible(!hasIdentity_ && !safetyStep && !linking);
     recoverToggle_->SetText(!recovering ? Tr("Recover my ChatCube ID")
                             : recoveryId_.empty() ? Tr("Make a new ChatCube ID instead")
                                                   : Tr("Start over - send a new link"));
-    if (recovering) signIn_->SetText(recoveryId_.empty() ? Tr("E-mail me a link") : Tr("Check now"));
+    linkToggle_->SetVisible(!hasIdentity_ && !safetyStep && !recovering);
+    linkToggle_->SetText(!linking ? Tr("Link this device to my ChatCube ID")
+                         : comparing ? Tr("It shows another number")
+                         : pairing ? Tr("Cancel")
+                                   : Tr("Make a new ChatCube ID instead"));
+    // While the pairing waits for the main device there is nothing to press.
+    signIn_->SetVisible(!(pairing && !comparing));
+    if (linking) signIn_->SetText(comparing ? Tr("It shows the same number") : Tr("Show the pairing code"));
+    else if (recovering) signIn_->SetText(recoveryId_.empty() ? Tr("E-mail me a link") : Tr("Check now"));
     else if (nameStep) signIn_->SetText(Tr("Next"));
     else if (creating) signIn_->SetText(Tr("Create my ChatCube ID"));
     else if (unlockStep_ == UltraIMAuthStep::Password || unlockStep_ == UltraIMAuthStep::Code) signIn_->SetText(Tr("Unlock"));
@@ -2885,6 +2969,148 @@ void ChatCubeWindow::ToggleRecoveryForm() {
                                      "it e-mails a link to your ID's address.")
                                 : std::string());
     UpdateSignInForm();
+}
+
+void ChatCubeWindow::ToggleLinkForm() {
+    const bool pairing = linkingDevice_ && deviceLink_.step != UltraIMDeviceLinkStep::Idle &&
+                         deviceLink_.step != UltraIMDeviceLinkStep::Failed;
+    if (pairing) {
+        // Cancel - or the number was another one: the pairing ends, here and
+        // on the main device, and nothing was linked.
+        const bool another = deviceLink_.step == UltraIMDeviceLinkStep::Compare;
+        UltraIM_CancelDeviceLink(providerId_);
+        deviceLink_ = UltraIMDeviceLink();
+        SetSignInStatus(another ? Tr("Nothing was linked. Another number means that somebody may be between the "
+                                     "two devices - start again, and say no on your main device too.")
+                                : std::string());
+        UpdateSignInForm();
+        return;
+    }
+    StopRecoveryPolling();
+    linkingDevice_ = !linkingDevice_;
+    recovering_ = false;
+    recoveryId_.clear();
+    signUpStep_ = 0;
+    deviceLink_ = UltraIMDeviceLink();
+    SetSignInStatus(linkingDevice_ ? Tr("Your ChatCube ID stays on your main device. This device gets a key of its "
+                                        "own and receives your messages from now on - not the earlier ones.")
+                                   : std::string());
+    UpdateSignInForm();
+    if (linkingDevice_) linkName_->SetFocus(true);
+}
+
+void ChatCubeWindow::LinkThisDevice() {
+    if (deviceLink_.step == UltraIMDeviceLinkStep::Compare) {
+        // The same number on both: this device takes the ID it is given.
+        UltraIM_ConfirmDeviceLink(providerId_, true, [this](const UltraIMResult& r) {
+            if (!r) SetSignInStatus(r.message);
+        });
+        return;
+    }
+    if (deviceLink_.step != UltraIMDeviceLinkStep::Idle && deviceLink_.step != UltraIMDeviceLinkStep::Failed) return;
+    const std::string server = Trim(settings_.relayServer);
+    if (server.empty()) return SetSignInStatus(Tr("Set the relay your ID uses in Settings > Networks > Relay."));
+    std::string name = Trim(linkName_->GetText());
+    if (name.empty()) name = kMobileDevice ? Tr("Phone") : Tr("Computer");
+    signIn_->SetDisabled(true);
+    SetSignInStatus(Tr("Asking the relay\xE2\x80\xA6"));
+    UltraIM_StartDeviceLink(providerId_, server, name, [this](const UltraIMResult& r, const UltraIMDeviceLink& link) {
+        signIn_->SetDisabled(false);
+        if (!r) return SetSignInStatus(r.message);
+        SetSignInStatus(std::string());
+        OnDeviceLink(link);
+    });
+}
+
+void ChatCubeWindow::OnDeviceLink(const UltraIMDeviceLink& link) {
+    // The main device's side of a pairing is on Settings > Networks > Devices.
+    if (!link.isNewDevice && link.step != UltraIMDeviceLinkStep::Idle) {
+        if (settingsWindow_) settingsWindow_->DeviceLinkChanged(link);
+        return;
+    }
+    if (hasIdentity_ || !linkingDevice_) {
+        if (settingsWindow_) settingsWindow_->DeviceLinkChanged(link);
+        return;
+    }
+    deviceLink_ = link;
+    switch (link.step) {
+        case UltraIMDeviceLinkStep::Waiting:
+            linkQr_->SetContent(link.qrText);
+            break;
+        case UltraIMDeviceLinkStep::Done:
+            // The ID is on this device now - its public half, and a place
+            // on its list: signed in like any other start.
+            linkingDevice_ = false;
+            hasIdentity_ = true;
+            deviceLink_ = UltraIMDeviceLink();
+            linkQr_->SetContent(std::string());
+            UpdateSignInForm();
+            SetSignInStatus(TrF("This device is linked to the ChatCube ID of {0}.", link.accountName));
+            SignIn();
+            return;
+        case UltraIMDeviceLinkStep::Failed:
+            deviceLink_ = UltraIMDeviceLink();
+            linkQr_->SetContent(std::string());
+            SetSignInStatus(link.errorText);
+            break;
+        default:
+            break;
+    }
+    UpdateSignInForm();
+}
+
+// The ChatCube ID is on this device no more - removed on the main device,
+// replaced as the main device, or signed out here: back to the first page,
+// with what happened said.
+void ChatCubeWindow::OnAccountGone(const std::string& why) {
+    if (settingsWindow_) settingsWindow_->Close();
+    std::vector<std::string> gone;
+    for (const UltraIMConversation& c : conversations_->Conversations()) {
+        if (c.providerId == providerId_) gone.push_back(c.conversationId);
+    }
+    for (const std::string& id : gone) conversations_->Remove(id);
+    if (activeProvider_ == providerId_ && !activeConversation_.empty()) CloseConversationView();
+    for (const std::string& id : gone) DropDraft(id);
+    StopRecoveryPolling();
+    hasIdentity_ = false;
+    linkingDevice_ = false;
+    recovering_ = false;
+    recoveryId_.clear();
+    signUpStep_ = 0;
+    deviceLink_ = UltraIMDeviceLink();
+    UpdateSignInForm();
+    SetSignInStatus(why);
+    ShowSignInPage();
+    if (conversationList_) conversationList_->RequestRedraw();
+    UltraCanvasAlert::Info(why, TrC("account", "Devices"), nullptr, window_.get());
+}
+
+void ChatCubeWindow::OnDevicesChanged(const std::string& newDeviceId, const std::string& note) {
+    if (settingsWindow_) settingsWindow_->RefreshDevices();
+    // Something the owner is to know - a spare key the other device did not take.
+    if (!note.empty()) UltraCanvasAlert::Warning(note, TrC("account", "Devices"), nullptr, window_.get());
+    if (newDeviceId.empty()) return;
+    // (Not on the device it was just linked from: its owner is looking at
+    // the page that says so.)
+    const UltraIMDeviceLink own = UltraIM_GetDeviceLink(providerId_);
+    if (!own.isNewDevice &&
+        (own.step == UltraIMDeviceLinkStep::Linking || own.step == UltraIMDeviceLinkStep::Done))
+        return;
+    // Said on every device of the owner's, at once: a device nobody
+    // expected is to be noticed.
+    UltraIM_FetchDevices(providerId_, [this, newDeviceId](const UltraIMResult&, const std::vector<UltraIMDevice>& all) {
+        std::string name;
+        for (const UltraIMDevice& device : all) {
+            if (device.deviceId == newDeviceId) name = device.name;
+        }
+        const std::string text =
+            name.empty() ? Tr("A new device was linked to your ChatCube ID. It receives your messages from now on.")
+                         : TrF("A new device was linked to your ChatCube ID: \"{0}\". It receives your messages from "
+                               "now on.", name);
+        SetStatus(text);
+        UltraCanvasAlert::Info(text + "\n\n" + Tr("Your devices are listed in Settings > Networks > Devices."),
+                               Tr("A new device was linked"), nullptr, window_.get());
+    });
 }
 
 void ChatCubeWindow::StopRecoveryPolling() {
@@ -2945,6 +3171,7 @@ void ChatCubeWindow::PollRecovery() {
 }
 
 void ChatCubeWindow::SignIn() {
+    if (!hasIdentity_ && linkingDevice_) return LinkThisDevice();
     if (!hasIdentity_ && recovering_) return Recover();
     UltraIMCredentials credentials;
     credentials.loginType = UltraIMLoginType::KeyPair;
@@ -3804,7 +4031,7 @@ void ChatCubeWindow::AskToBlock(const std::string& conversationId) {
 }
 
 void ChatCubeWindow::CloseConversationView() {
-    EndForwarding();
+    EndChoosing();
     KeepShownMessages();
     FinishVoiceRecording(false);
     CloseVideoRecorder(false);
@@ -4988,7 +5215,7 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
         ClearComposerMode();
         ClearSearch(false);
         EndSelectText();
-        EndForwarding();
+        EndChoosing();
         ClearMessageSelection();
     }
     activeConversation_ = conversationId;
@@ -7837,8 +8064,11 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byF
         ++entries;
     }
     if (!message.text.empty()) {
+        // Its words - and, where Settings > Handling > Copy messages says so,
+        // those of more messages, ticked like the ones to forward.
         messageMenu_->AddItem(MenuItemData::Action(Tr("Copy text"), MenuIconPath("copy"), [this, message]() {
-            if (SetClipboardText(message.text)) SetStatus(Tr("The text is on the clipboard."));
+            if (settings_.copyChoosesFromMenu) StartCopying(message);
+            else if (SetClipboardText(message.text)) SetStatus(Tr("The text is on the clipboard."));
         }));
         ++entries;
     }
@@ -8078,26 +8308,42 @@ bool ChatCubeWindow::CanForward(const UltraIMMessage& message) const {
     }
 }
 
+bool ChatCubeWindow::CanCopyText(const UltraIMMessage& message) const {
+    return message.type != UltraIMMessageType::SystemEvent && !message.text.empty();
+}
+
 void ChatCubeWindow::StartForwarding(const UltraIMMessage& message) {
-    if (!CanForward(message) || activeConversation_.empty()) return;
+    if (CanForward(message)) StartChoosing(Choosing::ToForward, message);
+}
+
+void ChatCubeWindow::StartCopying(const UltraIMMessage& message) {
+    if (CanCopyText(message)) StartChoosing(Choosing::ToCopy, message);
+}
+
+void ChatCubeWindow::StartChoosing(Choosing what, const UltraIMMessage& message) {
+    if (what == Choosing::Off || activeConversation_.empty()) return;
     // One bar at a time in the field's place.
     EndSelectText();
     ClearMessageSelection();
     FinishVoiceRecording(false);
-    forwarding_ = true;
+    choosing_ = what;
     forwardChosen_ = {message.clientMessageId};
     bubbles_->SetChoosing(true, forwardChosen_);
     messageList_->SetActionBarEnabled(false);
     composerRow_->SetVisible(false);
+    forwardGo_->SetVisible(what == Choosing::ToForward);
+    copyGo_->SetVisible(what == Choosing::ToCopy);
     forwardBar_->SetVisible(true);
-    UpdateForwardBar();
+    UpdateChoosingBar();
+    // The keys go to the chat: Escape ends it, Enter or Ctrl+C copies.
+    messageList_->SetFocus(true);
     messageList_->RequestRedraw();
     if (window_) window_->RequestRedraw();
 }
 
-void ChatCubeWindow::EndForwarding() {
-    if (!forwarding_) return;
-    forwarding_ = false;
+void ChatCubeWindow::EndChoosing() {
+    if (choosing_ == Choosing::Off) return;
+    choosing_ = Choosing::Off;
     forwardChosen_.clear();
     bubbles_->SetChoosing(false);
     messageList_->SetActionBarEnabled(true);
@@ -8107,27 +8353,55 @@ void ChatCubeWindow::EndForwarding() {
     if (window_) window_->RequestRedraw();
 }
 
-void ChatCubeWindow::ToggleForwardChoice(int row) {
+void ChatCubeWindow::ToggleChoice(int row) {
     const auto& rows = messages_->Rows();
     if (row < 0 || row >= static_cast<int>(rows.size()) || rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
         return;
     const UltraIMMessage& m = rows[static_cast<size_t>(row)].message;
-    if (!CanForward(m)) {
-        SetStatus(Tr("This message cannot be forwarded."));
+    if (choosing_ == Choosing::ToCopy ? !CanCopyText(m) : !CanForward(m)) {
+        SetStatus(choosing_ == Choosing::ToCopy ? Tr("This message has no words to copy.")
+                                              : Tr("This message cannot be forwarded."));
         return;
     }
     if (!forwardChosen_.erase(m.clientMessageId)) forwardChosen_.insert(m.clientMessageId);
     bubbles_->SetChoosing(true, forwardChosen_);
-    UpdateForwardBar();
+    UpdateChoosingBar();
     messageList_->RequestRedraw();
 }
 
-void ChatCubeWindow::UpdateForwardBar() {
+void ChatCubeWindow::UpdateChoosingBar() {
     const size_t n = ChosenMessages().size();
     forwardCount_->SetText(n ? TrN("{n} selected", "{n} selected", static_cast<long long>(n))
-                             : Tr("Click the messages to forward"));
+                             : choosing_ == Choosing::ToCopy ? Tr("Click the messages to copy")
+                                                           : Tr("Click the messages to forward"));
     forwardGo_->SetDisabled(n == 0);
+    copyGo_->SetDisabled(n == 0);
     if (window_) window_->RequestRedraw();
+}
+
+std::string ChatCubeWindow::WriterOf(const UltraIMMessage& message) const {
+    if (message.isOwn) return myName_.empty() ? Tr("You") : myName_;
+    if (!message.senderName.empty()) return message.senderName;
+    // A chat with one person: theirs.
+    const UltraIMConversation* chat = conversations_ ? conversations_->Find(message.conversationId) : nullptr;
+    return chat && !chat->isGroup && !chat->title.empty() ? chat->title : message.senderId;
+}
+
+void ChatCubeWindow::CopyChosenMessages() {
+    if (choosing_ != Choosing::ToCopy) return;
+    std::vector<CopiedMessage> copied;
+    for (const UltraIMMessage& m : ChosenMessages())
+        if (CanCopyText(m)) copied.push_back({m.timestampMs, WriterOf(m), m.text});
+    if (copied.empty()) return;
+    if (!SetClipboardText(CopiedText(copied))) {
+        SetStatus(Tr("The text could not be put on the clipboard."));
+        return;
+    }
+    const size_t n = copied.size();
+    EndChoosing();
+    SetStatus(n == 1 ? Tr("The text is on the clipboard.")
+                     : TrN("{n} message is on the clipboard.", "{n} messages are on the clipboard.",
+                           static_cast<long long>(n)));
 }
 
 std::vector<UltraIMMessage> ChatCubeWindow::ChosenMessages() const {
@@ -8193,7 +8467,7 @@ void ChatCubeWindow::OpenForwardWindow() {
     // What goes is what was chosen when the window opened.
     forwardWindow_->onSend = [this, chosen](const std::string& providerId, const std::vector<std::string>& targets,
                                             const std::string& note) {
-        EndForwarding();
+        EndChoosing();
         ForwardMessages(providerId, targets, chosen, note);
     };
     forwardWindow_->Show(window_.get(), std::move(networks), ForwardPreview(chosen));
@@ -8421,7 +8695,12 @@ void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2
                 CopyPicture(message);
                 return;
             }
-            if (SetClipboardText(message.text)) {
+            // Its words: this message chosen, and more by a click on them -
+            // the bar's Copy puts them on the clipboard (Settings > Handling >
+            // Copy messages). Or at once, as it was.
+            if (settings_.copyChoosesFromBar) {
+                StartCopying(message);
+            } else if (SetClipboardText(message.text)) {
                 messageList_->FlashAction(row, MessageAction::Copy);
                 SetStatus(Tr("The text is on the clipboard."));
             }
@@ -8955,6 +9234,78 @@ void ChatCubeWindow::OpenSettings() {
             UltraIM_UnblockContact(providerId_, contactId,
                                    [done](const UltraIMResult& r) { done(r ? std::string() : r.message); });
         };
+        // Networks > Devices: the ID's devices, and one more linked.
+        hooks.devices = [this](std::function<void(const std::string&, std::vector<ChatCubeSettingsWindow::Device>,
+                                                  UltraIMSignInProtection)> show) {
+            UltraIMProviderInfo info;
+            if (!UltraIM_GetProviderInfo(providerId_, info) || info.localUserId.empty())
+                return show(Tr("Sign in to ChatCube first."), {}, UltraIMSignInProtection::DeviceKey);
+            UltraIM_FetchDevices(providerId_, [this, show](const UltraIMResult& r, const std::vector<UltraIMDevice>& all) {
+                std::vector<ChatCubeSettingsWindow::Device> devices;
+                for (const UltraIMDevice& d : all)
+                    devices.push_back({d.deviceId, d.name, d.isMain, d.isThisDevice, d.isOnline, d.addedMs,
+                                       d.lastOnlineMs, d.isLoggedOut, d.keepsSpareKey});
+                show(r ? std::string() : r.message, std::move(devices), UltraIM_GetSignInProtection(providerId_));
+            });
+        };
+        hooks.renameDevice = [this](const std::string& deviceId, const std::string& name,
+                                    std::function<void(const std::string&)> done) {
+            UltraIM_RenameDevice(providerId_, deviceId, name,
+                                 [done](const UltraIMResult& r) { done(r ? std::string() : r.message); });
+        };
+        hooks.joinDeviceLink = [this](const std::string& code, const std::string& password, const std::string& otpCode,
+                                      std::function<void(const std::string&)> done) {
+            UltraIMDeviceLinkRequest request;
+            request.code = code;
+            request.password = password;
+            request.otpCode = otpCode;
+            UltraIM_JoinDeviceLink(providerId_, request, [done](const UltraIMResult& r, const UltraIMDeviceLink&) {
+                done(r ? std::string() : r.message);
+            });
+        };
+        hooks.confirmDeviceLink = [this](bool yes, std::function<void(const std::string&)> done) {
+            UltraIM_ConfirmDeviceLink(providerId_, yes,
+                                      [done](const UltraIMResult& r) { done(r ? std::string() : r.message); });
+        };
+        hooks.deviceLink = [this]() { return UltraIM_GetDeviceLink(providerId_); };
+        // A device taken out, and the spare key.
+        const auto told = [](std::function<void(const std::string&)> done) {
+            return [done](const UltraIMResult& r) { done(r ? std::string() : r.message); };
+        };
+        hooks.deviceSafety = [this]() { return UltraIM_GetDeviceSafety(providerId_); };
+        hooks.removeDevice = [this, told](const std::string& deviceId, bool erase,
+                                          std::function<void(const std::string&)> done) {
+            UltraIM_RemoveDevice(providerId_, deviceId, erase, told(done));
+        };
+        hooks.leaveDevice = [this, told](bool erase, std::function<void(const std::string&)> done) {
+            UltraIM_LeaveDevice(providerId_, erase, told(done));
+        };
+        hooks.logOutDevice = [this, told](const std::string& deviceId, std::function<void(const std::string&)> done) {
+            UltraIM_LogOutDevice(providerId_, deviceId, told(done));
+        };
+        hooks.letDeviceBackIn = [this, told](const std::string& deviceId,
+                                             std::function<void(const std::string&)> done) {
+            UltraIM_LetDeviceBackIn(providerId_, deviceId, told(done));
+        };
+        hooks.askBackIn = [this, told](std::function<void(const std::string&)> done) {
+            UltraIM_AskBackIn(providerId_, told(done));
+        };
+        hooks.makeSpareKey = [this](const std::string& deviceId,
+                                    std::function<void(const std::string&, std::vector<std::string>)> done) {
+            UltraIM_MakeSpareKey(providerId_, deviceId,
+                                 [done](const UltraIMResult& r, const std::vector<std::string>& words) {
+                done(r ? std::string() : r.message, words);
+            });
+        };
+        hooks.giveSpareKey = [this, told](const std::string& typed, std::function<void(const std::string&)> done) {
+            UltraIM_GiveSpareKey(providerId_, typed, told(done));
+        };
+        hooks.becomeMainDevice = [this, told](const std::string& typed, std::function<void(const std::string&)> done) {
+            UltraIM_BecomeMainDevice(providerId_, typed, told(done));
+        };
+        hooks.deleteSpareKey = [this, told](std::function<void(const std::string&)> done) {
+            UltraIM_DeleteSpareKey(providerId_, told(done));
+        };
         settingsWindow_ = std::make_unique<ChatCubeSettingsWindow>(settings_, version_, dataFolder_, std::move(hooks));
     }
     settingsWindow_->Show(window_.get());
@@ -9331,6 +9682,15 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             break;
         case UltraIMEventType::NearbyChange:
             RefreshNearby();
+            break;
+        case UltraIMEventType::DeviceLinkChange:
+            if (e.providerId == providerId_) OnDeviceLink(e.deviceLink);
+            break;
+        case UltraIMEventType::DevicesChange:
+            if (e.providerId == providerId_) OnDevicesChanged(e.contactId, e.errorText);
+            break;
+        case UltraIMEventType::AccountGone:
+            if (e.providerId == providerId_) OnAccountGone(e.errorText);
             break;
         case UltraIMEventType::AuthStepChange:
             if (telegram) UpdateTelegramForm();
