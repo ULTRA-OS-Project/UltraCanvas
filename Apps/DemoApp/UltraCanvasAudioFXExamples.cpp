@@ -9,6 +9,7 @@
 //                 choose an effect from the category tree in the middle, tune
 //                 its options on the right and hear / see the processed result
 //                 in the waveform + player on the left.
+// Version: 1.4.0 - limiter, treble boost, equalizer and graphic equalizer
 // Version: 1.3.0 - the playground runs the AudioFX module (AudioFX/AudioFX.h)
 //                  instead of effects of its own
 // Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): title and
@@ -38,9 +39,12 @@
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasConfig.h"   // GetResourcesDir
 #include "UltraCanvasUtils.h"    // NormalizePath, LoadFile
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -98,6 +102,11 @@ namespace {
                   { { Tr("Threshold dB"), -60.0f, 0.0f, -24.0f, 1.0f },
                     { Tr("Ratio"), 1.0f, 20.0f, 4.0f, 0.5f } },
                   [](AudioFXBuffer& b, const std::vector<float>& p) { return AudioFX_Compress(b, { .thresholdDb = p[0], .ratio = p[1] }); } },
+                { "limit", Tr("Limiter"), Tr("Turns the volume down around the peaks, so that nothing is louder than the ceiling (AudioFX_Limit)."),
+                  { { Tr("Gain dB"), 0.0f, 24.0f, 12.0f, 0.5f },
+                    { Tr("Ceiling dB"), -24.0f, 0.0f, -1.0f, 0.5f },
+                    { Tr("Release ms"), 1.0f, 1000.0f, 100.0f, 1.0f } },
+                  [](AudioFXBuffer& b, const std::vector<float>& p) { return AudioFX_Limit(b, { .ceilingDb = p[1], .gainDb = p[0], .releaseMs = p[2] }); } },
                 { "fadein", Tr("Fade in"), Tr("Ramps the volume up from silence at the start (AudioFX_FadeIn)."),
                   { { Tr("Seconds"), 0.5f, 15.0f, 4.0f, 0.5f } },
                   [](AudioFXBuffer& b, const std::vector<float>& p) { return AudioFX_FadeIn(b, p[0]); } },
@@ -119,6 +128,29 @@ namespace {
                 { "bassboost", Tr("Bass boost"), Tr("Low-shelf filter at 200 Hz that lifts the low end (AudioFX_LowShelf)."),
                   { { Tr("Boost dB"), 0.0f, 18.0f, 9.0f, 0.5f } },
                   [](AudioFXBuffer& b, const std::vector<float>& p) { return AudioFX_LowShelf(b, 200.0f, p[0]); } },
+                { "trebleboost", Tr("Treble boost"), Tr("High-shelf filter at 4 kHz that lifts the treble (AudioFX_HighShelf)."),
+                  { { Tr("Boost dB"), 0.0f, 18.0f, 9.0f, 0.5f } },
+                  [](AudioFXBuffer& b, const std::vector<float>& p) { return AudioFX_HighShelf(b, 4000.0f, p[0]); } },
+                { "equalizer", Tr("Equalizer"), Tr("Bass, a band in the middle and treble, each louder or quieter (AudioFX_Equalize)."),
+                  { { Tr("Bass dB"), -18.0f, 18.0f, 6.0f, 0.5f },
+                    { Tr("Middle dB"), -18.0f, 18.0f, -6.0f, 0.5f },
+                    { Tr("Centre Hz"), 200.0f, 5000.0f, 800.0f, 50.0f },
+                    { "Q", 0.3f, 8.0f, 1.0f, 0.1f },
+                    { Tr("Treble dB"), -18.0f, 18.0f, 4.0f, 0.5f } },
+                  [](AudioFXBuffer& b, const std::vector<float>& p) {
+                      return AudioFX_Equalize(b, { { AudioFXBandType::LowShelf, 120.0f, p[0] },
+                                                   { AudioFXBandType::Peak, p[2], p[1], p[3] },
+                                                   { AudioFXBandType::HighShelf, 6000.0f, p[4] } }); } },
+                { "graphicequalizer", Tr("Graphic equalizer"), Tr("Ten bands an octave apart, each with a slider of its own (AudioFX_GraphicEqualizer)."),
+                  { { "31 Hz", -18.0f, 18.0f, 6.0f, 0.5f },  { "62 Hz", -18.0f, 18.0f, 6.0f, 0.5f },
+                    { "125 Hz", -18.0f, 18.0f, 4.0f, 0.5f }, { "250 Hz", -18.0f, 18.0f, 0.0f, 0.5f },
+                    { "500 Hz", -18.0f, 18.0f, -3.0f, 0.5f }, { "1 kHz", -18.0f, 18.0f, -3.0f, 0.5f },
+                    { "2 kHz", -18.0f, 18.0f, 0.0f, 0.5f },  { "4 kHz", -18.0f, 18.0f, 3.0f, 0.5f },
+                    { "8 kHz", -18.0f, 18.0f, 5.0f, 0.5f },  { "16 kHz", -18.0f, 18.0f, 6.0f, 0.5f } },
+                  [](AudioFXBuffer& b, const std::vector<float>& p) {
+                      std::array<float, AudioFXGraphicBandsHz.size()> gains{};
+                      std::copy(p.begin(), p.end(), gains.begin());
+                      return AudioFX_GraphicEqualizer(b, gains); } },
             } },
             { "delay", Tr("Delay & reverb"), {
                 { "echo", Tr("Echo"), Tr("Repeats the signal after a delay with adjustable feedback (AudioFX_Delay)."),
@@ -187,12 +219,9 @@ namespace {
     constexpr double kMaxProcessingSeconds = 240.0;
 
     std::string FormatParamValue(float value) {
-        char buf[32];
-        std::snprintf(buf, sizeof(buf), "%.2f", value);
-        std::string s(buf);
-        while (!s.empty() && s.back() == '0') s.pop_back();
-        if (!s.empty() && s.back() == '.') s.pop_back();
-        return s;
+        // At most two places, the zeros dropped, the comma or point of the
+        // person's language.
+        return UltraLocalisation::FormatNumber(std::round(value * 100.0) / 100.0);
     }
 
     std::string FormatDuration(double seconds) {
@@ -289,6 +318,8 @@ namespace {
         auto state = std::make_shared<PlaygroundState>();
 
         auto root = std::make_shared<UltraCanvasContainer>("AudioFXDemo", 0, 0, 1000, 700);
+        // As tall as the tab, or a small window cuts the player off.
+        root->size.height = CSSLayout::Dimension::Pct(100);
         root->layout.SetFlexColumn().SetFlexGap(8)
                     .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
         root->SetPadding(10, 12, 10, 12);
@@ -393,7 +424,12 @@ namespace {
 
         DemoKit::AddHeading(optionsCol, "AudioFXOptionsTitle", Tr("Options"));
 
+        // The graphic equalizer's ten sliders are taller than a small window.
         auto optionsBox = std::make_shared<UltraCanvasContainer>("AudioFXOptionsBox", 0, 0, 0, 0);
+        ContainerStyle scrolling = optionsBox->GetContainerStyle();
+        scrolling.autoShowScrollbars = true;
+        scrolling.autoShowHorizontalScrollbar = false;
+        optionsBox->SetContainerStyle(scrolling);
         optionsBox->layout.SetFlexColumn().SetFlexGap(8)
                           .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
         optionsBox->SetBorders(1.0f, Color(200, 200, 205, 255), 4.0f);
@@ -661,6 +697,10 @@ namespace {
         tabs->SetActiveTab(0);
 
         DemoKit::Add(card, tabs, 1);
+        // No taller than the area, whatever the tab holds: the tabs scroll
+        // inside themselves.
+        card->layoutItem.SetFlexShrink(1);
+        tabs->layoutItem.SetFlexShrink(1);
         return root;
     }
 
