@@ -51,10 +51,10 @@ page, run the script and commit this file; CI runs it with `--check`.
 | Audio elements | 2 |
 | Video elements | 2 |
 | Documents | 10 |
-| Tools | 6 |
+| Tools | 7 |
 | Widgets | 13 |
 | ULTRA OS modules | 18 |
-| **Total** | **174** |
+| **Total** | **175** |
 
 Diagrams and infographics together are 32 diagram types.
 Many pages show several variants, so the number of distinct looks is far
@@ -262,6 +262,7 @@ Codes, recognition and rendering tools.
 4. **Vectorizer**: Raster image to SVG vector tracer.
 5. **Text Rendering**: Configure text antialiasing, hinting style, and hint metrics.
 6. **Spell checker and auto-correction**: Misspelled words are marked, and corrected as you type. A space in the wrong place is put right too (not in the browser build).
+7. **Translation**: Texts translated on this computer: no server, no account, and no text leaves it (not in the browser build).
 
 ## Widgets
 

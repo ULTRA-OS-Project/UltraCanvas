@@ -1,5 +1,6 @@
 // Apps/DemoApp/UltraCanvasDemo.cpp
 // Comprehensive demonstration program implementation
+// Version: 1.0.40 - Tools > Translation (UltraCanvasTranslationExamples.cpp)
 // Version: 1.0.39 - Tools > Spell checker and auto-correction (UltraCanvasSpellCheckerExamples.cpp); the page shown comes
 //                   back after a theme switch
 // Version: 1.0.38 - Modules: Audio FX, File Loader and Pixel FX say what their pages show, not their names again
@@ -2312,6 +2313,21 @@ namespace UltraCanvas {
                              [this]() { return CreateSpellCheckerExamples(); },
                              "DemoApp/UltraCanvasSpellCheckerExamples.cpp",
                              "Docs/UltraCanvas/UltraCanvasSpellChecker.md");
+
+        // Not in the browser either: the translator is not built for it.
+#ifdef ULTRACANVAS_DEMO_HAS_TRANSLATION
+        toolsBuilder.AddItem("translation", Tr("Translation"),
+                             Tr("Texts translated on this computer: no server, no account, and no text leaves it."),
+                             ImplementationStatus::FullyImplemented,
+                             [this]() { return CreateTranslationExamples(); },
+                             "DemoApp/UltraCanvasTranslationExamples.cpp",
+                             "Docs/Modules/UltraAI/OfflineTranslation.md");
+#else
+        toolsBuilder.AddItem("translation", Tr("Translation"),
+                             Tr("Texts translated on this computer: no server, no account, and no text leaves it."),
+                             ImplementationStatus::PartiallyImplemented,
+                             [this]() { return CreateMarkdownDocScreen(NormalizePath(GetResourcesDir()+"Docs/Modules/UltraAI/OfflineTranslation.md")); });
+#endif
 #endif
 
         auto modulesBuilder = DemoCategoryBuilder(this, DemoCategory::Modules);
