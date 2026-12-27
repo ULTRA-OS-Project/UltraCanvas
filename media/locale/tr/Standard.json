@@ -49,6 +49,7 @@
   "(no applications)": "(uygulama yok)",
   "(no character map: listed by glyph index)": "(karakter eşlemesi yok: glif dizinine göre listelendi)",
   "(no dictionaries installed)": "(yüklü sözlük yok)",
+  "(no folder)": "(klasör yok)",
   "(no subject)": "(konu yok)",
   "(no suggestions)": "(öneri yok)",
   "(no text)": "(metin yok)",
@@ -1057,6 +1058,7 @@
   "Delete anyway": "Yine de sil",
   "Delete anyway removes the protection first.": "“Yine de sil” önce korumayı kaldırır.",
   "Delete as administrator": "Yönetici olarak sil",
+  "Delete cancelled": "Silme iptal edildi",
   "Delete columns": "Sütunları sil",
   "Delete comment": "Yorumu sil",
   "Delete finished": "Silme tamamlandı",
@@ -1088,6 +1090,7 @@
     "one": "{n} öğeden {0} tanesi silindi.",
     "other": "{n} öğeden {0} tanesi silindi."
   },
+  "Deleted: {0}": "Silindi: {0}",
   "Deleting": "Siliniyor",
   "Deleting \"{0}\"": "“{0}” siliniyor",
   "Deleting as Administrator": "Yönetici olarak siliniyor",
@@ -1287,6 +1290,7 @@
     "other": "“{0}” klasörü {n} öğe içeriyor"
   },
   "Folder \"{0}\" is empty.": "“{0}” klasörü boş.",
+  "Folder is empty!": "Klasör boş!",
   "folder name|Extracted": "Ayıklanan",
   "folder name|New folder": "Yeni klasör",
   "Folder Not Found": "Klasör Bulunamadı",
@@ -1483,6 +1487,7 @@
   "Loader": "Kod çözücü",
   "Loading": "Yükleniyor",
   "loading": "yükleniyor",
+  "Loading folder...": "Klasör yükleniyor...",
   "Loading {0}…": "{0} yükleniyor…",
   "Location": "Konum",
   "Location: {0}": "Konum: {0}",
@@ -1638,10 +1643,13 @@
   "no broker reachable on {0}": "{0} üzerinde ulaşılabilir aracı yok",
   "No cloud account yet — add one to attach links.": "Henüz bulut hesabı yok - bağlantı eklemek için bir hesap ekleyin.",
   "No drafting provider: configure UltraAI in the host application.": "Taslak sağlayıcısı yok: UltraAI'yi ana uygulamada yapılandırın.",
+  "No entries": "Öğe yok",
   "No file chosen": "Dosya seçilmedi",
+  "No files of the chosen type": "Seçilen türde dosya yok",
   "No font loaded": "Yazı tipi yüklenmedi",
   "No lines": "Çizgi yok",
   "No loudspeaker is set as the default output.": "Varsayılan çıkış olarak ayarlı bir hoparlör yok.",
+  "No matches for \"{0}\"": "“{0}” için eşleşme yok",
   "No media": "Ortam yok",
   "No proxy": "Proxy yok",
   "No proxy for": "Proxy kullanılmayacaklar",
@@ -1925,6 +1933,7 @@
   "Sets...": "Kümeler...",
   "Settings": "Ayarlar",
   "Settings for this type": "Bu türün ayarları",
+  "Settings for what is hidden here": "Burada gizli olanların ayarları",
   "Settings: .{0} files have none to choose": "Ayarlar: .{0} dosyalarının seçilecek ayarı yok",
   "Settings: the name has no type to choose settings for": "Ayarlar: adın, ayarları seçilecek bir türü yok",
   "several folders": "birden çok klasör",
@@ -2386,6 +2395,7 @@
   "{0} Video": "{0} Videosu",
   "{0} × {1} table": "{0} × {1} tablo",
   "{0} — show all drives": "{0} — tüm sürücüleri göster",
+  "{0}% compressed": "%{0} sıkıştırılmış",
   "{0}, key from a password (Argon2id)": "{0}, anahtar paroladan (Argon2id)",
   "{0}, key from SuperVault remote authorization": "{0}, anahtar SuperVault uzaktan yetkilendirmesinden",
   "{0}-bit": "{0} bit",
@@ -2398,6 +2408,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: hücre değeri {1} ile {2} arasında değil",
   "{0}: cell value not equal to {1}": "{0}: hücre değeri {1} değerine eşit değil",
   "{0} Total": "{0} Toplamı",
+  "{0} total": "toplam {0}",
   "{0}: moved from {1} into the application in every language": "{0}: her dilde {1} kümesinden uygulamaya taşındı",
   "{0}: moved into {1} in every language": "{0}: her dilde {1} kümesine taşındı",
   "{0}: nothing of the application's to move into {1}": "{0}: uygulamanın {1} kümesine taşınacak bir metni yok",
@@ -2481,9 +2492,17 @@
     "one": "{n} öğe yönetici izniyle bile silinemedi.",
     "other": "{n} öğe yönetici izniyle bile silinemedi."
   },
+  "{n} item is hidden here": {
+    "one": "{n} öğe burada gizli",
+    "other": "{n} öğe burada gizli"
+  },
   "{n} item moved to \"{0}\"": {
     "one": "{n} öğe “{0}” içine taşındı",
     "other": "{n} öğe “{0}” içine taşındı"
+  },
+  "{n} item selected": {
+    "one": "{n} öğe seçildi",
+    "other": "{n} öğe seçildi"
   },
   "{n} layer": {
     "one": "{n} katman",

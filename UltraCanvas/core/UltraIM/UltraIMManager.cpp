@@ -1,5 +1,7 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.22 - UltraIM_FetchConversations has the chats of a network without a server for them (PeerToPeer)
+//                   while it is not connected, too: they are on this device
 // Version: 0.1.21 - a logout confirmed by an authenticator's code: UltraIM_LogOutDevice and _AskBackIn pass the
 //                   code on; UltraIM_StartLogOutCodeSetup, _FinishLogOutCodeSetup, _RemoveLogOutCode
 // Version: 0.1.20 - UltraIM_GetDeviceSafety, _RemoveDevice, _LeaveDevice, _LogOutDevice, _LetDeviceBackIn,
@@ -789,13 +791,23 @@ UltraIMConnectionState UltraIM_GetConnectionState(const std::string& providerId)
 // DATA
 // ============================================================================
 
+// Whether a provider can list its chats now: a connected one - and, from the
+// moment it signs in, one whose messages go from device to device: no server
+// keeps them, so the chats are here whether or not it is reached.
+static bool ListsChatsNow(const IUltraIMProviderPlugin& provider) {
+    const UltraIMConnectionState state = provider.GetConnectionState();
+    if (state == UltraIMConnectionState::Connected) return true;
+    return state != UltraIMConnectionState::Disconnected &&
+           UltraIM_HasCapability(provider.GetCapabilities(), UltraIMCapabilityFlags::PeerToPeer);
+}
+
 void UltraIM_FetchConversations(UltraIMConversationsCallback onResult) {
     auto callback = Redispatch<UltraIMResult, std::vector<UltraIMConversation>>(std::move(onResult));
     if (!callback) return;
 
     std::vector<ProviderPtr> connected;
     for (const auto& provider : AllProviders()) {
-        if (provider->GetConnectionState() == UltraIMConnectionState::Connected) connected.push_back(provider);
+        if (ListsChatsNow(*provider)) connected.push_back(provider);
     }
     if (connected.empty()) {
         callback(UltraIMResult::Ok(), {});

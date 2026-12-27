@@ -49,6 +49,7 @@
   "(no applications)": "(немає застосунків)",
   "(no character map: listed by glyph index)": "(немає таблиці символів: гліфи за індексом)",
   "(no dictionaries installed)": "(словники не встановлено)",
+  "(no folder)": "(немає папки)",
   "(no subject)": "(без теми)",
   "(no suggestions)": "(немає варіантів)",
   "(no text)": "(без тексту)",
@@ -1068,6 +1069,7 @@
   "Delete anyway": "Все одно видалити",
   "Delete anyway removes the protection first.": "«Все одно видалити» спершу знімає захист.",
   "Delete as administrator": "Видалити від імені адміністратора",
+  "Delete cancelled": "Видалення скасовано",
   "Delete columns": "Видалити стовпці",
   "Delete comment": "Видалити примітку",
   "Delete finished": "Видалення завершено",
@@ -1101,6 +1103,7 @@
     "few": "Видалено {0} з {n} елементів.",
     "many": "Видалено {0} з {n} елементів."
   },
+  "Deleted: {0}": "Видалено: {0}",
   "Deleting": "Видалення",
   "Deleting \"{0}\"": "Видалення «{0}»",
   "Deleting as Administrator": "Видалення від імені адміністратора",
@@ -1302,6 +1305,7 @@
     "many": "Папка «{0}» містить {n} елементів"
   },
   "Folder \"{0}\" is empty.": "Папка «{0}» порожня.",
+  "Folder is empty!": "Папка порожня!",
   "folder name|Extracted": "Видобуто",
   "folder name|New folder": "Нова папка",
   "Folder Not Found": "Папку не знайдено",
@@ -1499,6 +1503,7 @@
   "Loader": "Декодер",
   "Loading": "Завантаження",
   "loading": "завантаження",
+  "Loading folder...": "Завантаження папки...",
   "Loading {0}…": "Завантаження {0}…",
   "Location": "Розташування",
   "Location: {0}": "Розташування: {0}",
@@ -1662,10 +1667,13 @@
   "no broker reachable on {0}": "брокер недоступний за адресою {0}",
   "No cloud account yet — add one to attach links.": "Хмарного облікового запису ще немає — додайте його, щоб прикріплювати посилання.",
   "No drafting provider: configure UltraAI in the host application.": "Немає постачальника чернеток: налаштуйте UltraAI в основному застосунку.",
+  "No entries": "Немає елементів",
   "No file chosen": "Файл не вибрано",
+  "No files of the chosen type": "Немає файлів вибраного типу",
   "No font loaded": "Шрифт не завантажено",
   "No lines": "Без ліній",
   "No loudspeaker is set as the default output.": "Жоден гучномовець не встановлено типовим виходом.",
+  "No matches for \"{0}\"": "Немає збігів для «{0}»",
   "No media": "Немає носія",
   "No proxy": "Без проксі",
   "No proxy for": "Не використовувати проксі для",
@@ -1950,6 +1958,7 @@
   "Sets...": "Набори...",
   "Settings": "Налаштування",
   "Settings for this type": "Налаштування для цього типу",
+  "Settings for what is hidden here": "Налаштування того, що тут приховано",
   "Settings: .{0} files have none to choose": "Налаштування: у файлів .{0} немає налаштувань для вибору",
   "Settings: the name has no type to choose settings for": "Налаштування: назва не має типу, для якого можна вибрати налаштування",
   "several folders": "кілька папок",
@@ -2415,6 +2424,7 @@
   "{0} Video": "Відео {0}",
   "{0} × {1} table": "Таблиця {0} × {1}",
   "{0} — show all drives": "{0} — показати всі диски",
+  "{0}% compressed": "стиснення {0} %",
   "{0}, key from a password (Argon2id)": "{0}, ключ із пароля (Argon2id)",
   "{0}, key from SuperVault remote authorization": "{0}, ключ через віддалену авторизацію SuperVault",
   "{0}-bit": "{0} біт",
@@ -2427,6 +2437,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: значення клітинки не між {1} і {2}",
   "{0}: cell value not equal to {1}": "{0}: значення клітинки не дорівнює {1}",
   "{0} Total": "{0} Підсумок",
+  "{0} total": "усього {0}",
   "{0}: moved from {1} into the application in every language": "{0}: перенесено з {1} у застосунок для всіх мов",
   "{0}: moved into {1} in every language": "{0}: перенесено в {1} для всіх мов",
   "{0}: nothing of the application's to move into {1}": "{0}: застосунок не має власного тексту для перенесення в {1}",
@@ -2532,10 +2543,20 @@
     "few": "Не вдалося видалити {n} елементи навіть із правами адміністратора.",
     "many": "Не вдалося видалити {n} елементів навіть із правами адміністратора."
   },
+  "{n} item is hidden here": {
+    "one": "Тут приховано {n} елемент",
+    "few": "Тут приховано {n} елементи",
+    "many": "Тут приховано {n} елементів"
+  },
   "{n} item moved to \"{0}\"": {
     "one": "Переміщено {n} елемент до папки «{0}»",
     "few": "Переміщено {n} елементи до папки «{0}»",
     "many": "Переміщено {n} елементів до папки «{0}»"
+  },
+  "{n} item selected": {
+    "one": "Вибрано {n} елемент",
+    "few": "Вибрано {n} елементи",
+    "many": "Вибрано {n} елементів"
   },
   "{n} layer": {
     "one": "{n} шар",

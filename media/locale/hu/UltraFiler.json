@@ -18,6 +18,7 @@
   "\"{0}\" is still being fetched from the drive": "A(z) „{0}” letöltése a meghajtóról még folyamatban van",
   "\"{0}\" removed from the list - the folder is unchanged": "„{0}” eltávolítva a listáról – a mappa nem változott",
   "\"{0}\" was not copied: {1}": "„{0}” nem lett átmásolva: {1}",
+  "(does not exist yet)": "(még nem létezik)",
   "(stopped at {0})": "({0} találatnál leállt)",
   "5 s clip": "5 mp-es klip",
   "A download is still running — quit anyway?": "Egy letöltés még folyamatban van — mégis kilép?",
@@ -54,6 +55,10 @@
   "An upload is still running — quit anyway?": "Egy feltöltés még folyamatban van — mégis kilép?",
   "An upload is still waiting — quit anyway?": "Egy feltöltés még várakozik — mégis kilép?",
   "Any other file, when this system has a program registered for that kind of file:": "Bármely más fájl, ha ebben a rendszerben regisztrált program tartozik az ilyen fájlokhoz:",
+  "Application data": "Alkalmazásadatok",
+  "Application data (local)": "Alkalmazásadatok (helyi)",
+  "Application data (roaming)": "Alkalmazásadatok (roaming)",
+  "Application launchers": "Alkalmazásindítók",
   "Applied to {n} item.": {
     "one": "Alkalmazva {n} elemre.",
     "other": "Alkalmazva {n} elemre."
@@ -63,6 +68,7 @@
     "one": "Alkalmazás a hátralévő {n} ütközésre",
     "other": "Alkalmazás az összes hátralévő {n} ütközésre"
   },
+  "Apps": "Alkalmazások",
   "Archives": "Archívumok",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Archívumok – hogyan csomagol TAR-t a Tömörítés: az egyes tömörítők szintje és szálai, a fejlécformátum, mi tárolódik az egyes fájlokról, és a kihagyott nevek.",
   "As the system says": "A rendszer szerint",
@@ -113,15 +119,22 @@
   "Compression level - higher packs smaller, and slower:": "Tömörítési szint – a magasabb kisebbre csomagol, de lassabban:",
   "Computer - show all drives": "Számítógép – az összes meghajtó megjelenítése",
   "Computer: drives and main folders": "Számítógép: meghajtók és fő mappák",
+  "Configuration": "Konfiguráció",
   "Configure drive": "Meghajtó beállítása",
+  "Connecting to {0} and reading {1}": "Kapcsolódás: {0}, olvasás: {1}",
+  "Connection log": "Kapcsolati napló",
   "Connection log - every step of the connections to the drives": "Kapcsolati napló – a meghajtókhoz való kapcsolódás minden lépése",
   "Connection log - remote drives": "Kapcsolati napló – távoli meghajtók",
   "Connection log...": "Kapcsolati napló...",
   "Copy dialog style": "Másolási párbeszédpanel stílusa",
   "Copy the tab on show to the clipboard - the error report or the whole message log": "A látható lap másolása a vágólapra – a hibajelentés vagy a teljes üzenetnapló",
   "Copying files by drag & drop": "Fájlok másolása húzással",
+  "Core dumps (systemd)": "Memóriaképek (systemd)",
   "Could not launch {0}: {1}": "Nem sikerült elindítani: {0}: {1}",
   "Could not open a window for {0}": "Nem sikerült ablakot nyitni ehhez: {0}",
+  "Crash dumps": "Összeomlási memóriaképek",
+  "Crash dumps (Windows)": "Összeomlási memóriaképek (Windows)",
+  "Crash reports": "Összeomlási jelentések",
   "Creating folder on the drive": "Mappa létrehozása a meghajtón",
   "Creating folder {0} on the drive": "Mappa létrehozása a meghajtón: {0}",
   "CSV files": "CSV-fájlok",
@@ -150,6 +163,9 @@
   "Drive \"{0}\" saved": "A(z) „{0}” meghajtó mentve",
   "Drive background colour": "Meghajtók háttérszíne",
   "Drive background colour:": "Meghajtók háttérszíne:",
+  "drive space|Free": "Szabad",
+  "drive space|Used": "Foglalt",
+  "drive space|used": "foglalt",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Ejtés mappára – mit tesz, ha fájlokat húz a fájlnézet egy mappájára:",
   "e.g. *.bak": "pl. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "pl. *.cpp; *.h  (üres: minden fájl)",
@@ -168,12 +184,14 @@
   "Ending the programs using {0}...": "A(z) {0} meghajtót használó programok leállítása...",
   "Enter location": "Hely megadása",
   "Enter location…": "Hely megadása…",
+  "Error reports": "Hibajelentések",
   "Error: {0}": "Hiba: {0}",
   "Errors": "Hibák",
   "Even as administrator, no program was found that locks a file on {0}. The system itself or a virus scanner may be reading it for a moment - try again.": "Rendszergazdaként sem található olyan program, amely zárolna egy fájlt ezen a meghajtón: {0}. Lehet, hogy maga a rendszer vagy egy víruskereső olvassa éppen – próbálja újra.",
   "Every change applies straight away and is saved; there is nothing to confirm.": "Minden módosítás azonnal érvénybe lép és mentésre kerül; nincs mit megerősíteni.",
   "every core": "minden mag",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Minden kérdés gombokként kínálja a válaszait – Áthelyezés vagy Másolás, Mindkettő megtartása / Csere / Kihagyás, Áthelyezés a Lomtárba vagy Végleges törlés –, a biztonságos válasz színezett; az Enter azt választja, az Escape leállít. A gombok melletti „Alkalmazás az összesre” jelölőnégyzet egyszerre megválaszolja ugyanannak a műveletnek a hátralévő tételeit.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "minden lépés és a hibakódok a kapcsolati naplóban vannak (a hálózat gomb balra lent)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "A kapcsolódás minden lépése a hibakódokkal együtt a kapcsolati naplóban található – ez a kerek hálózati gomb a mappanézet bal alsó sarkában.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Az UltraFiler által megjelenített összes szöveg egyetlen rácsban, a készletekkel együtt, amelyekből származnak: a saját készlete, a Computer alapkészlet és a standard készlet. A módosítás a beállítások mappájába kerül, és az UltraFiler következő indításakor jelenik meg.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Egy sor minden csempéje olyan magas, mint a leghosszabb felirata, így a névenkénti több sor kevesebb csempét jelent a képernyőn. A Részletek, a Lista és a Méretsávok nézet fájlonként egy sort tart meg.",
@@ -198,6 +216,7 @@
   "Files app": "Fájlok alkalmazás",
   "Files in use": "Használatban lévő fájlok",
   "Filter / Search": "Szűrés / keresés",
+  "filtered by \"{0}\"": "szűrve erre: „{0}”",
   "Find files in this folder and its sub folders that contain:": "Azon fájlok keresése ebben a mappában és almappáiban, amelyek ezt tartalmazzák:",
   "Find text": "Szöveg keresése",
   "Find text searches local folders only.": "A Szöveg keresése csak helyi mappákban keres.",
@@ -218,6 +237,7 @@
   "Folder tree: ": "Mappafa: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "A mappanézetek azt a nézettípust és rendezési sorrendet jelentik, amellyel az egyes mappákat legutóbb megtekintették. Törlés után minden mappa ismét az aktuális nézettel nyílik meg.",
   "Folder views cleared - every folder opens with the current view again.": "Mappanézetek törölve – minden mappa ismét az aktuális nézettel nyílik meg.",
+  "folder|Home": "Kezdőmappa",
   "Force remove": "Eltávolítás kényszerítése",
   "Forget every connection logged so far": "Az eddig naplózott összes kapcsolat elfelejtése",
   "Forget passwords after:": "Jelszavak elfelejtése ennyi idő után:",
@@ -311,11 +331,15 @@
   "name for the new environment": "az új környezet neve",
   "Names the file display never lists:": "Nevek, amelyeket a fájlnézet sosem listáz:",
   "Needs administrator rights to close": "A bezáráshoz rendszergazdai jog szükséges",
+  "Network configuration (hosts)": "Hálózati konfiguráció (hosts)",
   "New environment:": "Új környezet:",
+  "New folder": "Új mappa",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Új mappa (Ctrl+F) — a nyíl további fajtákat kínál",
   "New RAM disc": "Új RAM-lemez",
   "New tab": "Új lap",
   "No command line program was found on this system - choose one above.": "Ebben a rendszerben nem található parancssori program – válasszon egyet fent.",
+  "No match for \"{0}\" in {1}.": "Nincs találat erre: „{0}” ({1}).",
+  "No match for \"{0}\".": "Nincs találat erre: „{0}”.",
   "No preview of {0}": "Nincs előnézet: {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Nincs előnézet ehhez: {0} – túl nagy ahhoz, hogy csak a megtekintéséért letöltse; a megnyitásához másolja erre a számítógépre",
   "No preview of {0}: {1}": "Nincs előnézet: {0}: {1}",
@@ -368,6 +392,9 @@
   "Print: \"{0}\" was not printed: {1}": "Nyomtatás: „{0}” nem lett kinyomtatva: {1}",
   "Print: cannot read \"{0}\".": "Nyomtatás: „{0}” nem olvasható.",
   "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Nyomtatás: nincs kijelölve semmi nyomtatható – szövegek, képek, rajzok, PDF-ek, dokumentumok és bemutatók nyomtathatók.",
+  "Program data": "Programadatok",
+  "Programs": "Programok",
+  "Programs (x86)": "Programok (x86)",
   "Programs running as administrator, other users' programs and the system's services are not listed: look as administrator to find them.": "A rendszergazdaként futó programok, más felhasználók programjai és a rendszer szolgáltatásai nem szerepelnek a listában: a megtalálásukhoz használja a „Keresés rendszergazdaként” gombot.",
   "Progress window - shown once the operation has been running for:": "Folyamatablak – akkor jelenik meg, ha a művelet már ennyi ideje fut:",
   "Projects": "Projektek",
@@ -386,6 +413,7 @@
   "Reading ...": "Olvasás ...",
   "Reading the folder ...": "A mappa olvasása ...",
   "Reading the folder tree ...": "A mappafa olvasása ...",
+  "Reading {0} from {1}": "{0} olvasása innen: {1}",
   "receiving folder data...": "mappaadatok fogadása...",
   "Refresh drives": "Meghajtók frissítése",
   "Relative to the preview's width": "Az előnézet szélességéhez képest",
@@ -410,6 +438,7 @@
   "Save export": "Exportálás mentése",
   "Saved application: {0}": "Mentett alkalmazás: {0}",
   "Saved to {0}": "Mentve ide: {0}",
+  "saving as \"{0}\"": "mentés mint „{0}”",
   "Scan sub folder": "Almappák átvizsgálása",
   "Search every sub folder of this folder (Enter)": "A mappa összes almappájának átkeresése (Enter)",
   "Search for \"{0}\"{1} stopped": "Keresés leállítva: „{0}”{1}",
@@ -441,6 +470,7 @@
   "Show the file extension in the name": "A fájlkiterjesztés megjelenítése a névben",
   "Show the first pictures inside a folder on its icon": "A mappában lévő első képek megjelenítése a mappa ikonján",
   "Show the heart (as before)": "A szív megjelenítése (mint korábban)",
+  "Show this folder in the folder display": "A mappa megnyitása a mappamegjelenítésben",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Megjelenítésük a Kezdőmappát is teljes egészében megmutatja, függetlenül a Megjelenítés > Kezdőmappa beállítástól – a kapcsoló azt jelenti: „mutass meg mindent”.",
   "Simple modern - flat tabs, with a blue line under the open one": "Egyszerű modern – lapos lapok, a megnyitott alatt kék vonallal",
   "Size bars": "Méretsávok",
@@ -451,8 +481,12 @@
   "Small icons": "Kis ikonok",
   "Solid background - the whole box, picture and name": "Tömör háttér – az egész doboz, kép és név",
   "Split view: two folder displays side by side": "Osztott nézet: két mappanézet egymás mellett",
+  "Start menu": "Start menü",
   "Start the registered program": "A regisztrált program indítása",
   "started from the drive": "a meghajtóról indult",
+  "Startup": "Indítópult",
+  "Startup (autostart)": "Automatikus indítás (autostart)",
+  "Startup (launch agents)": "Automatikus indítás (LaunchAgents)",
   "Sti_Trace.log is the trace file the Windows Still Image service writes into the profile whenever a program talks to a scanner or camera. It carries no hidden attribute, so Display > Files cannot reach it - this is where it goes.": "A Sti_Trace.log az a nyomkövetési fájl, amelyet a Windows Still Image szolgáltatás a profilba ír, valahányszor egy program lapolvasóval vagy kamerával kommunikál. Nincs rejtett attribútuma, így a Megjelenítés > Fájlok nem éri el – ide tartozik.",
   "Still image": "Állókép",
   "Stop the sub-folder scan": "Az almappák átvizsgálásának leállítása",
@@ -461,6 +495,7 @@
   "Store with each file:": "Minden fájllal tárolandó:",
   "Summary - the file's icon and size, then both paths": "Összegzés – a fájl ikonja és mérete, majd mindkét útvonal",
   "Summary shows where the files come from and where they go as two paths, and offers Move and Copy as two buttons. Cards shows the file and the folder with an arrow between them, with one button for what was asked and the other choice set apart.": "Az Összegzés két útvonalként mutatja, honnan jönnek és hová kerülnek a fájlok, és két gombként kínálja az Áthelyezést és a Másolást. A Kártyák a fájlt és a mappát nyíllal összekötve mutatják, egy gombbal a kért műveletnek, a másik választást pedig elkülönítve.",
+  "System configuration": "Rendszerkonfiguráció",
   "System default in use: {0}": "Használt rendszeralapértelmezés: {0}",
   "Tab style": "Lapstílus",
   "Take {0} away from the programs still using it?": "Elveszi a(z) {0} meghajtót a még használó programoktól?",
@@ -510,11 +545,14 @@
   "To Treeview": "A Fanézethez",
   "Translate UltraFiler...": "Az UltraFiler fordítása...",
   "Treeview": "Fanézet",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Ha ezekben is keresne, kapcsolja be: {0} (helyi menü > {1}) vagy\n{2}.",
   "UltraFiler - Settings": "UltraFiler – Beállítások",
+  "UltraFiler settings": "UltraFiler beállításai",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler egyszerű – a rajzolt mappa- és lapikonok",
   "UltraViewer could not be started: {0}": "Az UltraViewer nem indítható el: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "Az UltraViewer teljes méretben mutatja a képet, a hangfájlt vagy a videót, a mappája többi része pedig egy billentyűnyomásnyira van. Ha az UltraViewer nincs telepítve, vagy ez ki van kapcsolva, az ilyen fájlt a program úgy kezeli, mint bármely mást, az alatta lévő választás szerint.",
   "Unlock the phone and allow file transfer": "Oldja fel a telefon zárolását, és engedélyezze a fájlátvitelt",
+  "updating: {0}": "frissítés: {0}",
   "Upload failed": "A feltöltés sikertelen",
   "Upload: the name is already taken": "Feltöltés: a név már foglalt",
   "Uploaded: a folder": "Feltöltött: egy mappa",
@@ -524,7 +562,9 @@
   "Use colour": "Szín használata",
   "Use letters, digits, '.', '_' and '-' only.": "Csak betűket, számjegyeket, „.”, „_” és „-” jeleket használjon.",
   "Use system default": "Rendszeralapértelmezés használata",
+  "User fonts": "Felhasználói betűtípusok",
   "Waiting after it: ": "Utána várakozik: ",
+  "Waiting for {0}": "Várakozás erre: {0}",
   "Waiting: ": "Várakozik: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "A képernyőn lévők újraolvasása folyamatban, és beérkezésükkor visszakerülnek a gyorsítótárba – nyomja meg a Frissítés gombot, hogy lássa, hol állapodik meg.",
   "What the \"+\" at the end of the tab strip opens:": "Mit nyit meg a lapsáv végén lévő „+”:",
@@ -554,14 +594,27 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard hosszú mód: egyezések 128 MB-on át (zstd --long=27)",
   "{0} (default)": "{0} (alapértelmezett)",
   "{0} - not supported by this build": "{0} – ez a kiadás nem támogatja",
+  "{0} - this list keeps its own order": "{0} - ez a lista megtartja a saját sorrendjét",
   "{0} can be pulled out now": "{0} most már kihúzható",
   "{0} could not be started: {1}": "{0} nem indítható el: {1}",
+  "{0} free of {1}": "{0} szabad / {1}",
+  "{0} free of {1} in total": "összesen {1}, ebből {0} szabad",
   "{0} is free now.": "A(z) {0} most szabad.",
   "{0} is still in use": "{0} még használatban van",
   "{0} is still in use and cannot be removed yet.": "{0} még használatban van, ezért még nem távolítható el.",
   "{0} items": "{0} elem",
+  "{0} of {1}": "{0} / {1}",
+  "{0} of {1} selected": "{0} / {1} kijelölve",
+  "{0} received": "{0} fogadva",
+  "{0} sent": "{0} elküldve",
   "{0} was not removed": "Nem sikerült eltávolítani: {0}",
+  "{0}% used": "{0}% foglalt",
+  "{0}, modified {1}": "{0}, módosítva: {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (hely: {2})",
+  "{n} connection": {
+    "one": "{n} kapcsolat",
+    "other": "{n} kapcsolat"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} letöltés még folyamatban van vagy várakozik — mégis kilép?",
     "other": "{n} letöltés még folyamatban van vagy várakozik — mégis kilép?"
@@ -573,6 +626,18 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} letöltés még várakozik — mégis kilép?",
     "other": "{n} letöltés még várakozik — mégis kilép?"
+  },
+  "{n} drive": {
+    "one": "{n} meghajtó",
+    "other": "{n} meghajtó"
+  },
+  "{n} failed": {
+    "one": "{n} sikertelen",
+    "other": "{n} sikertelen"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} még meg nem tekintett hiba - kattintson a hibakódokért.",
+    "other": "{n} még meg nem tekintett hiba - kattintson a hibakódokért."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fájl tartalmazza ezt: „{0}”{1} – {2}",
@@ -594,6 +659,10 @@
     "one": "{n} mappa átvizsgálva",
     "other": "{n} mappa átvizsgálva"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} rejtett mappában nem volt keresés ({0})",
+    "other": "{n} rejtett mappában nem volt keresés ({0})"
+  },
   "{n} icon": {
     "one": "{n} ikon",
     "other": "{n} ikon"
@@ -606,6 +675,10 @@
     "one": "{n} elem kivágva – illessze be oda, ahová kerülnie kell",
     "other": "{n} elem kivágva – illessze be őket oda, ahová kerülniük kell"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} elem nem lett letöltve:",
+    "other": "{n} elem nem lett letöltve:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} elem nem lett feltöltve:",
     "other": "{n} elem nem lett feltöltve:"
@@ -613,6 +686,14 @@
   "{n} item that does not print was skipped.": {
     "one": "{n} nem nyomtatható elem kimaradt.",
     "other": "{n} nem nyomtatható elem kimaradt."
+  },
+  "{n} more queued": {
+    "one": "még {n} a sorban",
+    "other": "még {n} a sorban"
+  },
+  "{n} request ahead": {
+    "one": "{n} kérés előtte",
+    "other": "{n} kérés előtte"
   },
   "{n} result": {
     "one": "{n} találat",

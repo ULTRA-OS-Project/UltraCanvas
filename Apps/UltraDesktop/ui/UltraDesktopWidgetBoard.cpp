@@ -1,5 +1,14 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.15.0 - the radio card (AddRadio, FillRadio): the stations of a country or a language, or found
+//                  by name, played on the card; news feeds of every country, chosen by its part of
+//                  the world or by language
+// Version: 0.14.0 - the first board laid out for the screen, with a news feed of the reader's language and
+//                  country; the bar's and the cards' buttons as pictures; a weather card for each
+//                  place, searched for on the card; the clock's designs on a menu; the size grip shows
+//                  the diagonal pointer over all the corner that sizes the card
+// Version: 0.13.0 - news feeds chosen on a menu, by language and country: for a new card, for one
+//                  beside another and for the card itself; any other feed by its address
 // Version: 0.12.0 - the currencies card: exchange rates as values or graphs, and an amount of one
 //                  currency in each of the others, reckoned as it is typed
 // Version: 0.11.0 - the news card: the logo of the feed's website at its top, icons that switch between
@@ -33,9 +42,13 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWidgetBoard.h"
+#include "UltraDesktopClockFace.h"
 #include "UltraDesktopClockPanel.h"   // TodayInWords
+#include "UltraDesktopCountries.h"
 #include "UltraDesktopCurrencies.h"
+#include "UltraDesktopNewsSources.h"
 #include "UltraDesktopPanelTheme.h"
+#include "UltraDesktopRadio.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopWidgetHub.h"
 #include "UltraDesktopWidgetViews.h"
@@ -50,6 +63,7 @@
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasSegmentedControl.h"
 #include "UltraCanvasSeparator.h"
+#include "UltraCanvasSlider.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTheme.h"   // Contrast
 #include "UltraCanvasConfig.h"  // GetResourcesDir
@@ -75,8 +89,8 @@ namespace {
 // card put next to another leaves the gap the rows leave. The standard width
 // is a whole number of steps (21), so the rows' cards sit on it too and a
 // card made two columns wide (688) lines up with two in a row.
-constexpr float kGrid = 16;
-constexpr float kCardWidth = 336;
+constexpr float kGrid = WidgetSettings::kCardGrid;
+constexpr float kCardWidth = WidgetSettings::kCardWidth;
 constexpr float kCardPadding = 24;              // CardStyle::padding on both sides
 constexpr float kBarHeight = 52;
 constexpr float kBoardPadding = 16;
@@ -90,13 +104,20 @@ constexpr float kMinCardWidth = 240;
 constexpr float kMaxCardWidth = 1400;
 constexpr float kMinCardHeight = 160;
 constexpr float kMaxCardHeight = 2000;
-constexpr float kGripSize = 14;                 // the size grip, in the card's corner
-constexpr float kGripReach = 18;                // how near the corner a press sizes the card
+constexpr float kGripReach = 17;                // the size grip: how near the corner a press sizes the card
+constexpr float kGripInset = 3;                 // its picture's distance from the card's edges
+constexpr float kBarButton = 32;
+constexpr float kCardButton = 28;
 constexpr float kDataScrollbar = 8;             // the scrollbar of a card given a height
 constexpr float kMemoryShareWidth = 280;        // the memory card's rows leave the share out below it
 constexpr float kIndexTileWidth = 280;          // a wider card puts the indexes side by side
 constexpr float kIndexGap = 6;
 constexpr size_t kMaxIndexes = 30;
+constexpr size_t kCountriesInOneMenu = 8;       // a language's feeds: more countries are submenus
+constexpr size_t kStations = 8;                 // on a radio card as tall as what it shows
+constexpr float kStationRow = 28;
+constexpr float kPlayButton = 40;
+constexpr auto kStationsAgain = std::chrono::seconds(60);   // a list that did not come is asked for again
 constexpr float kDragThreshold = 4;             // a press moves this far before the card follows
 
 float Snap(float value) { return std::round(value / kGrid) * kGrid; }
@@ -121,6 +142,7 @@ std::string KindTitle(const std::string& kind) {
     if (kind == "memory") return Tr("Memory");
     if (kind == "air") return Tr("Air quality");
     if (kind == "ultranews") return Tr("ULTRA OS News");
+    if (kind == "radio") return Tr("Radio");
     return Tr("Clock");
 }
 
@@ -273,16 +295,82 @@ std::vector<NewsDisplay> NewsDisplays() {
             {"summary", "news-summary.svg", Tr("Whole headlines with the text under them")}};
 }
 
-// A button with a picture in place of words, which its tooltip says.
+// A picture (media/icons/<icon>) in place of a button's words, which its
+// tooltip says.
+void ShowIcon(UltraCanvasButton& button, const std::string& icon, int size, const std::string& tip) {
+    button.SetIcon(NormalizePath(GetResourcesDir() + "media/icons/" + icon));
+    button.SetIconSize(size, size);
+    button.SetUseIconAsMask(true);   // in the colour the button's words would have
+    button.SetTooltip(tip);
+    button.SetAccessibleName(tip.substr(0, tip.find('\n')));
+}
+
 std::shared_ptr<UltraCanvasButton> AddIconButton(UltraCanvasCard& card, const std::string& id, const std::string& icon,
                                                  const std::string& tip, std::function<void()> onClick) {
-    auto button = card.AddActionButton(id, std::string(), std::move(onClick), 28);
-    button->SetIcon(NormalizePath(GetResourcesDir() + "media/icons/" + icon));
-    button->SetIconSize(16, 16);
-    button->SetUseIconAsMask(true);   // in the colour the button's words would have
-    button->SetTooltip(tip);
-    button->SetAccessibleName(tip);
+    auto button = card.AddActionButton(id, std::string(), std::move(onClick), kCardButton);
+    ShowIcon(*button, icon, 16, tip);
     return button;
+}
+
+// The round button that puts another card of the same kind beside this one.
+std::shared_ptr<UltraCanvasButton> AddPlusButton(UltraCanvasCard& card, const std::string& id, const std::string& tip,
+                                                 std::function<void()> onClick) {
+    auto button = AddIconButton(card, id, "smarthome/plus.svg", tip, std::move(onClick));
+    ButtonStyle style = button->GetStyle();
+    style.cornerRadius = kCardButton / 2;
+    button->SetStyle(style);
+    button->SetFollowTheme(true);   // the theme's colours, this shape
+    return button;
+}
+
+// The language a tag means as the radio's directory takes it: "pt-BR" is looked for as it is, then as "pt".
+std::string RadioLanguageOf(const std::string& tag) {
+    const NewsLanguage* language = FindNewsLanguage(tag);
+    return language && IsRadioLanguage(language->tag) ? language->tag : std::string();
+}
+
+// What a card shows at first, chosen for who reads it: the feed of the
+// desktop's language and country, what is paid with there in the six
+// currencies the world trades most (itself left out where it is one), and the
+// best-known of the others.
+void FillFirstContents(DesktopWidget& widget) {
+    const std::string locale = UltraLocalisation::CurrentFormats().tag;
+    if (widget.kind == "news" && widget.feed.empty()) {
+        widget.feed = FirstNewsSource(UltraLocalisation::CurrentLanguage(), locale).address;
+    }
+    if (widget.kind == "radio") {
+        widget.country = RegionOfLocale(locale);
+        if (widget.country.empty()) widget.language = RadioLanguageOf(UltraLocalisation::CurrentLanguage());
+    }
+    if (!widget.symbols.empty()) return;
+    if (widget.kind == "stocks") widget.symbols = {"AAPL", "MSFT"};
+    if (widget.kind == "indexes") widget.symbols = {"^GSPC", "^IXIC", "^GDAXI", "^FTSE", "^N225"};
+    if (widget.kind == "commodities") widget.symbols = {"GC=F", "SI=F", "PL=F", "HG=F", "CL=F", "BZ=F"};
+    if (widget.kind == "currencies") {
+        widget.base = CurrencyOfLocale(locale);
+        widget.symbols = {"USD", "EUR", "GBP", "CHF", "JPY", "CNY"};
+    }
+}
+
+// Every country as a menu item, on a submenu for its part of the world.
+std::vector<MenuItemData> CountriesByPart(std::function<MenuItemData(const Country&)> item) {
+    std::vector<MenuItemData> parts;
+    for (const WorldPart part : WorldParts()) {
+        parts.push_back(MenuItemData::Submenu(WorldPartName(part), [item, part]() {
+            std::vector<MenuItemData> in;
+            for (const Country& country : Countries()) {
+                if (country.part == part) in.push_back(item(country));
+            }
+            return in;
+        }));
+    }
+    return parts;
+}
+
+// Whether a card reads something of a place, and which: its own, or the desktop's.
+bool HasPlace(const std::string& kind) { return kind == "weather" || kind == "air"; }
+const std::string& PlaceNameOf(const DesktopWidget& widget, const WidgetSettings& settings) {
+    return widget.ownPlace ? widget.placeName : settings.placeName;
 }
 
 // A headline is a button: a click opens the article in the browser.
@@ -468,6 +556,7 @@ UltraDesktopWidgetBoard::UltraDesktopWidgetBoard(const std::string& identifier, 
 }
 
 UltraDesktopWidgetBoard::~UltraDesktopWidgetBoard() {
+    *radioAlive_ = false;
     if (listener_) hub_.RemoveListener(listener_);
 }
 
@@ -489,33 +578,40 @@ void UltraDesktopWidgetBoard::BuildBar() {
     title_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
     bar_->AddChild(title_);
 
-    addButton_ = CreateButton(id + ".Add", 0, 0, 120, 30, Tr("Add widget"));
-    addButton_->SetTooltip(Tr("Put another card on the board"));
-    addButton_->layoutItem.SetFlexShrink(0.0f);
-    addButton_->onClick = [this]() { Later([this]() { ShowAddMenu(); }); };
-    bar_->AddChild(addButton_);
-
-    auto arrange = CreateButton(id + ".Arrange", 0, 0, 90, 30, Tr("Arrange"));
-    arrange->SetTooltip(Tr("Put the cards back in rows, as many to a row as the screen is wide (their sizes stay)"));
-    arrange->layoutItem.SetFlexShrink(0.0f);
-    arrange->onClick = [this]() { Later([this]() { ArrangeCards(); }); };
-    bar_->AddChild(arrange);
-
-    auto refresh = CreateButton(id + ".Refresh", 0, 0, 90, 30, Tr("Refresh"));
-    refresh->SetTooltip(Tr("Read the weather, the air quality, the news and the prices again now"));
-    refresh->layoutItem.SetFlexShrink(0.0f);
-    refresh->onClick = [this]() { Later([this]() { hub_.RefreshAll(); }); };
-    bar_->AddChild(refresh);
-
-    auto close = CreateButton(id + ".Close", 0, 0, 80, 30, Tr("Close"));
-    close->SetTooltip(Tr("Hide the widget board (the widgets button shows it again)"));
-    close->layoutItem.SetFlexShrink(0.0f);
-    close->onClick = [this]() {
-        Later([this]() {
-            if (hooks_.close) hooks_.close();
-        });
+    // Pictures with their words in the tooltip, and under them what they do.
+    const auto add = [&](const char* name, const char* icon, const std::string& words, const std::string& about,
+                         std::function<void()> press, int size = 18) {
+        auto button = CreateButton(id + name, 0, 0, kBarButton, kBarButton, std::string());
+        ShowIcon(*button, icon, size, words + "\n" + about);
+        button->layoutItem.SetFlexShrink(0.0f);
+        button->onClick = [this, press = std::move(press)]() { Later(press); };
+        bar_->AddChild(button);
+        return button;
     };
-    bar_->AddChild(close);
+    addButton_ = add(".Add", "smarthome/plus.svg", Tr("Add widget"), Tr("Put another card on the board"),
+                     [this]() { ShowAddMenu(); });
+    // The one that adds stands out: round, and green under every theme.
+    ButtonStyle green = addButton_->GetStyle();
+    green.normalColor = Color(31, 136, 61);
+    green.hoverColor = Color(26, 115, 52);
+    green.pressedColor = Color(20, 92, 42);
+    green.normalTextColor = green.hoverTextColor = green.pressedTextColor = Colors::White;
+    green.borderWidth = 0;
+    green.cornerRadius = kBarButton / 2;
+    addButton_->SetStyle(green);
+    add(".Refresh", "menu/refresh.svg", Tr("Refresh"),
+        Tr("Read the weather, the air quality, the news and the prices again now"), [this]() {
+            stationLists_.clear();
+            hub_.RefreshAll();
+            Sync();
+        });
+    add(".Arrange", "desktop/arrange.svg", Tr("Arrange"),
+        Tr("Put the cards back in rows, as many to a row as the screen is wide (their sizes stay)"),
+        [this]() { ArrangeCards(); });
+    add(".Close", "desktop/titlebar-close.svg", Tr("Close"),
+        Tr("Hide the widget board (the widgets button shows it again)"), [this]() {
+            if (hooks_.close) hooks_.close();
+        }, 26);   // its cross fills less of the picture than the others do
     AddChild(bar_);
 }
 
@@ -535,8 +631,14 @@ void UltraDesktopWidgetBoard::ShowAddMenu() {
     menu_->SetMenuType(MenuType::PopupMenu);
     menu_->AddItem(MenuItemData::Header(Tr("Add widget")));
     for (const char* kind : {"ultranews", "weather", "air", "earth", "co2", "news", "stocks", "indexes", "commodities",
-                             "currencies", "clock", "system", "memory"}) {
+                             "currencies", "radio", "clock", "system", "memory"}) {
         const std::string k = kind;
+        if (k == "news") {
+            menu_->AddItem(MenuItemData::Submenu(KindTitle(k), FeedItems("", [this](const std::string& address) {
+                AddFeed("", address);
+            })));
+            continue;
+        }
         menu_->AddItem(MenuItemData::Action(KindTitle(k), [this, k]() { Later([this, k]() { AddWidget(k); }); }));
     }
     if (hooks_.openSettings) {
@@ -548,35 +650,253 @@ void UltraDesktopWidgetBoard::ShowAddMenu() {
     menu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height)), *window, popup);
 }
 
+void UltraDesktopWidgetBoard::SetUpFirstBoard(WidgetSettings& widgets, float width, float height) {
+    if (!widgets.firstBoard) return;
+    widgets.LayOutFirstBoard(width, height - kBarHeight);
+    for (DesktopWidget& widget : widgets.board) FillFirstContents(widget);
+}
+
 void UltraDesktopWidgetBoard::AddWidget(const std::string& kind) {
-    DesktopWidget& widget = settings_.widgets.AddWidget(kind);
-    if (kind == "news") widget.feed = "https://feeds.bbci.co.uk/news/world/rss.xml";
-    if (kind == "stocks") widget.symbols = {"AAPL", "MSFT"};
-    if (kind == "indexes") widget.symbols = {"^GSPC", "^IXIC", "^GDAXI", "^FTSE", "^N225"};
-    if (kind == "commodities") widget.symbols = {"GC=F", "SI=F", "PL=F", "HG=F", "CL=F", "BZ=F"};
-    if (kind == "currencies") {
-        // What is paid with here, in the six the world trades most (itself left out where it is one).
-        widget.base = CurrencyOfLocale(UltraLocalisation::CurrentFormats().tag);
-        widget.symbols = {"USD", "EUR", "GBP", "CHF", "JPY", "CNY"};
+    const auto& board = settings_.widgets.board;
+    if (kind == "weather" && std::any_of(board.begin(), board.end(), [](const DesktopWidget& w) {
+            return w.kind == "weather" && !w.ownPlace;
+        })) {
+        AddPlace("");   // the desktop's place is on the board: this one is for another
+        return;
     }
+    DesktopWidget& widget = settings_.widgets.AddWidget(kind);
+    FillFirstContents(widget);
     const std::string id = widget.id;
     if (hooks_.save) hooks_.save();
     Sync();
-    // A new news or share card opens on its address or symbols.
-    if (kind == "news" || kind == "stocks") ToggleEdit(id);
+    if (kind == "stocks") ToggleEdit(id);   // a new share card opens on its symbols
+    ShowCard(id);
     hub_.Tick();
 }
 
-void UltraDesktopWidgetBoard::AddFeed(const std::string& after) {
-    const std::string id = settings_.widgets.AddWidget("news").id;
+void UltraDesktopWidgetBoard::MoveBeside(const std::string& after) {
     auto& board = settings_.widgets.board;
     const auto from = std::find_if(board.begin(), board.end(), [&](const DesktopWidget& w) { return w.id == after; });
-    if (from != board.end()) {
-        board.back().display = from->display;   // shown the way the one beside it is
-        std::rotate(from + 1, board.end() - 1, board.end());
-    }
+    if (from != board.end()) std::rotate(from + 1, board.end() - 1, board.end());
+}
+
+void UltraDesktopWidgetBoard::ShowCard(const std::string& id) {
+    // Once the board is laid out with it: on a full one it is below the others.
+    Later([this, id]() {
+        const auto found = views_.find(id);
+        if (found == views_.end()) return;
+        const Rect2Df card = found->second.card->GetBounds();
+        const float top = static_cast<float>(cards_->GetVerticalScrollPosition()), room = cards_->GetHeight();
+        if (card.y >= top && card.y + card.height <= top + room) return;
+        // All of it, or its top where it is taller than the board.
+        const float last = card.y + card.height + kBoardPadding - room;
+        cards_->ScrollToVertical(static_cast<int>(std::max(0.0f, std::min(card.y - kBoardPadding, last))));
+        RequestRedraw();
+    });
+}
+
+// ===== THE WEATHER'S PLACES =====
+
+void UltraDesktopWidgetBoard::AddPlace(const std::string& after) {
+    DesktopWidget& widget = settings_.widgets.AddWidget("weather");
+    widget.ownPlace = true;
+    const std::string id = widget.id;
+    MoveBeside(after);
     if (hooks_.save) hooks_.save();
     Sync();
+    ShowCard(id);
+    // With no place yet its search field is open already (MakeCard).
+    const auto made = views_.find(id);
+    if (made != views_.end() && made->second.input) made->second.input->SetFocus(true);
+}
+
+void UltraDesktopWidgetBoard::SearchPlace(const std::string& id) {
+    auto found = views_.find(id);
+    if (found == views_.end() || !found->second.input) return;
+    const std::string name = found->second.input->GetText();
+    if (name.find_first_not_of(" \t") == std::string::npos) return;
+    const auto say = [this, id](const std::string& text, bool error) {
+        auto view = views_.find(id);
+        if (view == views_.end()) return;
+        view->second.searchNote = text;
+        view->second.searchFailed = error;
+        Sync();
+    };
+    say(Tr("Looking for the place..."), false);
+    struct Found {
+        std::vector<WeatherPlace> places;
+        std::string error;
+    };
+    work_.Run<Found>(
+            [name, language = PlaceSearchLanguage()]() {
+                Found answer;
+                answer.places = SearchWeatherPlaces(name, language, &answer.error);
+                return answer;
+            },
+            [this, id, say](Found answer) {
+                if (!answer.error.empty()) say(answer.error, true);
+                else if (answer.places.empty()) say(Tr("No place of that name was found."), false);
+                else {
+                    say(std::string(), false);
+                    if (answer.places.size() == 1) SetPlace(id, answer.places.front());
+                    else ShowPlaceMenu(id, answer.places);
+                }
+            });
+}
+
+void UltraDesktopWidgetBoard::ShowPlaceMenu(const std::string& id, const std::vector<WeatherPlace>& places) {
+    auto* window = GetWindow();
+    auto found = views_.find(id);
+    if (!window || found == views_.end() || !found->second.input) return;
+    menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.PlaceMenu", 0, 0, 280, 0);
+    menu_->SetMenuType(MenuType::PopupMenu);
+    for (const WeatherPlace& place : places) {
+        menu_->AddItem(MenuItemData::Action(DescribePlace(place), [this, id, place]() {
+            Later([this, id, place]() { SetPlace(id, place); });
+        }));
+    }
+    const Rect2Df at = found->second.input->GetBoundsInWindow();
+    PopupElementSettings popup;
+    menu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height)), *window, popup);
+}
+
+void UltraDesktopWidgetBoard::SetPlace(const std::string& id, const WeatherPlace& place) {
+    DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    auto found = views_.find(id);
+    if (!widget || found == views_.end()) return;
+    if (found->second.edit) found->second.edit->SetVisible(false);
+    cards_->InvalidateLayout();
+    if (!widget->ownPlace) {
+        // The desktop's: the bar's weather and every card without a place of its own.
+        if (hooks_.setPlace) hooks_.setPlace(place);
+        return;
+    }
+    widget->placeName = DescribePlace(place);
+    widget->latitude = place.latitude;
+    widget->longitude = place.longitude;
+    if (hooks_.save) hooks_.save();
+    Sync();
+    hub_.Tick();
+}
+
+std::vector<MenuItemData> UltraDesktopWidgetBoard::FeedItems(const std::string& current,
+                                                             std::function<void(const std::string&)> choose) {
+    const std::string language = UltraLocalisation::CurrentLanguage();
+    const std::string locale = UltraLocalisation::CurrentFormats().tag;
+    // The submenus are made as they open: there are hundreds of feeds.
+    // The feeds, each with its language where they are not all in one.
+    const auto feeds = [this, current, choose](const std::vector<NewsSource>& sources) {
+        const bool mixed = std::any_of(sources.begin(), sources.end(), [&](const NewsSource& source) {
+            return source.language != sources.front().language;
+        });
+        std::vector<MenuItemData> items;
+        for (const NewsSource& source : sources) {
+            auto pick = [this, choose, address = source.address]() {
+                Later([choose, address]() { choose(address); });
+            };
+            MenuItemData feed = current.empty() ? MenuItemData::Action(source.name, pick)
+                                                : MenuItemData::Radio(source.name, 1, source.address == current, pick);
+            feed.closesMenu = true;   // a tick stays open by itself, over the headlines just chosen
+            const NewsLanguage* in = mixed ? FindNewsLanguage(source.language) : nullptr;
+            if (in) feed.shortcut = in->name;
+            items.push_back(std::move(feed));
+        }
+        return items;
+    };
+    const auto ofCountry = [feeds, language](const std::string& code, const std::string& name) {
+        return MenuItemData::Submenu(name, [feeds, language, code]() { return feeds(NewsOf(code, language)); });
+    };
+    // A language's feeds under the names of the countries; in one of many
+    // countries only the reader's are, and the others are submenus.
+    const auto ofLanguage = [feeds, locale](const NewsLanguage& in, const std::string& asked) {
+        return MenuItemData::Submenu(in.name, [feeds, locale, asked]() {
+            const std::vector<NewsCountry> countries = NewsIn(asked, locale);
+            std::vector<MenuItemData> items;
+            for (size_t i = 0; i < countries.size(); ++i) {
+                const NewsCountry& country = countries[i];
+                const std::string name = country.code.empty() ? Tr("International") : CountryName(country.code);
+                if (i > 0 && countries.size() > kCountriesInOneMenu) {
+                    items.push_back(MenuItemData::Submenu(name, [feeds, country]() { return feeds(country.sources); }));
+                    continue;
+                }
+                items.push_back(MenuItemData::Header(name));
+                for (MenuItemData& feed : feeds(country.sources)) items.push_back(std::move(feed));
+            }
+            return items;
+        });
+    };
+
+    std::vector<MenuItemData> items;
+    const std::string home = RegionOfLocale(locale);
+    if (!NewsOf(home, language).empty() && !home.empty()) items.push_back(ofCountry(home, CountryName(home)));
+    if (const NewsLanguage* own = FindNewsLanguage(language)) items.push_back(ofLanguage(*own, language));
+    items.push_back(MenuItemData::Header(Tr("By country or region")));
+    for (MenuItemData& part : CountriesByPart([ofCountry](const Country& country) {
+             return ofCountry(country.code, country.name);
+         })) {
+        items.push_back(std::move(part));
+    }
+    items.push_back(ofCountry("", Tr("International")));
+    items.push_back(MenuItemData::Separator());
+    items.push_back(MenuItemData::Submenu(Tr("By language"), [ofLanguage]() {
+        std::vector<MenuItemData> in;
+        for (const NewsLanguage& each : NewsLanguages()) in.push_back(ofLanguage(each, each.tag));
+        return in;
+    }));
+    items.push_back(MenuItemData::Action(Tr("Other address..."), [this, choose]() {
+        Later([choose]() { choose(""); });
+    }));
+    return items;
+}
+
+void UltraDesktopWidgetBoard::ShowFeedMenu(const std::string& id, bool another) {
+    auto* window = GetWindow();
+    auto found = views_.find(id);
+    const DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!window || !widget || found == views_.end()) return;
+    const auto& button = another ? found->second.addFeed : found->second.change;
+    if (!button) return;
+    menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.FeedMenu", 0, 0, 240, 0);
+    menu_->SetMenuType(MenuType::PopupMenu);
+    menu_->AddItem(MenuItemData::Header(another ? Tr("Add feed") : KindTitle(widget->kind)));
+    for (const MenuItemData& item : FeedItems(another ? std::string() : widget->feed,
+                                              [this, id, another](const std::string& address) {
+                                                  if (another) AddFeed(id, address);
+                                                  else if (address.empty()) ToggleEdit(id);
+                                                  else SetFeed(id, address);
+                                              })) {
+        menu_->AddItem(item);
+    }
+    const Rect2Df at = button->GetBoundsInWindow();
+    PopupElementSettings popup;
+    menu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height)), *window, popup);
+}
+
+void UltraDesktopWidgetBoard::SetFeed(const std::string& id, const std::string& address) {
+    auto found = views_.find(id);
+    DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (found == views_.end() || !widget) return;
+    widget->feed = address;
+    if (found->second.edit) found->second.edit->SetVisible(false);
+    found->second.signature.clear();
+    if (hooks_.save) hooks_.save();
+    Sync();
+    hub_.Tick();
+}
+
+void UltraDesktopWidgetBoard::AddFeed(const std::string& after, const std::string& address) {
+    DesktopWidget& widget = settings_.widgets.AddWidget("news");
+    widget.feed = address;
+    const std::string id = widget.id;
+    if (const DesktopWidget* beside = settings_.widgets.FindWidget(after)) {
+        widget.display = beside->display;   // shown the way the one beside it is
+    }
+    MoveBeside(after);
+    if (hooks_.save) hooks_.save();
+    Sync();
+    ShowCard(id);
+    hub_.Tick();
+    if (!address.empty()) return;
     // With no feed yet its address field is open already (MakeCard).
     const auto made = views_.find(id);
     if (made != views_.end() && made->second.input) made->second.input->SetFocus(true);
@@ -701,6 +1021,25 @@ void UltraDesktopWidgetBoard::ShowEarthMenu(const std::string& id) {
     menu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height)), *window, popup);
 }
 
+void UltraDesktopWidgetBoard::ShowClockMenu(const std::string& id) {
+    auto* window = GetWindow();
+    auto found = views_.find(id);
+    const DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!window || !widget || found == views_.end() || !found->second.change) return;
+    menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.ClockMenu", 0, 0, 220, 0);
+    menu_->SetMenuType(MenuType::PopupMenu);
+    menu_->AddItem(MenuItemData::Header(KindTitle(widget->kind)));
+    for (const auto& [design, name] : ClockDesigns()) {
+        // The menu stays open, so the designs can be looked at one after the other.
+        menu_->AddItem(MenuItemData::Radio(name, 1, design == widget->display, [this, id, design = design]() {
+            Later([this, id, design]() { SetDisplay(id, design); });
+        }));
+    }
+    const Rect2Df at = found->second.change->GetBoundsInWindow();
+    PopupElementSettings popup;
+    menu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height)), *window, popup);
+}
+
 void UltraDesktopWidgetBoard::ShowSymbol(const std::string& id, const std::string& symbol, bool show) {
     DesktopWidget* widget = settings_.widgets.FindWidget(id);
     if (!widget) return;
@@ -788,8 +1127,11 @@ bool UltraDesktopWidgetBoard::PlaceNewCards() {
     bool placed = false;
     for (DesktopWidget& w : board) {
         if (w.IsPlaced()) continue;
+        // Among cards with places it needs a height too: one as tall as what it
+        // shows would grow over the card under it when its answer arrives.
+        if (w.height <= 0) w.height = WidgetSettings::UsualHeight(w.kind);
         const float width = CardWidthOf(w);
-        const float height = w.height > 0 ? w.height : 300;
+        const float height = w.height;
         float lowest = 0;
         for (const Rect2Df& r : taken) lowest = std::max(lowest, r.y + r.height);
         // The first free spot from the top left, row by row; under the
@@ -798,8 +1140,10 @@ bool UltraDesktopWidgetBoard::PlaceNewCards() {
         bool found = false;
         for (float y = kBoardPadding; y < lowest && !found; y += 16) {
             for (float x = kBoardPadding; x + width <= boardWidth - kBoardPadding && !found; x += 16) {
-                const Rect2Df here(x, y, width, height);
-                if (std::none_of(taken.begin(), taken.end(), [&](const Rect2Df& r) { return r.Intersects(here); })) {
+                // Up to a neighbour's gap is free, which Rect2D::Intersects counts as touching.
+                if (std::none_of(taken.begin(), taken.end(), [&](const Rect2Df& r) {
+                        return x < r.x + r.width && r.x < x + width && y < r.y + r.height && r.y < y + height;
+                    })) {
                     spot = Point2Df(x, y);
                     found = true;
                 }
@@ -1000,25 +1344,36 @@ void UltraDesktopWidgetBoard::Sync() {
         views_.clear();
         laidOut_ = false;
     }
+    // A radio ends with its card, whoever took it off the board.
+    if (!radioCard_.empty() && !settings_.widgets.FindWidget(radioCard_)) StopRadio();
     // The cards in the settings' order: kept where they exist, made where
     // they do not, and the ones removed dropped. The board is laid out again
     // only when that changed something - the system monitor's answers come
     // every few seconds and change no card's size.
     std::map<std::string, CardView> kept;
     std::vector<std::string> order;
-    bool changed = !laidOut_;
+    bool rebuilt = !laidOut_, changed = false;
     // A card added to a board whose cards have places of their own gets one.
     if (PlaceNewCards()) changed = true;
     for (const DesktopWidget& widget : settings_.widgets.board) {
         auto found = views_.find(widget.id);
         const bool reuse = found != views_.end() && found->second.kind == widget.kind;
         CardView view = reuse ? found->second : MakeCard(widget);
-        changed = FillCard(widget, view, false) || changed || !reuse;
+        changed = FillCard(widget, view, false) || changed;
+        rebuilt = rebuilt || !reuse;
         order.push_back(widget.id);
         kept[widget.id] = std::move(view);
     }
     views_ = std::move(kept);
-    if (changed || order != order_) {
+    if (!rebuilt && order == order_) {
+        // The same cards: laid out again where one of them changed, with the
+        // board left where it was scrolled to and the keys in their field.
+        if (changed) {
+            cards_->InvalidateLayout();
+            InvalidateLayout();
+        }
+    } else {
+        const int scrolled = cards_->GetVerticalScrollPosition();
         cards_->ClearChildren();
         for (const std::string& id : order) cards_->AddChild(views_[id].card);
         if (views_.empty()) {
@@ -1029,6 +1384,7 @@ void UltraDesktopWidgetBoard::Sync() {
             empty_->SetTextColor(PanelColors().muted);
             cards_->AddChild(empty_);
         }
+        cards_->ScrollToVertical(scrolled);
         order_ = std::move(order);
         laidOut_ = true;
         cards_->InvalidateLayout();
@@ -1086,6 +1442,28 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
     }
 
     if (widget.kind == "currencies") AddConverter(widget, view);
+    if (widget.kind == "radio") AddRadio(widget, view);
+    const std::string widgetId = widget.id;
+    if (HasPlace(widget.kind)) {
+        // The place, searched for on the card itself; what the search says is under it.
+        view.edit = Row(id + ".Edit", 32);
+        view.input = CreateTextInput(id + ".Input", 0, 0, 200, 28);
+        StyleWidgetInput(*view.input);
+        view.input->SetPlaceholder(Tr("Town or city"));
+        view.input->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
+        view.input->onEnterPressed = [this, widgetId](const std::string&) {
+            Later([this, widgetId]() { SearchPlace(widgetId); });
+            return true;
+        };
+        view.edit->AddChild(view.input);
+        auto search = CreateButton(id + ".Search", 0, 0, 70, 28, Tr("Search"));
+        search->layoutItem.SetFlexShrink(0.0f);
+        search->onClick = [this, widgetId]() { Later([this, widgetId]() { SearchPlace(widgetId); }); };
+        view.edit->AddChild(search);
+        view.asksPlace = PlaceNameOf(widget, settings_.widgets).empty();
+        view.edit->SetVisible(view.asksPlace);
+        view.card->AddContent(view.edit);
+    }
 
     view.data = CreateContainer(id + ".Data", 0, 0, 0, 0);
     view.data->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -1100,7 +1478,6 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
     view.data->SetContainerStyle(scrolling);
     view.card->AddContent(view.data);
 
-    const std::string widgetId = widget.id;
     if (widget.kind == "news" || widget.kind == "stocks" || ShowsMarkets(widget.kind)) {
         // The address or the symbols, changed in place.
         view.edit = Row(id + ".Edit", 32);
@@ -1156,12 +1533,15 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
             auto between = CreateContainer(id + ".ActionsGap", 0, 0, 0, 1);
             view.card->AddAction(between);
             between->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-            auto add = view.card->AddActionButton(id + ".AddFeed", Tr("Add feed"), [this, widgetId]() {
-                Later([this, widgetId]() { AddFeed(widgetId); });
+            view.addFeed = AddPlusButton(*view.card, id + ".AddFeed",
+                                         Tr("Add feed") + "\n" + Tr("Put another news feed on the board, beside this one"),
+                                         [this, widgetId]() {
+                Later([this, widgetId]() { ShowFeedMenu(widgetId, true); });
             });
-            add->SetTooltip(Tr("Put another news feed on the board, beside this one"));
-            AddIconButton(*view.card, id + ".Change", "clipboard/edit.svg", Tr("Change this feed's address"),
-                          [this, widgetId]() { Later([this, widgetId]() { ToggleEdit(widgetId); }); });
+            view.change = AddIconButton(*view.card, id + ".Change", "clipboard/edit.svg",
+                                        Tr("Choose another feed for this card"), [this, widgetId]() {
+                Later([this, widgetId]() { ShowFeedMenu(widgetId, false); });
+            });
         } else {
             view.card->AddActionButton(id + ".Change", Tr("Symbols"),
                                        [this, widgetId]() { Later([this, widgetId]() { ToggleEdit(widgetId); }); });
@@ -1172,12 +1552,18 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
             Later([this, widgetId]() { ShowEarthMenu(widgetId); });
         });
     }
-    if (widget.kind == "weather" || widget.kind == "air") {
-        view.card->AddActionButton(id + ".Place", Tr("Place"), [this]() {
-            Later([this]() {
-                if (hooks_.choosePlace) hooks_.choosePlace();
-            });
-        });
+    if (widget.kind == "clock") {
+        view.change = AddIconButton(*view.card, id + ".Change", "menu/palette.svg", Tr("Choose the clock's design"),
+                                    [this, widgetId]() { Later([this, widgetId]() { ShowClockMenu(widgetId); }); });
+    }
+    if (widget.kind == "radio") AddRadioActions(widget, view);
+    if (HasPlace(widget.kind)) {
+        if (widget.kind == "weather") {
+            AddPlusButton(*view.card, id + ".AddPlace", Tr("Add another place, on a card beside this one"),
+                          [this, widgetId]() { Later([this, widgetId]() { AddPlace(widgetId); }); });
+        }
+        AddIconButton(*view.card, id + ".Place", "chatcube/location.svg", Tr("Choose the place the weather is for"),
+                      [this, widgetId]() { Later([this, widgetId]() { ToggleEdit(widgetId); }); });
     }
     AddIconButton(*view.card, id + ".Remove", "clipboard/delete.svg", Tr("Remove this card"),
                   [this, widgetId]() { Later([this, widgetId]() { RemoveWidget(widgetId); }); });
@@ -1185,17 +1571,19 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
     view.card->GetActions()->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
 
     // The size grip in the bottom-right corner, over the card's padding: a
-    // press there reaches the board (OnEvent), which sizes the card.
-    view.grip = CreateImageElement(id + ".Grip", kGripSize, kGripSize);
+    // press there reaches the board (OnEvent), which sizes the card. It covers
+    // all of the corner that does, so the pointer says so wherever it is.
+    view.grip = CreateImageElement(id + ".Grip", kGripReach, kGripReach);
+    view.grip->SetPadding(0, kGripInset, kGripInset, 0);
     view.grip->SetFitMode(ImageFitMode::Contain);
     view.grip->LoadFromFile(NormalizePath(GetResourcesDir() + "media/icons/desktop/resize-grip.svg"));
     view.grip->SetMaskColor(colors.muted);
     view.grip->SetMouseCursor(UCMouseCursor::SizeNWSE);
     view.grip->SetTooltip(Tr("Drag to change the card's size; a double click gives it its standard size"));
     view.grip->layoutItem.SetPositionType(CSSLayout::PositionType::Absolute);
-    view.grip->layoutItem.SetPositionInsets({CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(3),
-                                             CSSLayout::Dimension::Px(3), CSSLayout::Dimension::Auto()});
-    view.grip->SetElementSize(Size2Df(kGripSize, kGripSize));
+    view.grip->layoutItem.SetPositionInsets({CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(0),
+                                             CSSLayout::Dimension::Px(0), CSSLayout::Dimension::Auto()});
+    view.grip->SetElementSize(Size2Df(kGripReach, kGripReach));
     view.card->AddChild(view.grip);
     // The grip sits in the card's padding, which a container clips its
     // children to the inside of; nothing else of the card reaches there (a
@@ -1251,8 +1639,9 @@ void UltraDesktopWidgetBoard::ToggleEdit(const std::string& id) {
     CardView& view = found->second;
     const bool show = !view.edit->IsVisible();
     if (show && view.input) {
-        std::string text;
+        std::string text;   // a place is searched for anew
         if (widget->kind == "news") text = widget->feed;
+        else if (widget->kind == "radio") text = widget->search;
         else {
             for (const std::string& symbol : widget->symbols) text += (text.empty() ? "" : ", ") + symbol;
         }
@@ -1262,6 +1651,10 @@ void UltraDesktopWidgetBoard::ToggleEdit(const std::string& id) {
     }
     view.edit->SetVisible(show);
     if (show && view.input) view.input->SetFocus(true);
+    if (!view.searchNote.empty()) {
+        view.searchNote.clear();   // what the last search found is not what this one does
+        Sync();
+    }
     cards_->InvalidateLayout();
     RequestRedraw();
 }
@@ -1277,7 +1670,11 @@ void UltraDesktopWidgetBoard::ApplyEdit(const std::string& id) {
         address.erase(address.find_last_not_of(" \t") + 1);
         if (address.empty()) return;
         if (address.find("://") == std::string::npos) address = "https://" + address;
-        widget->feed = address;
+        SetFeed(id, address);
+        return;
+    } else if (widget->kind == "radio") {
+        FindStations(id, text);
+        return;
     } else {
         widget->symbols = widget->kind == "currencies" ? ParseCurrencyCodes(text, kMaxIndexes)
                           : ShowsMarkets(widget->kind) ? ParseStockSymbols(text, kMaxIndexes) : ParseStockSymbols(text);
@@ -1308,9 +1705,26 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
     // so a card the person is reading or clicking is not rebuilt under them.
     std::ostringstream signature;
     signature << widget.kind << '|' << PanelColors().light << '|' << view.inner << '|' << (widget.height > 0) << '|';
-    if (widget.kind == "weather") {
-        const WeatherReport* report = hub_.Weather();
-        signature << settings_.widgets.placeName << '|' << settings_.widgets.units << '|' << (report != nullptr);
+    if (HasPlace(widget.kind)) {
+        signature << PlaceNameOf(widget, settings_.widgets) << '|' << view.searchNote << '|';
+        if (view.asksPlace && !PlaceNameOf(widget, settings_.widgets).empty()) {
+            // Chosen, here or elsewhere: the field that asked for it goes.
+            view.asksPlace = false;
+            view.edit->SetVisible(false);
+        }
+    }
+    if (widget.kind == "radio") {
+        ShowRadioState(widget, view);
+        const RadioStations* list = StationsFor(widget);
+        signature << widget.country << '|' << widget.language << '|' << widget.search << '|' << widget.station << '|'
+                  << (list != nullptr);
+        if (list) {
+            signature << list->ok << list->error << list->stations.size();
+            for (const RadioStation& station : list->stations) signature << station.address;
+        }
+    } else if (widget.kind == "weather") {
+        const WeatherReport* report = hub_.Weather(widget);
+        signature << settings_.widgets.units << '|' << (report != nullptr);
         if (report) signature << report->ok << report->time << report->temperature << report->error;
     } else if (widget.kind == "news") {
         const NewsFeed* feed = hub_.News(widget.feed);
@@ -1355,10 +1769,10 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
         }
     } else if (widget.kind == "air") {
         const AirQualityReport* air = hub_.AirQuality();
-        signature << settings_.widgets.placeName << '|' << settings_.widgets.units << '|' << (air != nullptr);
+        signature << settings_.widgets.units << '|' << (air != nullptr);
         if (air) signature << air->ok << air->time << air->error << air->europeanAqi << air->usAqi;
     } else {
-        signature << TodayInWords();   // the clock's date line
+        signature << widget.display << '|' << TodayInWords();   // the clock's design and date line
     }
     if (!force && signature.str() == view.signature) return false;
     view.signature = signature.str();
@@ -1371,21 +1785,29 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
     else if (ShowsMarkets(widget.kind)) FillIndexes(widget, view);
     else if (widget.kind == "earth") FillEarth(widget, view);
     else if (widget.kind == "co2") FillCo2(widget, view);
-    else if (widget.kind == "air") FillAir(view);
+    else if (widget.kind == "air") FillAir(widget, view);
+    else if (widget.kind == "radio") FillRadio(widget, view);
     else FillClock(widget, view);
     view.card->InvalidateLayout();
     return true;
 }
 
+bool UltraDesktopWidgetBoard::FillPlace(const DesktopWidget& widget, CardView& view) {
+    const std::string id = view.data->GetIdentifier();
+    const std::string& place = PlaceNameOf(widget, settings_.widgets);
+    view.card->SetSubtitle(place);
+    if (!view.searchNote.empty()) {
+        view.data->AddChild(Note(id + ".Search", view.searchNote, view.inner, view.searchFailed));
+    } else if (place.empty()) {
+        view.data->AddChild(Note(id + ".NoPlace", Tr("Type the name of a town or city and press Enter."), view.inner));
+    }
+    return !place.empty();
+}
+
 void UltraDesktopWidgetBoard::FillWeather(const DesktopWidget& widget, CardView& view) {
     const std::string id = view.data->GetIdentifier();
-    const WidgetSettings& widgets = settings_.widgets;
-    view.card->SetSubtitle(widgets.HasPlace() ? widgets.placeName : std::string());
-    if (!widgets.HasPlace()) {
-        view.data->AddChild(Note(id + ".NoPlace", Tr("No place chosen yet: Place chooses one."), view.inner));
-        return;
-    }
-    const WeatherReport* report = hub_.Weather();
+    if (!FillPlace(widget, view)) return;
+    const WeatherReport* report = hub_.Weather(widget);
     if (!WidgetNetworkAvailable()) {
         view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support"), view.inner));
     } else if (!report) {
@@ -1408,7 +1830,8 @@ void UltraDesktopWidgetBoard::FillNews(const DesktopWidget& widget, CardView& vi
     // is read, the address.
     std::string site = read ? NewsSiteHost(feed->link, widget.feed) : std::string();
     if (site.rfind("www.", 0) == 0) site.erase(0, 4);
-    view.card->SetTitle(read && !feed->title.empty() ? feed->title : KindTitle("news"));
+    const NewsSource* offered = FindNewsSource(widget.feed);
+    view.card->SetTitle(read && !feed->title.empty() ? feed->title : offered ? offered->name : KindTitle("news"));
     view.card->SetSubtitle(site.empty() ? widget.feed : site);
     if (auto address = view.card->GetSubtitleLabel()) address->SetTooltip(widget.feed);
     const std::string logo = hub_.NewsLogo(widget.feed);
@@ -2049,13 +2472,19 @@ void UltraDesktopWidgetBoard::FillClock(const DesktopWidget& widget, CardView& v
     const PanelPalette& colors = PanelColors();
     const std::string id = view.data->GetIdentifier();
     view.card->SetSubtitle(TodayInWords());
-    auto face = CreateGaugeDiagramElement(id + ".Face", 0, 0, view.inner, 200);
-    face->SetMode(GaugeMode::AnalogClock);
-    face->SetBackgroundColor(colors.panel);
-    face->SetTextColor(colors.text);
-    face->SetClockHandColor(colors.text);
-    face->SetClockTickColor(colors.muted);
-    face->SetShowLabels(true);
+    std::shared_ptr<UltraCanvasUIElement> face;
+    if (widget.display == "classic") {
+        auto gauge = CreateGaugeDiagramElement(id + ".Face", 0, 0, view.inner, 200);
+        gauge->SetMode(GaugeMode::AnalogClock);
+        gauge->SetBackgroundColor(colors.panel);
+        gauge->SetTextColor(colors.text);
+        gauge->SetClockHandColor(colors.text);
+        gauge->SetClockTickColor(colors.muted);
+        gauge->SetShowLabels(true);
+        face = gauge;
+    } else {
+        face = std::make_shared<ClockFace>(id + ".Face", widget.display, view.inner, 200);
+    }
     if (widget.height > 0) {
         // The face fills the card's height, as large as it is made.
         face->SetElementSize(CSSLayout::Dimension::Px(view.inner), CSSLayout::Dimension::Px(120));
@@ -2262,15 +2691,10 @@ void UltraDesktopWidgetBoard::FillMemoryCard(CardView& view) {
 
 // ===== AIR QUALITY =====
 
-void UltraDesktopWidgetBoard::FillAir(CardView& view) {
+void UltraDesktopWidgetBoard::FillAir(const DesktopWidget& widget, CardView& view) {
     const PanelPalette& colors = PanelColors();
     const std::string id = view.data->GetIdentifier();
-    const WidgetSettings& widgets = settings_.widgets;
-    view.card->SetSubtitle(widgets.HasPlace() ? widgets.placeName : std::string());
-    if (!widgets.HasPlace()) {
-        view.data->AddChild(Note(id + ".NoPlace", Tr("No place chosen yet: Place chooses one."), view.inner));
-        return;
-    }
+    if (!FillPlace(widget, view)) return;
     const AirQualityReport* air = hub_.AirQuality();
     if (!WidgetNetworkAvailable()) {
         view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support"), view.inner));
@@ -2286,7 +2710,7 @@ void UltraDesktopWidgetBoard::FillAir(CardView& view) {
     }
 
     // The index, large, in its band's colour, with its words.
-    std::string scale = AirQualityScale(widgets.units);
+    std::string scale = AirQualityScale(settings_.widgets.units);
     int index = scale == "us" ? air->usAqi : air->europeanAqi;
     if (index < 0) {   // the other index when this one is missing
         scale = scale == "us" ? "european" : "us";
@@ -2347,6 +2771,318 @@ void UltraDesktopWidgetBoard::FillAir(CardView& view) {
     auto credit = Line(id + ".Source", Tr("Air quality from Open-Meteo (Copernicus CAMS)"), view.inner, 16, 8.0f,
                        colors.muted);
     view.data->AddChild(credit);
+}
+
+// ===== THE RADIO =====
+
+// The player on the card: a round button, the station and what is on.
+void UltraDesktopWidgetBoard::AddRadio(const DesktopWidget& widget, CardView& view) {
+    const std::string id = view.card->GetIdentifier();
+    const std::string widgetId = widget.id;
+    auto line = Row(id + ".Player", 44);
+    line->layout.SetFlexGap(12);
+    view.play = CreateButton(id + ".Play", 0, 0, kPlayButton, kPlayButton, std::string());
+    // Green, as the board's own button that adds: the one on the card to press.
+    ButtonStyle style = view.play->GetStyle();
+    style.normalColor = Color(31, 136, 61);
+    style.hoverColor = Color(26, 115, 52);
+    style.pressedColor = Color(20, 92, 42);
+    style.normalTextColor = style.hoverTextColor = style.pressedTextColor = Colors::White;
+    style.borderWidth = 0;
+    style.cornerRadius = kPlayButton / 2;
+    view.play->SetStyle(style);
+    view.play->layoutItem.SetFlexShrink(0.0f);
+    view.play->onClick = [this, widgetId]() { Later([this, widgetId]() { PlayOrStop(widgetId); }); };
+    line->AddChild(view.play);
+    auto words = CreateContainer(id + ".OnAir", 0, 0, 0, 44);
+    words->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch)
+            .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
+    words->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    for (auto* label : {&view.station, &view.onAir}) {
+        *label = Line(id + (label == &view.station ? ".Station" : ".Title"), std::string(), 200,
+                      label == &view.station ? 20.0f : 17.0f, label == &view.station ? 12.0f : 9.5f, PanelColors().text);
+        (*label)->SetMinFontSize(0);   // a long name is cut, and whole in the tooltip
+        (*label)->SetWrap(TextWrap::WrapNone);
+        words->AddChild(*label);
+    }
+    view.station->SetFontWeight(FontWeight::Bold);
+    line->AddChild(words);
+    view.card->AddContent(line);
+
+    view.edit = Row(id + ".Edit", 32);
+    view.input = CreateTextInput(id + ".Input", 0, 0, 200, 28);
+    StyleWidgetInput(*view.input);
+    view.input->SetPlaceholder(Tr("A station's name, or its stream's address"));
+    view.input->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
+    view.input->onEnterPressed = [this, widgetId](const std::string&) {
+        Later([this, widgetId]() { ApplyEdit(widgetId); });
+        return true;
+    };
+    view.edit->AddChild(view.input);
+    auto search = CreateButton(id + ".Search", 0, 0, 70, 28, Tr("Search"));
+    search->layoutItem.SetFlexShrink(0.0f);
+    search->onClick = [this, widgetId]() { Later([this, widgetId]() { ApplyEdit(widgetId); }); };
+    view.edit->AddChild(search);
+    view.edit->SetVisible(false);
+    view.card->AddContent(view.edit);
+}
+
+// The volume at the left end of the buttons' row, then the search and the choice of stations.
+void UltraDesktopWidgetBoard::AddRadioActions(const DesktopWidget& widget, CardView& view) {
+    const std::string id = view.card->GetIdentifier();
+    const std::string widgetId = widget.id;
+    auto speaker = CreateImageElement(id + ".Speaker", 18, 18);
+    speaker->LoadFromFile(NormalizePath(GetResourcesDir() + "media/icons/volume-2.svg"));
+    speaker->SetFitMode(ImageFitMode::Contain);
+    speaker->SetMaskColor(PanelColors().muted);
+    speaker->layoutItem.SetFlexShrink(0.0f);
+    view.card->AddAction(speaker);
+    auto volume = CreateHorizontalSlider(id + ".Volume", 0, 0, 104, 28, 0.0f, 100.0f);
+    volume->SetStep(1.0f);
+    volume->SetValueDisplay(SliderValueDisplay::NoDisplay);
+    volume->SetValue(std::round(widget.volume * 100));
+    volume->SetTooltip(Tr("How loud the radio is"));
+    volume->SetAccessibleName(Tr("How loud the radio is"));
+    volume->onValueChanging = [this, widgetId](float value) { SetRadioVolume(widgetId, value / 100, false); };
+    volume->onValueChanged = [this, widgetId](float value) { SetRadioVolume(widgetId, value / 100, true); };
+    view.card->AddAction(volume);
+    auto between = CreateContainer(id + ".ActionsGap", 0, 0, 0, 1);
+    view.card->AddAction(between);
+    between->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    AddIconButton(*view.card, id + ".Find", "chatcube/search.svg", Tr("Look for a station by its name"),
+                  [this, widgetId]() { Later([this, widgetId]() { ToggleEdit(widgetId); }); });
+    view.change = AddIconButton(*view.card, id + ".Change", "menu/globe.svg",
+                                Tr("Choose the country or the language of the stations"), [this, widgetId]() {
+        Later([this, widgetId]() { ShowStationMenu(widgetId); });
+    });
+}
+
+// The stations a card lists; nullptr until they are there. Asked for once, and again later when that failed.
+const RadioStations* UltraDesktopWidgetBoard::StationsFor(const DesktopWidget& widget) {
+    const RadioQuery query{widget.country, widget.language, widget.search};
+    const auto known = std::find_if(stationLists_.begin(), stationLists_.end(),
+                                    [&](const StationList& list) { return list.query == query; });
+    if (known != stationLists_.end()) {
+        if (!known->here) return nullptr;
+        if (known->stations.ok || std::chrono::steady_clock::now() - known->when < kStationsAgain) return &known->stations;
+        stationLists_.erase(known);
+    }
+    if (!WidgetNetworkAvailable()) return nullptr;
+    stationLists_.push_back({query, false, {}, {}});
+    work_.Run<RadioStations>([query]() { return FetchRadioStations(query); }, [this, query](RadioStations stations) {
+        for (StationList& list : stationLists_) {
+            if (list.query == query) list = {query, true, std::chrono::steady_clock::now(), std::move(stations)};
+        }
+        Sync();
+    });
+    return nullptr;
+}
+
+void UltraDesktopWidgetBoard::FillRadio(const DesktopWidget& widget, CardView& view) {
+    const std::string id = view.data->GetIdentifier();
+    std::string from = !widget.search.empty()     ? "“" + widget.search + "”"
+                       : !widget.country.empty()  ? CountryName(widget.country)
+                                                  : Tr("The most popular stations");
+    if (const NewsLanguage* language = widget.language.empty() ? nullptr : FindNewsLanguage(widget.language)) {
+        from = language->name;
+    }
+    view.card->SetSubtitle(from);
+    if (!WidgetNetworkAvailable()) {
+        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support"), view.inner));
+        return;
+    }
+    const RadioStations* list = StationsFor(widget);
+    if (!list) {
+        view.data->AddChild(Note(id + ".Loading", Tr("Loading..."), view.inner));
+        return;
+    }
+    if (!list->ok) {
+        view.data->AddChild(Note(id + ".Error", list->error, view.inner, true));
+        return;
+    }
+    if (list->stations.empty()) {
+        view.data->AddChild(Note(id + ".None", Tr("No station was found."), view.inner));
+        return;
+    }
+    const PanelPalette& colors = PanelColors();
+    auto rows = CreateContainer(id + ".Stations", 0, 0, 0, 0);
+    rows->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    rows->layoutItem.SetFlexShrink(0.0f);
+    const std::string widgetId = widget.id;
+    const size_t shown = widget.height > 0 ? list->stations.size() : std::min(kStations, list->stations.size());
+    for (size_t i = 0; i < shown; ++i) {
+        const RadioStation& station = list->stations[i];
+        std::string about = station.tags;
+        if (widget.country.empty() && !station.country.empty()) {
+            about += (about.empty() ? "" : " · ") + CountryName(station.country);
+        }
+        if (station.bitrate > 0) about += (about.empty() ? "" : " · ") + std::to_string(station.bitrate) + " kbit/s";
+        auto row = Headline(id + ".Station" + std::to_string(i), station.name, station.address,
+                            station.name + (about.empty() ? "" : "\n" + about), view.inner);
+        row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kStationRow));
+        ButtonStyle style = row->GetStyle();
+        style.wrap = TextWrap::WrapNone;
+        style.normalTextColor = style.hoverTextColor = style.pressedTextColor = colors.text;   // plays, links nowhere
+        if (station.address == widget.station) {
+            style.normalColor = colors.rowHighlighted;
+            style.fontWeight = FontWeight::Bold;
+        }
+        row->SetStyle(style);
+        row->onClick = [this, widgetId, station]() {
+            Later([this, widgetId, station]() { PlayStation(widgetId, station); });
+        };
+        rows->AddChild(row);
+    }
+    view.data->AddChild(rows);
+    view.data->AddChild(Note(id + ".Source", Tr("Stations: Radio Browser, a free directory kept by its users"), view.inner));
+}
+
+// What the player is doing, on the card it plays for; the others are silent.
+void UltraDesktopWidgetBoard::ShowRadioState(const DesktopWidget& widget, CardView& view) {
+    const RadioStatus status = radio_ && radioCard_ == widget.id ? radio_->GetStatus() : RadioStatus();
+    const bool on = status.state == RadioState::Connecting || status.state == RadioState::Playing;
+    const std::string station = !widget.stationName.empty() ? widget.stationName
+                                : !widget.station.empty()   ? widget.station
+                                                            : Tr("No station yet");
+    const std::string onAir = status.state == RadioState::Failed       ? status.error
+                              : status.state == RadioState::Connecting ? Tr("Connecting...")
+                              : status.state == RadioState::Playing    ? (status.title.empty() ? Tr("On air") : status.title)
+                              : widget.station.empty()            ? Tr("Choose one from the list")
+                                                                  : Tr("Off");
+    if (view.station->GetText() != station) view.station->SetText(station);
+    view.station->SetTooltip(station);
+    if (view.onAir->GetText() != onAir) view.onAir->SetText(onAir);
+    view.onAir->SetTooltip(onAir);
+    view.onAir->SetTextColor(status.state == RadioState::Failed ? PanelColors().error : PanelColors().muted);
+    if (view.playShowsStop != on || view.play->GetTooltip().empty()) {
+        view.playShowsStop = on;
+        ShowIcon(*view.play, on ? "dbadmin/stop.svg" : "smarthome/play.svg", on ? 26 : 24, on ? Tr("Stop") : Tr("Play"));
+    }
+}
+
+void UltraDesktopWidgetBoard::PlayStation(const std::string& id, const RadioStation& station) {
+    DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!widget) return;
+    widget->station = station.address;
+    widget->stationName = station.name;
+    widget->stationId = station.id;
+    if (!radio_) {
+        radio_ = std::make_unique<RadioPlayer>([this, alive = radioAlive_]() {
+            auto* app = UltraCanvasApplicationBase::GetCurrent();
+            if (app) app->PostToUIThread([this, alive]() { if (*alive) Sync(); });
+        });
+    }
+    radioCard_ = id;
+    radio_->SetVolume(widget->volume);
+    radio_->Play(station.address);
+    // The directory's "most listened to" is made of these.
+    work_.Run<bool>([station]() { CountRadioPlay(station.id); return true; }, nullptr);
+    if (hooks_.save) hooks_.save();
+    Sync();
+}
+
+void UltraDesktopWidgetBoard::StopRadio() {
+    if (radio_) radio_->Stop();
+    radioCard_.clear();
+}
+
+void UltraDesktopWidgetBoard::PlayOrStop(const std::string& id) {
+    const DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!widget) return;
+    const auto state = radio_ && radioCard_ == id ? radio_->GetStatus().state : RadioState::Stopped;
+    if (state == RadioState::Connecting || state == RadioState::Playing) {
+        StopRadio();
+        Sync();
+        return;
+    }
+    RadioStation station;
+    station.id = widget->stationId;
+    station.name = widget->stationName;
+    station.address = widget->station;
+    if (station.address.empty()) {   // none yet: the first of the list
+        const RadioStations* list = StationsFor(*widget);
+        if (!list || list->stations.empty()) return;
+        station = list->stations.front();
+    }
+    PlayStation(id, station);
+}
+
+void UltraDesktopWidgetBoard::SetRadioVolume(const std::string& id, float volume, bool save) {
+    DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!widget) return;
+    widget->volume = std::clamp(volume, 0.0f, 1.0f);
+    if (radio_ && radioCard_ == id) radio_->SetVolume(widget->volume);
+    if (save && hooks_.save) hooks_.save();
+}
+
+// A part of a station's name lists the ones that have it, a web address is played.
+void UltraDesktopWidgetBoard::FindStations(const std::string& id, const std::string& typed) {
+    const auto found = views_.find(id);
+    DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (found == views_.end() || !widget) return;
+    const size_t from = typed.find_first_not_of(" \t");
+    const std::string text = from == std::string::npos ? std::string()
+                                                       : typed.substr(from, typed.find_last_not_of(" \t") + 1 - from);
+    found->second.edit->SetVisible(false);
+    if (text.find("://") != std::string::npos) {
+        RadioStation station;
+        station.address = text;
+        station.name = text.substr(text.find("://") + 3);
+        PlayStation(id, station);
+        return;
+    }
+    ShowStations(id, "", "", text);
+}
+
+void UltraDesktopWidgetBoard::ShowStations(const std::string& id, const std::string& country,
+                                           const std::string& language, const std::string& search) {
+    DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!widget) return;
+    widget->country = country;
+    widget->language = language;
+    widget->search = search;
+    if (hooks_.save) hooks_.save();
+    Sync();
+}
+
+void UltraDesktopWidgetBoard::ShowStationMenu(const std::string& id) {
+    auto* window = GetWindow();
+    auto found = views_.find(id);
+    const DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!window || !widget || found == views_.end() || !found->second.change) return;
+    menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.StationMenu", 0, 0, 240, 0);
+    menu_->SetMenuType(MenuType::PopupMenu);
+    menu_->AddItem(MenuItemData::Header(Tr("Stations")));
+    const RadioQuery now{widget->country, widget->language, widget->search};
+    const auto entry = [this, id, now](const std::string& name, const RadioQuery& query) {
+        MenuItemData item = MenuItemData::Radio(name, 1, query == now, [this, id, query]() {
+            Later([this, id, query]() { ShowStations(id, query.country, query.language, query.name); });
+        });
+        item.closesMenu = true;
+        return item;
+    };
+    const std::string home = RegionOfLocale(UltraLocalisation::CurrentFormats().tag);
+    if (!home.empty()) menu_->AddItem(entry(CountryName(home), {home, "", ""}));
+    const std::string own = RadioLanguageOf(UltraLocalisation::CurrentLanguage());
+    if (!own.empty()) menu_->AddItem(entry(FindNewsLanguage(own)->name, {"", own, ""}));
+    menu_->AddItem(entry(Tr("The most popular stations"), {}));
+    menu_->AddItem(MenuItemData::Header(Tr("By country or region")));
+    for (const MenuItemData& part : CountriesByPart([entry](const Country& country) {
+             return entry(country.name, {country.code, "", ""});
+         })) {
+        menu_->AddItem(part);
+    }
+    menu_->AddItem(MenuItemData::Separator());
+    menu_->AddItem(MenuItemData::Submenu(Tr("By language"), [entry]() {
+        std::vector<MenuItemData> in;
+        for (const NewsLanguage& language : NewsLanguages()) {
+            if (IsRadioLanguage(language.tag)) in.push_back(entry(language.name, {"", language.tag, ""}));
+        }
+        return in;
+    }));
+    const Rect2Df at = found->second.change->GetBoundsInWindow();
+    PopupElementSettings popup;
+    menu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height)), *window, popup);
 }
 
 } // namespace UltraDesktop

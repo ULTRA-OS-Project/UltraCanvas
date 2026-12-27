@@ -1,5 +1,6 @@
 // Tests/UltraIM/UltraIMTests.cpp
 // UltraIM manager: registry, dispatcher, merge, sending, calls, modules
+// Version: 0.1.3 - TestChatsWhileOutOfReach: a PeerToPeer network that cannot connect still lists its chats
 // Version: 0.1.2 - providers on demand: one module by its name, the networks in use kept and loaded
 // Version: 0.1.1 - searching: the shared matcher, links, case folding, a search by reading history
 // Version: 0.1.0
@@ -178,6 +179,39 @@ void TestFetchConversationsMerges() {
     });
     queue.Drain();
     CHECK(history.size() == 1 && history[0].conversationId == "a1");
+    UltraIM_Shutdown();
+}
+
+// A network whose chats are on this device lists them while it cannot
+// connect, beside the others' - and not before it signed in. One with a
+// server for them does not.
+void TestChatsWhileOutOfReach() {
+    QueueDispatcher queue;
+    UltraIM_Initialize();
+    UltraIM_SetEventDispatcher(queue.Make());
+    auto own = std::make_shared<FakeProvider>("own", false);
+    auto online = std::make_shared<FakeProvider>("online");
+    auto server = std::make_shared<FakeProvider>("server", false);
+    own->peerToPeer = true;
+    own->conversations = {Conversation("o1", "own", 30)};
+    online->conversations = {Conversation("n1", "online", 20)};
+    server->conversations = {Conversation("s1", "server", 10)};
+    UltraIM_RegisterProvider(own);
+    UltraIM_RegisterProvider(online);
+    UltraIM_RegisterProvider(server);
+
+    const auto listed = [&]() {
+        std::vector<std::string> ids;
+        UltraIM_FetchConversations([&](const UltraIMResult& r, const std::vector<UltraIMConversation>& list) {
+            CHECK(r);
+            for (const auto& c : list) ids.push_back(c.conversationId);
+        });
+        queue.Drain();
+        return ids;
+    };
+    CHECK(listed() == std::vector<std::string>({"n1"}));            // neither signed in
+    own->outOfReach = server->outOfReach = true;
+    CHECK(listed() == std::vector<std::string>({"o1", "n1"}));
     UltraIM_Shutdown();
 }
 
@@ -585,6 +619,7 @@ int main() {
     TestRegistry();
     TestEventsGoThroughDispatcher();
     TestFetchConversationsMerges();
+    TestChatsWhileOutOfReach();
     TestSendingAndCalls();
     TestModuleLoading();
     TestProvidersOnDemand();

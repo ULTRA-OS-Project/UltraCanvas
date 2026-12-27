@@ -3131,6 +3131,7 @@ jobs:
             TextAreaMarkdownInlineFormatTest TextAreaMarkdownListToggleTest
             TextAreaMarkdownSelectionTest TextAreaMarkerTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
+            TextInputSpellCheckTest
             TextAreaSyntaxStateTest TextAreaUndoStepsTest
             TextMetricsScreenshotTest UltraAlbumWindowTest UltraScriptApplicationsTest
             TimecodeFieldElementTest ToolGroupButtonTest

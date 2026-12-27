@@ -36,6 +36,7 @@ on:
     branches: [main]
     paths: &paths
       - 'Docs/UltraCanvas/*.md'
+      - 'Docs/Modules/AudioFX/*.md'
       - 'Docs/Modules/FileLoader/*.md'   # scripts/check_doc_examples.py CHECKED_MODULE_DOCS
       - 'Docs/Modules/UltraCrypt/*.md'
       - 'Docs/Modules/UltraLocalisation/*.md'

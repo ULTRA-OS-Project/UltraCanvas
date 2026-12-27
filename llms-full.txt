@@ -89,8 +89,8 @@ UltraCanvas/
 │   ├── OS/MSWindows/     # Windows-specific code (Win32, Direct2D)
 │   ├── OS/MacOS/         # macOS-specific code (Cocoa, Core Graphics)
 │   ├── OS/WASM/          # WebAssembly browser support
-│   └── Plugins/          # Extensible plugin modules
-├── 3rdparty/             # Vendored dependencies
+│   ├── Plugins/          # Extensible plugin modules
+│   └── third_party/      # Vendored dependencies (licences: THIRD_PARTY_LICENSES.md)
 └── media/                # Assets and resources
 ```
 
@@ -191,6 +191,10 @@ The following features are planned for future releases:
 ## License
 
 MIT License - Copyright 2025 ULTRA OS Development GmbH (contributions welcome)
+
+The libraries, fonts and data UltraCanvas uses, with their sources and
+licences: [Docs/Dependencies.md](Docs/Dependencies.md) and
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ----------
 
@@ -1490,6 +1494,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   zoom and pan over a dark lightbox; this is the general one.
   See `Docs/UltraCanvas/UltraCanvasMediaViewerWindow.md`.
 
+- **UCAudioStreamDecoder** (`UltraCanvasAudio.h`) — MP3 decoded while it
+  comes in, for audio with no end (an internet radio): `Open(read, rate,
+  channels)`, `ReadFrames(out, frames)`; its samples go to
+  `UltraCanvasAudioPlayer::PushSinkFrames`. See
+  `Docs/UltraCanvas/UltraCanvasAudio.md`, *Decoding a stream*.
 - **UltraCanvasAudioFileInfo** (`UltraCanvasAudioFileInfo.h`) — a sound
   file's facts and tags from its headers, without a decoder: format, codec,
   length, sample rate, channels, bit depth, bit rate, encoder; title, artist,
@@ -2123,6 +2132,12 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     `QueueAutoCorrection` for the elements, `RejectAutoCorrection` when one is
     undone. The key that opens the suggestions of a misspelled word, F7:
     `SetSuggestionShortcut` (`SpellSuggestionShortcut`), `IsSuggestionShortcut`.
+  - A space in the wrong place - "mor eintelligent", "t he", "ofthe" - is
+    corrected with it (`SpellAutoCorrectOptions::correctSpaces`) and offered in
+    the menu. The rules are internal (`SpellCheckSpacing.h`,
+    `core/SpellCheckSpacing.cpp`) and weigh by the 3000 most common words of 27
+    languages (`core/SpellCheckCommonWords.cpp`, written by
+    `scripts/generate_common_words.py`).
   - The user's own replacement list ("mfg" → "Mit freundlichen Grüßen"), applied
     by the same mechanism in every application: `SetReplacement` /
     `RemoveReplacement` / `GetReplacements` (`SpellReplacement`), kept in
@@ -2132,7 +2147,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - Menus: `BuildSpellCheckMenu` (a lambda-provided submenu that shows live
     state), `BuildSpellCheckMenuItems`, `BuildLanguageMenuItems` (radio group,
     with an optional handler so the application decides what picking a
-    dictionary does), `BuildSuggestionMenuItems` (right-click list),
+    dictionary does), `BuildCorrectionMenuItems` (right-click list, which
+    may replace the word together with its neighbour), `BuildSuggestionMenuItems`
+    (for the word alone),
     `BuildSpellingMenuItems` (`SpellingMenuTarget`: the Spelling menu of one
     element, which the spreadsheet and the rich text edit return as theirs).
   - `namespace SpellCheckText` — UTF-8 tokenizer and byte/codepoint mapping;
@@ -2157,7 +2174,10 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   targets, autolinks, inline HTML, math and YAML front matter, with the
   application half in `Apps/Texter/UltraCanvasTextEditorSpellCheck.cpp`).
   UltraOffice checks its documents and spreadsheets the same way
-  (`Apps/UltraOffice/UltraOfficeSpelling.h`).
+  (`Apps/UltraOffice/UltraOfficeSpelling.h`). A one-line field has the text
+  area's two switches, `UltraCanvasTextInput::SetSpellCheckEnabled` and
+  `SetAutoCorrectEnabled` (UltraMail's subject line); a password never reaches
+  the checker.
   See `Docs/UltraCanvas/UltraCanvasSpellChecker.md`.
 
 **Raster editing section** — the editable-bitmap layer under UltraPaint
@@ -2401,7 +2421,15 @@ the price; `Docs/Modules/UltraAI/Batches.md`. Speech on this computer
 `InstallMoonshineVoice`, `ReviewedMoonshineVoices` /
 `IsReviewedMoonshineVoice`, `DefaultMoonshineVoice`) serves
 `ITextToSpeech` through Moonshine Voice in-process, with Kokoro voices and
-the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. The local runtime
+the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. Offline
+translation with small models (`UltraAIMarianTranslator.h`, opt-in
+`ULTRAAI_ADAPTER_MARIAN`, provider `marian`: `CreateMarianTranslator`,
+`ListMarianModels`, `GuessMarianLanguage`, `HasWordsToTranslate`) between
+German, English, French, Portuguese, Russian and Spanish, its languages
+fetched and removed with `UltraAIMarianModels.h` (`MarianLanguages`,
+`HasMarianLanguage`, `InstallMarianLanguage`, `RemoveMarianLanguage`);
+ChatCube's *Translate* is built on it;
+`Docs/Modules/UltraAI/OfflineTranslation.md`. The local runtime
 (`UltraAILocalRuntime.h`, `UltraAI/runtime/`: `LocalRuntime::Instance()`,
 `ListModels` / `ListEngines` / `Recommend` / `Fit`, `InstallModel` /
 `InstallEngine` / `Cancel` / `RemoveModel`, `AddModelFile` /
@@ -4011,6 +4039,57 @@ zlib. Sources under `UltraSite/{include,core,resources}`, target
 see `Docs/Modules/UltraSite/README.md` and
 `Docs/Research/UltraSiteStaticSitesProposal.md`.
 
+
+---
+
+### **22. AudioFX**
+
+Effects on decoded sound: a buffer of float samples (`AudioFXBuffer`, the
+channels interleaved), one function per effect that changes it in place, a
+chain that runs several in a row, and the envelope a waveform display draws.
+Whole buffers in memory; no live processing and no streaming yet. UI-free,
+KissFFT compiled in and no library to link: the archive `uc-audiofx` under the home `AudioFX`,
+absorbed into the shared core, so an application that links UltraCanvas has
+it on every platform. Sources under `UltraCanvas/{include,core}/AudioFX`,
+header `<AudioFX/AudioFX.h>`; see `Docs/Modules/AudioFX/README.md`, which
+also lists what is planned and has no code.
+
+- Every function returns an `AudioFXResult` (`operator bool`, a code and an
+  English message for a log); a refused call leaves the buffer as it was
+- A sample that is not a number counts as silence
+- Files are not the module's business: `UltraCanvasAudioFXBridge.h` in the
+  core connects it to `UCAudio` and FileLoader
+
+**Available Functions:**
+- Volume and dynamics: `AudioFX_Gain`, `AudioFX_Normalize`,
+  `AudioFX_Compress` (`AudioFXCompressorParams`, presets `Vocal`, `Music`),
+  `AudioFX_Limit` (`AudioFXLimiterParams`; looks ahead, nothing above the
+  ceiling), `AudioFX_NormalizeLoudness` (to a loudness in LUFS, no true
+  peak above a limit), `AudioFX_Gate` (`AudioFXGateParams`; turns the pauses
+  down, opens ahead of a sound), `AudioFX_FadeIn`, `AudioFX_FadeOut`
+- Filters: `AudioFX_LowPass`, `AudioFX_HighPass`, `AudioFX_BandPass`,
+  `AudioFX_LowShelf`, `AudioFX_HighShelf`
+- Equalisers: `AudioFX_Equalize` (any number of `AudioFXEqualizerBand`: peak,
+  shelves, passes, notch), `AudioFX_GetEqualizerCurve` (what they do, for the
+  curve on the screen), `AudioFX_GraphicEqualizer` (ten bands,
+  `AudioFXGraphicBandsHz`, each at the gain it says)
+- Clean-up: `AudioFX_ReduceNoise` (`AudioFXNoiseReductionParams`; steady
+  noise), with an `AudioFXNoiseProfile` from `AudioFX_LearnNoise` or by itself
+- Delay and reverb: `AudioFX_Delay` (`AudioFXDelayParams`),
+  `AudioFX_Reverb` (`AudioFXReverbParams`, presets `Room`, `Hall`), each
+  with a tail on request
+- Modulation: `AudioFX_Tremolo`, `AudioFX_Flanger`, `AudioFX_Vibrato`
+- Distortion: `AudioFX_Saturation`, `AudioFX_BitCrush`
+- Time: `AudioFX_ChangeSpeed` (tempo and pitch together, band-limited),
+  `AudioFX_ChangeTempo` (time stretch: the pitch stays), `AudioFX_Reverse`
+- Measuring: `AudioFX_MeasureLoudness` (`AudioFXLoudness`: LUFS, range, true
+  peak, as ITU-R BS.1770 and EBU R 128 say), `AudioFX_GetPeak`, `AudioFX_GetWaveform`
+  (`AudioFXWaveformData`, taken by `UltraCanvasWaveformElement::SetFromAudioFX`)
+- Chain: `AudioFXEffectChain` (`AddEffect`, `Clear`, `GetEffectCount`,
+  `Process`; all or nothing)
+- Bridge (`UltraCanvasAudioFXBridge.h`): `AudioFX_Load`, `AudioFX_Save`,
+  `AudioFX_FromAudio`, `AudioFX_ToAudio`
+
 ==============================================================================
 FILE: Docs/AI-Agent-Integration.md
 ==============================================================================
@@ -4731,12 +4810,17 @@ component the libraries are listed per platform (Linux / macOS / Windows).
 - **→ native** — the OS-native API/framework the cross-platform library wraps.
 - **(core only)** — the module needs no extra third party beyond the UltraCanvas core.
 
-> QOI and XAR are intentionally **not** listed: those formats are implemented by
-> UltraCanvas itself and are not third-party dependencies.
+> The vector converters (SVG, XAR, EPS, CDR, PDF, EMF, WMF, AI, DXF, and DWG
+> reading) are intentionally **not** listed: they are written in-tree and use no
+> third-party library.
 
-Source of truth: every `CMakeLists.txt` (root, `UltraCanvas/`,
-`Plugins/Vector/{CDR,XAR}`) plus the third-party `#include`s across the source
-tree.
+Source of truth: every `CMakeLists.txt`, the vendored folders
+(`UltraCanvas/third_party/`, `UltraCanvas/libspecific/`, `third_party/` inside a
+plug-in, `media/fonts/`, `media/emoji/`), the package lists of CI
+(`.github/workflows/build.yml`, `MacOS/deps/vcpkg.json`) and the third-party
+`#include`s across the source tree. What is **bundled** also has an entry with
+its copyright line in [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md),
+which the SDK and the Linux, Windows and macOS packages carry.
 
 **Where the macOS libraries come from.** A local macOS build uses Homebrew's.
 The macOS apps CI publishes bundle the same libraries built with vcpkg for the
@@ -4757,6 +4841,7 @@ built by `scripts/macos-deps.sh` - see `MacOS/deps/README.md`. Mirrors the in-ap
 - [Optional plugins](#optional-plugins)
   - [PDF plugin (optional)](#pdf-plugin-optional)
   - [CDR plugin (optional)](#cdr-plugin-optional)
+  - [Vector formats plugin (optional)](#vector-formats-plugin-optional)
 - [Demo application](#demo-application)
 - [Additional ULTRA OS modules](#additional-ultra-os-modules)
   - [AudioFX module](#audiofx-module)
@@ -4781,6 +4866,9 @@ built by `scripts/macos-deps.sh` - see `MacOS/deps/README.md`. Mirrors the in-ap
   - [VideoFX module](#videofx-module)
   - [VirtualFS module](#virtualfs-module)
   - [WasmHost module](#wasmhost-module)
+- [Applications](#applications)
+- [Servers](#servers)
+- [Online data sources](#online-data-sources)
 
 ## Library links — websites & source code
 
@@ -4801,111 +4889,161 @@ their *License* is likewise marked **—** (OS component).
 | ALSA | [alsa-project.org](https://www.alsa-project.org/) | [github.com/alsa-project/alsa-lib](https://github.com/alsa-project/alsa-lib) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | ANGLE | [angleproject.org](https://angleproject.org/) | [chromium.googlesource.com/angle/angle](https://chromium.googlesource.com/angle/angle) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | aom (libaom) | [aomedia.org](https://aomedia.org/) | [aomedia.googlesource.com/aom](https://aomedia.googlesource.com/aom) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
+| Avahi (mDNS plug-in on Linux) | [avahi.org](https://avahi.org/) | [github.com/avahi/avahi](https://github.com/avahi/avahi) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | AVFoundation | [developer.apple.com](https://developer.apple.com/documentation/avfoundation) | — | — |
+| Boost (headers; the CDR plugin) | [boost.org](https://www.boost.org/) | [github.com/boostorg/boost](https://github.com/boostorg/boost) | [BSL 1.0](https://spdx.org/licenses/BSL-1.0.html) |
+| Bootstrap (with Popper; UltraStore Portal, bundled) | [getbootstrap.com](https://getbootstrap.com/) | [github.com/twbs/bootstrap](https://github.com/twbs/bootstrap) | [MIT](https://spdx.org/licenses/MIT.html) |
 | brotli | [brotli.org](https://www.brotli.org/) | [github.com/google/brotli](https://github.com/google/brotli) | [MIT](https://spdx.org/licenses/MIT.html) |
+| c-ares | [c-ares.org](https://c-ares.org/) | [github.com/c-ares/c-ares](https://github.com/c-ares/c-ares) | [MIT](https://spdx.org/licenses/MIT.html) |
 | Cairo | [cairographics.org](https://www.cairographics.org/) | [gitlab.freedesktop.org/cairo/cairo](https://gitlab.freedesktop.org/cairo/cairo) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | cargo / rustc (Rust toolchain) | [rust-lang.org](https://www.rust-lang.org/) | [github.com/rust-lang/rust](https://github.com/rust-lang/rust) | — |
+| CFITSIO (through libvips) | [heasarc.gsfc.nasa.gov/fitsio](https://heasarc.gsfc.nasa.gov/fitsio/) | [github.com/HEASARC/cfitsio](https://github.com/HEASARC/cfitsio) | [CFITSIO](https://spdx.org/licenses/CFITSIO.html) |
+| cgif (through libvips) | [github.com/dloebl/cgif](https://github.com/dloebl/cgif) | [github.com/dloebl/cgif](https://github.com/dloebl/cgif) | [MIT](https://spdx.org/licenses/MIT.html) |
 | CGL | [developer.apple.com](https://developer.apple.com/library/archive/documentation/GraphicsImaging/Conceptual/OpenGL-MacProgGuide/opengl_intro/opengl_intro.html) | — | — |
 | Cocoa / AppKit | [developer.apple.com](https://developer.apple.com/documentation/appkit) | — | — |
+| connectedhomeip (Matter's root certificates only, bundled) | [csa-iot.org/all-solutions/matter](https://csa-iot.org/all-solutions/matter/) | [github.com/project-chip/connectedhomeip](https://github.com/project-chip/connectedhomeip) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) |
 | CoreAudio | [developer.apple.com](https://developer.apple.com/documentation/coreaudio) | — | — |
 | CoreText | [developer.apple.com](https://developer.apple.com/documentation/coretext/) | — | — |
 | corrosion (corrosion-rs) | [corrosion-rs.github.io](https://corrosion-rs.github.io/corrosion/) | [github.com/corrosion-rs/corrosion](https://github.com/corrosion-rs/corrosion) | [MIT](https://spdx.org/licenses/MIT.html) |
 | Credential Manager (Windows) | [learn.microsoft.com](https://learn.microsoft.com/en-us/windows/win32/api/wincred/) | — | — |
+| cryptography (Python; the servers) | [cryptography.io](https://cryptography.io/) | [github.com/pyca/cryptography](https://github.com/pyca/cryptography) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) or [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | CUPS | [openprinting.github.io/cups](https://openprinting.github.io/cups/) | [github.com/OpenPrinting/cups](https://github.com/OpenPrinting/cups) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) |
+| dav1d (through libheif) | [videolan.org/projects/dav1d.html](https://www.videolan.org/projects/dav1d.html) | [code.videolan.org/videolan/dav1d](https://code.videolan.org/videolan/dav1d) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
+| dingbat-to-unicode (tables only, bundled) | [github.com/mwilliamson/dingbat-to-unicode](https://github.com/mwilliamson/dingbat-to-unicode) | [github.com/mwilliamson/dingbat-to-unicode](https://github.com/mwilliamson/dingbat-to-unicode) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
+| Django (UltraStore Portal) | [djangoproject.com](https://www.djangoproject.com/) | [github.com/django/django](https://github.com/django/django) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
+| Dropzone (UltraStore Portal, bundled) | [dropzone.dev](https://www.dropzone.dev/) | [github.com/dropzone/dropzone](https://github.com/dropzone/dropzone) | [MIT](https://spdx.org/licenses/MIT.html) |
+| EFF word list (ChatCube, bundled) | [eff.org/dice](https://www.eff.org/dice) | — | [CC BY 3.0 US](https://spdx.org/licenses/CC-BY-3.0-US.html) |
 | EGL | [khronos.org/egl](https://www.khronos.org/egl/) | [github.com/KhronosGroup/EGL-Registry](https://github.com/KhronosGroup/EGL-Registry) | — |
+| Enchant | [rrthomas.github.io/enchant](https://rrthomas.github.io/enchant/) | [github.com/rrthomas/enchant](https://github.com/rrthomas/enchant) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | FAAD2 (libfaad) | [github.com/knik0/faad2](https://github.com/knik0/faad2) | [github.com/knik0/faad2](https://github.com/knik0/faad2) | [GPL 2](https://spdx.org/licenses/GPL-2.0-or-later.html) |
+| FastAPI (the servers) | [fastapi.tiangolo.com](https://fastapi.tiangolo.com/) | [github.com/fastapi/fastapi](https://github.com/fastapi/fastapi) | [MIT](https://spdx.org/licenses/MIT.html) |
 | fdk-aac | [github.com/mstorsjo/fdk-aac](https://github.com/mstorsjo/fdk-aac) | [github.com/mstorsjo/fdk-aac](https://github.com/mstorsjo/fdk-aac) | [Fraunhofer FDK AAC](https://spdx.org/licenses/FDK-AAC.html) |
 | FFmpeg | [ffmpeg.org](https://ffmpeg.org/) | [git.ffmpeg.org/ffmpeg.git](https://git.ffmpeg.org/ffmpeg.git) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
-| FFTW3 | [fftw.org](https://www.fftw.org/) | [github.com/FFTW/fftw3](https://github.com/FFTW/fftw3) | [GPL 2](https://spdx.org/licenses/GPL-2.0-or-later.html) |
+| FFTW3 (through libvips) | [fftw.org](https://www.fftw.org/) | [github.com/FFTW/fftw3](https://github.com/FFTW/fftw3) | [GPL 2](https://spdx.org/licenses/GPL-2.0-or-later.html) |
+| Firefox Translations models (data, downloaded on request) | [github.com/mozilla/translations](https://github.com/mozilla/translations) | [github.com/mozilla/translations](https://github.com/mozilla/translations) | [MPL 2.0](https://spdx.org/licenses/MPL-2.0.html) |
 | FLAC (libFLAC) | [xiph.org/flac](https://xiph.org/flac/) | [github.com/xiph/flac](https://github.com/xiph/flac) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | fmt | [fmt.dev](https://fmt.dev/) | [github.com/fmtlib/fmt](https://github.com/fmtlib/fmt) | [MIT](https://spdx.org/licenses/MIT.html) |
 | FontConfig | [freedesktop.org/wiki/Software/fontconfig](https://www.freedesktop.org/wiki/Software/fontconfig/) | [gitlab.freedesktop.org/fontconfig/fontconfig](https://gitlab.freedesktop.org/fontconfig/fontconfig) | [MIT](https://spdx.org/licenses/MIT.html) |
 | FreeRDP (optional) | [freerdp.com](https://www.freerdp.com/) | [github.com/FreeRDP/FreeRDP](https://github.com/FreeRDP/FreeRDP) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) |
 | FreeType | [freetype.org](https://freetype.org/) | [gitlab.freedesktop.org/freetype/freetype](https://gitlab.freedesktop.org/freetype/freetype) | [FTL](https://spdx.org/licenses/FTL.html) |
-| giflib | [giflib.sourceforge.net](https://giflib.sourceforge.net/) | [sourceforge.net/projects/giflib](https://sourceforge.net/projects/giflib/) | [MIT](https://spdx.org/licenses/MIT.html) |
+| giflib (through Leptonica) | [giflib.sourceforge.net](https://giflib.sourceforge.net/) | [sourceforge.net/projects/giflib](https://sourceforge.net/projects/giflib/) | [MIT](https://spdx.org/licenses/MIT.html) |
 | GLEW | [glew.sourceforge.net](https://glew.sourceforge.net/) | [github.com/nigels-com/glew](https://github.com/nigels-com/glew) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | GLib | [docs.gtk.org/glib](https://docs.gtk.org/glib/) | [gitlab.gnome.org/GNOME/glib](https://gitlab.gnome.org/GNOME/glib) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | GLX | [registry.khronos.org/OpenGL](https://registry.khronos.org/OpenGL/) | [github.com/KhronosGroup/OpenGL-Registry](https://github.com/KhronosGroup/OpenGL-Registry) | — |
+| GnuPG (runtime, not linked) | [gnupg.org](https://www.gnupg.org/) | [dev.gnupg.org/source/gnupg](https://dev.gnupg.org/source/gnupg/) | [GPL 3](https://spdx.org/licenses/GPL-3.0-or-later.html) |
+| GPGME (GnuPG Made Easy; UltraMail's OpenPGP) | [gnupg.org](https://www.gnupg.org/software/gpgme/) | [dev.gnupg.org/source/gpgme](https://dev.gnupg.org/source/gpgme/) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | GStreamer | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | [gitlab.freedesktop.org/gstreamer/gstreamer](https://gitlab.freedesktop.org/gstreamer/gstreamer) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | GTK 3 | [gtk.org](https://www.gtk.org/) | [gitlab.gnome.org/GNOME/gtk](https://gitlab.gnome.org/GNOME/gtk) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
-| GutenPrint (runtime, not linked) | [gutenprint.sourceforge.net](http://gutenprint.sourceforge.net/) | [sourceforge.net/p/gimp-print/source](https://sourceforge.net/p/gimp-print/source/) | [GPL 2](https://spdx.org/licenses/GPL-2.0-or-later.html) |
 | gumbo | [github.com/google/gumbo-parser](https://github.com/google/gumbo-parser) | [github.com/google/gumbo-parser](https://github.com/google/gumbo-parser) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) |
+| GutenPrint (runtime, not linked) | [gutenprint.sourceforge.net](http://gutenprint.sourceforge.net/) | [sourceforge.net/p/gimp-print/source](https://sourceforge.net/p/gimp-print/source/) | [GPL 2](https://spdx.org/licenses/GPL-2.0-or-later.html) |
 | HarfBuzz | [harfbuzz.github.io](https://harfbuzz.github.io/) | [github.com/harfbuzz/harfbuzz](https://github.com/harfbuzz/harfbuzz) | [MIT](https://spdx.org/licenses/MIT.html) |
 | Highway | [google.github.io/highway](https://google.github.io/highway/) | [github.com/google/highway](https://github.com/google/highway) | [Apache 2.0](https://spdx.org/licenses/Apache-2.0.html) or [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
+| Hunspell | [hunspell.github.io](https://hunspell.github.io/) | [github.com/hunspell/hunspell](https://github.com/hunspell/hunspell) | GPL 2 or LGPL 2.1 or MPL 1.1 |
 | ICA (ImageCaptureCore) | [developer.apple.com](https://developer.apple.com/documentation/imagecapturecore) | — | — |
 | ICU | [icu.unicode.org](https://icu.unicode.org/) | [github.com/unicode-org/icu](https://github.com/unicode-org/icu) | [Unicode](https://spdx.org/licenses/Unicode-3.0.html) |
 | ImageMagick | [imagemagick.org](https://imagemagick.org/) | [github.com/ImageMagick/ImageMagick](https://github.com/ImageMagick/ImageMagick) | [ImageMagick](https://spdx.org/licenses/ImageMagick.html) |
+| Inter (font, bundled) | [rsms.me/inter](https://rsms.me/inter/) | [github.com/rsms/inter](https://github.com/rsms/inter) | [OFL 1.1](https://spdx.org/licenses/OFL-1.1.html) |
 | jbig2dec | [jbig2dec.com](https://jbig2dec.com/) | [github.com/ArtifexSoftware/jbig2dec](https://github.com/ArtifexSoftware/jbig2dec) | [AGPL 3](https://spdx.org/licenses/AGPL-3.0-or-later.html) |
-| yyjson | [ibireme.github.io/yyjson](https://ibireme.github.io/yyjson/doc/doxygen/html/) | [github.com/ibireme/yyjson](https://github.com/ibireme/yyjson) | [MIT](https://spdx.org/licenses/MIT.html) |
 | Keychain Services (macOS) | [developer.apple.com](https://developer.apple.com/documentation/security/keychain_services) | — | — |
 | KissFFT | [github.com/mborgerding/kissfft](https://github.com/mborgerding/kissfft) | [github.com/mborgerding/kissfft](https://github.com/mborgerding/kissfft) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
+| kvazaar (through libheif, Windows) | [github.com/ultravideo/kvazaar](https://github.com/ultravideo/kvazaar) | [github.com/ultravideo/kvazaar](https://github.com/ultravideo/kvazaar) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | LAME (libmp3lame) | [lame.sourceforge.io](https://lame.sourceforge.io/) | [sourceforge.net/projects/lame](https://sourceforge.net/projects/lame/) | [LGPL 2](https://spdx.org/licenses/LGPL-2.0-or-later.html) |
-| llama.cpp (+ ggml) | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | [MIT](https://spdx.org/licenses/MIT.html) |
 | Latin Modern Math | [gust.org.pl](https://www.gust.org.pl/projects/e-foundry/lm-math) | — | [LPPL](https://spdx.org/licenses/LPPL-1.3c.html) |
 | LCMS2 (Little CMS) | [littlecms.com](https://www.littlecms.com/) | [github.com/mm2/Little-CMS](https://github.com/mm2/Little-CMS) | [MIT](https://spdx.org/licenses/MIT.html) |
 | Leptonica | [leptonica.org](http://www.leptonica.org/) | [github.com/DanBloomberg/leptonica](https://github.com/DanBloomberg/leptonica) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
 | libarchive | [libarchive.org](https://www.libarchive.org/) | [github.com/libarchive/libarchive](https://github.com/libarchive/libarchive) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
 | libcdr | [wiki.documentfoundation.org](https://wiki.documentfoundation.org/DLP/Libraries/libcdr) | [github.com/LibreOffice/libcdr](https://github.com/LibreOffice/libcdr) | [MPL 2.0](https://spdx.org/licenses/MPL-2.0.html) |
-| libdatachannel (+ libjuice, usrsctp, libsrtp, plog) | [libdatachannel.org](https://libdatachannel.org/) | [github.com/paullouisageneau/libdatachannel](https://github.com/paullouisageneau/libdatachannel) | [MPL 2.0](https://spdx.org/licenses/MPL-2.0.html) |
-| rlottie | [github.com/Samsung/rlottie](https://github.com/Samsung/rlottie) | [github.com/Samsung/rlottie](https://github.com/Samsung/rlottie) | [MIT](https://spdx.org/licenses/MIT.html) |
+| libcoap (CoAP plug-in) | [libcoap.net](https://libcoap.net/) | [github.com/obgm/libcoap](https://github.com/obgm/libcoap) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
 | libcurl | [curl.se/libcurl](https://curl.se/libcurl/) | [github.com/curl/curl](https://github.com/curl/curl) | [curl](https://spdx.org/licenses/curl.html) |
+| libdatachannel (bundled) | [libdatachannel.org](https://libdatachannel.org/) | [github.com/paullouisageneau/libdatachannel](https://github.com/paullouisageneau/libdatachannel) | [MPL 2.0](https://spdx.org/licenses/MPL-2.0.html) |
 | libde265 | [github.com/strukturag/libde265](https://github.com/strukturag/libde265) | [github.com/strukturag/libde265](https://github.com/strukturag/libde265) | [LGPL 3](https://spdx.org/licenses/LGPL-3.0-or-later.html) |
 | libheif | [github.com/strukturag/libheif](https://github.com/strukturag/libheif) | [github.com/strukturag/libheif](https://github.com/strukturag/libheif) | [LGPL 3](https://spdx.org/licenses/LGPL-3.0-or-later.html) |
+| libiconv | [gnu.org/software/libiconv](https://www.gnu.org/software/libiconv/) | [git.savannah.gnu.org/cgit/libiconv.git](https://git.savannah.gnu.org/cgit/libiconv.git) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
+| libimagequant (through libvips) | [pngquant.org/lib](https://pngquant.org/lib/) | [github.com/ImageOptim/libimagequant](https://github.com/ImageOptim/libimagequant) | [GPL 3](https://spdx.org/licenses/GPL-3.0-or-later.html) |
 | libjpeg-turbo | [libjpeg-turbo.org](https://libjpeg-turbo.org/) | [github.com/libjpeg-turbo/libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
+| libjuice (with libdatachannel, bundled) | [github.com/paullouisageneau/libjuice](https://github.com/paullouisageneau/libjuice) | [github.com/paullouisageneau/libjuice](https://github.com/paullouisageneau/libjuice) | [MPL 2.0](https://spdx.org/licenses/MPL-2.0.html) |
 | libjxl | [jpeg.org/jpegxl](https://jpeg.org/jpegxl/) | [github.com/libjxl/libjxl](https://github.com/libjxl/libjxl) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
+| libmongoc (the MongoDB driver) | [mongodb.com/docs/languages/c/c-driver/current](https://www.mongodb.com/docs/languages/c/c-driver/current/) | [github.com/mongodb/mongo-c-driver](https://github.com/mongodb/mongo-c-driver) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) |
 | libmspack | [cabextract.org.uk/libmspack](https://www.cabextract.org.uk/libmspack/) | [github.com/kyz/libmspack](https://github.com/kyz/libmspack) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
+| libnsgif (inside libvips) | [netsurf-browser.org/projects/libnsgif](https://www.netsurf-browser.org/projects/libnsgif/) | [source.netsurf-browser.org/libnsgif.git](https://source.netsurf-browser.org/libnsgif.git/) | [MIT](https://spdx.org/licenses/MIT.html) |
 | libogg | [xiph.org/ogg](https://xiph.org/ogg/) | [github.com/xiph/ogg](https://github.com/xiph/ogg) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | libopusenc | [opus-codec.org](https://opus-codec.org/) | [github.com/xiph/libopusenc](https://github.com/xiph/libopusenc) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | libpng | [libpng.org](http://www.libpng.org/pub/png/libpng.html) | [github.com/pnggroup/libpng](https://github.com/pnggroup/libpng) | [libpng 2](https://spdx.org/licenses/libpng-2.0.html) |
+| LibRaw (through libvips, macOS) | [libraw.org](https://www.libraw.org/) | [github.com/LibRaw/LibRaw](https://github.com/LibRaw/LibRaw) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
+| LibreDWG (runtime, not linked) | [gnu.org/software/libredwg](https://www.gnu.org/software/libredwg/) | [github.com/LibreDWG/libredwg](https://github.com/LibreDWG/libredwg) | [GPL 3](https://spdx.org/licenses/GPL-3.0-or-later.html) |
 | librevenge | [sourceforge.net/p/libwpd](https://sourceforge.net/p/libwpd/wiki/librevenge/) | [sourceforge.net/p/libwpd/librevenge](https://sourceforge.net/p/libwpd/librevenge/) | [MPL 2.0](https://spdx.org/licenses/MPL-2.0.html) |
-| libsndfile | [libsndfile.github.io](https://libsndfile.github.io/libsndfile/) | [github.com/libsndfile/libsndfile](https://github.com/libsndfile/libsndfile) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
+| librsvg | [gnome.pages.gitlab.gnome.org/librsvg](https://gnome.pages.gitlab.gnome.org/librsvg/) | [gitlab.gnome.org/GNOME/librsvg](https://gitlab.gnome.org/GNOME/librsvg) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
+| libsecret | [gnome.pages.gitlab.gnome.org](https://gnome.pages.gitlab.gnome.org/libsecret/) | [gitlab.gnome.org/GNOME/libsecret](https://gitlab.gnome.org/GNOME/libsecret) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
+| libsodium | [libsodium.org](https://doc.libsodium.org/) | [github.com/jedisct1/libsodium](https://github.com/jedisct1/libsodium) | [ISC](https://spdx.org/licenses/ISC.html) |
+| libsrtp (with libdatachannel, bundled) | [github.com/cisco/libsrtp](https://github.com/cisco/libsrtp) | [github.com/cisco/libsrtp](https://github.com/cisco/libsrtp) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
+| libssh (SSH plug-in) | [libssh.org](https://www.libssh.org/) | [gitlab.com/libssh/libssh-mirror](https://gitlab.com/libssh/libssh-mirror) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
+| libssh2 (SFTP in libcurl) | [libssh2.org](https://libssh2.org/) | [github.com/libssh2/libssh2](https://github.com/libssh2/libssh2) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | libtiff | [simplesystems.org/libtiff](http://www.simplesystems.org/libtiff/) | [gitlab.com/libtiff/libtiff](https://gitlab.com/libtiff/libtiff) | [libtiff](https://spdx.org/licenses/libtiff.html) |
 | libudev (systemd) | [systemd.io](https://systemd.io/) | [github.com/systemd/systemd](https://github.com/systemd/systemd) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | libvips | [libvips.org](https://www.libvips.org/) | [github.com/libvips/libvips](https://github.com/libvips/libvips) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | libvorbis | [xiph.org/vorbis](https://xiph.org/vorbis/) | [github.com/xiph/vorbis](https://github.com/xiph/vorbis) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | libwebp | [developers.google.com/speed/webp](https://developers.google.com/speed/webp) | [chromium.googlesource.com/webm/libwebp](https://chromium.googlesource.com/webm/libwebp/) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
+| llama.cpp (+ ggml) | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | [MIT](https://spdx.org/licenses/MIT.html) |
 | lz4 | [lz4.org](https://lz4.org/) | [github.com/lz4/lz4](https://github.com/lz4/lz4) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
+| Manrope (font, bundled) | [fonts.google.com/specimen/Manrope](https://fonts.google.com/specimen/Manrope) | [github.com/googlefonts/manrope](https://github.com/googlefonts/manrope) | [OFL 1.1](https://spdx.org/licenses/OFL-1.1.html) |
+| MariaDB Connector/C (libmariadb; the MySQL / MariaDB driver) | [mariadb.com](https://mariadb.com/docs/connectors/mariadb-connector-c/) | [github.com/mariadb-corporation/mariadb-connector-c](https://github.com/mariadb-corporation/mariadb-connector-c) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
+| matio (through libvips) | [github.com/tbeu/matio](https://github.com/tbeu/matio) | [github.com/tbeu/matio](https://github.com/tbeu/matio) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
 | Media Foundation | [learn.microsoft.com](https://learn.microsoft.com/en-us/windows/win32/medfound/microsoft-media-foundation-sdk) | — | — |
 | MicroTeX | [github.com/NanoMichael/MicroTeX](https://github.com/NanoMichael/MicroTeX) | [github.com/NanoMichael/MicroTeX](https://github.com/NanoMichael/MicroTeX) | [MIT](https://spdx.org/licenses/MIT.html) |
 | miniaudio | [miniaud.io](https://miniaud.io/) | [github.com/mackron/miniaudio](https://github.com/mackron/miniaudio) | [MIT-0](https://spdx.org/licenses/MIT-0.html) |
 | miniz | [github.com/richgel999/miniz](https://github.com/richgel999/miniz) | [github.com/richgel999/miniz](https://github.com/richgel999/miniz) | [MIT](https://spdx.org/licenses/MIT.html) |
+| mlkem-native (bundled) | [github.com/pq-code-package/mlkem-native](https://github.com/pq-code-package/mlkem-native) | [github.com/pq-code-package/mlkem-native](https://github.com/pq-code-package/mlkem-native) | Apache 2 or ISC or MIT |
+| Moonshine Voice (UltraAI local text-to-speech, optional) | [github.com/moonshine-ai/moonshine](https://github.com/moonshine-ai/moonshine) | [github.com/moonshine-ai/moonshine](https://github.com/moonshine-ai/moonshine) | [MIT](https://spdx.org/licenses/MIT.html) |
 | mujs | [mujs.com](https://mujs.com/) | [codeberg.org/ccxvii/mujs](https://codeberg.org/ccxvii/mujs) | [ISC](https://spdx.org/licenses/ISC.html) |
 | MuPDF | [mupdf.com](https://mupdf.com/) | [github.com/ArtifexSoftware/mupdf](https://github.com/ArtifexSoftware/mupdf) | [AGPL 3](https://spdx.org/licenses/AGPL-3.0-or-later.html) |
-| MariaDB Connector/C (libmariadb; the MySQL / MariaDB driver) | [mariadb.com](https://mariadb.com/docs/connectors/mariadb-connector-c/) | [github.com/mariadb-corporation/mariadb-connector-c](https://github.com/mariadb-corporation/mariadb-connector-c) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
-| libsecret | [gnome.pages.gitlab.gnome.org](https://gnome.pages.gitlab.gnome.org/libsecret/) | [gitlab.gnome.org/GNOME/libsecret](https://gitlab.gnome.org/GNOME/libsecret) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
-| GPGME (GnuPG Made Easy; UltraMail's OpenPGP) | [gnupg.org](https://www.gnupg.org/software/gpgme/) | [dev.gnupg.org/source/gpgme](https://dev.gnupg.org/source/gpgme/) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
-| libsodium | [libsodium.org](https://doc.libsodium.org/) | [github.com/jedisct1/libsodium](https://github.com/jedisct1/libsodium) | [ISC](https://spdx.org/licenses/ISC.html) |
+| Net-SNMP (SNMP plug-in) | [net-snmp.org](http://www.net-snmp.org/) | [github.com/net-snmp/net-snmp](https://github.com/net-snmp/net-snmp) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | Network.framework | [developer.apple.com](https://developer.apple.com/documentation/network) | — | — |
-| Noto Color Emoji / Noto Emoji (fonts, bundled) | [fonts.google.com/noto](https://fonts.google.com/noto/specimen/Noto+Color+Emoji) | [github.com/googlefonts/noto-emoji](https://github.com/googlefonts/noto-emoji) | [OFL 1.1](https://spdx.org/licenses/OFL-1.1.html) |
 | nlohmann/json | [json.nlohmann.me](https://json.nlohmann.me/) | [github.com/nlohmann/json](https://github.com/nlohmann/json) | [MIT](https://spdx.org/licenses/MIT.html) |
+| Noto Color Emoji, Noto Emoji (fonts, bundled) | [fonts.google.com/noto](https://fonts.google.com/noto/specimen/Noto+Color+Emoji) | [github.com/googlefonts/noto-emoji](https://github.com/googlefonts/noto-emoji) | [OFL 1.1](https://spdx.org/licenses/OFL-1.1.html) |
+| Noto Sans Myanmar (font, the Demo's, bundled) | [fonts.google.com/noto/specimen/Noto+Sans+Myanmar](https://fonts.google.com/noto/specimen/Noto+Sans+Myanmar) | [github.com/notofonts/myanmar](https://github.com/notofonts/myanmar) | [OFL 1.1](https://spdx.org/licenses/OFL-1.1.html) |
+| ONNX Runtime (with Moonshine Voice) | [onnxruntime.ai](https://onnxruntime.ai/) | [github.com/microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) | [MIT](https://spdx.org/licenses/MIT.html) |
 | OpenCV frontal-face Haar cascade (data only, bundled) | [opencv.org](https://opencv.org/) | [github.com/opencv/opencv](https://github.com/opencv/opencv/tree/4.x/data/haarcascades) | Intel License Agreement (BSD 3 style) |
+| OpenEXR (through libvips) | [openexr.com](https://openexr.com/) | [github.com/AcademySoftwareFoundation/openexr](https://github.com/AcademySoftwareFoundation/openexr) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | OpenGL | [opengl.org](https://www.opengl.org/) | [github.com/KhronosGroup/OpenGL-Registry](https://github.com/KhronosGroup/OpenGL-Registry) | — |
 | OpenJPEG (openjp2) | [openjpeg.org](https://www.openjpeg.org/) | [github.com/uclouvain/openjpeg](https://github.com/uclouvain/openjpeg) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
-| Moonshine Voice (UltraAI local text-to-speech, optional) | [github.com/moonshine-ai/moonshine](https://github.com/moonshine-ai/moonshine) | [github.com/moonshine-ai/moonshine](https://github.com/moonshine-ai/moonshine) | [MIT](https://spdx.org/licenses/MIT.html) |
-| ONNX Runtime (Moonshine Voice; OCR's optional second engine) | [onnxruntime.ai](https://onnxruntime.ai/) | [github.com/microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) | [MIT](https://spdx.org/licenses/MIT.html) |
+| OpenSlide (through libvips, Linux) | [openslide.org](https://openslide.org/) | [github.com/openslide/openslide](https://github.com/openslide/openslide) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | OpenSSL | [openssl.org](https://www.openssl.org/) | [github.com/openssl/openssl](https://github.com/openssl/openssl) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) |
 | Opus (libopus) | [opus-codec.org](https://opus-codec.org/) | [github.com/xiph/opus](https://github.com/xiph/opus) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | opusfile | [opus-codec.org](https://opus-codec.org/) | [github.com/xiph/opusfile](https://github.com/xiph/opusfile) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
+| Paho MQTT C (MQTT plug-in) | [eclipse.dev/paho](https://eclipse.dev/paho/) | [github.com/eclipse-paho/paho.mqtt.c](https://github.com/eclipse-paho/paho.mqtt.c) | [EPL 2.0](https://spdx.org/licenses/EPL-2.0.html) |
 | Pango | [pango.gnome.org](https://pango.gnome.org/) | [gitlab.gnome.org/GNOME/pango](https://gitlab.gnome.org/GNOME/pango) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
+| Pillow (UltraStore Portal, font mirror) | [python-pillow.github.io](https://python-pillow.github.io/) | [github.com/python-pillow/Pillow](https://github.com/python-pillow/Pillow) | [MIT-CMU](https://spdx.org/licenses/MIT-CMU.html) |
+| plog (with libdatachannel, bundled) | [github.com/SergiusTheBest/plog](https://github.com/SergiusTheBest/plog) | [github.com/SergiusTheBest/plog](https://github.com/SergiusTheBest/plog) | [MIT](https://spdx.org/licenses/MIT.html) |
+| Poppler (through libvips, Linux) | [poppler.freedesktop.org](https://poppler.freedesktop.org/) | [gitlab.freedesktop.org/poppler/poppler](https://gitlab.freedesktop.org/poppler/poppler) | [GPL 2](https://spdx.org/licenses/GPL-2.0-or-later.html) |
 | PostgreSQL client library (libpq) | [postgresql.org](https://www.postgresql.org/) | [github.com/postgres/postgres](https://github.com/postgres/postgres) | [PostgreSQL](https://spdx.org/licenses/PostgreSQL.html) |
 | PulseAudio | [freedesktop.org/wiki/Software/PulseAudio](https://www.freedesktop.org/wiki/Software/PulseAudio/) | [gitlab.freedesktop.org/pulseaudio/pulseaudio](https://gitlab.freedesktop.org/pulseaudio/pulseaudio) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | QEMU (runtime, not linked) | [qemu.org](https://www.qemu.org/) | [gitlab.com/qemu-project/qemu](https://gitlab.com/qemu-project/qemu) | [GPL 2](https://spdx.org/licenses/GPL-2.0-or-later.html) |
+| QOI (bundled) | [qoiformat.org](https://qoiformat.org/) | [github.com/phoboslab/qoi](https://github.com/phoboslab/qoi) | [MIT](https://spdx.org/licenses/MIT.html) |
 | qrcodegen | [nayuki.io](https://www.nayuki.io/page/qr-code-generator-library) | [github.com/nayuki/QR-Code-generator](https://github.com/nayuki/QR-Code-generator) | [MIT](https://spdx.org/licenses/MIT.html) |
 | QuartzCore | [developer.apple.com](https://developer.apple.com/documentation/quartzcore) | — | — |
+| rabbitmq-c (AMQP plug-in) | [github.com/alanxz/rabbitmq-c](https://github.com/alanxz/rabbitmq-c) | [github.com/alanxz/rabbitmq-c](https://github.com/alanxz/rabbitmq-c) | [MIT](https://spdx.org/licenses/MIT.html) |
+| rlottie | [github.com/Samsung/rlottie](https://github.com/Samsung/rlottie) | [github.com/Samsung/rlottie](https://github.com/Samsung/rlottie) | [MIT](https://spdx.org/licenses/MIT.html) |
 | SANE | [sane-project.org](http://www.sane-project.org/) | [gitlab.com/sane-project/backends](https://gitlab.com/sane-project/backends) | [GPL 2](https://spdx.org/licenses/GPL-2.0-or-later.html) |
 | signal-cli (UltraIM's Signal provider; runtime, not linked) | [github.com/AsamK/signal-cli](https://github.com/AsamK/signal-cli) | [github.com/AsamK/signal-cli](https://github.com/AsamK/signal-cli) | [GPL 3](https://spdx.org/licenses/GPL-3.0-only.html) |
 | SQLite | [sqlite.org](https://www.sqlite.org/) | [github.com/sqlite/sqlite](https://github.com/sqlite/sqlite) | [public domain](https://spdx.org/licenses/blessing.html) |
-| Tesseract | [tesseract-ocr.github.io](https://tesseract-ocr.github.io/) | [github.com/tesseract-ocr/tesseract](https://github.com/tesseract-ocr/tesseract) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) |
+| stb_image (BMP; in the browser also JPEG and GIF; bundled) | [github.com/nothings/stb](https://github.com/nothings/stb) | [github.com/nothings/stb](https://github.com/nothings/stb) | [MIT](https://spdx.org/licenses/MIT.html) or public domain |
 | TDLib - Telegram Database Library (loaded at run time, not linked; the prebuilt 1.8.69 fetched at configure time by `cmake/UltraCanvasTdlib.cmake`) | [core.telegram.org/tdlib](https://core.telegram.org/tdlib) | [github.com/tdlib/td](https://github.com/tdlib/td) | [BSL 1.0](https://spdx.org/licenses/BSL-1.0.html) |
+| tessdata_fast (language data, downloaded on request) | [tesseract-ocr.github.io/tessdoc/Data-Files.html](https://tesseract-ocr.github.io/tessdoc/Data-Files.html) | [github.com/tesseract-ocr/tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) |
+| Tesseract | [tesseract-ocr.github.io](https://tesseract-ocr.github.io/) | [github.com/tesseract-ocr/tesseract](https://github.com/tesseract-ocr/tesseract) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) |
 | TinyXML2 | [leethomason.github.io/tinyxml2](https://leethomason.github.io/tinyxml2/) | [github.com/leethomason/tinyxml2](https://github.com/leethomason/tinyxml2) | [zlib](https://spdx.org/licenses/Zlib.html) |
-| TweetNaCl (Z-Wave S2's X25519, bundled) | [tweetnacl.cr.yp.to](https://tweetnacl.cr.yp.to/) | [tweetnacl.cr.yp.to](https://tweetnacl.cr.yp.to/software.html) | public domain |
 | TWAIN | [twain.org](https://www.twain.org/) | [github.com/twain](https://github.com/twain) | — |
+| TweetNaCl (Z-Wave S2's X25519, bundled) | [tweetnacl.cr.yp.to](https://tweetnacl.cr.yp.to/) | [tweetnacl.cr.yp.to](https://tweetnacl.cr.yp.to/software.html) | public domain |
+| Ubuntu fonts (bundled) | [design.ubuntu.com/font](https://design.ubuntu.com/font) | [launchpad.net/ubuntu-font-family](https://launchpad.net/ubuntu-font-family) | [UFL 1.0](https://spdx.org/licenses/Ubuntu-font-1.0.html) |
+| unixODBC | [unixodbc.org](https://www.unixodbc.org/) | [github.com/lurcher/unixODBC](https://github.com/lurcher/unixODBC) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
+| usrsctp (with libdatachannel, bundled) | [github.com/sctplab/usrsctp](https://github.com/sctplab/usrsctp) | [github.com/sctplab/usrsctp](https://github.com/sctplab/usrsctp) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
+| Uvicorn (the servers) | [uvicorn.org](https://www.uvicorn.org/) | [github.com/Kludex/uvicorn](https://github.com/Kludex/uvicorn) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | V4L2 (Video4Linux2) | [docs.kernel.org](https://docs.kernel.org/userspace-api/media/v4l/v4l2.html) | [git.linuxtv.org/v4l-utils.git](https://git.linuxtv.org/v4l-utils.git) | — |
 | visioncortex | [visioncortex.org](https://www.visioncortex.org/) | [github.com/visioncortex/visioncortex](https://github.com/visioncortex/visioncortex) | [MIT](https://spdx.org/licenses/MIT.html) |
 | vodozemac (+ dalek, RustCrypto, prost crates) | [docs.rs/vodozemac](https://docs.rs/vodozemac) | [github.com/matrix-org/vodozemac](https://github.com/matrix-org/vodozemac) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) |
 | VTracer | [visioncortex.org/vtracer-docs](https://www.visioncortex.org/vtracer-docs) | [github.com/visioncortex/vtracer](https://github.com/visioncortex/vtracer) | [MIT](https://spdx.org/licenses/MIT.html) |
 | WASAPI | [learn.microsoft.com](https://learn.microsoft.com/en-us/windows/win32/coreaudio/wasapi) | — | — |
 | wasmtime | [wasmtime.dev](https://wasmtime.dev/) | [github.com/bytecodealliance/wasmtime](https://github.com/bytecodealliance/wasmtime) | [Apache 2 with LLVM exception](https://spdx.org/licenses/LLVM-exception.html) |
+| Wayland (libwayland, wlr-protocols) | [wayland.freedesktop.org](https://wayland.freedesktop.org/) | [gitlab.freedesktop.org/wayland/wayland](https://gitlab.freedesktop.org/wayland/wayland) | [MIT](https://spdx.org/licenses/MIT.html) |
 | WGL | [learn.microsoft.com](https://learn.microsoft.com/en-us/windows/win32/opengl/wgl-and-windows-reference) | — | — |
 | WIA | [learn.microsoft.com](https://learn.microsoft.com/en-us/windows/win32/wia/-wia-startpage) | — | — |
 | wimlib | [wimlib.net](https://wimlib.net/) | [wimlib.net/git/wimlib](https://wimlib.net/git/wimlib) | [LGPL 3](https://spdx.org/licenses/LGPL-3.0-or-later.html) |
@@ -4915,13 +5053,23 @@ their *License* is likewise marked **—** (OS component).
 | Winsock2 (ws2_32) | [learn.microsoft.com](https://learn.microsoft.com/en-us/windows/win32/winsock/windows-sockets-start-page-2) | — | — |
 | X11 (libX11) | [x.org](https://www.x.org/) | [gitlab.freedesktop.org/xorg/lib/libX11](https://gitlab.freedesktop.org/xorg/lib/libX11) | [MIT](https://spdx.org/licenses/MIT.html) |
 | Xcursor | [x.org](https://www.x.org/) | [gitlab.freedesktop.org/xorg/lib/libXcursor](https://gitlab.freedesktop.org/xorg/lib/libXcursor) | [MIT](https://spdx.org/licenses/MIT.html) |
+| xkbcommon | [xkbcommon.org](https://xkbcommon.org/) | [github.com/xkbcommon/libxkbcommon](https://github.com/xkbcommon/libxkbcommon) | [MIT](https://spdx.org/licenses/MIT.html) |
+| yyjson | [ibireme.github.io/yyjson](https://ibireme.github.io/yyjson/doc/doxygen/html/) | [github.com/ibireme/yyjson](https://github.com/ibireme/yyjson) | [MIT](https://spdx.org/licenses/MIT.html) |
 | zbar | [zbar.sourceforge.net](https://zbar.sourceforge.net/) | [github.com/mchehab/zbar](https://github.com/mchehab/zbar) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | zlib | [zlib.net](https://zlib.net/) | [github.com/madler/zlib](https://github.com/madler/zlib) | [zlib](https://spdx.org/licenses/Zlib.html) |
 | zstd | [facebook.github.io/zstd](https://facebook.github.io/zstd/) | [github.com/facebook/zstd](https://github.com/facebook/zstd) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 
-> qrcodegen, miniz, KissFFT, miniaudio, libdatachannel, rlottie (where the system has none) and OpenCV's frontal-face Haar cascade
-> (data only, for VideoFX) are **bundled** (vendored in-tree); the
-> links above point to their upstream projects for reference and updates.
+> **Bundled** (vendored in-tree): qrcodegen, miniz, KissFFT, miniaudio, yyjson,
+> nlohmann/json, QOI, stb_image, mlkem-native, TweetNaCl, libcdr (patched),
+> libdatachannel with libjuice, usrsctp, libsrtp and plog, curl (used where the
+> system's libcurl has no WebSocket support), rlottie (used where the system has
+> none), the fonts, and data: OpenCV's frontal-face Haar cascade, the EFF word
+> list, Matter's root certificates, the dingbat-to-unicode tables. The links
+> above point to their upstream projects for reference and updates.
+>
+> A licence marked *through libvips* or *through libheif* belongs to a library
+> UltraCanvas never calls itself: the packages carry it because the
+> distribution's libvips or libheif was built with it.
 
 ---
 
@@ -4932,16 +5080,20 @@ their *License* is likewise marked **—** (OS component).
 | 2D graphics rendering | Cairo | Cairo | Cairo |
 | Text layout & shaping | Pango, HarfBuzz, FreeType | Pango, HarfBuzz, FreeType | Pango, HarfBuzz, FreeType |
 | Font discovery | FontConfig | CoreText | FontConfig |
-| Native windowing & cursors | X11, Xcursor | Cocoa, QuartzCore | Win32 (gdi32, user32) |
+| Native windowing & cursors | X11, Xcursor; Wayland and xkbcommon (optional) | Cocoa, QuartzCore | Win32 (gdi32, user32) |
 | Native dialogs & printing | GTK 3 | Cocoa (AppKit) | Win32 (comdlg32) |
 | Core utilities | GLib | GLib | GLib |
 | XML parsing (SVG/config/ODS) | TinyXML2 | TinyXML2 | TinyXML2 |
 | String formatting | fmt | fmt | fmt |
 | Image processing & resize | libvips | libvips | libvips |
 | Bitmap codecs (via libvips) | libpng, libjpeg-turbo, libtiff, libwebp | libpng, libjpeg-turbo, libtiff, libwebp | libpng, libjpeg-turbo, libtiff, libwebp |
-| GIF / HEIF / AVIF (via libvips) | giflib, libheif | giflib, libheif (+ libde265, aom): reads HEIC, reads and writes AVIF; no HEIC writing - its encoder, x265, is GPL and kept out of the core | giflib, libheif (+ libde265, aom, dav1d, kvazaar): reads and writes HEIC and AVIF. MSYS2's libheif links x265 and x264 (GPL), so CI rebuilds the same release without them and kvazaar (BSD) writes HEIC, 4:2:0 only |
+| GIF / HEIF / AVIF (via libvips) | libnsgif, cgif, libheif (+ libde265, aom) | libnsgif, libheif (+ libde265, aom): reads HEIC, reads and writes AVIF; no HEIC writing - its encoder, x265, is GPL and kept out of the core | libnsgif, libheif (+ libde265, aom, dav1d, kvazaar): reads and writes HEIC and AVIF. MSYS2's libheif links x265 and x264 (GPL), so CI rebuilds the same release without them and kvazaar (BSD) writes HEIC, 4:2:0 only |
 | JPEG XL (via libvips) | libjxl, where the distribution's libvips has it (Ubuntu 24.04 does, 22.04 does not) | libjxl (+ brotli, Highway) | libjxl (+ brotli, Highway), through libvips' `vips-jxl` module |
-| BMP / PCX coders (via libvips) | ImageMagick | ImageMagick | ImageMagick |
+| BMP / PCX coders (via libvips) | BMP: stb_image (bundled); PCX: ImageMagick | the same | the same |
+| SVG rendering | librsvg (optional; libvips' own loader without it) | librsvg (optional) | librsvg (optional) |
+| Other parts of the packaged libvips | FFTW3 (GPL 2), Poppler (GPL 2), libimagequant (GPL 3), OpenEXR, matio, CFITSIO, OpenSlide (Ubuntu's libvips) | FFTW3 (GPL 2), OpenEXR, matio, CFITSIO, LibRaw (`MacOS/deps/ports/libvips`) | what MSYS2 builds its libvips with |
+| Password-protected PDF pages with a libvips older than 8.13 | Poppler (`poppler-glib`, Ubuntu 22.04 only) | — | — |
+| QOI images | QOI (bundled, `UltraCanvas/libspecific/Cairo/qoi.h`) | QOI (bundled) | QOI (bundled) |
 | Audio playback & capture | miniaudio (bundled) → ALSA / PulseAudio | miniaudio (bundled) → CoreAudio | miniaudio (bundled) → WASAPI |
 | Audio encode FLAC / OGG / Opus / MP3, decode OGG / Opus | libFLAC, libvorbis + libogg, libopusenc + opusfile, LAME (all optional) | libFLAC, libvorbis + libogg, libopusenc + opusfile, LAME (all optional) | libFLAC, libvorbis + libogg, libopusenc + opusfile, LAME (all optional) |
 | Audio decode AAC (.m4a / .aac) | FAAD2 or fdk-aac (optional), else the GStreamer plugins | FAAD2 or fdk-aac (optional) | FAAD2 or fdk-aac (optional) |
@@ -4953,6 +5105,8 @@ their *License* is likewise marked **—** (OS component).
 | ZIP for ODS / XLSX I/O | miniz (bundled) | miniz (bundled) | miniz (bundled) |
 | JSON parsing (UltraCanvasJSON) | yyjson (bundled) | yyjson (bundled) | yyjson (bundled) |
 | FFT / spectrogram | KissFFT (bundled) | KissFFT (bundled) | KissFFT (bundled) |
+| Fonts in every package (`media/fonts/`) | Ubuntu fonts, Inter, Manrope | Ubuntu fonts, Inter, Manrope | Ubuntu fonts, Inter, Manrope |
+| Emoji fonts (`media/emoji/`) | Noto Color Emoji, Noto Emoji | Apple Color Emoji (system) | Noto Color Emoji, Noto Emoji |
 | Spell checking | enchant-2 (optional) → Hunspell/Aspell/Nuspell | NSSpellChecker (system) | ISpellChecker, Windows 8+ (system) |
 | Spell checking fallback | Hunspell (optional) | Hunspell (optional) | Hunspell (optional) |
 
@@ -4961,6 +5115,13 @@ translated to Metal, built static into the iOS sysroot from the overlay port in
 `UltraCanvas/OS/iOS/packaging/ports/angle` (`scripts/ios-bootstrap-sysroot.sh
 --with-gl`). iOS's own OpenGL ES is deprecated; see
 [UltraCanvas/iOSPortInvestigation.md](UltraCanvas/iOSPortInvestigation.md) §5.
+
+The **browser** build (WebAssembly) compiles its libraries from source for the
+page - `UltraCanvas/OS/WASM/build-wasm-sysroot.sh`: Cairo with pixman, Pango,
+HarfBuzz, FriBidi, FreeType, FontConfig, GLib, libffi, expat, PCRE2, zlib-ng,
+libpng, libjpeg-turbo, libwebp, libtiff, libvips, TinyXML2 and libsodium - and
+decodes JPEG, BMP and GIF with the bundled stb_image where libvips is left out
+(the single-threaded build).
 
 ### Spell checking (all optional)
 
@@ -5005,7 +5166,14 @@ for the full search order.
 
 | Purpose | Linux | macOS | Windows |
 |---|---|---|---|
-| CorelDRAW import | libcdr, librevenge, librevenge-stream, LCMS2 + ICU (optional) | libcdr, librevenge, librevenge-stream, LCMS2 + ICU (optional) | – (not available) |
+| CorelDRAW import | libcdr (bundled and patched), librevenge, librevenge-stream, Boost (headers), LCMS2, ICU | the same | the same (librevenge, LCMS2, ICU and Boost from MSYS2) |
+
+### Vector formats plugin (optional)
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| Converters: SVG, XAR, EPS, CDR, PDF, EMF, WMF, AI, DXF (read & write), DWG (read, R13-R2018) | (core only) - written in-tree, over TinyXML2 and zlib | (core only) | (core only) |
+| DWG write (via DXF) | LibreDWG's `dxf2dwg` (optional, **runtime only**, never linked) | the same | the same |
 
 ---
 
@@ -5014,6 +5182,8 @@ for the full search order.
 | Purpose | Linux | macOS | Windows |
 |---|---|---|---|
 | App icon → .exe (build tool) | – (Windows only) | – (Windows only) | ImageMagick (`magick` CLI) |
+| Font of the Myanmar sample | Noto Sans Myanmar (bundled) | Noto Sans Myanmar (bundled) | Noto Sans Myanmar (bundled) |
+| Sample music | "The Mountain" by Dmitrii Kolesnikov, from Pixabay (Pixabay Content License) | the same | the same |
 
 ---
 
@@ -5023,7 +5193,14 @@ for the full search order.
 
 | Purpose | Linux | macOS | Windows |
 |---|---|---|---|
-| Audio effects / decode | FFmpeg, libsndfile, FFTW3 | FFmpeg, libsndfile, FFTW3 | FFmpeg, libsndfile, FFTW3 |
+| Audio effects | KissFFT (bundled) | KissFFT (bundled) | KissFFT (bundled) |
+
+> The effects (`Docs/Modules/AudioFX/`) are written in-tree; the noise reduction
+> and the time stretch take their Fourier transform from KissFFT, the copy the
+> spectrogram uses.
+> Sound files are read and written by what decodes and encodes audio for the whole
+> framework, in the core table above. For the planned spectrum analysis FFTW3 is
+> GPL, so KissFFT (BSD, already bundled) is the one to use.
 
 ### FileLoader module
 
@@ -5063,9 +5240,11 @@ there whatever is installed.
 
 | Purpose | Linux | macOS | Windows |
 |---|---|---|---|
-| Text recognition (tier 1, the default engine) | Tesseract 5 (`libtesseract-dev`) with its `tessdata` language files | Tesseract 5 (`brew install tesseract`) | Tesseract 5 (MSYS2 / vcpkg) |
-| Second engine (tier 2, optional) | ONNX Runtime (`OnnxOCREngine`) | the same | the same |
+| Text recognition | Tesseract 5 (`libtesseract-dev`) with Leptonica | Tesseract 5 with Leptonica (vcpkg) | Tesseract 5 with Leptonica (MSYS2) |
+| Language data (`*.traineddata`) | tessdata_fast, downloaded when a language is first used; else the system's | the same | the same |
 
+> Nothing of the language data is in the packages. A second engine on ONNX
+> Runtime is planned and has no code yet.
 > See `Docs/Modules/OCR/` for the engine choice and the language catalogue.
 
 ### PixelFX module
@@ -5081,7 +5260,8 @@ core. Each protocol backend is a separate CMake option, and **all five are ON
 by default**: none needs a third party. Matter's controller stack and its
 crypto, Thread's border-router discovery over mDNS, ASH/EZSP for Zigbee, the
 Z-Wave Serial API and KNXnet/IP are all implemented in-tree, so a default
-build of this module pulls in no third party at all.
+build of this module links no third-party library. What it carries is one small
+bundled file of code and one of data (the last row).
 
 | Purpose | Linux | macOS | Windows |
 |---|---|---|---|
@@ -5090,6 +5270,7 @@ build of this module pulls in no third party at all.
 | Thread backend (`ULTRACANVAS_SMARTHOME_THREAD`, default ON) | (core only) — finds the home's Thread border routers over mDNS (`SmartHome/protocols/Shared/`); its devices are reached as Matter devices | (core only) | (core only) |
 | Zigbee backend (`ULTRACANVAS_SMARTHOME_ZIGBEE`, default ON) | (core only) — ASH and EZSP implemented in-tree; needs a serial NCP at run time | same | same |
 | Z-Wave backend (`ULTRACANVAS_SMARTHOME_ZWAVE`, default ON) | (core only) — the controller's Serial API and S0/S2 security (AES, CMAC, CCM, X25519; uses the Matter stack's random numbers) implemented in-tree; needs a Z-Wave USB stick at run time | (core only) | `advapi32` (system; lists the COM ports), `bcrypt` (system; random numbers) |
+| Data and code the backends carry | connectedhomeip's Matter root certificates (data), TweetNaCl (X25519 for Z-Wave S2), both bundled | the same | the same |
 | KNX backend (`ULTRACANVAS_SMARTHOME_KNX`, default ON) | (core only) — KNXnet/IP over sockets; a gateway counts as there once one answers a search at start | (core only) | (core only) |
 
 > **No connectedhomeip, OpenThread or mbedTLS any more.** The Matter backend
@@ -5137,6 +5318,7 @@ build of this module pulls in no third party at all.
 | Anthropic adapter JSON (`ULTRAAI_ADAPTER_ANTHROPIC`, default ON) | vendored nlohmann/json | vendored nlohmann/json | vendored nlohmann/json |
 | Local llama.cpp adapter (`ULTRAAI_ADAPTER_LLAMACPP`, default OFF) | llama.cpp + ggml (FetchContent, pinned commit) | llama.cpp + ggml (FetchContent, pinned commit) | llama.cpp + ggml (FetchContent, pinned commit) |
 | Local text-to-speech adapter (`ULTRAAI_ADAPTER_MOONSHINE`, default OFF) | Moonshine Voice with ONNX Runtime (prebuilt archive fetched at configure time, SHA-256 checked) | the same | the same |
+| Offline translation adapter (`UltraAI/adapters/marian`), ChatCube's *Translate* | Firefox Translations models (data, MPL 2.0; **downloaded only when the user asks**, from a release of this repository, else from Hugging Face); the engine that runs them is in-tree | the same | the same |
 | Local runtime and `local` provider (`ULTRAAI_LOCAL_RUNTIME`, default ON, in-tree only) | llama.cpp `llama-server` (**runtime only** — a release archive downloaded on demand, hash-verified, spawned as a child process; never linked), through UltraNet, UltraCrypt and VirtualFS | same | same |
 
 > The local runtime links nothing new: the engine it runs is a prebuilt
@@ -5163,6 +5345,7 @@ build of this module pulls in no third party at all.
 |---|---|---|---|
 | Hashing, HMAC, AEAD, key derivation, secure random | libsodium (optional) | libsodium (optional) | libsodium (optional) |
 | X.509 certificates, CMS (S/MIME's signed and enveloped data), PKCS #12 (`UltraCryptX509.h`); RSA and ECDSA P-256 signature checks (`UltraCryptPublicKey.h`: JWS RS256 / ES256) | OpenSSL 3 libcrypto (`libssl-dev`, optional) | OpenSSL 3 from vcpkg (`MacOS/deps/vcpkg.json`, optional) | OpenSSL 3 (MSYS2 `openssl`, optional) |
+| Post-quantum key exchange (ML-KEM-768) | mlkem-native (bundled) | mlkem-native (bundled) | mlkem-native (bundled) |
 
 > OpenSSL is UltraCrypt's second backend, for the public-key infrastructure
 > libsodium has nothing of; libsodium stays the backend of everything
@@ -5202,11 +5385,13 @@ build of this module pulls in no third party at all.
 | Embedded SQL engine (Stage 1) | SQLite (system libsqlite3) | SQLite (system libsqlite3) | SQLite (system libsqlite3) |
 | PostgreSQL driver | libpq (`libpq-dev`) | libpq when found (not in CI's vcpkg set) | libpq when found (not in CI's MSYS2 set) |
 | MySQL / MariaDB driver | MariaDB Connector/C (`libmariadb-dev`), the shared library | Connector/C when found (not in CI's vcpkg set) | Connector/C when found (not in CI's MSYS2 set) |
+| ODBC driver (SQL Server and any other ODBC source) | unixODBC (`unixodbc-dev`); the database's own ODBC driver - Microsoft's or FreeTDS for SQL Server - is the user's to install | unixODBC or iODBC when found | ODBC (system, `odbc32`) |
+| MongoDB driver | libmongoc 1.x with libbson (`libmongoc-dev`) | libmongoc when found | libmongoc when found |
 
 > The build prefers the system libsqlite3 (pkg-config, then a plain
 > `find_library`); when it is missing the `UltraDatabase` target is simply not
-> built and the rest of the tree configures unchanged. The two server drivers
-> are optional the same way: without libpq or libmariadb a connection to that
+> built and the rest of the tree configures unchanged. The server drivers
+> are optional the same way: without its client library a connection to that
 > engine reports its driver missing. Connector/C is LGPL-2.1 and linked only as
 > the shared library - CMake asks for it by name and leaves the driver out
 > when only `libmariadb.a` is there (`THIRD_PARTY_LICENSES.md`).
@@ -5217,6 +5402,9 @@ build of this module pulls in no third party at all.
 |---|---|---|---|
 | Telegram provider | TDLib's libtdjson (downloaded by `cmake/UltraCanvasTdlib.cmake`, loaded at run time, not linked) | the same | the same |
 | Signal provider | signal-cli (**runtime only**, started as a program) | the same | the same |
+| Matrix end-to-end encryption (Olm / Megolm) | vodozemac 0.11 (Rust, built with Cargo through Corrosion; `ULTRAIM_MATRIX_E2EE`, default ON) | the same | the same |
+| ChatCube's sticker animations | rlottie (the system's, else the bundled copy) | the same | the same |
+| ChatCube Direct's spare key | EFF word list (bundled data) | the same | the same |
 | ChatCube Direct, Matrix, Mastodon, Mattermost, Zulip, XMPP, IRC | (core only) - written in-tree over UltraNet | (core only) | (core only) |
 
 ### UltraLocalisation module
@@ -5229,18 +5417,28 @@ build of this module pulls in no third party at all.
 
 | Purpose | Linux | macOS | Windows |
 |---|---|---|---|
-| Core protocols (HTTP/WS/FTP/TLS/DNS) | libcurl, OpenSSL | libcurl, OpenSSL | libcurl, OpenSSL |
+| Core protocols (HTTP/WS/FTP/TLS/DNS) | libcurl (the system's, or the bundled 8.21.0 where that has no WebSocket support), OpenSSL | libcurl (the system's, with Apple's TLS) | libcurl (MSYS2 `curl-winssl`: Schannel, the system's TLS) |
+| DNS without blocking | c-ares (optional) | c-ares (optional) | c-ares (optional) |
+| SFTP | libssh2, inside libcurl | where the system's libcurl has it | libssh2, inside libcurl |
+| Mail text in any charset | iconv (glibc) | libiconv | libiconv |
 | Native sockets / platform glue | POSIX sockets (glibc) | BSD sockets, Network.framework | Winsock2 (ws2_32) |
-| Extra protocols (SMTP/MQTT/SSH/gRPC/…) | plugin-supplied (libs tracked separately) | plugin-supplied (libs tracked separately) | plugin-supplied (libs tracked separately) |
+| Extra protocols (SMTP/MQTT/SSH/gRPC/…) | plug-ins, see below | plug-ins, see below | plug-ins, see below |
 | JMAP mail plug-in (RFC 8620/8621) | nlohmann/json (bundled) | nlohmann/json (bundled) | nlohmann/json (bundled) |
 
-> UltraNet's core (libcurl + OpenSSL) only covers the Tier-1 protocols; the
-> SMTP / IMAP / MQTT / SSH / gRPC / LDAP / RTSP / … protocols are provided by
-> plugins, whose backing libraries are tracked separately and not yet named.
-> The JMAP plug-in is the exception: it runs entirely over the UltraNet HTTP
-> core and needs only **nlohmann/json** ([json.nlohmann.me](https://json.nlohmann.me/),
-> [github.com/nlohmann/json](https://github.com/nlohmann/json), MIT), vendored
-> as a single header at `UltraCanvas/third_party/nlohmann/json.hpp`.
+UltraNet's core covers the Tier-1 protocols; the others are plug-ins
+(`UltraCanvas/Plugins/UltraNet/`). Most run on libcurl or are written in-tree.
+Those with a library of their own, each optional - without it that one plug-in
+reports that it is not available:
+
+| Plug-in | Library | License |
+|---|---|---|
+| MQTT | Paho MQTT C (`libpaho-mqtt-dev`) | [EPL 2.0](https://spdx.org/licenses/EPL-2.0.html) |
+| AMQP | rabbitmq-c (`librabbitmq-dev`) | [MIT](https://spdx.org/licenses/MIT.html) |
+| CoAP | libcoap (`libcoap3-dev`) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
+| SNMP | Net-SNMP (`libsnmp-dev`) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
+| SSH | libssh (`libssh-dev`) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
+| mDNS | Avahi (`libavahi-client-dev`) on Linux; Bonjour on macOS and DNS-SD on Windows (system) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
+| JMAP | nlohmann/json (bundled, `UltraCanvas/third_party/nlohmann/json.hpp`) | [MIT](https://spdx.org/licenses/MIT.html) |
 
 ### UltraRTC module
 
@@ -5248,6 +5446,8 @@ build of this module pulls in no third party at all.
 |---|---|---|---|
 | WebRTC: ICE, DTLS, SCTP data channels, SRTP media | libdatachannel with libjuice, usrsctp, libsrtp and plog (vendored under `UltraCanvas/third_party/libdatachannel`, built statically, linked privately) | the same | the same |
 | DTLS | OpenSSL (the module is built only where OpenSSL is found; elsewhere every call reports `Unsupported`) | OpenSSL | OpenSSL |
+| Audio of a call | Opus (optional; no sound without it) | Opus (optional) | Opus (optional) |
+| Video of a call (VP8) | FFmpeg's libavcodec with libvpx, and libswscale (optional; no picture without them) | FFmpeg (optional, in no package) | FFmpeg (optional) |
 
 ### UltraSite module
 
@@ -5319,30 +5519,77 @@ build of this module pulls in no third party at all.
 | Purpose | Linux | macOS | Windows |
 |---|---|---|---|
 | Archive formats | libarchive | libarchive | libarchive |
-| Compression | zlib; optional: libzstd, liblz4 | zlib; optional: libzstd, liblz4 | zlib; optional: libzstd, liblz4 |
-| Planned providers (CHM/LIT, WIM, Brotli) | libmspack, wimlib, libbrotli (not yet wired) | libmspack, wimlib, libbrotli (not yet wired) | libmspack, wimlib, libbrotli (not yet wired) |
+| Compression | zlib; optional: libzstd, liblz4, libbrotli | zlib; optional: libzstd, liblz4, libbrotli | zlib; optional: libzstd, liblz4, libbrotli |
+| Planned providers (CHM/LIT, WIM) | libmspack, wimlib (not yet wired) | libmspack, wimlib (not yet wired) | libmspack, wimlib (not yet wired) |
 
 > The build degrades gracefully: configure succeeds without libarchive or
-> zlib, the affected features are just compiled out with a warning. Zstandard
-> and LZ4 are opt-in via `-DVIRTUALFS_USE_ZSTD=ON` / `-DVIRTUALFS_USE_LZ4=ON`
-> (both default OFF). libmspack, wimlib, and libbrotli belong to the planned
-> CHM/LIT, WIM, and Brotli providers and are not detected by the build yet.
+> zlib, the affected features are just compiled out with a warning. Zstandard,
+> LZ4 and Brotli are opt-in via `-DVIRTUALFS_USE_ZSTD=ON`,
+> `-DVIRTUALFS_USE_LZ4=ON` and `-DVIRTUALFS_USE_BROTLI=ON` (all default OFF).
+> libmspack and wimlib belong to the planned CHM/LIT and WIM providers and are
+> not detected by the build yet.
 
 ### WasmHost module
 
 | Purpose | Linux | macOS | Windows |
 |---|---|---|---|
-| WebAssembly engine (compile, run, WASI preview 1) | wasmtime 49.0.2 C API (prebuilt, downloaded) | wasmtime 49.0.2 C API (opt-in, not yet built in CI) | wasmtime 49.0.2 C API for MSVC / GNU MinGW (opt-in); none for MSYS2 CLANG64 |
+| WebAssembly engine (compile, run, WASI preview 1) | wasmtime 49.0.2 C API (prebuilt, downloaded) | wasmtime 49.0.2 C API (opt-in, not yet built in CI) | wasmtime 49.0.2 C API: built from its source release with Rust on MSYS2 CLANG64 / CLANGARM64 (on by default); prebuilt for MSVC / GNU MinGW |
 
 > Not a system package: `cmake/UltraCanvasWasmtime.cmake` downloads the
 > release's prebuilt C API with FetchContent and checks its SHA-256, or takes
-> an unpacked one from `ULTRACANVAS_WASMTIME_DIR`; no Rust toolchain is
-> needed. Linked statically and privately - no wasmtime type appears in a
-> WasmHost header. On by default on Linux (`ULTRACANVAS_ENABLE_WASM_HOST`);
+> an unpacked one from `ULTRACANVAS_WASMTIME_DIR`. Linked statically and privately - no wasmtime type appears in a
+> WasmHost header. On by default on Linux and with MinGW (`ULTRACANVAS_ENABLE_WASM_HOST`);
 > without it the module builds as a stub that reports there is no engine.
-> The MSYS2 CLANG64 / CLANGARM64 builds (the `gnullvm` ABI) have no prebuilt
-> library; building the `c-api` crate with Corrosion, as the Vectorizer plugin
-> builds VTracer, is the way there. Used by UltraWeb.
+> For the MSYS2 CLANG64 / CLANGARM64 builds (the `gnullvm` ABI) there is no
+> prebuilt library, so the C API is built from wasmtime's source release, which
+> needs a Rust toolchain. In a browser the engine is the browser's own. Used by
+> UltraWeb.
+
+---
+
+## Applications
+
+Libraries an application links or runs beyond the modules above:
+
+| Application | Libraries and data |
+|---|---|
+| ChatCube | rlottie (sticker animations), EFF word list (bundled data) |
+| UltraMail | GPGME (optional) with the user's GnuPG (runtime only); the mail servers of known providers from the Thunderbird ISPDB (online) |
+| Texter, UltraViewer and every app that opens Word documents | dingbat-to-unicode's tables (symbol fonts; bundled data) |
+
+## Servers
+
+The servers in `Server/` are Python programs; their packages come from PyPI
+(`requirements.txt` of each) and are in no UltraCanvas package.
+
+| Server | Libraries |
+|---|---|
+| `ChatCubeRelay`, `OAuthCallback`, `UltraAIModelServer` | FastAPI, Uvicorn, cryptography; optional: opentelemetry-api (Apache 2), HTTPX (BSD 3), python-multipart (Apache 2) |
+| `UltraStorePortal` | Django, Pillow, cryptography; optional: gunicorn (MIT), psycopg (LGPL 3), mysqlclient (GPL 2). In its pages: Bootstrap 5.3.9 with Popper, Dropzone 6.3.5 (bundled) |
+| `FontMirror` | cryptography, Pillow; the fonts it mirrors are Google Fonts' |
+
+## Online data sources
+
+What an application asks for over the network. Nothing here is in a package;
+each source has its own terms, and where one asks to be named, the application
+names it next to the data.
+
+| Purpose | Source | Used by | Terms |
+|---|---|---|---|
+| Maps, search for places | [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles, [Nominatim](https://nominatim.org/) | `UltraCanvasMapView`, ChatCube's *Location* | Data ODbL 1.0, "© OpenStreetMap contributors"; the tile and Nominatim usage policies |
+| Weather, places, air quality | [Open-Meteo](https://open-meteo.com/en/terms) (air quality: Copernicus CAMS) | UltraDesktop | Data CC BY 4.0; **the free service is for non-commercial use** |
+| Pictures of the Earth | [NASA GIBS](https://earthdata.nasa.gov/gibs), [EUMETSAT](https://view.eumetsat.int/), [Japan Meteorological Agency](https://www.data.jma.go.jp/mscweb/data/himawari/) | UltraDesktop's Earth card | see `THIRD_PARTY_LICENSES.md` |
+| CO2 levels | [NOAA, Global Monitoring Laboratory](https://gml.noaa.gov/ccgg/trends/) | UltraDesktop's CO2 card | see `THIRD_PARTY_LICENSES.md` |
+| Share prices | [Yahoo Finance](https://finance.yahoo.com/) (not an official interface), [Finnhub](https://finnhub.io/) (with the user's own key) | UltraDesktop's stocks widget | the provider's |
+| News | [BBC News](https://www.bbc.co.uk/news) (the preset feed), any feed the user enters | UltraDesktop | the publisher's |
+| Fonts to install | [Google Fonts](https://fonts.google.com/), directly or through the ULTRA OS font mirror | FontFinder | each font's own open licence |
+| AI models | [Hugging Face](https://huggingface.co/) | UltraAI | each model's own, shown before it is installed |
+| Translation models | A release of this repository, else [Hugging Face](https://huggingface.co/) | ChatCube | MPL 2.0 (Mozilla) |
+| Check of a VAT number | [VIES](https://ec.europa.eu/taxation_customs/vies/) (European Commission), [BZSt](https://www.bzst.de/) | UltraFIBU | the authorities' |
+| Mail servers of a provider | [Thunderbird ISPDB](https://wiki.mozilla.org/Thunderbird:Autoconfiguration) | UltraMail | the project's |
+
+The AI services UltraAI can talk to with the user's own key are listed in
+`THIRD_PARTY_LICENSES.md`.
 
 ---
 
@@ -5826,7 +6073,8 @@ target_link_libraries(MyApp PRIVATE UltraCanvas::UltraCanvas)
 
 The package carries the whole element catalogue, FileLoader, JSON, and
 UltraDatabase and UltraNet when the installed build enabled them, plus
-`UltraCanvas::UltraCrypt` and `UltraCanvas::UltraVault` as separate targets.
+`UltraCanvas::UltraCrypt`, `UltraCanvas::UltraVault` and `UltraCanvas::AudioFX`
+as separate targets.
 The file-format plug-ins the build produced (CDR, XAR, EPS, the vector and
 3D-model converters, OCR, Vectorizer) are imported as
 `UltraCanvas::UltraCanvas<Name>Plugin` and listed in
@@ -6023,6 +6271,7 @@ the assistant to use it, and tell the assistant to do the same.
 | Encryption, sealed envelopes, secure buffers | UltraCrypt | `UltraCrypt` | `Docs/Modules/UltraCrypt/` |
 | Secrets and API keys | UltraVault | with UltraCrypt | `Docs/Modules/UltraVault/` |
 | Virtual filesystem, archives, compression | VirtualFS | `VirtualFS::VirtualFS` | `Docs/Modules/VirtualFS/` |
+| Effects on sound: limiter, gate, loudness, equalisers, filters, noise reduction, echo, reverb, speed, time stretch | AudioFX | in the core | `Docs/Modules/AudioFX/` |
 | Video probe, trim, effects, export | VideoFX | `VideoFX::VideoFX` | `Docs/Modules/VideoFX/` |
 | Notifications and the message centre | UltraMessage | `UltraMessage`, `UltraMessageCenter` | `Docs/Modules/UltraMessage/` |
 | JSON | UltraCanvasJSON (core) | core | `Docs/UltraCanvas/UltraCanvasJSON.md` |
@@ -6950,10 +7199,10 @@ page, run the script and commit this file; CI runs it with `--check`.
 | Audio elements | 2 |
 | Video elements | 2 |
 | Documents | 10 |
-| Tools | 5 |
+| Tools | 6 |
 | Widgets | 13 |
 | ULTRA OS modules | 18 |
-| **Total** | **173** |
+| **Total** | **174** |
 
 Diagrams and infographics together are 32 diagram types.
 Many pages show several variants, so the number of distinct looks is far
@@ -7160,6 +7409,7 @@ Codes, recognition and rendering tools.
 3. **OCR**: Optical Character Recognition.
 4. **Vectorizer**: Raster image to SVG vector tracer.
 5. **Text Rendering**: Configure text antialiasing, hinting style, and hint metrics.
+6. **Spell checker and auto-correction**: Misspelled words are marked, and corrected as you type. A space in the wrong place is put right too (not in the browser build).
 
 ## Widgets
 
@@ -8334,7 +8584,7 @@ each module uses are listed at the end of this document, in
 | [File-format plugins](#file-format-plugins) | Vector, document, 3D-model, video and text format readers and writers | ✅ |
 | [HTMLReader](#htmlreader) | HTML + CSS parsed and laid out as native elements | ✅ |
 | [PixelFX](#pixelfx) | Bitmap processing and analysis engine | ✅ |
-| [AudioFX](#audiofx) | Audio effects, analysis and clean-up | 🟡 |
+| [AudioFX](#audiofx) | Effects on sound: dynamics, loudness, filters, equalisers, noise reduction, echo, reverb, modulation, speed, time stretch | 🟡 |
 | [VideoFX](#videofx) | Headless video editing and export on FFmpeg | ✅ |
 | [IODeviceManager](#iodevicemanager) | Printers, scanners and cameras behind one API | 🟡 |
 | [OCR](#ocr) | Text recognition in images and scanned pages | 🟡 |
@@ -8498,14 +8748,22 @@ decoding (EXIF and others). UltraPaint and UltraViewer use it.
 
 ### AudioFX
 
-**Purpose:** audio processing for applications: loading, effects, analysis
-and clean-up.
+**Purpose:** effects on decoded sound, for every application: a buffer of
+float samples and one function per effect.
 
-**Capabilities (as documented):** universal audio loading, effects
-processing, effect chains and batch processing, analysis, noise reduction.
-Today the demo app has a live playground (choose a track, apply an effect,
-hear and see the result), on top of the core's audio player, recorder and
-waveform elements. There is no separate library target yet.
+**Capabilities:** 26 effects - gain, normalize, compressor, limiter, gate, fades;
+matching the loudness; reducing steady noise, learnt or found by itself;
+low-pass, high-pass, band-pass, bass and treble shelf; a parametric and a
+ten-band graphic equaliser; echo and reverb; tremolo, flanger and vibrato;
+saturation and bit crush; speed, tempo at the same pitch (time stretch) and
+reverse - effect chains, loudness in LUFS
+with range and true peak (EBU R 128), the peak and the waveform envelope, and a bridge that loads, saves and plays
+through the framework's own sound. Part of the shared core on every platform,
+with KissFFT compiled in. The demo app's *Audio FX* page is a live playground
+on it: choose a track, apply an effect, hear and see the result.
+
+**Planned:** expander, pitch shift as one function, spectrum and tempo, removing clicks, processing in blocks for long
+files and live sound.
 
 **Docs:** `Docs/Modules/AudioFX/README.md`.
 
@@ -8914,31 +9172,31 @@ packages are in [Dependencies.md](Dependencies.md), and the licences in
 
 | Module | Open-source libraries |
 |---|---|
-| UltraCanvas core | Cairo (2D rendering), Pango, HarfBuzz, FreeType and FontConfig (text and fonts), GLib, GTK 3 (Linux dialogs and printing), libvips with libpng, libjpeg-turbo, libtiff, libwebp, giflib, libheif and libjxl (images), TinyXML2, fmt, miniaudio (bundled), GStreamer (optional, video on Linux), yyjson, miniz, KissFFT and qrcodegen (bundled), Hunspell and Enchant (optional, spell checking) |
+| UltraCanvas core | Cairo (2D rendering), Pango, HarfBuzz, FreeType and FontConfig (text and fonts), GLib, GTK 3 (Linux dialogs and printing), libvips with libpng, libjpeg-turbo, libtiff, libwebp, libnsgif, libheif and libjxl (images), librsvg (optional, SVG), QOI and stb_image (bundled, QOI and BMP), TinyXML2, fmt, miniaudio (bundled), libFLAC, libvorbis with libogg, libopusenc, opusfile and LAME (optional, audio files), GStreamer (optional, video on Linux), yyjson, miniz, KissFFT and qrcodegen (bundled), Hunspell and Enchant (optional, spell checking); the Ubuntu, Inter, Manrope and Noto emoji fonts |
 | Chart and diagram plugins | None beyond the core |
 | UltraLocalisation | yyjson (bundled) |
 | FileLoader | None beyond the core |
 | File-format plugins | MuPDF with mujs and gumbo (PDF), libcdr and librevenge (CorelDRAW, bundled and patched), LCMS2 and ICU (optional), MicroTeX (LaTeX formulas) |
 | HTMLReader | None beyond the core |
 | PixelFX | libvips |
-| AudioFX | FFmpeg, libsndfile, FFTW3, libFLAC, libvorbis and libogg, libopusenc and opusfile, LAME (optional) |
+| AudioFX | None |
 | VideoFX | FFmpeg (libavformat, libavcodec, libavfilter, libavutil, libswscale; optional), nlohmann/json (bundled), OpenCV's face-detection data (no OpenCV code linked) |
 | IODeviceManager | CUPS (printers), SANE (scanners), V4L2 (cameras), libudev (hot-plug); all optional |
-| OCR | Tesseract, ONNX Runtime (optional second engine) |
+| OCR | Tesseract with Leptonica; its language data (tessdata_fast) is downloaded when a language is first used |
 | Vectorizer | VTracer |
 | QRCode and Barcode | qrcodegen (bundled), zbar (optional, decoding) |
-| UltraNet | libcurl, OpenSSL (on Linux; Windows and macOS use the system's TLS), nlohmann/json (bundled, JMAP) |
+| UltraNet | libcurl, OpenSSL (on Linux; Windows and macOS use the system's TLS), c-ares (optional, DNS), nlohmann/json (bundled, JMAP); optional plug-ins: Paho MQTT C (MQTT), rabbitmq-c (AMQP), libcoap (CoAP), Net-SNMP (SNMP), libssh (SSH), Avahi (mDNS on Linux) |
 | NetworkMonitor | None beyond the core |
-| UltraDatabase | SQLite, libpq (PostgreSQL, optional), MariaDB Connector/C (MySQL / MariaDB, optional) |
-| UltraCrypt | libsodium, OpenSSL 3 libcrypto (X.509, S/MIME, PKCS #12; optional) |
+| UltraDatabase | SQLite, libpq (PostgreSQL, optional), MariaDB Connector/C (MySQL / MariaDB, optional), ODBC (SQL Server; the system's on Windows, unixODBC elsewhere, optional), libmongoc (MongoDB, optional) |
+| UltraCrypt | libsodium, OpenSSL 3 libcrypto (X.509, S/MIME, PKCS #12; optional), mlkem-native (bundled, post-quantum key exchange) |
 | UltraVault | None beyond the core (encryption through UltraCrypt) |
-| VirtualFS | libarchive, zlib, Zstandard and LZ4 (optional) |
+| VirtualFS | libarchive, zlib, Zstandard, LZ4 and Brotli (optional) |
 | UltraCloud | None beyond the core (yyjson for the providers' JSON) |
 | UltraSite | zlib, Brotli (optional), libsodium through UltraCrypt (optional), libvips (picture variants) |
-| UltraAI | nlohmann/json (bundled), llama.cpp and ggml (local models; the local runtime is runtime only), Moonshine Voice with ONNX Runtime (local text-to-speech, optional) |
+| UltraAI | nlohmann/json (bundled), llama.cpp and ggml (local models; the local runtime is runtime only), Moonshine Voice with ONNX Runtime (local text-to-speech, optional), Mozilla's Firefox Translations models (offline translation; downloaded only when the user asks, the engine is in-tree) |
 | UltraMessage | None beyond the core |
-| UltraIM | TDLib (Telegram; downloaded and loaded at run time), signal-cli (Signal, runtime only) |
-| UltraRTC | libdatachannel with libjuice, usrsctp, libsrtp and plog (bundled), OpenSSL |
+| UltraIM | TDLib (Telegram; downloaded and loaded at run time), signal-cli (Signal, runtime only), vodozemac (Matrix's end-to-end encryption, Rust) |
+| UltraRTC | libdatachannel with libjuice, usrsctp, libsrtp and plog (bundled), OpenSSL, Opus (audio, optional), FFmpeg (VP8 video, optional) |
 | WasmHost | wasmtime |
 | UltraWin | Wine and winetricks (runtime only), QEMU with KVM (VM tier, runtime only), FreeRDP (VM tier), yyjson (bundled) |
 | UltraAndroid | Not built yet |
@@ -10519,8 +10777,8 @@ UltraCanvas/
 │   ├── OS/MSWindows/     # Windows-specific code (Win32, Direct2D)
 │   ├── OS/MacOS/         # macOS-specific code (Cocoa, Core Graphics)
 │   ├── OS/WASM/          # WebAssembly browser support
-│   └── Plugins/          # Extensible plugin modules
-├── 3rdparty/             # Vendored dependencies
+│   ├── Plugins/          # Extensible plugin modules
+│   └── third_party/      # Vendored dependencies (licences: THIRD_PARTY_LICENSES.md)
 └── media/                # Assets and resources
 ```
 
@@ -14766,7 +15024,7 @@ FILE: Docs/UltraCanvas/UltraCanvasAudio.md
 
 # UltraCanvas Audio
 
-<!-- doc-check: namespace MyApp { std::shared_ptr<UCAudio> DecodeApe(const std::string& path); } std::shared_ptr<UCAudio> audio; std::string path; -->
+<!-- doc-check: namespace MyApp { std::shared_ptr<UCAudio> DecodeApe(const std::string& path); } std::shared_ptr<UCAudio> audio; std::string path; size_t NextBytes(uint8_t* out, size_t wanted); void PushAll(const float* samples, size_t frames); -->
 
 Cross-platform audio **playback** and **recording** for UltraCanvas.
 
@@ -14779,6 +15037,7 @@ Cross-platform audio **playback** and **recording** for UltraCanvas.
   - [Resource](#resource)
   - [File facts and tags — `UltraCanvasAudioFileInfo.h`](#file-facts-and-tags--ultracanvasaudiofileinfoh)
   - [Adding a codec](#adding-a-codec)
+  - [Effects](#effects)
   - [Playback (non-visual)](#playback-non-visual)
   - [Recording (non-visual)](#recording-non-visual)
   - [Devices & permission](#devices--permission)
@@ -14957,6 +15216,13 @@ See [UltraCanvasMediaCodecRegistry.md](UltraCanvasMediaCodecRegistry.md) for the
 rest — encode callbacks, content probes for an ambiguous extension, and the
 upgrade rules when two registrations claim the same format.
 
+### Effects
+
+What changes a decoded sound - volume, filters, echo, reverb, speed and more -
+is the AudioFX module: `UltraCanvasAudioFXBridge.h` turns a `UCAudio` into a
+buffer its effects work on (`AudioFX_FromAudio`) and back (`AudioFX_ToAudio`).
+See `Docs/Modules/AudioFX/README.md`.
+
 ### Playback (non-visual)
 
 `UltraCanvasAudioPlayer.h` — `UltraCanvasAudioPlayer`
@@ -15009,6 +15275,31 @@ ring), `Seek` returns false, `GetDuration()` is 0 and `GetPosition()` is the
 seconds played. Frames pushed beyond `bufferMs` are dropped and counted, never
 partially written, so latency cannot creep up; an underrun plays silence and
 fires `onSinkUnderrun` once per episode, on the audio thread.
+
+#### Decoding a stream (internet radio)
+
+`UCAudioStreamDecoder` (`UltraCanvasAudio.h`) decodes MP3 while it is still
+coming in, for audio without an end or a length. It pulls the bytes through a
+function and gives interleaved float at the rate and channel count asked for,
+ready for the sink:
+
+```cpp
+// On a worker thread; NextBytes waits for the network and returns 0 at the end.
+auto decoder = UCAudioStreamDecoder::Open(
+        [&](uint8_t* out, size_t wanted) { return NextBytes(out, wanted); }, 48000, 2);
+if (!decoder) return;                     // no MP3
+std::vector<float> samples(1024 * 2);
+while (size_t frames = decoder->ReadFrames(samples.data(), 1024)) {
+    PushAll(samples.data(), frames);      // PushSinkFrames until all are taken
+}
+```
+
+`Open` returns null when the stream is no MP3, ends at once, or the build has
+no audio. `Open` and `ReadFrames` wait as long as the function does, so the
+function must return 0 when the listening ends. The decoder holds about 16 KB
+of the stream before the first sample, which is a second of a 128 kbit/s
+station. UltraDesktop's radio (`Apps/UltraDesktop/ui/UltraDesktopRadio.cpp`) is
+the full example, with the buffering, gaps and titles.
 
 ### Recording (non-visual)
 
@@ -82700,6 +82991,46 @@ FILE: Docs/UltraCanvas/UltraCanvasSpellChecker.md
 
 <!-- doc-check: void ShowWordCount(); void OnDictionaryPicked(const std::string& code); std::string GetConfigDir(); struct TextByteSpan { size_t startByte = 0; size_t byteLength = 0; }; std::vector<TextByteSpan> ScanMarkdownNoSpellRanges(const std::string& text); bool SpanCoversRange(const std::vector<TextByteSpan>& spans, size_t startByte, size_t byteLength); std::shared_ptr<UltraCanvasMenu> menuBar; bool darkMode; -->
 
+## Contents
+
+- [Overview](#overview)
+- [Backends](#backends)
+  - [Dictionary discovery (Hunspell backend)](#dictionary-discovery-hunspell-backend)
+- [Quick start](#quick-start)
+  - [Host application menu](#host-application-menu)
+  - [Spelling menu of one element](#spelling-menu-of-one-element)
+  - [Settings and style](#settings-and-style)
+  - [Callbacks](#callbacks)
+- [The order of the suggestions](#the-order-of-the-suggestions)
+- [Correcting words as they are typed](#correcting-words-as-they-are-typed)
+  - [A space in the wrong place](#a-space-in-the-wrong-place)
+  - [The replacement list](#the-replacement-list)
+  - [In an element of your own](#in-an-element-of-your-own)
+- [Choosing a correction by keyboard](#choosing-a-correction-by-keyboard)
+- [Threading model](#threading-model)
+  - [What a backend must survive](#what-a-backend-must-survive)
+  - [Diagnosing "nothing is marked"](#diagnosing-nothing-is-marked)
+- [Types](#types)
+  - [Skip rules](#skip-rules)
+- [API summary](#api-summary)
+  - [Lifecycle](#lifecycle)
+  - [Language](#language)
+  - [Automatic language detection](#automatic-language-detection)
+  - [Mode and style](#mode-and-style)
+  - [Checking](#checking)
+  - [Correcting and the suggestion key](#correcting-and-the-suggestion-key)
+  - [Replacement list](#replacement-list)
+  - [Dictionary](#dictionary)
+  - [Menus](#menus)
+  - [Text utilities — `namespace SpellCheckText`](#text-utilities--namespace-spellchecktext)
+  - [Rendering — `namespace SpellCheckRendering`](#rendering--namespace-spellcheckrendering)
+- [Using it in a text element](#using-it-in-a-text-element)
+  - [Taking over the right-click menu](#taking-over-the-right-click-menu)
+  - [Skipping regions the check should not see](#skipping-regions-the-check-should-not-see)
+- [Following the theme](#following-the-theme)
+- [Testing](#testing)
+- [See also](#see-also)
+
 ## Overview
 **UltraCanvasSpellChecker** is the framework's cross-platform spell checking
 service. It owns a backend, a user dictionary, a session ignore list and one
@@ -82712,8 +83043,8 @@ and the element drains the finished result while it draws.
 **Implementation:** `UltraCanvasSpellChecker.cpp`
 **Its windows:** `UltraCanvasSpellCheckDialogs.h` (the replacement list; "no dictionary")
 **Backend interface:** `ISpellCheckBackend.h`
-**Version:** 1.6.0 - suggestions closest first; the user's own replacement list; a Spelling menu for an element
-**Last Modified:** 2026-12-23
+**Version:** 1.7.0 - a space in the wrong place is put right
+**Last Modified:** 2026-12-26
 **Author:** UltraCanvas Framework
 
 ## Backends
@@ -82756,6 +83087,10 @@ other encoding is reported `isAvailable = false` rather than loaded and left to
 flag every accented word.
 
 ## Quick start
+
+To see it at work, open *Tools > Spell checker and auto-correction* in the demo
+app (`Apps/DemoApp/UltraCanvasSpellCheckerExamples.cpp`): it types example
+mistakes by itself, in the language of the dictionary you pick.
 
 ```cpp
 #include "UltraCanvasSpellChecker.h"
@@ -82911,9 +83246,9 @@ spell.onSpellAutoCorrectChange = [](bool on) { /* keep it in the settings */ };
 
 `BuildSpellCheckMenu()` has the same switch as *Correct Spelling as You Type*
 (`SpellMenuOptions::showAutoCorrectToggle`, `autoCorrectLabel`). That is all an
-application has to do: `UltraCanvasTextArea`, `UltraCanvasRichTextEdit` and
-`UltraCanvasSpreadsheet` correct while their own spell check is on. One of them
-is left out with `SetAutoCorrectEnabled(false)` on the element - UltraTexter
+application has to do: `UltraCanvasTextArea`, `UltraCanvasTextInput`,
+`UltraCanvasRichTextEdit` and `UltraCanvasSpreadsheet` correct while their own
+spell check is on. One of them is left out with `SetAutoCorrectEnabled(false)` on the element - UltraTexter
 does so for source code.
 
 **When.** At the character that ends the word: a space, a line break, or
@@ -82932,13 +83267,16 @@ stays marked, for the user to choose. The correction must be
 - the first suggestion of the dictionary, or closer by far than that one;
 - no further away than `maximumDistance`, and at most 0.5 for a word of up to
   four letters, a capitalised word - a name, more often than not - and one that
-  may be two words run together.
+  may be two words run together - `itcomes` is not made into *incomes*;
+- or the words that a misplaced space would have made of it:
+  [see below](#a-space-in-the-wrong-place).
 
 | Typed | Becomes | |
 |---|---|---|
 | `teh`, `recieve` | `the`, `receive` | letters swapped |
 | `dont`; German `fuer` | `don't`; `für` | apostrophe, accent |
 | `adress`, `begining` | `address`, `beginning` | a doubled letter typed once |
+| `mor eintelligent`, `t he`, `ofthe` | `more intelligent`, `the`, `of the` | the space in the wrong place |
 | `wich` | stays, marked | *which*, *witch*, *wick*, … |
 | `Lenz`, `frontend` | stays, marked | a name; two words |
 | `HTTP`, `camelCase`, `abc123` | stays | skipped by the check as well |
@@ -82960,6 +83298,59 @@ spell.SetAutoCorrectOptions(correcting);
 after it brings back the word as typed, and that word is not corrected again
 until the program ends (`RejectAutoCorrection`, `ClearRejectedAutoCorrections`).
 It stays marked until it is ignored or added to the dictionary.
+
+### A space in the wrong place
+
+The thumb is a letter too early or too late, comes down inside a word, or
+misses. Once the second word is ended the two are corrected together:
+
+| Typed | Becomes | |
+|---|---|---|
+| `mor eintelligent`, `morei ntelligent` | `more intelligent` | the space a letter too early, too late |
+| `int he`, `lessp owerful` | `in the`, `less powerful` | also when one half, or both, happen to be words |
+| `t he`, `recei ve` | `the`, `receive` | a space inside a word |
+| `ofthe`, `alot` | `of the`, `a lot` | no space |
+| `Walloons and`, `base don` | stays | right as it stands, or may be |
+| `forhead` | stays, marked | *forehead* is as close as *for head* |
+
+A dictionary alone cannot tell: *sand* is a word, and so is almost anything two
+letters long. What was typed and what would stand there are weighed by how
+common the words are, and replaced only when the repair is a thousand times
+likelier, and clearly likelier than any other. Two words must become of one that
+is no word itself, both of them common ones.
+
+That takes a list of the 3000 most common words of the language, which 27
+languages have: Bulgarian, Catalan, Croatian, Czech, Danish, Dutch, English,
+Estonian, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian,
+Norwegian, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish,
+Swedish, Turkish, Ukrainian and Vietnamese. In any other language only the
+clearest case is put right: two halves that both are no words, and become words.
+
+How well it does, on web text the lists were not made from: 80 to 90 % of the
+moved spaces are put right (Danish and Hungarian over 70 %, Estonian 50 %), 60
+to 90 % of the words with a space inside, and up to 25 % of the missing spaces -
+most pairs are too rare to be sure, and those stay marked. Of 100 000 words, two to
+twenty places are changed, most of them slips the author left.
+
+- The first half has often been corrected by itself by the time the second is
+  there: `importantn` is `important` when `ews` follows. It is remembered as it
+  was typed, so both become `important news`.
+- Half a word may also look like the end of the one before it: `for th` becomes
+  `forth`, and with the `e` that follows `for the`. `error` then covers what
+  stands there, `forth e`.
+- One undo step takes both words back, and neither is touched again.
+- The words of the user - added, ignored, in the replacement list - stay as they
+  are. So do two English words in a text of another language ("such as").
+- Digits, hyphens, a comma or a line break between the two: nothing is done.
+- `correctSpaces = false` in `SpellAutoCorrectOptions` switches all of it off.
+
+The menu of a misspelled word offers these as well, whether or not correcting is
+on: *more intelligent* is the first entry at `mor` and at `eintelligent`, and
+replaces both.
+
+The lists are `UltraCanvas/core/SpellCheckCommonWords.cpp` (700 KB), written by
+`scripts/generate_common_words.py` from any large text of the language; the rules
+are `UltraCanvas/core/SpellCheckSpacing.cpp`.
 
 ### The replacement list
 
@@ -83035,7 +83426,8 @@ void NoteField::AfterTyping(size_t caretByte) {
 ```
 
 Replace the word as an undo step of its own that leaves the caret where it is,
-and call `RejectAutoCorrection(word)` when that step is undone.
+and call `RejectAutoCorrection(found.error.word)` when that step is undone. The
+"word" may be two with a space between them.
 
 ## Choosing a correction by keyboard
 
@@ -83052,7 +83444,8 @@ misspelled word.
 
 Both work in `UltraCanvasTextArea`, `UltraCanvasRichTextEdit` and
 `UltraCanvasSpreadsheet` while their spell check is on, also with the
-application's own menu (`onContextMenu`). The key is one setting for all:
+application's own menu (`onContextMenu`); F7 also in a one-line
+`UltraCanvasTextInput`. The key is one setting for all:
 
 ```cpp
 SpellSuggestionShortcut shortcut;          // F7
@@ -83148,14 +83541,14 @@ options.shouldSkipRange = [snapshot](size_t startByte, size_t byteLength) -> boo
 | `SpellCheckMode` | `Disabled`, `AsYouType`, `OnDemand`. No `None` — X11 defines it as a macro |
 | `SpellErrorKind` | `Misspelled`, `RepeatedWord`, `Capitalization` |
 | `SpellErrorMarkStyle` | `WavyUnderline`, `DottedUnderline`, `SolidUnderline`, `Highlight` |
-| `SpellError` | One flagged word: byte, codepoint **and** line/column offsets, plus `word`, `kind`, `suggestions` |
+| `SpellError` | One flagged word: byte, codepoint **and** line/column offsets, plus `word`, `kind`, `suggestions`, and the words that stand a single space before and behind it: `wordBefore`, `wordAfter` |
 | `SpellCheckOptions` | Skip rules, suggestion policy, and the `shouldSkipRange` veto hook |
 | `SpellCheckResult` | Async result: `contextId`, `jobId`, `languageCode`, `errors`, `checkedWordCount`, `misspelledCount`, and `suggestedLanguage` when automatic detection found a better dictionary |
 | `SpellLanguageDetectionOptions` | Automatic language detection: `enabled` (off by default), `triggerErrorRate` (0.70), `acceptErrorRate` (0.15), `minimumWords`, `maximumSampleWords` |
 | `SpellLanguageGuess` | What `DetectLanguage()` found: `languageCode`, `errorRate`, `sampledWords` |
 | `SpellCheckStyle` | Mark style, colours, wave geometry, stroke width |
-| `SpellAutoCorrectOptions` | Correcting as you type: `enabled` (off by default), `minimumWordLength` (3), `maximumDistance` (1.0) |
-| `SpellAutoCorrection` | What `QueueAutoCorrection()` hands back: `contextId`, `text`, `error` (the word as typed), `correction` |
+| `SpellAutoCorrectOptions` | Correcting as you type: `enabled` (off by default), `minimumWordLength` (3), `maximumDistance` (1.0), `correctSpaces` (on) |
+| `SpellAutoCorrection` | What `QueueAutoCorrection()` hands back: `contextId`, `text`, `error` (the word as typed; two with the space between them when that was in the wrong place), `correction` |
 | `SpellSuggestionShortcut` | The key that opens the suggestions: `key` (F7), `ctrl`, `shift`, `alt`, `meta`; `Matches(event)`, `ToText()` |
 | `SpellReplacement` | A pair of the replacement list: `typed`, `replacement` |
 | `SpellMenuOptions` | Labels and section toggles for `BuildSpellCheckMenu()` |
@@ -83352,7 +83745,16 @@ static std::vector<MenuItemData> BuildSuggestionMenuItems(
     const SpellError& error,
     std::function<void(const std::string&)> onApply,
     std::function<void()> onRecheck = nullptr);
+static std::vector<MenuItemData> BuildCorrectionMenuItems(
+    const SpellError& error,
+    std::function<void(const SpellError& replaced, const std::string& replacement)> onApply,
+    std::function<void()> onRecheck = nullptr);
 ```
+
+`BuildCorrectionMenuItems` is the one to use: it also offers what the word was
+meant to be [together with its neighbour](#a-space-in-the-wrong-place), and so
+tells `onApply` what to replace - `error`, or one that covers both words. The
+elements build their menus with it. `BuildSuggestionMenuItems` keeps to the word.
 
 ### Text utilities — `namespace SpellCheckText`
 ```cpp
@@ -83414,7 +83816,10 @@ That is the whole integration: the element queues on every edit, drains and
 draws while rendering, and offers suggestions on right-click. Between an edit
 and the result for it, the marks it already has are carried across the edit
 with `SpellCheckText::RebaseErrors()`; a result for an older job than the last
-one queued is ignored. `UltraCanvasRichTextEdit` does the same.
+one queued is ignored. `UltraCanvasRichTextEdit` does the same, and so does the
+one-line `UltraCanvasTextInput`, whose right-click menu has Cut, Copy and Paste
+below the suggestions; see
+[UltraCanvasTextInputExamples.md](UltraCanvasTextInputExamples.md#spell-checking).
 
 ### Taking over the right-click menu
 
@@ -83430,10 +83835,10 @@ textArea->onContextMenu = [this](const UCEvent& event) -> bool {
                                                                   event.pointer.y)) {
         // Copy it: applying a suggestion rebuilds the list `hit` points into.
         const SpellError error = *hit;
-        for (MenuItemData& item : UltraCanvasSpellChecker::BuildSuggestionMenuItems(
+        for (MenuItemData& item : UltraCanvasSpellChecker::BuildCorrectionMenuItems(
                  error,
-                 [this, error](const std::string& word) {
-                     textArea->ApplySpellSuggestion(error, word);
+                 [this](const SpellError& replaced, const std::string& replacement) {
+                     textArea->ApplySpellSuggestion(replaced, replacement);
                  })) {
             items.push_back(std::move(item));
         }
@@ -83495,8 +83900,9 @@ UltraCanvasSpellChecker::Instance().SetStyle(SpellCheckStyle::FromTheme(UltraCan
 
 | Test | What it covers |
 |---|---|
-| `Tests/SpellCheckerTest.cpp` | Tokenizer, skip rules, the order of the suggestions, which words are corrected and which are not, the replacement list and its file, the suggestion key, language names, dictionary, async queue, rebasing errors across an edit, language detection (against a word-list backend, so no dictionary is needed), shutdown. Framework-independent |
+| `Tests/SpellCheckerTest.cpp` | Tokenizer, skip rules, the order of the suggestions, which words are corrected and which are not, a space in the wrong place, the replacement list and its file, the suggestion key, language names, dictionary, async queue, rebasing errors across an edit, language detection (against a word-list backend, so no dictionary is needed), shutdown. Framework-independent |
 | `Tests/TextAreaSpellCheckTest.cpp` | The element: results reaching it, byte-offset → screen-rectangle mapping, applying a suggestion, words corrected while typing and taken back, the suggestions by keyboard. Needs a display; runs under Xvfb. `RichTextEditElementTest` (with the replacement list's window) and `SpreadsheetEntryWindowTest` do the same for those elements |
+| `Tests/TextInputSpellCheckTest.cpp` | The one-line field: marks, the menu by mouse and by F7, words corrected while typing and taken back, and what is never checked - a password above all. Has a dictionary of its own; needs a display |
 | `Tests/TexterMarkdownSpellRangesTest.cpp` | UltraTexter's markdown skip scanner: what counts as code, a link target, math or front matter. No dictionary or display needed |
 
 Both skip rather than fail when no dictionary (or no display) is present.
@@ -83510,6 +83916,7 @@ xvfb-run -a ./build/bin/TextAreaSpellCheckTest
 ## See also
 
 - [UltraCanvasTextAreaExamples.md](UltraCanvasTextAreaExamples.md) — the element integration
+- [UltraCanvasTextInputExamples.md](UltraCanvasTextInputExamples.md#spell-checking) — in a one-line field
 - [UltraCanvasMenu.md](UltraCanvasMenuExamples.md) — `MenuItemData`, radio groups, lambda-provided submenus
 - [../Dependencies.md](../Dependencies.md) — installing hunspell / enchant and dictionaries
 
@@ -91100,7 +91507,7 @@ UltraCanvasTextArea* area = textArea.get();   // the area owns the hook: no shar
 textArea->onContextMenu = [area](const UCEvent& event) -> bool {
     const SpellError* hit = area->GetSpellErrorAtPosition(event.pointer.x,
                                                           event.pointer.y);
-    // ... build one menu: UltraCanvasSpellChecker::BuildSuggestionMenuItems(*hit, ...)
+    // ... build one menu: UltraCanvasSpellChecker::BuildCorrectionMenuItems(*hit, ...)
     //     first when hit is non-null, then Cut / Copy / Paste ...
     return true;
 };
@@ -91673,6 +92080,7 @@ FILE: Docs/UltraCanvas/UltraCanvasTextInputExamples.md
 - [Clear Button](#clear-button)
 - [Auto-completion](#auto-completion)
 - [Completion hint and marks](#completion-hint-and-marks)
+- [Spell checking](#spell-checking)
 - [Password Reveal ("Show Password")](#password-reveal-show-password)
   - [In-field eye button](#in-field-eye-button)
   - [Explicit "Show password" flag](#explicit-show-password-flag)
@@ -91707,8 +92115,8 @@ FILE: Docs/UltraCanvas/UltraCanvasTextInputExamples.md
 
 **UltraCanvasTextInput** is an advanced text input component within the UltraCanvas Framework that provides comprehensive text editing capabilities with validation, formatting, and feedback systems. It supports multiple input types, real-time validation, custom formatting, undo/redo functionality, and extensive customization options. It is a single-line field; for multi-line text use `UltraCanvasTextArea`.
 
-**Version:** 1.19.0  
-**Last Modified:** 2026-12-23  
+**Version:** 1.20.0  
+**Last Modified:** 2026-12-26  
 **Author:** UltraCanvas Framework
 
 ## Key Features
@@ -91723,7 +92131,8 @@ FILE: Docs/UltraCanvas/UltraCanvasTextInputExamples.md
 - **Clear Button**: Optional in-field button that empties the field - a cross, or a word such as "Reset"
 - **Placeholder Text**: Contextual hints when field is empty
 - **Completion Hint**: What is still missing, greyed behind the text (see [Completion hint and marks](#completion-hint-and-marks))
-- **Marks**: Wavy lines under parts of the text, for misspelled words
+- **Marks**: Wavy lines under parts of the text
+- **Spell Checking**: Misspelled words marked, corrected as they are typed, and put right from a menu (see [Spell checking](#spell-checking))
 - **Read-only Mode**: Disable editing while maintaining visual presentation
 - **UTF-8 Text**: Every position the field keeps is a character boundary, so accented, umlauted and non-Latin text edits like any other (see [Text and UTF-8](#text-and-utf-8))
 
@@ -92200,13 +92609,14 @@ The control handles various keyboard inputs:
 - **Ctrl+X / Ctrl+Delete**: Cut
 - **Ctrl+Z**: Undo
 - **Ctrl+Y / Ctrl+Shift+Z**: Redo
+- **F7**: What a misspelled word was meant to be (see *Spell checking*)
 
 ### Mouse Events
 
 - **Click**: Position cursor
 - **Shift+Click**: Extend the selection to the click
 - **Drag**: Select text range (keeps selecting while the pointer is outside the field)
-- **Right-click, or a finger resting on the field**: the edit menu (see *Clipboard*)
+- **Right-click, or a finger resting on the field**: the edit menu (see *Clipboard*), with the suggestions first on a misspelled word
 - **Tap on the selection**: Drops it and puts the caret there, when the finger lifts
 - **Click on the clear button / eye button**: Empty the field / toggle the password mask
 
@@ -92270,6 +92680,9 @@ std::function<void()> onCleared;
 
 // A right press, before the field acts on it; return true if handled (a menu opened)
 std::function<bool(const UCEvent&)> onRightClick;
+
+// Before each spell check: what to leave out of it (see Spell checking)
+std::function<void(SpellCheckOptions&, const std::string&)> onPrepareSpellCheck;
 
 // The password mask was toggled (see Password Reveal)
 std::function<void(bool)> onPasswordVisibilityChanged;
@@ -92501,6 +92914,62 @@ field->onRightClick = [raw = field.get()](const UCEvent& event) {
 
 Neither is drawn in password mode.
 
+## Spell checking
+
+Two switches of the field, the same two the text area has:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasTextInput> field; -->
+```cpp
+#include "UltraCanvasSpellChecker.h"
+
+field->SetSpellCheckEnabled(true);    // off by default
+field->SetAutoCorrectEnabled(true);   // the default: corrected as typed where the user wants that
+
+// or while it is built
+auto subject = TextInputBuilder()
+    .SetPlaceholder("Subject")
+    .SpellCheck()
+    .AutoCorrect()
+    .Build();
+```
+
+With the first one misspelled words get a wavy line, a right-click on one offers
+what was meant above Cut, Copy and Paste, and **F7** opens that menu without the
+mouse. The field starts the checker when nothing has yet; dictionary, user
+dictionary and replacement list are the program's.
+
+The second one says whether this field takes part in correcting: `teh` becomes
+`the` at the space after it, `mor eintelligent` becomes `more intelligent`, and
+Ctrl+Z takes it back. It works while the field is spell checked **and** the
+program has correcting switched on - one setting for all fields, off until the
+user or the program turns it on:
+
+```cpp
+UltraCanvasSpellChecker::Instance().SetAutoCorrectEnabled(true);
+```
+
+The last word of a field stays marked until a space or a comma ends it: the text
+is not changed any more once Enter or the next field has taken it.
+
+Only a field of words is checked: `Text`, `Search` and `Custom`. A password never
+reaches the checker, and email addresses, URLs, numbers and dates are left alone,
+as is a field with a formatter that writes the text differently, and one that is
+read-only or disabled. Leave checking off where names, codes or file names are
+typed: every one of them would be marked.
+
+`onPrepareSpellCheck` leaves out parts of the text, as in the text area:
+
+```cpp
+field->onPrepareSpellCheck = [](SpellCheckOptions& options, const std::string& text) {
+    const size_t end = text.rfind("Re: ", 0) == 0 ? 4 : 0;   // of the text about to be checked
+    options.shouldSkipRange = [end](size_t startByte, size_t) { return startByte < end; };
+};
+```
+
+`GetSpellErrors()` returns the marked words, `ApplySpellSuggestion()` replaces
+one, `OpenSpellSuggestions()` does what F7 does and `RunSpellCheck()` checks
+again. More in [UltraCanvasSpellChecker](UltraCanvasSpellChecker.md).
+
 ## Password Reveal ("Show Password")
 
 Password fields mask what the user types, so they need a way to read it back.
@@ -92620,7 +93089,7 @@ auto textInput = TextInputBuilder()
 `SetPosition()` and `SetSize()` take floats and keep fractions.
 The builder also has `SetText()`, `SetFormatter()`, `SetReadOnly()` and
 shortcuts that add a rule: `Required()`, `MinLength()`, `MaxLength()`,
-`Email()`, `Phone()` and `Numeric()`.
+`Email()`, `Phone()` and `Numeric()`, and `SpellCheck()` and `AutoCorrect()`.
 
 ## Usage Examples
 
@@ -92779,6 +93248,7 @@ bool AcceptsFocus() const override { return true; }
 
 ## Version History
 
+- **1.20.0** (2026-12-26): Spell checking - `SetSpellCheckEnabled`, `SetAutoCorrectEnabled`, `onPrepareSpellCheck`, F7
 - **1.19.0** (2026-12-23): `GetTextPositionBounds`
 - **1.18.0** (2026-12-22): `SetCompletionHint`, `SetTextMarks`, `GetTextPositionAt` and `onRightClick`
 - **1.5.0** (2026-12-02): `GetAccessibleTextInterface()` - the text, caret, selection and character boxes for a screen reader (none in password mode), and the events when they change
@@ -92792,6 +93262,7 @@ bool AcceptsFocus() const override { return true; }
 - [UltraCanvasUIElements](UltraCanvasUIElements.md) - UI element overview
 - [UltraCanvasTextArea](UltraCanvasTextAreaExamples.md) - Multi-line text editing
 - [UltraCanvasAutoComplete](UltraCanvasAutoCompleteExamples.md) - Text field with suggestions
+- [UltraCanvasSpellChecker](UltraCanvasSpellChecker.md) - The spell checker behind every text element
 - [UltraCanvasCheckbox](UltraCanvasCheckbox.md) - Checkbox used for "Show password"
 
 ==============================================================================
@@ -103901,7 +104372,9 @@ Colours are configurable: `SetWaveColor`, `SetRMSColor`, `SetBackgroundColor`,
 
 `SetFromAudioFX(fx)` is a templated convenience that copies an
 `AudioFXWaveformData` (matching field names) into the neutral struct, so the
-core UI never compile-depends on the AudioFX module.
+core UI never compile-depends on the AudioFX module. `AudioFX_GetWaveform`
+fills one from a buffer; see *Drawing the waveform* in
+`Docs/Modules/AudioFX/README.md`.
 
 ### From a media file, through VideoFX
 
@@ -105340,7 +105813,7 @@ UltraStore:
   package (`--app UltraCanvasDemo`) has what its pages show: the complete
   `Resources/media/`, `Resources/Docs/` and `Resources/DemoApp/` (*View
   Source*) - `APP_RESOURCES` in the script;
-- `cacert.pem` and `UltraCanvas-Package.ini`.
+- `cacert.pem`, `UltraCanvas-Package.ini` and `THIRD_PARTY_LICENSES.md`.
 
 The other programs are not in it. An application that starts another program
 of the suite does not find it in a package of its own. Texter starts none.
@@ -108348,207 +108821,451 @@ window.
 FILE: Docs/Modules/AudioFX/README.md
 ==============================================================================
 
-# AudioFX - Professional Audio Processing for Modern Applications
+# AudioFX
 
 ## Contents
 
-- [Complete Audio Processing in a Single Library](#complete-audio-processing-in-a-single-library)
-- [Purpose](#purpose)
-- [Key Functionality](#key-functionality)
-  - [Universal Audio Loading](#universal-audio-loading)
-  - [Professional Effects Processing](#professional-effects-processing)
-  - [Intelligent Audio Analysis](#intelligent-audio-analysis)
-  - [Noise Reduction & Cleanup](#noise-reduction--cleanup)
-  - [Effect Chains & Batch Processing](#effect-chains--batch-processing)
-- [Supported Operations](#supported-operations)
-- [Why AudioFX?](#why-audiofx)
-  - [For Developers](#for-developers)
-  - [For Applications](#for-applications)
-  - [For Users](#for-users)
-- [Perfect For](#perfect-for)
-- [Get Started](#get-started)
-- [Technical Specifications](#technical-specifications)
-- [The Bottom Line](#the-bottom-line)
+- [What it is](#what-it-is)
+- [A first example](#a-first-example)
+- [The buffer](#the-buffer)
+- [Results](#results)
+- [The effects](#the-effects)
+  - [Compressor, limiter, echo and reverb](#compressor-limiter-echo-and-reverb)
+  - [Gate](#gate)
+  - [Tempo and pitch](#tempo-and-pitch)
+  - [Equalisers](#equalisers)
+  - [Loudness](#loudness)
+  - [Noise reduction](#noise-reduction)
+- [Several effects in a row](#several-effects-in-a-row)
+- [Loading, saving and playing](#loading-saving-and-playing)
+- [Drawing the waveform](#drawing-the-waveform)
+- [Speed and threads](#speed-and-threads)
+- [Building and linking](#building-and-linking)
 
-## Complete Audio Processing in a Single Library
+## What it is
 
-**AudioFX** is a comprehensive, cross-platform audio processing library that brings professional-grade audio capabilities to any application. Whether you're building music software, podcasting tools, video editors, or game engines, AudioFX provides a unified API for loading, processing, analyzing, and exporting audio across all major formats.
+AudioFX is the UltraCanvas module for effects on decoded sound: a buffer of
+float samples, one function per effect, a chain that runs several in a row, and
+the envelope a waveform display draws. It is part of the framework's library on
+every platform, so an application that links UltraCanvas has it already. The one
+piece of third-party code in it is KissFFT (BSD), which the noise reduction and
+the time stretch use and which is compiled in: there is no library to install.
 
----
+It works on whole buffers in memory: a clip, a recording, a track. It does not
+process sound while it plays or records, and it does not read a file in pieces.
 
-## Purpose
+| | Built | Planned |
+|---|---|---|
+| Volume and dynamics | Gain, normalize, match loudness, compressor, limiter, gate, fades | Expander, automatic gain, limiting the peaks between the samples |
+| Filters | Low-pass, high-pass, band-pass, low shelf, high shelf | De-esser |
+| Equalisers | Parametric (any number of bands), graphic (ten bands), the curve to draw | |
+| Delay and reverb | Echo, reverb | Convolution reverb |
+| Modulation | Tremolo, flanger, vibrato | Chorus, phaser |
+| Distortion | Saturation, bit crush | |
+| Time and pitch | Speed (tempo and pitch together), tempo alone (time stretch), reverse | Pitch alone, as one function |
+| Measuring | Loudness (LUFS), loudness range, true peak, peak, waveform envelope | Spectrum, tempo (BPM), silence detection |
+| Clean-up | Noise reduction, for steady noise | Clicks and pops |
+| Editing | | Cut, join, mix, change of sample rate and channels |
+| Synthesis | | Tones, sweeps, noise |
+| Processing | Whole buffers, effect chains | Streams in blocks, for long files and live sound |
 
-Stop juggling multiple audio libraries and complex DSP code. AudioFX gives you:
+"Planned" means there is no code for it yet: the *Built* column is the whole
+module today, 26 effects with the measuring and the chains.
 
-- **One API for Everything** - Load, process, analyze, and export audio through a single, consistent interface
-- **Professional Effects** - Studio-quality reverb, compression, EQ, and 30+ effects ready to use
-- **Intelligent Analysis** - BPM detection, spectrum analysis, loudness metering, and waveform visualization
-- **Cross-Platform Compatibility** - Same code works on Windows, Linux, and macOS
+## A first example
 
----
+An application links UltraCanvas and includes the bridge, which brings the
+module with it:
 
-## Key Functionality
+```cpp
+#include "UltraCanvasAudioFXBridge.h"
+using namespace UltraCanvas;
 
-### Universal Audio Loading
-Load any supported audio format with one simple call. AudioFX automatically detects the format and applies the appropriate decoder:
+bool MakeVoiceClearer(const std::string& source, const std::string& target) {
+    AudioFXBuffer buffer;
+    if (AudioFXResult loaded = AudioFX_Load(source, buffer); !loaded) {
+        debugOutput << loaded.message << std::endl;
+        return false;
+    }
+    AudioFX_HighPass(buffer, 80.0f);                            // the rumble goes
+    AudioFX_Compress(buffer, AudioFXCompressorParams::Vocal()); // loud and quiet closer together
+    AudioFX_Normalize(buffer, -1.0f);                           // as loud as it can be
+    return AudioFX_Save(buffer, target);
+}
+```
+
+## The buffer
 
 ```cpp
 AudioFXBuffer buffer;
-AudioFX_Load("podcast.mp3", buffer);
-AudioFX_Load("music.flac", buffer);
-AudioFX_Load("sfx.wav", buffer);
+buffer.sampleRate = 48000;
+buffer.channels = 2;
+buffer.samples = { 0.0f, 0.0f, 0.5f, -0.5f };   // two frames: left, right, left, right
+
+size_t frames = buffer.GetFrameCount();         // 2
+double seconds = buffer.GetDuration();          // 2 / 48000
+bool usable = buffer.IsValid();                 // a rate, channels and whole frames
 ```
 
-### Professional Effects Processing
-Apply studio-quality effects without understanding complex DSP algorithms:
+Samples run from -1.0 to 1.0 at full scale. Results are **not** limited to that:
+a gain, an echo or a bass boost can lift them above 1.0, where a file or a player
+would clip them. `AudioFX_GetPeak` says whether it would, `AudioFX_Normalize`
+brings it back.
+
+## Results
+
+Every function returns an `AudioFXResult`, which is true when it worked:
+
+| Code | Meaning |
+|---|---|
+| `Ok` | Done |
+| `EmptyBuffer` | No samples, half a frame, or a sample rate or channel count of zero |
+| `InvalidArgument` | A parameter outside its range; the message names it |
+| `OutOfMemory` | The result does not fit, for instance a very long tail |
+| `NotSupported` | This build reads or writes no such file (loading and saving only) |
+| `IoError` | The file could not be read or written (loading and saving only) |
+
+A refused call leaves the buffer as it was. The message is English, meant for a
+log and not for a window.
+
+A sample that is not a number (NaN or infinity) is treated as silence, so one
+broken sample cannot run through a filter or an echo into the rest of the track.
+
+## The effects
+
+Each one changes the buffer in place.
+
+| Function | What it does | Parameters and ranges |
+|---|---|---|
+| `AudioFX_Gain` | Louder or quieter | `gainDb` -120 to 120 |
+| `AudioFX_Normalize` | Scales the loudest sample to a level; silence stays silence | `peakDb` -120 to 0, normally -1 |
+| `AudioFX_NormalizeLoudness` | Brings the sound to a loudness as the ear hears it | `targetLufs` -70 to 0, normally -16; `maxPeakDb` -120 to 0, normally -1 |
+| `AudioFX_Compress` | Reduces what is above a threshold, all channels alike | `AudioFXCompressorParams` |
+| `AudioFX_Limit` | Turns the volume down around the peaks, so that nothing is above a ceiling | `AudioFXLimiterParams` |
+| `AudioFX_Gate` | Turns the pauses down, all channels alike | `AudioFXGateParams` |
+| `AudioFX_FadeIn`, `AudioFX_FadeOut` | A straight ramp from or to silence | `seconds` 0 or more |
+| `AudioFX_LowPass`, `AudioFX_HighPass` | Keeps what is below or above a frequency, 12 dB per octave | `cutoffHz` above 0, `q` 0.05 to 100 |
+| `AudioFX_BandPass` | Keeps the band around a frequency | `centreHz` above 0, `q` 0.05 to 100 |
+| `AudioFX_LowShelf`, `AudioFX_HighShelf` | Bass or treble up or down | `cornerHz` above 0, `gainDb` -60 to 60 |
+| `AudioFX_Equalize` | The parametric equaliser | a list of `AudioFXEqualizerBand` |
+| `AudioFX_GraphicEqualizer` | The graphic equaliser | ten gains, -24 to 24 dB |
+| `AudioFX_ReduceNoise` | Makes steady noise quieter: hiss, a fan, hum | a learnt `AudioFXNoiseProfile` or none, `AudioFXNoiseReductionParams` |
+| `AudioFX_Delay` | Echo | `AudioFXDelayParams` |
+| `AudioFX_Reverb` | The sound in a room | `AudioFXReverbParams` |
+| `AudioFX_Tremolo` | The volume swings | `rateHz` above 0 to 100, `depth` 0 to 1 |
+| `AudioFX_Flanger` | A copy with a sweeping delay mixed in | `rateHz` above 0 to 100, `depthMs` 0 to 50 |
+| `AudioFX_Vibrato` | The pitch swings | `rateHz` above 0 to 100, `depthMs` 0 to 50 |
+| `AudioFX_Saturation` | Rounds the waveform off, from warm to distorted; the peak stays | `drive` above 0 to 100 |
+| `AudioFX_BitCrush` | Fewer bits and held samples, the sound of old samplers | `bits` 2 to 24, `downsample` 1 to 1000 |
+| `AudioFX_ChangeSpeed` | Faster or slower like a tape, the pitch moves along | `factor` 0.0625 to 16 |
+| `AudioFX_ChangeTempo` | Faster or slower, the pitch stays | `factor` 0.25 to 4 |
+| `AudioFX_Reverse` | Back to front | |
+
+A filter frequency above 49 % of the sample rate counts as 49 %: a 16 kHz
+recording holds nothing above 8 kHz, and a filter tuned there would start to
+swing by itself.
+
+`AudioFX_ChangeSpeed` takes out the treble that no longer fits before it speeds a
+sound up. Without that it comes back as tones that were never in the recording.
+
+### Compressor, limiter, echo and reverb
+
+These take a struct, so a call names only what it changes:
 
 ```cpp
-// Add warmth with compression and reverb
-AudioFX_Compress(buffer, AudioFXCompressorParams::Vocal());
-AudioFX_Reverb(buffer, AudioFXReverbParams::Room());
+AudioFX_Compress(buffer, { .thresholdDb = -24.0f, .ratio = 4.0f });
+AudioFX_Compress(buffer, AudioFXCompressorParams::Music());
 
-// Master with EQ and limiting
-AudioFX_ApplyEQ(buffer, eqParams);
-AudioFX_Limit(buffer, -1.0f, 100.0f);
+AudioFX_Limit(buffer);                                          // nothing above -1 dB
+AudioFX_Limit(buffer, { .ceilingDb = -1.0f, .gainDb = 9.0f });   // and louder on the way
+
+AudioFX_Delay(buffer, { .delayMs = 350.0f, .feedback = 0.45f, .mix = 0.5f });
+
+AudioFXReverbParams room = AudioFXReverbParams::Hall();
+room.tailSeconds = 3.0f;   // the hall fades out after the sound has ended
+AudioFX_Reverb(buffer, room);
 ```
 
-### Intelligent Audio Analysis
-Extract meaningful data from audio for visualization, synchronization, or content analysis:
+| Struct | Fields |
+|---|---|
+| `AudioFXCompressorParams` | `thresholdDb` (-24), `ratio` (4), `attackMs` (5), `releaseMs` (150), `makeupGainDb` (0), `autoMakeup` (on); presets `Vocal()`, `Music()` |
+| `AudioFXLimiterParams` | `ceilingDb` (-1), `gainDb` (0), `lookaheadMs` (5), `releaseMs` (100) |
+| `AudioFXDelayParams` | `delayMs` (350), `feedback` (0.45), `mix` (0.5), `tailSeconds` (0) |
+| `AudioFXReverbParams` | `roomSize` (0.6), `mix` (0.35), `damping` (0.25), `tailSeconds` (0); presets `Room()`, `Hall()` |
+
+Echo and reverb keep the length of the sound, so what still rings at its end is
+cut off. `tailSeconds` adds that much time for it.
+
+The limiter knows what is coming: the volume starts to go down `lookaheadMs`
+before a peak and is there when it arrives, so no sample is above the ceiling and
+none is cut off. It is the last step before a file is written, after everything
+that made the sound louder. A sound that stays below the ceiling comes out bit
+for bit as it went in. The wave a player rebuilds *between* two samples can still
+rise a little above both; the ceiling of -1 dB leaves room for that, and
+`AudioFX_MeasureLoudness` says how far it does (`truePeakDb`).
+
+### Gate
+
+A gate closes when there is nothing to hear: the breath between two sentences,
+the hum of an amplifier between two notes, the room between two questions.
 
 ```cpp
-// Detect tempo for beat-synced effects
-AudioFXBPMData bpm;
-AudioFX_DetectBPM(buffer, bpm);
-
-// Get spectrum for visualizers
-AudioFXSpectrumData spectrum;
-AudioFX_GetSpectrum(buffer, spectrum, position, 2048);
+AudioFX_Gate(buffer);                                               // below -45 dB is a pause
+AudioFX_Gate(buffer, { .thresholdDb = -35.0f, .reductionDb = 12.0f });   // quieter, not silent
 ```
 
-### Noise Reduction & Cleanup
-Clean up recordings with professional noise reduction tools:
+| `AudioFXGateParams` | Meaning |
+|---|---|
+| `thresholdDb` (-45) | A sample louder than this opens the gate, -120 to 0 |
+| `reductionDb` (60) | How much quieter it is behind the closed gate, 0 to 120. 60 is silence for the ear; 10 to 20 leaves a little of the room, which sounds less cut |
+| `attackMs` (5) | How long before a sound the gate starts to open, 0 to 1000 |
+| `holdMs` (100) | How long it stays open after the sound, 0 to 10000. It bridges the short gaps inside a word |
+| `releaseMs` (200) | How long it takes to close then, 0 to 10000 |
+| `hysteresisDb` (6) | How far below the threshold counts as the end of the sound, 0 to 60, so that the gate does not flutter around it |
+
+Like the limiter it knows what is coming. The gate is open when a sound begins,
+so no word loses its beginning, and what is between two pauses comes out bit for
+bit as it went in. That is the difference to the noise reduction, which works on
+the noise under a voice too. To use both, reduce the noise first.
+
+### Tempo and pitch
+
+`AudioFX_ChangeSpeed` does what a tape does: twice as fast is an octave higher.
+`AudioFX_ChangeTempo` changes the time alone, by the same factor:
 
 ```cpp
-// Learn noise profile from silent section
-AudioFX_LearnNoiseProfile(buffer, 0.0, 0.5, noiseProfile);
-
-// Apply noise reduction
-AudioFX_NoiseReduction(buffer, noiseProfile, -20.0f, 6.0f);
-
-// Remove clicks, pops, and hum
-AudioFX_RemoveClicks(buffer, 0.7f);
-AudioFX_RemoveHum(buffer, 60.0f, 4);
+AudioFX_ChangeTempo(buffer, 1.25f);   // a lecture in four fifths of the time, the same voice
 ```
 
-### Effect Chains & Batch Processing
-Build reusable processing pipelines for consistent results:
+The two together change the pitch alone, since one takes back the time the other
+needs:
 
 ```cpp
-// Create effect chain
+float up = std::pow(2.0f, 3.0f / 12.0f);   // three semitones
+AudioFX_ChangeTempo(buffer, 1.0f / up);    // longer, at the same pitch
+AudioFX_ChangeSpeed(buffer, up);           // as long as before, and higher
+```
+
+- What happens at a time `t` happens at `t / factor` afterwards, exact to the
+  sample, so subtitles and cut marks can be moved along.
+- Tones stay tones and beats stay beats: a click comes out as one click. All
+  channels are treated alike, so every instrument stays in its place.
+- The loudness stays, the peaks do not: the parts of the sound meet in another
+  way. A track mastered up to full scale can be five decibels above it
+  afterwards, so `AudioFX_Limit` belongs behind it before it is saved or played.
+- The closer the factor is to 1, the better it sounds. The work is done in
+  windows of 90 milliseconds, which is what it takes to tell the notes of a low
+  chord apart. Where a voice changes faster than that, or two drum beats are
+  closer together, a large change becomes audible as a slight echo.
+
+### Equalisers
+
+The parametric equaliser takes a list of bands. Each has a type, a frequency, a
+gain and a width:
+
+```cpp
+std::vector<AudioFXEqualizerBand> bands = {
+    { .type = AudioFXBandType::Notch, .frequencyHz = 50.0f, .q = 10.0f },        // the hum of the mains
+    { .type = AudioFXBandType::LowShelf, .frequencyHz = 120.0f, .gainDb = -3.0f },
+    { .frequencyHz = 3000.0f, .gainDb = 4.0f, .q = 1.5f },                       // a peak: clearer speech
+    { .type = AudioFXBandType::HighShelf, .frequencyHz = 8000.0f, .gainDb = 2.0f } };
+AudioFX_Equalize(buffer, bands);
+```
+
+| `AudioFXBandType` | What it does | Uses `gainDb` |
+|---|---|---|
+| `Peak` (the default) | Raises or lowers the surroundings of the frequency | yes |
+| `LowShelf`, `HighShelf` | Raises or lowers everything below or above it | yes |
+| `LowPass`, `HighPass` | Keeps what is below or above it | |
+| `Notch` | Takes the frequency itself out | |
+
+`frequencyHz` is above 0 (1000), `gainDb` -60 to 60 (0), `q` 0.05 to 100 (0.7071;
+larger is narrower). The gains of bands that overlap add up. For the curve an
+equaliser shows on the screen there is a function of its own, which needs no
+sound:
+
+```cpp
+std::vector<float> frequencies, gainsDb;
+for (float hz = 20.0f; hz < 20000.0f; hz *= 1.02f) frequencies.push_back(hz);
+AudioFX_GetEqualizerCurve(bands, 44100, frequencies, gainsDb);   // one gain for each frequency
+```
+
+The graphic equaliser has ten bands an octave apart, 31 Hz to 16 kHz
+(`AudioFXGraphicBandsHz`), and one gain for each:
+
+```cpp
+AudioFX_GraphicEqualizer(buffer, { 6, 6, 4, 0, -3, -3, 0, 3, 5, 6 });   // more bass, more treble
+```
+
+Every band gets the gain it says. That is not a matter of course: the filters of
+neighbouring bands overlap, and ten sliders at 6 dB would give 12. The module
+works out what each filter has to do for the sum to be right, and between two
+equal sliders the curve stays within a few tenths of a decibel (at 6 dB). A band
+the sample rate cannot hold - 8 and 16 kHz on a recording at 16 kHz - does
+nothing.
+
+### Loudness
+
+`AudioFX_Normalize` looks at the highest sample, and two tracks with the same
+peak can be far apart for the ear. Loudness is what the ear compares. It is
+measured the way broadcasters and streaming services do it (ITU-R BS.1770-4,
+EBU R 128):
+
+```cpp
+AudioFXLoudness loudness;
+AudioFX_MeasureLoudness(buffer, loudness);
+debugOutput << loudness.integratedLufs << " LUFS, range " << loudness.rangeLu
+            << " LU, true peak " << loudness.truePeakDb << " dB" << std::endl;
+
+AudioFX_NormalizeLoudness(buffer);                 // -16 LUFS, no peak above -1 dB
+AudioFX_NormalizeLoudness(buffer, -23.0f, -1.0f);  // European broadcasting
+```
+
+| `AudioFXLoudness` | Meaning |
+|---|---|
+| `integratedLufs` | The whole sound, its pauses left out; -70 for silence |
+| `maxShortTermLufs` | The loudest three seconds |
+| `maxMomentaryLufs` | The loudest 0.4 seconds |
+| `rangeLu` | How far quiet and loud passages are apart, 0 for a sound of less than three seconds |
+| `truePeakDb` | The highest point of the wave, also between two samples; it can be above 0, -200 for silence |
+
+Usual targets are -14 LUFS for music on streaming services, -16 for podcasts and
+-23 (Europe) or -24 (North America) for broadcasting. `AudioFX_NormalizeLoudness`
+only changes the volume. When the peaks leave no room for the target it stops at
+`maxPeakDb`, and the sound remains quieter than asked. To get there all the
+same, limit first and match afterwards:
+
+```cpp
+AudioFX_Limit(buffer, { .ceilingDb = -2.0f, .gainDb = 6.0f });   // takes the peaks down
+AudioFX_NormalizeLoudness(buffer, -14.0f);
+```
+
+Every sample rate is measured alike. With four channels or more the order is that
+of a WAV file: the ones at the side and behind count a little more, the low bass
+channel (LFE) does not count.
+
+### Noise reduction
+
+Steady noise - hiss, a fan, the hum of a device - is found in the spectrum of the
+sound and turned down there, while speech and music around it stay. When a
+stretch of the recording holds nothing but the noise, let the module learn it:
+
+```cpp
+AudioFXNoiseProfile noise;
+if (AudioFX_LearnNoise(buffer, 0.0f, 1.0f, noise))   // the first second is noise alone
+    AudioFX_ReduceNoise(buffer, noise);
+
+AudioFX_ReduceNoise(buffer, noise, { .reductionDb = 20.0f, .sensitivityDb = 3.0f });
+```
+
+Without such a stretch it looks for the noise by itself, in the quietest moments
+of the sound:
+
+```cpp
+AudioFX_ReduceNoise(buffer);
+```
+
+| `AudioFXNoiseReductionParams` | Meaning |
+|---|---|
+| `reductionDb` (12) | How much quieter the noise becomes, 0 to 60. A little noise left sounds more natural than none; above 20 the difference is small and what is left can start to bubble |
+| `sensitivityDb` (0) | -20 to 20. Higher takes the noise for louder than it is: more of it goes, and quiet detail of the sound with it |
+
+- **Learning is the better way** whenever it is possible, and the only good one
+  for music without pauses: a held chord is as steady as a hum. By itself the
+  module is careful there and rather leaves noise in than takes music out.
+- At least 0.1 seconds are needed to learn from, one second is good. A profile
+  belongs to one sample rate; it works on any sound of that rate with the same
+  number of channels, and a profile learnt from one channel fits any number.
+- Noise that comes and goes - a passing car, a cough, clicks - is not steady and
+  stays.
+- The noise becomes quieter during pauses and speech alike, but where a voice is
+  as quiet as the noise, the two cannot be told apart.
+
+Measured on a text read by a computer voice, with noise added 20 dB below it:
+the noise ends up 25 dB below it with a learnt profile and 23 dB without.
+
+## Several effects in a row
+
+A chain is set up once and runs on any number of buffers:
+
+```cpp
 AudioFXEffectChain chain;
 chain.AddEffect([](AudioFXBuffer& b) { return AudioFX_HighPass(b, 80.0f); });
-chain.AddEffect([](AudioFXBuffer& b) { return AudioFX_Compress(b, params); });
+chain.AddEffect([](AudioFXBuffer& b) { return AudioFX_Compress(b); });
 chain.AddEffect([](AudioFXBuffer& b) { return AudioFX_Normalize(b, -3.0f); });
 
-// Apply to any buffer
-chain.Process(buffer);
+AudioFXResult result = chain.Process(buffer);
+if (!result) debugOutput << result.message << std::endl;   // "... effect 2 of 3: ..."
 ```
 
----
+It is all or nothing: when one effect refuses, the buffer is left as it was
+before the first. An effect of an application's own is a function of the same
+form.
 
-## Supported Operations
+## Loading, saving and playing
 
-**Effects:** Reverb, Delay, Chorus, Flanger, Phaser, Tremolo, Vibrato, Distortion, Saturation, BitCrush  
-**Dynamics:** Compressor, Limiter, Gate, Expander, AGC, Multiband Compression, Maximizer  
-**Filters:** Low/High/Band Pass, Notch, Parametric EQ, Graphic EQ, Shelving, De-Esser  
-**Analysis:** Waveform, Spectrum, Spectrogram, BPM, Loudness (LUFS), Silence Detection  
-**Pitch/Time:** Pitch Shift, Time Stretch, Vocoder, Auto-Tune, Harmony Generator  
-**Synthesis:** Tone Generator, Sweep, Noise (White/Pink/Brown), ADSR, DTMF  
-**Formats:** WAV, MP3, FLAC, OGG, AAC, AIFF, Opus (with optional FFmpeg)
+`UltraCanvasAudioFXBridge.h` connects the module to the framework's sound:
 
-*...140+ functions covering every audio processing need*
+| Function | What it does |
+|---|---|
+| `AudioFX_Load` | A sound file into a buffer: every audio type the build decodes |
+| `AudioFX_Save` | A buffer into a file, in the format the name ends in |
+| `AudioFX_FromAudio` | A `UCAudio` (from a file dialog, a recorder) into a buffer |
+| `AudioFX_ToAudio` | A buffer into a `UCAudio` for a player; 16-bit unless another sample type is asked for |
 
----
-
-## Why AudioFX?
-
-### For Developers
-- **Reduce Development Time** - Stop implementing DSP algorithms from scratch
-- **Single Dependency** - One module handles all audio operations consistently
-- **Bulletproof Error Handling** - Comprehensive result codes and recovery
-- **Memory Efficient** - Optimized buffers with smart resource management
-
-### For Applications
-- **Professional Quality** - Studio-grade algorithms used in real productions
-- **Better Performance** - SIMD-optimized processing for real-time use
-- **Future-Proof** - Easy to add new effects and formats as needs evolve
-- **Production Ready** - Extensively tested code with no external dependencies
-
-### For Users
-- **Seamless Experience** - Process any audio format without manual conversion
-- **Professional Results** - Same quality as expensive audio software
-- **Fast** - Optimized performance for smooth operation
-- **Reliable** - Robust error handling ensures stability
-
----
-
-## Perfect For
-
-✅ **Music Software** - DAWs, DJ tools, music production apps  
-✅ **Podcasting** - Recording software, audio cleanup tools  
-✅ **Video Editors** - Audio tracks, sound design, mixing  
-✅ **Game Engines** - Sound effects, dynamic audio, music systems  
-✅ **Voice Applications** - Speech processing, voice changers, transcription prep  
-✅ **Media Players** - EQ, visualization, format conversion
-
----
-
-## Get Started
-
-AudioFX integrates seamlessly into any C++ application:
+An application lets the user choose the file through `UltraCanvasFileLoader` and
+plays the result with the audio player element:
 
 ```cpp
-// Initialize once
-AudioFX_Initialize();
-
-// Load and process
-AudioFXBuffer buffer;
-AudioFX_Load("input.wav", buffer);
-AudioFX_Normalize(buffer, -3.0f);
-AudioFX_Reverb(buffer, AudioFXReverbParams::Room());
-AudioFX_Save(buffer, "output.wav");
-
-// Clean shutdown
-AudioFX_Shutdown();
+UltraCanvasFileLoader::OpenAudio(FileDialogOptions(),
+    [player](const FileLoadResult& result, std::shared_ptr<UCAudio> audio) {
+        AudioFXBuffer buffer;
+        if (!audio || !AudioFX_FromAudio(*audio, buffer)) return;
+        AudioFX_Reverb(buffer, AudioFXReverbParams::Room());
+        player->LoadFromAudio(AudioFX_ToAudio(buffer));
+    });
 ```
 
----
+## Drawing the waveform
 
-## Technical Specifications
+`AudioFX_GetWaveform` sums the sound up in blocks - lowest, highest and mean
+value of each - and the waveform element takes that as it is:
 
-| Specification | Details |
-|---------------|---------|
-| Language | C++20 |
-| Platforms | Windows, Linux, macOS |
-| Build System | CMake |
-| Dependencies | None (optional: FFmpeg, libsndfile, FFTW3) |
-| Sample Formats | 8/16/24/32-bit, Float32/64 |
-| Sample Rates | 8kHz - 384kHz |
-| Channels | Mono to 7.1 Surround |
-| Functions | 140+ |
-| Lines of Code | 7,200+ |
+```cpp
+AudioFXWaveformData envelope;
+AudioFX_GetWaveform(buffer, envelope, 2000);   // at most 2000 blocks
+waveformElement->SetFromAudioFX(envelope);
+```
 
----
+## Speed and threads
 
-## The Bottom Line
+The functions keep nothing between calls, so different buffers can be processed
+on different threads. One buffer belongs to one thread at a time.
 
-**Stop writing DSP code. Start shipping features.**
+On a 2.1 GHz server processor, one minute of stereo at 44.1 kHz takes between
+0.01 seconds (gain) and 0.1 seconds (saturation, a speed of 1.5), the graphic
+equaliser 0.2. Slowing down takes longer because more sound comes out: 0.3
+seconds at a quarter of the speed. Measuring the loudness takes 0.1 seconds,
+noise reduction 0.25 with a learnt profile and 0.4 without, another tempo 0.7.
+An application that works on long tracks calls the effects from a background
+thread.
 
-AudioFX handles the complexity of audio processing so you can focus on what makes your application unique. With comprehensive effects, intelligent analysis, and a simple API, AudioFX is the complete audio solution for modern C++ applications.
+## Building and linking
 
-**Professional. Comprehensive. Simple.**
+The module is the archive `uc-audiofx` under the public name `AudioFX`. The
+shared core contains it, so an application links nothing extra. A command-line
+tool without any user interface links `AudioFX` and includes
+`AudioFX/AudioFX.h`; loading and saving files is then its own affair, since the
+bridge belongs to the core. An application built on an installed UltraCanvas has
+the target as `UltraCanvas::AudioFX`.
 
-*AudioFX - Part of the UltraCanvas Framework*
+| Part | Where |
+|---|---|
+| Header | `UltraCanvas/include/AudioFX/AudioFX.h` |
+| Code | `UltraCanvas/core/AudioFX/`; KissFFT in `UltraCanvas/libspecific/FFT/` |
+| Bridge | `UltraCanvas/include/UltraCanvasAudioFXBridge.h`, `UltraCanvas/core/UltraCanvasAudioFXBridge.cpp` |
+| Tests | `Tests/AudioFXTests.cpp`, `Tests/AudioFXBridgeTest.cpp` |
+| Playground | the *Audio FX* page of the demo application |
 
 ==============================================================================
 FILE: Docs/Modules/AudioFX/intro.md
@@ -108556,7 +109273,7 @@ FILE: Docs/Modules/AudioFX/intro.md
 
 # AudioFX
 
-The professional audio engine for UltraCanvas, with 250+ operations across 12 categories. Load, edit, filter, mix, and analyze sound using effects, dynamics, synthesis, spatial processing, pitch and time stretching, and loudness measurement. A streaming architecture handles multi-hour files with minimal memory, and the same API runs identically on Windows, Linux, macOS, and mobile. Built on FFmpeg and libsndfile, with a plug-in system to extend formats and effects.
+Effects on sound for every UltraCanvas application: volume and dynamics, loudness, filters and equalisers, noise reduction, echo and reverb, modulation, distortion, speed and tempo. 26 effects, a loudness meter as broadcasters use it, a chain that runs several in a row, and the envelope for a waveform display. The module is part of the framework's library on every platform and needs no library to install. Tempo measurement and live processing are planned; the *Details* tab lists what is built and what is not.
 
 ==============================================================================
 FILE: Docs/Modules/FileLoader/README.md
@@ -111746,7 +112463,9 @@ FILE: Docs/Modules/OCR/README.md
 
 # OCR — Investigation & Proposal
 
-**Status:** Proposal · target module: `UltraCanvas/Plugins/Documents/OCR`
+**Status:** Tier 1 is built (`UltraCanvas/Plugins/Documents/OCR`): Tesseract
+with language data that is downloaded when a language is first used. The ONNX,
+Apple Vision and Windows engines below are proposals without code.
 
 OCR (Optical Character Recognition) extracts machine-readable text from
 raster images and rasterized document pages. The `Apps/DemoApp` already
@@ -112045,13 +112764,13 @@ upstream releases:
 
 | Tier | Source | Size (eng) | When |
 |---|---|---|---|
-| `tessdata_fast` | tesseract-ocr/tessdata_fast | ~2 MB | default bundled — `eng`, `osd` |
+| `tessdata_fast` | tesseract-ocr/tessdata_fast | ~2 MB | the default download |
 | `tessdata` | tesseract-ocr/tessdata | ~5 MB | "balanced", downloadable |
 | `tessdata_best` | tesseract-ocr/tessdata_best | ~15 MB | "best quality", downloadable |
 
-Shipped: `eng.traineddata` (fast) + `osd.traineddata` in
-`media/ocr/tessdata/`. Additional languages are resolved at runtime
-from `OCRConfig::dataPath`, the per-user pack dir, the system
+No `*.traineddata` file is shipped, English included
+(`media/ocr/tessdata/` holds a README and Tesseract's `alto` configuration).
+Languages are resolved at runtime from `OCRConfig::dataPath`, the per-user pack dir, the system
 `/usr/share/tesseract-ocr/<ver>/tessdata/` and `TESSDATA_PREFIX`.
 
 **All languages, on demand (implemented).** Rather than bundling every
@@ -112078,7 +112797,7 @@ fetched only once. On a build without network support the same files can
 be dropped into that directory manually. The demo OCR screen drives this
 through a language dropdown populated from the catalogue.
 
-ONNX models (if `ULTRACANVAS_OCR_ONNX=ON`) come from RapidOCR's
+ONNX models (planned: neither the option nor the engine exists yet) would come from RapidOCR's
 release: detection (~4 MB), recognition (~8 MB), classification
 (~600 KB). Apache-2.0, redistributable.
 
@@ -112938,7 +113657,7 @@ live example — a working screen built on it.
 
 | Module | What it does |
 |---|---|
-| **AudioFX** | Audio effects, analysis and decoding. |
+| **AudioFX** | Effects on sound: dynamics, loudness, filters, equalisers, noise reduction, echo and reverb, modulation, speed, time stretch. |
 | **FileLoader** | One universal load / save / convert facade for every file type. |
 | **IODeviceManager** | Scanners, cameras and printers behind one device API. |
 | **PixelFX** | Image effects and processing. |
@@ -113005,6 +113724,7 @@ and friends report what this build actually has.
 | `comfyui` | `IImageGen`, `IVideoGen` | local server |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process |
 | `moonshine` | `ITextToSpeech` | local, in-process |
+| `marian` | `ITranslator` ([`OfflineTranslation.md`](OfflineTranslation.md)) | local, in-process |
 | *text-LLM translator* | `ITranslator` through any of the `ITextLLM` providers above, under the same id | wherever that LLM runs |
 
 ---
@@ -113809,6 +114529,9 @@ under a text-LLM provider's id replaces the LLM-backed one for that id.
 * [`../../Research/ComfyUIIntegrationResearch.md`](../../Research/ComfyUIIntegrationResearch.md)
   — why these adapters are shaped the way they are, and the licensing
   boundary against ComfyUI.
+* [`OfflineTranslation.md`](OfflineTranslation.md) — the `marian` provider:
+  offline translation with small models, ChatCube's *Translate*, and how good
+  it is.
 * [`LocalRuntime.md`](LocalRuntime.md) — the local runtime behind the
   `local` provider: engines and models downloaded on demand and run as
   supervised processes, so nothing has to be installed;
@@ -114992,6 +115715,382 @@ LocalRuntime::Instance().SetSettings(s);
   the dashboard's (`Apps/UltraAIApp/UltraAILocalModelsPage`).
 
 ==============================================================================
+FILE: Docs/Modules/UltraAI/OfflineTranslation.md
+==============================================================================
+
+# Offline translation: the `marian` provider
+
+**Status (2026-12-26): used by ChatCube, off by default.** It translates between
+German, English, French, Portuguese, Russian and Spanish on the device, with
+small models made for nothing but translation: no chat model, no server, no
+account, and no text leaves the device. In ChatCube it is *Translate* in a
+message's menu, once turned on in *Settings > Handling > Translation*.
+[What it does well and what not](#what-it-does-well-and-what-not) says how
+good it is.
+
+It is still a neural network, so it is AI in the technical sense. It cannot
+chat, answer or follow instructions.
+
+---
+
+## Contents
+
+- [Trying it](#trying-it)
+- [Only on request](#only-on-request)
+- [Which language a message is in](#which-language-a-message-is-in)
+- [Using it from code](#using-it-from-code)
+- [The models](#the-models)
+- [Speed and size](#speed-and-size)
+- [What it does well and what not](#what-it-does-well-and-what-not)
+- [Clock times](#clock-times)
+- [How a message is translated](#how-a-message-is-translated)
+- [How it was checked](#how-it-was-checked)
+- [Another language](#another-language)
+- [Not there yet](#not-there-yet)
+
+## Trying it
+
+```bash
+python3 scripts/fetch_translation_models.py ~/translation-models de ru
+cmake -S UltraAI -B build-ultraai -DCMAKE_BUILD_TYPE=Release -DULTRAAI_BUILD_TESTS=ON
+cmake --build build-ultraai --target ultraai_marian_translate
+echo "Kommst du heute Abend?" | build-ultraai/tests/ultraai_marian_translate ~/translation-models de ru --details
+```
+
+The script fetches the languages named and no other: `de`, `es`, `fr`, `pt`,
+`ru`. The tool reads one message a line. `--details` adds the time each took and
+how sure the model was.
+
+## Only on request
+
+Translation is something a person turns on, never something that comes along.
+For every application that offers it:
+
+- **It is off until the user turns it on.** No setting, update or arriving
+  message turns it on for them.
+- **A model is downloaded only when the user asks for that language**, and the
+  application says before that how large it is (65 MB for a language and
+  English, 76 MB for Russian).
+  Nothing is fetched at the start, in the background or "to be ready".
+- **What was downloaded can be deleted again** in the same place.
+
+The provider keeps its side of this: it is not in a build that does not ask
+for it, is never chosen by default, downloads nothing by itself, and reads a
+model from the disk only at the first translation that needs it. A model that
+is not there is an error (`ErrorCode::ModelNotFound`), which is the moment to
+ask the user.
+
+ChatCube does it this way: *Settings > Handling > Translation* has the switch,
+off at first, and the languages with their sizes, each with Download or
+Remove; *Translate* in a message's menu asks before it downloads one. The
+translation stands under the message, never in its place.
+
+### Fetching a language
+
+`UltraAIMarianModels.h` has what such an application needs. The languages are
+kept in one folder for all ULTRA OS applications of the user, so a second one
+does not download them again:
+
+```cpp
+const std::string folder = UltraAI::MarianModelFolder();
+if (!UltraAI::HasMarianLanguage(folder, "es")) {
+    // Ask first: it is MarianLanguageBytes("es") from MarianDownloadHost().
+    UltraAI::Error error = UltraAI::InstallMarianLanguage(folder, "es",
+        [](uint64_t done, uint64_t total) { return true; });    // false cancels
+}
+UltraAI::RemoveMarianLanguage(folder, "es");
+```
+
+`InstallMarianLanguage` blocks, so call it off the UI thread. What had come of
+a download that was cancelled or cut off is kept, and the next call goes on
+from there. A file only gets its name once its SHA-256 is right.
+
+The files can lie at several addresses. When one does not give a file - it
+cannot be reached, does not have it, or answers "too many requests" - the next
+one is asked and goes on where the one before stopped. When none gives it and
+one asks to come back later, the download waits as long as that server says, a
+minute in all (`MarianInstallOptions::patienceSeconds`), and asks them again;
+only then it ends with `ErrorCode::RateLimited`. `Error::providerCode` is the
+host an error is from.
+
+It needs UltraNet and UltraCrypt in the build; without them
+`CanInstallMarianLanguages()` is false. `ULTRAAI_MARIAN_MODELS` names another
+folder and `ULTRAAI_MARIAN_MODEL_URL` other addresses, separated by semicolons.
+
+## Which language a message is in
+
+A chat does not say it, so `GuessMarianLanguage` finds out, from three things:
+how frequent the message's letter triples are in a language, its everyday
+words, and letters the language does not have. It knows 22 languages, not only
+the six there are models for, so that Italian is not taken for Spanish.
+
+```cpp
+UltraAI::GuessMarianLanguage("Dónde estás?");           // "es"
+UltraAI::GuessMarianLanguage("Hallo");                  // "": German or Dutch
+UltraAI::GuessMarianLanguage("Hallo", {"Wo bist du?"}); // "de": the same person's other messages
+```
+
+Tried on 165 messages of two to five words, written after the word lists were:
+
+| | Right | Not clear | Taken for another of the six |
+|---|---|---|---|
+| 90 in the six languages, each by itself | 78 | 12 | 0 |
+| The same, with three more of the same person | 87 | 3 | 0 |
+
+Of the 75 in five other languages, 3 Bulgarian ones were taken for Russian.
+Where it is not clear, ask: ChatCube's menu then lists the languages. A guess
+takes about 0.1 ms, the first 3 ms.
+
+`Translate` with an empty `sourceLanguage` does the same for each text, and
+`DetectLanguage` gives the likeliest languages with a confidence.
+
+The letter triples (`MarianLanguageProfiles.h`) are counted in this
+repository's own interface translations by
+`scripts/build_language_profiles.py`.
+
+## Using it from code
+
+The provider implements `ITranslator` (`UltraAITranslator.h`), the interface
+UltraTexter's *Translate Selection* uses. Build with
+`-DULTRAAI_ADAPTER_MARIAN=ON` and ask for it by name; it is never picked by
+default.
+
+```cpp
+UltraAI::TranslatorConfig config;
+config.providerId = "marian";
+config.providerOptions["modelRoot"] = std::string("/home/anna/translation-models");
+UltraAI::Error error;
+auto translator = UltraAI::CreateTranslator(config, &error);
+
+UltraAI::TranslateRequest request;
+request.sourceLanguage = "de";          // "" finds it out
+request.targetLanguage = "ru";
+request.texts = {"Kommst du heute Abend? 🎉"};
+UltraAI::TranslateResponse response = translator->Translate(request);
+```
+
+| Option | Meaning |
+|---|---|
+| `modelRoot` | The folder with the model folders. Without it, `MarianModelFolder()`: the environment variable `ULTRAAI_MARIAN_MODELS`, else `UltraAI/translation` in the user's local data folder. |
+
+`ListMarianModels` (`UltraAIMarianTranslator.h`) says which
+directions are there. A missing one answers `ErrorCode::ModelNotFound` with
+the direction (`"ru-en"`) in `Error::providerCode`, so an application can
+offer to fetch it. `TranslateResult::confidence` is that of the least certain
+sentence, from 0 to 1. `Translate` blocks, so call it off the UI thread; one
+translator serves several threads.
+
+## The models
+
+They are the ones Firefox translates web pages with: Mozilla's Firefox
+Translations models, made by the Bergamot project's method, under the Mozilla
+Public License 2.0. Every model goes to or from English, so German to Russian
+is German to English to Russian. Mozilla has both directions for 55
+languages; only the ten directions below were tried.
+[Another language](#another-language) says what a further one takes.
+
+| Direction | Files | Firefox's record version |
+|---|---|---|
+| de-en | 32.4 MB | 2.0 |
+| en-de | 32.4 MB | 2.1 |
+| en-ru | 43.9 MB | 2.0 |
+| ru-en | 32.5 MB | 2.1 |
+| es-en, fr-en, pt-en, en-fr | 32.4 MB each | 2.0 |
+| en-es, en-pt | 32.4 MB each | 2.1 |
+
+A language and English both ways is 65 MB, Russian 76 MB, all five 335 MB. Two
+languages besides English need both of theirs: German and Spanish is 130 MB.
+`InstallMarianLanguage` and `scripts/fetch_translation_models.py` check each
+file against the SHA-256 of the one Mozilla publishes; the one table of files,
+and the addresses they are read from (`kMirrors`), are in `MarianModels.cpp`.
+
+### ULTRA OS's own copy
+
+Mozilla's own host serves Firefox and is not meant for other programs. The first
+address is therefore a release of the UltraCanvas repository with the same files,
+`translation-models-r1`. The second, for the day that one cannot be reached, is
+somebody else's copy on Hugging Face, at a fixed revision; it limits how often it
+answers.
+
+`.github/workflows/translation-models.yml` makes the release. It takes its name
+and the files from `MarianModels.cpp`, and publishes when `main` names a release
+that is not there. A published one is never changed, since applications in use
+read it: after a change in the list of files, name the next one (`-r2`) in
+`kMirrors`, and the merge does the rest.
+
+An application outside ULTRA OS that ships this should have a copy of its own:
+
+1. `python3 scripts/fetch_translation_models.py --copy <folder>` makes it: one
+   flat folder with the 20 files (335 MB) under the names the engine asks for,
+   `SHA256SUMS`, and a `README.txt` with the licence. `--from <folder>` takes
+   what the script has fetched before instead of downloading it.
+2. Put its contents where they can be read over HTTPS at `<address>/<file>`: a
+   folder of a web server, or the files of a release on GitHub. The server
+   should answer range requests, so that a cut-off download goes on.
+3. Try it: `ULTRAAI_MARIAN_MODEL_URL=<address>`, then download a language.
+4. Name it in `MarianInstallOptions::mirrors`, with others behind it for the day
+   it cannot be reached.
+
+## Speed and size
+
+One processor core of a server (Intel Xeon with AVX2), the chat messages below:
+
+| | German to English | German to Russian (two models) |
+|---|---|---|
+| Loading the models | 27 ms | 62 ms |
+| One message | about 20 ms | about 60 ms |
+| Memory at the highest | 67 MB | 124 MB |
+
+No phone was measured. The engine's code for ARM processors ran in an emulator
+and gave the same text, but an emulator says nothing about speed.
+
+## What it does well and what not
+
+148 chat messages written for the purpose - slang, no punctuation, emoji,
+links, clock times - in 420 translations. The AI assistant that built this read
+them; no native speaker has yet. *Wrong* means that the meaning is lost or
+changed; clumsy but clear counts as usable.
+
+| Direction | Messages | Usable | Wrong |
+|---|---|---|---|
+| German to English | 32 | 25 | 7 |
+| German to Spanish | 32 | 23 | 9 |
+| German to Portuguese | 32 | 23 | 9 |
+| German to Russian | 32 | 22 | 10 |
+| German to French | 32 | 21 | 11 |
+| English to Portuguese | 24 | 23 | 1 |
+| English to German, to Spanish, to French | 24 each | 22 each | 2 each |
+| French to English, to German | 24 each | 21 each | 3 each |
+| Spanish to English, to German | 24 each | 20 each | 4 each |
+| Portuguese to English, to German | 24 each | 18 each | 6 each |
+| Russian to German | 20 | 18 | 2 |
+
+The German messages have the most slang, so more wrong ones from German do not
+mean that its models are worse. Other pairs, such as Spanish to French,
+use the same models but were tried with clock times only.
+
+Ordinary sentences come out well: "Kannst du auf dem Rückweg noch Milch und
+Brot mitbringen?" is "Can you bring some milk and bread on the way back?".
+Links, addresses, mentions and emoji always arrive unchanged, and
+[clock times](#clock-times) come out right. What goes wrong:
+
+| Kind | Example |
+|---|---|
+| **Rude by mistake** | "Willst du mich verarschen?" (are you kidding me?) becomes a sexual question in French, Portuguese, Russian and Spanish |
+| **Who does it** | "Ich stehe im Stau, komme ca. 15 Minuten später" becomes "come in 15 minutes" in Russian |
+| **Slang and set phrases** | "Hast du Bock auf Kino" becomes "Do you have a rush for cinema"; "Gute Besserung" becomes "Good improvement", "¡Que te mejores!" "What better!", "Melhoras!" "Upgrades!" |
+| **Chat short forms** | "omw" becomes "now" or nothing sensible, "mdr" becomes "my", "bora" stays "Bora" |
+| **Words with two meanings** | "Quedamos a las 8" (let us meet at 8) becomes "We stayed at 8:00"; "Não é legal?" (isn't that cool?) becomes "Isn't that legal?" |
+| **du and Sie** | English has one "you", so German comes out as "Sie" where friends say "du"; the same goes for "tú" and "usted", "tu" and "vous", "ты" and "вы" |
+| **Portuguese of two countries** | One conversation mixes the Brazilian "você está" and the European "estás a fazer" |
+
+The confidence does not tell these apart: the wrong "come in 15 minutes" has
+0.83. Only garbled text is low ("bin gleich da" 0.37).
+
+So for a chat it can say what a message is about, and it must never replace
+the original: show the translation under it, marked as one.
+
+## Clock times
+
+The models get times wrong as soon as they are not plain digits: "halb drei"
+(2:30) came out as "half past three", "heute Abend um 8 Uhr" as "tonight at
+8 a.m.", "7:30 de la noche" as "7:30 a.m.", "sept heures et demie" as "half and
+a half". Written `2:30` or `14:30`
+every time tried came out right, so `WriteClockTimes` (`MarianClockTimes`)
+writes them that way before a model reads the sentence:
+
+| Language | Read as a time |
+|---|---|
+| German | halb acht, viertel vor / nach acht, viertel acht, dreiviertel acht, zehn vor acht, fünf nach halb sieben, um eins, 8 Uhr, acht Uhr dreißig, von 8 bis 10 Uhr |
+| Spanish | a las siete y media, las ocho menos cuarto, (un) cuarto para las ocho, faltan diez para las ocho, a las 7:30 de la noche, 19.30 h, de 9 a 17 h, a la una |
+| Portuguese | às sete e meia, às oito menos um quarto, quinze para as oito, ao meio-dia e meia, às 7h da noite, 7h45, à uma |
+| French | à sept heures et demie, huit heures moins le quart, 7h30, à 19 h 30, ce soir à 8h, à dix-neuf heures trente, midi et demi, à 7h30 du soir |
+| English | half past seven, (at) half seven, quarter to eight, ten past eight, 5 minutes to nine, 2:30 pm, 7pm, 2-4 pm, from 10 to 2 pm |
+| Russian | полвосьмого, в половине восьмого, четверть восьмого, десять минут девятого, без четверти восемь, без двадцати шесть, в 7, завтра в час, в половине второго дня (13:30) |
+
+- A time that does not say which half of the day it means does not say so in
+  the translation either: "halb acht" is 7:30, not 19:30.
+- What is a time and what a duration is told by the words around it: "à deux
+  heures et demie" is 2:30, "dure deux heures et demie" and "ça prend 2h30" stay.
+- For readers of the other languages "7 pm" is 19:00. English keeps what the
+  message had: "14:30 Uhr" is 14:30 there, not 2:30 p.m.
+- What only looks like a time stays: "fünf nach zehn Tagen", "five to six
+  people", "пол второго этажа" (the floor of the second storey), "100 км в час".
+- Not read: hours in words by themselves ("um acht", "at seven"), which the
+  models translate correctly, and times of day such as "noon".
+
+## How a message is translated
+
+1. It is cut into sentences (`MarianMessageText`), as the models translate one
+   at a time and drop a second. Abbreviations ("z.B.", "Mr.", "ул.") and dates
+   ("3. Mai") do not end one; line breaks stay where they are.
+2. Links, e-mail addresses, @mentions, #hashtags, `` `code` `` and emoji are
+   kept out of it. One in the middle of a sentence is shown to the model; when
+   the translation does not repeat it exactly, the text on either side is
+   translated by itself.
+3. Clock times are written in digits (`MarianClockTimes`) - before the first
+   step, and in the English that the second model of German to Russian reads.
+4. The sentence becomes numbers with the model's own vocabulary
+   (`MarianVocabulary`, the SentencePiece format).
+5. The network (`MarianNetwork`) reads the sentence and writes the translation
+   piece by piece: a transformer with 8-bit integer weights and a small
+   recurrent decoder. `MarianInt8Kernel` has the integer product for AVX2, for
+   ARM and in plain C++.
+
+The engine is about 3000 lines of C++ in `UltraAI/adapters/marian/` and links
+no library. It was written for this module because Mozilla archived the
+original (bergamot-translator) in November 2026, and it brings all of the
+Marian training toolkit along. It reads the shape these models have and
+refuses any other by name.
+
+## How it was checked
+
+- **The vocabulary** against the SentencePiece library: 6225 lines of German,
+  Russian, English and Japanese with each of the four vocabularies of German
+  and Russian, 24900 encodings, no difference; and 3554 lines with each of the
+  Spanish, Portuguese and French ones, no difference either.
+- **The network** against a second version written in Python with ordinary
+  floating-point numbers: 104 of 120 sentences the same to the letter, the other
+  16 with a word or two of nearly the same meaning ("bill", "invoice"), as
+  rounding the weights to 8 bits does. The wrong clock times were in both: they are the
+  models', not the engine's. It was not compared with Mozilla's own engine.
+- **The clock times** on 120 chat sentences, 20 a language, written with the
+  time each one means after the rules were: right in all 400 translations, over
+  20 of the 30 pairs. Of 60 more that only look like times, two were taken for
+  one; both rules were corrected. Of the 389000 lines of this repository's
+  documentation and interface texts in the six languages eight are changed
+  besides this page's own: seven real times, and "bei 2 Uhr" for a place on a
+  circle.
+- **`ultraai_test_marian_adapter`**, which needs no download: the parts, and a
+  made-up model with every length of truncated file and thousands of damaged
+  ones. It ran clean under the address and undefined-behaviour checkers. With
+  `ULTRAAI_TEST_MARIAN_MODELS` naming the models' folder it translates with
+  the real ones too.
+
+## Another language
+
+A language is two models, to and from English; every pair of languages goes
+through English. The engine read the Spanish, Portuguese and French ones as
+they are. Another one needs:
+
+1. its files and their SHA-256 in `MarianModels.cpp`;
+2. its abbreviations in `MarianMessageText`, for where a sentence ends;
+3. its clock times, one function in `MarianClockTimes`, such as "alle sette e
+   mezza" for Italian;
+4. its everyday words in `MarianLanguageGuess.cpp`, when it is none of the 22
+   there;
+5. the test of this page: chat messages read by somebody who speaks it, and
+   times with the answer written down first.
+
+Without 2 and 3 it translates too, with times in words left to the model.
+
+## Not there yet
+
+- "du" or "Sie": `TranslateRequest::formality` is not looked at.
+- iPhone and iPad, where ChatCube is built without UltraAI.
+- A reading of the table above by native speakers of the five languages.
+
+==============================================================================
 FILE: Docs/Modules/UltraAI/Pool.md
 ==============================================================================
 
@@ -115295,6 +116394,7 @@ default, nothing leaves the network.
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads, starts and supervises; nothing to install | `ULTRAAI_LOCAL_RUNTIME` (ON; in-tree only) |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process | `ULTRAAI_ADAPTER_LLAMACPP` (OFF — vendors the engine) |
 | `moonshine` | `ITextToSpeech` | local, in-process (Moonshine Voice: Kokoro and Piper voices, no GPL phonemiser) | `ULTRAAI_ADAPTER_MOONSHINE` (OFF — fetches its prebuilt library) |
+| `marian` | `ITranslator` | local, in-process — small translation models (Firefox's) on UltraAI's own engine, with language detection, for German, English, French, Portuguese, Russian and Spanish; ChatCube's *Translate* | `ULTRAAI_ADAPTER_MARIAN` (OFF; ChatCube builds it for itself) |
 | *text-LLM translator* | `ITranslator` through any `ITextLLM` above, under that provider's id (`anthropic`, `openai`, `qwen`, `llama-cpp`, …) | wherever the LLM runs | always built (`UltraAITextLLMTranslator.h`) |
 
 `Docs/Modules/UltraAI/Adapters.md` documents each adapter's configuration,
@@ -115370,6 +116470,7 @@ UltraAI/
 │   ├── qwen/                      # Qwen on a local OpenAI-compatible server
 │   ├── colibri/                   # A local colibri server: its setup, its state, start / stop, install (ITextLLM)
 │   ├── comfyui/                   # Local ComfyUI image + video generation
+│   ├── marian/                    # Offline translation with small models (ITranslator; prototype, opt-in)
 │   └── llamacpp/                  # Local llama.cpp inference (ITextLLM + IEmbeddings; opt-in)
 ├── tests/                         # cassert-based unit tests
 ├── Docs/
@@ -115451,6 +116552,7 @@ cmake -S UltraAI -B build \
 | ComfyUI adapter (`IImageGen`: txt2img / img2img / inpaint / upscale templates, uploads, WebSocket progress and previews, `/history` fallback, `/object_info` capabilities; `IVideoGen`: Stable Video Diffusion image-to-video) | Complete (v0.2 — text-to-video needs a caller-supplied workflow) |
 | WebSocket on the transport seam (`ITransport::WebSocketStream`, UltraNet-backed, scriptable, recordable) | Complete |
 | Text-LLM translator (`ITranslator` over any `ITextLLM`: batched JSON exchange, auto-detect, formality, domain, glossary, markup preservation, language detection; registered for every text-LLM provider) | Complete (v0.1 — quality is the chosen model's; no vendor glossary ids) |
+| Offline translator (`UltraAIMarianTranslator.h`: small translation models on the module's own engine; German, English, French, Portuguese, Russian, Spanish) | Prototype (opt-in — no language detection, no du / Sie; `OfflineTranslation.md` has what it gets wrong) |
 | Agents (`UltraAIAgent.h`: the model ↔ tool loop over any `ITextLLM`; tools as C++ handlers with `ToolArguments`, permission and after-call hooks, progress events, streaming, turn limits, cancellation, `RunAsync`, conversations, subagents) | Complete (v0.1 — tools run one at a time; no built-in tools) |
 | Batches (`UltraAIBatch.h`: `ITextBatch` submit / get / cancel / results, `RunBatch`; Anthropic Message Batches, OpenAI Batch API, one-at-a-time fallback for every other provider) | Complete (v0.1 — chat requests only) |
 | Ultra AI Pool (`UltraAIPool.h`: joining, capacity and map, the worker that answers with a local model or an AI API; the server is `Server/UltraAIPool`) | Complete (v0.1 — chat in text, one question at a time) |
@@ -115468,6 +116570,9 @@ cmake -S UltraAI -B build \
   credential-storage architecture comparison and recommendation.
 * [`../Docs/Modules/UltraAI/Agents.md`](Agents.md) —
   agents: the tool loop, options, hooks, events, cancellation, subagents.
+* [`../Docs/Modules/UltraAI/OfflineTranslation.md`](OfflineTranslation.md) —
+  offline translation with small models (the `marian` prototype): how to try
+  it, and what it translates well and what not.
 * [`../Docs/Modules/UltraAI/Batches.md`](Batches.md) —
   batches: native and fallback providers, `RunBatch`, results.
 * [`../Docs/Modules/UltraAI/LocalRuntime.md`](LocalRuntime.md) —
@@ -118592,6 +119697,14 @@ options.clientMessageId = UltraIM_NewClientMessageId();
 UltraIMResult r = UltraIM_SendText("direct", conversationId, text, options);
 if (!r) { /* mark the row Failed */ }
 ```
+
+`UltraIM_FetchConversations` asks every connected provider and merges what
+they answer. One with the `PeerToPeer` capability keeps its chats on the
+device: it is asked from the moment it signs in, also while it cannot
+connect (`Connecting`, `Reconnecting`, `Error`), so an application can show
+those chats, and `UltraIM_FetchMessages` their history, with no server in
+reach. An application with several networks need not wait for one of them:
+each signs in, fails and comes back by itself.
 
 A group after it is made (the `ManageGroups` capability):
 `UltraIM_RenameGroup(provider, conversation, title, cb)`,
@@ -129283,14 +130396,6 @@ change is kept in the settings folder and shows at the next start.
 | `main.cpp` | The command line and the single instance |
 
 ==============================================================================
-FILE: Docs/UltraSnip/changelog.d/fps-shared-text.md
-==============================================================================
-
-- **The frame-rate text "{0} fps" is a shared text now.** The media viewer
-  shows the same text, so it moved to the standard catalogue with each
-  language's translation; nothing changes on screen.
-
-==============================================================================
 FILE: Docs/FontFinder/README.md
 ==============================================================================
 
@@ -129605,14 +130710,6 @@ default); it needs nothing beyond the core. Its text half - code points
 written as UTF-8, UTF-16 and HTML, and the *Find* box's forms read back - is
 the `UltraCharMapCore` library, tested headless by
 `Tests/UltraCharMapTests.cpp` (`ctest -R UltraCharMapTests`).
-
-==============================================================================
-FILE: Docs/UltraCharMap/changelog.d/unicode-block-translated.md
-==============================================================================
-
-- **The range picker and a character's Unicode block read in your
-  language.** "Basic Latin", "Cyrillic", "Arrows" and the other 72 block
-  names were English everywhere; they are translated in all 30 languages.
 
 ==============================================================================
 FILE: Docs/UltraToDo/README.md
@@ -131046,9 +132143,9 @@ place and the words ("Berlin: Overcast"). Click it for the **weather panel**:
   next to the clock, and **Widget board** to open the board.
 
 Right-click the item for the same choices. To bring the item back once it is
-hidden, right-click the wallpaper and tick **Weather beside the clock**, or
-open the weather card's place on the widget board. Until you choose a place,
-the item shows a question mark and the panel asks you to choose one.
+hidden, right-click the wallpaper and tick **Weather beside the clock**. Until
+you choose a place, the item shows a question mark and the panel asks you to
+choose one.
 
 The weather comes from [Open-Meteo](https://open-meteo.com), which needs no
 account or key. It is fetched every 30 minutes; when the network is down, the
@@ -131057,19 +132154,41 @@ last reading stays and the desktop tries again two minutes later.
 **The widget board** is a page of cards over the wallpaper. Open it with the
 widgets button (four tiles) in the desktop organiser, beside the Sticker
 board's pinboard, or with **Widget board** in the wallpaper's menu; the same
-button, **Close** or Escape close it. The cards:
+button, the cross in the board's bar or Escape close it.
+
+The first time you open it, the board is already filled for your screen: a
+clock, the weather, the news, CO₂ in the air, the memory, the air quality,
+exchange rates, the Earth over Asia and Australia, five shares and ULTRA OS News
+- and on a large screen stock indexes, commodities and the system monitor too.
+The news are from a feed in your language, one from your country where there is
+one, and the exchange rates start from your region's currency. Change what you
+like; a board you have used before stays as you made it.
+
+The four buttons in the board's bar are pictures; rest the pointer on one for
+its name. The round green **+** is **Add widget**, then come **Refresh**,
+**Arrange** and **Close**. The cards:
 
 - **Weather** - the place's weather now and the week ahead, as on the panel.
-  **Place** chooses another.
-- **News** - the latest headlines of a news feed, the BBC's world news at
-  first, under the logo and the name of the website they come from. Click a
-  headline to read the article in your browser.
+  - The **map pin** opens a field for another place: type a town's name and press
+    **Enter**; where several places have that name, choose yours from the list.
+    This is the desktop's place, the one the bar and the air quality show too.
+  - The round **+** adds another place, on a weather card of its own. Its map pin
+    changes only that card, so you can have home, work and a holiday side by side.
+- **News** - the latest headlines of a news feed, under the logo and the name of
+  the website they come from. Click a headline to read the article in your
+  browser.
+  - **Add widget ▸ News** lists the feeds you can choose from: over 850, from
+    every country. Your own country and language are at the top. Under **By
+    country or region** choose the part of the world, then the country; **By
+    language** lists what there is in one language, whichever country it is from.
   - The three icons at the bottom choose how the headlines are shown: **short**,
     two lines at most; **whole**, on as many lines as they need; or **whole with
-    the text under them**. Each card keeps its own.
-  - **Add feed** puts another news card beside this one. Paste the address of any
-    RSS or Atom feed into it and press **Apply**.
-  - The pencil changes the address of the card you are on.
+    the text under them**, as a new card does. Each card keeps its own.
+  - The round **+** opens the same list and puts the feed you choose on a card of
+    its own beside this one.
+  - The pencil opens it to show another feed on the card you are on.
+  - **Other address...** at the end of the list is for a feed that is not on it:
+    paste the address of any RSS or Atom feed and press **Apply**.
 - **Stocks** - each share or index with its price and the day's change, green
   when it rose and red when it fell. **Symbols** takes the symbols as Yahoo
   Finance writes them, separated by commas or spaces: `AAPL, SAP.DE, ^GSPC`.
@@ -131177,7 +132296,35 @@ button, **Close** or Escape close it. The cards:
   Point at the graph to read a year or a day. The figures come from the US
   weather and ocean agency NOAA, new each day; those from the ice were put
   together for climate research by Meinshausen and others (2017).
-- **Clock** - an analog clock with today's date written out.
+- **Radio** - internet radio. The list shows the stations of your country, the
+  most listened to first; click one and it plays. Its name is at the top of the
+  card, and under it the song or the programme, where the station sends it.
+  - The round button stops the station and starts it again. The slider at the
+    bottom is for the radio alone; the volume of the computer stays as it is.
+  - The **magnifier** looks for a station by a part of its name, all over the
+    world. You can also paste the address of a stream there, and it plays.
+  - The **globe** lists the stations of another country, or the ones in a
+    language.
+  - The radio goes on playing when you close the board. It stops when you
+    press the button or remove the card. It does not start by itself when you
+    turn the computer on.
+  - Make the card taller to see more stations: up to a hundred, with a scrollbar.
+
+  The stations come from [Radio Browser](https://www.radio-browser.info), a free
+  directory its users keep up to date. Only stations that send MP3 are listed.
+  The directory is told which station is played - its order by popularity is
+  made from that - without an account or your name. Most stations use about
+  60 MB of data an hour.
+- **Clock** - the time, with today's date written out. The palette on the card
+  chooses its design; the list stays open, so you can look at one after the other:
+  - **Classic** - a dial with twelve figures and a second hand;
+  - **Station clock** - a white dial with bold strokes and a red second hand;
+  - **Minimal** - four marks and two hands, with a dot on the rim for the seconds;
+  - **Roman numerals** - a cream dial in a brass ring;
+  - **Digital** - the hour and the minute on two flaps, the seconds as a bar under
+    them, with 12 or 24 hours as your region writes them;
+  - **Rings** - the hour, the minute and the second as three rings that fill up,
+    with the time in the middle.
 - **System monitor** - how busy the processor is, how much of the memory is
   in use and how full the disk with your home folder is, as three rings that
   turn orange above 70 % and red above 90 %; under them the processor's load
@@ -131203,8 +132350,8 @@ button, **Close** or Escape close it. The cards:
   in µg/m³; the UV index; and the pollen in the air now, each kind with how
   much there is. With °C the index is the European one (0 to 100 and more,
   lower is better), with °F the US one (0 to 500). Pollen is forecast for
-  Europe only; elsewhere the card says so. **Place** chooses another place,
-  the same as the weather's. The figures come from Open-Meteo's air quality
+  Europe only; elsewhere the card says so. The **map pin** chooses another
+  place, the same as the weather's. The figures come from Open-Meteo's air quality
   service (Copernicus CAMS data), with no key.
 
 **Add widget** adds a card of any kind, the wastebasket on a card takes it away,
@@ -131212,17 +132359,17 @@ button, **Close** or Escape close it. The cards:
 memory need no refreshing). **Add widget ▸ Widget
 settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
-again, and where share prices come from. You can have several news or
-stocks cards, each with its own feed or symbols, and several index,
-commodities, exchange rates and Earth cards. The board and its cards are
+again, and where share prices come from. You can have several weather, news or
+stocks cards, each with its own place, feed or symbols, and several index,
+commodities, exchange rates, Earth and clock cards. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
-**Moving and sizing the cards.** The cards start in rows, as many to a row as
-the screen is wide. Drag a card by its title - or anywhere on it that is not
+**Moving and sizing the cards.** Drag a card by its title - or anywhere on it that is not
 a button, a headline or a field - to put it where you want it; from then on
 every card stays where it is, and a card you add goes to the first free
-spot. Drag the grip in a card's bottom-right corner to make it wider,
-narrower, taller or shorter: what it shows is laid out again for the new
+spot - below the others where the board is full, and the board scrolls to it.
+Drag the grip in a card's bottom-right corner, where the pointer becomes a
+diagonal arrow, to make it wider, narrower, taller or shorter: what it shows is laid out again for the new
 width, and a card you gave a height scrolls what does not fit - a taller news
 card lists up to 30 headlines, a taller weather card the whole week, a taller
 clock is larger. A double click on the grip gives the card its standard size
@@ -131230,8 +132377,8 @@ back. A card follows the mouse as you drag it, and when you let go it settles
 on a grid of 16 pixels - the gap between the cards in rows - so cards line up
 with each other and keep even gaps; a card twice as wide as the standard one
 is as wide as two side by side. Hold **Shift** as you let go to leave a card
-exactly where you dropped it, or at exactly the size you dragged. **Arrange** in the board's bar puts the cards back in rows, at the
-sizes you gave them. Places and sizes are kept with the board.
+exactly where you dropped it, or at exactly the size you dragged. **Arrange** in the board's bar puts the cards in rows, as many to a row as
+the screen is wide, at the sizes they have. Places and sizes are kept with the board.
 
 ## 5. Settings
 
@@ -132337,12 +133484,16 @@ UOS-Settings is followed within a second.
   `https://store.ultraos.eu/news/v1/posts`, each with its category and
   day, pinned ones first, a pinned post's cover small beside its title -
   written by the team on the store portal's operator pages or in ULTRA OS
-  News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather, a
+  News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather (a map
+  pin opens a search for the place on the card; the round plus adds a weather
+  card for a place of its own, `DesktopWidget::ownPlace`, beside it), a
   news feed (RSS or Atom; the headlines open in the browser; under the logo of
   its website, found the way UltraMail finds a sender's, `UltraNetSiteIcon.h`,
   and kept two weeks in the cache folder `site-icons`; the headlines short, whole
   or whole with their text, chosen with three icons beside the card's buttons;
-  **Add feed** puts another news card beside it), stocks (price
+  the feed chosen on a menu of over 850, of every country, by country or by
+  language, `UltraDesktopNewsSources.h`, or by its address; the round plus puts another
+  news card beside it), stocks (price
   and the day's change from Yahoo Finance's chart API, delayed), stock
   indexes (S&P 500, DAX, Nikkei 225, ...: the level and the day's change as
   *Values*, or with the last month's closes under each as *Graphs*, on the
@@ -132376,7 +133527,15 @@ UOS-Settings is followed within a second.
   the air (NOAA's worldwide daily figure, its change over one and ten years
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
   cores up to 1958, measured in the air after it, the newest years from NOAA's
-  daily file - or of the last ten years with and without the seasons), a clock, a
+  daily file - or of the last ten years with and without the seasons), an
+  internet radio (the stations of a country or a language, or found by name, in
+  the Radio Browser directory - radio-browser.info, open, no key - the most
+  listened to first; a click plays one, with the title of what is on under its
+  name; an MP3 stream, a stream's address typed in too; it goes on playing while
+  the board is hidden, stops with its card, and never starts by itself,
+  `UltraDesktopRadio.h`), a clock
+  (six designs on the palette's menu, `ClockDesigns`: the gauge's analog clock,
+  and five `ClockFace` draws), a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
   rates between the desktop's last two device readings; read every three seconds on a
@@ -132387,14 +133546,19 @@ UOS-Settings is followed within a second.
   `MemoryInfo::usage` of the same reading) and air quality at the
   weather's place (Open-Meteo's air quality API: the European or, with
   imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
-  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; on each card a
+  **Add widget** (a round green plus), **Refresh**, **Arrange** and **Close** in its
+  bar, pictures with their words in the tooltip; on each card a
   wastebasket that removes it and, where there is something to choose, a button
-  for it. A card is dragged by its surface (a press no
+  for it. A board nobody has opened (`firstBoard`) is laid out for the screen when
+  it first is: ten cards in columns, each at the foot of the shortest, the news
+  down to the bottom edge, and stock indexes, commodities and the system monitor
+  where there is room (`LayOutFirstBoard`), with the news feed of the reader's
+  language and country (`FirstNewsSource`) and the region's currency. A card is dragged by its surface (a press no
   button, headline or field takes bubbles to the board, which moves the
   card after four pixels) and sized at a grip in its bottom-right corner;
   the first drag gives every card a place of its own (`position: absolute`
   in the board's padding box), a card added after that gets the first free
-  spot, and **Arrange** puts them back in the flex rows. A card follows the
+  spot at its kind's `UsualHeight` and is scrolled to, and **Arrange** puts them back in the flex rows. A card follows the
   pointer and settles on a 16 px grid, the board's gap, on the release
   (Shift held then: where it was let go); the standard card is
   336 px, 21 steps, so the rows already sit on it. A card given a
@@ -132649,8 +133813,9 @@ search gave it and its coordinates; none until one is chosen), `units`
 `metric` or `imperial`, how often each reading is fetched again
 (`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
 whether the board was open; `board` lists its cards in order, each `kind`
-one of `weather`, `news` (with its `feed`, and `display` `short`, the default,
-`full` or `summary`), `stocks` (with its `symbols`, as
+one of `weather` (the desktop's place, or with `ownPlace` true its own `placeName`,
+`latitude` and `longitude`), `news` (with its `feed`, and `display` `summary`, the
+default, `short` or `full`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 `display` `values`, the default, or `graphs`), `commodities` (the same two),
 `currencies` (exchange rates: the `base` currency and the `amount` of it that is
@@ -132659,12 +133824,18 @@ converted, the others in `symbols`, all by their three-letter codes, and the sam
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
 (with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
-`clock`, `system` (the system monitor), `memory`
+`radio` (the `station` last played, by its stream's address, with its `stationName`
+and `stationId` in the directory; which stations are listed, by `country`, `language`
+or `search`; and the `volume`, 0 to 1),
+`clock` (`display` `classic`, the default, `station`, `minimal`, `roman`, `digital`
+or `rings`), `system` (the system monitor), `memory`
 (what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air
 quality at the weather's place). A card dragged to a place of its own has `x` and `y` (pixels from
 the board's top left; without them it follows the others in rows), and one
 sized at its corner `width` and `height` (without them the standard 336 px
-wide, as tall as what it shows). Without `board` the board starts with a clock, the weather, the BBC's world news and five stocks.
+wide, as tall as what it shows). Without `board`, or with `firstBoard` true, it is a board nobody has opened yet:
+the first opening lays it out for the screen, chooses its news feed and
+currencies, and takes `firstBoard` away.
 `stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
 is asked from first, the other standing in when it fails - Finnhub only with
 a key. The key is not in this file: it is kept in an encrypted
@@ -133088,6 +134259,10 @@ https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/v<version>/Ult
 | Linux | `UltraCanvasStart-Linux-<version>-<x86_64\|arm64>.tar.xz` | `UltraCanvasStart` (the launcher), `bin/`, `lib/` with the libraries it loads, `share/media` |
 | Windows | `UltraCanvasStart-Windows-<version>-<x86_64\|arm64>.zip` | `UltraCanvasStart.exe` with its DLLs, `cacert.pem`, `Resources/media`, the `uc-diagnose` launchers |
 | macOS | `UltraCanvasStart-MacOS-<version>-<x86_64\|arm64>.dmg` | `UltraCanvasStart.app` with its own `Frameworks/`, signed and notarized |
+
+`THIRD_PARTY_LICENSES.md`, the notices of the libraries and fonts inside, is at
+the top of the Linux and Windows archives and in the `Contents/Resources/` of
+the macOS app.
 
 `<version>` is the framework's, the same as the SDK's and the release tag's.
 The archives are cut out of the suite packages by

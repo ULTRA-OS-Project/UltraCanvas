@@ -1,3 +1,9 @@
+#### 2026-12-27 *1.107*
+- **A space in the wrong place is corrected as you type.** "mor eintelligent"
+  becomes "more intelligent", "t he" "the" and "ofthe" "of the", with *Correct
+  Spelling as You Type* on; Ctrl+Z takes it back. The suggestions of a marked
+  word (F7, right-click) offer both words put right.
+
 #### 2026-12-26 *1.106*
 - **Checkboxes in Markdown are real ones.** `- [ ]` and `- [x]` show a box, and a
   click on it ticks the item or takes the tick away - in the text too, so there

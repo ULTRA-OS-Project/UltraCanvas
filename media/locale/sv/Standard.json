@@ -49,6 +49,7 @@
   "(no applications)": "(inga applikationer)",
   "(no character map: listed by glyph index)": "(ingen teckentabell: listade efter glyfindex)",
   "(no dictionaries installed)": "(inga ordlistor installerade)",
+  "(no folder)": "(ingen mapp)",
   "(no subject)": "(inget ämne)",
   "(no suggestions)": "(inga förslag)",
   "(no text)": "(ingen text)",
@@ -1057,6 +1058,7 @@
   "Delete anyway": "Ta bort ändå",
   "Delete anyway removes the protection first.": "”Ta bort ändå” tar först bort skyddet.",
   "Delete as administrator": "Ta bort som administratör",
+  "Delete cancelled": "Borttagningen avbröts",
   "Delete columns": "Ta bort kolumner",
   "Delete comment": "Ta bort kommentar",
   "Delete finished": "Borttagningen är klar",
@@ -1088,6 +1090,7 @@
     "one": "Tog bort {0} av {n} objekt.",
     "other": "Tog bort {0} av {n} objekt."
   },
+  "Deleted: {0}": "Borttaget: {0}",
   "Deleting": "Tar bort",
   "Deleting \"{0}\"": "Tar bort ”{0}”",
   "Deleting as Administrator": "Tar bort som administratör",
@@ -1287,6 +1290,7 @@
     "other": "Mappen ”{0}” innehåller {n} objekt"
   },
   "Folder \"{0}\" is empty.": "Mappen ”{0}” är tom.",
+  "Folder is empty!": "Mappen är tom!",
   "folder name|Extracted": "Extraherat",
   "folder name|New folder": "Ny mapp",
   "Folder Not Found": "Mappen hittades inte",
@@ -1483,6 +1487,7 @@
   "Loader": "Inläsare",
   "Loading": "Läser in",
   "loading": "läser in",
+  "Loading folder...": "Läser in mapp...",
   "Loading {0}…": "Läser in {0}…",
   "Location": "Plats",
   "Location: {0}": "Plats: {0}",
@@ -1638,10 +1643,13 @@
   "no broker reachable on {0}": "ingen broker kan nås på {0}",
   "No cloud account yet — add one to attach links.": "Inget molnkonto ännu – lägg till ett för att bifoga länkar.",
   "No drafting provider: configure UltraAI in the host application.": "Ingen utkastleverantör: konfigurera UltraAI i värdapplikationen.",
+  "No entries": "Inga objekt",
   "No file chosen": "Ingen fil vald",
+  "No files of the chosen type": "Inga filer av den valda typen",
   "No font loaded": "Inget teckensnitt inläst",
   "No lines": "Inga linjer",
   "No loudspeaker is set as the default output.": "Ingen högtalare är inställd som standardutgång.",
+  "No matches for \"{0}\"": "Inga träffar för ”{0}”",
   "No media": "Inga medier",
   "No proxy": "Ingen proxy",
   "No proxy for": "Ingen proxy för",
@@ -1925,6 +1933,7 @@
   "Sets...": "Uppsättningar...",
   "Settings": "Inställningar",
   "Settings for this type": "Inställningar för den här typen",
+  "Settings for what is hidden here": "Inställningar för det som är dolt här",
   "Settings: .{0} files have none to choose": "Inställningar: .{0}-filer har inga att välja",
   "Settings: the name has no type to choose settings for": "Inställningar: namnet har ingen typ att välja inställningar för",
   "several folders": "flera mappar",
@@ -2386,6 +2395,7 @@
   "{0} Video": "{0}-video",
   "{0} × {1} table": "Tabell med {0} × {1}",
   "{0} — show all drives": "{0} – visa alla enheter",
+  "{0}% compressed": "{0} % komprimerat",
   "{0}, key from a password (Argon2id)": "{0}, nyckel från ett lösenord (Argon2id)",
   "{0}, key from SuperVault remote authorization": "{0}, nyckel från fjärrauktorisering i SuperVault",
   "{0}-bit": "{0} bitar",
@@ -2398,6 +2408,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: cellvärde inte mellan {1} och {2}",
   "{0}: cell value not equal to {1}": "{0}: cellvärde inte lika med {1}",
   "{0} Total": "{0} summa",
+  "{0} total": "{0} totalt",
   "{0}: moved from {1} into the application in every language": "{0}: flyttad från {1} till applikationen på alla språk",
   "{0}: moved into {1} in every language": "{0}: flyttad till {1} på alla språk",
   "{0}: nothing of the application's to move into {1}": "{0}: applikationen har inget att flytta till {1}",
@@ -2481,9 +2492,17 @@
     "one": "{n} objekt kunde inte tas bort ens med administratörsbehörighet.",
     "other": "{n} objekt kunde inte tas bort ens med administratörsbehörighet."
   },
+  "{n} item is hidden here": {
+    "one": "{n} objekt är dolt här",
+    "other": "{n} objekt är dolda här"
+  },
   "{n} item moved to \"{0}\"": {
     "one": "{n} objekt flyttades till ”{0}”",
     "other": "{n} objekt flyttades till ”{0}”"
+  },
+  "{n} item selected": {
+    "one": "{n} objekt markerat",
+    "other": "{n} objekt markerade"
   },
   "{n} layer": {
     "one": "{n} lager",

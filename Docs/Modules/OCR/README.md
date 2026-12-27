@@ -1,6 +1,8 @@
 # OCR — Investigation & Proposal
 
-**Status:** Proposal · target module: `UltraCanvas/Plugins/Documents/OCR`
+**Status:** Tier 1 is built (`UltraCanvas/Plugins/Documents/OCR`): Tesseract
+with language data that is downloaded when a language is first used. The ONNX,
+Apple Vision and Windows engines below are proposals without code.
 
 OCR (Optical Character Recognition) extracts machine-readable text from
 raster images and rasterized document pages. The `Apps/DemoApp` already
@@ -299,13 +301,13 @@ upstream releases:
 
 | Tier | Source | Size (eng) | When |
 |---|---|---|---|
-| `tessdata_fast` | tesseract-ocr/tessdata_fast | ~2 MB | default bundled — `eng`, `osd` |
+| `tessdata_fast` | tesseract-ocr/tessdata_fast | ~2 MB | the default download |
 | `tessdata` | tesseract-ocr/tessdata | ~5 MB | "balanced", downloadable |
 | `tessdata_best` | tesseract-ocr/tessdata_best | ~15 MB | "best quality", downloadable |
 
-Shipped: `eng.traineddata` (fast) + `osd.traineddata` in
-`media/ocr/tessdata/`. Additional languages are resolved at runtime
-from `OCRConfig::dataPath`, the per-user pack dir, the system
+No `*.traineddata` file is shipped, English included
+(`media/ocr/tessdata/` holds a README and Tesseract's `alto` configuration).
+Languages are resolved at runtime from `OCRConfig::dataPath`, the per-user pack dir, the system
 `/usr/share/tesseract-ocr/<ver>/tessdata/` and `TESSDATA_PREFIX`.
 
 **All languages, on demand (implemented).** Rather than bundling every
@@ -332,7 +334,7 @@ fetched only once. On a build without network support the same files can
 be dropped into that directory manually. The demo OCR screen drives this
 through a language dropdown populated from the catalogue.
 
-ONNX models (if `ULTRACANVAS_OCR_ONNX=ON`) come from RapidOCR's
+ONNX models (planned: neither the option nor the engine exists yet) would come from RapidOCR's
 release: detection (~4 MB), recognition (~8 MB), classification
 (~600 KB). Apache-2.0, redistributable.
 

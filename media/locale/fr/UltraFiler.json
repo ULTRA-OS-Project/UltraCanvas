@@ -18,6 +18,7 @@
   "\"{0}\" is still being fetched from the drive": "« {0} » est encore en cours de récupération depuis le lecteur",
   "\"{0}\" removed from the list - the folder is unchanged": "« {0} » retiré de la liste - le dossier n'est pas modifié",
   "\"{0}\" was not copied: {1}": "« {0} » n'a pas été copié : {1}",
+  "(does not exist yet)": "(n'existe pas encore)",
   "(stopped at {0})": "(arrêt à {0})",
   "5 s clip": "Extrait de 5 s",
   "A download is still running — quit anyway?": "Un téléchargement est toujours en cours — quitter quand même ?",
@@ -54,6 +55,10 @@
   "An upload is still running — quit anyway?": "Un téléversement est toujours en cours — quitter quand même ?",
   "An upload is still waiting — quit anyway?": "Un téléversement est toujours en attente — quitter quand même ?",
   "Any other file, when this system has a program registered for that kind of file:": "Tout autre fichier, lorsque ce système a un programme enregistré pour ce type de fichier :",
+  "Application data": "Données d'applications",
+  "Application data (local)": "Données d'applications (locales)",
+  "Application data (roaming)": "Données d'applications (Roaming)",
+  "Application launchers": "Lanceurs d'applications",
   "Applied to {n} item.": {
     "one": "Appliqué à {n} élément.",
     "other": "Appliqué à {n} éléments."
@@ -63,6 +68,7 @@
     "one": "Appliquer au {n} conflit restant",
     "other": "Appliquer aux {n} conflits restants"
   },
+  "Apps": "Applications",
   "Archives": "Archives",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Archives - la façon dont Compresser crée un TAR : le niveau et les threads de chaque compresseur, le format d'en-tête, ce qui est enregistré pour chaque fichier et les noms exclus.",
   "As the system says": "Comme le système",
@@ -113,15 +119,22 @@
   "Compression level - higher packs smaller, and slower:": "Niveau de compression - plus il est élevé, plus le résultat est petit, et plus c'est lent :",
   "Computer - show all drives": "Ordinateur - afficher tous les lecteurs",
   "Computer: drives and main folders": "Ordinateur : lecteurs et dossiers principaux",
+  "Configuration": "Configuration",
   "Configure drive": "Configurer le lecteur",
+  "Connecting to {0} and reading {1}": "Connexion à {0} et lecture de {1}",
+  "Connection log": "Journal des connexions",
   "Connection log - every step of the connections to the drives": "Journal des connexions - chaque étape des connexions aux lecteurs",
   "Connection log - remote drives": "Journal des connexions - lecteurs distants",
   "Connection log...": "Journal des connexions…",
   "Copy dialog style": "Style de la boîte de copie",
   "Copy the tab on show to the clipboard - the error report or the whole message log": "Copier l'onglet affiché dans le presse-papiers - le rapport d'erreurs ou tout le journal des messages",
   "Copying files by drag & drop": "Copier des fichiers par glisser-déposer",
+  "Core dumps (systemd)": "Vidages mémoire (systemd)",
   "Could not launch {0}: {1}": "Impossible de lancer {0} : {1}",
   "Could not open a window for {0}": "Impossible d'ouvrir une fenêtre pour {0}",
+  "Crash dumps": "Vidages sur incident",
+  "Crash dumps (Windows)": "Vidages sur incident (Windows)",
+  "Crash reports": "Rapports de plantage",
   "Creating folder on the drive": "Création d'un dossier sur le lecteur",
   "Creating folder {0} on the drive": "Création du dossier {0} sur le lecteur",
   "CSV files": "Fichiers CSV",
@@ -150,6 +163,9 @@
   "Drive \"{0}\" saved": "Lecteur « {0} » enregistré",
   "Drive background colour": "Couleur de fond des lecteurs",
   "Drive background colour:": "Couleur de fond des lecteurs :",
+  "drive space|Free": "Libre",
+  "drive space|Used": "Utilisé",
+  "drive space|used": "utilisé",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Déposer sur un dossier - ce que fait le glissement de fichiers sur un dossier de la vue des fichiers :",
   "e.g. *.bak": "p. ex. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "p. ex. *.cpp; *.h  (vide : tous les fichiers)",
@@ -168,12 +184,14 @@
   "Ending the programs using {0}...": "Arrêt des programmes qui utilisent {0}...",
   "Enter location": "Saisir un emplacement",
   "Enter location…": "Saisir un emplacement…",
+  "Error reports": "Rapports d'erreurs",
   "Error: {0}": "Erreur : {0}",
   "Errors": "Erreurs",
   "Even as administrator, no program was found that locks a file on {0}. The system itself or a virus scanner may be reading it for a moment - try again.": "Même en tant qu'administrateur, aucun programme verrouillant un fichier sur {0} n'a été trouvé. Le système lui-même ou un antivirus est peut-être en train de le lire - réessayez.",
   "Every change applies straight away and is saved; there is nothing to confirm.": "Chaque modification s'applique immédiatement et est enregistrée ; il n'y a rien à confirmer.",
   "every core": "tous les cœurs",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Chaque question propose ses réponses sous forme de boutons - Déplacer ou Copier, Conserver les deux / Remplacer / Ignorer, Mettre à la corbeille ou Supprimer définitivement - avec la réponse sûre en couleur ; Entrée la choisit, Échap arrête. Une case « Appliquer à tous » à côté des boutons répond d'un coup aux entrées restantes de la même opération.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "chaque étape et les codes d'erreur se trouvent dans le journal des connexions (le bouton réseau en bas à gauche)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Chaque étape de la connexion, avec les codes d'erreur, figure dans le journal des connexions - le bouton réseau rond dans le coin inférieur gauche de la vue des dossiers.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Chaque texte affiché par UltraFiler, dans une grille avec les jeux dont il provient : son propre jeu, le jeu de base Computer et le jeu standard. Une modification est enregistrée dans le dossier des paramètres et apparaît au prochain démarrage d'UltraFiler.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Chaque tuile d'une rangée est aussi haute que sa plus longue légende : plus de lignes par nom signifie donc moins de tuiles à l'écran. Les vues Détails, Liste et Barres de taille gardent une ligne par fichier.",
@@ -198,6 +216,7 @@
   "Files app": "App Fichiers",
   "Files in use": "Fichiers en cours d'utilisation",
   "Filter / Search": "Filtrer / Rechercher",
+  "filtered by \"{0}\"": "filtré par « {0} »",
   "Find files in this folder and its sub folders that contain:": "Rechercher les fichiers de ce dossier et de ses sous-dossiers qui contiennent :",
   "Find text": "Rechercher du texte",
   "Find text searches local folders only.": "La recherche de texte ne fonctionne que dans les dossiers locaux.",
@@ -218,6 +237,7 @@
   "Folder tree: ": "Arborescence des dossiers : ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Les vues de dossier sont le type d'affichage et l'ordre de tri avec lesquels chaque dossier a été consulté pour la dernière fois. Une fois qu'elles sont effacées, chaque dossier s'ouvre de nouveau avec la vue actuelle.",
   "Folder views cleared - every folder opens with the current view again.": "Vues de dossier effacées - chaque dossier s'ouvre de nouveau avec la vue actuelle.",
+  "folder|Home": "Dossier personnel",
   "Force remove": "Forcer le retrait",
   "Forget every connection logged so far": "Oublier toutes les connexions journalisées jusqu'ici",
   "Forget passwords after:": "Oublier les mots de passe après :",
@@ -311,11 +331,15 @@
   "name for the new environment": "nom du nouvel environnement",
   "Names the file display never lists:": "Noms que la vue des fichiers ne liste jamais :",
   "Needs administrator rights to close": "Droits d'administrateur requis pour le fermer",
+  "Network configuration (hosts)": "Configuration réseau (hosts)",
   "New environment:": "Nouvel environnement :",
+  "New folder": "Nouveau dossier",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Nouveau dossier (Ctrl+F) — la flèche propose d'autres types",
   "New RAM disc": "Nouveau disque RAM",
   "New tab": "Nouvel onglet",
   "No command line program was found on this system - choose one above.": "Aucun programme en ligne de commande n'a été trouvé sur ce système - choisissez-en un ci-dessus.",
+  "No match for \"{0}\" in {1}.": "Aucun résultat pour « {0} » dans {1}.",
+  "No match for \"{0}\".": "Aucun résultat pour « {0} ».",
   "No preview of {0}": "Pas d'aperçu de {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Pas d'aperçu de {0} - il est trop volumineux pour être récupéré juste pour le regarder ; copiez-le sur cet ordinateur pour l'ouvrir",
   "No preview of {0}: {1}": "Pas d'aperçu de {0} : {1}",
@@ -368,6 +392,9 @@
   "Print: \"{0}\" was not printed: {1}": "Impression : « {0} » n'a pas été imprimé : {1}",
   "Print: cannot read \"{0}\".": "Impression : impossible de lire « {0} ».",
   "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Impression : rien d'imprimable n'est sélectionné - textes, images, dessins, PDF, documents et présentations s'impriment.",
+  "Program data": "Données de programmes",
+  "Programs": "Programmes",
+  "Programs (x86)": "Programmes (x86)",
   "Programs running as administrator, other users' programs and the system's services are not listed: look as administrator to find them.": "Les programmes exécutés en tant qu'administrateur, ceux des autres utilisateurs et les services du système ne sont pas listés : recherchez en tant qu'administrateur pour les trouver.",
   "Progress window - shown once the operation has been running for:": "Fenêtre de progression - affichée une fois que l'opération dure depuis :",
   "Projects": "Projets",
@@ -386,6 +413,7 @@
   "Reading ...": "Lecture…",
   "Reading the folder ...": "Lecture du dossier…",
   "Reading the folder tree ...": "Lecture de l'arborescence des dossiers…",
+  "Reading {0} from {1}": "Lecture de {0} depuis {1}",
   "receiving folder data...": "réception des données du dossier…",
   "Refresh drives": "Actualiser les lecteurs",
   "Relative to the preview's width": "Relative à la largeur de l'aperçu",
@@ -410,6 +438,7 @@
   "Save export": "Enregistrer l'export",
   "Saved application: {0}": "Application enregistrée : {0}",
   "Saved to {0}": "Enregistré dans {0}",
+  "saving as \"{0}\"": "enregistré sous « {0} »",
   "Scan sub folder": "Analyser les sous-dossiers",
   "Search every sub folder of this folder (Enter)": "Rechercher dans tous les sous-dossiers de ce dossier (Entrée)",
   "Search for \"{0}\"{1} stopped": "Recherche de « {0} »{1} arrêtée",
@@ -441,6 +470,7 @@
   "Show the file extension in the name": "Afficher l'extension de fichier dans le nom",
   "Show the first pictures inside a folder on its icon": "Afficher les premières images d'un dossier sur son icône",
   "Show the heart (as before)": "Afficher le cœur (comme avant)",
+  "Show this folder in the folder display": "Afficher ce dossier dans l'affichage des dossiers",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Les afficher affiche aussi le dossier personnel en entier, quel que soit le réglage Affichage > Dossier personnel - l'option signifie « montrez-moi tout ».",
   "Simple modern - flat tabs, with a blue line under the open one": "Moderne simple - onglets plats, avec une ligne bleue sous l'onglet ouvert",
   "Size bars": "Barres de taille",
@@ -451,8 +481,12 @@
   "Small icons": "Petites icônes",
   "Solid background - the whole box, picture and name": "Arrière-plan uni - tout le cadre, image et nom",
   "Split view: two folder displays side by side": "Vue partagée : deux vues de dossier côte à côte",
+  "Start menu": "Menu Démarrer",
   "Start the registered program": "Lancer le programme associé",
   "started from the drive": "démarré depuis le lecteur",
+  "Startup": "Démarrage",
+  "Startup (autostart)": "Démarrage (autostart)",
+  "Startup (launch agents)": "Démarrage (LaunchAgents)",
   "Sti_Trace.log is the trace file the Windows Still Image service writes into the profile whenever a program talks to a scanner or camera. It carries no hidden attribute, so Display > Files cannot reach it - this is where it goes.": "Sti_Trace.log est le fichier de trace que le service Windows Still Image écrit dans le profil chaque fois qu'un programme communique avec un scanner ou un appareil photo. Il n'a pas d'attribut masqué, si bien qu'Affichage > Fichiers ne peut pas l'atteindre - c'est ici qu'il est géré.",
   "Still image": "Image fixe",
   "Stop the sub-folder scan": "Arrêter l'analyse des sous-dossiers",
@@ -461,6 +495,7 @@
   "Store with each file:": "Enregistrer avec chaque fichier :",
   "Summary - the file's icon and size, then both paths": "Résumé - l'icône et la taille du fichier, puis les deux chemins",
   "Summary shows where the files come from and where they go as two paths, and offers Move and Copy as two buttons. Cards shows the file and the folder with an arrow between them, with one button for what was asked and the other choice set apart.": "Résumé indique d'où viennent les fichiers et où ils vont sous forme de deux chemins, et propose Déplacer et Copier comme deux boutons. Cartes montre le fichier et le dossier reliés par une flèche, avec un bouton pour l'action demandée et l'autre choix mis à l'écart.",
+  "System configuration": "Configuration du système",
   "System default in use: {0}": "Valeur par défaut du système utilisée : {0}",
   "Tab style": "Style des onglets",
   "Take {0} away from the programs still using it?": "Retirer {0} aux programmes qui l'utilisent encore ?",
@@ -510,11 +545,14 @@
   "To Treeview": "Dans l'arborescence",
   "Translate UltraFiler...": "Traduire UltraFiler…",
   "Treeview": "Arborescence",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Pour y chercher aussi, activez {0} (menu contextuel > {1}) ou\n{2}.",
   "UltraFiler - Settings": "UltraFiler - Paramètres",
+  "UltraFiler settings": "Paramètres d'UltraFiler",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler simple - les icônes dessinées de dossier et de feuille",
   "UltraViewer could not be started: {0}": "Impossible de démarrer UltraViewer : {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer affiche l'image, le fichier audio ou la vidéo en taille réelle, le reste de son dossier étant à portée d'une touche. Quand UltraViewer n'est pas installé, ou que cette option est désactivée, un tel fichier est traité comme n'importe quel autre, selon le choix ci-dessous.",
   "Unlock the phone and allow file transfer": "Déverrouillez le téléphone et autorisez le transfert de fichiers",
+  "updating: {0}": "actualisation : {0}",
   "Upload failed": "Échec du téléversement",
   "Upload: the name is already taken": "Téléversement : ce nom est déjà utilisé",
   "Uploaded: a folder": "Téléversé : un dossier",
@@ -524,7 +562,9 @@
   "Use colour": "Utiliser la couleur",
   "Use letters, digits, '.', '_' and '-' only.": "Utilisez uniquement des lettres, des chiffres, « . », « _ » et « - ».",
   "Use system default": "Utiliser la valeur par défaut du système",
+  "User fonts": "Polices de l'utilisateur",
   "Waiting after it: ": "Ensuite en attente : ",
+  "Waiting for {0}": "En attente de {0}",
   "Waiting: ": "En attente : ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "Ce qui est à l'écran est relu et revient dans le cache au fur et à mesure - appuyez sur Actualiser pour voir où cela se stabilise.",
   "What the \"+\" at the end of the tab strip opens:": "Ce qu'ouvre le « + » au bout de la barre d'onglets :",
@@ -554,14 +594,27 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Mode long de Zstandard : correspondances sur 128 Mo (zstd --long=27)",
   "{0} (default)": "{0} (par défaut)",
   "{0} - not supported by this build": "{0} - non pris en charge par cette version",
+  "{0} - this list keeps its own order": "{0} - cette liste garde son propre ordre",
   "{0} can be pulled out now": "{0} peut maintenant être retiré",
   "{0} could not be started: {1}": "Impossible de démarrer {0} : {1}",
+  "{0} free of {1}": "{0} libres sur {1}",
+  "{0} free of {1} in total": "{0} libres sur {1} au total",
   "{0} is free now.": "{0} est maintenant libre.",
   "{0} is still in use": "{0} est encore utilisé",
   "{0} is still in use and cannot be removed yet.": "{0} est encore utilisé et ne peut pas encore être retiré.",
   "{0} items": "{0} éléments",
+  "{0} of {1}": "{0} sur {1}",
+  "{0} of {1} selected": "Sélection : {0} sur {1}",
+  "{0} received": "{0} reçus",
+  "{0} sent": "{0} envoyés",
   "{0} was not removed": "{0} n'a pas été retiré",
+  "{0}% used": "utilisé à {0} %",
+  "{0}, modified {1}": "{0}, modifié {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (place pour {2})",
+  "{n} connection": {
+    "one": "{n} connexion",
+    "other": "{n} connexions"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} téléchargement est toujours en cours ou en attente — quitter quand même ?",
     "other": "{n} téléchargements sont toujours en cours ou en attente — quitter quand même ?"
@@ -573,6 +626,18 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} téléchargement est toujours en attente — quitter quand même ?",
     "other": "{n} téléchargements sont toujours en attente — quitter quand même ?"
+  },
+  "{n} drive": {
+    "one": "{n} lecteur",
+    "other": "{n} lecteurs"
+  },
+  "{n} failed": {
+    "one": "{n} en échec",
+    "other": "{n} en échec"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} échec pas encore consulté - cliquez pour voir les codes d'erreur.",
+    "other": "{n} échecs pas encore consultés - cliquez pour voir les codes d'erreur."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fichier contient « {0} »{1} - {2}",
@@ -594,6 +659,10 @@
     "one": "{n} dossier analysé",
     "other": "{n} dossiers analysés"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} dossier masqué n'a pas été parcouru ({0})",
+    "other": "{n} dossiers masqués n'ont pas été parcourus ({0})"
+  },
   "{n} icon": {
     "one": "{n} icône",
     "other": "{n} icônes"
@@ -606,6 +675,10 @@
     "one": "{n} élément coupé - collez-le à l'endroit voulu",
     "other": "{n} éléments coupés - collez-les à l'endroit voulu"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} élément non téléchargé :",
+    "other": "{n} éléments non téléchargés :"
+  },
   "{n} item not uploaded:": {
     "one": "{n} élément non téléversé :",
     "other": "{n} éléments non téléversés :"
@@ -613,6 +686,14 @@
   "{n} item that does not print was skipped.": {
     "one": "{n} élément non imprimable a été ignoré.",
     "other": "{n} éléments non imprimables ont été ignorés."
+  },
+  "{n} more queued": {
+    "one": "{n} de plus en attente",
+    "other": "{n} de plus en attente"
+  },
+  "{n} request ahead": {
+    "one": "{n} demande avant",
+    "other": "{n} demandes avant"
   },
   "{n} result": {
     "one": "{n} résultat",
