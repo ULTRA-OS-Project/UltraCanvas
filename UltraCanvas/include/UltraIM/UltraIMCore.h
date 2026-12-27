@@ -369,6 +369,9 @@ void UltraIM_SetSignInProtection(const std::string& providerId, const UltraIMPro
 // AuthFailed when the recovery expired - and UltraIM_SignIn signs in with
 // what it stored. The challenge looks the same for an address the service
 // does not know; such a recovery simply never gets approved.
+// A device that has the account and is none of its devices - the main one is
+// another (UltraIMDeviceSafety::isNotListedHere) - recovers that account the
+// same way: it keeps what it has, and is the main device once signed in.
 void UltraIM_VerifyContact(const std::string& providerId, UltraIMContactChannel channel, const std::string& code,
                            UltraIMResultCallback onResult);
 void UltraIM_ResendContactCode(const std::string& providerId, UltraIMContactChannel channel,
@@ -395,7 +398,9 @@ void UltraIM_FinishRecovery(const std::string& providerId, const UltraIMRecovery
 // says where the pairing stands - and UltraIM_ConfirmDeviceLink is the
 // owner's answer where a step asks (Compare, Approve); false, like
 // UltraIM_CancelDeviceLink, ends the pairing. When the new device's pairing
-// is Done the account is on it, and UltraIM_SignIn signs in. A DevicesChange
+// is Done the account is on it, and UltraIM_SignIn signs in. (The new device
+// has no account yet - or this one, and is not listed: isNotListedHere. It
+// keeps its chats.) A DevicesChange
 // event says that the list changed - with the id of a device that was just
 // linked, so that the owner is told on every device.
 void UltraIM_FetchDevices(const std::string& providerId, UltraIMDevicesCallback onResult);

@@ -220,6 +220,18 @@ instead.
    recovery*); one that is not says so. A recovered ID starts with
    no password and no authenticator on the new computer: those are each
    computer's to choose.
+
+   **Your ID on a computer that is none of its devices.** An ID that was on
+   two computers before devices had keys of their own (a copied data folder,
+   an earlier recovery) has one of them as its main device: the one that
+   started first since. The other one shows its chats and is not let in; the
+   notice over them says so and offers both ways out. *Link this device*
+   shows a pairing code, as on a new device, for *Settings > Networks >
+   Devices* on the main device: then both are in use. *Recover my ChatCube
+   ID* makes this computer the main device, by the e-mailed link above, and
+   the other one is out until it is linked. The chats on this computer, its
+   password and authenticator, and the messages that waited to be sent stay;
+   *Back to the chats* leaves it as it was.
 3. **Copy** your ID and send it to the people who should reach you; paste
    theirs into *Contact's ChatCube ID* and press **Add**. People on your
    network are listed under *On this network* - **Add** takes them over

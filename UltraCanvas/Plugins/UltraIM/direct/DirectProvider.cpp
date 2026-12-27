@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.18.0 - StartRecovery, FinishRecovery on a device that holds the ID and is not on its list: it becomes
+//                   the main device and keeps what it has
 // Version: 0.17.3 - MayLinkTo (tests)
 // Version: 0.17.2 - a signal from a device of the owner's that is not on the list here yet: the own list is read
 //                   first (ReadOwnDevicesThen), not dropped
@@ -1049,7 +1051,7 @@ void DirectProvider::StartRecovery(const std::string& server, const std::string&
     auto finish = [onResult](const UltraIMResult& r, const UltraIMRecoveryChallenge& c) {
         if (onResult) onResult(r, c);
     };
-    if (HasIdentityHere()) {
+    if (!TakesAnIdentity()) {
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
                                     "This computer has a ChatCube ID already - recovery puts one on a computer "
                                     "without one"), {});
@@ -1093,7 +1095,7 @@ void DirectProvider::StartRecovery(const std::string& server, const std::string&
 
 void DirectProvider::FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIMResultCallback onResult) {
     auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
-    if (HasIdentityHere()) {
+    if (!TakesAnIdentity()) {
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "This computer has a ChatCube ID already"));
         return;
     }
@@ -1132,22 +1134,35 @@ void DirectProvider::FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIM
             return finish(UltraIMResult::Error(UltraIMResultCode::PluginError,
                                                "The relay gave back a key that is not this ID's"));
         }
-        if (HasIdentityHere())
+        if (!TakesAnIdentity())
             return finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
                                                "This computer has a ChatCube ID already"));
-        // Stored as if it had been made here: the device key opens the vault,
-        // no password and no code yet - those are this computer's to choose.
-        identity_ = std::move(recovered);
-        if (!SaveIdentity()) {
-            identity_ = Identity();
-            return finish(UltraIMResult::Error(UltraIMResultCode::PluginError, "The ID could not be stored"));
+        // The ID that is here, and was not let in: what came back is the
+        // leave to become its main device. Another one does not take its
+        // place - the chats here are not that one's.
+        const bool here = HasIdentityHere();
+        if (here && recovered.userId != identity_.userId)
+            return finish(UltraIMResult::Error(UltraIMResultCode::AuthFailed,
+                                               "That e-mail address belongs to another ChatCube ID than the one on "
+                                               "this device - nothing was changed here"));
+        if (!here) {
+            // Stored as if it had been made here: the device key opens the
+            // vault, no password and no code yet - those are this computer's
+            // to choose.
+            identity_ = std::move(recovered);
+            if (!SaveIdentity()) {
+                identity_ = Identity();
+                return finish(UltraIMResult::Error(UltraIMResultCode::PluginError, "The ID could not be stored"));
+            }
         }
         {
             std::lock_guard<std::mutex> lock(accountMutex_);
             email_ = r.body["email"].GetString();
             phone_ = r.body["phone"].GetString();
-            vaultPassword_.clear();
-            codeAccepted_ = true;
+            if (!here) {
+                vaultPassword_.clear();
+                codeAccepted_ = true;
+            }
         }
         SaveProfile();
         // The ID's list of devices as it stands, and what lets this computer
@@ -1159,11 +1174,14 @@ void DirectProvider::FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIM
             for (const auto& entry : r.body["devices"]["entries"].GetElements())
                 recoveredEntries_.push_back(DeviceEntry::FromJson(entry));
         }
+        mainElsewhere_ = false;     // it may be the main device now: its sign-in says whether it is
         displayName_ = r.body["display_name"].GetString();
         start_.Set("display_name", displayName_);
         start_.Set("relay_url", relay->GetBaseUrl());
-        start_.Set("signin_code", "0");
-        start_.Set("totp_last_step", "0");
+        if (!here) {
+            start_.Set("signin_code", "0");
+            start_.Set("totp_last_step", "0");
+        }
         finish(UltraIMResult::Ok());
     });
 }

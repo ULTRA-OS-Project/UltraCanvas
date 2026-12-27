@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.27 - UltraIMDeviceSafety::isNotListedHere: the account is on this device, which is none of its devices
 // Version: 0.1.13 - the history from another device of the account: UltraIMHistoryScope, UltraIMHistoryState, the
 //                   HistoryChange event
 // Version: 0.1.12 - UltraIMDeviceSafety: logOutByCode, canSetLogOutCode (a logout confirmed by an authenticator's code)
@@ -514,6 +515,12 @@ struct UltraIMDeviceSafety {
     // more, and keeps what it has. A linked device is let back in on the
     // main device; the main device asks for it itself (UltraIM_AskBackIn).
     bool        isLoggedOutHere = false;
+    // The account and its chats are on this device, but the account's main
+    // device is another one and this one is none of its devices: it is not
+    // let in. Then, and as on a device without the account, it is recovered
+    // here (UltraIM_StartRecovery: this becomes the main device) or this
+    // device is linked (UltraIM_StartDeviceLink). The chats stay either way.
+    bool        isNotListedHere = false;
     // The spare key: a copy of the account's key that only a passphrase
     // opens, kept by one linked device, which becomes the main device with
     // it (UltraIM_BecomeMainDevice) should the main device be lost.

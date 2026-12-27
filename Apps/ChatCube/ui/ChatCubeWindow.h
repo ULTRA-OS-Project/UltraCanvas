@@ -136,6 +136,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.70 - BringIdHere: an ID on a device that is none of its devices, linked or recovered there
 // Version: 0.3.69 - the earlier chats on a device that was linked: AskForHistory, OnHistoryChanged, FetchFailure
 // Version: 0.3.68 - ChatCube's own network that cannot connect keeps nobody from the chats and the other
 //                   messengers (OnOwnOpened, OnOwnFailed), with a notice that says why and tries again
@@ -474,6 +475,13 @@ private:
     // to it was opened and approved - signed in. While it waits, the relay is
     // asked every few seconds (PollRecovery).
     void ToggleRecoveryForm();
+    // The ID is on this device, and the device is none of the ID's: another
+    // one is its main device (UltraIMDeviceSafety::isNotListedHere). Said
+    // over the chats and on Settings > Networks > Devices (NotListedText);
+    // from there the sign-in page opens to link this device, or to recover
+    // the ID here - with the chats, and back to them.
+    void BringIdHere(bool link);
+    std::string NotListedText() const;
     // "Link this device to my ChatCube ID": this device's name, then the
     // pairing code and its QR code for the ID's main device - and, after a
     // typed code, the number both show. Each step comes as a
@@ -1236,6 +1244,7 @@ private:
     bool        ownOpen_ = false;      // the ID is open: unlocked, its chats readable
     bool        ownOnline_ = false;    // connected, and its lists read
     std::string ownProblem_;           // why it could not connect ("" nothing to say)
+    bool        ownNotListed_ = false; // ... because this device is none of the ID's (BringIdHere)
     bool        othersStarted_ = false;
     int         ownRetryMs_ = 0;       // the wait before the last retry (0 none yet)
     uint64_t    ownRetryTimer_ = 0;
@@ -1270,6 +1279,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> banner_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     bannerText_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerRetry_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerLink_;       // these two instead: ownNotListed_
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerRecover_;
     // Compact, over Me, New chat and Messengers: the way back and the page's name.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> pageHeader_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    pageBack_;

@@ -679,9 +679,22 @@ with phase 2); the logout from the relay's page **with no device at hand**
 (phase 4); the spare key **tried from time to time** so that a forgotten
 passphrase is noticed (§11.3, "looking after it"); *Recover my ChatCube ID*
 on a device that is **already linked** (§11.4 - recovery still wants a
-computer with no ID); the main device **handed over while it works**
+computer with no ID, or one that is not on its ID's list: next
+paragraph); the main device **handed over while it works**
 (phase 4); and what a device that was logged out **missed** meanwhile - it
 catches up once history travels between devices (phase 3).
+
+**The ID on a computer that is not on its list** (§11.4, last paragraph; built
+after phase 3). A data folder copied, or an ID recovered elsewhere, before
+devices had keys leaves the ID's key on two computers, and the first to start
+is the main device. The other one is refused, and until 0.1.83 was told to use
+*Recover my ChatCube ID* - which was on the sign-in page only, that it never
+sees, and refused a computer with an ID. It now says that it is not listed
+(`UltraIMDeviceSafety::isNotListedHere`), and takes both ways as it is:
+recovery, for that same ID alone, gives it the leave to write itself as the
+main device; a link makes it a linked device, which deletes the ID's secret
+key from its vault. Its chats, password and outbox stay. The ID's key alone
+still signs nobody in.
 
 Phase 2 comes in steps too:
 
