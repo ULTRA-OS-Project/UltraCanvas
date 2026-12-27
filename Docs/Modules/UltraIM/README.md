@@ -473,7 +473,12 @@ few seconds), `AuthFailed` once it expired, `Ok` with the account on this
 computer; an ordinary `UltraIM_SignIn` follows. Only the computer that
 started the recovery can finish it. A computer that has an account refuses
 both - unless it is none of that account's devices (`isNotListedHere`,
-below).
+below). There the account's key, which it has, and the link are enough:
+recovery need not have been on, `UltraIMRecoveryChallenge::linkSent` says
+that the link is on its way, and an address that is not the account's
+confirmed one is refused with the reason (ChatCube Direct with relay 1.17.0;
+an older relay sends a link only to an account with recovery on, and leaves
+`linkSent` false).
 
 **One account on several devices.** A provider whose
 `UltraIMProviderInfo::deviceLinking` is set (ChatCube Direct) lists the
@@ -593,7 +598,23 @@ public:
                    UltraIMMessagesCallback done) { FetchMessages(conversationId, beforeMessageId, limit, done); },
             search, std::move(onResult));
     }
-    // (the rest of the interface)
+
+    // What every provider has to have:
+    std::string GetProviderId() const override;         // stable: "direct", "matrix", ...
+    std::string GetDisplayName() const override;
+    std::string GetVersion() const override;
+    UltraIMCapabilityFlags GetCapabilities() const override;
+    UltraIMLoginType GetLoginType() const override;
+    UltraIMResult Initialize(const UltraIMConfig& config, UltraIMEventSink sink) override;
+    void Shutdown() override;
+    void SignIn(const UltraIMCredentials& credentials, UltraIMResultCallback onResult) override;
+    void SignOut() override;
+    UltraIMConnectionState GetConnectionState() const override;
+    void FetchConversations(UltraIMConversationsCallback onResult) override;
+    void FetchMessages(const std::string& conversationId, const std::string& beforeMessageId, int limit,
+                       UltraIMMessagesCallback onResult) override;
+    UltraIMResult SendText(const std::string& conversationId, const std::string& text,
+                           const UltraIMSendOptions& options) override;
 };
 ```
 

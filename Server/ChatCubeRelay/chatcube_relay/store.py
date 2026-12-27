@@ -302,20 +302,21 @@ class Store:
             return cur.rowcount == 1
 
     def start_recovery(self, recovery_id: str, user_id: str | None, poll_token: str, ttl: int,
-                       requested_from: str) -> None:
+                       requested_from: str, by_key: bool = False) -> None:
         """A recovery for `user_id` (None: an address nobody has - recorded
         anyway, so the answer is the same), which the asking computer polls
-        with `poll_token`."""
+        with `poll_token`. `by_key`: that computer has the ID's key."""
         with self._lock:
             now = int(time.time())
             self._db.execute(
-                "INSERT INTO recoveries(recovery_id, user_id, poll_digest, expires_at, requested_from) "
-                "VALUES (?,?,?,?,?)", (recovery_id, user_id, hash_token(poll_token), now + ttl, requested_from))
+                "INSERT INTO recoveries(recovery_id, user_id, poll_digest, expires_at, requested_from, by_key) "
+                "VALUES (?,?,?,?,?,?)",
+                (recovery_id, user_id, hash_token(poll_token), now + ttl, requested_from, int(by_key)))
 
     def get_recovery(self, recovery_id: str) -> dict | None:
         with self._lock:
             row = self._db.execute(
-                "SELECT recovery_id, user_id, poll_digest, approved_at, expires_at, requested_from "
+                "SELECT recovery_id, user_id, poll_digest, approved_at, expires_at, requested_from, by_key "
                 "FROM recoveries WHERE recovery_id=?", (recovery_id,)).fetchone()
         return dict(row) if row else None
 
@@ -578,6 +579,14 @@ class Store:
             rows = self._db.execute("SELECT entry FROM device_log WHERE user_id=? AND seq>? ORDER BY seq LIMIT ?",
                                     (user_id, since, limit)).fetchall()
         return [json.loads(r["entry"]) for r in rows]
+
+    def main_was_replaced(self, user_id: str) -> bool:
+        """Whether the ID had another main device than the one its list began with."""
+        with self._lock:
+            row = self._db.execute("SELECT entry FROM device_log WHERE user_id=? AND seq=1", (user_id,)).fetchone()
+            main = self._db.execute("SELECT device FROM devices WHERE user_id=? AND main=1 AND removed_at IS NULL",
+                                    (user_id,)).fetchone()
+        return bool(row and main and json.loads(row["entry"])["device"] != main["device"])
 
     def device_entry(self, user_id: str, action: str, device: str) -> dict | None:
         """The entry that did `action` to `device`."""

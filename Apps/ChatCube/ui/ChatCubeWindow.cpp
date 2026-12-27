@@ -2,7 +2,8 @@
 // The ChatCube window: sign-in page, conversations, messages
 // Version: 0.3.71 - a device that holds the ID and is not among its devices says so over the chats, with "Link this
 //                   device" and "Recover my ChatCube ID" there: the sign-in page's two ways, which only a
-//                   computer without an ID reached (BringIdHere)
+//                   computer without an ID reached (BringIdHere); such a device recovers its ID also with
+//                   recovery off (UltraIMRecoveryChallenge::linkSent)
 // Version: 0.3.70 - a device that was linked asks "Copy your chats to this device?" - everything, the last 30
 //                   days, or not now - and says where the copying stands; a chat that is open shows the earlier
 //                   messages it got; a picture of an earlier message is fetched on a click, and a file that
@@ -3033,9 +3034,13 @@ void ChatCubeWindow::ToggleRecoveryForm() {
     recovering_ = !recovering_;
     recoveryId_.clear();
     signUpStep_ = 0;                   // making an ID again starts at the name
-    SetSignInStatus(recovering_ ? Tr("Your ID comes back from your relay, if recovery was turned on in Edit profile: "
-                                     "it e-mails a link to your ID's address.")
-                                : std::string());
+    // With the ID here, its key says whose device this is: that takes no
+    // recovery turned on before, and only the owner's yes.
+    SetSignInStatus(!recovering_   ? std::string()
+                    : hasIdentity_ ? Tr("Your relay e-mails a link to your ID's address. Confirm there, and this device "
+                                        "becomes the main device; the other one is signed out.")
+                                   : Tr("Your ID comes back from your relay, if recovery was turned on in Edit "
+                                        "profile: it e-mails a link to your ID's address."));
     UpdateSignInForm();
     if (hasIdentity_ && !recovering_) ShowChatView();       // "Back to the chats"
 }
@@ -3299,12 +3304,16 @@ void ChatCubeWindow::Recover() {
     signIn_->SetDisabled(true);
     SetSignInStatus(Tr("Asking the relay\xE2\x80\xA6"));
     UltraIM_StartRecovery(providerId_, server, address,
-                          [this](const UltraIMResult& r, const UltraIMRecoveryChallenge& challenge) {
+                          [this, address](const UltraIMResult& r, const UltraIMRecoveryChallenge& challenge) {
         signIn_->SetDisabled(false);
         if (!r) return SetSignInStatus(r.message);
         recoveryId_ = challenge.recoveryId;
-        SetSignInStatus(Tr("If that address belongs to an ID with recovery on, a link is on its way to it. Open it "
-                           "and confirm - ChatCube signs in here by itself. (Not there? Look in the spam folder.)"));
+        SetSignInStatus(
+            challenge.linkSent
+                ? TrF("A link is on its way to {0}. Open it and confirm - this device then becomes the main device by "
+                      "itself. (Not there? Look in the spam folder.)", address)
+                : Tr("If that address belongs to an ID with recovery on, a link is on its way to it. Open it "
+                     "and confirm - ChatCube signs in here by itself. (Not there? Look in the spam folder.)"));
         UpdateSignInForm();
         // Asked every few seconds until the link is approved or expires.
         if (auto* app = UltraCanvasApplicationBase::GetCurrent())

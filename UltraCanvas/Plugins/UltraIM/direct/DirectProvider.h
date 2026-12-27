@@ -221,7 +221,9 @@ public:
     // here as if it had been made here. A device that holds the ID and is not
     // on its list (mainElsewhere_) recovers it in the same way: it is that
     // same ID or none, what the device keeps - the chats, the password - stays,
-    // and at its next sign-in it is the main device.
+    // and at its next sign-in it is the main device. It signs what it asks
+    // for with the ID's key (AskForRecovery), so the relay (1.17) sends the
+    // link with recovery off too, and gives back the leave without a key.
     void VerifyContact(UltraIMContactChannel channel, const std::string& code, UltraIMResultCallback onResult) override;
     void ResendContactCode(UltraIMContactChannel channel, UltraIMResultCallback onResult) override;
     void SetRecoveryEnabled(bool enabled, UltraIMResultCallback onResult) override;
@@ -521,6 +523,10 @@ private:
     // key only with it.
     std::string recoveryId_;
     std::string recoveryPollToken_;
+    // Asks the relay for the link. `nonce`: the challenge the ID's key here
+    // signs; "" on a computer without the ID.
+    void AskForRecovery(RelayClient* relay, const std::string& address, const std::string& nonce,
+                        UltraIMRecoveryChallengeCallback finish);
     // Runs `job` on the worker thread, between two pumps.
     void Enqueue(std::function<void()> job);
     void AfterLogin();

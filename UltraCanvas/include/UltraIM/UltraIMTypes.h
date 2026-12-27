@@ -1,6 +1,7 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
-// Version: 0.1.27 - UltraIMDeviceSafety::isNotListedHere: the account is on this device, which is none of its devices
+// Version: 0.1.27 - UltraIMDeviceSafety::isNotListedHere: the account is on this device, which is none of its devices;
+//                   UltraIMRecoveryChallenge::linkSent
 // Version: 0.1.13 - the history from another device of the account: UltraIMHistoryScope, UltraIMHistoryState, the
 //                   HistoryChange event
 // Version: 0.1.12 - UltraIMDeviceSafety: logOutByCode, canSetLogOutCode (a logout confirmed by an authenticator's code)
@@ -464,6 +465,11 @@ enum class UltraIMContactChannel { Email, Phone };
 struct UltraIMRecoveryChallenge {
     std::string recoveryId;         // what FinishRecovery names
     int         expiresInSeconds = 0;
+    // The service knows that this device has the account (the device showed
+    // it: UltraIMDeviceSafety::isNotListedHere), and the link is on its way -
+    // also with recovery off. False: a service that does not say whether the
+    // address is an account's, or one that knows no such proof.
+    bool        linkSent = false;
 };
 struct UltraIMRecoveryAnswer {
     std::string server;             // the same service StartRecovery asked

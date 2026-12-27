@@ -371,7 +371,10 @@ void UltraIM_SetSignInProtection(const std::string& providerId, const UltraIMPro
 // does not know; such a recovery simply never gets approved.
 // A device that has the account and is none of its devices - the main one is
 // another (UltraIMDeviceSafety::isNotListedHere) - recovers that account the
-// same way: it keeps what it has, and is the main device once signed in.
+// same way: it keeps what it has, and is the main device once signed in. It
+// shows the service that it has the account, so this does not need recovery
+// turned on - the challenge says that the link was sent (linkSent) - and is
+// told why when it cannot be: no confirmed address, or not that one.
 void UltraIM_VerifyContact(const std::string& providerId, UltraIMContactChannel channel, const std::string& code,
                            UltraIMResultCallback onResult);
 void UltraIM_ResendContactCode(const std::string& providerId, UltraIMContactChannel channel,

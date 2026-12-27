@@ -78,10 +78,10 @@ too, in its upgrade request).
 | `POST /v1/profile/verify/resend` | `{channel: "email" \| "phone"}` → a new link (the one before stops working) or code. 429 past five an hour |
 | `PUT /v1/recovery/escrow` | `{secret_key}` — the caller's own 64-byte Ed25519 key, base64: recovery on (the address confirmed: else 409 `not_verified`; another key: 400 `wrong_key`) |
 | `DELETE /v1/recovery/escrow` | recovery off: the copy is deleted |
-| `POST /v1/recovery/start` | `{address}` (the ID's e-mail address, any capitals), no session → `{recovery_id, poll_token, expires_in}`, the same for an address nobody has; a recovery link to the address only when an ID with recovery on has it confirmed. 429 past five an hour per address and per client |
+| `POST /v1/recovery/start` | `{address}` (the ID's e-mail address, any capitals), no session → `{recovery_id, poll_token, expires_in}`, the same for an address nobody has; a recovery link to the address only when an ID with recovery on has it confirmed. 429 past five an hour per address and per client. With `{user_id, nonce, signature}` as well - from a computer that has the ID's key, the signature by that key over `chatcube-recover-v1\n<nonce>\n<address>`, the nonce from `POST /v1/login/challenge` (1.17.0) - see *With the ID's key*: the answer has `by_key: true` and the link was sent, or says why not: 401 `invalid_challenge` / `invalid_signature`, 403 `other_address`, 409 `not_verified` / `devices_in_use`, 429 past five an hour per ID, 503 `not_configured` |
 | `GET /recover?token=` | the page the recovery link opens: who asked and when, and a button (a form `POST`) to approve - opening the link alone approves nothing. 410 when it expired (30 minutes) or was used |
-| `POST /recover` | form `token=` → the recovery approved, the link spent; the page says to go back to the computer that asked. 403 when the browser says the form came from another site (`Origin` not the relay's own, `null`, or `Sec-Fetch-Site` not `same-origin`) |
-| `POST /v1/recovery/poll` | `{recovery_id, poll_token}`, no session → 202 `{status: "pending", expires_in}` until approved; then once `{user_id, secret_key, display_name, email, phone, main_token, devices}` and the owner is e-mailed a notice; 410 `expired` (or a wrong poll token). `devices` is the ID's device list and `main_token` what lets the computer that has the key now write itself there as the main device (`POST /v1/devices`), once, within 30 minutes (1.11.0) |
+| `POST /recover` | form `token=` → the recovery approved, the link spent; the page says to go back to the computer that asked. `code=` as well where the page asks for the authenticator's code (*With the ID's key*): a wrong one is 403, and the link still works. 403 when the browser says the form came from another site (`Origin` not the relay's own, `null`, or `Sec-Fetch-Site` not `same-origin`) |
+| `POST /v1/recovery/poll` | `{recovery_id, poll_token}`, no session → 202 `{status: "pending", expires_in}` until approved; then once `{user_id, secret_key, display_name, email, phone, main_token, devices}` and the owner is e-mailed a notice; 410 `expired` (or a wrong poll token). `devices` is the ID's device list and `main_token` what lets the computer that has the key now write itself there as the main device (`POST /v1/devices`), once, within 30 minutes (1.11.0). A recovery with the ID's key answers `by_key: true` and no `secret_key` (1.17.0) |
 | `GET /v1/users/{id}` | `{user_id, public_key, display_name}` — contact discovery by id |
 | `GET /v1/devices?since=<seq>` | the caller's own device list (1.10.0; see *The devices of an ID*): `{user_id, public_key, seq, head, main, entries, skip, devices}` — where the list stands, and its entries after number `since`. `devices` is for the owner alone (1.12.0): `[{device, name, main, added_at, last_seen, online, logged_out_at, logged_out_by}]`, the main device first, and with it `logout_available` and `logout_address` (1.13.0; see *Logging a device out*), `logout_by` (`email` or `code`) and `logout_code_available` (1.14.0). `skip` names the devices nobody seals for just now: the ones their owner had logged out |
 | `PUT /v1/devices/{device}` | `{name}` (up to 40 characters) — what the owner calls a device ("Phone"). A device names itself; the main device names any. Answers as `GET /v1/devices`; 403 `forbidden` from a linked device for another, 404 `unknown_device`. Nobody but the owner is shown a name (1.12.0) |
@@ -202,6 +202,48 @@ words:
   makes a new ID. Whoever controls the mailbox controls a recovery-enabled
   ID, and ChatCube says so where recovery is turned on.
 
+### With the ID's key
+
+A computer can have an ID's key and not be let in: the data folder was copied
+before devices had keys of their own, or the ID was recovered, and another
+computer is the ID's main device. When that one is lost, nobody is left to
+link this one - and an owner who never turned recovery on has no copy at the
+relay. Since 1.17.0 the key that is still there and the mailbox do it
+together, with recovery off:
+
+1. the computer signs a challenge and the ID's address with the ID's key, and
+   asks (`POST /v1/recovery/start`);
+2. the owner opens the link e-mailed to the ID's **confirmed** address and
+   confirms - the same page, the same half hour, the same `POST` from the
+   relay's own page only;
+3. the computer gets the leave to write itself into the device list as the
+   main device (`main_token`), and **no key**: it has it, and the relay does
+   not. The main device until then is out, and the owner is e-mailed a notice.
+
+Neither half is enough. The mailbox alone gives nothing without the key, and
+the key alone still signs nobody in. What is left is somebody who has both,
+and that is what the two rules below are for. They do not hold for an ID with
+recovery on: there the mailbox alone is enough by the owner's own choice.
+
+- **An ID whose main device was replaced before has a former main device,
+  which has the key too** - and may have been replaced because it was stolen.
+  There the way opens only when none of the ID's devices was connected, or
+  added, for seven days (`CHATCUBE_RELAY_KEY_RECOVERY_QUIET`, in seconds):
+  while the owner uses one, it stays closed, and the owner can link the
+  computer from the main device. Before that the answer is 409
+  `devices_in_use`, with the day from which it can work.
+- **An owner who has a logout confirmed by an authenticator** (*Confirmed by
+  an authenticator's code*) chose that because the mailbox is open on their
+  devices. The page then asks for the authenticator's code as well.
+
+Whoever asks here has shown the ID's key, so they are told why it does not
+work, unlike somebody who only knows an address: the address is not the ID's,
+or it was never confirmed (then there is nowhere to send a link, and only the
+main device can link this computer). Five an hour per ID, and the limit per
+client above.
+
+It needs an e-mail sender and no recovery key.
+
 Links and poll tokens are stored as SHA-256 digests, never as themselves.
 At every start and every hour the relay deletes what can no longer be used:
 expired or used links, expired recoveries and codes, send counts older than
@@ -222,11 +264,12 @@ can send e-mail; SMS is only for confirming the phone number:
 | `CHATCUBE_RELAY_TWILIO_ACCOUNT_SID`, `_AUTH_TOKEN`, `_FROM` | Twilio's Messages API and the sending number |
 | `CHATCUBE_RELAY_SMS_WEBHOOK_URL`, `_TOKEN` | any other gateway: one `POST` of `{"to", "text"}` per SMS, with `Authorization: Bearer <token>` when one is set; a 2xx answer counts as sent |
 | `CHATCUBE_RELAY_RECOVERY_STARTS_PER_CLIENT` | recoveries one network address may start in an hour (30); each e-mail address has its own limit of five |
+| `CHATCUBE_RELAY_KEY_RECOVERY_QUIET` | seconds none of an ID's devices may have been connected before a computer that has the ID's key becomes its main device, once a main device was replaced (604800, seven days) - *With the ID's key* |
 | `CHATCUBE_RELAY_OUTBOX` | development and tests only: every e-mail and SMS is appended to this file as a JSON line instead of being sent |
 
 A relay without a recovery key or an e-mail sender works as before and says
 `recovery_available: false`; ChatCube then tells the user that their ID
-cannot come back without the computer it is on. A failed send is logged with
+cannot come back without a computer it is on. A failed send is logged with
 the address masked (`e***@example.org`, `+49 ••• 89`), never with a link or
 a code.
 
@@ -543,6 +586,7 @@ relay, or a newer one.
 | 11 | 1.12 | what the owner sees of a device: its `name`, and when it was last connected (`last_seen` on `devices`) |
 | 12 | 1.13 | a device its owner had logged out (`logged_out_at`, `logged_out_by` on `devices`), and what an e-mailed link is about (`detail` on `links`) |
 | 13 | 1.14 | the authenticator whose code confirms a logout (`authenticators`: its key, sealed, and the half minute of the last code taken) |
+| 14 | 1.17 | whether a recovery was started with the ID's key (`by_key` on `recoveries`) |
 | 3 | 1.2 | whether each is confirmed (`email_verified`, `phone_verified`, both starting unconfirmed - also what 1.1 kept), the confirmation and recovery links, the phone's codes, the recovery copies, recoveries under way, and the send counts behind the rate limits |
 
 Relays before 1.2 did not record a version: their databases are recognised
@@ -567,6 +611,10 @@ WebSocket upgrade in front of it), `deploy/turnserver.conf` (coturn, sharing
 
 ### Updating a running relay
 
+Becoming the main device of an ID on a computer that has its key, with
+recovery off, needs relay 1.17.0 (*With the ID's key*; it adds schema version
+14). An older relay takes the same request for a recovery with the address
+alone, and e-mails a link only when the ID has recovery on.
 The history going from one of an owner's devices to another when the two
 are not on one local network needs relay 1.15.0: it passes the signalling
 for their direct link (the history itself never goes through the relay).
@@ -617,7 +665,7 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.15.0","calls":{"stun":true,"turn":true}}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.17.0","calls":{"stun":true,"turn":true}}
 ```
 
 (The database's file is whatever `CHATCUBE_RELAY_DB` names in

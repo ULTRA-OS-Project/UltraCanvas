@@ -340,6 +340,13 @@ CREATE TABLE IF NOT EXISTS authenticators (
 )""")
 
 
+def _v14_recovery_with_the_key(db: sqlite3.Connection) -> None:
+    # A recovery asked for by a computer that has the ID's key and showed it:
+    # it is given leave to be the main device, and no key.
+    if "by_key" not in _columns(db, "recoveries"):
+        db.execute("ALTER TABLE recoveries ADD COLUMN by_key INTEGER NOT NULL DEFAULT 0")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "accounts, contacts, groups and the offline queue (relay 1.0)", _v1_accounts_and_messages),
     Migration(2, "the owner's e-mail address and phone number (relay 1.1)", _v2_recovery_contacts),
@@ -355,6 +362,7 @@ MIGRATIONS: list[Migration] = [
     Migration(11, "a device's name and when it was last online, for its owner (relay 1.12)", _v11_device_names),
     Migration(12, "a device logged out by its owner; what an e-mailed link is about (relay 1.13)", _v12_logouts),
     Migration(13, "the authenticator whose code confirms a logout (relay 1.14)", _v13_logout_authenticators),
+    Migration(14, "a recovery by a computer that has the ID's key (relay 1.17)", _v14_recovery_with_the_key),
 ]
 LATEST = MIGRATIONS[-1].version
 

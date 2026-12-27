@@ -567,7 +567,8 @@ instead*, as the old main device is, should it turn up again.
 | A linked device | *Remove* on the main device. Away from it: *Log out now* on any device first | It reads nothing new and cannot come back |
 | The main device, broken | *Make this the main device* (spare key), or *Recover my ChatCube ID* | The same ID with a new main device. Nothing else changes |
 | The main device, stolen | *Log out now* on any device, then a new main device as above. Should the thief have removed the owner's devices first, the spare key still works: its `main` entry is delivered with the confirmation of §11.2 | The stolen computer is out at the relay and replaced on the list. It still holds the ID's key unless a password protects its vault: §13 says what that is still good for |
-| The main device, with no spare key, no recovery and no backup | - | The linked devices go on chatting, but no device can be added or removed, and the first words of a contact request reach nobody (§6.6). This is the one case that still ends in a new ID - which is why ChatCube asks for a spare key or recovery when the first device is linked (§5) |
+| The main device, while another computer still has the ID's key (it is told so when it starts) | *Recover my ChatCube ID* there | That computer is the main device, by the e-mailed link - with recovery off too (relay 1.17.0) |
+| The main device, with no spare key, no recovery, no backup and no other computer that has the key | - | The linked devices go on chatting, but no device can be added or removed, and the first words of a contact request reach nobody (§6.6). This is the one case that still ends in a new ID - which is why ChatCube asks for a spare key or recovery when the first device is linked (§5) |
 
 ### 11.6 Two copies of one data folder
 
@@ -695,6 +696,16 @@ recovery, for that same ID alone, gives it the leave to write itself as the
 main device; a link makes it a linked device, which deletes the ID's secret
 key from its vault. Its chats, password and outbox stay. The ID's key alone
 still signs nobody in.
+
+Since relay 1.17.0 that recovery needs no copy of the key at the relay: the
+computer signs with the key it has, and the owner confirms by the link
+e-mailed to the ID's confirmed address. It gives the leave of §11.4 and no
+key. A main device that was replaced has the key as well, and may have been
+stolen, together with a mailbox that is open on it. So for an ID that ever
+changed its main device this works only once none of its devices was connected
+for seven days, and where a logout is confirmed by an authenticator (M9), its
+code is asked for too. With recovery on, neither applies: there the mailbox
+alone is enough already.
 
 Phase 2 comes in steps too:
 

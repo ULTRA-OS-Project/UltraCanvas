@@ -6,7 +6,8 @@
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
 // Version: 0.13.0 - a computer that holds the ID and is none of its devices is linked, or the ID recovered on it
-//                   (part "twin", a go of its own): its chats, its password and what was written on it stay
+//                   (part "twin", a go of its own): its chats, its password and what was written on it stay,
+//                   and the ID comes back there with recovery off
 // Version: 0.12.3 - two steps that depended on who was quicker: a file to somebody whose acceptance had not been
 //                   heard of yet, and a link with somebody who is back - which either of the two may begin
 // Version: 0.12.2 - the e-mailed logout's steps wait for the other person's ChatCube to have heard of the change
@@ -2972,8 +2973,9 @@ bool StartsNotListed(Person& p, const std::string& name, const fs::path& base, c
            r.message.find("main device is another computer") != std::string::npos;
 }
 
+// `linkSent`: whether the relay said that the link is on its way.
 UltraIMResult StartRecovering(Person& p, const std::string& relayUrl, const std::string& address,
-                              UltraIMRecoveryAnswer& answer) {
+                              UltraIMRecoveryAnswer& answer, bool* linkSent = nullptr) {
     std::mutex mutex;
     std::condition_variable cv;
     bool done = false;
@@ -2983,6 +2985,7 @@ UltraIMResult StartRecovering(Person& p, const std::string& relayUrl, const std:
         result = r;
         answer.server = relayUrl;
         answer.recoveryId = c.recoveryId;
+        if (linkSent) *linkSent = c.linkSent;
         done = true;
         cv.notify_all();
     });
@@ -3085,7 +3088,8 @@ void TestAComputerThatHasTheIdIsLinked(const std::string& relayUrl, const fs::pa
 
 // The same two computers, and the owner wants the other one to be the main
 // device: the ID is recovered there, as on a computer without one - and what
-// the computer has stays.
+// the computer has stays. Recovery was never turned on: the ID's key, which
+// is there, and the link are enough.
 void TestAComputerThatHasTheIdIsRecovered(const std::string& relayUrl, const fs::path& base) {
     std::printf("  a computer that has the ID and is not on its list recovers it, and is the main device\n");
     const std::string name = "TwinDora";
@@ -3094,9 +3098,6 @@ void TestAComputerThatHasTheIdIsRecovered(const std::string& relayUrl, const fs:
     CHECK(JoinWithEmail(dora, name, "dora@example.org", relayUrl, base) && bob.Join("TwinBert", relayUrl, base, Quick()));
     CHECK(JoinWithEmail(emil, "TwinEmil", "emil@example.org", relayUrl, base));
     CHECK(Befriend(dora, bob) && ListSettled(dora, 1));
-    UltraIMResult r;
-    for (Person* p : {&dora, &emil})
-        CHECK(WaitResult([&](UltraIMResultCallback cb) { p->provider->SetRecoveryEnabled(true, cb); }, r) && r);
     CHECK(Say(dora, bob.id, "on both computers"));
     CHECK(WaitUntil([&]() { return Has(bob, dora.id, "on both computers"); }));
     dora.provider->Shutdown();
@@ -3110,24 +3111,24 @@ void TestAComputerThatHasTheIdIsRecovered(const std::string& relayUrl, const fs:
     CHECK(twin.id == dora.id && Has(twin, bob.id, "on both computers"));
     CHECK(Say(twin, bob.id, "written while it was not let in"));
 
-    // Somebody else's ID does not take the place of the one that is here.
-    CHECK(StartRecovering(twin, relayUrl, "emil@example.org", answer));
-    CHECK(Recovered(twin, answer).code == UltraIMResultCode::NeedsInput);
-    std::string link = OutboxLinkTo(outbox, "emil@example.org", "/recover", 0);
-    CHECK(SendLinkForm(relayUrl + "/recover", link) == 200);
-    const UltraIMResult another = Recovered(twin, answer);
-    CHECK(!another && another.message.find("another ChatCube ID") != std::string::npos);
+    // Another ID's address is not this one's: it is said, and nothing is e-mailed there.
+    const UltraIMResult another = StartRecovering(twin, relayUrl, "emil@example.org", answer);
+    CHECK(!another && another.message.find("not the confirmed e-mail address") != std::string::npos);
     CHECK(twin.provider->GetLocalUserId() == dora.id && twin.provider->GetDeviceSafety().isNotListedHere);
     CHECK(Has(twin, bob.id, "on both computers"));
 
-    CHECK(StartRecovering(twin, relayUrl, "dora@example.org", answer));
+    bool linkSent = false;
+    CHECK(StartRecovering(twin, relayUrl, "dora@example.org", answer, &linkSent) && linkSent);
     CHECK(Recovered(twin, answer).code == UltraIMResultCode::NeedsInput);
-    link = OutboxLinkTo(outbox, "dora@example.org", "/recover", 0);
+    const std::string link = OutboxLinkTo(outbox, "dora@example.org", "/recover", 0);
     CHECK(SendLinkForm(relayUrl + "/recover", link) == 200);
     CHECK(Recovered(twin, answer));
     CHECK(twin.Back());
     CHECK(ListSettled(twin, 2) && twin.provider->GetOwnDevices().mainDevice == twin.provider->GetDeviceId());
     CHECK(!twin.provider->GetOwnDevices().Has(firstDevice));
+    // (A recovery copy was neither needed nor made.)
+    const UltraIMAccountProfile profile = FetchProfile(*twin.provider);
+    CHECK(!profile.recoveryEnabled && profile.emailVerified && profile.email == "dora@example.org");
     const UltraIMDeviceSafety safety = twin.provider->GetDeviceSafety();
     CHECK(safety.isMainDevice && !safety.isNotListedHere);
     // The chats are as they were, and what was written meanwhile goes out.
