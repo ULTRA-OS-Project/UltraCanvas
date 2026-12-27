@@ -255,6 +255,11 @@ UltraNetResponse upResp;
 UltraNet_HttpRequest(up, upResp);
 ```
 
+A PUT, POST or PATCH without a body goes out with `Content-Length: 0`, on
+every path (synchronous, asynchronous, in a session): Amazon S3, Cloudflare
+R2 and others refuse one that names no length (411). A request that names its
+own `Content-Length` or `Transfer-Encoding` keeps it.
+
 ```cpp
 #include <UltraNet/UltraNetWebSocket.h>
 

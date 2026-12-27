@@ -662,8 +662,8 @@ OCS POST, Dropbox's `Dropbox-API-Arg`, Graph's upload session and
 `Content-Range` chunks, Drive's path queries and multipart create) and
 answers with canned bodies, and the OAuth flow through `OAuthHooks`. R2's
 signature is checked against the examples Amazon publishes, and the provider
-against a bucket in memory that refuses a request with a wrong content hash
-or without a length, as R2 does (`test_r2.cpp`). The
+against a bucket in memory that refuses a request with a wrong content hash,
+as R2 does (`test_r2.cpp`). The
 large-upload paths are exercised with small thresholds
 (`SetUploadLimits(simpleLimit, chunkSize)` on the three hosted providers),
 so a 25-byte file walks the same start / append / finish, upload-session or

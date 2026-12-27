@@ -200,14 +200,9 @@ Result R2Provider::Sign(const Account& account, const Credentials& credentials,
     if (hash.empty() || !AwsSignRequest(request, signingKey, hash, Now()))
         return Result::Error(ResultCode::Unsupported,
                              "this build has no cryptography to sign a request to R2 with");
-    // The rest goes along unsigned. An object as it is stored, at its real
-    // size, not packed for the way: what is between here and R2 may rewrite
-    // that one. And a length where there is no body: R2 refuses a PUT or a
-    // POST without (411), and the transport writes one only for a body it has.
+    // An object as it is stored, at its real size, not packed for the way.
+    // Unsigned: what is between here and R2 may rewrite this header.
     if (!key.empty()) request.headers.Set("Accept-Encoding", "identity");
-    if ((request.method == UltraNetHttpMethod::Put || request.method == UltraNetHttpMethod::Post) &&
-        request.body.empty() && request.bodyFilePath.empty())
-        request.headers.Set("Content-Length", "0");
     return Result::Ok();
 }
 

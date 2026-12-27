@@ -111,10 +111,6 @@ struct FakeR2 {
         if (line == errorIn200) { out = Error("InternalError", "We encountered an internal error."); return 200; }
 
         const std::string bytes = RequestBody(req);
-        if ((method == "PUT" || method == "POST") && bytes.empty() && req.bodyFilePath.empty() &&
-            req.headers.Get("Content-Length") != "0") {   // the transport writes one for a body only
-            out = Error("MissingContentLength", "no"); return 411;
-        }
         const std::string declared = req.headers.Get("x-amz-content-sha256");
         if (declared != AwsHash(bytes.data(), bytes.size())) { out = Error("XAmzContentSHA256Mismatch", "no"); return 400; }
         const std::string source = UltraNet_UrlDecode(req.headers.Get("x-amz-copy-source"));
