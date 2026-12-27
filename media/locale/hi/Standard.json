@@ -1177,7 +1177,9 @@
   "English is the source language; choose the language to draft.": "अंग्रेज़ी स्रोत भाषा है; जिस भाषा का ड्राफ़्ट बनाना है उसे चुनें।",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "फ़ॉर्मैट कोड डालें, जैसे 0.00 या #,##0.00 \"kg\"।",
   "Enter file name...": "फ़ाइल का नाम दर्ज करें...",
+  "Enter the Access Key ID and the Secret Access Key.": "Access Key ID और Secret Access Key दर्ज करें।",
   "Enter the address of the proxy configuration script.": "प्रॉक्सी कॉन्फ़िगरेशन स्क्रिप्ट का पता दर्ज करें।",
+  "Enter the bucket's address in the S3 API: {0}": "S3 API में बकेट का पता दर्ज करें: {0}",
   "Enter the proxy's host name.": "प्रॉक्सी का होस्ट नाम दर्ज करें।",
   "Enter the server URL.": "सर्वर URL दर्ज करें।",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "केवल सर्वर का नाम या पता दर्ज करें - files.example.org, URL नहीं। प्रोटोकॉल ऊपर चुना जाता है।",
@@ -2077,6 +2079,7 @@
   "The folder could not be opened: {0}": "फ़ोल्डर खोला नहीं जा सका: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "फ़ोल्डर लॉक हो सकता है या किसी अन्य प्रोग्राम द्वारा उपयोग में हो सकता है। उसे वहाँ बंद करें, फिर पुनः प्रयास करें।",
   "the image at full size, its layers composited": "पूर्ण आकार में चित्र, इसकी लेयर संयोजित करके",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "\"Object Read & Write\" अनुमति वाले R2 API टोकन की कुंजियाँ। सार्वजनिक URL के बिना लिंक 7 दिन तक काम करता है।",
   "The location service did not answer in time.": "स्थान सेवा ने समय पर उत्तर नहीं दिया।",
   "The menus as they were opened, the toolbars as the program has them": "मेनू वैसे जैसे वे खोले गए थे, टूलबार वैसे जैसे प्रोग्राम में हैं",
   "The model has {n} triangle, more than this renderer draws": {

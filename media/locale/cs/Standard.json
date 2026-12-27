@@ -1191,7 +1191,9 @@
   "English is the source language; choose the language to draft.": "Angličtina je zdrojový jazyk; vyberte jazyk, pro který se má vytvořit koncept.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "Zadejte kód formátu, například 0.00 nebo #,##0.00 \"kg\".",
   "Enter file name...": "Zadejte název souboru...",
+  "Enter the Access Key ID and the Secret Access Key.": "Zadejte Access Key ID a Secret Access Key.",
   "Enter the address of the proxy configuration script.": "Zadejte adresu konfiguračního skriptu proxy.",
+  "Enter the bucket's address in the S3 API: {0}": "Zadejte adresu bucketu v rozhraní S3 API: {0}",
   "Enter the proxy's host name.": "Zadejte název hostitele proxy.",
   "Enter the server URL.": "Zadejte URL serveru.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "Zadejte pouze název nebo adresu serveru - files.example.org, ne URL. Protokol se vybírá výše.",
@@ -2102,6 +2104,7 @@
   "The folder could not be opened: {0}": "Složku nelze otevřít: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "Složka může být zamčená nebo používaná jiným programem. Zavřete ji tam a zkuste to znovu.",
   "the image at full size, its layers composited": "obrázek v plné velikosti se složenými vrstvami",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "Klíče tokenu R2 API s oprávněním „Object Read & Write“. Bez veřejné adresy URL funguje odkaz 7 dní.",
   "The location service did not answer in time.": "Služba určování polohy neodpověděla včas.",
   "The menus as they were opened, the toolbars as the program has them": "Nabídky tak, jak byly otevřeny, panely nástrojů tak, jak je má program",
   "The model has {n} triangle, more than this renderer draws": {

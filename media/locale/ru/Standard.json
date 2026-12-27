@@ -1191,7 +1191,9 @@
   "English is the source language; choose the language to draft.": "Английский — исходный язык; выберите язык для черновика.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "Введите код формата, например 0.00 или #,##0.00 \"kg\".",
   "Enter file name...": "Введите имя файла...",
+  "Enter the Access Key ID and the Secret Access Key.": "Введите Access Key ID и Secret Access Key.",
   "Enter the address of the proxy configuration script.": "Введите адрес скрипта настройки прокси.",
+  "Enter the bucket's address in the S3 API: {0}": "Введите адрес бакета в S3 API: {0}",
   "Enter the proxy's host name.": "Введите имя хоста прокси-сервера.",
   "Enter the server URL.": "Введите URL сервера.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "Введите только имя или адрес сервера - files.example.org, а не URL. Протокол выбирается выше.",
@@ -2102,6 +2104,7 @@
   "The folder could not be opened: {0}": "Не удалось открыть папку: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "Возможно, папка заблокирована или используется другой программой. Закройте её там и повторите попытку.",
   "the image at full size, its layers composited": "изображение в полном размере, слои сведены",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "Ключи токена R2 API с правом «Object Read & Write». Без публичного URL ссылка работает 7 дней.",
   "The location service did not answer in time.": "Служба геолокации не ответила вовремя.",
   "The menus as they were opened, the toolbars as the program has them": "Меню — как при открытии, панели инструментов — как задано в программе",
   "The model has {n} triangle, more than this renderer draws": {

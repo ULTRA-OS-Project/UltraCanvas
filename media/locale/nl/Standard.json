@@ -1177,7 +1177,9 @@
   "English is the source language; choose the language to draft.": "Engels is de brontaal; kies de taal waarvoor u een concept wilt maken.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "Voer een opmaakcode in, bijvoorbeeld 0.00 of #,##0.00 \"kg\".",
   "Enter file name...": "Bestandsnaam invoeren…",
+  "Enter the Access Key ID and the Secret Access Key.": "Voer de Access Key ID en de Secret Access Key in.",
   "Enter the address of the proxy configuration script.": "Voer het adres van het proxyconfiguratiescript in.",
+  "Enter the bucket's address in the S3 API: {0}": "Voer het adres van de bucket in de S3-API in: {0}",
   "Enter the proxy's host name.": "Voer de hostnaam van de proxy in.",
   "Enter the server URL.": "Voer de server-URL in.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "Voer alleen de naam of het adres van de server in - files.example.org, geen URL. Het protocol kiest u hierboven.",
@@ -2077,6 +2079,7 @@
   "The folder could not be opened: {0}": "De map kan niet worden geopend: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "De map is mogelijk vergrendeld of in gebruik door een ander programma. Sluit deze daar en probeer het opnieuw.",
   "the image at full size, its layers composited": "de afbeelding op volledige grootte, met samengevoegde lagen",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "De sleutels van een R2-API-token met \"Object Read & Write\". Zonder openbare URL werkt een link 7 dagen.",
   "The location service did not answer in time.": "De locatiedienst heeft niet op tijd geantwoord.",
   "The menus as they were opened, the toolbars as the program has them": "De menu's zoals ze werden geopend, de werkbalken zoals het programma ze heeft",
   "The model has {n} triangle, more than this renderer draws": {

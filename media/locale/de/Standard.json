@@ -1177,7 +1177,9 @@
   "English is the source language; choose the language to draft.": "Englisch ist die Ausgangssprache; wählen Sie die Sprache für den Entwurf.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "Geben Sie einen Formatcode ein, zum Beispiel 0.00 oder #,##0.00 \"kg\".",
   "Enter file name...": "Dateiname eingeben …",
+  "Enter the Access Key ID and the Secret Access Key.": "Geben Sie die Access Key ID und den Secret Access Key ein.",
   "Enter the address of the proxy configuration script.": "Geben Sie die Adresse des Proxy-Konfigurationsskripts ein.",
+  "Enter the bucket's address in the S3 API: {0}": "Geben Sie die Adresse des Buckets in der S3-API ein: {0}",
   "Enter the proxy's host name.": "Geben Sie den Hostnamen des Proxys ein.",
   "Enter the server URL.": "Geben Sie die Server-URL ein.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "Geben Sie nur den Namen oder die Adresse des Servers ein - files.example.org, keine URL. Das Protokoll wird oben gewählt.",
@@ -2077,6 +2079,7 @@
   "The folder could not be opened: {0}": "Der Ordner konnte nicht geöffnet werden: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "Der Ordner ist möglicherweise gesperrt oder wird von einem anderen Programm verwendet. Schließen Sie ihn dort und versuchen Sie es dann erneut.",
   "the image at full size, its layers composited": "das Bild in voller Größe, mit zusammengesetzten Ebenen",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "Die Schlüssel eines R2-API-Tokens mit „Object Read & Write“. Ohne öffentliche URL funktioniert ein Link 7 Tage lang.",
   "The location service did not answer in time.": "Der Ortungsdienst hat nicht rechtzeitig geantwortet.",
   "The menus as they were opened, the toolbars as the program has them": "Die Menüs wie beim Öffnen, die Symbolleisten wie im Programm vorgesehen",
   "The model has {n} triangle, more than this renderer draws": {

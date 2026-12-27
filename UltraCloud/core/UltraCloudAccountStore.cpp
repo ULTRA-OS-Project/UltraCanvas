@@ -1,9 +1,11 @@
 // UltraCloud/core/UltraCloudAccountStore.cpp
+// Version: 0.4.0 - MakeAccountId: an R2 account's id names its bucket
 // Version: 0.3.0 - a pending upload's completedAt (migration 4)
 // Version: 0.2.0 - pending uploads; accounts that upload straight to the name
-// Last Modified: 2026-10-19
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudAccounts.h>
+#include <UltraCloud/UltraCloudR2.h>   // R2AddressOf
 
 #include <UltraDatabase/UltraDatabase.h>
 
@@ -58,6 +60,7 @@ std::string MakeAccountId(const std::string& providerId, const std::string& user
     push(providerId);
     push(username);
     push(host);
+    if (R2Address r2; providerId == "r2" && R2AddressOf(serverUrl, r2)) push(r2.bucket);
     return id;
 }
 

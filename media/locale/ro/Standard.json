@@ -1191,7 +1191,9 @@
   "English is the source language; choose the language to draft.": "Engleza este limba sursă; alegeți limba pentru ciornă.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "Introduceți un cod de format, de exemplu 0.00 sau #,##0.00 \"kg\".",
   "Enter file name...": "Introduceți numele fișierului...",
+  "Enter the Access Key ID and the Secret Access Key.": "Introduceți Access Key ID și Secret Access Key.",
   "Enter the address of the proxy configuration script.": "Introduceți adresa scriptului de configurare a proxy-ului.",
+  "Enter the bucket's address in the S3 API: {0}": "Introduceți adresa bucketului în API-ul S3: {0}",
   "Enter the proxy's host name.": "Introduceți numele gazdei proxy-ului.",
   "Enter the server URL.": "Introduceți adresa URL a serverului.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "Introduceți doar numele sau adresa serverului - files.example.org, nu un URL. Protocolul se alege mai sus.",
@@ -2102,6 +2104,7 @@
   "The folder could not be opened: {0}": "Dosarul nu a putut fi deschis: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "Dosarul poate fi blocat sau folosit de alt program. Închideți-l acolo, apoi încercați din nou.",
   "the image at full size, its layers composited": "imaginea la dimensiune completă, cu straturile compuse",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "Cheile unui token API R2 cu „Object Read & Write”. Fără o adresă URL publică, un link funcționează 7 zile.",
   "The location service did not answer in time.": "Serviciul de localizare nu a răspuns la timp.",
   "The menus as they were opened, the toolbars as the program has them": "Meniurile așa cum au fost deschise, barele de instrumente așa cum le are programul",
   "The model has {n} triangle, more than this renderer draws": {

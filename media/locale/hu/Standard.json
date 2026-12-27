@@ -1177,7 +1177,9 @@
   "English is the source language; choose the language to draft.": "Az angol a forrásnyelv; válassza ki, melyik nyelvre készüljön piszkozat.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "Adjon meg egy formátumkódot, például 0.00 vagy #,##0.00 \"kg\".",
   "Enter file name...": "Adja meg a fájlnevet...",
+  "Enter the Access Key ID and the Secret Access Key.": "Adja meg az Access Key ID és a Secret Access Key értékét.",
   "Enter the address of the proxy configuration script.": "Adja meg a proxybeállító szkript címét.",
+  "Enter the bucket's address in the S3 API: {0}": "Adja meg a bucket címét az S3 API-ban: {0}",
   "Enter the proxy's host name.": "Adja meg a proxy gazdagépnevét.",
   "Enter the server URL.": "Adja meg a kiszolgáló URL-címét.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "Csak a kiszolgáló nevét vagy címét adja meg - files.example.org, ne URL-t. A protokollt fent választja ki.",
@@ -2077,6 +2079,7 @@
   "The folder could not be opened: {0}": "Nem sikerült megnyitni a mappát: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "Lehet, hogy a mappa zárolva van, vagy egy másik program használja. Zárja be ott, majd próbálja újra.",
   "the image at full size, its layers composited": "a kép teljes méretben, egyesített rétegekkel",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "Egy „Object Read & Write” jogosultságú R2 API-token kulcsai. Nyilvános URL-cím nélkül a hivatkozás 7 napig működik.",
   "The location service did not answer in time.": "A helymeghatározó szolgáltatás nem válaszolt időben.",
   "The menus as they were opened, the toolbars as the program has them": "A menük a megnyitáskori állapotukban, az eszköztárak a program szerinti formájukban",
   "The model has {n} triangle, more than this renderer draws": {

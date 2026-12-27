@@ -1163,7 +1163,9 @@
   "English is the source language; choose the language to draft.": "Bahasa Inggris adalah bahasa sumber; pilih bahasa yang akan dibuatkan draf.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "Masukkan kode format, misalnya 0.00 atau #,##0.00 \"kg\".",
   "Enter file name...": "Masukkan nama file...",
+  "Enter the Access Key ID and the Secret Access Key.": "Masukkan Access Key ID dan Secret Access Key.",
   "Enter the address of the proxy configuration script.": "Masukkan alamat skrip konfigurasi proxy.",
+  "Enter the bucket's address in the S3 API: {0}": "Masukkan alamat bucket di S3 API: {0}",
   "Enter the proxy's host name.": "Masukkan nama host proxy.",
   "Enter the server URL.": "Masukkan URL server.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "Masukkan hanya nama atau alamat server - files.example.org, bukan URL. Protokol dipilih di atas.",
@@ -2052,6 +2054,7 @@
   "The folder could not be opened: {0}": "Folder tidak dapat dibuka: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "Folder mungkin terkunci atau sedang digunakan oleh program lain. Tutup di sana, lalu coba lagi.",
   "the image at full size, its layers composited": "gambar dalam ukuran penuh, lapisannya digabungkan",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "Kunci dari token API R2 dengan \"Object Read & Write\". Tanpa URL publik, tautan berfungsi selama 7 hari.",
   "The location service did not answer in time.": "Layanan lokasi tidak menjawab tepat waktu.",
   "The menus as they were opened, the toolbars as the program has them": "Menu seperti saat dibuka, bilah alat seperti yang dimiliki program",
   "The model has {n} triangle, more than this renderer draws": {

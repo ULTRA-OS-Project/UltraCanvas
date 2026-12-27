@@ -1177,7 +1177,9 @@
   "English is the source language; choose the language to draft.": "Engelsk er kildespråket; velg språket det skal lages utkast for.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "Skriv inn en formatkode, for eksempel 0.00 eller #,##0.00 \"kg\".",
   "Enter file name...": "Skriv inn filnavn...",
+  "Enter the Access Key ID and the Secret Access Key.": "Skriv inn Access Key ID og Secret Access Key.",
   "Enter the address of the proxy configuration script.": "Angi adressen til proxykonfigurasjonsskriptet.",
+  "Enter the bucket's address in the S3 API: {0}": "Skriv inn adressen til bucketen i S3-API-et: {0}",
   "Enter the proxy's host name.": "Angi proxyens vertsnavn.",
   "Enter the server URL.": "Angi serverens URL.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "Skriv inn bare serverens navn eller adresse - files.example.org, ikke en URL. Protokollen velges ovenfor.",
@@ -2077,6 +2079,7 @@
   "The folder could not be opened: {0}": "Mappen kunne ikke åpnes: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "Mappen kan være låst eller i bruk av et annet program. Lukk den der, og prøv igjen.",
   "the image at full size, its layers composited": "bildet i full størrelse med lagene satt sammen",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "Nøklene til et R2-API-token med «Object Read & Write». Uten en offentlig URL virker en lenke i 7 dager.",
   "The location service did not answer in time.": "Posisjonstjenesten svarte ikke i tide.",
   "The menus as they were opened, the toolbars as the program has them": "Menyene slik de ble åpnet, verktøylinjene slik programmet har dem",
   "The model has {n} triangle, more than this renderer draws": {

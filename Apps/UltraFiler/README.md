@@ -428,8 +428,8 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
     error on the status line. The log is in memory only (the last 200
     connections).
   - **Cloud drives log their requests too.** On a Dropbox, OneDrive, Google
-    Drive, Nextcloud or WebDAV drive the message log lists each request the
-    drive makes and the service's answer, with how long it took
+    Drive, Nextcloud, WebDAV or Cloudflare R2 drive the message log lists
+    each request the drive makes and the service's answer, with how long it took
     (`Request:  POST https://api.dropboxapi.com/2/files/list_folder`,
     `Response: 409 Conflict - path/not_found (0.31 s)`), when the sign-in
     was renewed or the renewal refused, which page of a long folder is being

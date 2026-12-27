@@ -1205,7 +1205,9 @@
   "English is the source language; choose the language to draft.": "אנגלית היא שפת המקור; יש לבחור את השפה ליצירת טיוטה.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "יש להזין קוד עיצוב, למשל 0.00 או #,##0.00 \"kg\".",
   "Enter file name...": "הזנת שם קובץ...",
+  "Enter the Access Key ID and the Secret Access Key.": "יש להזין את Access Key ID ואת Secret Access Key.",
   "Enter the address of the proxy configuration script.": "יש להזין את הכתובת של סקריפט הגדרת הפרוקסי.",
+  "Enter the bucket's address in the S3 API: {0}": "יש להזין את כתובת ה-bucket ב-S3 API: {0}",
   "Enter the proxy's host name.": "יש להזין את שם המארח של הפרוקסי.",
   "Enter the server URL.": "יש להזין את כתובת ה-URL של השרת.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "יש להזין רק את שם השרת או את כתובתו - files.example.org, לא כתובת URL. הפרוטוקול נבחר למעלה.",
@@ -2127,6 +2129,7 @@
   "The folder could not be opened: {0}": "לא ניתן היה לפתוח את התיקייה: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "ייתכן שהתיקייה נעולה או בשימוש על ידי תוכנית אחרת. יש לסגור אותה שם ולנסות שוב.",
   "the image at full size, its layers composited": "התמונה בגודל מלא, כשהשכבות שלה מורכבות יחד",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "המפתחות של אסימון API של R2 עם ההרשאה \"Object Read & Write\". ללא כתובת URL ציבורית קישור פועל במשך 7 ימים.",
   "The location service did not answer in time.": "שירות המיקום לא השיב בזמן.",
   "The menus as they were opened, the toolbars as the program has them": "התפריטים כפי שהיו בפתיחה, סרגלי הכלים כפי שהם בתוכנית",
   "The model has {n} triangle, more than this renderer draws": {

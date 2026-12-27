@@ -1177,7 +1177,9 @@
   "English is the source language; choose the language to draft.": "L'anglais est la langue source ; choisissez la langue du brouillon.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "Saisissez un code de format, par exemple 0.00 ou #,##0.00 \"kg\".",
   "Enter file name...": "Saisissez le nom du fichier…",
+  "Enter the Access Key ID and the Secret Access Key.": "Saisissez l'Access Key ID et la Secret Access Key.",
   "Enter the address of the proxy configuration script.": "Saisissez l'adresse du script de configuration du proxy.",
+  "Enter the bucket's address in the S3 API: {0}": "Saisissez l'adresse du bucket dans l'API S3 : {0}",
   "Enter the proxy's host name.": "Saisissez le nom d'hôte du proxy.",
   "Enter the server URL.": "Saisissez l'URL du serveur.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "Saisissez seulement le nom ou l'adresse du serveur - files.example.org, pas une URL. Le protocole se choisit au-dessus.",
@@ -2077,6 +2079,7 @@
   "The folder could not be opened: {0}": "Impossible d'ouvrir le dossier : {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "Le dossier est peut-être verrouillé ou utilisé par un autre programme. Fermez-le dans ce programme, puis réessayez.",
   "the image at full size, its layers composited": "l'image en taille réelle, avec ses calques combinés",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "Les clés d'un jeton d'API R2 avec « Object Read & Write ». Sans URL publique, un lien fonctionne pendant 7 jours.",
   "The location service did not answer in time.": "Le service de localisation n'a pas répondu à temps.",
   "The menus as they were opened, the toolbars as the program has them": "Les menus tels qu'ils ont été ouverts, les barres d'outils telles que le programme les définit",
   "The model has {n} triangle, more than this renderer draws": {

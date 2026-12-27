@@ -1163,7 +1163,9 @@
   "English is the source language; choose the language to draft.": "ภาษาอังกฤษเป็นภาษาต้นฉบับ เลือกภาษาที่จะร่าง",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "ป้อนรหัสรูปแบบ เช่น 0.00 หรือ #,##0.00 \"kg\"",
   "Enter file name...": "ป้อนชื่อไฟล์...",
+  "Enter the Access Key ID and the Secret Access Key.": "กรอก Access Key ID และ Secret Access Key",
   "Enter the address of the proxy configuration script.": "ป้อนที่อยู่ของสคริปต์การกำหนดค่าพร็อกซี",
+  "Enter the bucket's address in the S3 API: {0}": "กรอกที่อยู่ของบักเก็ตใน S3 API: {0}",
   "Enter the proxy's host name.": "ป้อนชื่อโฮสต์ของพร็อกซี",
   "Enter the server URL.": "ป้อน URL ของเซิร์ฟเวอร์",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "กรอกเฉพาะชื่อหรือที่อยู่ของเซิร์ฟเวอร์ - files.example.org ไม่ใช่ URL โปรโตคอลเลือกได้ด้านบน",
@@ -2052,6 +2054,7 @@
   "The folder could not be opened: {0}": "ไม่สามารถเปิดโฟลเดอร์ได้: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "โฟลเดอร์อาจถูกล็อกหรือกำลังถูกใช้งานโดยโปรแกรมอื่น ปิดโฟลเดอร์ในโปรแกรมนั้น แล้วลองอีกครั้ง",
   "the image at full size, its layers composited": "รูปภาพขนาดเต็มที่ผสมเลเยอร์แล้ว",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "คีย์ของโทเค็น R2 API ที่มีสิทธิ์ \"Object Read & Write\" หากไม่มี URL สาธารณะ ลิงก์จะใช้ได้ 7 วัน",
   "The location service did not answer in time.": "บริการตำแหน่งไม่ตอบกลับภายในเวลาที่กำหนด",
   "The menus as they were opened, the toolbars as the program has them": "เมนูตามที่เปิดมา แถบเครื่องมือตามที่โปรแกรมกำหนด",
   "The model has {n} triangle, more than this renderer draws": {

@@ -1233,7 +1233,9 @@
   "English is the source language; choose the language to draft.": "الإنجليزية هي اللغة المصدر؛ اختر اللغة المراد إنشاء مسودتها.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "أدخل رمز تنسيق، مثل 0.00 أو ‎#,##0.00 \"kg\".",
   "Enter file name...": "أدخل اسم الملف...",
+  "Enter the Access Key ID and the Secret Access Key.": "أدخل Access Key ID وSecret Access Key.",
   "Enter the address of the proxy configuration script.": "أدخل عنوان البرنامج النصي لتكوين الوكيل.",
+  "Enter the bucket's address in the S3 API: {0}": "أدخل عنوان الحاوية (bucket) في واجهة S3 API: {0}",
   "Enter the proxy's host name.": "أدخل اسم مضيف الوكيل.",
   "Enter the server URL.": "أدخل عنوان URL للخادم.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "أدخل اسم الخادم أو عنوانه فقط - files.example.org، وليس عنوان URL. يُختار البروتوكول في الأعلى.",
@@ -2177,6 +2179,7 @@
   "The folder could not be opened: {0}": "تعذّر فتح المجلد: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "قد يكون المجلد مقفلًا أو قيد الاستخدام من قِبل برنامج آخر. أغلقه هناك، ثم حاول مرة أخرى.",
   "the image at full size, its layers composited": "الصورة بالحجم الكامل، بعد دمج طبقاتها",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "مفتاحا رمز R2 API بصلاحية \"Object Read & Write\". من دون عنوان URL عام يعمل الرابط لمدة 7 أيام.",
   "The location service did not answer in time.": "لم تُجب خدمة الموقع في الوقت المحدد.",
   "The menus as they were opened, the toolbars as the program has them": "القوائم كما كانت عند الفتح، وأشرطة الأدوات كما هي في البرنامج",
   "The model has {n} triangle, more than this renderer draws": {

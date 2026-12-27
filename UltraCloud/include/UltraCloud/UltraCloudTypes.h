@@ -65,7 +65,8 @@ struct Account {
     std::string displayName;    // "Erika's Nextcloud"
     std::string serverUrl;      // base URL for self-hosted providers, e.g. https://cloud.example.com
     std::string username;
-    std::string publicBaseUrl;  // WebDAV only: public URL that mirrors the DAV root (empty = no links)
+    std::string publicBaseUrl;  // public URL that mirrors the root; WebDAV: empty = no links,
+                                // Cloudflare R2: empty = links that last seven days
     std::string remoteFolder;   // where UploadAndShare puts files, e.g. "/Shared from UltraMail"
     bool        isDefault = false;
 };

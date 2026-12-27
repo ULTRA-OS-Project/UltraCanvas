@@ -808,7 +808,9 @@
   "English is the source language; choose the language to draft.": "English is the source language; choose the language to draft.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "Enter a format code, for example 0.00 or #,##0.00 \"kg\".",
   "Enter file name...": "Enter file name...",
+  "Enter the Access Key ID and the Secret Access Key.": "Enter the Access Key ID and the Secret Access Key.",
   "Enter the address of the proxy configuration script.": "Enter the address of the proxy configuration script.",
+  "Enter the bucket's address in the S3 API: {0}": "Enter the bucket's address in the S3 API: {0}",
   "Enter the proxy's host name.": "Enter the proxy's host name.",
   "Enter the server URL.": "Enter the server URL.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.",
@@ -1931,6 +1933,7 @@
   "The folder could not be opened: {0}": "The folder could not be opened: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "The folder may be locked or in use by another program. Close it there, then try again.",
   "the image at full size, its layers composited": "the image at full size, its layers composited",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.",
   "The location service did not answer in time.": "The location service did not answer in time.",
   "The menus as they were opened, the toolbars as the program has them": "The menus as they were opened, the toolbars as the program has them",
   "The model has {n} triangle, more than this renderer draws": {

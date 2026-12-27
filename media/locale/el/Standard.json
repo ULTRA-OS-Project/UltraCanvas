@@ -1177,7 +1177,9 @@
   "English is the source language; choose the language to draft.": "Τα Αγγλικά είναι η γλώσσα προέλευσης· επιλέξτε τη γλώσσα για το πρόχειρο.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "Δώστε έναν κωδικό μορφής, για παράδειγμα 0.00 ή #,##0.00 \"kg\".",
   "Enter file name...": "Εισαγάγετε όνομα αρχείου...",
+  "Enter the Access Key ID and the Secret Access Key.": "Εισαγάγετε το Access Key ID και το Secret Access Key.",
   "Enter the address of the proxy configuration script.": "Εισαγάγετε τη διεύθυνση του σεναρίου ρύθμισης διακομιστή μεσολάβησης.",
+  "Enter the bucket's address in the S3 API: {0}": "Εισαγάγετε τη διεύθυνση του bucket στο S3 API: {0}",
   "Enter the proxy's host name.": "Εισαγάγετε το όνομα κεντρικού υπολογιστή του διακομιστή μεσολάβησης.",
   "Enter the server URL.": "Εισαγάγετε το URL του διακομιστή.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "Πληκτρολογήστε μόνο το όνομα ή τη διεύθυνση του διακομιστή - files.example.org, όχι URL. Το πρωτόκολλο επιλέγεται παραπάνω.",
@@ -2077,6 +2079,7 @@
   "The folder could not be opened: {0}": "Δεν ήταν δυνατό το άνοιγμα του φακέλου: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "Ο φάκελος μπορεί να είναι κλειδωμένος ή να χρησιμοποιείται από άλλο πρόγραμμα. Κλείστε τον εκεί και δοκιμάστε ξανά.",
   "the image at full size, its layers composited": "η εικόνα σε πλήρες μέγεθος, με σύνθεση των επιπέδων της",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "Κλειδιά ενός API token του R2 με «Object Read & Write». Χωρίς δημόσιο URL ο σύνδεσμος ισχύει 7 ημέρες.",
   "The location service did not answer in time.": "Η υπηρεσία τοποθεσίας δεν απάντησε εγκαίρως.",
   "The menus as they were opened, the toolbars as the program has them": "Τα μενού όπως ήταν όταν άνοιξαν, οι γραμμές εργαλείων όπως τις έχει το πρόγραμμα",
   "The model has {n} triangle, more than this renderer draws": {

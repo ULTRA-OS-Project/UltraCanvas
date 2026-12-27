@@ -1163,7 +1163,9 @@
   "English is the source language; choose the language to draft.": "英語は原文の言語です。下書きする言語を選択してください。",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "表示形式コードを入力してください（例: 0.00 または #,##0.00 \"kg\"）。",
   "Enter file name...": "ファイル名を入力…",
+  "Enter the Access Key ID and the Secret Access Key.": "Access Key ID と Secret Access Key を入力してください。",
   "Enter the address of the proxy configuration script.": "プロキシ構成スクリプトのアドレスを入力してください。",
+  "Enter the bucket's address in the S3 API: {0}": "S3 API でのバケットのアドレスを入力してください: {0}",
   "Enter the proxy's host name.": "プロキシのホスト名を入力してください。",
   "Enter the server URL.": "サーバーの URL を入力してください。",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "サーバーの名前またはアドレスだけを入力してください - files.example.org のように、URL ではなく。プロトコルは上で選びます。",
@@ -2052,6 +2054,7 @@
   "The folder could not be opened: {0}": "フォルダーを開けませんでした: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "フォルダーがロックされているか、別のプログラムで使用されている可能性があります。そのプログラムでフォルダーを閉じてから、もう一度お試しください。",
   "the image at full size, its layers composited": "画像 (実寸、レイヤーを合成)",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "「Object Read & Write」権限を持つ R2 API トークンのキーです。公開 URL がない場合、リンクは 7 日間有効です。",
   "The location service did not answer in time.": "位置情報サービスが時間内に応答しませんでした。",
   "The menus as they were opened, the toolbars as the program has them": "メニューは開いた時点の状態、ツールバーはプログラムの現在の状態",
   "The model has {n} triangle, more than this renderer draws": {

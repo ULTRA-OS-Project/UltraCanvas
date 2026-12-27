@@ -1,8 +1,9 @@
 // UltraCloud/core/UltraCloudRegistry.cpp
+// Version: 0.4.0 - Cloudflare R2
 // Version: 0.3.0 - the ULTRA OS Cloud
 // Version: 0.2.0 - SetThreadDownloadContinues / DownloadContinues
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudProvider.h>
 #include <UltraCloud/UltraCloudMemory.h>
@@ -13,6 +14,7 @@
 #include <UltraCloud/UltraCloudDropbox.h>
 #include <UltraCloud/UltraCloudGoogleDrive.h>
 #include <UltraCloud/UltraCloudOneDrive.h>
+#include <UltraCloud/UltraCloudR2.h>
 #include <UltraCloud/UltraCloudUltraOs.h>
 
 #include <UltraCanvasUtils.h>   // GetExecutableDir
@@ -83,6 +85,7 @@ void RegisterBuiltInProviders() {
     if (!GetProvider("dropbox"))     RegisterProvider(std::make_shared<DropboxProvider>());
     if (!GetProvider("onedrive"))    RegisterProvider(std::make_shared<OneDriveProvider>());
     if (!GetProvider("googledrive")) RegisterProvider(std::make_shared<GoogleDriveProvider>());
+    if (!GetProvider("r2"))          RegisterProvider(std::make_shared<R2Provider>());
     // The in-process fake is registered too so demos and tests can pick it;
     // the account dialog lists it last.
     if (!GetProvider("memory"))    RegisterProvider(std::make_shared<MemoryProvider>());

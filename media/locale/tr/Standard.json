@@ -1177,7 +1177,9 @@
   "English is the source language; choose the language to draft.": "Kaynak dil İngilizcedir; taslağı oluşturulacak dili seçin.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "Bir biçim kodu girin, örneğin 0.00 veya #,##0.00 \"kg\".",
   "Enter file name...": "Dosya adını girin...",
+  "Enter the Access Key ID and the Secret Access Key.": "Access Key ID ve Secret Access Key değerlerini girin.",
   "Enter the address of the proxy configuration script.": "Proxy yapılandırma betiğinin adresini girin.",
+  "Enter the bucket's address in the S3 API: {0}": "Bucket'ın S3 API'deki adresini girin: {0}",
   "Enter the proxy's host name.": "Proxy'nin ana bilgisayar adını girin.",
   "Enter the server URL.": "Sunucu URL'sini girin.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "Yalnızca sunucunun adını veya adresini girin - files.example.org, URL değil. Protokol yukarıda seçilir.",
@@ -2077,6 +2079,7 @@
   "The folder could not be opened: {0}": "Klasör açılamadı: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "Klasör kilitli olabilir veya başka bir program tarafından kullanılıyor olabilir. Orada kapatın, ardından yeniden deneyin.",
   "the image at full size, its layers composited": "tam boyutta görüntü, katmanları birleştirilmiş",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "\"Object Read & Write\" yetkili bir R2 API belirtecinin anahtarları. Herkese açık URL yoksa bağlantı 7 gün çalışır.",
   "The location service did not answer in time.": "Konum hizmeti zamanında yanıt vermedi.",
   "The menus as they were opened, the toolbars as the program has them": "Menüler açıldıkları hâliyle, araç çubukları programdaki hâliyle",
   "The model has {n} triangle, more than this renderer draws": {

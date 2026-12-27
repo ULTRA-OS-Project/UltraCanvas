@@ -1,4 +1,5 @@
 // UltraCloud/core/UltraCloudService.cpp
+// Version: 0.9.2 - an R2 account without a name is called by its bucket
 // Version: 0.9.1 - UploadAndShare to a service without share links is refused before the upload
 // Version: 0.9.0 - GetUsage
 // Version: 0.8.0 - an upload complete under its part name when the connection
@@ -7,10 +8,11 @@
 //                  unfinished one left is removed by the next call
 // Version: 0.6.0 - TransfersInProgress: uploads and downloads count while
 //                  they run
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudService.h>
 #include <UltraCloud/UltraCloudLog.h>
+#include <UltraCloud/UltraCloudR2.h>       // R2AddressOf
 #include <UltraCloud/UltraCloudWebDav.h>   // NormalizePath
 
 #include "core/UltraCloudInternal.h"        // UploadReport
@@ -166,8 +168,13 @@ Result CloudService::AddAccount(Account& account, const Credentials& credentials
                              "no provider registered for '" + account.providerId + "'");
     if (account.accountId.empty())
         account.accountId = MakeAccountId(account.providerId, account.username, account.serverUrl);
-    if (account.displayName.empty())
-        account.displayName = provider->DisplayName() + " (" + account.username + ")";
+    if (account.displayName.empty()) {
+        // R2's user is a key of 32 digits; what tells its accounts apart to a
+        // person is the bucket.
+        R2Address r2;
+        const bool bucket = account.providerId == "r2" && R2AddressOf(account.serverUrl, r2);
+        account.displayName = provider->DisplayName() + " (" + (bucket ? r2.bucket : account.username) + ")";
+    }
     if (account.remoteFolder.empty()) account.remoteFolder = "/Shared from ULTRA OS";
 
     Credentials creds = credentials;

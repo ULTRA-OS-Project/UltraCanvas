@@ -1,12 +1,12 @@
 # UltraCloud/CMakeLists.txt
 # UltraCloud — cloud storage accounts, providers and share links for every
 # ULTRA OS app. Builds the headless engine library (account store on
-# UltraDatabase, secret stores, the provider registry, the WebDAV and
-# Nextcloud providers over UltraNet HTTP) and, when the UltraCanvas UI library
+# UltraDatabase, secret stores, the provider registry, and the providers over
+# UltraNet HTTP and FTP) and, when the UltraCanvas UI library
 # is available, the UltraCloudUI library with the shared dialogs (add account,
 # pick a file / insert a link).
-# Version: 0.2.0
-# Last Modified: 2026-09-04
+# Version: 0.3.0
+# Last Modified: 2026-12-27
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT TARGET UltraDatabase)
@@ -22,6 +22,7 @@ set(ULTRACLOUD_SOURCES
     core/UltraCloudHttp.cpp
     core/UltraCloudLog.cpp
     core/UltraCloudOAuth.cpp
+    core/UltraCloudAwsSignature.cpp
     providers/UltraCloudWebDav.cpp
     providers/UltraCloudFtp.cpp
     providers/UltraCloudNextcloud.cpp
@@ -30,6 +31,7 @@ set(ULTRACLOUD_SOURCES
     providers/UltraCloudOneDrive.cpp
     providers/UltraCloudGoogleDrive.cpp
     providers/UltraCloudUltraOs.cpp
+    providers/UltraCloudR2.cpp
 )
 
 add_library(UltraCloud STATIC ${ULTRACLOUD_SOURCES})
@@ -51,6 +53,9 @@ endif()
 # stays for consumers that still test for it.
 target_compile_definitions(UltraCloud PUBLIC ULTRACLOUD_USE_ULTRAVAULT=1)
 target_link_libraries(UltraCloud PUBLIC UltraVault)
+
+# The signature on a request to Cloudflare R2 (UltraCloudAwsSignature.cpp).
+target_link_libraries(UltraCloud PUBLIC UltraCrypt)
 
 # UltraNet (HTTP, URL and Base64 helpers) through its home - the shared core
 # that absorbed it, or the archive under a static core ("MODULE HOMES" in

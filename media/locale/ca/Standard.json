@@ -1177,7 +1177,9 @@
   "English is the source language; choose the language to draft.": "L'anglès és la llengua d'origen; trieu la llengua de l'esborrany.",
   "Enter a format code, for example 0.00 or #,##0.00 \"kg\".": "Introduïu un codi de format, per exemple 0.00 o #,##0.00 \"kg\".",
   "Enter file name...": "Introduïu el nom del fitxer…",
+  "Enter the Access Key ID and the Secret Access Key.": "Introduïu l'Access Key ID i la Secret Access Key.",
   "Enter the address of the proxy configuration script.": "Introduïu l'adreça de l'script de configuració del servidor intermediari.",
+  "Enter the bucket's address in the S3 API: {0}": "Introduïu l'adreça del bucket a l'API S3: {0}",
   "Enter the proxy's host name.": "Introduïu el nom d'amfitrió del servidor intermediari.",
   "Enter the server URL.": "Introduïu l'URL del servidor.",
   "Enter the server's name or address alone - files.example.org, not a URL. The protocol is chosen above.": "Escriviu només el nom o l'adreça del servidor - files.example.org, no un URL. El protocol es tria a dalt.",
@@ -2077,6 +2079,7 @@
   "The folder could not be opened: {0}": "No s'ha pogut obrir la carpeta: {0}",
   "The folder may be locked or in use by another program. Close it there, then try again.": "És possible que la carpeta estigui bloquejada o que un altre programa l'estigui utilitzant. Tanqueu-la allà i torneu-ho a provar.",
   "the image at full size, its layers composited": "la imatge a mida completa, amb les capes combinades",
+  "The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.": "Les claus d'un token de l'API d'R2 amb «Object Read & Write». Sense un URL públic, un enllaç funciona durant 7 dies.",
   "The location service did not answer in time.": "El servei d'ubicació no ha respost a temps.",
   "The menus as they were opened, the toolbars as the program has them": "Els menús tal com s'han obert, les barres d'eines tal com les té el programa",
   "The model has {n} triangle, more than this renderer draws": {
