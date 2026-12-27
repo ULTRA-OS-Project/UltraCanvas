@@ -6,7 +6,7 @@
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
 // Version: 0.13.0 - a computer that holds the ID and is none of its devices is linked, or the ID recovered on it
-//                   (part "twin"): its chats, its password and what was written on it stay
+//                   (part "twin", a go of its own): its chats, its password and what was written on it stay
 // Version: 0.12.3 - two steps that depended on who was quicker: a file to somebody whose acceptance had not been
 //                   heard of yet, and a link with somebody who is back - which either of the two may begin
 // Version: 0.12.2 - the e-mailed logout's steps wait for the other person's ChatCube to have heard of the change
@@ -5573,16 +5573,17 @@ void TestCatchingUpAfterALongAbsence(const std::string& relayUrl, const fs::path
 } // namespace
 
 int main(int argc, char** argv) {
-    // The parts, each by its name for running it alone - and in four goes for
+    // The parts, each by its name for running it alone - and in five goes for
     // a build machine, where one test may take five minutes and no longer
     // (Tests/UltraIM/CMakeLists.txt registers a test a go). With no name,
     // all of them. A part belongs to one go: one that is in none would run
     // on no build machine, and is refused below.
     static const std::vector<std::pair<std::string, std::vector<std::string>>> goes = {
-        {"go:devices", {"units", "relay", "link", "twin", "own", "ask", "three", "rogue", "out", "logout", "spare", "state"}},
+        {"go:devices", {"units", "relay", "link", "own", "ask", "three", "rogue", "out", "logout", "spare", "state"}},
         {"go:links", {"links", "home", "calls", "groups", "code", "ownlink"}},
         {"go:history", {"history", "nohistory", "oddhistory"}},
         {"go:files", {"files", "nofiles", "catchup"}},
+        {"go:twin", {"twin"}},
     };
     const auto goOf = [&](const std::string& part) {
         for (const auto& go : goes) {
@@ -5643,11 +5644,11 @@ int main(int argc, char** argv) {
     std::printf("DirectDeviceTests: end-to-end part skipped on Windows\n");
 #else
     // (The parts with a relay, each by its name, for running one alone.)
-    const std::vector<std::string> withRelay = {"relay", "link", "twin", "own", "ask", "three", "rogue",
+    const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
                                                 "out", "logout", "spare", "state", "links", "home", "calls", "groups", "code", "ownlink", "history", "nohistory", "oddhistory", "files", "nofiles", "catchup"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
-    if (anyWithRelay) {
+    if (anyWithRelay || wanted("twin")) {
         const fs::path base = TempDir("devices");
         UltraNet_Initialize();
         Relay relay;
