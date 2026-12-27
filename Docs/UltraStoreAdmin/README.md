@@ -18,6 +18,8 @@ one.
 > sells and keeps its own sales, and a publisher works on its pages. What
 > stays here is a store of one's own: the catalog, the keys, the packages,
 > the publish and the upload, the partners' ledger kept by hand.
+> *2026-12-27:* one thing speaks to the portal again: the page *Waiting for
+> you* warns the operator of what waits there (*What waits at the portal*).
 
 This page is the design and the record of the decisions behind it. The
 store itself is [`Docs/UltraStore/README.md`](../UltraStore/README.md).
@@ -33,6 +35,7 @@ store itself is [`Docs/UltraStore/README.md`](../UltraStore/README.md).
 | How do the files reach the server? | **`upload`, from the publish folder, over what UltraNet speaks**: SFTP (a password or a key file), FTPS, FTP, or HTTPS with one PUT per file (a WebDAV folder). What changed since the last upload to that server goes up - `upload-state.json` in the store folder keeps each file's SHA-256 per target - the packages and the media first, the signature, and `catalog.json` last, so a store fetching in between sees the old catalog whole or the new one whole. An upload that breaks off goes on from where it stopped. A file gone from the folder is named, not deleted on the server: a store half-way through a download needs it. The publish folder can still be the server's document root, or be copied by other means. |
 | Affiliates and codes | **Two tiers, no more.** A partner has codes (in the catalog, with what they take off) and a share of each sale made with them; a partner recruited by another names the recruiter, who earns a recruit share of the recruit's sales, once, one level up - the recruiter's recruiter nothing; a partner may use their own code. The shares, the contact and who recruited whom stay in `admin.sqlite`; the catalog carries only the codes. Sales are recorded by hand until the payment service reports them, and `affiliate report` says what each partner is owed. QR codes encode `<catalog base>/go/<CODE>` and `<catalog base>/join/<affiliate>`, both pages the publish folder carries (`go/<CODE>/index.html`, `join/<affiliate>/index.html`). The store's README, *Affiliates and codes*. |
 | Translations | **UltraAI**, the `ITranslator` of the module, with the provider the settings name (`ai.provider`: `qwen`, `llama-cpp`, a configured endpoint; empty follows the routing policy, local first). The creator writes at least one language; `translate` fills every language of `texts.languages` (the official languages, by default) the component lacks, from its `source_language`, and lists them under `machine_translated`. A text a person wrote is never overwritten; a machine one is redone on `--redo`. |
+| What waits for the operator? | **The program warns, the portal decides** (2026-12-27). An operator signs in with the account they have at the portal; every five minutes the program asks what waits - ads to confirm, releases of apps, new products, publishers and affiliates who applied, problems reported - and warns with a banner above every page, the number in the sidebar and a desktop notification. Each entry opens the portal's page in the browser: a release or a refusal needs what the portal shows about it, and stays in its audit log. |
 | Which languages? | The EU's 24 official languages, the EFTA countries' and the UK's, then the other markets the apps ship to (Ukrainian, Turkish, Serbian, Russian, Arabic, Hebrew, Hindi, Indonesian, Japanese, Korean, Thai, Vietnamese, Chinese simplified and traditional, Brazilian Portuguese): `Translation.cpp`, narrowed or widened by the setting. |
 
 > **Affiliates: where this stands (2026-11-26).** The partners, the two
@@ -56,6 +59,7 @@ Apps/UltraStoreAdmin/
     KeyVault.h/.cpp              the seed sealed with the passphrase; a new pair
     PackageStore.h/.cpp          a build into the package store under its hash; the archive's listing; the entry; a picture with its web sizes
     CatalogPublisher.h/.cpp      the catalog from the database, laid out, signed, verified; the publish folder
+    PortalQueue.h/.cpp           what waits for the operator at the portal: the sign-in, the list, what is new in it, portal.json
     WebSite.h/.cpp               the web store's site in the publish folder: the HTML shadow pages, the module, the runtime under its hash
     Translation.h/.cpp           the official languages; TranslateComponent over an ITextTranslator; the UltraAI one
     Uploader.h/.cpp              the publish folder onto the host: what changed, catalog.json last; SFTP/FTPS/FTP and HTTPS PUT on UltraNet
@@ -63,6 +67,7 @@ Apps/UltraStoreAdmin/
   cli/Commands.h/.cpp            ultrastoreadmin <command>: Cli::Run(args)
   ui/AdminWindow.h/.cpp          the window's shell and its store pages (Overview, Publish, Keys, Settings); the jobs
   ui/AdminComponentPage.cpp      the form of one app or component: every setting, the texts, the pictures, the releases
+  ui/AdminWaitingPage.cpp        what waits at the portal: the banner, the page, the sign-in, the notification
   ui/AdminTheme.h                the store window's theme, with Field (a labelled control)
   ui/main.cpp                    the window, or the commands; one copy per user
 Tests/UltraStoreAdmin/           the core's tests (ctest: UltraStoreAdminCore)
@@ -114,6 +119,38 @@ The slow operations (a key's Argon2id seal, a publish, a translation) run
 on a worker thread and report through `PostToUIThread`; the window refuses
 to close while one runs. The status line at the bottom shows the outcome
 of the last action, red when it failed.
+
+### What waits at the portal
+
+*Waiting for you* in the sidebar, with the number beside it. Until somebody
+signs in, a quiet banner offers it (*Hide* puts it away). **Sign in** takes
+the operator's account at the UltraStore portal - the email, the password,
+the code where the account has a second factor - and the portal's address,
+`https://store.ultraos.eu` unless changed; an address without `https://` is
+refused, except on this machine.
+
+From then on the program asks `GET /v1/operators/waiting` when it starts and
+every five minutes:
+
+- **The banner** stands above every page while something waits that the
+  operator's role decides on: how many, of which kind, and how long the
+  oldest waits. With nothing waiting it warns when advertising is switched
+  on and no advertising policy is in force.
+- **The page** lists the entries by kind, the longest waiting first, those
+  of three days and more in the warning colour. **Open** shows the entry's
+  page at the portal in the browser, **Open the list** all of a kind; only
+  the portal's own pages are opened. What another role decides is listed and
+  says so; it does not warn.
+- **A desktop notification** (UltraMessage) tells of what came since the
+  program started, each entry once; one that was changed and sent again is
+  told again. A click brings the page forward.
+
+The portal's session lasts twelve hours. When it is over the banner says so
+and offers the sign-in, also after a restart: a program that has stopped
+hearing says that, rather than looking as if nothing waited. The same when
+the portal cannot be reached and nothing was heard yet; after that the last
+answer stays, with the time it was given. **Sign out** ends the session at
+the portal. The program has to run to warn: closed, it does not ask.
 
 ## On disk
 
