@@ -1553,6 +1553,10 @@ class OwnProductsTests(BindingCase):
         today = timezone.localdate()
         self.assertEqual(services.approve_due(today + dt.timedelta(days=59)), 0)
         self.assertEqual(services.approve_due(today + dt.timedelta(days=60)), 1)
+        Payment.objects.filter(order=delivery.order).update(at=timezone.now() - dt.timedelta(days=30))
+        Commission.objects.filter(pk=line.pk).update(state="pending")
+        self.assertFalse(Commission.objects.get(pk=line.pk).awaits_delivery)       # by now it counts as delivered
+        Commission.objects.filter(pk=line.pk).update(state="approved")
         self.console(delivery, "delivered")                                        # approved is approved
         self.assertEqual(Commission.objects.get(pk=line.pk).state, "approved")
 

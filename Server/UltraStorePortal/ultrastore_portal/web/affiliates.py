@@ -221,14 +221,14 @@ def home(request):
         days = 30
     return render(request, "affiliate/home.html", {
         "profile": profile, "sums": services.sums(profile), "numbers": stats.dashboard(profile, days),
-        "lines": profile.commissions.select_related("order__app", "order__delivery", "share_of__affiliate", "holdback", "payout")[:100],
+        "lines": profile.commissions.select_related("order__app", "order__delivery", "payment", "share_of__affiliate", "holdback", "payout")[:100],
         "payouts": profile.payouts.all()[:30], "minimum": settings.AFFILIATE_PAYOUT_MINIMUM, "leaving": services.leaving(profile), "details_hold_days": settings.PAYOUT_DETAILS_HOLD_DAYS,
         "holdback_percent": format(settings.AFFILIATE_HOLDBACK_PERCENT.normalize(), "f"), "holdback_months": settings.AFFILIATE_HOLDBACK_MONTHS,
         "clicks": Click.objects.filter(affiliate=profile, at__gte=since).count(),
         "by_app": (Click.objects.filter(affiliate=profile, at__gte=since).values("app__name", "app__app_id").annotate(clicks=Count("id")).order_by("-clicks")[:20]),
         "recruits": recruits, "general_link": links_of.link(profile), "join_link": links_of.join_link(profile),
         "products": links_of.products(limit=12) if profile.active else [], "link_days": settings.AFFILIATE_LINK_DAYS,
-        "approval_days": settings.AFFILIATE_APPROVAL_DAYS, "delivery_days": settings.AFFILIATE_DELIVERY_DAYS,
+        "approval_days": settings.AFFILIATE_APPROVAL_DAYS, "delivery_days": settings.DELIVERY_ASSUMED_DAYS,
         "super_percent": format(settings.AFFILIATE_SUPER_PERCENT.normalize(), "f"),
         "sanctions": profile.sanctions.all(), "can_text": texts.can_send(), "edit_form": ProfileEditForm(instance=profile),
         "customers": Binding.objects.filter(affiliate=profile, state=Binding.ACTIVE).count(),
@@ -622,7 +622,7 @@ def operator_affiliate(request, pk: int):
         profile.refresh_from_db()
     return render(request, "operator/affiliate.html", {
         "profile": profile, "review": review, "sanction_form": sanction_form, "sums": services.sums(profile),
-        "lines": profile.commissions.select_related("order__app", "order__delivery", "share_of__affiliate", "holdback", "payout")[:100],
+        "lines": profile.commissions.select_related("order__app", "order__delivery", "payment", "share_of__affiliate", "holdback", "payout")[:100],
         "payouts": profile.payouts.all()[:30], "minimum": settings.AFFILIATE_PAYOUT_MINIMUM, "leaving": services.leaving(profile),
         "sanctions": profile.sanctions.select_related("decided_by"), "recruits": profile.recruits.order_by("handle"),
         "default_super": format(settings.AFFILIATE_SUPER_PERCENT.normalize(), "f"), "can_text": texts.can_send(),

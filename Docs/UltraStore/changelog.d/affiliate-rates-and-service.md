@@ -36,8 +36,15 @@
   when the old 30 days were over. The affiliate reads *waiting for delivery*
   until the seller marks it delivered; one that is never marked counts as
   delivered 30 days after it was sent
-  (`ULTRASTORE_PORTAL_AFFILIATE_DELIVERY_DAYS`), and a return that is asked
+  (`ULTRASTORE_PORTAL_DELIVERY_ASSUMED_DAYS`), and a return that is asked
   for has 30 days before the commission is approved. Software counts from the
   payment as before.
+- **A seller's share of goods is paid out by the same rule**: 30 days after
+  the delivery, no longer after the payment, so nobody is paid for a parcel
+  that is still under way. *Sales* in the developer console says which share
+  waits for a delivery, and *Deliveries* what marking a parcel starts. What is
+  given back of goods whose share was not paid out yet waits with that share
+  and no longer comes off what other sales brought. Apps, media and trade
+  offers count from the payment as before.
 - **A parcel is marked sent and delivered once.** A second *Delivered* moved
   the day, and with it the buyer's days to send the goods back.

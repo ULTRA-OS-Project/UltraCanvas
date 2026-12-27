@@ -15,10 +15,12 @@ from django.utils import timezone
 from ultrastore_portal.accounts.models import User
 from ultrastore_portal.billing import payouts, tax
 from ultrastore_portal.billing.models import Invoice, Order, Payment, Payout, VatRate
+from ultrastore_portal.shops.models import Delivery
 from ultrastore_portal.store.models import AuditEntry, PublisherMember
 
 from .test_billing import SKRILL, BillingCase
 from .test_portal import PASSWORD
+from .test_shops import ShopCase
 
 SELLER = dict(SELLER_NAME="ULTRA OS Project GmbH", SELLER_ADDRESS="Example Street 1\n12345 Berlin", SELLER_VAT_ID="DE123456789",
               SELLER_COUNTRY="DE", INVOICE_PREFIX="UO-")
@@ -314,3 +316,104 @@ class PayoutTests(BillingCase):
                                                  "payout_details": "IBAN XX99 somebody else"})
         self.publisher.refresh_from_db()
         self.assertEqual(self.publisher.payout_details, "IBAN DE00")   # a developer cannot send the money elsewhere
+
+
+class GoodsPayoutTests(ShopCase):
+    """Of goods the days until the seller's share is paid out count from the
+    delivery (billing/parcels.py)."""
+
+    def setUp(self):
+        super().setUp()
+        self.today = timezone.localdate()
+        self.make_product(self.acme, "goods", "org.acme.lamp", "Aura lamp", "40.00", genre="home", stock=20)
+        self.make_product(self.acme, "ebook", "org.acme.book", "A book", "10.00", genre="fiction", publish=False)
+        self.sign_in("dev@example.org")
+
+    def sold(self, days_ago: int = 0, app_id: str = "org.acme.lamp") -> Payment:
+        """One bought in the basket and paid so many days ago."""
+        from ultrastore_portal.billing import services as billing
+        from ultrastore_portal.shops.models import Checkout
+
+        checkout = Checkout.objects.create(total=D("40.00"), currency="EUR", payer_email="kim@example.net", name="Kim", street="Way 1", postcode="10115",
+                                           city="Berlin", country="DE")
+        order = billing.create_order(app_id, email="kim@example.net", checkout=checkout)
+        self.post(f"/pay/{checkout.public_id}/test/", {"outcome": "paid"})
+        Payment.objects.filter(order=order).update(at=timezone.now() - dt.timedelta(days=days_ago))
+        return Payment.objects.get(order=order)
+
+    def mark(self, payment: Payment, state: str, days_ago: int = 0) -> None:
+        delivery = Delivery.objects.get(order=payment.order)
+        self.post(f"/console/deliveries/{delivery.pk}/{state}/")
+        field = {"ship": "shipped_at", "delivered": "delivered_at"}[state]
+        Delivery.objects.filter(pk=delivery.pk).update(**{field: timezone.now() - dt.timedelta(days=days_ago)})
+
+    def due(self, days: int = 0) -> list:
+        """The payments that would be in a payout made that many days from now."""
+        return [p.pk for p in payouts._due(self.today + dt.timedelta(days=days))]
+
+    def test_a_late_parcel_is_paid_out_thirty_days_after_it_came(self):
+        payment = self.sold(days_ago=40)
+        self.assertEqual(payouts.build(self.today), [])                                     # paid 40 days ago, and nobody has the lamp yet
+        self.mark(payment, "ship", days_ago=2)
+        self.mark(payment, "delivered")
+        self.assertEqual((self.due(29), self.due(30)), ([], [payment.pk]))
+        Delivery.objects.update(delivered_at=timezone.now() - dt.timedelta(days=30))
+        payout, = payouts.build(self.today)
+        self.assertEqual((payout.publisher, payout.amount), (self.acme, D("34.00")))        # 40.00 less the store's 15 %
+
+    def test_a_parcel_that_is_never_marked_does_not_keep_the_money_for_ever(self):
+        nothing_marked, sent = self.sold(), self.sold()
+        self.assertEqual((self.due(59), self.due(60)), ([], [nothing_marked.pk, sent.pk]))
+        self.mark(sent, "ship")
+        Payment.objects.filter(pk=sent.pk).update(at=timezone.now() - dt.timedelta(days=10))
+        self.assertEqual(self.due(60), [nothing_marked.pk, sent.pk])                        # 30 after it was sent and 30 more
+        with override_settings(DELIVERY_ASSUMED_DAYS=5):
+            self.assertEqual((self.due(34), self.due(35)), ([], [nothing_marked.pk, sent.pk]))
+
+    def test_a_return_that_is_asked_for_has_its_time(self):
+        payment = self.sold(days_ago=30)
+        self.mark(payment, "delivered", days_ago=25)
+        self.assertEqual(self.due(5), [payment.pk])
+        Delivery.objects.update(return_requested_at=timezone.now() - dt.timedelta(days=12))
+        self.assertEqual((self.due(17), self.due(18)), ([], [payment.pk]))
+
+    def test_what_is_given_back_before_the_share_is_paid_out_waits_with_it(self):
+        lamp, other = self.sold(days_ago=20), self.sold(days_ago=45)
+        self.mark(other, "delivered", days_ago=31)
+        delivery = Delivery.objects.get(order=lamp.order)
+        self.mark(lamp, "delivered")
+        self.post(f"/console/deliveries/{delivery.pk}/returned/")                           # and refunded in full
+        payout, = payouts.build(self.today)
+        self.assertEqual((payout.amount, [p.pk for p in payout.payments.all()]), (D("34.00"), [other.pk]))   # the other lamp's share, whole
+        self.assertEqual(payouts.owed(self.acme), [{"currency": "EUR", "amount": D("0.00"), "payments": 2}])
+        # What is given back after a payout comes off the next at once, as ever.
+        self.post(f"/console/deliveries/{Delivery.objects.get(order=other.order).pk}/returned/")
+        back = Payment.objects.get(order=other.order, kind="refund")
+        self.assertEqual(self.due(), [back.pk])
+
+    def test_what_is_downloaded_counts_from_the_payment(self):
+        from ultrastore_portal.store.models import App
+
+        App.objects.filter(app_id="org.acme.book").update(visibility="listed")
+        from ultrastore_portal.shops.models import Product
+        Product.objects.filter(app__app_id="org.acme.book").update(published_at=timezone.now())
+        book = self.sold(app_id="org.acme.book")
+        self.assertEqual((self.due(29), self.due(30)), ([], [book.pk]))
+
+    def test_the_seller_reads_what_a_share_waits_for(self):
+        payment = self.sold()
+        page = self.client.get("/console/sales/")
+        self.assertContains(page, "waiting for delivery")
+        self.assertContains(page, "30 days after it was paid, of goods 30 days after their delivery")
+        page = self.client.get("/console/deliveries/")
+        self.assertContains(page, "the 30 days until your share can be paid out")
+        self.assertContains(page, "counts as delivered 30 days after it was sent")
+        Payment.objects.update(at=timezone.now() - dt.timedelta(days=30))                   # by now it counts as delivered
+        self.assertNotContains(self.client.get("/console/sales/"), "waiting for delivery")
+        Payment.objects.update(at=timezone.now())
+        self.mark(payment, "delivered")
+        page = self.client.get("/console/sales/")
+        self.assertNotContains(page, "waiting for delivery")
+        self.assertContains(page, "not yet")
+        self.sign_in("bolt@example.org")
+        self.assertNotContains(self.client.get("/console/sales/"), "of goods")              # whoever sells none is not told

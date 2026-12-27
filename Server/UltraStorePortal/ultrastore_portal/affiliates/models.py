@@ -28,6 +28,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 from django.utils import timezone
 
+from ..billing import parcels
 from ..billing.models import Order, Payment
 from ..store import constants
 from ..store.models import App, PaidTo, Publisher
@@ -321,12 +322,9 @@ class Commission(models.Model):
 
     @property
     def awaits_delivery(self) -> bool:
-        """Pending on hardware that is not there yet, as far as its seller
-        has said: the days until it is approved have not begun."""
-        if self.state != self.PENDING or self.order.app.kind != "goods":
-            return False
-        delivery = getattr(self.order, "delivery", None)
-        return delivery is None or delivery.state in ("preparing", "shipped")
+        """Pending on hardware that is not there yet: the days until it is
+        approved have not begun."""
+        return self.state == self.PENDING and parcels.awaited(self.order, timezone.localdate(self.payment.at))
 
     @property
     def held(self) -> Decimal:

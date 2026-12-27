@@ -10,6 +10,7 @@ Version: 0.1.0
 from __future__ import annotations
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import Http404
@@ -248,7 +249,8 @@ def track_delete(request, app_id: str, pk: int):
 def deliveries(request):
     rows = (Delivery.objects.filter(order__app__publisher=request.publisher).select_related("order__app")
             .order_by("state", "-order__paid_at"))
-    return render(request, "console/deliveries.html", {"rows": list(rows)})
+    return render(request, "console/deliveries.html", {"rows": list(rows), "hold_days": settings.PAYOUT_HOLD_DAYS,
+                                                       "assumed_days": settings.DELIVERY_ASSUMED_DAYS})
 
 
 @require_POST

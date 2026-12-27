@@ -105,7 +105,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
-from ..billing import paid_to, split
+from ..billing import paid_to, parcels, split
 from ..billing.providers import skrill
 from ..billing.models import Payment
 from ..store import constants
@@ -595,24 +595,9 @@ def order_opened(order, ref: str, via: str = "") -> None:
 
 def approval_day(order, paid_on: dt.date) -> dt.date:
     """The day a commission on a payment of the order may be approved:
-    AFFILIATE_APPROVAL_DAYS after the payment - of hardware after its
-    delivery, as a buyer sends it back only once it is there. A parcel its
-    seller never marks delivered counts as delivered AFFILIATE_DELIVERY_DAYS
-    after it was sent, or after the payment if that was not marked either:
-    what a seller does not write down keeps nobody's commission for ever.
-    A return the buyer asks for has the same days, from the request, to come
-    back and be refunded."""
-    days = dt.timedelta(days=settings.AFFILIATE_APPROVAL_DAYS)
-    if order.app.kind != "goods":
-        return paid_on + days
-    delivery = getattr(order, "delivery", None)
-    if delivery is not None and delivery.delivered_at:
-        there = timezone.localdate(delivery.delivered_at)
-    else:
-        sent = timezone.localdate(delivery.shipped_at) if delivery is not None and delivery.shipped_at else paid_on
-        there = sent + dt.timedelta(days=settings.AFFILIATE_DELIVERY_DAYS)
-    asked_back = delivery.return_requested_at if delivery is not None else None
-    return max(there, timezone.localdate(asked_back)) + days if asked_back else there + days
+    AFFILIATE_APPROVAL_DAYS after the payment, of hardware after its
+    delivery (billing/parcels.py)."""
+    return parcels.safe_on(order, paid_on, settings.AFFILIATE_APPROVAL_DAYS)
 
 
 def delivery_moved(order) -> None:
@@ -752,7 +737,7 @@ def approve_due(today: dt.date | None = None) -> int:
            .filter(state=Commission.PENDING, approve_after__lte=today).exclude(affiliate__state__in=HELD))
     count = 0
     for line in due:
-        if line.order.app.kind == "goods" and (day := approval_day(line.order, timezone.localdate(line.payment.at))) > today:
+        if parcels.is_goods(line.order) and (day := approval_day(line.order, timezone.localdate(line.payment.at))) > today:
             Commission.objects.filter(pk=line.pk, state=Commission.PENDING).update(approve_after=day)
             continue
         with transaction.atomic():

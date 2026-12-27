@@ -3,9 +3,12 @@
 Every payment carries the publisher's share (split.py). A **payout**
 gathers the shares that are due, per publisher and currency:
 
-- a sale or a renewal is due PAYOUT_HOLD_DAYS (30) after it was paid: the
-  time in which it is most likely to be given back;
-- a refund or a chargeback is due at once, and takes its share off;
+- a sale or a renewal is due PAYOUT_HOLD_DAYS (30) after it was paid, a sale
+  of goods after they were delivered (parcels.py): the time in which it is
+  most likely to be given back;
+- a refund or a chargeback is due at once, and takes its share off - of goods
+  with the sale it takes back, if that is in no payout yet: money that still
+  waits is not taken off what other sales brought;
 - nothing is paid to a publisher for PAYOUT_DETAILS_HOLD_DAYS (7) after it
   changed where the money goes; make_up() makes that payout afterwards
   (paid_to.py);
@@ -20,7 +23,8 @@ transfer's reference. Paying through the provider's own interface, and the
 tax document a payout is to the publisher (a self-billed credit note), are
 not built.
 
-Version: 0.25.0 - no payout to payout details that are new; their owner is mailed
+Version: 0.25.0 - no payout to payout details that are new; their owner is
+                  mailed; the days of goods count from their delivery
 Version: 0.9.0
 """
 
@@ -36,7 +40,7 @@ from django.utils import timezone
 
 from ..store.models import Publisher, PublisherMember
 from ..store.services import audit
-from . import paid_to
+from . import paid_to, parcels
 from .models import Payment, Payout
 
 ZERO = Decimal("0.00")
@@ -61,14 +65,26 @@ def save_details(publisher: Publisher, names: list[str], by) -> Publisher:
                         whose=f"{publisher.name}'s share of its sales", page=settings.BASE_URL + reverse("console:publisher", urlconf=settings.ROOT_URLCONF))
 
 
+def _sale_of(payment: Payment) -> Payment | None:
+    """The payment a refund or a chargeback takes back."""
+    paid = [p for p in payment.order.payments.all() if not p.is_reversal]
+    return next((p for p in paid if payment.reverses and p.provider_transaction == payment.reverses), paid[-1] if paid else None)
+
+
+def _is_due(payment: Payment, until: dt.date) -> bool:
+    if payment.is_reversal:
+        sale = _sale_of(payment) if parcels.is_goods(payment.order) else None
+        return sale is None or sale.payout_id is not None or _is_due(sale, until)
+    return parcels.safe_on(payment.order, timezone.localdate(payment.at), settings.PAYOUT_HOLD_DAYS) <= until
+
+
 def _due(until: dt.date, publisher: Publisher | None = None):
     """The payments no payout has taken yet that are due on `until`."""
-    held = until - dt.timedelta(days=settings.PAYOUT_HOLD_DAYS)
     found = Payment.objects.filter(payout__isnull=True, at__date__lte=until)
     if publisher is not None:
         found = found.filter(order__app__publisher=publisher)
-    for payment in found.select_related("order__app__publisher").order_by("id"):
-        if payment.is_reversal or timezone.localtime(payment.at).date() <= held:
+    for payment in found.select_related("order__app__publisher", "order__delivery").order_by("id"):
+        if _is_due(payment, until):
             yield payment
 
 

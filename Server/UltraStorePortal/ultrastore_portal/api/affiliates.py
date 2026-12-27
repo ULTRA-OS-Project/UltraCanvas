@@ -380,7 +380,7 @@ def numbers(request) -> dict:
 
 
 def commissions(request) -> dict:
-    lines = own_profile(request).commissions.select_related("order__app", "order__delivery", "share_of__affiliate", "holdback", "payout")
+    lines = own_profile(request).commissions.select_related("order__app", "order__delivery", "payment", "share_of__affiliate", "holdback", "payout")
     offset, limit = page(request)
     return {"items": [line_out(line) for line in lines[offset:offset + limit]], "total": lines.count()}
 
