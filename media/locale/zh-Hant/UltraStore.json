@@ -141,7 +141,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "已取消；除非付款服務另有說明，否則不會收取任何費用",
   "Cancelling…": "正在取消…",
   "cannot place {0}": "無法放置 {0}",
-  "Cannot read {0}": "無法讀取 {0}",
   "cannot replace {0}: {1}": "無法取代 {0}：{1}",
   "Cannot write {0}": "無法寫入 {0}",
   "cannot write {0}": "無法寫入 {0}",

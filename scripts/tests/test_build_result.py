@@ -9,7 +9,9 @@ The cases are the ones the file's head describes: a run the build's
 concurrency cancelled for a newer one never sets the status, whatever the
 listing shows (2026-12-02, pull request #1453); the run an event is about
 counts before the listing has it; any event after the newest run ended sets
-what that run ended with. Run with
+what that run ended with; and a job GitHub never started is re-run at once
+only while its commit is still the one its branch builds (2026-12-24, pull
+request #1643). Run with
 
     python3 -m unittest discover -s scripts/tests -v
 
@@ -33,6 +35,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "build-result.yml"
 REPO = "owner/repo"
 SHA = "2fbb1f88ecab8162d37af2c0d1670c1ed3fc9eee"
 WORKFLOW_ID = "1234"
+OTHER_SHA = "6c4639258f737528f17c6ae0dac4b6b1852a3ef3"
 SUPERSEDED = "Canceling since a higher priority waiting request for Build-claude/branch exists"
 BY_HAND = "The run was canceled by @someone."
 
@@ -82,7 +85,11 @@ if method != "GET":
 path = endpoint.split("?")[0]
 m = re.fullmatch(r"repos/[^/]+/[^/]+/actions/workflows/[^/]+/runs", path)
 if m:
-    body = {"workflow_runs": state["listing"]}
+    # The runs of a commit (head_sha=), or those of a branch (branch=).
+    body = {"workflow_runs": state["branch_listing"] if "branch=" in endpoint else state["listing"]}
+elif re.fullmatch(r"repos/[^/]+/[^/]+/pulls", path):
+    assert "state=open" in endpoint, endpoint
+    body = state["pulls"]
 elif (m := re.fullmatch(r"repos/[^/]+/[^/]+/actions/runs/(\d+)", path)):
     body = state["runs"][m.group(1)]
 elif (m := re.fullmatch(r"repos/[^/]+/[^/]+/actions/runs/(\d+)/attempts/(\d+)/jobs", path)):
@@ -120,6 +127,19 @@ def run(run_id, attempt=1, status="queued", conclusion=None):
             "html_url": f"https://github.com/{REPO}/actions/runs/{run_id}"}
 
 
+def pull(number, head_sha, fork=False):
+    """An open pull request as the listing of pull requests has it."""
+    return {"number": number, "state": "open",
+            "head": {"sha": head_sha, "ref": "claude/branch",
+                     "repo": {"full_name": "somebody/fork" if fork else REPO}}}
+
+
+def on_branch(run_id, event="push", status="completed", conclusion="success", title="Build"):
+    """A run as the listing of its branch's runs shows it."""
+    return {"id": run_id, "run_attempt": 1, "status": status, "conclusion": conclusion,
+            "event": event, "display_title": title}
+
+
 def listed(r, event="push"):
     """A run as the listing shows it (the listing may be older than the run),
     with the event that started it - "schedule" for build.yml's Intel cache
@@ -137,6 +157,7 @@ class World:
 
     def __init__(self):
         self.runs, self.jobs, self.annotations, self.listing = {}, {}, {}, []
+        self.pulls, self.branch_listing = [], []
         self.refuse, self.after_post = [], None
         self.dir = Path(tempfile.mkdtemp(prefix="build-result-test-"))
         gh = self.dir / "gh"
@@ -161,6 +182,7 @@ class World:
         state = self.dir / "state.json"
         state.write_text(json.dumps({"runs": self.runs, "jobs": self.jobs,
                                      "annotations": self.annotations, "listing": self.listing,
+                                     "pulls": self.pulls, "branch_listing": self.branch_listing,
                                      "refuse": self.refuse, "after_post": self.after_post}))
         env = dict(os.environ, PATH=f"{self.dir}{os.pathsep}{os.environ['PATH']}",
                    FAKE_GH_STATE=str(state), FAKE_GH_LOG=str(self.log), GH_TOKEN="x",
@@ -351,6 +373,93 @@ class BuildResult(unittest.TestCase):
         w.event("completed", 1501, conclusion="failure")
         self.assertEqual(len(w.reruns(refused=True)), 1)
         self.assertEqual(w.statuses(), [("failure", "1501")])
+
+    # ----- a commit that was replaced while this job waited for its machine -----
+
+    def dropped_once(self, run_id, event, branch):
+        """A run of this event and branch whose first attempt ended with one
+        job passed and one GitHub never started."""
+        w = self.world
+        w.runs[str(run_id)] = dict(run(run_id, status="completed", conclusion="failure"),
+                                   event=event, head_branch=branch)
+        w.jobs[f"{run_id}/1"] = [job(run_id * 10 + 1, "success"),
+                                 job(run_id * 10 + 2, "cancelled", ran=False)]
+        w.listing = [listed(w.runs[str(run_id)], event=event)]
+        return w
+
+    def test_a_dropped_job_is_not_re_run_once_a_push_replaced_its_commit(self):
+        # 2026-12-24, pull request #1643: the push came eleven minutes after
+        # the run ended and five before this job got its machine. The re-run
+        # cancelled the new head's build.
+        w = self.dropped_once(2101, "pull_request", "claude/branch")
+        w.pulls = [pull(1700, "0" * 40), pull(1643, OTHER_SHA)]
+        out = w.event("completed", 2101, conclusion="failure")
+        self.assertEqual(w.reruns(), [])
+        self.assertEqual(w.statuses(), [])       # as for any replaced commit: left as it is
+        self.assertIn("is not re-run: its commit is no longer the head of an open pull request", out)
+
+    def test_a_dropped_job_of_a_pull_request_that_was_closed_is_not_re_run(self):
+        w = self.dropped_once(2201, "pull_request", "claude/branch")
+        w.pulls = [pull(1700, OTHER_SHA)]
+        w.event("completed", 2201, conclusion="failure")
+        self.assertEqual((w.reruns(), w.statuses()), ([], []))
+
+    def test_a_dropped_job_of_a_pull_requests_head_is_re_run_at_once(self):
+        # Its own branch, or a fork's - which is not a branch of this repository.
+        for number, fork in ((2301, False), (2302, True)):
+            with self.subTest(fork=fork):
+                self.world.close()
+                self.setUp()
+                w = self.dropped_once(number, "pull_request", "claude/branch")
+                w.pulls = [pull(1700, OTHER_SHA), pull(1643, SHA, fork=fork)]
+                w.event("completed", number, conclusion="failure")
+                self.assertEqual(w.reruns(), [f"repos/{REPO}/actions/runs/{number}/rerun-failed-jobs"])
+                self.assertEqual(w.statuses(), [("pending", str(number))])
+
+    def test_a_late_event_does_not_re_run_a_replaced_commits_build_either(self):
+        # Whichever event brought the job here: the run is read afresh, and so
+        # is whether its commit still stands.
+        w = self.dropped_once(2401, "pull_request", "claude/branch")
+        w.pulls = [pull(1643, OTHER_SHA)]
+        w.event("requested", 2401)
+        self.assertEqual((w.reruns(), w.statuses()), ([], []))
+
+    def test_a_dropped_job_on_main_is_not_re_run_once_a_newer_build_followed(self):
+        # No pull request to ask: the runs of its branch. The re-run would
+        # take the waiting place of the newest commit's run.
+        w = self.dropped_once(2501, "push", "main")
+        w.branch_listing = [on_branch(2400), on_branch(2501, conclusion="failure"),
+                            on_branch(2502, status="in_progress", conclusion=None),
+                            on_branch(2503, status="queued", conclusion=None)]
+        out = w.event("completed", 2501, conclusion="failure")
+        self.assertEqual(w.reruns(), [])
+        self.assertEqual(w.statuses(), [("failure", "2501")])
+        self.assertEqual(w.descriptions(),
+                         ["GitHub never started job 25012, and a newer build followed - not tried again"])
+        self.assertIn("is not re-run: run 2503 of main is newer", out)
+
+    def test_a_dropped_job_on_main_is_re_run_while_no_newer_build_followed(self):
+        # Older runs, and newer ones that do not build the branch: the Intel
+        # cache warm-up, a dispatch of picked rows, a run a label started
+        # that built nothing, and one that was cancelled.
+        w = self.dropped_once(2601, "push", "main")
+        w.branch_listing = [on_branch(2500), on_branch(2601, conclusion="failure"),
+                            on_branch(2602, event="schedule", status="in_progress", conclusion=None),
+                            on_branch(2603, event="workflow_dispatch", title="Build - macos-intel"),
+                            on_branch(2604, conclusion="skipped"),
+                            on_branch(2605, conclusion="cancelled")]
+        w.event("completed", 2601, conclusion="failure")
+        self.assertEqual(w.reruns(), [f"repos/{REPO}/actions/runs/2601/rerun-failed-jobs"])
+        self.assertEqual(w.statuses(), [("pending", "2601")])
+
+    def test_a_branch_with_a_slash_and_a_dispatch_that_built_everything(self):
+        # A dispatch named "Build" builds every row and counts as newer.
+        w = self.dropped_once(2701, "workflow_dispatch", "claude/some-branch")
+        w.branch_listing = [on_branch(2701, event="workflow_dispatch", conclusion="failure"),
+                            on_branch(2702, event="workflow_dispatch", status="queued", conclusion=None)]
+        w.event("completed", 2701, conclusion="failure")
+        self.assertEqual(w.reruns(), [])
+        self.assertEqual(w.statuses(), [("failure", "2701")])
 
     # ----- what a finished run reports (as before) -----
 

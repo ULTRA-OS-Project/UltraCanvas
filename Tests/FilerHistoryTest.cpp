@@ -31,6 +31,8 @@
 // And Settings > Handling > Opening files' rule for what a double-click on a
 // media file starts (UltraFilerOpenRules.h): UltraViewer for what is looked
 // at, the registered program for a drawing program's own document.
+// Version: 1.11.0 - the History keeps what is on a drive that is away: CheckHistoryItems, Forget
+// Version: 1.10.0 - pins whose drive is away: LookUpPath, VolumeIdOf, Forget, FoldersThatAnswer
 // Version: 1.9.0 - the lists shown from memory: ShownPaths, SetMissing, ForgetMissing, MissingHistoryItems
 // Version: 1.8.0 - what a double-click starts: MediaUseOf, UltraViewerTakes
 // Version: 1.7.0 - the system's recent files: the merged lists, the cleared mark, SortSystemRecents,
@@ -41,16 +43,19 @@
 // Version: 1.3.0 - Favorites: Reclassify moves misfiled pins
 // Version: 1.2.0 - Handling > Protected files: the minutes before passwords are forgotten
 // Version: 1.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 // The config directory is read from the environment, so it is pointed at a
 // temporary folder before the header that caches nothing from it is used.
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <map>
 #include <ctime>
 #include <string>
 #include <thread>
@@ -60,6 +65,7 @@
 #include "UltraCanvasFilerPins.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraFilerFavorites.h"
+#include "UltraFilerPathReading.h"
 #include "UltraFilerHistory.h"
 #include "UltraFilerOpenRules.h"
 #include "UltraFilerSystemRecents.h"
@@ -389,9 +395,28 @@ void TestProtectedFilesSetting() {
     }
 }
 
+// What a reading of the History does (UltraFilerWindow::ReadHistory): each
+// recorded entry looked up, what is not there left out, what was deleted
+// forgotten. `seenOn` is what the window keeps between two readings.
+std::vector<std::string> LookedAt(UltraFilerHistory& history, FilerHistoryKind kind,
+                                  FilerVolumesSeen& seenOn,
+                                  const std::function<uint64_t(const std::string&)>& volumeOf = VolumeIdOf) {
+    FilerDiskProbe disk;
+    FilerHistoryCheck check = CheckHistoryItems(history.Items(kind), seenOn, disk, volumeOf);
+    seenOn = std::move(check.seenOn);
+    history.SetMissing(kind, check.missing);
+    history.Forget(kind, check.deleted);
+    return history.ShownPaths(kind);
+}
+
+std::vector<std::string> LookedAt(UltraFilerHistory& history, FilerHistoryKind kind) {
+    FilerVolumesSeen seenOn;
+    return LookedAt(history, kind, seenOn);
+}
+
 // ===== WHAT HAS LEFT THE DISK =====
-// Paths() is what the History view is filled from: an entry whose file is gone
-// is forgotten rather than shown as a dead tile.
+// An entry whose file was deleted is forgotten rather than shown as a dead
+// tile.
 void TestMissingPathsDropOut() {
     std::printf("\n-- entries that have left the disk --\n");
 
@@ -407,20 +432,22 @@ void TestMissingPathsDropOut() {
     history.ClearAll();
     history.Record(FilerHistoryKind::File, PathToUtf8(kept));
     history.Record(FilerHistoryKind::File, PathToUtf8(gone));
-    CheckEq(history.Paths(FilerHistoryKind::File).size(), 2u,
+    FilerVolumesSeen seenOn;
+    CheckEq(LookedAt(history, FilerHistoryKind::File, seenOn).size(), 2u,
             "both files are listed while both exist");
 
     std::filesystem::remove(gone);
-    const std::vector<std::string> paths = history.Paths(FilerHistoryKind::File);
-    CheckEq(paths.size(), 1u, "the deleted file is forgotten");
+    const std::vector<std::string> paths = LookedAt(history, FilerHistoryKind::File, seenOn);
+    CheckEq(paths.size(), 1u, "the deleted file is not listed");
     CheckEq(paths.front(), PathToUtf8(kept), "the one still there is kept");
+    CheckEq(CountOf(history, FilerHistoryKind::File), 1u, "and the deleted one is forgotten");
 }
 
 // ===== SHOWN WITHOUT ASKING THE DISK =====
 // Pressing the clock button looked every entry up on the UI thread, and a
 // share that is gone held the window up until the system gave up on it. The
 // view shows ShownPaths() instead, which is what is in memory; what is gone
-// is found by MissingHistoryItems() on a worker and handed over.
+// is found by CheckHistoryItems() on a worker and handed over.
 void TestShownWithoutTheDisk() {
     std::printf("\n-- the lists from memory, what is gone handed over --\n");
 
@@ -442,7 +469,7 @@ void TestShownWithoutTheDisk() {
     CheckEq(history.ShownPaths(file).size(), 3u, "all three are shown, the missing one too: the disk is not asked");
 
     FilerDiskProbe disk;
-    const std::vector<FilerHistoryItem> gone = MissingHistoryItems(history.Items(file), disk);
+    const std::vector<FilerHistoryItem> gone = CheckHistoryItems(history.Items(file), {}, disk).missing;
     CheckEq(gone.size(), 1u, "one is found missing");
     if (gone.size() == 1) CheckEq(gone[0].path, unplugged, "the one that is");
 
@@ -466,9 +493,11 @@ void TestShownWithoutTheDisk() {
     history.Record(file, unplugged);
     CheckEq(history.ShownPaths(file).front(), unplugged, "recorded again, it is shown at once");
 
-    history.SetMissing(file, MissingHistoryItems(history.Items(file), disk));
-    history.ForgetMissing(file);
-    CheckEq(CountOf(history, file), 2u, "forgotten when the view is looked at");
+    CheckEq(history.Forget(file, outdated), 0u, "and it is not forgotten either");
+    const std::vector<FilerHistoryItem> deleted = CheckHistoryItems(history.Items(file), {}, disk).missing;
+    CheckEq(history.Forget(file, deleted), 1u, "an entry said to be deleted is forgotten");
+    CheckEq(history.Forget(file, deleted), 0u, "once");
+    CheckEq(CountOf(history, file), 2u, "the other two stay");
     UltraFilerHistory reloaded;
     reloaded.Load();
     CheckEq(CountOf(reloaded, file), 2u, "and in the file as well");
@@ -492,7 +521,7 @@ void TestShownWithoutTheDisk() {
 }
 
 // ===== A NAME OUTSIDE THE CODE PAGE =====
-// Paths() asks the disk whether each entry is still there. On Windows a UTF-8
+// The disk is asked whether each entry is still there. On Windows a UTF-8
 // path handed to the filesystem as a plain string is read in the ANSI code
 // page (1252 on CI), which cannot hold Thai or an emoji - the file was "not
 // found" and the entry forgotten the first time the History view was opened.
@@ -513,29 +542,201 @@ void TestNonAsciiNameStays() {
     UltraFilerHistory history;
     history.ClearAll();
     history.Record(FilerHistoryKind::File, PathToUtf8(file));
-    std::vector<std::string> paths = history.Paths(FilerHistoryKind::File);
+    std::vector<std::string> paths = LookedAt(history, FilerHistoryKind::File);
     CheckEq(paths.size(), 1u, "it is listed while it exists");
     if (!paths.empty())
         CheckEq(paths.front(), PathToUtf8(file), "under the same UTF-8 path");
 
-    // Paths() writes the list back when it drops anything, so a wrongly
+    // The list is written back when anything is dropped from it, so a wrongly
     // forgotten entry would also be missing after a restart.
     UltraFilerHistory reloaded;
     reloaded.Load();
-    CheckEq(reloaded.Paths(FilerHistoryKind::File).size(), 1u,
+    CheckEq(LookedAt(reloaded, FilerHistoryKind::File).size(), 1u,
             "and is still there after a restart");
 
-    // Favorites prune their dead pins the same way.
+    // Pinned to Favorites under the same name, it is found there too.
     UltraFilerFavorites favorites;
     favorites.ClearAll();
     Check(favorites.Pin(FilerFavoriteKind::File, PathToUtf8(file)),
           "the same file can be pinned to Favorites");
-    CheckEq(favorites.Paths(FilerFavoriteKind::File).size(), 1u,
-            "the pin is listed while the file exists");
     UltraFilerFavorites reloadedFavorites;
     reloadedFavorites.Load();
-    CheckEq(reloadedFavorites.Paths(FilerFavoriteKind::File).size(), 1u,
+    CheckEq(reloadedFavorites.Items(FilerFavoriteKind::File).size(), 1u,
             "and the pin is still there after a restart");
+    FilerDiskProbe disk;
+    uint64_t seenOn = 0;
+    Check(LookUpPath(reloadedFavorites.Items(FilerFavoriteKind::File).front().path, seenOn, disk) ==
+                  FilerPathState::Present,
+          "and leads to the file");
+    favorites.ClearAll();
+}
+
+// A pin is thrown away only when its file was deleted. A USB stick pulled out
+// and a network drive switched off made every pin on them look deleted, and
+// opening the Favorites view - or just starting UltraFiler, for the tree's
+// Pinned section - forgot them for good. The drives here are folders with
+// volume numbers of the test's own; VolumeIdOf's are looked at at the end.
+void TestPinsWhoseDriveIsAway() {
+    std::printf("\n-- pins whose drive is away --\n");
+    namespace fs = std::filesystem;
+    const fs::path base = PathFromUtf8(UltraFilerSettings::GetConfigDirectory()) / "drives";
+    const fs::path stick = base / "media" / PathFromUtf8("USB รูปภาพ");
+    const fs::path pocket = base / "pocket";   // where the stick is while it is pulled out
+    const fs::path nas = base / "nas";         // a mount point that stays when nothing is mounted
+    for (const fs::path& folder : {base / "docs", stick / "trip", nas}) fs::create_directories(folder);
+    for (const fs::path& file : {base / "docs" / "letter.txt", stick / "photo.jpg",
+                                 stick / "trip" / "beach.jpg", nas / "film.mp4"})
+        std::ofstream(file) << "x";
+
+    uint64_t stickVolume = 2, nasVolume = 3;
+    const auto volumeOf = [&](const std::string& path) -> uint64_t {
+        if (!fs::exists(PathFromUtf8(path))) return 0;
+        if (path.rfind(PathToUtf8(stick), 0) == 0) return stickVolume;
+        if (path.rfind(PathToUtf8(nas), 0) == 0) return nasVolume;
+        return 1;
+    };
+    std::map<std::string, uint64_t> seenOn;
+    const auto look = [&](const fs::path& pin) {
+        FilerDiskProbe disk;   // one per reading, as UltraFiler has it
+        const std::string path = PathToUtf8(pin);
+        return LookUpPath(path, seenOn[path], disk, volumeOf);
+    };
+    const std::vector<fs::path> onStick = {stick, stick / "photo.jpg", stick / "trip",
+                                           stick / "trip" / "beach.jpg"};
+    const auto allOnStick = [&](FilerPathState state) {
+        return std::all_of(onStick.begin(), onStick.end(),
+                           [&](const fs::path& pin) { return look(pin) == state; });
+    };
+
+    // UltraFiler started without the stick: nothing is known of it.
+    fs::rename(stick, pocket);
+    Check(allOnStick(FilerPathState::Away), "a pin never seen in this run is away, not deleted");
+    fs::rename(pocket, stick);
+    Check(allOnStick(FilerPathState::Present), "plugged in, it is there");
+    fs::rename(stick, pocket);
+    Check(allOnStick(FilerPathState::Away) && allOnStick(FilerPathState::Away),
+          "pulled out - the stick itself, a file, a folder, a file in it - it is away, and stays so");
+    fs::rename(pocket, stick);
+    Check(allOnStick(FilerPathState::Present), "and it is there again when the stick is back");
+
+    // Another stick at the same place, even one given the same number.
+    fs::rename(stick, pocket);
+    look(stick / "photo.jpg");
+    fs::create_directories(stick);
+    Check(look(stick / "photo.jpg") == FilerPathState::Away,
+          "another stick at the same place does not make it deleted");
+    fs::remove_all(stick);
+    fs::rename(pocket, stick);
+    look(stick / "photo.jpg");
+    stickVolume = 7;
+    fs::rename(stick / "photo.jpg", stick / "gone.jpg");
+    Check(look(stick / "photo.jpg") == FilerPathState::Away, "nor does one plugged in unnoticed");
+    fs::rename(stick / "gone.jpg", stick / "photo.jpg");
+
+    // A network drive's mount point is an empty folder of the disk's own.
+    Check(look(nas / "film.mp4") == FilerPathState::Present, "a file on a mounted network drive is there");
+    fs::remove(nas / "film.mp4");
+    nasVolume = 1;
+    Check(look(nas / "film.mp4") == FilerPathState::Away,
+          "with the drive gone and its empty mount point left, it is away");
+
+    // Deleted for certain: the drive is there, the file is not.
+    look(base / "docs" / "letter.txt");
+    fs::remove(base / "docs" / "letter.txt");
+    Check(look(base / "docs" / "letter.txt") == FilerPathState::Deleted, "a file deleted from the disk is deleted");
+    allOnStick(FilerPathState::Present);
+    fs::remove_all(stick / "trip");
+    Check(look(stick / "trip") == FilerPathState::Deleted &&
+          look(stick / "trip" / "beach.jpg") == FilerPathState::Deleted,
+          "so are a folder deleted from the stick, and the file that was in it");
+
+    // A drive that does not answer at all is asked no further.
+    FilerDiskProbe disk;
+    uint64_t seen = 1;
+    Check(LookUpPath("no root/file.txt", seen, disk, volumeOf) == FilerPathState::Away && seen == 0,
+          "a pin whose root does not answer is away");
+
+    // Only what was deleted leaves the lists - all of them, and the file.
+    UltraFilerFavorites favorites;
+    favorites.ClearAll();
+    const std::string trip = PathToUtf8(stick / "trip"), photo = PathToUtf8(stick / "photo.jpg");
+    favorites.Pin(FilerFavoriteKind::Folder, trip);
+    favorites.Pin(FilerFavoriteKind::Tree, trip);
+    favorites.Pin(FilerFavoriteKind::File, photo);
+    CheckEq(favorites.Forget({trip}), 2u, "a deleted folder leaves both lists it was pinned to");
+    CheckEq(favorites.Forget({trip}), 0u, "once");
+    UltraFilerFavorites reloaded;
+    reloaded.Load();
+    Check(!reloaded.IsFavorite(trip) && reloaded.IsFavorite(photo), "and the file is written");
+    favorites.ClearAll();
+
+    // The numbers of real volumes.
+    const uint64_t home = VolumeIdOf(PathToUtf8(base));
+    Check(home != 0 && VolumeIdOf(photo) == home, "a file and a folder on one volume have its number");
+    CheckEq(VolumeIdOf(trip), 0u, "and what is not there has none");
+
+    Check(FoldersThatAnswer({PathToUtf8(nas), trip, photo, PathToUtf8(base)}) ==
+                  std::vector<std::string>{PathToUtf8(nas), PathToUtf8(base)},
+          "the file dialog is given the folders that are there, in order");
+}
+
+// Opening the History view forgot what it did not find on the disk, so a look
+// at it while the USB stick was pulled out cost every entry on the stick. They
+// are left out of the view until it is back, and stay in history.txt.
+void TestHistoryWhoseDriveIsAway() {
+    std::printf("\n-- history entries whose drive is away --\n");
+    namespace fs = std::filesystem;
+    const fs::path base = PathFromUtf8(UltraFilerSettings::GetConfigDirectory()) / "history-drives";
+    const fs::path stick = base / "media" / PathFromUtf8("USB รูปภาพ");
+    const fs::path pocket = base / "pocket";   // where the stick is while it is pulled out
+    for (const fs::path& folder : {base / "docs", stick / "trip"}) fs::create_directories(folder);
+    const std::string letter = PathToUtf8(base / "docs" / "letter.txt");
+    const std::string photo = PathToUtf8(stick / "photo.jpg");
+    const std::string beach = PathToUtf8(stick / "trip" / "beach.jpg");
+    for (const std::string& path : {letter, photo, beach}) std::ofstream(PathFromUtf8(path)) << "x";
+    const auto volumeOf = [&](const std::string& path) -> uint64_t {
+        if (!fs::exists(PathFromUtf8(path))) return 0;
+        return path.rfind(PathToUtf8(stick), 0) == 0 ? 2 : 1;
+    };
+
+    const FilerHistoryKind file = FilerHistoryKind::File;
+    UltraFilerHistory history;
+    history.ClearAll();
+    for (const std::string& path : {photo, letter, beach}) history.Record(file, path);
+    const std::vector<std::string> all = {beach, letter, photo};
+    FilerVolumesSeen seenOn;
+    const auto look = [&]() { return LookedAt(history, file, seenOn, volumeOf); };
+    const auto inFile = []() {
+        UltraFilerHistory reloaded;
+        reloaded.Load();
+        return CountOf(reloaded, FilerHistoryKind::File);
+    };
+
+    Check(look() == all, "with the stick plugged in, all three are shown");
+    fs::rename(stick, pocket);
+    Check(look() == std::vector<std::string>{letter} && look() == std::vector<std::string>{letter},
+          "pulled out, what is on it is left out, however often the view is opened");
+    CheckEq(inFile(), 3u, "but it stays in the file");
+    fs::rename(pocket, stick);
+    Check(look() == all, "plugged in again, it is back in its place");
+
+    // UltraFiler started, and the view opened, without the stick.
+    fs::rename(stick, pocket);
+    history.Load();
+    seenOn.clear();
+    Check(look() == std::vector<std::string>{letter}, "started without the stick, it is left out");
+    CheckEq(inFile(), 3u, "and stays in the file");
+    fs::rename(pocket, stick);
+    Check(look() == all, "and comes back with the stick");
+
+    // Deleted for certain, on the disk and on the stick.
+    fs::remove(PathFromUtf8(letter));
+    fs::remove_all(stick / "trip");
+    Check(look() == std::vector<std::string>{photo}, "deleted files are not shown");
+    CheckEq(CountOf(history, file), 1u, "they are forgotten");
+    CheckEq(inFile(), 1u, "in the file as well");
+    history.ClearAll();
+    fs::remove_all(base);
 }
 
 // A pin filed under the wrong kind - a macOS application pinned under Folders
@@ -718,7 +919,7 @@ void TestSystemRecentsJoinTheLists() {
     Check(!history.SetSystemItems(FilerHistoryKind::File, system),
           "the same list again is not - the view is left as it is");
 
-    std::vector<std::string> paths = history.Paths(FilerHistoryKind::File);
+    std::vector<std::string> paths = LookedAt(history, FilerHistoryKind::File);
     CheckEq(paths.size(), 4u, "four files: two opened here, two used elsewhere, one of them in both");
     if (paths.size() == 4) {
         CheckEq(paths[0], savedLater, "the file another program saved last is first");
@@ -728,7 +929,7 @@ void TestSystemRecentsJoinTheLists() {
     }
     CheckEq(CountOf(history, FilerHistoryKind::File), 2u,
             "the system's entries are shown, not recorded");
-    CheckEq(history.Paths(FilerHistoryKind::App).size(), 0u,
+    CheckEq(LookedAt(history, FilerHistoryKind::App).size(), 0u,
             "a list the system has nothing for stays as it was");
 
     // The limit is the view's, whoever the entries come from.
@@ -736,7 +937,7 @@ void TestSystemRecentsJoinTheLists() {
     for (int i = 0; i < 25; ++i)
         many.push_back({PathToUtf8(dir / PathFromUtf8(Numbered("elsewhere", i))), now + 100 - i, 0});
     history.SetSystemItems(FilerHistoryKind::File, many);
-    paths = history.Paths(FilerHistoryKind::File);
+    paths = LookedAt(history, FilerHistoryKind::File);
     CheckEq(paths.size(), 10u, "the merged list stops at the limit");
     if (!paths.empty())
         CheckEq(paths.front(), PathToUtf8(dir / "elsewhere0"), "and keeps the newest");
@@ -744,7 +945,7 @@ void TestSystemRecentsJoinTheLists() {
     // Nothing of the system's reaches history.txt.
     UltraFilerHistory reloaded;
     reloaded.Load();
-    CheckEq(reloaded.Paths(FilerHistoryKind::File).size(), 2u,
+    CheckEq(LookedAt(reloaded, FilerHistoryKind::File).size(), 2u,
             "after a restart only what UltraFiler recorded is there until the system is asked again");
 
     // Compared key against key: on Windows a key is spelled with
@@ -779,7 +980,7 @@ void TestClearHidesTheSystemsOlderEntries() {
     system.push_back({"/elsewhere/before.txt", cleared - 3600, 0});
     history.SetSystemItems(FilerHistoryKind::File, system);
 
-    std::vector<std::string> paths = history.Paths(FilerHistoryKind::File);
+    std::vector<std::string> paths = LookedAt(history, FilerHistoryKind::File);
     CheckEq(paths.size(), 1u, "only what was used after the clearing is shown");
     if (!paths.empty())
         CheckEq(paths.front(), "/elsewhere/after.txt", "the file used afterwards");
@@ -791,7 +992,7 @@ void TestClearHidesTheSystemsOlderEntries() {
     CheckEq(CountOf(reloaded, FilerHistoryKind::File), 0u,
             "its line in history.txt is not read as an entry");
     reloaded.SetSystemItems(FilerHistoryKind::File, system);
-    CheckEq(reloaded.Paths(FilerHistoryKind::File).size(), 1u,
+    CheckEq(LookedAt(reloaded, FilerHistoryKind::File).size(), 1u,
             "so the cleared entries stay hidden when the system is asked again");
 
     // One list cleared leaves the others' entries alone.
@@ -807,8 +1008,8 @@ void TestClearHidesTheSystemsOlderEntries() {
     Check(perKind.ClearedAt(FilerHistoryKind::App) >= before &&
           perKind.ClearedAt(FilerHistoryKind::File) == cleared,
           "clearing one list moves only its own mark");
-    CheckEq(perKind.Paths(FilerHistoryKind::App).size(), 0u, "that list is empty");
-    CheckEq(perKind.Paths(FilerHistoryKind::File).size(), 1u, "the other is untouched");
+    CheckEq(LookedAt(perKind, FilerHistoryKind::App).size(), 0u, "that list is empty");
+    CheckEq(LookedAt(perKind, FilerHistoryKind::File).size(), 1u, "the other is untouched");
 }
 
 // ===== THE SYSTEM'S LIST, SORTED INTO THE THREE =====
@@ -1111,6 +1312,8 @@ int main() {
     TestShownWithoutTheDisk();
     TestNonAsciiNameStays();
     TestReclassifyMovesPins();
+    TestPinsWhoseDriveIsAway();
+    TestHistoryWhoseDriveIsAway();
     TestFileDialogReadsTreePins();
     TestWhatADoubleClickStarts();
     TestSystemRecentsJoinTheLists();

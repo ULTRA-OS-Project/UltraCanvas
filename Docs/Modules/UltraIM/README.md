@@ -71,6 +71,14 @@ UltraIMResult r = UltraIM_SendText("direct", conversationId, text, options);
 if (!r) { /* mark the row Failed */ }
 ```
 
+`UltraIM_FetchConversations` asks every connected provider and merges what
+they answer. One with the `PeerToPeer` capability keeps its chats on the
+device: it is asked from the moment it signs in, also while it cannot
+connect (`Connecting`, `Reconnecting`, `Error`), so an application can show
+those chats, and `UltraIM_FetchMessages` their history, with no server in
+reach. An application with several networks need not wait for one of them:
+each signs in, fails and comes back by itself.
+
 A group after it is made (the `ManageGroups` capability):
 `UltraIM_RenameGroup(provider, conversation, title, cb)`,
 `UltraIM_AddGroupMembers(provider, conversation, {ids}, cb)` - both answer
@@ -492,16 +500,21 @@ the other person's devices change (`UltraIMNotice::DeviceLinked`,
 
 **A device taken out, and the spare key.** `UltraIM_GetDeviceSafety(provider)`
 says what the device at hand can do (`UltraIMDeviceSafety`: main or linked,
-whether a device can be logged out from here and to which address the
-confirmation goes, whether this device keeps the spare key).
+whether a device can be logged out from here and what confirms it - a link
+to which address, or the code of an authenticator (`logOutByCode`) - whether
+this device may choose that (`canSetLogOutCode`), and whether it keeps the
+spare key).
 
 | | on | |
 |---|---|---|
 | `UltraIM_RemoveDevice(provider, device, eraseHistory, cb)` | the main device | the device is off the account: sent nothing more, and told so when it connects. `eraseHistory` asks it to delete its chats |
 | `UltraIM_LeaveDevice(provider, eraseHistory, cb)` | a linked device | it signs itself out. The account is then on it no more - an `AccountGone` event, `errorText` saying why |
-| `UltraIM_LogOutDevice(provider, device, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent. `UltraIMDevice::isLoggedOut` then |
+| `UltraIM_LogOutDevice(provider, device, code, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent. `UltraIMDevice::isLoggedOut` then. Where the owner has it confirmed by an authenticator (`logOutByCode`), `code` is what it shows now and `Ok` says the device is logged out; `NeedsInput` asks for the code, `AuthFailed` says it was wrong |
 | `UltraIM_LetDeviceBackIn(provider, device, cb)` | the main device | undoes a logout |
-| `UltraIM_AskBackIn(provider, cb)` | a main device that was logged out | asks to be let back in, confirmed the same way (`UltraIMDeviceSafety::isLoggedOutHere`) |
+| `UltraIM_AskBackIn(provider, code, cb)` | a main device that was logged out | asks to be let back in, confirmed the same way (`UltraIMDeviceSafety::isLoggedOutHere`) - with `code`, at once |
+| `UltraIM_StartLogOutCodeSetup(provider, outOtpAuthUri)` | the main device | a logout is to be confirmed by an authenticator's code instead of the e-mailed link: answers the `otpauth://` link of a new key, to show as a QR code. Nothing changes yet |
+| `UltraIM_FinishLogOutCodeSetup(provider, code, cb)` | the main device | the first code the authenticator shows for it: the service keeps the key from then on and checks the codes |
+| `UltraIM_RemoveLogOutCode(provider, cb)` | the main device | the e-mailed link confirms a logout again |
 | `UltraIM_MakeSpareKey(provider, device, cb)` | the main device | draws the passphrase of a spare key for a linked device: six words, answered once, to show and have written down |
 | `UltraIM_GiveSpareKey(provider, typed, cb)` | the main device | the words typed back: only then is the copy made and sent. `AuthFailed` says what is wrong with what was typed |
 | `UltraIM_BecomeMainDevice(provider, passphrase, cb)` | the device that keeps it | opens the copy and makes this device the account's main one; the device that was main is out |
@@ -511,6 +524,27 @@ An `AccountGone` event also comes to a device that was removed, or replaced
 as the main device, when it learns so: the application is back at its first
 page. A `DevicesChange` event with an `errorText` carries something to tell
 the owner (a spare key the other device did not take).
+
+**The earlier chats on a device that was linked.** A linked device has what
+was written since it was linked. `UltraIM_RequestHistory(provider, scope,
+cb)` asks another of the account's devices for what was written before:
+`UltraIMHistoryScope::Everything`, `Recent` (the last 30 days - and
+`Everything` later brings the rest), or `Nothing` to call it off, keeping
+what came. It goes on by itself, also after a restart, until it is all
+there. `UltraIM_GetHistoryState(provider)` says where it stands
+(`UltraIMHistoryState`: whether there is a device to ask at all
+(`supported`), what was asked for, `finished`, `waiting` - no device is
+there to give it right now, which an application says, since the owner can
+do something about it - and how many chats and messages came). A
+`HistoryChange` event comes when that changes (`conversationId` empty) and
+when a chat got earlier messages (`conversationId` names it): they stand
+where they belong, above what was there, and `FetchMessages` pages through
+them. A message that came this way has its preview and not its file:
+`UltraIM_DownloadAttachment` fetches the file from another of the account's
+devices, and answers `NotConnected` when none of them can be reached and
+`NotFound` when those that can do not have it. A device that was away for
+longer than its service keeps a message fetches what it missed the same
+way, by itself (`UltraIMHistoryState::catchingUp`).
 
 **Online, and when last.** A contact and a 1:1 conversation carry the other
 person's `presence` and `lastSeenMs`, when they were last online in
@@ -741,11 +775,54 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     checks that the list is that ID's own and names it, keeps it (the vault
     item `linked`), and signs in with its device key.
   - *A linked device* (`IsLinkedDevice`) holds no ID key, so what is signed
-    with it is the main device's to do, and the linked one says so: making a
-    group and changing its members, account recovery, linking another
-    device. It opens no direct link, takes no part on the local network and
-    makes no calls - all of that reaches it through the relay, until those
-    signatures move to device keys.
+    with it is the main device's to do, and the linked one says so: account
+    recovery, linking another device. It links directly with the devices of
+    the owner's contacts, takes part on the local network, calls and is
+    called, and makes groups and changes who is in them, as the main device
+    does (below).
+  - *A group's entry signed by a device* (`DirectRoster.h`; relay 1.14.0).
+    The main device signs a change to a group's member list with the ID's
+    key, as before. A linked device signs it with its own
+    (`SignRosterEntry`): the entry names the device (`device`), carries its
+    key (`dkey`) and the ID's certificate for that key (`cert`), and what is
+    signed is `"chatcube-group-v2\n"`, the fields of the first form, and
+    the device. Whoever follows the list checks that the key is the ID's,
+    the certificate that key's word for the device's key, and that the
+    device's key signed (`ApplyRosterEntry`) - which says the device *was*
+    its actor's. That it still is, the relay asks when the entry comes in:
+    it takes one from that device alone, signed in. A reader of the list
+    cannot ask afterwards - the list has to hold for whoever reads it
+    later. With a relay before 1.14 a linked device says that making and
+    changing groups is its main device's there (`OlderRelayForGroups`).
+  - *A direct link is between two devices* (`LinkManager`, keyed by the
+    device's address). Signalling is a device's own: signed with its key
+    over `"chatcube-signal-v2\n" from \n fromDevice \n to \n toDevice \n
+    session \n kind \n data`, with `fd` and `td` beside the signature
+    (`SendSignal`). The relay hands a signal to every device of the person
+    it is for; a device takes it when it names that device, comes from
+    somebody the owner let in, and is signed with the key their list has for
+    the device it names (`TakeSignal` - one taken off the list has none).
+    A copy for a device goes over the link with that device, and through
+    the relay while there is none. A link is begun when there is something
+    to send and the person is online; a device a link did not open to, or
+    whose link ended, is left alone for `linkRetryMs` (a minute), unless its
+    owner comes online meanwhile - so the device of theirs that is switched
+    off is not offered a link for every message. The owner's own devices
+    link to each other when they are on one local network, which carries
+    their signalling (the relay carries none to oneself): what the owner
+    writes and does on one is then on the other without the relay.
+  - *A call rings on every device* of the person called. The invite is a
+    signal to the person, which names no device (`"td": "*"`, taken for a
+    call's signals alone - a link's must name its device); every device of
+    theirs rings. The first to answer has the call: from then on it is
+    between two devices (`Call::peerDevice` - the device that invited, the
+    first that answered), what follows goes to that device alone, and a
+    signal for the call from any other device is not heard. The caller's
+    `hangup` that names who took it (`by`, `answered`) goes to the person
+    again, and the other devices stop ringing: "answered elsewhere",
+    "declined elsewhere". Not handled: two people calling each other at the
+    same moment from different devices - a third device may ring until the
+    ring time is over.
   - *The owner's own devices* get a copy of what the owner writes -
     `{"type": "own", "peer": whom it was for, "body": {...}}`, sealed for
     each as for anybody (`QueueOwnCopies`, `HandleOwnBody`) - and file it as
@@ -756,6 +833,23 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     shown the main device alone, so that device passes their words on
     (`via: main`), and only it may: a linked device cannot put words into
     anybody else's mouth.
+  - *What the owner does to a chat* holds on their other devices too
+    (`DirectOwnState.cpp`): `{"type": "state", "<what>": {...}}`, sealed
+    for each of them, kept until it confirms (`own-receipt`), and taken
+    from the owner's own devices alone - a body from anybody else is theirs,
+    whatever it calls itself. `read` (`MarkRead`): the chat and the time
+    its newest message was sent; the others count it read up to then
+    (`Store::MarkReadElsewhere`), a message from before the mark that gets
+    there later included, and report nothing to its sender - the device it
+    was read on did. A mark reaches no further than a little past the
+    device's own now (`ReadMarkWithin`), and a request is not read this
+    way. `deleted` (`DeleteMessage` for oneself): the message by its id and
+    its sender; one that is not there yet does not appear when it comes.
+    `gone` (`LeaveConversation` of a chat with one person): deleted there
+    too, unless something newer has come meanwhile - a group is left, and
+    its list says so. `block` (`BlockContact`, `UnblockContact`): at once,
+    and sealed; the relay's list of blocks still reaches a device at its
+    next sign-in.
   - *A device that is out* (`DirectDevicesOut.cpp`; relay 1.13.0 for the
     logout). `RemoveDevice` on the main device writes `remove` into the
     list, `LeaveDevice` on a linked one `leave`, signed with its own key
@@ -774,6 +868,20 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     (`IsSkipped`) - the relay's word, and so only ever a reason to send
     less. A device that was logged out keeps everything and goes on asking,
     so that it is connected again by itself once it is let back in.
+  - *A logout confirmed by an authenticator's code* (relay 1.14.0). The
+    confirming link goes to the owner's mailbox, which whoever took a device
+    may read on it. So the main device can register an authenticator with
+    the relay (`StartLogOutCodeSetup` makes the key and its `otpauth://`
+    link, issuer "ChatCube logout"; `FinishLogOutCodeSetup` sends the key
+    and the first code): from then on `LogOutDevice` and `AskBackIn` take
+    the code, the device is logged out or let back in at once, and no link
+    is e-mailed. The relay checks the code and so keeps the key - unlike
+    the authenticator that protects a device's sign-in, whose key stays in
+    the device's vault. Only the main device chooses; every device learns
+    what confirms a logout with the owner's device list (`NoteLogoutOffer`:
+    `logout_by`, `logout_code_available`) and keeps it among its start
+    settings (`logout_by_code`), so that a main device that was logged out
+    knows what to ask its owner for.
   - *The spare key* (`DirectSpareKey.h`, `DirectSpareDevices.cpp`,
     `DirectWordList.cpp`): six words drawn evenly from the EFF's long list
     of 7776 - about 77 bits; ChatCube draws them and takes none of the
@@ -787,10 +895,37 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     the key's hash is the ID, writes a `main` entry that names this device's
     own key, keeps the ID's key as a main device does and begins its session
     anew as one: the same device to everybody, now the main one.
-  - Still the ID's own until the next phase: signalling for links and calls,
-    the local network's handshake, and a group's member list. Not yet between
-    devices: what was read, what was deleted for oneself, blocks, the
-    owner's picture, the earlier history.
+  - *The earlier history* (`DirectOwnHistory.cpp`, `DirectHistory.h`): a
+    device asks another of its owner's for the chats it has and then, chat
+    by chat, for pages of messages before a place (`{"type":
+    "history-request"}`, answered by `{"type": "history"}`), newest first.
+    Both are sealed like every body between two devices, and go over the
+    direct link between the two alone (`SendOverLinkOnly`) - the relay never
+    holds the history. `LinkWithOwnDevice` builds that link: on the local
+    network, or through a relay that passes a device's signals to its own
+    ID's other devices (1.15, `own_signals`). Where it stands is in the
+    record's settings (`history/...`), so it goes on after a restart; it
+    turns to the next device when one is not there, and a device the owner
+    had logged out is neither given the history nor asked for it. An answer
+    is taken only for the question that was asked, and one that does not
+    get on is taken for the end. `RequestHistory`, `GetHistoryState`, the
+    `HistoryChange` event.
+  - *A file of an earlier message* (`DirectOwnFiles.cpp`): the history
+    brings a message's preview, not its file. `DownloadAttachment` asks
+    another of the owner's devices for it (`{"type": "file-request"}`: the
+    message, and which parts), which answers part by part (`{"type":
+    "file-part"}`, 32 KB each, eight to a question) or that it does not have
+    it. The parts are kept and put together as those from a file's sender
+    are (`TryAssemble`: the size and the hash the message names). Over the
+    direct link only; one file at a time; a device that has it not, gives
+    something else or answers nothing is passed by for the next.
+  - *Catching up*: the relay says how long a message waits for a device
+    that is away (`keeps_seconds`, relay 1.15). A device that signs in
+    after a longer absence (`last_online` in its record) asks the others
+    for every chat's messages since then - a second round of the history's
+    questions (`catchup/...` in the settings), begun by itself
+    (`NoteOnline`, `BeginCatchUp`).
+  - Not yet between devices: the owner's picture.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is
@@ -801,6 +936,14 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   `direct.json` beside it. The folder and its files are the user's alone
   (0700, 0600). Not encrypted: the pictures and files that arrived, in
   `media` and `pictures`.
+  A message has a **place** in its conversation (`messages.ord`, schema 9):
+  the order messages arrived in, as a number that never goes back and is
+  the message's own time where that is later. The pages of a chat, its last
+  line and the search go by it. It is what lets older messages from another
+  of the owner's devices stand where they belong (`Store::HistoryPage`,
+  `ImportHistory`; `DirectHistory.h` is the form they travel in): such a
+  message keeps the place it had on the device it came from. A record from
+  before gets its places when it is opened (`FillPlaces`).
 - **Deleting** (`DeleteMessage`, `GetDeleteChoices`): anyone deletes any
   message for themselves. For everyone, its sender deletes a text until
   the other person has read it, a picture, video or file at any time, and
@@ -879,12 +1022,20 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   at all (none given, none remembered) works on the local network only;
   `credentials.localNetwork` adds it next to a relay (both remembered). The
   provider listens on a free TCP port and announces itself over mDNS
-  (`_chatcube._tcp`, TXT `id=` and `name=`; UltraNet's mDNS plug-in), browses
-  for the others, and keeps a connection to every contact it sees there.
-  Both ends of a connection prove their identity - each signs the other's
-  fresh nonce, and the id must be the hash of the key - and it then carries
-  the same signed signalling as the relay socket, so chat links and calls are
-  set up over it unchanged (preferred over the relay when both are there).
+  (`_chatcube._tcp`, TXT `id=`, `dev=` and `name=`; UltraNet's mDNS plug-in),
+  browses for the others, and keeps a connection to every device it sees
+  there of a contact - and of the owner. A connection is between two
+  devices (`DirectLan.h`, hello `v` 2): each shows its ID's key, its own
+  key and the ID's certificate for it, and signs the other's fresh nonce
+  with its own key over both devices' addresses (`"chatcube-lan-v2"`). The
+  id must be the hash of the ID's key and the certificate that key's word
+  for the device; the provider then refuses a device that a list it follows
+  has taken out (`AcceptsLanDevice` - the certificate still holds, the list
+  says more). So a linked device, which holds no ID key, takes part like
+  the main one. The connection carries the same signed signalling as the
+  relay socket, so chat links and calls are set up over it unchanged
+  (preferred over the relay when both are there) - and links between the
+  owner's own devices, which the relay does not set up.
   `UltraIM_FetchNearbyContacts` lists the ChatCubes nearby that are not
   contacts yet (`NearbyChange` when that changes); `AddContact` on one
   connects and finishes once the handshake has proven its key. A contact is
@@ -964,7 +1115,15 @@ a relay without prekeys.
 a device (not another ID, not a device, not the relay), a device taken out
 stays out, a list is only ever continued; and against the relay: begun at
 sign-in, read on another computer, a list begun with no relay, two
-beginnings, a relay that lacks entries, a relay that made a device up.
+beginnings, a relay that lacks entries, a relay that made a device up;
+then several devices of one ID end to end - linking, what the owner's
+devices tell each other, calls and groups from any of them, a device taken
+out, and the history, its files and what a device missed, brought from
+another device. It runs for longer than a test may on a build machine, so
+ctest runs it in four goes (`DirectDeviceTests`, `DirectDeviceLinkTests`,
+`DirectDeviceHistoryTests`, `DirectDeviceFileTests`: the program's
+`go:devices`, `go:links`, `go:history`, `go:files`); with no argument it
+runs everything, with a part's name that part alone.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local

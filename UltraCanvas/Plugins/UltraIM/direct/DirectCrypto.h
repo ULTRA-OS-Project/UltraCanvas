@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectCrypto.h
 // ChatCube Direct - identity keys, the end-to-end message envelope, signed signalling
+// Version: 0.4.0 - SignalMessage names both devices: signalling is a device's, signed with its own key
 // Version: 0.3.1 - Identity::IsKnown (a linked device has its ID's public key alone); Envelope::ownCopy, ownPeer
 // Version: 0.3.0 - an envelope names the two devices it is between (fromDevice, toDevice: "fd", "td"), which
 //                  are authenticated with the rest of it
@@ -53,11 +54,15 @@ bool Verify(const std::vector<uint8_t>& signPublic, const std::string& message, 
 // key to register the ID, by a device's own key to sign that device in.
 std::string RegisterMessage(const std::string& publicKeyBase64, const std::string& displayName);
 std::string LoginMessage(const std::string& nonceBase64, const std::string& deviceId);
-// What a signalling payload is signed over: who, to whom, which link, what.
-std::string SignalMessage(const std::string& from, const std::string& to, const std::string& session,
-                          const std::string& kind, const std::string& data);
+// What a signalling payload is signed over - by the key of the device that
+// sends it: who and which device of theirs, to whom and which of theirs,
+// which link or call, what.
+std::string SignalMessage(const std::string& from, const std::string& fromDevice, const std::string& to,
+                          const std::string& toDevice, const std::string& session, const std::string& kind,
+                          const std::string& data);
 // What each side of a local-network connection signs to prove its identity:
-// the other side's fresh nonce, then who signs and for whom.
+// the other side's fresh nonce, then who signs and for whom - each a
+// device's address, signed with that device's key (DirectLan.h).
 std::string LanAuthMessage(const std::string& nonceBase64, const std::string& signer, const std::string& verifier);
 
 // What two people read to each other: sixty digits in twelve groups, thirty

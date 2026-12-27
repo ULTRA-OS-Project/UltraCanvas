@@ -130,7 +130,6 @@
   "Window: the window you click": "Ikkuna: napsauttamasi ikkuna",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Kun molemmat ovat pois päältä, kaappaus näkyy vain ikkunassa, jossa Tallenna nimellä ja Kopioi hoitavat loput. Tallenna nimellä tarjoaa aina kaikki tyypit ja minkä tahansa kansion riippumatta siitä, mitä tässä on asetettu.",
   "Write every picture to the folder below": "Kirjoita jokainen kuva alla olevaan kansioon",
-  "{0} fps": "{0} fps",
   "{0} recorded": "{0} tallennettu",
   "{0} × {1} px": "{0} × {1} px"
 }

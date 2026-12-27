@@ -70,6 +70,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `InsertNewLine` | `void InsertNewLine()` |  |
 | `InsertTab` | `void InsertTab()` |  |
 | `Clear` | `void Clear()` |  |
+| `InsertTextAroundSelection` | `void InsertTextAroundSelection(const std::string& before, const std::string& after, const std::string& sampleText, bool wordAtCaret = false)` | Puts `before` and `after` around the selection, or the word at the caret when `wordAtCaret`, or else `sampleText`; and selects what is between them - the sample, to be typed over, or the text it was put around. A sample goes behind the word the caret is in. `before` and `after` may have several lines. One undo step; … |
 | `SetCursorPosition` | `void SetCursorPosition(const LineColumnIndex& pos, bool selecting = false)` | Moves the caret to `pos`. With `selecting` the selection runs from its anchor to `pos`, as Shift+arrow extends it: the anchor is the start of the current selection, or the caret's old place when there is none. Without it the selection is left as it is (the selection methods set it and then place the caret through … |
 | `SetSelection` | `void SetSelection(int startGrapheme, int endGrapheme)` |  |
 | `SetSelection` | `void SetSelection(const LineColumnIndex& start, const LineColumnIndex& end)` |  |
@@ -137,6 +138,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `CanScrollByTouch` | `bool CanScrollByTouch(int dx, int dy) const override` | A finger's drag scrolls the text (UltraCanvasUIElement); one that starts on a scrollbar's thumb is the thumb's. Not in hex mode, which scrolls by rows. |
 | `GetText` | `std::string GetText() const` |  |
 | `GetTextForSave` | `std::string GetTextForSave() const` | Text with internal \n converted to the detected lineEndingType sequence (for file save / external export). GetText() itself returns normalized LF. |
+| `HasMarkdownLineFormat` | `bool HasMarkdownLineFormat(MarkdownLineFormat format) const` | All of those lines have the format: a button for it is shown pressed, and ToggleMarkdownLineFormat would take it away. |
+| `HasMarkdownInlineFormat` | `bool HasMarkdownInlineFormat(MarkdownInlineFormat format) const` | All of the selected text has the format, or the caret stands in it: a button for it is shown pressed. |
 | `GetCursorPosition` | `LineColumnIndex GetCursorPosition() const` |  |
 | `HasSelection` | `bool HasSelection() const` |  |
 | `GetSelectedText` | `std::string GetSelectedText() const` |  |
@@ -220,8 +223,12 @@ Everything that configures the element: appearance, behaviour and content.
 | `DeleteCharacterBackward` | `void DeleteCharacterBackward()` | Delete one grapheme cluster backward |
 | `DeleteCharacterForward` | `void DeleteCharacterForward()` | Delete one grapheme cluster forward |
 | `DeleteSelection` | `void DeleteSelection()` |  |
-| `ApplyMarkdownLinePrefix` | `void ApplyMarkdownLinePrefix(const std::string& prefix)` | Prepends `prefix` to every line touched by the current selection (or the cursor's line when no selection exists). Adjusts cursor and selection columns so they remain over the same logical text. Used by the markdown toolbar's list / quote / heading buttons. Pushes undo state. No-op when the area is read-only or … |
-| `TryContinueMarkdownList` | `bool TryContinueMarkdownList()` | Markdown auto-list-continuation. If the cursor is on a line whose visible prefix is a markdown list marker ("- ", "* ", "+ ", "N. ", "N) ", "- \[ \] ", "- \[x\] "), splits the line and prepends the same marker (or the next number for ordered lists) to the new line. If the current item is empty (only marker + … |
+| `ApplyMarkdownLinePrefix` | `void ApplyMarkdownLinePrefix(const std::string& prefix)` | Prepends `prefix` to every line touched by the current selection (or the cursor's line when no selection exists). Adjusts cursor and selection columns so they remain over the same logical text. Always adds, whatever the line starts with already: a list, quote or heading button wants ToggleMarkdownLineFormat. Pushes … |
+| `ToggleMarkdownLineFormat` | `void ToggleMarkdownLineFormat(MarkdownLineFormat format, const std::string& sampleText =` | Makes the lines the selection touches (the caret's line without one) list items, quotes or headings, or plain lines again when all of them are that already. A marker is replaced by another, never put in front of it, numbers go on from the list above, and blank lines in the selection stay blank. The caret and the … |
+| `ToggleMarkdownInlineFormat` | `void ToggleMarkdownInlineFormat(MarkdownInlineFormat format, const std::string& sampleText =` | Gives the selected text a format, or takes it away when all of it has it already; line by line, behind the list and heading markers, since no format of Markdown goes over the end of one. Without a selection the word at the caret is meant, and between words the empty markup is put around the caret to type into. The … |
+| `ToggleMarkdownCodeBlock` | `void ToggleMarkdownCodeBlock(const std::string& sampleText =` | Puts the selected lines (the caret's without a selection) between two "```" lines, or takes the fences of the block they are in away. An empty line gets `sampleText` in the block, selected. One undo step; no-op when the area is read-only. |
+| `ToggleMarkdownCheckbox` | `bool ToggleMarkdownCheckbox(int lineIndex)` | Ticks the task list item ("- \[ \] text") of a line, or takes the tick away, as a click on its box in Markdown mode does. The caret and the selection stay where they are; one undo step. False, changing nothing, when the line has no checkbox or the area is read-only. |
+| `TryContinueMarkdownList` | `bool TryContinueMarkdownList()` | Markdown auto-list-continuation. If the cursor is on a line whose visible prefix is a markdown list marker ("- ", "* ", "+ ", "N. ", "N) ", each with a "\[ \] " or "\[x\] " behind it or not), splits the line and prepends the same marker (or the next number for ordered lists, and an unticked box) to the new line. If … |
 | `MoveCursorLeft` | `void MoveCursorLeft(bool selecting = false)` | Cursor movement - now grapheme-aware |
 | `MoveCursorRight` | `void MoveCursorRight(bool selecting = false)` |  |
 | `MoveCursorWordLeft` | `void MoveCursorWordLeft(bool selecting = false)` |  |
@@ -319,6 +326,16 @@ Tracks clickable regions for links and images
 | `isFootnote` | `bool isFootnote = false` |  |
 | `isAnchorReturn` | `bool isAnchorReturn = false` | ↩ return icon on {#id} headings — scrolls back to jump source |
 
+### struct `MarkdownCheckboxMark`
+
+The checkbox of a task list item ("- [ ] text"): a drawn box, or in the caret's line, which shows its source, the "[ ]" itself.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `bounds` | `Rect2Df bounds` | in layout coordinates, as MarkdownHitRect's; left of the text |
+| `checked` | `bool checked = false` |  |
+| `drawn` | `bool drawn = true` | false: the "\[ \]" is part of the layout's text |
+
 ### struct `MarkdownInlineMath`
 
 A formula typeset by the LaTeX module and placed inline in a text layout: the layout holds a U+FFFC placeholder at `byteIndex` whose shape attribute reserves the formula's box; after the text is drawn the formula is drawn at the placeholder's baseline (IndexToPos().x, IndexToBaseline()). See UltraCanvasInlineMath.h.
@@ -398,10 +415,10 @@ Configurable styling for markdown rendering within TextArea. Mirrors relevant pr
 | `abbreviationUnderlineDashLength` | `float abbreviationUnderlineDashLength = 2.0f` |  |
 | `abbreviationUnderlineGapLength` | `float abbreviationUnderlineGapLength = 2.0f` |  |
 | `footnoteRefColor` | `Color footnoteRefColor = Color(0, 102, 204)` |  |
-| `checkboxBorderColor` | `Color checkboxBorderColor = Color(150, 150, 150)` | Task list checkbox |
+| `checkboxBorderColor` | `Color checkboxBorderColor = Color(130, 130, 130)` | Task list checkbox |
 | `checkboxCheckedColor` | `Color checkboxCheckedColor = Color(0, 120, 215)` |  |
 | `checkboxCheckmarkColor` | `Color checkboxCheckmarkColor = Color(255, 255, 255)` |  |
-| `checkboxSize` | `int checkboxSize = 12` |  |
+| `checkboxSize` | `int checkboxSize = 12` | in pixels beside 12-point text; follows the font size |
 | `imagePlaceholderBackground` | `Color imagePlaceholderBackground = Color(230, 230, 240)` | Image placeholder |
 | `imagePlaceholderBorderColor` | `Color imagePlaceholderBorderColor = Color(180, 180, 200)` |  |
 | `imagePlaceholderTextColor` | `Color imagePlaceholderTextColor = Color(100, 100, 140)` |  |
@@ -513,6 +530,7 @@ Maps one contiguous visible-text segment back to its source-line position. Each 
 | `bounds` | `Rect2Df bounds = {0,0,0,0}` |  |
 | `hitRects` | `std::vector<MarkdownHitRect> hitRects` | bounds inside layout |
 | `inlineMath` | `std::vector<MarkdownInlineMath> inlineMath` | $...$ formulas placed in `layout` |
+| `checkbox` | `std::optional<MarkdownCheckboxMark> checkbox` | a task list item's |
 | `layout` | `std::unique_ptr<ITextLayout> layout` |  |
 | `layoutShift` | `Point2Df layoutShift = {0, 0}` | for MD mode some elements render text layout shifted to right or bottom |
 | `cpMap` | `std::vector<CpRun> cpMap` | Visible-cp ↔ source-line-cp mapping. See CpRun. Use VisibleCpToSourceCp / SourceCpToVisibleCp helpers for lookups; do not arithmetically subtract any single offset. The first entry's sourceCp is the block-prefix codepoint count. |
@@ -621,6 +639,16 @@ One user action: everything it changes undoes as one step. With join, a Typing o
 | Field | Declaration | Notes |
 |---|---|---|
 | `area` | `UltraCanvasTextArea& area` |  |
+
+### struct `LineRange`
+
+The part of each stored line the selection covers, in bytes; without one the caret's place, start == end.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `line` | `int line = 0` |  |
+| `start` | `size_t start = 0` |  |
+| `end` | `size_t end = 0` |  |
 
 ### struct `InlineRun`
 

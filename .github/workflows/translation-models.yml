@@ -1,0 +1,113 @@
+# The offline translation models, on a release of this repository.
+#
+# ChatCube downloads a language when its user asks for one, from the first
+# address in kMirrors (UltraAI/adapters/marian/src/MarianModels.cpp): this
+# release. Mozilla's own host is there for Firefox, and other copies answer
+# "too many requests" when they please. The files are Mozilla's, unchanged and
+# under the MPL 2.0; every one is checked against the SHA-256 in that list
+# (scripts/fetch_translation_models.py --copy).
+#
+# The list names the release (translation-models-r1), so there is nothing to
+# type here: when `main` gets a list whose release is not there, it is made. A
+# published release is never replaced, because applications in use read it: a
+# list with other files names the next one (-r2, -r3 ...). A pull request that
+# changes the list makes the copy and publishes nothing.
+# Docs/Modules/UltraAI/OfflineTranslation.md ("ULTRA OS's own copy").
+
+name: translation-models
+
+on:
+  push:
+    branches: [main]
+    paths: ['UltraAI/adapters/marian/src/MarianModels.cpp', '.github/workflows/translation-models.yml']
+  pull_request:
+    paths: ['UltraAI/adapters/marian/src/MarianModels.cpp', '.github/workflows/translation-models.yml', 'scripts/fetch_translation_models.py']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: translation-models-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  copy:
+    name: Fetch and check the models
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.models.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            UltraAI/adapters/marian/src
+
+      - name: Every file the list names, by its hash
+        id: models
+        run: |
+          tag=$(python3 scripts/fetch_translation_models.py --release-tag)
+          echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
+          python3 scripts/fetch_translation_models.py --copy copy
+          cd copy && sha256sum --check SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: translation-models
+          path: copy
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    name: Publish the release
+    needs: copy
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.copy.outputs.tag }}
+      REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: translation-models
+          path: copy
+
+      # Not "latest": the SDK releases of this repository are.
+      - name: Publish, or see that the release holds these files
+        run: |
+          draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft 2> /dev/null || echo none)
+          # What a run that was cut off has left, never seen by anybody.
+          if [ "$draft" = true ]; then gh release delete "$TAG" --repo "$REPO" --yes; draft=none; fi
+          if [ "$draft" = false ]; then
+            mkdir there
+            gh release download "$TAG" --repo "$REPO" --pattern SHA256SUMS --dir there
+            if ! diff there/SHA256SUMS copy/SHA256SUMS; then
+              echo "::error::$TAG is published with other files, and applications read it: name the next one in kMirrors"
+              exit 1
+            fi
+            echo "$TAG is published and holds these files."
+            exit 0
+          fi
+          {
+            echo "The models of ChatCube's and UltraAI's offline translation: German, French, Portuguese, Russian and Spanish, each to and from English."
+            echo
+            echo "ChatCube downloads a language from here when its user asks for one; there is nothing to install by hand."
+            echo "They are Mozilla's Firefox Translations models, unchanged, under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). Their sources: https://github.com/mozilla/translations"
+            echo "README.txt says which file is which, SHA256SUMS lists them all."
+          } > notes.md
+          gh release create "$TAG" --repo "$REPO" --target "$GITHUB_SHA" --latest=false \
+            --title "Translation models (${TAG##*-})" --notes-file notes.md copy/*
+
+      # As an application reads it: with no login, and going on in the middle.
+      - name: Read it back
+        run: |
+          file=$(awk '/\.spm$/ { print $2; exit }' copy/SHA256SUMS)
+          url="${{ github.server_url }}/$REPO/releases/download/$TAG/$file"
+          curl -fsSL --retry 5 --retry-all-errors --max-time 300 -r 0-99999 -o part "$url"
+          curl -fsSL --retry 5 --retry-all-errors --max-time 300 -r 100000- "$url" >> part
+          cmp part "copy/$file"

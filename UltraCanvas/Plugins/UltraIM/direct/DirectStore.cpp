@@ -1,5 +1,9 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
+// Version: 0.5.1 - FirstMissingPart
+// Version: 0.5.0 - a message's place in its conversation (schema 9, FillPlaces); HistoryPage, ImportHistory
+// Version: 0.4.4 - MarkReadElsewhere, NewestIncomingMs; a message that was read elsewhere before it got here is
+//                  added as read (AddMessage)
 // Version: 0.4.3 - DropDevice, DropOutbox
 // Version: 0.4.2 - CountKeptOutbox
 // Version: 0.4.1 - an outbox row's recipient is a device's address ("<user>/<device>"): DropDirectOutbox and
@@ -30,8 +34,10 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <sstream>
+#include <string>
 #include <system_error>
 
 namespace UltraIMDirect {
@@ -129,6 +135,17 @@ const std::vector<UltraDbMigration>& Migrations() {
         // Whose security code the owner compared, and when.
         {8, "security codes compared",
          "ALTER TABLE contacts ADD COLUMN verified_ms INTEGER NOT NULL DEFAULT 0;"},
+        // A message's place in its conversation. Until now that was the order
+        // of the rows (seq): right while every message is added as it
+        // arrives, wrong once older ones come from another of the owner's
+        // devices. The place is a number that follows the arrivals (never
+        // going back) and is close to the message's time, so that a message
+        // from before can stand between two that are here. Filled for what is
+        // here already when the database is opened (FillPlaces).
+        {9, "a message's place in its conversation",
+         "ALTER TABLE messages ADD COLUMN ord INTEGER NOT NULL DEFAULT 0;"
+         "CREATE INDEX messages_by_place ON messages(conv, ord, seq);"
+         "CREATE INDEX messages_by_place_all ON messages(ord, seq);"},
     };
     return steps;
 }
@@ -260,9 +277,34 @@ UltraIMMessage MessageFromRow(const UltraDbRow& r, const std::string& providerId
 }
 
 // The last message of a conversation; the notices in it are none.
-const char* const kLastMessage = "SELECT * FROM messages WHERE conv=? AND type<>? ORDER BY seq DESC LIMIT 1";
+const char* const kLastMessage =
+    "SELECT * FROM messages WHERE conv=? AND type<>? ORDER BY ord DESC, seq DESC LIMIT 1";
 std::vector<UltraDbValue> LastMessageOf(const std::string& conversationId) {
     return {conversationId, static_cast<int>(UltraIMMessageType::SystemEvent)};
+}
+
+// Schema 9: the place of every message from before it - the order they
+// arrived in, which is the order they were shown in, as a number that never
+// goes back within a conversation and is the message's time where it can be.
+void FillPlaces(const std::string& connection) {
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection, "SELECT seq, conv, ts FROM messages WHERE ord=0 ORDER BY conv, seq", rows) ||
+        rows.Empty())
+        return;
+    const UltraDbHandle tx = UltraDb_Begin(connection);
+    if (tx == UltraDbInvalidHandle) return;
+    std::string conversation;
+    int64_t place = 0;
+    for (const auto& r : rows) {
+        const std::string of = r["conv"].AsString();
+        if (of != conversation) {
+            conversation = of;
+            place = 0;
+        }
+        place = std::max(r["ts"].AsInt64(), place + 1);
+        UltraDb_ExecInTx(tx, "UPDATE messages SET ord=? WHERE seq=?", {place, r["seq"].AsInt64()});
+    }
+    UltraDb_Commit(tx);
 }
 
 std::string Snippet(const UltraIMMessage& m) {
@@ -468,6 +510,7 @@ bool Store::Open(const std::string& path, const std::string& providerId, std::st
         }
         UltraDb_Exec(connection_, "DROP TABLE parts_before");
     }
+    FillPlaces(connection_);
     return true;
 }
 
@@ -668,18 +711,68 @@ void Store::ClearUnread(const std::string& conversationId) {
     UltraDb_Exec(connection_, "UPDATE conversations SET unread=0 WHERE id=?", {conversationId});
 }
 
+namespace {
+std::string ReadElsewhereKey(const std::string& conversationId) {
+    return "read-elsewhere/" + conversationId;
+}
+} // namespace
+
+int64_t Store::ReadElsewhereLocked(const std::string& conversationId) {
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT value FROM settings WHERE key=?", {ReadElsewhereKey(conversationId)},
+                       rows) ||
+        rows.Empty())
+        return 0;
+    return std::strtoll(rows.Row(0)["value"].AsString().c_str(), nullptr, 10);
+}
+
+int Store::MarkReadElsewhere(const std::string& conversationId, int64_t upToMs) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (upToMs <= 0) return 0;
+    // The mark only moves on: one that comes late changes nothing.
+    if (upToMs > ReadElsewhereLocked(conversationId)) {
+        UltraDb_Exec(connection_, "INSERT INTO settings(key, value) VALUES(?,?) "
+                                  "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                     {ReadElsewhereKey(conversationId), std::to_string(upToMs)});
+    }
+    UltraDbResult r = UltraDb_Exec(
+        connection_,
+        "UPDATE messages SET read_reported=1 WHERE conv=? AND own=0 AND read_reported=0 AND type<>? AND ts<=?",
+        {conversationId, static_cast<int>(UltraIMMessageType::SystemEvent), upToMs});
+    const int changed = r ? static_cast<int>(r.affectedRows) : 0;
+    if (changed > 0) {
+        UltraDb_Exec(connection_, "UPDATE conversations SET unread=MAX(0, unread-?) WHERE id=?",
+                     {changed, conversationId});
+    }
+    return changed;
+}
+
+int64_t Store::NewestIncomingMs(const std::string& conversationId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT MAX(ts) AS newest FROM messages WHERE conv=? AND own=0 AND type<>?",
+                       {conversationId, static_cast<int>(UltraIMMessageType::SystemEvent)}, rows) ||
+        rows.Empty())
+        return 0;
+    return rows.Row(0)["newest"].AsInt64();
+}
+
 // ---- messages ----------------------------------------------------------------
 
 bool Store::AddMessage(const UltraIMMessage& m) {
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDbResult r = UltraDb_Exec(
         connection_,
+        // Its place: after everything that is here, and at its own time
+        // where that is later (a message that comes late stands last, as it
+        // always did).
         "INSERT OR IGNORE INTO messages(conv, client_id, sender, sender_name, ts, type, text, reply_to, status, own, "
-        "attachment, file_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        "attachment, file_id, ord) VALUES(?,?,?,?,?,?,?,?,?,?,?,?, "
+        "MAX(?, COALESCE((SELECT MAX(ord) FROM messages WHERE conv=?), 0) + 1))",
         {m.conversationId, m.clientMessageId, m.senderId, m.senderName, m.timestampMs, static_cast<int>(m.type),
          m.text, m.replyTo.messageId, static_cast<int>(m.deliveryStatus), m.isOwn ? 1 : 0,
          m.type == UltraIMMessageType::SystemEvent ? NoticeToJson(m) : AttachmentToJson(m.attachment),
-         m.attachment.remoteUrl});
+         m.attachment.remoteUrl, m.timestampMs, m.conversationId});
     if (!r || r.affectedRows == 0) return false;
     // A notice (who came, who left) stands in the chat; it is no message to
     // read, and the chat's last line stays the last message.
@@ -689,9 +782,15 @@ bool Store::AddMessage(const UltraIMMessage& m) {
                      "INSERT OR IGNORE INTO links(msg_seq) SELECT seq FROM messages WHERE conv=? AND client_id=?",
                      {m.conversationId, m.clientMessageId});
     }
+    // Read already, on another of the owner's devices, before it got here.
+    const bool readElsewhere = !m.isOwn && m.timestampMs <= ReadElsewhereLocked(m.conversationId);
+    if (readElsewhere) {
+        UltraDb_Exec(connection_, "UPDATE messages SET read_reported=1 WHERE conv=? AND client_id=?",
+                     {m.conversationId, m.clientMessageId});
+    }
     UltraDb_Exec(connection_,
                  "UPDATE conversations SET last_ts=MAX(last_ts, ?), snippet=?, unread=unread+? WHERE id=?",
-                 {m.timestampMs, Snippet(m), m.isOwn ? 0 : 1, m.conversationId});
+                 {m.timestampMs, Snippet(m), (m.isOwn || readElsewhere) ? 0 : 1, m.conversationId});
     return true;
 }
 
@@ -862,6 +961,20 @@ int Store::CountParts(const std::string& sender, const std::string& fileId) {
     return rows.Row(0)["n"].AsInt();
 }
 
+int Store::FirstMissingPart(const std::string& sender, const std::string& fileId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    int next = 0;
+    if (!UltraDb_Query(connection_, "SELECT seq FROM parts WHERE sender=? AND file_id=? ORDER BY seq", {sender, fileId},
+                       rows))
+        return 0;
+    for (const auto& r : rows) {
+        if (r["seq"].AsInt() != next) break;
+        ++next;
+    }
+    return next;
+}
+
 std::vector<std::vector<uint8_t>> Store::Parts(const std::string& sender, const std::string& fileId) {
     std::lock_guard<std::mutex> lock(mutex_);
     std::vector<std::vector<uint8_t>> out;
@@ -914,15 +1027,22 @@ std::vector<UltraIMMessage> Store::Messages(const std::string& conversationId,
     UltraDbResultSet rows;
     bool ok;
     if (beforeClientId.empty()) {
-        ok = static_cast<bool>(UltraDb_Query(connection_,
-                                             "SELECT * FROM messages WHERE conv=? ORDER BY seq DESC LIMIT ?",
-                                             {conversationId, limit}, rows));
+        ok = static_cast<bool>(UltraDb_Query(
+            connection_, "SELECT * FROM messages WHERE conv=? ORDER BY ord DESC, seq DESC LIMIT ?",
+            {conversationId, limit}, rows));
     } else {
+        // Before a message: of an earlier place, or of its place and added before it.
+        UltraDbResultSet at;
+        if (!UltraDb_Query(connection_, "SELECT ord, seq FROM messages WHERE conv=? AND client_id=?",
+                           {conversationId, beforeClientId}, at) ||
+            at.Empty())
+            return out;
+        const int64_t place = at.Row(0)["ord"].AsInt64(), seq = at.Row(0)["seq"].AsInt64();
         ok = static_cast<bool>(UltraDb_Query(
             connection_,
-            "SELECT * FROM messages WHERE conv=? AND seq < "
-            "(SELECT seq FROM messages WHERE conv=? AND client_id=?) ORDER BY seq DESC LIMIT ?",
-            {conversationId, conversationId, beforeClientId, limit}, rows));
+            "SELECT * FROM messages WHERE conv=? AND (ord < ? OR (ord = ? AND seq < ?)) "
+            "ORDER BY ord DESC, seq DESC LIMIT ?",
+            {conversationId, place, place, seq, limit}, rows));
     }
     if (!ok) return out;
     for (const auto& r : rows) out.push_back(MessageFromRow(r, providerId_));
@@ -960,38 +1080,170 @@ UltraIMSearchPage Store::Search(const UltraIMMessageSearch& search) {
             break;
     }
     if (!search.conversationId.empty()) where += " AND m.conv = ?";
-    const std::string sql = "SELECT m.* FROM " + from + " WHERE " + where + " AND m.seq < ? ORDER BY m.seq DESC LIMIT ?";
+    // Newest first by place (and, within one place, by the order they were
+    // added in). The cursor is the place and the row the page before ended at.
+    const std::string sql = "SELECT m.* FROM " + from + " WHERE " + where +
+                            " AND (m.ord < ? OR (m.ord = ? AND m.seq < ?)) ORDER BY m.ord DESC, m.seq DESC LIMIT ?";
 
-    int64_t before = INT64_MAX;
+    int64_t beforePlace = INT64_MAX, beforeSeq = INT64_MAX;
     if (!search.cursor.empty()) {
-        before = 0;
+        // "<place>.<seq>"; anything else is not one of ours, and finds nothing.
+        int64_t parts[2] = {0, 0};
+        int at = 0, digits = 0;
         for (char c : search.cursor) {
-            if (c < '0' || c > '9' || before > (INT64_MAX - 9) / 10) return page;   // not one of ours: nothing
-            before = before * 10 + (c - '0');
+            if (c == '.' && at == 0 && digits > 0) {
+                at = 1;
+                digits = 0;
+                continue;
+            }
+            if (c < '0' || c > '9' || parts[at] > (INT64_MAX - 9) / 10) return page;
+            parts[at] = parts[at] * 10 + (c - '0');
+            ++digits;
         }
+        if (at != 1 || digits == 0) return page;
+        beforePlace = parts[0];
+        beforeSeq = parts[1];
     }
     const int batch = 200;
     for (;;) {
         UltraDbResultSet rows;
         std::vector<UltraDbValue> values;
         if (!search.conversationId.empty()) values.emplace_back(search.conversationId);
-        values.emplace_back(before);
+        values.emplace_back(beforePlace);
+        values.emplace_back(beforePlace);
+        values.emplace_back(beforeSeq);
         values.emplace_back(batch);
         if (!UltraDb_Query(connection_, sql, values, rows)) return page;
         int read = 0;
         for (const auto& r : rows) {
             ++read;
-            before = r["seq"].AsInt64();
+            beforePlace = r["ord"].AsInt64();
+            beforeSeq = r["seq"].AsInt64();
             UltraIMMessage m = MessageFromRow(r, providerId_);
             if (!UltraIM_MessageMatchesSearch(m, search)) continue;
             page.messages.push_back(std::move(m));
             if (static_cast<int>(page.messages.size()) >= limit) {
-                page.nextCursor = std::to_string(before);
+                page.nextCursor = std::to_string(beforePlace) + "." + std::to_string(beforeSeq);
                 return page;
             }
         }
         if (read < batch) return page;      // the beginning of the history
     }
+}
+
+// ---- the history from another device --------------------------------------------
+
+std::vector<HistoryRecord> Store::HistoryPage(const std::string& conversationId, int64_t beforePlace,
+                                              int64_t sincePlace, int limit, int64_t& nextPlace) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    nextPlace = 0;
+    std::vector<HistoryRecord> out;
+    if (limit <= 0) limit = 50;
+    const auto take = [&](const UltraDbResultSet& rows) {
+        for (const auto& r : rows) {
+            HistoryRecord record;
+            record.message = MessageFromRow(r, providerId_);
+            // Still on its way out there: it is written, and that device sees to the rest.
+            if (record.message.deliveryStatus == UltraIMDeliveryStatus::Sending)
+                record.message.deliveryStatus = UltraIMDeliveryStatus::Sent;
+            record.place = r["ord"].AsInt64();
+            record.readReported = r["read_reported"].AsInt() != 0;
+            record.editedMs = r["edited_ms"].AsInt64();
+            record.fileHash = r["file_hash"].AsString();
+            out.push_back(std::move(record));
+        }
+    };
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_,
+                       "SELECT * FROM messages WHERE conv=? AND ord < ? AND ord >= ? ORDER BY ord DESC, seq DESC LIMIT ?",
+                       {conversationId, beforePlace, sincePlace, limit}, rows))
+        return out;
+    take(rows);
+    if (static_cast<int>(out.size()) < limit) return out;       // the beginning of what is asked for
+    // The next page begins before the last place: whatever else stands at
+    // that place belongs to this one.
+    const int64_t last = out.back().place;
+    const int64_t lastSeq = rows.Row(rows.Size() - 1)["seq"].AsInt64();
+    UltraDbResultSet same;
+    if (UltraDb_Query(connection_, "SELECT * FROM messages WHERE conv=? AND ord = ? AND seq < ? ORDER BY seq DESC",
+                      {conversationId, last, lastSeq}, same))
+        take(same);
+    nextPlace = last;
+    return out;
+}
+
+int Store::ImportHistory(const std::string& conversationId, const std::vector<HistoryRecord>& records) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (connection_.empty() || records.empty()) return 0;
+    const int64_t readUpTo = ReadElsewhereLocked(conversationId);
+    // What was deleted here stays deleted: it does not come back from another device.
+    std::vector<const HistoryRecord*> wanted;
+    for (const HistoryRecord& record : records) {
+        const UltraIMMessage& m = record.message;
+        if (m.clientMessageId.empty() || record.place <= 0) continue;
+        UltraDbResultSet gone;
+        if (UltraDb_Query(connection_, "SELECT 1 FROM deleted WHERE key=?",
+                          {DeletedMessageKey(conversationId, m.senderId, m.clientMessageId)}, gone) &&
+            !gone.Empty())
+            continue;
+        wanted.push_back(&record);
+    }
+    const UltraDbHandle tx = UltraDb_Begin(connection_);
+    if (tx == UltraDbInvalidHandle) return 0;
+    int added = 0, unread = 0;
+    int64_t newest = 0;
+    for (const HistoryRecord* record : wanted) {
+        const UltraIMMessage& m = record->message;
+        const bool notice = m.type == UltraIMMessageType::SystemEvent;
+        // Read already when it was read there - or on any device, up to the mark this one keeps.
+        const bool read = m.isOwn || record->readReported || m.timestampMs <= readUpTo;
+        UltraDbResult r = UltraDb_ExecInTx(
+            tx,
+            "INSERT OR IGNORE INTO messages(conv, client_id, sender, sender_name, ts, type, text, reply_to, status, "
+            "own, read_reported, attachment, file_id, edited, edited_ms, file_hash, ord) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            {conversationId, m.clientMessageId, m.senderId, m.senderName, m.timestampMs, static_cast<int>(m.type),
+             m.text, m.replyTo.messageId, static_cast<int>(m.deliveryStatus), m.isOwn ? 1 : 0, read ? 1 : 0,
+             notice ? NoticeToJson(m) : AttachmentToJson(m.attachment), m.attachment.remoteUrl, m.isEdited ? 1 : 0,
+             record->editedMs, record->fileHash, record->place});
+        if (!r || r.affectedRows == 0) continue;
+        ++added;
+        if (notice) continue;
+        if (!read) ++unread;
+        newest = std::max(newest, m.timestampMs);
+        if (!UltraIM_ExtractLinks(m.text).empty()) {
+            UltraDb_ExecInTx(tx, "INSERT OR IGNORE INTO links(msg_seq) SELECT seq FROM messages WHERE conv=? AND client_id=?",
+                             {conversationId, m.clientMessageId});
+        }
+    }
+    if (!UltraDb_Commit(tx)) return 0;
+    if (added == 0) return 0;
+    // The conversation's last line is its last message, wherever that came from.
+    UltraDbResultSet last;
+    std::string snippet;
+    if (UltraDb_Query(connection_, kLastMessage, LastMessageOf(conversationId), last) && !last.Empty())
+        snippet = Snippet(MessageFromRow(*last.begin(), providerId_));
+    UltraDb_Exec(connection_, "UPDATE conversations SET last_ts=MAX(last_ts, ?), snippet=?, unread=unread+? WHERE id=?",
+                 {newest, snippet, unread, conversationId});
+    return added;
+}
+
+int Store::CountMessages(const std::string& conversationId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT COUNT(*) AS n FROM messages WHERE conv=?", {conversationId}, rows) ||
+        rows.Empty())
+        return 0;
+    return rows.Row(0)["n"].AsInt();
+}
+
+int64_t Store::OldestPlace(const std::string& conversationId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT MIN(ord) AS first FROM messages WHERE conv=?", {conversationId}, rows) ||
+        rows.Empty())
+        return 0;
+    return rows.Row(0)["first"].AsInt64();
 }
 
 std::vector<std::string> Store::UnreadIncoming(const std::string& conversationId) {
@@ -1083,12 +1335,14 @@ bool Store::HasOutbox(const std::string& idPrefix, const std::string& userId) {
            !rows.Empty();
 }
 
-int Store::CountKeptOutbox(const std::string& userId) {
+int Store::CountKeptOutbox(const std::string& userId, const std::string& idPrefix) {
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDbResultSet rows;
     if (!UltraDb_Query(connection_,
-                       "SELECT COUNT(*) AS n FROM outbox WHERE sent_ms<>0 AND (recipient=? OR substr(recipient, 1, ?)=?)",
-                       {userId, static_cast<int64_t>(userId.size() + 1), userId + "/"}, rows))
+                       "SELECT COUNT(*) AS n FROM outbox WHERE sent_ms<>0 AND (recipient=? OR substr(recipient, 1, ?)=?) "
+                       "AND substr(client_id, 1, ?)=?",
+                       {userId, static_cast<int64_t>(userId.size() + 1), userId + "/",
+                        static_cast<int64_t>(idPrefix.size()), idPrefix}, rows))
         return 0;
     for (const auto& row : rows) return static_cast<int>(row["n"].AsInt64());
     return 0;

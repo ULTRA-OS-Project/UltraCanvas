@@ -112,14 +112,6 @@ std::vector<uint8_t> DirectProvider::DeviceKeyOf(const std::string& address) {
     return DevicesOf(UserOfAddress(address)).KeyOf(DeviceOfAddress(address));
 }
 
-bool DirectProvider::IsMainDeviceOf(const std::string& address) {
-    const DeviceListState list = DevicesOf(UserOfAddress(address));
-    const std::string device = DeviceOfAddress(address);
-    if (device.empty() || !list.Has(device)) return false;
-    // Known by its certificate alone: the one device there is to reach.
-    return list.mainDevice.empty() ? list.devices.size() == 1 : list.mainDevice == device;
-}
-
 bool DirectProvider::LearnDevice(const std::string& userId, const std::vector<uint8_t>& deviceKey,
                                  const std::string& cert) {
     const std::vector<uint8_t> idKey = KeyOf(userId);

@@ -40,6 +40,36 @@ a **reviewer** write the news (the portal's permission `news.post`);
 **support** and an **auditor** read the posts, and the editor's fields and
 buttons stay closed to them.
 
+*Help with signing in*, at the foot of the sign-in window, opens this
+section in the web browser.
+
+**Becoming an operator.** Once per person, at the portal:
+
+1. The person registers an ordinary account at `https://store.ultraos.eu`
+   and confirms its email address.
+2. An operator who is a superuser opens the portal's admin site
+   (`/admin/`, *Users*, the account, *Permissions*), ticks *Operator* and
+   chooses the role - **admin** or **reviewer** to write the news. The very
+   first operator is made on the server with `ultrastore-portal
+   createsuperuser`.
+3. The person should turn on two-factor sign-in
+   (`/account/two-factor/`, any authenticator app such as
+   UltraAuthenticator); the window then asks for its six digits, or one of
+   the recovery codes, in *Code*.
+
+**When the sign-in is refused:**
+
+| The window says | Because |
+|---|---|
+| the email or the password is wrong | they are - or the address is not confirmed yet, or the account is closed |
+| the account is not an operator's | *Operator* is not ticked on it in `/admin/` |
+| the account has two-factor sign-in | *Code* was empty or the code wrong: enter the authenticator's current six digits |
+| too many tries | ten failed tries in a quarter of an hour: wait a little |
+| the service cannot be reached | *News service* or *Sign-in service* names the wrong address, or the machine is offline |
+
+A script can skip the window: `ULTRANEWS_ADMIN_TOKEN` gives an operator's
+session (the `token` of `POST /v1/operators/signin`) to use.
+
 ## Writing a post
 
 - **New post** opens an empty editor. **Title** is what the widget shows
@@ -114,3 +144,8 @@ built (`BUILD_ULTRAFEEDBACK`, `BUILD_ULTRAACCOUNT`): it signs in through
 UltraFeedback's core and uses its element helpers. The test
 `UltraNewsAdminClientTest` checks the client against answers of the
 service, without a network.
+
+It is one of the team's admin tools (the `admin` group of
+`.github/ci-apps.json`), so it is in no public package and not in the SDK.
+The Build workflow builds and tests it on a pull request labelled
+`ci:admin`; to run it, build it from the source.

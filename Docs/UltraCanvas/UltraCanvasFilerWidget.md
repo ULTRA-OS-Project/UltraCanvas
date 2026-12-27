@@ -109,6 +109,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
 - [File list (search results)](#file-list-search-results)
   - [Growing a file list while it is produced](#growing-a-file-list-while-it-is-produced)
   - [A file list read in the background](#a-file-list-read-in-the-background)
+  - [Entries that are not there now](#entries-that-are-not-there-now)
 - [Name filter (filter-as-you-type)](#name-filter-filter-as-you-type)
 - [File type filter (load / save dialogs)](#file-type-filter-load--save-dialogs)
 - [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder)
@@ -3501,6 +3502,33 @@ true)` shows it from the top with nothing selected - for a view that is being
 opened - and still keeps the thumbnails. While a name is being typed the
 update waits for the rename to end. `Refresh()` reads the list from the disk
 again, as it does after `ShowFileList()`.
+
+### Entries that are not there now
+
+A list of bookmarks holds entries on a USB stick that is pulled out or a
+network drive that is switched off. The host can keep them on display: an
+entry with `FilerEntry::unavailable` set is drawn greyed out and can be
+selected, but not opened, copied, dragged, renamed or deleted - each attempt
+calls `onUnavailableUsed(entry)` instead, for the host to say why. Its context
+menu has *Copy path* and what `extrasMenuProvider` returns. The widget does not
+look for such an entry on the disk, also not in `Refresh()`; the host hands
+over the list with `UpdateFileList()` when it is back. An entry read before
+keeps its icon and thumbnail with the flag set; for one that never was,
+`UnavailableEntry(path, isDirectory)` makes it from the path.
+
+```cpp
+std::vector<FilerEntry> list;
+for (const std::string& path : bookmarks) {
+    FilerEntry entry;
+    if (!UltraCanvasFilerWidget::StatEntryForPath(path, entry))
+        entry = UltraCanvasFilerWidget::UnavailableEntry(path, /*isDirectory=*/false);
+    list.push_back(std::move(entry));
+}
+filer->onUnavailableUsed = [](const FilerEntry& entry) {
+    UltraCanvasAlert::Info(entry.name + " is on a drive that is not connected.", "Bookmarks");
+};
+filer->UpdateFileList(std::move(list));
+```
 
 ## Name filter (filter-as-you-type)
 

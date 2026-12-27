@@ -2,6 +2,9 @@
 // ChatCube Direct - 1:1 voice and video calls: the invite / accept /
 // reject / hang-up exchange over the provider's signalling, and one UltraRTC
 // peer per call with an Opus track (and a VP8 track for video)
+// Version: 0.3.0 - a call is with one device of the other person: the one that invited, or the first that
+//                  answered. What follows goes to that device alone, and only its signals count (the
+//                  verified sender device comes with each signal)
 // Version: 0.2.2 - the callee's other ChatCubes (same account, each rung) stop ringing when one answers or
 //                  declines - a hangup naming that one - instead of ringing on and showing a missed call
 // Version: 0.2.1 - a video call answered by a ChatCube that cannot show video goes on as a voice call
@@ -49,9 +52,14 @@ struct CallTimings {
 //   call-update  {"camera":false}  either side: its camera went off / on
 //   offer / answer / ice           the media peer, as for a chat link
 //   hangup                         either side, in any state
+// The invite, a call given up while it rings, and the hangup that names who
+// took it go to the person - every device of theirs. Everything else goes to
+// the one device the call is with (sendSignal's `to` is then that device's
+// address), and a signal for the call from another device is not heard.
 class CallManager {
 public:
-    // false: the signal could not be sent (the relay socket is down).
+    // false: the signal could not be sent (the relay socket is down). `to`
+    // is a person - every device of theirs - or one device's address.
     std::function<bool(const std::string& to, const std::string& kind,
                        const std::string& session, const std::string& data)> sendSignal;
     std::function<void(const UltraIMEvent& event)> emit;
@@ -93,8 +101,11 @@ public:
     static UltraRtcVideoConfig ScreenVideoConfig(int width, int height);
     bool InCall();
 
+    // `fromDevice`: the device of `from` that sent it, as the provider
+    // verified it ("": not known - the call is then with the person).
     void HandleSignal(const std::string& from, const std::string& kind,
-                      const std::string& session, const std::string& data);
+                      const std::string& session, const std::string& data,
+                      const std::string& fromDevice = std::string());
     // The relay could not reach the other side.
     void HandleUndeliverable(const std::string& to, const std::string& session);
     void ExpireStale(int64_t nowMs);
@@ -118,6 +129,7 @@ private:
     struct Call {
         std::string      id;
         std::string      peerId;
+        std::string      peerDevice;        // the device of theirs the call is with ("": not settled yet)
         bool             outgoing = false;
         bool             video = false;
         UltraIMCallState state = UltraIMCallState::Ringing;
@@ -154,6 +166,8 @@ private:
     void StartCamera(const std::string& callId);
     bool Signal(const std::string& to, const char* kind, const std::string& session,
                 const std::string& data = std::string());
+    // Where what follows in a call goes: the device it is with, or the person while there is none.
+    static std::string Target(const Call& call);
 
     std::mutex mutex_;
     std::string providerId_;

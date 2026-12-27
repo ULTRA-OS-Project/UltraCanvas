@@ -19,6 +19,8 @@
 //   | Handling       |                                                    |
 //   |   Transfer images                                                   |
 //   |   Video previews                                                    |
+//   |   Copy messages                                                     |
+//   |   Translation  |                                                    |
 //   | Networks       |                                                    |
 //   |   Accounts     |                                                    |
 //   |   Local network|                                                    |
@@ -33,6 +35,12 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
+// Version: 0.10.0 - Networks > Devices: the earlier chats copied from another device - the hooks historyState
+//                   and requestHistory, RefreshHistory, HistoryText
+// Version: 0.9.1 - Handling > Translation: Translate offered or not, into which language, and the languages
+//                   on this device
+// Version: 0.9.0 - Networks > Devices: a logout confirmed by an authenticator's code - the hooks startLogOutCode,
+//                  finishLogOutCode, removeLogOutCode; logOutDevice and askBackIn take the code
 // Version: 0.1.9 - Networks > Devices: a device's own menu - rename, remove, sign out, log out, let back in,
 //                  the spare key
 // Version: 0.1.8 - Networks > Devices: the ID's devices, and one more linked
@@ -44,7 +52,7 @@
 // Version: 0.1.2 - General > Startup: manually, or when the computer starts
 // Version: 0.1.1 - the look applies at once too
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -63,6 +71,8 @@ class UltraCanvasWindowBase;
 }
 
 namespace ChatCube {
+
+class Translation;
 
 class ChatCubeSettingsWindow {
 public:
@@ -122,6 +132,12 @@ public:
         std::function<UltraIMDeviceLink()> deviceLink;      // where a pairing stands
         // What this device can do about the others, as it stands.
         std::function<UltraIMDeviceSafety()> deviceSafety;
+        // The chats from before this device was linked, copied from another
+        // of the owner's devices: where that stands, and asked for
+        // (everything, the last 30 days) or called off (Nothing).
+        std::function<UltraIMHistoryState()> historyState;
+        std::function<void(UltraIMHistoryScope scope, std::function<void(const std::string& error)> done)>
+            requestHistory;
         // A device taken out: removed on the main device, this (linked)
         // device signed out, another one logged out at the relay - asked for,
         // and done once the owner confirmed by e-mail - or let back in.
@@ -130,9 +146,23 @@ public:
                            std::function<void(const std::string& error)> done)> removeDevice;
         std::function<void(bool eraseHistory, std::function<void(const std::string& error)> done)> leaveDevice;
         std::function<void(const std::string& deviceId, std::function<void(const std::string& error)> done)>
-            logOutDevice, letDeviceBackIn;
+            letDeviceBackIn;
+        // `code`: what the owner's authenticator shows, where a logout is
+        // confirmed by one (UltraIMDeviceSafety::logOutByCode) - the device
+        // is logged out at once then; "" where a link is e-mailed.
+        std::function<void(const std::string& deviceId, const std::string& code,
+                           std::function<void(const std::string& error)> done)> logOutDevice;
         // On a main device that was logged out: asks to be let back in.
-        std::function<void(std::function<void(const std::string& error)> done)> askBackIn;
+        std::function<void(const std::string& code, std::function<void(const std::string& error)> done)> askBackIn;
+        // A logout confirmed by an authenticator's code instead of the
+        // e-mailed link, chosen on the main device. `startLogOutCode` answers
+        // why it cannot be ("" when it can) and the otpauth:// link to show
+        // as a QR code; `finishLogOutCode` is given the first code the
+        // authenticator shows; `removeLogOutCode` goes back to the link.
+        std::function<std::string(std::string& outLink)> startLogOutCode;
+        std::function<void(const std::string& code, std::function<void(const std::string& error)> done)>
+            finishLogOutCode;
+        std::function<void(std::function<void(const std::string& error)> done)> removeLogOutCode;
         // The spare key: its passphrase drawn for a device (`done` with the
         // words), the words typed back, and - on the device that keeps it -
         // used to make that device the main one, or deleted.
@@ -142,6 +172,8 @@ public:
         std::function<void(const std::string& typed, std::function<void(const std::string& error)> done)>
             giveSpareKey, becomeMainDevice;
         std::function<void(std::function<void(const std::string& error)> done)> deleteSpareKey;
+        // Handling > Translation; null: this build has none, and no page.
+        Translation* translation = nullptr;
     };
 
     ChatCubeSettingsWindow(Settings& settings, std::string version, std::string dataFolder, Hooks hooks);
@@ -156,10 +188,17 @@ public:
     // The Accounts page read again - a network signed in or out. Nothing
     // while the window is closed.
     void RefreshAccounts();
+    // Where the copying of the earlier chats stands, shown again.
+    void RefreshHistory();
+    // That, in a line - "" while nothing is asked for. (The main window's
+    // status line says the same.)
+    static std::string HistoryText(const UltraIMHistoryState& state);
     // The Devices page read again - a device linked, or named.
     void RefreshDevices();
     // A device being linked from here came a step further.
     void DeviceLinkChanged(const UltraIMDeviceLink& link);
+    // A language came, went or is on its way (Handling > Translation).
+    void RefreshLanguages();
 
     struct State;
 

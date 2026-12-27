@@ -45,14 +45,15 @@ under `/sys`, one call on the system bus.
 | `SetScreenBrightness(int percent, std::string* error = nullptr)` | 1..100; 0 is refused, since on many panels it switches the light off altogether. False with the reason. |
 | `IsOnBattery()` | Whether the computer is running down its battery right now. False on mains power, with a battery held at a charge limit, and with no battery. |
 | `CanSuspend()`, `Suspend(std::string* error = nullptr)` | Suspend to RAM, as a desktop's "Suspend" does. `Suspend` returns when the system has accepted the request, not when the computer wakes again; false with the reason. |
-| `GetBackendName()` | `"logind+x11"`, `"logind+wayland"` (a Wayland build), or `"null"`. |
+| `GetBackendName()` | `"logind+x11"`, `"logind+wayland"` (a Wayland build), `"windows"`, `"macos"`, or `"null"`. |
 
 ## Backends
 
 | Platform | What answers |
 |---|---|
 | Linux | **Idle time:** the X server's `IDLETIME` counter (the SYNC extension), read on a connection of the module's own; a Wayland build asks the compositor (`ext-idle-notify-v1`, one notification of 5 seconds on a connection of the module's own) and reports `-1` where the compositor lacks the protocol. **Inhibitors:** logind's `ListInhibitors` ("idle" locks in "block" mode), the `org.freedesktop.ScreenSaver` service above, and on X11 the X screen saver's state (MIT-SCREEN-SAVER through `libXss`, loaded at run time where installed); on Wayland a window's `zwp_idle_inhibit` holds the compositor's notification back, so the idle time itself stays 0. **Backlight:** the firmware's or platform's device under `/sys/class/backlight` (else the first), written directly where the file is writable, else through logind's `Session.SetBrightness`. **On battery:** a power supply of type `Battery` - not a mouse's or keyboard's - that reports `Discharging`. **Suspend:** logind's `Manager.CanSuspend` and `Suspend`. **Power manager:** `org.gnome.SettingsDaemon.Power`, `org.kde.Solid.PowerManagement`, `org.xfce.PowerManager`, `org.mate.PowerManager`, `org.cinnamon.SettingsDaemon.Power` or `org.freedesktop.PowerManagement` owned on the session bus. |
-| Windows, macOS | `HasSystemPowerManager()` is true ("Windows", "macOS"): the system dims and suspends itself. The other calls say "not available" (`-1`, false). |
+| Windows | `HasSystemPowerManager()` is true ("Windows"): the system dims and suspends itself, so the brightness and suspending say "not available" (`-1`, false). **Idle time:** `GetLastInputInfo`, the whole session's keyboard, mouse and touch. **Inhibitors:** the system's execution state - a program that asked for the screen to stay on; Windows does not say which, so `who` is empty. **On battery:** `GetSystemPowerStatus`. |
+| macOS | `HasSystemPowerManager()` is true ("macOS"), as on Windows. **Idle time:** the registry's `HIDIdleTime`. **Inhibitors:** the `PreventUserIdleDisplaySleep` power assertion; `who` is empty. **On battery:** the power source macOS says is providing. |
 | Elsewhere | Nothing is read: `-1` and false throughout. |
 
 ## Trying it on a computer

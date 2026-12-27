@@ -1,3 +1,25 @@
+#### 2026-12-26 *0.1.2*
+- **Help with signing in.** The sign-in window has a *Help with signing in*
+  link that opens the guide's *Signing in* in the web browser: who may sign
+  in, how an account at the UltraStore portal becomes an operator's, the
+  second factor, and what each refusal means. The guide gained those steps
+  and a table of the refusals.
+
+#### 2026-12-26 *0.1.1*
+- **No longer in the public downloads.** It is the team's own tool, but unlike
+  the other admin tools it was built with the standard build and went out with
+  the Windows package and the SDK. It is now in the `admin` group: the Build
+  workflow builds and tests it on a pull request labelled `ci:admin`, and the
+  Windows packager leaves it out whatever the build tree holds. The team
+  builds it from the source.
+- **Windows: no console window beside it.** A release build started as a
+  console program, so a console window could open with it. `--help` and
+  `--version` still print at a prompt.
+- **A change of theme emptied the editor.** Choosing *Light* or *Dark*, or the
+  desktop changing its look, put an empty new post in place of the open one,
+  and what was typed and not saved was lost. The post now stays open with
+  everything as it was typed, a time still being written too.
+
 #### 2026-12-16 *0.1.0*
 - **ULTRA OS News Admin: the team writes the news here.** A window of its
   own for the posts the desktop's *ULTRA OS News* widget, the store's news

@@ -29,6 +29,7 @@ option(ULTRAAI_LOCAL_RUNTIME     "Build the local runtime and the local provider
 option(ULTRAAI_ADAPTER_WHISPER   "Build local whisper.cpp STT adapter"    OFF)
 option(ULTRAAI_ADAPTER_PIPER     "Build local Piper TTS adapter"          OFF)
 option(ULTRAAI_ADAPTER_MOONSHINE "Build local Moonshine Voice TTS adapter (fetches its prebuilt library)" OFF)
+option(ULTRAAI_ADAPTER_MARIAN    "Build the offline translator (own engine, no library; ChatCube builds it for itself)" OFF)
 option(ULTRAAI_BUILD_TESTS       "Build UltraAI unit tests"               OFF)
 
 # Sibling-module integration (see Docs/UltraNetIntegration.md, Docs/UltraVault.md).
@@ -150,6 +151,10 @@ if(ULTRAAI_BUILD_ADAPTERS)
         target_link_libraries(UltraAI_Core PUBLIC UltraAI_AdapterMoonshine)
         target_compile_definitions(UltraAI_Core PRIVATE ULTRAAI_HAS_MOONSHINE_ADAPTER=1)
     endif()
+    if(TARGET UltraAI_AdapterMarian)
+        target_link_libraries(UltraAI_Core PUBLIC UltraAI_AdapterMarian)
+        target_compile_definitions(UltraAI_Core PRIVATE ULTRAAI_HAS_MARIAN_ADAPTER=1)
+    endif()
     if(TARGET UltraAI_AdapterMiniMax)
         target_link_libraries(UltraAI_Core PUBLIC UltraAI_AdapterMiniMax)
         target_compile_definitions(UltraAI_Core PRIVATE ULTRAAI_HAS_MINIMAX_ADAPTER=1)
@@ -181,6 +186,12 @@ if(ULTRAAI_BUILD_ADAPTERS)
         target_link_libraries(UltraAI_Core PUBLIC UltraAI_AdapterLocal)
         target_compile_definitions(UltraAI_Core PRIVATE ULTRAAI_HAS_LOCAL_ADAPTER=1)
     endif()
+endif()
+
+# This computer as a donor of an Ultra AI Pool (UltraAIPool.h). Applications
+# link UltraAI_Pool beside UltraAI_Core.
+if(TARGET UltraAI_Core AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/pool/CMakeLists.txt")
+    add_subdirectory(pool)
 endif()
 
 # The one library of the module that draws: the "Get a local model" dialog

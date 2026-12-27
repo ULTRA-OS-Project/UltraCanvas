@@ -53,6 +53,9 @@
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasTooltipManager.h"
+#include "UltraCanvasAppSettings.h"
+#include "UltraCanvasDebug.h"   // debugOutput
+#include "UltraCanvasUtils.h"   // NormalizePath
 #include "UltraLocalisation/UltraLocalisation.h"
 #ifdef ULTRACLIPBOARD_HAS_ULTRAAI
 #include "UltraAITextRecognition.h"   // LastTextRecognitionProvider
@@ -345,6 +348,7 @@ std::string LanguageFileExtension(const std::string& language) {
 UltraClipboardWindow::UltraClipboardWindow(UltraCanvasApplication& app) : app_(app) {}
 
 UltraClipboardWindow::~UltraClipboardWindow() {
+    tray_.Hide();   // its callbacks reach this window
     if (themeHandler_) UltraCanvasTheme::RemoveChangeHandler(themeHandler_);
     if (timer_) app_.StopTimer(timer_);
     if (previewTimer_) app_.StopTimer(previewTimer_);
@@ -449,6 +453,7 @@ bool UltraClipboardWindow::Create(const std::string& search, int64_t editId) {
     // A dark look, or one chosen while the window is open: the colours set
     // here by hand follow it.
     themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { ApplyLook(); });
+    ApplyTrayIcon();
 
     if (!history_) {
         // Shown, not hidden: an empty list would say "nothing copied".
@@ -696,6 +701,7 @@ void UltraClipboardWindow::Reload() {
     const bool recordingNow = !policy.recordingPaused;
     if (recording_->IsChecked() != recordingNow) recording_->SetChecked(recordingNow);
     updatingRecording_ = false;
+    UpdateTrayIcon();   // the desktop may have paused it
     if (const bool left = policy.iconSide == ClipboardIconSide::Left; left != rows_->Style().actionsLeftOfText) {
         rows_->SetActionsLeftOfText(left);
         list_->RequestRedraw();
@@ -1446,6 +1452,7 @@ void UltraClipboardWindow::OpenSettings() {
     ShowSettingsDialog(window_.get(), *history_, [this]() {
         history_->Prune();
         Message(Tr("Settings saved"));
+        ApplyTrayIcon();
         Reload();
     });
 }
@@ -1479,6 +1486,53 @@ void UltraClipboardWindow::SetRecording(bool on) {
     generation_ = history_->GetGeneration();
     Message(on ? Tr("Recording copies") : Tr("Recording paused: copies are not kept"));
     UpdateStatus();
+    UpdateTrayIcon();
+}
+
+// ===== THE TRAY ICON =====
+
+void UltraClipboardWindow::ApplyTrayIcon() {
+    UltraCanvasAppSettings settings("UltraClipboard");
+    settings.Load();
+    if (!settings.GetBool("trayIcon", true)) {
+        tray_.Hide();
+        return;
+    }
+    if (tray_.IsShown()) return;
+    tray_.onActivate = [this]() { Present("", 0); };
+    trayRecording_ = -1;
+    UpdateTrayIcon();   // the menu and the tooltip, before it is shown
+    std::string why;
+    const std::string icon = NormalizePath(GetResourcesDir() + "media/appicon/UltraClipboard.png");
+    if (!tray_.Show("UltraClipboard", icon, "UltraClipboard", &why)) {
+        // A desktop without a notification area: the window is reached as
+        // before, by starting UltraClipboard again.
+        debugOutput << "UltraClipboard: no tray icon: " << why << std::endl;
+        return;
+    }
+    trayRecording_ = -1;
+    UpdateTrayIcon();
+}
+
+void UltraClipboardWindow::UpdateTrayIcon() {
+    const bool recording = history_ && !history_->GetPolicy().recordingPaused;
+    const int state = recording ? 1 : 0;
+    if (state == trayRecording_) return;
+    trayRecording_ = state;
+    std::vector<TrayMenuEntry> menu;
+    menu.push_back(TrayMenuEntry::Item(Tr("Open UltraClipboard"), [this]() { Present("", 0); }));
+    if (history_) {
+        menu.push_back(TrayMenuEntry::Separator());
+        menu.push_back(TrayMenuEntry::Check(Tr("Recording"), recording, [this]() {
+            SetRecording(history_->GetPolicy().recordingPaused);
+            Reload();   // the switch in the window follows
+        }));
+    }
+    menu.push_back(TrayMenuEntry::Separator());
+    menu.push_back(TrayMenuEntry::Item(Tr("Quit UltraClipboard"), [this]() { app_.RequestExit(); }));
+    tray_.SetMenu(std::move(menu));
+    tray_.SetTooltip(history_ && !recording ? "UltraClipboard - " + Tr("Recording is paused")
+                                            : std::string("UltraClipboard"));
 }
 
 void UltraClipboardWindow::Message(const std::string& text) {

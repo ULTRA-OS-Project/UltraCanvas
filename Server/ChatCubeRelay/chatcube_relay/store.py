@@ -515,6 +515,38 @@ class Store:
                 "removed_at IS NULL AND logged_out_at IS NOT NULL", (user_id, device))
         return cur.rowcount > 0
 
+    # The authenticator whose code confirms a logout, for an owner who chose
+    # that over the e-mailed link. Its secret is sealed by the caller.
+
+    def put_authenticator(self, user_id: str, nonce: bytes, sealed: bytes) -> None:
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO authenticators(user_id, nonce, sealed, last_step, created_at) VALUES (?,?,?,0,?) "
+                "ON CONFLICT(user_id) DO UPDATE SET nonce=excluded.nonce, sealed=excluded.sealed, last_step=0, "
+                "created_at=excluded.created_at", (user_id, nonce, sealed, int(time.time())))
+
+    def get_authenticator(self, user_id: str) -> tuple[bytes, bytes] | None:
+        with self._lock:
+            row = self._db.execute("SELECT nonce, sealed FROM authenticators WHERE user_id=?", (user_id,)).fetchone()
+        return (bytes(row["nonce"]), bytes(row["sealed"])) if row else None
+
+    def has_authenticator(self, user_id: str) -> bool:
+        with self._lock:
+            return self._db.execute("SELECT 1 FROM authenticators WHERE user_id=?", (user_id,)).fetchone() is not None
+
+    def take_authenticator_step(self, user_id: str, step: int) -> bool:
+        """Marks the code of half minute `step` as used. False when it, or a
+        later one, was used already - also by a request racing this one."""
+        with self._lock:
+            cur = self._db.execute("UPDATE authenticators SET last_step=? WHERE user_id=? AND last_step<?",
+                                   (step, user_id, step))
+        return cur.rowcount > 0
+
+    def remove_authenticator(self, user_id: str) -> bool:
+        with self._lock:
+            cur = self._db.execute("DELETE FROM authenticators WHERE user_id=?", (user_id,))
+        return cur.rowcount > 0
+
     def logged_out(self, user_id: str) -> list[str]:
         """The devices on the user's list that are logged out."""
         with self._lock:

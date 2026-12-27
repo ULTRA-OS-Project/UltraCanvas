@@ -145,7 +145,6 @@
   "Fit to window (Ctrl+0)": "Potrivire în fereastră (Ctrl+0)",
   "Flow": "Debit",
   "From Layer Alpha": "Din alfa stratului",
-  "Gamma": "Gamma",
   "Gamma...": "Gamma...",
   "Gaussian Blur...": "Estompare gaussiană...",
   "Grow by (pixels):": "Extindere cu (pixeli):",
@@ -375,7 +374,6 @@
   "Top right": "Dreapta sus",
   "Transparency %": "Transparență %",
   "Type a password.": "Tastați o parolă.",
-  "Type the password.": "Tastați parola.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Text nou: Escape, Ctrl+Enter sau un clic în afară încheie; Ctrl+Z anulează tastarea",
   "UltraFeedback could not be started.": "UltraFeedback nu a putut fi pornit.",
   "UltraPaint - Fatal Error": "UltraPaint - Eroare fatală",
@@ -387,14 +385,11 @@
   "Unknown exception occurred": "A apărut o excepție necunoscută",
   "Unsharp Mask...": "Mască de claritate...",
   "Untitled {0}": "Fără titlu {0}",
-  "Vector drawing": "Desen vectorial",
   "Vector drawing, {0} at its natural size": "Desen vectorial, {0} la dimensiunea naturală",
   "Width:": "Lățime:",
   "Window size:": "Dimensiune fereastră:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Cu bara de instrumente statică, butonul rămâne evidențiat cât timp e folosit orice instrument din grupul său, iar bara marchează care.",
   "Without a selection the whole layer moves": "Fără selecție se mută tot stratul",
-  "Zoom in (+)": "Mărire (+)",
-  "Zoom out (-)": "Micșorare (-)",
   "{0}  [locked]": "{0}  [blocat]",
   "{0} and one more file": "{0} și încă 1 fișier",
   "{0} and {n} more file": {
@@ -404,10 +399,5 @@
   },
   "{0} could not be applied": "{0} nu a putut fi aplicat",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} strat",
-    "few": "{n} straturi",
-    "other": "{n} de straturi"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

@@ -1,3 +1,475 @@
+#### 2026-12-27 *0.9.784*
+- **UltraIM: the earlier chats on a device that was linked** (plug-in
+  interface 23). `UltraIM_RequestHistory(provider, scope, cb)` asks another
+  of the account's devices for what was written before this one was linked
+  (`UltraIMHistoryScope::Everything`, `Recent`, or `Nothing` to call it
+  off), `UltraIM_GetHistoryState` says where that stands
+  (`UltraIMHistoryState`) and a `HistoryChange` event says when it changes
+  and which chat got earlier messages. `UltraIM_DownloadAttachment` fetches
+  the file of such a message from another device (`NotConnected`: none can
+  be reached; `NotFound`: none of those has it). `catchingUp` says that a
+  device which was away for long is fetching what it missed. Modules built
+  for interface 22 are skipped until they are rebuilt.
+
+#### 2026-12-27 *0.9.783*
+- **A donut's centre number no longer disappears with a long caption**: a
+  caption too wide for the hole took the number with it, so a word that is
+  longer in another language left the ring empty. The caption alone is left out
+  now (`UltraCanvasPieChartElement::SetCenterKPI`).
+- **What the file display says is in the user's language**: the info bar's
+  counts ("12 items", "5 files, 7 folders", "3 items selected", "4 MB total"),
+  "Loading folder...", an empty display ("Folder is empty!", "No entries", "No
+  matches for ..."), "3 items are hidden here" and what a delete reports
+  (`FilerDeleteResult::message`) of `UltraCanvasFilerWidget` were English in
+  every language. The texts are the framework's, so every application with a
+  file display has them.
+
+#### 2026-12-27 *0.9.782*
+- **`UCAudioStreamDecoder` decodes MP3 as it comes in.** `UCAudio` needs the
+  whole file; the new class (`UltraCanvasAudio.h`) pulls the bytes of a stream
+  that never ends through a function and gives float samples for
+  `UltraCanvasAudioPlayer`'s sink, which is what an internet radio needs.
+- **UltraNet: a proxy's answer is no longer taken for the server's.** For an
+  `https://` address behind a web proxy, `UltraNetHttpRequest::onHeaders` fired
+  for the "200" with which the proxy opens the tunnel and then not for the
+  server's own answer: a caller saw no content type, no length and never the
+  server's error, and the proxy's headers stood among the response's.
+- **A child drawn in a container's padding answers the pointer.** A container
+  that does not clip its children (`style.clipChildren = false`, as
+  `UltraCanvasCard`) draws one placed over its padding, but
+  `FindElementAtPoint` only looked inside the content box: the pointer over it
+  found the container, so neither the child's cursor nor its tooltip was shown -
+  the size grip in the corner of an UltraDesktop widget card kept the arrow.
+  What is drawn there is now found there; a container that clips is as before.
+- **The diagonal resize pointers on Linux.** `UCMouseCursor::SizeNWSE` and
+  `SizeNESW` take the theme's `nwse-resize` and `nesw-resize` (or the older
+  names a theme has instead), and the X cursor font's corners where it has
+  none. Both were one and the same upright shape, `XC_sizing`.
+
+#### 2026-12-27 *0.9.781*
+- **UltraIM: `UltraIM_FetchConversations` lists the chats of a `PeerToPeer`
+  network while it cannot connect.** Its chats are on the device, so an
+  application can show them with the relay out of reach; before, only a
+  connected network was asked.
+- **ChatCube Direct: a message written while the relay was out of reach is
+  sent once it is back.** Signing in again replaced the relay client and
+  cancelled what it had under way, and a message cancelled like that stayed
+  marked as being sent until the next start. The same relay is now tried
+  again with the same client, and one that is replaced leaves no marks
+  behind. The local network and its connections stay up through every try.
+
+#### 2026-12-27 *0.9.780*
+- **Demo app: Tools > Spell checker and auto-correction.** The page types
+  example mistakes into a field key by key - swapped letters, a space too early,
+  inside a word or missing, and a pair of the replacement list - so you see each
+  one corrected. A plain and a formatted text are there to try the marks and the
+  suggestions, with the switches, the dictionary and the replacement list above.
+  - Examples in English, German, French and Spanish, following the dictionary.
+  - What you add to the dictionary or the replacement list there stays in the
+    demo. Not on the browser's demo, which has no dictionaries.
+- **Demo app: the page shown comes back after a theme switch.** It stayed empty
+  until another page was picked.
+- **Fixed: a field that got the keyboard kept one or two sides of its border
+  grey.** An element the layout places at a fraction of a pixel is drawn at a
+  whole one, and what it asked to have drawn again could begin after its drawn
+  edge or end before it. `InvalidateRect` now asks for every pixel the element is
+  drawn on, in windows and in popups; so do moving and resizing.
+- **The spell checker puts a space right that is in the wrong place.** With
+  *Correct Spelling as You Type* on, "mor eintelligent" becomes "more
+  intelligent", "t he" "the" and "ofthe" "of the", in every element that corrects
+  as you type; one undo takes it back. The menu of a misspelled word (right-click
+  or F7) offers it first, also with correcting off.
+  - Decided by how common the words are, so "Walloons and" stays: lists of the
+    3000 most common words of 27 languages (`SpellCheckCommonWords.cpp`, from
+    FineWeb-2, ODC-BY). In other languages only two halves that both are no words
+    are put right.
+  - New: `SpellAutoCorrectOptions::correctSpaces` (on),
+    `BuildCorrectionMenuItems()`, whose callback is told what to replace - the
+    word, or it and its neighbour - and `SpellError::wordBefore` / `wordAfter`.
+    An `error` handed out by `QueueAutoCorrection` may cover two words.
+- **A field given a new text corrects its first words too.** Where the text
+  before had been mostly unknown words, taken for another language, a word typed
+  before the new text was checked was left as it was. It now waits for that check.
+- **One-line input fields can check spelling.** `UltraCanvasTextInput` has the
+  text area's two switches: `SetSpellCheckEnabled(true)` marks misspelled words
+  and offers what was meant on a right-click and on F7, and
+  `SetAutoCorrectEnabled()` says whether they are corrected as they are typed,
+  where the user has that on. `TextInputBuilder` has `SpellCheck()` and
+  `AutoCorrect()`. Off by default.
+  - Passwords never reach the checker; email, URL, number and date fields,
+    formatted, read-only and disabled ones are left alone.
+  - New: `onPrepareSpellCheck`, `GetSpellErrors()`, `ApplySpellSuggestion()`,
+    `OpenSpellSuggestions()`, `RunSpellCheck()`, and a `ShowEditMenu()` with
+    entries of the element's own above Cut, Copy and Paste.
+
+#### 2026-12-27 *0.9.779*
+- **AudioFX has a limiter and two equalisers.** `AudioFX_Limit` turns the volume
+  down shortly before a peak, so that no sample is above the ceiling and none is
+  cut off; with a gain in front it makes a track louder. `AudioFX_Equalize` takes
+  any number of bands (peak, shelves, passes, notch), and
+  `AudioFX_GetEqualizerCurve` gives the curve to draw. `AudioFX_GraphicEqualizer`
+  has ten bands an octave apart, and each gets exactly the gain its slider says,
+  however its neighbours are set. `AudioFX_HighShelf` is the treble control to go
+  with the bass.
+- **Demo, Audio FX:** limiter, treble boost, equalizer and graphic equalizer in the
+  playground, in every language. In a small window the page no longer cuts off the
+  player and the last options, and a value with a decimal comma ("0,45") is written
+  right: whole numbers read "6," before.
+- **AudioFX changes the tempo without the pitch, and has a gate.**
+  `AudioFX_ChangeTempo` makes a sound faster or slower, from a quarter of the
+  speed to four times, while voices and instruments keep their pitch and every
+  beat stays one beat at its own moment. Together with `AudioFX_ChangeSpeed` it
+  changes the pitch alone. `AudioFX_Gate` turns the pauses down and opens shortly
+  before the next sound, so that no word loses its beginning; what is between the
+  pauses is not touched.
+- **Demo, Audio FX:** *Gate* and *Tempo* in the playground, in every language, and
+  a note while an effect is working on a long track.
+- **AudioFX is a module every application can use.** The 18 effects that lived
+  inside the Demo's playground - gain, normalize, compressor, fades, low-pass,
+  high-pass, band-pass, bass shelf, echo, reverb, tremolo, flanger, vibrato,
+  saturation, bit crush, speed, reverse - are functions of the shared core now
+  (`AudioFX/AudioFX.h`, target `AudioFX`), on every platform and without any
+  third-party library. `AudioFXEffectChain` runs several in a row,
+  `AudioFX_GetWaveform` gives a waveform display its envelope, and
+  `UltraCanvasAudioFXBridge.h` loads, saves and plays through the framework's
+  own sound.
+  - Corrected on the way: a filter tuned above half the sample rate (15 kHz on a
+    16 kHz recording) no longer runs away into noise; bit crush keeps silence
+    silent instead of moving it to a constant level; speeding a sound up no
+    longer folds its treble back as tones that were never there; one broken
+    sample no longer ruins the rest of the track.
+  - Echo and reverb can add a tail (`tailSeconds`), so that they ring out after
+    the sound has ended.
+  - The Demo's *Audio FX* page runs the module; its documentation, diagram and
+    the module registry say what is built and what is planned.
+- **AudioFX measures loudness and reduces noise.** `AudioFX_MeasureLoudness` gives
+  the loudness as broadcasters and streaming services measure it (LUFS, ITU-R
+  BS.1770-4 and EBU R 128): the whole sound, its loudest moments, the range
+  between quiet and loud, and the true peak between the samples.
+  `AudioFX_NormalizeLoudness` brings a sound to a loudness without pushing a peak
+  above a limit. `AudioFX_ReduceNoise` makes steady noise quieter - hiss, a fan,
+  hum - after `AudioFX_LearnNoise` has heard it alone, or by finding it itself.
+  - KissFFT, which the spectrogram already uses, is compiled into the module.
+- **Demo, Audio FX:** *Match loudness*, *Noise reduction* and *Hiss test*
+  in the playground, in every language, and a line that says how loud the track
+  is before and after an effect.
+- **The application packages carry the third-party licence file.**
+  `THIRD_PARTY_LICENSES.md`, with the copyright lines of the bundled code, fonts
+  and libraries, was in the SDK alone. It is now at the top of the Linux and
+  Windows packages (the archive, the ZIP, the installer and the MSIX), in every
+  macOS app's `Contents/Resources/` and in the suite's folder, and in what is cut
+  out of those: UltraCanvasStart, the UltraStore packages and their runtime. A
+  packager that does not find the file stops.
+- **The lists of third-party sources match what the project uses.** The Demo's
+  *Dependencies & Third Party* page, `Docs/Dependencies.md`,
+  `THIRD_PARTY_LICENSES.md`, `master_dependencies.yaml` and the module overview
+  were compared with the build files, the vendored folders, the packages' library
+  lists and the hosts the applications ask.
+  - Added: the Firefox Translations models, llama.cpp and Moonshine Voice
+    (UltraAI), TDLib, signal-cli and vodozemac (UltraIM), libdatachannel and its
+    parts, Opus and FFmpeg (UltraRTC), the ODBC and MongoDB drivers, mlkem-native,
+    UltraNet's plug-in libraries, the audio codecs, spell checking, the fonts, the
+    servers' Python packages, and the online sources (OpenStreetMap, Open-Meteo,
+    NASA, EUMETSAT, Hugging Face, ...) with their terms.
+  - Corrected: AudioFX names KissFFT, the only library it uses; QOI is
+    Dominic Szablewski's code, not the framework's own; the CorelDRAW reader is
+    built on Windows; UltraNet's TLS is the system's on Windows and macOS; OCR
+    downloads its language data and has no ONNX engine.
+  - `THIRD_PARTY_LICENSES.md` has entries for what was bundled without one -
+    the Ubuntu fonts, miniaudio, miniz, qrcodegen, KissFFT, stb_image, QOI, curl,
+    the Rust crates, the UltraStore portal's Bootstrap and Dropzone - and a section
+    on the libraries the packages carry. `media/fonts/Ubuntu-LICENCE.txt` is the
+    Ubuntu Font Licence, which has to accompany the fonts.
+  - On the Demo page a purpose longer than its column wraps instead of ending in
+    "...", and the platform columns are wide enough for their longest line.
+
+#### 2026-12-26 *0.9.778*
+- **`check_locale_catalogues.py` fails on a key a catalogue holds twice.** Two
+  branches that each add the same text to a catalogue that is not in sorted
+  order merge without a conflict into a file with both lines. A JSON parser
+  keeps the later entry and says nothing, and so does `UltraLocalisation`, so
+  the earlier line is a translation nobody sees: 29 standard catalogues held
+  "Interlaced" and "RLE compression" twice, 9 of them with two different
+  translations, and no check said so. The finding names both texts;
+  `python3 scripts/locale_gaps.py dedupe` removes the earlier entry of every
+  such pair (the file otherwise as it was) and prints the pairs that
+  differed. The English catalogues are held to it too.
+- **A duplicate key cannot turn `main` red.** Each of two pull requests can
+  be clean and their merge still hold the same new text twice. So the check
+  fails a pull request for it, but on `main` reports it as a note
+  (`--duplicates note`, as `source-checks.yml` runs it on a push), and a new
+  workflow, `locale-dedupe.yml`, removes the earlier entry in a commit of
+  its own after any push to `main` that touches a catalogue - the way
+  `llms-regenerate.yml` writes what a merge leaves behind.
+  `scripts/merge_main.py` removes such keys too after merging `main` into a
+  branch, so the pull request that would bring the second copy is repaired
+  before it lands.
+- **The media viewer's information bar reads in the person's language.** Its
+  line was built from English literals: what the file is (VIDEO, FONT,
+  PRESENTATION, DRAWING, SHEET ... - 13 tags), "password-protected",
+  "unlocked", "page 3 / 12", "25 fps", "24-bit", "Mono" / "Stereo" / "4
+  channels", "no audio", "DAMAGED: cut short" with its four reasons, "cannot
+  decode - ...". They go through `Tr`, `TrC`, `TrN` and `TrF`, translated in
+  all 30 languages, and file sizes use `UltraLocalisation::FormatFileSize`
+  ("7,5 Mo" in French). "PDF" and "HTML" stay as they are. The Details pane
+  is unchanged.
+  - The sound-channel words have their own entries (`sound channels|Mono`):
+    the demo's "Mono" names a one-colour palette. "{0} fps", which UltraSnip
+    had alone, is a standard text now and its translations moved with it.
+- **The word for a font's face, checked against other software.** "Face 2"
+  for an unnamed face of a collection was compared, language by language,
+  with GNOME Fonts, LibreOffice's Character dialog and Qt's font dialog,
+  and then with Apple's Font Book help and Microsoft's font pages. 22 of 29
+  languages already used a word those do; Swedish, Polish, Greek, Japanese,
+  Korean and Norwegian now use their word for a font style ("Stil", "Styl",
+  "Στιλ", "スタイル", "스타일", "Stil"), as FontFinder's "Styles" row
+  already did. Danish "Snit" is on none of the pages read and stays until a
+  Danish reader decides.
+- **The video player's placeholder text is centred.** "Buffering..." was
+  drawn 50 px left of the stage's middle, which centred the English and
+  nothing longer.
+- **The whole media viewer reads in the person's language.** After the
+  information bar, the rest: the toolbar's tooltips and its dropdowns (the
+  slideshow transitions, "Fit"), the adjustment captions, the Details pane
+  (its headings, 57 row labels and their values), the mail view's own words
+  (From, To, Date, Attachments, Save), every error and note ("Failed to open
+  document: ...", "Saved: ...", the unlock and attachment dialogs), the
+  file-dialog filters, and the video player's "Buffering..." and "No video
+  loaded" - about 300 call sites, 197 new standard texts in all 30
+  languages. Sentences that were put together from pieces are one text
+  each, so a translator sees the sentence; counts take the language's
+  plural forms ("1 frame", not "1 frames"); sizes in the pane use
+  `FormatFileSize` like the bar. Format and codec names, units and the
+  file's own metadata stay as they are.
+  - A dropdown's callback no longer compares the chosen text with an
+    English literal: the transition box maps the choice by its position,
+    the zoom box compares with the translated "Fit".
+  - Words that mean something else elsewhere have their own entries
+    (`codec|Profile`, `book|Publisher`, `picture|Dimensions`, `work|Title`,
+    `details|Repair`, `size|{0} of {1}`). 27 texts the viewer now shares
+    with applications ("Saved: {0}", "Pages", "Gamma", "(no subject)" ...)
+    moved into the standard catalogue with each language's translation.
+- **The font viewer's ranges are named in the person's language.** The range
+  picker and UltraCharMap's detail pane showed the Unicode block in English
+  in every language ("Basic Latin (100)"). `FontCoverageRange` has a `label`
+  beside its `name`: the block's name from the standard catalogue (75
+  blocks, `Unicode block|Cyrillic`, in all 30 languages), a run of glyph
+  numbers through `TrF("Glyphs {0}-{1}")`, codepoints as they are. `name`
+  stays English for code that compares it. `UnicodeBlockName(codepoint)` and
+  `UnicodeBlockLabel(codepoint)` give the two for any codepoint.
+- **The block names were judged against GNOME Character Map's.** Its
+  translations are the work of GNOME's language teams and what Linux users
+  already see. Language by language, each difference was decided: GNOME's
+  name where it is the established one or ours was a calque or a wrong term
+  ("Spacing Modifiers" had become letters "with spaces" in several
+  languages, "pictographs" hieroglyphs in Chinese), ours where GNOME's is
+  dated or left in English. 261 of the 2,175 names changed, and FontFinder's
+  names for the same scripts follow in six languages.
+
+#### 2026-12-26 *0.9.777*
+- **`locale_gaps.py merge` no longer loses a translation to a key the
+  catalogue holds twice.** It rewrote the catalogue from its parsed form,
+  which keeps only the later of two entries with one key: adding one text to
+  the German standard catalogue replaced "Zeilensprung" with the
+  untranslated "Interlaced" the file held twice. `check` and `merge` now
+  refuse a language whose catalogue holds a key twice, name both entries and
+  leave the file untouched; once one of the two is removed, the merge goes
+  through.
+
+#### 2026-12-26 *0.9.776*
+- **Programs from the Mac App Store, in the App Sandbox
+  (`RunsInMacAppSandbox()`).**
+  - `UltraCanvasFileLoader`'s file dialogs are macOS's open and save panels
+    there, whatever `SetUseNativeDialogs` says. The framework's own dialog
+    lists the disk itself, and in the sandbox it would see only the
+    program's container.
+  - `OpenURL` hands the address to `NSWorkspace` instead of starting
+    `/usr/bin/open`.
+  - `SetLaunchAtLogin` makes the application the system's login item through
+    `SMAppService` (macOS 13 and later; the ServiceManagement framework is
+    linked when the SDK has it). A LaunchAgent would land in the container,
+    where launchd never reads it.
+- **`package-macos.sh --mas-app <App>`** cuts an app out of the suite for
+  the Mac App Store:
+  - the identifier of its App Store Connect record (`mas_record_id`),
+    checked with its case;
+  - the App Sandbox with the app's entitlements (`mas_sandbox_of` and the
+    device usage lines), first signed ad hoc and run in the sandbox;
+  - then the store's signature from `MAS_PROVISIONING_PROFILE`, and an
+    installer package in `dist-mas/`.
+  - `scripts/ios-profile.py` reads macOS profiles too: `--platform ios|macos`,
+    the `platforms` field.
+  - An app's own Bonjour service types go into its Info.plist
+    (`app_bonjour_services`).
+- **CI**: the macOS arm64 row builds ChatCube's store package. The
+  `mac-app-store` dispatch input signs it (the `MACOS_APPSTORE_*` secrets)
+  and uploads it to App Store Connect (`APPSTORE_API_*`).
+- **Many places on one map.** `UltraCanvasMapView::SetMarkers` draws a list of
+  `MapMarker` - a colour, a size, a circle or a diamond, a tooltip - over the
+  tiles, and `onMarkerClicked` says which one was clicked. `DrawMap` takes the
+  same list. UltraAI's Ultra AI Pool map uses it.
+- **Idle time and battery on Windows and macOS.**
+  `UltraCanvasSystemPower::GetIdleSeconds`, `IsIdleInhibited` and
+  `IsOnBattery` answered "not available" there; they now read the system.
+
+#### 2026-12-26 *0.9.775*
+- **UltraCanvasTrayIcon: a program's own icon in the notification area.** Until
+  now the framework could only *host* other programs' icons
+  (`UltraCanvasTrayHost`); a program that keeps running without a window had no
+  way to show one. `UltraCanvasTrayIcon` puts an icon in the system tray on
+  Windows (`Shell_NotifyIcon`, a pop-up menu on right click, back after
+  Explorer restarts), as a StatusNotifierItem with a dbusmenu on Linux and the
+  BSDs (KDE, Xfce, Cinnamon, MATE, LXQt, UltraDesktop, GNOME with the
+  AppIndicator extension; served on a thread of its own, and registered again
+  when the panel restarts) and in the macOS menu bar (`NSStatusItem`). A click
+  and the menu's entries - plain items, check marks, separators - call back on
+  the UI thread. Where there is no notification area `Show` says why.
+  - Tested by `TrayIconTest` against `UltraCanvasTrayHost` under
+    `dbus-run-session`. See `Docs/UltraCanvas/UltraCanvasTrayIcon.md`.
+
+#### 2026-12-26 *0.9.774*
+- **`UCRasterDocument::ExportToFile`** writes the file `SaveToFile` would, flat
+  or layered, as a copy: the document keeps its own file (`GetFilePath`) and its
+  unsaved changes.
+
+#### 2026-12-26 *0.9.773*
+- **CI: "Build result" no longer re-runs the build of a commit that a push
+  has replaced.** A build job GitHub never started is repeated at once - but
+  "at once" is when the status job gets its machine, and by then a push can
+  have made another commit the pull request's head. The re-run then joined
+  the branch's build queue and cancelled the new head's build, which was
+  left with no build at all (#1643, 2026-12-24). The pull request's head is
+  now read first: a replaced commit's run is left alone. On `main`, where
+  there is no pull request to ask, a run that a newer build has followed is
+  not repeated either, and says so in red.
+- **UltraIM: a device logged out with an authenticator's code** (plug-in
+  interface 22). `UltraIM_LogOutDevice` and `UltraIM_AskBackIn` take a
+  `code`: where the owner has a logout confirmed by an authenticator
+  (`UltraIMDeviceSafety::logOutByCode`) it is what the authenticator shows,
+  and the device is logged out - or let back in - at once; `NeedsInput`
+  asks for it, `AuthFailed` says it was wrong. `UltraIM_StartLogOutCodeSetup`
+  (the `otpauth://` link of a new key, to show as a QR code),
+  `UltraIM_FinishLogOutCodeSetup` (the first code) and
+  `UltraIM_RemoveLogOutCode` choose it on the main device
+  (`canSetLogOutCode`). Modules built for interface 21 are skipped until
+  they are rebuilt.
+
+#### 2026-12-26 *0.9.772*
+- **The file display can keep entries whose drive is not connected.**
+  `FilerEntry::unavailable` draws an entry of a file list greyed out; opening,
+  copying, renaming or deleting it calls `onUnavailableUsed` and does nothing
+  else. `UltraCanvasFilerWidget::UnavailableEntry()` makes one from a path.
+- **`VolumeIdOf(path)`** says which mounted volume a path is on, to tell a
+  deleted file from one whose drive is away.
+- **The file dialog does not wait for a network drive that is switched off.**
+  Folders pinned in UltraFiler are looked up side by side, one drive each, and
+  one that has not answered after 0.7 seconds is left out.
+
+#### 2026-12-26 *0.9.771*
+- **`UltraCanvasTextArea` shows checkboxes in Markdown task lists.** A click
+  ticks the item in the text (one undo step, `onTextChanged` as for typing);
+  a read-only area shows them only. `ToggleMarkdownCheckbox(line)` does it from a
+  program. `ApplyTheme` sets the `checkbox...` colours of `MarkdownHybridStyle`,
+  and `DrawCheckboxMark` in `UltraCanvasDrawnMarks.h` draws the box for any
+  element.
+- **`UltraCanvasTextArea::ToggleMarkdownInlineFormat` and
+  `HasMarkdownInlineFormat`**: what a Bold, Italic, Strike-through, Superscript
+  or Subscript button does to the selection or the word at the caret, and
+  whether it is shown pressed. With them `ToggleMarkdownCodeBlock` and
+  `InsertTextAroundSelection`. The rules are in
+  `UltraCanvasMarkdownInlineFormat.h`, which needs no text area.
+- **Markdown formats inside one another are shown** (`***both***`, italic in
+  bold, formats in a link's text). Underscores inside a word and stars with
+  spaces around them are no longer read as italic, and lists with `*`, `+` or a
+  number go on with a checkbox at Enter as `-` lists do.
+- **Links in a text area scrolled sideways** are found where they are shown.
+- **`UltraCanvasTextArea::ToggleMarkdownLineFormat` and
+  `HasMarkdownLineFormat`**: what a list, quote or heading button does to the
+  selected Markdown lines, and whether it is shown pressed. The markers are
+  switched on, off or for one another; `ApplyMarkdownLinePrefix`, which the
+  buttons of UltraTexter used, adds one at every call. The rules are in
+  `UltraCanvasMarkdownLineFormat.h`, which needs no text area.
+- **In Markdown mode, a selection over several lines shows the caret's line
+  rendered like the others.** It was the one line shown as source, so of two
+  selected list items one had a bullet and the other its `-`.
+
+#### 2026-12-26 *0.9.770*
+- **`UltraCanvasButton::SetFocusOnClick(false)`: a button a click does not
+  give the keyboard to.** A press always took the focus, so a toolbar beside
+  a list kept it after the click and the list's shortcuts stopped working -
+  in UltraFiler, Ctrl+V reached the Copy button just clicked instead of the
+  folder listing. With the switch off the click leaves the focus where it
+  was; Tab still reaches the button and Space / Enter still click it.
+  `SetAcceptsFocus(false)` stays the way to take a button out of the Tab
+  order altogether. On by default, so every other button behaves as before.
+- **Windows: the bytes the network received and sent are read.**
+  `NetworkInterfaceInfo::bytesReceived` and `bytesSent`, and with them
+  `DesktopDeviceActivity`'s totals, were always 0 there, so whoever showed a
+  rate showed none. They come from each adapter's 64-bit counters
+  (`GetIfEntry2`) now, as Linux and macOS already had theirs.
+  - `UltraCanvasHardwareInfo::RefreshSensors` reads them again on Windows,
+    and with them whether an adapter is connected.
+- **What went over the network is counted once.** `DesktopDeviceActivity`'s
+  `bytesReceived` and `bytesSent` summed every adapter, so with a VPN on, the
+  same bytes were in them twice: through the VPN and through the network card
+  under it. They are the hardware adapters' totals now, on every system.
+  - New: `UltraCanvasHardwareInfo::ListNetworkTraffic` lists every adapter's
+    totals and says which are hardware (`NetworkAdapterTraffic::hardware`),
+    `TotalNetworkTraffic` is their sum with each byte in it once.
+
+#### 2026-12-26 *0.9.769*
+- **ULTRA OS News Admin is out of the standard build**, and so out of the
+  Windows package and the SDK, with the team's other admin tools
+  (`ci:admin`, `.github/ci-apps.json`). On Windows it is a GUI program in a
+  release build, so no console window opens beside it.
+- **The website upload of an older version's release now uses the current
+  upload script.** The Build's `publish-sdk-website` job took
+  `scripts/upload-sdk-website.sh` from the commit being released (`sha`),
+  not from the commit the workflow runs from. A release of picked rows for
+  a version made before `--keep-latest` existed would have got that
+  version's copy of the script, which refuses the option. For example, the
+  macOS Intel archives added to 0.9.730: the script would have printed its
+  usage and stopped, and the Intel SDK would never have reached the
+  website. The job now checks out the script alone, from the workflow's own
+  commit (`github.workflow_sha`). The version still comes from the released
+  commit's changelog, through `publish-sdk`.
+- **Windows: nine more applications open no console window.** ChatCube,
+  UOS-Localisation, UltraAccount, UltraAlbum, UltraFeedback, UltraFeedback
+  Admin, UltraOffice, UltraToDo and UltraWin Manager were still console
+  programs in a release build, so a console window could open with them. They
+  are GUI programs now, like the other applications; `--help` and `--version`
+  still print at a prompt.
+- **Windows: a program that ended itself left no crash dump, no message and no
+  log line.** The crash reporter was told only of faults: `abort()` - an
+  exception nothing catches, a `std::thread` destroyed while it runs, a failed
+  `assert()`, a GLib fatal error such as a block of memory it cannot get - and
+  a corrupted heap go past it, and the window simply closed. ULTRA OS News
+  Admin and UltraDesktop were reported crashing without a dump to look at
+  afterwards. Both kinds now write the minidump and the report.
+  - An abort's report gives its reason: the text of the C++ exception, also of
+    one thrown on a worker thread, where the report used to say only where the
+    unwinder was.
+  - A stack overflow on the interface's thread has 128 KB kept back to be
+    reported in, in place of the few kilobytes Windows leaves by itself.
+  - Every report says how much memory the program and the whole system had in
+    use, which tells a system that ran out from any other crash.
+  - `CrashReporterTest`, on the Windows CI rows, crashes a program in each of
+    these ways and checks that each leaves one dump and one report.
+
+#### 2026-12-26 *0.9.768*
+- **The UltraCanvas icon shows on a dark background.** The cube's black
+  lines were drawn on transparency, so on a dark taskbar, launcher or
+  UltraDesktop bar only the coloured parts were left. The inside of the cube
+  is now white, up to the middle of its outer black lines, so those lines
+  are the white surface's border; at the outline's three gaps the white
+  stops short of the mouse, the user and the monitor, which stand on the
+  background as before. The symbol keeps its size. An application has one
+  icon on every platform, for light and dark alike, so the icon has to read
+  on both. The source is new, `media/appicon/UltraCanvas.svg`.
+  `UltraCanvas.png` and `Demo.png` are rendered from it at 945 x 1024 (they
+  were 847 x 917, the same shape), which is the icon of the demo app, the
+  Windows installer and MSIX package, and the Android and iOS launchers.
+
 #### 2026-12-25 *0.9.767*
 - **UltraIM: a device taken out of an account, and the spare key** (plug-in
   interface 21). `UltraIM_RemoveDevice` (on the main device, optionally

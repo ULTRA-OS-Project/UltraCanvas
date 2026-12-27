@@ -1,6 +1,8 @@
 // core/UltraCanvasFileLoader.cpp
 // Cross-platform implementation of the file selection dialog facade.
 // NotifyRecentFile is implemented per-platform in OS/<platform>/UltraCanvas*FileLoader.cpp.
+// Version: 1.23.0 - in the macOS App Sandbox the file dialogs are the system's panels whatever
+//                  SetUseNativeDialogs says (UseNativeFileDialogs)
 // Version: 1.22.0 - SaveFileDialog: a picture's save settings after the platform's or the browser's
 //                  dialog, which have no Settings button (AskSaveSettings)
 // Version: 1.21.0 - DrawingPixels, PicturePixels: the picture for the save settings' preview
@@ -39,7 +41,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
@@ -325,6 +327,15 @@ namespace UltraCanvas {
         if (!all.empty()) opts.filters.insert(opts.filters.begin(), FileFilter("All supported files", all));
     }
 
+    // Whether the file dialogs are the system's. In the macOS App Sandbox (a
+    // program from the Mac App Store) always: the framework's dialog lists
+    // the disk itself, and the sandbox shows it nothing but the program's own
+    // container, while a file the person picks in the system's panel is
+    // opened to the program for it.
+    bool UseNativeFileDialogs() {
+        return UltraCanvasDialogManager::GetUseNativeDialogs() || RunsInMacAppSandbox();
+    }
+
     // Shows the framework's dialog and hands its selection on. The result
     // lambda is stored on the dialog, so it holds the dialog raw: the dialog
     // is alive for as long as its own callback can run.
@@ -372,7 +383,7 @@ namespace UltraCanvas {
         return;
 #endif
 
-        if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
+        if (!UseNativeFileDialogs()) {
             ShowFrameworkFileDialog(
                 FileConfigFrom(opts, FileDialogType::Open, "Open File"),
                 opts.parentWindow,
@@ -410,7 +421,7 @@ namespace UltraCanvas {
         return;
 #endif
 
-        if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
+        if (!UseNativeFileDialogs()) {
             ShowFrameworkFileDialog(
                 FileConfigFrom(opts, FileDialogType::OpenMultiple, "Open Files"),
                 opts.parentWindow, onResult);
@@ -459,7 +470,7 @@ namespace UltraCanvas {
         return;
 #endif
 
-        if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
+        if (!UseNativeFileDialogs()) {
             // As ShowFrameworkFileDialog, but the size chosen in the dialog's
             // Settings is read before the dialog goes.
             auto dialog = UltraCanvasDialogManager::CreateFileDialog(
@@ -516,7 +527,7 @@ namespace UltraCanvas {
             const FileDialogOptions& opts,
             std::function<void(DialogResult, const std::string&)> onResult) {
 
-        if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
+        if (!UseNativeFileDialogs()) {
             ShowFrameworkFileDialog(
                 FileConfigFrom(opts, FileDialogType::SelectFolder, "Select Folder"),
                 opts.parentWindow,

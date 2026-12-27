@@ -3,11 +3,12 @@
 // snapshot caching, identifier masking, the display report and its text/JSON
 // renderings. Every value shown here is read by a platform backend under
 // OS/<Platform>/ - this file never touches the machine directly.
+// Version: 0.4.0 - ListNetworkTraffic, TotalNetworkTraffic
 // Version: 0.3.0 - what the memory is used for (DivideMemory), in the report and the JSON
 // Version: 0.2.0 - CPU utilisation between a snapshot's readings (CPUUtilization, ReadCPUTimes);
 //                  the report's Utilisation row
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -446,6 +447,26 @@ std::vector<USBControllerInfo> UltraCanvasHardwareInfo::ListUSBControllers() {
 }
 std::vector<BluetoothAdapterInfo> UltraCanvasHardwareInfo::ListBluetoothAdapters() {
     return Capture(HardwareQuery::Bluetooth).bluetoothAdapters;
+}
+
+std::vector<NetworkAdapterTraffic> UltraCanvasHardwareInfo::ListNetworkTraffic() {
+    std::vector<NetworkAdapterTraffic> adapters;
+    HardwareInfoBackend::ReadNetworkTraffic(adapters);
+    return adapters;
+}
+
+NetworkTraffic UltraCanvasHardwareInfo::TotalNetworkTraffic(const std::vector<NetworkAdapterTraffic>& adapters) {
+    NetworkTraffic hardware, busiest;
+    for (const NetworkAdapterTraffic& adapter : adapters) {
+        if (adapter.hardware) {
+            hardware.bytesReceived += adapter.bytesReceived;
+            hardware.bytesSent += adapter.bytesSent;
+        } else {
+            busiest.bytesReceived = std::max(busiest.bytesReceived, adapter.bytesReceived);
+            busiest.bytesSent = std::max(busiest.bytesSent, adapter.bytesSent);
+        }
+    }
+    return hardware.bytesReceived > 0 || hardware.bytesSent > 0 ? hardware : busiest;
 }
 
 // ===== FORMATTING =====
@@ -1458,6 +1479,8 @@ bool ReadCPUTimes(uint64_t& busy, uint64_t& total) {
     busy = total = 0;
     return false;
 }
+
+void ReadNetworkTraffic(std::vector<NetworkAdapterTraffic>& out) { (void)out; }
 
 } // namespace HardwareInfoBackend
 #endif // !ULTRACANVAS_HARDWAREINFO_NATIVE

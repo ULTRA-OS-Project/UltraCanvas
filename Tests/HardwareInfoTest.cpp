@@ -7,10 +7,12 @@
 // Headless — the module has no UI dependency; the panel that renders it is
 // tested through the demo app.
 //
+// Version: 1.3.0 - what went over the network as a whole: a VPN's bytes counted once
+// Version: 1.2.1 - the bytes the network adapters received and sent, read again by a refresh
 // Version: 1.2.0 - what the memory is used for: the division, the report, the JSON, a live reading
 // Version: 1.1.0 - the CPU utilisation between two readings of the time counters
 // Version: 1.0.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfo.h"
@@ -377,6 +379,67 @@ static void TestMemoryUsage() {
 #endif
 }
 
+static void TestNetworkTotal() {
+    std::printf("What went over the network as a whole\n");
+    auto total = [](const std::vector<NetworkAdapterTraffic>& adapters, uint64_t received, uint64_t sent) {
+        const NetworkTraffic traffic = UltraCanvasHardwareInfo::TotalNetworkTraffic(adapters);
+        return traffic.bytesReceived == received && traffic.bytesSent == sent;
+    };
+    CHECK(total({{"wlan0", true, 1100, 550}, {"wg0", false, 1000, 500}}, 1100, 550),
+          "a VPN's bytes are counted once, on the network card");
+    CHECK(total({{"wg0", false, 1000, 500}, {"wlan0", true, 1100, 550}}, 1100, 550), "in whatever order");
+    CHECK(total({{"eth0", true, 1000, 500}, {"wlan0", true, 200, 100}}, 1200, 600), "two network cards are both counted");
+    CHECK(total({{"Ethernet", true, 5000, 900}, {"vEthernet (External)", false, 4000, 800}, {"Wi-Fi", true, 0, 0}},
+                5000, 900),
+          "a virtual switch over a card is not counted again");
+    CHECK(total({{"eth0", false, 1000, 500}, {"tun0", false, 900, 450}}, 1000, 500),
+          "with no hardware at all, the busiest adapter");
+    CHECK(total({{"wlan0", true, 0, 0}, {"ppp0", false, 700, 300}}, 700, 300),
+          "a dial-up connection counts while the network cards carried nothing");
+    CHECK(total({}, 0, 0), "no adapter, no traffic");
+}
+
+static void TestNetworkTraffic() {
+    std::printf("Network traffic\n");
+#if defined(ULTRACANVAS_HARDWAREINFO_NATIVE)
+    HardwareSnapshot live = UltraCanvasHardwareInfo::Capture(HardwareQuery::Network, /*forceRefresh*/ true);
+    bool online = false;
+    uint64_t received = 0, sent = 0;
+    for (const auto& adapter : live.network) {
+        if (adapter.type == NetworkLinkType::Loopback) continue;
+        online = online || (adapter.up && adapter.connected && !adapter.ipv4Addresses.empty());
+        received += adapter.bytesReceived;
+        sent += adapter.bytesSent;
+    }
+    if (!online) {
+        std::printf("  (no connected network adapter here: the counters are not checked)\n");
+        return;
+    }
+    CHECK(received > 0 && sent > 0, "a connected adapter has received and sent something");
+    for (auto& adapter : live.network) adapter.bytesReceived = adapter.bytesSent = 0;
+    UltraCanvasHardwareInfo::RefreshSensors(live);
+    uint64_t receivedNow = 0, sentNow = 0;
+    for (const auto& adapter : live.network) {
+        if (adapter.type == NetworkLinkType::Loopback) continue;
+        receivedNow += adapter.bytesReceived;
+        sentNow += adapter.bytesSent;
+    }
+    CHECK(receivedNow >= received && sentNow >= sent, "a refresh reads the totals again");
+
+    bool hardware = false;
+    for (const auto& adapter : UltraCanvasHardwareInfo::ListNetworkTraffic()) {
+        std::printf("  %-28s %-9s %llu received, %llu sent\n", adapter.name.c_str(),
+                    adapter.hardware ? "hardware" : "", static_cast<unsigned long long>(adapter.bytesReceived),
+                    static_cast<unsigned long long>(adapter.bytesSent));
+        hardware = hardware || adapter.hardware;
+    }
+    const NetworkTraffic all =
+        UltraCanvasHardwareInfo::TotalNetworkTraffic(UltraCanvasHardwareInfo::ListNetworkTraffic());
+    CHECK(all.bytesReceived > 0 && all.bytesSent > 0, "and the network as a whole has its totals");
+    if (!hardware) std::printf("  (no hardware adapter here: the busiest one is taken)\n");
+#endif
+}
+
 int main() {
     std::printf("=== UltraCanvasHardwareInfo tests ===\n");
     TestFormatters();
@@ -389,6 +452,8 @@ int main() {
     TestMaskingAppliesToCapture();
     TestCPUUtilization();
     TestMemoryUsage();
+    TestNetworkTotal();
+    TestNetworkTraffic();
     std::printf("=== %s ===\n", g_failures == 0 ? "all tests passed" : "FAILURES");
     return g_failures == 0 ? 0 : 1;
 }

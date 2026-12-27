@@ -130,7 +130,6 @@
   "Window: the window you click": "หน้าต่าง: หน้าต่างที่คุณคลิก",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "หากปิดทั้งสองอย่าง ภาพที่จับจะแสดงในหน้าต่างเท่านั้น โดยใช้ “บันทึกเป็น” และ “คัดลอก” ทำส่วนที่เหลือ “บันทึกเป็น” จะเสนอทุกประเภทและทุกโฟลเดอร์เสมอ ไม่ว่าจะตั้งค่าไว้ที่นี่อย่างไร",
   "Write every picture to the folder below": "เขียนรูปภาพทุกภาพลงในโฟลเดอร์ด้านล่าง",
-  "{0} fps": "{0} fps",
   "{0} recorded": "บันทึกแล้ว {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

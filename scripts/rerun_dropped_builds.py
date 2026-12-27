@@ -42,14 +42,16 @@ entry publishes under the number of the fold before it - 0.9.748 came out
 that way after its own release build was dropped, and repeating that one
 would have put older files in place of the newer.
 
-A late re-run can do harm an immediate one could not. It joins the branch's
-concurrency group and cancels the Build running there, so a run is left
-alone while its branch has another one going, and for a while after its pull
-request changed: the run listing can be minutes behind a push or a label
-(see build-result.yml's head, 2026-12-02). A run whose commit is no longer
-the head of an open pull request is left alone for good, and one of main (or
-of a branch without a pull request) that a newer build has followed is set
-red, since nothing will try it again.
+A re-run can do harm. It joins the branch's concurrency group and cancels
+the Build running there, so a run is left alone while its branch has another
+one going, and for a while after its pull request changed: the run listing
+can be minutes behind a push or a label (see build-result.yml's head,
+2026-12-02). A run whose commit is no longer the head of an open pull
+request is left alone for good, and one of main (or of a branch without a
+pull request) that a newer build has followed is set red, since nothing will
+try it again. build-result.yml asks the last two before its re-run at once,
+too: "at once" is when its job gets a machine, and on 2026-12-24 that was
+after a push had replaced the commit (pull request #1643).
 
     python3 scripts/rerun_dropped_builds.py --repo OWNER/NAME \\
         --waits "0 20 40 60 120" [--dry-run]

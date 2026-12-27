@@ -11,10 +11,10 @@
     },
     {
       "name": "admin",
-      "about": "The team's back-office tools, never in a public package: UltraStoreAdmin, UltraFeedback Admin, UltraAI ServerAdmin. UltraDBAdmin is a product for users and stays in the standard build. A new admin app adds its options here and its program's name to package-win.sh's skip list.",
+      "about": "The team's back-office tools, never in a public package: UltraStoreAdmin, UltraFeedback Admin, ULTRA OS News Admin, UltraAI ServerAdmin. UltraDBAdmin is a product for users and stays in the standard build. A new admin app adds its options here and its program's name to package-win.sh's skip list.",
       "packaged": false,
       "cmake": ["BUILD_ULTRASTOREADMIN", "ULTRACANVAS_BUILD_ULTRASTOREADMIN_TESTS",
-                "BUILD_ULTRAFEEDBACKADMIN", "BUILD_ULTRAAISERVERADMIN"]
+                "BUILD_ULTRAFEEDBACKADMIN", "BUILD_ULTRANEWSADMIN", "BUILD_ULTRAAISERVERADMIN"]
     }
   ]
 }

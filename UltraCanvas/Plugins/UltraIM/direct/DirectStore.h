@@ -1,6 +1,12 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
+// Version: 0.5.1 - FirstMissingPart: which part of a file is asked for next
+// Version: 0.5.0 - a message's place in its conversation (schema 9): the order messages arrived in, kept as a
+//                  number, so that older messages brought from another of the owner's devices stand where they
+//                  belong (HistoryPage, ImportHistory, HistoryRecord); Messages and Search follow it
+// Version: 0.4.4 - MarkReadElsewhere, NewestIncomingMs: a chat read on another of the owner's devices counts as
+//                  read here, the messages still on their way to this device included
 // Version: 0.4.3 - DropDevice, DropOutbox: a device that left its ID's list; a device that left its ID
 // Version: 0.4.2 - CountKeptOutbox
 // Version: 0.4.1 - an outbox row is for one device (its recipient an address); DropSessions
@@ -108,6 +114,19 @@ struct StoredMessageKey {
     std::string          nonce;
 };
 
+// One message as a device of the owner's has it: what goes from device to
+// device when the history comes along (DirectHistory.h).
+struct HistoryRecord {
+    UltraIMMessage message;
+    // Its place among the conversation's messages on the device it comes
+    // from. There it follows the order they arrived in; here it puts a
+    // message from before where it belongs.
+    int64_t     place = 0;
+    bool        readReported = true;    // somebody else's: its reading was reported to them
+    int64_t     editedMs = 0;           // when its last edit was made (0: none)
+    std::string fileHash;               // its file's SHA-256, as its sender gave it
+};
+
 // The settings needed before the vault - and with it the database - is open:
 // the relay's address, whether a code is asked for, the pause after wrong
 // codes. A small JSON file, readable by this user alone; nothing of a chat
@@ -187,6 +206,14 @@ public:
     int  CountRequests();
     int  CountIncoming(const std::string& conversationId);
     void ClearUnread(const std::string& conversationId);
+    // Read on another of the owner's devices, up to the message sent at
+    // `upToMs`: every incoming message up to then counts as read here too,
+    // and is not reported to its sender again - that device did. The mark is
+    // kept: a message sent before it that gets here later comes in as read
+    // (AddMessage). How many were unread until now.
+    int  MarkReadElsewhere(const std::string& conversationId, int64_t upToMs);
+    // When the newest message somebody else wrote in a conversation was sent (0: none).
+    int64_t NewestIncomingMs(const std::string& conversationId);
 
     // ---- messages -----------------------------------------------------------
     // False when the conversation already holds this client id (a message
@@ -235,9 +262,27 @@ public:
                                          const std::string& clientId) {
         return "m/" + conversationId + "/" + sender + "/" + clientId;
     }
-    // Oldest first; beforeClientId "" = the newest page.
+    // Oldest first; beforeClientId "" = the newest page. By their place:
+    // the order they arrived in, and for messages brought from another of
+    // the owner's devices, the place they had there.
     std::vector<UltraIMMessage> Messages(const std::string& conversationId,
                                          const std::string& beforeClientId, int limit);
+
+    // ---- the history from another device (DirectHistory.h) ---------------------
+    // A conversation's messages whose place is before `beforePlace`
+    // (INT64_MAX: from the newest) and not before `sincePlace` (0: all of
+    // them), newest first, about `limit` - a page never ends between two
+    // messages of one place. `nextPlace`: where the next, older page begins
+    // (0: these were the last).
+    std::vector<HistoryRecord> HistoryPage(const std::string& conversationId, int64_t beforePlace,
+                                           int64_t sincePlace, int limit, int64_t& nextPlace);
+    // Messages another of the owner's devices had. Those this device has not
+    // - and did not delete - are added where they belong; the conversation's
+    // last line and unread count follow. How many were added.
+    int ImportHistory(const std::string& conversationId, const std::vector<HistoryRecord>& records);
+    // How many messages a conversation holds, and the place of its oldest (0: none).
+    int     CountMessages(const std::string& conversationId);
+    int64_t OldestPlace(const std::string& conversationId);
     // What a search is for, newest first (UltraIMMessageSearch: one
     // conversation or, with conversationId "", all of them). The cursor is
     // the place in the history the page before stopped at.
@@ -266,8 +311,9 @@ public:
     // (the bodies are not read: a picture's is tens of kilobytes).
     bool HasOutbox(const std::string& idPrefix, const std::string& userId);
     // How many copies for somebody's devices the relay took and that are
-    // kept until their arrival is confirmed.
-    int CountKeptOutbox(const std::string& userId);
+    // kept until their arrival is confirmed - all of them, or those whose
+    // id starts with `idPrefix`.
+    int CountKeptOutbox(const std::string& userId, const std::string& idPrefix = std::string());
 
     // Every message's file and preview picture passed through `moved`, which
     // answers where a path is now ("" or the same path: where it was); the
@@ -281,6 +327,8 @@ public:
     void AddPart(const std::string& sender, const std::string& fileId, int seq, const std::vector<uint8_t>& data,
                  int64_t nowMs);
     int  CountParts(const std::string& sender, const std::string& fileId);
+    // The first part that is not here yet (0: none is; the count: all are).
+    int  FirstMissingPart(const std::string& sender, const std::string& fileId);
     std::vector<std::vector<uint8_t>> Parts(const std::string& sender, const std::string& fileId);     // by seq
     void RemoveParts(const std::string& sender, const std::string& fileId);
     // The parts someone sent whose message is not here (yet).
@@ -320,6 +368,9 @@ public:
     void DropOutbox();
 
 private:
+    // Up to when a conversation was read on another device (0: no mark); the caller holds the lock.
+    int64_t ReadElsewhereLocked(const std::string& conversationId);
+
     std::string connection_;
     std::string providerId_ = "direct";
     std::mutex  mutex_;

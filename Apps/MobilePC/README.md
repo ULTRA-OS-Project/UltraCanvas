@@ -34,7 +34,8 @@ one copy per user does on a desktop.
    the single-instance lock, signal handlers or `app.Run()` - with its program
    name in `programs`, and what its `main()` does after `app.Run()` in
    `ShutdownHostedApps`.
-3. Its catalogue set in `main.cpp`'s `AddSet` list, if it has one.
+3. Its catalogue set in `main.cpp`'s `AddSet` list, if it has one, and in
+   `ADDED_SETS["MobilePC"]` in `scripts/locale_bundle.py`, which packages it.
 4. A row in `Docs/MobilePC/README.md`.
 
 ## Checking it

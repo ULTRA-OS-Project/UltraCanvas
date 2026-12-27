@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectCrypto.cpp
 // ChatCube Direct - identity keys, the end-to-end message envelope, signed signalling
+// Version: 0.4.0 - SignalMessage names both devices ("chatcube-signal-v2")
 // Version: 0.3.0 - an envelope names its two devices, sealed in with the rest; a device's login message
 // Version: 0.2.1 - SecurityCode
 // Version: 0.2.0 - envelope version 2
@@ -107,13 +108,15 @@ std::string LoginMessage(const std::string& nonceBase64, const std::string& devi
     return "chatcube-login-v2\n" + nonceBase64 + "\n" + deviceId;
 }
 
-std::string SignalMessage(const std::string& from, const std::string& to, const std::string& session,
-                          const std::string& kind, const std::string& data) {
-    return "chatcube-signal-v1\n" + from + "\n" + to + "\n" + session + "\n" + kind + "\n" + data;
+std::string SignalMessage(const std::string& from, const std::string& fromDevice, const std::string& to,
+                          const std::string& toDevice, const std::string& session, const std::string& kind,
+                          const std::string& data) {
+    return "chatcube-signal-v2\n" + from + "\n" + fromDevice + "\n" + to + "\n" + toDevice + "\n" + session +
+           "\n" + kind + "\n" + data;
 }
 
 std::string LanAuthMessage(const std::string& nonceBase64, const std::string& signer, const std::string& verifier) {
-    return "chatcube-lan-v1\n" + nonceBase64 + "\n" + signer + "\n" + verifier;
+    return "chatcube-lan-v2\n" + nonceBase64 + "\n" + signer + "\n" + verifier;
 }
 
 namespace {

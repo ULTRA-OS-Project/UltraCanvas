@@ -1,5 +1,6 @@
 // Plugins/Charts/UltraCanvasPieChart.cpp
 // Comprehensive pie / donut / 3D chart element for UltraCanvas
+// Version: 1.0.2 - a centre caption too wide for the hole is left out, the number stays
 // Version: 1.0.1
 // Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
@@ -567,12 +568,18 @@ namespace UltraCanvas {
         Size2Di capSize = centerKpiCaption.empty() ? Size2Di{0, 0}
                         : ctx->GetTextLineDimensions(centerKpiCaption);
 
+        // A caption too wide for the hole is left out - a word another language
+        // writes longer must not take the number with it.
+        const double room = holeRadius * 1.8f;
+        const bool showCaption = !centerKpiCaption.empty() && capSize.width <= room;
+        if (!showCaption) capSize = Size2Di{0, 0};
+
         double gap = (kpiSize.height > 0 && capSize.height > 0) ? 3.0 : 0.0;
         double totalH = capSize.height + gap + kpiSize.height;
         double top = cachedCenter.y - totalH / 2.0;
 
-        if (std::max(kpiSize.width, capSize.width) <= holeRadius * 1.8f) {
-            if (!centerKpiCaption.empty()) {
+        if (kpiSize.width <= room) {
+            if (showCaption) {
                 ctx->DrawText(centerKpiCaption,
                               Point2Dd(cachedCenter.x - capSize.width / 2.0, top));
                 top += capSize.height + gap;

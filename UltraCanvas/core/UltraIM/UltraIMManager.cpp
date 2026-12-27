@@ -1,5 +1,10 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.23 - UltraIM_RequestHistory, _GetHistoryState: the history from another device of the account
+// Version: 0.1.22 - UltraIM_FetchConversations has the chats of a network without a server for them (PeerToPeer)
+//                   while it is not connected, too: they are on this device
+// Version: 0.1.21 - a logout confirmed by an authenticator's code: UltraIM_LogOutDevice and _AskBackIn pass the
+//                   code on; UltraIM_StartLogOutCodeSetup, _FinishLogOutCodeSetup, _RemoveLogOutCode
 // Version: 0.1.20 - UltraIM_GetDeviceSafety, _RemoveDevice, _LeaveDevice, _LogOutDevice, _LetDeviceBackIn,
 //                   _AskBackIn, _MakeSpareKey, _GiveSpareKey, _BecomeMainDevice, _DeleteSpareKey
 // Version: 0.1.19 - UltraIM_FetchDevices, _RenameDevice, _StartDeviceLink, _JoinDeviceLink, _ConfirmDeviceLink,
@@ -787,13 +792,23 @@ UltraIMConnectionState UltraIM_GetConnectionState(const std::string& providerId)
 // DATA
 // ============================================================================
 
+// Whether a provider can list its chats now: a connected one - and, from the
+// moment it signs in, one whose messages go from device to device: no server
+// keeps them, so the chats are here whether or not it is reached.
+static bool ListsChatsNow(const IUltraIMProviderPlugin& provider) {
+    const UltraIMConnectionState state = provider.GetConnectionState();
+    if (state == UltraIMConnectionState::Connected) return true;
+    return state != UltraIMConnectionState::Disconnected &&
+           UltraIM_HasCapability(provider.GetCapabilities(), UltraIMCapabilityFlags::PeerToPeer);
+}
+
 void UltraIM_FetchConversations(UltraIMConversationsCallback onResult) {
     auto callback = Redispatch<UltraIMResult, std::vector<UltraIMConversation>>(std::move(onResult));
     if (!callback) return;
 
     std::vector<ProviderPtr> connected;
     for (const auto& provider : AllProviders()) {
-        if (provider->GetConnectionState() == UltraIMConnectionState::Connected) connected.push_back(provider);
+        if (ListsChatsNow(*provider)) connected.push_back(provider);
     }
     if (connected.empty()) {
         callback(UltraIMResult::Ok(), {});
@@ -1571,9 +1586,10 @@ void UltraIM_LeaveDevice(const std::string& providerId, bool eraseHistory, Ultra
     });
 }
 
-void UltraIM_LogOutDevice(const std::string& providerId, const std::string& deviceId, UltraIMResultCallback onResult) {
+void UltraIM_LogOutDevice(const std::string& providerId, const std::string& deviceId, const std::string& code,
+                          UltraIMResultCallback onResult) {
     ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
-        p.LogOutDevice(deviceId, std::move(cb));
+        p.LogOutDevice(deviceId, code, std::move(cb));
     });
 }
 
@@ -1584,10 +1600,41 @@ void UltraIM_LetDeviceBackIn(const std::string& providerId, const std::string& d
     });
 }
 
-void UltraIM_AskBackIn(const std::string& providerId, UltraIMResultCallback onResult) {
+void UltraIM_AskBackIn(const std::string& providerId, const std::string& code, UltraIMResultCallback onResult) {
     ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
-        p.AskBackIn(std::move(cb));
+        p.AskBackIn(code, std::move(cb));
     });
+}
+
+UltraIMResult UltraIM_StartLogOutCodeSetup(const std::string& providerId, std::string& outOtpAuthUri) {
+    outOtpAuthUri.clear();
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) return NotFound(providerId);
+    return provider->StartLogOutCodeSetup(outOtpAuthUri);
+}
+
+void UltraIM_FinishLogOutCodeSetup(const std::string& providerId, const std::string& code,
+                                   UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.FinishLogOutCodeSetup(code, std::move(cb));
+    });
+}
+
+void UltraIM_RemoveLogOutCode(const std::string& providerId, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.RemoveLogOutCode(std::move(cb));
+    });
+}
+
+void UltraIM_RequestHistory(const std::string& providerId, UltraIMHistoryScope scope, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.RequestHistory(scope, std::move(cb));
+    });
+}
+
+UltraIMHistoryState UltraIM_GetHistoryState(const std::string& providerId) {
+    ProviderPtr provider = FindProvider(providerId);
+    return provider ? provider->GetHistoryState() : UltraIMHistoryState();
 }
 
 void UltraIM_MakeSpareKey(const std::string& providerId, const std::string& deviceId,

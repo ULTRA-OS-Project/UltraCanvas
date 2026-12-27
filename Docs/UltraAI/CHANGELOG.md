@@ -1,3 +1,53 @@
+#### 2026-12-27 *0.1.41*
+- **Offline translation with small models.** A new opt-in
+  provider, `marian` (`ULTRAAI_ADAPTER_MARIAN`), translates between German,
+  English, French, Portuguese, Russian and Spanish on the device with the
+  models Firefox uses, 32 to 44 MB for one direction, about 20 ms a message: no
+  chat model, no server, no account. The engine is UltraAI's own and links no
+  library; two languages besides English go through it. Links, mentions and emoji in a message stay as they are.
+  - Clock times are written in digits before a model reads them ("halb drei",
+    "half past two", "las dos y media", "duas e meia", "deux heures et demie"
+    and "в половине третьего" are 2:30, "2:30 pm" is 14:30), because the models get them wrong by an hour otherwise.
+  - Ordinary sentences come out well; slang and set phrases often do not.
+    `Docs/Modules/UltraAI/OfflineTranslation.md` has the measurements.
+  - Nothing is turned on or downloaded without the user asking for it; the same
+    page has the rule for applications.
+  - `scripts/fetch_translation_models.py` fetches the models of the languages
+    named, and
+    `ultraai_marian_translate` translates standard input with them.
+  - `GuessMarianLanguage` finds out which language a short message is in, or
+    says that it is not clear; an empty `sourceLanguage` uses it.
+  - `UltraAIMarianModels.h` lets an application fetch and remove a language:
+    a cut-off download goes on where it stopped, and every file is checked.
+    The models come from a release of the UltraCanvas repository, and from
+    another copy when that cannot be reached; when a server says "too many
+    requests", the download waits and asks again.
+  - `scripts/fetch_translation_models.py --copy` makes the folder for a copy of
+    the models on a server of your own.
+  - ChatCube is the first application with it.
+
+#### 2026-12-26 *0.1.40*
+- **Ultra AI Pool: lend your computer's AI to universities and schools that
+  cannot pay for it.** *Settings > Ultra AI Pool > Share this computer* joins a
+  pool and offers what you tick: the local models, an Ollama or LM Studio on
+  this computer, or an AI service whose terms allow it, with a daily limit. By
+  default it answers only while nobody uses the computer and while it is
+  plugged in. Questions come as text alone, without who asks; no port is
+  opened, and an API key never leaves the computer.
+- **The pool's capacity and map.** *Settings > Ultra AI Pool > Capacity and
+  map* shows the computers and AI services connected, tokens a second, answers
+  today, the offers and the universities and schools on a world map, and the
+  last 24 hours.
+- **The pool's server** (`Server/UltraAIPool`): approves donors and
+  institutions, gives each institution a daily allowance and access keys,
+  hands questions to the fastest free computer without letting a large
+  university keep a small one waiting, and has a chat page for students'
+  phones in five languages. Questions and answers are never written down.
+- **Laptops without a graphics card run models on their GPU.** The memory a
+  GPU inside the processor borrows from the system now counts, so a laptop
+  with 32 GB is recommended models its GPU can hold. Before, only a card's own
+  memory did, and such a laptop was told that every model runs on the CPU.
+
 #### 2026-12-16 *0.1.39*
 - **The dashboard's remaining 142 English texts are translated** in all 30
   languages: the colibri page, the endpoint dialogs, the translation and

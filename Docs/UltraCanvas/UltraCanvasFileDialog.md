@@ -629,9 +629,10 @@ place: a click opens it, it expands to the folders inside, and a file or the
 Save dialog's icon can be dropped on it. The dialog only reads the pins
 (`ReadFilerTreePins`, `UltraCanvasFilerPins.h`, from `favorites.txt` in
 UltraFiler's folder of the UltraCanvas settings folder); pinning and unpinning
-are UltraFiler's. A pin whose folder is gone is left out, the folders pinned
-to UltraFiler's Favorites view are not shown, and with nothing pinned the
-section is not there.
+are UltraFiler's. A pin whose folder is not there is left out - one on a drive
+that does not answer within 0.7 seconds too, so a network drive that is
+switched off does not hold the dialog up - the folders pinned to UltraFiler's
+Favorites view are not shown, and with nothing pinned the section is not there.
 
 ## What it remembers
 

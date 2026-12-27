@@ -67,7 +67,9 @@ Colours are configurable: `SetWaveColor`, `SetRMSColor`, `SetBackgroundColor`,
 
 `SetFromAudioFX(fx)` is a templated convenience that copies an
 `AudioFXWaveformData` (matching field names) into the neutral struct, so the
-core UI never compile-depends on the AudioFX module.
+core UI never compile-depends on the AudioFX module. `AudioFX_GetWaveform`
+fills one from a buffer; see *Drawing the waveform* in
+`Docs/Modules/AudioFX/README.md`.
 
 ### From a media file, through VideoFX
 

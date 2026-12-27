@@ -149,7 +149,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "Zrušeno; nic nebylo účtováno, pokud platební služba neuvádí jinak",
   "Cancelling…": "Rušení…",
   "cannot place {0}": "nelze umístit {0}",
-  "Cannot read {0}": "Nelze přečíst {0}",
   "cannot replace {0}: {1}": "nelze nahradit {0}: {1}",
   "Cannot write {0}": "{0} nelze zapsat",
   "cannot write {0}": "nelze zapsat {0}",

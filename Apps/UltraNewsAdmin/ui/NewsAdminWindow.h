@@ -14,6 +14,7 @@
 // role may do there decides what it may do here (writing is news.post: an
 // admin's and a reviewer's; the others read).
 //
+// Version: 0.3.1 - a change of theme keeps the post in the editor, and what is not saved yet
 // Version: 0.3.0 - pictures: the cover and the pictures in the text, in the editor and the preview
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -69,7 +70,8 @@ private:
     void Reload();
     void ShowPosts(const std::vector<Post>& posts);
     void Select(int64_t id);
-    void ShowEditor(const Post& post);
+    void ShowEditor(Post post);
+    void RedrawEditor();           // a new theme: the same post, with what is typed and not saved
     void ShowEmpty(const std::string& text);
     void SetNotice(const std::string& text);
     // The preview beside the editor: shown or hidden, and drawn again from

@@ -145,7 +145,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "Megszakítva; nem történt terhelés, hacsak a fizetési szolgáltatás mást nem jelez",
   "Cancelling…": "Megszakítás…",
   "cannot place {0}": "nem helyezhető el: {0}",
-  "Cannot read {0}": "Nem olvasható: {0}",
   "cannot replace {0}: {1}": "nem cserélhető le: {0}: {1}",
   "Cannot write {0}": "Nem írható: {0}",
   "cannot write {0}": "nem írható: {0}",

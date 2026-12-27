@@ -141,7 +141,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "취소했습니다. 결제 서비스에서 따로 알리지 않는 한 요금은 청구되지 않았습니다",
   "Cancelling…": "취소하는 중…",
   "cannot place {0}": "{0}을(를) 배치할 수 없습니다",
-  "Cannot read {0}": "{0}을(를) 읽을 수 없습니다",
   "cannot replace {0}: {1}": "{0}을(를) 바꿀 수 없습니다: {1}",
   "Cannot write {0}": "{0}을(를) 쓸 수 없습니다",
   "cannot write {0}": "{0}에 쓸 수 없습니다",

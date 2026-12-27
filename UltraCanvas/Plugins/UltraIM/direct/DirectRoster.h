@@ -3,8 +3,13 @@
 //
 // The relay keeps who is in a group and tells the members, but its word does
 // not make anyone a member: every change is an entry in the group's log,
-// signed with the identity key of whoever made it and chained to the entry
-// before. A device follows the log from its first entry (or from where it
+// signed by whoever made it and chained to the entry before. It is signed
+// with the ID's key - the main device's doing - or by the device that made
+// it: such an entry names the device and carries its key and the ID's
+// certificate for that key, so a linked device makes a group and changes it
+// too, and whoever reads the log sees that the device was its actor's.
+// (Whether it still was when the entry was posted is the relay's to ask -
+// Server/ChatCubeRelay/README.md, "A group's signed member list".) A device follows the log from its first entry (or from where it
 // last was) and seals what it sends for the members the log names - someone
 // the relay adds on its own is not one of them.
 //
@@ -22,8 +27,10 @@
 // The relay checks the same rules before it takes an entry
 // (chatcube_relay/roster.py); a device checks them again.
 //
+// Version: 0.2.0 - an entry signed by a device of its actor: "chatcube-group-v2", with the device's id, its
+//                  key and the ID's certificate for it
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -47,6 +54,11 @@ struct RosterEntry {
     std::string note;           // create: the nonce; adopt: "<owner>:public" or "<owner>:private"
     std::string key;            // the actor's identity key (base64), proven by the actor's id
     std::string signature;      // base64
+    // Signed by a device of the actor ("": by the ID's key itself): the
+    // device's id, its key and the ID's certificate for that key (base64).
+    std::string device;
+    std::string deviceKey;
+    std::string cert;
 
     // What is signed, for the group `groupId`.
     std::string Statement(const std::string& groupId) const;
@@ -77,6 +89,12 @@ std::string NewRosterNonce();
 
 // An entry that follows `state`, signed by `me`. False with no key to sign with.
 bool MakeRosterEntry(const Identity& me, const std::string& groupId, const RosterState& state,
+                     const std::string& action, const std::string& subject, const std::string& note, int64_t nowMs,
+                     RosterEntry& out);
+// The same, signed by `device` - a device of the ID `userId`, whose key is
+// `idKey` and whose certificate for the device is `cert`.
+bool MakeRosterEntry(const std::string& userId, const std::vector<uint8_t>& idKey, const Identity& device,
+                     const std::string& cert, const std::string& groupId, const RosterState& state,
                      const std::string& action, const std::string& subject, const std::string& note, int64_t nowMs,
                      RosterEntry& out);
 

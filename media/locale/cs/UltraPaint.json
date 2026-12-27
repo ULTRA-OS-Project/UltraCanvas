@@ -145,7 +145,6 @@
   "Fit to window (Ctrl+0)": "Přizpůsobit oknu (Ctrl+0)",
   "Flow": "Tok",
   "From Layer Alpha": "Z alfa kanálu vrstvy",
-  "Gamma": "Gama",
   "Gamma...": "Gama...",
   "Gaussian Blur...": "Gaussovské rozostření...",
   "Grow by (pixels):": "Zvětšit o (pixely):",
@@ -376,7 +375,6 @@
   "Top right": "Vpravo nahoře",
   "Transparency %": "Průhlednost %",
   "Type a password.": "Zadejte heslo.",
-  "Type the password.": "Zadejte heslo.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Psaní nového textu: Escape, Ctrl+Enter nebo kliknutí mimo ukončí; Ctrl+Z vrátí psaní",
   "UltraFeedback could not be started.": "UltraFeedback nelze spustit.",
   "UltraPaint - Fatal Error": "UltraPaint - Kritická chyba",
@@ -388,14 +386,11 @@
   "Unknown exception occurred": "Došlo k neznámé výjimce",
   "Unsharp Mask...": "Maska rozostření...",
   "Untitled {0}": "Bez názvu {0}",
-  "Vector drawing": "Vektorová kresba",
   "Vector drawing, {0} at its natural size": "Vektorová kresba, {0} v přirozené velikosti",
   "Width:": "Šířka:",
   "Window size:": "Velikost okna:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Se statickou lištou zůstává tlačítko zvýrazněné, dokud se používá kterýkoli nástroj jeho skupiny, a lišta označí který.",
   "Without a selection the whole layer moves": "Bez výběru se přesune celá vrstva",
-  "Zoom in (+)": "Přiblížit (+)",
-  "Zoom out (-)": "Oddálit (-)",
   "{0}  [locked]": "{0}  [zamčeno]",
   "{0} and one more file": "{0} a ještě 1 soubor",
   "{0} and {n} more file": {
@@ -406,11 +401,5 @@
   },
   "{0} could not be applied": "{0} nelze použít",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} vrstva",
-    "few": "{n} vrstvy",
-    "many": "{n} vrstvy",
-    "other": "{n} vrstev"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

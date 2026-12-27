@@ -1329,7 +1329,7 @@ namespace UltraCanvas {
                     if (canToggled && toggleOnRelease) {
                         // Armed only: the release over the button toggles.
                         toggleArmed = true;
-                        SetFocus(true);
+                        if (focusOnClick) SetFocus(true);
                         if (onPress) onPress();
                         RequestRedraw();
                         return true;
@@ -1338,7 +1338,7 @@ namespace UltraCanvas {
                         SetPressed(false);
                     } else {
                         SetPressed(true);
-                        SetFocus(true);
+                        if (focusOnClick) SetFocus(true);
                         if (onPress) onPress();
                     }
                     if (canToggled && onToggle) {

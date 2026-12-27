@@ -143,7 +143,6 @@
   "Fit to window (Ctrl+0)": "Vừa cửa sổ (Ctrl+0)",
   "Flow": "Lưu lượng",
   "From Layer Alpha": "Từ alpha của lớp",
-  "Gamma": "Gamma",
   "Gamma...": "Gamma...",
   "Gaussian Blur...": "Làm mờ Gauss...",
   "Grow by (pixels):": "Mở rộng thêm (điểm ảnh):",
@@ -371,7 +370,6 @@
   "Top right": "Trên phải",
   "Transparency %": "Độ trong suốt %",
   "Type a password.": "Hãy nhập một mật khẩu.",
-  "Type the password.": "Hãy nhập mật khẩu.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Đang gõ văn bản mới: Escape, Ctrl+Enter hoặc nhấp ra ngoài để kết thúc; Ctrl+Z hoàn tác việc gõ",
   "UltraFeedback could not be started.": "Không thể khởi động UltraFeedback.",
   "UltraPaint - Fatal Error": "UltraPaint - Lỗi nghiêm trọng",
@@ -383,14 +381,11 @@
   "Unknown exception occurred": "Đã xảy ra ngoại lệ không xác định",
   "Unsharp Mask...": "Mặt nạ làm nét...",
   "Untitled {0}": "Không có tiêu đề {0}",
-  "Vector drawing": "Bản vẽ vector",
   "Vector drawing, {0} at its natural size": "Bản vẽ vector, {0} ở kích thước gốc",
   "Width:": "Chiều rộng:",
   "Window size:": "Kích thước cửa sổ:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Với thanh công cụ cố định, nút vẫn được làm nổi bật khi bất kỳ công cụ nào trong nhóm đang được dùng, và thanh đánh dấu công cụ đó.",
   "Without a selection the whole layer moves": "Khi không có vùng chọn, cả lớp sẽ di chuyển",
-  "Zoom in (+)": "Phóng to (+)",
-  "Zoom out (-)": "Thu nhỏ (-)",
   "{0}  [locked]": "{0}  [đã khóa]",
   "{0} and one more file": "{0} và 1 tệp khác",
   "{0} and {n} more file": {
@@ -398,8 +393,5 @@
   },
   "{0} could not be applied": "Không thể áp dụng {0}",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "other": "{n} lớp"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

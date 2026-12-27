@@ -1,3 +1,74 @@
+#### 2026-12-27 *0.4.59*
+- **News feeds of every country.** *Add widget ▸ News*, the plus and the pencil on
+  a news card now open a list of over 850 news feeds instead of an empty address
+  field. Your own country and language are at its top; below them are all
+  countries, by part of the world, and the feeds by language, over ninety of
+  them. *Other address...* at the end of the list takes any other RSS or Atom
+  feed, as before.
+- **The widget board starts full.** A board opened for the first time is laid
+  out in columns for the screen it is on: a clock, the weather, the news, CO₂ in
+  the air, the memory, the air quality, exchange rates, the Earth over Asia and
+  Australia, five shares and ULTRA OS News; stock indexes, commodities and the
+  system monitor join them where there is room. A full-HD screen shows all ten
+  without scrolling. A board that has been used stays as it is.
+- **Its news are in your language.** The feed on a new board is one of the
+  reader's language, from their country where there is one (tagesschau in
+  Germany, ORF in Austria), in place of the BBC's for everybody.
+- **The board's buttons are pictures:** a round green plus to add a widget, then
+  refresh, arrange and close, each with its words in the tooltip.
+- **More than one place for the weather.** The weather card has a map pin to
+  choose the place, searched for on the card itself, and a round plus that adds a
+  card for another place beside it. The air quality card has the map pin too.
+- **Five more clocks.** The palette on the clock card offers a station clock, a
+  minimal one, Roman numerals, a digital one and rings beside the classic dial.
+- **News cards show the headlines with their text at first,** and *Add feed* is a
+  round plus.
+- **The corner that sizes a card shows the diagonal pointer,** everywhere a press
+  sizes the card.
+- **The board stays where it was scrolled to** when a card's contents change, and
+  a field being typed in keeps the keys: both were lost each time a reading
+  arrived. A card added to a board with places of its own gets the height its
+  contents need, in line with the column it is put in, and is scrolled to.
+- **Internet radio on the widget board.** *Add widget ▸ Radio* lists the stations
+  of your country, the most listened to first; click one and it plays, with the
+  song or the programme under its name. The globe lists another country's
+  stations or the ones in a language, the magnifier finds one by its name all over
+  the world or plays the address of a stream. The card has its own volume, and
+  the radio goes on playing when the board is closed. The stations come from
+  Radio Browser, a free directory; the ones that send MP3 are listed.
+
+#### 2026-12-26 *0.4.58*
+- **A widget for exchange rates, with a converter.** *Add widget ▸ Exchange
+  rates* shows what the currency of your region is worth in US dollars, euros,
+  British pounds, Swiss francs, Japanese yen and Chinese yuan, with the day's
+  change, as *Values* or as *Graphs* of the last month. Type an amount at the top
+  of the card and every line shows it in its currency as you type; the button
+  beside it chooses the currency to convert from. *Currencies* on the card ticks
+  others from 44, by region, or takes any other by its three-letter code. The
+  rates are Yahoo Finance's, delayed; the graphs' past days are the European
+  Central Bank's official rates for the thirty currencies it sets one for, and
+  other central banks', put together by Frankfurter, for the rest.
+- **Cryptocurrencies on the exchange rates widget.** Bitcoin, Ethereum and
+  eighteen others are on the same lists: any amount in them or out of them, and
+  the last month as a graph, weekends included.
+- **Small prices are readable.** A share, coin or index below 1 showed as `0.05`
+  or `0.00` on the share prices and stock indexes widgets; it has four figures
+  now (`0.05022`), and the numbers beside a graph as many decimals as they need.
+- **Share prices: a currency pair's change is the day's.** A pair such as
+  `EURUSD=X` on a share prices card showed its change over two days.
+
+#### 2026-12-26 *0.4.57*
+- **The System monitor widget shows the network's speed on Windows.** Its
+  network line stayed at 0 B/s in both directions whatever was downloaded.
+- **With a VPN on, the network's speed is no longer shown twice as high.**
+  The same data passes through the VPN and through the network card under it,
+  and the System monitor widget added both up. It counts the real network
+  cards now, on every system; a bridge, a virtual machine's switch or a
+  container's network is not counted on top either.
+- **The network's speed is measured over the time that passed.** It was
+  worked out for two seconds, but reading the devices takes time as well, so
+  the speed shown was too high the longer that took.
+
 #### 2026-12-25 *0.4.56*
 - **A widget for commodity prices.** *Add widget ▸ Commodities* shows gold,
   silver, platinum, copper and crude oil (WTI and Brent), each with the unit its

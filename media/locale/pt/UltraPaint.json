@@ -144,7 +144,6 @@
   "Fit to window (Ctrl+0)": "Ajustar à janela (Ctrl+0)",
   "Flow": "Fluxo",
   "From Layer Alpha": "A partir do alfa da camada",
-  "Gamma": "Gama",
   "Gamma...": "Gama...",
   "Gaussian Blur...": "Desfoque gaussiano...",
   "Grow by (pixels):": "Expandir em (píxeis):",
@@ -373,7 +372,6 @@
   "Top right": "Superior direito",
   "Transparency %": "Transparência %",
   "Type a password.": "Escreva uma palavra-passe.",
-  "Type the password.": "Escreva a palavra-passe.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "A escrever um novo texto: Escape, Ctrl+Enter ou um clique fora termina; Ctrl+Z anula a escrita",
   "UltraFeedback could not be started.": "Não foi possível iniciar o UltraFeedback.",
   "UltraPaint - Fatal Error": "UltraPaint - Erro fatal",
@@ -385,14 +383,11 @@
   "Unknown exception occurred": "Ocorreu uma exceção desconhecida",
   "Unsharp Mask...": "Máscara de nitidez...",
   "Untitled {0}": "Sem título {0}",
-  "Vector drawing": "Desenho vetorial",
   "Vector drawing, {0} at its natural size": "Desenho vetorial, {0} no tamanho natural",
   "Width:": "Largura:",
   "Window size:": "Tamanho da janela:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Com a barra de ferramentas estática, o botão fica realçado enquanto qualquer ferramenta do grupo está em uso, e a barra assinala qual.",
   "Without a selection the whole layer moves": "Sem seleção, move-se a camada inteira",
-  "Zoom in (+)": "Ampliar (+)",
-  "Zoom out (-)": "Reduzir (-)",
   "{0}  [locked]": "{0}  [bloqueada]",
   "{0} and one more file": "{0} e mais 1 ficheiro",
   "{0} and {n} more file": {
@@ -401,9 +396,5 @@
   },
   "{0} could not be applied": "Não foi possível aplicar {0}",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} camada",
-    "other": "{n} camadas"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

@@ -2,7 +2,7 @@
 
 `#include "UltraCanvasDrawnMarks.h"` — small marks drawn as shapes for
 elements that paint themselves: a tick, a cross, a column header's sort
-triangle and the list bullets "•", "◦", "▪".
+triangle, a checkbox and the list bullets "•", "◦", "▪".
 
 ## Why draw them
 
@@ -25,6 +25,8 @@ inline void DrawTickMark(IRenderContext* ctx, const Point2Dd& centre, double siz
 inline void DrawCrossMark(IRenderContext* ctx, const Point2Dd& centre, double size, const Color& color);
 inline void DrawSortTriangle(IRenderContext* ctx, const Point2Dd& centre, double size, bool up,
                              const Color& color);
+inline void DrawCheckboxMark(IRenderContext* ctx, const Rect2Dd& box, bool checked, const Color& border,
+                             const Color& fill, const Color& tick);
 inline bool IsDrawnBullet(const std::string& bullet);
 inline bool DrawBulletMark(IRenderContext* ctx, const std::string& bullet, const Point2Dd& topLeft,
                            const FontStyle& font, const Color& color, double scale = 1.0);
@@ -35,6 +37,9 @@ inline bool DrawBulletMark(IRenderContext* ctx, const std::string& bullet, const
   caps; the stroke grows with the size (at least 1.5 px).
 * `DrawSortTriangle` — a filled triangle `size` wide, pointing up when
   `up` is true, down otherwise.
+* `DrawCheckboxMark` — a checkbox in `box`: an outline in `border`, or when
+  `checked` a box filled with `fill` and a tick on it. For a box that is part
+  of a self-rendered text; a form uses `UltraCanvasCheckbox`.
 * `DrawBulletMark` — draws "•" (a disc), "◦" (a ring) or "▪" (a square)
   where `DrawText(bullet, topLeft)` in `font` would put the character:
   centred on the font's capitals (`GetCapCentreOffset`) and as large as
@@ -92,7 +97,7 @@ void DrawListItem(IRenderContext* ctx, const std::string& bullet, const Point2Dd
 * `UltraCanvasPasswordRuleLegend` — the met and unmet icons ("✓", "✗", and
   "✔", "✘", "✕", "×", "○", "●" when a config sets them).
 * `UltraCanvasTextArea` (Markdown lists) and `UltraCanvasRichTextEdit` —
-  the nested list bullets.
+  the nested list bullets; the text area also the checkboxes of a task list.
 * `UltraCanvasFilerWidget` — the details header's sort direction.
 * `UltraCanvasNewDocumentDialog` — the close cross and the selected item's
   tick.

@@ -1,5 +1,10 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.14.1 - a news feed is asked for under UltraDesktop's own name, which publishers answer that refuse
+//                  half a browser's; one that refuses it is not a wrong key
+// Version: 0.14.0 - the daily rates of the European Central Bank and of other central banks; a
+//                  cryptocurrency's change over the last 24 hours
+// Version: 0.13.0 - a currency's day against the close in New York, and each past rate on the day it closed
 // Version: 0.12.0 - Europe and Africa as a globe, from straight above it; a news feed's logo, found by
 //                  UltraNet and kept in the cache folder
 // Version: 0.11.0 - Asia and Australia is a globe: shown whole as a background, asked for in its one size
@@ -563,6 +568,69 @@ std::string IsoDay(long long seconds) {
     return text;
 }
 
+// The working day before an ISO day; "" for a text that is none.
+std::string WorkingDayBefore(const std::string& isoDay) {
+    using namespace std::chrono;
+    if (isoDay.size() != 10) return {};
+    sys_days day = year{std::atoi(isoDay.substr(0, 4).c_str())} /
+                   month{static_cast<unsigned>(std::atoi(isoDay.substr(5, 2).c_str()))} /
+                   std::chrono::day{static_cast<unsigned>(std::atoi(isoDay.substr(8, 2).c_str()))};
+    do day -= days{1};
+    while (weekday{day} == Saturday || weekday{day} == Sunday);
+    return IsoDay(duration_cast<seconds>(day.time_since_epoch()).count());
+}
+
+// Yahoo's row of a day holds a currency's rate as the day began (its opening
+// and its close are the same), which is the working day's before; only the
+// newest row is the running price. So each rate goes to the day it closed,
+// and the last close, which no row has, is the one Yahoo reckons its own
+// change of the day against.
+void DateCurrencyCloses(StockQuote& quote, const std::string& today) {
+    std::vector<double> closes;
+    std::vector<std::string> days;
+    auto add = [&](const std::string& day, double rate) {
+        if (day.empty() || rate <= 0) return;
+        while (!days.empty() && days.back() >= day) {   // Saturday's row and Monday's: both Friday's close
+            days.pop_back();
+            closes.pop_back();
+        }
+        days.push_back(day);
+        closes.push_back(rate);
+    };
+    for (size_t i = 0; i < quote.closes.size(); ++i) {
+        if (quote.closeDays[i] < today) add(WorkingDayBefore(quote.closeDays[i]), quote.closes[i]);
+    }
+    add(WorkingDayBefore(today), quote.previousClose);
+    add(today, quote.price);
+
+    // For many smaller currencies some of the rows come from another source
+    // that is about 3 % off (a Saudi riyal, held at 3.75 to the dollar, was
+    // 3.64 for weeks): a day away from the middle of the days around it is
+    // left out, and when what is left still has a step no currency makes in
+    // a day, the past is not given at all. The last two are Yahoo's own.
+    constexpr double kOffItsNeighbours = 0.02, kTooLargeAStep = 0.03;
+    quote.closes.clear();
+    quote.closeDays.clear();
+    for (size_t i = 0; i < closes.size(); ++i) {
+        const auto from = closes.begin() + static_cast<std::ptrdiff_t>(i < 2 ? 0 : i - 2);
+        const auto to = closes.begin() + static_cast<std::ptrdiff_t>(std::min(i + 3, closes.size()));
+        std::vector<double> around(from, to);
+        std::sort(around.begin(), around.end());
+        const size_t half = around.size() / 2;
+        const double middle = around.size() % 2 ? around[half] : (around[half - 1] + around[half]) / 2;
+        if (i + 2 < closes.size() && std::fabs(closes[i] / middle - 1) > kOffItsNeighbours) continue;
+        quote.closes.push_back(closes[i]);
+        quote.closeDays.push_back(days[i]);
+    }
+    for (size_t i = 1; i < quote.closes.size(); ++i) {
+        if (std::fabs(quote.closes[i] / quote.closes[i - 1] - 1) <= kTooLargeAStep) continue;
+        quote.closesDoubtful = true;
+        quote.closes.clear();
+        quote.closeDays.clear();
+        break;
+    }
+}
+
 } // namespace
 
 double StockQuote::MonthPercent() const {
@@ -626,6 +694,7 @@ StockQuote ParseStockChart(const std::string& json, const std::string& symbol) {
             quote.closeDays.push_back(day);
         }
     }
+    if (!quote.closeDays.empty()) quote.day = quote.closeDays.back();
     // The previous close: the close before the last one in the chart, which
     // is today's (or the last trading day's) - the meta's chartPreviousClose
     // is the close before the whole month.
@@ -634,9 +703,15 @@ StockQuote ParseStockChart(const std::string& json, const std::string& symbol) {
     // A futures price is compared with the last settlement, which is not the
     // day's last trade the closes hold - and those are another contract's
     // after a change to the next one. Yahoo reckons that change itself.
+    // So it does for a currency, against the close in New York, and for a
+    // cryptocurrency, against its price a day earlier to the minute.
     const JSONValue& settled = meta.Get("regularMarketChangePercent");
-    if (meta.Get("instrumentType").GetString() == "FUTURE" && settled.IsNumber() && settled.GetNumber(0) > -100) {
+    const std::string instrument = meta.Get("instrumentType").GetString();
+    if ((instrument == "FUTURE" || instrument == "CURRENCY" || instrument == "CRYPTOCURRENCY") && settled.IsNumber() && settled.GetNumber(0) > -100) {
         quote.previousClose = quote.price / (1.0 + settled.GetNumber(0) / 100.0);
+        if (instrument == "CURRENCY" && dated && !quote.closeDays.empty()) {
+            DateCurrencyCloses(quote, quote.day);
+        }
     }
     if (quote.price <= 0 && quote.closes.empty()) {
         quote.error = Tr("No price for this symbol");
@@ -1253,6 +1328,74 @@ Co2Report ParseCo2(const std::string& text) {
     return report;
 }
 
+// ===== OFFICIAL EXCHANGE RATES =====
+
+bool OfficialRates::Covers(const std::string& code) const {
+    return ok && !days.empty() && days.rbegin()->second.count(code) > 0;
+}
+
+OfficialRates ParseEcbRates(const std::string& xml) {
+    // <Cube><Cube time="2026-12-24"><Cube currency="USD" rate="1.0703"/>...</Cube>...
+    // A day's element comes before its rates; attributes in either quotes.
+    auto attribute = [](const std::string& tag, const std::string& name) {
+        const size_t at = tag.find(" " + name + "=");
+        if (at == std::string::npos) return std::string();
+        const size_t from = at + name.size() + 2;
+        const size_t end = from < tag.size() ? tag.find(tag[from], from + 1) : std::string::npos;
+        return end == std::string::npos ? std::string() : tag.substr(from + 1, end - from - 1);
+    };
+    OfficialRates rates;
+    rates.source = "ecb";
+    std::string day;
+    for (size_t at = xml.find("<Cube"); at != std::string::npos; at = xml.find("<Cube", at + 1)) {
+        const size_t end = xml.find('>', at);
+        if (end == std::string::npos) break;
+        const std::string tag = xml.substr(at, end - at);
+        if (const std::string time = attribute(tag, "time"); !time.empty()) {
+            day = MomentSeconds(time) >= 0 ? time.substr(0, 10) : std::string();
+        }
+        const std::string code = attribute(tag, "currency"), figure = attribute(tag, "rate");
+        double rate = 0;
+        const char* last = figure.data() + figure.size();
+        if (day.empty() || code.size() != 3 || figure.empty() ||
+            ParseFloatClassic(figure.data(), last, rate) != last || !(rate > 0)) {   // "N/A": not set that day
+            continue;
+        }
+        rates.days[day][code] = rate;
+        rates.days[day]["EUR"] = 1;
+    }
+    rates.ok = !rates.days.empty();
+    if (!rates.ok) rates.error = Tr("The service's answer could not be read");
+    return rates;
+}
+
+std::string BankRatesUrl(const std::string& code, const std::string& today) {
+    // A month and some days.
+    return "https://api.frankfurter.dev/v2/rates?base=USD&quotes=" + EncodeQueryValue(code) +
+           "&from=" + IsoDay(MomentSeconds(today) - 35 * kDaySeconds);
+}
+
+OfficialRates ParseBankRates(const std::string& json) {
+    OfficialRates rates;
+    rates.source = "frankfurter";
+    // [{"date":"2026-12-24","base":"USD","quote":"SAR","rate":3.75}, ...]
+    const JSONValue root = JSON::Parse(json);
+    for (const JSONValue& row : root.GetElements()) {
+        const std::string day = row.Get("date").GetString(), code = row.Get("quote").GetString();
+        const double rate = row.Get("rate").GetNumber(0);
+        const long long moment = day.size() == 10 ? MomentSeconds(day) : -1;
+        if (moment < 0 || code.empty() || rate <= 0 || row.Get("base").GetString() != "USD") continue;
+        using namespace std::chrono;
+        const weekday on{sys_days{days{moment / kDaySeconds}}};
+        if (on == Saturday || on == Sunday) continue;
+        rates.days[day][code] = rate;
+        rates.days[day]["USD"] = 1;
+    }
+    rates.ok = !rates.days.empty();
+    if (!rates.ok) rates.error = Tr("The service's answer could not be read");
+    return rates;
+}
+
 // ===== FETCHING =====
 
 namespace {
@@ -1265,8 +1408,13 @@ using Headers = std::vector<std::pair<std::string, std::string>>;
 constexpr int kLargePictureTimeoutMs = 240000;
 constexpr int kLargePictureMegabytes = 24;
 
+// Yahoo answers a request with no browser-like agent with 429. A publisher does the opposite: The Guardian and the
+// New Straits Times refuse (403) a program that half calls itself a browser and answer one that gives its name.
+constexpr const char* kBrowserLikeAgent = "Mozilla/5.0 (compatible; UltraDesktop widgets)";
+constexpr const char* kOwnNameAgent = "UltraDesktop/1.0";
+
 std::string FetchBody(const std::string& url, std::string& error, const Headers& headers = {}, int timeoutMs = 15000,
-                      int megabytes = 4) {
+                      int megabytes = 4, const char* agent = kBrowserLikeAgent) {
 #ifdef ULTRADESKTOP_HAVE_NET
     if (!UltraNet_IsInitialized()) UltraNet_Initialize();
     UltraNetHttpRequest request;
@@ -1275,8 +1423,7 @@ std::string FetchBody(const std::string& url, std::string& error, const Headers&
     request.options.timeoutMs = timeoutMs;
     request.options.httpsOnlyRedirects = false;   // a feed may well move to http
     request.options.maxReceiveSize = int64_t(megabytes) << 20;
-    // Yahoo answers a request with no browser-like agent with 429.
-    request.headers.Set("User-Agent", "Mozilla/5.0 (compatible; UltraDesktop widgets)");
+    request.headers.Set("User-Agent", agent);
     request.headers.Set("Accept", "application/json, application/rss+xml, application/atom+xml, text/xml, */*");
     for (const auto& [name, value] : headers) request.headers.Set(name, value);
     UltraNetResponse response;
@@ -1289,7 +1436,8 @@ std::string FetchBody(const std::string& url, std::string& error, const Headers&
         error = result.message.empty() ? Tr("No answer from the server") : result.message;
         return {};
     }
-    if (response.statusCode == 401 || response.statusCode == 403) {
+    // Only a request that carries a key can have a wrong one.
+    if (!headers.empty() && (response.statusCode == 401 || response.statusCode == 403)) {
         error = TrF("The server refused the request ({0}): check the key", response.statusCode);
         return {};
     }
@@ -1307,6 +1455,7 @@ std::string FetchBody(const std::string& url, std::string& error, const Headers&
     (void)headers;
     (void)timeoutMs;
     (void)megabytes;
+    (void)agent;
     error = Tr("This build has no network support");
     return {};
 #endif
@@ -1344,7 +1493,7 @@ std::vector<WeatherPlace> SearchWeatherPlaces(const std::string& name, const std
 
 NewsFeed FetchNewsFeed(const std::string& url, size_t maxItems) {
     std::string error;
-    const std::string body = FetchBody(url, error);
+    const std::string body = FetchBody(url, error, {}, 15000, 4, kOwnNameAgent);
     if (!error.empty()) {
         NewsFeed feed;
         feed.error = error;
@@ -1383,7 +1532,7 @@ std::string FetchNewsLogo(const std::string& host) {
         if (std::find(pages.begin(), pages.end(), page) == pages.end()) pages.push_back(page);
     }
     std::vector<uint8_t> logo;
-    if (!UltraNet_FetchSiteIcon(pages, UltraNet_SiteIconFetchers("Mozilla/5.0 (compatible; UltraDesktop widgets)"),
+    if (!UltraNet_FetchSiteIcon(pages, UltraNet_SiteIconFetchers(kBrowserLikeAgent),
                                 logo)) {
         return {};
     }
@@ -1470,6 +1619,30 @@ Co2Report FetchCo2() {
         return report;
     }
     return ParseCo2(body);
+}
+
+OfficialRates FetchEcbRates() {
+    std::string error;
+    const std::string body = FetchBody(kEcbRatesUrl, error);
+    if (!error.empty()) {
+        OfficialRates rates;
+        rates.error = error;
+        return rates;
+    }
+    return ParseEcbRates(body);
+}
+
+OfficialRates FetchBankRates(const std::string& code) {
+    using namespace std::chrono;
+    std::string error;
+    const std::string body = FetchBody(
+            BankRatesUrl(code, IsoDay(duration_cast<seconds>(system_clock::now().time_since_epoch()).count())), error);
+    if (!error.empty()) {
+        OfficialRates rates;
+        rates.error = error;
+        return rates;
+    }
+    return ParseBankRates(body);
 }
 
 AirQualityReport FetchAirQuality(double latitude, double longitude) {

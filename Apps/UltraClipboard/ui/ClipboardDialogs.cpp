@@ -1,5 +1,7 @@
 // Apps/UltraClipboard/ui/ClipboardDialogs.cpp
 // The edit and settings dialogs. See ClipboardDialogs.h.
+// Version: 0.2.1 - Display has "Show an icon in the notification area" (the menu bar on macOS),
+//                  UltraClipboard's own setting ("trayIcon" in its settings.json)
 // Version: 0.2.0 - Display has an "After copying" row: the window stays open, minimizes or closes
 // Version: 0.1.9 - Display has a Theme row: System, Light or Dark for UltraClipboard alone,
 //                  applied as it is chosen
@@ -17,7 +19,10 @@
 #include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
+#include "UltraCanvasAppSettings.h"
 #include "UltraCanvasCheckbox.h"
+#include "UltraCanvasDebug.h"
+#include "UltraCanvasTrayIcon.h"
 #include "UltraCanvasClipboardHistory.h"
 #include "UltraCanvasClipboardHistoryView.h"
 #include "UltraCanvasConfig.h"
@@ -245,7 +250,7 @@ void ShowSettingsDialog(UltraCanvasWindowBase* parent, UltraCanvasClipboardHisto
     config.showIcon = false;
     config.buttons = DialogButtons::NoButtons;
     config.width = static_cast<int>(kDialogWidth);
-    config.height = 792;
+    config.height = 826;
     auto dialog = UltraCanvasDialogManager::CreateDialog(config);
     dialog->SetIconVisible(false);
 
@@ -303,6 +308,24 @@ void ShowSettingsDialog(UltraCanvasWindowBase* parent, UltraCanvasClipboardHisto
     lookRow->AddChild(lookLabel);
     lookRow->AddChild(CreateAppLookDropdown("cbs.theme", 200, 26));
     dialog->AddDialogElement(lookRow);
+    // The icon in the notification area (UltraClipboardWindow::ApplyTrayIcon):
+    // the application's too, saved with the rest.
+    UltraCanvasAppSettings appSettings("UltraClipboard");
+    appSettings.Load();
+    std::string trayUnavailable;   // the reason, for the log
+    const bool trayAvailable = UltraCanvasTrayIcon::IsAvailable(&trayUnavailable);
+    if (!trayAvailable) debugOutput << "UltraClipboard: " << trayUnavailable << std::endl;
+#ifdef __APPLE__
+    const std::string trayCaption = Tr("Show an icon in the menu bar");
+#else
+    const std::string trayCaption = trayAvailable
+                                        ? Tr("Show an icon in the notification area")
+                                        : Tr("Show an icon in the notification area") + " - " +
+                                              Tr("this desktop has none");
+#endif
+    auto tray = UltraCanvasCheckbox::CreateCheckbox("cbs.tray", 0, 0, kContentWidth, 26, trayCaption,
+                                                    appSettings.GetBool("trayIcon", true));
+    dialog->AddDialogElement(tray);
 
     dialog->AddDialogElement(CreateLabel("cbs.excludedLabel", 0, 0, kContentWidth, 24,
                                          Tr("Never record copies from these programs (one per line):")));
@@ -351,6 +374,7 @@ void ShowSettingsDialog(UltraCanvasWindowBase* parent, UltraCanvasClipboardHisto
     UltraCanvasDropdown* previewBox = preview.get();
     UltraCanvasDropdown* iconsBox = icons.get();
     UltraCanvasDropdown* afterCopyBox = afterCopy.get();
+    UltraCanvasCheckbox* trayBox = tray.get();
     UltraCanvasTextArea* excludedBox = excluded.get();
     UltraCanvasDialogManager::ShowDialog(dialog, [=](DialogResult result) {
         if (result != DialogResult::OK) return;
@@ -380,6 +404,10 @@ void ShowSettingsDialog(UltraCanvasWindowBase* parent, UltraCanvasClipboardHisto
             line.clear();
         }
         store->SetPolicy(updated);
+        UltraCanvasAppSettings own("UltraClipboard");
+        own.Load();
+        own.Set("trayIcon", trayBox->IsChecked());
+        own.Save();
         if (onChanged) onChanged();
     }, parent);
 }

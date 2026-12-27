@@ -128,13 +128,9 @@ void DirectProvider::FetchDevices(UltraIMDevicesCallback onResult) {
     relay->Request("GET", "/v1/devices?since=" + std::to_string(list.seq), nullptr,
                    [this, onResult, devices](const RelayResponse& r) mutable {
         if (r.Ok()) {
-            // Whether a device can be logged out from here, and where the
-            // link that confirms it goes (relay 1.13).
-            if (r.body["logout_available"].IsBoolean()) {
-                std::lock_guard<std::mutex> lock(accountMutex_);
-                logoutOffered_ = r.body["logout_available"].GetBoolean(false);
-                logoutAddress_ = r.body["logout_address"].GetString();
-            }
+            // Whether a device can be logged out from here, and what
+            // confirms it (relay 1.13; an authenticator's code: 1.14).
+            NoteLogoutOffer(r.body);
             for (const auto& told : r.body["devices"].GetElements()) {
                 const std::string id = told["device"].GetString();
                 for (UltraIMDevice& device : devices) {

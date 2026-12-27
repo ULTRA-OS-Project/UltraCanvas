@@ -97,7 +97,7 @@ for exe in ./build/*.exe ./build/bin/*.exe ./build/*.com ./build/bin/*.com; do
         # are never in a public package, whatever the build tree holds.
         # A new admin app adds its program here too.
         ultrastoreadmin.exe|ultrastoreadmin.com|UltraFeedbackAdmin.exe|UltraFeedbackAdmin.com|\
-        ultraai-serveradmin.exe|ultraai-serveradmin.com)
+        UltraNewsAdmin.exe|UltraNewsAdmin.com|ultraai-serveradmin.exe|ultraai-serveradmin.com)
             echo "  Skipping (admin tool, never distributed): $(basename "$exe")"
             continue ;;
         # The team's working tools, built with the standard build (CI
@@ -534,6 +534,12 @@ cp -r media Docs $DIST_DIR/Resources
 # Demo "View Source" loads files from Resources/DemoApp/ (see GetResourcesDir()
 # + the "DemoApp/..." paths registered in UltraCanvasDemo.cpp).
 cp -r Apps/DemoApp/*.cpp $DIST_DIR/Resources/DemoApp/
+
+# The third-party notices, beside the programs: the licences of the bundled
+# code and fonts ask for them with every copy. The ZIP, the installer and the
+# MSIX packages are all made of this folder.
+cp "$SCRIPT_DIR/THIRD_PARTY_LICENSES.md" "$DIST_DIR/THIRD_PARTY_LICENSES.md"
+echo "  Added THIRD_PARTY_LICENSES.md (the notices of what the package carries)"
 
 # Startup troubleshooting launcher. The shipped EXEs are GUI-subsystem
 # binaries, so a failure to start produces no console output — and through a

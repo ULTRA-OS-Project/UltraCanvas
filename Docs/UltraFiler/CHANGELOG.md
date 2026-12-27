@@ -1,3 +1,69 @@
+#### 2026-12-27 *1.107.60*
+- **Extras > Open location opens in a new tab.** Every entry of the menu - a
+  folder of the list, **Enter location…** (**Ctrl+L**) and the *Recent*
+  locations - replaced the folder in the active tab; now that tab stays where
+  it is and the location opens in a tab beside it.
+- **Extras > Open location is translated**, in every language: the entries
+  ("Crash dumps", "Application data", "User fonts", ...), the *System* heading
+  and the hover of a folder that is not there. They were shown in English
+  whatever the language.
+- **The New folder, Drive and Preview buttons of the toolbar are translated**
+  too, and *New folder* is as wide as its text, so a longer one ("Nouveau
+  dossier") is not cut.
+- **The home folder's name, the status bar and the History and Favorites tabs
+  are translated**, in every language: *Home* in the tree, on the tabs and on
+  the Computer page, the status bar's counts ("12 items", "1 of 404 selected",
+  "3 drives, 57 GB free of 252 GB in total", "filtered by ..."), the *Files*,
+  *Folders* and *Apps* tabs, the *Connection log* button's hover, and the view's
+  name in the window title and the Computer page's path strip. They were shown
+  in English whatever the language.
+- **So are the drive cards, what a remote drive is doing and what a search did
+  not find**: "77% used", "56.9 GB free of 252.0 GB", "Reading /up from ...",
+  "Waiting for ... - 2 requests ahead", "3 items not downloaded", "No match for
+  ... in 12 folders" with the hint on hidden folders, and the titles of the
+  message boxes. The cards write their sizes the way the user's formats do
+  ("56,9 Go").
+- **The drive cards show the whole "free of" line**; the capacity was cut off
+  ("56.9 GB free of 252.0 …").
+
+#### 2026-12-26 *1.107.59*
+- **A favorite on a USB stick or a network drive is no longer lost when the
+  drive is not connected.** Opening the Favorites view threw away every entry
+  it did not find on the disk, and starting UltraFiler did the same to the
+  folders pinned in the tree. Such an entry now stays, greyed out, and is back
+  by itself when the drive is; a double-click on it says why it does not open.
+  - An entry is taken off the list when what it leads to was deleted for
+    certain: its drive is there and it is not. A file deleted while UltraFiler
+    was not running stays greyed out until it is unpinned, which its context
+    menu offers with one click.
+  - Files and folders on a drive of the **Remote Drives** section, and on a
+    connected phone, can be pinned; those pins were gone at once.
+  - Pins are looked up behind the window, so a network drive that is switched
+    off does not hold up the start or the Favorites view.
+- **The Favorites view has the preview pane.** A file selected on its **Files**
+  page is shown beside the list, and so is the content of a folder selected on
+  **Folders** - as in the History view and the folder display, with the same
+  Preview button. Opening or leaving the view takes the pane down first, so a
+  video does not play on behind the other view.
+  - Refresh keeps the view's selection and scroll position, and so does an
+    entry unpinned from it; the list jumped back to its top.
+- **The History keeps what is on a USB stick or a network drive that is not
+  connected.** Opening the History view threw away every entry it did not find
+  on the disk, so a look at it with the stick pulled out cost all entries on
+  the stick. They are now left out while the drive is away and are back in
+  their place with it, also while the view is open. An entry is forgotten when
+  its file was deleted for certain.
+
+#### 2026-12-26 *1.107.58*
+- **A click on a toolbar button leaves the keyboard in the folder listing.**
+  Back, Forward, Up, Home, Refresh, Cut, Copy, Paste, Delete, the view and
+  sort buttons, the round buttons over the listing and the rest each took
+  the keyboard when clicked, so the listing's shortcuts went to the button:
+  clicking Copy and then pressing Ctrl+V pasted nothing, and the arrow keys
+  stopped moving the selection after Back. The buttons now leave the focus
+  where it was, as Explorer's do; Tab still reaches them, and Space / Enter
+  click them then.
+
 #### 2026-12-25 *1.107.57*
 - **UltraFiler has a desktop entry on Linux.** `UltraFiler.desktop`, installed
   by `make install` with its icon, puts it in the application menu and

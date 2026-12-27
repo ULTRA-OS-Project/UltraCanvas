@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.cpp
 // The widgets' data, fetched in the background. See the header.
+// Version: 0.10.0 - the weather of every place on the board; nothing for a board never opened
+// Version: 0.9.0 - currencies, and the daily rates of central banks
 // Version: 0.8.0 - the logo of each news feed's website, asked for once
 // Version: 0.7.0 - commodities, the pictures of the Earth and the CO2 level
 // Version: 0.6.0 - stock indexes
@@ -11,6 +13,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWidgetHub.h"
+#include "UltraDesktopCurrencies.h"
 #include "UltraDesktopSettings.h"
 
 #include "UltraCanvasTextUtils.h"   // FormatFixedClassic
@@ -30,7 +33,7 @@ constexpr auto kRetryAfter = std::chrono::minutes(2);
 // Tick runs four times a second; what is due is looked at once a second.
 constexpr auto kCheckEvery = std::chrono::seconds(1);
 // What its service brings once a day - a daily picture of the Earth, the CO2
-// level - at an hour of its own: a few looks a day find it soon enough.
+// level, a central bank's rates - at an hour of its own: a few looks a day find it soon enough.
 constexpr auto kDailyEvery = std::chrono::hours(3);
 } // namespace
 
@@ -84,11 +87,14 @@ bool UltraDesktopWidgetHub::Due(bool have, bool ok, bool inFlight, std::chrono::
     return age >= std::max(atLeast, std::chrono::minutes(settings_.widgets.refreshMinutes));
 }
 
+std::string UltraDesktopWidgetHub::WeatherKey(double latitude, double longitude) const {
+    return UltraCanvas::FormatFixedClassic(latitude, 4) + "," + UltraCanvas::FormatFixedClassic(longitude, 4) + "," +
+           settings_.widgets.units;
+}
+
 std::string UltraDesktopWidgetHub::WeatherKey() const {
     const WidgetSettings& w = settings_.widgets;
-    if (!w.HasPlace()) return {};
-    return UltraCanvas::FormatFixedClassic(w.latitude, 4) + "," + UltraCanvas::FormatFixedClassic(w.longitude, 4) +
-           "," + w.units;
+    return w.HasPlace() ? WeatherKey(w.latitude, w.longitude) : std::string();
 }
 
 std::string UltraDesktopWidgetHub::PlaceKey() const {
@@ -132,46 +138,56 @@ void UltraDesktopWidgetHub::Tick() {
 
     // What the settings want: the weather (the bar or a card shows it), the
     // board's feeds and shares.
-    bool weatherShown = w.weatherOnBar;
+    std::map<std::string, std::pair<double, double>> places;   // the weather's, by WeatherKey
+    const auto wantWeather = [&]() {
+        if (w.HasPlace()) places[WeatherKey()] = {w.latitude, w.longitude};
+    };
+    if (w.weatherOnBar) wantWeather();
     bool airShown = false;
     bool systemShown = false;
     bool co2Shown = false;
+    std::set<std::string> pastRates;       // the currencies whose past days a graph shows
     std::set<std::string> earthViews;
     std::set<std::string> feeds;
     std::set<std::string> ultraFeeds;
-    std::map<std::string, bool> symbols;   // true: wanted with its past closes (an index, a commodity)
-    for (const DesktopWidget& card : w.board) {
-        if (card.kind == "weather") weatherShown = true;
+    std::map<std::string, bool> symbols;   // true: wanted with its past closes (an index, a commodity, a currency)
+    // A board that was never opened is laid out, and its feed and currencies
+    // chosen, when it is: until then there is nothing to read for it.
+    static const std::vector<DesktopWidget> none;
+    for (const DesktopWidget& card : w.firstBoard ? none : w.board) {
+        if (card.kind == "currencies" && card.display == "graphs") {
+            pastRates.insert(card.base.empty() ? "EUR" : card.base);
+            pastRates.insert(card.symbols.begin(), card.symbols.end());
+        }
+        if (card.kind == "weather" && !card.ownPlace) wantWeather();
+        else if (card.kind == "weather") {
+            if (!card.placeName.empty()) places[WeatherKey(card.latitude, card.longitude)] = {card.latitude, card.longitude};
+        }
         else if (card.kind == "air") airShown = true;
         else if (card.kind == "system" || card.kind == "memory") systemShown = true;
         else if (card.kind == "news" && !card.feed.empty()) feeds.insert(card.feed);
         else if (card.kind == "ultranews") ultraFeeds.insert(card.feed);
         else if (card.kind == "earth") earthViews.insert(card.display);
         else if (card.kind == "co2") co2Shown = true;
-        else if (card.kind == "stocks" || card.kind == "indexes" || card.kind == "commodities") {
-            for (const std::string& symbol : card.symbols) symbols[symbol] |= card.kind != "stocks";
-        }
+        else for (const std::string& symbol : QuoteSymbols(card)) symbols[symbol] |= card.kind != "stocks";
     }
 
-    const std::string key = WeatherKey();
-    if (weatherShown && !key.empty()) {
+    for (const auto& [key, place] : places) {
         Slot<WeatherReport>& slot = weather_[key];
-        if (Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched)) {
-            slot.inFlight = true;
-            const double latitude = w.latitude, longitude = w.longitude;
-            const std::string units = w.units;
-            work_.Run<WeatherReport>([latitude, longitude, units]() { return FetchWeather(latitude, longitude, units); },
-                                     [this, key](WeatherReport report) {
-                                         Slot<WeatherReport>& done = weather_[key];
-                                         done.inFlight = false;
-                                         // A failure keeps the last good reading on show.
-                                         if (report.ok || !done.data.ok) done.data = std::move(report);
-                                         else done.data.error = report.error;
-                                         done.have = true;
-                                         done.fetched = std::chrono::steady_clock::now();
-                                         Notify();
-                                     });
-        }
+        if (!Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched)) continue;
+        slot.inFlight = true;
+        const std::string units = w.units;
+        work_.Run<WeatherReport>([place = place, units]() { return FetchWeather(place.first, place.second, units); },
+                                 [this, key = key](WeatherReport report) {
+                                     Slot<WeatherReport>& done = weather_[key];
+                                     done.inFlight = false;
+                                     // A failure keeps the last good reading on show.
+                                     if (report.ok || !done.data.ok) done.data = std::move(report);
+                                     else done.data.error = report.error;
+                                     done.have = true;
+                                     done.fetched = std::chrono::steady_clock::now();
+                                     Notify();
+                                 });
     }
     const std::string place = PlaceKey();
     if (airShown && !place.empty()) {
@@ -270,6 +286,38 @@ void UltraDesktopWidgetHub::Tick() {
             Notify();
         });
     }
+    // A cryptocurrency has its past days with its price.
+    std::erase_if(pastRates, [](const std::string& code) { return code == "USD" || IsCryptocurrency(code); });
+    if (!pastRates.empty() &&
+        Due(ecbRates_.have, ecbRates_.data.ok, ecbRates_.inFlight, ecbRates_.fetched, kDailyEvery)) {
+        ecbRates_.inFlight = true;
+        work_.Run<OfficialRates>([]() { return FetchEcbRates(); }, [this](OfficialRates rates) {
+            ecbRates_.inFlight = false;
+            if (rates.ok || !ecbRates_.data.ok) ecbRates_.data = std::move(rates);
+            else ecbRates_.data.error = rates.error;
+            ecbRates_.have = true;
+            ecbRates_.fetched = std::chrono::steady_clock::now();
+            Notify();
+        });
+    }
+    // The currencies it has none for - or, while it cannot be read, all of
+    // them - of the other central banks; not a code no price came for.
+    for (const std::string& code : pastRates) {
+        const StockQuote* quote = Quote(CurrencySymbol(code));
+        if (!ecbRates_.have || ecbRates_.data.Covers(code) || !quote || !quote->ok) continue;
+        Slot<OfficialRates>& slot = bankRates_[code];
+        if (!Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched, kDailyEvery)) continue;
+        slot.inFlight = true;
+        work_.Run<OfficialRates>([code]() { return FetchBankRates(code); }, [this, code](OfficialRates rates) {
+            Slot<OfficialRates>& done = bankRates_[code];
+            done.inFlight = false;
+            if (rates.ok || !done.data.ok) done.data = std::move(rates);
+            else done.data.error = rates.error;
+            done.have = true;
+            done.fetched = std::chrono::steady_clock::now();
+            Notify();
+        });
+    }
     // Another source or key (UOS-Settings): every price is asked for again.
     if (w.stocksSource != quoteSource_ || w.stocksKeyStamp != quoteKeyStamp_) {
         quoteSource_ = w.stocksSource;
@@ -277,7 +325,7 @@ void UltraDesktopWidgetHub::Tick() {
         ++quoteGeneration_;
     }
     for (const auto& [symbol, withHistory] : symbols) {
-        // An index or a commodity is asked of Yahoo Finance first whatever the
+        // An index, a commodity or a currency is asked of Yahoo Finance first whatever the
         // settings prefer: Finnhub's free quotes have neither, and no past closes.
         const bool history = withHistory || quoteSource_ == "yahoo";
         Slot<StockQuote>& slot = quotes_[symbol];
@@ -309,8 +357,27 @@ void UltraDesktopWidgetHub::Tick() {
     forceAll_ = false;
 }
 
+std::vector<std::string> UltraDesktopWidgetHub::QuoteSymbols(const DesktopWidget& card) {
+    if (card.kind == "stocks" || card.kind == "indexes" || card.kind == "commodities") return card.symbols;
+    std::vector<std::string> symbols;
+    if (card.kind != "currencies") return symbols;
+    auto add = [&symbols](const std::string& code) {
+        const std::string symbol = CurrencySymbol(code);
+        if (!symbol.empty()) symbols.push_back(symbol);
+    };
+    add(card.base.empty() ? "EUR" : card.base);
+    for (const std::string& code : card.symbols) add(code);
+    return symbols;
+}
+
 const WeatherReport* UltraDesktopWidgetHub::Weather() const {
     const auto it = weather_.find(WeatherKey());
+    return it != weather_.end() && it->second.have ? &it->second.data : nullptr;
+}
+
+const WeatherReport* UltraDesktopWidgetHub::Weather(const DesktopWidget& card) const {
+    if (!card.ownPlace) return Weather();
+    const auto it = card.placeName.empty() ? weather_.end() : weather_.find(WeatherKey(card.latitude, card.longitude));
     return it != weather_.end() && it->second.have ? &it->second.data : nullptr;
 }
 
@@ -354,6 +421,13 @@ const AirQualityReport* UltraDesktopWidgetHub::AirQuality() const {
 const EarthPicture* UltraDesktopWidgetHub::Earth(const std::string& view) const {
     const auto it = earth_.find(view);
     return it != earth_.end() && it->second.have ? &it->second.data : nullptr;
+}
+
+const OfficialRates* UltraDesktopWidgetHub::EcbRates() const { return ecbRates_.have ? &ecbRates_.data : nullptr; }
+
+const OfficialRates* UltraDesktopWidgetHub::BankRates(const std::string& code) const {
+    const auto it = bankRates_.find(code);
+    return it != bankRates_.end() && it->second.have ? &it->second.data : nullptr;
 }
 
 const Co2Report* UltraDesktopWidgetHub::Co2() const { return co2_.have ? &co2_.data : nullptr; }

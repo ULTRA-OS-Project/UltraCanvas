@@ -51,6 +51,8 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.75.3 - the info bar's counts ("12 items", "3 items selected"), what an empty display
+//                  says, the hidden-items notice and what a delete reports are in the user's language
 // Version: 1.75.2 - RenderFileThumbnail: a text page is the page alone, without the box's empty sides
 // Version: 1.75.1 - a spreadsheet preview leaves out a row with nothing in the columns it has
 //                  room for (a lone value in column F of a three-column tile drew an empty row);
@@ -3262,8 +3264,18 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasFilerWidget::IsDimmedEntry(const FilerEntry& e) const {
-        return fileTypeFilterMode == FilerTypeFilterMode::ShowDimmed &&
-               !EntryPassesFileTypeFilter(e);
+        return e.unavailable ||
+               (fileTypeFilterMode == FilerTypeFilterMode::ShowDimmed &&
+                !EntryPassesFileTypeFilter(e));
+    }
+
+    bool UltraCanvasFilerWidget::RefuseUnavailable(const std::vector<FilerEntry>& targets) const {
+        for (const FilerEntry& e : targets) {
+            if (!e.unavailable) continue;
+            if (onUnavailableUsed) onUnavailableUsed(e);
+            return true;
+        }
+        return false;
     }
 
     void UltraCanvasFilerWidget::ApplyFileTypeFilter(std::vector<FilerEntry>& list) {
@@ -3482,9 +3494,8 @@ namespace UltraCanvas {
     }
 
     std::string UltraCanvasFilerWidget::HiddenNoticeText() const {
-        return hiddenItemCount == 1
-                ? std::string("1 item is hidden here")
-                : std::to_string(hiddenItemCount) + " items are hidden here";
+        return TrN("{n} item is hidden here", "{n} items are hidden here",
+                   static_cast<long long>(hiddenItemCount));
     }
 
     void UltraCanvasFilerWidget::UpdateHiddenNoticeButton() {
@@ -3520,7 +3531,7 @@ namespace UltraCanvas {
                     NormalizePath(GetResourcesDir() + "media/icons/settings.svg"));
             hiddenNoticeSettingsButton->SetIconSize(15, 15);
             hiddenNoticeSettingsButton->SetIconSpacing(0);
-            hiddenNoticeSettingsButton->SetTooltip("Settings for what is hidden here");
+            hiddenNoticeSettingsButton->SetTooltip(Tr("Settings for what is hidden here"));
             hiddenNoticeSettingsButton->SetAcceptsFocus(false);
             hiddenNoticeSettingsButton->SetOnClick([this]() {
                 if (onHiddenNoticeSettings) onHiddenNoticeSettings();
@@ -3720,7 +3731,15 @@ namespace UltraCanvas {
                                                        bool isDirectory) const {
         FilerEntry e;
         if (StatEntryForPath(path, e)) return e;
-        e = FilerEntry();
+        e = UnavailableEntry(path, isDirectory);
+        e.unavailable = false;   // a question's picture, not an entry on display
+        return e;
+    }
+
+    FilerEntry UltraCanvasFilerWidget::UnavailableEntry(const std::string& path,
+                                                       bool isDirectory) {
+        FilerEntry e;
+        e.unavailable = true;
         e.path = path;
         e.name = PathToUtf8(PathFromUtf8(path).filename());
         if (e.name.empty()) e.name = path;
@@ -4017,10 +4036,8 @@ namespace UltraCanvas {
         e.attributes = attr;
 
         if (e.compressedSize > 0 && e.size > 0 && e.compressedSize <= e.size) {
-            char buf[32];
-            snprintf(buf, sizeof(buf), "%.0f%% compressed",
-                     100.0 * (1.0 - double(e.compressedSize) / double(e.size)));
-            e.info = buf;
+            e.info = TrF("{0}% compressed", std::lround(
+                    100.0 * (1.0 - double(e.compressedSize) / double(e.size))));
         }
         if (infoProvider) {
             std::string s = infoProvider(e);
@@ -4284,6 +4301,13 @@ namespace UltraCanvas {
             for (const FilerEntry& e : listed) previousStamps[e.path] = {e.modifiedTime, e.size};
         }
 
+        // What the host keeps on display although it is not there now: a rescan
+        // of the list has nothing to read for it, and keeps it as it is.
+        std::unordered_map<std::string, FilerEntry> unavailable;
+        if (fileListMode && !listRead)
+            for (const FilerEntry& e : filterAllEntries.empty() ? entries : filterAllEntries)
+                if (e.unavailable) unavailable.emplace(e.path, e);
+
         entries.clear();
         effectiveSizesValid = false;
         hoveredIndex = -1;
@@ -4372,7 +4396,8 @@ namespace UltraCanvas {
         } else if (fileListMode) {
             for (const std::string& p : fileListPaths) {
                 FilerEntry e;
-                if (!StatEntryForPath(p, e)) continue;
+                if (auto kept = unavailable.find(p); kept != unavailable.end()) e = kept->second;
+                else if (!StatEntryForPath(p, e)) continue;
                 if (e.isHidden && !showHiddenFiles) { ++heldBack; continue; }
                 entries.push_back(std::move(e));
             }
@@ -5589,6 +5614,7 @@ namespace UltraCanvas {
 
     void UltraCanvasFilerWidget::EntriesToClipboard(
             const std::vector<FilerEntry>& targets, bool cut) {
+        if (RefuseUnavailable(targets)) return;
         clipboardPaths.clear();
         for (const FilerEntry& e : targets) clipboardPaths.push_back(e.path);
         clipboardCut = cut && !clipboardPaths.empty();
@@ -5667,16 +5693,20 @@ namespace UltraCanvas {
             indices.push_back(static_cast<size_t>(dragPressIndex));
         }
 
+        // What is not there now cannot be carried anywhere.
+        std::erase_if(indices, [this](size_t idx) {
+            return idx >= entries.size() || entries[idx].unavailable;
+        });
+
         dragPaths.clear();
-        for (size_t idx : indices)
-            if (idx < entries.size()) dragPaths.push_back(entries[idx].path);
+        for (size_t idx : indices) dragPaths.push_back(entries[idx].path);
         if (dragPaths.empty()) return;
 
         // Badge contents: the single dragged entry, or the item count.
         const FilerEntry& lead = entries[indices.front()];
         dragLabel = dragPaths.size() == 1
                 ? lead.name
-                : (std::to_string(dragPaths.size()) + " items");
+                : TrN("{n} item", "{n} items", static_cast<long long>(dragPaths.size()));
         dragLeadEntry = lead;
 
         draggingItems = true;
@@ -8887,7 +8917,7 @@ namespace UltraCanvas {
 
     void UltraCanvasFilerWidget::DeleteEntries(
             const std::vector<FilerEntry>& victims, FilerDeleteMode preferred) {
-        if (victims.empty()) return;
+        if (victims.empty() || RefuseUnavailable(victims)) return;
         // An app-provided veto takes precedence over the built-in dialog so
         // existing hosts keep full control of the confirmation flow. It has
         // no trash / permanent choice to offer, so the delete goes the way
@@ -9522,29 +9552,45 @@ namespace UltraCanvas {
     std::string UltraCanvasFilerWidget::DescribeDelete(const FilerDeleteResult& r,
                                                        size_t requested) {
         if (requested == 0 || (r.items == 0 && r.skipped == 0 && !r.cancelled)) return {};
-        auto count = [](size_t n, const char* one, const char* many) {
-            return std::to_string(n) + " " + (n == 1 ? one : many);
-        };
-        const std::string done = r.toTrash ? "moved to the " + r.trashName
-                                           : std::string("deleted");
-        std::string what;
-        if (r.items == 1)
-            what = "\"" + RepairLegacyEncodedName(r.firstName) + "\"";
-        else if (r.folders == 0)
-            what = count(r.items, "file", "files");
-        else if (r.files == 0)
-            what = count(r.items, "folder", "folders");
-        else
-            what = count(r.items, "item", "items");
-        if (r.cancelled)
-            return "Delete cancelled - " + std::to_string(r.items) + " of "
-                 + count(requested, "item", "items") + " " + done;
-        // Short of the whole selection: skipped entries, and entries an
-        // administrator prompt that was declined left in place.
-        if (r.items < requested)
-            return std::to_string(r.items) + " of " + count(requested, "item", "items")
-                 + " " + done + " (" + std::to_string(requested - r.items) + " left)";
-        return what + " " + done;
+        // Cancelled, or short of the whole selection: skipped entries, and
+        // entries an administrator prompt that was declined left in place.
+        if (r.cancelled || r.items < requested) {
+            const long long total = static_cast<long long>(requested);
+            // Whole sentences for the trash by the platform's name for it: a
+            // name put in would not take the case the language wants.
+#if defined(_WIN32) || defined(_WIN64)
+            const std::string pattern = r.toTrash
+                    ? TrN("Moved {0} of {n} item to the Recycle Bin.",
+                          "Moved {0} of {n} items to the Recycle Bin.", total)
+                    : TrN("Deleted {0} of {n} item.", "Deleted {0} of {n} items.", total);
+#else
+            const std::string pattern = r.toTrash
+                    ? TrN("Moved {0} of {n} item to the Trash.",
+                          "Moved {0} of {n} items to the Trash.", total)
+                    : TrN("Deleted {0} of {n} item.", "Deleted {0} of {n} items.", total);
+#endif
+            const std::string text =
+                    LocalisationDetail::Substitute(pattern, {std::to_string(r.items)});
+            return r.cancelled ? Tr("Delete cancelled") + " - " + text : text;
+        }
+        const std::string name = RepairLegacyEncodedName(r.firstName);
+        const long long n = static_cast<long long>(r.items);
+        if (r.toTrash) {
+            // TrashDisplayName() is the English name ("Trash", "Recycle Bin"),
+            // and both are texts of the catalogues.
+            const std::string trash = Tr(r.trashName);
+            if (r.items == 1) return TrF("\"{0}\" moved to \"{1}\"", name, trash);
+            const std::string pattern =
+                    r.folders == 0 ? TrN("{n} file moved to \"{0}\"", "{n} files moved to \"{0}\"", n)
+                    : r.files == 0 ? TrN("{n} folder moved to \"{0}\"", "{n} folders moved to \"{0}\"", n)
+                                   : TrN("{n} item moved to \"{0}\"", "{n} items moved to \"{0}\"", n);
+            return LocalisationDetail::Substitute(pattern, {trash});
+        }
+        return TrF("Deleted: {0}",
+                   r.items == 1     ? "\"" + name + "\""
+                   : r.folders == 0 ? TrN("{n} file", "{n} files", n)
+                   : r.files == 0   ? TrN("{n} folder", "{n} folders", n)
+                                    : TrN("{n} item", "{n} items", n));
     }
 
     void UltraCanvasFilerWidget::ShowDeleteProblemDialog(const FilerEntry& entry,
@@ -10051,7 +10097,7 @@ namespace UltraCanvas {
     void UltraCanvasFilerWidget::DuplicateSelection() {
         if (RefuseWriteHere(Tr("Cannot duplicate on a drive: there is no single server operation for it."))) return;
         std::vector<FilerEntry> sources = GetSelectedEntries();
-        if (sources.empty()) return;
+        if (sources.empty() || RefuseUnavailable(sources)) return;
         std::vector<std::string> paths;
         paths.reserve(sources.size());
         for (const FilerEntry& e : sources) paths.push_back(e.path);
@@ -10075,7 +10121,7 @@ namespace UltraCanvas {
         } else if (RefuseWriteHere(Tr("Cannot rename on a drive: there is no single server operation for it."))) {
             return;
         }
-        if (entryIndex >= entries.size()) return;
+        if (entryIndex >= entries.size() || RefuseUnavailable({entries[entryIndex]})) return;
         CancelPendingRename();   // the editor opens now; drop any armed click
         // Only one editor at a time. A refresh held for the one open stays
         // held for this one: run now, it would move `entryIndex`.
@@ -13591,18 +13637,18 @@ namespace UltraCanvas {
                 fsty.fontFamily = style.fontFamily;
                 fsty.fontSize = style.fontSize;
                 ctx->SetFontStyle(fsty);
-                ctx->DrawTextInRect("(no folder)", Rect2Dd(bounds));
+                ctx->DrawTextInRect(Tr("(no folder)"), Rect2Dd(bounds));
             } else if (!nameFilter.empty()) {
                 // The filter hid everything; the host's escalation button
                 // (e.g. "Search in sub folders") is drawn under this by
                 // Render.
                 DrawEmptyState(ctx, bounds,
-                               "No matches for \"" + nameFilter + "\"");
+                               TrF("No matches for \"{0}\"", nameFilter));
             } else if (typeFilteredCount > 0 &&
                        fileTypeFilterMode == FilerTypeFilterMode::Hide) {
                 // The folder has files, just none of the type the host asked
                 // for - "Folder is empty!" would send the user elsewhere.
-                DrawEmptyState(ctx, bounds, "No files of the chosen type");
+                DrawEmptyState(ctx, bounds, Tr("No files of the chosen type"));
             } else if (!listingPendingStatus.empty()) {
                 // A remote folder still on its way: not "empty", which it may
                 // well not be. Nothing over the area - the bar along its foot
@@ -13612,8 +13658,8 @@ namespace UltraCanvas {
                 DrawEmptyState(ctx, bounds, listingFailureNotice);
             } else {
                 DrawEmptyState(ctx, bounds,
-                               !fileListMode ? std::string("Folder is empty!")
-                               : fileListEmptyMessage.empty() ? std::string("No entries")
+                               !fileListMode ? Tr("Folder is empty!")
+                               : fileListEmptyMessage.empty() ? Tr("No entries")
                                                               : fileListEmptyMessage);
             }
             DrawSelectionInfoBar(ctx, bounds);
@@ -13706,6 +13752,8 @@ namespace UltraCanvas {
             viewType != FilerViewType::TreeMap) {
             for (const ItemLayout& item : items) {
                 if (static_cast<int>(item.entryIndex) != hoveredIndex) continue;
+                // Copy, cut, rename, delete: nothing an absent file can do.
+                if (entries[item.entryIndex].unavailable) break;
                 Rect2Di clip = bounds;
                 if (viewType == FilerViewType::Details) {
                     int headerBottom = ContentBounds().y + detailsHeaderHeight;
@@ -17924,10 +17972,10 @@ namespace UltraCanvas {
         auto countsText = [](uint64_t files, uint64_t folders) {
             std::string s;
             if (files)
-                s += std::to_string(files) + (files == 1 ? " file" : " files");
+                s += TrN("{n} file", "{n} files", static_cast<long long>(files));
             if (folders) {
                 if (!s.empty()) s += ", ";
-                s += std::to_string(folders) + (folders == 1 ? " folder" : " folders");
+                s += TrN("{n} folder", "{n} folders", static_cast<long long>(folders));
             }
             return s;
         };
@@ -17943,7 +17991,7 @@ namespace UltraCanvas {
         if (sel.empty()) {
             // A remote folder of which nothing is in yet: not "0 items".
             if (entries.empty() && !listingPendingStatus.empty()) {
-                addPart("Loading folder...");
+                addPart(Tr("Loading folder..."));
                 return;
             }
             // Folder summary: entry counts + non-recursive size of its files.
@@ -17952,8 +18000,7 @@ namespace UltraCanvas {
                 if (e.isDirectory) ++folders;
                 else { ++files; bytes += e.size; }
             }
-            addPart(std::to_string(entries.size())
-                    + (entries.size() == 1 ? " item" : " items"));
+            addPart(TrN("{n} item", "{n} items", static_cast<long long>(entries.size())));
             if (files && folders) addPart(countsText(files, folders));
             if (files) addPart(FormatSize(bytes));
             return;
@@ -18006,9 +18053,9 @@ namespace UltraCanvas {
                 bytes += e.size;
             }
         }
-        primary = std::to_string(sel.size()) + " items selected";
+        primary = TrN("{n} item selected", "{n} items selected", static_cast<long long>(sel.size()));
         addPart(countsText(files, folders));
-        addPart(std::string(capped ? "≥ " : "") + FormatSize(bytes) + " total");
+        addPart(TrF("{0} total", std::string(capped ? "≥ " : "") + FormatSize(bytes)));
     }
 
     void UltraCanvasFilerWidget::DrawSelectionInfoBar(IRenderContext* ctx,
@@ -18386,6 +18433,7 @@ namespace UltraCanvas {
     void UltraCanvasFilerWidget::ActivateEntry(size_t index) {
         if (index >= entries.size()) return;
         const FilerEntry e = entries[index];   // copy: SetPath frees `entries`
+        if (RefuseUnavailable({e})) return;
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
         // Archives open like folders: descending SetPath()s into the archive
         // and ScanFolder() lists its interior through VirtualFS.
@@ -18611,6 +18659,17 @@ namespace UltraCanvas {
         if (!shown) open();   // dialogs disabled — open, the old fixed behavior
     }
 
+    void UltraCanvasFilerWidget::CopySelectedPaths() {
+        std::string text;
+        const std::vector<FilerEntry> sel = GetSelectedEntries();
+        if (sel.empty()) text = currentPath;
+        else for (const FilerEntry& e : sel) {
+            if (!text.empty()) text += '\n';
+            text += e.path;
+        }
+        SetClipboardText(text);
+    }
+
     void UltraCanvasFilerWidget::OpenContextMenu(const Point2Di& localPoint) {
         auto win = GetWindow();
         if (!win) return;
@@ -18639,6 +18698,21 @@ namespace UltraCanvas {
             item.enabled = enabled;
             menu.AddItem(item);
         };
+
+        // An entry that is not there now (FilerEntry::unavailable) can be
+        // neither opened nor copied nor deleted, and nothing below may ask the
+        // disk about it - its drive may take many seconds to not answer. Its
+        // path is left, and what the host does with it: taking it off the list.
+        if (std::any_of(targets.begin(), targets.end(),
+                        [](const FilerEntry& t) { return t.unavailable; })) {
+            addAction(Tr("Copy path"), "copy-path.svg", true, [this]() { CopySelectedPaths(); });
+            if (extrasMenuProvider) {
+                menu.AddItem(MenuItemData::Separator());
+                for (const MenuItemData& item : extrasMenuProvider()) menu.AddItem(item);
+            }
+            OpenPopupMenuAt(localPoint);
+            return;
+        }
 
         // Open with > , first in the menu: opening a file is what the menu
         // is opened for most often. The entry itself opens the selection
@@ -18864,16 +18938,8 @@ namespace UltraCanvas {
             attrs.enabled = static_cast<bool>(onAttributes);
             extraItems.push_back(attrs);
 
-            extraItems.push_back(MenuItemData::Action(Tr("Copy path"), MenuIconPath("copy-path.svg"), [this]() {
-                std::string text;
-                std::vector<FilerEntry> sel = GetSelectedEntries();
-                if (sel.empty()) text = currentPath;
-                else for (const FilerEntry& e : sel) {
-                    if (!text.empty()) text += '\n';
-                    text += e.path;
-                }
-                SetClipboardText(text);
-            }));
+            extraItems.push_back(MenuItemData::Action(Tr("Copy path"), MenuIconPath("copy-path.svg"),
+                                                      [this]() { CopySelectedPaths(); }));
 
             MenuItemData access = MenuItemData::Action(Tr("Access"), MenuIconPath("access.svg"), [this]() {
                 if (onAccess) onAccess(SelectionOrAll());
@@ -19065,6 +19131,12 @@ namespace UltraCanvas {
             if (onSettings) onSettings();
         });
 
+        OpenPopupMenuAt(localPoint);
+    }
+
+    void UltraCanvasFilerWidget::OpenPopupMenuAt(const Point2Di& localPoint) {
+        auto win = GetWindow();
+        if (!win || !activePopupMenu) return;
         Point2Di winPos(static_cast<int>(GetXInWindow()) + localPoint.x,
                         static_cast<int>(GetYInWindow()) + localPoint.y);
         PopupElementSettings settings;

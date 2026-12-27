@@ -267,7 +267,8 @@ target_link_libraries(MyApp PRIVATE UltraCanvas::UltraCanvas)
 
 The package carries the whole element catalogue, FileLoader, JSON, and
 UltraDatabase and UltraNet when the installed build enabled them, plus
-`UltraCanvas::UltraCrypt` and `UltraCanvas::UltraVault` as separate targets.
+`UltraCanvas::UltraCrypt`, `UltraCanvas::UltraVault` and `UltraCanvas::AudioFX`
+as separate targets.
 The file-format plug-ins the build produced (CDR, XAR, EPS, the vector and
 3D-model converters, OCR, Vectorizer) are imported as
 `UltraCanvas::UltraCanvas<Name>Plugin` and listed in
@@ -464,6 +465,7 @@ the assistant to use it, and tell the assistant to do the same.
 | Encryption, sealed envelopes, secure buffers | UltraCrypt | `UltraCrypt` | `Docs/Modules/UltraCrypt/` |
 | Secrets and API keys | UltraVault | with UltraCrypt | `Docs/Modules/UltraVault/` |
 | Virtual filesystem, archives, compression | VirtualFS | `VirtualFS::VirtualFS` | `Docs/Modules/VirtualFS/` |
+| Effects on sound: limiter, gate, loudness, equalisers, filters, noise reduction, echo, reverb, speed, time stretch | AudioFX | in the core | `Docs/Modules/AudioFX/` |
 | Video probe, trim, effects, export | VideoFX | `VideoFX::VideoFX` | `Docs/Modules/VideoFX/` |
 | Notifications and the message centre | UltraMessage | `UltraMessage`, `UltraMessageCenter` | `Docs/Modules/UltraMessage/` |
 | JSON | UltraCanvasJSON (core) | core | `Docs/UltraCanvas/UltraCanvasJSON.md` |

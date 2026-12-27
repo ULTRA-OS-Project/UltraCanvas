@@ -17,6 +17,7 @@ UltraCanvas is a modular, cross-platform **C++20 UI and rendering framework**
 | NetworkMonitor | System-wide socket table with the owning process (not UltraNet: observes other processes) | `UltraCanvas/{include,core}/NetworkMonitor`, `Docs/Modules/NetworkMonitor` |
 | FileLoader | Universal file load/save/convert facade | `Docs/Modules/FileLoader` |
 | VirtualFS | Virtual filesystem and compression | `VirtualFS/` |
+| AudioFX | Effects on decoded sound: dynamics, loudness, filters, equalisers, noise reduction, echo, reverb, modulation, speed, time stretch | `UltraCanvas/{include,core}/AudioFX`, `Docs/Modules/AudioFX` |
 | VideoFX | Video probing, frames, trim / effects / joins / export (on FFmpeg) | `VideoFX/`, `Docs/Modules/VideoFX` |
 | File-type plugins | Charts, diagrams, vector, documents, video, … | `UltraCanvas/Plugins/` |
 
@@ -29,9 +30,13 @@ before adding cross-module code.
 - `Docs/UltraCanvas/UltraCanvasUIElements.md` — **the UI element catalogue:
   what exists, and which element to use for what.** Start here when building
   UI; the per-component docs below only help once you know the name.
-- `Docs/UltraCanvasShowcaseCatalogue.md` — every element, chart, diagram,
-  infographic, widget and tool the DemoApp shows, by name, with its variants
-  and the counts per category.
+- `Docs/UltraCanvasShowcaseCatalogue.md` — every page of the DemoApp's tree
+  (elements, bitmap and vector formats, charts, diagrams, infographics, 3D,
+  audio, video, documents, tools, widgets, modules) by name, with its
+  variants and the counts per category. **Generated** from
+  `Apps/DemoApp/UltraCanvasDemo.cpp`: after adding, renaming or removing a demo
+  page, run `python3 scripts/generate_showcase_catalogue.py` and commit the
+  page; CI runs it with `--check`.
 - `Docs/UltraCanvas/` — ~100 per-component/per-subsystem docs with buildable
   C++ examples. Naming: `UltraCanvas<Component>.md` or
   `UltraCanvas<Component>Examples.md` (e.g. `UltraCanvasButtonExamples.md`,
@@ -350,9 +355,11 @@ before adding cross-module code.
   pass the parent where it is at hand. A real case: the MediaViewer's
   Curves window was made with neither, and opened on the primary monitor
   while the viewer was on the second.
-- **Third-party code** is vendored under `UltraCanvas/third_party/` and
-  `3rdparty/` — do not modify it, and record licenses in
-  `THIRD_PARTY_LICENSES.md`.
+- **Third-party code** is vendored under `UltraCanvas/third_party/` — do not
+  modify it, and record licenses in `THIRD_PARTY_LICENSES.md`. A library, font
+  or online source that is added, dropped or swapped is also named in
+  `Docs/Dependencies.md` and on the Demo's *Dependencies & Third Party* page
+  (`Apps/DemoApp/UltraCanvasDependenciesExamples.cpp`), in the same change.
 
 ## Build UI out of UltraCanvas elements
 
@@ -584,7 +591,8 @@ request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`,
 Build dispatch names the app in its `apps` input; then they are ON and the
 app's tests run on every row built. An entry can be a group: `admin` is the
 team's back-office tools (UltraStoreAdmin, UltraFeedback Admin, UltraAI
-ServerAdmin; since 2026-12-16), label `ci:admin`, and is marked
+ServerAdmin, since 2026-12-16; ULTRA OS News Admin, since 2026-12-25), label
+`ci:admin`, and is marked
 `"packaged": false` - it never ships: main leaves it off, the gate refuses a
 release dispatch that names it, and `package-win.sh` skips its programs by
 name. A new admin app joins that group (its options in the file, its
@@ -759,7 +767,7 @@ The framework is **one shared library per platform** - `libUltraCanvas.so`,
 `libUltraCanvas.dylib`, `libUltraCanvas.dll` (`ULTRACANVAS_BUILD_SHARED`, the
 default and what every CI row passes) - and the UI-free modules are **inside
 it**: UltraNet, UltraWin, UltraCrypt, UltraVault, UltraDatabase, UltraMessage,
-NetworkMonitor and VirtualFS are each built as a static archive that the
+NetworkMonitor, AudioFX and VirtualFS are each built as a static archive that the
 shared core absorbs whole (`$<LINK_LIBRARY:WHOLE_ARCHIVE,…>`, "MODULE HOMES" in
 `UltraCanvas/CMakeLists.txt`), so the core exports their complete API and
 every running application shares one copy of the code and its global state.
@@ -770,7 +778,7 @@ module - two registries, two connection tables. The rules:
 
 - **Link a module by its public name** - `UltraNet`, `UltraWin`,
   `UltraDatabase`, `UltraVault`, `UltraCrypt`, `UltraMessage`,
-  `NetworkMonitor` - never by its archive (`uc-net`, `uc-database`, …). The
+  `NetworkMonitor`, `AudioFX` - never by its archive (`uc-net`, `uc-database`, …). The
   public name is an INTERFACE target that resolves to the shared core, or to
   the archive under a static core, and carries the module's headers and
   switches either way. Only `UltraCanvas/CMakeLists.txt` and the other
@@ -834,7 +842,9 @@ framework on top. The rules:
   `MacOS/entitlements.plist`, which every app is signed with. Every app gets
   the local-network reason and `NSBonjourServices`, because any app that
   prints browses for IPP printers. A new Bonjour service type the framework
-  browses goes into `BONJOUR_SERVICES` there.
+  browses goes into `BONJOUR_SERVICES` there; one an app announces or looks
+  for itself (ChatCube Direct's `_chatcube._tcp`) into
+  `app_bonjour_services`, with its reason in `local_network_usage`.
 - **An app that loads UltraNet's plug-ins (IMAP, SMTP, mDNS, ...) gets a line
   in `ultranet_plugins_of`** in `package-macos.sh`, naming the plug-ins it
   loads (`all`, or names such as `mdns`): its bundle gets them from
@@ -855,6 +865,18 @@ framework on top. The rules:
   `scripts/package-store-app.sh <App>` zips (`Docs/UltraStore/README.md`,
   *Packaging an application for the store*). It is never put back into the
   suite.
+- **An app for the Mac App Store is cut out with `--mas-app <App>`** the
+  same way, then made the store's: the identifier of its App Store Connect
+  record in `mas_record_id` (exactly - App Store Connect compares the case;
+  the suite's bundle is built with it), the App Sandbox with what the app
+  does in `mas_sandbox_of` (the devices come from the usage lines above),
+  what the sandbox cannot run in `mas_left_out_of`, and an installer
+  package in `dist-mas/`, signed for the store when `MAS_PROVISIONING_PROFILE`
+  names its profile. In the code, `RunsInMacAppSandbox()` is that program:
+  the framework's file dialogs are the system's panels there, `OpenURL`
+  goes through `NSWorkspace` and `SetLaunchAtLogin` through `SMAppService`;
+  an app must not start another program there. ChatCube is the one so far
+  (`Apps/ChatCube/macos/README.md`).
 - **A library a new app needs goes into `MacOS/deps/vcpkg.json`**, not into
   a `brew install` in CI: the libraries CI bundles are built with vcpkg for
   that macOS (`MacOS/deps/README.md`), and one taken from Homebrew carries the
@@ -1183,7 +1205,20 @@ and never introduce a new literal copy of one:
    (`is now a text of the standard set`) and the two repairs: remove the
    entries, or - where the application means something else by the word -
    give its text an entry of its own (`TrC("applications", "Pinned")`) and
-   rename the key in every language. `python3 scripts/locale_gaps.py list` says what is
+   rename the key in every language. **A key a catalogue holds twice is
+   a finding too:** two branches that each add the same text to a catalogue
+   that is not in sorted order merge, without a conflict, into a file with
+   both lines; a JSON parser and the program keep the later one and say
+   nothing, so the earlier is a translation nobody sees (2026-12-16:
+   "Interlaced" and "RLE compression" in 29 standard catalogues, 9 of them
+   with two different translations). `python3 scripts/locale_gaps.py dedupe`
+   removes the earlier entry and prints the pairs that differed, and
+   `scripts/merge_main.py` does the same after merging `main`. A pull request
+   is failed for such a key; on `main`, where it can only come from two clean
+   pull requests meeting, the Source checks run reports it as a note
+   (`--duplicates note`) and `locale-dedupe.yml` removes the earlier entry in
+   a commit of its own - so this case does not turn `main` red.
+   `python3 scripts/locale_gaps.py list` says what is
    missing, `export <folder>` writes a work list per language, `check` and
    `merge` put the translations back; `scripts/translate_catalogue.py`
    drafts through UltraAI where a provider is configured, and where none is,
@@ -1230,7 +1265,7 @@ and never introduce a new literal copy of one:
    field or signature the headers don't have (Linux, clang++). All
    `*Examples.md` docs pass it. CI runs it over every doc under
    `Docs/UltraCanvas/` but the changelog, and over the module docs listed in
-   `CHECKED_MODULE_DOCS` in the script (`Docs/Modules/` FileLoader,
+   `CHECKED_MODULE_DOCS` in the script (`Docs/Modules/` AudioFX, FileLoader,
    UltraCrypt, UltraLocalisation, UltraMessage, UltraNet and UltraSite so far)
    (`--all --strict`, `doc-examples.yml`) whenever a doc or a public header
    changes, and fails on any finding a component doc has. A module doc
@@ -1627,7 +1662,11 @@ For assistants:
    repeated without you - the first drop at once, the later ones after 20,
    40, 60 and 120 minutes (`RERUN_WAITS` in `build-result.yml`;
    `scripts/rerun_dropped_builds.py` starts them when a Build run ends, or on
-   an hourly timer). *Red* with "GitHub never started ... in 6 attempts" is
+   an hourly timer). Only the build of a pull request's current head is
+   repeated: a commit a push has replaced is left as it is - its re-run
+   would cancel the new head's build (#1643, 2026-12-24) - so look at the
+   head commit's run, not at the one before it. *Red* with "GitHub never
+   started ... in 6 attempts" is
    the end of that: re-run the failed jobs by hand, or say that the row was
    not built. A release build is repeated the same way, without a status on
    its commit (GitHub sends no event for a run the changelog fold
@@ -1653,3 +1692,44 @@ For maintainers:
 10. **Do not merge a session's PR while the session may still push to it.**
     Merge after the session says it is done — or, if merging early, tell the
     session so it restarts from `main` and opens a fresh PR for the rest.
+
+For assistants again (the number is the next free one, so that the numbers
+above keep their meaning):
+
+11. **One pull request per piece of work, opened when it is complete - not
+    one per step.** A pull request starts a Build - Linux, Windows and
+    macOS - when it opens and again at every push to it, and such a push
+    cancels the Build that was running; its merge starts `main`'s builds on
+    top. The Builds are not charged for (the repository is public), but the
+    account runs only so many jobs at once and few of them on macOS, so
+    every Build makes the other pull requests wait. On 2026-12-25 one
+    pull-request Build took 188 minutes of machines (Linux 68, Windows 76,
+    macOS 44 - #1656); a session that delivered ChatCube on several devices
+    as a pull request per step had started eight Builds from one branch
+    (four green, three cancelled by its own next push, one red); and merging
+    one of its two open pull requests put the other in conflict and built it
+    a second time (#1656, #1658). So:
+    - Work that comes in steps stays on one branch, each step a commit of
+      its own. A step is verified where the session runs - built, its tests
+      run, its checks from `scripts/` run - not by GitHub.
+    - Push after each step with no pull request open. The work is safe on
+      GitHub, and a push to a branch without a pull request starts nothing
+      (rule 5).
+    - Open the pull request when the whole piece is done, and do first what
+      would otherwise cost a second Build: merge `main` in (rule 4), run
+      the checks CI runs, and compile what changed as another platform's
+      compiler sees it (`scripts/check_libcxx_syntax.py`; a block that one
+      platform leaves out - `#if !defined(_WIN32)` - is read with that
+      platform's eyes too: #1656's first Build was red for a test outside
+      such a block).
+    - A red Build is fixed in one push: read every failed row before the
+      first fix goes up.
+    - Push to an open pull request only what it needs to become green or
+      mergeable, and merge `main` into it only when GitHub says it
+      conflicts.
+    - One open pull request per set of files: merge it before the next one
+      that touches them opens.
+
+    An earlier pull request is right when something has to be live first -
+    a relay or server change the applications then need - or when somebody
+    waits for that part.

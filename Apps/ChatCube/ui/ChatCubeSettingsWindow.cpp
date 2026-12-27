@@ -15,13 +15,21 @@
 // an optimized copy without asking, after asking with both sizes shown, or
 // always as the original file), Handling > Video previews (a video without
 // a preview picture fetched in the background for one: never, up to 10 MB,
-// up to 50 MB or always), Networks > Accounts (each network's state,
+// up to 50 MB or always), Handling > Translation (messages translated on this
+// device, and the languages for it), Networks > Accounts (each network's state,
 // my ChatCube ID to copy, signing out of Matrix and Telegram), Networks >
 // Local network (whether the people found on this network are listed in the
 // sidebar), Networks > Relay (the relay server ChatCube Direct signs in
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.17.0 - Networks > Devices: this device's menu copies the earlier chats from another device, and a
+//                   line says where that stands
+// Version: 0.16.0 - Handling > Translation: Translate in a message's menu, off until turned on; the language
+//                   it translates into; the languages on this device, each downloaded or removed by a click
+// Version: 0.15.0 - Networks > Devices: what confirms a logout - the e-mailed link, or the code of an authenticator
+//                   the main device sets up there; Log out now and Ask to be let back in ask for the code then
+// Version: 0.14.1 - Networks > Devices: a linked device calls and makes groups now, and the note says so
 // Version: 0.14.0 - Handling > Copy messages: whether Copy chooses several messages before it copies - from
 //                   the bar over a message, from its menu
 // Version: 0.13.0 - Networks > Devices: each device has a menu - rename, remove, sign out of this device, log
@@ -63,13 +71,14 @@
 // Version: 0.2.0 - Networks > Proxy: the proxy Matrix and the relay are
 //                  reached through, shared by every ULTRA OS application
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettingsWindow.h"
 #include "ChatCubeFit.h"
 #include "ChatCubeTheme.h"
-#include "ChatCubeViews.h"      // GroupUserId
+#include "ChatCubeTranslation.h"
+#include "ChatCubeViews.h"      // GroupUserId, FormatSize
 
 #include "UltraCanvasAlert.h"
 #include "UltraCanvasButton.h"
@@ -92,7 +101,9 @@
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
+#include "Plugins/QRCode/UltraCanvasQRCode.h"   // the authenticator that confirms a logout
 
+#include <algorithm>
 #include <cctype>
 #include <functional>
 #include <map>
@@ -152,6 +163,7 @@ constexpr const char* kPageHandling    = "handling";
 constexpr const char* kPageTransfer    = "handling/transfer-images";
 constexpr const char* kPageVideoPreviews = "handling/video-previews";
 constexpr const char* kPageCopyMessages = "handling/copy-messages";
+constexpr const char* kPageTranslation = "handling/translation";
 constexpr const char* kPageNetworks    = "networks";
 constexpr const char* kPageAccounts    = "networks/accounts";
 constexpr const char* kPageLocal       = "networks/local";
@@ -226,6 +238,17 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     std::shared_ptr<UltraCanvasSwitch> markdownSwitch;
     // Handling > Copy messages
     std::shared_ptr<UltraCanvasSwitch> copyBarSwitch, copyMenuSwitch;
+    // Handling > Translation: a row a language, brought up to date in place
+    // (FillLanguages) - a download reports four times a second, and a button
+    // built anew under the pointer would lose its click.
+    struct LanguageRow {
+        std::string                        language;
+        std::shared_ptr<UltraCanvasLabel>  state;
+        std::shared_ptr<UltraCanvasButton> button;
+    };
+    std::shared_ptr<UltraCanvasSwitch>   translateSwitch;
+    std::shared_ptr<UltraCanvasDropdown> translateInto;
+    std::vector<LanguageRow>             languageRows;
     // Messages > Last online: the relay's to say (FillLastSeen)
     std::shared_ptr<UltraCanvasSwitch> lastSeenSwitch;
     std::shared_ptr<UltraCanvasLabel>  lastSeenStatus;
@@ -241,6 +264,21 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     std::shared_ptr<UltraCanvasMenu>      deviceMenu;       // what can be done about one device
     std::shared_ptr<UltraCanvasLabel>     linkStatus, linkNumber, linkQuestion, linkOnlyMain;
     std::shared_ptr<UltraCanvasContainer> linkAskBox;
+    // What confirms logging a device out - the e-mailed link, or the code of
+    // an authenticator - and, on the main device, choosing it: the
+    // authenticator to add (its QR code and key) and its first code.
+    // (Chosen from the main device's own "Manage" menu: the page has no
+    // room for one more button.)
+    std::shared_ptr<UltraCanvasContainer> logoutSetup, devicesNotes;
+    std::shared_ptr<UltraCanvasLabel>     logoutHow, logoutKey, logoutStatus;
+    // Where the copying of the earlier chats stands, while it is going
+    // (asked for in this device's own "Manage" menu).
+    std::shared_ptr<UltraCanvasLabel>     historyLine;
+    bool                                  historyShown = false;
+    std::shared_ptr<UltraCanvasQRCode>    logoutQr;
+    std::shared_ptr<UltraCanvasTextInput> logoutCodeInput;
+    bool                                  logoutByCode = false;
+    bool                                  linkShown = false, linkOnlyMainShown = false;
     // What gives way while a pairing asks its question: the page has room
     // for the list and the question, not for everything at once.
     std::vector<std::shared_ptr<UltraCanvasUIElement>> linkGivesWay;
@@ -960,6 +998,159 @@ std::shared_ptr<UltraCanvasContainer> BuildCopyMessagesPage(State* d) {
     return parts.page;
 }
 
+// ===== HANDLING > TRANSLATION =====
+
+void FillLanguages(State* d) {
+    Translation* translation = d->hooks->translation;
+    if (!translation) return;
+    for (const State::LanguageRow& row : d->languageRows) {
+        const Translation::LanguageState now = translation->StateOf(row.language);
+        const std::string size = FormatSize(now.bytes);
+        switch (now.stage) {
+            case Translation::Stage::Here:
+                row.state->SetText(TrF("On this device, {0}", size));
+                row.button->SetText(Tr("Remove"));
+                break;
+            case Translation::Stage::Waiting:
+                row.state->SetText(Tr("Waiting for the other download"));
+                row.button->SetText(Tr("Cancel"));
+                break;
+            case Translation::Stage::Fetching:
+                row.state->SetText(TrF("Downloading: {0} of {1}", UltraLocalisation::FormatPercent(now.done, 0), size));
+                row.button->SetText(Tr("Cancel"));
+                break;
+            case Translation::Stage::Missing:
+                row.state->SetText(now.error.empty() ? TrF("Not on this device, {0}", size)
+                                                     : TrF("Not downloaded: {0}", now.error));
+                row.button->SetText(Tr("Download"));
+                break;
+        }
+    }
+    if (d->window) d->window->RequestRedraw();
+}
+
+// What a click on a language's button does is what it says at that moment.
+void PressLanguage(State* d, const std::string& language) {
+    Translation* translation = d->hooks->translation;
+    if (!translation) return;
+    switch (translation->StateOf(language).stage) {
+        case Translation::Stage::Here:
+            translation->Remove(language, [state = d->weak_from_this(), language](bool gone) {
+                const std::shared_ptr<State> d = state.lock();
+                if (gone || !d || d->closed) return;
+                UltraCanvasAlert::Error(TrF("{0} could not be removed.", Translation::NameOf(language)),
+                                        Tr("Translation"), nullptr, d->window.get());
+            });
+            break;
+        case Translation::Stage::Waiting:
+        case Translation::Stage::Fetching: translation->StopFetching(language); break;
+        case Translation::Stage::Missing:  translation->Fetch(language); break;
+    }
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildTranslationPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-translation", Tr("Translation"),
+                               Tr("Messages translated on this device, one at a time, when you ask for it:"));
+    // More than the window is tall where the words are longer than English,
+    // or an error stands beside a language: it scrolls then.
+    ContainerStyle scrolls = parts.page->GetContainerStyle();
+    scrolls.autoShowScrollbars = true;
+    scrolls.autoShowHorizontalScrollbar = false;
+    parts.page->SetContainerStyle(scrolls);
+    d->translateSwitch = MakeSwitch("cc-set-translate", Tr("Offer Translate in a message's menu"),
+                                    d->settings->translateMessages, [d](bool on) {
+        d->settings->translateMessages = on;
+        ApplyAndSave(d);
+    });
+    parts.body->AddChild(d->translateSwitch);
+
+    auto into = std::make_shared<UltraCanvasContainer>("cc-set-translate-into-row");
+    into->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    into->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    into->size.width = CSSLayout::Dimension::Px(kTextWidth);
+    into->SetPadding(4, 0, 4, 0);
+    auto intoWords = MakeText("cc-set-translate-into-words", Tr("Translate into"), 230);
+    intoWords->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    into->AddChild(intoWords);
+    d->translateInto = std::make_shared<UltraCanvasDropdown>("cc-set-translate-into", 0, 0, 180, kControlHeight);
+    d->translateInto->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    OnLook(d->translateInto, [](UltraCanvasDropdown& dd) {
+        DropdownStyle st = DropdownStyle::FromTheme(UltraCanvasTheme::Current(), dd.GetStyle());
+        st.fontSize = kTextFontSize;
+        st.cornerRadius = 6.0f;
+        dd.SetStyle(st);
+    });
+    const auto select = [d]() {
+        const std::vector<std::string> languages = Translation::Languages();
+        const auto it = std::find(languages.begin(), languages.end(), Translation::Target(d->settings->translateInto));
+        d->translateInto->SetSelectedIndex(static_cast<int>(it - languages.begin()), false);
+    };
+    for (const std::string& language : Translation::Languages())
+        d->translateInto->AddItem(Translation::NameOf(language), language);
+    select();
+    d->translateInto->onSelectionChanged = [d](int, const DropdownItem& item) {
+        d->settings->translateInto = item.value;
+        ApplyAndSave(d);
+    };
+    into->AddChild(d->translateInto);
+    parts.body->AddChild(into);
+
+    AddBodyCaption(parts, "cc-set-languages-caption", Tr("The languages, each downloaded once:"));
+    d->languageRows.clear();
+    auto rows = std::make_shared<UltraCanvasContainer>("cc-set-languages");
+    rows->layout.SetFlexColumn().SetFlexGap(3).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    rows->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    rows->SetMargin(0, 0, 10, 0);
+    for (const std::string& language : Translation::Languages()) {
+        if (language == "en") continue;         // in each of the others
+        const std::string id = "cc-set-language-" + language;
+        auto row = std::make_shared<UltraCanvasContainer>(id);
+        row->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        row->size.width = CSSLayout::Dimension::Px(kTextWidth);
+        // The name and how it stands, side by side; one over the other where
+        // the window is a phone's.
+        auto words = std::make_shared<UltraCanvasContainer>(id + "-words");
+        words->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(1, 10)
+            .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        words->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        words->size.width = CSSLayout::Dimension::Px(330);
+        auto name = MakeLabel(id + "-name", Translation::NameOf(language));
+        name->size.width = CSSLayout::Dimension::Px(120);
+        name->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        words->AddChild(name);
+        State::LanguageRow entry;
+        entry.language = language;
+        entry.state = MakeText(id + "-state", std::string(), 200, kNoteFontSize, &Look::inkMuted);
+        entry.state->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        words->AddChild(entry.state);
+        row->AddChild(words);
+        entry.button = MakeButton(id + "-button", Tr("Download"), 120, [d, language]() { PressLanguage(d, language); });
+        row->AddChild(entry.button);
+        d->languageRows.push_back(entry);
+        rows->AddChild(row);
+    }
+    parts.body->AddChild(rows);
+    FillLanguages(d);
+
+    d->resets[kPageTranslation] = [d, select]() {
+        d->settings->translateMessages = false;
+        d->settings->translateInto.clear();
+        d->translateSwitch->SetChecked(false);
+        select();
+    };
+    AddNote(parts, "cc-set-translation-note1",
+            Tr("A message's words never leave this device: only a language is downloaded, when you say so. After "
+               "that it works without the internet."));
+    AddNote(parts, "cc-set-translation-note2",
+            Tr("English comes with every language, and two others are translated through it. A machine makes "
+               "mistakes: the message itself always stays above its translation."));
+    AddNote(parts, "cc-set-translation-note3",
+            TrF("The languages are Mozilla's, as in Firefox (MPL 2.0). They come from {0}; the ULTRA OS applications "
+                "on this device share them.", Translation::FetchHost()));
+    return parts.page;
+}
+
 // ===== MESSAGES > FORMATTING =====
 
 std::shared_ptr<UltraCanvasContainer> BuildFormattingPage(State* d) {
@@ -1254,6 +1445,8 @@ std::shared_ptr<UltraCanvasContainer> BuildAccountsPage(State* d) {
 
 void ShowLinkStep(State* d, const UltraIMDeviceLink& link);
 void FillDevices(State* d);
+void AskForHistory(State* d, UltraIMHistoryScope scope);
+void ChangeLogoutHow(State* d);
 
 using DeviceRow = ChatCubeSettingsWindow::Device;
 
@@ -1359,6 +1552,29 @@ void SignOutOfThisDevice(State* d, bool keepsSpareKey) {
 void LogOutDevice(State* d, const DeviceRow& device, const UltraIMDeviceSafety& safety) {
     if (!d->hooks->logOutDevice) return;
     const std::string id = device.id, name = NameOf(device), address = safety.logOutAddress;
+    // Confirmed by the code of the authenticator the owner set up for it:
+    // typed here, and the device is logged out at once.
+    if (safety.logOutByCode) {
+        AskDevice(d, TrF("Log \"{0}\" out now?", name),
+                  device.isMain
+                      ? Tr("Do this when your main device is lost or stolen. It is let in no more and is sent "
+                           "nothing; a device that keeps a spare key can then take its place. You confirm it with "
+                           "the code of your authenticator.")
+                      : Tr("Do this when the device is lost or stolen. It is let in no more and is sent nothing, "
+                           "until your main device lets it back in or removes it. You confirm it with the code of "
+                           "your authenticator."),
+                  [d, id, name](bool yes) {
+            if (!yes) return;
+            TypeForDevice(d, Tr("The 6-digit code your authenticator shows for \"ChatCube logout\":"), std::string(), 12,
+                          [d, id, name](const std::string& code) {
+                d->hooks->logOutDevice(id, code, AfterDeviceAction(d, [d, name]() {
+                    UltraCanvasAlert::Info(TrF("\"{0}\" is logged out.", name), DeviceTitle(), nullptr,
+                                           d->window.get());
+                }));
+            });
+        });
+        return;
+    }
     AskDevice(d, TrF("Log \"{0}\" out now?", name),
               device.isMain
                   ? Tr("Do this when your main device is lost or stolen. It is let in no more and is sent nothing; a "
@@ -1369,7 +1585,7 @@ void LogOutDevice(State* d, const DeviceRow& device, const UltraIMDeviceSafety& 
                        "to you - nothing is logged out before."),
               [d, id, name, address](bool yes) {
         if (!yes) return;
-        d->hooks->logOutDevice(id, AfterDeviceAction(d, [d, name, address]() {
+        d->hooks->logOutDevice(id, std::string(), AfterDeviceAction(d, [d, name, address]() {
             UltraCanvasAlert::Info(
                 address.empty() ? TrF("A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out "
                                       "at once then.", name)
@@ -1493,8 +1709,19 @@ void OpenDeviceMenu(State* d, const DeviceRow& device, const UltraIMDeviceSafety
         // back itself (a linked one is let back in on the main device).
         if (safety.isLoggedOutHere && safety.isMainDevice && d->hooks->askBackIn) {
             item(Tr("Ask to be let back in\xE2\x80\xA6"), [d, safety]() {
+                // As the logout was confirmed: by the authenticator's code, at once - or by a link.
+                if (safety.logOutByCode) {
+                    TypeForDevice(d, Tr("The 6-digit code your authenticator shows for \"ChatCube logout\":"),
+                                  std::string(), 12, [d](const std::string& code) {
+                        d->hooks->askBackIn(code, AfterDeviceAction(d, [d]() {
+                            UltraCanvasAlert::Info(Tr("This device is let back in, and connects by itself."),
+                                                   DeviceTitle(), nullptr, d->window.get());
+                        }));
+                    });
+                    return;
+                }
                 const std::string address = safety.logOutAddress;
-                d->hooks->askBackIn(AfterDeviceAction(d, [d, address]() {
+                d->hooks->askBackIn(std::string(), AfterDeviceAction(d, [d, address]() {
                     UltraCanvasAlert::Info(
                         Tr("A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this "
                            "device is let back in then, and connects by itself."),
@@ -1503,6 +1730,25 @@ void OpenDeviceMenu(State* d, const DeviceRow& device, const UltraIMDeviceSafety
             });
         }
         item(Tr("Rename\xE2\x80\xA6"), [d, device]() { RenameDevice(d, device); });
+        // The chats from before this device was linked: copied from another
+        // of the owner's devices - all of them, or the last 30 days first.
+        if (d->hooks->historyState && d->hooks->requestHistory && !safety.isLoggedOutHere) {
+            const UltraIMHistoryState history = d->hooks->historyState();
+            const bool asked = history.scope != UltraIMHistoryScope::Nothing;
+            if (asked && !history.finished)
+                item(Tr("Stop copying my chats"), [d]() { AskForHistory(d, UltraIMHistoryScope::Nothing); });
+            if (history.supported && history.scope != UltraIMHistoryScope::Everything)
+                item(Tr("Copy all my chats to this device"), [d]() { AskForHistory(d, UltraIMHistoryScope::Everything); });
+            if (history.supported && !asked)
+                item(Tr("Copy my chats of the last 30 days to this device"),
+                     [d]() { AskForHistory(d, UltraIMHistoryScope::Recent); });
+        }
+        // What confirms logging a device out is the main device's to choose.
+        if (safety.canSetLogOutCode && d->hooks->startLogOutCode) {
+            item(safety.logOutByCode ? Tr("Confirm device logouts by e-mail again\xE2\x80\xA6")
+                                     : Tr("Confirm device logouts with an authenticator\xE2\x80\xA6"),
+                 [d]() { ChangeLogoutHow(d); });
+        }
         if (safety.isLinkedDevice) {
             const bool keeps = safety.keepsSpareKey;
             if (keeps) {
@@ -1530,6 +1776,126 @@ void OpenDeviceMenu(State* d, const DeviceRow& device, const UltraIMDeviceSafety
     d->deviceMenu->OpenMenuAnchored(Rect2Di(static_cast<int>(at.x), static_cast<int>(at.y), static_cast<int>(at.width),
                                             static_cast<int>(at.height)),
                                     *d->window, settings, 2, MenuAnchorAlign::Right);
+}
+
+// ---- what confirms logging a device out ----
+
+// The Base32 key out of an otpauth:// link, in groups of four, for an
+// authenticator that has no camera: typed by hand.
+std::string KeyOfAuthenticatorLink(const std::string& link) {
+    const size_t at = link.find("secret=");
+    if (at == std::string::npos) return std::string();
+    const size_t end = link.find('&', at);
+    const std::string key = link.substr(at + 7, end == std::string::npos ? std::string::npos : end - at - 7);
+    std::string grouped;
+    for (size_t i = 0; i < key.size(); ++i) {
+        if (i && i % 4 == 0) grouped += ' ';
+        grouped += key[i];
+    }
+    return grouped;
+}
+
+// The page has room for the list and one more thing: an authenticator being
+// set up takes the place of "Link a device" and the notes.
+void PlaceDevicesPage(State* d) {
+    const bool setup = d->logoutSetup && d->logoutSetup->IsVisible();
+    if (d->historyLine) d->historyLine->SetVisible(d->historyShown && !setup);
+    if (d->linkBox) d->linkBox->SetVisible(d->linkShown && !setup);
+    if (d->linkOnlyMain) d->linkOnlyMain->SetVisible(d->linkOnlyMainShown && !setup);
+    if (d->devicesNotes) d->devicesNotes->SetVisible(!setup);
+    if (d->window) d->window->RequestRedraw();
+}
+
+void CloseLogoutSetup(State* d) {
+    if (!d->logoutSetup) return;
+    d->logoutQr->SetContent(std::string());     // the link holds the authenticator's secret
+    d->logoutKey->SetText(std::string());
+    d->logoutCodeInput->SetText(std::string());
+    d->logoutStatus->SetText(std::string());
+    d->logoutSetup->SetVisible(false);
+    PlaceDevicesPage(d);
+}
+
+// Where the copying of the earlier chats stands: said while it is going -
+// when it is done, the main window said so.
+void ShowHistory(State* d) {
+    if (!d->historyLine || !d->hooks->historyState) return;
+    const UltraIMHistoryState state = d->hooks->historyState();
+    const std::string text = state.finished && !state.waiting ? std::string() : ChatCubeSettingsWindow::HistoryText(state);
+    if (d->historyLine->GetText() != text) d->historyLine->SetText(text);
+    d->historyShown = !text.empty();
+    PlaceDevicesPage(d);
+}
+
+void AskForHistory(State* d, UltraIMHistoryScope scope) {
+    if (!d->hooks->requestHistory) return;
+    d->hooks->requestHistory(scope, [d](const std::string& why) {
+        if (d->closed) return;
+        if (!why.empty()) UltraCanvasAlert::Error(why, DeviceTitle(), nullptr, d->window.get());
+        ShowHistory(d);
+    });
+}
+
+void ShowLogoutHow(State* d, const UltraIMDeviceSafety& safety, bool listed) {
+    if (!d->logoutHow) return;
+    d->logoutByCode = safety.logOutByCode;
+    std::string how;
+    if (safety.logOutByCode) how = Tr("Logging a device out is confirmed by the code of your authenticator.");
+    else if (!safety.logOutAddress.empty())
+        how = TrF("Logging a device out is confirmed by a link e-mailed to {0}.", safety.logOutAddress);
+    else if (safety.canLogOutDevices) how = Tr("Logging a device out is confirmed by a link e-mailed to you.");
+    else how = Tr("To log a device out from another one, confirm your e-mail address in Edit profile first.");
+    d->logoutHow->SetText(how);
+    d->logoutHow->SetVisible(listed && !safety.isLoggedOutHere);
+    if (d->logoutSetup->IsVisible() && (!listed || !safety.canSetLogOutCode)) CloseLogoutSetup(d);
+    PlaceDevicesPage(d);
+}
+
+void ChangeLogoutHow(State* d) {
+    if (d->logoutByCode) {
+        if (!d->hooks->removeLogOutCode) return;
+        AskDevice(d, Tr("Confirm device logouts by the e-mailed link again?"),
+                  Tr("The authenticator is not asked for any more. Whoever has one of your devices and can read "
+                     "your e-mail can then log the others out."),
+                  [d](bool yes) {
+            if (yes) d->hooks->removeLogOutCode(AfterDeviceAction(d));
+        });
+        return;
+    }
+    if (!d->hooks->startLogOutCode) return;
+    std::string link;
+    const std::string why = d->hooks->startLogOutCode(link);
+    if (!why.empty()) {
+        UltraCanvasAlert::Error(why, DeviceTitle(), nullptr, d->window.get());
+        return;
+    }
+    d->logoutQr->SetContent(link);
+    d->logoutKey->SetText(TrF("Key: {0}", KeyOfAuthenticatorLink(link)));
+    d->logoutCodeInput->SetText(std::string());
+    d->logoutStatus->SetText(Tr("From then on no link is e-mailed: logging a device out takes the code."));
+    d->logoutSetup->SetVisible(true);
+    PlaceDevicesPage(d);
+}
+
+void FinishLogoutCode(State* d) {
+    if (!d->hooks->finishLogOutCode) return;
+    const std::string code = d->logoutCodeInput->GetText();
+    if (code.find_first_not_of(" \t") == std::string::npos) {
+        d->logoutStatus->SetText(Tr("Type the code the authenticator shows."));
+        if (d->window) d->window->RequestRedraw();
+        return;
+    }
+    d->logoutStatus->SetText(Tr("Asking the relay\xE2\x80\xA6"));
+    d->hooks->finishLogOutCode(code, [d](const std::string& why) {
+        if (d->closed) return;
+        if (!why.empty()) {
+            d->logoutStatus->SetText(why);
+            if (d->window) d->window->RequestRedraw();
+            return;
+        }
+        CloseLogoutSetup(d);
+        FillDevices(d);
+    });
 }
 
 void FillDevices(State* d) {
@@ -1592,8 +1958,10 @@ void FillDevices(State* d) {
         }
         // A device is linked from the main one - and what protects signing
         // in here is asked for again first.
-        if (d->linkBox) d->linkBox->SetVisible(error.empty() && onMain);
-        if (d->linkOnlyMain) d->linkOnlyMain->SetVisible(error.empty() && !onMain && !devices.empty());
+        d->linkShown = error.empty() && onMain;
+        d->linkOnlyMainShown = error.empty() && !onMain && !devices.empty();
+        ShowLogoutHow(d, safety, error.empty() && !devices.empty());
+        ShowHistory(d);
         d->linkProtection = protection;
         if (d->linkPasswordInput) d->linkPasswordInput->SetVisible(UltraIM_ProtectionHasPassword(protection));
         if (d->linkOtpInput) d->linkOtpInput->SetVisible(UltraIM_ProtectionHasCode(protection));
@@ -1681,6 +2049,58 @@ std::shared_ptr<UltraCanvasContainer> BuildDevicesPage(State* d) {
     d->devicesBox->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     parts.body->AddChild(d->devicesBox);
 
+    // What confirms logging a device out (chosen in the main device's menu).
+    d->logoutHow = MakeText("cc-set-logout-how", "", kTextWidth, kTextFontSize, &Look::inkMuted);
+    d->logoutHow->SetVisible(false);
+    parts.body->AddChild(d->logoutHow);
+    d->historyLine = MakeText("cc-set-history", "", kTextWidth, kTextFontSize, &Look::inkMuted);
+    d->historyLine->SetVisible(false);
+    parts.body->AddChild(d->historyLine);
+    // The authenticator to add: its QR code, the key for one that types it,
+    // and the first code it shows. (It takes the place of what is below it.)
+    constexpr int kLogoutQrSide = 150;
+    d->logoutSetup = std::make_shared<UltraCanvasContainer>("cc-set-logout-setup");
+    d->logoutSetup->layout.SetFlexRow().SetFlexGap(14).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    d->logoutSetup->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    d->logoutSetup->size.width = CSSLayout::Dimension::Px(kTextWidth);
+    d->logoutSetup->SetVisible(false);
+    d->logoutQr = std::make_shared<UltraCanvasQRCode>("cc-set-logout-qr", 0, 0, kLogoutQrSide, kLogoutQrSide);
+    d->logoutQr->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    d->logoutQr->size.width = CSSLayout::Dimension::Px(static_cast<float>(kLogoutQrSide));
+    d->logoutQr->size.height = CSSLayout::Dimension::Px(static_cast<float>(kLogoutQrSide));
+    d->logoutQr->SetForegroundColor(Colors::Black);
+    d->logoutQr->SetBackgroundColor(Colors::White);
+    d->logoutQr->SetQuietZoneModules(2);
+    d->logoutSetup->AddChild(d->logoutQr);
+    const int stepsWidth = kTextWidth - kLogoutQrSide - 14;
+    auto steps = std::make_shared<UltraCanvasContainer>("cc-set-logout-steps");
+    steps->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    steps->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    steps->AddChild(MakeText("cc-set-logout-step1",
+                             Tr("1. In UltraAuthenticator choose Add account and scan this code - from the screen, "
+                                "or with your phone's authenticator app. Without a camera, type the key below."),
+                             stepsWidth, kNoteFontSize));
+    d->logoutKey = MakeText("cc-set-logout-key", "", stepsWidth, kNoteFontSize);
+    steps->AddChild(d->logoutKey);
+    steps->AddChild(MakeText("cc-set-logout-step2",
+                             Tr("2. Keep that authenticator on a device you would still have if another one were "
+                                "lost. Then type the 6-digit code it shows for \"ChatCube logout\":"),
+                             stepsWidth, kNoteFontSize));
+    d->logoutCodeInput = MakeTextField("cc-set-logout-code", "123 456", 140);
+    d->logoutCodeInput->onEnterPressed = [d](const std::string&) { FinishLogoutCode(d); return true; };
+    steps->AddChild(d->logoutCodeInput);
+    auto setupRow = MakeButtonRow("cc-set-logout-row");
+    setupRow->AddChild(MakeButton("cc-set-logout-on", Tr("Turn it on"), 140, [d]() { FinishLogoutCode(d); }));
+    setupRow->AddChild(MakeButton("cc-set-logout-cancel", Tr("Cancel"), 110, [d]() {
+        CloseLogoutSetup(d);
+        FillDevices(d);
+    }));
+    steps->AddChild(setupRow);
+    d->logoutStatus = MakeText("cc-set-logout-status", "", stepsWidth, kNoteFontSize, &Look::inkMuted);
+    steps->AddChild(d->logoutStatus);
+    d->logoutSetup->AddChild(steps);
+    parts.body->AddChild(d->logoutSetup);
+
     d->linkGivesWay.clear();
 
     // Linking one more, on the main device.
@@ -1745,11 +2165,13 @@ std::shared_ptr<UltraCanvasContainer> BuildDevicesPage(State* d) {
             Tr("Your ChatCube ID's key stays on the main device, which links and removes the others. Every device "
                "has a key of its own."));
     AddNote(parts, "cc-set-devices-note2",
-            Tr("A linked device receives your messages from when it is linked. For now it makes no calls and "
-               "changes no group's members."));
+            Tr("A linked device receives your messages from when it is linked, and copies the earlier ones from "
+               "another of your devices when you ask it to (\"Manage\"). Otherwise it does what the main device "
+               "does: it calls, and makes groups and changes them."));
     AddNote(parts, "cc-set-devices-note3",
             Tr("If the main device is lost, a linked device that keeps a spare key takes its place. Any device has "
                "another logged out at once."));
+    d->devicesNotes = parts.notes;
     return parts.page;
 }
 
@@ -1960,6 +2382,7 @@ void ShowPage(State* d, const std::string& nodeId) {
     if (nodeId == kPageLastSeen) FillLastSeen(d);     // what the relay says now
     if (nodeId == kPageBlocked) FillBlocked(d);       // who is blocked now
     if (nodeId == kPageDevices) FillDevices(d);       // the ID's devices now
+    if (nodeId == kPageTranslation) FillLanguages(d); // the languages here now
     UpdateRestoreButton(d);
     ApplyNarrow(d);
     if (d->window) d->window->RequestRedraw();
@@ -2079,6 +2502,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddTreeNode(d, kPageHandling, kPageTransfer, Tr("Transfer images"));
     AddTreeNode(d, kPageHandling, kPageVideoPreviews, Tr("Video previews"));
     AddTreeNode(d, kPageHandling, kPageCopyMessages, Tr("Copy messages"));
+    if (d->hooks->translation) AddTreeNode(d, kPageHandling, kPageTranslation, Tr("Translation"));
     AddTreeNode(d, "settings", kPageNetworks, Tr("Networks"));
     AddTreeNode(d, kPageNetworks, kPageAccounts, Tr("Accounts"));
     AddTreeNode(d, kPageNetworks, kPageDevices, TrC("account", "Devices"));
@@ -2112,6 +2536,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageTransfer, BuildTransferPage(d));
     AddPage(d, kPageVideoPreviews, BuildVideoPreviewsPage(d));
     AddPage(d, kPageCopyMessages, BuildCopyMessagesPage(d));
+    if (d->hooks->translation) AddPage(d, kPageTranslation, BuildTranslationPage(d));
     AddPage(d, kPageAccounts, BuildAccountsPage(d));
     AddPage(d, kPageDevices, BuildDevicesPage(d));
     AddPage(d, kPageLocal, BuildLocalNetworkPage(d));
@@ -2218,9 +2643,35 @@ void ChatCubeSettingsWindow::Close() {
     if (state_ && state_->window && !state_->closed) state_->window->Close();
 }
 
+void ChatCubeSettingsWindow::RefreshHistory() {
+    if (!state_ || !state_->window || state_->closed) return;
+    if (state_->shownPage == kPageDevices) ShowHistory(state_.get());
+}
+
+std::string ChatCubeSettingsWindow::HistoryText(const UltraIMHistoryState& state) {
+    // Nobody is there to give them - the chats that were asked for, or what
+    // this device missed while it was away for long: said, so that the
+    // owner can do something about it.
+    if (state.waiting) return Tr("Open ChatCube on another of your devices to bring your earlier messages here.");
+    if (state.scope == UltraIMHistoryScope::Nothing) return std::string();
+    if (state.finished)
+        return state.scope == UltraIMHistoryScope::Everything
+                   ? Tr("Your chats were copied to this device.")
+                   : Tr("Your chats of the last 30 days were copied to this device.");
+    if (state.chatsTotal > 0)
+        return TrF("Copying your chats to this device: chat {0} of {1}\xE2\x80\xA6",
+                   std::to_string(std::min(state.chatsDone + 1, state.chatsTotal)), std::to_string(state.chatsTotal));
+    return Tr("Copying your chats to this device\xE2\x80\xA6");
+}
+
 void ChatCubeSettingsWindow::RefreshDevices() {
     if (!state_ || !state_->window || state_->closed) return;
     if (state_->shownPage == kPageDevices) FillDevices(state_.get());
+}
+
+void ChatCubeSettingsWindow::RefreshLanguages() {
+    if (!state_ || !state_->window || state_->closed) return;
+    if (state_->shownPage == kPageTranslation) FillLanguages(state_.get());
 }
 
 void ChatCubeSettingsWindow::DeviceLinkChanged(const UltraIMDeviceLink& link) {

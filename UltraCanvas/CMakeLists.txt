@@ -1,5 +1,8 @@
 # UltraCanvas/CMakeLists.txt
 # UltraCanvas Core Library - Builds as separate static library with optional plugins
+# Version: 1.5.7 - uc-audiofx: the time stretch
+# Version: 1.5.6 - uc-audiofx: loudness, noise reduction; KissFFT is compiled there, once
+# Version: 1.5.5 - uc-audiofx: the AudioFX module, effects on decoded sound, in every build
 # Version: 1.5.4 - WebAssembly builds keep the XAR plugin (zlib only): the Vector plugin reads .xar there too
 # Version: 1.5.3 - uc-localisation links CoreFoundation on Apple (the system's number and date formats)
 # Version: 1.5.2 - core/UltraCanvasSlideShowPlayer.cpp: the slide show player and the presenter view
@@ -59,7 +62,7 @@ if (BUILD_DEMO_APP)
     # The shipping and CI configuration is a SHARED core on every desktop
     # platform: one libUltraCanvas.so / .dylib / .dll that every application in
     # the suite loads, with the UI-free modules (UltraNet, UltraWin, UltraCrypt,
-    # UltraVault, UltraDatabase, UltraMessage, NetworkMonitor, VirtualFS) folded
+    # UltraVault, UltraDatabase, UltraMessage, NetworkMonitor, AudioFX, VirtualFS) folded
     # into it whole - see "MODULE HOMES" below. A static core gives each of the
     # ~20 applications its own copy of the framework and the modules: on macOS
     # that was every .app carrying the whole framework, and on Linux and Windows
@@ -595,6 +598,11 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
     # screenshot button. Not REQUIRED: without it the capture is compiled
     # out (__has_include) and says why.
     find_library(SCREENCAPTUREKIT_FRAMEWORK ScreenCaptureKit)
+    # ServiceManagement's SMAppService (macOS 13+) makes a program from the
+    # Mac App Store its own login item (OS/MacOS/UltraCanvasMacOSLoginItem.mm):
+    # in the App Sandbox no LaunchAgent can be written. Not REQUIRED: without
+    # it (__has_include) a sandboxed program cannot start at sign-in.
+    find_library(SERVICEMANAGEMENT_FRAMEWORK ServiceManagement)
     # A recording reads ScreenCaptureKit's stream of one area: its frames
     # are CoreMedia sample buffers holding CoreVideo pixel buffers. The
     # video backend links both as well, but only when video is enabled.
@@ -686,6 +694,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasLocalisationEditor.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasUIElement.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextInput.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextInput_SpellCheck.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasClipboard.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasClipboardDib.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAccessibility.cpp
@@ -697,6 +706,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasDirtyRectManager.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextArea.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextArea_Markdown.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMarkdownInlineFormat.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMarkdownLineFormat.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasInlineMath.cpp
         # Spell checking. The per-platform backend that defines
         # CreateNativeSpellCheckBackend() is picked up by the
@@ -704,6 +715,8 @@ set(ULTRACANVAS_CORE_SOURCES
         # it lands in the build twice.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextArea_SpellCheck.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpellChecker.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/SpellCheckSpacing.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/SpellCheckCommonWords.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpellCheckDialogs.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSystemLanguage.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/SpellCheckLanguageNames.cpp
@@ -821,6 +834,10 @@ set(ULTRACANVAS_CORE_SOURCES
         # desktop that is the only one in its session; backend
         # OS/Linux/UltraCanvasLinuxSystemPower.cpp, by the platform glob.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSystemPower.cpp
+        # A program's own icon in the notification area (tray, menu bar);
+        # backends OS/<Platform>/UltraCanvas*TrayIcon.*, by the platform
+        # glob; this is the shared half and the fallback.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTrayIcon.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBusyIndicator.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasColorPicker.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasColorSwatchBar.cpp
@@ -1075,6 +1092,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/IODeviceManager/UltraCanvasIODeviceWatcherFallback.cpp
 
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAudio.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAudioFXBridge.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAudioDevices.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAudioPlayer.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAudioRecorder.cpp
@@ -1180,9 +1198,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasBubbleChart.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasSTFT.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasSpectrogram.cpp
-        # Vendored KissFFT (BSD-3-Clause) - real-input FFT for the spectrogram
-        ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/FFT/kiss_fft.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/FFT/kiss_fftr.c
+        # (The FFT of the spectrogram, KissFFT, is compiled into uc-audiofx.)
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasArcDiagram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasAdjacencyDiagram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasAdjacencyMatrix.cpp
@@ -2493,7 +2509,7 @@ else()
 endif()
 
 # ===== MODULE HOMES =====
-# The UI-free modules (UltraNet, UltraWin, UltraCrypt, UltraVault,
+# The UI-free modules (UltraNet, UltraWin, UltraCrypt, UltraVault, AudioFX,
 # NetworkMonitor, UltraDatabase, UltraMessage, and VirtualFS from its own
 # directory) are each built as a static archive, and where that archive's
 # code ends up depends on the core:
@@ -3221,7 +3237,8 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
                 ${UNIFORMTYPEIDENTIFIERS_FRAMEWORK})
     endif()
     foreach(_uc_wireless_fw COREWLAN_FRAMEWORK IOBLUETOOTH_FRAMEWORK CORELOCATION_FRAMEWORK DISKARBITRATION_FRAMEWORK
-                            SCREENCAPTUREKIT_FRAMEWORK COREMEDIA_FRAMEWORK COREVIDEO_FRAMEWORK)
+                            SCREENCAPTUREKIT_FRAMEWORK COREMEDIA_FRAMEWORK COREVIDEO_FRAMEWORK
+                            SERVICEMANAGEMENT_FRAMEWORK)
         if(${_uc_wireless_fw})
             target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC ${${_uc_wireless_fw}})
         endif()
@@ -3762,6 +3779,41 @@ endif()
 _ultracanvas_module_home(UltraLocalisation uc-localisation)
 if(NOT ULTRACANVAS_BUILD_SHARED)
     target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC UltraLocalisation)
+endif()
+
+# Effects on decoded sound (Docs/Modules/AudioFX/README.md): float buffers,
+# one function per effect. UI-free, links nothing and needs no installed
+# library, so it is in every build on every platform; the core's
+# UltraCanvasAudioFXBridge.cpp turns its buffers into UCAudio and back.
+add_library(uc-audiofx STATIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXBuffer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXDelay.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXDistortion.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXDynamics.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXFilters.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXLoudness.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXModulation.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXNoise.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXTempo.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXTime.cpp
+    # Vendored KissFFT (BSD-3-Clause), a real-input FFT: for the noise
+    # reduction and the time stretch here, and the core's spectrogram
+    # (Plugins/Charts/UltraCanvasSTFT.cpp).
+    ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/FFT/kiss_fft.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/FFT/kiss_fftr.c)
+set_target_properties(uc-audiofx PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    OUTPUT_NAME "AudioFX")
+target_include_directories(uc-audiofx PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include/ultracanvas/include>)
+target_compile_features(uc-audiofx PUBLIC cxx_std_20)
+if(WIN32)
+    target_compile_definitions(uc-audiofx PRIVATE NOMINMAX)
+endif()
+_ultracanvas_module_home(AudioFX uc-audiofx)
+if(NOT ULTRACANVAS_BUILD_SHARED)
+    target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC AudioFX)
 endif()
 
 # System-wide network activity (Docs/Modules/NetworkMonitor/README.md): the
@@ -5016,7 +5068,7 @@ foreach(_archive uc-im uc-rtc)
 endforeach()
 _ultracanvas_absorb_modules(
     uc-net uc-win ${_ultracanvas_optional_archives} uc-message uc-networkmonitor
-    uc-database uc-vault uc-crypt uc-localisation VirtualFS)
+    uc-database uc-vault uc-crypt uc-localisation uc-audiofx VirtualFS)
 
 # ===== EVERY MODULE ARCHIVE LINKS ON ITS OWN (STATIC CORE) =====
 # With a STATIC core, a module's public name resolves to its archive alone, so
@@ -5099,7 +5151,7 @@ if(NOT ULTRACANVAS_BUILD_SHARED AND NOT CMAKE_VERSION VERSION_LESS 3.24)
     # Every archive the core absorbs, and the two text-utility archives -
     # which are what uc-net was missing.
     foreach(_archive uc-net uc-win uc-im uc-rtc uc-message uc-networkmonitor
-                     uc-database uc-vault uc-crypt uc-localisation VirtualFS
+                     uc-database uc-vault uc-crypt uc-localisation uc-audiofx VirtualFS
                      UltraCanvasTextUtils UltraCanvasBase32)
         _ultracanvas_module_link_probe(${_archive})
     endforeach()
@@ -5120,6 +5172,10 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
         ${_ultraim_direct_dir}/DirectLinkDevices.cpp
         ${_ultraim_direct_dir}/DirectDevicesOut.cpp
         ${_ultraim_direct_dir}/DirectSpareKey.cpp
+        ${_ultraim_direct_dir}/DirectHistory.cpp
+        ${_ultraim_direct_dir}/DirectOwnHistory.cpp
+        ${_ultraim_direct_dir}/DirectOwnFiles.cpp
+        ${_ultraim_direct_dir}/DirectOwnState.cpp
         ${_ultraim_direct_dir}/DirectSpareDevices.cpp
         ${_ultraim_direct_dir}/DirectWordList.cpp
         ${_ultraim_direct_dir}/DirectGroups.cpp
@@ -5992,14 +6048,16 @@ set(_uc_export_targets
     UltraCanvasBase32
     UltraCrypt
     UltraVault
-    UltraLocalisation)
+    UltraLocalisation
+    AudioFX)
 # A static core keeps the JSON engine in its interface (consumers link the
 # archive themselves, see the uc-yyjson link above); a shared one folds it in.
-# The module homes (UltraCrypt, UltraVault, UltraLocalisation, UltraDatabase) are exported either
+# The module homes (UltraCrypt, UltraVault, UltraLocalisation, AudioFX,
+# UltraDatabase) are exported either
 # way; on a static core they name their archives, which then go along, while
 # on a shared core they name the core, which has already absorbed them.
 if(NOT ULTRACANVAS_BUILD_SHARED)
-    list(APPEND _uc_export_targets uc-yyjson uc-crypt uc-vault uc-localisation)
+    list(APPEND _uc_export_targets uc-yyjson uc-crypt uc-vault uc-localisation uc-audiofx)
     if(TARGET uc-database)
         list(APPEND _uc_export_targets uc-database)
     endif()

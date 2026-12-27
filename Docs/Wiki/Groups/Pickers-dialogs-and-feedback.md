@@ -17,7 +17,7 @@
 | [`UltraCanvasFileDragIcon`](../Elements/UltraCanvasFileDragIcon.md) | The icon of a file about to be saved, dragged onto a folder of the window to choose where it goes (the RISC OS save box's icon; the Save dialog has a big one left of its name and type, "Drag to Folder" under it) | `onDragStarted`, `onDropped`, `onDroppedOnFolder`, `onDragCancelled`, `onClick` (+5 inherited) |
 | [`UltraCanvasGaugeDiagramElement`](../Elements/UltraCanvasGaugeDiagramElement.md) | A gauge: speedometer, ring, battery, thermometer, LED/segmented bar — and `GaugeMode::LinearBar`, the progress bar for a status line, a row or a panel footer; a small ring marker of 12-40 px in a row (`CircularRing` … | `onGaugeValueChange` (+5 inherited) |
 | `UltraCanvasImageExportDialog` | Save a bitmap with per-format options - opened on the format's save settings (and the format the file name has), which Save stores back | - |
-| [`UltraCanvasMapView`](../Elements/UltraCanvasMapView.md) | A map of a place - OpenStreetMap's tiles, dragged, zoomed, a pin put by a click; `DrawMap` draws one into any rectangle (a card in a list's row) | `onPinMoved`, `onViewChanged` (+5 inherited) |
+| [`UltraCanvasMapView`](../Elements/UltraCanvasMapView.md) | A map of a place - OpenStreetMap's tiles, dragged, zoomed, a pin put by a click; `DrawMap` draws one into any rectangle (a card in a list's row) | `onMarkerClicked`, `onPinMoved`, `onViewChanged` (+5 inherited) |
 | `UltraCanvasMetadataDialog` | Show a file's metadata (Markdown or plain text) | - |
 | `UltraCanvasModelViewDialog` | Turn a 3D model into a bitmap, letting the user frame the view first | - |
 | `UltraCanvasNativeDialogs` | Native OS file, message and print dialog | - |

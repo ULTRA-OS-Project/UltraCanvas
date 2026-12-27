@@ -10,6 +10,8 @@ device's - signing in, prekeys, sessions, the relay's queue, the envelope's
 (relay 1.12); and a device is removed, signs itself out or is logged out,
 and a linked device becomes the main one with the spare key (§11; relay
 1.13). What of §11 waits for a later phase is listed in §14.
+Phase 2 has begun: its first step, what the owner does to a chat on all
+their devices (§6.5's `state`), is built (§14).
 **Builds on:** [`ChatCubeDirectPlan.md`](ChatCubeDirectPlan.md) (identity,
 relay, groups) and on the sessions with forward secrecy of
 [pull request 1634](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1634)
@@ -680,6 +682,311 @@ on a device that is **already linked** (§11.4 - recovery still wants a
 computer with no ID); the main device **handed over while it works**
 (phase 4); and what a device that was logged out **missed** meanwhile - it
 catches up once history travels between devices (phase 3).
+
+Phase 2 comes in steps too:
+
+| Step | | |
+|---|---|---|
+| 2a | What the owner does to a chat, on all their devices: read, deleted for oneself, a chat deleted, somebody blocked (`state`, §6.5) | done |
+| 2b | Signalling, direct links and the local network per device (§8): a link is between two devices, a linked device links directly and takes part at home, the owner's own devices link to each other there | done |
+| 2c | Calls ring on every device; the first to answer takes the call, the others stop ("answered elsewhere"); a linked device calls | done |
+| 2d | Groups made and changed from any device: an entry signed by the device that makes it (§9; relay 1.14) | done |
+| 2e | The emergency logout confirmed by an authenticator's code (M9; relay 1.14) | done |
+
+Step 2a, as built, and where it differs from §6.5:
+
+- **Read is "up to the newest message that was there"**, by the time that
+  message was sent, not a list of messages: one number, whatever the chat's
+  length. A device keeps the mark, so a message from before it that gets
+  there later comes in as read. The price: a message whose sender's clock
+  is behind, and that reaches one device after the chat was read on
+  another, counts as read there too.
+- **A mark reaches no further than five minutes past the device's own
+  now**: a device whose clock is far ahead cannot read, for the others,
+  what is yet to be written.
+- **The device it was read on tells the sender**; the others report
+  nothing, so the sender hears it once.
+- **A request is not read this way** - it is answered, and whom the owner
+  lets in travels as `own` with `accept` (step 1c).
+- **A deleted chat stays where something newer has come**: what arrived
+  after it was deleted began the chat again on the device it was deleted
+  on, too.
+- **A block is told twice**, on purpose: sealed between the devices, at
+  once, and by the relay's list at a device's next sign-in. Either alone
+  blocks; neither alone unblocks a device that has not heard.
+- Not in 2a: the **call's line** in the chat (with calls, step 2c), and the
+  owner's **picture** on a linked device.
+
+Step 2b, first half, as built, and where it differs from §8:
+
+- **The relay is as it was.** It hands a signal to every device of the
+  person it is for and names the sender's ID only; which device sent it and
+  which is to take it are in the payload (`fd`, `td`), under the sending
+  device's signature (`"chatcube-signal-v2"`). No relay to update for it.
+- **A link is begun when there is something to send**, as before, and now
+  for each device of the other person. Their being online says that one of
+  their devices is: a device that does not answer is left alone for a
+  minute, unless its owner comes online meanwhile.
+- **Between the owner's own devices only at home**: the relay refuses a
+  signal to oneself, so they link when the local network carries their
+  signalling, and use the relay otherwise.
+- **A call** was still set up with the other person's main device, and
+  not taken from a linked one, until step 2c.
+
+Step 2b, second half - the local network - as built:
+
+- **The handshake is the device's** (hello `v` 2): the ID's key, the
+  device's key and the ID's certificate for it; each end signs the other's
+  nonce with its device key over both addresses. A ChatCube from before
+  devices is refused (M8).
+- **A certificate is not the last word.** It says the ID signed for the
+  device once; a device that a followed list has taken out is refused all
+  the same (for a stranger nearby, nobody's list is followed).
+- **The announcement names the device** (`dev=`), and every device of a
+  contact - and of the owner - that is seen is connected to.
+- **Not run here: mDNS itself.** The test machine has no responder; the
+  tests connect by address, which is the same connection from there on.
+
+Step 2c, as built, and where it differs from §8:
+
+- **One signal for every device.** The invite names no device (`"*"`): the
+  relay hands it to each device of the person as it is, so it is one
+  signature and one frame however many devices there are. Only a call's
+  signals may be for every device; a link's offer must name one.
+- **The call is the first answering device's.** The caller binds the call
+  to the device whose accept came first; the callee to the device that
+  invited. Nothing from another device is heard in it - not from another
+  device of the caller's own either.
+- **The reason to hang up on the others is not `elsewhere`** but the
+  hangup that names the device that took the call (`by`, `answered`), which
+  the call manager already had for several ChatCubes of one account: they
+  end with "answered elsewhere" or "declined elsewhere".
+- **No line in the chat.** §8 has the call's line reach the other devices
+  as `state`. ChatCube keeps no line for a call in a chat at all - a call
+  is told in the status line - so there is nothing to pass on yet.
+- **Not handled:** two people calling each other at the same moment from
+  different devices; a third device may ring until the ring time is over.
+
+Step 2d, as built, and where it differs from §9:
+
+- **The main device signs as before**, with the ID's key, so its groups
+  need no newer relay. A linked device signs with its own key
+  (`"chatcube-group-v2"`, naming the device, with its key and the ID's
+  certificate for it) and needs relay 1.14; with an older one it says that
+  this is the main device's there.
+- **Who checks that the device is still its owner's: the relay, and only
+  the relay.** §9 has "the relay and every member" check that the list has
+  not removed the device. A member cannot: an entry a device signed while
+  it was its owner's has to hold for whoever reads the group's list later,
+  when the device may long be gone, and nothing in the list says the time
+  - a member that refused such entries would lose every group a removed
+  device ever changed. So a member checks the certificate (the device
+  *was* the ID's), and the relay takes a device's entry from that device
+  alone, signed in - which a device off the list, or logged out, is not.
+  Against a relay working together with a stolen, removed device that is
+  no protection; an entry signed with the ID's key has the same gap when
+  the main device is the stolen one.
+- **A group from before the lists** is still written down (`adopt`) by a
+  main device.
+
+Step 2e, as built, and where it differs from §7 and §11.2:
+
+- **Registering the authenticator is choosing it.** §7 has a separate
+  `emergency_logout` setting (`email` or `code`) beside the authenticator.
+  There is none: with an authenticator registered a logout takes its code,
+  and taking it off goes back to the link. The profile and the owner's
+  device list say which (`emergency_logout`, `logout_by`).
+- **The link is no way around the code.** With an authenticator registered
+  no link is sent, and one from before confirms nothing - otherwise the
+  code would protect nothing from somebody who reads the mailbox.
+- **Only the main device registers one or takes it off.** A linked device
+  that could would need nothing else to log the others out. (A stolen main
+  device can - as it can remove every other device. That case is the spare
+  key's, §11.3.)
+- **A code is good once**, and for its own half minute and the one either
+  side. The first code, which shows that the authenticator is set up, is
+  not used up.
+- **Tries are counted per device, and so are the e-mailed links now** (five
+  an hour). Step 1d counted links for the ID as a whole, which let a stolen
+  device use them up and keep its owner from logging it out.
+- **A relay without a recovery key keeps no authenticator** (the key is
+  sealed with it), and says so; an owner with no e-mail address but an
+  authenticator can log a device out all the same.
+- **In the app** the choice is in the main device's own *Manage* menu, and
+  a line under the list says what confirms a logout: the page has no room
+  for more.
+- **Not done:** the owner cannot tell from the app which authenticator
+  entry is the registered one after the set-up is closed - they take it off
+  and set up a new one. And an authenticator kept only on the device that
+  is stolen is lost with it; the set-up says to keep it elsewhere.
+
+Phase 3 comes in steps too - commits on one branch, each verified and pushed
+with no pull request open, and one pull request when the phase is complete
+(rule 11 of `AGENTS.md`):
+
+| Step | | |
+|---|---|---|
+| 3a | The record: a message's place in its conversation, so that older messages stand where they belong; a conversation's messages in pages, and the form they travel in | done |
+| 3b | Two devices of one owner link directly through the relay too, not only on a local network (relay 1.15: it passes their signalling) | done |
+| 3c | The history between devices: `history-request` / `history`, over a direct link only, pulled by the device that wants it, in pages, going on where it stopped (§10) | done |
+| 3d | At linking: *Copy my chats to this device?* - everything, the last 30 days, or nothing; its progress; and saying when no device is there to give it | done |
+| 3e | Files on demand: a file of an older message is fetched from another of the owner's devices when it is opened | done |
+| 3f | Catching up after a long absence | done |
+
+Step 3a, as built:
+
+- **A message has a place** (`messages.ord`, schema 9). Until now the order
+  of a conversation was the order of the rows, which is right while every
+  message is added as it arrives and wrong once older ones come from
+  another device. The place follows the arrivals - it never goes back, so a
+  message that comes late still stands last, as before - and is the
+  message's own time wherever that is later. A message brought from another
+  device keeps the place it had there: the history is shown in the order
+  the device it came from showed it in, and a message from in between
+  stands in between. The pages of a chat, its last line and the search go
+  by place. A record from before gets its places when it is first opened.
+- **Sender time alone would not do**: somebody whose clock runs ahead would
+  have every answer to them sorted above what it answers.
+- **A page** is a conversation's messages before a place, newest first, and
+  never ends between two messages of one place. What was deleted on the
+  device that gets it stays deleted; what is unread on the device that has
+  it arrives unread, and is reported read from wherever it is read.
+- **What travels** (`DirectHistory.h`) is the message as the record keeps
+  it and its small preview picture - not its file (3e), and not where the
+  file is on the other device. Whether a message is the owner's own is read
+  from who sent it, not from what the other device says beside it.
+- **What it does not prove:** who wrote a message. The history is the word
+  of one of the owner's own devices - which holds the chats, and could show
+  them any text. A device taken out of the ID is asked for nothing more.
+
+Step 3b, as built (the relay's half):
+
+- **Relay 1.15** passes a signal that a device sends to its own ID on to
+  that ID's other devices - not back to the sender, and to nobody else. The
+  signalling is signed by the device and names the device it is for, as
+  between two people (2b). Before, two devices of one owner could only link
+  on a local network, which carries its own signalling.
+- The history itself never goes through the relay - only the few messages
+  that set the link up.
+- **A device links with another of its owner's** when it has something for
+  it that goes no other way (`LinkWithOwnDevice`): over the local network,
+  or through a relay that says it passes such signals (`own_signals` in
+  the sign-in answer; an older relay does not, and the history then goes on
+  the local network only). The owner's devices have no "is online" for
+  each other, so an attempt that reached nobody is given up at once (the
+  relay says `undeliverable`) and tried again after a minute. A device that
+  hears from one of the owner's that is not on its list yet - linked a
+  moment ago - reads the list first, and then answers.
+
+Step 3c, as built:
+
+- **The device that wants the history asks for it**, a page at a time, and
+  the other answers - two sealed bodies between two devices of one owner:
+
+  | | |
+  |---|---|
+  | `history-request {id, what: "chats", from}` | the chats that device has, a hundred at a time, newest first. Somebody the owner has not let in is no chat yet |
+  | `history-request {id, what: "messages", chat, before, since, limit}` | a page of that chat before a place, newest first, and nothing from before `since` |
+  | `history {id, what, chats \| chat + messages, next}` | the answer; `next` says where the next page begins, 0 that this was the last |
+
+  Asked for, nothing is sent faster than it is taken, and what stops - a
+  device turned off, a link gone - goes on with the next question. Where it
+  stands is in the record (which chats, and before which place each goes
+  on), so it survives a restart, and a round can be called off and asked
+  for again.
+- **Over the direct link, or not at all.** Both bodies are sealed in the
+  session of the two devices like everything between them, and handed to
+  the link alone - never to the relay's queue, which never held the history.
+  With no link there is nothing to do but wait, and the application is told
+  so (`UltraIMHistoryState::waiting`).
+- **From which device:** any other of the owner's, in the order of the
+  list - so the main one first - and the next when that one is not there.
+  Asked for by the owner, a link is tried at once, whatever a try of a
+  moment ago came to.
+  When it turns to another device in the middle of a chat, that chat is
+  asked for again from its newest message: two devices need not have given
+  a message the same place, and what is here already is not taken twice.
+- **A page** is at most a hundred messages and what one envelope holds
+  (about 40 KB with the previews; a preview is at most 24 KB), never cut
+  between two messages of one place.
+- **The last 30 days, and then the rest:** `since` is a place, so asking for
+  everything later goes on, in each chat, before where the first round
+  stopped.
+- **A device its owner had logged out** (§11.2) is given nothing and asked
+  for nothing; let back in, it gets the rest.
+- **An answer is taken only for what was asked** - that device, that
+  question, that chat. A device that answers the same place again, or a
+  list that does not get on, is taken to have reached its end: a faulty
+  device cannot keep another asking for ever. A message names who sent it
+  as an ID and its file as a sender makes file ids, or it is not taken -
+  the preview's file is named by both.
+- **What it does not change:** any device on the list is the owner's, and
+  is given the history when it asks. A linked device in the wrong hands,
+  not logged out yet, can so read what was written before it was linked -
+  as it reads everything written since. The emergency logout ends both.
+- UltraIM: `UltraIM_RequestHistory(provider, scope, cb)`,
+  `UltraIM_GetHistoryState(provider)` and a `HistoryChange` event
+  (plug-in interface 23).
+
+Step 3d, as built:
+
+- **The device that was linked asks**, once it is signed in: *Copy your
+  chats to this device?* - *Everything*, *The last 30 days*, *Not now*. The
+  status line says where the copying stands (*chat 3 of 12*), that it is
+  done, and - when no other device is running - *Open ChatCube on another
+  of your devices to bring your earlier messages here*.
+- **Later**, under Settings > Networks > Devices, this device's *Manage*
+  menu copies everything, the last 30 days, the rest after the last 30
+  days, or stops; the page says where it stands while it is going.
+- A chat that is open shows the earlier messages it gets.
+- Asked on the new device, not on the one that gives: that one is not
+  asked whether it wants to (see "what it does not change" above).
+
+Step 3e, as built:
+
+- **A message comes with its preview, its file is fetched when it is asked
+  for** (`DownloadAttachment`; in ChatCube: a click on the file, the
+  picture, the video or the voice message):
+
+  | | |
+  |---|---|
+  | `file-request {id, chat, message, from, count}` | the parts of that message's file from part `from` on, eight at most (256 KB) |
+  | `file-part {id, seq, data}` | one part - as many answers as parts were asked for |
+  | `file-part {id, none: true}` | that device does not have the file (any more), or not as the message says it is |
+
+  The parts are the ones a file is sent in (32 KB), kept where the parts
+  of a file from its sender are kept, and the file is put together and
+  checked the same way: its size, and its hash where the message names one.
+  A device cannot hand over another file than the one the message is about;
+  one that tries is not asked again.
+- **Over the direct link**, as the history, from the first device that has
+  the file: one that says it has it not, or answers nothing three times
+  over, is passed by for the next. A link is tried with every device of
+  the owner's side by side - the reader is waiting - and again every two
+  seconds, not after the minute a link that did not open is otherwise left
+  alone.
+- **Said, when it does not come:** *it is on another of your devices - open
+  ChatCube there* when none can be reached, *none of your devices that are
+  running ChatCube has it* when those that can do not have it. Of a message
+  younger than ten minutes nothing is said: its file may be on its way from
+  its sender still.
+- With no other device nothing changes: a file comes from its sender, or
+  not at all.
+
+Step 3f, as built:
+
+- **The relay says how long it keeps a message** for a device that is
+  away (`keeps_seconds` in the sign-in answer of relay 1.15; 30 days).
+- **A device that was away for longer** - less a day - **asks the owner's
+  other devices for what it missed**, by itself, at sign-in: every chat
+  from its newest message down to an hour before the device was last
+  connected (which it writes down every few minutes, and when it signs
+  out). It is the history's own questions and answers, as a round of its
+  own beside the one the owner asked for; a message that is here already is
+  not taken twice.
+- Nothing is said while it goes; when no other device is there to ask, the
+  same line as for the history says so.
+- A device that was away for less asks nobody: what it missed waited for it.
 
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside
 `DirectSessionTests` - two and three devices of one ID against a contact

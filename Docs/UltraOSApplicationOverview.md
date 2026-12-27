@@ -532,6 +532,10 @@ each opening a dialog that tries out one AI capability.
   endpoints.
 - Uses the module's providers: Anthropic, OpenAI-compatible servers, local
   Qwen / Ollama / llama.cpp, ComfyUI, MiniMax, and mocks.
+- Ultra AI Pool: shares this computer's models, or an AI service, with
+  universities and schools that cannot pay for AI, while nobody uses it; shows
+  the pool's capacity and a map of offers and users
+  (`Server/UltraAIPool`).
 
 **Built on:** UltraAI (with UltraNet and UltraVault).
 **Version:** 0.1.15 (2026-10-16).
@@ -703,7 +707,8 @@ tool, never in a public package.
 
 **Purpose:** where the team writes ULTRA OS News: releases, updates, security
 notices, events. Published posts appear in UltraDesktop's *ULTRA OS News*
-widget, on the store's news page and in its Atom feed. An internal tool.
+widget, on the store's news page and in its Atom feed. An internal tool,
+never in a public package.
 
 **Built on:** UltraAccount core; the UltraStore portal.
 **Version:** 0.1.0 (2026-12-16).

@@ -61,6 +61,11 @@ Quick pointers:
   `python3 scripts/check_pr_overlap.py` (or with `--branches` and the open
   PRs' heads from the GitHub tools): it predicts conflicts with the other open
   pull requests - see rule 4 of *Branch and pull-request rules* in `AGENTS.md`
+- Work that comes in steps is one pull request, opened when it is
+  complete: the steps are commits, verified where the session runs and
+  pushed with no pull request open - a pull request builds on three
+  machines at every push to it and cancels the build that was running - see
+  rule 11 of *Branch and pull-request rules* in `AGENTS.md`
 - When `main` has overtaken a branch (GitHub says the pull request
   conflicts), run `python3 scripts/merge_main.py`: it merges `origin/main`
   and resolves what a rule can - both sides' `// Version:` lines, the
@@ -87,8 +92,9 @@ Quick pointers:
   `admin` group) are outside the standard build: a pull request that changes
   one gets the label `ci:<app>` (`ci:UltraFIBU`, `ci:UltraClaude`,
   `ci:admin`), or CI never builds it. The admin tools (UltraStoreAdmin,
-  UltraFeedback Admin, UltraAI ServerAdmin) are never in a public package; a
-  new admin app joins that group - see *Building and testing* in `AGENTS.md`
+  UltraFeedback Admin, ULTRA OS News Admin, UltraAI ServerAdmin) are never in
+  a public package; a new admin app joins that group - see *Building and
+  testing* in `AGENTS.md`
 - When you open a pull request, rename the chat so its title starts with
   the PR number (`#<n> <title>`, via `set_session_title`) — see rule 7 of
   *Branch and pull-request rules* in `AGENTS.md`
