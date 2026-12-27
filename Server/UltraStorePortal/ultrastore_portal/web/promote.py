@@ -17,11 +17,14 @@
       /promote/report/<token>/      Report this advertisement
       /promote/library/             every advertisement that runs or ran in the last year
       /promote/policy/              the advertising policy in force
+      (/promote/places/, /promote/advertise/: direct_ads.py, with the operator's Ads to confirm)
 
     The operator's
       /operator/promote/            the placements and their prices, the settings, every
                                     campaign with its stop, clicks to credit, vouchers
 
+Version: 0.8.0 - an advertiser without a shop; a direct ad's campaign; the
+                 operator opens a shop's places
 Version: 0.7.0 - a top-up through any payment provider
 Version: 0.6.0 - search words, offers by place, the policy, roles,
                  suggestions, the library, the report as CSV
@@ -37,6 +40,7 @@ from functools import wraps
 from django import forms
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse
@@ -49,12 +53,13 @@ from ..billing import services as billing
 from ..billing import providers
 from ..billing.providers import dummy
 from ..promote import decide, services
-from ..promote.models import AREAS, Campaign, Click, Keyword, LedgerEntry, Placement, PolicyVersion, TopUp, area_of
+from ..promote.models import AREA_NAMES, AREAS, Campaign, Click, Keyword, LedgerEntry, Placement, PolicyVersion, TopUp, areas_of
 from ..store import constants as store_constants
 from ..store.models import App, Publisher, Report
+from ..store.services import membership_of
 from .forms import ReportForm
 from .pay import TEST_OUTCOMES, send_on
-from .utils import client_address, operator_required, publisher_required, too_many
+from .utils import client_address, operator_required, too_many
 
 
 def promote_on(view):
@@ -68,7 +73,22 @@ def promote_on(view):
     return wrapper
 
 
-member = publisher_required(roles=None)   # every member of a publisher reads advertising's pages
+def member(view):
+    """Advertising's pages: every member of a publisher reads them - of an
+    advertiser without a shop too, and of a publisher whose application
+    waits (Publisher.may_advertise). Somebody with neither is shown what
+    there is to buy."""
+    @wraps(view)
+    @login_required
+    def wrapper(request, *args, **kwargs):
+        membership = membership_of(request.user)
+        if membership is None:
+            return redirect("promote:places")
+        if not membership.publisher.may_advertise:
+            return redirect("console:home")
+        request.publisher, request.publisher_role = membership.publisher, membership.role
+        return view(request, *args, **kwargs)
+    return wrapper
 
 
 def needs(request, what: str) -> None:
@@ -117,21 +137,22 @@ class CampaignForm(forms.Form):
         return data
 
 
-def where_list(ticked: set[str], area: str) -> list[dict]:
-    """The places of the shop a listing is sold in, for the Promote page -
-    an advertisement stays in its own shop (decided 2026-12-01): the open
-    ones ticked as asked, what is not open listed too, with the reason, so
-    the list is the same for everyone."""
-    placements = list(Placement.objects.all())
+def where_list(ticked: set[str], areas: tuple[str, ...]) -> list[dict]:
+    """The places of the shop a listing is sold in (a game's: the app store
+    and the games shop), for the Promote page - an advertisement stays in
+    its own shop (decided 2026-12-01): the open ones ticked as asked, what
+    is not open listed too, with the reason, so the list is the same for
+    everyone."""
+    placements = [p for p in Placement.objects.all() if p.has_page]
     groups = []
     for key, name in AREAS:
         rows = [p for p in placements if p.area == key]
-        if not rows or key != area:
+        if not rows or key not in areas:
             continue
         groups.append({
             "area": key, "name": name, "home": True, "open": any(p.is_open for p in rows),
             "rows": [{"placement": p, "ticked": p.key in ticked and p.is_open,
-                      "reason": "" if p.is_open else ("This shop is not open yet." if p.state == Placement.PLANNED else "Switched off by the store for now.")}
+                      "reason": "" if p.is_open else ("Not open for advertisements yet." if p.state == Placement.PLANNED else "Switched off by the store for now.")}
                      for p in rows]})
     return groups
 
@@ -141,7 +162,7 @@ def _own_app(request, app_id: str) -> App:
 
 
 def _own_campaign(request, pk: int) -> Campaign:
-    return get_object_or_404(Campaign.objects.select_related("app", "publisher"), pk=pk, publisher=request.publisher)
+    return get_object_or_404(Campaign.objects.select_related("app", "publisher", "direct"), pk=pk, publisher=request.publisher)
 
 
 def _campaign_page(request, app: App, campaign: Campaign | None):
@@ -157,7 +178,7 @@ def _campaign_page(request, app: App, campaign: Campaign | None):
     elif campaign is not None:
         ticked = set(campaign.placements.values_list("key", flat=True))
     else:   # every open place of the listing's own shop
-        ticked = set(Placement.objects.filter(area=area_of(app), state=Placement.OPEN).values_list("key", flat=True))
+        ticked = set(Placement.objects.filter(area__in=areas_of(app), state=Placement.OPEN).values_list("key", flat=True))
     if request.method == "POST" and form.is_valid():
         target = campaign or Campaign(publisher=request.publisher, app=app, name=app.name, created_by=request.user)
         for name in ("daily_budget", "max_click", "ends", "total_budget"):
@@ -172,8 +193,8 @@ def _campaign_page(request, app: App, campaign: Campaign | None):
                              ("" if balance.amount > 0 else " It is shown as soon as there is a balance."))
             return redirect("promote:campaign", target.pk)
     return render(request, "promote/campaign_form.html", {
-        "app": app, "campaign": campaign, "form": form, "groups": where_list(ticked, area_of(app)), "balance": balance,
-        "shop_name": dict(AREAS)[area_of(app)], "is_product": app.kind not in store_constants.SOFTWARE,
+        "app": app, "campaign": campaign, "form": form, "groups": where_list(ticked, areas_of(app)), "balance": balance,
+        "shop_name": " and the ".join(AREA_NAMES[area] for area in areas_of(app)), "is_product": app.kind not in store_constants.SOFTWARE,
         "currency": settings.PROMOTE_CURRENCY, "public": app.is_public and app.visibility == "listed" and app.kind in store_constants.SELLABLE_KINDS,
         "policy_due": services.policy_due(request.publisher), "may_change": services.may(request.publisher_role, services.CAMPAIGNS),
         "is_new": services.is_new(request.publisher), "new_cap": services.number("new_daily_cap"), "new_days": services.setting("new_days")})
@@ -190,7 +211,7 @@ def promote_app(request, app_id: str):
 @member
 def home(request):
     balance = services.balance_of(request.publisher)
-    campaigns = list(Campaign.objects.filter(publisher=request.publisher).select_related("app"))
+    campaigns = list(Campaign.objects.filter(publisher=request.publisher).select_related("app", "publisher", "direct"))
     rows = []
     for campaign in campaigns:
         word, sentence = services.standing(campaign, balance.amount)
@@ -198,7 +219,7 @@ def home(request):
     return render(request, "promote/home.html", {
         "rows": rows, "balance": balance, "currency": settings.PROMOTE_CURRENCY, "report": services.report(campaigns),
         "policy_due": services.policy_due(request.publisher), "may_change": services.may(request.publisher_role, services.CAMPAIGNS),
-        "apps": request.publisher.apps.filter(kind__in=store_constants.SELLABLE_KINDS).order_by("name")})
+        "publisher": request.publisher, "apps": request.publisher.apps.filter(kind__in=store_constants.SELLABLE_KINDS).order_by("name")})
 
 
 @promote_on
@@ -211,11 +232,11 @@ def campaign(request, pk: int):
     places = [{"place": place, "bid": bids.get(place.pk)} for place in subject.placements.all()]
     words = list(subject.keywords.all())
     return render(request, "promote/campaign.html", {
-        "campaign": subject, "app": subject.app, "word": word, "sentence": sentence, "report": services.report([subject]),
+        "campaign": subject, "app": subject.app, "ad": subject.direct if subject.is_direct else None, "word": word, "sentence": sentence, "report": services.report([subject]),
         "places": places, "balance": balance, "currency": settings.PROMOTE_CURRENCY, "may_change": services.may(request.publisher_role, services.CAMPAIGNS),
         "words": [w for w in words if not w.negative], "excluded": [w for w in words if w.negative], "matches": Keyword.MATCHES,
         "terms": services.terms_report(subject), "suggestions": services.suggestions(subject, balance.amount),
-        "open_for_words": subject.placements.filter(page=Placement.SEARCH).exists()})
+        "lists": services.lists_of(subject.direct) if subject.is_direct else "", "open_for_words": subject.placements.filter(page=Placement.SEARCH).exists()})
 
 
 @promote_on
@@ -281,6 +302,8 @@ def campaign_edit(request, pk: int):
     if subject.state == Campaign.ENDED:
         messages.error(request, "An ended campaign stays ended. Start a new one.")
         return redirect("promote:campaign", subject.pk)
+    if subject.is_direct:
+        return redirect("promote:direct_edit", subject.pk)
     return _campaign_page(request, subject.app, subject)
 
 
@@ -401,13 +424,20 @@ CLICK = "promote_click"
 def go(request, token: str):
     """A click on an advertisement on one of the store's pages: counted,
     kept in this browser's session for the order that may follow, then the
-    listing. A link that is no advertisement's (or an old one) is the
-    store's front page."""
+    listing - or, for a direct ad, where it leads: the one address the
+    store sends anybody to that is not its own, and only while what the
+    operator confirmed is what it is. A link that is no advertisement's (or
+    an old one) is the store's front page."""
     data = services.read_token(token)
-    campaign = Campaign.objects.select_related("app", "publisher").filter(pk=data["c"]).first() if data and services.enabled() else None
+    campaign = Campaign.objects.select_related("app", "publisher", "direct").filter(pk=data["c"]).first() if data and services.enabled() else None
     if campaign is None:
         return redirect("store:home")
+    if campaign.is_direct and not campaign.direct.may_open:
+        messages.info(request, "This advertisement is not shown any more.")
+        return redirect("store:home")
     click = services.clicked(token, address=client_address(request), own=services.is_own(request.user, campaign.publisher))
+    if campaign.is_direct:
+        return redirect(campaign.direct.link)
     if click is not None and click.valid:
         request.session[CLICK] = {"token": token, "app": campaign.app.app_id}
     return redirect(campaign.app)
@@ -424,7 +454,7 @@ def _ad(token: str):
     data = services.read_token(token, max_age=30 * 24 * 3600)
     if data is None or not services.enabled():
         raise Http404
-    campaign = get_object_or_404(Campaign.objects.select_related("app", "publisher"), pk=data["c"])
+    campaign = get_object_or_404(Campaign.objects.select_related("app", "publisher", "direct"), pk=data["c"])
     placement = get_object_or_404(Placement, key=data["p"])
     return data, campaign, placement
 
@@ -432,7 +462,7 @@ def _ad(token: str):
 def why(request, token: str):
     data, campaign, placement = _ad(token)
     return render(request, "promote/why.html", {
-        "campaign": campaign, "app": campaign.app, "placement": placement, "token": token, "reasons": decide.explain(placement, data.get("w") or {})})
+        "campaign": campaign, "app": campaign.app, "ad": campaign.direct if campaign.is_direct else None, "placement": placement, "token": token, "reasons": decide.explain(placement, data.get("w") or {})})
 
 
 def report_ad(request, token: str):
@@ -442,11 +472,11 @@ def report_ad(request, token: str):
         if too_many(request, "report", 10, 3600):
             form.add_error(None, "Too many reports from this address. Try again later.")
         else:
-            Report.objects.create(target_kind="ad", target=f"campaign {campaign.pk}: {campaign.app.app_id} in {placement.key}", **form.cleaned_data)
+            Report.objects.create(target_kind="ad", target=f"campaign {campaign.pk}: {campaign.what} in {placement.key}"[:200], **form.cleaned_data)
             messages.success(request, "Thank you. The report is with the store's operator.")
-            return redirect(campaign.app)
+            return redirect("store:home" if campaign.is_direct else campaign.app)
     return render(request, "form_page.html", {
-        "form": form, "title": f"Report the advertisement for {campaign.app.name}", "submit": "Send the report",
+        "form": form, "title": f"Report the advertisement for {campaign.what if campaign.is_direct else campaign.app.name}", "submit": "Send the report",
         "lead": "The report goes to the store's operator. The advertiser sees the report, never who sent it."})
 
 
@@ -457,7 +487,7 @@ def library(request):
     rows = services.library()
     q = (request.GET.get("q") or "").strip().lower()
     if q:
-        rows = [row for row in rows if q in row["app"].name.lower() or q in row["publisher"].name.lower()]
+        rows = [row for row in rows if q in row["name"].lower() or q in row["publisher"].name.lower()]
     return render(request, "promote/library.html", {"page": Paginator(rows, 50).get_page(request.GET.get("page")), "q": q, "count": len(rows)})
 
 
@@ -476,6 +506,17 @@ def _decimal(text: str) -> Decimal | None:
     return value if value.is_finite() else None
 
 
+def placement_groups() -> list[dict]:
+    """The operator's table of places, by shop, each with how many of its
+    places wait to be opened."""
+    placements, groups = list(Placement.objects.all()), []
+    for area, name in AREAS:
+        rows = [p for p in placements if p.area == area]
+        if rows:
+            groups.append({"area": area, "name": name, "rows": rows, "waiting": sum(1 for p in rows if p.state == Placement.PLANNED and p.has_page)})
+    return groups
+
+
 @operator_required(to="programmes.manage")
 def operator_home(request):
     if request.method == "POST":
@@ -486,24 +527,20 @@ def operator_home(request):
         return redirect("operator:promote")
     return render(request, "promote/operator.html", {
         "enabled": services.enabled(), "topups": services.topups_open(), "currency": settings.PROMOTE_CURRENCY,
-        "placements": Placement.objects.all(), "settings_rows": [(name, services.setting(name), default) for name, default in services.DEFAULTS.items()],
-        "campaigns": Campaign.objects.select_related("app", "publisher")[:200], "clicks": Click.objects.select_related("campaign__publisher", "placement")[:50],
-        "revenue": services.revenue(), "publishers": Publisher.objects.filter(state=Publisher.APPROVED), "policy": PolicyVersion.current()})
+        "placement_groups": placement_groups(), "settings_rows": [(name, services.setting(name), default) for name, default in services.DEFAULTS.items()],
+        "campaigns": Campaign.objects.select_related("app", "publisher", "direct")[:200], "clicks": Click.objects.select_related("campaign__publisher", "placement")[:50],
+        "revenue": services.revenue(), "publishers": Publisher.objects.filter(state__in=Publisher.ADVERTISING), "policy": PolicyVersion.current()})
 
 
 def _operator_action(request) -> None:
     action, user = request.POST.get("action", ""), request.user
     if action == "placement":
         placement = get_object_or_404(Placement, pk=request.POST.get("placement"))
-        floor, slots, state = _decimal(request.POST.get("floor", "")), request.POST.get("slots", ""), request.POST.get("state", "")
-        if floor is None or floor < Decimal("0.01") or not slots.isdigit() or not 1 <= int(slots) <= 12:
-            raise services.Refused("A floor is a price of a cent or more, and a placement holds one to twelve advertisements.")
-        if state not in (Placement.OPEN, Placement.CLOSED) or placement.state == Placement.PLANNED:
-            state = placement.state   # a shop that is not built is not opened from here
-        placement.floor, placement.slots, placement.state = floor, int(slots), state
-        placement.save()
-        services.audit(user, "promote.placement", "placement", placement.key, floor=services.money(floor), slots=int(slots), state=state)
+        services.set_placement(placement, _decimal(request.POST.get("floor", "")), request.POST.get("slots", ""), request.POST.get("state", ""), user)
         messages.success(request, f"{placement}: saved.")
+    elif action == "open_area":
+        opened = services.open_area(request.POST.get("area", ""), user)
+        messages.success(request, f"{opened[0].area_name}: {len(opened)} place{'s are' if len(opened) != 1 else ' is'} open.")
     elif action == "setting":
         services.set_setting(request.POST.get("name", ""), request.POST.get("value", "").strip(), user)
         messages.success(request, "Saved.")

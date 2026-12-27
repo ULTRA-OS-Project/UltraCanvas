@@ -1,4 +1,5 @@
 {% extends "shops/base_shop.html" %}
+{% load portal_take_part %}
 {% block title %}Music and podcasts - UltraStore{% endblock %}
 {% block shop %}
 {% include "shops/_hero.html" with label="Featured release" action="Listen" empty_title="No music yet" empty_text="Artists release albums, podcasters their episodes; listeners buy or play them here." %}
@@ -12,7 +13,7 @@
 </section>
 {% endif %}
 {% include "shops/_genres.html" with title="Genres" %}
-{% include "shops/_ads.html" %}
+{% include "_ad_row.html" with row_shop=shop row_page="home" %}
 {% include "shops/_row.html" with title="Podcasts" items=podcasts %}
 {% include "shops/_sellers.html" with title="Artists" unit="release" %}
 <section>
@@ -23,4 +24,5 @@
     <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Samples first</b><p class="mb-0 small text-secondary">An album plays its sample, a podcast its free episodes, before anyone pays.</p></div></div></div>
   </div>
 </section>
+{% take_part shop %}
 {% endblock %}

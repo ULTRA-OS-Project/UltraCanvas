@@ -6,6 +6,7 @@ from django.utils.functional import SimpleLazyObject
 
 from ..accounts.roles import PERMISSIONS
 from ..identity import hosts
+from ..promote import direct
 from ..shops import constants as shops_constants
 from ..shops import services as shops_services
 from ..store import constants, services
@@ -29,6 +30,8 @@ def portal(request):
         # permission's name with an underscore for the dot (`may.review_decide`):
         # a page shows the controls of nothing else (accounts/roles.py).
         "may": SimpleLazyObject(lambda: {name.replace(".", "_"): True for name in PERMISSIONS.get(getattr(request.user, "role", ""), ())}),
+        # The direct ads the operator has still to look at (operator/base.html).
+        "ads_waiting": SimpleLazyObject(lambda: direct.waiting().count() if settings.PROMOTE else 0),
         "shops": shops_constants.SHOPS,
         "basket_count": SimpleLazyObject(lambda: shops_services.basket_count(request)),
     }

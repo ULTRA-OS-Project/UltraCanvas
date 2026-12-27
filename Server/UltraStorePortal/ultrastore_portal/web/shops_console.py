@@ -144,7 +144,7 @@ def products(request):
 
 @publisher_required
 def product_new(request):
-    form = ProductCreateForm(request.POST or None)
+    form = ProductCreateForm(request.POST or None, initial={"kind": request.GET.get("kind", "")})   # a shop's own invitation names its kind (web/take_part.py)
     if request.method == "POST" and form.is_valid():
         kind = form.cleaned_data["kind"]
         app = App.objects.create(app_id=form.cleaned_data["app_id"], publisher=request.publisher, kind=kind, name=form.cleaned_data["name"],

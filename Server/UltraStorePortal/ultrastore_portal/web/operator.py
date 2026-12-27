@@ -42,7 +42,7 @@ def home(request):
         "reports": Report.objects.filter(state=Report.OPEN)[:20],
         "snapshot": catalog.latest_snapshot(),
         "counts": {
-            "publishers": Publisher.objects.filter(state=Publisher.APPROVED).count(),
+            "publishers": Publisher.objects.filter(state=Publisher.APPROVED, advertiser_only=False).count(),
             "apps": App.objects.public().count(),
             "suspended": App.objects.filter(suspended=True).count() + Publisher.objects.filter(state=Publisher.SUSPENDED).count(),
         },

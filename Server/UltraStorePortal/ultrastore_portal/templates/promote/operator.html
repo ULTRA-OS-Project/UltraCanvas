@@ -1,7 +1,7 @@
 {% extends "operator/base.html" %}
 {% block title %}Advertising - Operator{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Advertising</h1></div>
+<div class="page-head"><h1>Advertising</h1>{% if enabled %}<a class="btn {% if ads_waiting %}btn-primary{% else %}btn-outline-secondary{% endif %} ms-auto" href="{% url 'operator:ads' %}">Ads to confirm{% if ads_waiting %}: {{ ads_waiting }}{% endif %}</a>{% endif %}</div>
 <div class="panels">
 {% if not enabled %}<div class="alert alert-warning"><b>Advertising is switched off</b> (<code>ULTRASTORE_PORTAL_PROMOTE</code>). No publisher sees a Promote button and no advertisement is shown; what is set here takes effect when it is switched on.</div>{% endif %}
 {% if not topups.0 %}<div class="alert alert-secondary">{{ topups.1 }}</div>{% endif %}
@@ -14,21 +14,24 @@
 
 <div class="card"><div class="card-body">
   <h2>Placements</h2>
-  <p class="text-secondary">Where an advertisement may appear, how many at the most, and the least a click costs there. A shop that is not built is listed for publishers as <i>not open yet</i> and cannot be opened from here.</p>
+  <p class="text-secondary">Where an advertisement may appear, how many at the most, and the least a click costs there. A shop's <i>Advertise here</i> blocks appear once its places are open; until then publishers read that they are not. The floors are starting values: look at them before you open a shop.</p>
   <div class="table-responsive"><table class="table align-middle">
-    <thead><tr><th>Shop</th><th>Place</th><th>At the most</th><th>Floor, {{ currency }}</th><th>State</th><th></th></tr></thead>
+    <thead><tr><th>Place</th><th>At the most</th><th>Floor, {{ currency }}</th><th>State</th><th></th></tr></thead>
+    {% for group in placement_groups %}
     <tbody>
-    {% for placement in placements %}
+    <tr class="table-light"><th colspan="4" scope="rowgroup">{{ group.name }}</th><td class="text-end">{% if group.waiting and may.programmes_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="open_area"><input type="hidden" name="area" value="{{ group.area }}"><button class="btn btn-soft-primary btn-sm">Open its {{ group.waiting }} place{{ group.waiting|pluralize }}</button></form>{% endif %}</td></tr>
+    {% for placement in group.rows %}
     {# The row's fields belong to the form in its last cell (a form cannot wrap table cells). #}
     <tr>
-      <td>{{ placement.area_name }}</td><td><b>{{ placement.name }}</b><div class="small text-secondary font-monospace">{{ placement.key }}</div></td>
+      <td><b>{{ placement.name }}</b><div class="small text-secondary font-monospace">{{ placement.key }}</div></td>
       <td><input form="placement-{{ placement.pk }}"{% if not may.programmes_manage %} disabled{% endif %} class="form-control form-control-sm" style="width:5rem" name="slots" value="{{ placement.slots }}" inputmode="numeric" aria-label="At the most"></td>
       <td><input form="placement-{{ placement.pk }}"{% if not may.programmes_manage %} disabled{% endif %} class="form-control form-control-sm" style="width:6rem" name="floor" value="{{ placement.floor }}" inputmode="decimal" aria-label="Floor"></td>
-      <td>{% if placement.state == "planned" %}<span class="text-secondary">Not open yet</span>{% else %}<select form="placement-{{ placement.pk }}"{% if not may.programmes_manage %} disabled{% endif %} class="form-select form-select-sm" name="state" aria-label="State"><option value="open"{% if placement.state == "open" %} selected{% endif %}>Open</option><option value="closed"{% if placement.state == "closed" %} selected{% endif %}>Switched off</option></select>{% endif %}</td>
+      <td>{% if not placement.has_page %}<span class="text-secondary">No page shows it yet</span>{% else %}<select form="placement-{{ placement.pk }}"{% if not may.programmes_manage %} disabled{% endif %} class="form-select form-select-sm" name="state" aria-label="State">{% if placement.state == "planned" %}<option value="planned" selected>Not open yet</option>{% endif %}<option value="open"{% if placement.state == "open" %} selected{% endif %}>Open</option><option value="closed"{% if placement.state == "closed" %} selected{% endif %}>Switched off</option></select>{% endif %}</td>
       <td class="text-end">{% if may.programmes_manage %}<form method="post" id="placement-{{ placement.pk }}">{% csrf_token %}<input type="hidden" name="action" value="placement"><input type="hidden" name="placement" value="{{ placement.pk }}"><button class="btn btn-outline-secondary btn-sm">Save</button></form>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
+    {% endfor %}
   </table></div>
 </div></div>
 
@@ -36,10 +39,10 @@
   <h2>Campaigns</h2>
   {% if campaigns %}
   <div class="table-responsive"><table class="table align-middle">
-    <thead><tr><th>App</th><th>Publisher</th><th>State</th><th class="text-end">A day</th><th class="text-end">Spent</th><th></th></tr></thead>
+    <thead><tr><th>Advertised</th><th>Publisher</th><th>State</th><th class="text-end">A day</th><th class="text-end">Spent</th><th></th></tr></thead>
     <tbody>
     {% for campaign in campaigns %}
-    <tr><td><b>{{ campaign.app.name }}</b></td><td><a href="{% url 'operator:publisher' campaign.publisher.slug %}">{{ campaign.publisher.name }}</a></td>
+    <tr><td><b>{{ campaign.title }}</b>{% if campaign.is_direct %}<div class="small text-secondary"><a href="{% url 'operator:ad' campaign.pk %}">Direct ad</a>, {{ campaign.what }}: {{ campaign.direct.get_state_display|lower }}</div>{% endif %}</td><td><a href="{% url 'operator:publisher' campaign.publisher.slug %}">{{ campaign.publisher.name }}</a></td>
       <td>{% if campaign.stopped %}<span class="badge bg-danger-subtle text-danger-emphasis">stopped</span> <span class="small text-secondary">{{ campaign.stop_reason }}</span>{% else %}<span class="badge">{{ campaign.get_state_display }}</span>{% endif %}</td>
       <td class="text-end">{{ campaign.daily_budget }}</td><td class="text-end">{{ campaign.spent|floatformat:2 }}</td>
       <td class="text-end">{% if may.programmes_manage %}<form method="post" class="d-flex gap-2 justify-content-end">{% csrf_token %}<input type="hidden" name="campaign" value="{{ campaign.pk }}">

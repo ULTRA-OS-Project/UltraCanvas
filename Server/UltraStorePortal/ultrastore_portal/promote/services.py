@@ -17,6 +17,8 @@ The rules:
   address, and goes after a month. An order names its click only through
   the token its buyer's store kept and sent with the checkout.
 
+Version: 0.8.0 - a shop's places opened by the operator (set_placement,
+                 open_area); direct ads in the library
 Version: 0.7.0 - a top-up through any payment provider (topup_reported)
 Version: 0.6.0 - search words and what was searched, an offer per place,
                  the policy, who of a publisher may do what, suggestions,
@@ -42,7 +44,7 @@ from django.utils import timezone
 from ..store import constants as store_constants
 from ..store.models import Publisher, PublisherMember, Setting
 from ..store.services import audit
-from .models import AREA_NAMES, area_of
+from .models import AREA_NAMES, area_of, areas_of
 from .models import (Attribution, Balance, Campaign, Click, DayCount, Keyword, LedgerEntry, Placement, PlacementBid, PolicyAcceptance,
                      PolicyVersion, TermCount, TopUp)
 
@@ -189,14 +191,15 @@ def check_campaign(publisher: Publisher, placements: list[Placement], daily_budg
 @transaction.atomic
 def save_campaign(campaign: Campaign, placements: list[Placement], actor) -> Campaign:
     made = campaign.pk is None
+    if campaign.app is None:
+        raise Refused("A direct ad is saved with its picture and its text (direct.py).")
     if campaign.app.publisher_id != campaign.publisher_id:
         raise Refused("A publisher promotes its own listings.")
     if campaign.app.kind not in store_constants.SELLABLE_KINDS:
         raise Refused("Only an app is promoted, not a runtime or a library.")
-    area = area_of(campaign.app)
-    elsewhere = [p for p in placements if p.area != area]
+    elsewhere = [p for p in placements if p.area not in areas_of(campaign.app)]
     if elsewhere:
-        raise Refused(f"{campaign.app.name} is sold in the {AREA_NAMES[area].lower()}: its advertisements stay there, not in \"{elsewhere[0]}\".")
+        raise Refused(f"{campaign.app.name} is sold in the {AREA_NAMES[area_of(campaign.app)].lower()}: its advertisements stay there, not in \"{elsewhere[0]}\".")
     check_campaign(campaign.publisher, placements, campaign.daily_budget, campaign.max_click)
     campaign.save()
     campaign.placements.set(placements)
@@ -290,6 +293,37 @@ def accept_policy(publisher: Publisher, user) -> None:
         audit(user, "promote.policy.accept", "publisher", publisher.slug, version=current.version)
 
 
+def set_placement(placement: Placement, floor: Decimal | None, slots: str, state: str, actor) -> Placement:
+    """The operator's: what a place costs at the least, how many
+    advertisements it holds, and whether it is open. A place that was never
+    open stays *not open yet* until it is opened here; one that no page
+    shows is not opened at all."""
+    if floor is None or floor < CENT or not slots.isdigit() or not 1 <= int(slots) <= 12:
+        raise Refused("A floor is a price of a cent or more, and a placement holds one to twelve advertisements.")
+    if state not in dict(Placement.STATES) or (state == Placement.PLANNED and placement.state != Placement.PLANNED):
+        state = placement.state
+    if state == Placement.OPEN and not placement.has_page:
+        raise Refused(f"No page of the store shows \"{placement}\" yet: there is nothing to open.")
+    placement.floor, placement.slots, placement.state = floor, int(slots), state
+    placement.save()
+    audit(actor, "promote.placement", "placement", placement.key, floor=money(floor), slots=int(slots), state=state)
+    return placement
+
+
+@transaction.atomic
+def open_area(area: str, actor) -> list[Placement]:
+    """The operator's: every place of a shop that waits to be opened, at
+    the prices it has. What was switched off by hand stays off."""
+    if area not in AREA_NAMES:
+        raise Refused("There is no such shop.")
+    opened = [p for p in Placement.objects.filter(area=area, state=Placement.PLANNED) if p.has_page]
+    if not opened:
+        raise Refused(f"Nothing in \"{AREA_NAMES[area]}\" waits to be opened.")
+    for placement in opened:
+        set_placement(placement, placement.floor, str(placement.slots), Placement.OPEN, actor)
+    return opened
+
+
 def standing(campaign: Campaign, balance: Decimal | None = None) -> tuple[str, str]:
     """A campaign's standing as its publisher reads it: the campaign's own,
     and before that whether the publisher is on the advertising policy."""
@@ -332,7 +366,7 @@ def _parts(token: str, max_age: int = 24 * 3600):
     data = read_token(token, max_age)
     if data is None:
         return None
-    campaign = Campaign.objects.select_related("publisher", "app").filter(pk=data["c"]).first()
+    campaign = Campaign.objects.select_related("publisher", "app", "direct").filter(pk=data["c"]).first()
     placement = Placement.objects.filter(key=data["p"]).first()
     if campaign is None or placement is None:
         return None
@@ -542,8 +576,9 @@ def suggestions(campaign: Campaign, balance: Decimal) -> list[str]:
         found.append(f"The budget ran out on {spent_out} of the last 7 days. A higher budget per day would have shown it longer on those days.")
     total = report([campaign])["total"]
     if total["shown"] >= 500 and total["rate"] is not None and total["rate"] < Decimal("0.5"):
-        found.append("It is seen and seldom clicked. What people see is the icon, the name and the one-line summary: those are worth a second look.")
-    if total["clicks"] >= 30 and total["installs"] + total["orders"] == 0:
+        what = "the picture, the headline and the line under it" if campaign.is_direct else "the icon, the name and the one-line summary"
+        found.append(f"It is seen and seldom clicked. What people see is {what}: those are worth a second look.")
+    if not campaign.is_direct and total["clicks"] >= 30 and total["installs"] + total["orders"] == 0:
         found.append("People click and do not install. The listing's page - its screenshots, its description, its price - is where they turn back.")
     if campaign.state == Campaign.ACTIVE and Decimal(0) < balance < campaign.daily_budget * 3:
         found.append("The balance covers less than three days of this campaign's budget.")
@@ -555,19 +590,29 @@ def suggestions(campaign: Campaign, balance: Decimal) -> list[str]:
 def library(days: int = 365) -> list[dict]:
     """Every advertisement that ran in the last year or runs now: what was
     promoted, who paid, from when to when, where, and for which searches.
-    Public: anyone can see who advertises what in the store."""
+    Public: anyone can see who advertises what in the store. A direct ad's
+    words are here as the operator confirmed them: while a changed one
+    waits, only that there was one."""
     since = timezone.localdate() - dt.timedelta(days=days)
     shown = dict(DayCount.objects.filter(day__gte=since, shown__gt=0).values("campaign").annotate(first=Min("day"), last=Max("day")).values_list("campaign", "first"))
     last = dict(DayCount.objects.filter(day__gte=since, shown__gt=0).values("campaign").annotate(last=Max("day")).values_list("campaign", "last"))
     rows = []
-    for campaign in Campaign.objects.filter(pk__in=shown).select_related("app", "publisher").prefetch_related("placements", "keywords"):
+    for campaign in Campaign.objects.filter(pk__in=shown).select_related("app", "publisher", "direct").prefetch_related("placements", "keywords"):
         words = [k.text for k in campaign.keywords.all() if not k.negative]
+        direct = campaign.direct if campaign.is_direct else None
         rows.append({
-            "campaign": campaign, "app": campaign.app, "publisher": campaign.publisher, "first": shown[campaign.pk], "last": last[campaign.pk],
+            "campaign": campaign, "app": campaign.app, "direct": direct, "name": campaign.title if direct is None or direct.confirmed else "A direct ad", "publisher": campaign.publisher, "first": shown[campaign.pk], "last": last[campaign.pk],
             "running": campaign.standing()[0] == "running", "places": list(campaign.placements.all()),
-            "shown_for": ", ".join(words) if words else "Searches, categories and apps its listing fits"})
-    rows.sort(key=lambda row: (not row["running"], -row["last"].toordinal(), row["app"].name))
+            "shown_for": ", ".join(words) if words else "Searches, categories and apps its listing fits" if direct is None else lists_of(direct)})
+    rows.sort(key=lambda row: (not row["running"], -row["last"].toordinal(), row["name"]))
     return rows
+
+
+def lists_of(direct) -> str:
+    """The lists a direct ad is shown in, in words."""
+    from .decide import list_names
+    chosen = [name for area in direct.shops for key, name in list_names(area).items() if key in (direct.lists.get(area) or [])]
+    return "The front pages and the lists of its shops" + (f": {', '.join(chosen)}" if chosen else "")
 
 
 def csv_cell(value) -> str:

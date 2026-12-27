@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load portal_pictures %}
+{% load portal_pictures portal_take_part %}
 {% block content %}
 {% if hero %}
 <section class="hero">
@@ -40,13 +40,7 @@
 </section>
 {% endif %}
 
-{% if ads %}
-{# Paid, and said so: its own row below the editor's picks, which are never for sale. #}
-<section class="ad-row">
-  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Sponsored</h2></div>
-  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for ad in ads %}<div class="col">{% include "_ad_card.html" %}</div>{% endfor %}</div>
-</section>
-{% endif %}
+{% include "_ad_row.html" with row_shop="store" row_page="home" %}
 
 {% if latest %}
 <section>
@@ -68,4 +62,6 @@
   <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in row %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}</div>
 </section>
 {% endfor %}
+
+{% take_part "store" %}
 {% endblock %}

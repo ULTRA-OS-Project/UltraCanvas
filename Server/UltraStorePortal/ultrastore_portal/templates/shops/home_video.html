@@ -1,11 +1,12 @@
 {% extends "shops/base_shop.html" %}
+{% load portal_take_part %}
 {% block title %}Video - UltraStore{% endblock %}
 {% block shop %}
 {% include "shops/_hero.html" with label="Featured" action="Watch" empty_title="No video yet" empty_text="Channels upload videos, free or paid, and viewers watch them here." %}
 {% include "shops/_genres.html" with title="Topics" %}
 {% include "shops/_row.html" with title="Latest" items=latest %}
 {% include "shops/_row.html" with title="Most viewed" items=popular %}
-{% include "shops/_ads.html" %}
+{% include "_ad_row.html" with row_shop=shop row_page="home" %}
 {% include "shops/_row.html" with title="Shorts" items=shorts note="a minute or less" %}
 {% include "shops/_sellers.html" with title="Channels" unit="video" %}
 <section>
@@ -16,4 +17,5 @@
     <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Chapters and licences</b><p class="mb-0 small text-secondary">A video names its chapters and the licence it is published under.</p></div></div></div>
   </div>
 </section>
+{% take_part shop %}
 {% endblock %}

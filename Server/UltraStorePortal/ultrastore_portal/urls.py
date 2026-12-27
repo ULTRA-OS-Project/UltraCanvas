@@ -39,7 +39,7 @@ from .api import views as api
 from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page
-from .web import account, affiliates, console, news, operator, pay, promote, shops, shops_console, storage, storefront
+from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, shops, shops_console, storage, storefront
 
 
 class AppId:
@@ -213,6 +213,8 @@ operator_patterns = ([
     path("affiliates/payouts/<int:pk>/", affiliates.operator_payout, name="affiliate_payout"),
     path("publish/", operator.publish, name="publish"),
     path("promote/", promote.operator_home, name="promote"),
+    path("promote/ads/", direct_ads.operator_ads, name="ads"),
+    path("promote/ads/<int:pk>/", direct_ads.operator_ads, name="ad"),
     path("storage/", storage.operator_storage, name="storage"),
     path("audit/", operator.audit, name="audit"),
     path("news/", news.operator_news, name="news"),
@@ -303,7 +305,10 @@ feedback_patterns = ([
 # runs one must still reach the console.
 promote_patterns = ([
     path("", promote.home, name="home"),
+    path("places/", direct_ads.places, name="places"),
+    path("advertise/", direct_ads.advertise, name="advertise"),
     path("campaigns/<int:pk>/", promote.campaign, name="campaign"),
+    path("campaigns/<int:pk>/ad/", direct_ads.change, name="direct_edit"),
     path("campaigns/<int:pk>/edit/", promote.campaign_edit, name="campaign_edit"),
     path("campaigns/<int:pk>/words/", promote.campaign_words, name="campaign_words"),
     path("campaigns/<int:pk>/bids/", promote.campaign_bids, name="campaign_bids"),

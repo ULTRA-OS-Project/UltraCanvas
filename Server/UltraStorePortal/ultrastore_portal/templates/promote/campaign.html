@@ -1,9 +1,9 @@
 {% extends "console/base.html" %}
-{% load portal_pictures %}
+{% load portal_pictures portal_take_part %}
 {% block title %}{{ campaign.name }} - Advertising{% endblock %}
 {% block content %}
 <div class="page-head">
-  {% if app.icon %}{% picture app.icon_picture "64px" class="app-icon" width=64 height=64 lazy=False %}{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
+  {% if app and app.icon %}{% picture app.icon_picture "64px" class="app-icon" width=64 height=64 lazy=False %}{% elif app %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
   <div><h1>{{ campaign.name }}</h1><span class="text-secondary">{{ sentence }}</span></div>
   <span class="badge">{{ word }}</span>
   <div class="ms-auto d-flex flex-wrap gap-2">
@@ -17,6 +17,18 @@
 </div>
 <div class="panels">
 {% if campaign.stopped %}<div class="alert alert-danger"><b>The store stopped this campaign.</b> {{ campaign.stop_reason }}</div>{% endif %}
+{% if ad %}
+{% if ad.state == "change" %}<div class="alert alert-warning"><b>The store asks for a change.</b> {{ ad.message|linebreaksbr }}{% if may_change %}<div class="mt-2"><a class="btn btn-primary btn-sm" href="{% url 'promote:direct_edit' campaign.pk %}">Change it and send it again</a></div>{% endif %}</div>
+{% elif ad.state == "refused" %}<div class="alert alert-danger"><b>The store did not accept this ad.</b> {{ ad.message|linebreaksbr }} <a href="{% url 'promote:advertise' %}">Send another one</a></div>
+{% elif ad.state == "waiting" %}<div class="alert alert-info"><b>It waits for the store.</b> Sent {{ ad.sent_at|date:"j M Y, H:i" }}. Nothing is shown and nothing is charged before somebody has looked at it; we mail you then.</div>{% endif %}
+{% if balance.amount <= 0 and ad.state != "refused" %}<div class="alert alert-warning"><b>Your advertising balance is empty.</b> The ad appears as soon as there is one. <a href="{% url 'promote:balance' %}">The balance</a></div>{% endif %}
+<div class="card"><div class="card-body"><div class="row g-4">
+  <div class="col-md-5"><div class="ad"><div class="ad-mark"><span class="mark">Sponsored</span><span class="ad-kind">Direct ad</span></div>{% direct_card ad %}</div></div>
+  <div class="col-md-7"><h2>The ad</h2>
+    <dl class="facts"><dt>Leads to</dt><dd>{{ ad.link }}</dd><dt>Shops</dt><dd>{{ ad.shop_names|join:", " }}</dd><dt>Shown in</dt><dd>{{ lists }}</dd></dl>
+    <p class="small text-secondary mb-0">A new picture, text or address, and one more shop, wait for the store again; the ad is not shown meanwhile. The budget and the days change at once.</p></div>
+</div></div></div>
+{% endif %}
 {% if suggestions %}<div class="alert alert-info"><b>What the numbers suggest</b><ul class="mb-0">{% for line in suggestions %}<li>{{ line }}</li>{% endfor %}</ul></div>{% endif %}
 <div><div class="row row-cols-2 row-cols-lg-4 g-3">
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Budget per day</span><b>{{ campaign.daily_budget }} {{ currency }}</b><span class="small text-secondary">{% if campaign.max_click %}at most {{ campaign.max_click }} a click{% else %}the store bids for you{% endif %}</span></div></div></div>
@@ -68,11 +80,11 @@
 {% endif %}
 <div class="card"><div class="card-body">
   <h2>The last {{ report.days }} days</h2>
-  {% include "promote/_report.html" with rows=report.by_place head="Place" %}
-  {% if report.by_day %}<h2 class="mt-4">By day</h2>{% include "promote/_report.html" with rows=report.by_day head="Day" %}{% endif %}
-  {% if report.by_country %}<h2 class="mt-4">By country</h2>{% include "promote/_report.html" with rows=report.by_country head="Country" %}{% endif %}
+  {% include "promote/_report.html" with rows=report.by_place head="Place" leaves=ad %}
+  {% if report.by_day %}<h2 class="mt-4">By day</h2>{% include "promote/_report.html" with rows=report.by_day head="Day" leaves=ad %}{% endif %}
+  {% if report.by_country %}<h2 class="mt-4">By country</h2>{% include "promote/_report.html" with rows=report.by_country head="Country" leaves=ad %}{% endif %}
   <p class="mt-3 mb-2">As a file: <a href="{% url 'promote:campaign_csv' campaign.pk %}?what=days">by day</a>, <a href="{% url 'promote:campaign_csv' campaign.pk %}?what=places">by place</a>{% if open_for_words %}, <a href="{% url 'promote:campaign_csv' campaign.pk %}?what=terms">what was searched</a>{% endif %} (CSV).</p>
-  <p class="small text-secondary mb-0">Installs and orders are the ones that followed a click on this advertisement within a week. Who clicked or bought is never shown, here or anywhere. A click that did not count - your own, a burst from one place - is not charged.</p>
+  <p class="small text-secondary mb-0">{% if ad %}What people do on your website is yours to count: the store hands you nothing about who clicked. {% else %}Installs and orders are the ones that followed a click on this advertisement within a week. Who clicked or bought is never shown, here or anywhere. {% endif %}A click that did not count - your own, a burst from one place - is not charged.</p>
 </div></div>
 </div>
 {% endblock %}

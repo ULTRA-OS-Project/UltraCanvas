@@ -1,0 +1,49 @@
+{% extends "operator/base.html" %}
+{% load portal_ui portal_take_part %}
+{% block title %}Ads to confirm - Operator{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Ads to confirm</h1><span class="text-secondary">Direct ads only. A listing's own ad needs no second look.</span></div>
+{% if not ad %}<div class="empty">Nothing waits. A direct ad appears here as soon as somebody sends one.</div>{% else %}
+<div class="row g-4">
+  <div class="col-xl-3">
+    {% if queue %}<div class="list-group" aria-label="Waiting">{% for item in queue %}<a class="list-group-item list-group-item-action{% if item.pk == ad.pk %} active{% endif %}" href="{% url 'operator:ad' item.campaign_id %}"{% if item.pk == ad.pk %} aria-current="true"{% endif %}><b class="d-block">{{ item.headline }}</b><span class="small">{{ item.campaign.publisher.name }}, sent {{ item.sent_at|date:"j M Y, H:i" }}</span></a>{% endfor %}</div>
+    {% else %}<p class="text-secondary">Nothing waits.</p>{% endif %}
+  </div>
+  <div class="col-xl-9"><div class="panels">
+    <div class="card"><div class="card-body"><div class="row g-4">
+      <div class="col-md-5"><div class="ad"><div class="ad-mark"><span class="mark">Sponsored</span><span class="ad-kind">Direct ad</span></div>{% direct_card ad %}</div></div>
+      <div class="col-md-7"><dl class="facts">
+        <dt>Advertiser</dt><dd><a href="{% url 'operator:publisher' publisher.slug %}">{{ publisher.name }}</a> ({{ publisher.standing }})</dd>
+        <dt>Leads to</dt><dd><a href="{{ ad.link }}" target="_blank" rel="noopener noreferrer nofollow">{{ ad.link }}</a></dd>
+        <dt>Shops</dt><dd>{{ ad.shop_names|join:", " }}{% if closed %}<div class="small text-secondary">No open place: {{ closed|join:", " }}. <a href="{% url 'operator:promote' %}">Open them</a></div>{% endif %}</dd>
+        <dt>Shown in</dt><dd>{{ lists }}</dd>
+        <dt>Runs</dt><dd>{{ campaign.starts|date:"j M Y" }} {% if campaign.ends %}to {{ campaign.ends|date:"j M Y" }}{% else %}until it is stopped{% endif %}</dd>
+        <dt>Budget</dt><dd>{{ campaign.daily_budget }} {{ currency }} a day</dd>
+        <dt>Balance</dt><dd>{{ balance.amount|floatformat:2 }} {{ currency }}</dd>
+      </dl></div>
+    </div></div></div>
+    <div class="card"><div class="card-body">
+      <h2>Checked by the store</h2>
+      <ul class="found">{% for state, what, found in checks %}<li><span class="badge {% if state == 'ok' %}bg-success-subtle text-success-emphasis{% else %}bg-warning-subtle text-warning-emphasis{% endif %}">{% if state == "ok" %}Fine{% else %}Look{% endif %}</span><div><b>{{ what }}</b><span class="d-block">{{ found }}</span></div></li>{% endfor %}</ul>
+    </div></div>
+    <div class="card"><div class="card-body">
+      <h2>Your decision</h2>
+      {% if open %}
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="version" value="{{ ad.version }}">
+        <div class="mb-3"><label class="form-label" for="message">Message to the advertiser</label><textarea class="form-control" id="message" name="message" rows="3" aria-describedby="message-help"></textarea><div class="form-text" id="message-help">Needed for a change or a refusal. It is mailed to them.</div></div>
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-success" name="action" value="confirm">Confirm, and let it run</button>
+          <button class="btn btn-outline-secondary" name="action" value="change">Ask for a change</button>
+          <button class="btn btn-outline-danger" name="action" value="refuse">Refuse</button>
+        </div>
+      </form>
+      {% else %}
+      <p class="mb-0"><b>{{ ad.get_state_display }}</b>{% if ad.decided_at %}, {{ ad.decided_at|date:"j M Y, H:i" }}{% if ad.decided_by %} by {{ ad.decided_by }}{% endif %}{% endif %}. {{ sentence }}</p>
+      {% if ad.message %}<p class="mt-2 mb-0 text-secondary">{{ ad.message|linebreaksbr }}</p>{% endif %}
+      {% endif %}
+    </div></div>
+  </div></div>
+</div>
+{% endif %}
+{% endblock %}

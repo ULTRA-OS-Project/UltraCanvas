@@ -1,8 +1,11 @@
 """UltraAds as a JSON service, for a store's client (the native store, the
 web store) that draws its own pages:
 
-    POST /v1/promote/decide          {placement, count?, results?, context: {q, category, listing, os, country}, seen: [campaign ids]}
+    POST /v1/promote/decide          {placement, count?, results?, context: {q, category, listing, os, country}, seen: [campaign ids], direct?}
                                      -> {ads: [{token, kind, id, name, label, payer: {id, name}, why: [...], why_url}]}
+                                     kind "app": the listing `id`, drawn as the client draws it. With "direct": true
+                                     also kind "direct": its card is in `card` - {headline, text, domain, picture:
+                                     {url, width, height}, open_url} - and a click opens `open_url`, which counts it
     POST /v1/promote/events          {events: [{token, type: shown | clicked | installed}]} -> {accepted}
     GET  /v1/promote/why/<token>     who paid, and what it matched
     GET  /v1/promote/library         every advertisement that runs or ran in the last year
@@ -13,6 +16,7 @@ request to decide that carries an Authorization header is refused, so that
 no client sends its session along by habit, and nothing here reads a
 session or a cookie. The answer depends on the page alone.
 
+Version: 0.8.0 - direct ads, for a client that says it draws them
 Version: 0.5.0
 """
 
@@ -43,6 +47,21 @@ def _text(value, limit: int = 120) -> str:
     return value.strip()[:limit] if isinstance(value, str) else ""
 
 
+def _what(campaign: Campaign) -> dict:
+    """What is advertised: a listing by its id, a direct ad by its website."""
+    if campaign.is_direct:
+        shown = campaign.direct.confirmed   # a changed one that waits is nobody's to read yet
+        return {"kind": "direct", "id": campaign.direct.domain if shown else "", "name": campaign.direct.headline if shown else "A direct ad"}
+    return {"kind": "app", "id": campaign.app.app_id, "name": campaign.app.name}
+
+
+def _card(ad) -> dict:
+    direct, url = ad.direct, ad.direct.picture.best(640)
+    return {"headline": direct.headline, "text": direct.text, "domain": direct.domain,
+            "picture": {"url": url if url.startswith("http") else settings.BASE_URL + url, "width": direct.picture.width, "height": direct.picture.height},
+            "open_url": f"{settings.BASE_URL}/promote/go/{ad.token}/"}
+
+
 @csrf_exempt
 @require_POST
 def decide(request):
@@ -57,9 +76,10 @@ def decide(request):
     seen = tuple(pk for pk in (body.get("seen") if isinstance(body.get("seen"), list) else []) if isinstance(pk, int))
     ads = chooser.decide(_text(body["placement"], 40), q=_text(context.get("q")), category=_text(context.get("category"), 32),
                          listing=_text(context.get("listing")), os=_text(context.get("os"), 16).lower(),
-                         country=_text(context.get("country"), 2), seen=seen, count=count, results=results)
+                         country=_text(context.get("country"), 2), seen=seen, count=count, results=results,
+                         direct=body.get("direct") is True)
     return answer({"ads": [{
-        "token": ad.token, "kind": "app", "id": ad.app.app_id, "name": ad.app.name, "campaign": ad.campaign.pk, "label": "Sponsored",
+        "token": ad.token, **_what(ad.campaign), **({"card": _card(ad)} if ad.direct else {}), "campaign": ad.campaign.pk, "label": "Sponsored",
         "payer": {"id": ad.campaign.publisher.slug, "name": ad.campaign.publisher.name}, "why": ad.why,
         "why_url": f"{settings.BASE_URL}/promote/why/{ad.token}/",
     } for ad in ads]})
@@ -91,11 +111,11 @@ def events(request):
 @require_GET
 def why(request, token: str):
     data = services.read_token(token, max_age=30 * 24 * 3600)
-    campaign = Campaign.objects.select_related("app", "publisher").filter(pk=data["c"]).first() if data else None
+    campaign = Campaign.objects.select_related("app", "publisher", "direct").filter(pk=data["c"]).first() if data else None
     placement = Placement.objects.filter(key=data["p"]).first() if data else None
     if campaign is None or placement is None:
         return error(404, "no_such_ad", "No such advertisement")
-    return answer({"label": "Sponsored", "id": campaign.app.app_id, "name": campaign.app.name,
+    return answer({"label": "Sponsored", **_what(campaign),
                    "payer": {"id": campaign.publisher.slug, "name": campaign.publisher.name},
                    "placement": {"key": placement.key, "name": placement.name, "area": placement.area},
                    "why": chooser.explain(placement, data.get("w") or {}),
@@ -107,7 +127,7 @@ def library(request):
     if not services.enabled():
         return answer({"ads": []})
     return answer({"ads": [{
-        "id": row["app"].app_id, "name": row["app"].name, "payer": {"id": row["publisher"].slug, "name": row["publisher"].name},
+        **_what(row["campaign"]), "payer": {"id": row["publisher"].slug, "name": row["publisher"].name},
         "first_shown": row["first"].isoformat(), "last_shown": row["last"].isoformat(), "running": row["running"],
         "places": [place.key for place in row["places"]], "shown_for": row["shown_for"],
     } for row in services.library()]})
