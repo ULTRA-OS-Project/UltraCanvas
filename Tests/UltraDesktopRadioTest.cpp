@@ -293,9 +293,10 @@ private:
             const bool titles = request.find("Icy-MetaData: 1") != std::string::npos;
             Send(client, audio + (titles ? "icy-metaint: 2000\r\n\r\n" : "\r\n")) && Tone(client, 1000, true, titles);
         } else if (path == "/gap") {
-            // Ten seconds, of which the decoder keeps eight to itself; silence for longer than the rest lasts, and on.
-            if (Send(client, audio + "\r\n") && Tone(client, 10, false, false)) {
-                for (int i = 0; i < 35 && !stop_; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            // Eleven seconds, of which the decoder keeps eight to itself, and nearly one more when the last bytes come
+            // on their own: two or three are heard, and it takes one to begin. Silence for longer than that, and on.
+            if (Send(client, audio + "\r\n") && Tone(client, 11, false, false)) {
+                for (int i = 0; i < 45 && !stop_; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
                 Tone(client, 1000, true, false);
             }
         } else if (path == "/short") {
