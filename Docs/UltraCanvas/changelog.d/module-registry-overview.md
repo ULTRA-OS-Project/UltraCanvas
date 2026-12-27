@@ -17,3 +17,10 @@
   UltraCanvas in one table - a line each and its registry section - followed
   by a section per module: purpose, what it offers, what it is built on, its
   status and where its code and docs are.
+- **UltraDatabase's drivers are where the docs say.** The registry and the
+  module's README put the drivers "under `Plugins/UltraDatabase/`" behind an
+  `IDatabaseDriverPlugin`; that directory does not exist and the interface is
+  `IUltraDbDriverPlugin`. Every driver is compiled into the module from
+  `UltraCanvas/core/UltraDatabase/`; loadable driver plug-ins are planned.
+  The registry also listed asynchronous queries as planned - they are built
+  (`UltraDb_QueryAsync`); connection pooling is what is still to come.

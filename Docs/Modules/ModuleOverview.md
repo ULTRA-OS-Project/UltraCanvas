@@ -171,9 +171,9 @@ connections** once and use them everywhere; the engine behind a name is a
 configuration detail.
 
 **What it offers.**
-- Queries, prepared statements, transactions, cursors (server-side on
-  PostgreSQL), batch scripts, versioned migrations, cancelling from any
-  thread, statement observers.
+- Queries (synchronous and asynchronous), prepared statements,
+  transactions, cursors (server-side on PostgreSQL), batch scripts,
+  versioned migrations, cancelling from any thread, statement observers.
 - Schema introspection (schemas, tables, columns, keys, indexes, triggers)
   and server administration (sessions, settings, sizes).
 - Document-store verbs for MongoDB (`UltraDb_Doc*`).
@@ -186,12 +186,14 @@ separately, so injection is impossible through the API; credentials come
 from UltraVault; TLS verified by default.
 
 **Engines.** SQLite bundled; PostgreSQL (libpq), MySQL/MariaDB
-(libmariadb), Microsoft SQL Server (ODBC) and MongoDB (libmongoc) as driver
-plug-ins where their client library is found. Planned: Redis, DuckDB, async
-queries and pooling.
+(libmariadb), Microsoft SQL Server (ODBC) and MongoDB (libmongoc) built into
+the module wherever their client library is found. Every driver implements
+`IUltraDbDriverPlugin`, so adding an engine changes no caller. Planned:
+Redis, DuckDB, connection pooling, and drivers as loadable plug-ins.
 
-**Where.** `UltraCanvas/{include,core}/UltraDatabase/`, drivers in
-`Plugins/UltraDatabase/` · docs `Docs/Modules/UltraDatabase/README.md`.
+**Where.** `UltraCanvas/{include,core}/UltraDatabase/` (the drivers are the
+`UltraDatabase<Engine>Driver.cpp` files there) · docs
+`Docs/Modules/UltraDatabase/README.md`.
 
 ### 5. UltraWin
 

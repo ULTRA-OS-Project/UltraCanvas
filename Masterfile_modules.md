@@ -2609,9 +2609,13 @@ that apps define once and reference everywhere; the backing engine is a
 configuration detail. Bundles **SQLite** for zero-config embedded storage
 and adds other engines (PostgreSQL, MySQL/MariaDB, Microsoft SQL Server and
 MongoDB built in where their client library is found; Redis and DuckDB
-planned) as driver plug-ins under `Plugins/UltraDatabase/` via the
-`IDatabaseDriverPlugin` interface — the core binary does not change to add
-an engine.
+planned) as drivers behind the `IUltraDbDriverPlugin` interface
+(`UltraDatabase/UltraDatabasePlugins.h`), registered with
+`UltraDb_RegisterDriver` — no caller changes to add an engine. Today every
+driver is compiled into the module from `UltraCanvas/core/UltraDatabase/`
+(`UltraDatabase<Engine>Driver.cpp`) wherever its client library is found;
+drivers as loadable plug-in libraries under `Plugins/UltraDatabase/` are
+planned, and that directory does not exist yet.
 
 UltraDatabase elements must comply with the same rules as UltraNet:
 - Clear structure; call names understandable by their names
@@ -2671,7 +2675,7 @@ extended or replaced without changing callers.
   `UltraDb_DocBindJson` (`UltraDatabaseDocument.h`: a document store's verbs,
   values bound into the JSON as `?` - MongoDB)
 
-**Driver Categories (Tier 2 / Tier 3, located under `Plugins/UltraDatabase/`):**
+**Driver Categories (Tier 2 / Tier 3; built-in drivers in `UltraCanvas/core/UltraDatabase/`):**
 - Relational (SQL): PostgreSQL, MySQL / MariaDB, Microsoft SQL Server
 - Embedded: SQLite (core, bundled), DuckDB (analytics)
 - Key-value: Redis / Valkey
@@ -2699,8 +2703,10 @@ their password from UltraVault, and UltraFIBU's multi-user mode runs on
 PostgreSQL. Also built: schema introspection, server administration
 (`UltraDatabaseServer.h`: sessions, settings, sizes, stopping a session,
 the status a monitor samples), SSH tunnels, the relay,
-streaming cursors, per-statement scripts and cancelling. Still the Stage 2/3
-plan: the other drivers (Redis, DuckDB), async queries and pooling. Details in
+streaming cursors, per-statement scripts, cancelling, and asynchronous
+queries (`UltraDb_QueryAsync`, on a worker pool of the module's own). Still
+the Stage 2/3 plan: the other drivers (Redis, DuckDB), connection pooling,
+and drivers as loadable plug-ins. Details in
 `Docs/Modules/UltraDatabase/README.md`.
 
 ### **6. UltraWin**
