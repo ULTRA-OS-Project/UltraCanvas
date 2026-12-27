@@ -4,6 +4,8 @@
 // config.ini - ~/.config/UltraCanvas/UltraPaint/config.ini on Linux). The
 // settings window (UltraPaintSettingsDialog) applies a change to the running
 // editor at once and saves it right away, so there is no OK / Cancel.
+// Version: 1.8.0 - the magnifying glass enlarges five times by default (it was three); a file that
+//                  holds the default of its time follows it (display.magnifier.defaultfactor)
 // Version: 1.7.0 - the Adjust panel's open sections (adjust.sections)
 // Version: 1.6.0 - the magnifying glass enlarges up to six times (kMaxMagnifierFactor; it ended at four)
 // Version: 1.5.0 - the text bar's recent fonts (text.recentfonts)
@@ -13,7 +15,7 @@
 // Version: 1.2.0 - the colour picker's design and whether its channels are open
 // Version: 1.1.0 - Tool palette: an adaptive or a static toolbar
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -45,7 +47,8 @@ public:
     static constexpr int kDefaultMagnifierSize = 180;
     static constexpr int kMinMagnifierFactor     = 2;   // times the view's own zoom
     static constexpr int kMaxMagnifierFactor     = 6;
-    static constexpr int kDefaultMagnifierFactor = 3;
+    static constexpr int kDefaultMagnifierFactor = 5;
+    static constexpr int kFirstMagnifierFactor   = 3;   // the default before the file named it
 
     bool magnifierEnabled = true;
     int  magnifierFactor  = kDefaultMagnifierFactor;
@@ -171,6 +174,13 @@ public:
         if (it != kv.end()) magnifierEnabled = ParseBool(it->second, magnifierEnabled);
         it = kv.find("display.magnifier.factor");
         if (it != kv.end()) ParseInt(it->second, magnifierFactor, kMinMagnifierFactor, kMaxMagnifierFactor);
+        // The factor is written whether anyone chose it or not. One equal to
+        // the default the file was written under was left alone, not chosen:
+        // it follows the default. A file that names none is from before 1.8.0.
+        int defaultThen = kFirstMagnifierFactor;
+        it = kv.find("display.magnifier.defaultfactor");
+        if (it != kv.end()) ParseInt(it->second, defaultThen, kMinMagnifierFactor, kMaxMagnifierFactor);
+        if (magnifierFactor == defaultThen) magnifierFactor = kDefaultMagnifierFactor;
         it = kv.find("display.magnifier.size");
         if (it != kv.end()) ParseInt(it->second, magnifierSize, kMinMagnifierSize, kMaxMagnifierSize);
         it = kv.find("palette.toolbar");
@@ -207,6 +217,7 @@ public:
         file << "# UltraPaint configuration\n\n";
         file << "display.magnifier.enabled = " << (magnifierEnabled ? "true" : "false") << "\n";
         file << "display.magnifier.factor = " << magnifierFactor << "\n";
+        file << "display.magnifier.defaultfactor = " << kDefaultMagnifierFactor << "\n";
         file << "display.magnifier.size = " << magnifierSize << "\n";
         file << "palette.toolbar = " << (paletteAdaptive ? "adaptive" : "static") << "\n";
         file << "picker.design = " << ColorPickerWheelStyleName(pickerDesign) << "\n";

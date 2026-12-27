@@ -11,6 +11,7 @@
 // second start hands over add a tab rather than a window. The class also
 // holds the registry of open windows - File > New Window still opens one -
 // and the application exits with the last of them.
+// Version: 2.13.0 - AimMagnifier: the glass has the pointer's whole pixel at its centre
 // Version: 2.12.0 - zoomBar: the zoom buttons at the right end of the toolbar
 // Version: 2.11.0 - ToolAction: the main toolbar's buttons that go with the active tool
 //                  (RebuildToolActions); CmdFlip mirrors the selection, CmdSwapColours, CmdDefaultColours
@@ -512,6 +513,9 @@ private:
     // Follows the pointer: the view, and the corner when the pointer comes
     // near. `view` is the pointer in the surface's own coordinates.
     void UpdateMagnifier(double imageX, double imageY, const Point2Di& view);
+    // Turns the glass on the image pixel the point is in: that whole pixel at
+    // its centre, so the crosshair's diagonals meet the pixel's corners.
+    void AimMagnifier(double imageX, double imageY);
     // Moves the glass to `corner` (0 top-left, 1 top-right, 2 bottom-left,
     // 3 bottom-right) of the canvas.
     void PlaceMagnifier(int corner);

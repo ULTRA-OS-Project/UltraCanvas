@@ -3,6 +3,7 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.16.0 - the magnification glass has the pointer's whole pixel at its centre (AimMagnifier)
 // Version: 2.15.0 - the zoom buttons sit at the toolbar's right end, on a bar of their own (zoomBar)
 // Version: 2.14.0 - the main toolbar ends with the active tool's commands (ToolActionIds): Crop to Selection,
 //                   mirror, Feather and more beside a selection tool; mirroring there turns the selected
@@ -1508,7 +1509,7 @@ void UltraPaintWindow::WireSurface(const std::shared_ptr<UltraCanvasPaintSurface
         PlaceTextEditor();   // the text being typed stays on its box
         // The glass magnifies the view's own zoom, so it follows a zoom change.
         if (magnifier && magnifier->IsVisible() && pointerInside && surface)
-            magnifier->SetLoupeView(surface->GetZoom() * settings.magnifierFactor, pointerX, pointerY);
+            AimMagnifier(pointerX, pointerY);
     };
     s->onFilesDropped = [this](const std::vector<std::string>& files) { HandleDroppedFiles(files); };
 }
@@ -2795,7 +2796,13 @@ void UltraPaintWindow::ApplySettings() {
     PlaceMagnifier(magnifierCorner);
     UpdateMagnifierVisibility();
     if (magnifier && magnifier->IsVisible() && pointerInside && surface)
-        magnifier->SetLoupeView(surface->GetZoom() * settings.magnifierFactor, pointerX, pointerY);
+        AimMagnifier(pointerX, pointerY);
+}
+
+void UltraPaintWindow::AimMagnifier(double imageX, double imageY) {
+    if (!magnifier || !surface) return;
+    magnifier->SetLoupeView(surface->GetZoom() * settings.magnifierFactor,
+                            std::floor(imageX) + 0.5, std::floor(imageY) + 0.5);
 }
 
 void UltraPaintWindow::UpdateMagnifierVisibility() {
@@ -2809,7 +2816,7 @@ void UltraPaintWindow::UpdateMagnifierVisibility() {
         // or the last place the pointer was.
         const double ix = pointerInside ? pointerX : document->GetWidth() * 0.5;
         const double iy = pointerInside ? pointerY : document->GetHeight() * 0.5;
-        magnifier->SetLoupeView(surface->GetZoom() * settings.magnifierFactor, ix, iy);
+        AimMagnifier(ix, iy);
         PlaceMagnifier(magnifierCorner);
     }
     tabPages->RequestRedraw();
@@ -2836,7 +2843,7 @@ void UltraPaintWindow::PlaceMagnifier(int corner) {
 
 void UltraPaintWindow::UpdateMagnifier(double imageX, double imageY, const Point2Di& view) {
     if (!magnifier || !magnifierFrame || !magnifierFrame->IsVisible() || !surface) return;
-    magnifier->SetLoupeView(surface->GetZoom() * settings.magnifierFactor, imageX, imageY);
+    AimMagnifier(imageX, imageY);
 
     // The canvas may have been resized since the glass was placed (the window
     // or a panel): its corner is where it was placed in, not where it is.

@@ -449,18 +449,22 @@ loupe->SetLoupeMode(true);
 loupe->SetDocument(doc);
 loupe->onDrawOverlay = surface->onDrawOverlay;   // the tool's rubber band, magnified too
 surface->onToolHover = [&](const PaintPointerEvent& e) {
-    // three times the editing view's zoom, the pointer's pixel at the centre
-    loupe->SetLoupeView(surface->GetZoom() * 3.0, e.x, e.y);
+    // five times the editing view's zoom, the pointer's whole pixel at the centre
+    loupe->SetLoupeView(surface->GetZoom() * 5.0, std::floor(e.x) + 0.5, std::floor(e.y) + 0.5);
 };
-loupe->SetLoupeCrosshair(true, 8.0);   // the default: two diagonals, 8 px clear of the centre
+loupe->SetLoupeCrosshair(true);   // the default: two diagonals, up to that pixel's corners
 ```
 
 - `SetLoupeView(zoom, imageX, imageY)` puts that image point at the centre
   of the element at that zoom (clamped to the surface's own 1 %..12800 %);
-  it stays at the centre when the loupe is resized.
-- The **crosshair** is two translucent diagonals from the corners that stop
-  `gap` pixels short of the centre, so the pixel under the pointer stays
-  clear; a light line under a dark one reads on dark and light pixels alike.
+  it stays at the centre when the loupe is resized. The middle of a pixel
+  (`std::floor(x) + 0.5`) puts that whole pixel at the centre, so the
+  crosshair's four lines meet it alike.
+- The **crosshair** is two translucent diagonals that run from the element's
+  corners up to the corners of the image pixel at its centre, whatever size
+  that pixel is shown at, and cover none of it; a light line under a dark one
+  reads on dark and light pixels alike. `SetLoupeCrosshair(true, gap)` stops
+  them `gap` view pixels short of it.
   `SetLoupeCrosshair(false)` hides it; it is never drawn outside loupe mode.
 - A loupe listens to the document like the editing view does
   (`UCRasterDocument::AddListener`), so pixels, the selection and its
@@ -471,7 +475,7 @@ loupe->SetLoupeCrosshair(true, 8.0);   // the default: two diagonals, 8 px clear
 
 UltraPaint shows one in a corner of the canvas while the rectangle selection
 is active (Settings > Display > Mouse pointer magnification glass: size and
-2x / 3x / 4x) and moves it to another corner when the pointer comes near it.
+2x to 6x) and moves it to another corner when the pointer comes near it.
 
 ## `IRenderContext::SetImageSmoothing`
 

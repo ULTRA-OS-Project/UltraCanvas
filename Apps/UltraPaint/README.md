@@ -241,8 +241,8 @@ JPEG, ...) holds the text as the pixels it shows.
   clipboard - text was copied after it - it offers the newest image of the
   clipboard history UltraDesktop keeps, saying when it was copied; Paste
   Last Copied Image takes it without asking. Settings opens the settings
-  window: *Display > Mouse pointer magnification glass* - on or off, 2x /
-  3x / 4x, and the size of the glass (100-400 px) - and *Display > Tool
+  window: *Display > Mouse pointer magnification glass* - on or off, 2x
+  to 6x (5x by default), and the size of the glass (100-400 px) - and *Display > Tool
   palette* - an adaptive toolbar (a group's button shows the tool last
   picked) or a static one (always the group's main tool). A change applies
   at once and is saved to `~/.config/UltraCanvas/UltraPaint/config.ini` (the
@@ -276,9 +276,11 @@ Enter is Cancel.
 
 **The mouse pointer magnification glass.** While the Rectangle Select tool
 is active, a small square view sits in a corner of the canvas and shows the
-pixels around the pointer at two, three or four times the view's own zoom,
-with a translucent diagonal crosshair whose centre - the pixel under the
-pointer - is left clear, so a selection starts and ends on the exact pixel.
+pixels around the pointer at two to six times the view's own zoom, five
+unless changed in the settings. The pixel under the pointer is the one at its
+centre: a translucent diagonal crosshair runs up to that pixel's corners and
+leaves the pixel itself clear, so a selection starts and ends on the exact
+pixel.
 The rubber band, the selection outline and the pixel grid show in it too.
 It keeps out of the way: when the pointer comes within 48 px of it, it moves
 to the corner farthest from the pointer, and it takes no clicks, so a drag

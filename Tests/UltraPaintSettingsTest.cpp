@@ -18,6 +18,9 @@
 // The Adjust panel's open sections (adjust.sections) come back as they were
 // left - none of them too, which is not the same as a file without the key -
 // and SaveAdjustSections keeps the rest of the file.
+//
+// The magnification glass's factor is in every file, chosen or not: one that is
+// the default of the file's time follows a new default, a chosen one stays.
 // Version: 1.2.0 - the Adjust panel's open sections
 // Version: 1.1.0 - the recent fonts
 // Version: 1.0.0
@@ -232,6 +235,33 @@ int main() {
         UltraPaintSettings older;
         older.Load();
         TEST("a file without the key leaves Light and Colour open", older.adjustSections == firstUse);
+    }
+
+    // ===== The magnification glass's default factor =====
+    {
+        const auto factorOf = [&path](const std::string& text) {
+            WriteFile(path, text);
+            UltraPaintSettings s;
+            s.Load();
+            return s.magnifierFactor;
+        };
+        TEST("the glass enlarges five times by default", UltraPaintSettings().magnifierFactor == 5);
+        TEST("a file from before, with the default of then, takes the new one",
+             factorOf("display.magnifier.factor = 3\n") == 5);
+        TEST("one with another factor keeps it",
+             factorOf("display.magnifier.factor = 2\n") == 2 && factorOf("display.magnifier.factor = 6\n") == 6);
+
+        // Three times, chosen now, is a choice.
+        UltraPaintSettings chosen;
+        chosen.magnifierFactor = 3;
+        chosen.Save();
+        UltraPaintSettings loaded;
+        loaded.Load();
+        TEST("three times chosen today stays", loaded.magnifierFactor == 3);
+        loaded.SaveAdjustSections();
+        UltraPaintSettings again;
+        again.Load();
+        TEST("and after something else was saved", again.magnifierFactor == 3);
     }
 
     std::filesystem::remove_all(scratch);

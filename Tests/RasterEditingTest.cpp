@@ -6,6 +6,8 @@
 // keying (Colour to Alpha), text layers (UltraCanvasRasterText.h), the paint
 // surface's view through a resize, and the PNG and .ucraster round trips (the
 // last three only with libvips).
+// Version: 1.13.0 - TestLoupeCrosshair: the loupe's diagonals meet the corners of the pixel at its
+//                   centre and leave that pixel as it is
 // Version: 1.12.0 - TestFlipSelection: the selected pixels mirrored in place, the selection with them
 // Version: 1.11.0 - TestExportIsACopy: ExportToFile leaves the document its file and its unsaved changes
 // Version: 1.10.0 - TestTextLineEndingInSpace: a line of a set spacing that ends in a space is drawn
@@ -1184,6 +1186,62 @@ static void TestSurfaceDrawsOnWholePixels() {
     CHECK(own == 64);   // every column the picture's own black or white, none the grey between
 }
 
+// The loupe's crosshair points at one pixel of the picture: its diagonals run
+// up to that pixel's four corners, at whatever size it is shown, and change
+// none of it. One red pixel on white, drawn without the crosshair and with it.
+static void TestLoupeCrosshair() {
+    auto doc = std::make_shared<UCRasterDocument>(41, 41, RasterPixel(255, 255, 255, 255));
+    auto layer = doc->GetActiveLayer();
+    CHECK(layer != nullptr);
+    if (!layer) return;
+    layer->SetPixel(20, 20, RasterPixel(255, 0, 0, 255));
+    doc->NotifyChanged(Rect2Di(0, 0, 41, 41));
+
+    const int size = 176;   // UltraPaint's glass inside its frame
+    auto loupe = CreatePaintSurface("crosshair-loupe");
+    loupe->SetLoupeMode(true);
+    loupe->SetShowPixelGrid(false);
+    loupe->SetDocument(doc);
+    auto draw = [&loupe, size](bool crosshair, UCPixmap& shot) {
+        loupe->SetLoupeCrosshair(crosshair);
+        std::unique_ptr<IRenderContext> ctx = CreateRenderContext(Size2Di(size, size), nullptr);
+        CHECK(ctx != nullptr);
+        if (!ctx) return false;
+        loupe->Render(ctx.get(), Rect2Df(0, 0, size, size));
+        if (!shot.Init(size, size)) return false;
+        ctx->FlushToSurface(shot.GetSurface(), Point2Dd(0, 0));
+        shot.MarkDirty();
+        return true;
+    };
+    loupe->SetBounds(Rect2Df(0, 0, size, size));
+    // whole and broken zooms, small pixels and large ones
+    for (double zoom : { 2.0, 3.0, 3.45, 5.0, 5.75, 7.1, 20.0, 33.3 }) {
+        loupe->SetLoupeView(zoom, 20.5, 20.5);
+        UCPixmap plain, marked;
+        if (!draw(false, plain) || !draw(true, marked)) { CHECK(false); return; }
+        int left = size, top = size, right = -1, bottom = -1, covered = 0;
+        for (int y = 0; y < size; ++y) {
+            for (int x = 0; x < size; ++x) {
+                const uint32_t p = plain.GetPixel(x, y);
+                if (((p >> 16) & 0xFF) < 200 || ((p >> 8) & 0xFF) > 60) continue;   // not the red pixel
+                left = std::min(left, x); right = std::max(right, x);
+                top = std::min(top, y); bottom = std::max(bottom, y);
+                if (marked.GetPixel(x, y) != p) ++covered;
+            }
+        }
+        CHECK(right >= left && bottom >= top);
+        if (right < left) continue;
+        CHECK(covered == 0);                                       // nothing drawn over it
+        CHECK_NEAR((left + right + 1) / 2.0, size / 2.0, 1);       // and it is the one at the centre
+        CHECK_NEAR((top + bottom + 1) / 2.0, size / 2.0, 1);
+        // The screen's pixel just outside each corner is the line's.
+        CHECK(marked.GetPixel(left - 1, top - 1) != plain.GetPixel(left - 1, top - 1));
+        CHECK(marked.GetPixel(right + 1, top - 1) != plain.GetPixel(right + 1, top - 1));
+        CHECK(marked.GetPixel(left - 1, bottom + 1) != plain.GetPixel(left - 1, bottom + 1));
+        CHECK(marked.GetPixel(right + 1, bottom + 1) != plain.GetPixel(right + 1, bottom + 1));
+    }
+}
+
 // A resized view shows what it showed: the image point at its centre stays
 // there, and an image smaller than the view is centred in it again - in the
 // next frame, not at the next edit of the document.
@@ -1825,6 +1883,7 @@ int main() {
     TestInstalledFontFamilies();
     TestTextLayers();
     TestSurfaceDrawsOnWholePixels();
+    TestLoupeCrosshair();
     TestSurfaceFollowsResize();
     TestLayeredUCD();
     TestTextLetterSpacing();
