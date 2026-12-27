@@ -16,6 +16,7 @@
   "Choose more": "Chọn thêm",
   "Choose photos": "Chọn ảnh",
   "Days": "Ngày",
+  "Favourite": "Yêu thích",
   "No access to your photos": "Không có quyền truy cập ảnh của bạn",
   "No photos here": "Không có ảnh ở đây",
   "No photos yet": "Chưa có ảnh",
@@ -24,10 +25,15 @@
   "Reading your photos": "Đang đọc ảnh của bạn",
   "See your photos here": "Xem ảnh của bạn tại đây",
   "Select": "Chọn",
+  "Select at most 1 photo at a time.": {
+    "other": "Chọn tối đa {n} ảnh mỗi lần."
+  },
+  "That did not work for the selected photos.": "Không thực hiện được với các ảnh đã chọn.",
   "The photos and videos you take appear here.": "Ảnh và video bạn chụp sẽ xuất hiện ở đây.",
   "This photo cannot be opened. Its file may be gone.": "Không mở được ảnh này. Tệp của ảnh có thể không còn nữa.",
   "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum chưa thể đọc ảnh trên thiết bị này.",
   "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum không được phép đọc ảnh và video trên thiết bị này nên không có gì để hiển thị.",
   "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum hiển thị ảnh và video trên thiết bị này. Tất cả vẫn ở trên thiết bị: không có gì được tải lên.",
+  "Unfavourite": "Bỏ yêu thích",
   "You have not chosen any photos for UltraAlbum.": "Bạn chưa chọn ảnh nào cho UltraAlbum."
 }

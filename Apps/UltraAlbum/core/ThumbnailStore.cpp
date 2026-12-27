@@ -1,6 +1,6 @@
 // Apps/UltraAlbum/core/ThumbnailStore.cpp
 // See ThumbnailStore.h.
-// Version: 0.2.0
+// Version: 0.3.0
 // Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ThumbnailStore.h"
@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <iterator>
+#include <utility>
 #include <system_error>
 
 namespace fs = std::filesystem;
@@ -94,10 +95,37 @@ void ThumbnailStore::Want(const std::vector<Wanted>& items) {
 
 void ThumbnailStore::StartNext() {
     while (running_.size() < kAtOnce && !queue_.empty()) {
-        const auto [item, side] = std::move(queue_.back());
+        const Wanted next = std::move(queue_.back());
         queue_.pop_back();
-        const std::string name = FileName(item, side);
-        if (!running_.insert(name).second) continue;
+        Start(next.item, next.side);
+    }
+    // One at a time, so that a scroll beginning now does not wait for them.
+    while (running_.empty() && queue_.empty() && !fill_.empty() && !fillPaused_) {
+        const PhotoLibraryItem next = std::move(fill_.back());
+        fill_.pop_back();
+        const std::string name = FileName(next);
+        if (!have_.count(name) && !failed_.count(name)) Start(next, kSide);
+    }
+}
+
+void ThumbnailStore::Fill(const std::vector<PhotoLibraryItem>& items) {
+    fill_.clear();
+    if (folder_.empty()) return;
+    for (const PhotoLibraryItem& item : items) {
+        if (fill_.size() >= kFillMost) break;
+        if (!have_.count(FileName(item))) fill_.push_back(item);
+    }
+    std::reverse(fill_.begin(), fill_.end());   // the next one is taken from the end
+    StartNext();
+}
+
+void ThumbnailStore::PauseFill(bool pause) {
+    if (std::exchange(fillPaused_, pause) && !pause) StartNext();
+}
+
+void ThumbnailStore::Start(const PhotoLibraryItem& item, int side) {
+    const std::string name = FileName(item, side);
+    if (running_.insert(name).second) {
         library_.RequestThumbnail(item, side, PathOf(name), [this, alive = alive_, name, id = item.id, side = side](bool ok) {
             if (!*alive) return;
             running_.erase(name);

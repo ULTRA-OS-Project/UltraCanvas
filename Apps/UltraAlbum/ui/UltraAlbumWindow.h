@@ -5,7 +5,7 @@
 //
 // The look is the design's "photo first": a plain ground, one blue accent,
 // the pictures edge to edge.
-// Version: 0.2.0
+// Version: 0.3.0
 // Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -73,6 +73,7 @@ private:
     void BuildHeader();
     void BuildAlbum();
     void BuildMessage();
+    void BuildActions();
 
     // What access allows now, and the page or the photos that go with it.
     void Refresh();
@@ -83,6 +84,10 @@ private:
     void ShowPage(Page page);
     void AskForAccess();
     void PressMessageButton();
+
+    // The bar under the grid while photos are selected.
+    void UpdateActions();
+    void PerformOnSelected(UltraCanvas::PhotoLibraryAction action);
 
     void SetGrouping(Grouping grouping);
     // The header over the photo; asked in the album's order, so that the
@@ -112,9 +117,10 @@ private:
     std::string thumbnailFolder_;
 
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> header_, titleRow_, notice_, message_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> header_, titleRow_, notice_, message_, actions_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> title_, count_, noticeText_, messageTitle_, messageText_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> select_, noticeButton_, messageButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> share_, favourite_, delete_;
     std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> groupingSwitch_;
     std::shared_ptr<UltraCanvas::UltraCanvasAlbum> album_;
     UltraCanvas::UltraCanvasMediaViewerWindow viewer_;
@@ -123,6 +129,8 @@ private:
     std::unordered_map<std::string, size_t> indexOf_;          // by the item's id
     UltraCanvas::PhotoLibraryAccess access_ = UltraCanvas::PhotoLibraryAccess::Unavailable;
     Page page_ = Page::Loading;
+    bool canSelect_ = false;            // the library can do something with what is selected
+    bool unfavourite_ = false;          // all that is selected are favourites: the button takes the mark away
     int64_t now_ = 0;                   // the moment "Today" is read against
     int64_t groupQuarter_ = -1;         // SectionOf's last answer, and the quarter of an hour it was for
     std::string groupTitle_;

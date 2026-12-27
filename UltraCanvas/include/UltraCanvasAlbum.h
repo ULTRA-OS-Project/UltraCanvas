@@ -2,6 +2,7 @@
 // Photo / video / music album widget: a self-rendered media grid with selectable
 // layout designs, per-item crop / zoom / stretch fitting, action icons and
 // visitor / user-edit / admin modes. A companion to UltraCanvasSlideshow.
+// Version: 1.19.0 - AlbumConfig::decodeInBackground: a scroll that never waits for a picture
 // Version: 1.18.0 - one item per row can show each picture whole (AlbumConfig::wholeAtOnePerRow); a
 //                  thumbnail drawn larger than it is asks for a sharper one (AlbumItem::thumbnailSide,
 //                  onSharperThumbnailNeeded); the grid's columns fill the width to the last pixel
@@ -64,6 +65,7 @@
 #include "UltraCanvasTimer.h"
 #include "UltraCanvasSmoothScroll.h"
 #include "UltraCanvasImageFileWatch.h"
+#include "UltraCanvasPictureDecodeQueue.h"
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -286,6 +288,14 @@ namespace UltraCanvas {
         // each picture in its own proportions (its aspectRatio, no taller than
         // the view), in place of the grid's cell. Opt-in.
         bool  wholeAtOnePerRow    = false;
+
+        // Pictures are decoded on worker threads, to the screen's own pixels,
+        // the ones a scroll reaches next beforehand; a tile stays quiet until
+        // its picture is there. Without it each is decoded in the paint that
+        // first draws it, which a scroll through many shows as a stutter.
+        // Give the items their aspectRatio: a layout that has to ask the
+        // files still reads them where it stands. Opt-in.
+        bool  decodeInBackground  = false;
 
         int   gap          = 8;         // spacing between tiles (px)
         int   outerPadding = 12;        // padding around the whole album (px)
@@ -571,6 +581,12 @@ namespace UltraCanvas {
         // How far the content is scrolled, in pixels: x for the Filmstrip,
         // y for the other layouts.
         Point2Di GetScrollPosition() const { return Point2Di(scrollOffsetX, scrollOffsetY); }
+
+        // What the last paint showed: the pictures drawn, and with
+        // decodeInBackground those still being decoded (the view's and the
+        // ones prepared around it).
+        size_t GetDrawnImageCount() const { return drawnImages.size(); }
+        size_t GetPicturesWaiting() const { return decoder ? decoder->Waiting() : 0; }
 
     private:
         // ===== STATE =====
@@ -895,9 +911,29 @@ namespace UltraCanvas {
         // so it is destroyed first: its worker is joined before any other
         // member goes.
         std::vector<UltraCanvasImageFileWatch::DrawnImage> drawnImages;
+
+        // ===== PICTURES DECODED IN THE BACKGROUND =====
+        // config.decodeInBackground. What the paint in progress misses is
+        // collected and handed over when it ends.
+        std::unique_ptr<UltraCanvasPictureDecodeQueue> decoder;
+        std::vector<UltraCanvasPictureDecodeQueue::Request> wantedPictures;
+        double pixelScale = 0.0;       // while painting so: the screen's pixels in a unit; else 0
+        int lastPaintedOffset = 0;     // which way the album was scrolled last
+        bool scrolledBack = false;
+        // On whole pixels of the screen while pixelScale is set, else as it is.
+        Rect2Dd OnPixels(const Rect2Di& rect) const;
+        float PictureZoom() const;
+        UltraCanvasPictureDecodeQueue::Request PictureRequest(const AlbumItem& item, const std::string& path,
+                                                              const Rect2Di& rect, float zoom) const;
+        // True when the tile is painted, false where its file cannot be read.
+        bool DrawDecodedPicture(IRenderContext* ctx, const AlbumItem& item, const std::string& path,
+                                const Rect2Di& rect, float zoom);
+        void DrawQuietTile(IRenderContext* ctx, const Rect2Di& rect);
+        void AskForSharperThumbnail(const AlbumItem& item, const Rect2Di& rect);
         UltraCanvasImageFileWatch imageFileWatch{[this]() {
             // A new picture can have a new shape, which the aspect-driven
             // layouts (Justified / Masonry) are built from.
+            if (decoder) decoder->Clear();
             InvalidateAlbumLayout();
             RequestRedraw();
         }};

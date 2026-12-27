@@ -9,6 +9,7 @@
 // methods at the end with the request's id. They are implemented in
 // UltraCanvasAndroidPhotoLibrary.cpp.
 //
+// Version: 1.2.0 - perform: share, trash, favourite
 // Version: 1.1.0 - large thumbnails from the photo itself (decodeScaled)
 // Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
@@ -17,10 +18,13 @@ package org.ultraos.ultracanvas;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentSender;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.ContentObserver;
@@ -63,6 +67,16 @@ public final class PhotoLibrary {
 
     // Outside UltraCanvasActivity's own range (0x4000 to 0x7FFF).
     private static final int PERMISSION_REQUEST = 0x3A17;
+    private static final int PERFORM_REQUEST = 0x3A18;
+
+    // PhotoLibraryAction and PhotoLibraryResult, number by number.
+    private static final int ACTION_SHARE = 0;
+    private static final int ACTION_TRASH = 1;
+    private static final int ACTION_FAVOURITE = 2;
+    private static final int ACTION_UNFAVOURITE = 3;
+    private static final int RESULT_FAILED = 0;
+    private static final int RESULT_DONE = 1;
+    private static final int RESULT_CANCELLED = 2;
     // Changes closer together than this are told once: a burst of photos.
     private static final long CHANGE_DELAY_MS = 700;
     // An answer sooner than this was given without a prompt.
@@ -405,6 +419,100 @@ public final class PhotoLibrary {
         return ok;
     }
 
+    // ===== SHARE, TRASH, FAVOURITE =====
+
+    // UI thread only: who waits for the system's question, 0 = no one.
+    private int performing;
+
+    /** Whether perform can do `action` on this Android. Any thread. */
+    public boolean canPerform(int action) {
+        // Before Android 11 the gallery has neither a trash nor favourites.
+        return action == ACTION_SHARE
+                || (action >= ACTION_TRASH && action <= ACTION_UNFAVOURITE && Build.VERSION.SDK_INT >= 30);
+    }
+
+    /** `items`: "i12,v7" for the image 12 and the video 7. */
+    public void perform(final int requestId, final int action, final String items) {
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (action == ACTION_SHARE) {
+                        share(items);
+                        nativeOnPerformed(requestId, RESULT_DONE);
+                    } else if (performing != 0 || !canPerform(action)) {
+                        nativeOnPerformed(requestId, RESULT_FAILED);
+                    } else {
+                        // Android asks the user itself; onPerformResult answers.
+                        IntentSender question = questionFor(action, urisOf(items)).getIntentSender();
+                        performing = requestId;
+                        activity.startIntentSenderForResult(question, PERFORM_REQUEST, null, 0, 0, 0);
+                    }
+                } catch (IntentSender.SendIntentException e) {
+                    performFailed(requestId, e);
+                } catch (RuntimeException e) {
+                    // No app to share with, a photo that is gone, a refusal.
+                    performFailed(requestId, e);
+                }
+            }
+        });
+    }
+
+    private void performFailed(int requestId, Exception e) {
+        Log.w(TAG, "PhotoLibrary: not performed: " + e);
+        if (performing == requestId) performing = 0;
+        nativeOnPerformed(requestId, RESULT_FAILED);
+    }
+
+    /** The activity's onActivityResult; true when it was for here. */
+    boolean onActivityResult(int requestCode, int resultCode) {
+        if (requestCode != PERFORM_REQUEST) return false;
+        int requestId = performing;
+        performing = 0;
+        if (requestId != 0) {
+            nativeOnPerformed(requestId, resultCode == Activity.RESULT_OK ? RESULT_DONE : RESULT_CANCELLED);
+        }
+        return true;
+    }
+
+    private static ArrayList<Uri> urisOf(String items) {
+        ArrayList<Uri> uris = new ArrayList<Uri>();
+        for (String item : items.split(",")) {
+            uris.add(uriOf(Long.parseLong(item.substring(1)), item.charAt(0) == 'v'));
+        }
+        return uris;
+    }
+
+    // Android 11 and later: canPerform.
+    private PendingIntent questionFor(int action, List<Uri> uris) {
+        ContentResolver resolver = activity.getContentResolver();
+        if (action == ACTION_TRASH) return MediaStore.createTrashRequest(resolver, uris, true);
+        return MediaStore.createFavoriteRequest(resolver, uris, action == ACTION_FAVOURITE);
+    }
+
+    private void share(String items) {
+        ArrayList<Uri> uris = urisOf(items);
+        boolean images = items.indexOf('i') >= 0;
+        boolean videos = items.indexOf('v') >= 0;
+        String type = images && videos ? "*/*" : videos ? "video/*" : "image/*";
+        Intent intent;
+        if (uris.size() == 1) {
+            intent = new Intent(Intent.ACTION_SEND);
+            intent.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+        } else {
+            intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
+            intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        }
+        intent.setType(type);
+        // The app that is picked may read these and nothing else. The grant
+        // goes by the clip, which the chooser takes over.
+        ClipData clip = new ClipData("photos", new String[] { type }, new ClipData.Item(uris.get(0)));
+        for (int i = 1; i < uris.size(); i++) clip.addItem(new ClipData.Item(uris.get(i)));
+        intent.setClipData(clip);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        activity.startActivity(Intent.createChooser(intent, null));
+    }
+
     // ===== AN ITEM'S OWN FILE =====
 
     public void requestFile(final int requestId, final long id, final boolean video, final String cacheFolder) {
@@ -512,6 +620,7 @@ public final class PhotoLibrary {
     private static native void nativeOnAccess(int requestId, int access);
     private static native void nativeOnListed(int requestId, String listing);
     private static native void nativeOnThumbnail(int requestId, boolean ok);
+    private static native void nativeOnPerformed(int requestId, int result);
     private static native void nativeOnFile(int requestId, String path);
     private static native void nativeOnChanged();
 }

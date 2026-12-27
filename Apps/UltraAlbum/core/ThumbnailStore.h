@@ -9,6 +9,7 @@
 // at any time: what is missing is made again.
 //
 // UI thread only.
+// Version: 0.3.0 - Fill: the rest of the library while nothing else is asked for
 // Version: 0.2.0 - three sizes: a grid of one or two in a row needs sharper ones
 // Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
@@ -58,13 +59,21 @@ public:
     };
     void Want(const std::vector<Wanted>& items);
 
+    // These too, in this order, while nothing is wanted: so that a scroll
+    // finds its pictures made. Only the grid's size, and the first kFillMost
+    // that have none. Replaces the ones given before.
+    static constexpr size_t kFillMost = 5000;
+    void Fill(const std::vector<UltraCanvas::PhotoLibraryItem>& items);
+    // Not while the app is in the background or shows something else.
+    void PauseFill(bool pause);
+
     // A file is there: the item's id, the path and the size it was made in.
     std::function<void(const std::string& id, const std::string& path, int side)> onReady;
 
     // Try again the ones that could not be made (the gallery changed).
     void ForgetFailures() { failed_.clear(); }
 
-    // What was asked for and is not made yet.
+    // What was asked for and is not made yet; Fill's are not counted until begun.
     size_t Waiting() const { return queue_.size() + running_.size(); }
     size_t Failed() const { return failed_.size(); }
 
@@ -76,12 +85,15 @@ public:
 
 private:
     void StartNext();
+    void Start(const UltraCanvas::PhotoLibraryItem& item, int side);
     std::string PathOf(const std::string& name) const;
 
     UltraCanvas::UltraCanvasPhotoLibrary& library_;
     std::string folder_;
     std::unordered_set<std::string> have_, running_, failed_;   // file names
     std::vector<Wanted> queue_;                                 // the next one last
+    std::vector<UltraCanvas::PhotoLibraryItem> fill_;           // the next one last
+    bool fillPaused_ = false;
     std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);   // for answers that come after the end
     std::thread trimmer_;
 };

@@ -128,6 +128,7 @@ check "$repo/UltraCanvas/libspecific/Video/VideoBackendAndroidCapture.cpp" -DULT
 
 # UltraAlbum, a phone's application: its Android arms are the ones that ship.
 check "$repo/UltraCanvas/core/UltraCanvasPhotoLibrary.cpp"
+check "$repo/UltraCanvas/core/UltraCanvasPictureDecodeQueue.cpp"
 for f in "$repo"/Apps/UltraAlbum/*.cpp "$repo"/Apps/UltraAlbum/*/*.cpp; do
     check "$f" -I "$repo/Apps/UltraAlbum" '-DULTRAALBUM_VERSION="0.0.0"'
 done

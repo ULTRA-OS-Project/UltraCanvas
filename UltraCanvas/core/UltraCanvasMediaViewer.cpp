@@ -1,6 +1,7 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.45.2 - the phone's menu offers "Fit to screen" only where it changes something (IsZoomedToFit)
 // Version: 1.45.1 - the phone layout's texts in the theme's sizes (PhoneText), a third smaller than before
 // Version: 1.45.0 - every text the viewer shows goes through Tr: the toolbar's tooltips, the zoom and
 //                   transition boxes (their callbacks look the chosen text up in the list the box was filled
@@ -4553,7 +4554,8 @@ void UltraCanvasMediaViewer::AddPhoneMenuItems(UltraCanvasMenu& menu) {
         menu.AddItem(MenuItemData::Separator());
         menu.AddItem(MenuItemData::Action(Tr("Zoom In"), [this] { ZoomIn(); }));
         menu.AddItem(MenuItemData::Action(Tr("Zoom Out"), [this] { ZoomOut(); }));
-        menu.AddItem(MenuItemData::Action(Tr("Fit"), [this] { ZoomToFit(); }));
+        // Fitted already, it would do nothing.
+        if (!IsZoomedToFit()) menu.AddItem(MenuItemData::Action(Tr("Fit to screen"), [this] { ZoomToFit(); }));
     }
 }
 
@@ -5787,6 +5789,11 @@ void UltraCanvasMediaViewer::ZoomOut() {
     }
     if (auto* vv = ActiveVectorView()) { vv->SetZoom(vv->GetZoom() / 1.25f); return; }
     if (activeKind == MediaKind::Image && surface) surface->ZoomBy(1.0 / 1.25);
+}
+
+bool UltraCanvasMediaViewer::IsZoomedToFit() const {
+    if (const auto* drawing = ActiveVectorView()) return drawing->IsAtFit();
+    return activeKind == MediaKind::Image && surface && surface->IsAutoFit();
 }
 
 void UltraCanvasMediaViewer::ZoomToFit() {

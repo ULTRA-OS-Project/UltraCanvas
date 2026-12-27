@@ -229,10 +229,32 @@ static void TestStore(const fs::path& root) {
         Check(store.Find(edited).empty(), "an edited photo's old picture is not shown for it");
     }
     // The answers still on their way find no store.
+    const auto answerAll = [&library] { while (!library.asked.empty()) library.AnswerFirst(true); };
+    answerAll();
+    {
+        ThumbnailStore store(library, folder);
+        store.Fill(Photos(1, 12));   // 1, 3 and some others are there
+        Check(library.asked.size() == 1, "the rest is made one at a time");
+        const std::string first = library.Order();
+        store.Want(Want(Photos(28, 29)));
+        Equal(library.Order(), first + " 28 29", "what comes into view does not wait for it");
+        store.PauseFill(true);
+        answerAll();
+        Check(library.asked.empty() && store.Find(Photos(12, 12)[0]).empty(), "and it stops while the app is away");
+        store.PauseFill(false);
+        Check(library.asked.size() == 1, "and goes on after");
+        answerAll();
+        bool all = true;
+        for (const PhotoLibraryItem& photo : Photos(1, 12)) all = all && !store.Find(photo).empty();
+        Check(all, "until all are made");
+        store.Fill(Photos(1, 12));
+        Check(library.asked.empty(), "and none twice");
+        store.Fill(Photos(13, 14));
+    }
     while (!library.asked.empty()) library.AnswerFirst(true);
     ThumbnailStore again(library, folder);
     Check(!again.Find(photos[0]).empty(), "found again at the next start");
-    Check(again.Find(photos[10]).empty(), "one never made is not");
+    Check(again.Find(photos[19]).empty(), "one never made is not");
 }
 
 static void TestTrim(const fs::path& root) {

@@ -2,7 +2,7 @@
 
 The photos and videos of your phone in one grid, newest first, by day, month
 or year. It reads the phone's own gallery and has no internet permission:
-nothing leaves the phone.
+nothing leaves the phone unless you share it.
 
 ## Contents
 
@@ -44,11 +44,18 @@ where they are.
 | The arrow at the upper left, or the back key | returns to the grid |
 | The three dots at the upper right | the slideshow, the zoom, the previous and the next one |
 | *Select*, or hold a photo | selects; hold and drag selects all between. *Done* or the back key ends it |
+| *Share*, below the selected photos | the phone's share sheet: you pick the app they go to |
+| *Favourite* | marks them with a heart; *Unfavourite* when all of them have one |
+| *Delete* | moves them to the phone's trash, from where its own gallery app can bring them back |
 
 A video shows its length at the lower right, a favourite a heart at the lower
 left. A photo taken or deleted meanwhile appears or goes by itself. The look
 is light or dark as the phone's, and the texts follow the text size set in the
 phone's settings.
+
+Before it deletes or marks anything Android asks once more itself. *Favourite*
+and *Delete* need Android 11 or later, and no more than 500 photos can be
+shared, or 2000 deleted, at a time.
 
 ## Access to your photos
 
@@ -67,7 +74,8 @@ A change made in the phone's settings is seen when you come back.
 ## Thumbnails
 
 Made as they come into view - sharper ones when one or two stand in a row -
-and kept in the app's cache, up to 500 MB; above
+and, while there is nothing else to do and UltraAlbum is in front, for the
+newest 5000 beforehand. They are kept in the app's cache, up to 500 MB; above
 that the oldest go. Clearing the app's cache in the phone's settings only
 means they are made again.
 
@@ -92,5 +100,6 @@ window over a gallery the test plays).
 
 ## Not there yet
 
-Albums, search, sharing, deleting and editing; a pinch to zoom an open photo;
+Albums, search and editing; sharing and deleting on a computer, or from an
+open photo; a pinch to zoom an open photo;
 HEIC photos full size on Android; the iPhone.

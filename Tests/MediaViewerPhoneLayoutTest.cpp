@@ -310,6 +310,27 @@ int main() {
         bool saveAs = false;
         for (const MenuItemData& item : menu->GetItems()) saveAs = saveAs || item.label == "Save as\xE2\x80\xA6";
         Check(saveAs, "and Save as");
+        const auto fit = [&b] {
+            UltraCanvasMenu* open = b.Menu();
+            if (open)
+                for (const MenuItemData& item : open->GetItems())
+                    if (item.label == "Fit to screen") return true;
+            return false;
+        };
+        Check(!fit(), "a picture that fits already is not offered to be fitted");
+        menu->CloseMenu();
+        b.Frame();
+        viewer->ZoomIn();
+        b.Tap(b.Middle("MV_More"));
+        menu = b.Menu();
+        Check(menu && fit(), "an enlarged one is");
+        for (const MenuItemData& item : menu ? menu->GetItems() : std::vector<MenuItemData>())
+            if (item.label == "Fit to screen") {
+                const auto chosen = item.onClick;
+                chosen();
+                break;
+            }
+        Check(b.Surface().IsAutoFit(), "and choosing it fits the picture");
         if (slideshow >= 0) menu->GetItems()[slideshow].onClick();
         menu->CloseMenu();
         b.Frame();

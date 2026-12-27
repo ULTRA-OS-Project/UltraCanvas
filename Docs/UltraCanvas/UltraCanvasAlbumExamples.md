@@ -11,6 +11,7 @@
   - [Items](#items)
   - [Automatic video poster frames](#automatic-video-poster-frames)
   - [Thumbnails on demand](#thumbnails-on-demand)
+  - [Pictures decoded in the background](#pictures-decoded-in-the-background)
   - [Pictures saved over](#pictures-saved-over)
   - [Configuration](#configuration)
   - [Section headers](#section-headers)
@@ -220,6 +221,34 @@ album->SetItemThumbnail(7, "/path/to/cache/7-1024.jpg", 1024);
 
 `Apps/UltraAlbum` does this with
 [`UltraCanvasPhotoLibrary`](UltraCanvasPhotoLibrary.md) and a cache on disk.
+
+### Pictures decoded in the background
+
+A tile's picture is read and decoded in the paint that first draws it. For a
+page of an album that is not seen; in a scroll through hundreds, on a phone's
+sharp screen, each new row stops the picture for some hundredths of a second.
+`decodeInBackground` moves that to worker threads:
+
+```cpp
+AlbumConfig cfg = album->GetConfig();
+cfg.decodeInBackground = true;
+album->SetConfig(cfg);
+```
+
+- A tile stays quiet until its picture is there; the ones in view come first,
+  then those within a view's height, in the direction of the scroll first. A
+  scroll at a finger's speed finds them ready.
+- Each is decoded once, to exactly the screen pixels its tile covers, and
+  copied from then on. The album keeps about eight views of them (32 to 128
+  MB; [`UltraCanvasPictureDecodeQueue`](UltraCanvasPictureDecodeQueue.md)).
+- A tile that changes its size - a pinch - shows the picture it has,
+  enlarged, until the sharp one is ready.
+- Give the items their `aspectRatio`. A layout that follows the shape of the
+  pictures reads each file whose shape it is not told, on the UI thread.
+- `GetPicturesWaiting()` counts what is still being decoded.
+
+It is off by default: an album of a few pictures is painted complete the first
+time without it.
 
 ### Pictures saved over
 
