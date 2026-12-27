@@ -1,3 +1,84 @@
+#### 2026-12-27 *0.9.779*
+- **AudioFX has a limiter and two equalisers.** `AudioFX_Limit` turns the volume
+  down shortly before a peak, so that no sample is above the ceiling and none is
+  cut off; with a gain in front it makes a track louder. `AudioFX_Equalize` takes
+  any number of bands (peak, shelves, passes, notch), and
+  `AudioFX_GetEqualizerCurve` gives the curve to draw. `AudioFX_GraphicEqualizer`
+  has ten bands an octave apart, and each gets exactly the gain its slider says,
+  however its neighbours are set. `AudioFX_HighShelf` is the treble control to go
+  with the bass.
+- **Demo, Audio FX:** limiter, treble boost, equalizer and graphic equalizer in the
+  playground, in every language. In a small window the page no longer cuts off the
+  player and the last options, and a value with a decimal comma ("0,45") is written
+  right: whole numbers read "6," before.
+- **AudioFX changes the tempo without the pitch, and has a gate.**
+  `AudioFX_ChangeTempo` makes a sound faster or slower, from a quarter of the
+  speed to four times, while voices and instruments keep their pitch and every
+  beat stays one beat at its own moment. Together with `AudioFX_ChangeSpeed` it
+  changes the pitch alone. `AudioFX_Gate` turns the pauses down and opens shortly
+  before the next sound, so that no word loses its beginning; what is between the
+  pauses is not touched.
+- **Demo, Audio FX:** *Gate* and *Tempo* in the playground, in every language, and
+  a note while an effect is working on a long track.
+- **AudioFX is a module every application can use.** The 18 effects that lived
+  inside the Demo's playground - gain, normalize, compressor, fades, low-pass,
+  high-pass, band-pass, bass shelf, echo, reverb, tremolo, flanger, vibrato,
+  saturation, bit crush, speed, reverse - are functions of the shared core now
+  (`AudioFX/AudioFX.h`, target `AudioFX`), on every platform and without any
+  third-party library. `AudioFXEffectChain` runs several in a row,
+  `AudioFX_GetWaveform` gives a waveform display its envelope, and
+  `UltraCanvasAudioFXBridge.h` loads, saves and plays through the framework's
+  own sound.
+  - Corrected on the way: a filter tuned above half the sample rate (15 kHz on a
+    16 kHz recording) no longer runs away into noise; bit crush keeps silence
+    silent instead of moving it to a constant level; speeding a sound up no
+    longer folds its treble back as tones that were never there; one broken
+    sample no longer ruins the rest of the track.
+  - Echo and reverb can add a tail (`tailSeconds`), so that they ring out after
+    the sound has ended.
+  - The Demo's *Audio FX* page runs the module; its documentation, diagram and
+    the module registry say what is built and what is planned.
+- **AudioFX measures loudness and reduces noise.** `AudioFX_MeasureLoudness` gives
+  the loudness as broadcasters and streaming services measure it (LUFS, ITU-R
+  BS.1770-4 and EBU R 128): the whole sound, its loudest moments, the range
+  between quiet and loud, and the true peak between the samples.
+  `AudioFX_NormalizeLoudness` brings a sound to a loudness without pushing a peak
+  above a limit. `AudioFX_ReduceNoise` makes steady noise quieter - hiss, a fan,
+  hum - after `AudioFX_LearnNoise` has heard it alone, or by finding it itself.
+  - KissFFT, which the spectrogram already uses, is compiled into the module.
+- **Demo, Audio FX:** *Match loudness*, *Noise reduction* and *Hiss test*
+  in the playground, in every language, and a line that says how loud the track
+  is before and after an effect.
+- **The application packages carry the third-party licence file.**
+  `THIRD_PARTY_LICENSES.md`, with the copyright lines of the bundled code, fonts
+  and libraries, was in the SDK alone. It is now at the top of the Linux and
+  Windows packages (the archive, the ZIP, the installer and the MSIX), in every
+  macOS app's `Contents/Resources/` and in the suite's folder, and in what is cut
+  out of those: UltraCanvasStart, the UltraStore packages and their runtime. A
+  packager that does not find the file stops.
+- **The lists of third-party sources match what the project uses.** The Demo's
+  *Dependencies & Third Party* page, `Docs/Dependencies.md`,
+  `THIRD_PARTY_LICENSES.md`, `master_dependencies.yaml` and the module overview
+  were compared with the build files, the vendored folders, the packages' library
+  lists and the hosts the applications ask.
+  - Added: the Firefox Translations models, llama.cpp and Moonshine Voice
+    (UltraAI), TDLib, signal-cli and vodozemac (UltraIM), libdatachannel and its
+    parts, Opus and FFmpeg (UltraRTC), the ODBC and MongoDB drivers, mlkem-native,
+    UltraNet's plug-in libraries, the audio codecs, spell checking, the fonts, the
+    servers' Python packages, and the online sources (OpenStreetMap, Open-Meteo,
+    NASA, EUMETSAT, Hugging Face, ...) with their terms.
+  - Corrected: AudioFX names KissFFT, the only library it uses; QOI is
+    Dominic Szablewski's code, not the framework's own; the CorelDRAW reader is
+    built on Windows; UltraNet's TLS is the system's on Windows and macOS; OCR
+    downloads its language data and has no ONNX engine.
+  - `THIRD_PARTY_LICENSES.md` has entries for what was bundled without one -
+    the Ubuntu fonts, miniaudio, miniz, qrcodegen, KissFFT, stb_image, QOI, curl,
+    the Rust crates, the UltraStore portal's Bootstrap and Dropzone - and a section
+    on the libraries the packages carry. `media/fonts/Ubuntu-LICENCE.txt` is the
+    Ubuntu Font Licence, which has to accompany the fonts.
+  - On the Demo page a purpose longer than its column wraps instead of ending in
+    "...", and the platform columns are wide enough for their longest line.
+
 #### 2026-12-26 *0.9.778*
 - **`check_locale_catalogues.py` fails on a key a catalogue holds twice.** Two
   branches that each add the same text to a catalogue that is not in sorted
