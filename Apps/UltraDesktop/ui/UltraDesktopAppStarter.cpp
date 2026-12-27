@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
 // The Apps window. See the header.
+// Version: 0.10.4 - added programs among the installed ones: names are in the order of the interface's language, accents with their letter
 // Version: 0.10.3 - Open(over): measured and centred on the desktop's monitor, not on whichever
 //                   the platform first put the new window on
 // Version: 0.10.2 - the boxed cards' sub-category names smaller (8.5 px, was
@@ -1480,7 +1481,7 @@ void UltraDesktopAppStarter::ComposeApps() {
     if (addedAny) {
         // Among the installed ones, by name, as they are read.
         std::stable_sort(list->begin(), list->end(), [](const UCDesktopEntry& a, const UCDesktopEntry& b) {
-            return Lower(a.name) < Lower(b.name);
+            return UltraLocalisation::CompareText(a.name, b.name) < 0;
         });
     }
     apps_ = list;

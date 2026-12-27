@@ -3745,6 +3745,9 @@ namespace UltraCanvas {
         bool IsOnItemName(const ItemLayout& item, const Point2Di& contentPoint) const;
         int  IconMenuActionAt(const Point2Di& localPoint, size_t& outEntry) const;
         int  DetailsHeaderColumnAt(const Point2Di& localPoint) const;
+        // Sorts by the column whose title is at the point, or turns the order
+        // round when it is sorted by it already; false when none is there.
+        bool ClickDetailsHeader(const Point2Di& localPoint);
         // Splitter under a widget-local point — its own index (the column it
         // belongs to, see ColumnSplitterHit::index), or -1. The grab area is
         // the painted strip grown by splitterHitMargin on both sides.

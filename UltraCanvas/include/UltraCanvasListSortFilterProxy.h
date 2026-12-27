@@ -38,8 +38,9 @@
 //     source gave them, and sorting by one column then another leaves a
 //     predictable result instead of an arbitrary one.
 //
+// Version: 1.1.0 - CompareText and CompareNatural in the order of the interface's language
 // Version: 1.0.0
-// Last Modified: 2026-09-19
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -155,7 +156,10 @@ public:
 
     // ===== COMPARATOR BUILDING BLOCKS =====
     // The default comparisons, exposed because a custom comparator usually
-    // wants one of them for its tie-breaks. Both return <0 / 0 / >0.
+    // wants one of them for its tie-breaks. All return <0 / 0 / >0.
+    // Text is compared as a person reads it, in the interface's language:
+    // "Übersetzer" is with the names in U (UltraLocalisation::CompareText);
+    // `caseSensitive` compares the bytes instead.
     static int CompareValues(const ListDataValue& left, const ListDataValue& right,
                              ListSortKind kind);
     static int CompareText(const std::string& left, const std::string& right,

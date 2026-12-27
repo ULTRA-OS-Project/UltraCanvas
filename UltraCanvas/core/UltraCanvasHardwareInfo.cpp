@@ -72,7 +72,7 @@ std::string JoinStrings(const std::vector<std::string>& parts, const std::string
 
 // As the interface's language writes it: "9,85" in a German one.
 std::string FormatDouble(double value, int decimals) {
-    return UltraLocalisation::FormatNumber(value, decimals, /*grouped*/ false);
+    return UltraLocalisation::FormatNumber(value, decimals, /*grouped*/ false);   // locale-ok: shown to a person
 }
 
 // A snapshot is cached whole, with the flags it was captured under: a later
@@ -822,7 +822,7 @@ HardwarePropertyGroup MakeGroup(const std::string& id, const std::string& title,
 // and the like mean something else elsewhere.
 
 std::string ShownPercent(double percent, int decimals) {
-    return UltraLocalisation::FormatPercent(percent / 100.0, decimals);
+    return UltraLocalisation::FormatPercent(percent / 100.0, decimals);   // locale-ok: shown to a person
 }
 
 std::string YesOrNo(bool yes) { return yes ? Tr("Yes") : Tr("No"); }

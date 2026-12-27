@@ -51,6 +51,8 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.75.4 - names are in the order of the interface's language, accents with their letter; the second of two quick
+//                  clicks on a column title sorts again (it opened the file scrolled under it)
 // Version: 1.75.3 - the info bar's counts ("12 items", "3 items selected"), what an empty display
 //                  says, the hidden-items notice and what a delete reports are in the user's language
 // Version: 1.75.2 - RenderFileThumbnail: a text page is the page alone, without the box's empty sides
@@ -255,7 +257,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -476,17 +478,6 @@ namespace UltraCanvas {
         }
 
         std::string LowerExtension(const std::string& name);   // defined below
-
-        int CompareNoCase(const std::string& a, const std::string& b) {
-            size_t n = std::min(a.size(), b.size());
-            for (size_t i = 0; i < n; ++i) {
-                int ca = std::tolower(static_cast<unsigned char>(a[i]));
-                int cb = std::tolower(static_cast<unsigned char>(b[i]));
-                if (ca != cb) return ca < cb ? -1 : 1;
-            }
-            if (a.size() == b.size()) return 0;
-            return a.size() < b.size() ? -1 : 1;
-        }
 
         // ===== FILE TYPE COLOUR FAMILIES =====
         // A family is a hue (what kind of file this is) plus a ladder of
@@ -4767,13 +4758,13 @@ namespace UltraCanvas {
             int cmp = 0;
             switch (field) {
                 case FilerSortField::Name:
-                    cmp = CompareNoCase(a.name, b.name);
+                    cmp = UltraLocalisation::CompareText(a.name, b.name);
                     break;
                 case FilerSortField::Size:
                     cmp = a.size < b.size ? -1 : (a.size > b.size ? 1 : 0);
                     break;
                 case FilerSortField::Type:
-                    cmp = CompareNoCase(a.typeName, b.typeName);
+                    cmp = UltraLocalisation::CompareText(a.typeName, b.typeName);
                     break;
                 case FilerSortField::ModifiedDate:
                     cmp = a.modifiedTime < b.modifiedTime ? -1
@@ -4784,7 +4775,7 @@ namespace UltraCanvas {
                         : (a.createdTime > b.createdTime ? 1 : 0);
                     break;
             }
-            if (cmp == 0) cmp = CompareNoCase(a.name, b.name);
+            if (cmp == 0) cmp = UltraLocalisation::CompareText(a.name, b.name);
             return asc ? cmp < 0 : cmp > 0;
         });
     }
@@ -18222,6 +18213,15 @@ namespace UltraCanvas {
         return -1;
     }
 
+    bool UltraCanvasFilerWidget::ClickDetailsHeader(const Point2Di& localPoint) {
+        const int col = DetailsHeaderColumnAt(localPoint);
+        if (col < 0) return false;
+        const FilerSortField field = detailsColumns[col].field;
+        if (sortField == field) SetSortAscending(!sortAscending);
+        else SetSort(field, true);
+        return true;
+    }
+
     // ===== HOVER TOOLTIPS =====
     // Two things under the cursor can describe themselves: a hover icon-menu
     // button (its action) and an item name that did not fit the space it was
@@ -19583,15 +19583,7 @@ namespace UltraCanvas {
                 }
 
                 // Details header: click toggles / switches the sort column.
-                {
-                    int col = DetailsHeaderColumnAt(local);
-                    if (col >= 0) {
-                        FilerSortField f = detailsColumns[col].field;
-                        if (sortField == f) SetSortAscending(!sortAscending);
-                        else SetSort(f, true);
-                        return true;
-                    }
-                }
+                if (ClickDetailsHeader(local)) return true;
 
                 {
                     Point2Di content = ToContentPoint(local);
@@ -19734,6 +19726,9 @@ namespace UltraCanvas {
                 if (IsInInfoBar(local)) return true;
                 // A double-click on a divider must not open the entry behind it.
                 if (ColumnSplitterAt(local) >= 0) return true;
+                // On a column title it is the second of two quick clicks, and
+                // never one on the entry scrolled under it.
+                if (ClickDetailsHeader(local)) return true;
                 int index = ItemAt(ToContentPoint(local));
                 if (index >= 0) {
                     ActivateEntry(static_cast<size_t>(index));

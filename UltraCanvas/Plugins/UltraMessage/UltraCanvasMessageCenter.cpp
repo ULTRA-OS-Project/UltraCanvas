@@ -1,5 +1,6 @@
 // UltraCanvas/Plugins/UltraMessage/UltraCanvasMessageCenter.cpp
 // See include/Plugins/UltraMessage/UltraCanvasMessageCenter.h.
+// Version: 0.4.2 - the messengers: names are in the order of the interface's language, accents with their letter
 // Version: 0.4.1 - the detail as a mail; Open without an action brings the application in front;
 //                  the real unread count; icons on the buttons and the row menu
 // Version: 0.4.0 - a run of messages from one sender: the first row with the icon and the
@@ -1248,7 +1249,7 @@ void UltraCanvasMessageCenter::RebuildSources() {
             std::vector<std::pair<std::string, const Service*>> services;
             for (const auto& [key, service] : chatServices) services.push_back({key, &service});
             std::stable_sort(services.begin(), services.end(), [](const auto& a, const auto& b) {
-                return Lower(a.second->title) < Lower(b.second->title);
+                return UltraLocalisation::CompareText(a.second->title, b.second->title) < 0;
             });
             for (const auto& [key, service] : services) {
                 const std::string serviceId = "svc:" + std::to_string(section) + ":" + key;

@@ -221,6 +221,15 @@ static void TestSortKinds() {
              "CompareText ignores case when asked to");
     CheckInt(UltraCanvasListSortFilterProxy::CompareText("ABC", "abd", true) < 0, 1,
              "and still orders sensibly when it does not");
+
+    // A name with an accent is with its letter, not after Z.
+    auto names = std::make_shared<UltraCanvasMultiColumnListModel>();
+    names->SetColumns({ ListColumnDef("Name", 100) });
+    for (const char* name : { "Zoom", "Übersetzer", "Uhr", "Élan", "Editor" })
+        names->AddItem(MultiColumnListItem{{ name }});
+    UltraCanvasListSortFilterProxy byName(names);
+    byName.SortByColumn(0, ListSortOrder::Ascending);
+    CheckOrder(byName, { "Editor", "Élan", "Übersetzer", "Uhr", "Zoom" }, "accents are with their letter");
 }
 
 // ---- 4. Numbers ------------------------------------------------------------

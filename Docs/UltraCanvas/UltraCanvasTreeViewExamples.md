@@ -383,7 +383,9 @@ is left out.
 ### Sorting Modes
 
 `SetSortMode(TreeSortMode, bool ascending)` sorts the whole tree and remembers the
-choice. `Alphabetic` compares `data.text` case-insensitively; `LastAccess` compares
+choice. `Alphabetic` compares `data.text` as a person reads it, in the interface's
+language ([the order of names](../Modules/UltraLocalisation/README.md#the-order-of-names));
+`LastAccess` compares
 `data.accessSequence` (stamp it when a variable is read/written, then sort
 descending to float the most recently touched entries to the top). Node-level and
 alphabetical helpers remain available:

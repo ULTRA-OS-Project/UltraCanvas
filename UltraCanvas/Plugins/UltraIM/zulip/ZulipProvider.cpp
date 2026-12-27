@@ -1,5 +1,6 @@
 // Plugins/UltraIM/zulip/ZulipProvider.cpp
 // Zulip - the streams and direct messages of a Zulip organization as UltraIM conversations
+// Version: 0.2.3 - the contacts: names are in the order of the interface's language, accents with their letter
 // Version: 0.2.2 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.2.1 - reactions: a message's reactions (its emoji_code as the character; the organization's own
 //                  emoji as :name:) counted per emoji, and the queue's "reaction" events adding and taking
@@ -8,7 +9,7 @@
 //                  typist's start told again every typingRefreshMs until their stop, message or expiry); a
 //                  message deleted here before the queue's echo of it came is not received again
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "ZulipProvider.h"
@@ -16,6 +17,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCrypt/UltraCryptCore.h"
 #include "UltraIM/UltraIMCore.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
 #include "UltraNet/UltraNetMime.h"
@@ -1642,7 +1644,7 @@ void ZulipProvider::FetchContacts(UltraIMContactsCallback onResult) {
             }
         }
         std::sort(out.begin(), out.end(), [](const UltraIMContact& a, const UltraIMContact& b) {
-            return UltraIM_FoldCase(a.displayName) < UltraIM_FoldCase(b.displayName);
+            return UltraCanvas::UltraLocalisation::CompareText(a.displayName, b.displayName) < 0;
         });
         if (onResult) onResult(UltraIMResult::Ok(), out);
     });

@@ -38,6 +38,7 @@
 //   std::string progress = UltraCanvas::TrF("Deleted {0} of {1}", done, count);      // "1 von 3 gelöscht"
 //   std::string language = UltraCanvas::UltraLocalisation::CurrentLanguage();        // "de"
 //
+// Version: 1.5.0 - CompareText, CompareNatural: the order of names in the person's language
 // Version: 1.3.0 - TrNC: a plural text with a context
 // Version: 1.2.0 - LocaleFormats from the operating system (Windows, macOS, POSIX, the browser) or CLDR's
 //                  for the language (FormatSource, Language.conf's formats=); FormatInteger, FormatPercent,
@@ -46,7 +47,7 @@
 //                  writes them (CLDR's symbols); TrF's floating point argument with the language's
 //                  decimal separator
 // Version: 1.0.0 - phase L1: the three layers, the fallback walk, plurals, Language.conf
-// Last Modified: 2026-11-28
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -329,6 +330,23 @@ namespace UltraCanvas {
         // apostrophes of grouping, a leading sign ("-" or U+2212). False,
         // `out` untouched, for anything else.
         static bool ParseNumber(std::string_view text, double& out, std::string_view language = {});
+
+        // ===== THE ORDER OF NAMES =====
+        // For a list a person reads, sorted: <0, 0 or >0 as `left` is before,
+        // like or after `right`. "Übersetzer" is with the names in U, "Élan"
+        // with those in E, small and capital letters alike; the letters the
+        // language has of its own are where it has them - ä after z in
+        // Swedish and Finnish, ł after l in Polish. Of two names that differ
+        // in their accents alone ("resume", "résumé") the plain one is first;
+        // 0 is for those that differ in capitals at most, however their
+        // accents are written (macOS' file names have them as characters of
+        // their own). With a `language`, in that one's order; else in the
+        // interface's. Not for a key a program looks up, whose order must not
+        // change with the language.
+        static int CompareText(std::string_view left, std::string_view right, std::string_view language = {});
+        // The same with a run of digits as the number it is: "Part 2" before
+        // "Part 10".
+        static int CompareNatural(std::string_view left, std::string_view right, std::string_view language = {});
 
         // Reads one catalogue file as Load does; false when it is not there
         // or not a catalogue.

@@ -69,11 +69,14 @@ proxy->SetColumnComparator(3, myComparator);
 
 | `ListSortKind` | What it does |
 |---|---|
-| `Auto` (default) | numeric when both values parse as numbers, otherwise case-insensitive text |
-| `Text` | case-insensitive |
+| `Auto` (default) | numeric when both values parse as numbers, otherwise as `Text` |
+| `Text` | as a person reads it, in the interface's language: capitals make no difference, `Übersetzer` is with the names in U |
 | `TextCaseSensitive` | byte order |
 | `Number` | `1234.56` and `1.234,56 €` alike; anything that is not a number sorts last |
-| `Natural` | text with embedded numbers: `Beleg 2` before `Beleg 10` |
+| `Natural` | `Text` with embedded numbers: `Beleg 2` before `Beleg 10` |
+
+`Text` and `Natural` are
+[`UltraLocalisation::CompareText` and `CompareNatural`](../Modules/UltraLocalisation/README.md#the-order-of-names).
 
 `TryReadNumber` reads both decimal conventions — `1234.56`, `1.234,56`,
 `-37,28 €`, `(1.234,56)` — **without touching the C locale**, so a

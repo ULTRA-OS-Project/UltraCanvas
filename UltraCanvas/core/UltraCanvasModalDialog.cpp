@@ -1,6 +1,7 @@
 // core/UltraCanvasModalDialog.cpp
 // Implementation of cross-platform modal dialog system - Window-based
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
+// Version: 3.14.1 - the file dialog's folders: names are in the order of the interface's language, accents with their letter
 // Version: 3.14.0 - the file dialog's path has UltraCanvas' right-click menu: Open folder, Copy path
 // Version: 3.13.0 - the file dialog hands the picture's pixels (FileDialogConfig::picturePixels) to the
 //                  save settings it opens, for their preview
@@ -30,7 +31,7 @@
 // Version: 3.9.1 - a dialog without a parent is not placed by the tooltip's window
 // Version: 3.9.0 - ModalDialogStyle::FromTheme, ApplyTheme
 // Version: 3.8.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasModalDialog.h"
@@ -1716,14 +1717,6 @@ namespace UltraCanvas {
             return !name.empty() && name[0] == '.';
         }
 
-        bool LessIgnoringCase(const std::string& a, const std::string& b) {
-            return std::lexicographical_compare(
-                    a.begin(), a.end(), b.begin(), b.end(),
-                    [](unsigned char x, unsigned char y) {
-                        return std::tolower(x) < std::tolower(y);
-                    });
-        }
-
         // The sub-folders of `folder`, sorted as the user reads them.
         std::vector<std::string> SubFolderNames(const std::string& folder, bool showHidden) {
             std::vector<std::string> names;
@@ -1736,7 +1729,9 @@ namespace UltraCanvas {
                 if (!showHidden && IsHiddenName(name)) continue;
                 names.push_back(std::move(name));
             }
-            std::sort(names.begin(), names.end(), LessIgnoringCase);
+            std::sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) {
+                return UltraLocalisation::CompareText(a, b) < 0;
+            });
             return names;
         }
 

@@ -3156,6 +3156,17 @@ if(TARGET UltraLocalisation)
     set_target_properties(UltraLocalisationTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     add_test(NAME UltraLocalisationTest COMMAND UltraLocalisationTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: UltraLocalisationTest")
+
+    # The order of names: accents with their letter, each language's own letters,
+    # numbers by value, and that it is an order at all.
+    message(STATUS "  Building TextOrderTest...")
+    add_executable(TextOrderTest ${CMAKE_CURRENT_SOURCE_DIR}/TextOrderTest.cpp)
+    target_include_directories(TextOrderTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_link_libraries(TextOrderTest PRIVATE UltraLocalisation)
+    target_compile_features(TextOrderTest PRIVATE cxx_std_20)
+    set_target_properties(TextOrderTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME TextOrderTest COMMAND TextOrderTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextOrderTest")
 endif()
 
 # ===== GROUP BOX TITLE TEST =====
@@ -4102,6 +4113,22 @@ else()
     message(STATUS "  ListViewScrollTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== LIST HEADER CLICKS TEST =====
+# Quick clicks on a column heading (the second arrives as a double-click) in the
+# list view and the file display, and the order of names in them and in a tree.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ListHeaderClicksTest...")
+    add_executable(ListHeaderClicksTest ${CMAKE_CURRENT_SOURCE_DIR}/ListHeaderClicksTest.cpp)
+    target_include_directories(ListHeaderClicksTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_link_libraries(ListHeaderClicksTest PRIVATE UltraCanvas)
+    target_compile_features(ListHeaderClicksTest PRIVATE cxx_std_20)
+    set_target_properties(ListHeaderClicksTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME ListHeaderClicksTest COMMAND ListHeaderClicksTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ListHeaderClicksTest")
+else()
+    message(STATUS "  ListHeaderClicksTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== LIST SORT/FILTER PROXY TEST =====
 # Sorting, filtering and - above all - the row mapping of
 # UltraCanvasListSortFilterProxy, because a proxy row mistaken for a source row
@@ -4115,6 +4142,7 @@ add_executable(ListSortFilterProxyTests
 target_include_directories(ListSortFilterProxyTests PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
+target_link_libraries(ListSortFilterProxyTests PRIVATE UltraLocalisation)
 target_compile_features(ListSortFilterProxyTests PRIVATE cxx_std_20)
 set_target_properties(ListSortFilterProxyTests PROPERTIES
     OUTPUT_NAME "ListSortFilterProxyTests"

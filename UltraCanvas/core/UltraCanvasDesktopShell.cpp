@@ -6,6 +6,7 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
+// Version: 1.19.2 - the applications: names are in the order of the interface's language, accents with their letter
 // Version: 1.19.1 - the network's totals count each byte once (a VPN's went through its network card)
 // Version: 1.19.0 - a notice's kind ("kind": "own" / "total-of-others" in its file)
 // Version: 1.18.0 - UltraCanvasLauncherCounts: the fallback where programs publish no numbers
@@ -35,7 +36,7 @@
 // Version: 1.4.0 - Microsoft Store applications launch (appUserModelId), ListScreens
 // Version: 1.3.0 - DesktopReplacement::Instead, the tray host's thread, EndSession
 // Version: 1.2.0 - the platform's own application list; shortcut entries launch
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
@@ -51,6 +52,7 @@
 #include "UltraCanvasHostedApps.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cairo.h>
 
@@ -185,15 +187,12 @@ namespace {
         return true;
     }
 
-    std::string LowerCase(std::string text) {
-        std::transform(text.begin(), text.end(), text.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        return text;
-    }
-
     void SortByName(std::vector<UCDesktopEntry>& apps) {
-        std::sort(apps.begin(), apps.end(), [](const UCDesktopEntry& a, const UCDesktopEntry& b) {
-            return LowerCase(a.name) < LowerCase(b.name);
+        // The language is read once: the list may be made on a worker, and one
+        // chosen meanwhile must not change the order under the sort.
+        const std::string language = UltraLocalisation::CurrentLanguage();
+        std::sort(apps.begin(), apps.end(), [&language](const UCDesktopEntry& a, const UCDesktopEntry& b) {
+            return UltraLocalisation::CompareText(a.name, b.name, language) < 0;
         });
     }
 

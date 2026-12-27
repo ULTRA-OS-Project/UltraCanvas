@@ -1,5 +1,6 @@
 // core/UltraCanvasTabbedContainer.cpp
 // Enhanced tabbed container component with overflow dropdown and search functionality
+// Version: 2.14.1 - the alphabetical overflow list: names are in the order of the interface's language, accents with their letter
 // Version: 2.14.0 - the overflow list and its search popup follow SetOverflowListOrder; every tab
 //                  carries when it was last opened or added (lastUsedSerial)
 // Version: 2.13.0 - FocusTabStrip, the focus ring round the open tab while the strip has the keyboard
@@ -16,12 +17,13 @@
 // Version: 2.2.0 - Arrange takes its box without a block-layout pass over the tab
 //                 contents, which reset the active page's scroll position on a resize
 // Version: 2.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "UltraCanvasTabbedContainer.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasTooltipManager.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include <string>
 #include <vector>
 #include <functional>
@@ -161,17 +163,11 @@ namespace UltraCanvas {
                     return tabs[a]->lastUsedSerial > tabs[b]->lastUsedSerial;
                 });
                 break;
-            case OverflowListOrder::Alphabetical: {
-                auto lower = [](const std::string& s) {
-                    std::string out = s;
-                    for (auto& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-                    return out;
-                };
-                std::stable_sort(indices.begin(), indices.end(), [&](int a, int b) {
-                    return lower(tabs[a]->title) < lower(tabs[b]->title);
+            case OverflowListOrder::Alphabetical:
+                std::stable_sort(indices.begin(), indices.end(), [this](int a, int b) {
+                    return UltraLocalisation::CompareText(tabs[a]->title, tabs[b]->title) < 0;
                 });
                 break;
-            }
             case OverflowListOrder::TabOrder:
             default:
                 break;

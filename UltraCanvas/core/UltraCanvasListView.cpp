@@ -1,5 +1,6 @@
 // core/UltraCanvasListView.cpp
 // Model-View-Delegate ListView widget implementation
+// Version: 1.12.2 - the second of two quick clicks on a column heading counts, as a click and as a border's drag
 // Version: 1.12.1 - a finger resting on a cell whose drag is the owner's (claimsTouchDragInCell) asks
 //                   for no context menu, and its drag goes on being the owner's
 // Version: 1.12.0 - a press in a cell the owner keeps (onCellPressed): its moves and release are the
@@ -15,7 +16,7 @@
 // Version: 1.3.0 - the hover follows the rows when they scroll under a still pointer
 // Version: 1.2.0 - model callbacks inert once the view is destroyed; OnModelChanged
 // Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 #include "UltraCanvasListView.h"
 #include "UltraCanvasListSortFilterProxy.h"
 #include "UltraCanvasApplication.h"
@@ -1078,9 +1079,12 @@ namespace UltraCanvas {
         // Interactive column resize (multi-column header). Handled before row
         // hit-testing so grabbing a border never selects a row. A drag keeps the
         // mouse captured, so moves/ups arrive even outside the element.
+        // The second of two quick presses arrives as a double-click; on the
+        // header each of them is a press of its own.
         if (columnsResizable) {
             switch (event.type) {
-                case UCEventType::MouseDown: {
+                case UCEventType::MouseDown:
+                case UCEventType::MouseDoubleClick: {
                     int col = Contains(event.pointer)
                                   ? ColumnBoundaryAt(event.pointer.x, event.pointer.y) : -1;
                     if (col >= 0) {
@@ -1123,6 +1127,7 @@ namespace UltraCanvas {
         if (viewStyle.showHeader) {
             switch (event.type) {
                 case UCEventType::MouseDown:
+                case UCEventType::MouseDoubleClick:
                     if (Contains(event.pointer)) {
                         int col = GetHeaderColumnAt(event.pointer.x, event.pointer.y);
                         if (col >= 0) {

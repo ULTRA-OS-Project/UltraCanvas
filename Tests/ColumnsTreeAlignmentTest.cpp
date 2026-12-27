@@ -110,23 +110,23 @@ int main() {
     draw(kLatin, kLatin, TextAlignment::Right, [&](const auto& band) { right = band(0, kHeader).right; });
     Check(right - left > kColumn - 10 && right - left <= kColumn, "the column is as wide as it was set");
 
-    const auto near = [](int a, int b) { return std::abs(a - b) <= 3; };
+    const auto together = [](int a, int b) { return std::abs(a - b) <= 3; };
     for (const std::string& text : {kLatin, kHebrew, kArabic}) {
         const std::string name = text == kLatin ? "a Latin" : text == kHebrew ? "a Hebrew" : "an Arabic";
         draw(text, "12,5", TextAlignment::Right, [&](const auto& band) {
             const Ink title = band(0, kHeader), cell = band(kHeader, kHeader + kRow);
             Check(title.Any() && cell.Any(), "title and number are drawn, " + name + " one");
-            Check(near(title.right, right), name + " title of a right-aligned column is at its right");
-            Check(near(title.right, cell.right), "... over the number under it");
+            Check(together(title.right, right), name + " title of a right-aligned column is at its right");
+            Check(together(title.right, cell.right), "... over the number under it");
         });
         draw(text, text, TextAlignment::Left, [&](const auto& band) {
             const Ink title = band(0, kHeader), cell = band(kHeader, kHeader + kRow);
-            Check(near(title.left, left), name + " title of a left-aligned column is at its left");
-            Check(near(cell.left, left), "... and so is " + name + " cell");
+            Check(together(title.left, left), name + " title of a left-aligned column is at its left");
+            Check(together(cell.left, left), "... and so is " + name + " cell");
         });
         draw(text, text, TextAlignment::Center, [&](const auto& band) {
             const Ink title = band(0, kHeader);
-            Check(near((title.left + title.right) / 2, (left + right) / 2), name + " title is centred as before");
+            Check(together((title.left + title.right) / 2, (left + right) / 2), name + " title is centred as before");
         });
     }
 

@@ -1,11 +1,15 @@
 // core/UltraCanvasListSortFilterProxy.cpp
-// The row mapping, the comparisons and the filter. No UI, no locale: numbers
-// are read digit by digit so a comma-decimal desktop cannot change how a table
-// sorts (the rule in AGENTS.md, and the reason this file has no std::stod).
+// The row mapping, the comparisons and the filter. No UI, and nothing of the C
+// locale: numbers are read digit by digit so a comma-decimal desktop cannot
+// change how a table sorts (the rule in AGENTS.md, and the reason this file has
+// no std::stod). Text is in the order of the interface's language.
+// Version: 1.1.0 - Text and Natural sort as a person reads: accents with their letter (UltraLocalisation)
 // Version: 1.0.0
-// Last Modified: 2026-09-19
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "UltraCanvasListSortFilterProxy.h"
+
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -135,51 +139,12 @@ int UltraCanvasListSortFilterProxy::CompareText(const std::string& left, const s
         if (right < left) return 1;
         return 0;
     }
-    const size_t count = left.size() < right.size() ? left.size() : right.size();
-    for (size_t i = 0; i < count; ++i) {
-        const char a = LowerAscii(left[i]);
-        const char b = LowerAscii(right[i]);
-        if (a != b) return a < b ? -1 : 1;
-    }
-    if (left.size() == right.size()) return 0;
-    return left.size() < right.size() ? -1 : 1;
+    return UltraLocalisation::CompareText(left, right);
 }
 
 int UltraCanvasListSortFilterProxy::CompareNatural(const std::string& left,
                                                    const std::string& right) {
-    // Walk both strings together, comparing runs of digits as numbers and
-    // everything else case-insensitively, so "Beleg 2" comes before
-    // "Beleg 10" instead of after it.
-    size_t i = 0, j = 0;
-    while (i < left.size() && j < right.size()) {
-        if (IsDigit(left[i]) && IsDigit(right[j])) {
-            size_t iEnd = i, jEnd = j;
-            while (iEnd < left.size() && IsDigit(left[iEnd])) ++iEnd;
-            while (jEnd < right.size() && IsDigit(right[jEnd])) ++jEnd;
-
-            size_t iStart = i, jStart = j;
-            while (iStart < iEnd - 1 && left[iStart] == '0') ++iStart;   // ignore leading zeros
-            while (jStart < jEnd - 1 && right[jStart] == '0') ++jStart;
-
-            const size_t iLen = iEnd - iStart;
-            const size_t jLen = jEnd - jStart;
-            if (iLen != jLen) return iLen < jLen ? -1 : 1;               // more digits, bigger number
-            for (size_t k = 0; k < iLen; ++k) {
-                if (left[iStart + k] != right[jStart + k])
-                    return left[iStart + k] < right[jStart + k] ? -1 : 1;
-            }
-            i = iEnd;
-            j = jEnd;
-            continue;
-        }
-        const char a = LowerAscii(left[i]);
-        const char b = LowerAscii(right[j]);
-        if (a != b) return a < b ? -1 : 1;
-        ++i;
-        ++j;
-    }
-    if (i >= left.size() && j >= right.size()) return 0;
-    return i >= left.size() ? -1 : 1;
+    return UltraLocalisation::CompareNatural(left, right);
 }
 
 int UltraCanvasListSortFilterProxy::CompareValues(const ListDataValue& left,

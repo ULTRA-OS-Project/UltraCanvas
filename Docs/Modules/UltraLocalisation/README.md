@@ -2,10 +2,10 @@
 
 <!-- doc-check: int count = 3; int done = 1; std::vector<std::string> systemLanguages; -->
 
-**Status:** Phases L1 to L3 of [`UltraCanvasLocalisationProposal.md`](../../UltraCanvas/UltraCanvasLocalisationProposal.md) implemented: the module, the three layers of catalogues, the override folder, the fallback walk, plurals, `Language.conf`, the language choice, the start-up wiring (L1); the English standard set and the sixteen base sets under `media/locale/en/`, the framework's own dialogs wrapped in `Tr`, and the three scripts with their CI check (L2); the drafting tool over UltraAI with its script, the first drafts of the standard and base sets in German, French, Spanish, Italian, Dutch, Portuguese, Japanese and Simplified Chinese, and the UOS-Settings Language page (L3); the localisation editor - every set in one grid, the merge operations, the two save paths, the compare column, the drafting button - as an element, a dialog, the UOS-Settings Translations page and a DemoApp page (L4, [`UltraCanvasLocalisationEditor.md`](../../UltraCanvas/UltraCanvasLocalisationEditor.md)). Numbers, dates, times and sizes as the person writes them, from the operating system's regional settings or the language's (L6, [below](#numbers-dates-times-and-sizes)). The applications (L5) follow.
-**Version:** 1.3.0
+**Status:** Phases L1 to L3 of [`UltraCanvasLocalisationProposal.md`](../../UltraCanvas/UltraCanvasLocalisationProposal.md) implemented: the module, the three layers of catalogues, the override folder, the fallback walk, plurals, `Language.conf`, the language choice, the start-up wiring (L1); the English standard set and the sixteen base sets under `media/locale/en/`, the framework's own dialogs wrapped in `Tr`, and the three scripts with their CI check (L2); the drafting tool over UltraAI with its script, the first drafts of the standard and base sets in German, French, Spanish, Italian, Dutch, Portuguese, Japanese and Simplified Chinese, and the UOS-Settings Language page (L3); the localisation editor - every set in one grid, the merge operations, the two save paths, the compare column, the drafting button - as an element, a dialog, the UOS-Settings Translations page and a DemoApp page (L4, [`UltraCanvasLocalisationEditor.md`](../../UltraCanvas/UltraCanvasLocalisationEditor.md)). Numbers, dates, times and sizes as the person writes them, from the operating system's regional settings or the language's (L6, [below](#numbers-dates-times-and-sizes)); names in the order the language has them ([below](#the-order-of-names)). The applications (L5) follow.
+**Version:** 1.5.0
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-11-28
+**Last Modified:** 2026-12-27
 
 `Tr("Save")` gives the translation of the English text written at the
 site, in the language the person's desktop is set to, from three layers of
@@ -14,7 +14,7 @@ in how an element stores text: `Tr` is a hash lookup when a label is
 built, and the element keeps the string it is given.
 
 - Header: `UltraCanvas/include/UltraLocalisation/UltraLocalisation.h`
-- Implementation: `UltraCanvas/core/UltraLocalisation/UltraLocalisation.cpp`
+- Implementation: `UltraCanvas/core/UltraLocalisation/UltraLocalisation.cpp`, `UltraLocalisationOrder.cpp`
 - Build: the `uc-localisation` archive, absorbed whole into the shared core;
   linked by its public name `UltraLocalisation` (a headless engine links it
   alone, as it links UltraVault)
@@ -36,6 +36,7 @@ std::string progress = TrF("Deleted {0} of {1}", done, count);    // "1 von 3 ge
 - [The catalogue file](#the-catalogue-file)
 - [The language](#the-language)
 - [Numbers, dates, times and sizes](#numbers-dates-times-and-sizes)
+- [The order of names](#the-order-of-names)
 - [The catalogues and the scripts](#the-catalogues-and-the-scripts)
 - [Drafting a language](#drafting-a-language)
 - [Related](#related)
@@ -212,6 +213,45 @@ because a line number or a year is not grouped. **File formats are the
 opposite case** and keep `FormatFloatClassic` / `TryParseFloat`:
 `scripts/check_locale_numbers.py` reports one of these calls in a format
 writer.
+
+## The order of names
+
+A list a person reads is sorted with `CompareText`, or with `CompareNatural`
+where names have numbers in them - never with `<` or a comparison of
+`std::tolower`: those take a name with an accent for one after Z.
+
+```cpp
+std::vector<std::string> names = {"Zoom", "Übersetzer", "Uhr", "Élan", "Editor"};
+std::sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) {
+    return UltraLocalisation::CompareText(a, b) < 0;
+});                                                                          // Editor, Élan, Übersetzer, Uhr, Zoom
+bool earlier = UltraLocalisation::CompareNatural("Part 2", "Part 10") < 0;    // true
+int swedish = UltraLocalisation::CompareText("Ängel", "Zebra", "sv");         // > 0: ä is after z there
+```
+
+- **An accent is a small difference.** The letters decide; only of two names
+  with the same letters is the plain one first (`resume`, `résumé`). Capitals
+  make none: the result is 0, so a stable sort leaves such names as they were.
+- **A language's own letters are where it has them**: å ä ö after z in Swedish
+  and Finnish, æ ø å in Danish and Norwegian, ñ after n in Spanish, ą ć ł ... in
+  Polish, č ř š ž in Czech, and those of Hungarian, Romanian, Turkish, Ukrainian,
+  Vietnamese and Arabic. The language is the interface's, or the one given.
+- **The same everywhere.** The order is the module's own, after Unicode's CLDR,
+  and not the operating system's; plain ASCII names are in the order of their
+  codes, small and capital letters alike.
+- **An accent written as a character of its own** (`U` + `U+0308`, as macOS writes
+  file names) is the same as the letter with it.
+
+Not covered: pairs of letters that are one letter in an alphabet (Czech `ch`,
+Hungarian `cs`, Danish `aa`), and a reading order for Chinese and Japanese
+characters, which are in the order of their codes. A Turkish capital `I` is with
+`i`, as in every other language. For a key a program looks up, whose order must
+not change with the language, compare the bytes.
+
+A sort on a worker thread takes the language once and passes it, so that a
+language chosen meanwhile does not change the order under it. The letters'
+table, `UltraLocalisationLetters.h`, is written by
+`scripts/generate_text_order_letters.py`; the test is `Tests/TextOrderTest.cpp`.
 
 ## The catalogues and the scripts
 
