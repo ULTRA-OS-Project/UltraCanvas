@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Attribution, Balance, Campaign, Click, DayCount, DirectAd, LedgerEntry, Placement, TopUp
+from .models import Attribution, Balance, Campaign, CampaignReview, Click, DayCount, DirectAd, LedgerEntry, Placement, TopUp
 
 
 @admin.register(Placement)
@@ -65,6 +65,13 @@ class DirectAdAdmin(ReadOnly):
     list_display = ["headline", "campaign", "state", "link", "sent_at", "decided_at", "decided_by"]
     list_filter = ["state"]
     search_fields = ["headline", "link", "campaign__publisher__name"]
+
+
+@admin.register(CampaignReview)
+class CampaignReviewAdmin(ReadOnly):
+    """A product's ad: read here, decided on the operator's own page."""
+    list_display = ["campaign", "state", "sent_at", "decided_at", "decided_by"]
+    list_filter = ["state"]
 
 
 @admin.register(Attribution)

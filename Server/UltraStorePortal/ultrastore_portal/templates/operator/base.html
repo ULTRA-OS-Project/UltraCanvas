@@ -8,14 +8,14 @@
         <div class="who px-2 pb-3 mb-2 border-bottom"><span class="small text-secondary">Operator, {{ user.role }}</span><b>{{ user.display_name }}</b></div>
         {% with name=request.resolver_match.url_name %}
         <nav class="nav nav-pills flex-column" aria-label="Operator">
-          <a class="nav-link{% if request.resolver_match.namespace == 'operator' %}{% if name == 'home' or name == 'release' or name == 'report' %} active{% endif %}{% endif %}" href="{% url 'operator:home' %}">Review queue</a>
+          <a class="nav-link{% if request.resolver_match.namespace == 'operator' %}{% if name == 'home' or name == 'release' or name == 'report' or name == 'product' %} active{% endif %}{% endif %}" href="{% url 'operator:home' %}">Review queue</a>
           <a class="nav-link{% if name == 'publishers' or name == 'publisher' %} active{% endif %}" href="{% url 'operator:publishers' %}">Publishers</a>
           <a class="nav-link{% if name == 'apps' %} active{% endif %}" href="{% url 'operator:apps' %}">Apps</a>
           <a class="nav-link{% if name == 'orders' or name == 'order' %} active{% endif %}" href="{% url 'operator:orders' %}">Orders</a>
           <a class="nav-link{% if name == 'payouts' or name == 'payout' %} active{% endif %}" href="{% url 'operator:payouts' %}">Payouts</a>
           <a class="nav-link{% if name == 'tax' %} active{% endif %}" href="{% url 'operator:tax' %}">Tax</a>
           {% if affiliates_on %}<a class="nav-link{% if name == 'affiliates' or name == 'affiliate' or name == 'affiliate_payouts' or name == 'affiliate_payout' %} active{% endif %}" href="{% url 'operator:affiliates' %}">Affiliates</a>{% endif %}
-          <a class="nav-link{% if name == 'promote' %} active{% endif %}" href="{% url 'operator:promote' %}">Advertising</a>
+          <a class="nav-link{% if name == 'promote' or name == 'policy' %} active{% endif %}" href="{% url 'operator:promote' %}">Advertising</a>
           {% if promote_on %}<a class="nav-link d-flex align-items-center{% if name == 'ads' or name == 'ad' %} active{% endif %}" href="{% url 'operator:ads' %}">Ads to confirm{% if ads_waiting %} <span class="badge ms-auto bg-warning-subtle text-warning-emphasis">{{ ads_waiting }}</span>{% endif %}</a>{% endif %}
           <a class="nav-link{% if name == 'storage' %} active{% endif %}" href="{% url 'operator:storage' %}">Cloud storage</a>
           <a class="nav-link{% if name == 'news' or name == 'news_new' or name == 'news_edit' %} active{% endif %}" href="{% url 'operator:news' %}">ULTRA OS News</a>

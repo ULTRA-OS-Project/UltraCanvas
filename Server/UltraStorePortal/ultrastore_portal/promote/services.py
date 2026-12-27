@@ -17,6 +17,7 @@ The rules:
   address, and goes after a month. An order names its click only through
   the token its buyer's store kept and sent with the checkout.
 
+Version: 0.9.0 - put_policy_in_force; a product's campaign waits (listing_ads.py)
 Version: 0.8.0 - a shop's places opened by the operator (set_placement,
                  open_area); direct ads in the library
 Version: 0.7.0 - a top-up through any payment provider (topup_reported)
@@ -190,6 +191,7 @@ def check_campaign(publisher: Publisher, placements: list[Placement], daily_budg
 
 @transaction.atomic
 def save_campaign(campaign: Campaign, placements: list[Placement], actor) -> Campaign:
+    from . import listing_ads   # which reads the rules here
     made = campaign.pk is None
     if campaign.app is None:
         raise Refused("A direct ad is saved with its picture and its text (direct.py).")
@@ -203,6 +205,7 @@ def save_campaign(campaign: Campaign, placements: list[Placement], actor) -> Cam
     check_campaign(campaign.publisher, placements, campaign.daily_budget, campaign.max_click)
     campaign.save()
     campaign.placements.set(placements)
+    listing_ads.sent(campaign)
     audit(actor, "promote.campaign.add" if made else "promote.campaign.change", "campaign", str(campaign.pk), app=campaign.app.app_id,
           places=[p.key for p in placements], daily=money(campaign.daily_budget), max_click=money(campaign.max_click) if campaign.max_click else "")
     return campaign
@@ -281,6 +284,23 @@ def policy_due(publisher: Publisher) -> PolicyVersion | None:
     if current is None or PolicyAcceptance.objects.filter(publisher=publisher, version=current.version).exists():
         return None
     return current
+
+
+@transaction.atomic
+def put_policy_in_force(text: str, changes: str, actor) -> PolicyVersion:
+    """The operator's: a version of the advertising policy, in force from
+    today. Every campaign waits until its advertiser has accepted it."""
+    text, changes, current = text.strip(), changes.strip(), PolicyVersion.current()
+    if len(text) < 200:
+        raise Refused("That is no policy yet: it says what may be advertised and what may not.")
+    if current is not None and text == current.text.strip():
+        raise Refused(f"That is version {current.version}, which is in force.")
+    if current is not None and not changes:
+        raise Refused("Say what changed: every advertiser reads it before they accept.")
+    newest = PolicyVersion.objects.order_by("-version").first()
+    row = PolicyVersion.objects.create(version=newest.version + 1 if newest else 1, text=text, changes=changes)
+    audit(actor, "promote.policy", "promote", f"policy {row.version}", changes=changes)
+    return row
 
 
 def accept_policy(publisher: Publisher, user) -> None:

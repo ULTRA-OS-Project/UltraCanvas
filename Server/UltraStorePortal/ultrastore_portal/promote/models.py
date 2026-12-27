@@ -10,6 +10,9 @@ them (Docs/Research/UltraAdsDesignProposal.md, phases 1 and 2).
                 of text and where it leads, a website or a page in a shop -
                 for somebody who need not list anything here. The operator
                 confirms each before it is shown (direct.py)
+    CampaignReview the operator's look at a product's advertisement: a
+                product of the shops is its merchant's to change at any
+                time, so its ad is looked at too (listing_ads.py)
     Balance     what a publisher has paid in and not yet spent
     LedgerEntry what went into a balance: a top-up, a voucher, a credit
     TopUp       a payment into a balance, at the payment provider
@@ -28,6 +31,7 @@ them (Docs/Research/UltraAdsDesignProposal.md, phases 1 and 2).
 There is no record of who saw or clicked what: an advertisement is chosen
 from what is on the page (decide.py), and counted as a number.
 
+Version: 0.8.0 - CampaignReview
 Version: 0.7.0 - DirectAd; a game's advertisements in the games shop too
 Version: 0.6.0 - Keyword, PlacementBid, TermCount, PolicyVersion,
                  PolicyAcceptance; Campaign.ended_at
@@ -161,6 +165,18 @@ class Campaign(models.Model):
         return self.app_id is None
 
     @property
+    def of_a_product(self) -> bool:
+        """Whether it promotes a product of the shops, which the operator
+        looks at first (listing_ads.py)."""
+        from ..store import constants
+        return self.app_id is not None and self.app.kind in constants.PRODUCTS
+
+    @property
+    def look(self) -> "CampaignReview | None":
+        """The operator's look at a product's advertisement."""
+        return getattr(self, "review", None) if self.of_a_product else None
+
+    @property
     def title(self) -> str:
         """What is advertised, as a person reads it."""
         return self.direct.headline if self.is_direct else self.app.name
@@ -179,6 +195,9 @@ class Campaign(models.Model):
             return "stopped", f"Stopped by the store: {self.stop_reason}"
         if self.is_direct and self.direct.state == DirectAd.REFUSED:
             return "refused", f"Not accepted: {self.direct.message}"
+        review = self.look
+        if review is not None and review.state == DirectAd.REFUSED:
+            return "refused", f"Not accepted: {review.message}"
         if self.state == self.ENDED or (self.ends and self.ends < today):
             return "ended", "Ended."
         if self.state == self.PAUSED:
@@ -192,6 +211,10 @@ class Campaign(models.Model):
                 return "waiting", "This advertiser's account is not in good standing."
         elif not self.app.is_public or self.app.visibility != "listed":
             return "waiting", "The listing is not public in the store."
+        if review is not None and review.state == DirectAd.CHANGE:
+            return "change asked", f"The store asks for a change: {review.message}"
+        if self.of_a_product and (review is None or not review.confirmed):
+            return "waiting", "The store looks at it before it appears."
         if self.starts > today:
             return "waiting", f"Starts on {self.starts:%Y-%m-%d}."
         if self.total_budget is not None and self.spent >= self.total_budget:
@@ -297,6 +320,48 @@ def direct_ad_files_removed(sender, instance: DirectAd, **kwargs) -> None:
     pictures.remove_files(instance.variants)
     if instance.image:
         instance.image.delete(save=False)
+
+
+def card_of(app) -> str:
+    """Names what a product's card in an advertisement says and shows,
+    without its price."""
+    product = getattr(app, "product", None)
+    seen = json.dumps([app.name, app.summary, app.icon.name if app.icon else "", product.creator if product is not None else ""])
+    return hashlib.sha256(seen.encode()).hexdigest()[:16]
+
+
+class CampaignReview(models.Model):
+    """The operator's look at a product's advertisement (listing_ads.py):
+    a campaign for an app has none."""
+
+    WAITING, CONFIRMED, CHANGE, REFUSED = DirectAd.WAITING, DirectAd.CONFIRMED, DirectAd.CHANGE, DirectAd.REFUSED
+
+    campaign = models.OneToOneField(Campaign, on_delete=models.CASCADE, related_name="review")
+    state = models.CharField(max_length=10, choices=DirectAd.STATES, default=DirectAd.WAITING, db_index=True)
+    card = models.CharField(max_length=16, blank=True, editable=False, help_text="The card that was looked at (card_of).")
+    message = models.TextField(blank=True, help_text="What the merchant reads: what to change, or why it was refused.")
+    sent_at = models.DateTimeField(default=timezone.now)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["sent_at", "id"]
+        verbose_name = "product ad"
+
+    def __str__(self) -> str:
+        return f"{self.campaign.app} ({self.get_state_display()})"
+
+    @property
+    def headline(self) -> str:
+        return self.campaign.app.name
+
+    @property
+    def confirmed(self) -> bool:
+        return self.state == self.CONFIRMED and self.card == card_of(self.campaign.app)
+
+    @property
+    def version(self) -> str:
+        return card_of(self.campaign.app)
 
 
 class Balance(models.Model):

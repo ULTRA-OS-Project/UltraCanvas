@@ -12,7 +12,7 @@
                                     its card, the facts, what the portal could tell, the decision
       /operator/promote/ads/<n>/    one of them, by its campaign's number
 
-Version: 0.1.0
+Version: 0.2.0 - Ads to confirm holds products' too
 """
 
 from __future__ import annotations
@@ -24,11 +24,12 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from ..promote import direct, services
-from ..promote.models import AREAS, Campaign, DirectAd, Placement, PolicyVersion
+from ..promote import direct, listing_ads, services
+from ..promote.models import AREAS, Campaign, CampaignReview, DirectAd, Placement, PolicyVersion
 from ..store.models import Publisher
 from ..store.services import membership_of
 from .forms import check_image
@@ -237,33 +238,40 @@ def change(request, pk: int):
 
 @operator_required(to="programmes.manage")
 def operator_ads(request, pk: int | None = None):
-    """Ads to confirm. A decision names the version that was on the page:
-    what the advertiser changed meanwhile is looked at again."""
+    """Ads to confirm: the direct ads and the products' (listing_ads.py),
+    in one queue. A decision names the version that was on the page: what
+    the advertiser changed meanwhile is looked at again."""
     subject = None
     if pk is not None:
-        subject = get_object_or_404(DirectAd.objects.select_related("campaign__publisher", "decided_by"), campaign_id=pk)
+        campaign = get_object_or_404(Campaign.objects.select_related("publisher", "app__product", "direct", "review"), pk=pk)
+        subject = campaign.direct if campaign.is_direct else campaign.look
+        if subject is None:
+            raise Http404   # an app's own: its releases are reviewed
+    rules = direct if isinstance(subject, DirectAd) else listing_ads
     if request.method == "POST" and subject is not None:
         try:
-            decided = direct.decide(subject, request.user, request.POST.get("action", ""), request.POST.get("message", ""), request.POST.get("version", ""))
+            decided = rules.decide(subject, request.user, request.POST.get("action", ""), request.POST.get("message", ""), request.POST.get("version", ""))
         except services.Refused as refused:
             messages.error(request, str(refused))
             return redirect("operator:ad", pk)
         messages.success(request, f"\"{decided.headline}\": {decided.get_state_display().lower()}. {_after(decided)}")
         return redirect("operator:ads")
-    queue = list(direct.waiting())
+    queue = sorted([*direct.waiting(), *listing_ads.waiting()], key=lambda ad: ad.sent_at)
     if subject is None and queue:
         subject = queue[0]
     context = {"queue": queue, "ad": subject, "currency": settings.PROMOTE_CURRENCY}
     if subject is not None:
-        campaign = subject.campaign
+        campaign, is_direct = subject.campaign, isinstance(subject, DirectAd)
+        rules = direct if is_direct else listing_ads
         word, sentence = services.standing(campaign, services.balance_of(campaign.publisher).amount)
-        context.update(campaign=campaign, publisher=campaign.publisher, balance=services.balance_of(campaign.publisher), checks=direct.checks(subject),
-                       lists=services.lists_of(subject), closed=direct.missing_in(subject), open=subject.state == DirectAd.WAITING and campaign.state != Campaign.ENDED,
+        context.update(campaign=campaign, publisher=campaign.publisher, balance=services.balance_of(campaign.publisher), checks=rules.checks(subject), app=campaign.app,
+                       lists=services.lists_of(subject) if is_direct else "", closed=direct.missing_in(subject) if is_direct else [],
+                       places=[p for p in campaign.placements.all()] if not is_direct else [], open=subject.state == DirectAd.WAITING and campaign.state != Campaign.ENDED,
                        word=word, sentence=sentence)
     return render(request, "promote/operator_ads.html", context)
 
 
-def _after(ad: DirectAd) -> str:
+def _after(ad: DirectAd | CampaignReview) -> str:
     """What happens now, said to the operator who decided."""
     if ad.state == DirectAd.CONFIRMED:
         word, sentence = services.standing(ad.campaign, services.balance_of(ad.campaign.publisher).amount)

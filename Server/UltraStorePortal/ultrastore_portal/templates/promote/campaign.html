@@ -29,6 +29,12 @@
     <p class="small text-secondary mt-3 mb-0">A new picture, text or address, and one more shop, wait for the store again; the ad is not shown meanwhile. The budget and the days change at once.</p></div>
 </div></div></div>
 {% endif %}
+{% if look and not campaign.stopped and campaign.state != "ended" or look.state == "refused" %}
+{% if look.state == "change" %}<div class="alert alert-warning"><b>The store asks for a change.</b> {{ look.message|linebreaksbr }}<div class="mt-2"><a class="btn btn-primary btn-sm" href="{% url 'console:product' app.app_id %}">Change the listing</a></div><div class="small mt-2">Saved with another name, line or cover it is looked at again.</div></div>
+{% elif look.state == "refused" %}<div class="alert alert-danger"><b>The store did not accept this ad.</b> {{ look.message|linebreaksbr }}</div>
+{% elif not look.confirmed %}<div class="alert alert-info"><b>It waits for the store.</b> Sent {{ look.sent_at|date:"j M Y, H:i" }}. Nothing is shown and nothing is charged before somebody has looked at it; we mail you then.</div>
+{% else %}<div class="alert alert-secondary">The store confirmed this ad as its card is now. Another name, line or cover of the listing waits for the store again; the price does not.</div>{% endif %}
+{% endif %}
 {% if suggestions %}<div class="alert alert-info"><b>What the numbers suggest</b><ul class="mb-0">{% for line in suggestions %}<li>{{ line }}</li>{% endfor %}</ul></div>{% endif %}
 <div><div class="row row-cols-2 row-cols-lg-4 g-3">
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Budget per day</span><b>{{ campaign.daily_budget }} {{ currency }}</b><span class="small text-secondary">{% if campaign.max_click %}at most {{ campaign.max_click }} a click{% else %}the store bids for you{% endif %}</span></div></div></div>

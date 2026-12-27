@@ -31,6 +31,7 @@ For a placement, each time:
 The shop's own results and their order are made first, elsewhere
 (store/queries.py), and are not touched: money moves no listing in them.
 
+Version: 0.8.0 - a product's advertisement only once confirmed
 Version: 0.7.0 - direct ads; the games shop's genres; open_place
 Version: 0.6.0 - a campaign's own search words and exclusions, the
                  relevance floor, an offer per place, the policy
@@ -191,13 +192,13 @@ def decide(placement_key: str, *, q: str = "", category: str = "", listing: str 
 
     # What may be advertised: a listed app, or a shop's live product - each in its own shop only.
     on_sale = App.objects.public().filter(visibility="listed", kind__in=constants.SELLABLE_KINDS).exclude(lifecycle="withdrawn")
-    what = Q(app__in=on_sale)
+    what = Q(app__in=on_sale) & (~Q(app__kind__in=constants.PRODUCTS) | Q(review__state=DirectAd.CONFIRMED))   # a product's, once the operator confirmed it
     if direct and placement.page in (Placement.HOME, Placement.CATEGORY):
         what |= Q(app__isnull=True, direct__state=DirectAd.CONFIRMED, publisher__state__in=Publisher.ADVERTISING)
     campaigns = (Campaign.objects.filter(what, state=Campaign.ACTIVE, stopped=False, placements=placement, starts__lte=today)
                  .filter(Q(ends__isnull=True) | Q(ends__gte=today))
                  .exclude(pk__in=[pk for pk in seen if isinstance(pk, int)][:200])
-                 .select_related("app__publisher", "publisher", "direct").prefetch_related("app__releases__packages", "app__product", "keywords", "bids"))
+                 .select_related("app__publisher", "app__product", "publisher", "direct", "review").prefetch_related("app__releases__packages", "keywords", "bids"))
     policy = PolicyVersion.current()
     on_policy = set(PolicyAcceptance.objects.filter(version=policy.version).values_list("publisher_id", flat=True)) if policy else None
     floor_share = services.number("relevance_floor")
@@ -212,6 +213,8 @@ def decide(placement_key: str, *, q: str = "", category: str = "", listing: str 
                 eligible.append(campaign)
             continue
         app = campaign.app
+        if campaign.of_a_product and not campaign.review.confirmed:
+            continue   # its card is not the one the operator confirmed
         if placement.area not in areas_of(app):
             continue   # an advertisement stays in the shop its listing is sold in
         if placement.page == Placement.SEARCH and not _in_search(campaign, app, words, floor_share):

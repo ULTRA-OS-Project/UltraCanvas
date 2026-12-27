@@ -4,6 +4,7 @@
 <div class="page-head"><h1>Advertising</h1>{% if enabled %}<a class="btn {% if ads_waiting %}btn-primary{% else %}btn-outline-secondary{% endif %} ms-auto" href="{% url 'operator:ads' %}">Ads to confirm{% if ads_waiting %}: {{ ads_waiting }}{% endif %}</a>{% endif %}</div>
 <div class="panels">
 {% if not enabled %}<div class="alert alert-warning"><b>Advertising is switched off</b> (<code>ULTRASTORE_PORTAL_PROMOTE</code>). No publisher sees a Promote button and no advertisement is shown; what is set here takes effect when it is switched on.</div>{% endif %}
+{% if not policy %}<div class="alert alert-warning"><b>No advertising policy is in force.</b> Advertisers accept nothing when they send an ad. A text is prepared for you to read, change and put in force. <a href="{% url 'operator:policy' %}">The advertising policy</a></div>{% endif %}
 {% if not topups.0 %}<div class="alert alert-secondary">{{ topups.1 }}</div>{% endif %}
 <div><div class="row row-cols-2 row-cols-lg-4 g-3">
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Revenue today, {{ currency }}</span><b>{{ revenue.today.spent|floatformat:2 }}</b></div></div></div>
@@ -42,7 +43,7 @@
     <thead><tr><th>Advertised</th><th>Publisher</th><th>State</th><th class="text-end">A day</th><th class="text-end">Spent</th><th></th></tr></thead>
     <tbody>
     {% for campaign in campaigns %}
-    <tr><td><b>{{ campaign.title }}</b>{% if campaign.is_direct %}<div class="small text-secondary"><a href="{% url 'operator:ad' campaign.pk %}">Direct ad</a>, {{ campaign.what }}: {{ campaign.direct.get_state_display|lower }}</div>{% endif %}</td><td><a href="{% url 'operator:publisher' campaign.publisher.slug %}">{{ campaign.publisher.name }}</a></td>
+    <tr><td><b>{{ campaign.title }}</b>{% if campaign.is_direct %}<div class="small text-secondary"><a href="{% url 'operator:ad' campaign.pk %}">Direct ad</a>, {{ campaign.what }}: {{ campaign.direct.get_state_display|lower }}</div>{% elif campaign.look %}<div class="small text-secondary"><a href="{% url 'operator:ad' campaign.pk %}">A product's ad</a>: {% if campaign.look.confirmed or campaign.look.state != "confirmed" %}{{ campaign.look.get_state_display|lower }}{% else %}waits: its card changed{% endif %}</div>{% endif %}</td><td><a href="{% url 'operator:publisher' campaign.publisher.slug %}">{{ campaign.publisher.name }}</a></td>
       <td>{% if campaign.stopped %}<span class="badge bg-danger-subtle text-danger-emphasis">stopped</span> <span class="small text-secondary">{{ campaign.stop_reason }}</span>{% else %}<span class="badge">{{ campaign.get_state_display }}</span>{% endif %}</td>
       <td class="text-end">{{ campaign.daily_budget }}</td><td class="text-end">{{ campaign.spent|floatformat:2 }}</td>
       <td class="text-end">{% if may.programmes_manage %}<form method="post" class="d-flex gap-2 justify-content-end">{% csrf_token %}<input type="hidden" name="campaign" value="{{ campaign.pk }}">
@@ -95,8 +96,8 @@
 
 <div class="card"><div class="card-body">
   <h2>The advertising policy</h2>
-  {% if policy %}<p class="mb-0">Version {{ policy.version }}, in force since {{ policy.in_force_from|date:"j M Y" }}. A publisher advertises once it has accepted it; a new version makes every campaign wait until its publisher accepts that one. <a href="{% url 'promote:policy' %}">Read it</a> - a new version is written in the <a href="{% url 'admin:promote_policyversion_changelist' %}">admin site</a>.</p>
-  {% else %}<p class="mb-0 text-secondary">None is in force: publishers advertise without accepting one. The first is written in the <a href="{% url 'admin:promote_policyversion_changelist' %}">admin site</a> (<i>Policy versions</i>).</p>{% endif %}
+  {% if policy %}<p class="mb-0">Version {{ policy.version }}, in force since {{ policy.in_force_from|date:"j M Y" }}. A publisher advertises once it has accepted it; a new version makes every campaign wait until its publisher accepts that one. <a href="{% url 'promote:policy' %}">Read it</a>, or <a href="{% url 'operator:policy' %}">write the next version</a>.</p>
+  {% else %}<p class="mb-0 text-secondary">None is in force: publishers advertise without accepting one. <a href="{% url 'operator:policy' %}">Read the prepared text and put it in force</a></p>{% endif %}
 </div></div>
 
 <div class="card"><div class="card-body">

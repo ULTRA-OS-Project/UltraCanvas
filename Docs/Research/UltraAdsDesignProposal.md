@@ -8,7 +8,10 @@ sponsored listings in the app store** (0.5.0) and **the first half of phase
 what of each phase is built and what is left. *2026-12-27:* **direct ads**
 - a page outside the ecosystem, confirmed by the operator before it runs -
 and the invitations to publish and to advertise in every shop are built
-(0.25.0), by the owner's decision ahead of their phase (§4.3).
+(0.25.0), by the owner's decision ahead of their phase (§4.3). 0.26.0: the
+advertisement of a product waits for the operator like a direct ad, an
+advertising policy is prepared, and **the native store shows
+advertisements** (§7's client).
 **Scope:** a new service, **UltraAds**, with which a merchant advertises in
 the shops and services of ULTRA OS - the app store, the games shop, the
 marketplace, B2B trade, the video portal, music and podcasts, e-books and

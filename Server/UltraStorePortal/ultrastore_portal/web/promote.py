@@ -23,6 +23,7 @@
       /operator/promote/            the placements and their prices, the settings, every
                                     campaign with its stop, clicks to credit, vouchers
 
+Version: 0.9.0 - the operator's policy page
 Version: 0.8.0 - an advertiser without a shop; a direct ad's campaign; the
                  operator opens a shop's places
 Version: 0.7.0 - a top-up through any payment provider
@@ -53,7 +54,8 @@ from ..billing import services as billing
 from ..billing import providers
 from ..billing.providers import dummy
 from ..promote import decide, direct, services
-from ..promote.models import AREA_NAMES, AREAS, Campaign, Click, Keyword, LedgerEntry, Placement, PolicyVersion, TopUp, areas_of
+from ..promote.models import AREA_NAMES, AREAS, Campaign, Click, Keyword, LedgerEntry, Placement, PolicyAcceptance, PolicyVersion, TopUp, areas_of
+from ..promote.policy_text import PREPARED
 from ..store import constants as store_constants
 from ..store.models import App, Publisher, Report
 from ..store.services import membership_of
@@ -189,8 +191,9 @@ def _campaign_page(request, app: App, campaign: Campaign | None):
         except services.Refused as refused:
             form.add_error(None, str(refused))
         else:
-            messages.success(request, "Saved." if campaign else f"{app.name} is being promoted." +
-                             ("" if balance.amount > 0 else " It is shown as soon as there is a balance."))
+            waits = target.look is not None and not target.look.confirmed
+            messages.success(request, "Saved." if campaign else f"The ad for {app.name} is sent. Somebody at the store looks at it before it appears; we mail you then." if waits else
+                             f"{app.name} is being promoted." + ("" if balance.amount > 0 else " It is shown as soon as there is a balance."))
             return redirect("promote:campaign", target.pk)
     return render(request, "promote/campaign_form.html", {
         "app": app, "campaign": campaign, "form": form, "groups": where_list(ticked, areas_of(app)), "balance": balance,
@@ -232,7 +235,7 @@ def campaign(request, pk: int):
     places = [{"place": place, "bid": bids.get(place.pk)} for place in sorted(subject.placements.all(), key=lambda p: list(AREA_NAMES).index(p.area))]
     words = list(subject.keywords.all())
     return render(request, "promote/campaign.html", {
-        "campaign": subject, "app": subject.app, "ad": subject.direct if subject.is_direct else None, "word": word, "sentence": sentence, "report": services.report([subject]),
+        "campaign": subject, "app": subject.app, "ad": subject.direct if subject.is_direct else None, "look": subject.look, "word": word, "sentence": sentence, "report": services.report([subject]),
         "places": places, "balance": balance, "currency": settings.PROMOTE_CURRENCY, "may_change": services.may(request.publisher_role, services.CAMPAIGNS),
         "words": [w for w in words if not w.negative], "excluded": [w for w in words if w.negative], "matches": Keyword.MATCHES,
         "terms": services.terms_report(subject), "suggestions": services.suggestions(subject, balance.amount),
@@ -498,6 +501,25 @@ def policy(request):
 
 
 # ---------------------------------------------------------------- the operator's
+
+@operator_required(to="programmes.manage")
+def operator_policy(request):
+    """The advertising policy, written and put in force. The first time the
+    form holds the text prepared for this store (promote/policy_text.py),
+    for the operator to read, change and answer for."""
+    current = PolicyVersion.current()
+    text, changes = request.POST.get("text", ""), request.POST.get("changes", "")
+    if request.method == "POST":
+        try:
+            made = services.put_policy_in_force(text, changes, request.user)
+            messages.success(request, f"Version {made.version} is in force. Advertisers accept it where they send or change an ad.")
+            return redirect("operator:policy")
+        except services.Refused as refused:
+            messages.error(request, str(refused))
+    accepted = PolicyAcceptance.objects.filter(version=current.version).count() if current else 0
+    return render(request, "promote/operator_policy.html", {
+        "current": current, "text": text or (current.text if current else PREPARED), "changes": changes, "accepted": accepted,
+        "waiting": Campaign.objects.filter(state=Campaign.ACTIVE).values("publisher").distinct().count()})
 
 def _decimal(text: str) -> Decimal | None:
     try:

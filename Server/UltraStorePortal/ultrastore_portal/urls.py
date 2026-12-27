@@ -2,6 +2,7 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.13.0 - operator products/<id>/, promote/policy/; v1/operators/waiting
 Version: 0.12.0 - the cloud storage's files: v1/storage/list, folder, upload, finish, cancel, download, move, delete
 Version: 0.11.0 - v1/stripe/webhook
 Version: 0.10.0 - cloud storage: storage/, operator storage/, v1/storage, v1/storage/plans
@@ -201,6 +202,7 @@ operator_patterns = ([
     path("packages/<int:pk>/", operator.package, name="package"),
     path("apps/", operator.apps, name="apps"),
     path("apps/<appid:app_id>/<slug:action>/", operator.app_action, name="app_action"),
+    path("products/<appid:app_id>/", operator.product, name="product"),
     path("reports/<int:pk>/", operator.report, name="report"),
     path("orders/", operator.orders, name="orders"),
     path("orders/<int:pk>/", operator.order, name="order"),
@@ -213,6 +215,7 @@ operator_patterns = ([
     path("affiliates/payouts/<int:pk>/", affiliates.operator_payout, name="affiliate_payout"),
     path("publish/", operator.publish, name="publish"),
     path("promote/", promote.operator_home, name="promote"),
+    path("promote/policy/", promote.operator_policy, name="policy"),
     path("promote/ads/", direct_ads.operator_ads, name="ads"),
     path("promote/ads/<int:pk>/", direct_ads.operator_ads, name="ad"),
     path("storage/", storage.operator_storage, name="storage"),
@@ -367,6 +370,7 @@ operators_patterns = ([
     path("signin", operators.route(POST=operators.signin), name="signin"),
     path("signout", operators.route(POST=operators.signout), name="signout"),
     path("me", operators.route(GET=operators.me), name="me"),
+    path("waiting", operators.route(GET=operators.waiting), name="waiting"),
 ], "operators")
 
 

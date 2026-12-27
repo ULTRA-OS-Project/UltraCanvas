@@ -1,22 +1,25 @@
 {% extends "operator/base.html" %}
-{% load portal_take_part %}
+{% load portal_pictures portal_take_part %}
 {% block title %}Ads to confirm - Operator{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Ads to confirm</h1><span class="text-secondary">Direct ads only. A listing's own ad needs no second look.</span></div>
-{% if not ad %}<div class="empty">Nothing waits. A direct ad appears here as soon as somebody sends one.</div>{% else %}
+<div class="page-head"><h1>Ads to confirm</h1><span class="text-secondary">Direct ads, and ads for products. An app's ad needs no second look: its releases are reviewed.</span></div>
+{% if not ad %}<div class="empty">Nothing waits. An ad appears here as soon as somebody sends one.</div>{% else %}
 <div class="row g-4">
   <div class="col-xl-3">
-    {% if queue %}<div class="list-group queue" role="group" aria-label="Waiting">{% for item in queue %}<a class="list-group-item list-group-item-action{% if item.pk == ad.pk %} active{% endif %}" href="{% url 'operator:ad' item.campaign_id %}"{% if item.pk == ad.pk %} aria-current="true"{% endif %}><b class="d-block">{{ item.headline }}</b><span class="small">{{ item.campaign.publisher.name }}, sent {{ item.sent_at|date:"j M Y, H:i" }}</span></a>{% endfor %}</div>
+    {% if queue %}<div class="list-group queue" role="group" aria-label="Waiting">{% for item in queue %}<a class="list-group-item list-group-item-action{% if item.campaign_id == ad.campaign_id %} active{% endif %}" href="{% url 'operator:ad' item.campaign_id %}"{% if item.campaign_id == ad.campaign_id %} aria-current="true"{% endif %}><b class="d-block">{{ item.headline }}</b><span class="small">{{ item.campaign.publisher.name }}, sent {{ item.sent_at|date:"j M Y, H:i" }}</span></a>{% endfor %}</div>
     {% else %}<p class="text-secondary">Nothing waits.</p>{% endif %}
   </div>
   <div class="col-xl-9"><div class="panels">
     <div class="card"><div class="card-body"><div class="row g-4">
-      <div class="col-md-5"><div class="ad"><div class="ad-mark"><span class="mark">Sponsored</span><span class="ad-kind">Direct ad</span></div>{% direct_card ad %}</div></div>
+      <div class="col-md-5"><div class="ad"><div class="ad-mark"><span class="mark">Sponsored</span>{% if not app %}<span class="ad-kind">Direct ad</span>{% endif %}</div>{% if app %}{% include "_listing_card.html" %}{% else %}{% direct_card ad %}{% endif %}</div></div>
       <div class="col-md-7"><dl class="facts">
         <dt>Advertiser</dt><dd><a href="{% url 'operator:publisher' publisher.slug %}">{{ publisher.name }}</a> ({{ publisher.standing }})</dd>
-        <dt>Leads to</dt><dd><a href="{{ ad.link }}" target="_blank" rel="noopener noreferrer nofollow">{{ ad.link }}</a></dd>
+        {% if app %}<dt>Leads to</dt><dd><a href="{% url 'operator:product' app.app_id %}">The product's page as a buyer sees it</a></dd>
+        <dt>Shop</dt><dd>{{ app.product.shop_name }}</dd>
+        <dt>Places</dt><dd>{% for place in places %}{{ place.name }}{% if not place.is_open %} (not open){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+        {% else %}<dt>Leads to</dt><dd><a href="{{ ad.link }}" target="_blank" rel="noopener noreferrer nofollow">{{ ad.link }}</a></dd>
         <dt>Shops</dt><dd>{{ ad.shop_names|join:", " }}{% if closed %}<div class="small text-secondary">No open place: {{ closed|join:", " }}. <a href="{% url 'operator:promote' %}">Open them</a></div>{% endif %}</dd>
-        <dt>Shown in</dt><dd>{{ lists }}</dd>
+        <dt>Shown in</dt><dd>{{ lists }}</dd>{% endif %}
         <dt>Runs</dt><dd>{{ campaign.starts|date:"j M Y" }} {% if campaign.ends %}to {{ campaign.ends|date:"j M Y" }}{% else %}until it is stopped{% endif %}</dd>
         <dt>Budget</dt><dd>{{ campaign.daily_budget }} {{ currency }} a day</dd>
         <dt>Balance</dt><dd>{{ balance.amount|floatformat:2 }} {{ currency }}</dd>
