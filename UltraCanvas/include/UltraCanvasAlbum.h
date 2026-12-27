@@ -2,6 +2,7 @@
 // Photo / video / music album widget: a self-rendered media grid with selectable
 // layout designs, per-item crop / zoom / stretch fitting, action icons and
 // visitor / user-edit / admin modes. A companion to UltraCanvasSlideshow.
+// Version: 1.18.0 - OnWheelTravel: a wheel event's measured travel scrolls the pictures
 // Version: 1.17.0 - for libraries whose thumbnails are made on demand: onThumbnailNeeded asks for the ones
 //                  coming into view, SetItemThumbnail brings one; a video's length and a heart on a tile
 //                  (AlbumItem::badgeText, favourite)
@@ -20,7 +21,7 @@
 // Version: 1.11.0 - onItemPressed and ReleaseDrag: an owner carrying a tile's drag itself; onItemDraggedOut (1.9.0) gone
 // Version: 1.10.0 - AlbumConfig::FromTheme, ApplyTheme
 // Version: 1.9.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // V1.7.0: Automatic video poster frames (AlbumConfig::videoPosterFrames, on by
 //   default) — a Video item with no thumbnailPath now has its cover extracted
 //   from the clip itself on a background thread and cached in memory, so video
@@ -532,6 +533,9 @@ namespace UltraCanvas {
         // ===== OVERRIDES =====
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
+        // A wheel event's measured travel scrolls the pictures, a touchpad's
+        // fraction as it comes (UltraCanvasUIElement)
+        bool OnWheelTravel(const UCEvent& event) override;
         // The theme's colours over the album's own layout: the panel and raised surfaces, hairlines, ink, the accent
         void ApplyTheme(const UltraCanvasTheme& theme) override { SetConfig(AlbumConfig::FromTheme(theme, GetConfig())); }
 

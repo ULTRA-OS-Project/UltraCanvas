@@ -229,7 +229,7 @@ namespace UltraCanvas {
         double pendingAxisVertical = 0, pendingAxisHorizontal = 0;
         int pendingDiscreteVertical = 0, pendingDiscreteHorizontal = 0;
         bool pendingAxis = false;
-        double residualAxisVertical = 0, residualAxisHorizontal = 0;
+        bool pendingAxisTouch = false;    // the frame's axis source is a touch surface
         void FlushPointerFrame();
         // Double clicks
         unsigned int doubleClickTimeMs = 250;

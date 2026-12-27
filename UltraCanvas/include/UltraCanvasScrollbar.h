@@ -1,5 +1,7 @@
 // include/UltraCanvasScrollbar.h
 // Standalone scrollbar UI control with full interaction support
+// Version: 2.6.0 - ScrollByTravel / OnWheelTravel: a wheel event's measured travel scrolls its share
+//                  of a notch, a touchpad's fraction at once
 // Version: 2.5.0 - a finger's drag on a scrollbar is the bar's, never a scroll of the view around it;
 //                  CanFollowFinger / FollowFinger for the views that scroll by a finger
 // Version: 2.4.0 - FromTheme under a dark theme: a thumb mixed from the track toward the ink (visible, not
@@ -7,7 +9,7 @@
 // Version: 2.3.0 - ScrollbarStyle::FromTheme, ApplyTheme: a standalone bar follows the theme (an owner's
 //                  bar takes the owner's FromTheme); a SetStyle by hand stops the following
 // Version: 2.2.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -257,6 +259,8 @@ namespace UltraCanvas {
 
         // Smooth-scroll animation (driven by an application timer)
         TimerId animationTimerId = InvalidTimerId;
+        // The part of a pixel ScrollByTravel has not moved yet
+        float travelResidual = 0.0f;
         std::chrono::steady_clock::time_point animationStartTime;
 
         // Set by the owning container: placed as fixed chrome in the parent's
@@ -369,6 +373,16 @@ namespace UltraCanvas {
         // notch count, positive = towards start), animated when smoothScrolling
         // is enabled.
         bool ScrollByWheel(int delta);
+        // ... and by a wheel event's measured travel (event.WheelTravel()):
+        // the same distance for a notch, the same share of it for a
+        // fraction. A whole notch or more glides as ScrollByWheel does; a
+        // touchpad's fraction is smooth as it comes and lands at once, unless
+        // a glide is in flight, which it extends. Parts of a pixel are kept
+        // for the next call.
+        bool ScrollByTravel(float notches);
+        // The scrollbar takes travel for the view it belongs to: the owner's
+        // OnWheelTravel hands the event on, as its OnEvent hands on the wheel.
+        bool OnWheelTravel(const UCEvent& event) override;
 
         // Animated scrolling. Successive calls accumulate: the delta is applied
         // to the pending animation target, so fast wheel notches add up instead

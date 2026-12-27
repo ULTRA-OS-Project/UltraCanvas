@@ -1,6 +1,7 @@
 // core/UltraCanvasTreeView.cpp
 // Hierarchical tree view with icons and text for each row
 // The history is in the header (include/UltraCanvasTreeView.h).
+// Version: 1.23.0 - OnWheelTravel: a wheel event's measured travel scrolls the rows (ScrollByTravel)
 // Version: 1.22.0 - ForgetDestroyedWindow reaches its scrollbar, which SetWindow reaches too
 // Version: 1.21.0 - ScrollTo measures the rows first: a row that came on show since the last
 //                  frame (its parent opened through TreeNode::Expand) is reached, not stopped
@@ -2102,10 +2103,19 @@ namespace UltraCanvas {
             // Route through the scrollbar so wheel scrolling is smoothly
             // animated; one line step = one row, wheelScrollLines rows/notch.
             verticalScrollbar->GetStyleRef().scrollSpeed = std::max(1, rowHeight);
-            return verticalScrollbar->ScrollByWheel(event.wheelDelta);
+            return verticalScrollbar->ScrollByTravel(event.WheelTravel());
         }
         int scrollAmount = event.wheelDelta * rowHeight * 3; // Scroll 3 rows per wheel notch
         ScrollBy(-scrollAmount);
+        return true;
+    }
+
+    bool UltraCanvasTreeView::OnWheelTravel(const UCEvent &event) {
+        // The rows follow a touchpad's travel as it comes, through the
+        // scrollbar; a tree with no bar showing has nothing to scroll and
+        // leaves the travel to the view around it.
+        if (IsDisabled() || !IsVisible() || !verticalScrollbar->IsVisible()) return false;
+        HandleMouseWheel(event);
         return true;
     }
 

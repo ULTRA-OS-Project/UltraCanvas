@@ -51,6 +51,7 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.76.0 - OnWheelTravel: a wheel event's measured travel scrolls the files, a touchpad's fraction as it comes
 // Version: 1.75.3 - the info bar's counts ("12 items", "3 items selected"), what an empty display
 //                  says, the hidden-items notice and what a delete reports are in the user's language
 // Version: 1.75.2 - RenderFileThumbnail: a text page is the page alone, without the box's empty sides
@@ -255,7 +256,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -19291,6 +19292,24 @@ namespace UltraCanvas {
         UltraCanvasUIElement* hit = widget.FindElementAtPoint(
                 Point2Df(bounds.x + event.pointer.x, bounds.y + event.pointer.y), true);
         return hit && hit != &widget;
+    }
+
+    bool UltraCanvasFilerWidget::OnWheelTravel(const UCEvent& event) {
+        // The files follow a touchpad's travel as it comes; a notch of a
+        // wheel glides its kWheelStep as in OnEvent. The same axis as there:
+        // sideways in the List view, and with Shift where a Details table is
+        // wider than the view.
+        if (IsDisabled() || !IsVisible() || compressDlg.active) return false;
+        RememberPointer(event);
+        const double travel = static_cast<double>(event.WheelTravel());
+        if (IsHorizontal() || (event.shift && ScrollsHorizontally())) {
+            if (MaxScrollX() <= 0) return false;
+            scrollAnimX.MoveByTravel(-travel, kWheelStep, 0, MaxScrollX());
+        } else {
+            if (MaxScrollY() <= 0) return false;
+            scrollAnimY.MoveByTravel(-travel, kWheelStep, 0, MaxScrollY());
+        }
+        return true;
     }
 
     bool UltraCanvasFilerWidget::OnEvent(const UCEvent& event) {

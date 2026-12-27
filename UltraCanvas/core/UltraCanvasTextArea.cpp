@@ -1,5 +1,6 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.24.0 - OnWheelTravel: a wheel event's measured travel scrolls the text, a touchpad's fraction as it comes
 // Version: 3.23.0 - a Markdown task list shows checkboxes, ticked when a press is let go on one; a press
 //                 dragged off it selects text; they are read as part of the line
 // Version: 3.22.0 - error and warning markers are drawn (they were only kept)
@@ -57,7 +58,7 @@
 //                 says "Remote image:" / "Missing image:" instead of "🌐" / "⚠"
 // Version: 3.7.3 - style.scrollbarWidth / scrollbarCornerRadius / scrollbarThumbInset
 //                 replace the fixed 15px square scrollbar
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextArea.h"
@@ -2688,6 +2689,27 @@ namespace UltraCanvas {
         }
 
         RequestRedraw();
+        return true;
+    }
+
+    bool UltraCanvasTextArea::OnWheelTravel(const UCEvent& event) {
+        if (IsDisabled() || !IsVisible() || !Contains(event.pointer)) return false;
+        const double travel = static_cast<double>(event.WheelTravel());
+        if (editingMode == TextAreaEditingMode::Hex) {
+            // Rows, one to a notch as HandleMouseWheel: a touchpad's
+            // fractions add up to whole ones.
+            const int rows = wheelRows.Add(travel, event.timestamp);
+            if (rows != 0) {
+                const int maxFirstRow = std::max(0, hexTotalRows - hexMaxVisibleRows);
+                hexFirstVisibleRow = std::clamp(hexFirstVisibleRow - rows, 0, maxFirstRow);
+                RequestRedraw();
+            }
+            return true;
+        }
+        // Three lines to a notch, as HandleMouseWheel; a touchpad's
+        // fraction moves its share of them as it comes.
+        if (scrollAnimV.MoveByTravel(-travel * 3.0, ScrollStepHeight(), 0.0, MaxVerticalScroll()))
+            RequestRedraw();
         return true;
     }
 

@@ -1,6 +1,7 @@
 // core/UltraCanvasAlbum.cpp
 // Photo / video / music album widget with selectable layout designs, per-item
 // crop / zoom / stretch fitting, action icons and visitor / edit / admin modes.
+// Version: 1.18.0 - OnWheelTravel: a wheel event's measured travel scrolls the pictures
 // Version: 1.17.0 - thumbnails on demand (onThumbnailNeeded, SetItemThumbnail, AskForThumbnailsNearby); a
 //                  text badge and a heart on a tile
 // Version: 1.16.0 - section headers, the current one pinned (LayoutSections, PinnedHeader); a finger-sized
@@ -14,7 +15,7 @@
 // Version: 1.11.0 - onItemPressed on a tile's press; ReleaseDrag forgets it for an owner carrying the tile; DragOut gone
 // Version: 1.10.0 - AlbumConfig::FromTheme
 // Version: 1.9.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // V1.8.0: A picture saved over shows its new content. The paths a paint drew
 //   go to an UltraCanvasImageFileWatch, whose worker checks the files and
 //   drops a changed one from the image cache; the album then relayouts and
@@ -2303,6 +2304,21 @@ namespace UltraCanvas {
     }
 
     // ===== EVENTS =====
+    bool UltraCanvasAlbum::OnWheelTravel(const UCEvent& event) {
+        // The pictures follow a touchpad's travel as it comes; a notch of a
+        // wheel glides its kWheelStep as in OnEvent.
+        if (IsDisabled() || !IsVisible()) return false;
+        const double travel = static_cast<double>(event.WheelTravel());
+        if (IsHorizontal()) {
+            if (MaxScrollX() <= 0) return false;
+            scrollAnimX.MoveByTravel(-travel, kWheelStep, 0, MaxScrollX());
+        } else {
+            if (MaxScrollY() <= 0) return false;
+            scrollAnimY.MoveByTravel(-travel, kWheelStep, 0, MaxScrollY());
+        }
+        return true;
+    }
+
     bool UltraCanvasAlbum::OnEvent(const UCEvent& event) {
         if (IsDisabled() || !IsVisible()) return false;
 
