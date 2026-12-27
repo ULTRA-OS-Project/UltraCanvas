@@ -581,7 +581,9 @@ class Store:
         return [json.loads(r["entry"]) for r in rows]
 
     def main_was_replaced(self, user_id: str) -> bool:
-        """Whether the ID had another main device than the one its list began with."""
+        """Whether the ID had another main device than the one its list began
+        with. (That one cannot have come back in between: a device that was
+        taken out stays out - devices.apply -, and returns as a new one.)"""
         with self._lock:
             row = self._db.execute("SELECT entry FROM device_log WHERE user_id=? AND seq=1", (user_id,)).fetchone()
             main = self._db.execute("SELECT device FROM devices WHERE user_id=? AND main=1 AND removed_at IS NULL",
