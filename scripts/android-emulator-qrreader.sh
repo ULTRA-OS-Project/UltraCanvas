@@ -7,7 +7,8 @@
 #   3. the poster shared, as a gallery's share sheet does, while QRreader
 #      runs; "Open link" hands the link to the system;
 #   4. "Scan with the camera": Android's own prompt, "Don't allow", which
-#      QRreader says it needs; then allowed, and the camera's pictures arrive.
+#      QRreader says it needs; then allowed, and the camera's pictures arrive;
+#   5. the camera opened and closed several times.
 # With CAMERA_READS=1 the emulator must have the poster in the room its
 # camera looks into (-camera-back virtualscene -virtualscene-poster
 # wall=Tests/QRreader/poster.jpg): the camera walks up to it and QRreader
@@ -40,12 +41,19 @@ link="https://www.example.com/menu?table=5"   # what the poster says
 mkdir -p "$out"
 
 collect() {
+    local result=$?
     adb exec-out screencap -p > "$out/screenshot-last.png" || true
     adb logcat -d -v time > "$out/logcat.txt" || true
     adb logcat -d -b crash -v time > "$out/logcat-crash.txt" || true
     adb logcat -d -v time -s UltraCanvas:V UltraCanvas-stdio:V > "$out/logcat-ultracanvas.txt" || true
     adb shell rm -rf "$folder" || true
     scan || true
+    # Where each thread stands, should the application hang. Needs root, which
+    # an emulator without Google Play gives and a phone does not.
+    if [ "$result" -ne 0 ] && alive && adb root; then
+        adb wait-for-device
+        adb shell debuggerd -b "$(adb shell pidof "$package" | tr -d '\r')" > "$out/threads.txt" || true
+    fi
 }
 trap collect EXIT
 
@@ -228,4 +236,17 @@ if [ "${CAMERA_READS:-0}" = 1 ]; then
     [ "${line#*QRreader: read }" = "$link" ] || fail "the camera read: ${line#*QRreader: read }"
     shot scanned
 fi
+
+# 5. The camera closes with a frame just being read, which hung once: opened
+# and left again and again, by the back key or because a code was read.
+for turn in 1 2 3 4 5 6; do
+    starts="$(count "$pages")"
+    adb shell input keyevent KEYCODE_BACK
+    wait_more "$pages" "$starts" 20
+    cameras="$(count 'QRreader: camera [0-9]+x[0-9]+')"
+    tap_place "$scan_button"
+    wait_more 'QRreader: camera [0-9]+x[0-9]+' "$cameras" 30
+done
+say "the camera was opened and closed $turn times more"
+alive || fail "QRreader died opening and closing the camera"
 say "passed"

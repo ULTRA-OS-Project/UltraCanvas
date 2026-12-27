@@ -37,6 +37,9 @@
   system's picker, which needs no permission and gives HEIC photos as JPEG.
   Until now only the Files app could be reached, where a phone's photos are
   not.
+- **Android: closing the camera no longer freezes the application.** It did
+  whenever a preview frame was just being read, in every application with a
+  camera (`VideoBackendAndroidCapture.cpp`).
 - **iOS: the camera's picture is upright** however the phone is held, in the
   preview and in a recording.
 - **`UltraCanvasVideoRecorderElement` as a viewfinder**:

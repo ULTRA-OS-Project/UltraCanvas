@@ -4,8 +4,10 @@
 // the camera through its input surface, an AAC encoder fed from an AAudio
 // input stream, and AMediaMuxer writing the MP4.
 //
-// Version: 1.1.0
-// Last Modified: 2026-10-17
+// Version: 1.1.1
+// Last Modified: 2026-12-27
+// V1.1.1: closing the camera while a preview frame was being read froze the
+//         application (CloseCamera, OnPreviewImage).
 // Author: UltraCanvas Framework
 
 #include "VideoBackendAndroid.h"
@@ -211,6 +213,10 @@ public:
             return false;
         }
         AImageReader_getWindow(previewReader, &previewWindow);
+        {
+            std::lock_guard<std::mutex> lock(readerMutex);
+            readerClosing = false;
+        }
         previewListener.context = this;
         previewListener.onImageAvailable = &AndroidCaptureSession::OnPreviewImage;
         AImageReader_setImageListener(previewReader, &previewListener);
@@ -409,6 +415,15 @@ private:
     }
 
     void CloseCamera() {
+        // AImageReader_delete waits for the listener's thread and holds the
+        // reader's own lock meanwhile; a listener that is just acquiring or
+        // freeing an image waits for that lock, and neither ever goes on. So
+        // the listener is done with the reader, and stays away from it, before
+        // anything is closed.
+        {
+            std::lock_guard<std::mutex> lock(readerMutex);
+            readerClosing = true;
+        }
         CloseCameraSession();
         if (device) { ACameraDevice_close(device); device = nullptr; }
         if (previewReader) {
@@ -432,14 +447,20 @@ private:
     // Camera YUV is full-range BT.601 (JFIF), whatever the resolution.
     static void OnPreviewImage(void* context, AImageReader* reader) {
         auto* self = static_cast<AndroidCaptureSession*>(context);
-        AImage* image = nullptr;
-        if (AImageReader_acquireLatestImage(reader, &image) != AMEDIA_OK || !image) return;
-        int64_t timestampNs = 0;
-        AImage_getTimestamp(image, &timestampNs);
-        const YuvColorInfo jfif{false, true};
-        UCVideoFramePtr frame = FrameFromYuvImage(image, self->FrameRotation(), self->mirror, jfif,
-                                                  static_cast<double>(timestampNs) / 1e9);
-        AImage_delete(image);
+        UCVideoFramePtr frame;
+        {
+            std::lock_guard<std::mutex> lock(self->readerMutex);
+            if (self->readerClosing) return;   // see CloseCamera
+            AImage* image = nullptr;
+            if (AImageReader_acquireLatestImage(reader, &image) != AMEDIA_OK || !image) return;
+            int64_t timestampNs = 0;
+            AImage_getTimestamp(image, &timestampNs);
+            const YuvColorInfo jfif{false, true};
+            frame = FrameFromYuvImage(image, self->FrameRotation(), self->mirror, jfif,
+                                      static_cast<double>(timestampNs) / 1e9);
+            AImage_delete(image);
+        }
+        // Without the lock: what the owner does with the frame is its own affair
         if (frame && self->onPreviewFrame) self->onPreviewFrame(std::move(frame));
     }
 
@@ -720,6 +741,8 @@ private:
     AImageReader* previewReader = nullptr;
     ANativeWindow* previewWindow = nullptr;   // owned by previewReader
     AImageReader_ImageListener previewListener{};
+    std::mutex readerMutex;        // held while the listener uses previewReader
+    bool readerClosing = false;    // guarded by readerMutex
     CameraDescription camera;
     CameraMode mode;
     std::pair<int32_t, int32_t> fpsRange{0, 0};
