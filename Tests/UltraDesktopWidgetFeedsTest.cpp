@@ -19,7 +19,8 @@
 //
 // `--check-sources [text]` does use the network: it reads every feed the board
 // offers (or those of the country or language `text`, or with it in their address) the way a news
-// card does and names the ones that do not answer with headlines.
+// card does and names the ones that do not answer with headlines. It fails when more than one in a hundred
+// seems gone.
 // Version: 1.14.1 - --check-sources: a feed is gone only when something proves it (IsGone); whatever else a
 //                  publisher answers the machine that asks is undecided
 // Version: 1.14.0 - the news feeds by country (NewsCountries, NewsIn), the countries themselves
@@ -60,6 +61,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <chrono>
 #include <clocale>
 #include <cmath>
 #include <cstdlib>
@@ -350,11 +352,12 @@ void TestNews() {
 // nothing in it, or a website's own page is served in its place.
 bool IsGone(const NewsFeed& feed, std::string page) {
     const auto wrong = [&feed](const char* words) { return !feed.ok && feed.error.find(words) != std::string::npos; };
-    if (wrong("answered 404") || wrong("answered 410") || wrong("resolve host") || wrong("maxReceiveSize")) return true;
-    // Any other refusal or trouble on the way says nothing of the feed, whatever page comes with it.
-    if (!feed.ok && !wrong("not a news feed")) return false;
     for (char& c : page) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     const auto has = [&page](const char* words) { return page.find(words) != std::string::npos; };
+    if (wrong("answered 404") || wrong("answered 410")) return !has("your region") && !has("your country");
+    if (wrong("resolve host") || wrong("maxReceiveSize")) return true;
+    // Any other refusal or trouble on the way says nothing of the feed, whatever page comes with it.
+    if (!feed.ok && !wrong("not a news feed")) return false;
     if (has("<rss") || has("<feed") || has("<rdf:rdf")) return feed.ok && !has("<item") && !has("<entry");
     // What a robot is sent is small, or names its riddle.
     return page.size() > 32768 && has("<html") && !has("captcha") && !has("challenge");
@@ -467,6 +470,7 @@ void TestNewsSources() {
     const std::string feed = "<?xml version=\"1.0\"?><rss><channel><item><title>One</title></item></channel></rss>";
     open = open && !IsGone(answer(noFeed), feed) && !IsGone(answer(""), feed) &&
            !IsGone(answer(noFeed), website + "<!-- hCaptcha -->");
+    open = open && !IsGone(answer("The server answered 404"), "Page not available in your Region");
     Check(open, "--check-sources: a machine that is turned away proves nothing");
 }
 
@@ -487,7 +491,9 @@ std::string PageAt(const std::string& address) {
 }
 
 // Reads the feeds on offer from their publishers, eight at a time, a failed
-// one twice. The exit code: 0 when every one answered with headlines.
+// one twice, and names those that seem gone. Even so one may be there still
+// (see IsGone), so the exit code is 1 only when it is more than one in a
+// hundred: that is the list's or the reader's fault, not a publisher's.
 int CheckSources(const std::string& only) {
     struct Asked {
         std::string country;
@@ -523,23 +529,40 @@ int CheckSources(const std::string& only) {
         });
     }
     for (std::thread& worker : workers) worker.join();
-    size_t failed = 0;
+    // A publisher has a bad minute now and then - a 404, a feed with nothing in it - and the news again soon after:
+    // a feed that seems gone is asked for twice more, two minutes apart each time.
+    for (int again = 0; again < 2; ++again) {
+        std::vector<Asked*> missing;
+        for (Asked& one : asked) {
+            if (one.gone) missing.push_back(&one);
+        }
+        if (missing.empty() || missing.size() > 50) break;   // so many are no publisher's bad minute
+        std::this_thread::sleep_for(std::chrono::minutes(2));
+        for (Asked* one : missing) {
+            std::cout << "  asked again: " << one->source->name << " ("
+                      << (one->feed.ok ? std::string("no headlines") : one->feed.error) << ")\n";
+            one->feed = {};
+            one->gone = false;
+            read(*one);
+        }
+    }
+    size_t gone = 0;
     size_t open = 0;
     for (const Asked& one : asked) {
         const bool good = one.feed.ok && !one.feed.items.empty();
         const bool unknown = !good && !one.gone;   // see IsGone
         if (unknown) ++open;
-        else if (!good) ++failed;
-        std::cout << (good ? "  [ OK ] " : unknown ? "  [ ?? ] " : "  [FAIL] ") << (one.country.empty() ? "--" : one.country) << " | "
+        else if (!good) ++gone;
+        std::cout << (good ? "  [ OK ] " : unknown ? "  [ ?? ] " : "  [GONE] ") << (one.country.empty() ? "--" : one.country) << " | "
                   << one.source->language << " | " << one.source->name << " | "
                   << one.source->address << " | "
                   << (good ? one.feed.title + " | " + one.feed.items[0].published
                            : one.feed.ok ? std::string("no headlines") : one.feed.error)
                   << "\n";
     }
-    std::cout << asked.size() - failed - open << " of " << asked.size() << " feeds answer with headlines, " << open
-              << " refuse this machine or do not answer it, " << failed << " fail\n";
-    return failed == 0 ? 0 : 1;
+    std::cout << asked.size() - gone - open << " of " << asked.size() << " feeds answer with headlines, " << open
+              << " refuse this machine or do not answer it, " << gone << " seem gone\n";
+    return gone * 100 > asked.size() ? 1 : 0;
 }
 
 void TestUltraNews() {

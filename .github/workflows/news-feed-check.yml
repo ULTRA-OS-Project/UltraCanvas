@@ -4,15 +4,17 @@ name: News feed check
 # (Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp) from its publisher, the
 # way a news card does: UltraDesktopWidgetFeedsTest --check-sources. ctest
 # runs that test without the network, so it cannot say that a publisher has
-# moved or closed a feed. The job fails when one is gone, is a website now or
-# has no headlines, and names it, with what the server sent and the feeds its
-# site names now.
+# moved or closed a feed. Each that seems gone - for four minutes on end - is
+# named in a warning of the run, with what the server sent and the feeds its
+# site names now in the log.
 #
-# A publisher may refuse a data centre's address and still serve a reader's,
-# and one of GitHub's machines and not the next, in many ways: a "403" with or
-# without a page, a riddle for robots, a connection cut off, no answer in
-# time. Whatever does not prove that a feed is gone (IsGone in the test) is
-# listed as "[ ?? ]", a reason to look, and does not fail the job.
+# One machine's visit does not settle it: a publisher may refuse a data
+# centre's address and still serve a reader's, and one of GitHub's machines and
+# not the next, in many ways - a "403" with or without a page, a riddle for
+# robots, a "404" for the region, a connection cut off, no answer in time. What
+# does not prove that a feed is gone (IsGone in the test) is listed as "[ ?? ]",
+# a reason to look. The job fails when more than one feed in a hundred seems
+# gone: then it is the list or the reader, not a publisher.
 #
 # The board's radio is tried too: Radio Browser, the directory its stations come
 # from, is asked for a few countries' stations and for each language on offer,
@@ -87,9 +89,9 @@ jobs:
           set -o pipefail
           build/bin/UltraDesktopWidgetFeedsTest --check-sources "$ONLY" | tee feeds.txt
 
-      # For each that failed or refused: the server's answer to the same request, its
+      # For each that seems gone or refused: the server's answer to the same request, its
       # first characters, and the feeds the site's front page names.
-      - name: What the ones that failed or refused answer
+      - name: What the ones that seem gone or refused answer
         if: always() && hashFiles('feeds.txt') != ''
         run: |
           python3 - <<'PY'
@@ -118,7 +120,9 @@ jobs:
                   href = re.search(r"href=[\"']?([^\"' >]+)", tag)
                   if href: out.append("    names " + urllib.parse.urljoin(final, href.group(1)))
               return "\n".join(out)
-          lines = [l for l in open("feeds.txt", encoding="utf-8") if "[FAIL]" in l or "[ ?? ]" in l]
+          lines = [l for l in open("feeds.txt", encoding="utf-8") if "[GONE]" in l or "[ ?? ]" in l]
+          for line in lines:
+              if "[GONE]" in line: print("::warning title=A news feed seems gone::" + line.replace("[GONE]", "").strip())
           with concurrent.futures.ThreadPoolExecutor(8) as pool:
               for text in pool.map(look, lines): print(text, flush=True)
           PY
