@@ -50,6 +50,8 @@ constexpr float kTilePadding = 16.0f;    // the white edge a code needs around i
 constexpr float kPanelWidth = 320.0f;
 constexpr float kGap = 14.0f;
 constexpr float kPhoneGap = 24.0f;       // between the symbol and the words
+constexpr float kHeadline = 1.2f;        // of the theme's title size
+constexpr float kLargeWords = 336.0f;    // from this width on the words have large letters: a 360 point phone
 constexpr float kPhoneWords = 360.0f;    // the words and buttons are no wider than this
 constexpr int kPhoneMargin = 12;
 constexpr float kFrameRadius = 18.0f;
@@ -122,6 +124,18 @@ std::shared_ptr<UltraCanvasButton> Button(const std::string& id, const std::stri
         button->SetPadding(0, 16, 0, 14);
     }
     return button;
+}
+
+// The way back to the start page. A phone's row has no room to spare for the
+// word, and its arrow alone is what every app there has.
+std::shared_ptr<UltraCanvasButton> BackButton(const std::string& id, float height, bool phone) {
+    auto back = Button(id, phone ? std::string() : Tr("Back"), false, height, "media/icons/angle-left.svg");
+    if (phone) {
+        back->SetPadding(0);
+        back->size.width = CSSLayout::Dimension::Px(height);
+        back->SetAccessibleName(Tr("Back"));
+    }
+    return back;
 }
 
 std::string FileName(const std::string& path) { return PathToUtf8(PathFromUtf8(path).filename()); }
@@ -278,7 +292,12 @@ void QRreaderWindow::ArrangeForSize(int width, int height) {
     codeTile_->SetElementSize(CSSLayout::Dimension::Px(tile), CSSLayout::Dimension::Px(tile));
     codeTile_->SetPadding(padding);
     code_->SetElementSize(CSSLayout::Dimension::Px(tile - 2 * padding), CSSLayout::Dimension::Px(tile - 2 * padding));
-    startWords_->size.width = CSSLayout::Dimension::Px(std::min(kPhoneWords, wide ? room - frame - kPhoneGap : room));
+    const float words = std::min(kPhoneWords, wide ? room - frame - kPhoneGap : room);
+    startWords_->size.width = CSSLayout::Dimension::Px(words);
+    // The longest languages do not fit a small phone in the large letters
+    const bool large = words >= kLargeWords;
+    headline_->SetFontSize(FontSizeOf(ThemeTextRole::Title) * (large ? kHeadline : 1.0f));
+    scanButton_->SetFontSize(FontSizeOf(large ? ThemeTextRole::Heading : ThemeTextRole::Body));
 
     if (wide) {
         readBody_->layout.SetFlexRow();
@@ -329,7 +348,7 @@ std::shared_ptr<QRViewfinder> QRreaderWindow::BuildSymbol() {
 
 std::shared_ptr<UltraCanvasLabel> QRreaderWindow::BuildHeadline(const std::string& text) {
     auto headline = Words("qr.headline", text, ThemeTextRole::Title, LabelVariant::Heading);
-    headline->SetFontSize(FontSizeOf(ThemeTextRole::Title) * 1.2f);
+    headline->SetFontSize(FontSizeOf(ThemeTextRole::Title) * kHeadline);
     headline->SetFontWeight(FontWeight::Bold);
     headline->SetAlignment(TextAlignment::Center);
     return headline;
@@ -419,11 +438,13 @@ std::shared_ptr<UltraCanvasContainer> QRreaderWindow::BuildPhoneStartPage() {
 
     scanButton_ = Button("qr.start.scan", Tr("Scan with the camera"), true, kScanButtonHeight, "media/icons/qr-scan.svg");
     scanButton_->SetIconSize(22, 22);
-    scanButton_->SetFontSize(FontSizeOf(ThemeTextRole::Heading));
     scanButton_->SetMargin(16, 0, 4, 0);
     scanButton_->onClick = [this]() { Scan(); };
     startWords_->AddChild(scanButton_);
     auto others = Row("qr.start.buttons", controlHeight_, 10);
+    // One below the other where a language's words are too long for the row
+    others->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
+    others->size.height = CSSLayout::Dimension::Auto();
     openButton_ = Button("qr.start.open", Tr("Open picture"), false, controlHeight_, "media/icons/folder-open.svg");
     openButton_->onClick = [this]() { ChooseFile(); };
     auto paste = Button("qr.start.paste", Tr("Paste"), false, controlHeight_, "media/icons/paste.svg");
@@ -447,7 +468,7 @@ std::shared_ptr<UltraCanvasContainer> QRreaderWindow::BuildCameraPage() {
     page->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
 
     auto bar = Row("qr.camera.bar", controlHeight_, 10);
-    auto back = Button("qr.camera.back", Tr("Back"), false, controlHeight_, "media/icons/angle-left.svg");
+    auto back = BackButton("qr.camera.back", controlHeight_, phone_);
     back->onClick = [this]() { ShowPage(Page::Start); };
     bar->AddChild(back);
     auto title = CreateLabel("qr.camera.title", 0, 0, 0, controlHeight_, Tr("Scan a QR code"));
@@ -499,7 +520,7 @@ std::shared_ptr<UltraCanvasContainer> QRreaderWindow::BuildReadPage() {
     page->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
 
     auto bar = Row("qr.read.bar", controlHeight_, 10);
-    auto back = Button("qr.back", Tr("Back"), false, controlHeight_, "media/icons/angle-left.svg");
+    auto back = BackButton("qr.back", controlHeight_, phone_);
     back->onClick = [this]() { ShowPage(Page::Start); };
     bar->AddChild(back);
     pictureName_ = CreateLabel("qr.name", 0, 0, 0, controlHeight_, "");
@@ -583,7 +604,12 @@ std::shared_ptr<UltraCanvasCard> QRreaderWindow::BuildCard(const QRContent& cont
 
     auto copy = card->AddActionButton(id + ".copy", Tr("Copy"), [this, content]() { CopyContent(content); });
     copy->SetFollowTheme(true);
-    // A thumb finds them anywhere across the card
+    // A thumb finds them anywhere across the card; one below the other where
+    // the words are too long for the row
+    if (phone_) {
+        card->GetActions()->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
+        card->GetActions()->size.height = CSSLayout::Dimension::Auto();
+    }
     const auto forThumb = [this](UltraCanvasButton& button) {
         if (!phone_) return;
         button.size.height = CSSLayout::Dimension::Px(controlHeight_);

@@ -6,6 +6,8 @@
 //   - upright the words are under the symbol, sideways beside it, and on the
 //     smallest phone all of it still fits, each part clear of the next;
 //   - its buttons are large enough for a finger;
+//   - in every language there is a catalogue for, nothing is cut off on the
+//     smallest phones, on the start page and beside a picture;
 //   - a picture another app hands over is read, whether it comes before
 //     there is a window for it or while one is open
 //     (UltraCanvasApplicationBase::DeliverOpenFiles);
@@ -212,6 +214,38 @@ static void TestPhone(TestApplication& app) {
     Test("a tap on the symbol scans too", b.Shown("qr.camera"));
 }
 
+// The words are longer in some languages, and a small phone has 320 points:
+// nothing may stick out of the window, on any page.
+static void TestLanguages(TestApplication& app) {
+    int languages = 0;
+    std::string cut;
+    for (const std::string& language : UltraLocalisation::AvailableLanguages()) {
+        UltraLocalisation::SetLanguage(language);
+        ++languages;
+        Bench b(app, QRreaderForm::Phone);
+        const auto fits = [&](std::initializer_list<const char*> ids) {
+            for (const auto& [width, height] : std::vector<std::pair<int, int>>{{320, 568}, {360, 640}, {568, 320}}) {
+                b.Resize(width, height);
+                for (const char* id : ids) {
+                    if (Inside(b.Place(id), static_cast<float>(width), static_cast<float>(height))) continue;
+                    cut += " " + language + ":" + id + "@" + std::to_string(width);
+                }
+                // The promise is at the foot: what reaches it is cut off there
+                if (b.Shown("qr.start") && !IsUnder(b.Place("qr.promise"), b.Place("qr.start.paste")))
+                    cut += " " + language + ":qr.start.paste/promise@" + std::to_string(width);
+                b.Shot("fit-" + language + "-" + (b.Shown("qr.read") ? "read-" : "start-") + std::to_string(width));
+            }
+        };
+        fits({"qr.frame", "qr.headline", "qr.more", "qr.start.scan", "qr.start.open", "qr.start.paste", "qr.promise"});
+        b.reader.OpenFiles({kPoster});
+        b.ReadPoster();
+        fits({"qr.back", "qr.read.scan", "qr.picture.frame", "qr.found", "qr.card0.copy", "qr.card0.open"});
+    }
+    if (!cut.empty()) std::cerr << "  cut off:" << cut << std::endl;
+    Test("in every language (" + std::to_string(languages) + ") all of it is in a small phone's window",
+         languages >= 30 && cut.empty());
+}
+
 int main() {
     if (!std::getenv("DISPLAY")) {
         if (DisplayTest::DisplayRequired()) {
@@ -230,6 +264,7 @@ int main() {
     if (!std::getenv("QRREADER_TEST_SHOTS")) UltraLocalisation::SetLanguage("en");
     TestDesktop(app);
     TestPhone(app);
+    TestLanguages(app);
     std::cerr << "\n   " << (testCount - failCount) << "/" << testCount << " passed" << std::endl;
     return failCount == 0 ? 0 : 1;
 }
