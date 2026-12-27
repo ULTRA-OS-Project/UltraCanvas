@@ -39,7 +39,7 @@ namespace internal {
 // "upload /x: the storage is full (HTTP 507)": what was being done and why it
 // did not work.
 inline LocalisedText Failed(const LocalisedText& what, const LocalisedText& why) {
-    return LocalisedText(what.english + ": " + why.english, what.local + ": " + why.local);
+    return TrBoth("{0}: {1}", what, why);   // French writes a space before the colon
 }
 
 using UltraCanvas::JSONValue;
