@@ -1373,6 +1373,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Хости, до яких з’єднання йде напряму, через кому. * позначає будь-який текст.",
   "How others see it": "Як його бачать інші",
   "How the applications connect to servers on the internet:": "Як застосунки з’єднуються із серверами в інтернеті:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Як виглядають вкладки. У кожному прикладі відкрито середню вкладку, а крапка позначає незбережені зміни:",
+  "How the tabs look. In each example the middle tab is the open one:": "Як виглядають вкладки. У кожному прикладі відкрито середню вкладку:",
   "HSL — Hue, Saturation, Lightness": "HSL — Колірний тон, Насиченість, Яскравість",
   "HSV — Hue, Saturation, Value": "HSV — Колірний тон, Насиченість, Значення",
   "HTML page": "HTML-сторінка",

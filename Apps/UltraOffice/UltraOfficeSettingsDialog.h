@@ -2,15 +2,17 @@
 // UltraOffice's Settings window: the framework's settings window
 // (UltraCanvasSettingsPageKit.h - the tree of pages, the page, Restore
 // defaults and Close, as UltraFiler's and UltraSnip's are) over the values
-// UltraOfficeSettings.h names, on five pages: General, Saving, Documents,
-// Spreadsheets and Presentations. Each change is saved at once and applied
-// at once where it can be (the theme, the author name, the gridlines, the
-// navigator, the zoom of the open documents, the autosave interval); the
+// UltraOfficeSettings.h names, on six pages: General, Tab style, Saving,
+// Documents, Spreadsheets and Presentations. Each change is saved at once and
+// applied at once where it can be (the theme, the tabs' look, the author
+// name, the gridlines, the navigator, the zoom of the open documents, the
+// autosave interval); the
 // language at the next start, and a new document's font, page and slide size
 // when one is made - each page says which.
 //
+// Version: 0.2.0 - the page Tab style
 // Version: 0.1.0
-// Last Modified: 2026-11-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -24,6 +26,7 @@ class UltraOfficeWindow;
 
 // The pages, by the id of their tree row.
 inline constexpr const char* kSettingsGeneral = "general";
+inline constexpr const char* kSettingsTabs = "tabs";
 inline constexpr const char* kSettingsSaving = "saving";
 inline constexpr const char* kSettingsDocuments = "documents";
 inline constexpr const char* kSettingsSpreadsheets = "spreadsheets";

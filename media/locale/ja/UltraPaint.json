@@ -156,7 +156,6 @@
   "Height:": "高さ:",
   "Hide the preview too (no thumbnail in file managers)": "プレビューも非表示にする (ファイルマネージャーにサムネイルを表示しない)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "新しいピクセルの算出方法です。写真: Lanczos 3、またはハローのないエッジには Mitchell。ピクセルアート、アイコン、スクリーンショット: ニアレストネイバーで 200 %、300 %、400 %。どの方法でも、元の画像にない細部は加えられません。",
-  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "開いている画像のタブの見た目です。どの例でも中央のタブが開いているタブで、点は保存されていない変更を示します:",
   "Hue / Saturation...": "色相・彩度…",
   "Icon {0}": "アイコン {0}",
   "Images, drawings and layered images": "画像、ドローイング、レイヤー画像",

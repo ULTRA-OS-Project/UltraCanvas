@@ -157,7 +157,6 @@
   "Height:": "Alçada:",
   "Hide the preview too (no thumbnail in file managers)": "Amaga també la previsualització (sense miniatura als gestors de fitxers)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "Com es calculen els píxels nous. Fotos: Lanczos 3, o Mitchell per a vores sense halo. Pixel art, icones i captures de pantalla: Veí més proper, al 200 %, 300 % o 400 %. Cap mètode no pot afegir detalls que la imatge no té.",
-  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Quin aspecte tenen les pestanyes de les imatges obertes. En cada exemple, la pestanya del mig és l'oberta i el punt indica canvis sense desar:",
   "Hue / Saturation...": "To / saturació...",
   "Icon {0}": "Icona {0}",
   "Images, drawings and layered images": "Imatges, dibuixos i imatges amb capes",

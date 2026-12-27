@@ -9,6 +9,8 @@
 //   ApplyTabDesign         one design on one strip
 //   CreateTabDesignPicker  the designs as a gallery: each a small strip drawn
 //                          in that design, one tab open, over its name
+//   MakeTabDesignPage      a whole "Tab style" page for a settings window built
+//                          with the SettingsPageKit, the gallery on it
 //
 // Every design sets every field it depends on, so going from one to another
 // leaves nothing of the first behind. The colours are read from the theme when
@@ -42,6 +44,7 @@
 
 namespace UltraCanvas {
 
+    class UltraCanvasContainer;
     class UltraCanvasGalleryPicker;
 
     enum class TabDesign {
@@ -85,6 +88,17 @@ namespace UltraCanvas {
     std::shared_ptr<UltraCanvasGalleryPicker> CreateTabDesignPicker(
             const std::string& id, TabDesign current, std::function<void(TabDesign)> onPicked,
             const TabDesignPickerOptions& options = TabDesignPickerOptions());
+    // A whole page for an application's settings window, in the
+    // SettingsPageKit look: the title "Tab style", a line on how to read the
+    // examples (and the dot, with showUnsavedDot) and the picker, both
+    // options.width wide. In a window too short for the designs the page
+    // scrolls.
+    struct TabDesignPage {
+        std::shared_ptr<UltraCanvasContainer> page;
+        std::shared_ptr<UltraCanvasGalleryPicker> designs;   // for SetPickedTabDesign: "Restore defaults"
+    };
+    TabDesignPage MakeTabDesignPage(const std::string& id, TabDesign current, std::function<void(TabDesign)> onPicked,
+                                    const TabDesignPickerOptions& options = TabDesignPickerOptions());
     void SetPickedTabDesign(UltraCanvasGalleryPicker& picker, TabDesign design);
     TabDesign GetPickedTabDesign(const UltraCanvasGalleryPicker& picker);
 

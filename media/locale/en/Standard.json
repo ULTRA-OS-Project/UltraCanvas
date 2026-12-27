@@ -1028,6 +1028,8 @@
   "How many points fall in each hexagon of the plane - for many points. Reads two columns of numbers: x and y.": "How many points fall in each hexagon of the plane - for many points. Reads two columns of numbers: x and y.",
   "How others see it": "How others see it",
   "How the applications connect to servers on the internet:": "How the applications connect to servers on the internet:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:",
+  "How the tabs look. In each example the middle tab is the open one:": "How the tabs look. In each example the middle tab is the open one:",
   "How two values relate, as points. Reads a column of x values, then one or more columns of y values.": "How two values relate, as points. Reads a column of x values, then one or more columns of y values.",
   "How values are spread, counted into bins. Reads one or more columns of raw values.": "How values are spread, counted into bins. Reads one or more columns of raw values.",
   "HSL — Hue, Saturation, Lightness": "HSL — Hue, Saturation, Lightness",

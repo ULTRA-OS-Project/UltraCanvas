@@ -1358,6 +1358,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Κεντρικοί υπολογιστές με απευθείας πρόσβαση, διαχωρισμένοι με κόμματα. Το * αντιστοιχεί σε οποιοδήποτε κείμενο.",
   "How others see it": "Πώς τη βλέπουν οι άλλοι",
   "How the applications connect to servers on the internet:": "Πώς συνδέονται οι εφαρμογές με διακομιστές στο διαδίκτυο:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Πώς φαίνονται οι καρτέλες. Σε κάθε παράδειγμα ανοιχτή είναι η μεσαία καρτέλα και η κουκκίδα δείχνει μη αποθηκευμένες αλλαγές:",
+  "How the tabs look. In each example the middle tab is the open one:": "Πώς φαίνονται οι καρτέλες. Σε κάθε παράδειγμα ανοιχτή είναι η μεσαία καρτέλα:",
   "HSL — Hue, Saturation, Lightness": "HSL — Απόχρωση, Κορεσμός, Φωτεινότητα",
   "HSV — Hue, Saturation, Value": "HSV — Απόχρωση, Κορεσμός, Τιμή",
   "HTML page": "Σελίδα HTML",

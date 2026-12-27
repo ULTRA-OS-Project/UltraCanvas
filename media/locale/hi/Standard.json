@@ -1358,6 +1358,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "सीधे पहुँचे जाने वाले होस्ट, अल्पविराम से अलग किए गए। * किसी भी टेक्स्ट को दर्शाता है।",
   "How others see it": "दूसरों को यह कैसा दिखता है",
   "How the applications connect to servers on the internet:": "ऐप्लिकेशन इंटरनेट पर सर्वरों से कैसे कनेक्ट होते हैं:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "टैब कैसे दिखते हैं। हर उदाहरण में बीच वाला टैब खुला है, और बिंदु न सहेजे गए परिवर्तन दिखाता है:",
+  "How the tabs look. In each example the middle tab is the open one:": "टैब कैसे दिखते हैं। हर उदाहरण में बीच वाला टैब खुला है:",
   "HSL — Hue, Saturation, Lightness": "HSL — ह्यू, संतृप्ति, हल्कापन",
   "HSV — Hue, Saturation, Value": "HSV — ह्यू, संतृप्ति, मान",
   "HTML page": "HTML पृष्ठ",

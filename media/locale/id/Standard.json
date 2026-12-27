@@ -1343,6 +1343,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Host yang dijangkau langsung, dipisahkan dengan koma. * berarti teks apa pun.",
   "How others see it": "Tampilan bagi orang lain",
   "How the applications connect to servers on the internet:": "Cara aplikasi terhubung ke server di internet:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Tampilan tab. Di setiap contoh, tab tengah adalah yang terbuka, dan titik menandai perubahan yang belum disimpan:",
+  "How the tabs look. In each example the middle tab is the open one:": "Tampilan tab. Di setiap contoh, tab tengah adalah yang terbuka:",
   "HSL — Hue, Saturation, Lightness": "HSL — Rona, Saturasi, Kecerahan",
   "HSV — Hue, Saturation, Value": "HSV — Rona, Saturasi, Nilai",
   "HTML page": "Halaman HTML",

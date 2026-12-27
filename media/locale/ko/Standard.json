@@ -1343,6 +1343,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "직접 연결할 호스트를 쉼표로 구분하여 입력합니다. *는 임의의 텍스트를 나타냅니다.",
   "How others see it": "다른 사람에게 보이는 모습",
   "How the applications connect to servers on the internet:": "애플리케이션이 인터넷의 서버에 연결하는 방법:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "탭 모양입니다. 각 예시에서 가운데 탭이 열린 탭이며, 점은 저장되지 않은 변경 사항을 나타냅니다:",
+  "How the tabs look. In each example the middle tab is the open one:": "탭 모양입니다. 각 예시에서 가운데 탭이 열린 탭입니다:",
   "HSL — Hue, Saturation, Lightness": "HSL — 색조, 채도, 밝기",
   "HSV — Hue, Saturation, Value": "HSV — 색조, 채도, 명도",
   "HTML page": "HTML 페이지",

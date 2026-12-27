@@ -1358,6 +1358,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Isännät, joihin yhdistetään suoraan, pilkuilla erotettuina. * tarkoittaa mitä tahansa tekstiä.",
   "How others see it": "Miltä se näyttää muille",
   "How the applications connect to servers on the internet:": "Miten sovellukset muodostavat yhteyden internetin palvelimiin:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Miltä välilehdet näyttävät. Jokaisessa esimerkissä keskimmäinen välilehti on avoinna, ja piste merkitsee tallentamattomia muutoksia:",
+  "How the tabs look. In each example the middle tab is the open one:": "Miltä välilehdet näyttävät. Jokaisessa esimerkissä keskimmäinen välilehti on avoinna:",
   "HSL — Hue, Saturation, Lightness": "HSL — sävy, kylläisyys, vaaleus",
   "HSV — Hue, Saturation, Value": "HSV — sävy, kylläisyys, arvo",
   "HTML page": "HTML-sivu",

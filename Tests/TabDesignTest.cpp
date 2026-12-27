@@ -13,7 +13,8 @@
 // design before stays), the words of the settings file come back, a word of a
 // later release gives the fallback, and the picker picks: with a click, with
 // the keys, by title from a screen reader - telling the application only when
-// a person did it - and its examples follow a change of look.
+// a person did it - and its examples follow a change of look. The settings
+// page made of it tells what the dot means where the examples show one.
 //
 // With ULTRACANVAS_SCREENSHOT_DIR set the picker is written there in each look
 // as tab-designs-<look>.ppm. Runs headless under Xvfb; skips when there is no
@@ -24,6 +25,7 @@
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasGalleryPicker.h"
+#include "UltraCanvasLabel.h"
 #include "UltraCanvasTabDesign.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasWindow.h"
@@ -74,7 +76,7 @@ std::string LookOf(const UltraCanvasTabbedContainer& t) {
                             t.activeTabBorderColor, t.inactiveTabBorderColor, t.hoveredTabBorderColor,
                             t.activeTabIndicatorColor, t.activeTabTextColor, t.inactiveTabTextColor,
                             t.closeButtonColor, t.activeTabCloseButtonColor, t.closeButtonHoverColor,
-                            t.modifiedMarkerColor, t.activeTabMarkerColor, t.newTabButtonColor,
+                            t.modifiedMarkerColor, t.activeTabMarkerColor, t.activeTabIconPlateColor, t.newTabButtonColor,
                             t.newTabButtonHoverColor, t.newTabButtonIconColor, t.navButtonBackgroundColor,
                             t.navButtonIconColor })
         color(c);
@@ -117,6 +119,10 @@ void TestOpenTabStandsOut(const std::string& look) {
         TEST(name + "the other titles read 4.5:1", Contrast(t->inactiveTabTextColor, other) >= 4.5);
         TEST(name + "and under the pointer", Contrast(t->inactiveTabTextColor, t->hoveredTabColor) >= 4.5);
         const Color openX = t->activeTabCloseButtonColor.a > 0 ? t->activeTabCloseButtonColor : t->closeButtonColor;
+        TEST(name + "an icon stands on the page's colour where the open tab is filled with the accent",
+             t->activeTabColor == UltraCanvasTheme::Current().roles.accent
+                 ? t->activeTabIconPlateColor == UltraCanvasTheme::Current().roles.panel
+                 : t->activeTabIconPlateColor.a == 0);
         const Color openDot = t->activeTabMarkerColor.a > 0 ? t->activeTabMarkerColor : t->modifiedMarkerColor;
         TEST(name + "the open tab's X is 3:1 on it", Contrast(openX, open) >= 3.0);
         TEST(name + "the open tab's unsaved dot is 3:1 on it", Contrast(openDot, open) >= 3.0);
@@ -236,6 +242,28 @@ void WritePicture(const std::shared_ptr<UltraCanvasWindow>& window, const std::s
 
 } // namespace
 
+// The page a settings window shows: what it says, the gallery on it, and
+// that a pick reaches the application.
+void TestPage(UltraCanvasWindow& window) {
+    std::vector<TabDesign> told;
+    TabDesignPickerOptions options;
+    options.showUnsavedDot = true;
+    const TabDesignPage dotted = MakeTabDesignPage("page", TabDesign::Rounded, [&told](TabDesign d) { told.push_back(d); }, options);
+    const TabDesignPage plain = MakeTabDesignPage("plain", TabDesign::Boxes, nullptr);
+    window.AddChild(dotted.page);
+    auto caption = [](const TabDesignPage& p, const std::string& id) {
+        auto* label = dynamic_cast<UltraCanvasLabel*>(p.page->FindChildById(id + "-caption"));
+        return label ? label->GetText() : std::string();
+    };
+    TEST("the page holds the gallery, on the design in force",
+         dotted.designs && GetPickedTabDesign(*dotted.designs) == TabDesign::Rounded && dotted.page->FindChildById("page-designs"));
+    TEST("it speaks of the dot where the examples show one", caption(dotted, "page").find("dot") != std::string::npos);
+    TEST("and not where they show none", !caption(plain, "plain").empty() && caption(plain, "plain").find("dot") == std::string::npos);
+    dotted.designs->OnEvent(Key(UCKeys::Up));
+    TEST("a pick on the page is told", told.size() == 1 && told.back() == GetPickedTabDesign(*dotted.designs));
+    window.RemoveChild(dotted.page);
+}
+
 int main() {
     std::cerr << "=== Tab designs ===" << std::endl;
 #if !defined(_WIN32) && !defined(__APPLE__)
@@ -265,6 +293,7 @@ int main() {
     TestNothingStaysBehind();
     TestWords();
     TestPicker(*window);
+    TestPage(*window);
 
     std::cerr << testCount - failCount << " of " << testCount << " passed" << std::endl;
     return failCount == 0 ? 0 : 1;

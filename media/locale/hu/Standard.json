@@ -1358,6 +1358,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Közvetlenül elért gazdagépek, vesszővel elválasztva. A * tetszőleges szöveget jelöl.",
   "How others see it": "Így látják mások",
   "How the applications connect to servers on the internet:": "Hogyan kapcsolódnak az alkalmazások az internetes kiszolgálókhoz:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Hogyan néznek ki a lapok. Minden példában a középső lap a megnyitott, a pont pedig a nem mentett módosításokat jelzi:",
+  "How the tabs look. In each example the middle tab is the open one:": "Hogyan néznek ki a lapok. Minden példában a középső lap a megnyitott:",
   "HSL — Hue, Saturation, Lightness": "HSL — színárnyalat, telítettség, világosság",
   "HSV — Hue, Saturation, Value": "HSV — színárnyalat, telítettség, érték",
   "HTML page": "HTML-oldal",

@@ -1,5 +1,7 @@
 // Apps/UltraWeb/ui/UltraWebWindow.cpp
 // The browser window (UltraWebWindow.h).
+// Version: 0.12.0 - a settings window behind a Settings button (it was Theme): the theme, and how the
+//                   tabs look, each design shown by an example (UltraCanvasTabDesign)
 // Version: 0.11.0 - a Theme button in the toolbar: System, Light or Dark for UltraWeb alone
 // Version: 0.10.0 - tabs show their Page (the device permission bar above the
 //                   area); Ctrl+Shift+Delete forgets the device permissions too
@@ -12,7 +14,7 @@
 // Version: 0.5.0 - downloads: a link to no page is saved through the save dialog
 // Version: 0.3.0 - web pages in an UltraCanvasWebView; back / forward
 // Version: 0.2.0
-// Last Modified: 2026-10-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebWindow.h"
@@ -25,6 +27,10 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasFileAssociations.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasGalleryPicker.h"
+#include "UltraCanvasSettingsPageKit.h"
+#include "UltraCanvasTabDesign.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -47,6 +53,16 @@ constexpr float kWindowHeight = 720;
 constexpr float kBarHeight = 34;
 constexpr float kMargin = 8;
 constexpr int kTabHeight = 30;
+
+// How the tabs look (Settings > Display > Tab style): the design's word in
+// settings.json, and the tabs of a browser until another one is chosen.
+constexpr const char* kTabDesignKey = "tabDesign";
+constexpr TabDesign kDefaultTabDesign = TabDesign::Rounded;
+
+// The settings window's pages, by their tree nodes.
+constexpr const char* kPageDisplay = "display";
+constexpr const char* kPageTheme = "display/theme";
+constexpr const char* kPageTabStyle = "display/tabs";
 
 void PostToUi(std::function<void()> task) {
     if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(std::move(task));
@@ -86,6 +102,7 @@ UltraWebWindow::UltraWebWindow() : alive_(std::make_shared<bool>(true)) {}
 // still exist.
 UltraWebWindow::~UltraWebWindow() {
     alive_.reset();
+    CloseSettings();   // its controls act on this window
     for (const auto& download : downloads_) download.second->Cancel();   // their part files go
     downloadList_.onChanged = nullptr;
     if (window_) window_->UnInstallWindowEventFilter("uw-shortcuts");
@@ -102,6 +119,7 @@ bool UltraWebWindow::Initialize() {
     config.minHeight = 360;
     window_ = CreateWindow(config);
     if (!window_) return false;
+    settings_.Load();   // no file yet: the defaults
 
     page_ = CreateContainer("uwPage", 0, 0, 0, 0);
     page_->layout.SetFlexColumn().SetFlexGap(kMargin).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -120,6 +138,7 @@ bool UltraWebWindow::Initialize() {
     tabStrip_->SetAllowTabReordering(true);
     tabStrip_->SetNewTabButtonPosition(NewTabButtonPosition::AfterTabs);
     tabStrip_->SetShowNewTabButton(true);
+    StyleTabStrip();
     tabStrip_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     tabPages_ = CreateContainer("uwTabPages", 0, 0, 0, 0);
     tabPages_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -168,12 +187,11 @@ bool UltraWebWindow::Initialize() {
     downloadsButton_->SetTooltip("Show or hide the downloads");
     downloadsButton_->SetOnClick([this]() { ShowDownloads(!downloadsShown_); });
     toolbar->AddChild(downloadsButton_);
-    // No settings window here: the browser's own look - System, Light or
-    // Dark, whatever the desktop shows - is behind this button.
-    auto lookButton = CreateButton("uwTheme", 0, 0, 80, 28, AppLookCaption());
-    lookButton->SetTooltip(AppLookNote());
-    lookButton->SetOnClick([this]() { ShowAppLookDialog(window_.get()); });
-    toolbar->AddChild(lookButton);
+    // As wide as its text in the language in force.
+    auto settingsButton = CreateButton("uwSettings", 0, 0, 80, 28, Tr("Settings"));
+    settingsButton->size.width = CSSLayout::Dimension::Auto();
+    settingsButton->SetOnClick([this]() { ShowSettings(); });
+    toolbar->AddChild(settingsButton);
     page_->AddChild(toolbar);
 
     page_->AddChild(tabPages_);
@@ -314,6 +332,51 @@ void UltraWebWindow::ShowActiveTab() {
     forwardButton_->SetDisabled(!tab->CanGoForward());
     SetStatus(tab->StatusText());
     if (window_) window_->SetWindowTitle(tab->Title() + " - UltraWeb " + ULTRAWEB_VERSION);
+}
+
+void UltraWebWindow::StyleTabStrip() {
+    const TabDesign design = TabDesignFromId(settings_.GetString(kTabDesignKey), kDefaultTabDesign);
+    UltraCanvasThemeFollow::Style(tabStrip_, "design", [design](UltraCanvasTabbedContainer& tabs, const UltraCanvasTheme&) {
+        ApplyTabDesign(tabs, design);
+    });
+}
+
+void UltraWebWindow::ShowSettings() {
+    using namespace SettingsPageKit;
+    if (settingsWindow_ && settingsWindow_->IsOpen()) {
+        settingsWindow_->window->RaiseAndFocus();
+        return;
+    }
+    settingsWindow_ = std::make_shared<UltraCanvasSettingsWindow>();
+    SettingsWindowOptions options;
+    options.height = 690;   // every tab design in view at once
+    options.closeLabel = Tr("Close");
+    if (!settingsWindow_->Create(window_.get(), Tr("UltraWeb - Settings"), options)) {
+        settingsWindow_.reset();
+        return;
+    }
+    settingsWindow_->AddSection(kPageDisplay, Tr("Display"));
+    settingsWindow_->AddTreeNode(kPageDisplay, kPageTheme, AppLookCaption());
+    settingsWindow_->AddTreeNode(kPageDisplay, kPageTabStyle, Tr("Tab style"));
+    settingsWindow_->AddPage(kPageTheme, MakeAppLookPage("uwSettingsTheme"));
+    auto choose = [this](TabDesign design) {
+        settings_.Set(kTabDesignKey, TabDesignId(design));
+        if (!settings_.Save()) SetStatus(Tr("The settings could not be saved."));
+        StyleTabStrip();
+    };
+    const TabDesign current = TabDesignFromId(settings_.GetString(kTabDesignKey), kDefaultTabDesign);
+    const TabDesignPage tabStyle = MakeTabDesignPage("uwSettingsTabs", current, choose);
+    settingsWindow_->AddPage(kPageTabStyle, tabStyle.page);
+    settingsWindow_->resets[kPageTabStyle] = PageReset{Tr("Restore defaults"), 170, [choose, designs = tabStyle.designs.get()]() {
+        SetPickedTabDesign(*designs, kDefaultTabDesign);
+        choose(kDefaultTabDesign);
+    }};
+    settingsWindow_->Finish(kPageTheme);
+    settingsWindow_->SelectPage(kPageTheme);
+}
+
+void UltraWebWindow::CloseSettings() {
+    if (settingsWindow_ && settingsWindow_->IsOpen()) settingsWindow_->window->Close();
 }
 
 void UltraWebWindow::InstallShortcuts() {

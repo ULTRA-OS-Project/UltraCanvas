@@ -1373,6 +1373,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Хосты, к которым подключение идёт напрямую, через запятую. * обозначает любой текст.",
   "How others see it": "Как его видят другие",
   "How the applications connect to servers on the internet:": "Как приложения подключаются к серверам в интернете:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Как выглядят вкладки. В каждом примере открыта средняя вкладка, а точка отмечает несохранённые изменения:",
+  "How the tabs look. In each example the middle tab is the open one:": "Как выглядят вкладки. В каждом примере открыта средняя вкладка:",
   "HSL — Hue, Saturation, Lightness": "HSL — Цветовой тон, Насыщенность, Яркость",
   "HSV — Hue, Saturation, Value": "HSV — Цветовой тон, Насыщенность, Значение",
   "HTML page": "HTML-страница",

@@ -1358,6 +1358,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Hosts a los que se accede directamente, separados por comas. * representa cualquier texto.",
   "How others see it": "Cómo la ven los demás",
   "How the applications connect to servers on the internet:": "Cómo se conectan las aplicaciones a los servidores de Internet:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Qué aspecto tienen las pestañas. En cada ejemplo, la pestaña del medio es la abierta y el punto indica cambios sin guardar:",
+  "How the tabs look. In each example the middle tab is the open one:": "Qué aspecto tienen las pestañas. En cada ejemplo, la pestaña del medio es la abierta:",
   "HSL — Hue, Saturation, Lightness": "HSL — Tono, Saturación, Luminosidad",
   "HSV — Hue, Saturation, Value": "HSV — Tono, Saturación, Valor",
   "HTML page": "Página HTML",

@@ -1358,6 +1358,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Hôtes atteints directement, séparés par des virgules. * représente n'importe quel texte.",
   "How others see it": "Ce que voient les autres",
   "How the applications connect to servers on the internet:": "Comment les applications se connectent aux serveurs sur Internet :",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "L'aspect des onglets. Dans chaque exemple, l'onglet du milieu est celui qui est ouvert et le point signale des modifications non enregistrées :",
+  "How the tabs look. In each example the middle tab is the open one:": "L'aspect des onglets. Dans chaque exemple, l'onglet du milieu est celui qui est ouvert :",
   "HSL — Hue, Saturation, Lightness": "HSL — Teinte, Saturation, Clarté",
   "HSV — Hue, Saturation, Value": "HSV — Teinte, Saturation, Valeur",
   "HTML page": "Page HTML",

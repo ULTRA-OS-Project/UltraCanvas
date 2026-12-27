@@ -1358,6 +1358,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Værter, der tilgås direkte, adskilt med kommaer. * står for vilkårlig tekst.",
   "How others see it": "Sådan ser andre det",
   "How the applications connect to servers on the internet:": "Sådan opretter programmerne forbindelse til servere på internettet:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Sådan ser fanerne ud. I hvert eksempel er den midterste fane den åbne, og prikken markerer ændringer, der ikke er gemt:",
+  "How the tabs look. In each example the middle tab is the open one:": "Sådan ser fanerne ud. I hvert eksempel er den midterste fane den åbne:",
   "HSL — Hue, Saturation, Lightness": "HSL — Farvetone, mætning, lyshed",
   "HSV — Hue, Saturation, Value": "HSV — Farvetone, mætning, værdi",
   "HTML page": "HTML-side",

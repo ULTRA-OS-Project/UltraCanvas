@@ -7,6 +7,7 @@
 // whose shortcut a key press is; and the menus and toolbars read each
 // command's state - Undo with its step, what needs a selection, the active
 // tool - from the command itself (RefreshCommandStates).
+// Version: 1.8.0 - Edit > Settings
 // Version: 1.7.0 - the zoom buttons are in the status bar: the toolbar's Zoom group is offered, off by default
 // Version: 1.6.0 - Script: Record Script, Stop Recording; a recording is told of every command
 // Version: 1.5.1 - Undo / Redo walk the drawing's undo list: page changes are undone with the edits
@@ -251,6 +252,7 @@ void ArtCreatorWindow::RegisterCommands() {
     action("edit.delete", Tr("Edit"), Tr("Delete"), "delete.svg", "Del", [this]() { CmdDelete(); }, hasSelection);
     action("edit.select-all", Tr("Edit"), Tr("Select All"), "select-all.svg", "Ctrl+A", [this]() { CmdSelectAll(); });
     action("edit.select-none", Tr("Edit"), Tr("Select None"), "select-none.svg", "Ctrl+Shift+A", [this]() { CmdSelectNone(); }, hasSelection);
+    action("edit.settings", Tr("Edit"), Tr("Settings..."), "settings.svg", "", [this]() { CmdSettings(); });
 
     // ----- Arrange -----
     action("arrange.to-front", Tr("Arrange"), Tr("Bring to Front"), "to-front.svg", "Ctrl+F", [this]() { CmdReorder(ZOrderMove::ToFront); }, hasSelection);
@@ -510,7 +512,8 @@ MenuLayoutSet ArtCreatorWindow::DefaultMenuLayout() {
                        Item("file.document-setup"), Sep(), Item("file.quit") }),
         Submenu("Edit", { Item("edit.undo"), Item("edit.redo"), Sep(),
                        Item("edit.cut"), Item("edit.copy"), Item("edit.paste"), Item("edit.duplicate"), Item("edit.delete"), Sep(),
-                       Item("edit.select-all"), Item("edit.select-none") }),
+                       Item("edit.select-all"), Item("edit.select-none"), Sep(),
+                       Item("edit.settings") }),
         Submenu("Arrange", { Item("arrange.to-front"), Item("arrange.forward"), Item("arrange.backward"), Item("arrange.to-back"), Sep(),
                           Item("arrange.group"), Item("arrange.ungroup"), Sep(),
                           Item("arrange.mirror-h"), Item("arrange.mirror-v"), Sep(),

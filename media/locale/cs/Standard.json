@@ -1373,6 +1373,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Hostitelé, ke kterým se přistupuje přímo, oddělení čárkami. * zastupuje libovolný text.",
   "How others see it": "Jak jej vidí ostatní",
   "How the applications connect to servers on the internet:": "Jak se aplikace připojují k serverům na internetu:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Jak karty vypadají. V každé ukázce je otevřená prostřední karta a tečka označuje neuložené změny:",
+  "How the tabs look. In each example the middle tab is the open one:": "Jak karty vypadají. V každé ukázce je otevřená prostřední karta:",
   "HSL — Hue, Saturation, Lightness": "HSL — Odstín, Sytost, Světlost",
   "HSV — Hue, Saturation, Value": "HSV — Odstín, Sytost, Hodnota",
   "HTML page": "Stránka HTML",

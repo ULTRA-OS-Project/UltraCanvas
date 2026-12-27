@@ -1358,6 +1358,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Hosts die direct worden benaderd, gescheiden door komma's. * staat voor willekeurige tekst.",
   "How others see it": "Zo zien anderen het",
   "How the applications connect to servers on the internet:": "Hoe de toepassingen verbinding maken met servers op internet:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Hoe de tabbladen eruitzien. In elk voorbeeld is het middelste tabblad geopend en geeft de stip niet-opgeslagen wijzigingen aan:",
+  "How the tabs look. In each example the middle tab is the open one:": "Hoe de tabbladen eruitzien. In elk voorbeeld is het middelste tabblad geopend:",
   "HSL — Hue, Saturation, Lightness": "HSL — Tint, verzadiging, helderheid",
   "HSV — Hue, Saturation, Value": "HSV — Tint, verzadiging, waarde",
   "HTML page": "HTML-pagina",

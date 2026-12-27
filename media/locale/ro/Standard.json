@@ -1373,6 +1373,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Gazde accesate direct, separate prin virgule. * înseamnă orice text.",
   "How others see it": "Cum o văd ceilalți",
   "How the applications connect to servers on the internet:": "Cum se conectează aplicațiile la serverele de pe internet:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Cum arată filele. În fiecare exemplu, fila din mijloc este cea deschisă, iar punctul marchează modificări nesalvate:",
+  "How the tabs look. In each example the middle tab is the open one:": "Cum arată filele. În fiecare exemplu, fila din mijloc este cea deschisă:",
   "HSL — Hue, Saturation, Lightness": "HSL — Nuanță, Saturație, Luminozitate",
   "HSV — Hue, Saturation, Value": "HSV — Nuanță, Saturație, Valoare",
   "HTML page": "Pagină HTML",

@@ -157,7 +157,6 @@
   "Height:": "Hoogte:",
   "Hide the preview too (no thumbnail in file managers)": "Ook het voorbeeld verbergen (geen miniatuur in bestandsbeheerders)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "Hoe de nieuwe pixels worden berekend. Foto's: Lanczos 3, of Mitchell voor randen zonder halo. Pixelart, pictogrammen en schermafbeeldingen: Naaste buur, op 200 %, 300 % of 400 %. Geen enkele methode kan details toevoegen die de afbeelding niet heeft.",
-  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Hoe de tabbladen van de geopende afbeeldingen eruitzien. In elk voorbeeld is het middelste tabblad geopend en geeft de stip niet-opgeslagen wijzigingen aan:",
   "Hue / Saturation...": "Tint / verzadiging...",
   "Icon {0}": "Pictogram {0}",
   "Images, drawings and layered images": "Afbeeldingen, tekeningen en gelaagde afbeeldingen",

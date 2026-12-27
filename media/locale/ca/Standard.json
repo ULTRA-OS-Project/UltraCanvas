@@ -1358,6 +1358,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Amfitrions als quals s'accedeix directament, separats per comes. * representa qualsevol text.",
   "How others see it": "Com la veuen els altres",
   "How the applications connect to servers on the internet:": "Com es connecten les aplicacions als servidors d'internet:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Quin aspecte tenen les pestanyes. En cada exemple, la pestanya del mig és l'oberta i el punt indica canvis sense desar:",
+  "How the tabs look. In each example the middle tab is the open one:": "Quin aspecte tenen les pestanyes. En cada exemple, la pestanya del mig és l'oberta:",
   "HSL — Hue, Saturation, Lightness": "HSL — To, saturació, lluminositat",
   "HSV — Hue, Saturation, Value": "HSV — To, saturació, valor",
   "HTML page": "Pàgina HTML",

@@ -157,7 +157,6 @@
   "Height:": "ऊँचाई:",
   "Hide the preview too (no thumbnail in file managers)": "पूर्वावलोकन भी छिपाएँ (फ़ाइल मैनेजर में कोई थंबनेल नहीं)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "नए पिक्सेल कैसे निकाले जाते हैं। फ़ोटो: Lanczos 3, या बिना हेलो वाले किनारों के लिए Mitchell। पिक्सेल आर्ट, आइकन और स्क्रीनशॉट: निकटतम पड़ोसी, 200 %, 300 % या 400 % पर। कोई भी विधि वह विवरण नहीं जोड़ सकती जो चित्र में नहीं है।",
-  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "खुली छवियों के टैब कैसे दिखते हैं। हर उदाहरण में बीच वाला टैब खुला है, और बिंदु न सहेजे गए परिवर्तन दिखाता है:",
   "Hue / Saturation...": "ह्यू / संतृप्ति...",
   "Icon {0}": "आइकन {0}",
   "Images, drawings and layered images": "छवियाँ, ड्रॉइंग और लेयर वाली छवियाँ",

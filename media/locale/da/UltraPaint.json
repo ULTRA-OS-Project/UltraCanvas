@@ -157,7 +157,6 @@
   "Height:": "Højde:",
   "Hide the preview too (no thumbnail in file managers)": "Skjul også eksemplet (ingen miniature i filhåndteringer)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "Hvordan de nye pixel beregnes. Fotos: Lanczos 3, eller Mitchell for kanter uden glorie. Pixelkunst, ikoner og skærmbilleder: Nærmeste nabo, ved 200 %, 300 % eller 400 %. Ingen af dem kan tilføje detaljer, som billedet ikke har.",
-  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Sådan ser fanerne for de åbne billeder ud. I hvert eksempel er den midterste fane den åbne, og prikken markerer ændringer, der ikke er gemt:",
   "Hue / Saturation...": "Farvetone / mætning...",
   "Icon {0}": "Ikon {0}",
   "Images, drawings and layered images": "Billeder, tegninger og billeder med lag",

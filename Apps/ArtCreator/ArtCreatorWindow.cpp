@@ -3,6 +3,8 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.29.0 - the drawings' tabs in one of the framework's designs (UltraCanvasTabDesign), chosen in
+//                  Edit > Settings > Display > Tab style; the open one was hard to tell
 // Version: 1.28.0 - the zoom buttons sit at the status bar's right end, the zoom between them (zoomBar),
 //                  no longer on the toolbar
 // Version: 1.27.0 - a recording follows the drawing and shows in the status bar; Undo of a colour
@@ -111,6 +113,7 @@
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasClipboardDib.h"   // ClipboardDib::EncodePng
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasGalleryPicker.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasTextUtils.h"      // Base64Encode
@@ -118,6 +121,7 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasRichTextEdit.h"
+#include "UltraCanvasSettingsPageKit.h"
 #include "UltraCanvasTextFormatBar.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasDebug.h"
@@ -294,6 +298,7 @@ namespace {
 ArtCreatorWindow::ArtCreatorWindow() : selection(std::make_shared<VectorSelection>()), history(&noHistory) {}
 ArtCreatorWindow::~ArtCreatorWindow() {
     if (themeHandler) UltraCanvasTheme::RemoveChangeHandler(themeHandler);
+    CloseSettings();   // its controls act on this window
 }
 
 std::string ArtCreatorWindow::IconPath(const std::string& file) const {
@@ -512,7 +517,6 @@ void ArtCreatorWindow::BuildTabs() {
     column->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
     tabStrip = std::make_shared<UltraCanvasTabbedContainer>("ac-tabs");
-    tabStrip->SetTabStyle(TabStyle::Flat);
     tabStrip->SetTabPosition(TabPosition::Top);
     tabStrip->SetCloseMode(TabCloseMode::Closable);
     tabStrip->SetShowNewTabButton(true);
@@ -2075,6 +2079,58 @@ void ArtCreatorWindow::CmdQuit() {
                        "{n} drawings have unsaved changes. Quit anyway?", unsaved), go);
 }
 
+void ArtCreatorWindow::StyleTabStrip() {
+    if (tabStrip) ApplyTabDesign(*tabStrip, settings.tabDesign);
+}
+
+void ArtCreatorWindow::SetTabDesign(TabDesign design) {
+    settings.tabDesign = design;
+    StyleTabStrip();
+    if (auto picker = tabDesigns.lock()) SetPickedTabDesign(*picker, design);
+}
+
+void ArtCreatorWindow::CmdSettings() {
+    using namespace SettingsPageKit;
+    constexpr const char* kPageDisplay = "display";
+    constexpr const char* kPageTabStyle = "display/tabs";
+    if (settingsWindow && settingsWindow->IsOpen()) {
+        settingsWindow->window->RaiseAndFocus();
+        return;
+    }
+    settingsWindow = std::make_shared<UltraCanvasSettingsWindow>();
+    SettingsWindowOptions options;
+    options.height = 690;   // every tab design in view at once
+    options.closeLabel = Tr("Close");
+    if (!settingsWindow->Create(window.get(), Tr("ArtCreator - Settings"), options)) {
+        settingsWindow.reset();
+        return;
+    }
+    // Saved at once; the windows of one application look alike, and none of
+    // them goes on with the design it opened with.
+    auto choose = [this](TabDesign design) {
+        settings.Update([design](ArtCreatorSettings& s) { s.tabDesign = design; });
+        SetTabDesign(design);
+        for (const auto& editor : OpenWindows())
+            if (editor && editor.get() != this) editor->SetTabDesign(design);
+    };
+    settingsWindow->AddSection(kPageDisplay, Tr("Display"));
+    settingsWindow->AddTreeNode(kPageDisplay, kPageTabStyle, Tr("Tab style"));
+    TabDesignPickerOptions examples;
+    examples.titles = { "logo.svg", "flyer.svg", "map.svg" };   // what the strip shows: file names
+    examples.showUnsavedDot = true;
+    const TabDesignPage tabStyle = MakeTabDesignPage("ac-settings-tabs", settings.tabDesign, choose, examples);
+    tabDesigns = tabStyle.designs;
+    settingsWindow->AddPage(kPageTabStyle, tabStyle.page);
+    settingsWindow->resets[kPageTabStyle] = PageReset{ Tr("Restore defaults"), 170,
+                                                       [choose]() { choose(ArtCreatorSettings::kDefaultTabDesign); } };
+    settingsWindow->Finish(kPageTabStyle);
+    settingsWindow->SelectPage(kPageTabStyle);
+}
+
+void ArtCreatorWindow::CloseSettings() {
+    if (settingsWindow && settingsWindow->IsOpen()) settingsWindow->window->Close();
+}
+
 void ArtCreatorWindow::CmdAbout() {
     UltraCanvasDialogManager::ShowInformation(
             std::string("ArtCreator ") + ARTCREATOR_VERSION + "\n\n" +
@@ -3089,6 +3145,7 @@ void ArtCreatorWindow::ApplyLook() {
         ApplyToolbarLayout();
     }
     StyleZoomBar();
+    StyleTabStrip();
     if (palette) {
         palette->SetAppearance(ToolbarAppearance::FromTheme(look, palette->GetAppearance()));
         ApplyPaletteLayout();

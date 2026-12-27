@@ -1343,6 +1343,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Các host được truy cập trực tiếp, phân tách bằng dấu phẩy. * đại diện cho văn bản bất kỳ.",
   "How others see it": "Người khác sẽ thấy thế nào",
   "How the applications connect to servers on the internet:": "Cách các ứng dụng kết nối với máy chủ trên Internet:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Giao diện của các tab. Trong mỗi ví dụ, tab ở giữa là tab đang mở và dấu chấm cho biết có thay đổi chưa lưu:",
+  "How the tabs look. In each example the middle tab is the open one:": "Giao diện của các tab. Trong mỗi ví dụ, tab ở giữa là tab đang mở:",
   "HSL — Hue, Saturation, Lightness": "HSL — Sắc độ, Độ bão hòa, Độ sáng",
   "HSV — Hue, Saturation, Value": "HSV — Sắc độ, Độ bão hòa, Giá trị",
   "HTML page": "Trang HTML",

@@ -10,8 +10,8 @@ dot and the **+**. Its colours are the theme's roles, so it is right in a
 light, a dark and a high contrast look.
 
 An application keeps the design as a setting, puts it on every strip it shows,
-and offers the picker in its settings window. UltraPaint and UltraFiler do
-(*Settings > Display > Tab style*).
+and offers the picker in its settings window. UltraPaint, ArtCreator,
+UltraFiler, UltraWeb and UltraOffice do, on a page called *Tab style*.
 
 **File Location**: `include/UltraCanvasTabDesign.h`
 **Version**: 1.0.0
@@ -23,6 +23,8 @@ and offers the picker in its settings window. UltraPaint and UltraFiler do
   more on the strip in all four looks, and every title at 4.5:1 on its tab
 - ✅ **Shown, not described**: the picker draws each design as a small strip of
   three tabs, the middle one open
+- ✅ **A page ready made**: `MakeTabDesignPage` is the whole *Tab style* page for
+  a settings window built with the SettingsPageKit
 - ✅ **Nothing stays behind**: a design sets every field it depends on, so one
   put over another looks as it does on a new strip
 - ✅ **The application's own choices stay**: tab height and widths, close
@@ -69,6 +71,9 @@ UltraCanvas::UltraCanvasThemeFollow::Style(tabStrip, "design",
 A strip whose height the application sets gets it before the design: the
 capsules are 24 px tall whatever the strip's height.
 
+A tab's icon stands on a small plate in the page's colour while its tab is a
+filled capsule, so a blue icon does not drown in a blue accent.
+
 ## The picker
 
 `CreateTabDesignPicker(id, current, onPicked, options)` is an
@@ -95,6 +100,25 @@ UltraCanvas::TabDesign shown = UltraCanvas::GetPickedTabDesign(*picker);
 Its height is what the designs need (about 500 px in one column). In a page
 that can be shorter, put it in a container that scrolls; a design picked with
 the keys is scrolled into view.
+
+## The settings page
+
+`MakeTabDesignPage(id, current, onPicked, options)` makes the page itself, in
+the look of [`UltraCanvasSettingsPageKit`](UltraCanvasSettingsPageKit.md): the
+title *Tab style*, a line on how to read the examples - with
+`showUnsavedDot` it says what the dot is - and the picker (its id is
+`<id>-designs`), both `options.width` wide. A window about 690 px high shows all six designs at once; in
+a shorter one the page scrolls.
+
+```cpp
+static UltraCanvas::SettingsPageKit::UltraCanvasSettingsWindow settings;    // created with Create(...)
+const UltraCanvas::TabDesignPage tabStyle = UltraCanvas::MakeTabDesignPage(
+    "tab-style", UltraCanvas::TabDesign::LineBelow,
+    [](UltraCanvas::TabDesign picked) { /* save it, put it on the strips */ });
+settings.AddTreeNode("display", "display/tabs", "Tab style");
+settings.AddPage("display/tabs", tabStyle.page);
+UltraCanvas::SetPickedTabDesign(*tabStyle.designs, UltraCanvas::TabDesign::LineBelow);   // "Restore defaults"
+```
 
 ## See also
 

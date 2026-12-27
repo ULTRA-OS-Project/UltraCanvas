@@ -1373,6 +1373,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Hosty osiągane bezpośrednio, rozdzielone przecinkami. * oznacza dowolny tekst.",
   "How others see it": "Jak widzą go inni",
   "How the applications connect to servers on the internet:": "Jak aplikacje łączą się z serwerami w internecie:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Jak wyglądają karty. W każdym przykładzie otwarta jest środkowa karta, a kropka oznacza niezapisane zmiany:",
+  "How the tabs look. In each example the middle tab is the open one:": "Jak wyglądają karty. W każdym przykładzie otwarta jest środkowa karta:",
   "HSL — Hue, Saturation, Lightness": "HSL — Odcień, Nasycenie, Jasność",
   "HSV — Hue, Saturation, Value": "HSV — Odcień, Nasycenie, Wartość",
   "HTML page": "Strona HTML",

@@ -1343,6 +1343,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "直接接続するホストをコンマ区切りで指定します。* は任意の文字列を表します。",
   "How others see it": "ほかの人からの見え方",
   "How the applications connect to servers on the internet:": "アプリケーションがインターネット上のサーバーに接続する方法:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "タブの見た目です。どの例でも中央のタブが開いているタブで、点は保存されていない変更を示します:",
+  "How the tabs look. In each example the middle tab is the open one:": "タブの見た目です。どの例でも中央のタブが開いているタブです:",
   "HSL — Hue, Saturation, Lightness": "HSL — 色相、彩度、明度",
   "HSV — Hue, Saturation, Value": "HSV — 色相、彩度、値",
   "HTML page": "HTML ページ",

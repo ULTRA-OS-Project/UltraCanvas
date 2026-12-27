@@ -1222,7 +1222,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   colours, `TabDesignId` / `TabDesignFromId` are its words for a settings
   file, and `CreateTabDesignPicker` is the settings control - an
   `UltraCanvasGalleryPicker` with every design drawn as an example strip.
-  UltraPaint and UltraFiler offer it (Settings > Display > Tab style).
+  `MakeTabDesignPage` is that control on a whole settings page (SettingsPageKit).
+  UltraPaint, ArtCreator, UltraFiler, UltraWeb and UltraOffice offer it
+  (Settings, Tab style).
   `TabDesignTest` covers it. See `Docs/UltraCanvas/UltraCanvasTabDesign.md`.
 
   Colours an application sets by hand follow a change of look through

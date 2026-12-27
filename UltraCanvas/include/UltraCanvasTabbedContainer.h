@@ -1,7 +1,8 @@
 // include/UltraCanvasTabbedContainer.h
 // Enhanced tabbed container component with overflow dropdown, search, drag-out, drag-in
 // Version: 2.16.0 - SetActiveTabIndicatorEdge: the Modern style's line at the page (as before) or at the
-//                   strip's outer edge; SetActiveTabMarkerColor: the open tab's own modified dot
+//                   strip's outer edge; SetActiveTabMarkerColor: the open tab's own modified dot;
+//                   SetActiveTabIconPlateColor: a plate behind the open tab's icon
 // Version: 2.15.0 - SetAccessibleValueText: assistive technology and scripts show a tab by its title
 // Version: 2.14.0 - SetOverflowListOrder: the overflow list and its search popup in tab order,
 //                   most recently used first, or alphabetical (OverflowListOrder)
@@ -262,6 +263,9 @@ namespace UltraCanvas {
         // accent pill the red one is lost); transparent means
         // modifiedMarkerColor. A colour set for the one tab wins over both.
         Color activeTabMarkerColor = Colors::Transparent;
+        // The plate behind the open tab's icon, for a tab in a strong colour an
+        // icon would drown in (transparent = none).
+        Color activeTabIconPlateColor = Colors::Transparent;
         int modifiedMarkerRadius = 4;
 
         // ===== OVERFLOW DROPDOWN =====
@@ -545,6 +549,8 @@ namespace UltraCanvas {
         Color GetModifiedMarkerColor() const { return modifiedMarkerColor; }
         void SetActiveTabMarkerColor(const Color& color) { activeTabMarkerColor = color; InvalidateTabbar(); }
         Color GetActiveTabMarkerColor() const { return activeTabMarkerColor; }
+        void SetActiveTabIconPlateColor(const Color& color) { activeTabIconPlateColor = color; InvalidateTabbar(); }
+        Color GetActiveTabIconPlateColor() const { return activeTabIconPlateColor; }
         void SetModifiedMarkerRadius(int radius) { modifiedMarkerRadius = radius; InvalidateTabbar(); }
         int GetModifiedMarkerRadius() const { return modifiedMarkerRadius; }
 

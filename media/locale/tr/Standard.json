@@ -1358,6 +1358,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Doğrudan erişilen ana bilgisayarlar, virgülle ayrılmış. * herhangi bir metin anlamına gelir.",
   "How others see it": "Başkaları nasıl görüyor",
   "How the applications connect to servers on the internet:": "Uygulamaların internetteki sunuculara nasıl bağlandığı:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Sekmelerin görünümü. Her örnekte ortadaki sekme açık olandır, nokta ise kaydedilmemiş değişiklikleri gösterir:",
+  "How the tabs look. In each example the middle tab is the open one:": "Sekmelerin görünümü. Her örnekte ortadaki sekme açık olandır:",
   "HSL — Hue, Saturation, Lightness": "HSL — Ton, Doygunluk, Açıklık",
   "HSV — Hue, Saturation, Value": "HSV — Ton, Doygunluk, Değer",
   "HTML page": "HTML sayfası",

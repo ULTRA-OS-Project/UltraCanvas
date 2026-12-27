@@ -157,7 +157,6 @@
   "Height:": "Altezza:",
   "Hide the preview too (no thumbnail in file managers)": "Nascondi anche l'anteprima (nessuna miniatura nei file manager)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "Come vengono calcolati i nuovi pixel. Foto: Lanczos 3, o Mitchell per bordi senza alone. Pixel art, icone e screenshot: Più vicino, al 200 %, 300 % o 400 %. Nessun metodo può aggiungere dettagli che l'immagine non ha.",
-  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "L'aspetto delle schede delle immagini aperte. In ogni esempio la scheda centrale è quella aperta e il punto segnala modifiche non salvate:",
   "Hue / Saturation...": "Tonalità / Saturazione...",
   "Icon {0}": "Icona {0}",
   "Images, drawings and layered images": "Immagini, disegni e immagini a livelli",

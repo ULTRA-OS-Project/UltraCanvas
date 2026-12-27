@@ -759,6 +759,12 @@ namespace UltraCanvas {
         }
         int iconY = tabBounds.y + (tabBounds.height - iconSize) / 2;
 
+        if (index == activeTabIndex && activeTabIconPlateColor.a > 0) {
+            const int rim = std::max(1, iconSize / 12);   // clear of the title
+            ctx->DrawFilledRectangle(Rect2Dd(iconX - rim, iconY - rim, iconSize + 2 * rim, iconSize + 2 * rim),
+                                     activeTabIconPlateColor, 0, Colors::Transparent, iconSize / 4.0);
+        }
+
         // An animated icon (e.g. a loading spinner) takes precedence: draw its current frame.
         if (tab->iconAnimation) {
             if (auto pixmap = tab->iconAnimation->GetCurrentFramePixmap()) {

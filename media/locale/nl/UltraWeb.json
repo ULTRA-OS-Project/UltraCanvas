@@ -3,6 +3,8 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "Cleared {0} cookies; the apps' device permissions are forgotten": "{0} cookies gewist; de apparaatmachtigingen van de apps zijn vergeten",
   "No cookies to clear; the apps' device permissions are forgotten": "Geen cookies om te wissen; de apparaatmachtigingen van de apps zijn vergeten",
+  "The settings could not be saved.": "De instellingen konden niet worden opgeslagen.",
+  "UltraWeb - Settings": "UltraWeb - Instellingen",
   "{0} wants to use your camera": "{0} wil uw camera gebruiken",
   "{0} wants to use your microphone": "{0} wil uw microfoon gebruiken"
 }

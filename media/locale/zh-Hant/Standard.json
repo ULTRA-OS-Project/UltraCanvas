@@ -1343,6 +1343,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "直接連線的主機，以逗號分隔。* 代表任意文字。",
   "How others see it": "他人看到的樣子",
   "How the applications connect to servers on the internet:": "應用程式連線至網際網路伺服器的方式：",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "索引標籤的外觀。每個範例中，中間的索引標籤是目前開啟的，圓點表示有未儲存的變更：",
+  "How the tabs look. In each example the middle tab is the open one:": "索引標籤的外觀。每個範例中，中間的索引標籤是目前開啟的：",
   "HSL — Hue, Saturation, Lightness": "HSL — 色相、飽和度、明度",
   "HSV — Hue, Saturation, Value": "HSV — 色相、飽和度、值",
   "HTML page": "HTML 網頁",

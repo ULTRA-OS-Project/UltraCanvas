@@ -1358,6 +1358,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "Värdar som nås direkt, avgränsade med kommatecken. * står för valfri text.",
   "How others see it": "Så ser andra den",
   "How the applications connect to servers on the internet:": "Hur applikationerna ansluter till servrar på internet:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Hur flikarna ser ut. I varje exempel är den mittersta fliken den öppna, och pricken visar ändringar som inte har sparats:",
+  "How the tabs look. In each example the middle tab is the open one:": "Hur flikarna ser ut. I varje exempel är den mittersta fliken den öppna:",
   "HSL — Hue, Saturation, Lightness": "HSL — Nyans, mättnad, ljushet",
   "HSV — Hue, Saturation, Value": "HSV — Nyans, mättnad, värde",
   "HTML page": "HTML-sida",

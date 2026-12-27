@@ -506,6 +506,7 @@ Color activeTabCloseButtonColor = Colors::Transparent;  // the open tab's X; tra
 Color closeButtonHoverColor = Color(200, 50, 50);
 Color modifiedMarkerColor = Color(195, 30, 3);          // the dot of SetTabShowMarker
 Color activeTabMarkerColor = Colors::Transparent;       // the open tab's dot; transparent = modifiedMarkerColor
+Color activeTabIconPlateColor = Colors::Transparent;    // a plate behind the open tab's icon; transparent = none
 Color contentAreaColor = Color(255, 255, 255);
 ```
 

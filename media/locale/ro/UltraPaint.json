@@ -158,7 +158,6 @@
   "Height:": "Înălțime:",
   "Hide the preview too (no thumbnail in file managers)": "Ascunde și previzualizarea (fără miniatură în managerele de fișiere)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "Cum sunt calculați pixelii noi. Fotografii: Lanczos 3 sau Mitchell pentru margini fără halou. Pixel art, pictograme și capturi de ecran: Cel mai apropiat vecin, la 200 %, 300 % sau 400 %. Nicio metodă nu poate adăuga detalii pe care imaginea nu le are.",
-  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Cum arată filele imaginilor deschise. În fiecare exemplu, fila din mijloc este cea deschisă, iar punctul marchează modificări nesalvate:",
   "Hue / Saturation...": "Nuanță / saturație...",
   "Icon {0}": "Pictogramă {0}",
   "Images, drawings and layered images": "Imagini, desene și imagini cu straturi",

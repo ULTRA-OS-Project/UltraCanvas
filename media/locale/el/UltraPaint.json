@@ -157,7 +157,6 @@
   "Height:": "Ύψος:",
   "Hide the preview too (no thumbnail in file managers)": "Απόκρυψη και της προεπισκόπησης (χωρίς μικρογραφία στους διαχειριστές αρχείων)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "Πώς υπολογίζονται τα νέα εικονοστοιχεία. Φωτογραφίες: Lanczos 3 ή Mitchell για άκρα χωρίς φωτοστέφανο. Pixel art, εικονίδια και στιγμιότυπα οθόνης: Πλησιέστερος γείτονας, στο 200 %, 300 % ή 400 %. Καμία μέθοδος δεν προσθέτει λεπτομέρεια που δεν έχει η εικόνα.",
-  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Πώς φαίνονται οι καρτέλες των ανοιχτών εικόνων. Σε κάθε παράδειγμα ανοιχτή είναι η μεσαία καρτέλα και η κουκκίδα δείχνει μη αποθηκευμένες αλλαγές:",
   "Hue / Saturation...": "Απόχρωση / κορεσμός...",
   "Icon {0}": "Εικονίδιο {0}",
   "Images, drawings and layered images": "Εικόνες, σχέδια και εικόνες με επίπεδα",

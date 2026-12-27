@@ -156,7 +156,6 @@
   "Height:": "Tinggi:",
   "Hide the preview too (no thumbnail in file managers)": "Sembunyikan juga pratinjau (tanpa gambar mini di pengelola file)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "Cara piksel baru dihitung. Foto: Lanczos 3, atau Mitchell untuk tepi tanpa halo. Seni piksel, ikon, dan tangkapan layar: Tetangga terdekat, pada 200 %, 300 % atau 400 %. Tidak ada metode yang dapat menambahkan detail yang tidak dimiliki gambar.",
-  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Tampilan tab gambar yang terbuka. Di setiap contoh, tab tengah adalah yang terbuka, dan titik menandai perubahan yang belum disimpan:",
   "Hue / Saturation...": "Rona / Saturasi...",
   "Icon {0}": "Ikon {0}",
   "Images, drawings and layered images": "Gambar, gambar vektor, dan gambar berlapis",

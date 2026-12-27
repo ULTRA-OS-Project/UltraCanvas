@@ -1388,6 +1388,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "מארחים שאליהם מתחברים ישירות, מופרדים בפסיקים. * מייצג כל טקסט.",
   "How others see it": "כך אחרים רואים אותה",
   "How the applications connect to servers on the internet:": "כיצד היישומים מתחברים לשרתים באינטרנט:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "איך נראות הכרטיסיות. בכל דוגמה הכרטיסייה האמצעית היא הפתוחה, והנקודה מציינת שינויים שלא נשמרו:",
+  "How the tabs look. In each example the middle tab is the open one:": "איך נראות הכרטיסיות. בכל דוגמה הכרטיסייה האמצעית היא הפתוחה:",
   "HSL — Hue, Saturation, Lightness": "HSL — גוון, רוויה, בהירות",
   "HSV — Hue, Saturation, Value": "HSV — גוון, רוויה, ערך",
   "HTML page": "דף HTML",

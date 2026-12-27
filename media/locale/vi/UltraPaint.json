@@ -156,7 +156,6 @@
   "Height:": "Chiều cao:",
   "Hide the preview too (no thumbnail in file managers)": "Ẩn cả bản xem trước (không có hình thu nhỏ trong trình quản lý tệp)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "Cách tính các điểm ảnh mới. Ảnh chụp: Lanczos 3, hoặc Mitchell cho cạnh không có quầng. Pixel art, biểu tượng và ảnh chụp màn hình: Lân cận gần nhất, ở 200 %, 300 % hoặc 400 %. Không phương pháp nào thêm được chi tiết mà ảnh không có.",
-  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Giao diện các tab của những ảnh đang mở. Trong mỗi ví dụ, tab ở giữa là tab đang mở và dấu chấm cho biết có thay đổi chưa lưu:",
   "Hue / Saturation...": "Sắc độ / Độ bão hòa...",
   "Icon {0}": "Biểu tượng {0}",
   "Images, drawings and layered images": "Ảnh, bản vẽ và ảnh nhiều lớp",

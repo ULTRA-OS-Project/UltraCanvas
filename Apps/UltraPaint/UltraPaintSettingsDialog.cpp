@@ -466,42 +466,20 @@ std::shared_ptr<UltraCanvasContainer> UltraPaintSettingsDialog::BuildPalettePage
 }
 
 // Display > Tab style: the designs the tabs of the open images can have, each
-// shown by a strip drawn in it. The gallery is larger than a small window's
-// page, so it is what scrolls there, under the title and the caption.
+// shown by a strip drawn in it, on the framework's page for them.
 std::shared_ptr<UltraCanvasContainer> UltraPaintSettingsDialog::BuildTabStylePage() {
-    const std::string id = "ups-page-tabs";
-    auto page = std::make_shared<UltraCanvasContainer>(id);
-    page->layout.SetFlexColumn().SetFlexGap(0).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
-
-    auto title = MakeLabel(id + "-title", Tr("Tab style"), kTitleFontSize);
-    title->SetFontWeight(FontWeight::Bold);
-    page->AddChild(title);
-    auto caption = MakeText(id + "-caption",
-            Tr("How the tabs of the open images look. In each example the middle tab is the open one, "
-               "and the dot marks unsaved changes:"));
-    caption->SetMargin(6, 0, 0, 0);
-    page->AddChild(caption);
-
-    auto view = std::make_shared<UltraCanvasContainer>(id + "-view");
-    ContainerStyle scrolling = view->GetContainerStyle();
-    scrolling.autoShowScrollbars = true;
-    view->SetContainerStyle(scrolling);
-    view->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    view->SetMargin(8, 0, 0, 0);
     TabDesignPickerOptions options;
     options.width = kTextWidth;
     options.titles = { "cat.png", "logo.png", "map.png" };   // what the strip shows: file names
     options.showUnsavedDot = true;
-    tabDesigns = CreateTabDesignPicker(id + "-designs", settings ? settings->tabDesign : UltraPaintSettings::kDefaultTabDesign,
-                                       [this](TabDesign design) {
+    const TabDesignPage made = MakeTabDesignPage(
+            "ups-page-tabs", settings ? settings->tabDesign : UltraPaintSettings::kDefaultTabDesign, [this](TabDesign design) {
         if (!settings) return;
         settings->tabDesign = design;
         Changed();
     }, options);
-    view->AddChild(tabDesigns);
-    page->AddChild(view);
-    return page;
+    tabDesigns = made.designs;
+    return made.page;
 }
 
 void UltraPaintSettingsDialog::UpdateTabStyleControls() {

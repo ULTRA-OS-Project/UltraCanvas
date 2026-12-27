@@ -255,6 +255,12 @@ open a tab rather than a window - *Open* puts the file in place of an
 untouched new drawing, and a drawing open already just comes forward. The
 tab's dot marks unsaved changes; its tooltip is the file's path.
 
+How the tabs look is set in **Edit > Settings > Display > Tab style**: six
+designs, each shown by an example - filled capsule (the default), outlined
+capsule, boxes, a line below or above the open tab, rounded tabs. One picked
+shows at once in every ArtCreator window and is kept as `display.tabs.design`
+in the settings file.
+
 - **Close Tab** (Ctrl+W, or the tab's x) asks first when the drawing has
   unsaved changes; closing the last tab leaves a new drawing in its place.
 - **Ctrl+Tab** / **Ctrl+Shift+Tab** go to the next / previous tab; a tab is
@@ -315,7 +321,8 @@ Save As with a `.xar` name, as it cannot be written back.
   the drawing open now, in the middle of the page), Save (Ctrl+S), Save As
   (Ctrl+Shift+S), Export (Ctrl+E), Document Setup, Quit (Ctrl+Q).
 - **Edit**: Undo / Redo (Ctrl+Z / Ctrl+Y), Cut / Copy / Paste (in-app
-  clipboard, pastes offset), Duplicate (Ctrl+D), Delete, Select All / None.
+  clipboard, pastes offset), Duplicate (Ctrl+D), Delete, Select All / None,
+  Settings (how the tabs look, see *Drawings in tabs*).
 - **Arrange**: Bring to Front (Ctrl+F), Forward, Backward, Send to Back
   (Ctrl+B), Group (Ctrl+G), Ungroup (Ctrl+U; dissolves clip views,
   blends and moulds too), Mirror Horizontally / Vertically (also the two

@@ -1343,6 +1343,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "直接访问的主机，以逗号分隔。* 代表任意文本。",
   "How others see it": "他人看到的样子",
   "How the applications connect to servers on the internet:": "应用程序连接互联网服务器的方式：",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "标签页的外观。每个示例中，中间的标签页是当前打开的，圆点表示有未保存的更改：",
+  "How the tabs look. In each example the middle tab is the open one:": "标签页的外观。每个示例中，中间的标签页是当前打开的：",
   "HSL — Hue, Saturation, Lightness": "HSL — 色相、饱和度、明度",
   "HSV — Hue, Saturation, Value": "HSV — 色相、饱和度、值",
   "HTML page": "HTML 网页",

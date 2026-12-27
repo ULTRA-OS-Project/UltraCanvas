@@ -11,6 +11,7 @@
 // start's files all add a tab rather than a window. The class also holds the
 // registry of open windows - File > New Window opens another - and the
 // application exits with the last of them.
+// Version: 1.28.0 - CmdSettings: the settings window (how the tabs look); StyleTabStrip, SetTabDesign
 // Version: 1.27.0 - zoomBar: the zoom buttons at the right end of the status bar, no longer on the toolbar
 // Version: 1.26.0 - StartRecording / StopRecording (ArtCreatorScriptRecorder); RunCommand: the panels'
 //                  buttons run the menus' commands; the looks before a colour preview are kept for Undo
@@ -120,6 +121,8 @@ namespace UltraCanvas {
 
 class ArtCreatorScriptRecorder;
 class ArtCreatorScriptWindow;
+class UltraCanvasGalleryPicker;
+namespace SettingsPageKit { class UltraCanvasSettingsWindow; }
 
 class ArtCreatorWindow {
 public:
@@ -554,6 +557,17 @@ private:
     void ApplyLook();
     // View > Look: the application's theme policy from settings.look.
     void ApplyLookChoice();
+    // Edit > Settings: the settings window, Display > Tab style.
+    void CmdSettings();
+    void CloseSettings();
+    // The drawings' tab strip in the design settings.tabDesign, in the
+    // colours of the look in force.
+    void StyleTabStrip();
+    // The design in this window: its settings, its strip and, when it is
+    // open, its settings window. Writes no file.
+    void SetTabDesign(TabDesign design);
+    std::shared_ptr<SettingsPageKit::UltraCanvasSettingsWindow> settingsWindow;
+    std::weak_ptr<UltraCanvasGalleryPicker> tabDesigns;   // the gallery on its page
     int themeHandler = 0;   // UltraCanvasTheme::AddChangeHandler's id
     // Shows the cards that belong to the active tool and hides the rest:
     // Tool Options when the tool has any, Gradient with the Fill tool, Line with

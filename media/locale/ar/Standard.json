@@ -1418,6 +1418,8 @@
   "Hosts reached directly, separated by commas. * stands for any text.": "المضيفات التي يتم الوصول إليها مباشرةً، مفصولة بفواصل. يمثّل * أي نص.",
   "How others see it": "كيف يراها الآخرون",
   "How the applications connect to servers on the internet:": "كيفية اتصال التطبيقات بالخوادم على الإنترنت:",
+  "How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "كيف تبدو علامات التبويب. في كل مثال تكون علامة التبويب الوسطى هي المفتوحة، وتشير النقطة إلى تغييرات غير محفوظة:",
+  "How the tabs look. In each example the middle tab is the open one:": "كيف تبدو علامات التبويب. في كل مثال تكون علامة التبويب الوسطى هي المفتوحة:",
   "HSL — Hue, Saturation, Lightness": "HSL — تدرج اللون، التشبع، الإضاءة",
   "HSV — Hue, Saturation, Value": "HSV — تدرج اللون، التشبع، القيمة",
   "HTML page": "صفحة HTML",

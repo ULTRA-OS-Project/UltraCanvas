@@ -6,7 +6,9 @@
 
 #include "UltraCanvasTabDesign.h"
 
+#include "UltraCanvasContainer.h"
 #include "UltraCanvasGalleryPicker.h"
+#include "UltraCanvasSettingsPageKit.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasThemeFollow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -148,6 +150,7 @@ void ApplyTabDesign(UltraCanvasTabbedContainer& t, TabDesign design) {
     t.SetActiveTabCloseButtonColor(Colors::Transparent);           // the X of every tab
     t.SetModifiedMarkerColor(r.danger);
     t.SetActiveTabMarkerColor(Colors::Transparent);                // the dot of every tab
+    t.SetActiveTabIconPlateColor(Colors::Transparent);
     t.SetInactiveTabBackgroundColor(Colors::Transparent);
     t.SetInactiveTabBorderColor(Colors::Transparent);
     t.SetInactiveTabTextColor(r.inkMuted);
@@ -196,6 +199,7 @@ void ApplyTabDesign(UltraCanvasTabbedContainer& t, TabDesign design) {
             t.SetActiveTabTextColor(r.onAccent);
             t.SetActiveTabCloseButtonColor(r.onAccent);
             t.SetActiveTabMarkerColor(r.onAccent);
+            t.SetActiveTabIconPlateColor(r.panel);                 // a blue icon drowns in a blue accent
             t.SetNewTabButtonShape(NewTabButtonShape::Circle);
             break;
     }
@@ -246,6 +250,26 @@ std::shared_ptr<UltraCanvasGalleryPicker> CreateTabDesignPicker(const std::strin
         p.RequestRedraw();
     });
     return picker;
+}
+
+TabDesignPage MakeTabDesignPage(const std::string& id, TabDesign current, std::function<void(TabDesign)> onPicked,
+                                const TabDesignPickerOptions& options) {
+    SettingsPageKit::PageParts parts = SettingsPageKit::MakePage(
+            id, Tr("Tab style"),
+            options.showUnsavedDot
+                ? Tr("How the tabs look. In each example the middle tab is the open one, and the dot marks unsaved changes:")
+                : Tr("How the tabs look. In each example the middle tab is the open one:"),
+            /*scrolls=*/true);
+    parts.notes->SetVisible(false);   // the examples need none, and an empty block is a grey line
+    // The words as wide as the examples: a window with less room than the kit's
+    // pages have says so in the options.
+    if (auto* caption = parts.page->FindChildById(id + "-caption"))
+        caption->size.width = CSSLayout::Dimension::Px(static_cast<float>(options.width));
+    TabDesignPage made;
+    made.page = parts.page;
+    made.designs = CreateTabDesignPicker(id + "-designs", current, std::move(onPicked), options);
+    parts.body->AddChild(made.designs);
+    return made;
 }
 
 void SetPickedTabDesign(UltraCanvasGalleryPicker& picker, TabDesign design) {

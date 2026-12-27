@@ -2,6 +2,7 @@
 // The UltraOffice window: tabs, the Start tab, the per-document panes, the
 // File menu, opening, saving, closing, and the recovery copies.
 //
+// Version: 0.17.0 - the tab strip in the design the Settings window says (UltraCanvasTabDesign)
 // Version: 0.16.0 - the spelling dictionary in use is remembered, and the open spreadsheets' tools show it
 // Version: 0.15.0 - the Start tab: the UltraOffice logo above the name; every text at the theme's size
 //                   (the page measures the tools note itself)
@@ -29,7 +30,7 @@
 // Version: 0.3.0 - recovered documents offered on the Start tab, so the window never waits on the question
 // Version: 0.2.0 - autosave every minute and crash recovery
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeWindow.h"
 #include "UltraOfficeSettingsDialog.h"
@@ -45,6 +46,8 @@
 #include "UltraCanvasTooltipManager.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSpellChecker.h"
+#include "UltraCanvasTabDesign.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -178,7 +181,6 @@ void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
     // from tab to tab, a focus ring round the open tab) and not from a
     // click, so the document keeps it.
     tabs_->SetKeyboardFocusOnRequest(true);
-    tabs_->SetTabStyle(TabStyle::Modern);
     tabs_->SetCloseMode(TabCloseMode::ClosableExceptFirst);
     // "+" goes to the Start tab: shown only while a document is open, when
     // Start is not the one tab there is.
@@ -186,6 +188,7 @@ void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
     tabs_->SetNewTabButtonPosition(NewTabButtonPosition::AfterTabs);
     tabs_->SetTabHeight(34);
     tabs_->SetIconSize(16);
+    StyleTabStrip();   // after the height: the capsules are placed in it
     tabs_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     UltraCanvasTabbedContainer* tabs = tabs_.get();
     tabs_->onTabChange = [this](int, int) {
@@ -1329,8 +1332,16 @@ void UltraOfficeWindow::ApplyTheme() {
     if (app->GetThemePolicy() != wanted) app->SetThemePolicy(wanted);
 }
 
+void UltraOfficeWindow::StyleTabStrip() {
+    const TabDesign design = prefs_.GetTabDesign();
+    UltraCanvasThemeFollow::Style(tabs_, "design", [design](UltraCanvasTabbedContainer& tabs, const UltraCanvasTheme&) {
+        ApplyTabDesign(tabs, design);
+    });
+}
+
 void UltraOfficeWindow::ApplySettings() {
     ApplyTheme();
+    StyleTabStrip();
     RestartAutosave();
     for (auto& doc : documents_) {
         doc->host->ApplySettings();
