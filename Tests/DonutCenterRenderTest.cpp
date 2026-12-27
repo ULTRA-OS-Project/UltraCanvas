@@ -3,8 +3,10 @@
 // (UltraCanvasPieChartElement::SetCenterKPI), drawn offscreen. A caption that
 // is too wide for the hole - a word another language writes longer - is left
 // out; it used to take the number with it, and the ring was empty.
+// Version: 1.0.1 - a chart of 256 pixels: in one of 128 the number fitted the hole only where Arial is
+//                  Liberation Sans, and the Linux arm64 runner, where it is a wider font, drew none
 // Version: 1.0.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasPieChart.h"
@@ -28,7 +30,10 @@ void Check(bool condition, const std::string& what) {
     if (!condition) ++g_failures;
 }
 
-constexpr int kSize = 128;
+// Large enough for the number in whichever font stands in for Arial here
+// (Liberation Sans, DejaVu Sans), small enough for the "too wide" texts to be
+// too wide in any.
+constexpr int kSize = 256;
 
 // How many dark pixels the hole's middle shows with this number and caption:
 // the ring is light, so only the text is dark.
