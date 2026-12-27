@@ -296,7 +296,7 @@ cmake -S UltraAI -B build \
 | Agents (`UltraAIAgent.h`: the model ↔ tool loop over any `ITextLLM`; tools as C++ handlers with `ToolArguments`, permission and after-call hooks, progress events, streaming, turn limits, cancellation, `RunAsync`, conversations, subagents) | Complete (v0.1 — tools run one at a time; no built-in tools) |
 | Batches (`UltraAIBatch.h`: `ITextBatch` submit / get / cancel / results, `RunBatch`; Anthropic Message Batches, OpenAI Batch API, one-at-a-time fallback for every other provider) | Complete (v0.1 — chat requests only) |
 | Ultra AI Pool (`UltraAIPool.h`: joining, capacity and map, the worker that answers with a local model or an AI API and gives way to the owner's own use of AI; the server is `Server/UltraAIPool`) | Complete (v0.2 — chat in text, one question at a time) |
-| Unit tests | Complete (23 test programs, all passing) |
+| Unit tests | Complete (24 test programs, all passing) |
 | UltraVault credential lookup | Live — `apiKeyVaultRef` resolves through the UltraVault module (memory + encrypted-file backends; on by default in-tree) |
 
 ---

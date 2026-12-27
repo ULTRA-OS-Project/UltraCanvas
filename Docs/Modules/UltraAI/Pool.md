@@ -89,7 +89,7 @@ and the memory of the pool's model is freed.
 
 | You use | Noticed |
 |---|---|
-| UltraAI, ChatCube, Texter or any other program built on UltraAI, with a local model or an AI service | at once |
+| UltraAI, ChatCube, Texter or any other program built on UltraAI, with a local model or an AI service; a message ChatCube translates on this computer | at once |
 | Ollama in another program | within two seconds when it loads a model; a question to a model that is loaded already, when its answer ends |
 | LM Studio, ComfyUI started on its own, a game | no; *Only while I am not using the computer* covers them while you sit there |
 | A program in a Flatpak or a Snap | no: it has a data folder of its own |

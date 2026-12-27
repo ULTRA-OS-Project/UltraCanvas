@@ -190,7 +190,7 @@ if(NOT TARGET UltraAI_AdapterMarian)
                      "${CMAKE_CURRENT_BINARY_DIR}/adapter-marian" EXCLUDE_FROM_ALL)
 endif()
 add_executable(ultraai_test_marian_adapter test_marian_adapter.cpp)
-target_link_libraries(ultraai_test_marian_adapter PRIVATE UltraAI_Core UltraAI_AdapterMarian)
+target_link_libraries(ultraai_test_marian_adapter PRIVATE UltraAI_Core UltraAI_AdapterMarian UltraAI_AdapterShared)
 target_include_directories(ultraai_test_marian_adapter PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../adapters/marian/src")
 target_compile_features(ultraai_test_marian_adapter PRIVATE cxx_std_20)

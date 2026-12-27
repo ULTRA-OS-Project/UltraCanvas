@@ -9,7 +9,7 @@
 //  - UltraNetTransport, for every POST and WebSocket of an adapter - a
 //    question to a service or to an engine on this computer;
 //  - LocalRuntime::Ensure, while a model is loaded for one.
-// An adapter that computes inside the process (llama.cpp, Moonshine) holds a
+// An adapter that computes inside the process (llama.cpp, Moonshine, Marian) holds a
 // Begin() of its own for as long as it computes.
 //
 // What the pool asks through the same adapters is not the owner's: the pool's
