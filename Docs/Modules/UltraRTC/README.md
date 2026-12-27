@@ -44,7 +44,7 @@ engine choice and phases: [`Docs/Research/ChatCubeDirectPlan.md`](../../Research
 ## What this build can do
 
 ```cpp
-std::string version = UltraRtc_GetVersion();        // the API's version, "0.1.0"; engine or not
+std::string version = UltraRtc_GetVersion();        // the API's version, "0.3.0"; engine or not
 UltraRtcCapabilities caps = UltraRtc_GetCapabilities();
 if (!caps.available) { /* no engine in this build: every call answers Unsupported */ }
 // caps.engine "libdatachannel 0.24.6"; caps.dataChannels, caps.audio (Opus), caps.video (VP8)
@@ -110,10 +110,30 @@ UltraRtc_AddAudioTrack(peer, "audio", UltraRtcDirection::SendRecv, track);
 UltraRtc_SetLocalDescription(peer, UltraRtcSdpType::Offer);   // the caller only
 
 // On the TrackOpen event for `track`: the microphone and the speaker.
-UltraRtc_StartMicrophone(track);       // "" = the default device
+UltraRtc_StartMicrophone(track);       // "" = the preferred device, else the system's default
 UltraRtc_StartPlayback(track);
 UltraRtc_SetTrackEnabled(track, false);   // mute
 ```
+
+Which devices: an application that lets its user choose says so once, for
+the whole program, and every call follows - also one that is going on:
+
+```cpp
+UltraRtcDevices devices;                       // "" = the system's default
+devices.microphone = "in:alsa_input.usb-headset";     // ids as UltraCanvasAudioDevices lists them
+devices.speaker    = "out:alsa_output.usb-headset";
+devices.camera     = "/dev/video2";                   // as UltraCanvasVideoDevices::ListCameras
+UltraRtc_SetPreferredDevices(devices);
+```
+
+A Start call with `deviceId` `""` opens the preferred device, and the
+system's default where none is preferred or the preferred one will not open
+(unplugged since it was chosen). A microphone, playback or camera that was
+started with `""` is closed and opened on the new choice when it changes, so
+a call in progress moves with it. `UltraRtc_GetPreferredDevices` reads the
+choice back; it is kept before `UltraRtc_Initialize`, across
+`UltraRtc_Shutdown` and in a build without an engine. A `deviceId` given
+outright is opened as given, and fails when it is not there.
 
 `UltraRtc_SendAudioFrame` / `UltraRtc_SetAudioFrameCallback` feed and read
 the track directly (tests, an application with its own audio): PCM of any

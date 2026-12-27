@@ -2786,6 +2786,9 @@ std::shared_ptr<UltraCanvasContainer> BuildStartPage() {
                "and the magnification glass for a screenshot's area."));
     AddNote(parts, "cc-set-start-note2",
             Tr("Messages - the key that sends, and whether typing is shown, to the other side and to you."));
+    AddNote(parts, "cc-set-start-note-calls",
+            Tr("Calls and sounds - the microphone, the speaker and the camera of a call, and what you hear when "
+               "someone calls or writes."));
     AddNote(parts, "cc-set-start-note-handling",
             Tr("Handling - whether a picture is sent as a smaller, optimized copy or as the original file, "
                "and which videos are fetched to show their preview picture."));
