@@ -185,7 +185,13 @@ TEST(ultraos_no_room_and_too_large) {
     r = cloud.Upload({}, Token(), file, "/a.txt");
     REQUIRE(r.code == ResultCode::InvalidArgument);
     REQUIRE(r.message.find("too large") != std::string::npos);
-    REQUIRE_EQ(fake.Order(), std::string("upload upload"));
+    status = 423;   // an account its operator stopped: the reason is the person's to read
+    body = R"({"error":"stopped","error_description":"This account stores nothing new at the moment: reported twice"})";
+    r = cloud.Upload({}, Token(), file, "/a.txt");
+    REQUIRE(!r);
+    REQUIRE(r.code != ResultCode::AuthFailed);   // signing in again would not help
+    REQUIRE(r.message.find("reported twice") != std::string::npos);
+    REQUIRE_EQ(fake.Order(), std::string("upload upload upload"));
     REQUIRE(cloud.Upload({}, Token(), dir.File("none"), "/a.txt").code == ResultCode::IoError);
 }
 

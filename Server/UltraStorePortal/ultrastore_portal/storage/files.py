@@ -15,7 +15,8 @@ itself with a link for one of them. A file is stored in two steps:
 - **The limit is binding here.** Nobody gets a link for more than fits, and
   what is stored without being finished is no file and is deleted.
 - **A limit that shrank deletes nothing**: what is there can be fetched,
-  moved and deleted; new files are refused until there is room.
+  moved and deleted; new files are refused until there is room. So it is
+  with an account the operator stopped (accounts.py).
 - **Two applications at once** are held apart by a lock on the account's
   row; a second upload to the same place ends the first.
 - **A deleted file is deleted**: its object goes right after the change is
@@ -28,6 +29,7 @@ itself with a link for one of them. A file is stored in two steps:
 - **Names** are the person's: they stand in the database and in no log, no
   address and no page of the staff.
 
+Version: 0.2.0 - an account the operator stopped stores nothing new
 Version: 0.1.0
 """
 
@@ -44,7 +46,7 @@ from django.utils import timezone
 
 from ..accounts.models import User
 from . import objects, services
-from .models import StoredContent, StoredItem
+from .models import AccountStorage, StoredContent, StoredItem
 
 log = logging.getLogger(__name__)
 
@@ -110,7 +112,7 @@ def _place(user, path) -> tuple[StoredItem | None, str, str, StoredItem | None]:
     return folder, names[-1], slot, StoredItem.objects.select_related("content").filter(slot=slot).first()
 
 
-def _lock(user):
+def lock(user):
     """One change of an account's tree at a time."""
     return User.objects.select_for_update().get(pk=user.pk)
 
@@ -142,7 +144,7 @@ def listing(user, path, after=None) -> Page:
 @transaction.atomic
 def make_folder(user, path) -> tuple[StoredItem, bool]:
     """The folder, and whether it is new."""
-    user = _lock(user)
+    user = lock(user)
     folder, name, slot, there = _place(user, path)
     if there is not None:
         if there.is_folder:
@@ -155,7 +157,7 @@ def make_folder(user, path) -> tuple[StoredItem, bool]:
 @transaction.atomic
 def move(user, source, target) -> StoredItem:
     """Another name, another folder, or both."""
-    user = _lock(user)
+    user = lock(user)
     item = _find(user, names_of(source))
     if item is None:
         raise Refused(400, "bad_path", "The top folder stays where it is")
@@ -175,7 +177,7 @@ def move(user, source, target) -> StoredItem:
 @transaction.atomic
 def delete(user, path) -> int:
     """A file, or a folder with everything in it. How many files and folders went."""
-    user = _lock(user)
+    user = lock(user)
     item = _find(user, names_of(path))
     if item is None:
         raise Refused(400, "bad_path", "The top folder stays: delete what is in it")
@@ -207,8 +209,8 @@ class Usage:
 
 
 def usage(user) -> Usage:
-    used = StoredContent.objects.filter(user=user, state__in=(StoredContent.UPLOADING, StoredContent.KEPT)).aggregate(all=Sum("size"))["all"] or 0
-    return Usage(int(used), services.to_bytes(services.limit_gigabytes(services.purchases(user))))
+    used = StoredContent.objects.filter(user=user, state__in=StoredContent.COUNTED).aggregate(all=Sum("size"))["all"] or 0
+    return Usage(int(used), services.to_bytes(services.limit_gigabytes(user, services.purchases(user))))
 
 
 def _bucket() -> objects.Bucket:
@@ -245,7 +247,9 @@ def begin_upload(user, path, size, modified=None) -> tuple[StoredContent, object
     if not user.email_verified:
         raise Refused(403, "unverified", "Confirm the account's email address first")
     with transaction.atomic():
-        user = _lock(user)
+        user = lock(user)
+        if why := services.stopped(user):
+            raise Refused(423, "stopped", f"This account stores nothing new at the moment: {why}")
         folder, name, slot, there = _place(user, path)
         if there is None:
             _room_for_an_item(user)
@@ -287,12 +291,12 @@ def finish_upload(user, key) -> StoredItem:
             _drop([content.key])
             raise Refused(409, "wrong_size", "The file that arrived is not as large as it was said to be")
     with transaction.atomic():
-        user = _lock(user)
+        user = lock(user)
         content.refresh_from_db()
         if content.state == StoredContent.KEPT:
             return content.item
         if content.state == StoredContent.GONE:
-            raise Refused(409, "upload_ended", "This upload was ended: another one took its place, or it took too long")
+            raise Refused(409, "upload_ended", "This upload was ended: another one took its place, it took too long, or the account stores nothing new")
         if content.slot != StoredItem.slot_of(user.pk, content.folder_id, content.name):   # the folder it was for was deleted
             _drop([content.key])
             result = None
@@ -317,6 +321,11 @@ def _put_in_place(user, content: StoredContent) -> StoredItem | None:
     there.save(update_fields=["content", "modified"])
     _drop([before.key])
     return there
+
+
+def end_uploads(user) -> None:
+    """What is on its way does not become a file any more."""
+    _drop(list(StoredContent.objects.filter(user=user, state=StoredContent.UPLOADING).values_list("key", flat=True)))
 
 
 def cancel_upload(user, key) -> None:
@@ -378,6 +387,7 @@ def erase(user) -> None:
     StoredItem.objects.filter(user=user).delete()
     _drop(keys)
     StoredContent.objects.filter(user=user).update(user=None, name="", slot="")
+    AccountStorage.objects.filter(user=user).delete()
 
 
 def maintain() -> dict:

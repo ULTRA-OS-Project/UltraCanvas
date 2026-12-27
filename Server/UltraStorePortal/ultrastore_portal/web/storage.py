@@ -1,7 +1,9 @@
 """Cloud storage's pages: what an account may keep online and the offers to
 have more (/storage/), buying one, and the operator's page where the free
-amount and the offers are set (/operator/storage/).
+amount and the offers are set (/operator/storage/). What the operator
+decides for one account is storage_accounts.py.
 
+Version: 0.4.0 - an account's own amount, and one that is stopped
 Version: 0.2.0 - how much is used; the page is there as soon as there is a storage
 Version: 0.1.0
 """
@@ -43,7 +45,7 @@ class CountryForm(forms.Form):
 def home(request):
     """The free amount and the offers, for everybody; and what the account
     has, for who is signed in. No page until there is a storage."""
-    offers = services.offers()
+    offers = services.offers(request.user)
     mine = services.purchases(request.user) if request.user.is_authenticated else []
     if not objects.connected() and not mine:
         raise Http404
@@ -53,15 +55,15 @@ def home(request):
     usage = files.usage(request.user) if request.user.is_authenticated else None
     return render(request, "storage/home.html", {
         "usage": usage, "percent": min(100, round(100 * usage.used / usage.limit)) if usage and usage.limit else 0,
-        "offers": rows, "mine": mine, "currency": services.setting("currency"), "free": size_text(services.free_gigabytes()),
-        "limit": size_text(services.limit_gigabytes(mine)), "renewed": sum(p.renews for p in mine)})
+        "offers": rows, "mine": mine, "currency": services.setting("currency"), "free": size_text(services.base_gigabytes(request.user)),
+        "limit": size_text(services.limit_gigabytes(request.user, mine)), "stopped": services.stopped(request.user), "renewed": sum(p.renews for p in mine)})
 
 
 @login_required
 def buy(request, gigabytes: int, pricing: str):
     plan = get_object_or_404(StoragePlan, gigabytes=gigabytes)
     price = plan.price(pricing)
-    if price is None or plan not in services.offers():
+    if price is None or plan not in services.offers(request.user):
         raise Http404
     cycle, currency = billing.CYCLES[pricing], services.setting("currency")
     form = CountryForm(request.POST if request.method == "POST" else None)

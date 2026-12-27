@@ -297,6 +297,10 @@ it (Cloudflare R2), and the service is described in
 - **The account's token goes to the portal alone**, never to the object
   storage: its links are signed for one file and a few minutes. A link that
   does not begin with `https://` is not followed.
+- **How much an account keeps is the operator's to say**, not the
+  application's: the limit is held by the portal before a link is handed out
+  (`StorageFull`), and an account can be stopped from storing anything new -
+  the upload then fails with the portal's reason in the message (HTTP 423).
 - **Not encrypted by the provider.** An application that promises that only
   the person can read a file encrypts it before `Upload`.
 - `ULTRACLOUD_ULTRAOS_ACCOUNT_URL` and `ULTRACLOUD_ULTRAOS_STORE_URL` name

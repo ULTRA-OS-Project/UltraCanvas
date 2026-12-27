@@ -2,6 +2,7 @@
 keeps: the folders and files as the person sees them (StoredItem), and the
 objects in the storage behind the files (StoredContent).
 
+Version: 0.4.0 - AccountStorage
 Version: 0.2.0 - StoredItem, StoredContent
 Version: 0.1.0
 """
@@ -87,6 +88,28 @@ class StoragePurchase(models.Model):
         return self.order.subscription_status in RENEWED
 
 
+class AccountStorage(models.Model):
+    """What the operator decided for one account (accounts.py). Most accounts
+    have no row: they have what everybody has, and what they pay for."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="own_storage")
+    gigabytes = models.DecimalField(max_digits=9, decimal_places=2, null=True, help_text="In the place of the free amount; empty: the free amount.")
+    until = models.DateField(null=True, help_text="The last day of that amount; empty: for good.")
+    stopped = models.DateTimeField(null=True, help_text="Since when the account stores nothing new.")
+    because = models.CharField(max_length=200, blank=True, help_text="Why it is stopped; the person reads it.")
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self) -> str:
+        return f"the storage of account {self.user_id}"
+
+    @property
+    def amount(self) -> Decimal | None:
+        """The account's own amount today, None when it has none."""
+        return self.gigabytes if self.until is None or self.until >= timezone.localdate() else None
+
+
 class StoredContent(models.Model):
     """One object in the storage (objects.py) and what the portal knows of
     it. Its name there is by chance; whose it is stands here alone.
@@ -98,6 +121,7 @@ class StoredContent(models.Model):
     (files.sweep)."""
 
     UPLOADING, KEPT, GONE = "uploading", "kept", "gone"
+    COUNTED = (UPLOADING, KEPT)   # held against the account's limit
 
     key = models.CharField(max_length=40, unique=True, default=new_key, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="stored_contents")

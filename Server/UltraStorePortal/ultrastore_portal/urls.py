@@ -39,7 +39,7 @@ from .api import views as api
 from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page
-from .web import account, affiliates, console, news, operator, pay, promote, shops, shops_console, storage, storefront
+from .web import account, affiliates, console, news, operator, pay, promote, shops, shops_console, storage, storage_accounts, storefront
 
 
 class AppId:
@@ -214,6 +214,8 @@ operator_patterns = ([
     path("publish/", operator.publish, name="publish"),
     path("promote/", promote.operator_home, name="promote"),
     path("storage/", storage.operator_storage, name="storage"),
+    path("storage/accounts/", storage_accounts.operator_accounts, name="storage_accounts"),
+    path("storage/accounts/<int:pk>/", storage_accounts.operator_account, name="storage_account"),
     path("audit/", operator.audit, name="audit"),
     path("news/", news.operator_news, name="news"),
     path("news/new/", news.operator_news_edit, name="news_new"),

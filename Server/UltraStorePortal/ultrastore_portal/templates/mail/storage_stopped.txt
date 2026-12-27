@@ -1,0 +1,15 @@
+{% autoescape off %}Hello {{ user.display_name }},
+
+{% if stopped %}the cloud storage of your {{ brand }} account takes no new files from now on.
+
+The reason: {{ because }}
+
+Nothing is deleted. You can fetch, move and delete every file you keep there.
+If you pay for storage, that subscription goes on until you cancel it, on
+the same page that shows what you keep:
+{% else %}the cloud storage of your {{ brand }} account takes new files again:
+{% endif %}
+{{ page }}
+
+{{ brand|default:"UltraStore" }}
+{% endautoescape %}

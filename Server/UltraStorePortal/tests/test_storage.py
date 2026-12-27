@@ -204,7 +204,7 @@ class BuyingTests(StorageCase):
         self.on_day(order.valid_until)
         self.assertEqual(len(services.purchases(self.carl)), 1)
         self.on_day(order.valid_until + dt.timedelta(days=1))
-        self.assertEqual(services.limit_gigabytes(services.purchases(self.carl)), 5)
+        self.assertEqual(services.limit_gigabytes(self.carl, services.purchases(self.carl)), 5)
 
     def test_one_that_ran_out_without_a_word_gives_nothing_and_can_be_cancelled(self):
         self.offer()

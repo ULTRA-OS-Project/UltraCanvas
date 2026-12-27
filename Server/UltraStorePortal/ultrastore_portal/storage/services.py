@@ -8,6 +8,8 @@ more for whoever pays for an offer by the month or the year.
 - **An offer is the whole amount**, not a top-up: 100 GB are 100 GB, the
   free ones included. A person's limit is the free amount or the largest
   amount that is paid for, whichever is more.
+- **The operator can decide for one account** (accounts.py): an amount of
+  its own in the place of the free one, or that it stores nothing new.
 - **Buying is an order like any other** (billing/services.py): the same
   provider, reports, receipts, tax invoices, renewals and refunds. Every
   storage order names one row of the App table (`listing`), of a kind of
@@ -21,6 +23,7 @@ more for whoever pays for an offer by the month or the year.
 What an account keeps, and the limit made binding, is files.py; the storage
 behind it objects.py.
 
+Version: 0.4.0 - an amount for one account; an account that is stopped
 Version: 0.2.0 - nothing is offered while there is no storage behind it
 Version: 0.1.0
 """
@@ -41,7 +44,7 @@ from ..store import constants
 from ..store.models import App, Publisher, Setting
 from ..store.services import audit
 from . import objects
-from .models import GIGABYTE, MAX_GIGABYTES, RENEWED, StoragePlan, StoragePurchase
+from .models import GIGABYTE, MAX_GIGABYTES, RENEWED, AccountStorage, StoragePlan, StoragePurchase
 
 log = logging.getLogger(__name__)
 
@@ -69,10 +72,7 @@ def setting(name: str) -> str:
 def set_setting(name: str, value: str, actor) -> None:
     value = value.strip()
     if name == "free_gb":
-        amount = billing.parse_money(value.replace(",", "."))
-        if amount is None or not 0 <= amount <= MAX_GIGABYTES:
-            raise Refused(f"The free amount is a number of gigabytes from 0 to {MAX_GIGABYTES}.")
-        value = f"{amount:f}"
+        value = f"{gigabytes_of(value, 'The free amount'):f}"
     elif name == "currency":
         value = value.upper()
         if not re.fullmatch("[A-Z]{3}", value):
@@ -81,6 +81,14 @@ def set_setting(name: str, value: str, actor) -> None:
         raise Refused(f"There is no setting {name}.")
     Setting.objects.update_or_create(key="storage." + name, defaults={"value": value})
     audit(actor, "storage.setting", "storage", name, value=value)
+
+
+def gigabytes_of(text: str, what: str) -> Decimal:
+    """An amount of storage as the operator writes it: 5, or 2,5."""
+    amount = billing.parse_money(text.replace(",", "."))
+    if amount is None or not 0 <= amount <= MAX_GIGABYTES:
+        raise Refused(f"{what} is a number of gigabytes from 0 to {MAX_GIGABYTES}.")
+    return amount
 
 
 def free_gigabytes() -> Decimal:
@@ -113,12 +121,13 @@ def save_plan(gigabytes: str, monthly: str, yearly: str, active: bool, actor) ->
     return plan
 
 
-def offers() -> list[StoragePlan]:
+def offers(user=None) -> list[StoragePlan]:
     """What can be bought now: the offers that hold more than everybody
-    has, once there is a storage to keep it in."""
-    if not billing.selling() or not objects.connected():
+    has - and than this account has without paying - once there is a
+    storage to keep it in. None for an account that is stopped."""
+    if not billing.selling() or not objects.connected() or stopped(user):
         return []
-    free = free_gigabytes()
+    free = max(free_gigabytes(), base_gigabytes(user))
     return [plan for plan in StoragePlan.objects.filter(active=True) if plan.gigabytes > free]
 
 
@@ -134,9 +143,29 @@ def purchases(user) -> list[StoragePurchase]:
     ).order_by("-gigabytes", "-order__valid_until"))
 
 
-def limit_gigabytes(paid: list[StoragePurchase]) -> Decimal:
-    """An account's limit, from what it paid for (`purchases`)."""
-    return max([free_gigabytes(), *(Decimal(p.gigabytes) for p in paid if p.lasts)])
+def decided(user) -> AccountStorage | None:
+    """What the operator decided for this account, None for most."""
+    return AccountStorage.objects.filter(user_id=user.pk).first() if user is not None and user.pk else None
+
+
+def stopped(user) -> str:
+    """Why this account stores nothing new; empty for one that does."""
+    row = decided(user)
+    return row.because if row is not None and row.stopped else ""
+
+
+def base_gigabytes(user) -> Decimal:
+    """What this account has without paying: what everybody has, or the
+    amount the operator gave it."""
+    row = decided(user)
+    own = row.amount if row is not None else None
+    return free_gigabytes() if own is None else own
+
+
+def limit_gigabytes(user, paid: list[StoragePurchase]) -> Decimal:
+    """An account's limit: what it has without paying, or the largest amount
+    of what it paid for (`purchases`). accounts.overview says it in SQL."""
+    return max([base_gigabytes(user), *(Decimal(p.gigabytes) for p in paid if p.lasts)])
 
 
 # ------------------------------------------------------------------ buying
@@ -165,8 +194,10 @@ def listing() -> App:
 def buy(user, plan: StoragePlan, pricing: str, *, country: str = "") -> Order:
     """An order for this offer, by the month or by the year ("monthly",
     "yearly"): the account's, whose limit it raises once it is paid."""
+    if why := stopped(user):
+        raise Refused(f"This account stores nothing new at the moment, so it cannot buy storage: {why}")
     price = plan.price(pricing)
-    if price is None or plan not in offers():
+    if price is None or plan not in offers(user):
         raise Refused("This is not offered.")
     if user.state == user.DELETING:
         raise Refused("This account is being deleted. Keep the account first, then buy storage for it.")

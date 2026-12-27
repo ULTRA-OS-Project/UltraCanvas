@@ -1,7 +1,7 @@
 {% extends "operator/base.html" %}
 {% block title %}Cloud storage - Operator{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Cloud storage</h1></div>
+<div class="page-head"><h1>Cloud storage</h1><a class="btn btn-outline-secondary ms-auto" href="{% url 'operator:storage_accounts' %}">The accounts</a></div>
 {% if missing %}<div class="alert alert-warning"><b>The store is not selling.</b> Missing: {{ missing|join:", " }}. No offer is shown until then.</div>{% endif %}
 {% if unconnected %}<div class="alert alert-warning"><b>There is no storage yet.</b> Missing: {{ unconnected|join:", " }}. Until then nothing can be stored, and no offer is shown.</div>
 {% else %}<p class="text-secondary">{{ kept.files }} file{{ kept.files|pluralize }} of {{ kept.accounts }} account{{ kept.accounts|pluralize }} are kept, {{ kept.bytes|filesizeformat }} in all.</p>{% endif %}
