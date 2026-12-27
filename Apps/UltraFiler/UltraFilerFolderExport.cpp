@@ -154,7 +154,7 @@ namespace {
     std::string CountText(size_t folders, size_t files, const uint64_t* bytes) {
         std::string text = TrN("{n} folder", "{n} folders", static_cast<long long>(folders)) +
                            ", " + TrN("{n} file", "{n} files", static_cast<long long>(files));
-        if (bytes) text += ", " + UltraLocalisation::FormatFileSize(*bytes);
+        if (bytes) text += ", " + UltraLocalisation::FormatFileSize(*bytes);   // locale-ok: a person reads it
         return text;
     }
 
@@ -289,7 +289,7 @@ namespace {
                 size = item.isLink ? "<LINK>" : "<DIR>";
                 ++folders;
             } else {
-                size = UltraLocalisation::FormatFileSize(item.size);
+                size = UltraLocalisation::FormatFileSize(item.size);   // locale-ok: a person reads it; the CSV has the bytes
                 bytes += item.size;
                 ++files;
             }
@@ -332,7 +332,7 @@ namespace {
                 ++files;
                 bytes += item.size;
                 if (options.showSize)
-                    details = ColumnText(UltraLocalisation::FormatFileSize(item.size));
+                    details = ColumnText(UltraLocalisation::FormatFileSize(item.size));   // locale-ok: a person reads it
             }
             if (options.showDate && item.modified != 0)
                 details += (details.empty() ? "" : ", ") + FormatTime(item.modified);
