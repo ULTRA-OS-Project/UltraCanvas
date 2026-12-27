@@ -245,24 +245,38 @@ def track_delete(request, app_id: str, pk: int):
     return redirect("console:product", app_id)
 
 
+def _whose_turn(delivery: Delivery) -> int:
+    """What waits for the merchant first: goods asked to be taken back, then
+    parcels to send, then those on their way; what is over is last."""
+    if delivery.state == "delivered" and delivery.return_requested_at:
+        return 0
+    if delivery.state == "preparing" and not delivery.cancelled:
+        return 1
+    return 2 if delivery.state == "shipped" else 3
+
+
 @publisher_required
 def deliveries(request):
-    rows = (Delivery.objects.filter(order__app__publisher=request.publisher).select_related("order__app")
-            .order_by("state", "-order__paid_at"))
-    return render(request, "console/deliveries.html", {"rows": list(rows), "hold_days": settings.PAYOUT_HOLD_DAYS,
+    rows = Delivery.objects.filter(order__app__publisher=request.publisher).select_related("order__app").order_by("-order__paid_at")
+    return render(request, "console/deliveries.html", {"rows": sorted(rows, key=_whose_turn), "hold_days": settings.PAYOUT_HOLD_DAYS,
                                                        "assumed_days": settings.DELIVERY_ASSUMED_DAYS})
 
 
 @require_POST
 @publisher_required
 def delivery_action(request, pk: int, action: str):
-    delivery = get_object_or_404(Delivery.objects.select_related("order__app"), pk=pk, order__app__publisher=request.publisher)
-    if action in ("ship", "delivered"):
+    delivery = get_object_or_404(Delivery.objects.select_related("order__app__publisher", "order__buyer"), pk=pk, order__app__publisher=request.publisher)
+    if action in ("ship", "track", "delivered"):
+        follow = [request.POST.get(name, "") for name in ("carrier", "tracking", "link")]
         try:
             if action == "ship":
-                services.ship(delivery, request.POST.get("carrier", ""), request.POST.get("tracking", ""))
-            else:
+                services.ship(delivery, *follow)
+                messages.success(request, "Marked sent. The buyer is told.")
+            elif action == "delivered":
                 services.delivered(delivery)
+                messages.success(request, "Marked delivered. The buyer is told.")
+            elif services.track(delivery, *follow):
+                messages.success(request, "The tracking is saved. The buyer is told." if delivery.tracking or delivery.tracking_url else "The tracking is taken off.")
         except services.ShopError as refused:
             messages.error(request, refused.description)
     elif action == "returned":

@@ -3,7 +3,9 @@ sellers in one payment, what follows a paid order (stock, counts, the
 delivery), reviews and quote requests, publishing a product.
 
 Version: 0.25.0 - a parcel is sent and delivered once; an affiliate's
-                  commission is told of both (_moved)
+                  commission is told of both (_moved), and the buyer
+                  (progress.py), with the seller's tracking link; every
+                  order of goods has a delivery to mark
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ from django.utils import timezone
 from ..billing import services as billing
 from ..billing.models import Order
 from ..store.services import audit
-from . import constants
+from . import constants, progress
 from .models import Basket, BasketLine, Checkout, Delivery, Product, QuoteRequest, Review
 
 SESSION_KEY = "basket"
@@ -126,9 +128,9 @@ def order_paid(order: Order) -> None:
     if product.kind == "goods":
         product.stock = max(0, product.stock - order.quantity)
         checkout = order.checkout
-        if checkout is not None and not hasattr(order, "delivery"):
-            Delivery.objects.create(order=order, name=checkout.name, street=checkout.street, postcode=checkout.postcode, city=checkout.city,
-                                    country=checkout.country)
+        if not hasattr(order, "delivery"):   # bought outside the basket, nobody was asked for an address: the parcel is marked all the same
+            to = {name: getattr(checkout, name) for name in ("name", "street", "postcode", "city", "country")} if checkout is not None else {}
+            Delivery.objects.create(order=order, **to)
     product.save(update_fields=["sold", "stock"])
 
 
@@ -162,35 +164,74 @@ def reply_to(review: Review, text: str) -> Review:
 
 # ----------------------------------------------------------------- delivery
 
-def _moved(delivery: Delivery) -> Delivery:
+def _moved(delivery: Delivery, news: str = "") -> Delivery:
     """Saved, and the affiliate's commission told: its days count from the
-    delivery."""
+    delivery. `news` is what the buyer hears of it."""
     from ..affiliates import services as affiliates   # built upon the billing, as this is
 
+    if news:
+        progress.happened(delivery, news)
     delivery.save()
     affiliates.delivery_moved(delivery.order)
     return delivery
 
 
+def _lock(delivery: Delivery) -> None:
+    """Its state as it is now, held until the step is written: a button
+    pressed twice is one step, and one mail."""
+    delivery.state = Delivery.objects.select_for_update().values_list("state", flat=True).get(pk=delivery.pk)
+
+
 @transaction.atomic
-def ship(delivery: Delivery, carrier: str = "", tracking: str = "") -> Delivery:
+def ship(delivery: Delivery, carrier: str = "", tracking: str = "", link: str = "") -> Delivery:
+    _lock(delivery)
     if delivery.state != "preparing":
         raise ShopError("This parcel was sent already.")
+    if delivery.cancelled:
+        raise ShopError("The buyer has the money back: do not send this parcel.")
+    _follow(delivery, carrier, tracking, link)
     delivery.state = "shipped"
-    delivery.carrier, delivery.tracking = carrier[:60], tracking[:80]
     delivery.shipped_at = timezone.now()
-    return _moved(delivery)
+    return _moved(delivery, progress.SHIPPED)
+
+
+def _follow(delivery: Delivery, carrier: str, tracking: str, link: str) -> bool:
+    """How the parcel is followed, as the seller says; whether that changed."""
+    try:
+        link = progress.tracking_link(link)
+    except ValueError as wrong:
+        raise ShopError(f"{wrong}.") from None
+    said = carrier.strip()[:60], tracking.strip()[:80], link
+    changed = said != (delivery.carrier, delivery.tracking, delivery.tracking_url)
+    delivery.carrier, delivery.tracking, delivery.tracking_url = said
+    return changed
+
+
+@transaction.atomic
+def track(delivery: Delivery, carrier: str = "", tracking: str = "", link: str = "") -> bool:
+    """The tracking of a parcel that is on its way, added or put right. The
+    buyer hears of it when there is something to follow it by."""
+    _lock(delivery)
+    if delivery.state != "shipped":
+        raise ShopError("Only a parcel on its way has a tracking to change.")
+    if not _follow(delivery, carrier, tracking, link):
+        return False
+    _moved(delivery, progress.TRACKING if delivery.tracking or delivery.tracking_url else "")
+    return True
 
 
 @transaction.atomic
 def delivered(delivery: Delivery) -> Delivery:
     """Once, and it stands: the buyer's days to send it back and the days an
     affiliate's commission waits count from it."""
+    _lock(delivery)
     if delivery.state not in ("preparing", "shipped"):
         raise ShopError("This parcel was marked delivered already.")
+    if delivery.cancelled:
+        raise ShopError("The buyer has the money back: this parcel was not to be sent.")
     delivery.state = "delivered"
     delivery.delivered_at = timezone.now()
-    return _moved(delivery)
+    return _moved(delivery, progress.DELIVERED)
 
 
 @transaction.atomic
@@ -210,6 +251,9 @@ def returned(delivery: Delivery, actor) -> Delivery:
     order = delivery.order
     if order.is_paid and order.refunded < order.amount:
         billing.refund(order, actor, note="returned")
+        order.refresh_from_db()
+    progress.happened(delivery, progress.RETURNED)   # with the money on its way: a refund that is refused is no news yet
+    delivery.save(update_fields=["news_at"])
     return delivery
 
 

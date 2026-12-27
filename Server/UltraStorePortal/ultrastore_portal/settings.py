@@ -408,7 +408,7 @@ if PAYOUT_HOLD_DAYS < 0 or not PAYOUT_MINIMUM.is_finite() or PAYOUT_MINIMUM < De
 # Of the marketplace's goods these days, and an affiliate's until a commission
 # is approved, count from the delivery (billing/parcels.py). A parcel its
 # seller never marks delivered counts as delivered this many days after it was
-# sent - after the payment, if that was not marked either.
+# sent. One that is not marked sent earns nobody anything yet.
 DELIVERY_ASSUMED_DAYS = int(env("DELIVERY_ASSUMED_DAYS", "30"))
 if DELIVERY_ASSUMED_DAYS < 0:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_DELIVERY_ASSUMED_DAYS is zero or more")

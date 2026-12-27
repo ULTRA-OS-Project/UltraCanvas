@@ -1511,10 +1511,7 @@ class OwnProductsTests(BindingCase):
         self.client.post(f"/pay/{order.checkout.public_id}/test/", {"outcome": "paid"})
         line = Commission.objects.get(order=order, affiliate=self.anna)
         if days_ago:
-            before = dt.timedelta(days=days_ago)
-            Payment.objects.filter(order=order).update(at=timezone.now() - before)
-            Commission.objects.filter(order=order).update(approve_after=line.approve_after - before)
-            line.refresh_from_db()
+            Payment.objects.filter(order=order).update(at=timezone.now() - dt.timedelta(days=days_ago))
         return order.delivery, line
 
     def console(self, delivery, action: str, **data):
@@ -1522,16 +1519,16 @@ class OwnProductsTests(BindingCase):
         return self.client.post(f"/console/deliveries/{delivery.pk}/{action}/", data, follow=True)
 
     def waits(self, line) -> tuple:
-        """In days from today until the line may be approved, and whether it
-        waits for the delivery."""
+        """In days from today until the line may be approved - None while
+        that is not known - and whether it waits for the delivery."""
         line = Commission.objects.get(pk=line.pk)
-        return (line.approve_after - timezone.localdate()).days, line.awaits_delivery
+        return (line.approve_after - timezone.localdate()).days if line.approve_after else None, line.awaits_delivery
 
     def test_hardware_that_comes_late_is_approved_thirty_days_after_it_came(self):
         delivery, line = self.laptop_bought(days_ago=25)
-        self.assertEqual(self.waits(line), (35, True))                             # 30 days to come and 30 to go back, from the payment
+        self.assertEqual(self.waits(line), (None, True))                           # not sent yet: the days have not begun
         self.console(delivery, "ship", carrier="DHL")
-        self.assertEqual(self.waits(line), (60, True))                             # from the day it was sent
+        self.assertEqual(self.waits(line), (60, True))                             # 30 days to come and 30 to go back
         self.console(delivery, "delivered")
         self.assertEqual(self.waits(line), (30, False))
         today = timezone.localdate()
@@ -1543,17 +1540,32 @@ class OwnProductsTests(BindingCase):
         self.anna.save()
         delivery, line = self.laptop_bought()
         share = Commission.objects.get(order=delivery.order, affiliate=self.bert)
-        self.assertEqual((self.waits(line), self.waits(share)), ((60, True), (60, True)))
+        self.assertEqual((self.waits(line), self.waits(share)), ((None, True), (None, True)))
         self.console(delivery, "delivered")
         self.assertEqual((self.waits(line), self.waits(share)), ((30, False), (30, False)))
 
+    def test_a_parcel_that_is_not_marked_sent_earns_nothing_yet(self):
+        delivery, line = self.laptop_bought(days_ago=200)
+        Commission.objects.filter(pk=line.pk).update(approve_after=timezone.localdate())   # a day from before the rule
+        self.assertEqual(services.approve_due(), 0)
+        self.assertEqual(self.waits(line), (None, True))
+        self.assertEqual(services.approve_due(timezone.localdate() + dt.timedelta(days=400)), 0)
+
+    def test_a_sale_that_is_refunded_before_it_was_sent_is_settled(self):
+        delivery, line = self.laptop_bought()
+        billing.refund(delivery.order, None)
+        self.assertEqual(self.waits(line), (0, False))
+        self.assertEqual(services.approve_due(), 1)
+        self.assertEqual((services.sums(self.anna)[0]["pending"], services.sums(self.anna)[0]["balance"]), (D("0"), D("0")))
+
     def test_a_parcel_nobody_marks_delivered_keeps_no_commission_for_ever(self):
         delivery, line = self.laptop_bought()
+        self.console(delivery, "ship")
         self.assertEqual(self.waits(line), (60, True))
         today = timezone.localdate()
         self.assertEqual(services.approve_due(today + dt.timedelta(days=59)), 0)
         self.assertEqual(services.approve_due(today + dt.timedelta(days=60)), 1)
-        Payment.objects.filter(order=delivery.order).update(at=timezone.now() - dt.timedelta(days=30))
+        type(delivery).objects.filter(pk=delivery.pk).update(shipped_at=timezone.now() - dt.timedelta(days=30))
         Commission.objects.filter(pk=line.pk).update(state="pending")
         self.assertFalse(Commission.objects.get(pk=line.pk).awaits_delivery)       # by now it counts as delivered
         Commission.objects.filter(pk=line.pk).update(state="approved")
@@ -1593,14 +1605,14 @@ class OwnProductsTests(BindingCase):
         self.assertEqual(self.waits(Commission.objects.get(payment=self.purchase(None, self.other, ref=self.anna))), (30, False))
         bolt = self.make_publisher("bolt@example.org", "bolt")
         chair = self.goods("org.bolt.chair", publisher=bolt)
-        self.assertEqual(self.waits(Commission.objects.get(payment=self.purchase(None, chair, ref=self.anna))), (60, True))   # goods are goods, whoever sells them
+        self.assertEqual(self.waits(Commission.objects.get(payment=self.purchase(None, chair, ref=self.anna))), (None, True))   # goods are goods, whoever sells them
 
     def test_the_affiliate_reads_what_a_commission_waits_for(self):
         delivery, _ = self.laptop_bought()
         self.sign_in("anna@example.org")
         page = self.client.get("/affiliate/")
         self.assertContains(page, "Pending, waiting for delivery")
-        self.assertContains(page, "For hardware the 30 days count from its delivery; if the seller never reports it, from 30 days after the parcel was sent.")
+        self.assertContains(page, "For hardware the 30 days count from its delivery, once the seller has sent it; if the delivery is never reported, from 30 days after the parcel was sent.")
         self.console(delivery, "delivered")
         self.sign_in("anna@example.org")
         page = self.client.get("/affiliate/")

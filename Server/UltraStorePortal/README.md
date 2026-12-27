@@ -81,9 +81,10 @@ files of the cloud storage, in Cloudflare R2 or any storage like it
 
 For affiliates 0.25.0 has an application of their own, UltraAffiliates, and
 pays more on the project's own software and hardware (*Affiliates*). Of goods
-the days until a seller or an affiliate is paid count from the delivery
-(*Buying*, *When goods are there*), and what the store does by itself every
-day has its timers (*The timers*).
+the days until a seller or an affiliate is paid count from the delivery, and
+what was never sent is never paid out (*Buying*, *When goods are there*); the
+buyer follows the parcel by mail and in the app (*The shops*, *The buyer is
+told*). What the store does by itself every day has its timers (*The timers*).
 
 ## Decisions
 
@@ -149,6 +150,8 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `GET /v1/publishers/<id>` | `{id, name, url, description, web_url, apps: [card]}` |
 | `GET /v1/storage/plans` | what every account has free and what can be bought: `{free_bytes, currency, url, connected, plans: [{gigabytes, bytes, name, monthly?, yearly?}]}` (*Cloud storage*) |
 | `GET /v1/storage` | what one account may keep and keeps, with `Authorization: Bearer <access token>` of its sign-in: `{limit_bytes, used_bytes, free_bytes, url, connected, paid: [{gigabytes, bytes, cycle, paid_until, renews}]}`; 401 without one. Never cached |
+| `GET /v1/parcels` | the parcels of what an account bought, with a token that was granted the scope `purchases` (*The buyer is told*): `{as_of, unread, parcels: [{id, name, quantity, seller, state, carrier, tracking, tracking_url, paid_on, shipped_on, delivered_on, return_requested_on, returned_on, news_at, unread, url}]}`, the newest fifty; `state` is `preparing`, `shipped`, `delivered`, `returned` or `cancelled` (refunded before it was sent), `url` the purchase's own page. Never cached |
+| `POST /v1/parcels/seen` | `{as_of}` of that answer: everything up to then was shown → `{as_of, unread}` |
 | `POST /v1/storage/list`, `folder`, `upload`, `finish`, `cancel`, `download`, `move`, `delete` | an account's files, with a token that was granted the scope `cloud_storage` (*Cloud storage*, *The files*) |
 | `GET /v1/publish/key` | `{public_key, trusted_keys}`: the key the catalog is signed with |
 | `GET /v1/terms/current` | the publisher terms in force |
@@ -526,7 +529,7 @@ owes a publisher in one currency:
   a refund's or a chargeback's comes off at once;
 - **of the marketplace's goods the days count from the delivery** (0.25.0,
   *When goods are there*, below), so nobody is paid for a parcel that is still
-  under way; what is given back of them before the share is paid out waits
+  under way, or that was never marked sent; what is given back of them before the share is paid out waits
   with it, instead of coming off what other sales brought;
 - a sum under `ULTRASTORE_PORTAL_PAYOUT_MINIMUM` (0.01), or under nothing,
   makes no payout and is carried: what is given back after a payout comes
@@ -542,7 +545,8 @@ is refused empty. The publisher's owner says where the share goes on the
 publisher profile (the account holder and IBAN, with
 the legal name and a VAT id) - the owner alone: another member neither sees
 nor changes it. `/console/sales/` shows what is not paid out yet and every
-payout, and which share still waits for a delivery; `/console/payouts/<n>/`
+payout, and which share waits because the parcel is not marked sent or not
+delivered; `/console/payouts/<n>/`
 is its statement, payment by payment.
 **Not built:** paying through the provider's own interface, and the tax
 document a payout is to the publisher (a self-billed credit note) - the
@@ -552,10 +556,15 @@ statement says it is not one.
 back only once they have them, so the days in which a sale is most often given
 back begin with the delivery - for the seller's share and for an affiliate's
 commission alike. The seller marks a parcel sent and delivered on
-`/console/deliveries/`, each once. One that is never marked delivered counts
-as delivered `ULTRASTORE_PORTAL_DELIVERY_ASSUMED_DAYS` (30) after it was sent,
-or after the payment if that was not marked either: what a seller does not
-write down keeps nobody's money for ever. A return the buyer asks for has the
+`/console/deliveries/`, each once. **What was never marked sent is never paid
+out**, neither the share nor the commission: nobody is paid for goods they
+did not ship, and a seller who forgot to mark a parcel is paid once they do.
+The console says so where it counts - *not marked sent* beside the sale, and
+a line above the deliveries. One that was sent and never marked delivered
+counts as delivered `ULTRASTORE_PORTAL_DELIVERY_ASSUMED_DAYS` (30) after it
+was sent. Goods refunded in full before they were sent are settled with the
+refund: the share and what was given back leave together, and nothing is
+paid. A return the buyer asks for has the
 same days from the request to come back and be refunded. A trade offer has no
 delivery the store knows of and counts from the payment. A share or a
 commission that waited when the update came follows the rule; what is in a
@@ -855,7 +864,7 @@ the application's file (`identity/recovery.py`, `api/recovery.py`;
 client, `ultraaccount`, made by the migration that brings the tables
 (`identity/migrations/0002_recovery_keys.py`): public, PKCE, the return
 address `http://127.0.0.1/callback`, the scopes `openid profile email
-offline_access recovery_keys cloud_storage affiliate`, and ours (`trusted`) - shown the consent page
+offline_access recovery_keys cloud_storage affiliate purchases`, and ours (`trusted`) - shown the consent page
 every time all the same, being on the person's machine. The UltraAccount
 application (`Apps/UltraAccount`) signs in with it in the browser and keeps
 the session the other applications use.
@@ -1054,7 +1063,8 @@ anyone anything.
 - **Pending, then approved** after `AFFILIATE_APPROVAL_DAYS` (**30**).
   **Of hardware - the marketplace's goods, whoever sells them - the days
   count from the delivery** (0.25.0, *When goods are there*, under *Payouts*
-  in *Buying*); the commission is *waiting for delivery* until then. A
+  in *Buying*) and nothing is paid before the seller marked the parcel sent;
+  the commission is *waiting for delivery* until then. A
   refund or a chargeback takes the commission back in the proportion of the
   money, as a line below zero - the affiliate's, the superaffiliate's and
   the publisher's boost alike - so a sale refunded in parts nets to nothing
@@ -1291,9 +1301,23 @@ pages and the basket), `web/shops_console.py` (the merchant's side) and
   its own payment, receipt, invoice and share. A refund of such an order is
   always for its own amount, never the transaction's whole. On a paid
   goods order a `Delivery` is made from the address; the merchant marks it
-  shipped (carrier, tracking) and delivered; the buyer asks for a return
-  within the product's window from the order page, and *Goods back*
-  refunds the order in full.
+  sent (carrier, tracking number, tracking link) and delivered; the buyer
+  asks for a return within the product's window from the order page, and
+  *Goods back* refunds the order in full. Goods bought without the basket
+  have a `Delivery` too, without an address: the merchant asks the buyer.
+- **The buyer is told** (0.25.0, `shops/progress.py`) of every step: sent,
+  delivered, back and refunded - and when a tracking link comes later or
+  changes. A mail goes to the address of the order at each
+  (`templates/mail/parcel.txt`), with the carrier's page to follow the
+  parcel on, the order's page and the merchant's address. The UltraStore
+  application shows the same to whoever is signed in (`GET /v1/parcels`,
+  `api/parcels.py`): what the account bought, and what was bought signed out
+  with the account's address. A mail that cannot go out does not undo the
+  step, and the buyer's own steps are not news to them. The **tracking link**
+  is an https address with a named host and no sign-in in it, or it is
+  refused; the order's page and the application say where it leads before it
+  is followed, because it is the merchant's word and not the store's. It can
+  be added, changed and taken off while the parcel is on its way.
 - **Reviews come from paid orders and nowhere else**: one per order, for
   goods once delivered; the merchant replies in public; the product's
   average and count are kept on it. A review says whether the buyer read,
@@ -1990,7 +2014,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `AFFILIATES`, `AFFILIATE_BASE_PERCENT` (5), `AFFILIATE_OWN_PUBLISHERS` (`ultra-os-project`), `AFFILIATE_OWN_SOFTWARE_PERCENT` (30), `AFFILIATE_OWN_HARDWARE_PERCENT` (10), `AFFILIATE_SUPER_PERCENT` (10), `AFFILIATE_LINK_DAYS` (90), `AFFILIATE_APPROVAL_DAYS` (30), `AFFILIATE_WINBACK_MONTHS` (6), `AFFILIATE_WINBACK_DAYS` (14), `AFFILIATE_HOLDBACK_PERCENT` (5), `AFFILIATE_HOLDBACK_MONTHS` (6), `AFFILIATE_PAYOUT_MINIMUM` (25.00) | the affiliate programme on (`1`); the base commission in percent of the net price, out of the store's fee (so not above it); the project's own publishers, comma-separated (empty: none), and what every sale of their software and of their hardware earns in all (0 to 50); the superaffiliate's share of a commission; the days a link counts, for its product and for binding a new customer; the days a commission waits; the months without a payment after which a customer can be won back, and the days after a link in which they must buy; the share of an approved commission held back (0 to 50; 0 holds nothing), for how many months from the sale; the balance from which a currency is paid out, a smaller one being carried |
 | `TEXT_GATEWAY_URL`, `TEXT_GATEWAY_TOKEN` | where a text message is sent (an https address taking `to` and `text`) and its bearer token; unset, the operator confirms an affiliate's phone number |
 | `PAYOUT_HOLD_DAYS` (30), `PAYOUT_MINIMUM` (0.01) | the days a sale waits before its share can be paid out, and the least a payout is made for |
-| `DELIVERY_ASSUMED_DAYS` (30) | the days after which a parcel that was sent and never marked delivered counts as delivered: the days of a share and of a commission on goods count from the delivery |
+| `DELIVERY_ASSUMED_DAYS` (30) | the days after which a parcel that was sent and never marked delivered counts as delivered: the days of a share and of a commission on goods count from the delivery. One that was never marked sent is not paid out at all |
 | `PAYOUT_DETAILS_HOLD_DAYS` (7) | the days no payout is made to a publisher or an affiliate who changed where their money goes, 0 to 60; 0: payouts do not wait, the mail is sent all the same |
 | `STORE_FEE_PERCENT` (15) | the store's fee: the percentage of what a buyer pays that the store keeps, from 0 to under 100 with at most two decimals; the rest is the publisher's share. Written on each payment, so a change applies to later sales |
 | `RESTRICTED_SECRET`, `RESTRICTED_TTL` (600) | a buyer's download link: nginx's secret and its seconds |
@@ -2064,7 +2088,8 @@ ultrastore_portal/
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
                    affiliates.py (the UltraAffiliates application), recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
-                   operators.py (the team's applications signing in), news.py (ULTRA OS News, under /news/), storage.py (cloud storage)
+                   operators.py (the team's applications signing in), news.py (ULTRA OS News, under /news/), storage.py (cloud storage),
+                   parcels.py (the buyer's parcels, for the UltraStore application)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)

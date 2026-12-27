@@ -83,6 +83,7 @@ add_library(UltraStoreCore STATIC
     core/StoreSettings.cpp
     core/Purchase.cpp
     core/Report.cpp
+    core/Parcels.cpp
     core/Account.cpp
 )
 set_target_properties(UltraStoreCore PROPERTIES
@@ -108,6 +109,7 @@ add_executable(UltraStore
     ui/StoreJobs.cpp
     ui/StoreSettingsPage.cpp
     ui/StoreAccountPage.cpp
+    ui/StoreParcels.cpp
     cli/Commands.cpp
 )
 # One copy per user (UltraCanvasSingleInstance.h).

@@ -4,7 +4,8 @@
 <div class="page-head"><h1>Deliveries</h1><a class="btn btn-outline-secondary ms-auto" href="{% url 'console:products' %}">Products</a></div>
 <div class="card"><div class="card-body">
 {% if rows %}
-<p class="text-secondary">Mark a parcel on the day it is sent, and on the day it is there. The buyer's days to send it back, the {{ hold_days }} days until your share can be paid out{% if affiliates_on %} and the days until an affiliate's commission is approved{% endif %} count from the delivery. A parcel never marked delivered counts as delivered {{ assumed_days }} days after it was sent.</p>
+<p class="text-secondary">Mark a parcel on the day it is sent, and on the day it is there. The buyer gets a mail each time, and sees it in the UltraStore app - with your tracking link, if you add one.</p>
+<p class="text-secondary"><b>A parcel that is not marked sent is not paid out.</b> The buyer's days to send it back, the {{ hold_days }} days until your share can be paid out{% if affiliates_on %} and the days until an affiliate's commission is approved{% endif %} count from the delivery. A parcel that was sent and never marked delivered counts as delivered {{ assumed_days }} days after it was sent.</p>
 <div class="table-responsive"><table class="table align-middle">
   <thead><tr><th>Paid</th><th>Order</th><th>To</th><th>State</th><th></th></tr></thead>
   <tbody>
@@ -12,11 +13,17 @@
   <tr>
     <td>{{ order.paid_at|date:"j M Y" }}</td>
     <td><b>{{ order.quantity }} × {{ order.app_name }}</b><div class="small text-secondary">{{ order.public_id }} · {{ order.amount }} {{ order.currency }} · {{ order.payer_email }}</div></td>
-    <td class="small">{{ delivery.address }}</td>
-    <td>{% include "_state.html" with state=delivery.state label=delivery.get_state_display %}{% if delivery.tracking %}<div class="small font-monospace">{{ delivery.carrier }} {{ delivery.tracking }}</div>{% endif %}{% if delivery.return_requested_at and delivery.state != 'returned' %}<div class="small text-danger">Return requested: {{ delivery.return_reason }}</div>{% endif %}</td>
-    <td class="text-end">
-      {% if delivery.state == 'preparing' %}<form method="post" action="{% url 'console:delivery_action' delivery.pk 'ship' %}" class="d-flex gap-1 justify-content-end">{% csrf_token %}<input class="form-control form-control-sm" style="width:7em" name="carrier" placeholder="Carrier"><input class="form-control form-control-sm" style="width:10em" name="tracking" placeholder="Tracking"><button class="btn btn-primary btn-sm">Shipped</button></form>
+    <td class="small">{{ delivery.address|default:"No address: ask the buyer by mail." }}</td>
+    <td>{% include "_state.html" with state=delivery.state label=delivery.get_state_display %}
+      {% if delivery.carrier or delivery.tracking %}<div class="small">{{ delivery.carrier }} <span class="font-monospace">{{ delivery.tracking }}</span></div>{% endif %}
+      {% if delivery.tracking_url %}<div class="small"><a href="{{ delivery.tracking_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ delivery.tracking_host }}</a></div>{% endif %}
+      {% if delivery.return_requested_at and delivery.state != 'returned' %}<div class="small text-danger">Return requested: {{ delivery.return_reason }}</div>{% endif %}</td>
+    <td class="text-end" style="min-width:19rem">
+      {% if delivery.cancelled %}<span class="text-danger">Refunded: do not send it</span>
+      {% elif delivery.state == 'preparing' %}<form method="post" action="{% url 'console:delivery_action' delivery.pk 'ship' %}">{% csrf_token %}{% include "console/_tracking_fields.html" with button="Shipped" kind="primary" %}</form>
       {% elif delivery.state == 'shipped' %}<form method="post" action="{% url 'console:delivery_action' delivery.pk 'delivered' %}">{% csrf_token %}<button class="btn btn-primary btn-sm">Delivered</button></form>
+      <details class="mt-1"><summary class="small text-secondary">{% if delivery.tracking or delivery.tracking_url %}Change the tracking{% else %}Add a tracking link{% endif %}</summary>
+        <form method="post" action="{% url 'console:delivery_action' delivery.pk 'track' %}" class="mt-1">{% csrf_token %}{% include "console/_tracking_fields.html" with button="Save" kind="outline-secondary" %}</form></details>
       {% elif delivery.state == 'delivered' and delivery.return_requested_at %}<form method="post" action="{% url 'console:delivery_action' delivery.pk 'returned' %}" onsubmit="return confirm('The goods are back? The order is refunded in full.')">{% csrf_token %}<button class="btn btn-soft-danger btn-sm">Goods back, refund</button></form>{% endif %}
     </td>
   </tr>

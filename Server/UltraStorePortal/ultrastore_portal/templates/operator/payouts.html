@@ -5,7 +5,7 @@
 <div class="panels">
 <div class="card form-wide"><div class="card-body">
   <h2>Make the payouts</h2>
-  <p class="text-secondary">For every publisher and currency: the shares of the sales paid at least {{ hold_days }} days before the day below (goods: delivered at least {{ hold_days }} days before it), less everything given back up to it. A sum under {{ minimum }} is carried to the next time. The portal moves no money: a payout says what to pay and where; you pay it and mark it paid.</p>
+  <p class="text-secondary">For every publisher and currency: the shares of the sales paid at least {{ hold_days }} days before the day below (goods: delivered at least {{ hold_days }} days before it; not marked sent: not at all), less everything given back up to it. A sum under {{ minimum }} is carried to the next time. The portal moves no money: a payout says what to pay and where; you pay it and mark it paid.</p>
   {% if may.money_manage %}<form method="post">
     {% csrf_token %}
     <div class="mb-3"><label class="form-label" for="until">Everything due on</label><input class="form-control" id="until" type="date" name="until" value="{{ until|date:'Y-m-d' }}" required></div>

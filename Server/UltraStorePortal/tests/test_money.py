@@ -361,14 +361,49 @@ class GoodsPayoutTests(ShopCase):
         payout, = payouts.build(self.today)
         self.assertEqual((payout.publisher, payout.amount), (self.acme, D("34.00")))        # 40.00 less the store's 15 %
 
-    def test_a_parcel_that_is_never_marked_does_not_keep_the_money_for_ever(self):
-        nothing_marked, sent = self.sold(), self.sold()
-        self.assertEqual((self.due(59), self.due(60)), ([], [nothing_marked.pk, sent.pk]))
-        self.mark(sent, "ship")
-        Payment.objects.filter(pk=sent.pk).update(at=timezone.now() - dt.timedelta(days=10))
-        self.assertEqual(self.due(60), [nothing_marked.pk, sent.pk])                        # 30 after it was sent and 30 more
+    def test_nobody_is_paid_for_a_parcel_that_is_not_marked_sent(self):
+        payment = self.sold(days_ago=400)
+        self.assertEqual((self.due(), self.due(1000)), ([], []))
+        self.assertEqual(payouts.owed(self.acme), [{"currency": "EUR", "amount": D("34.00"), "payments": 1}])   # it is owed, and waits
+        self.mark(payment, "ship")                                                          # marked at last: 30 days to arrive and 30 to go back
+        self.assertEqual((self.due(59), self.due(60)), ([], [payment.pk]))
+
+    def test_a_parcel_that_was_sent_does_not_keep_the_money_for_ever(self):
+        sent = self.sold(days_ago=10)
+        self.mark(sent, "ship", days_ago=3)
+        self.assertEqual((self.due(56), self.due(57)), ([], [sent.pk]))
         with override_settings(DELIVERY_ASSUMED_DAYS=5):
-            self.assertEqual((self.due(34), self.due(35)), ([], [nothing_marked.pk, sent.pk]))
+            self.assertEqual((self.due(31), self.due(32)), ([], [sent.pk]))
+
+    def test_what_is_refunded_before_it_was_sent_is_settled_at_once(self):
+        from ultrastore_portal.billing import services as billing
+
+        payment = self.sold(days_ago=3)
+        billing.refund(payment.order, None, amount="10.00")
+        self.assertEqual(self.due(1000), [])                                                # a part of it back: the rest is still to be sent
+        billing.refund(payment.order, None)
+        self.assertEqual(len(self.due()), 3)
+        self.assertEqual(payouts.build(self.today), [])                                     # the sale and what took it back come to nothing
+        self.assertNotContains(self.client.get("/console/sales/"), "not marked sent")
+        page = self.client.get("/console/deliveries/")
+        self.assertContains(page, "Refunded: do not send it")
+        delivery = Delivery.objects.get(order=payment.order)
+        for step in ("ship", "delivered"):
+            self.post(f"/console/deliveries/{delivery.pk}/{step}/")
+            delivery.refresh_from_db()
+            self.assertEqual((delivery.state, delivery.shipped_at, delivery.news_at), ("preparing", None, None))
+
+    def test_goods_bought_outside_the_basket_have_a_parcel_to_mark_too(self):
+        from ultrastore_portal.billing import services as billing
+
+        order = billing.create_order("org.acme.lamp", email="kim@example.net")
+        self.post(f"/pay/{order.public_id}/test/", {"outcome": "paid"})
+        payment = Payment.objects.get(order=order)
+        self.assertEqual(payment.order.delivery.address, "")
+        self.assertContains(self.client.get("/console/deliveries/"), "No address: ask the buyer by mail.")
+        self.assertEqual(self.due(1000), [])
+        self.mark(payment, "delivered")
+        self.assertEqual(self.due(30), [payment.pk])
 
     def test_a_return_that_is_asked_for_has_its_time(self):
         payment = self.sold(days_ago=30)
@@ -403,14 +438,18 @@ class GoodsPayoutTests(ShopCase):
     def test_the_seller_reads_what_a_share_waits_for(self):
         payment = self.sold()
         page = self.client.get("/console/sales/")
-        self.assertContains(page, "waiting for delivery")
-        self.assertContains(page, "30 days after it was paid, of goods 30 days after their delivery")
+        self.assertContains(page, '<a href="/console/deliveries/">not marked sent</a>')
+        self.assertContains(page, "30 days after it was paid, of goods 30 days after their delivery - once you marked them sent under")
         page = self.client.get("/console/deliveries/")
         self.assertContains(page, "the 30 days until your share can be paid out")
+        self.assertContains(page, "A parcel that is not marked sent is not paid out.")
         self.assertContains(page, "counts as delivered 30 days after it was sent")
-        Payment.objects.update(at=timezone.now() - dt.timedelta(days=30))                   # by now it counts as delivered
+        self.mark(payment, "ship", days_ago=29)
+        page = self.client.get("/console/sales/")
+        self.assertContains(page, "waiting for delivery")
+        self.assertNotContains(page, "not marked sent")
+        Delivery.objects.update(shipped_at=timezone.now() - dt.timedelta(days=30))          # by now it counts as delivered
         self.assertNotContains(self.client.get("/console/sales/"), "waiting for delivery")
-        Payment.objects.update(at=timezone.now())
         self.mark(payment, "delivered")
         page = self.client.get("/console/sales/")
         self.assertNotContains(page, "waiting for delivery")

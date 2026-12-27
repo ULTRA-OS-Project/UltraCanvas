@@ -5,7 +5,8 @@ gathers the shares that are due, per publisher and currency:
 
 - a sale or a renewal is due PAYOUT_HOLD_DAYS (30) after it was paid, a sale
   of goods after they were delivered (parcels.py): the time in which it is
-  most likely to be given back;
+  most likely to be given back. Goods that are not marked sent are not due
+  at all;
 - a refund or a chargeback is due at once, and takes its share off - of goods
   with the sale it takes back, if that is in no payout yet: money that still
   waits is not taken off what other sales brought;
@@ -75,7 +76,8 @@ def _is_due(payment: Payment, until: dt.date) -> bool:
     if payment.is_reversal:
         sale = _sale_of(payment) if parcels.is_goods(payment.order) else None
         return sale is None or sale.payout_id is not None or _is_due(sale, until)
-    return parcels.safe_on(payment.order, timezone.localdate(payment.at), settings.PAYOUT_HOLD_DAYS) <= until
+    day = parcels.safe_on(payment.order, timezone.localdate(payment.at), settings.PAYOUT_HOLD_DAYS)
+    return day is not None and day <= until   # no day: goods that are not marked sent
 
 
 def _due(until: dt.date, publisher: Publisher | None = None):
@@ -83,7 +85,7 @@ def _due(until: dt.date, publisher: Publisher | None = None):
     found = Payment.objects.filter(payout__isnull=True, at__date__lte=until)
     if publisher is not None:
         found = found.filter(order__app__publisher=publisher)
-    for payment in found.select_related("order__app__publisher", "order__delivery").order_by("id"):
+    for payment in found.select_related("order__app__publisher", "order__delivery").prefetch_related("order__payments").order_by("id"):
         if _is_due(payment, until):
             yield payment
 

@@ -593,10 +593,10 @@ def order_opened(order, ref: str, via: str = "") -> None:
     Attribution.objects.get_or_create(order=order, defaults={"affiliate": product.affiliate, "label": product.label, "clicked_at": product.at})
 
 
-def approval_day(order, paid_on: dt.date) -> dt.date:
+def approval_day(order, paid_on: dt.date) -> dt.date | None:
     """The day a commission on a payment of the order may be approved:
     AFFILIATE_APPROVAL_DAYS after the payment, of hardware after its
-    delivery (billing/parcels.py)."""
+    delivery - None while it is not marked sent (billing/parcels.py)."""
     return parcels.safe_on(order, paid_on, settings.AFFILIATE_APPROVAL_DAYS)
 
 
@@ -682,6 +682,8 @@ def _given_back(payment: Payment) -> None:
                               base_percent=line.base_percent, boost_percent=line.boost_percent, operator_part=-operator_part,
                               merchant_part=-merchant_part, amount=-amount, state=Commission.REVERSAL)
         boost_back += merchant_part
+    if parcels.is_goods(order):   # given back before they were sent: the line waits for no parcel any more
+        delivery_moved(order)
     if boost_back:
         Payment.objects.filter(pk=payment.pk).update(boost_amount=boost_back)
         payment.boost_amount = boost_back
@@ -737,7 +739,7 @@ def approve_due(today: dt.date | None = None) -> int:
            .filter(state=Commission.PENDING, approve_after__lte=today).exclude(affiliate__state__in=HELD))
     count = 0
     for line in due:
-        if parcels.is_goods(line.order) and (day := approval_day(line.order, timezone.localdate(line.payment.at))) > today:
+        if parcels.is_goods(line.order) and ((day := approval_day(line.order, timezone.localdate(line.payment.at))) is None or day > today):
             Commission.objects.filter(pk=line.pk, state=Commission.PENDING).update(approve_after=day)
             continue
         with transaction.atomic():

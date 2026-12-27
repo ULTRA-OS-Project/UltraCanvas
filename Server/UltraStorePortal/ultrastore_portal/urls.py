@@ -32,6 +32,7 @@ from .api import affiliates as referrals
 from .api import billing as buying
 from .api import feedback, operators
 from .api import news as news_api
+from .api import parcels as parcels_api
 from .api import promote as ads
 from .api import recovery as recovery_keys
 from .api import storage as storage_api
@@ -255,6 +256,8 @@ api_patterns = ([
     path("storage/download", storage_api.download, name="storage_download"),
     path("storage/move", storage_api.move, name="storage_move"),
     path("storage/delete", storage_api.delete, name="storage_delete"),
+    path("parcels", parcels_api.parcels, name="parcels"),
+    path("parcels/seen", parcels_api.parcels_seen, name="parcels_seen"),
     path("affiliates/click", referrals.click, name="affiliate_click"),
     path("affiliates/programme", referrals.programme_route(GET=referrals.programme), name="affiliate_programme"),
     path("affiliates/me", referrals.programme_route(GET=referrals.me, POST=referrals.apply, PUT=referrals.edit), name="affiliate_me"),

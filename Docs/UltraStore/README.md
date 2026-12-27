@@ -979,8 +979,17 @@ this section settles where it lives, and what of it is built.
 > that is the account's own installation
 > (`PaymentServiceIsTheAccounts`, `core/Purchase.h`: the same host, or
 > `store.<domain>` beside `account.<domain>`), because the token signs in
-> as the person. Not built: a person's purchases listed in the store, and
-> licences that follow the account to another machine - the portal has no
+> as the person. The account page also has *Your parcels* (2026-12-27,
+> `core/Parcels.h`, `ui/StoreParcels.cpp`): the goods the account bought in
+> the shops and how far each parcel is, with *Follow the parcel* (the
+> seller's tracking link, the site it leads to written beside it) and *Your
+> purchase* (the order's page), read from the portal's `GET /v1/parcels`
+> when the store starts, when the page is opened and every quarter of an
+> hour. What is new is marked *New* there, and its number stands beside the
+> name in the header until the page was opened. A sign-in from before the
+> store asked for this (`insufficient_scope`) is asked for once more on the
+> same page. Not built: the other purchases of a person listed in the
+> store, and licences that follow the account to another machine - the portal has no
 > service for either yet (its README, *What comes next*, 3). The pages of
 > the earlier account service, described below, are shown instead when the
 > settings or the catalog name such a service (`account_url`); a build

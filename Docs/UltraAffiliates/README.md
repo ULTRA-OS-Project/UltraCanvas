@@ -45,7 +45,8 @@ rates of its own for ULTRA OS - leaves its card out.
 A commission is approved 30 days after the sale was paid. Of hardware, whoever
 sells it, the 30 days count from its delivery: until the seller has marked
 the parcel delivered the list of commissions says *Waiting for delivery*, then
-the day it is approved.
+the day it is approved. A parcel the seller never marks as sent earns no
+commission.
 
 ## The start page
 

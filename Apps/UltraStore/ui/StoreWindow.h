@@ -50,6 +50,7 @@
 //
 // Pictures (icons, screenshots) come through AssetCache on a second thread
 // and are set on the cards when they arrive.
+// Version: 0.10.0 - the account's parcels: how far each is, and the news beside the name (StoreParcels.cpp)
 // Version: 0.9.0 - the way back (the header's arrow, the history of the pages shown); a screenshot at full size
 // Version: 0.8.0 - Sign in with the ULTRA OS account (the portal's, UltraAccountCore): the pill always there, the
 //                  browser sign-in on a thread, the account page for it
@@ -68,6 +69,7 @@
 #include "Catalog.h"
 #include "CatalogClient.h"
 #include "PackageResolver.h"
+#include "Parcels.h"
 #include "PlatformInfo.h"
 #include "Purchase.h"
 #include "Report.h"
@@ -89,6 +91,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTimer.h"
 #include "UltraCanvasWindow.h"
 #include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"
 
@@ -101,6 +104,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -370,7 +374,18 @@ private:
     // it has run out - or "" when nobody is signed in, or the payment
     // service is not the account's own (PaymentServiceIsTheAccounts). Asks
     // the account: a job thread's call.
-    std::string CheckoutToken(const std::string& paymentUrl) const;
+    static std::string CheckoutToken(const std::string& paymentUrl);
+
+    // ----- the parcels of what the account bought (StoreParcels.cpp) -----
+    void StartParcels();                     // with a catalog: asked for now, and every quarter of an hour
+    void RefreshParcels(bool opened);        // on a thread; `opened`: the person has the page in front of them
+    void OpenParcels();                      // the page is opened: what is new now is marked on it
+    void ParcelsShown();                     // and was seen: the number beside the name goes, the portal is told
+    void ForgetParcels();                    // signed out
+    void BuildParcels();                     // the card on the account's page
+    int ParcelNews() const;
+    std::string PillText(const AccountProfile& profile) const;   // the name, and how much is new
+
     void SyncAccountLicences();              // the AccountSync job
     // One request on a thread, its value handled on the UI thread; a
     // failure goes to the status line, a "signed_out" answer forgets the session.
@@ -525,6 +540,12 @@ private:
     std::thread ultraThread_;
     std::string ultraSignInUrl_;             // the page the browser was sent to, to open again
     bool ultraCreating_ = false;
+    // The parcels, as last answered; which are marked new on the page.
+    std::optional<ParcelList> parcels_;
+    std::set<std::string> parcelBadges_;
+    bool parcelsNeedSignIn_ = false;         // signed in from before the app asked for the purchases
+    uint64_t parcelAsk_ = 0;                 // the last question: an earlier one's answer is not taken
+    UltraCanvas::TimerId parcelTimer_ = UltraCanvas::InvalidTimerId;
     // Settings
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> channelDropdown_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> languageInput_;

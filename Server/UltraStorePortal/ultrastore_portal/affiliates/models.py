@@ -324,7 +324,7 @@ class Commission(models.Model):
     def awaits_delivery(self) -> bool:
         """Pending on hardware that is not there yet: the days until it is
         approved have not begun."""
-        return self.state == self.PENDING and parcels.awaited(self.order, timezone.localdate(self.payment.at))
+        return self.state == self.PENDING and bool(parcels.waits_for(self.order))
 
     @property
     def held(self) -> Decimal:

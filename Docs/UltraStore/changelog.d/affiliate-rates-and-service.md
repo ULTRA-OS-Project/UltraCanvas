@@ -34,8 +34,8 @@
 - **A commission on hardware is approved 30 days after its delivery**, no
   longer after the payment: a parcel that comes late can still be sent back
   when the old 30 days were over. The affiliate reads *waiting for delivery*
-  until the seller marks it delivered; one that is never marked counts as
-  delivered 30 days after it was sent
+  until the seller marks it delivered; one that was sent and is never marked
+  delivered counts as delivered 30 days after it was sent
   (`ULTRASTORE_PORTAL_DELIVERY_ASSUMED_DAYS`), and a return that is asked
   for has 30 days before the commission is approved. Software counts from the
   payment as before.
@@ -46,5 +46,30 @@
   given back of goods whose share was not paid out yet waits with that share
   and no longer comes off what other sales brought. Apps, media and trade
   offers count from the payment as before.
+- **What was never marked sent is never paid out**, neither the seller's
+  share nor an affiliate's commission: nobody is paid for goods they did not
+  ship. *Sales* says *not marked sent* beside such a share, *Deliveries* that
+  it is not paid out, and a seller who forgot is paid once they mark it.
+  Goods refunded before they were sent are settled with the refund.
+- **A seller can give a tracking link** with the carrier and the number, when
+  they mark a parcel sent or later, and change or remove it while the parcel
+  is on its way. The buyer's order page has *Follow the parcel* and says which
+  site the link leads to; only https addresses are taken.
+- **The buyer is told how far the parcel is**: a mail when it is sent, when a
+  tracking link comes or changes, when it was delivered and when a return is
+  refunded, each with the link and the page of the purchase.
+- **The UltraStore application shows it too.** Signed in, *Your parcels* on
+  the account's page lists what was bought and how far it is, with *Follow
+  the parcel* and *Your purchase*; what is new is marked, and the number of
+  news stands beside the name in the header. Whoever is signed in from before
+  signs in once more to allow it.
+- **Deliveries lists first what waits for the seller**: goods asked to be
+  taken back, then parcels to send, then those on their way.
+- **Signing in once more in UltraStore goes to the account the person is
+  signed in at**, no longer always to the built-in address.
+- **Goods bought without the basket are on the Deliveries page** as well,
+  so they can be marked sent; those sold before the update are added.
+- **A parcel whose money went back before it was sent cannot be marked sent**
+  any more; the seller reads *Refunded: do not send it*.
 - **A parcel is marked sent and delivered once.** A second *Delivered* moved
   the day, and with it the buyer's days to send the goods back.
