@@ -35,6 +35,7 @@
 //                   GetHistoryState; history-request / history bodies, over a direct link only
 // Version: 0.15.0 - two devices of the owner link directly through the relay too (LinkWithOwnDevice; relay 1.15
 //                   passes their signalling), not only on a local network
+// Version: 0.14.1 - Attempt::postedBy: a copy is being posted by one relay client, and by none once that is replaced
 // Version: 0.14.0 - a logout confirmed by an authenticator's code (relay 1.14): LogOutDevice and AskBackIn take
 //                   the code; StartLogOutCodeSetup, FinishLogOutCodeSetup, RemoveLogOutCode (DirectDevicesOut.cpp)
 // Version: 0.13.0 - a linked device makes a group and changes its members: it signs the entry itself
@@ -434,7 +435,9 @@ public:
 private:
     struct Attempt {
         int64_t linkSentMs = 0;     // when the copy went on the data channel (0: not yet)
-        bool    relayInFlight = false;
+        // The relay client that is posting the copy. Of one that was replaced
+        // meanwhile no answer comes, and the copy is posted again.
+        std::weak_ptr<RelayClient> postedBy;
         // After the relay refused a request this copy was in: 1 - posted with
         // its recipient's copies only, 2 - posted alone.
         int     relaySplit = 0;

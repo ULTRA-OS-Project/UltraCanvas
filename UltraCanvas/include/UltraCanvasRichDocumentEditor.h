@@ -15,6 +15,7 @@
 // to ITextLayout, so layout hit-testing maps to these offsets with no
 // translation step.
 //
+// Version: 1.14.1 - CorrectWord keeps the formatting of each of two words
 // Version: 1.14.0 - CorrectWord: a word replaced with the caret, the selection and the typing format kept;
 //                   onAutoCorrectionUndone
 // Version: 1.13.0 - tables: SetCellBorders / RestyleCellBorders / GetCellBorders (the lines round and
@@ -449,7 +450,8 @@ public:
     void DeleteRange(const RichDocRange& range);
     void ReplaceRange(const RichDocRange& range, const std::string& utf8);
     // Replaces the word at `range` (inside one block's text) as a spelling
-    // correction does: the replacement takes the word's formatting, and the
+    // correction does: the replacement takes the word's formatting - two words
+    // put right together ("mor eintelligent") keep each its own - and the
     // caret, the selection and the format chosen for the next letter stay as
     // they are - a caret inside the word goes behind it. One undo step, also
     // in the middle of a typing run. `automatic`: the user did not ask for it,
@@ -1020,6 +1022,8 @@ private:
                          int& top, int& left, int& bottom, int& right) const;
     void InsertLineBreakInternal();
     void ReplaceRangeInternal(const RichDocRange& range, const std::string& utf8);
+    // Within one block.
+    bool HasMixedFormatting(const RichDocPosition& start, const RichDocPosition& end) const;
     void ApplyCharFormatToRangeInternal(const RichDocRange& range,
                                         const RichCharFormatDelta& delta);
     void SplitBlockInternal();

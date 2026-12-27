@@ -683,6 +683,8 @@ message(STATUS "  Building SpellCheckerTest...")
 add_executable(SpellCheckerTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpellCheckerTest.cpp
     ${ULTRACANVAS_CORE_DIR}/UltraCanvasSpellChecker.cpp
+    ${ULTRACANVAS_CORE_DIR}/SpellCheckSpacing.cpp
+    ${ULTRACANVAS_CORE_DIR}/SpellCheckCommonWords.cpp
     ${ULTRACANVAS_CORE_DIR}/SpellCheckLanguageNames.cpp
     ${ULTRACANVAS_CORE_DIR}/SpellCheckBackendHunspell.cpp
     ${ULTRACANVAS_ROOT}/UltraCanvas/OS/WASM/UltraCanvasSpellCheckSupport.cpp
@@ -742,6 +744,27 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: TextAreaSpellCheckTest")
 else()
     message(STATUS "  TextAreaSpellCheckTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TEXT INPUT SPELL CHECK RUNTIME TEST =====
+# A one-line field: marks, the menu by mouse and key, words corrected as they
+# are typed. Has a dictionary of its own; skips itself when there is no DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextInputSpellCheckTest...")
+    add_executable(TextInputSpellCheckTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextInputSpellCheckTest.cpp
+    )
+    target_include_directories(TextInputSpellCheckTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextInputSpellCheckTest PRIVATE cxx_std_20)
+    target_link_libraries(TextInputSpellCheckTest PRIVATE UltraCanvas)
+    set_target_properties(TextInputSpellCheckTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextInputSpellCheckTest COMMAND TextInputSpellCheckTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextInputSpellCheckTest")
+else()
+    message(STATUS "  TextInputSpellCheckTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== RICH TEXT EDIT ELEMENT TEST =====
@@ -912,6 +935,28 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: FontChangeRepaintTest")
 else()
     message(STATUS "  FontChangeRepaintTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== PARTIAL REPAINT TEST =====
+# What an element asks to have drawn again covers everything it draws, also at a
+# fraction of a pixel: the frame of a change leaves the screen a frame of
+# everything would, headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building PartialRepaintTest...")
+    add_executable(PartialRepaintTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/PartialRepaintTest.cpp
+    )
+    target_include_directories(PartialRepaintTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(PartialRepaintTest PRIVATE cxx_std_20)
+    target_link_libraries(PartialRepaintTest PRIVATE UltraCanvas)
+    set_target_properties(PartialRepaintTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME PartialRepaintTest COMMAND PartialRepaintTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: PartialRepaintTest")
+else()
+    message(STATUS "  PartialRepaintTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== FONT COVERAGE TEST =====
@@ -1557,12 +1602,16 @@ endif()
 # Yahoo Finance's chart answer, the symbols a person types and the stock
 # indexes' closes with their days; the request addresses in a comma-decimal
 # locale; the widget settings across a save;
-# Open-Meteo's air quality answer, the system monitor's readings and what the memory is used for.
+# Open-Meteo's air quality answer, the system monitor's readings and what the memory is used for;
+# the news feeds the board offers. ctest runs it with no network; by hand,
+# `UltraDesktopWidgetFeedsTest --check-sources [text]` reads those feeds from their publishers.
 if(TARGET UltraCanvas)
     message(STATUS "  Building UltraDesktopWidgetFeedsTest...")
     add_executable(UltraDesktopWidgetFeedsTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopWidgetFeedsTest.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCurrencies.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCountries.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSystemReading.cpp
@@ -1571,7 +1620,12 @@ if(TARGET UltraCanvas)
         ${ULTRACANVAS_INCLUDE_DIR}
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
     target_compile_features(UltraDesktopWidgetFeedsTest PRIVATE cxx_std_20)
-    target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraCanvas)
+    # UltraClipboardHistory: the folding the countries are ordered by.
+    target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraClipboardHistory UltraCanvas)
+    if(TARGET UltraNet)
+        target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraNet)
+        target_compile_definitions(UltraDesktopWidgetFeedsTest PRIVATE ULTRADESKTOP_HAVE_NET=1)
+    endif()
     set_target_properties(UltraDesktopWidgetFeedsTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
@@ -1580,6 +1634,34 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: UltraDesktopWidgetFeedsTest")
 else()
     message(STATUS "  UltraDesktopWidgetFeedsTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ULTRADESKTOP RADIO TEST =====
+# The widget board's radio with no internet and no sound card: Radio Browser's
+# answer, playlists, the titles between the sound, and the player against a
+# station on this machine. By hand, `UltraDesktopRadioTest --check-radio DE`
+# asks the directory for a country's stations and plays the first of them.
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_AUDIO)
+    message(STATUS "  Building UltraDesktopRadioTest...")
+    add_executable(UltraDesktopRadioTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopRadioTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopRadio.cpp
+    )
+    target_include_directories(UltraDesktopRadioTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopRadioTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopRadioTest PRIVATE UltraCanvas)
+    if(TARGET UltraNet)
+        target_link_libraries(UltraDesktopRadioTest PRIVATE UltraNet)
+        target_compile_definitions(UltraDesktopRadioTest PRIVATE ULTRADESKTOP_HAVE_NET=1)
+    endif()
+    set_target_properties(UltraDesktopRadioTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopRadioTest COMMAND UltraDesktopRadioTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopRadioTest")
 endif()
 
 # ===== ULTRA OS NEWS ADMIN CLIENT TEST =====
@@ -7408,7 +7490,7 @@ message(STATUS "")
 
 # ===== FILER VOLUME SPACE TEST =====
 # The Computer page's drive cards: the used share the pie chart is cut by
-# and the "free of" line under it (Apps/UltraFiler/UltraFilerVolumeSpace.h).
+# (Apps/UltraFiler/UltraFilerVolumeSpace.h).
 # Header-only, so the test needs no library - it runs on any build.
 message(STATUS "  Building FilerVolumeSpaceTest...")
 add_executable(FilerVolumeSpaceTest
@@ -9406,6 +9488,27 @@ else()
     message(STATUS "  HistogramChartRenderTest skipped (UltraCanvas or charts not present)")
 endif()
 
+# ===== DONUT CENTRE RENDER TEST =====
+# The number and the caption in a donut's hole, drawn offscreen: a caption too
+# wide for the hole is left out and the number stays.
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
+    message(STATUS "  Building DonutCenterRenderTest...")
+    add_executable(DonutCenterRenderTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/DonutCenterRenderTest.cpp
+    )
+    target_include_directories(DonutCenterRenderTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(DonutCenterRenderTest PRIVATE cxx_std_20)
+    target_link_libraries(DonutCenterRenderTest PRIVATE UltraCanvas)
+    set_target_properties(DonutCenterRenderTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME DonutCenterRenderTest COMMAND DonutCenterRenderTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: DonutCenterRenderTest")
+else()
+    message(STATUS "  DonutCenterRenderTest skipped (UltraCanvas or charts not present)")
+endif()
+
 # ===== BUSY INDICATOR RENDER TEST =====
 # UltraCanvasBusyIndicator drawn offscreen, at rest: the DualRing's inner arc
 # in secondArcColor and the DotRing's NoFade / Fade / FadeRandomColor dots.
@@ -10364,6 +10467,24 @@ set_target_properties(AudioStreamingTest PROPERTIES
 add_test(NAME AudioStreamingTest COMMAND AudioStreamingTest
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
+
+# ===== AUDIO STREAM DECODER TEST =====
+# MP3 decoded as it comes in (UCAudioStreamDecoder), as an internet radio
+# needs it. The audio backend is used, but no sound device is opened.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building AudioStreamDecoderTest...")
+    add_executable(AudioStreamDecoderTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/AudioStreamDecoderTest.cpp
+    )
+    target_link_libraries(AudioStreamDecoderTest PRIVATE UltraCanvas)
+    target_compile_features(AudioStreamDecoderTest PRIVATE cxx_std_20)
+    set_target_properties(AudioStreamDecoderTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AudioStreamDecoderTest COMMAND AudioStreamDecoderTest
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+endif()
 
 # ===== MEDIA VIEWER TOOLS TEST =====
 # The viewer's second toolbar row offers only what the shown file takes: no

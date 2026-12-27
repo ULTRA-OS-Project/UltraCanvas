@@ -71,6 +71,14 @@ UltraIMResult r = UltraIM_SendText("direct", conversationId, text, options);
 if (!r) { /* mark the row Failed */ }
 ```
 
+`UltraIM_FetchConversations` asks every connected provider and merges what
+they answer. One with the `PeerToPeer` capability keeps its chats on the
+device: it is asked from the moment it signs in, also while it cannot
+connect (`Connecting`, `Reconnecting`, `Error`), so an application can show
+those chats, and `UltraIM_FetchMessages` their history, with no server in
+reach. An application with several networks need not wait for one of them:
+each signs in, fails and comes back by itself.
+
 A group after it is made (the `ManageGroups` capability):
 `UltraIM_RenameGroup(provider, conversation, title, cb)`,
 `UltraIM_AddGroupMembers(provider, conversation, {ids}, cb)` - both answer

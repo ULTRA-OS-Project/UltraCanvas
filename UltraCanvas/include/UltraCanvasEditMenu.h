@@ -11,8 +11,9 @@
 // each entry reaches it as the key it stands for, so a host that looks at
 // the keys first (UltraCanvasTextArea::onBeforeKeyDown: a picture pasted
 // into a chat) sees the menu's Paste as it sees Ctrl+V.
+// Version: 1.1.0 - ShowEditMenu with entries above the commands (what a misspelled word was meant to be)
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -22,11 +23,13 @@
 #include "UltraCanvasEvent.h"
 
 #include <memory>
+#include <vector>
 
 namespace UltraCanvas {
 
     class UltraCanvasMenu;
     class UltraCanvasUIElement;
+    struct MenuItemData;
 
     // Which edit commands an element can carry out as it is now.
     struct EditCommands {
@@ -52,6 +55,10 @@ namespace UltraCanvas {
     // opened it. False, and nothing opened, when there is nothing to offer.
     bool ShowEditMenu(UltraCanvasUIElement& element, const UCEvent& event,
                       std::shared_ptr<UltraCanvasMenu>& menu);
+    // With entries of the element's own above Cut. The platform's menu could
+    // not show them, so this is an UltraCanvasMenu everywhere.
+    bool ShowEditMenu(UltraCanvasUIElement& element, const UCEvent& event,
+                      std::shared_ptr<UltraCanvasMenu>& menu, std::vector<MenuItemData> entriesAbove);
 
 } // namespace UltraCanvas
 

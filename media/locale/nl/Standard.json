@@ -49,6 +49,7 @@
   "(no applications)": "(geen toepassingen)",
   "(no character map: listed by glyph index)": "(geen tekentabel: op glyphindex weergegeven)",
   "(no dictionaries installed)": "(geen woordenboeken geïnstalleerd)",
+  "(no folder)": "(geen map)",
   "(no subject)": "(geen onderwerp)",
   "(no suggestions)": "(geen suggesties)",
   "(no text)": "(geen tekst)",
@@ -1057,6 +1058,7 @@
   "Delete anyway": "Toch verwijderen",
   "Delete anyway removes the protection first.": "'Toch verwijderen' heft eerst de beveiliging op.",
   "Delete as administrator": "Als beheerder verwijderen",
+  "Delete cancelled": "Verwijderen geannuleerd",
   "Delete columns": "Kolommen verwijderen",
   "Delete comment": "Opmerking verwijderen",
   "Delete finished": "Verwijderen voltooid",
@@ -1088,6 +1090,7 @@
     "one": "{0} van {n} item verwijderd.",
     "other": "{0} van {n} items verwijderd."
   },
+  "Deleted: {0}": "Verwijderd: {0}",
   "Deleting": "Verwijderen",
   "Deleting \"{0}\"": "'{0}' verwijderen",
   "Deleting as Administrator": "Verwijderen als beheerder",
@@ -1287,6 +1290,7 @@
     "other": "Map '{0}' bevat {n} items"
   },
   "Folder \"{0}\" is empty.": "Map '{0}' is leeg.",
+  "Folder is empty!": "De map is leeg!",
   "folder name|Extracted": "Uitgepakt",
   "folder name|New folder": "Nieuwe map",
   "Folder Not Found": "Map niet gevonden",
@@ -1483,6 +1487,7 @@
   "Loader": "Decoder",
   "Loading": "Laden",
   "loading": "laden",
+  "Loading folder...": "Map laden…",
   "Loading {0}…": "{0} laden…",
   "Location": "Locatie",
   "Location: {0}": "Locatie: {0}",
@@ -1638,10 +1643,13 @@
   "no broker reachable on {0}": "geen broker bereikbaar op {0}",
   "No cloud account yet — add one to attach links.": "Nog geen cloudaccount – voeg er een toe om links bij te voegen.",
   "No drafting provider: configure UltraAI in the host application.": "Geen conceptprovider: configureer UltraAI in de hosttoepassing.",
+  "No entries": "Geen items",
   "No file chosen": "Geen bestand gekozen",
+  "No files of the chosen type": "Geen bestanden van het gekozen type",
   "No font loaded": "Geen lettertype geladen",
   "No lines": "Geen lijnen",
   "No loudspeaker is set as the default output.": "Er is geen luidspreker ingesteld als standaarduitvoer.",
+  "No matches for \"{0}\"": "Geen overeenkomsten voor '{0}'",
   "No media": "Geen media",
   "No proxy": "Geen proxy",
   "No proxy for": "Geen proxy voor",
@@ -1925,6 +1933,7 @@
   "Sets...": "Sets…",
   "Settings": "Instellingen",
   "Settings for this type": "Instellingen voor dit type",
+  "Settings for what is hidden here": "Instellingen voor wat hier verborgen is",
   "Settings: .{0} files have none to choose": "Instellingen: .{0}-bestanden hebben er geen om te kiezen",
   "Settings: the name has no type to choose settings for": "Instellingen: de naam heeft geen type om instellingen voor te kiezen",
   "several folders": "meerdere mappen",
@@ -2386,6 +2395,7 @@
   "{0} Video": "{0}-video",
   "{0} × {1} table": "Tabel van {0} × {1}",
   "{0} — show all drives": "{0} — alle stations weergeven",
+  "{0}% compressed": "{0}% gecomprimeerd",
   "{0}, key from a password (Argon2id)": "{0}, sleutel op basis van een wachtwoord (Argon2id)",
   "{0}, key from SuperVault remote authorization": "{0}, sleutel via externe autorisatie van SuperVault",
   "{0}-bit": "{0}-bits",
@@ -2398,6 +2408,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: celwaarde niet tussen {1} en {2}",
   "{0}: cell value not equal to {1}": "{0}: celwaarde niet gelijk aan {1}",
   "{0} Total": "Totaal {0}",
+  "{0} total": "{0} totaal",
   "{0}: moved from {1} into the application in every language": "{0}: in elke taal van {1} naar de toepassing verplaatst",
   "{0}: moved into {1} in every language": "{0}: in elke taal naar {1} verplaatst",
   "{0}: nothing of the application's to move into {1}": "{0}: de toepassing heeft niets om naar {1} te verplaatsen",
@@ -2481,9 +2492,17 @@
     "one": "{n} item kon zelfs met beheerdersrechten niet worden verwijderd.",
     "other": "{n} items konden zelfs met beheerdersrechten niet worden verwijderd."
   },
+  "{n} item is hidden here": {
+    "one": "{n} item is hier verborgen",
+    "other": "{n} items zijn hier verborgen"
+  },
   "{n} item moved to \"{0}\"": {
     "one": "{n} item verplaatst naar '{0}'",
     "other": "{n} items verplaatst naar '{0}'"
+  },
+  "{n} item selected": {
+    "one": "{n} item geselecteerd",
+    "other": "{n} items geselecteerd"
   },
   "{n} layer": {
     "one": "{n} laag",

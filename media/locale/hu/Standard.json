@@ -49,6 +49,7 @@
   "(no applications)": "(nincs alkalmazás)",
   "(no character map: listed by glyph index)": "(nincs karaktertábla: glifek index szerint)",
   "(no dictionaries installed)": "(nincs telepített szótár)",
+  "(no folder)": "(nincs mappa)",
   "(no subject)": "(nincs tárgy)",
   "(no suggestions)": "(nincs javaslat)",
   "(no text)": "(nincs szöveg)",
@@ -1057,6 +1058,7 @@
   "Delete anyway": "Törlés mindenképp",
   "Delete anyway removes the protection first.": "A „Törlés mindenképp” először eltávolítja a védelmet.",
   "Delete as administrator": "Törlés rendszergazdaként",
+  "Delete cancelled": "A törlés megszakítva",
   "Delete columns": "Oszlopok törlése",
   "Delete comment": "Megjegyzés törlése",
   "Delete finished": "Törlés befejezve",
@@ -1088,6 +1090,7 @@
     "one": "{n} elemből {0} törölve.",
     "other": "{n} elemből {0} törölve."
   },
+  "Deleted: {0}": "Törölve: {0}",
   "Deleting": "Törlés",
   "Deleting \"{0}\"": "„{0}” törlése",
   "Deleting as Administrator": "Törlés rendszergazdaként",
@@ -1287,6 +1290,7 @@
     "other": "A(z) „{0}” mappa {n} elemet tartalmaz"
   },
   "Folder \"{0}\" is empty.": "A(z) „{0}” mappa üres.",
+  "Folder is empty!": "A mappa üres!",
   "folder name|Extracted": "Kibontva",
   "folder name|New folder": "Új mappa",
   "Folder Not Found": "A mappa nem található",
@@ -1483,6 +1487,7 @@
   "Loader": "Betöltő",
   "Loading": "Betöltés",
   "loading": "betöltés",
+  "Loading folder...": "Mappa betöltése...",
   "Loading {0}…": "Betöltés: {0}…",
   "Location": "Hely",
   "Location: {0}": "Hely: {0}",
@@ -1638,10 +1643,13 @@
   "no broker reachable on {0}": "nem érhető el közvetítő itt: {0}",
   "No cloud account yet — add one to attach links.": "Még nincs felhőfiók – adjon hozzá egyet a hivatkozások csatolásához.",
   "No drafting provider: configure UltraAI in the host application.": "Nincs piszkozatkészítő szolgáltató: állítsa be az UltraAI-t a gazdaalkalmazásban.",
+  "No entries": "Nincsenek elemek",
   "No file chosen": "Nincs kiválasztott fájl",
+  "No files of the chosen type": "Nincs a kiválasztott típusú fájl",
   "No font loaded": "Nincs betöltött betűtípus",
   "No lines": "Nincsenek vonalak",
   "No loudspeaker is set as the default output.": "Nincs hangszóró beállítva alapértelmezett kimenetként.",
+  "No matches for \"{0}\"": "Nincs találat erre: „{0}”",
   "No media": "Nincs adathordozó",
   "No proxy": "Nincs proxy",
   "No proxy for": "Proxy nélkül ezekhez",
@@ -1925,6 +1933,7 @@
   "Sets...": "Készletek...",
   "Settings": "Beállítások",
   "Settings for this type": "Beállítások ehhez a típushoz",
+  "Settings for what is hidden here": "Az itt rejtett elemek beállításai",
   "Settings: .{0} files have none to choose": "Beállítások: a .{0} fájlokhoz nincs választható beállítás",
   "Settings: the name has no type to choose settings for": "Beállítások: a névhez nem tartozik típus, amelyhez beállítást lehetne választani",
   "several folders": "több mappa",
@@ -2386,6 +2395,7 @@
   "{0} Video": "{0}-videó",
   "{0} × {1} table": "{0} × {1} méretű táblázat",
   "{0} — show all drives": "{0} – az összes meghajtó megjelenítése",
+  "{0}% compressed": "{0}%-kal tömörítve",
   "{0}, key from a password (Argon2id)": "{0}, jelszóból képzett kulcs (Argon2id)",
   "{0}, key from SuperVault remote authorization": "{0}, kulcs a SuperVault távoli engedélyezéséből",
   "{0}-bit": "{0} bites",
@@ -2398,6 +2408,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: a cellaérték nem {1} és {2} között",
   "{0}: cell value not equal to {1}": "{0}: a cellaérték nem egyenlő ezzel: {1}",
   "{0} Total": "{0} összesen",
+  "{0} total": "összesen {0}",
   "{0}: moved from {1} into the application in every language": "{0}: áthelyezve innen: {1}, az alkalmazásba, minden nyelven",
   "{0}: moved into {1} in every language": "{0}: áthelyezve ide: {1}, minden nyelven",
   "{0}: nothing of the application's to move into {1}": "{0}: az alkalmazásnak nincs saját szövege, amelyet ide lehetne áthelyezni: {1}",
@@ -2481,9 +2492,17 @@
     "one": "{n} elem rendszergazdai engedéllyel sem törölhető.",
     "other": "{n} elem rendszergazdai engedéllyel sem törölhető."
   },
+  "{n} item is hidden here": {
+    "one": "{n} elem rejtett itt",
+    "other": "{n} elem rejtett itt"
+  },
   "{n} item moved to \"{0}\"": {
     "one": "{n} elem áthelyezve ide: „{0}”",
     "other": "{n} elem áthelyezve ide: „{0}”"
+  },
+  "{n} item selected": {
+    "one": "{n} elem kijelölve",
+    "other": "{n} elem kijelölve"
   },
   "{n} layer": {
     "one": "{n} réteg",

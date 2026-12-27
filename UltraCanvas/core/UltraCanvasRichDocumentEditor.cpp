@@ -7,6 +7,7 @@
 // paragraph). That byte belongs to the run it precedes, so a run's byte span
 // is [start, start + (lineBreakBefore ? 1 : 0) + text.size()).
 //
+// Version: 1.14.1 - CorrectWord keeps the formatting of each of two words
 // Version: 1.14.0 - CorrectWord; Undo and Redo report an automatic correction
 // Version: 1.13.0 - table lines and looks: CellsOfScope, GetCellBorders, SetCellBorders, RestyleCellBorders,
 //                   Get / SetCellShading of a scope, RichTableDesigns, ApplyTableDesign, InsertTable with a
@@ -1200,6 +1201,19 @@ void UCRichDocumentEditor::ReplaceRange(const RichDocRange& range, const std::st
     NotifySelectionChanged();
 }
 
+bool UCRichDocumentEditor::HasMixedFormatting(const RichDocPosition& start, const RichDocPosition& end) const {
+    const RichTextRun* first = nullptr;
+    int at = 0;
+    for (const RichTextRun& run : GetBlock(start.blockIndex).runs) {
+        const int from = at + (run.lineBreakBefore ? 1 : 0);
+        at = from + static_cast<int>(run.text.size());
+        if (from >= end.byteOffset || at <= start.byteOffset) continue;
+        if (first && !first->HasSameFormatting(run)) return true;
+        first = &run;
+    }
+    return false;
+}
+
 bool UCRichDocumentEditor::CorrectWord(const RichDocRange& range, const std::string& replacement, bool automatic) {
     const RichDocPosition start = ClampPosition(range.start);
     const RichDocPosition end = ClampPosition(range.end);
@@ -1214,7 +1228,24 @@ bool UCRichDocumentEditor::CorrectWord(const RichDocRange& range, const std::str
     pendingFormatValid = false;
     {
         EditScope scope(*this, start.blockIndex, 1);
-        ReplaceRangeInternal(RichDocRange(start, end), replacement);
+        // Two words, or the parts of one: where they are formatted differently,
+        // only the letters that change are replaced, and the rest keeps its look.
+        size_t same = 0, sameBehind = 0;
+        if (!trackChanges && word.find(' ') != replacement.find(' ') && HasMixedFormatting(start, end)) {
+            const auto isInsideLetter = [](const std::string& text, size_t at) {
+                return at < text.size() && (static_cast<unsigned char>(text[at]) & 0xC0) == 0x80;
+            };
+            const size_t shorter = std::min(word.size(), replacement.size());
+            while (same < shorter && word[same] == replacement[same]) same++;
+            while (same > 0 && (isInsideLetter(word, same) || isInsideLetter(replacement, same))) same--;
+            while (sameBehind < shorter - same &&
+                   word[word.size() - 1 - sameBehind] == replacement[replacement.size() - 1 - sameBehind]) sameBehind++;
+            while (sameBehind > 0 && isInsideLetter(word, word.size() - sameBehind)) sameBehind--;
+        }
+        ReplaceRangeInternal(
+            RichDocRange({start.blockIndex, start.byteOffset + static_cast<int>(same)},
+                         {start.blockIndex, end.byteOffset - static_cast<int>(sameBehind)}),
+            replacement.substr(same, replacement.size() - same - sameBehind));
 
         // What follows the word has moved by what the block grew: with changes
         // tracked, the word stays in the text beside its replacement.

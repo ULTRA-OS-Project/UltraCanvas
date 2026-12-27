@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.cpp
 // The widgets' data, fetched in the background. See the header.
+// Version: 0.10.0 - the weather of every place on the board; nothing for a board never opened
 // Version: 0.9.0 - currencies, and the daily rates of central banks
 // Version: 0.8.0 - the logo of each news feed's website, asked for once
 // Version: 0.7.0 - commodities, the pictures of the Earth and the CO2 level
@@ -86,11 +87,14 @@ bool UltraDesktopWidgetHub::Due(bool have, bool ok, bool inFlight, std::chrono::
     return age >= std::max(atLeast, std::chrono::minutes(settings_.widgets.refreshMinutes));
 }
 
+std::string UltraDesktopWidgetHub::WeatherKey(double latitude, double longitude) const {
+    return UltraCanvas::FormatFixedClassic(latitude, 4) + "," + UltraCanvas::FormatFixedClassic(longitude, 4) + "," +
+           settings_.widgets.units;
+}
+
 std::string UltraDesktopWidgetHub::WeatherKey() const {
     const WidgetSettings& w = settings_.widgets;
-    if (!w.HasPlace()) return {};
-    return UltraCanvas::FormatFixedClassic(w.latitude, 4) + "," + UltraCanvas::FormatFixedClassic(w.longitude, 4) +
-           "," + w.units;
+    return w.HasPlace() ? WeatherKey(w.latitude, w.longitude) : std::string();
 }
 
 std::string UltraDesktopWidgetHub::PlaceKey() const {
@@ -134,7 +138,11 @@ void UltraDesktopWidgetHub::Tick() {
 
     // What the settings want: the weather (the bar or a card shows it), the
     // board's feeds and shares.
-    bool weatherShown = w.weatherOnBar;
+    std::map<std::string, std::pair<double, double>> places;   // the weather's, by WeatherKey
+    const auto wantWeather = [&]() {
+        if (w.HasPlace()) places[WeatherKey()] = {w.latitude, w.longitude};
+    };
+    if (w.weatherOnBar) wantWeather();
     bool airShown = false;
     bool systemShown = false;
     bool co2Shown = false;
@@ -143,12 +151,18 @@ void UltraDesktopWidgetHub::Tick() {
     std::set<std::string> feeds;
     std::set<std::string> ultraFeeds;
     std::map<std::string, bool> symbols;   // true: wanted with its past closes (an index, a commodity, a currency)
-    for (const DesktopWidget& card : w.board) {
+    // A board that was never opened is laid out, and its feed and currencies
+    // chosen, when it is: until then there is nothing to read for it.
+    static const std::vector<DesktopWidget> none;
+    for (const DesktopWidget& card : w.firstBoard ? none : w.board) {
         if (card.kind == "currencies" && card.display == "graphs") {
             pastRates.insert(card.base.empty() ? "EUR" : card.base);
             pastRates.insert(card.symbols.begin(), card.symbols.end());
         }
-        if (card.kind == "weather") weatherShown = true;
+        if (card.kind == "weather" && !card.ownPlace) wantWeather();
+        else if (card.kind == "weather") {
+            if (!card.placeName.empty()) places[WeatherKey(card.latitude, card.longitude)] = {card.latitude, card.longitude};
+        }
         else if (card.kind == "air") airShown = true;
         else if (card.kind == "system" || card.kind == "memory") systemShown = true;
         else if (card.kind == "news" && !card.feed.empty()) feeds.insert(card.feed);
@@ -158,25 +172,22 @@ void UltraDesktopWidgetHub::Tick() {
         else for (const std::string& symbol : QuoteSymbols(card)) symbols[symbol] |= card.kind != "stocks";
     }
 
-    const std::string key = WeatherKey();
-    if (weatherShown && !key.empty()) {
+    for (const auto& [key, place] : places) {
         Slot<WeatherReport>& slot = weather_[key];
-        if (Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched)) {
-            slot.inFlight = true;
-            const double latitude = w.latitude, longitude = w.longitude;
-            const std::string units = w.units;
-            work_.Run<WeatherReport>([latitude, longitude, units]() { return FetchWeather(latitude, longitude, units); },
-                                     [this, key](WeatherReport report) {
-                                         Slot<WeatherReport>& done = weather_[key];
-                                         done.inFlight = false;
-                                         // A failure keeps the last good reading on show.
-                                         if (report.ok || !done.data.ok) done.data = std::move(report);
-                                         else done.data.error = report.error;
-                                         done.have = true;
-                                         done.fetched = std::chrono::steady_clock::now();
-                                         Notify();
-                                     });
-        }
+        if (!Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched)) continue;
+        slot.inFlight = true;
+        const std::string units = w.units;
+        work_.Run<WeatherReport>([place = place, units]() { return FetchWeather(place.first, place.second, units); },
+                                 [this, key = key](WeatherReport report) {
+                                     Slot<WeatherReport>& done = weather_[key];
+                                     done.inFlight = false;
+                                     // A failure keeps the last good reading on show.
+                                     if (report.ok || !done.data.ok) done.data = std::move(report);
+                                     else done.data.error = report.error;
+                                     done.have = true;
+                                     done.fetched = std::chrono::steady_clock::now();
+                                     Notify();
+                                 });
     }
     const std::string place = PlaceKey();
     if (airShown && !place.empty()) {
@@ -361,6 +372,12 @@ std::vector<std::string> UltraDesktopWidgetHub::QuoteSymbols(const DesktopWidget
 
 const WeatherReport* UltraDesktopWidgetHub::Weather() const {
     const auto it = weather_.find(WeatherKey());
+    return it != weather_.end() && it->second.have ? &it->second.data : nullptr;
+}
+
+const WeatherReport* UltraDesktopWidgetHub::Weather(const DesktopWidget& card) const {
+    if (!card.ownPlace) return Weather();
+    const auto it = card.placeName.empty() ? weather_.end() : weather_.find(WeatherKey(card.latitude, card.longitude));
     return it != weather_.end() && it->second.have ? &it->second.data : nullptr;
 }
 

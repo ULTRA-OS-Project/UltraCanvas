@@ -1,3 +1,9 @@
+#### 2026-12-27 *0.16.0*
+- **A space in the wrong place is corrected as you type.** "mor eintelligent"
+  becomes "more intelligent", "t he" "the" and "ofthe" "of the", in documents and
+  spreadsheets, with *Correct Spelling as You Type* on; Ctrl+Z takes it back. The
+  suggestions of a marked word (F7, right-click) offer both words put right.
+
 #### 2026-12-23 *0.15.0*
 - **Documents check spelling.** *Check spelling* on the Review tab, or in the
   Review panel, underlines the misspelled words (off until you switch it on, then

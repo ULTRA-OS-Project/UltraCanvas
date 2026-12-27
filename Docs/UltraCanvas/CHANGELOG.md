@@ -1,3 +1,162 @@
+#### 2026-12-27 *0.9.782*
+- **`UCAudioStreamDecoder` decodes MP3 as it comes in.** `UCAudio` needs the
+  whole file; the new class (`UltraCanvasAudio.h`) pulls the bytes of a stream
+  that never ends through a function and gives float samples for
+  `UltraCanvasAudioPlayer`'s sink, which is what an internet radio needs.
+- **UltraNet: a proxy's answer is no longer taken for the server's.** For an
+  `https://` address behind a web proxy, `UltraNetHttpRequest::onHeaders` fired
+  for the "200" with which the proxy opens the tunnel and then not for the
+  server's own answer: a caller saw no content type, no length and never the
+  server's error, and the proxy's headers stood among the response's.
+- **A child drawn in a container's padding answers the pointer.** A container
+  that does not clip its children (`style.clipChildren = false`, as
+  `UltraCanvasCard`) draws one placed over its padding, but
+  `FindElementAtPoint` only looked inside the content box: the pointer over it
+  found the container, so neither the child's cursor nor its tooltip was shown -
+  the size grip in the corner of an UltraDesktop widget card kept the arrow.
+  What is drawn there is now found there; a container that clips is as before.
+- **The diagonal resize pointers on Linux.** `UCMouseCursor::SizeNWSE` and
+  `SizeNESW` take the theme's `nwse-resize` and `nesw-resize` (or the older
+  names a theme has instead), and the X cursor font's corners where it has
+  none. Both were one and the same upright shape, `XC_sizing`.
+
+#### 2026-12-27 *0.9.781*
+- **UltraIM: `UltraIM_FetchConversations` lists the chats of a `PeerToPeer`
+  network while it cannot connect.** Its chats are on the device, so an
+  application can show them with the relay out of reach; before, only a
+  connected network was asked.
+- **ChatCube Direct: a message written while the relay was out of reach is
+  sent once it is back.** Signing in again replaced the relay client and
+  cancelled what it had under way, and a message cancelled like that stayed
+  marked as being sent until the next start. The same relay is now tried
+  again with the same client, and one that is replaced leaves no marks
+  behind. The local network and its connections stay up through every try.
+
+#### 2026-12-27 *0.9.780*
+- **Demo app: Tools > Spell checker and auto-correction.** The page types
+  example mistakes into a field key by key - swapped letters, a space too early,
+  inside a word or missing, and a pair of the replacement list - so you see each
+  one corrected. A plain and a formatted text are there to try the marks and the
+  suggestions, with the switches, the dictionary and the replacement list above.
+  - Examples in English, German, French and Spanish, following the dictionary.
+  - What you add to the dictionary or the replacement list there stays in the
+    demo. Not on the browser's demo, which has no dictionaries.
+- **Demo app: the page shown comes back after a theme switch.** It stayed empty
+  until another page was picked.
+- **Fixed: a field that got the keyboard kept one or two sides of its border
+  grey.** An element the layout places at a fraction of a pixel is drawn at a
+  whole one, and what it asked to have drawn again could begin after its drawn
+  edge or end before it. `InvalidateRect` now asks for every pixel the element is
+  drawn on, in windows and in popups; so do moving and resizing.
+- **The spell checker puts a space right that is in the wrong place.** With
+  *Correct Spelling as You Type* on, "mor eintelligent" becomes "more
+  intelligent", "t he" "the" and "ofthe" "of the", in every element that corrects
+  as you type; one undo takes it back. The menu of a misspelled word (right-click
+  or F7) offers it first, also with correcting off.
+  - Decided by how common the words are, so "Walloons and" stays: lists of the
+    3000 most common words of 27 languages (`SpellCheckCommonWords.cpp`, from
+    FineWeb-2, ODC-BY). In other languages only two halves that both are no words
+    are put right.
+  - New: `SpellAutoCorrectOptions::correctSpaces` (on),
+    `BuildCorrectionMenuItems()`, whose callback is told what to replace - the
+    word, or it and its neighbour - and `SpellError::wordBefore` / `wordAfter`.
+    An `error` handed out by `QueueAutoCorrection` may cover two words.
+- **A field given a new text corrects its first words too.** Where the text
+  before had been mostly unknown words, taken for another language, a word typed
+  before the new text was checked was left as it was. It now waits for that check.
+- **One-line input fields can check spelling.** `UltraCanvasTextInput` has the
+  text area's two switches: `SetSpellCheckEnabled(true)` marks misspelled words
+  and offers what was meant on a right-click and on F7, and
+  `SetAutoCorrectEnabled()` says whether they are corrected as they are typed,
+  where the user has that on. `TextInputBuilder` has `SpellCheck()` and
+  `AutoCorrect()`. Off by default.
+  - Passwords never reach the checker; email, URL, number and date fields,
+    formatted, read-only and disabled ones are left alone.
+  - New: `onPrepareSpellCheck`, `GetSpellErrors()`, `ApplySpellSuggestion()`,
+    `OpenSpellSuggestions()`, `RunSpellCheck()`, and a `ShowEditMenu()` with
+    entries of the element's own above Cut, Copy and Paste.
+
+#### 2026-12-27 *0.9.779*
+- **AudioFX has a limiter and two equalisers.** `AudioFX_Limit` turns the volume
+  down shortly before a peak, so that no sample is above the ceiling and none is
+  cut off; with a gain in front it makes a track louder. `AudioFX_Equalize` takes
+  any number of bands (peak, shelves, passes, notch), and
+  `AudioFX_GetEqualizerCurve` gives the curve to draw. `AudioFX_GraphicEqualizer`
+  has ten bands an octave apart, and each gets exactly the gain its slider says,
+  however its neighbours are set. `AudioFX_HighShelf` is the treble control to go
+  with the bass.
+- **Demo, Audio FX:** limiter, treble boost, equalizer and graphic equalizer in the
+  playground, in every language. In a small window the page no longer cuts off the
+  player and the last options, and a value with a decimal comma ("0,45") is written
+  right: whole numbers read "6," before.
+- **AudioFX changes the tempo without the pitch, and has a gate.**
+  `AudioFX_ChangeTempo` makes a sound faster or slower, from a quarter of the
+  speed to four times, while voices and instruments keep their pitch and every
+  beat stays one beat at its own moment. Together with `AudioFX_ChangeSpeed` it
+  changes the pitch alone. `AudioFX_Gate` turns the pauses down and opens shortly
+  before the next sound, so that no word loses its beginning; what is between the
+  pauses is not touched.
+- **Demo, Audio FX:** *Gate* and *Tempo* in the playground, in every language, and
+  a note while an effect is working on a long track.
+- **AudioFX is a module every application can use.** The 18 effects that lived
+  inside the Demo's playground - gain, normalize, compressor, fades, low-pass,
+  high-pass, band-pass, bass shelf, echo, reverb, tremolo, flanger, vibrato,
+  saturation, bit crush, speed, reverse - are functions of the shared core now
+  (`AudioFX/AudioFX.h`, target `AudioFX`), on every platform and without any
+  third-party library. `AudioFXEffectChain` runs several in a row,
+  `AudioFX_GetWaveform` gives a waveform display its envelope, and
+  `UltraCanvasAudioFXBridge.h` loads, saves and plays through the framework's
+  own sound.
+  - Corrected on the way: a filter tuned above half the sample rate (15 kHz on a
+    16 kHz recording) no longer runs away into noise; bit crush keeps silence
+    silent instead of moving it to a constant level; speeding a sound up no
+    longer folds its treble back as tones that were never there; one broken
+    sample no longer ruins the rest of the track.
+  - Echo and reverb can add a tail (`tailSeconds`), so that they ring out after
+    the sound has ended.
+  - The Demo's *Audio FX* page runs the module; its documentation, diagram and
+    the module registry say what is built and what is planned.
+- **AudioFX measures loudness and reduces noise.** `AudioFX_MeasureLoudness` gives
+  the loudness as broadcasters and streaming services measure it (LUFS, ITU-R
+  BS.1770-4 and EBU R 128): the whole sound, its loudest moments, the range
+  between quiet and loud, and the true peak between the samples.
+  `AudioFX_NormalizeLoudness` brings a sound to a loudness without pushing a peak
+  above a limit. `AudioFX_ReduceNoise` makes steady noise quieter - hiss, a fan,
+  hum - after `AudioFX_LearnNoise` has heard it alone, or by finding it itself.
+  - KissFFT, which the spectrogram already uses, is compiled into the module.
+- **Demo, Audio FX:** *Match loudness*, *Noise reduction* and *Hiss test*
+  in the playground, in every language, and a line that says how loud the track
+  is before and after an effect.
+- **The application packages carry the third-party licence file.**
+  `THIRD_PARTY_LICENSES.md`, with the copyright lines of the bundled code, fonts
+  and libraries, was in the SDK alone. It is now at the top of the Linux and
+  Windows packages (the archive, the ZIP, the installer and the MSIX), in every
+  macOS app's `Contents/Resources/` and in the suite's folder, and in what is cut
+  out of those: UltraCanvasStart, the UltraStore packages and their runtime. A
+  packager that does not find the file stops.
+- **The lists of third-party sources match what the project uses.** The Demo's
+  *Dependencies & Third Party* page, `Docs/Dependencies.md`,
+  `THIRD_PARTY_LICENSES.md`, `master_dependencies.yaml` and the module overview
+  were compared with the build files, the vendored folders, the packages' library
+  lists and the hosts the applications ask.
+  - Added: the Firefox Translations models, llama.cpp and Moonshine Voice
+    (UltraAI), TDLib, signal-cli and vodozemac (UltraIM), libdatachannel and its
+    parts, Opus and FFmpeg (UltraRTC), the ODBC and MongoDB drivers, mlkem-native,
+    UltraNet's plug-in libraries, the audio codecs, spell checking, the fonts, the
+    servers' Python packages, and the online sources (OpenStreetMap, Open-Meteo,
+    NASA, EUMETSAT, Hugging Face, ...) with their terms.
+  - Corrected: AudioFX names KissFFT, the only library it uses; QOI is
+    Dominic Szablewski's code, not the framework's own; the CorelDRAW reader is
+    built on Windows; UltraNet's TLS is the system's on Windows and macOS; OCR
+    downloads its language data and has no ONNX engine.
+  - `THIRD_PARTY_LICENSES.md` has entries for what was bundled without one -
+    the Ubuntu fonts, miniaudio, miniz, qrcodegen, KissFFT, stb_image, QOI, curl,
+    the Rust crates, the UltraStore portal's Bootstrap and Dropzone - and a section
+    on the libraries the packages carry. `media/fonts/Ubuntu-LICENCE.txt` is the
+    Ubuntu Font Licence, which has to accompany the fonts.
+  - On the Demo page a purpose longer than its column wraps instead of ending in
+    "...", and the platform columns are wide enough for their longest line.
+
 #### 2026-12-26 *0.9.778*
 - **`check_locale_catalogues.py` fails on a key a catalogue holds twice.** Two
   branches that each add the same text to a catalogue that is not in sorted

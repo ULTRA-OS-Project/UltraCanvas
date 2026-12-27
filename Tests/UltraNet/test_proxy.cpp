@@ -6,7 +6,8 @@
 // one-shot fake proxy on 127.0.0.1 answers it. UltraNet_ResolveTunnelProxy:
 // the proxy for a connection that is not the web's - the system's SOCKS
 // proxy first, its web proxy where there is no other - and a TCP connection
-// opened through the system's web proxy that way.
+// opened through the system's web proxy that way. And that the answer with
+// which a proxy opens a tunnel is not taken for the server's.
 #include "test_framework.h"
 
 #include <UltraNet/UltraNetCore.h>
@@ -485,6 +486,34 @@ TEST(proxy_tcp_http_connect) {
     proxy.Join();
     REQUIRE(request.rfind("CONNECT target.invalid:22 HTTP/1.1\r\n", 0) == 0);
     REQUIRE(request.find("Proxy-Authorization: Basic ZXJpa2E6cHc=\r\n") != std::string::npos);
+}
+
+// The proxy's own answer to CONNECT is not the server's: onHeaders does not
+// fire for it. The proxy here opens the tunnel and hangs up, so the server
+// never answers at all.
+TEST(proxy_connect_answer_is_not_the_servers) {
+    GlobalProxyGuard guard;
+    std::string request;
+    ScriptedServer proxy;
+    REQUIRE(proxy.Start([&](int c) {
+        request = ReadUntil(c, "\r\n\r\n");
+        SendText(c, "HTTP/1.1 200 Connection established\r\nX-From: proxy\r\n\r\n");
+    }));
+    UltraNet_SetGlobalProxy(Manual(UltraNetProxyType::Http, "127.0.0.1", proxy.port));
+    int fired = 0;
+    UltraNetHttpRequest ask;
+    ask.url = "https://target.invalid/";
+    ask.options.timeoutMs = 5000;
+    ask.onHeaders = [&](const UltraNetResponse&) {
+        ++fired;
+        return true;
+    };
+    UltraNetResponse response;
+    REQUIRE(!UltraNet_HttpRequest(ask, response).success);
+    proxy.Join();
+    REQUIRE(request.rfind("CONNECT target.invalid:443 HTTP/1.1\r\n", 0) == 0);
+    REQUIRE_EQ(fired, 0);
+    REQUIRE(!response.headers.Has("X-From"));
 }
 
 TEST(proxy_tcp_http_connect_407) {

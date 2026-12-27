@@ -18,6 +18,9 @@
 //                   (parts "history", "nohistory")
 // Version: 0.10.0 - a message's place in its conversation, the history from another device in pages, and a
 //                   message written for the way (units)
+// Version: 0.9.1 - the steps of a logout wait for the other person's ChatCube to have heard of the change
+//                  (SkipsDevice), not for a moment to pass; and a link with somebody who is back may be
+//                  begun by either of the two (MayLinkTo)
 // Version: 0.9.0 - a logout confirmed by an authenticator's code, and the main device back with it (part "code")
 // Version: 0.8.0 - a group's entry signed by a device (units), and a linked device that makes a group and
 //                  changes who is in it (part "groups")
@@ -4381,6 +4384,13 @@ void TestALogoutConfirmedByAnAuthenticatorsCode(const std::string& relayUrl, con
     CHECK(alice.events.WaitFor([](const UltraIMEvent& e) {
         return e.type == UltraIMEventType::ConnectionStateChange &&
                e.connectionState == UltraIMConnectionState::Connected;
+    }));
+    // (Bob's ChatCube hears of it when it hears of it, and seals nothing for
+    // that device until then: he asks until one of his messages is there.)
+    CHECK(WaitUntil([&]() {
+        if (!Say(bob, alice.id, "are you back?")) return false;
+        Nap(300);
+        return Has(alice, bob.id, "are you back?");
     }));
     CHECK(!alice.provider->GetDeviceSafety().isLoggedOutHere);
     CHECK(WaitUntil([&]() { return !DeviceOf(phone, mainDevice).isLoggedOut; }));
