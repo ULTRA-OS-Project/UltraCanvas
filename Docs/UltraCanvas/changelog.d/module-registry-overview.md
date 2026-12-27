@@ -1,13 +1,18 @@
 - **The module registry lists only modules, and every module.**
-  `Masterfile_modules.md` no longer counts the file-type plug-ins and
-  NetworkMonitor as modules of their own: both are now sections of the
-  UltraCanvas entry (§1) - the plug-ins are the framework's format support,
-  reached through FileLoader, and NetworkMonitor serves UltraNetMonitor's
-  view rather than other applications. The modules after them are
-  renumbered (UltraNet §4 to AudioFX §20), and every reference to a registry
-  section number in the docs and sources follows. PixelFX (§21),
-  IODeviceManager (§22, until now a part of the UltraCanvas entry) and
-  SmartHome (§23) are registered as modules of their own.
+  `Masterfile_modules.md` no longer counts the plug-ins and NetworkMonitor as
+  modules of their own: both are now sections of the UltraCanvas entry (§1),
+  and the modules after them are renumbered (UltraNet §4 to AudioFX §20);
+  every reference to a registry section number in the docs and sources
+  follows. PixelFX (§21), IODeviceManager (§22, until now a part of the
+  UltraCanvas entry) and SmartHome (§23) are registered as modules of their
+  own.
+- **Every plug-in is named in the registry.** The old plug-in entry named
+  eight folders, one of which does not exist; §1's *Plug-ins section* now
+  describes all sixteen folders of `UltraCanvas/Plugins/` - elements,
+  file formats, module providers - with how each is reached and its docs.
+- **AGENTS.md lists every module** (it named seven of the twenty-three), with
+  its registry section, and the parts inside UltraCanvas an agent must not
+  rebuild: the plug-ins, NetworkMonitor and the framework services.
 - **New: `Docs/Modules/ModuleOverview.md`**, every ULTRA OS module besides
   UltraCanvas in one table - a line each and its registry section - followed
   by a section per module: purpose, what it offers, what it is built on, its

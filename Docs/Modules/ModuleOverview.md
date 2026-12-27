@@ -633,10 +633,20 @@ build but have not yet been tested on hardware.
 
 The registry describes these inside its UltraCanvas entry (§1).
 
-- **File-type plug-ins** (`UltraCanvas/Plugins/`: Charts, Diagrams, Text,
-  Vector, SVG, Documents, Videos, Graphs, OCR, PDF, QR code, Vectorizer) —
-  format support inside UltraCanvas, reached through FileLoader rather than
-  used as modules of their own.
+- **Plug-ins** (`UltraCanvas/Plugins/`) — part of UltraCanvas, and every
+  one is available to applications:
+  - *elements* — charts, diagrams, barcodes, QR codes, LaTeX and maths,
+    Markdown, the timeline chart, the PDF view, and ready-made widgets
+    (album, slideshow, media viewer, profile picture, colour palette
+    manager, vector canvas, video timeline);
+  - *file formats*, reached through FileLoader — documents (PDF, DOCX / DOC
+    / ODT, EPUB / FB2 / MOBI, LaTeX), vector (SVG, AI, EPS, CDR, XAR, DXF,
+    DWG, EMF / WMF, ODG), 3D models (OBJ, STL, FBX, STEP, COLLADA, ...),
+    WebM, plus text recognition (OCR) and raster-to-vector tracing;
+  - *module providers* — UltraNet's protocols, UltraIM's messengers,
+    UltraMessage's message centre.
+
+  The registry's §1 *Plug-ins section* lists every folder with its docs.
 - **NetworkMonitor** — shows the system's network connections and their
   processes; it serves one application's view (UltraNetMonitor) rather than
   other applications.

@@ -2138,10 +2138,66 @@ engine; these classes hold the pixels being edited and hand them to it.
   extent; **TextAttributeFactory::CreateAllowBreaks(bool)** keeps a range on
   one line.
 
-**File-type plug-ins section** — per-format plug-ins under
-`UltraCanvas/Plugins/` (Charts, Diagrams, Text, Vector, SVG, Documents,
-Videos, Graphs). They are the framework's format support, reached through
-FileLoader (§3) and the elements, not modules of their own.
+**Plug-ins section** — everything under `UltraCanvas/Plugins/` (headers in
+`UltraCanvas/include/Plugins/`). Plug-ins are part of the framework, not
+modules of their own, but every one is available to applications: an
+element is added like any other element (the catalogue is
+`Docs/UltraCanvas/UltraCanvasUIElements.md`, *Charts, diagrams and codes —
+the plugin elements*), a file format is reached through FileLoader (§3) and
+never called directly, and a module's provider is used through that module.
+Linking the `UltraCanvasAllFormats` object library
+(`Plugins/UltraCanvasAllFormats.h`) registers every format plug-in the
+build produced before `main()` runs. The element plug-in registry
+(`UltraCanvasElementRegistry`, `Docs/UltraCanvas/UltraCanvasElementPlugins.md`)
+describes each pluggable element under a stable type name, compiled in or
+loaded from a plug-in library.
+- `Charts/` — chart elements on a shared chart engine (`Engine/`): line,
+  bar, area, pie, bubble, heatmap, financial, Gantt, funnel, chord,
+  calendar heatmap, circular progress, ... (`UltraCanvasChartEngine.md` and
+  one doc per chart under `Docs/UltraCanvas/`).
+- `Diagrams/` — diagram elements: block, circle, class (with C++ reverse
+  engineering), compositor, dendrogram, ER, fishbone, flow chart, gauge,
+  git graph (and Mermaid), Gource tree, matrix, mind map, node, packet,
+  parliament, performance matrix, PERT, requirement, Sankey, sequence,
+  SWOT, ticker board, timeline, tree map, UML, Venn, word cloud; shared
+  routing and viewport (`UltraCanvasDiagramRouting.md`,
+  `UltraCanvasDiagramViewport.md`).
+- `Graphs/` — the timeline chart (`UltraCanvasTimelineChart.md`).
+- `Barcode/` — 1D barcodes (EAN, UPC, Code 39 / 128, ITF, Codabar, ...)
+  with their human-readable line (`UltraCanvasBarcodeElement.md`).
+- `QRCode/` — QR codes (`Docs/Modules/QRCode/README.md`,
+  `UltraCanvasQRCodeExamples.md`).
+- `LaTeX/` — the LaTeX and maths engine: parser, layout, fonts, rendering
+  (`UltraCanvasLaTeXView.md`, `UltraCanvasMathEngine.md`).
+- `Text/` — Markdown as a standalone display (`UltraCanvasMarkdownDisplay`).
+- `Documents/` — PDF (the `UltraCanvasPDFView` element, the MuPDF backend,
+  PDF pages as vector drawings; `Docs/Modules/PDF/README.md`), Word
+  documents (DOCX, DOC, ODT; `WordProcessingFeatureCoverage.md`), eBooks
+  (EPUB, FB2, MOBI, TXT), LaTeX documents (`UltraCanvasLaTeXDocumentReader.md`),
+  text recognition on Tesseract (`OCR/`, `Docs/Modules/OCR/README.md`) and
+  the UCD document envelope (`UCDCryptoEnvelope`, on UltraCrypt).
+- `Vector/` — the vector format converters into and out of
+  `VectorStorage::VectorDocument` (*DataFormats section*): SVG, AI, EPS,
+  CDR, XAR, DXF, DWG, EMF / EMF+, WMF, ODG, PDF
+  (`UltraCanvasVectorConverters.md`).
+- `Vectorizer/` — raster pictures traced into vector graphics (vtracer;
+  `Docs/Modules/Vectorizer/README.md`).
+- `Models/` — 3D model formats: 3DS, Alembic, Blend, COLLADA, DXF, FBX,
+  IGES, MS3D, OBJ, PLY, STEP, STL, X3D, DirectX .x
+  (`UltraCanvasModelFormats.md`).
+- `Videos/` — WebM.
+- `Widgets/` — ready-made composite widgets as element plug-ins: album,
+  colour palette manager, media viewer, profile picture, slideshow, vector
+  canvas, video timeline (`UltraCanvasAlbumExamples.md`,
+  `UltraCanvasColorPaletteManager.md`, `UltraCanvasMediaViewer.md`,
+  `UltraCanvasProfilePicture.md`, `UltraCanvasSlideshowExamples.md`,
+  `UltraCanvasVectorCanvas.md`, `UltraCanvasVideoTimeline.md`).
+- `UltraNet/` — UltraNet's protocol plug-ins: mail, messaging, remote
+  access, directory, streaming, IoT, discovery (§4).
+- `UltraIM/` — UltraIM's messenger providers: ChatCube Direct, Matrix,
+  Telegram, Signal, XMPP, IRC, Mastodon, Mattermost, Zulip (§16).
+- `UltraMessage/` — the desktop message centre and the notification toasts
+  (§12).
 
 **NetworkMonitor section** — system-wide network activity: the operating
 system's socket table with the process behind every connection — the view
