@@ -61,12 +61,17 @@ MIRRORS = [
 ]
 # gitlab.freedesktop.org repositories whose owners publish them on GitHub
 # too, by the GitHub name. The archive of a tag there is byte for byte the
-# GitLab one (checked for FreeType VER-2-14-3: the SHA512 vcpkg's port names);
+# GitLab one (checked for FreeType VER-2-14-3 and fontconfig 2.17.1: the
+# SHA512s vcpkg's ports name);
 # the hash check still decides, so a mirror that differs is never used.
 GITLAB_HOST = "gitlab.freedesktop.org"
 GITLAB_MIRRORS = {
     "freetype/freetype": "freetype/freetype",
+    "fontconfig/fontconfig": "fontconfig/fontconfig",  # 2.17.1: the port's SHA512
 }
+# Checked and left out (2026-12-27), so nobody checks again blindly: pixman
+# has no GitHub mirror; libtiff's (gitlab.com, not freedesktop.org) lacks the
+# tag; cairo is a release tarball on cairographics.org alone.
 GITLAB = re.compile(r"vcpkg_from_gitlab\s*\((.*?)\)", re.S)
 STRING_REPLACE = re.compile(r'string\s*\(\s*REPLACE\s+"([^"]*)"\s+"([^"]*)"\s+(\w+)\s+"\$\{VERSION\}"\s*\)')
 GNU_PATH = re.compile(r"https?://(?:ftpmirror\.gnu\.org|ftp\.gnu\.org/pub|ftp\.gnu\.org)/gnu/(.+)$")

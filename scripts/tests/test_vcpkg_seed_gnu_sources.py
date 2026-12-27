@@ -55,6 +55,14 @@ class GitLabMirrors(unittest.TestCase):
             ["https://github.com/freetype/freetype/archive/VER-2-14-3.tar.gz",
              "https://gitlab.freedesktop.org/freetype/freetype/-/archive/VER-2-14-3/freetype-VER-2-14-3.tar.gz"])])
 
+    def test_fontconfig_whose_ref_is_the_version(self):
+        portfile = (FREETYPE.replace("freetype/freetype", "fontconfig/fontconfig")
+                    .replace('REF "VER-${VERSION_HYPHEN}"', "REF ${VERSION}"))
+        found = seed.gitlab_archives(self.port("fontconfig", "2.17.1", portfile))
+        self.assertEqual([(f, u[0]) for f, _, u in found], [(
+            "fontconfig-fontconfig-2.17.1.tar.gz",
+            "https://github.com/fontconfig/fontconfig/archive/2.17.1.tar.gz")])
+
     def test_a_repository_without_a_known_mirror_is_left_to_vcpkg(self):
         portfile = FREETYPE.replace("freetype/freetype", "pixman/pixman")
         self.assertEqual(seed.gitlab_archives(self.port("pixman", "0.46.4", portfile)), [])
