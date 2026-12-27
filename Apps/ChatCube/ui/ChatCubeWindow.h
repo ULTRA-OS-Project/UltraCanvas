@@ -493,8 +493,9 @@ private:
     void OnHistoryChanged(const std::string& conversationId);
     // The ChatCube ID is on this device no more: the first page again.
     void OnAccountGone(const std::string& why);
-    // The relay says something new of the profile: whether the SMS with the
-    // phone number's code could not be sent, which the status line then says.
+    // The relay says something new of the profile: whether the e-mail with the
+    // address's link, or the SMS with the phone number's code, could not be
+    // sent, which the status line then says.
     void OnProfileChanged();
     void ShowSignUpStep(int step);     // a new ID's step: 0 the name, 1 the rest
     void Recover();

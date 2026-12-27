@@ -41,6 +41,10 @@ from .store import GROUP_PREFIX, Store, hash_token, normalize_email, normalize_p
 
 log = logging.getLogger("chatcube_relay")
 
+# How long a client that asked for a confirmation link or code waits for
+# whether it went out: ChatCube gives up on an answer after 30 seconds.
+SEND_WAIT_SECONDS = 20
+
 # Plausible, not proven: an address is proven by the mail that reaches it.
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 # International form: "+" and 7 to 15 digits (E.164), spaces, dashes and
@@ -584,8 +588,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     #
     # The e-mail address is confirmed by a link the relay e-mails to it - at
     # registration (ChatCube sends the address right after its first sign-in)
-    # and whenever it changes; the phone number by a code sent by SMS, whose
-    # owner is told when it could not be sent. A user
+    # and whenever it changes; the phone number by a code sent by SMS. The
+    # owner is told when either could not be sent. A user
     # with a confirmed address can turn recovery on: the relay then keeps a
     # copy of their key, encrypted with its recovery key (README: "Account
     # recovery"). On another computer, ChatCube asks for a recovery by that
@@ -618,8 +622,32 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             store.note_send(key)
         return False
 
-    def send_confirmation(request: Request, user_id: str, email: str) -> bool:
-        """A link that confirms `email` for `user_id`, e-mailed to it."""
+    # The newest link or code on its way, by its owner and channel: how one
+    # before it ends says nothing any more.
+    confirming: dict[tuple[str, str], object] = {}
+
+    async def confirm_by(user_id: str, channel: str, address: str, send) -> bool:
+        """Runs `send`, which hands the link or the code that confirms
+        `address` to its server, on a worker thread. Whether it went out,
+        which is waited for (send_later answers first): who asks is the
+        signed-in owner, and would look for a message that never comes. One
+        that takes longer than SEND_WAIT_SECONDS counts as on its way; how it
+        ends is kept all the same, for the next look at the profile."""
+        this = confirming[user_id, channel] = object()
+
+        def ended(done: asyncio.Future) -> None:
+            if confirming.get((user_id, channel)) is this:
+                del confirming[user_id, channel]
+                store.note_confirmation(user_id, channel, address, done.result())
+
+        sending = asyncio.get_running_loop().run_in_executor(None, send)
+        sending.add_done_callback(ended)
+        await asyncio.wait({sending}, timeout=SEND_WAIT_SECONDS)
+        return sending.result() if sending.done() else True
+
+    async def send_confirmation(request: Request, user_id: str, email: str) -> bool:
+        """A link that confirms `email` for `user_id`, e-mailed to it. Whether
+        it went out (confirm_by)."""
         if not notifier.can_email:
             return False
         if rate_limited((f"confirm:{user_id}", settings.sends_per_hour)):
@@ -628,18 +656,16 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         store.put_link(token, "confirm", user_id, email, settings.confirm_link_ttl_seconds)
         link = f"{public_base(request)}/confirm-email?token={token}"
         hours = settings.confirm_link_ttl_seconds // 3600
-        send_later(lambda: notifier.send_email(
+        return await confirm_by(user_id, "email", email, lambda: notifier.send_email(
             email, "ChatCube: confirm your e-mail address",
             "Please confirm that this e-mail address belongs to your ChatCube ID - open this link:\n\n"
             f"{link}\n\nIt works for {hours} hours. With the address confirmed, you can turn on recovery in "
             "ChatCube's Edit profile window and get your ID back by e-mail if you lose your computer.\n\n"
             "If you did not add this address to a ChatCube ID, ignore this message - nothing happens."))
-        return True
 
     async def send_phone_code(user_id: str, phone: str) -> bool:
         """A code texted to `phone`, the number `user_id` has now. Whether it
-        went out, which is waited for (send_later answers first): who asks is
-        the signed-in owner, and waits for an SMS that would never come."""
+        went out (confirm_by)."""
         if not notifier.can_sms:
             return False
         limit_key = f"verify:{user_id}:phone"
@@ -648,11 +674,9 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         code = new_code()
         store.put_code(limit_key, code, settings.code_ttl_seconds)
         minutes = settings.code_ttl_seconds // 60
-        sent = await asyncio.get_running_loop().run_in_executor(
-            None, notifier.send_sms, normalize_phone(phone),
-            f"ChatCube code {code} - confirms this phone number for your ChatCube ID ({minutes} min).")
-        store.note_phone_code(user_id, phone, sent)
-        return sent
+        return await confirm_by(user_id, "phone", phone, lambda: notifier.send_sms(
+            normalize_phone(phone),
+            f"ChatCube code {code} - confirms this phone number for your ChatCube ID ({minutes} min)."))
 
     def own_profile(user_id: str, sent: list[str] | None = None) -> dict[str, Any]:
         c = store.get_contacts(user_id)
@@ -663,6 +687,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 "emergency_logout": "code" if by_code else "email",
                 "authenticator_available": logout_code_offered(),
                 "recovery_available": recovery_offered(), "phone_codes_available": notifier.can_sms,
+                "email_link_failed": c.email_link_failed and not c.email_verified,
                 "phone_code_failed": c.phone_code_failed and not c.phone_verified,
                 "recovery_enabled": store.get_escrow(user_id) is not None,
                 "share_last_seen": store.shares_last_seen(user_id),
@@ -685,12 +710,13 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 store.note_seen(user_id)
         sent: list[str] = []
         if body.email is not None or body.phone is not None:
-            # A changed address gets a confirmation link, a changed number a code.
-            for channel in store.set_contacts(user_id, body.email, body.phone):
-                if channel == "email" and send_confirmation(request, user_id, body.email or ""):
-                    sent.append("email")
-                elif channel == "phone" and await send_phone_code(user_id, body.phone or ""):
-                    sent.append("phone")
+            # A changed address gets a confirmation link, a changed number a
+            # code - at once, so that both are waited for as long as one.
+            changed = store.set_contacts(user_id, body.email, body.phone)
+            went_out = await asyncio.gather(*(
+                send_confirmation(request, user_id, body.email or "") if channel == "email"
+                else send_phone_code(user_id, body.phone or "") for channel in changed))
+            sent = [channel for channel, out in zip(changed, went_out) if out]
         return own_profile(user_id, sent)
 
     @app.post("/v1/profile/verify")
@@ -715,9 +741,10 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             return own_profile(user_id)
         if not (notifier.can_email if email else notifier.can_sms):
             raise error(503, "not_configured", "This relay cannot send to that channel")
-        if email:
-            send_confirmation(request, user_id, address)
-        elif not await send_phone_code(user_id, address):
+        if email and not await send_confirmation(request, user_id, address):
+            raise error(503, "not_sent", "The e-mail with the link could not be sent - check the address, "
+                                         "or try again later")
+        if not email and not await send_phone_code(user_id, address):
             raise error(503, "not_sent", "The SMS with the code could not be sent - check the phone number, "
                                          "or try again later")
         return own_profile(user_id, [body.channel])

@@ -2,8 +2,8 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
-// Version: 0.2.5 - TestCodeNotSent: an SMS the relay could not send is in the profile, told by an event, and an
-//                  error when asked for again
+// Version: 0.2.5 - TestCodeNotSent: an e-mail and an SMS the relay could not send are in the profile, told by an
+//                  event, and an error when asked for again
 // Version: 0.2.4 - TestRelayOutOfReach: started with no relay to reach, the chats are there, the local network
 //                  stays through every try again, and what was written goes once the relay is back
 // Version: 0.2.3 - TestCallOtherDevices: one account on two ChatCubes - the other stops ringing
@@ -1392,9 +1392,9 @@ int ApproveRecovery(const std::string& relayUrl, const std::string& link) {
     return SendLinkForm(relayUrl + "/recover", link);
 }
 
-// The phone's code when the relay cannot send it: the sign-in tells it by an
-// event, the profile has it, asking again fails - and once an SMS goes out
-// again, none of that is left. A folder where the relay's outbox file should
+// The address's link and the phone's code when the relay cannot send them: the
+// sign-in tells it by an event, the profile has it, asking again fails - and
+// once they go out again, none of that is left. A folder where the relay's outbox file should
 // be is what it cannot write to: so before TestRecovery fills that file.
 void TestCodeNotSent(const std::string& relayUrl, const fs::path& base) {
     const fs::path outbox = base / "outbox.jsonl";
@@ -1410,6 +1410,7 @@ void TestCodeNotSent(const std::string& relayUrl, const fs::path& base) {
     create.server = relayUrl;
     create.createAccount = true;
     create.displayName = "Nora";
+    create.email = "nora@example.org";
     create.phoneNumber = "+49 151 9999 0001";
     UltraIMResult r;
     CHECK(WaitResult([&](UltraIMResultCallback cb) { nora.SignIn(create, cb); }, r) && r);
@@ -1417,25 +1418,36 @@ void TestCodeNotSent(const std::string& relayUrl, const fs::path& base) {
     CHECK(events.WaitFor(told));
     UltraIMAccountProfile profile = FetchProfile(nora);
     CHECK(profile.phoneCodesAvailable && profile.phoneCodeFailed && !profile.phoneVerified);
-    const auto again = [&]() {
-        return WaitResult([&](UltraIMResultCallback cb) { nora.ResendContactCode(UltraIMContactChannel::Phone, cb); }, r);
+    CHECK(profile.recoveryAvailable && profile.emailLinkFailed && !profile.emailVerified);
+    const auto again = [&](UltraIMContactChannel channel) {
+        return WaitResult([&](UltraIMResultCallback cb) { nora.ResendContactCode(channel, cb); }, r);
     };
-    CHECK(again() && !r && r.code == UltraIMResultCode::InvalidArgument);
-    CHECK(r.message.find("could not be sent") != std::string::npos);
+    for (UltraIMContactChannel channel : {UltraIMContactChannel::Email, UltraIMContactChannel::Phone}) {
+        CHECK(again(channel) && !r && r.code == UltraIMResultCode::InvalidArgument);
+        CHECK(r.message.find("could not be sent") != std::string::npos);
+    }
     // Another number, saved: taken, and told again that no code came of it.
     events.Clear();
     profile.phoneNumber = "+49 151 9999 0002";
     CHECK(WaitResult([&](UltraIMResultCallback cb) { nora.UpdateAccountProfile(profile, cb); }, r) && r);
     CHECK(events.WaitFor(told));
     CHECK(FetchProfile(nora).phoneCodeFailed);
-    // The relay can send again.
+    // The relay can send again: the code first - the link still is not there,
+    // which the next save tells.
     CHECK(fs::remove(outbox, ec));
     events.Clear();
-    CHECK(again() && r);
+    CHECK(again(UltraIMContactChannel::Phone) && r);
     CHECK(OutboxCode(outbox, "phone", "+4915199990002", 1).size() == 6);
     profile = FetchProfile(nora);
-    CHECK(profile.phoneCodesAvailable && !profile.phoneCodeFailed);
+    CHECK(profile.phoneCodesAvailable && !profile.phoneCodeFailed && profile.emailLinkFailed);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { nora.UpdateAccountProfile(profile, cb); }, r) && r);
+    CHECK(events.WaitFor(told));
+    CHECK(again(UltraIMContactChannel::Email) && r);
+    CHECK(OutboxLink(outbox, "nora@example.org", 1).find("/confirm-email?token=") != std::string::npos);
+    profile = FetchProfile(nora);
+    CHECK(!profile.phoneCodeFailed && !profile.emailLinkFailed);
     // A save after that has nothing to tell.
+    events.Clear();
     CHECK(WaitResult([&](UltraIMResultCallback cb) { nora.UpdateAccountProfile(profile, cb); }, r) && r);
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
     CHECK(!events.Any(told));

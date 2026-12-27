@@ -1,7 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeProfileWindow.cpp
 // The Edit profile window - see the header.
-// Version: 0.1.10 - an SMS with the phone number's code that could not be sent is said: under the field, in
-//                   place of the code to type (UpdateVerification), after Save profile and after Send again
+// Version: 0.1.10 - an e-mail with the address's link, or an SMS with the phone number's code, that could not
+//                   be sent is said: under the field, in place of what to do with it (UpdateVerification), after
+//                   Save profile and after Send again
 // Version: 0.1.9 - opens over the main window, centred on it and on its monitor (its parent), not at a
 //                   place worked out by hand
 // Version: 0.1.8 - a narrow window (a phone): the cards, the fields and the texts as wide as it has room
@@ -533,13 +534,15 @@ void ChatCubeProfileWindow::UpdateVerification() {
         // Nothing to say without a value, or without a relay that confirms it.
         const bool confirms = email ? profile_.recoveryAvailable : profile_.phoneCodesAvailable;
         v.row->SetVisible(!value.empty() && confirms);
-        // No SMS went out: there is no code to type, only another to ask for.
-        const bool notSent = !confirmed && !email && profile_.phoneCodeFailed;
+        // Nothing went out: there is no link to open and no code to type, only
+        // another to ask for.
+        const bool notSent = !confirmed && (email ? profile_.emailLinkFailed : profile_.phoneCodeFailed);
         if (confirmed) {
             v.state->SetText(Tr("Confirmed"));
             SetInk(v.state, &Look::accent);
         } else if (notSent) {
-            v.state->SetText(Tr("Not confirmed yet - the SMS with the code could not be sent:"));
+            v.state->SetText(email ? Tr("Not confirmed yet - the e-mail with the link could not be sent:")
+                                   : Tr("Not confirmed yet - the SMS with the code could not be sent:"));
             SetInk(v.state, &Look::danger);
         } else {
             v.state->SetText(email ? Tr("Not confirmed yet - open the link we e-mailed you, then:")
@@ -563,8 +566,9 @@ void ChatCubeProfileWindow::Confirm(UltraIMContactChannel channel) {
             profile_ = p;
             UpdateVerification();
             UpdateRecovery();
-            SetProfileStatus(p.emailVerified ? Tr("Your e-mail address is confirmed.")
-                                             : Tr("Not yet - open the link in the e-mail we sent, or Send again."),
+            SetProfileStatus(p.emailVerified     ? Tr("Your e-mail address is confirmed.")
+                             : p.emailLinkFailed ? Tr("The e-mail could not be sent. Check the address, or try again later.")
+                                                 : Tr("Not yet - open the link in the e-mail we sent, or Send again."),
                              !p.emailVerified);
         });
         return;
@@ -587,24 +591,25 @@ void ChatCubeProfileWindow::Confirm(UltraIMContactChannel channel) {
 void ChatCubeProfileWindow::SendAgain(UltraIMContactChannel channel) {
     UltraIM_ResendContactCode(providerId_, channel, [this, channel](const UltraIMResult& r) {
         if (!window_) return;
-        if (channel == UltraIMContactChannel::Email) {
-            if (!r) return SetProfileStatus(r.message, true);
-            return SetProfileStatus(Tr("A new link is on its way to your e-mail - the one before no longer works."));
-        }
+        const bool email = channel == UltraIMContactChannel::Email;
         if (r) {
-            SetProfileStatus(Tr("A new code is on its way by SMS."));
+            const std::string sent = email ? Tr("A new link is on its way to your e-mail - the one before no longer works.")
+                                           : Tr("A new code is on its way by SMS.");
+            SetProfileStatus(sent);
             // (The main window's status line may still say that none was sent.)
-            if (onSaved) onSaved(Tr("A new code is on its way by SMS."));
+            if (onSaved) onSaved(sent);
         } else {
             SetProfileStatus(r.message, true);
         }
-        // The row under the number follows: a code to type now, or none. An
-        // SMS that could not be sent is said in the reader's language; asking
-        // too often, or a relay out of reach, in its own words (above).
+        // The row under the field follows: a link to open or a code to type
+        // now, or none. What could not be sent is said in the reader's
+        // language; asking too often, or a relay out of reach, in its own
+        // words (above).
         const bool refused = !r && r.code == UltraIMResultCode::InvalidArgument;
-        Refresh([this, refused]() {
-            if (refused && profile_.phoneCodeFailed)
-                SetProfileStatus(Tr("The SMS could not be sent. Check the phone number, or try again later."), true);
+        Refresh([this, refused, email]() {
+            if (!refused || !(email ? profile_.emailLinkFailed : profile_.phoneCodeFailed)) return;
+            SetProfileStatus(email ? Tr("The e-mail could not be sent. Check the address, or try again later.")
+                                   : Tr("The SMS could not be sent. Check the phone number, or try again later."), true);
         });
     });
 }
@@ -788,8 +793,16 @@ void ChatCubeProfileWindow::SaveProfile() {
             SetProfileStatus(Tr("Saved. A changed e-mail address or phone number gets a code to confirm it."));
         }
         Refresh([this]() {
-            // Not "gets a code", then: it is saved, and no SMS came of it.
-            if (profile_.phoneCodesAvailable && profile_.phoneCodeFailed)
+            // Not "gets a code", then: it is saved, and nothing was sent.
+            const bool noLink = profile_.recoveryAvailable && profile_.emailLinkFailed;
+            const bool noCode = profile_.phoneCodesAvailable && profile_.phoneCodeFailed;
+            if (noLink && noCode)
+                SetProfileStatus(Tr("Saved, but neither the e-mail with the link nor the SMS with the code could be "
+                                    "sent. Check the address and the number, or send them again later."), true);
+            else if (noLink)
+                SetProfileStatus(Tr("Saved, but the e-mail with the link for your address could not be sent. "
+                                    "Check the address, or send it again later."), true);
+            else if (noCode)
                 SetProfileStatus(Tr("Saved, but the SMS with the code for your phone number could not be sent. "
                                     "Check the number, or send it again later."), true);
         });

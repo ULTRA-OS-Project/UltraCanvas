@@ -183,6 +183,49 @@ def test_a_failing_server_is_a_false_not_an_exception(monkeypatch):
     assert not Notifier(Settings(smtp_host="mail.example.org", smtp_from="x@example.org")).send_email("a@b.c", "s", "t")
 
 
+class RefusingSMTP:
+    """A server that ends the session with an error - and, by the subject,
+    does not take the message in the first place."""
+
+    def __init__(self, host, port, timeout=0):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, kind, *args):
+        if kind is None:
+            raise smtplib.SMTPResponseException(421, b"closing")
+
+    def starttls(self, context=None):
+        pass
+
+    def send_message(self, message):
+        if message["Subject"] == "refused":
+            raise smtplib.SMTPRecipientsRefused({message["To"]: (550, b"no such mailbox")})
+
+
+def test_an_address_the_server_refuses_is_a_false_and_not_in_the_log(monkeypatch, caplog):
+    monkeypatch.setattr(smtplib, "SMTP", RefusingSMTP)
+    n = Notifier(Settings(smtp_host="mail.example.org", smtp_from="x@example.org"))
+    assert not n.send_email("erin@example.org", "refused", "t")
+    assert "no such mailbox" in caplog.text and "e***@example.org" in caplog.text
+    assert "erin@example.org" not in caplog.text
+
+
+def test_a_message_the_server_took_is_sent_however_the_session_ends(monkeypatch, caplog):
+    monkeypatch.setattr(smtplib, "SMTP", RefusingSMTP)
+    assert Notifier(Settings(smtp_host="mail.example.org", smtp_from="x@example.org")).send_email("a@b.c", "s", "t")
+    assert not caplog.text
+
+
+@pytest.mark.parametrize("address", ["a@[.c", ":;@b.c", "erin@example.org\nBcc: all@example.org"])
+def test_an_address_no_header_takes_is_a_false_too(address):
+    # (The first two pass the relay's own check of an address.)
+    n = Notifier(Settings(smtp_host="mail.example.org", smtp_from="x@example.org"))
+    assert not n.send_email(address, "s", "t")
+
+
 def test_an_outbox_that_cannot_be_written_is_a_false_too(tmp_path):
     n = Notifier(Settings(outbox=str(tmp_path)))
     assert not n.send_sms("+4915123456789", "t") and not n.send_email("erin@example.org", "s", "t")

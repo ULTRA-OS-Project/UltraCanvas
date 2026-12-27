@@ -347,6 +347,12 @@ def _v14_phone_code_failed(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE recovery ADD COLUMN phone_code_failed INTEGER NOT NULL DEFAULT 0")
 
 
+def _v15_email_link_failed(db: sqlite3.Connection) -> None:
+    # The same for the link that confirms the e-mail address.
+    if "email_link_failed" not in _columns(db, "recovery"):
+        db.execute("ALTER TABLE recovery ADD COLUMN email_link_failed INTEGER NOT NULL DEFAULT 0")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "accounts, contacts, groups and the offline queue (relay 1.0)", _v1_accounts_and_messages),
     Migration(2, "the owner's e-mail address and phone number (relay 1.1)", _v2_recovery_contacts),
@@ -363,6 +369,7 @@ MIGRATIONS: list[Migration] = [
     Migration(12, "a device logged out by its owner; what an e-mailed link is about (relay 1.13)", _v12_logouts),
     Migration(13, "the authenticator whose code confirms a logout (relay 1.14)", _v13_logout_authenticators),
     Migration(14, "whether the phone number's code could not be sent (relay 1.16)", _v14_phone_code_failed),
+    Migration(15, "whether the e-mail address's link could not be sent (relay 1.16)", _v15_email_link_failed),
 ]
 LATEST = MIGRATIONS[-1].version
 

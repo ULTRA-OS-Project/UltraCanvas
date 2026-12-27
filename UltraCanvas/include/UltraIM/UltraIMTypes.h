@@ -1,7 +1,7 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
-// Version: 0.1.27 - UltraIMAccountProfile::phoneCodeFailed: the code for the phone number could not be sent; the
-//                   ProfileChange event
+// Version: 0.1.27 - UltraIMAccountProfile::emailLinkFailed, phoneCodeFailed: the link for the e-mail address, the
+//                   code for the phone number, could not be sent; the ProfileChange event
 // Version: 0.1.13 - the history from another device of the account: UltraIMHistoryScope, UltraIMHistoryState, the
 //                   HistoryChange event
 // Version: 0.1.12 - UltraIMDeviceSafety: logOutByCode, canSetLogOutCode (a logout confirmed by an authenticator's code)
@@ -426,12 +426,14 @@ struct UltraIMAccountProfile {
     // opened) and the number (the code sent to it came back,
     // UltraIM_VerifyContact), whether the service offers recovery at all
     // (and can text the phone a code), and whether this account has it on
-    // (UltraIM_SetRecoveryEnabled). phoneCodeFailed: the last code for this
-    // number could not be sent, so there is none to wait for.
+    // (UltraIM_SetRecoveryEnabled). emailLinkFailed, phoneCodeFailed: the
+    // last link for this address, the last code for this number, could not be
+    // sent, so there is none to wait for.
     bool emailVerified = false;
     bool phoneVerified = false;
     bool recoveryAvailable = false;
     bool phoneCodesAvailable = false;
+    bool emailLinkFailed = false;
     bool phoneCodeFailed = false;
     bool recoveryEnabled = false;
     // The owner's profile picture: a square picture file (UTF-8 path, JPEG,
@@ -773,8 +775,8 @@ enum class UltraIMEventType {
     AccountGone,            // the account is on this device no more: it was removed on the main device,
                             // replaced as the main device, or signed itself out. errorText says which, as
                             // a sentence; the application is back at its first page
-    ProfileChange           // the service says something new of the account's profile (phoneCodeFailed): fetch
-                            // it again
+    ProfileChange           // the service says something new of the account's profile (emailLinkFailed,
+                            // phoneCodeFailed): fetch it again
 };
 
 struct UltraIMEvent {

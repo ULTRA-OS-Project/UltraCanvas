@@ -1,7 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
-// Version: 0.17.4 - a phone number's code the relay could not send (relay 1.16): in the profile, and told by a
-//                   ProfileChange event when the profile was sent (SendProfileToRelay)
+// Version: 0.17.4 - an e-mail address's link and a phone number's code the relay could not send (relay 1.16): in
+//                   the profile, and told by a ProfileChange event when the profile was sent (SendProfileToRelay)
 // Version: 0.17.3 - MayLinkTo (tests)
 // Version: 0.17.2 - a signal from a device of the owner's that is not on the list here yet: the own list is read
 //                   first (ReadOwnDevicesThen), not dropped
@@ -904,9 +904,10 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
         // stored here, and the next sign-in sends it - as with no session.
         if (onDone)
             onDone(r.Ok() || r.status == 0 ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::InvalidArgument));
-        // Saved, but the number's code did not go out: the owner would wait
-        // for it - after a sign-in, which nobody else tells them of.
-        if (!r.Ok() || !r.body["phone_code_failed"].GetBoolean()) return;
+        // Saved, but the address's link or the number's code did not go out:
+        // the owner would wait for it - after a sign-in, which nobody else
+        // tells them of.
+        if (!r.Ok() || !(r.body["email_link_failed"].GetBoolean() || r.body["phone_code_failed"].GetBoolean())) return;
         UltraIMEvent event;
         event.type = UltraIMEventType::ProfileChange;
         event.providerId = providerId_;
@@ -941,7 +942,9 @@ void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult)
             profile.phoneVerified = r.body["phone_verified"].GetBoolean();
             profile.recoveryAvailable = r.body["recovery_available"].GetBoolean();
             profile.phoneCodesAvailable = r.body["phone_codes_available"].GetBoolean();
-            profile.phoneCodeFailed = r.body["phone_code_failed"].GetBoolean();   // (false before relay 1.16)
+            // (Both false from a relay before 1.16, which does not say.)
+            profile.emailLinkFailed = r.body["email_link_failed"].GetBoolean();
+            profile.phoneCodeFailed = r.body["phone_code_failed"].GetBoolean();
             profile.recoveryEnabled = r.body["recovery_enabled"].GetBoolean();
             // A relay before 1.7 says nothing of it: it has no such switch.
             profile.lastSeenSupported = r.body.Contains("share_last_seen");

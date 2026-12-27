@@ -24,8 +24,8 @@ from .config import Settings
 
 log = logging.getLogger("chatcube_relay.notify")
 
-# An SMS is waited for by the owner who asked for its code, in a ChatCube that
-# gives up on an answer after 30 seconds.
+# An SMS is waited for by the owner who asked for its code (app.py,
+# SEND_WAIT_SECONDS): a gateway that does not answer has failed by then.
 SMS_TIMEOUT_SECONDS = 15
 BUDGETSMS_URL = "https://api.budgetsms.net/sendsms/"
 # The errors whoever runs the relay can do something about; the others are
@@ -40,8 +40,8 @@ BUDGETSMS_ERRORS = {
 
 class Notifier:
     """Sends a text to an e-mail address or a phone number. Blocking: the
-    app calls it on a worker thread - an e-mail after it has answered, an SMS
-    before, to say whether it went out."""
+    app calls it on a worker thread - before it answers for a link or a code
+    that confirms, to say whether that went out, and after it for the rest."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -79,26 +79,33 @@ class Notifier:
         if not self.can_email:
             return False
         s = self.settings
-        message = EmailMessage()
-        message["From"] = s.smtp_from
-        message["To"] = to
-        message["Subject"] = subject
-        message.set_content(text)
+        sent = False
         try:
+            message = EmailMessage()
+            message["From"] = s.smtp_from
+            message["To"] = to
+            message["Subject"] = subject
+            message.set_content(text)
             if s.smtp_security == "ssl":
                 with smtplib.SMTP_SSL(s.smtp_host, s.smtp_port, context=ssl.create_default_context(),
                                       timeout=30) as smtp:
                     self._login_and_send(smtp, message)
+                    sent = True
             else:
                 with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=30) as smtp:
                     if s.smtp_security == "starttls":
                         smtp.starttls(context=ssl.create_default_context())
                     self._login_and_send(smtp, message)
-            return True
-        except (OSError, smtplib.SMTPException) as error:
-            # Never the code or the address in full: the log is not private.
-            log.warning("e-mail to %s not sent: %s", mask_email(to), error)
-            return False
+                    sent = True
+        except Exception as error:
+            # (Any: Python's e-mail headers fail on an address like "a@[.c"
+            # with whatever they stumble over, an AttributeError.) A server that took the message and then ended the session badly
+            # has it all the same.
+            if not sent:
+                # Never the code or the address in full: the log is not private
+                # (and a server that refuses the address names it).
+                log.warning("e-mail to %s not sent: %s", mask_email(to), str(error).replace(to, mask_email(to)))
+        return sent
 
     def _login_and_send(self, smtp: smtplib.SMTP, message: EmailMessage) -> None:
         if self.settings.smtp_user:
