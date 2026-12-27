@@ -119668,6 +119668,14 @@ UltraIMResult r = UltraIM_SendText("direct", conversationId, text, options);
 if (!r) { /* mark the row Failed */ }
 ```
 
+`UltraIM_FetchConversations` asks every connected provider and merges what
+they answer. One with the `PeerToPeer` capability keeps its chats on the
+device: it is asked from the moment it signs in, also while it cannot
+connect (`Connecting`, `Reconnecting`, `Error`), so an application can show
+those chats, and `UltraIM_FetchMessages` their history, with no server in
+reach. An application with several networks need not wait for one of them:
+each signs in, fails and comes back by itself.
+
 A group after it is made (the `ManageGroups` capability):
 `UltraIM_RenameGroup(provider, conversation, title, cb)`,
 `UltraIM_AddGroupMembers(provider, conversation, {ids}, cb)` - both answer
@@ -136156,24 +136164,6 @@ folder.
 | The list's filters | `Apps/UltraMail/engine/UltraMailMessageFilter.{h,cpp}` (`MessageFilter`, `FilterMatches`, `Describe`); `Apps/UltraMail/ui/UltraMailMailView.cpp` (`SetFilter`, `ShowInbox`, `onFilterChanged`, the *Show emails ▸* menu) |
 | The account bar's counters and filter card | `Apps/UltraMail/ui/UltraMailAccountBar.{h,cpp}` (`onFilterAccount`, `ShowFilter`, `onShowAll`); wired in `UltraMailApp.cpp` (`SwitchToAccount`) |
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
-
-==============================================================================
-FILE: Docs/UltraMail/changelog.d/spelling-misplaced-space.md
-==============================================================================
-
-- **A space in the wrong place is corrected as you write.** "mor eintelligent"
-  becomes "more intelligent", "t he" "the" and "ofthe" "of the", with *Correct
-  Spelling as You Type* on; Ctrl+Z takes it back. The suggestions of a marked
-  word (F7, right-click) offer both words put right.
-
-==============================================================================
-FILE: Docs/UltraMail/changelog.d/spelling-subject-line.md
-==============================================================================
-
-- **The subject line is spell checked as well.** With *Check Spelling* on,
-  misspelled words in the subject are marked, corrected as you type if that is
-  switched on, and put right by F7 or a right-click. The subject you are
-  answering ("Re: ...", "Fwd: ...") is left alone, like the quoted text.
 
 ==============================================================================
 FILE: Docs/UltraVideo/README.md
