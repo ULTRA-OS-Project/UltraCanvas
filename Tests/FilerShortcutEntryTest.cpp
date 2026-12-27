@@ -12,8 +12,9 @@
 // the real program. A file that merely ends in ".lnk" is none of this.
 // Runs on Windows too (Tests/FilerTests.cmake), where the links name real
 // paths and a desktop entry's /bin/sh is a program this machine does not have.
+// Version: 1.2.0 - the type column's names
 // Version: 1.1.0
-// Last Modified: 2026-10-01
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"
@@ -126,6 +127,17 @@ int main() {
     // A drive letter no test tree can supply, on either platform.
     missing.localBasePath = "Q:\\Gone\\Away.exe";
     WriteBinaryFile(desktop / "Missing.lnk", BuildShellLink(missing));
+
+    // Files whose type is a format's name with the kind of file after it, and
+    // files whose type has a description of its own.
+    const std::pair<const char*, const char*> types[] = {
+            {"a.txt", "Text File"}, {"a.log", "Log File"}, {"a.cpp", "C++ Source"},
+            {"a.h", "C Header"}, {"a.jar", "Java Archive"}, {"a.msi", "Installer"},
+            {"a.deb", "Debian Package"}, {"a.dll", "Dynamic Link Library"},
+            {"a.ttc", "TrueType Font Collection"}, {"a.ttf", "TrueType Font"},
+            {"a.dwt", "AutoCAD Template"}, {"a.svgz", "Compressed SVG Vector"},
+            {"a.odg", "OpenDocument Drawing"}, {"a.zip", "ZIP Archive"}};
+    for (const auto& [name, type] : types) WriteTextFile(desktop / name, "x");
 
     WriteTextFile(desktop / "notes.lnk", "not a shell link at all\n");
     WriteTextFile(desktop / "notes.desktop", "no group header, just text\n");
@@ -302,6 +314,13 @@ int main() {
               "and is drawn by its own file name");
     } else {
         Check(false, "the file is listed");
+    }
+
+    std::cout << "\nThe type column's names\n";
+    for (const auto& [name, type] : types) {
+        const FilerEntry* e = FindEntry(*filer, name);
+        Check(e && e->typeName == type, std::string(name) + " is \"" + type + "\" -> \"" +
+                                                (e ? e->typeName : std::string("not listed")) + "\"");
     }
 
     fs::remove_all(root, ec);
