@@ -65,10 +65,11 @@ vcpkg_make_configure(
 
 vcpkg_make_install()
 
-# On Android and iOS the sysroot has GNU libiconv (glib's), whose header
-# renames iconv(): what links the static libzbar.a needs that library, and
-# zbar's .pc file does not say so.
-if(VCPKG_TARGET_IS_ANDROID OR VCPKG_TARGET_IS_IOS)
+# The iOS sysroot has GNU libiconv (glib's), whose header renames iconv():
+# what links the static libzbar.a needs that library, and zbar's .pc file does
+# not say so. Android's C library has iconv() itself (API 28), and vcpkg
+# installs no libiconv there.
+if(VCPKG_TARGET_IS_IOS)
     foreach(pc IN ITEMS "${CURRENT_PACKAGES_DIR}/lib/pkgconfig/zbar.pc"
                         "${CURRENT_PACKAGES_DIR}/debug/lib/pkgconfig/zbar.pc")
         if(EXISTS "${pc}")

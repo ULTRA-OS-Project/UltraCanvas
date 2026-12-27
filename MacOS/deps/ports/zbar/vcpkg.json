@@ -12,9 +12,9 @@
       "host": true
     },
     {
-      "$comment": "Named so that it is there when configure looks: the header of the sysroot's GNU libiconv renames iconv(). macOS uses the system's.",
+      "$comment": "Named so that it is there when configure looks: the header of the sysroot's GNU libiconv renames iconv(). macOS uses the system's, Android the C library's.",
       "name": "libiconv",
-      "platform": "android | ios"
+      "platform": "ios"
     },
     {
       "name": "vcpkg-make",

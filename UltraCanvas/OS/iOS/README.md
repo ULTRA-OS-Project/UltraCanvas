@@ -224,10 +224,11 @@ membership:
 
    Paste as `IOS_CERTIFICATES_P12`; the password is
    `IOS_CERTIFICATES_PASSWORD`.
-2. **Identifier.** Under *Identifiers*, an App ID for
-   `<prefix>.UltraCanvasDemo` and one for `<prefix>.UltraFiler` (explicit -
-   App Store Connect wants one per app; a wildcard `<prefix>.*` development
-   profile signs both for your own devices). Set the variable
+2. **Identifier.** Under *Identifiers*, an App ID for each app:
+   `<prefix>.UltraCanvasDemo`, `<prefix>.UltraFiler`, `<prefix>.chatcube` and
+   `<prefix>.QRreader` (explicit - App Store Connect wants one per app; a
+   wildcard `<prefix>.*` development profile signs them all for your own
+   devices). Set the variable
    `IOS_BUNDLE_PREFIX` to `<prefix>`. An app no profile fits is left
    unsigned and the run says so; the others are signed.
 3. **Devices.** Under *Devices*, each iPhone and iPad a development or ad hoc
