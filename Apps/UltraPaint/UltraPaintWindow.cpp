@@ -3,6 +3,7 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.15.0 - the zoom buttons sit at the toolbar's right end, on a bar of their own (zoomBar)
 // Version: 2.14.0 - the main toolbar ends with the active tool's commands (ToolActionIds): Crop to Selection,
 //                   mirror, Feather and more beside a selection tool; mirroring there turns the selected
 //                   pixels over; what does not fit is in the bar's overflow menu
@@ -754,13 +755,22 @@ void UltraPaintWindow::BuildMenuBar() {
 }
 
 void UltraPaintWindow::BuildToolbar() {
-    toolbar = std::make_shared<UltraCanvasToolbar>("up-toolbar", 0, 0, 0, kToolbarHeight);
-    toolbar->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    ToolbarAppearance app = toolbar->GetAppearance();
-    app.showIconLabels = false;
-    app.style = ToolbarStyle::Flat;
-    app.hoverBackgroundColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
-    toolbar->SetAppearance(app);
+    // Two bars that read as one: the commands on the left, which give way
+    // when the window is narrow, and the zoom buttons at the right end, which
+    // stay - on the same bar they would be the first to go into the menu.
+    const auto makeBar = [](const std::string& id) {
+        auto bar = std::make_shared<UltraCanvasToolbar>(id, 0, 0, 0, kToolbarHeight);
+        ToolbarAppearance app = bar->GetAppearance();
+        app.showIconLabels = false;
+        app.style = ToolbarStyle::Flat;
+        app.hoverBackgroundColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
+        bar->SetAppearance(app);
+        return bar;
+    };
+    toolbar = makeBar("up-toolbar");
+    toolbar->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    zoomBar = makeBar("up-zoombar");
+    zoomBar->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     toolbar->AddButton("up-tb-new", "", TexterIconPath("add-document.svg"), [this]() { CmdNew(); })->SetTooltip(Tr("New image (Ctrl+N)"));
     toolbar->AddButton("up-tb-open", "", TexterIconPath("folder-open.svg"), [this]() { CmdOpen(); })->SetTooltip(Tr("Open (Ctrl+O)"));
     toolbar->AddButton("up-tb-save", "", TexterIconPath("save.svg"), [this]() { CmdSave(); })->SetTooltip(Tr("Save (Ctrl+S)"));
@@ -770,19 +780,27 @@ void UltraPaintWindow::BuildToolbar() {
     redoButton = toolbar->AddButton("up-tb-redo", "", TexterIconPath("redo.svg"), [this]() { CmdRedo(); });
     redoButton->SetTooltip(Tr("Redo (Ctrl+Y)"));
     toolbar->AddSeparator("up-tb-s2");
-    toolbar->AddButton("up-tb-zoomout", "", TexterIconPath("zoom-out.svg"), [this]() { if (surface) surface->ZoomOut(); })->SetTooltip(Tr("Zoom out (-)"));
-    toolbar->AddButton("up-tb-zoomin", "", TexterIconPath("zoom-in.svg"), [this]() { if (surface) surface->ZoomIn(); })->SetTooltip(Tr("Zoom in (+)"));
-    toolbar->AddButton("up-tb-fit", "", IconPath("zoom-fit.svg"), [this]() { if (surface) surface->ZoomToFit(); })->SetTooltip(Tr("Fit to window (Ctrl+0)"));
-    toolbar->AddButton("up-tb-100", "", IconPath("zoom-100.svg"), [this]() { if (surface) surface->ZoomToActual(); })->SetTooltip(Tr("Actual pixels (Ctrl+1)"));
-    toolbar->AddSeparator("up-tb-s3");
     toolbar->AddButton("up-tb-layer", "", IconPath("layer-add.svg"), [this]() { CmdLayerAdd(); })->SetTooltip(Tr("New layer (Ctrl+Shift+N)"));
     toolbar->AddButton("up-tb-export", "", IconPath("export.svg"), [this]() { CmdExport(); })->SetTooltip(Tr("Export with options (Ctrl+E)"));
     // After these come the active tool's commands (RebuildToolActions). A
     // window too narrow for all of them lists the rest behind a chevron.
     toolbar->SetOverflowMode(ToolbarOverflowMode::Menu);
     if (auto more = toolbar->GetOverflowButton()) more->SetTooltip(Tr("More"));
-    RoundBarButtons(*toolbar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
-    window->AddChild(toolbar);
+    zoomBar->AddSeparator("up-tb-s3");
+    zoomBar->AddButton("up-tb-zoomout", "", TexterIconPath("zoom-out.svg"), [this]() { if (surface) surface->ZoomOut(); })->SetTooltip(Tr("Zoom out (-)"));
+    zoomBar->AddButton("up-tb-zoomin", "", TexterIconPath("zoom-in.svg"), [this]() { if (surface) surface->ZoomIn(); })->SetTooltip(Tr("Zoom in (+)"));
+    zoomBar->AddButton("up-tb-fit", "", IconPath("zoom-fit.svg"), [this]() { if (surface) surface->ZoomToFit(); })->SetTooltip(Tr("Fit to window (Ctrl+0)"));
+    zoomBar->AddButton("up-tb-100", "", IconPath("zoom-100.svg"), [this]() { if (surface) surface->ZoomToActual(); })->SetTooltip(Tr("Actual pixels (Ctrl+1)"));
+    for (const auto& bar : { toolbar, zoomBar })
+        RoundBarButtons(*bar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
+
+    auto row = std::make_shared<UltraCanvasContainer>("up-toolbar-row", 0, 0, 0, 0);
+    row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
+    row->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    row->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    row->AddChild(toolbar);
+    row->AddChild(zoomBar);
+    window->AddChild(row);
     BuildToolActions();
 }
 
@@ -1245,12 +1263,13 @@ void UltraPaintWindow::ApplyLook() {
     if (statusBar) statusBar->SetBackgroundColor(LookColor(Color(228, 228, 232, 255), &ThemeRoles::raised));
 
     // the main toolbar: the theme over it, then its flat look
-    if (toolbar) {
-        toolbar->ApplyTheme(theme);
-        ToolbarAppearance app = toolbar->GetAppearance();
+    for (const auto& bar : { toolbar, zoomBar }) {
+        if (!bar) continue;
+        bar->ApplyTheme(theme);
+        ToolbarAppearance app = bar->GetAppearance();
         app.hoverBackgroundColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
-        toolbar->SetAppearance(app);
-        RoundBarButtons(*toolbar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
+        bar->SetAppearance(app);
+        RoundBarButtons(*bar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
     }
     // the tool palette and its slots
     if (palette) {

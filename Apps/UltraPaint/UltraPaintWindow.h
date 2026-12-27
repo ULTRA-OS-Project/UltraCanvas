@@ -11,6 +11,7 @@
 // second start hands over add a tab rather than a window. The class also
 // holds the registry of open windows - File > New Window still opens one -
 // and the application exits with the last of them.
+// Version: 2.12.0 - zoomBar: the zoom buttons at the right end of the toolbar
 // Version: 2.11.0 - ToolAction: the main toolbar's buttons that go with the active tool
 //                  (RebuildToolActions); CmdFlip mirrors the selection, CmdSwapColours, CmdDefaultColours
 // Version: 2.10.0 - ShowStartTab: the tab strip's "+" shows the start page in a tab; LiftPreview
@@ -557,6 +558,7 @@ private:
     std::shared_ptr<UltraCanvasWindow>         window;
     std::shared_ptr<UltraCanvasMenu>           menuBar;
     std::shared_ptr<UltraCanvasToolbar>        toolbar;
+    std::shared_ptr<UltraCanvasToolbar>        zoomBar;          // the zoom buttons, at the toolbar's right end
     std::shared_ptr<UltraCanvasContainer>      body;          // palette | surface | right panel
     std::shared_ptr<UltraCanvasToolbar>        palette;
     std::shared_ptr<UltraCanvasContainer>      canvasColumn;  // the tab strip over the pages

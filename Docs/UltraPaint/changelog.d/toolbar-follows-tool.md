@@ -4,7 +4,9 @@
   Crop tool brings mirror, rotate, *Scale Image* and *Canvas Size*, Move the
   layer commands, and the painting, fill, retouching, shading and text tools
   theirs. What has nothing to work on is greyed, and in a narrow window the last
-  ones move into the menu of the arrow at the toolbar's end.
+  ones move into the menu of an arrow.
+- **The zoom buttons sit at the toolbar's right end,** in the same place whatever
+  the tool, and they stay there in a narrow window.
 - **A selection can be mirrored in place.** The toolbar's mirror buttons turn
   the selected pixels, and the selection with them, when something is selected,
   and the whole image otherwise. One undo step takes it back.

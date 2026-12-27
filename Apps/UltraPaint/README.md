@@ -14,7 +14,7 @@ editor is [`Docs/UltraPaint/FeatureGapAnalysis.md`](../../Docs/UltraPaint/Featur
 
 ```
  menu bar:  File  Edit  Image  Layer  Select  Adjust  Filter  View  Help
- toolbar:   new open save | undo redo | zoom- zoom+ fit 100% | new layer export | the active tool's commands
+ toolbar:   new open save | undo redo | new layer export | the active tool's commands      | zoom- zoom+ fit 100%
  ┌────┬──────────────────────────────────────┬──────────────────┐
  │    │ [photo.jpg ×] [Untitled 2 •×] [+]    │ Colour           │
  │tool│                                      │                  │
@@ -145,8 +145,9 @@ in `UltraPaintWindow.cpp`; the fold-out is the framework's
 
 ### The toolbar follows the tool
 
-The main toolbar ends with the commands that go with the tool in use, so they
-are one click away instead of in a menu:
+After *Export* the toolbar shows the commands that go with the tool in use, so
+they are one click away instead of in a menu. The zoom buttons sit at the right
+end, in the same place whatever the tool:
 
 | Tool | Its commands on the toolbar |
 |---|---|
@@ -167,7 +168,7 @@ on the start page. The **mirror buttons** mirror the selected pixels in place
 when something is selected (*Flip Selection Horizontally / Vertically*, one undo
 step), and the whole image otherwise; *Image > Flip* always turns the whole
 image. In a window too narrow for them all, the last ones go into the menu of
-the arrow at the toolbar's end. The lists are `ToolActionIds()` in
+the arrow before the zoom buttons, which always stay. The lists are `ToolActionIds()` in
 `UltraPaintWindow.cpp`.
 
 `[` and `]` change the brush size; `X` swaps the colours, `Shift+D` resets
