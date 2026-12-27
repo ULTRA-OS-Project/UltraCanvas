@@ -84,6 +84,7 @@ on:
     paths:
       - '.github/workflows/android-build.yml'
       - 'scripts/android-bootstrap-sysroot.sh'
+      - 'scripts/vcpkg-install.sh'
       - 'scripts/vcpkg_seed_gnu_sources.py'
       - 'scripts/android-package-apk.sh'
       - 'scripts/strip_method_parameters.py'
@@ -119,6 +120,7 @@ on:
     paths:
       - '.github/workflows/android-build.yml'
       - 'scripts/android-bootstrap-sysroot.sh'
+      - 'scripts/vcpkg-install.sh'
       - 'scripts/vcpkg_seed_gnu_sources.py'
       - 'scripts/android-package-apk.sh'
       - 'scripts/strip_method_parameters.py'
