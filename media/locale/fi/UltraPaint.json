@@ -157,6 +157,7 @@
   "Height:": "Korkeus:",
   "Hide the preview too (no thumbnail in file managers)": "Piilota myös esikatselu (ei pienoiskuvaa tiedostonhallinnoissa)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "Miten uudet pikselit lasketaan. Valokuvat: Lanczos 3 tai Mitchell, jos reunoihin ei haluta sädekehää. Pikseligrafiikka, kuvakkeet ja kuvakaappaukset: Lähin naapuri, 200 %, 300 % tai 400 %. Mikään ei voi lisätä yksityiskohtia, joita kuvassa ei ole.",
+  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Miltä avoimien kuvien välilehdet näyttävät. Jokaisessa esimerkissä keskimmäinen välilehti on avoinna, ja piste merkitsee tallentamattomia muutoksia:",
   "Hue / Saturation...": "Sävy / kylläisyys...",
   "Icon {0}": "Kuvake {0}",
   "Images, drawings and layered images": "Kuvat, piirrokset ja tasokuvat",

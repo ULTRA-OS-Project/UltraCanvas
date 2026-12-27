@@ -157,6 +157,7 @@
   "Height:": "Magasság:",
   "Hide the preview too (no thumbnail in file managers)": "Előnézet elrejtése is (nincs bélyegkép a fájlkezelőkben)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "Az új képpontok kiszámításának módja. Fényképek: Lanczos 3, vagy Mitchell a fényudvar nélküli élekhez. Pixel art, ikonok és képernyőképek: Legközelebbi szomszéd, 200 %, 300 % vagy 400 % mellett. Egyik sem tud olyan részletet hozzáadni, ami a képen nincs meg.",
+  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Hogyan néznek ki a megnyitott képek lapjai. Minden példában a középső lap a megnyitott, a pont pedig a nem mentett módosításokat jelzi:",
   "Hue / Saturation...": "Színárnyalat / telítettség...",
   "Icon {0}": "Ikon {0}",
   "Images, drawings and layered images": "Képek, rajzok és réteges képek",

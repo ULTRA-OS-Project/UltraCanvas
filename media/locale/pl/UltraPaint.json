@@ -159,6 +159,7 @@
   "Height:": "Wysokość:",
   "Hide the preview too (no thumbnail in file managers)": "Ukryj też podgląd (bez miniatury w menedżerach plików)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "Sposób wyliczania nowych pikseli. Zdjęcia: Lanczos 3 albo Mitchell dla krawędzi bez halo. Pixel art, ikony i zrzuty ekranu: Nearest, przy 200 %, 300 % lub 400 %. Żadna metoda nie doda szczegółów, których obraz nie ma.",
+  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Jak wyglądają karty otwartych obrazów. W każdym przykładzie otwarta jest środkowa karta, a kropka oznacza niezapisane zmiany:",
   "Hue / Saturation...": "Barwa / nasycenie...",
   "Icon {0}": "Ikona {0}",
   "Images, drawings and layered images": "Obrazy, rysunki i obrazy warstwowe",

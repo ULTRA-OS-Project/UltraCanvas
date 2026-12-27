@@ -133,6 +133,11 @@ hovered one with `hoveredTabColor` / `hoveredTabBorderColor`. The page below
 gets no frame, only a hairline in `tabContentBorderColor` on the bar's side.
 See [Pill Style](#pill-style-tabstylepill) for the colourways.
 
+A whole look - the shape, the strip, what sets the open tab apart, all in the
+theme's colours - is a design of
+[`UltraCanvasTabDesign.h`](UltraCanvasTabDesign.md): `ApplyTabDesign` puts one
+on a strip, and `CreateTabDesignPicker` lets a person choose it by example.
+
 ### TabCloseMode
 Controls close button behavior.
 
@@ -488,6 +493,7 @@ Color inactiveTabBorderColor = Colors::Transparent;    // TabStyle::Pill: the ot
 Color hoveredTabBorderColor = Colors::Transparent;     // TabStyle::Pill: the hovered pill's outline
 Color activeTabIndicatorColor = Color(33, 150, 243);   // TabStyle::Modern: the line under the open tab
 int activeTabIndicatorThickness = 2;                   // TabStyle::Modern: that line's thickness
+TabIndicatorEdge activeTabIndicatorEdge = TabIndicatorEdge::Page;   // TabStyle::Modern: at the page, or Outer - over the tab
 Color activeTabColor = Color(255, 255, 255);
 Color activeTabTextColor = Colors::Black;
 Color inactiveTabColor = Color(236, 236, 236);
@@ -498,6 +504,8 @@ Color disabledTabTextColor = Color(150, 150, 150);
 Color closeButtonColor = Color(120, 120, 120);
 Color activeTabCloseButtonColor = Colors::Transparent;  // the open tab's X; transparent = closeButtonColor
 Color closeButtonHoverColor = Color(200, 50, 50);
+Color modifiedMarkerColor = Color(195, 30, 3);          // the dot of SetTabShowMarker
+Color activeTabMarkerColor = Colors::Transparent;       // the open tab's dot; transparent = modifiedMarkerColor
 Color contentAreaColor = Color(255, 255, 255);
 ```
 

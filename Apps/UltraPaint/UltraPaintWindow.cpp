@@ -3,6 +3,8 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.17.0 - the image tabs in a design of the settings (Settings > Display > Tab style), the open
+//                  one a filled capsule by default; every window takes a change at once
 // Version: 2.16.0 - the magnification glass has the pointer's whole pixel at its centre (AimMagnifier)
 // Version: 2.15.0 - the zoom buttons sit at the status bar's right end, the zoom between them (zoomBar)
 // Version: 2.14.0 - the main toolbar ends with the active tool's commands (ToolActionIds): Crop to Selection,
@@ -122,6 +124,7 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasNativeDialogs.h"
 #include "UltraCanvasSeparator.h"
+#include "UltraCanvasTabDesign.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasUCDContainer.h"
 #include "UltraCrypt/UltraCryptCore.h"   // a drop's password, held zeroed-on-free
@@ -1251,6 +1254,7 @@ void UltraPaintWindow::ApplyLook() {
         toolbar->SetAppearance(app);
         RoundBarButtons(*toolbar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
     }
+    StyleTabStrip();
     // the zoom buttons in the status bar
     if (zoomBar) {
         zoomBar->ApplyTheme(theme);
@@ -1460,7 +1464,6 @@ void UltraPaintWindow::BuildDocumentTabs() {
     body->AddChild(canvasColumn);
 
     tabStrip = std::make_shared<UltraCanvasTabbedContainer>("up-tabs");
-    tabStrip->SetTabStyle(TabStyle::Flat);
     tabStrip->SetTabPosition(TabPosition::Top);
     tabStrip->SetCloseMode(TabCloseMode::Closable);
     tabStrip->SetShowNewTabButton(true);
@@ -1470,6 +1473,7 @@ void UltraPaintWindow::BuildDocumentTabs() {
     tabStrip->SetAllowTabReordering(true);
     tabStrip->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     tabStrip->size.height = CSSLayout::Dimension::Px(static_cast<float>(tabStrip->GetTabHeight()));
+    StyleTabStrip();
     canvasColumn->AddChild(tabStrip);
 
     tabPages = std::make_shared<UltraCanvasContainer>("up-tab-pages", 0, 0, 0, 0);
@@ -2812,6 +2816,7 @@ void UltraPaintWindow::RememberPalettes() {
 
 void UltraPaintWindow::ApplySettings() {
     for (const auto& slot : toolSlots) slot->SetSlotShowsLastPicked(settings.paletteAdaptive);
+    StyleTabStrip();
     if (!magnifierFrame) return;
     const float size = static_cast<float>(std::clamp(settings.magnifierSize,
             UltraPaintSettings::kMinMagnifierSize, UltraPaintSettings::kMaxMagnifierSize));
@@ -2821,6 +2826,11 @@ void UltraPaintWindow::ApplySettings() {
     UpdateMagnifierVisibility();
     if (magnifier && magnifier->IsVisible() && pointerInside && surface)
         AimMagnifier(pointerX, pointerY);
+}
+
+// Settings > Display > Tab style, in the colours of the look in force.
+void UltraPaintWindow::StyleTabStrip() {
+    if (tabStrip) ApplyTabDesign(*tabStrip, settings.tabDesign);
 }
 
 void UltraPaintWindow::AimMagnifier(double imageX, double imageY) {
@@ -4591,7 +4601,17 @@ void UltraPaintWindow::CmdSettings() {
     // the editor's own close takes it down (onWindowClosing), and the token
     // guards the callbacks for the turn of the loop in between.
     std::weak_ptr<bool> alive = lifeToken;
-    dlg->onChanged = [this, alive]() { if (!alive.expired()) ApplySettings(); };
+    dlg->onChanged = [this, alive]() {
+        if (alive.expired()) return;
+        ApplySettings();
+        // The windows of one application look alike, and none of them writes
+        // back the design it opened with.
+        for (const auto& editor : OpenWindows()) {
+            if (editor.get() == this) continue;
+            editor->settings.tabDesign = settings.tabDesign;
+            editor->StyleTabStrip();
+        }
+    };
     dlg->onWindowClosed = [this, alive]() { if (!alive.expired()) settingsDialog.reset(); };
     settingsDialog = dlg;
     ShowDialog(dlg);

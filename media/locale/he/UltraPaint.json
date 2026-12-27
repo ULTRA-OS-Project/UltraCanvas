@@ -159,6 +159,7 @@
   "Height:": "גובה:",
   "Hide the preview too (no thumbnail in file managers)": "להסתיר גם את התצוגה המקדימה (ללא תמונה ממוזערת במנהלי קבצים)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "אופן חישוב הפיקסלים החדשים. תמונות: Lanczos 3, או Mitchell לקצוות ללא הילה. אמנות פיקסלים, סמלים וצילומי מסך: השכן הקרוב, ב-200 %, 300 % או 400 %. אף שיטה לא יכולה להוסיף פרטים שאין בתמונה.",
+  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "איך נראות הכרטיסיות של התמונות הפתוחות. בכל דוגמה הכרטיסייה האמצעית היא הפתוחה, והנקודה מציינת שינויים שלא נשמרו:",
   "Hue / Saturation...": "גוון / רוויה...",
   "Icon {0}": "סמל {0}",
   "Images, drawings and layered images": "תמונות, שרטוטים ותמונות בשכבות",

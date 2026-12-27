@@ -11,6 +11,7 @@
 // second start hands over add a tab rather than a window. The class also
 // holds the registry of open windows - File > New Window still opens one -
 // and the application exits with the last of them.
+// Version: 2.14.0 - StyleTabStrip: the tab strip in the design of Settings > Display > Tab style
 // Version: 2.13.0 - AimMagnifier: the glass has the pointer's whole pixel at its centre
 // Version: 2.12.0 - zoomBar: the zoom buttons at the right end of the status bar
 // Version: 2.11.0 - ToolAction: the main toolbar's buttons that go with the active tool
@@ -70,7 +71,7 @@
 // Version: 1.1.2 - ScheduleLayerPanelRebuild: the layer list is rebuilt after the event that changed it
 // Version: 1.1.1 - ToolIconPath / MenuIconPath: the palette's 28 px and the menus' 16 px icons
 // Version: 1.1.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -162,6 +163,7 @@ private:
     // The Adjust panel's open sections into the settings file.
     void RememberAdjustSections();
     void BuildStatusBar();
+    void StyleTabStrip();  // the image tabs in the design chosen in the settings
     void StyleZoomBar();   // the zoom buttons in the look in force, on the status bar's ground
     // What this window styled by hand, in the look in force: called when the
     // theme changes (the desktop's look, or Settings > Display > Theme).

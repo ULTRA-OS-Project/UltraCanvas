@@ -1,5 +1,7 @@
 // include/UltraCanvasTabbedContainer.h
 // Enhanced tabbed container component with overflow dropdown, search, drag-out, drag-in
+// Version: 2.16.0 - SetActiveTabIndicatorEdge: the Modern style's line at the page (as before) or at the
+//                   strip's outer edge; SetActiveTabMarkerColor: the open tab's own modified dot
 // Version: 2.15.0 - SetAccessibleValueText: assistive technology and scripts show a tab by its title
 // Version: 2.14.0 - SetOverflowListOrder: the overflow list and its search popup in tab order,
 //                   most recently used first, or alphabetical (OverflowListOrder)
@@ -14,7 +16,7 @@
 // Version: 2.7.0 - a truncated title fills its width, one X weight, the open tab's own X colour
 // Version: 2.6.0 - TabStyle::Pill, capsule tabs floating in the bar
 // Version: 2.5.0 - a tab list to screen readers, named after the open tab
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -54,6 +56,12 @@ namespace UltraCanvas {
         Rounded,        // Browser-style rounded tops
         Pill,           // Capsules floating in the bar: the open tab outlined, the others plain
         Custom          // User-defined rendering
+    };
+
+// ===== THE OPEN TAB'S LINE (TabStyle::Modern) =====
+    enum class TabIndicatorEdge {
+        Page,           // On the edge the page is on: under the tab of a strip at the top (the default)
+        Outer           // On the edge away from the page: over the tab of a strip at the top
     };
 
 // ===== TAB CLOSE BEHAVIOR =====
@@ -233,6 +241,7 @@ namespace UltraCanvas {
         bool focusOnRequest = false;
         bool focusRequested = false;
         int activeTabIndicatorThickness = 2;
+        TabIndicatorEdge activeTabIndicatorEdge = TabIndicatorEdge::Page;
         Color activeTabTextColor = Colors::Black;
         Color inactiveTabTextColor = Color(80, 80, 80);
         Color disabledTabTextColor = Color(150, 150, 150);
@@ -249,6 +258,10 @@ namespace UltraCanvas {
         Color navButtonIconColor = Colors::Black;
 
         Color modifiedMarkerColor = Color(195, 30, 3);    // #C31E03
+        // The open tab's dot, when it needs a colour of its own (on a solid
+        // accent pill the red one is lost); transparent means
+        // modifiedMarkerColor. A colour set for the one tab wins over both.
+        Color activeTabMarkerColor = Colors::Transparent;
         int modifiedMarkerRadius = 4;
 
         // ===== OVERFLOW DROPDOWN =====
@@ -431,6 +444,8 @@ namespace UltraCanvas {
         void SetActiveTabIndicatorColor(const Color& c) { activeTabIndicatorColor = c; RequestRedraw(); }
         Color GetActiveTabIndicatorColor() const { return activeTabIndicatorColor; }
         void SetActiveTabIndicatorThickness(int px) { activeTabIndicatorThickness = std::max(1, px); RequestRedraw(); }
+        void SetActiveTabIndicatorEdge(TabIndicatorEdge edge) { activeTabIndicatorEdge = edge; RequestRedraw(); }
+        TabIndicatorEdge GetActiveTabIndicatorEdge() const { return activeTabIndicatorEdge; }
 
         // ===== THE KEYBOARD =====
         // A strip that takes the keyboard only when asked - FocusTabStrip(),
@@ -528,6 +543,8 @@ namespace UltraCanvas {
         Color GetTabMarkerColor(int index) const;
         void SetModifiedMarkerColor(const Color& color) { modifiedMarkerColor = color; InvalidateTabbar(); }
         Color GetModifiedMarkerColor() const { return modifiedMarkerColor; }
+        void SetActiveTabMarkerColor(const Color& color) { activeTabMarkerColor = color; InvalidateTabbar(); }
+        Color GetActiveTabMarkerColor() const { return activeTabMarkerColor; }
         void SetModifiedMarkerRadius(int radius) { modifiedMarkerRadius = radius; InvalidateTabbar(); }
         int GetModifiedMarkerRadius() const { return modifiedMarkerRadius; }
 

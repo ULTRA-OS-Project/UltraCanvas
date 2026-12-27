@@ -4,6 +4,7 @@
 // config.ini - ~/.config/UltraCanvas/UltraPaint/config.ini on Linux). The
 // settings window (UltraPaintSettingsDialog) applies a change to the running
 // editor at once and saves it right away, so there is no OK / Cancel.
+// Version: 1.9.0 - the design of the image tabs (display.tabs.design)
 // Version: 1.8.0 - the magnifying glass enlarges five times by default (it was three); a file that
 //                  holds the default of its time follows it (display.magnifier.defaultfactor)
 // Version: 1.7.0 - the Adjust panel's open sections (adjust.sections)
@@ -22,6 +23,7 @@
 #include "UltraCanvasColorPicker.h"    // ColorPickerWheelStyle and its names
 #include "UltraCanvasPathUtf8.h"       // PathFromUtf8 / PathToUtf8
 #include "UltraCanvasSettingsFolder.h"
+#include "UltraCanvasTabDesign.h"      // TabDesign and its words
 
 #include <algorithm>
 #include <cstdlib>
@@ -70,6 +72,16 @@ public:
 
     void RestorePaletteDefaults() {
         paletteAdaptive = true;
+    }
+
+    // ===== DISPLAY > TAB STYLE =====
+    // How the strip draws the tabs of the open images: one of the framework's
+    // designs. The default is the one that says loudest which image is open.
+    static constexpr TabDesign kDefaultTabDesign = TabDesign::FilledCapsule;
+    TabDesign tabDesign = kDefaultTabDesign;
+
+    void RestoreTabDefaults() {
+        tabDesign = kDefaultTabDesign;
     }
 
     // ===== COLOUR PICKER =====
@@ -188,6 +200,8 @@ public:
             if (it->second == "adaptive") paletteAdaptive = true;
             else if (it->second == "static") paletteAdaptive = false;
         }
+        it = kv.find("display.tabs.design");
+        if (it != kv.end()) tabDesign = TabDesignFromId(it->second, tabDesign);
         it = kv.find("picker.design");
         if (it != kv.end()) ColorPickerWheelStyleFromName(it->second, pickerDesign);
         it = kv.find("picker.channels");
@@ -220,6 +234,7 @@ public:
         file << "display.magnifier.defaultfactor = " << kDefaultMagnifierFactor << "\n";
         file << "display.magnifier.size = " << magnifierSize << "\n";
         file << "palette.toolbar = " << (paletteAdaptive ? "adaptive" : "static") << "\n";
+        file << "display.tabs.design = " << TabDesignId(tabDesign) << "\n";
         file << "picker.design = " << ColorPickerWheelStyleName(pickerDesign) << "\n";
         file << "picker.channels = " << (pickerChannelsOpen ? "open" : "folded") << "\n";
         if (!palettes.empty()) file << "picker.palettes = " << palettes << "\n";

@@ -1,10 +1,12 @@
 // Apps/UltraPaint/UltraPaintSettingsDialog.cpp
-// UltraPaint's settings window. Two pages so far - Display > Mouse pointer
-// magnification glass and Display > Tool palette - laid out the way
-// UltraFiler's settings are: a bold title, a caption, the controls, and a
-// notes block at the foot that says what the setting does. The tree's root
+// UltraPaint's settings window. Its pages - Display > Mouse pointer
+// magnification glass, Tab style, Tool palette and Theme - are laid out the
+// way UltraFiler's settings are: a bold title, a caption, the controls, and
+// where it helps a notes block at the foot that says what the setting does. The tree's root
 // row is hidden, so Display is the top level; selecting it moves on to its
 // first page.
+// Version: 1.6.0 - Display > Tab style: the designs of the image tabs, each shown by an example
+//                  (UltraCanvasTabDesign); the window taller, so that they are all in view
 // Version: 1.5.2 - the note on the pixel grid gives the rule (magnification times the view's zoom,
 //                  from 8x) rather than 4x alone; the window taller for it
 // Version: 1.5.1 - the magnification glass: 5x and 6x beside 2x, 3x and 4x; the window taller for them
@@ -14,12 +16,13 @@
 // Version: 1.2.0 - every text in the person's language (Tr); the bottom buttons size to their text
 // Version: 1.1.0 - Display > Tool palette: an adaptive or a static toolbar
 // Version: 1.0.0
-// Last Modified: 2026-12-11
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "UltraPaintSettingsDialog.h"
 
 #include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasButton.h"
+#include "UltraCanvasTabDesign.h"
 #include "UltraCanvasThemeFollow.h"
 #include "UltraPaintDialogs.h"   // UltraPaintDialogParts::SizeButtonToText
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -80,6 +83,7 @@ namespace {
     // Page ids double as tree node ids.
     constexpr const char* kPageDisplay   = "display";
     constexpr const char* kPageMagnifier = "display/magnifier";
+    constexpr const char* kPageTabStyle  = "display/tabs";
     constexpr const char* kPagePalette   = "display/palette";
     constexpr const char* kPageTheme     = "display/theme";
 
@@ -121,9 +125,10 @@ namespace {
 
 UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : UltraCanvasWindow(), settings(s) {
     config_.title = Tr("UltraPaint - Settings");
-    // Five magnifications above the notes, whose longer translations take
-    // a line or two more than the English
-    config_.width = 700; config_.height = 590;
+    // Every tab design in view at once - the page scrolls in a smaller
+    // window - and five magnifications above the notes, whose longer
+    // translations take a line or two more than the English
+    config_.width = 700; config_.height = 690;
     config_.minWidth = 600; config_.minHeight = 400;
     config_.resizable = true;
     config_.type = WindowType::Dialog;
@@ -162,6 +167,10 @@ UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : Ultr
     magnifier.nodeId = kPageMagnifier;
     magnifier.text = Tr("Mouse pointer magnification glass");
     tree->AddNode(kPageDisplay, magnifier);
+    TreeNodeData tabStyle;
+    tabStyle.nodeId = kPageTabStyle;
+    tabStyle.text = Tr("Tab style");
+    tree->AddNode(kPageDisplay, tabStyle);
     TreeNodeData palette;
     palette.nodeId = kPagePalette;
     palette.text = Tr("Tool palette");
@@ -185,6 +194,10 @@ UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : Ultr
     page->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     pages[kPageMagnifier] = page;
     pageArea->AddChild(page);
+    auto tabStylePage = BuildTabStylePage();
+    tabStylePage->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    pages[kPageTabStyle] = tabStylePage;
+    pageArea->AddChild(tabStylePage);
     auto palettePage = BuildPalettePage();
     palettePage->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     pages[kPagePalette] = palettePage;
@@ -222,6 +235,9 @@ UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : Ultr
         if (currentPage == kPagePalette) {
             settings->RestorePaletteDefaults();
             UpdatePaletteControls();
+        } else if (currentPage == kPageTabStyle) {
+            settings->RestoreTabDefaults();
+            UpdateTabStyleControls();
         } else {
             settings->RestoreMagnifierDefaults();
             UpdateMagnifierControls();
@@ -447,6 +463,49 @@ std::shared_ptr<UltraCanvasContainer> UltraPaintSettingsDialog::BuildPalettePage
 
     UpdatePaletteControls();
     return page;
+}
+
+// Display > Tab style: the designs the tabs of the open images can have, each
+// shown by a strip drawn in it. The gallery is larger than a small window's
+// page, so it is what scrolls there, under the title and the caption.
+std::shared_ptr<UltraCanvasContainer> UltraPaintSettingsDialog::BuildTabStylePage() {
+    const std::string id = "ups-page-tabs";
+    auto page = std::make_shared<UltraCanvasContainer>(id);
+    page->layout.SetFlexColumn().SetFlexGap(0).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
+
+    auto title = MakeLabel(id + "-title", Tr("Tab style"), kTitleFontSize);
+    title->SetFontWeight(FontWeight::Bold);
+    page->AddChild(title);
+    auto caption = MakeText(id + "-caption",
+            Tr("How the tabs of the open images look. In each example the middle tab is the open one, "
+               "and the dot marks unsaved changes:"));
+    caption->SetMargin(6, 0, 0, 0);
+    page->AddChild(caption);
+
+    auto view = std::make_shared<UltraCanvasContainer>(id + "-view");
+    ContainerStyle scrolling = view->GetContainerStyle();
+    scrolling.autoShowScrollbars = true;
+    view->SetContainerStyle(scrolling);
+    view->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    view->SetMargin(8, 0, 0, 0);
+    TabDesignPickerOptions options;
+    options.width = kTextWidth;
+    options.titles = { "cat.png", "logo.png", "map.png" };   // what the strip shows: file names
+    options.showUnsavedDot = true;
+    tabDesigns = CreateTabDesignPicker(id + "-designs", settings ? settings->tabDesign : UltraPaintSettings::kDefaultTabDesign,
+                                       [this](TabDesign design) {
+        if (!settings) return;
+        settings->tabDesign = design;
+        Changed();
+    }, options);
+    view->AddChild(tabDesigns);
+    page->AddChild(view);
+    return page;
+}
+
+void UltraPaintSettingsDialog::UpdateTabStyleControls() {
+    if (settings && tabDesigns) SetPickedTabDesign(*tabDesigns, settings->tabDesign);
 }
 
 // Display > Theme: the look of UltraPaint alone. System follows the desktop;

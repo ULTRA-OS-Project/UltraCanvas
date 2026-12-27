@@ -61,6 +61,12 @@ a tab named *New Image*. The image made, pasted or opened there takes that
 tab; another tab, or its **×**, leaves it with nothing made. There is one such
 tab at most - **+** goes back to it - and it goes with the last image.
 
+The tab of the image on show is a filled capsule in the accent colour. Five
+other looks are in *Edit > Settings > Display > Tab style*, each shown by an
+example: outlined capsule, boxes, a line below or above the open tab, rounded
+tabs. A pick shows at once in every UltraPaint window (`display.tabs.design`
+in the settings file; the framework's `UltraCanvasTabDesign`).
+
 A dot on a tab marks unsaved changes. Its **×**, or *File ▸ Close Tab*
 (`Ctrl+W`), closes it. With unsaved changes it asks **Save**, **Don't save**
 or **Cancel**: Save writes the image first (to its file, or through *Save
@@ -247,8 +253,9 @@ JPEG, ...) holds the text as the pixels it shows.
   clipboard history UltraDesktop keeps, saying when it was copied; Paste
   Last Copied Image takes it without asking. Settings opens the settings
   window: *Display > Mouse pointer magnification glass* - on or off, 2x
-  to 6x (5x by default), and the size of the glass (100-400 px) - and *Display > Tool
-  palette* - an adaptive toolbar (a group's button shows the tool last
+  to 6x (5x by default), and the size of the glass (100-400 px) -, *Display >
+  Tab style* - how the tabs of the open images look (see *Images in tabs*) -
+  and *Display > Tool palette* - an adaptive toolbar (a group's button shows the tool last
   picked) or a static one (always the group's main tool). A change applies
   at once and is saved to `~/.config/UltraCanvas/UltraPaint/config.ini` (the
   platform's settings folder elsewhere); *Restore defaults* restores the

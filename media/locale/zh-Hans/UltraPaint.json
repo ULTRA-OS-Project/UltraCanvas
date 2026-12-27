@@ -156,6 +156,7 @@
   "Height:": "高度：",
   "Hide the preview too (no thumbnail in file managers)": "同时隐藏预览（文件管理器中不显示缩略图）",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "新像素的计算方式。照片：Lanczos 3，或用 Mitchell 获得无光晕的边缘。像素画、图标和截图：最近邻，比例为 200 %、300 % 或 400 %。任何方式都无法添加图像本身没有的细节。",
+  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "已打开图像的标签页外观。每个示例中，中间的标签页是当前打开的，圆点表示有未保存的更改：",
   "Hue / Saturation...": "色相/饱和度…",
   "Icon {0}": "图标 {0}",
   "Images, drawings and layered images": "图像、绘图和分层图像",

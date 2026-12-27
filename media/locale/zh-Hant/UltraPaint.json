@@ -156,6 +156,7 @@
   "Height:": "高度：",
   "Hide the preview too (no thumbnail in file managers)": "也隱藏預覽（檔案管理員中不顯示縮圖）",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "新像素的計算方式。相片：Lanczos 3，或用 Mitchell 取得無光暈的邊緣。像素藝術、圖示和螢幕擷取畫面：最近鄰點，比例 200 %、300 % 或 400 %。任何方式都無法加入影像本身沒有的細節。",
+  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "已開啟影像的索引標籤外觀。每個範例中，中間的索引標籤是目前開啟的，圓點表示有未儲存的變更：",
   "Hue / Saturation...": "色相/飽和度...",
   "Icon {0}": "圖示 {0}",
   "Images, drawings and layered images": "影像、繪圖和分層影像",

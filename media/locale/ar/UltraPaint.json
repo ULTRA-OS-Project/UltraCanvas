@@ -161,6 +161,7 @@
   "Height:": "الارتفاع:",
   "Hide the preview too (no thumbnail in file managers)": "إخفاء المعاينة أيضًا (بلا صورة مصغرة في مديري الملفات)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "طريقة حساب البكسلات الجديدة. للصور الفوتوغرافية: Lanczos 3، أو Mitchell لحواف بلا هالة. لفن البكسل والأيقونات ولقطات الشاشة: أقرب جار، بنسبة 200 % أو 300 % أو 400 %. لا يمكن لأي منها إضافة تفاصيل غير موجودة في الصورة.",
+  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "كيف تبدو علامات تبويب الصور المفتوحة. في كل مثال تكون علامة التبويب الوسطى هي المفتوحة، وتشير النقطة إلى تغييرات غير محفوظة:",
   "Hue / Saturation...": "تدرج اللون / التشبع...",
   "Icon {0}": "أيقونة {0}",
   "Images, drawings and layered images": "الصور والرسومات والصور متعددة الطبقات",

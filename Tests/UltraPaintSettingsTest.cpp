@@ -21,10 +21,15 @@
 //
 // The magnification glass's factor is in every file, chosen or not: one that is
 // the default of the file's time follows a new default, a chosen one stays.
+//
+// The design of the image tabs (display.tabs.design) comes back, a file without
+// it or with a word of a later release keeps the default, and Restore defaults
+// brings that back.
+// Version: 1.3.0 - the design of the image tabs
 // Version: 1.2.0 - the Adjust panel's open sections
 // Version: 1.1.0 - the recent fonts
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraPaintSettings.h"
@@ -262,6 +267,41 @@ int main() {
         UltraPaintSettings again;
         again.Load();
         TEST("and after something else was saved", again.magnifierFactor == 3);
+    }
+
+    // ===== The design of the image tabs =====
+    {
+        std::filesystem::remove(path);
+        TEST("the open image's tab is a filled capsule by default",
+             UltraPaintSettings().tabDesign == TabDesign::FilledCapsule);
+        bool all = true;
+        for (TabDesign design : AllTabDesigns()) {
+            UltraPaintSettings s;
+            s.tabDesign = design;
+            s.Save();
+            UltraPaintSettings loaded;
+            loaded.Load();
+            all = all && loaded.tabDesign == design;
+        }
+        TEST("every design comes back", all);
+        TEST("the file names it", ReadFile(path).find("display.tabs.design = rounded\n") != std::string::npos);
+
+        // The picker saved from a window that read the file before
+        UltraPaintSettings().SavePicker();
+        UltraPaintSettings kept;
+        kept.Load();
+        TEST("SavePicker keeps the design the file had", kept.tabDesign == TabDesign::Rounded);
+        kept.RestoreTabDefaults();
+        TEST("Restore defaults brings the first one back", kept.tabDesign == TabDesign::FilledCapsule);
+
+        WriteFile(path, "display.tabs.design = hologram\ndisplay.magnifier.size = 200\n");
+        UltraPaintSettings later;
+        later.Load();
+        TEST("a word of a later release keeps the default", later.tabDesign == TabDesign::FilledCapsule);
+        WriteFile(path, "display.magnifier.size = 200\n");
+        UltraPaintSettings older;
+        older.Load();
+        TEST("a file from before has the default", older.tabDesign == TabDesign::FilledCapsule);
     }
 
     std::filesystem::remove_all(scratch);

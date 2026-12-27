@@ -156,6 +156,7 @@
   "Height:": "ความสูง:",
   "Hide the preview too (no thumbnail in file managers)": "ซ่อนภาพตัวอย่างด้วย (ไม่มีภาพขนาดย่อในตัวจัดการไฟล์)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "วิธีคำนวณพิกเซลใหม่ ภาพถ่าย: Lanczos 3 หรือ Mitchell สำหรับขอบที่ไม่มีรัศมีเรือง ภาพพิกเซลอาร์ต ไอคอน และภาพหน้าจอ: เพื่อนบ้านใกล้สุด ที่ 200 %, 300 % หรือ 400 % ไม่มีวิธีใดเพิ่มรายละเอียดที่ภาพไม่มีได้",
+  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "ลักษณะของแท็บของรูปภาพที่เปิดอยู่ ในแต่ละตัวอย่าง แท็บตรงกลางคือแท็บที่เปิดอยู่ และจุดแสดงว่ามีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก:",
   "Hue / Saturation...": "เฉดสี / ความอิ่มตัวของสี...",
   "Icon {0}": "ไอคอน {0}",
   "Images, drawings and layered images": "รูปภาพ ภาพวาด และรูปภาพแบบเลเยอร์",

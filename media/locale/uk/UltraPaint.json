@@ -159,6 +159,7 @@
   "Height:": "Висота:",
   "Hide the preview too (no thumbnail in file managers)": "Приховати й мініатюру (без ескізу у файлових менеджерах)",
   "How the new pixels are worked out. Photos: Lanczos 3, or Mitchell for edges without a halo. Pixel art, icons and screenshots: Nearest, at 200 %, 300 % or 400 %. None can add detail the picture does not have.": "Як обчислюються нові пікселі. Фото: Lanczos 3 або Mitchell для країв без ореолу. Піксель-арт, значки та знімки екрана: Nearest, при 200 %, 300 % або 400 %. Жоден метод не додасть деталей, яких немає на зображенні.",
+  "How the tabs of the open images look. In each example the middle tab is the open one, and the dot marks unsaved changes:": "Як виглядають вкладки відкритих зображень. У кожному прикладі відкрито середню вкладку, а крапка позначає незбережені зміни:",
   "Hue / Saturation...": "Колірний тон / насиченість...",
   "Icon {0}": "Значок {0}",
   "Images, drawings and layered images": "Зображення, малюнки та багатошарові зображення",
