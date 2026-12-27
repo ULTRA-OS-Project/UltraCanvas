@@ -5,8 +5,8 @@
 //
 // The look is the design's "photo first": a plain ground, one blue accent,
 // the pictures edge to edge.
-// Version: 0.1.0
-// Last Modified: 2026-12-22
+// Version: 0.2.0
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -93,6 +93,7 @@ private:
     void LayoutColumns(int width);
     void UpdateHeader();
     void OpenPhoto(size_t index);
+    void WantThumbnail(size_t index, int side);
     void AskForThumbnails();
     void ApplyLook();
     void SaveSettings();
@@ -128,7 +129,7 @@ private:
     int listing_ = 0;                   // the listing asked for last; an earlier one's answer is dropped
     bool listed_ = false;               // one has come
     bool reloadWhenDone_ = false;       // the gallery changed while photos were being selected
-    std::vector<size_t> wanted_;        // thumbnails this paint asked for
+    std::vector<std::pair<size_t, int>> wanted_;   // thumbnails this paint asked for: the photo and the size
     bool wantedPosted_ = false;
     int themeHandler_ = 0;
     std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);

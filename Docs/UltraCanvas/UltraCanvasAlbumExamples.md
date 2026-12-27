@@ -195,6 +195,18 @@ album->onThumbnailNeeded = [&](size_t index) { wanted.push_back(index); };
 album->SetItemThumbnail(7, "/path/to/cache/7.jpg");
 ```
 
+A grid pinched to one or two in a row draws its tiles several times larger. An
+app that makes thumbnails in more than one size says what each was made for
+(`AlbumItem::thumbnailSide`, the last argument of `SetItemThumbnail`) and is
+told when a tile is drawn more than a quarter larger than that; the thumbnail
+it has stays until the sharper one comes:
+
+```cpp
+album->onSharperThumbnailNeeded = [&](size_t index, int side) { wanted.push_back(index); };
+
+album->SetItemThumbnail(7, "/path/to/cache/7-1024.jpg", 1024);
+```
+
 - It is called **while the album paints**, for each visible tile without a
   readable thumbnail, first to last, then for the tiles of one view's height
   above and below. Note the index and do the work after the paint
@@ -232,6 +244,7 @@ cfg.targetImageWidth = 220;   // used when sizingMode == ImageSize
 cfg.pinchItemsPerRow    = true;   // two fingers change itemsPerRow (default off) ...
 cfg.pinchMinItemsPerRow = 3;      // ... between these two
 cfg.pinchMaxItemsPerRow = 7;
+cfg.wholeAtOnePerRow    = true;   // Uniform Grid, one per row: each picture in its own proportions (default off)
 cfg.holdToSelect     = true;      // a finger's hold on a tile starts selecting (default off)
 cfg.fastScrollHandle = true;      // a handle a finger can drag, not the thin bar (default off)
 cfg.fastScrollHideMs = 1500;      // it hides this long after a scroll; 0 = always there
@@ -457,6 +470,7 @@ std::function<void(const std::vector<size_t>&)> onSelectionChanged;
 std::function<void(bool)> onSelectingChanged;     // the selecting state began / ended
 std::function<void(int)> onItemsPerRowPinched;   // a pinch changed the items per row to this many
 std::function<void(size_t)> onThumbnailNeeded;   // a tile in view has no thumbnail (called while painting)
+std::function<void(size_t, int)> onSharperThumbnailNeeded;   // ... or one too small for how large it is drawn: the side needed
 std::function<std::string(size_t)> fastScrollLabel;  // what the handle's label reads for the item at the top
 ```
 

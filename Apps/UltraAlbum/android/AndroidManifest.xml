@@ -39,7 +39,7 @@
             android:name="org.ultraos.ultracanvas.UltraCanvasActivity"
             android:label="UltraAlbum"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|uiMode|fontScale"
             android:exported="true">
 
             <!-- libUltraAlbum.so, the UltraAlbum target on Android

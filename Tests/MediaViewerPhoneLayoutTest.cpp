@@ -243,6 +243,13 @@ int main() {
     Check(b.Text("MV_CaptionTitle") == "photo1.ppm" && b.Text("MV_CaptionDetail") == "2 / 4",
           "the caption: the file's name over its number");
 
+    const auto points = [&viewer](const char* id) {
+        return dynamic_cast<UltraCanvasLabel*>(viewer->FindChildById(id))->GetStyle().fontStyle.fontSize;
+    };
+    Check(std::abs(points("MV_CaptionTitle") - UltraCanvasTheme::Current().FontSize(ThemeTextRole::Caption)) < 0.01 &&
+          std::abs(points("MV_CaptionDetail") - UltraCanvasTheme::Current().FontSize(ThemeTextRole::Small)) < 0.01,
+          "in the theme's text sizes");
+
     std::cout << "\nThe caption\n";
     viewer->SetCaptionProvider([](size_t i) {
         return UltraCanvasMediaViewer::Caption{ "Day " + std::to_string(i), i == 2 ? "" : "16:42" };

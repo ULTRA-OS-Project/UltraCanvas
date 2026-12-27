@@ -1,6 +1,7 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.45.1 - the phone layout's texts in the theme's sizes (PhoneText), a third smaller than before
 // Version: 1.45.0 - every text the viewer shows goes through Tr: the toolbar's tooltips, the zoom and
 //                   transition boxes (their callbacks look the chosen text up in the list the box was filled
 //                   from), the adjustment captions, the Details pane (labels, headings and values; sizes
@@ -123,7 +124,7 @@
 // Version: 1.9.1 - *.ucd: header and thumbnail through the UCD container engine; the
 //                  encryption line names the key source the spec defines
 // Version: 1.9.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // V1.9.0: Save image as offers FileLoader's types - every bitmap type this
 //   build writes - instead of six of its own; and another size in a bitmap
 //   type's Settings - the
@@ -352,6 +353,16 @@ static constexpr Color kPhoneGround(14, 14, 16, 255);
 static constexpr float kPhoneButton = 44.0f;   // the least a finger hits surely
 static constexpr float kPhoneBar = 52.0f;      // both bars: the picture's middle stays when they go
 static constexpr float kPhoneInset = 4.0f;
+
+// The phone layout's text sizes are the theme's, so the phone's own text size
+// is in them. In a bar of fixed height only up to a third larger: beyond that
+// its two lines would no longer fit.
+static float PhoneText(ThemeTextRole role, bool inBar = true) {
+    const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+    const double size = theme.FontSize(role);
+    if (!inBar || theme.fonts.scale <= 1.3) return static_cast<float>(size);
+    return static_cast<float>(size * 1.3 / theme.fonts.scale);
+}
 
 // A button of the phone layout: nothing but its icon until it is pressed.
 static void MakePhoneButton(UltraCanvasButton& button) {
@@ -4421,9 +4432,9 @@ void UltraCanvasMediaViewer::BuildPhoneHeader() {
         lines->AddChild(label);
         return label;
     };
-    captionTitle = line("MV_CaptionTitle", 20, 15, Color(242, 242, 244, 255));
+    captionTitle = line("MV_CaptionTitle", 22, PhoneText(ThemeTextRole::Caption), Color(242, 242, 244, 255));
     captionTitle->SetFontWeight(FontWeight::Bold);
-    captionDetail = line("MV_CaptionDetail", 16, 12, Color(163, 163, 173, 255));
+    captionDetail = line("MV_CaptionDetail", 20, PhoneText(ThemeTextRole::Small), Color(163, 163, 173, 255));
     phoneHeader->AddChild(lines);
 
     moreButton = std::make_shared<UltraCanvasButton>("MV_More", 0, 0, kPhoneButton, kPhoneButton, "");
@@ -4449,10 +4460,12 @@ void UltraCanvasMediaViewer::SetPhoneLayout(bool on) {
     bottomBar->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(on ? kPhoneBar : 26.0f));
     if (on) bottomBar->SetPadding(kPhoneInset, kPhoneInset, kPhoneInset, 16);
     else bottomBar->SetPadding(2, 10, 2, 10);
-    infoLabel->SetFontSize(on ? 12.0f : 11.0f);
+    infoLabel->SetFontSize(on ? PhoneText(ThemeTextRole::Small) : 11.0f);
+    captionTitle->SetFontSize(PhoneText(ThemeTextRole::Caption));
+    captionDetail->SetFontSize(PhoneText(ThemeTextRole::Small));
     for (UltraCanvasButton* button : { unlockButton.get(), repairButton.get() }) {
         button->SetElementSize(on ? Size2Df(104, kPhoneButton) : Size2Df(78, 20));
-        button->SetFontSize(on ? 14.0f : 11.0f);
+        button->SetFontSize(on ? PhoneText(ThemeTextRole::Caption) : 11.0f);
     }
     for (UltraCanvasButton* button : { detailsButton.get(), settingsButton.get() }) {
         if (on) {
@@ -4464,7 +4477,7 @@ void UltraCanvasMediaViewer::SetPhoneLayout(bool on) {
             button->SetAcceptsFocus(true);
         }
     }
-    if (detailsText) static_cast<UltraCanvasTextArea*>(detailsText.get())->SetFontSize(on ? 14.0f : 11.0f);
+    if (detailsText) static_cast<UltraCanvasTextArea*>(detailsText.get())->SetFontSize(on ? PhoneText(ThemeTextRole::Caption, false) : 11.0f);
 
     if (toolbar) toolbar->SetVisible(topBarsVisible && !on);
     phoneHeader->SetVisible(topBarsVisible && on);
@@ -4517,7 +4530,7 @@ void UltraCanvasMediaViewer::AddPhoneMenuItems(UltraCanvasMenu& menu) {
     style.itemHeight = static_cast<int>(kPhoneButton);
     style.paddingLeft = style.paddingRight = 16;
     style.minWidth = 220;
-    style.font.fontSize = 15.0f;
+    style.font.fontSize = PhoneText(ThemeTextRole::Body);
     menu.SetStyle(style);
 
     // No key names: there are no keys.

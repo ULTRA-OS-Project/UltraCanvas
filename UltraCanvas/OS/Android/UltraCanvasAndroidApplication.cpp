@@ -1,5 +1,7 @@
 // OS/Android/UltraCanvasAndroidApplication.cpp
 // Android platform implementation for UltraCanvas Framework.
+// Version: 1.8.0 - the phone's dark mode and text size (DetectHostAppearanceNative), read again when
+//                 they change
 // Version: 1.7.1 - a tap on the field that has the caret asks for the soft keyboard again: one put
 //                 away with the back button stayed away (ShowKeyboardForTapOnCaret)
 // Version: 1.7.0 - OpenURLAndroid: an address opened by UltraCanvasActivity.openUrl (ACTION_VIEW)
@@ -15,7 +17,7 @@
 // Version: 1.1.0 - RegisterPlatformBundledFonts: the bundled fonts' registration, shared with a tool
 // Version: 1.0.1 - InitializeNative marks the application initialized, so Run() runs
 // Version: 1.0.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -625,6 +627,8 @@ namespace UltraCanvas {
                     win->HandleNativeSurfaceResized();
                 });
                 UltraCanvasAndroidDesktop::Get().PhoneSurfaceChanged(androidApp->window);
+                // Dark mode or the text size, switched while the app runs.
+                ScheduleHostAppearanceRefresh();
                 break;
             }
             case APP_CMD_GAINED_FOCUS:
@@ -1349,6 +1353,48 @@ namespace UltraCanvas {
             case UCKeys::NumPadEnter:    return '\r';
             default:                     return 0;
         }
+    }
+
+    // ===== HOST APPEARANCE =====
+    //   dark          the configuration's night mode
+    //   text scale    the configuration's fontScale: Settings, Display, Font size
+    //   fonts         the bundled families (DetectSystemFontStyleNative); their
+    //                 12 points are the 16 sp Android sets its own texts in
+    // Both arrive again as APP_CMD_CONFIG_CHANGED where the manifest's
+    // configChanges names them (uiMode, fontScale); otherwise Android starts
+    // the activity anew.
+
+    static double AndroidFontScale() {
+        JNIEnv* env = AndroidJni::GetEnv();
+        jobject activity = AndroidJni::GetActivity();
+        if (!env || !activity || env->PushLocalFrame(8) != 0) return 1.0;
+        double scale = 1.0;
+        // Context.getResources().getConfiguration().fontScale
+        jmethodID getResources = env->GetMethodID(env->GetObjectClass(activity), "getResources",
+                                                  "()Landroid/content/res/Resources;");
+        jobject resources = getResources ? env->CallObjectMethod(activity, getResources) : nullptr;
+        if (resources && !env->ExceptionCheck()) {
+            jmethodID getConfiguration = env->GetMethodID(env->GetObjectClass(resources), "getConfiguration",
+                                                          "()Landroid/content/res/Configuration;");
+            jobject configuration = getConfiguration ? env->CallObjectMethod(resources, getConfiguration) : nullptr;
+            if (configuration && !env->ExceptionCheck()) {
+                jfieldID fontScale = env->GetFieldID(env->GetObjectClass(configuration), "fontScale", "F");
+                if (fontScale) scale = env->GetFloatField(configuration, fontScale);
+            }
+        }
+        if (AndroidJni::ClearException(env, "fontScale")) scale = 1.0;
+        env->PopLocalFrame(nullptr);
+        // Android's own range is 0.85 to 2; a maker's may be wider.
+        return scale >= 0.5 && scale <= 3.0 ? scale : 1.0;
+    }
+
+    HostAppearance UltraCanvasAndroidApplication::DetectHostAppearanceNative() {
+        HostAppearance host = UltraCanvasApplicationBase::DetectHostAppearanceNative();
+        host.source = "android-configuration";
+        android_app* app = GetAndroidApp();
+        if (app && app->config) host.dark = AConfiguration_getUiModeNight(app->config) == ACONFIGURATION_UI_MODE_NIGHT_YES;
+        host.textScale = AndroidFontScale();
+        return host;
     }
 
     // ===== FONTS =====

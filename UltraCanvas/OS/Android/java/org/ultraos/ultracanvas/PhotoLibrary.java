@@ -9,8 +9,8 @@
 // methods at the end with the request's id. They are implemented in
 // UltraCanvasAndroidPhotoLibrary.cpp.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-22
+// Version: 1.1.0 - large thumbnails from the photo itself (decodeScaled)
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 package org.ultraos.ultracanvas;
@@ -28,6 +28,7 @@ import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ImageDecoder;
 import android.graphics.Matrix;
 import android.net.Uri;
 import android.os.Build;
@@ -311,6 +312,14 @@ public final class PhotoLibrary {
     @SuppressWarnings("deprecation")
     private Bitmap loadThumbnail(long id, boolean video, int side) throws IOException {
         ContentResolver resolver = activity.getContentResolver();
+        if (!video && side > SYSTEM_THUMBNAIL_SIDE) {
+            try {
+                return decodeScaled(resolver, uriOf(id, false), side);
+            } catch (IOException e) {
+                // A format it cannot read, or a damaged file: what the system has.
+                Log.w(TAG, "PhotoLibrary: " + id + " not decoded at " + side + ": " + e);
+            }
+        }
         if (Build.VERSION.SDK_INT >= 29) {
             // Fitted into the size, so twice the side leaves the shorter one
             // large enough up to a 2:1 picture. Upright already.
@@ -327,6 +336,32 @@ public final class PhotoLibrary {
         Matrix turn = new Matrix();
         turn.postRotate(degrees);
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), turn, true);
+    }
+
+    // Android's own thumbnails are about half the screen's width large,
+    // whatever is asked for: enough up to here.
+    private static final int SYSTEM_THUMBNAIL_SIDE = 256;
+
+    // The photo itself, upright, its shorter side at most `side` pixels.
+    private static Bitmap decodeScaled(ContentResolver resolver, Uri uri, final int side) throws IOException {
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri),
+                new ImageDecoder.OnHeaderDecodedListener() {
+                    @Override
+                    public void onHeaderDecoded(ImageDecoder decoder, ImageDecoder.ImageInfo info,
+                                                ImageDecoder.Source source) {
+                        // compress() reads the pixels, so not on the graphics card.
+                        decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                        int width = info.getSize().getWidth();
+                        int height = info.getSize().getHeight();
+                        // A panorama: its longer side ends at four times.
+                        float scale = Math.min((float) side / Math.min(width, height),
+                                               4.0f * side / Math.max(width, height));
+                        if (scale < 1.0f) {
+                            decoder.setTargetSize(Math.max(1, Math.round(width * scale)),
+                                                  Math.max(1, Math.round(height * scale)));
+                        }
+                    }
+                });
     }
 
     private int orientationOf(long id) {

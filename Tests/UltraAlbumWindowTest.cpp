@@ -74,6 +74,7 @@ public:
         std::vector<std::function<void(std::vector<PhotoLibraryItem>)>> listings;
         std::vector<std::pair<std::string, std::function<void(bool)>>> thumbnails;
         std::vector<std::string> thumbnailPaths;
+        std::vector<int> thumbnailSides;
         int asked = 0, settingsOpened = 0, files = 0;
         std::string file;                       // every item's file; "" = gone
         std::vector<std::string> filesAsked;    // the items' ids
@@ -94,10 +95,11 @@ public:
     void ListItems(std::function<void(std::vector<PhotoLibraryItem>)> done) override {
         state_.listings.push_back(std::move(done));
     }
-    void RequestThumbnail(const PhotoLibraryItem& item, int, const std::string& path,
+    void RequestThumbnail(const PhotoLibraryItem& item, int side, const std::string& path,
                           std::function<void(bool)> done) override {
         state_.thumbnails.emplace_back(item.id, std::move(done));
         state_.thumbnailPaths.push_back(path);
+        state_.thumbnailSides.push_back(side);
     }
     void RequestFile(const PhotoLibraryItem& item, const std::string&,
                      std::function<void(std::string)> done) override {
@@ -407,6 +409,72 @@ static void TestNextStart(TestApplication& app, const std::string& folder) {
     Test("a tablet has more columns, not larger tiles", b.album.Album()->GetConfig().itemsPerRow == 13);
 }
 
+// One photo in a row: whole, and from a thumbnail made for that size. The
+// texts in the theme's sizes, with the phone's own text size in them.
+static void TestOnePerRowAndText(TestApplication& app, const std::string& folder) {
+    TestLibrary::State gallery;
+    gallery.access = PhotoLibraryAccess::Full;
+    gallery.items = Photos(40);
+    Bench b(app, gallery, folder);
+    b.Open();
+    b.AnswerListing();
+    UltraCanvasAlbum& grid = *b.album.Album();
+    Test("a pinch may go down to one in a row", grid.GetConfig().pinchMinItemsPerRow == 1);
+
+    std::error_code ec;
+    const fs::path picture = PathFromUtf8(GetResourcesDir() + "media/appicon/UltraAlbum.png");
+    const auto answerAll = [&] {
+        while (!gallery.thumbnails.empty()) {
+            auto done = std::move(gallery.thumbnails.front().second);
+            gallery.thumbnails.erase(gallery.thumbnails.begin());
+            fs::copy_file(picture, PathFromUtf8(gallery.thumbnailPaths.front()), ec);
+            gallery.thumbnailPaths.erase(gallery.thumbnailPaths.begin());
+            done(!ec);
+        }
+    };
+    for (int i = 0; i < 20 && (i == 0 || !gallery.thumbnails.empty()); ++i) {
+        answerAll();
+        b.Frame();
+    }
+    Test("four in a row need the grid's own size only", !gallery.thumbnailSides.empty() &&
+         std::all_of(gallery.thumbnailSides.begin(), gallery.thumbnailSides.end(),
+                     [](int side) { return side == UltraAlbum::ThumbnailStore::kSide; }));
+    gallery.thumbnailSides.clear();
+    grid.SetItemsPerRow(1);
+    b.Frame();
+    Test("one in a row asks for a sharper one", !gallery.thumbnailSides.empty() && gallery.thumbnailSides[0] == 512);
+    const std::string before = grid.GetItems()[0].thumbnailPath;
+    Test("and shows the other until it comes", !before.empty());
+    answerAll();
+    b.Frame();
+    Test("then that one", grid.GetItems()[0].thumbnailPath != before && grid.GetItems()[0].thumbnailSide == 512);
+    gallery.thumbnailSides.clear();
+    answerAll();
+    b.Frame();
+    b.Frame();
+    Test("and asks no more for it", std::none_of(gallery.thumbnails.begin(), gallery.thumbnails.end(),
+         [&](const auto& asked) { return asked.first == gallery.items[0].id; }));
+    b.Shot("one-per-row");
+
+    const auto points = [](ThemeTextRole role) { return static_cast<float>(UltraCanvasTheme::Current().FontSize(role)); };
+    const auto shown = [&b](const std::string& id) { return b.Label(id)->GetStyle().fontStyle.fontSize; };
+    Test("the title and the count in the theme's sizes",
+         std::abs(shown("ua-title") - points(ThemeTextRole::Title)) < 0.01 &&
+             std::abs(shown("ua-count") - points(ThemeTextRole::Small)) < 0.01);
+    const float title = static_cast<float>(shown("ua-title")), section = grid.GetConfig().sectionFontSize;
+    const UltraCanvasTheme before2 = UltraCanvasTheme::Current();
+    UltraCanvasTheme larger = before2;
+    larger.fonts.scale *= 1.5;
+    UltraCanvasTheme::SetCurrent(larger);
+    b.Frame();
+    Test("a larger text size on the phone makes them larger",
+         std::abs(shown("ua-title") - title * 1.5f) < 0.01 &&
+             std::abs(grid.GetConfig().sectionFontSize - section * 1.5f) < 0.01);
+    b.Shot("large-text");
+    UltraCanvasTheme::SetCurrent(before2);
+    b.Frame();
+}
+
 // The spec's large library. The time is printed, not checked: a CI machine's
 // says nothing about a phone's.
 static void TestLarge(TestApplication& app, const std::string& folder) {
@@ -450,6 +518,7 @@ int main() {
     TestAccess(app, PathToUtf8(root / "access"));
     TestPhotos(app, PathToUtf8(root / "photos"));
     TestNextStart(app, PathToUtf8(root / "photos"));
+    TestOnePerRowAndText(app, PathToUtf8(root / "photos") + "/one");
     TestLarge(app, PathToUtf8(root / "large"));
     std::error_code ec;
     fs::remove_all(root, ec);

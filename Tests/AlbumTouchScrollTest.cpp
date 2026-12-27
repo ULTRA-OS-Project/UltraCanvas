@@ -460,6 +460,47 @@ int main() {
         TEST("after a pinch one finger scrolls again", scrollY() != rest);
     }
 
+    // ===== The grid's width, and one whole picture in a row =====
+    {
+        window->RemoveChild(grid);
+        window->RemoveChild(strip);
+        auto wide = MakeAlbum("wide", 20, 20, AlbumLayout::UniformGrid);
+        int hit = -1;
+        wide->onItemClicked = [&hit](size_t i) { hit = static_cast<int>(i); };
+        AlbumConfig cfg = wide->GetConfig();
+        cfg.outerPadding = 0;
+        cfg.gap = 2;
+        cfg.itemsPerRow = 7;              // 300 - 6 * 2 leaves 288: 41 each, and one over
+        cfg.pinchItemsPerRow = true;
+        cfg.pinchMinItemsPerRow = 1;
+        wide->SetConfig(cfg);
+        window->AddChild(wide);
+        h.Frame();
+        auto tapped = [&](Point2Di at) { hit = -1; h.Tap(at); return hit; };
+        TEST("seven columns reach the right edge", tapped(Point2Di(20 + 299, 20 + 10)) == 6);
+        TEST("and begin at the left one", tapped(Point2Di(20, 20 + 10)) == 0);
+
+        h.Pinch(Point2Di(20 + 150, 20 + 30), 40, 280);
+        TEST("a pinch far apart goes down to one in a row", wide->GetConfig().itemsPerRow == 1);
+        while (wide->GetScrollPosition().y > 0 && wide->ScrollByTouch(0, 200)) {}
+        TEST("back at the top", wide->GetScrollPosition().y == 0);
+        // 300 wide: a 2:1 picture is 150 high, a square one 300.
+        for (size_t i = 0; i < 2; ++i) wide->GetItem(i)->aspectRatio = i == 0 ? 2.0 : 1.0;
+        cfg = wide->GetConfig();
+        cfg.wholeAtOnePerRow = true;
+        wide->SetConfig(cfg);
+        h.Frame();
+        TEST("one in a row is as tall as its picture", tapped(Point2Di(170, 20 + 149)) == 0 && tapped(Point2Di(170, 20 + 153)) == 1);
+        wide->GetItem(0)->aspectRatio = 0.2;     // a very tall one
+        wide->SetConfig(cfg);
+        h.Frame();
+        TEST("and never taller than the view", tapped(Point2Di(170, 20 + 298)) == 0);
+        window->RemoveChild(wide);
+        window->AddChild(grid);
+        window->AddChild(strip);
+        h.Frame();
+    }
+
     // ===== Sections: a header over each group =====
     {
         window->RemoveChild(grid);

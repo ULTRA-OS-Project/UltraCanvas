@@ -1,6 +1,8 @@
 // core/UltraCanvasAlbum.cpp
 // Photo / video / music album widget with selectable layout designs, per-item
 // crop / zoom / stretch fitting, action icons and visitor / edit / admin modes.
+// Version: 1.18.0 - wholeAtOnePerRow and columns without a rest at the right edge (LayoutUniformGrid);
+//                  onSharperThumbnailNeeded
 // Version: 1.17.0 - thumbnails on demand (onThumbnailNeeded, SetItemThumbnail, AskForThumbnailsNearby); a
 //                  text badge and a heart on a tile
 // Version: 1.16.0 - section headers, the current one pinned (LayoutSections, PinnedHeader); a finger-sized
@@ -14,7 +16,7 @@
 // Version: 1.11.0 - onItemPressed on a tile's press; ReleaseDrag forgets it for an owner carrying the tile; DragOut gone
 // Version: 1.10.0 - AlbumConfig::FromTheme
 // Version: 1.9.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // V1.8.0: A picture saved over shows its new content. The paths a paint drew
 //   go to an UltraCanvasImageFileWatch, whose worker checks the files and
 //   drops a changed one from the image cache; the album then relayouts and
@@ -212,9 +214,10 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
-    void UltraCanvasAlbum::SetItemThumbnail(size_t index, const std::string& path) {
+    void UltraCanvasAlbum::SetItemThumbnail(size_t index, const std::string& path, int side) {
         if (index >= items.size()) return;
         items[index].thumbnailPath = path;
+        items[index].thumbnailSide = side;
         RequestRedraw();
     }
 
@@ -728,14 +731,35 @@ namespace UltraCanvas {
         int cellH = imgH + capH;
 
         int x0 = area.x, y0 = area.y;
+        if (cols == 1 && config.wholeAtOnePerRow && !cards) {
+            int y = y0;
+            for (size_t i = first; i < last; ++i) {
+                const int wholeH = std::clamp(static_cast<int>(std::lround(cellW / std::max(0.05, ItemAspect(items[i])))),
+                                              1, std::max(1, ContentBounds().height));
+                TileLayout t;
+                t.rect = Rect2Di(x0, y, cellW, wholeH + capH);
+                t.imageRect = Rect2Di(x0, y, cellW, wholeH);
+                t.itemIndex = i;
+                tiles.push_back(t);
+                y += wholeH + capH + gap;
+            }
+            return last > first ? y - gap : y;
+        }
+        // Where a column begins, the division's rest spread over them all:
+        // rounded down each, seven columns left a strip of up to six pixels
+        // at the right edge.
+        const auto columnStart = [&](int col) {
+            return static_cast<int>(static_cast<int64_t>(col) * (area.width + gap) / cols);
+        };
         for (size_t i = first; i < last; ++i) {
             int col = static_cast<int>(i - first) % cols;
             int row = static_cast<int>(i - first) / cols;
-            int x = x0 + col * (cellW + gap);
+            int x = x0 + columnStart(col);
+            int w = std::max(1, columnStart(col + 1) - gap - columnStart(col));
             int y = y0 + row * (cellH + gap);
             TileLayout t;
-            t.rect = Rect2Di(x, y, cellW, cellH);
-            t.imageRect = Rect2Di(x, y, cellW, imgH);
+            t.rect = Rect2Di(x, y, w, cellH);
+            t.imageRect = Rect2Di(x, y, w, imgH);
             t.itemIndex = i;
             tiles.push_back(t);
         }
@@ -1512,6 +1536,16 @@ namespace UltraCanvas {
             }
             DrawPlaceholder(ctx, item, rect);
             return;
+        }
+
+        if (onSharperThumbnailNeeded && item.thumbnailSide > 0) {
+            // A little enlargement is not seen, and costs no second thumbnail.
+            constexpr double kSeen = 1.25;
+            const UltraCanvasWindowBase* window = GetWindow();
+            const double drawn = std::min(rect.width, rect.height) * (window ? window->GetDeviceScale() : 1.0f);
+            const size_t index = static_cast<size_t>(&item - items.data());
+            if (drawn > item.thumbnailSide * kSeen && index < items.size())
+                onSharperThumbnailNeeded(index, static_cast<int>(std::lround(drawn)));
         }
 
         ctx->PushState();

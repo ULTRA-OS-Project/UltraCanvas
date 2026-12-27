@@ -2,6 +2,9 @@
 // Photo / video / music album widget: a self-rendered media grid with selectable
 // layout designs, per-item crop / zoom / stretch fitting, action icons and
 // visitor / user-edit / admin modes. A companion to UltraCanvasSlideshow.
+// Version: 1.18.0 - one item per row can show each picture whole (AlbumConfig::wholeAtOnePerRow); a
+//                  thumbnail drawn larger than it is asks for a sharper one (AlbumItem::thumbnailSide,
+//                  onSharperThumbnailNeeded); the grid's columns fill the width to the last pixel
 // Version: 1.17.0 - for libraries whose thumbnails are made on demand: onThumbnailNeeded asks for the ones
 //                  coming into view, SetItemThumbnail brings one; a video's length and a heart on a tile
 //                  (AlbumItem::badgeText, favourite)
@@ -20,7 +23,7 @@
 // Version: 1.11.0 - onItemPressed and ReleaseDrag: an owner carrying a tile's drag itself; onItemDraggedOut (1.9.0) gone
 // Version: 1.10.0 - AlbumConfig::FromTheme, ApplyTheme
 // Version: 1.9.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // V1.7.0: Automatic video poster frames (AlbumConfig::videoPosterFrames, on by
 //   default) — a Video item with no thumbnailPath now has its cover extracted
 //   from the clip itself on a background thread and cached in memory, so video
@@ -219,6 +222,11 @@ namespace UltraCanvas {
         // Justified / Masonry so the layout can run without decoding every image.
         double aspectRatio = 0.0;
 
+        // What the thumbnail's shorter side was made for, in pixels, where the
+        // app makes thumbnails in several sizes (onSharperThumbnailNeeded).
+        // 0 = the only size there is.
+        int thumbnailSide = 0;
+
         // Promote this item in the Mosaic layout (spans a 2x2 block). The first
         // featured item wins; if none is flagged, item 0 is treated as featured.
         bool featured = false;
@@ -273,6 +281,11 @@ namespace UltraCanvas {
         bool  pinchItemsPerRow    = false;
         int   pinchMinItemsPerRow = 3;
         int   pinchMaxItemsPerRow = 7;
+
+        // The Uniform Grid with one item per row, as a pinch can leave it:
+        // each picture in its own proportions (its aspectRatio, no taller than
+        // the view), in place of the grid's cell. Opt-in.
+        bool  wholeAtOnePerRow    = false;
 
         int   gap          = 8;         // spacing between tiles (px)
         int   outerPadding = 12;        // padding around the whole album (px)
@@ -468,7 +481,8 @@ namespace UltraCanvas {
         // The thumbnail asked for by onThumbnailNeeded is there: the tile draws
         // `path` from now on. The layout stays as it is, so set the item's
         // aspectRatio beforehand for a layout that follows it.
-        void SetItemThumbnail(size_t index, const std::string& path);
+        // `side`: see AlbumItem::thumbnailSide.
+        void SetItemThumbnail(size_t index, const std::string& path, int side = 0);
 
         // Groups the items anew (days, months, years) without replacing them:
         // `sectionOf` is asked once for each, and what is selected stays so.
@@ -508,6 +522,13 @@ namespace UltraCanvas {
         // at every paint until SetItemThumbnail answers, from inside the
         // paint: note the index and return, change nothing in the album.
         std::function<void(size_t)> onThumbnailNeeded;
+
+        // A tile in view is drawn a good deal larger than its thumbnail was
+        // made for (AlbumItem::thumbnailSide, where that is set): its index,
+        // and the shorter side it is drawn at in the screen's pixels. The
+        // thumbnail it has stays until SetItemThumbnail brings another. Asked
+        // at every paint, from inside it, as onThumbnailNeeded is.
+        std::function<void(size_t, int side)> onSharperThumbnailNeeded;
 
         // ===== EVENTS =====
         std::function<void(size_t)> onItemClicked;        // single click / tap

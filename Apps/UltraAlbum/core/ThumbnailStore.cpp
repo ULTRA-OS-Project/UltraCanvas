@@ -1,7 +1,7 @@
 // Apps/UltraAlbum/core/ThumbnailStore.cpp
 // See ThumbnailStore.h.
-// Version: 0.1.0
-// Last Modified: 2026-12-22
+// Version: 0.2.0
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ThumbnailStore.h"
 
@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <iterator>
 #include <system_error>
 
 namespace fs = std::filesystem;
@@ -47,7 +48,14 @@ ThumbnailStore::~ThumbnailStore() {
     if (trimmer_.joinable()) trimmer_.join();
 }
 
-std::string ThumbnailStore::FileName(const PhotoLibraryItem& item) {
+int ThumbnailStore::SideFor(int drawn) {
+    // As the album: up to a quarter larger than it is, nothing is seen.
+    for (const int side : kSides)
+        if (drawn <= side * 1.25) return side;
+    return kSides[std::size(kSides) - 1];
+}
+
+std::string ThumbnailStore::FileName(const PhotoLibraryItem& item, int side) {
     // FNV-1a over what makes this picture this picture. An id is a number on
     // a phone and a whole path on a desktop, too long for a file's name.
     uint64_t hash = 1469598103934665603ull;
@@ -59,7 +67,7 @@ std::string ThumbnailStore::FileName(const PhotoLibraryItem& item) {
     mix(std::to_string(item.modifiedAt));
     mix(std::to_string(item.fileSize));
     char name[40];
-    std::snprintf(name, sizeof name, "%016llx-%d%s", static_cast<unsigned long long>(hash), kSide, kExtension);
+    std::snprintf(name, sizeof name, "%016llx-%d%s", static_cast<unsigned long long>(hash), side, kExtension);
     return name;
 }
 
@@ -67,17 +75,17 @@ std::string ThumbnailStore::PathOf(const std::string& name) const {
     return PathToUtf8(PathFromUtf8(folder_) / PathFromUtf8(name));
 }
 
-std::string ThumbnailStore::Find(const PhotoLibraryItem& item) const {
-    const std::string name = FileName(item);
+std::string ThumbnailStore::Find(const PhotoLibraryItem& item, int side) const {
+    const std::string name = FileName(item, side);
     return have_.count(name) ? PathOf(name) : std::string();
 }
 
-void ThumbnailStore::Want(const std::vector<PhotoLibraryItem>& items) {
+void ThumbnailStore::Want(const std::vector<Wanted>& items) {
     queue_.clear();
     if (folder_.empty()) return;
     // Backwards, as the next one is taken from the end.
     for (auto item = items.rbegin(); item != items.rend(); ++item) {
-        const std::string name = FileName(*item);
+        const std::string name = FileName(item->item, item->side);
         if (running_.count(name) || failed_.count(name)) continue;
         queue_.push_back(*item);
     }
@@ -86,17 +94,17 @@ void ThumbnailStore::Want(const std::vector<PhotoLibraryItem>& items) {
 
 void ThumbnailStore::StartNext() {
     while (running_.size() < kAtOnce && !queue_.empty()) {
-        const PhotoLibraryItem item = std::move(queue_.back());
+        const auto [item, side] = std::move(queue_.back());
         queue_.pop_back();
-        const std::string name = FileName(item);
+        const std::string name = FileName(item, side);
         if (!running_.insert(name).second) continue;
-        library_.RequestThumbnail(item, kSide, PathOf(name), [this, alive = alive_, name, id = item.id](bool ok) {
+        library_.RequestThumbnail(item, side, PathOf(name), [this, alive = alive_, name, id = item.id, side = side](bool ok) {
             if (!*alive) return;
             running_.erase(name);
             if (ok) have_.insert(name);
             else failed_.insert(name);
             StartNext();
-            if (ok && onReady) onReady(id, PathOf(name));
+            if (ok && onReady) onReady(id, PathOf(name), side);
         });
     }
 }

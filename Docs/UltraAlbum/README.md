@@ -36,7 +36,7 @@ where they are.
 |---|---|
 | Drag up or down | scrolls; a quick flick runs on |
 | The handle at the right edge | drags through the whole library and names the month |
-| Pinch | more or fewer columns, three to seven on a phone, kept for the next start |
+| Pinch | more or fewer columns, from seven on a phone down to one, kept for the next start; one in a row shows each photo whole |
 | *Years*, *Months*, *Days* | what the headers group by, kept for the next start |
 | Tap | opens the photo or video |
 | Swipe over an open one | to the left the next (older) one, to the right the previous |
@@ -47,7 +47,8 @@ where they are.
 
 A video shows its length at the lower right, a favourite a heart at the lower
 left. A photo taken or deleted meanwhile appears or goes by itself. The look
-is light or dark as the phone's.
+is light or dark as the phone's, and the texts follow the text size set in the
+phone's settings.
 
 ## Access to your photos
 
@@ -65,7 +66,8 @@ A change made in the phone's settings is seen when you come back.
 
 ## Thumbnails
 
-Made as they come into view and kept in the app's cache, up to 500 MB; above
+Made as they come into view - sharper ones when one or two stand in a row -
+and kept in the app's cache, up to 500 MB; above
 that the oldest go. Clearing the app's cache in the phone's settings only
 means they are made again.
 
