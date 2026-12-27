@@ -13,7 +13,8 @@
 - **The overview**: the money of each currency from pending to paid, a
   period's clicks, sales, new customers and earnings, the earnings by week
   and by where they came from, by campaign and by product, and every
-  commission with where it stands.
+  commission with where it stands: pending until which day, waiting for the
+  delivery of hardware, approved, paid or taken back.
 - **Links and QR codes**: a link to a product, to the store or to the
   programme itself, with a campaign's name; its code in one of eight colours
   with a line under it, saved as SVG or PNG.

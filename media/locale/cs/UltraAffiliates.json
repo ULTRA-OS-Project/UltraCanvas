@@ -48,6 +48,7 @@
   "Earned for you": "Vyděláno pro vás",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Všechny placené produkty v obchodě a váš výdělek z odkazu na každý z nich: podíl z prodeje od obchodu a to, co přidá vydavatel.",
   "Every product": "Všechny produkty",
+  "For hardware, the days until a commission is approved count from the delivery.": "U hardwaru se dny do schválení provize počítají od doručení.",
   "For print: sharp at every size": "Pro tisk: ostrý v každé velikosti",
   "For the screen: 1200 pixels wide": "Pro obrazovku: šířka 1200 pixelů",
   "Forfeited": "Propadlo",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "UltraAccount se nepodařilo spustit.",
   "Up to": "Vyúčtováno do",
   "VAT number": "DIČ",
+  "Waiting for delivery": "Čeká na doručení",
   "Waiting for the review": "Čeká na ověření",
   "Website": "Web",
   "What happened": "Co se stalo",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0} momentálně nemá žádný partnerský program.",
   "{0} until {1}": "{0} do {1}",
   "{0}, and what the publisher adds": "{0} a to, co přidá vydavatel",
+  "{0}, for hardware from its delivery": "{0}, u hardwaru od doručení",
   "{0}, for {1} months": "{0} na {1} měs."
 }

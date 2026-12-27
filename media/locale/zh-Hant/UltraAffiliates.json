@@ -48,6 +48,7 @@
   "Earned for you": "為您帶來的收益",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "商店中的所有付費商品，以及推廣連結能為您帶來的收益：商店提供的銷售分潤，加上發行者額外提供的部分。",
   "Every product": "所有商品",
+  "For hardware, the days until a commission is approved count from the delivery.": "對於硬體，佣金核准所需的天數從送達之日起計算。",
   "For print: sharp at every size": "適合印刷：任何尺寸都清晰",
   "For the screen: 1200 pixels wide": "適合螢幕：寬 1200 像素",
   "Forfeited": "已失效",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "無法啟動 UltraAccount。",
   "Up to": "結算截至",
   "VAT number": "營業稅號（VAT）",
+  "Waiting for delivery": "等待送達",
   "Waiting for the review": "等待審核",
   "Website": "網站",
   "What happened": "事實經過",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0} 目前沒有推廣計畫。",
   "{0} until {1}": "{0}（至 {1}）",
   "{0}, and what the publisher adds": "{0}，另加發行者額外提供的部分",
+  "{0}, for hardware from its delivery": "{0}，硬體從送達之日起計算",
   "{0}, for {1} months": "{0}，為期 {1} 個月"
 }

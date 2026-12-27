@@ -48,6 +48,7 @@
   "Earned for you": "รายได้ที่คุณได้จากคนนี้",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "สินค้าแบบชำระเงินทั้งหมดในสโตร์ พร้อมรายได้ที่คุณจะได้จากลิงก์ของสินค้านั้น: ส่วนแบ่งจากการขายที่สโตร์จ่าย และส่วนที่ผู้เผยแพร่เพิ่มให้",
   "Every product": "สินค้าทุกชิ้น",
+  "For hardware, the days until a commission is approved count from the delivery.": "สำหรับฮาร์ดแวร์ จำนวนวันจนกว่าค่าคอมมิชชันจะได้รับอนุมัติจะนับจากวันที่สินค้าถึงผู้ซื้อ",
   "For print: sharp at every size": "สำหรับงานพิมพ์: คมชัดทุกขนาด",
   "For the screen: 1200 pixels wide": "สำหรับหน้าจอ: กว้าง 1200 พิกเซล",
   "Forfeited": "เสียสิทธิ์",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "เริ่ม UltraAccount ไม่ได้",
   "Up to": "ถึงวันที่",
   "VAT number": "หมายเลข VAT",
+  "Waiting for delivery": "รอสินค้าถึงผู้ซื้อ",
   "Waiting for the review": "รอการพิจารณา",
   "Website": "เว็บไซต์",
   "What happened": "สิ่งที่เกิดขึ้น",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "ขณะนี้ {0} ไม่มีโปรแกรมพันธมิตร",
   "{0} until {1}": "{0} จนถึง {1}",
   "{0}, and what the publisher adds": "{0} และส่วนที่ผู้เผยแพร่เพิ่มให้",
+  "{0}, for hardware from its delivery": "{0} สำหรับฮาร์ดแวร์นับจากวันที่สินค้าถึงผู้ซื้อ",
   "{0}, for {1} months": "{0} เป็นเวลา {1} เดือน"
 }

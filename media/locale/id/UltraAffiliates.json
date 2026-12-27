@@ -48,6 +48,7 @@
   "Earned for you": "Penghasilan untuk Anda",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Semua produk berbayar di toko, beserta penghasilan Anda dari tautannya: bagian penjualan dari toko, dan tambahan dari penerbit.",
   "Every product": "Semua produk",
+  "For hardware, the days until a commission is approved count from the delivery.": "Untuk perangkat keras, hari hingga komisi disetujui dihitung sejak barang diterima.",
   "For print: sharp at every size": "Untuk cetak: tajam di segala ukuran",
   "For the screen: 1200 pixels wide": "Untuk layar: lebar 1200 piksel",
   "Forfeited": "Hangus",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "UltraAccount tidak dapat dijalankan.",
   "Up to": "Hingga tanggal",
   "VAT number": "Nomor PPN",
+  "Waiting for delivery": "Menunggu barang diterima",
   "Waiting for the review": "Menunggu peninjauan",
   "Website": "Situs web",
   "What happened": "Apa yang terjadi",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "Saat ini tidak ada program afiliasi di {0}.",
   "{0} until {1}": "{0} hingga {1}",
   "{0}, and what the publisher adds": "{0}, ditambah yang diberikan penerbit",
+  "{0}, for hardware from its delivery": "{0}, untuk perangkat keras sejak barang diterima",
   "{0}, for {1} months": "{0}, selama {1} bulan"
 }

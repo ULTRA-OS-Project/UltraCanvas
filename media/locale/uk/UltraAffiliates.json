@@ -48,6 +48,7 @@
   "Earned for you": "Зароблено для вас",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Усі платні товари магазину та ваш заробіток за посиланням на кожен із них: частка від продажу, яку платить магазин, і те, що додає видавець.",
   "Every product": "Усі товари",
+  "For hardware, the days until a commission is approved count from the delivery.": "Для пристроїв дні до схвалення винагороди відлічуються від доставки.",
   "For print: sharp at every size": "Для друку: чіткий у будь-якому розмірі",
   "For the screen: 1200 pixels wide": "Для екрана: ширина 1200 пікселів",
   "Forfeited": "Втрачено",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "Не вдалося запустити UltraAccount.",
   "Up to": "Розраховано по",
   "VAT number": "Номер платника ПДВ",
+  "Waiting for delivery": "Очікує доставки",
   "Waiting for the review": "Очікує перевірки",
   "Website": "Вебсайт",
   "What happened": "Що сталося",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "Наразі на {0} немає партнерської програми.",
   "{0} until {1}": "{0} до {1}",
   "{0}, and what the publisher adds": "{0} і те, що додає видавець",
+  "{0}, for hardware from its delivery": "{0}, для пристроїв — від доставки",
   "{0}, for {1} months": "{0} на {1} міс."
 }

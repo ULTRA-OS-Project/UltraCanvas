@@ -1,0 +1,12 @@
+# systemctl enable --now ultrastore-portal-payouts.timer
+[Unit]
+Description=UltraStore portal, the monthly payouts
+
+[Timer]
+# The first of the month; the portal's day is UTC's.
+OnCalendar=*-*-01 03:20:00 UTC
+# A server that was off at the time runs it when it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

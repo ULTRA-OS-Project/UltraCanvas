@@ -140,6 +140,11 @@ static void TestTheNumbersAndTheMoney() {
     store.reply.body = R"({"items":[],"total":0})";
     store.Make().Commissions("tok", 25, 25);
     Check(Has(store.Last().url, "offset=25") && Has(store.Last().url, "limit=25"), "a page of commissions");
+    store.reply.body = R"({"items":[{"id":7,"state":"pending","amount":"89.90","currency":"EUR","approve_after":"2027-02-25","awaits_delivery":true},
+        {"id":6,"state":"pending","amount":"8.98","currency":"EUR","approve_after":"2027-01-26"}],"total":2})";
+    const auto waiting = store.Make().Commissions("tok", 25, 0);
+    Check(waiting && waiting.Value().items.size() == 2 && waiting.Value().items[0].awaitsDelivery && !waiting.Value().items[1].awaitsDelivery &&
+          waiting.Value().items[1].approveAfter == "2027-01-26", "a commission that waits for a parcel, and one that waits for its day");
     store.reply.body = R"({"items":[{"app":"org.acme.paid","name":"Paid","summary":"","publisher":"Acme","price":"10.00","currency":"EUR","pricing":"one-time","base":"5","boost":"25","total":"30","link":"https://store.ultraos.example/r/anna/org.acme.paid/"}]})";
     const auto products = store.Make().Products("tok", "a b&c");
     Check(products && products.Value().size() == 1 && products.Value()[0].total == "30" && products.Value()[0].price.Minor() == 1000, "a product and what it pays");

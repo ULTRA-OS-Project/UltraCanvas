@@ -2,6 +2,7 @@
 the affiliate, the merchant's boost, a click on an affiliate's link, the
 commission a sale earns, what was paid, and the record of a block or a ban.
 
+Version: 0.25.0 - Commission.awaits_delivery
 Version: 0.13.0 - the rest of phase 3: a ban's settlement (Commission.FORFEITED,
                   Sanction.settled_*); the self-billed credit note of a payout
                   (AffiliatePayout.document_*); paying through Skrill
@@ -317,6 +318,15 @@ class Commission(models.Model):
     @property
     def percent_text(self) -> str:
         return format((self.base_percent + self.boost_percent).normalize(), "f")
+
+    @property
+    def awaits_delivery(self) -> bool:
+        """Pending on hardware that is not there yet, as far as its seller
+        has said: the days until it is approved have not begun."""
+        if self.state != self.PENDING or self.order.app.kind != "goods":
+            return False
+        delivery = getattr(self.order, "delivery", None)
+        return delivery is None or delivery.state in ("preparing", "shipped")
 
     @property
     def held(self) -> Decimal:

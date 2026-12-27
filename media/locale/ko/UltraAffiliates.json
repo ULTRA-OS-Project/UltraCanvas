@@ -48,6 +48,7 @@
   "Earned for you": "초대 수익",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "스토어의 모든 유료 상품과 각 상품의 링크로 얻을 수 있는 수익입니다. 스토어가 판매액에서 나누어 주는 몫과 게시자가 더해 주는 몫으로 이루어집니다.",
   "Every product": "모든 상품",
+  "For hardware, the days until a commission is approved count from the delivery.": "하드웨어의 경우 커미션 승인까지의 기간은 배송 완료일부터 계산됩니다.",
   "For print: sharp at every size": "인쇄용: 어떤 크기에서도 선명함",
   "For the screen: 1200 pixels wide": "화면용: 너비 1200픽셀",
   "Forfeited": "소멸됨",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "UltraAccount를 시작할 수 없습니다.",
   "Up to": "정산 기준일",
   "VAT number": "부가세 번호",
+  "Waiting for delivery": "배송 대기 중",
   "Waiting for the review": "심사 대기 중",
   "Website": "웹사이트",
   "What happened": "사실 관계",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0}에서는 현재 제휴 프로그램을 운영하지 않습니다.",
   "{0} until {1}": "{0}({1}까지)",
   "{0}, and what the publisher adds": "{0} 및 게시자 추가 지급분",
+  "{0}, for hardware from its delivery": "{0}, 하드웨어는 배송 완료일부터",
   "{0}, for {1} months": "{0}, {1}개월 동안"
 }

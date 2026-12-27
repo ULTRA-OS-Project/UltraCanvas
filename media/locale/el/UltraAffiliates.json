@@ -48,6 +48,7 @@
   "Earned for you": "Κέρδη για εσάς",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Όλα τα προϊόντα επί πληρωμή του καταστήματος, με όσα σας αποφέρει ένας σύνδεσμος προς αυτά: το μερίδιο που δίνει το κατάστημα από μια πώληση, συν ό,τι προσθέτει ο εκδότης.",
   "Every product": "Όλα τα προϊόντα",
+  "For hardware, the days until a commission is approved count from the delivery.": "Για το υλικό, οι ημέρες μέχρι την έγκριση μιας προμήθειας μετρούν από την παράδοση.",
   "For print: sharp at every size": "Για εκτύπωση: ευκρινές σε κάθε μέγεθος",
   "For the screen: 1200 pixels wide": "Για την οθόνη: πλάτος 1200 εικονοστοιχείων",
   "Forfeited": "Απωλέσθηκε",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "Δεν ήταν δυνατή η εκκίνηση του UltraAccount.",
   "Up to": "Έως",
   "VAT number": "Αριθμός ΦΠΑ",
+  "Waiting for delivery": "Αναμονή παράδοσης",
   "Waiting for the review": "Αναμονή ελέγχου",
   "Website": "Ιστότοπος",
   "What happened": "Τι συνέβη",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "Το {0} δεν έχει πρόγραμμα συνεργατών αυτή τη στιγμή.",
   "{0} until {1}": "{0} έως {1}",
   "{0}, and what the publisher adds": "{0}, συν ό,τι προσθέτει ο εκδότης",
+  "{0}, for hardware from its delivery": "{0}, για το υλικό από την παράδοση",
   "{0}, for {1} months": "{0}, για {1} μήνες"
 }

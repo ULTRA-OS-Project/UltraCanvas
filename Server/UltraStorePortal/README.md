@@ -435,7 +435,7 @@ a subscription's licence back ends its recurring payment at the provider in
 the same step, whether a refund, a chargeback or the operator took it.
 Does the provider not answer, the refund stands, the order says so
 (*Buyers who may still be charged* on `/operator/`), and it is asked again:
-from the order's page, and every day by `ultrastore-portal money maintain`.
+from the order's page, and in every daily maintenance (*The timers*).
 Until 0.22.0 the recurring payment was left running; the update marks the
 subscriptions that were refunded or charged back before, and the first
 `money maintain` ends them. In the same spirit:
@@ -557,8 +557,8 @@ admin site included:
   paid; one that was made without any is not marked paid in these days, as
   it would go to the new ones. Payouts are monthly, so a run that passes
   somebody over writes its day down, *Waiting* on the operator's payout page
-  shows who and until when, and the daily `money maintain` or `affiliates
-  maintain` makes that payout up once the days are over.
+  shows who and until when, and the daily maintenance (*The timers*) makes
+  that payout up once the days are over.
 - **A line in the audit log**, `publisher.paid_to` or `affiliate.paid_to`,
   with what changed but not the details.
 
@@ -622,8 +622,8 @@ ended here. An order that is still open is paid through the new one.
 3. `ULTRASTORE_PORTAL_PAYMENT_PROVIDER=stripe`, restart, and
    `ultrastore-portal money provider`: it asks Stripe and names what is
    missing or wrong.
-4. Once a day, from a systemd timer: `ultrastore-portal money maintain`. It
-   also makes up the payouts that waited for new payout details.
+4. The daily timer (*The timers*): it asks Stripe again to end what it did
+   not end.
 
 A key with `_test_` in it is Stripe's test mode: no real money moves, and
 the JSON service answers `environment: sandbox`.
@@ -904,7 +904,7 @@ its order's secret, not by the account, and stays as the law asks.
 **The daily maintenance** erases what is due and is safe to run again:
 
 ```
-ultrastore-portal accounts maintain    # e.g. from a systemd timer, once a day
+ultrastore-portal accounts maintain    # part of the daily run (The timers)
 ultrastore-portal accounts leaving     # who is closed or being deleted, by id, with the day
 ```
 
@@ -1029,7 +1029,19 @@ anyone anything.
   commissions, **on top** and at the store's cost - the affiliate's is not
   reduced, and the publisher pays none of it. One level up and no further.
   The operator may set another share, or none, for one affiliate.
-- **Pending, then approved** after `AFFILIATE_APPROVAL_DAYS` (**30**). A
+- **Pending, then approved** after `AFFILIATE_APPROVAL_DAYS` (**30**).
+  **Of hardware - the marketplace's goods, whoever sells them - the days
+  count from the delivery** (0.25.0), as a buyer sends it back only once it
+  is there; the commission is *waiting for delivery* until then. The seller
+  marks a parcel sent and delivered on `/console/deliveries/`, each once.
+  One that is never marked delivered counts as delivered
+  `AFFILIATE_DELIVERY_DAYS` (**30**) after it was sent - after the payment,
+  if that was not marked either - so what a seller does not write down
+  keeps nobody's commission for ever. A return the buyer asks for has 30
+  days from the request to come back and be refunded before the commission
+  is approved. A trade offer has no delivery the store knows of and counts
+  from the payment. Commissions that were pending before the update follow
+  the same rule, reckoned when their old day comes. A
   refund or a chargeback takes the commission back in the proportion of the
   money, as a line below zero - the affiliate's, the superaffiliate's and
   the publisher's boost alike - so a sale refunded in parts nets to nothing
@@ -1175,12 +1187,13 @@ until when.
 cannot send one: the affiliate's page says so, and the operator confirms the
 number at the review.
 
-**The timers.** Daily, `ultrastore-portal affiliates maintain` lifts blocks
+**Daily**, `ultrastore-portal affiliates maintain` lifts blocks
 whose time is over, approves what is due and sets its holdback aside,
 releases the holdbacks whose day has come, counts clicks older than the
 link's days by day before removing them, makes up the payouts that waited
-for new payout details, and writes every affiliate's risk score. Monthly, `affiliates payouts`.
-Without the first nothing is ever approved or released; without the second
+for new payout details, and writes every affiliate's risk score.
+**Monthly**, `affiliates payouts`. Both are in what the two timers start
+(*The timers*). Without the first nothing is ever approved or released; without the second
 nothing is ever to pay. `affiliates owed` and `affiliates cost` say what no
 payout has taken and what is held back, and what the programme cost the
 store's fee and the publishers' boosts.
@@ -1361,7 +1374,7 @@ operator's vouchers.
 - **Counted, not followed.** Shown, clicked, spent, installed and ordered
   are numbers per campaign, place, country and day. A click row holds no
   account and no address and is removed after a month
-  (`ultrastore-portal promote cleanup`, a daily timer). An order counts for
+  (`ultrastore-portal promote cleanup`, in the daily run). An order counts for
   a campaign only through the token the buyer's own store kept from the
   click and sent with the checkout (`POST /v1/checkout`, `promote`); a
   publisher reads "3 orders, 59.70 EUR", never who.
@@ -1751,8 +1764,9 @@ again), `too_many_requests` (429).
    a small object and attempts what a link must not allow - a longer file, a
    second one, the bucket without a link. It says what is wrong, or that all
    of it holds.
-5. A daily timer for `ultrastore-portal storage maintain`: it ends uploads
-   nobody finished and deletes what the storage did not answer for.
+5. The daily timer (*The timers*) has `ultrastore-portal storage maintain` in
+   it as soon as the settings are there: it ends uploads nobody finished and
+   deletes what the storage did not answer for.
 6. The free amount and the offers on `/operator/storage/`.
 
 `ultrastore-portal storage compare` holds the bucket beside the portal's own
@@ -1877,8 +1891,8 @@ ULTRASTORE_PORTAL_DB=mysql://user:password@127.0.0.1:3306/db .venv/bin/python ma
 `seed_demo` prints its three accounts (operator, publisher, an applicant);
 it refuses to run without `ULTRASTORE_PORTAL_DEBUG=1`.
 
-In production (`deploy/`: the environment file, the systemd unit, the nginx
-server):
+In production (`deploy/`: the environment file, the systemd units with their
+timers, the nginx server):
 
 ```
 python3 -m venv /opt/ultrastore-portal/.venv
@@ -1891,13 +1905,46 @@ set -a; . /etc/ultrastore-portal.env; set +a
 ultrastore-portal migrate
 ultrastore-portal pictures                  # after an upgrade from before 0.20.0: the pictures as WebP and AVIF
 ultrastore-portal createsuperuser           # the first operator, an admin; the others are made operators in /admin/
-systemctl enable --now ultrastore-portal
+cp deploy/*.service deploy/*.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now ultrastore-portal ultrastore-portal-daily.timer ultrastore-portal-payouts.timer
 ```
 
 The first operator makes the others in the admin site (`/admin/`, *Users*:
 *Operator* ticked), writes the first publisher terms there (*Terms
 versions*), and commits the catalog's public key to `Apps/UltraStore/keys/`.
 `ultrastore-portal publish_catalog` publishes from the command line.
+
+### The timers
+
+Much of what the store promises is done by nobody's click: a commission
+approved, a payout made up that waited for new bank details, an account
+erased when its days are over. Two systemd timers do it (0.25.0, `deploy/`):
+
+| | |
+|---|---|
+| `ultrastore-portal-daily.timer` | every day at 02:20 UTC: `ultrastore-portal maintain`. **It has to run** |
+| `ultrastore-portal-payouts.timer` | on the first of a month at 03:20 UTC: `ultrastore-portal maintain --monthly`, last month's payouts to publishers and affiliates, made out for the operator to pay - no money moves. Leave it off to make them on the payout pages instead |
+
+`maintain` is every module's own maintenance in one run, in this order:
+`money maintain`, `affiliates maintain`, `accounts maintain`, `storage
+maintain` (once there is a bucket), `oidc cleanup`, `promote cleanup`. Each is
+still a command of its own, and safe to run again. A part that fails keeps
+none of the others from running; the run ends as failed, for `systemctl
+--failed` and whatever watches it. The payouts start the day's maintenance
+first and wait for it. A server that was off at the time runs both when it is
+back.
+
+```
+systemctl list-timers 'ultrastore-portal-*'      # when each runs next
+systemctl start ultrastore-portal-daily          # now
+journalctl -u ultrastore-portal-daily            # what it did
+```
+
+**The operator sees when it does not run**: the first page of `/operator/`
+says so when there was no daily run for two days, and names what failed in
+the last one. A server with timers or cron lines of its own for the single
+commands switches them off for these two (`store/upkeep.py`).
 
 ### Settings
 
@@ -1927,7 +1974,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `LICENCE_SEED`, `GRACE_DAYS` (7) | the licence key, a subscription's grace |
 | `SELLER_NAME`, `SELLER_ADDRESS`, `SELLER_VAT_ID`, `SELLER_COUNTRY` | the store as the seller on every invoice: its name, its address (lines separated by `\|`), its VAT id, its country (two letters). Until all four are set no tax is reckoned and no invoice written |
 | `INVOICE_PREFIX` | what stands before an invoice's year and number (`UO-` gives `UO-2026-000001`) |
-| `AFFILIATES`, `AFFILIATE_BASE_PERCENT` (5), `AFFILIATE_OWN_PUBLISHERS` (`ultra-os-project`), `AFFILIATE_OWN_SOFTWARE_PERCENT` (30), `AFFILIATE_OWN_HARDWARE_PERCENT` (10), `AFFILIATE_SUPER_PERCENT` (10), `AFFILIATE_LINK_DAYS` (90), `AFFILIATE_APPROVAL_DAYS` (30), `AFFILIATE_WINBACK_MONTHS` (6), `AFFILIATE_WINBACK_DAYS` (14), `AFFILIATE_HOLDBACK_PERCENT` (5), `AFFILIATE_HOLDBACK_MONTHS` (6), `AFFILIATE_PAYOUT_MINIMUM` (25.00) | the affiliate programme on (`1`); the base commission in percent of the net price, out of the store's fee (so not above it); the project's own publishers, comma-separated (empty: none), and what every sale of their software and of their hardware earns in all (0 to 50); the superaffiliate's share of a commission; the days a link counts, for its product and for binding a new customer; the days a commission waits; the months without a payment after which a customer can be won back, and the days after a link in which they must buy; the share of an approved commission held back (0 to 50; 0 holds nothing), for how many months from the sale; the balance from which a currency is paid out, a smaller one being carried |
+| `AFFILIATES`, `AFFILIATE_BASE_PERCENT` (5), `AFFILIATE_OWN_PUBLISHERS` (`ultra-os-project`), `AFFILIATE_OWN_SOFTWARE_PERCENT` (30), `AFFILIATE_OWN_HARDWARE_PERCENT` (10), `AFFILIATE_SUPER_PERCENT` (10), `AFFILIATE_LINK_DAYS` (90), `AFFILIATE_APPROVAL_DAYS` (30), `AFFILIATE_DELIVERY_DAYS` (30), `AFFILIATE_WINBACK_MONTHS` (6), `AFFILIATE_WINBACK_DAYS` (14), `AFFILIATE_HOLDBACK_PERCENT` (5), `AFFILIATE_HOLDBACK_MONTHS` (6), `AFFILIATE_PAYOUT_MINIMUM` (25.00) | the affiliate programme on (`1`); the base commission in percent of the net price, out of the store's fee (so not above it); the project's own publishers, comma-separated (empty: none), and what every sale of their software and of their hardware earns in all (0 to 50); the superaffiliate's share of a commission; the days a link counts, for its product and for binding a new customer; the days a commission waits; the months without a payment after which a customer can be won back, and the days after a link in which they must buy; the share of an approved commission held back (0 to 50; 0 holds nothing), for how many months from the sale; the balance from which a currency is paid out, a smaller one being carried |
 | `TEXT_GATEWAY_URL`, `TEXT_GATEWAY_TOKEN` | where a text message is sent (an https address taking `to` and `text`) and its bearer token; unset, the operator confirms an affiliate's phone number |
 | `PAYOUT_HOLD_DAYS` (30), `PAYOUT_MINIMUM` (0.01) | the days a sale waits before its share can be paid out, and the least a payout is made for |
 | `PAYOUT_DETAILS_HOLD_DAYS` (7) | the days no payout is made to a publisher or an affiliate who changed where their money goes, 0 to 60; 0: payouts do not wait, the mail is sent all the same |
@@ -2008,7 +2055,7 @@ ultrastore_portal/
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)
 tests/             the portal end to end, through its pages and its JSON service
-deploy/            the environment file, the systemd unit, the nginx server
+deploy/            the environment file, the systemd units and timers, the nginx server
 ```
 
 ## What comes next
@@ -2042,9 +2089,8 @@ In the order the store needs it:
 4. **Review of listing changes.** Today an edit to a public app's listing is
    live at once; only releases are reviewed.
 5. **Advertising, its next steps**: the native store and the web store
-   showing advertisements (and `promote_url` in the catalog); a daily timer
-   for `promote cleanup`; the rest of the console - ad groups, banners with
-   their review, fixed slots. Paying into a balance and invoices wait for
+   showing advertisements (and `promote_url` in the catalog); the rest of the
+   console - ad groups, banners with their review, fixed slots. Paying into a balance and invoices wait for
    step 2.
 6. **The shops, their next steps** (*The shops*): the native store and
    `UltraAccountCore` reading `/v1/products`; a buyer's library on the
@@ -2053,8 +2099,7 @@ In the order the store needs it:
    offers of one item and questions and answers on the marketplace.
 7. **The provider, proven**: the OpenID Foundation's conformance suite and
    an outside review before a service that is not ours is registered;
-   back-channel logout; a daily timer for `oidc cleanup`. A recovery code
-   by text message, once the account has a verified phone number; a
+   back-channel logout. A recovery code by text message, once the account has a verified phone number; a
    subscription on the account for the paid services beside cloud storage.
 8. **The operator's staff, what is left** (*The operator's staff*): a rule
    that an operator must have a second factor before the operator's pages

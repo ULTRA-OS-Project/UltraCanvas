@@ -111,7 +111,7 @@
 {% endif %}
 <div class="card"><div class="card-body">
   <h2>What you earned</h2>
-  <p class="text-secondary">A commission is pending for {{ approval_days }} days, in which a sale is most often given back, and then yours. Of each, {{ holdback_percent }} % are held back for {{ holdback_months }} months from the sale, against a refund or a chargeback that comes late, and released to your balance on that day. A refund takes its commission back in the same proportion - out of what is held back first. Your balance is paid monthly, per currency, from {{ minimum }}; a smaller one is carried to the next month{% if leaving %} - and because your account is being closed, whatever is owed is paid{% endif %}. You see what was bought and when - never who bought.</p>
+  <p class="text-secondary">A commission is pending for {{ approval_days }} days, in which a sale is most often given back, and then yours. For hardware the {{ approval_days }} days count from its delivery; if the seller never reports it, from {{ delivery_days }} days after the parcel was sent. Of each, {{ holdback_percent }} % are held back for {{ holdback_months }} months from the sale, against a refund or a chargeback that comes late, and released to your balance on that day. A refund takes its commission back in the same proportion - out of what is held back first. Your balance is paid monthly, per currency, from {{ minimum }}; a smaller one is carried to the next month{% if leaving %} - and because your account is being closed, whatever is owed is paid{% endif %}. You see what was bought and when - never who bought.</p>
   {% if lines %}
   <div class="table-responsive">
   <table class="table align-middle">
@@ -122,7 +122,7 @@
       <td>{% if line.basis == "super" %}the share of {{ line.share_of.affiliate.handle|default:"an affiliate you brought" }}{% elif line.basis == "bound_customer" %}your customer{% if line.binding_id %} no. {{ line.binding_id }}{% endif %}{% else %}your link{% endif %}</td><td>{{ line.label }}</td>
       <td class="text-end">{{ line.net }}</td><td class="text-end">{{ line.percent_text }} %</td><td class="text-end">{{ line.amount }} {{ line.currency }}</td>
       <td class="text-end">{% if line.state == "approved" and line.held %}{{ line.held }}{% if line.holdback.released_on %} <span class="small text-secondary">released</span>{% else %} <span class="small text-secondary">until {{ line.holdback.release_on|date:"j M Y" }}</span>{% endif %}{% elif line.from_holdback %}-{{ line.from_holdback }}{% endif %}</td>
-      <td>{% if line.payout_id %}{% if line.payout.state == "paid" %}Paid{% else %}In payout {{ line.payout_id }}{% endif %}{% else %}{{ line.get_state_display }}{% if line.state == "pending" %} until {{ line.approve_after|date:"j M" }}{% endif %}{% endif %}</td></tr>
+      <td>{% if line.payout_id %}{% if line.payout.state == "paid" %}Paid{% else %}In payout {{ line.payout_id }}{% endif %}{% else %}{{ line.get_state_display }}{% if line.awaits_delivery %}, waiting for delivery{% elif line.state == "pending" %} until {{ line.approve_after|date:"j M" }}{% endif %}{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

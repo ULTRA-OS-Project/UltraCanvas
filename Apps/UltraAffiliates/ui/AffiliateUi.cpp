@@ -122,6 +122,7 @@ std::string SourceText(const Commission& line) {
 }
 
 std::string CommissionText(const Commission& line) {
+    if (line.state == "pending" && line.awaitsDelivery) return Tr("Waiting for delivery");
     if (line.state == "pending") return line.approveAfter.empty() ? Tr("Pending") : TrF("Pending until {0}", DayText(line.approveAfter));
     if (line.state == "reversal") return Tr("Taken back");
     if (line.state == "forfeited") return Tr("Forfeited");

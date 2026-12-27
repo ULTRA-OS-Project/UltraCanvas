@@ -1,6 +1,10 @@
 """What the shops do: the basket in the session, the checkout of several
 sellers in one payment, what follows a paid order (stock, counts, the
-delivery), reviews and quote requests, publishing a product."""
+delivery), reviews and quote requests, publishing a product.
+
+Version: 0.25.0 - a parcel is sent and delivered once; an affiliate's
+                  commission is told of both (_moved)
+"""
 
 from __future__ import annotations
 
@@ -158,28 +162,44 @@ def reply_to(review: Review, text: str) -> Review:
 
 # ----------------------------------------------------------------- delivery
 
+def _moved(delivery: Delivery) -> Delivery:
+    """Saved, and the affiliate's commission told: its days count from the
+    delivery."""
+    from ..affiliates import services as affiliates   # built upon the billing, as this is
+
+    delivery.save()
+    affiliates.delivery_moved(delivery.order)
+    return delivery
+
+
+@transaction.atomic
 def ship(delivery: Delivery, carrier: str = "", tracking: str = "") -> Delivery:
+    if delivery.state != "preparing":
+        raise ShopError("This parcel was sent already.")
     delivery.state = "shipped"
     delivery.carrier, delivery.tracking = carrier[:60], tracking[:80]
     delivery.shipped_at = timezone.now()
-    delivery.save()
-    return delivery
+    return _moved(delivery)
 
 
+@transaction.atomic
 def delivered(delivery: Delivery) -> Delivery:
+    """Once, and it stands: the buyer's days to send it back and the days an
+    affiliate's commission waits count from it."""
+    if delivery.state not in ("preparing", "shipped"):
+        raise ShopError("This parcel was marked delivered already.")
     delivery.state = "delivered"
     delivery.delivered_at = timezone.now()
-    delivery.save()
-    return delivery
+    return _moved(delivery)
 
 
+@transaction.atomic
 def request_return(delivery: Delivery, reason: str) -> Delivery:
     if not delivery.may_return:
         raise ShopError("This order cannot be returned any more.")
     delivery.return_requested_at = timezone.now()
     delivery.return_reason = reason[:300]
-    delivery.save()
-    return delivery
+    return _moved(delivery)
 
 
 def returned(delivery: Delivery, actor) -> Delivery:

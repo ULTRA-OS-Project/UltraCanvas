@@ -29,7 +29,7 @@ from django.utils import timezone
 from ..billing import paid_to, payouts, providers, tax
 from ..billing import services as billing
 from ..billing.models import Order, Payout, VatRate
-from ..store import catalog, constants, services
+from ..store import catalog, constants, services, upkeep
 from ..store.models import App, AuditEntry, Package, Publisher, Release, Report
 from ..store.packages import package_path
 from .forms import DecisionForm, ReportDecisionForm, VatRateForm
@@ -51,6 +51,7 @@ def home(request):
         "recent": AuditEntry.objects.all()[:12],
         "selling_missing": billing.missing_settings(),
         "still_charged": Order.objects.filter(recurring_end_due=True).order_by("revoked_at"),
+        "upkeep": upkeep.trouble(),
     })
 
 

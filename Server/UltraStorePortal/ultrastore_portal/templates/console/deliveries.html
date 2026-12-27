@@ -4,6 +4,7 @@
 <div class="page-head"><h1>Deliveries</h1><a class="btn btn-outline-secondary ms-auto" href="{% url 'console:products' %}">Products</a></div>
 <div class="card"><div class="card-body">
 {% if rows %}
+<p class="text-secondary">Mark a parcel delivered on the day it is there: the buyer's days to send it back{% if affiliates_on %}, and the days until an affiliate's commission on it is approved,{% endif %} count from then.</p>
 <div class="table-responsive"><table class="table align-middle">
   <thead><tr><th>Paid</th><th>Order</th><th>To</th><th>State</th><th></th></tr></thead>
   <tbody>

@@ -48,6 +48,7 @@
   "Earned for you": "Voor u verdiend",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Alle betaalde producten in de store, met wat een link ernaartoe u oplevert: het deel van de verkoop dat de store betaalt en wat de uitgever daaraan toevoegt.",
   "Every product": "Alle producten",
+  "For hardware, the days until a commission is approved count from the delivery.": "Bij hardware tellen de dagen tot een commissie wordt goedgekeurd vanaf de bezorging.",
   "For print: sharp at every size": "Voor drukwerk: scherp op elk formaat",
   "For the screen: 1200 pixels wide": "Voor het scherm: 1200 pixels breed",
   "Forfeited": "Vervallen",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "UltraAccount kon niet worden gestart.",
   "Up to": "Tot en met",
   "VAT number": "Btw-nummer",
+  "Waiting for delivery": "Wacht op bezorging",
   "Waiting for the review": "Wacht op beoordeling",
   "Website": "Website",
   "What happened": "Wat er is gebeurd",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0} heeft op dit moment geen partnerprogramma.",
   "{0} until {1}": "{0} tot {1}",
   "{0}, and what the publisher adds": "{0}, plus wat de uitgever toevoegt",
+  "{0}, for hardware from its delivery": "{0}, bij hardware vanaf de bezorging",
   "{0}, for {1} months": "{0}, gedurende {1} maanden"
 }

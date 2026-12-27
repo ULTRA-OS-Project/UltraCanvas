@@ -48,6 +48,7 @@
   "Earned for you": "इनसे आपकी कमाई",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "स्टोर का हर सशुल्क उत्पाद, और उसके लिंक से आपकी कमाई: बिक्री पर स्टोर की ओर से मिलने वाला हिस्सा, और प्रकाशक जो जोड़ता है।",
   "Every product": "हर उत्पाद",
+  "For hardware, the days until a commission is approved count from the delivery.": "हार्डवेयर के लिए, कमीशन स्वीकृत होने तक के दिन डिलीवरी से गिने जाते हैं।",
   "For print: sharp at every size": "प्रिंट के लिए: हर आकार में साफ़",
   "For the screen: 1200 pixels wide": "स्क्रीन के लिए: 1200 पिक्सेल चौड़ा",
   "Forfeited": "ज़ब्त",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "UltraAccount शुरू नहीं किया जा सका।",
   "Up to": "इस तारीख तक",
   "VAT number": "VAT नंबर",
+  "Waiting for delivery": "डिलीवरी का इंतज़ार",
   "Waiting for the review": "समीक्षा की प्रतीक्षा में",
   "Website": "वेबसाइट",
   "What happened": "क्या हुआ",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0} पर फ़िलहाल कोई एफ़िलिएट प्रोग्राम नहीं है।",
   "{0} until {1}": "{1} तक {0}",
   "{0}, and what the publisher adds": "{0}, और प्रकाशक जो जोड़ता है",
+  "{0}, for hardware from its delivery": "{0}, हार्डवेयर के लिए डिलीवरी से",
   "{0}, for {1} months": "{0}, {1} महीने के लिए"
 }

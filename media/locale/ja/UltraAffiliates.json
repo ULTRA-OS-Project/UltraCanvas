@@ -48,6 +48,7 @@
   "Earned for you": "紹介報酬",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "ストアのすべての有料商品と、そのリンクで得られる報酬です。ストアが販売額から支払う分と、発行元が上乗せする分があります。",
   "Every product": "すべての商品",
+  "For hardware, the days until a commission is approved count from the delivery.": "ハードウェアの場合、報酬が承認されるまでの期間は配達日から数えます。",
   "For print: sharp at every size": "印刷用: どのサイズでも鮮明",
   "For the screen: 1200 pixels wide": "画面用: 幅 1200 ピクセル",
   "Forfeited": "失効",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "UltraAccount を起動できませんでした。",
   "Up to": "締め日",
   "VAT number": "VAT 番号",
+  "Waiting for delivery": "配達待ち",
   "Waiting for the review": "審査待ち",
   "Website": "ウェブサイト",
   "What happened": "経緯",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0} は現在、アフィリエイト プログラムを実施していません。",
   "{0} until {1}": "{0} ({1} まで)",
   "{0}, and what the publisher adds": "{0} と発行元の上乗せ分",
+  "{0}, for hardware from its delivery": "{0}、ハードウェアは配達日から",
   "{0}, for {1} months": "{0}、{1} か月間"
 }

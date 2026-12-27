@@ -63,6 +63,7 @@
   "Earned for you": "Earned for you",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.",
   "Every product": "Every product",
+  "For hardware, the days until a commission is approved count from the delivery.": "For hardware, the days until a commission is approved count from the delivery.",
   "For print: sharp at every size": "For print: sharp at every size",
   "For the screen: 1200 pixels wide": "For the screen: 1200 pixels wide",
   "Forfeited": "Forfeited",
@@ -195,6 +196,7 @@
   "UltraAccount could not be started.": "UltraAccount could not be started.",
   "Up to": "Up to",
   "VAT number": "VAT number",
+  "Waiting for delivery": "Waiting for delivery",
   "Waiting for the review": "Waiting for the review",
   "Website": "Website",
   "What happened": "What happened",
@@ -250,5 +252,6 @@
   "{0} runs no affiliate programme at the moment.": "{0} runs no affiliate programme at the moment.",
   "{0} until {1}": "{0} until {1}",
   "{0}, and what the publisher adds": "{0}, and what the publisher adds",
+  "{0}, for hardware from its delivery": "{0}, for hardware from its delivery",
   "{0}, for {1} months": "{0}, for {1} months"
 }

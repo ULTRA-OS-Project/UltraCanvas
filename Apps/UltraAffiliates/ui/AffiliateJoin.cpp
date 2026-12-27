@@ -57,7 +57,7 @@ void AffiliateWindow::AddTerms(UltraCanvasContainer& pane) {
     if (!p.ownSoftwarePercent.empty()) add("Software", Tr("ULTRA OS software"), PercentText(p.ownSoftwarePercent));
     add("Share", Tr("Other products"), TrF("{0}, and what the publisher adds", PercentText(p.basePercent)));
     add("Link", Tr("A link counts for"), DaysText(p.linkDays));
-    add("Sure", Tr("A commission is approved after"), DaysText(p.approvalDays));
+    add("Sure", Tr("A commission is approved after"), TrF("{0}, for hardware from its delivery", DaysText(p.approvalDays)));
     if (p.holdbackMonths > 0) add("Held", Tr("Held back for refunds"), TrF("{0}, for {1} months", PercentText(p.holdbackPercent), p.holdbackMonths));
     double minimum = 0;
     if (TryParseFloat(p.payoutMinimum, minimum)) add("Minimum", Tr("Paid out from"), UltraLocalisation::FormatNumber(minimum, 2));

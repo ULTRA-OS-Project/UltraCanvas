@@ -16,9 +16,28 @@
   own address, shows the old and the new details with all but the last four
   digits hidden, and says what to do if it was somebody else. For seven days
   (`ULTRASTORE_PORTAL_PAYOUT_DETAILS_HOLD_DAYS`) no payout is made to the new
-  details; one that was due in them is made up by the daily `money maintain`
-  and `affiliates maintain`. The operator's payout pages list who waits, and
+  details; one that was due in them is made up by the daily maintenance. The
+  operator's payout pages list who waits, and
   a payout that was made without details is not marked paid before the days
   are over. The change is in the audit log.
 - **Erasing an account takes the affiliate's Skrill address with it.** The
   bank details went already, the address stayed in the emptied profile.
+- **Timers, ready to be switched on** (`Server/UltraStorePortal/deploy/`):
+  `ultrastore-portal-daily.timer` starts the new `ultrastore-portal maintain`,
+  every module's daily work in one run - commissions approved, payouts that
+  waited made up, recurring payments ended, accounts erased, uploads and old
+  rows tidied up - and `ultrastore-portal-payouts.timer` makes last month's
+  payouts out on the first (`maintain --monthly`). A part that fails keeps no
+  other from running. The operator's first page says when nothing has run for
+  two days, and what failed. Timers of one's own for the single commands are
+  to be switched off for these.
+- **A commission on hardware is approved 30 days after its delivery**, no
+  longer after the payment: a parcel that comes late can still be sent back
+  when the old 30 days were over. The affiliate reads *waiting for delivery*
+  until the seller marks it delivered; one that is never marked counts as
+  delivered 30 days after it was sent
+  (`ULTRASTORE_PORTAL_AFFILIATE_DELIVERY_DAYS`), and a return that is asked
+  for has 30 days before the commission is approved. Software counts from the
+  payment as before.
+- **A parcel is marked sent and delivered once.** A second *Delivered* moved
+  the day, and with it the buyer's days to send the goods back.

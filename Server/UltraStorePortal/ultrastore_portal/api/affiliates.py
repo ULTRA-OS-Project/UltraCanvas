@@ -178,7 +178,7 @@ def line_out(line: Commission) -> dict:
             "customer": line.binding_id or 0,
             "affiliate": line.share_of.affiliate.handle if line.basis == Commission.SUPER and line.share_of_id else "",
             "label": line.label, "net": money(line.net), "percent": line.percent_text, "amount": money(line.amount), "currency": line.currency,
-            "approve_after": day(line.approve_after) if line.state == Commission.PENDING else "",
+            "approve_after": day(line.approve_after) if line.state == Commission.PENDING else "", "awaits_delivery": line.awaits_delivery,
             "held": money(line.held), "held_until": day(held.release_on) if held else "", "released": bool(held and held.released_on),
             "from_holdback": money(line.from_holdback), "payable": money(line.payable),
             "payout": line.payout_id or 0, "paid": bool(line.payout_id and line.payout.state == AffiliatePayout.PAID)}
@@ -380,7 +380,7 @@ def numbers(request) -> dict:
 
 
 def commissions(request) -> dict:
-    lines = own_profile(request).commissions.select_related("order", "share_of__affiliate", "holdback", "payout")
+    lines = own_profile(request).commissions.select_related("order__app", "order__delivery", "share_of__affiliate", "holdback", "payout")
     offset, limit = page(request)
     return {"items": [line_out(line) for line in lines[offset:offset + limit]], "total": lines.count()}
 

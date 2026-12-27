@@ -482,6 +482,10 @@ if not all(0 <= percent <= 50 for percent in (AFFILIATE_OWN_SOFTWARE_PERCENT, AF
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_OWN_SOFTWARE_PERCENT and _OWN_HARDWARE_PERCENT are from 0 to 50")
 AFFILIATE_LINK_DAYS = int(env("AFFILIATE_LINK_DAYS", "90"))
 AFFILIATE_APPROVAL_DAYS = int(env("AFFILIATE_APPROVAL_DAYS", "30"))
+# Of hardware (the marketplace's goods) those days count from the delivery.
+# A parcel its seller never marks delivered counts as delivered this many
+# days after it was sent - after the payment, if that was not marked either.
+AFFILIATE_DELIVERY_DAYS = int(env("AFFILIATE_DELIVERY_DAYS", "30"))
 # The binding (phase 2): a customer who has paid for nothing for more than
 # these months, and pays within these days of following another affiliate's
 # link, is won back by that affiliate.
@@ -503,8 +507,8 @@ if not 0 <= AFFILIATE_HOLDBACK_PERCENT <= 50 or AFFILIATE_HOLDBACK_MONTHS < 1 or
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_HOLDBACK_PERCENT is from 0 to 50, _HOLDBACK_MONTHS at least 1, _PAYOUT_MINIMUM 0.01 or more")
 if not 0 <= AFFILIATE_BASE_PERCENT <= STORE_FEE_PERCENT:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_BASE_PERCENT comes out of the store's fee: from 0 to ULTRASTORE_PORTAL_STORE_FEE_PERCENT")
-if not 0 <= AFFILIATE_SUPER_PERCENT <= 50 or AFFILIATE_LINK_DAYS < 1 or AFFILIATE_APPROVAL_DAYS < 0:
-    raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_SUPER_PERCENT is from 0 to 50, _LINK_DAYS at least 1, _APPROVAL_DAYS zero or more")
+if not 0 <= AFFILIATE_SUPER_PERCENT <= 50 or AFFILIATE_LINK_DAYS < 1 or min(AFFILIATE_APPROVAL_DAYS, AFFILIATE_DELIVERY_DAYS) < 0:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_SUPER_PERCENT is from 0 to 50, _LINK_DAYS at least 1, _APPROVAL_DAYS and _DELIVERY_DAYS zero or more")
 TEXT_GATEWAY_URL = env("TEXT_GATEWAY_URL")
 TEXT_GATEWAY_TOKEN = env("TEXT_GATEWAY_TOKEN")
 if TEXT_GATEWAY_URL and not TEXT_GATEWAY_URL.startswith("https://"):

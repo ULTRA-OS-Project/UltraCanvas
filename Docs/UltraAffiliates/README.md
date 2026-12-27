@@ -42,6 +42,11 @@ are the store's settings, and the window asks for them
 store does not pay. A rate the store does not have - it can run without
 rates of its own for ULTRA OS - leaves its card out.
 
+A commission is approved 30 days after the sale was paid. Of hardware, whoever
+sells it, the 30 days count from its delivery: until the seller has marked
+the parcel delivered the list of commissions says *Waiting for delivery*, then
+the day it is approved.
+
 ## The start page
 
 Whoever is not signed in sees what the programme is: *Earn with the ULTRA

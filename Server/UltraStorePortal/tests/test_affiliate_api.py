@@ -263,6 +263,7 @@ class NumbersTests(ApiCase):
         rest = self.ask(ME + "/commissions?limit=2&offset=2", self.anna.user)
         self.assertEqual((first["total"], len(first["items"]), len(rest["items"])), (3, 2, 1))
         self.assertEqual(len({line["id"] for line in first["items"] + rest["items"]}), 3)
+        self.assertEqual({line["awaits_delivery"] for line in first["items"]}, {False})   # software: nothing to wait for
 
     def test_the_products_with_what_they_pay(self):
         self.boost("12")

@@ -204,6 +204,7 @@ Commission CommissionOf(const JSONValue& v) {
     c.net = Amount(v, "net", currency);
     c.amount = Amount(v, "amount", currency);
     c.approveAfter = Text(v, "approve_after");
+    c.awaitsDelivery = Yes(v, "awaits_delivery");
     c.held = Amount(v, "held", currency);
     c.heldUntil = Text(v, "held_until");
     c.released = Yes(v, "released");

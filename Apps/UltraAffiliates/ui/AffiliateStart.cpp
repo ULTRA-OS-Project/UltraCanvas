@@ -205,7 +205,8 @@ void AffiliateWindow::BuildWelcome() {
     pane.AddChild(how);
 
     std::string more = TrF("Bring in other affiliates, and you earn {0} of what they earn, on top of it.", PercentText(p.superPercent));
-    std::string smallPrint = Tr("All shares are of the price without VAT and delivery.");
+    std::string smallPrint = Tr("All shares are of the price without VAT and delivery.") + " " +
+                             Tr("For hardware, the days until a commission is approved count from the delivery.");
     double held = 0;
     if (TryParseFloat(p.holdbackPercent, held) && held > 0)
         smallPrint += " " + TrF("{0} of each commission is held back for {1} months, for refunds.", PercentText(p.holdbackPercent), p.holdbackMonths);

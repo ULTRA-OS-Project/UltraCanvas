@@ -48,6 +48,7 @@
   "Earned for you": "הרווח שלך מהם",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "כל המוצרים בתשלום שבחנות, עם הרווח שלך מקישור לכל אחד מהם: החלק שהחנות משלמת מכל מכירה, ומה שהמפרסם מוסיף.",
   "Every product": "כל המוצרים",
+  "For hardware, the days until a commission is approved count from the delivery.": "בחומרה, הימים עד לאישור עמלה נספרים ממועד המסירה.",
   "For print: sharp at every size": "לדפוס: חד בכל גודל",
   "For the screen: 1200 pixels wide": "למסך: ברוחב 1200 פיקסלים",
   "Forfeited": "חולט",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "לא ניתן היה להפעיל את UltraAccount.",
   "Up to": "עד תאריך",
   "VAT number": "מספר מע״מ",
+  "Waiting for delivery": "ממתין למסירה",
   "Waiting for the review": "ממתין לבדיקה",
   "Website": "אתר אינטרנט",
   "What happened": "מה קרה",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "ב-{0} אין כרגע תוכנית שותפים.",
   "{0} until {1}": "{0} עד {1}",
   "{0}, and what the publisher adds": "{0}, ומה שהמפרסם מוסיף",
+  "{0}, for hardware from its delivery": "{0}, ובחומרה ממועד המסירה",
   "{0}, for {1} months": "{0}, למשך {1} חודשים"
 }

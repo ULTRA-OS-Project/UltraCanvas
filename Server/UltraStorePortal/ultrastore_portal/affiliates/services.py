@@ -24,10 +24,11 @@ owner's decisions in its section 9:
 - **The superaffiliate's share**, AFFILIATE_SUPER_PERCENT (10) of the
   affiliate's whole commission unless the operator set another for that
   affiliate, on top and at the operator's cost. One level up, no further.
-- **Pending, then approved** after AFFILIATE_APPROVAL_DAYS (30). A refund
-  or a chargeback takes the commission back in the proportion of the money,
-  as a line below zero - the affiliate's, the superaffiliate's and the
-  merchant's boost alike.
+- **Pending, then approved** after AFFILIATE_APPROVAL_DAYS (30), of hardware
+  counted from its delivery (0.25.0, approval_day). A refund or a
+  chargeback takes the commission back in the proportion of the money, as a
+  line below zero - the affiliate's, the superaffiliate's and the merchant's
+  boost alike.
 - **Identified.** A profile is active once its phone number is proven and
   the operator has checked an identity document and written down what it
   says - one profile per person.
@@ -77,7 +78,9 @@ Not built: fixed boosts for hardware; codes; sales made outside the portal.
 
 Version: 0.25.0 - own rates for the project's own products (own_percent); a
                   commission leaves the delivery charge out; no payout to
-                  payout details that are new (billing/paid_to.py)
+                  payout details that are new (billing/paid_to.py); the days
+                  until a commission on hardware is approved count from its
+                  delivery (approval_day, delivery_moved)
 Version: 0.14.0 - Skrill pays a payout whichever provider the store sells through
 Version: 0.13.0 - the rest of phase 3: settle_ban, the document with the
                   payout, pay_through_skrill, reports, the risk score in
@@ -590,6 +593,36 @@ def order_opened(order, ref: str, via: str = "") -> None:
     Attribution.objects.get_or_create(order=order, defaults={"affiliate": product.affiliate, "label": product.label, "clicked_at": product.at})
 
 
+def approval_day(order, paid_on: dt.date) -> dt.date:
+    """The day a commission on a payment of the order may be approved:
+    AFFILIATE_APPROVAL_DAYS after the payment - of hardware after its
+    delivery, as a buyer sends it back only once it is there. A parcel its
+    seller never marks delivered counts as delivered AFFILIATE_DELIVERY_DAYS
+    after it was sent, or after the payment if that was not marked either:
+    what a seller does not write down keeps nobody's commission for ever.
+    A return the buyer asks for has the same days, from the request, to come
+    back and be refunded."""
+    days = dt.timedelta(days=settings.AFFILIATE_APPROVAL_DAYS)
+    if order.app.kind != "goods":
+        return paid_on + days
+    delivery = getattr(order, "delivery", None)
+    if delivery is not None and delivery.delivered_at:
+        there = timezone.localdate(delivery.delivered_at)
+    else:
+        sent = timezone.localdate(delivery.shipped_at) if delivery is not None and delivery.shipped_at else paid_on
+        there = sent + dt.timedelta(days=settings.AFFILIATE_DELIVERY_DAYS)
+    asked_back = delivery.return_requested_at if delivery is not None else None
+    return max(there, timezone.localdate(asked_back)) + days if asked_back else there + days
+
+
+def delivery_moved(order) -> None:
+    """The parcel was sent, is there, or is to go back (shops/services.py):
+    the order's pending commissions wait for the day that follows from it."""
+    for line in Commission.objects.select_related("payment").filter(order=order, state=Commission.PENDING):
+        day = approval_day(order, timezone.localdate(line.payment.at))
+        Commission.objects.filter(pk=line.pk, state=Commission.PENDING).update(approve_after=day)
+
+
 def _line(payment: Payment, affiliate: AffiliateProfile, basis: str, **fields) -> Commission:
     return Commission.objects.create(payment=payment, order=payment.order, affiliate=affiliate, basis=basis, currency=payment.currency, **fields)
 
@@ -612,7 +645,7 @@ def _earned(payment: Payment, row: Attribution) -> None:
     operator_part, merchant_part = part(net, base_percent), part(net, on_top)
     # Never more than the publisher has left of this payment.
     merchant_part = max(min(merchant_part, payment.amount - payment.vat_amount - payment.store_fee), ZERO)
-    after = today + dt.timedelta(days=settings.AFFILIATE_APPROVAL_DAYS)
+    after = approval_day(order, today)
     line = _line(payment, affiliate, Commission.PRODUCT_LINK if linked else Commission.BOUND_CUSTOMER, binding=None if linked else row.binding,
                  label=row.label, net=net, base_percent=base_percent, boost_percent=on_top,
                  operator_part=operator_part, merchant_part=merchant_part, amount=operator_part + merchant_part, approve_after=after)
@@ -711,11 +744,17 @@ def approve_due(today: dt.date | None = None) -> int:
     is set aside: AFFILIATE_HOLDBACK_PERCENT of what is left of the line -
     what a refund took in the meantime is off it - until
     AFFILIATE_HOLDBACK_MONTHS after the sale was paid. A blocked
-    affiliate's wait: a block holds what it earned."""
+    affiliate's wait: a block holds what it earned. Of hardware the day is
+    reckoned once more: a line from before 0.25.0 has one that counts from
+    the payment."""
     today = today or timezone.localdate()
-    due = Commission.objects.select_related("payment").filter(state=Commission.PENDING, approve_after__lte=today).exclude(affiliate__state__in=HELD)
+    due = (Commission.objects.select_related("payment", "order__app", "order__delivery")
+           .filter(state=Commission.PENDING, approve_after__lte=today).exclude(affiliate__state__in=HELD))
     count = 0
     for line in due:
+        if line.order.app.kind == "goods" and (day := approval_day(line.order, timezone.localdate(line.payment.at))) > today:
+            Commission.objects.filter(pk=line.pk, state=Commission.PENDING).update(approve_after=day)
+            continue
         with transaction.atomic():
             if not Commission.objects.filter(pk=line.pk, state=Commission.PENDING).update(state=Commission.APPROVED, approved_on=today):
                 continue

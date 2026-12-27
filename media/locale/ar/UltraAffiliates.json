@@ -48,6 +48,7 @@
   "Earned for you": "أرباحك منه",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "كل منتجات المتجر المدفوعة، مع ما تكسبه من رابط إلى كل منها: النسبة التي يدفعها المتجر من عملية البيع، وما يضيفه الناشر.",
   "Every product": "كل المنتجات",
+  "For hardware, the days until a commission is approved count from the delivery.": "بالنسبة إلى الأجهزة، تُحسب الأيام حتى اعتماد العمولة من يوم التوصيل.",
   "For print: sharp at every size": "للطباعة: واضح بأي حجم",
   "For the screen: 1200 pixels wide": "للشاشة: بعرض 1200 بكسل",
   "Forfeited": "سقط الاستحقاق",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "تعذّر تشغيل UltraAccount.",
   "Up to": "حتى تاريخ",
   "VAT number": "رقم ضريبة القيمة المضافة",
+  "Waiting for delivery": "في انتظار التوصيل",
   "Waiting for the review": "في انتظار المراجعة",
   "Website": "الموقع الإلكتروني",
   "What happened": "ما حدث",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "لا يوجد في {0} برنامج شركاء حاليًا.",
   "{0} until {1}": "{0} حتى {1}",
   "{0}, and what the publisher adds": "{0}، وما يضيفه الناشر",
+  "{0}, for hardware from its delivery": "{0}، وللأجهزة من يوم التوصيل",
   "{0}, for {1} months": "{0}، لمدة {1} من الأشهر"
 }

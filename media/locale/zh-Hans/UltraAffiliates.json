@@ -48,6 +48,7 @@
   "Earned for you": "为您带来的收益",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "商店中的所有付费商品，以及推广链接能为您带来的收益：商店给出的销售分成，加上发布者额外给出的部分。",
   "Every product": "所有商品",
+  "For hardware, the days until a commission is approved count from the delivery.": "对于硬件，佣金批准所需的天数从送达之日起计算。",
   "For print: sharp at every size": "用于印刷：任何尺寸都清晰",
   "For the screen: 1200 pixels wide": "用于屏幕：宽 1200 像素",
   "Forfeited": "已失效",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "无法启动 UltraAccount。",
   "Up to": "结算截至",
   "VAT number": "增值税号",
+  "Waiting for delivery": "等待送达",
   "Waiting for the review": "等待审核",
   "Website": "网站",
   "What happened": "事实经过",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0} 目前没有推广计划。",
   "{0} until {1}": "{0}（至 {1}）",
   "{0}, and what the publisher adds": "{0}，另加发布者额外给出的部分",
+  "{0}, for hardware from its delivery": "{0}，硬件从送达之日起计算",
   "{0}, for {1} months": "{0}，为期 {1} 个月"
 }

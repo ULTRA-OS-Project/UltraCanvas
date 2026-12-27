@@ -58,7 +58,7 @@
     {% for line in lines %}<tr><td>{{ line.created|date:"j M Y" }}</td><td>{{ line.order.app_name }}</td><td>{% if line.basis == "super" %}share of {{ line.share_of.affiliate.handle }}{% elif line.basis == "bound_customer" %}customer{% else %}link{% endif %}</td>
       <td class="text-end">{{ line.net }}</td><td class="text-end">{{ line.operator_part }}</td><td class="text-end">{{ line.merchant_part }}</td><td class="text-end">{{ line.amount }} {{ line.currency }}</td>
       <td class="text-end">{% if line.state == "approved" and line.held %}{{ line.held }}{% if line.holdback.released_on %} <span class="small text-secondary">released</span>{% else %} <span class="small text-secondary">until {{ line.holdback.release_on|date:"j M Y" }}</span>{% endif %}{% elif line.from_holdback %}-{{ line.from_holdback }}{% endif %}</td>
-      <td>{% if line.payout_id %}{% if line.payout.state == "paid" %}Paid{% else %}In payout {{ line.payout_id }}{% endif %}{% else %}{{ line.get_state_display }}{% endif %}</td><td><a href="{% url 'operator:order' line.order_id %}">open</a></td></tr>{% endfor %}
+      <td>{% if line.payout_id %}{% if line.payout.state == "paid" %}Paid{% else %}In payout {{ line.payout_id }}{% endif %}{% else %}{{ line.get_state_display }}{% if line.awaits_delivery %}, waiting for delivery{% endif %}{% endif %}</td><td><a href="{% url 'operator:order' line.order_id %}">open</a></td></tr>{% endfor %}
   </tbody></table></div>{% else %}<p class="text-secondary mb-0">None.</p>{% endif %}
 </div></div>
 {% if reports %}

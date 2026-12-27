@@ -255,10 +255,14 @@ def deliveries(request):
 @publisher_required
 def delivery_action(request, pk: int, action: str):
     delivery = get_object_or_404(Delivery.objects.select_related("order__app"), pk=pk, order__app__publisher=request.publisher)
-    if action == "ship":
-        services.ship(delivery, request.POST.get("carrier", ""), request.POST.get("tracking", ""))
-    elif action == "delivered":
-        services.delivered(delivery)
+    if action in ("ship", "delivered"):
+        try:
+            if action == "ship":
+                services.ship(delivery, request.POST.get("carrier", ""), request.POST.get("tracking", ""))
+            else:
+                services.delivered(delivery)
+        except services.ShopError as refused:
+            messages.error(request, refused.description)
     elif action == "returned":
         try:
             services.returned(delivery, request.user)

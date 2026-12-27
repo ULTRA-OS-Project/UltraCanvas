@@ -180,6 +180,7 @@ struct Commission {
     std::string label, percent;
     Money net, amount, held, fromHoldback, payable;
     std::string approveAfter;  // while pending: the day it is sure
+    bool awaitsDelivery = false;  // pending on hardware that is not there yet: its days count from the delivery
     std::string heldUntil;
     bool released = false, paid = false;
 };

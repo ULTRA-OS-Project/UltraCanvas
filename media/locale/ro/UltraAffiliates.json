@@ -48,6 +48,7 @@
   "Earned for you": "Câștig pentru dvs.",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Toate produsele cu plată din magazin și ce vă aduce un link către fiecare: partea din vânzare oferită de magazin, plus ce adaugă editorul.",
   "Every product": "Toate produsele",
+  "For hardware, the days until a commission is approved count from the delivery.": "Pentru hardware, zilele până la aprobarea unui comision se numără de la livrare.",
   "For print: sharp at every size": "Pentru tipar: clar la orice dimensiune",
   "For the screen: 1200 pixels wide": "Pentru ecran: lățime de 1200 de pixeli",
   "Forfeited": "Pierdut",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "UltraAccount nu a putut fi pornit.",
   "Up to": "Până la",
   "VAT number": "Cod de TVA",
+  "Waiting for delivery": "În așteptarea livrării",
   "Waiting for the review": "În așteptarea verificării",
   "Website": "Site web",
   "What happened": "Ce s-a întâmplat",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0} nu are momentan un program de afiliere.",
   "{0} until {1}": "{0} până la {1}",
   "{0}, and what the publisher adds": "{0}, plus ce adaugă editorul",
+  "{0}, for hardware from its delivery": "{0}, pentru hardware de la livrare",
   "{0}, for {1} months": "{0}, timp de {1} luni"
 }

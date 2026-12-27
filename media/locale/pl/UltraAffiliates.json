@@ -48,6 +48,7 @@
   "Earned for you": "Zarobiono dla Ciebie",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Wszystkie płatne produkty w sklepie i Twój zarobek z linku do każdego z nich: udział w sprzedaży od sklepu oraz to, co dodaje wydawca.",
   "Every product": "Wszystkie produkty",
+  "For hardware, the days until a commission is approved count from the delivery.": "W przypadku sprzętu dni do zatwierdzenia prowizji liczą się od dostawy.",
   "For print: sharp at every size": "Do druku: ostry w każdym rozmiarze",
   "For the screen: 1200 pixels wide": "Na ekran: szerokość 1200 pikseli",
   "Forfeited": "Przepadło",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "Nie udało się uruchomić UltraAccount.",
   "Up to": "Rozliczono do",
   "VAT number": "Numer VAT",
+  "Waiting for delivery": "Czeka na dostawę",
   "Waiting for the review": "Czeka na weryfikację",
   "Website": "Strona internetowa",
   "What happened": "Co się wydarzyło",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0} nie prowadzi obecnie programu partnerskiego.",
   "{0} until {1}": "{0} do {1}",
   "{0}, and what the publisher adds": "{0} i to, co doda wydawca",
+  "{0}, for hardware from its delivery": "{0}, w przypadku sprzętu od dostawy",
   "{0}, for {1} months": "{0} na {1} mies."
 }

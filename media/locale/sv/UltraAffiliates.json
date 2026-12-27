@@ -48,6 +48,7 @@
   "Earned for you": "Intjänat åt dig",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Alla betalprodukter i butiken och vad en länk till dem ger dig: den andel av försäljningen som butiken betalar och det som utgivaren lägger till.",
   "Every product": "Alla produkter",
+  "For hardware, the days until a commission is approved count from the delivery.": "För hårdvara räknas dagarna tills en provision godkänns från leveransen.",
   "For print: sharp at every size": "För tryck: skarp i alla storlekar",
   "For the screen: 1200 pixels wide": "För skärmen: 1200 pixlar bred",
   "Forfeited": "Förverkad",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "UltraAccount kunde inte startas.",
   "Up to": "Till och med",
   "VAT number": "Momsregistreringsnummer",
+  "Waiting for delivery": "Väntar på leverans",
   "Waiting for the review": "Väntar på granskning",
   "Website": "Webbplats",
   "What happened": "Vad som hände",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0} har inget partnerprogram just nu.",
   "{0} until {1}": "{0} till {1}",
   "{0}, and what the publisher adds": "{0}, plus det som utgivaren lägger till",
+  "{0}, for hardware from its delivery": "{0}, för hårdvara från leveransen",
   "{0}, for {1} months": "{0}, i {1} månader"
 }

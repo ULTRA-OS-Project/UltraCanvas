@@ -48,6 +48,7 @@
   "Earned for you": "Opptjent til deg",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Alle betalte produkter i butikken, og hva en lenke til dem gir deg: den andelen av salget som butikken betaler, og det utgiveren legger til.",
   "Every product": "Alle produkter",
+  "For hardware, the days until a commission is approved count from the delivery.": "For maskinvare regnes dagene til en provisjon godkjennes, fra leveringen.",
   "For print: sharp at every size": "For trykk: skarp i alle størrelser",
   "For the screen: 1200 pixels wide": "For skjermen: 1200 piksler bred",
   "Forfeited": "Bortfalt",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "UltraAccount kunne ikke startes.",
   "Up to": "Til og med",
   "VAT number": "MVA-nummer",
+  "Waiting for delivery": "Venter på levering",
   "Waiting for the review": "Venter på gjennomgang",
   "Website": "Nettsted",
   "What happened": "Hva som skjedde",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0} har ikke noe partnerprogram for øyeblikket.",
   "{0} until {1}": "{0} til {1}",
   "{0}, and what the publisher adds": "{0}, pluss det utgiveren legger til",
+  "{0}, for hardware from its delivery": "{0}, for maskinvare fra leveringen",
   "{0}, for {1} months": "{0}, i {1} måneder"
 }

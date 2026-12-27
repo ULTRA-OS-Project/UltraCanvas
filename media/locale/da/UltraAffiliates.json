@@ -48,6 +48,7 @@
   "Earned for you": "Optjent til dig",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Alle betalte produkter i butikken, og hvad et link til dem giver dig: den andel af salget, som butikken betaler, og det, udgiveren lægger oveni.",
   "Every product": "Alle produkter",
+  "For hardware, the days until a commission is approved count from the delivery.": "For hardware regnes dagene, til en provision godkendes, fra leveringen.",
   "For print: sharp at every size": "Til tryk: skarp i alle størrelser",
   "For the screen: 1200 pixels wide": "Til skærmen: 1200 pixels bred",
   "Forfeited": "Bortfaldet",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "UltraAccount kunne ikke startes.",
   "Up to": "Til og med",
   "VAT number": "Momsnummer",
+  "Waiting for delivery": "Afventer levering",
   "Waiting for the review": "Afventer gennemgang",
   "Website": "Websted",
   "What happened": "Hvad der skete",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0} har ikke noget partnerprogram i øjeblikket.",
   "{0} until {1}": "{0} indtil {1}",
   "{0}, and what the publisher adds": "{0}, plus det, udgiveren lægger oveni",
+  "{0}, for hardware from its delivery": "{0}, for hardware fra leveringen",
   "{0}, for {1} months": "{0}, i {1} måneder"
 }

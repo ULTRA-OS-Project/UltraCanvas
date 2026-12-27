@@ -48,6 +48,7 @@
   "Earned for you": "Ansaittu sinulle",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Kaikki kaupan maksulliset tuotteet ja se, mitä linkki niihin sinulle tuottaa: kaupan maksama osuus myynnistä ja julkaisijan lisä.",
   "Every product": "Kaikki tuotteet",
+  "For hardware, the days until a commission is approved count from the delivery.": "Laitteissa provision hyväksymiseen kuluvat päivät lasketaan toimituksesta.",
   "For print: sharp at every size": "Painettavaksi: terävä joka koossa",
   "For the screen: 1200 pixels wide": "Näytölle: leveys 1200 pikseliä",
   "Forfeited": "Menetetty",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "UltraAccountia ei voitu käynnistää.",
   "Up to": "Jakson loppu",
   "VAT number": "ALV-tunniste",
+  "Waiting for delivery": "Odottaa toimitusta",
   "Waiting for the review": "Odottaa tarkistusta",
   "Website": "Verkkosivusto",
   "What happened": "Mitä tapahtui",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "Osoitteessa {0} ei tällä hetkellä ole kumppaniohjelmaa.",
   "{0} until {1}": "{0} {1} asti",
   "{0}, and what the publisher adds": "{0} ja julkaisijan lisä",
+  "{0}, for hardware from its delivery": "{0}, laitteissa toimituksesta",
   "{0}, for {1} months": "{0}, {1} kuukauden ajan"
 }

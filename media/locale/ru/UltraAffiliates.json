@@ -48,6 +48,7 @@
   "Earned for you": "Заработано для вас",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Все платные товары магазина и ваш заработок по ссылке на каждый из них: доля от продажи, которую платит магазин, и то, что добавляет издатель.",
   "Every product": "Все товары",
+  "For hardware, the days until a commission is approved count from the delivery.": "Для устройств дни до одобрения вознаграждения отсчитываются от доставки.",
   "For print: sharp at every size": "Для печати: чёткий в любом размере",
   "For the screen: 1200 pixels wide": "Для экрана: ширина 1200 пикселей",
   "Forfeited": "Утрачено",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "Не удалось запустить UltraAccount.",
   "Up to": "Рассчитано по",
   "VAT number": "Номер плательщика НДС",
+  "Waiting for delivery": "Ожидает доставки",
   "Waiting for the review": "Ожидает проверки",
   "Website": "Веб-сайт",
   "What happened": "Что произошло",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "Сейчас на {0} нет партнёрской программы.",
   "{0} until {1}": "{0} до {1}",
   "{0}, and what the publisher adds": "{0} и то, что добавляет издатель",
+  "{0}, for hardware from its delivery": "{0}, для устройств — от доставки",
   "{0}, for {1} months": "{0} на {1} мес."
 }

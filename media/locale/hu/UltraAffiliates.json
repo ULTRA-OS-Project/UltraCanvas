@@ -48,6 +48,7 @@
   "Earned for you": "Önnek hozott",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Az áruház összes fizetős terméke, és az, hogy mennyit hoz Önnek egy rájuk mutató hivatkozás: az áruház által adott rész az eladásból, és amit a kiadó hozzátesz.",
   "Every product": "Minden termék",
+  "For hardware, the days until a commission is approved count from the delivery.": "Hardvernél a jutalék jóváhagyásáig tartó napok a kézbesítéstől számítanak.",
   "For print: sharp at every size": "Nyomtatáshoz: minden méretben éles",
   "For the screen: 1200 pixels wide": "Képernyőre: 1200 képpont széles",
   "Forfeited": "Elveszítve",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "Az UltraAccountot nem sikerült elindítani.",
   "Up to": "Időszak vége",
   "VAT number": "Adószám",
+  "Waiting for delivery": "Kézbesítésre vár",
   "Waiting for the review": "Elbírálásra vár",
   "Website": "Webhely",
   "What happened": "Mi történt",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0}: jelenleg nincs partnerprogram.",
   "{0} until {1}": "{0} eddig: {1}",
   "{0}, and what the publisher adds": "{0}, és amit a kiadó hozzátesz",
+  "{0}, for hardware from its delivery": "{0}, hardvernél a kézbesítéstől",
   "{0}, for {1} months": "{0}, {1} hónapig"
 }

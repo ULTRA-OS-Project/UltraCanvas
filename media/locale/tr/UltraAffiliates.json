@@ -48,6 +48,7 @@
   "Earned for you": "Size kazandırdığı",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Mağazadaki tüm ücretli ürünler ve bir bağlantının her biri için size kazandırdığı: mağazanın satıştan verdiği pay ve yayıncının eklediği.",
   "Every product": "Tüm ürünler",
+  "For hardware, the days until a commission is approved count from the delivery.": "Donanımlarda, komisyonun onaylanmasına kadar geçen günler teslimattan itibaren sayılır.",
   "For print: sharp at every size": "Baskı için: her boyutta keskin",
   "For the screen: 1200 pixels wide": "Ekran için: 1200 piksel genişliğinde",
   "Forfeited": "Kaybedildi",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "UltraAccount başlatılamadı.",
   "Up to": "Dönem sonu",
   "VAT number": "KDV numarası",
+  "Waiting for delivery": "Teslimat bekleniyor",
   "Waiting for the review": "İnceleme bekleniyor",
   "Website": "Web sitesi",
   "What happened": "Ne oldu",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0} adresinde şu anda bir iş ortaklığı programı yok.",
   "{0} until {1}": "{0} ({1} tarihine kadar)",
   "{0}, and what the publisher adds": "{0} ve yayıncının eklediği",
+  "{0}, for hardware from its delivery": "{0}, donanımlarda teslimattan itibaren",
   "{0}, for {1} months": "{0}, {1} ay boyunca"
 }

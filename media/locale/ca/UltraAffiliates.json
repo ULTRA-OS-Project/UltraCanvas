@@ -48,6 +48,7 @@
   "Earned for you": "Guanyat per a vós",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Tots els productes de pagament de la botiga, amb el que us fa guanyar un enllaç: la part d'una venda que paga la botiga i el que hi afegeix l'editor.",
   "Every product": "Tots els productes",
+  "For hardware, the days until a commission is approved count from the delivery.": "Per al maquinari, els dies fins que s'aprova una comissió compten des del lliurament.",
   "For print: sharp at every size": "Per imprimir: nítid a qualsevol mida",
   "For the screen: 1200 pixels wide": "Per a la pantalla: 1200 píxels d'amplada",
   "Forfeited": "Perdut",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "No s'ha pogut iniciar UltraAccount.",
   "Up to": "Fins al",
   "VAT number": "Número d'IVA",
+  "Waiting for delivery": "Pendent de lliurament",
   "Waiting for the review": "Pendent de revisió",
   "Website": "Lloc web",
   "What happened": "Què ha passat",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "{0} no ofereix cap programa d'afiliats de moment.",
   "{0} until {1}": "{0} fins al {1}",
   "{0}, and what the publisher adds": "{0}, més el que hi afegeixi l'editor",
+  "{0}, for hardware from its delivery": "{0}, per al maquinari des del lliurament",
   "{0}, for {1} months": "{0}, durant {1} mesos"
 }

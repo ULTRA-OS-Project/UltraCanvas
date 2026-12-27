@@ -48,6 +48,7 @@
   "Earned for you": "Mang về cho bạn",
   "Every paid product of the store, with what a link to it earns you: the store's share of a sale, and what the publisher adds.": "Mọi sản phẩm trả phí của cửa hàng, cùng mức bạn nhận được từ liên kết đến từng sản phẩm: phần cửa hàng chia từ giao dịch bán và phần nhà phát hành cộng thêm.",
   "Every product": "Mọi sản phẩm",
+  "For hardware, the days until a commission is approved count from the delivery.": "Đối với phần cứng, số ngày đến khi hoa hồng được duyệt tính từ lúc giao hàng.",
   "For print: sharp at every size": "Để in: sắc nét ở mọi kích thước",
   "For the screen: 1200 pixels wide": "Cho màn hình: rộng 1200 pixel",
   "Forfeited": "Mất quyền hưởng",
@@ -180,6 +181,7 @@
   "UltraAccount could not be started.": "Không thể khởi động UltraAccount.",
   "Up to": "Tính đến ngày",
   "VAT number": "Mã số VAT",
+  "Waiting for delivery": "Chờ giao hàng",
   "Waiting for the review": "Đang chờ xét duyệt",
   "Website": "Trang web",
   "What happened": "Sự việc",
@@ -235,5 +237,6 @@
   "{0} runs no affiliate programme at the moment.": "Hiện {0} không có chương trình đối tác liên kết.",
   "{0} until {1}": "{0} đến {1}",
   "{0}, and what the publisher adds": "{0}, cùng phần nhà phát hành cộng thêm",
+  "{0}, for hardware from its delivery": "{0}, đối với phần cứng tính từ lúc giao hàng",
   "{0}, for {1} months": "{0}, trong {1} tháng"
 }
