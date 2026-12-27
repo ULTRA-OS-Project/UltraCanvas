@@ -266,18 +266,18 @@ namespace {
         const size_t sizeWidth = std::max<size_t>(10, TextColumns(sizeHead));
         const size_t dateWidth = std::max<size_t>(16, TextColumns(dateHead));
 
-        std::string head = PadColumnsRight(nameHead, nameWidth);
+        std::string head = PadColumnsRight(ColumnText(nameHead), nameWidth);
         std::string rule = std::string(nameWidth, '-');
         if (options.showSize) {
-            head += "  " + PadColumnsLeft(sizeHead, sizeWidth);
+            head += "  " + PadColumnsLeft(ColumnText(sizeHead), sizeWidth);
             rule += "  " + std::string(sizeWidth, '-');
         }
         if (options.showDate) {
-            head += "  " + dateHead;
+            head += "  " + ColumnText(dateHead);
             rule += "  " + std::string(dateWidth, '-');
         }
         while (!head.empty() && head.back() == ' ') head.pop_back();
-        std::string text = head + "\n" + rule + "\n";
+        std::string text = ColumnLine(head) + "\n" + rule + "\n";
 
         size_t folders = 0, files = 0;
         uint64_t bytes = 0;
@@ -293,12 +293,12 @@ namespace {
                 bytes += item.size;
                 ++files;
             }
-            std::string line = PadColumnsRight(name, nameWidth);
-            if (options.showSize) line += "  " + PadColumnsLeft(size, sizeWidth);
+            std::string line = PadColumnsRight(ColumnText(name), nameWidth);
+            if (options.showSize) line += "  " + PadColumnsLeft(ColumnText(size), sizeWidth);
             if (options.showDate) line += "  " + FormatTime(item.modified);
             if (item.isLink) line += LinkSuffix(item);
             while (!line.empty() && line.back() == ' ') line.pop_back();
-            text += line + "\n";
+            text += ColumnLine(line) + "\n";
         }
         if (listing.stopped) text += StoppedText();
         return text + "\n" + CountText(folders, files, options.showSize ? &bytes : nullptr) + "\n";
@@ -316,11 +316,12 @@ namespace {
         for (const FolderExportRow& row : listing.rows) {
             const char* branch = row.last ? kLastBranch : kBranch;
             if (row.unreadable) {
-                text += row.prefix + branch + "[" + Tr("cannot read this folder") + "]\n";
+                text += ColumnLine(row.prefix + branch + "[" +
+                                   ColumnText(Tr("cannot read this folder")) + "]") + "\n";
                 continue;
             }
             const ExportItem& item = row.entry;
-            std::string line = row.prefix + branch + item.name;
+            std::string line = row.prefix + branch + ColumnText(item.name);
             // What the options add, in brackets behind the name: the size of
             // a file, the date of anything.
             std::string details;
@@ -331,13 +332,13 @@ namespace {
                 ++files;
                 bytes += item.size;
                 if (options.showSize)
-                    details = UltraLocalisation::FormatFileSize(item.size);
+                    details = ColumnText(UltraLocalisation::FormatFileSize(item.size));
             }
             if (options.showDate && item.modified != 0)
                 details += (details.empty() ? "" : ", ") + FormatTime(item.modified);
             if (!details.empty()) line += "  (" + details + ")";
             if (item.isLink) line += LinkSuffix(item);
-            text += line + "\n";
+            text += ColumnLine(line) + "\n";
         }
         if (listing.truncated)
             text += "... (" + TrN("stopped after {n} entry", "stopped after {n} entries",
@@ -424,10 +425,11 @@ std::string FormatFolderExport(const FolderExportListing& listing,
     // A CSV file is a table and nothing else: a heading above it would be
     // read as data rows.
     if (listing.kind == FolderExportKind::Csv) return FormatCsv(listing, options);
-    std::string text = (listing.kind == FolderExportKind::Tree ? Tr("Folder tree: ")
-                                                               : Tr("Folder:") + " ") +
-                       listing.folder + "\n" +
-                       Tr("Exported:") + " " + FormatTime(listing.readAt) +
+    const std::string folder = listing.kind == FolderExportKind::Tree ? Tr("Folder tree: ")
+                                                                      : Tr("Folder:") + " ";
+    const std::string exported = Tr("Exported:");
+    std::string text = folder + LeftToRightBeside(listing.folder, folder) + "\n" + exported + " " +
+                       LeftToRightBeside(FormatTime(listing.readAt), exported) +
                        (listing.includeHidden ? "" : "  (" + Tr("hidden entries left out") + ")") +
                        "\n\n";
     text += listing.kind == FolderExportKind::Tree ? FormatTree(listing, options)

@@ -48,17 +48,18 @@ inline std::size_t TextColumnsOfCharacter(uint32_t cp) {
     return 1;
 }
 
-// The cells a UTF-8 text takes. A byte that is no UTF-8 counts as one.
-inline std::size_t TextColumns(const std::string& text) {
-    std::size_t columns = 0;
+// Calls `take` with every character of a UTF-8 text until it returns false.
+// A byte that is no UTF-8 is passed as U+FFFD.
+template <typename Take>
+void ForEachCharacter(const std::string& text, Take take) {
     for (std::size_t i = 0; i < text.size();) {
         const unsigned char lead = static_cast<unsigned char>(text[i]);
-        const std::size_t length = lead < 0x80           ? 1
+        const std::size_t length = lead < 0x80             ? 1
                                    : (lead & 0xE0) == 0xC0 ? 2
                                    : (lead & 0xF0) == 0xE0 ? 3
                                    : (lead & 0xF8) == 0xF0 ? 4
-                                                           : 1;
-        uint32_t cp = length == 1   ? lead
+                                                           : 0;
+        uint32_t cp = length <= 1   ? lead
                       : length == 2 ? lead & 0x1Fu
                       : length == 3 ? lead & 0x0Fu
                                     : lead & 0x07u;
@@ -69,9 +70,18 @@ inline std::size_t TextColumns(const std::string& text) {
             cp = (cp << 6) | (next & 0x3Fu);
             ++taken;
         }
-        columns += taken == length ? TextColumnsOfCharacter(cp) : 1;
+        if (!take(taken == length ? cp : 0xFFFDu)) return;
         i += taken;
     }
+}
+
+// The cells a UTF-8 text takes. A byte that is no UTF-8 counts as one.
+inline std::size_t TextColumns(const std::string& text) {
+    std::size_t columns = 0;
+    ForEachCharacter(text, [&columns](uint32_t cp) {
+        columns += TextColumnsOfCharacter(cp);
+        return true;
+    });
     return columns;
 }
 
@@ -85,6 +95,62 @@ inline std::string PadColumnsRight(const std::string& text, std::size_t width) {
 inline std::string PadColumnsLeft(const std::string& text, std::size_t width) {
     const std::size_t columns = TextColumns(text);
     return columns >= width ? text : std::string(width - columns, ' ') + text;
+}
+
+// ===== RIGHT-TO-LEFT WORDS IN A LINE OF COLUMNS =====
+// A line whose columns are filled with blanks runs left to right, whatever the
+// language: that is what lines its columns up. An Arabic or Hebrew word in it
+// turns the numbers behind it around ("3 bytes  2026-12-27" was shown with the
+// date reversed and in front of the unit), and as the line's first letter it
+// turns the whole line. The invisible direction marks below keep each piece in
+// its column. A text without such a letter comes back as it is, so in the
+// other languages nothing is added.
+
+inline constexpr const char* kLeftToRightMark = "\xE2\x80\x8E";   // U+200E
+inline constexpr const char* kRightToLeftMark = "\xE2\x80\x8F";   // U+200F
+
+// A letter written from right to left: Hebrew, Arabic, Syriac, Thaana, N'Ko, ...
+inline bool IsRightToLeftCharacter(uint32_t cp) {
+    return (cp >= 0x05BE && cp <= 0x08FF && !(cp >= 0x0660 && cp <= 0x066C) &&
+            TextColumnsOfCharacter(cp) != 0) ||
+           cp == 0x200F || (cp >= 0xFB1D && cp <= 0xFDFF) || (cp >= 0xFE70 && cp <= 0xFEFE) ||
+           (cp >= 0x10800 && cp <= 0x10FFF) || (cp >= 0x1E800 && cp <= 0x1EFFF);
+}
+
+inline bool HasRightToLeft(const std::string& text) {
+    bool found = false;
+    ForEachCharacter(text, [&found](uint32_t cp) {
+        found = IsRightToLeftCharacter(cp);
+        return !found;
+    });
+    return found;
+}
+
+// One column's text: a right-to-left one is read as such, its digits and its
+// colon included, and what follows it is not drawn into it.
+inline std::string ColumnText(const std::string& text) {
+    if (!HasRightToLeft(text)) return text;
+    return std::string(kRightToLeftMark) + text + kRightToLeftMark + kLeftToRightMark;
+}
+
+// A path or a date behind the right-to-left text `beside`: it keeps its slash
+// in front and its digits in order.
+inline std::string LeftToRightBeside(const std::string& text, const std::string& beside) {
+    if (text.empty() || !HasRightToLeft(beside)) return text;
+    return std::string(kLeftToRightMark) + text + kLeftToRightMark;
+}
+
+// A whole line of columns. One that has a right-to-left letter before any
+// other gets the mark that makes it run left to right all the same.
+inline std::string ColumnLine(const std::string& line) {
+    bool turned = false;
+    ForEachCharacter(line, [&turned](uint32_t cp) {
+        turned = IsRightToLeftCharacter(cp);
+        const bool letter = (cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z') ||
+                            (cp >= 0x00C0 && cp < 0x2000) || cp == 0x200E || cp >= 0x3040;
+        return !turned && !letter;
+    });
+    return turned ? kLeftToRightMark + line : line;
 }
 
 } // namespace UltraCanvas

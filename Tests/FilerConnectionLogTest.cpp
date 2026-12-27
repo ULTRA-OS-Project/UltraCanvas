@@ -397,6 +397,21 @@ int main() {
         Check(PadColumnsRight("ab", 4) == "ab  " && PadColumnsLeft("ab", 4) == "  ab" &&
                       PadColumnsRight("abcde", 4) == "abcde",
               "padding fills up to the width and cuts nothing off");
+        // "3 bytes" in Arabic: the marks take no cell, and are there only for
+        // a right-to-left text.
+        const std::string bytes = "3 \xD8\xA8\xD8\xA7\xD9\x8A\xD8\xAA";
+        Check(ColumnText("3 B") == "3 B" && ColumnLine("a  3 B") == "a  3 B" &&
+                      LeftToRightBeside("/pub", "Open folder") == "/pub",
+              "a left-to-right line gets no mark");
+        Check(ColumnText(bytes) == kRightToLeftMark + bytes + kRightToLeftMark + kLeftToRightMark &&
+                      TextColumns(ColumnText(bytes)) == TextColumns(bytes) && TextColumns(bytes) == 6,
+              "a right-to-left column is closed off, in as many cells");
+        Check(ColumnLine("12:00  " + bytes) == kLeftToRightMark + ("12:00  " + bytes) &&
+                      ColumnLine("a.txt  " + bytes) == "a.txt  " + bytes,
+              "a line it would turn runs left to right all the same");
+        Check(LeftToRightBeside("/pub", bytes) ==
+                      std::string(kLeftToRightMark) + "/pub" + kLeftToRightMark,
+              "a path behind it keeps its slash in front");
     }
 
     std::printf("In every language\n");

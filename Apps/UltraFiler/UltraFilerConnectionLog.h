@@ -295,7 +295,7 @@ struct RemoteLogLabels {
         for (const std::string* label : {&step, &command, &request, &response, &error})
             width = std::max(width, TextColumns(*label));
         for (std::string* label : {&step, &command, &request, &response, &error})
-            *label = PadColumnsRight(*label, width + 1);
+            *label = PadColumnsRight(ColumnText(*label), width + 1);
     }
 
     const std::string& Of(RemoteLogLine::Kind kind, bool http) const {
@@ -386,14 +386,14 @@ inline std::string FormatRemoteLogLine(const RemoteLogLine& line, const RemoteLo
     std::string out = FormatRemoteLogClock(line.timeMs) + "  " + labels.Of(line.kind, http) +
                       line.text;
     if (line.kind == RemoteLogLine::Kind::Error && line.transportCode != 0)
-        out += "  [" + TrF("libcurl error {0}", line.transportCode) + "]";
-    return out;
+        out += "  [" + ColumnText(TrF("libcurl error {0}", line.transportCode)) + "]";
+    return ColumnLine(out);
 }
 
 // "Open folder /pub on Backup NAS (ftp://files.example.org)".
 inline std::string DescribeRemoteSession(const RemoteLogSession& s) {
     std::string out = s.operation;
-    if (!s.target.empty()) out += " " + s.target;
+    if (!s.target.empty()) out += " " + LeftToRightBeside(s.target, s.operation);
     if (!s.drive.empty())
         out = LocalisationDetail::Substitute(TrC("connection log", "{0} on {1}"), {out, s.drive});
     if (!s.server.empty() && s.server != s.drive) out += " (" + s.server + ")";
@@ -410,13 +410,14 @@ inline std::string RenderRemoteLogText(const std::vector<RemoteLogSession>& sess
     const RemoteLogLabels labels;
     // Where the middle of an overlong session was left out.
     auto leftOut = [](std::size_t lines) {
-        return "          ... " + TrN("{n} line left out", "{n} lines left out",
-                                      static_cast<long long>(lines)) + "\n";
+        return ColumnLine("          ... " +
+                          ColumnText(TrN("{n} line left out", "{n} lines left out",
+                                         static_cast<long long>(lines)))) + "\n";
     };
     std::string out;
     for (const RemoteLogSession& s : sessions) {
-        out += "--- " + FormatRemoteLogClock(s.startedMs) + "  " + DescribeRemoteSession(s) +
-               " ---\n";
+        out += ColumnLine("--- " + FormatRemoteLogClock(s.startedMs) + "  " +
+                          ColumnText(DescribeRemoteSession(s)) + " ---") + "\n";
         for (std::size_t i = 0; i < s.lines.size(); ++i) {
             if (s.droppedLines > 0 && i + 1 == s.lines.size() &&
                 s.lines[i].kind == RemoteLogLine::Kind::Error)
@@ -431,9 +432,9 @@ inline std::string RenderRemoteLogText(const std::vector<RemoteLogSession>& sess
         // end and a view can follow it.
         if (s.Running()) continue;
         const std::string took = FormatRemoteLogDuration(s.finishedMs - s.startedMs);
-        out += FormatRemoteLogClock(s.finishedMs) + "  " +
-               (s.failed ? TrF("Failed after {0}: {1}", took, s.error) : TrF("Done in {0}", took)) +
-               "\n\n";
+        out += ColumnLine(FormatRemoteLogClock(s.finishedMs) + "  " +
+                          ColumnText(s.failed ? TrF("Failed after {0}: {1}", took, s.error)
+                                              : TrF("Done in {0}", took))) + "\n\n";
     }
     return out;
 }
@@ -628,9 +629,11 @@ inline std::string RenderRemoteErrorsMarkdown(const std::vector<RemoteLogSession
     for (auto it = sessions.rbegin(); it != sessions.rend(); ++it) {
         const RemoteLogSession& s = *it;
         if (!s.failed) continue;
-        out += "## " + EscapeRemoteLogMarkdown(FormatRemoteLogClock(s.finishedMs) + " - " +
-                                               s.operation +
-                                               (s.target.empty() ? "" : " " + s.target) +
+        // "Open folder /pub"
+        const std::string what =
+                s.operation +
+                (s.target.empty() ? "" : " " + LeftToRightBeside(s.target, s.operation));
+        out += "## " + EscapeRemoteLogMarkdown(FormatRemoteLogClock(s.finishedMs) + " - " + what +
                                                (s.drive.empty() ? "" : " - " + s.drive)) +
                "\n\n";
         out += "**" + EscapeRemoteLogMarkdown(s.error.empty() ? Tr("Failed") : s.error) + "**\n\n";
@@ -641,8 +644,7 @@ inline std::string RenderRemoteErrorsMarkdown(const std::vector<RemoteLogSession
             drive += drive.empty() ? s.server : " - " + s.server;
         if (!drive.empty()) out += row(Tr("Drive"), drive);
         out += row(Tr("Operation"),
-                   s.operation + (s.target.empty() ? "" : " " + s.target) +
-                           (s.background ? " (" + Tr("in the background") + ")" : ""));
+                   what + (s.background ? " (" + Tr("in the background") + ")" : ""));
         if (!s.category.empty()) out += row(Tr("Error class"), s.category);
         std::string codes;
         if (const int curl = s.TransportCode(); curl != 0)
