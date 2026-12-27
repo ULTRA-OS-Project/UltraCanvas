@@ -290,7 +290,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -493,6 +493,9 @@ private:
     void OnHistoryChanged(const std::string& conversationId);
     // The ChatCube ID is on this device no more: the first page again.
     void OnAccountGone(const std::string& why);
+    // The relay says something new of the profile: whether the SMS with the
+    // phone number's code could not be sent, which the status line then says.
+    void OnProfileChanged();
     void ShowSignUpStep(int step);     // a new ID's step: 0 the name, 1 the rest
     void Recover();
     void PollRecovery();

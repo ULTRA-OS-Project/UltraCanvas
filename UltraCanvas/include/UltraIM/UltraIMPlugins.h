@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.27 - ABI 24: UltraIMAccountProfile::phoneCodeFailed, the ProfileChange event
 // Version: 0.1.13 - the history from another device of the account: RequestHistory, GetHistoryState (plug-in
 //                   interface 23)
 // Version: 0.1.12 - a logout confirmed by an authenticator's code: LogOutDevice and AskBackIn take the code;
@@ -41,7 +42,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -750,9 +751,11 @@ protected:
 // Version 23 (2026-12): the history from another device of the account
 // (RequestHistory, GetHistoryState; UltraIMHistoryScope, UltraIMHistoryState;
 // the HistoryChange event).
+// Version 24 (2026-12): UltraIMAccountProfile::phoneCodeFailed, the
+// ProfileChange event.
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 23;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 24;
 
 struct UltraIMPluginHost {
     int abiVersion;

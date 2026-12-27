@@ -71,11 +71,11 @@ too, in its upgrade request).
 | `POST /v1/login/challenge` | `{user_id}` → `{nonce, expires_in}` |
 | `POST /v1/login` | `{user_id, device, nonce, signature, requests?}` → `{token, expires_at, user_id, device, display_name, requests, devices, device_entries, own_signals, keeps_seconds}` — the device's signature, by its own key (1.11.0); `device_entries`: a group's entry may be signed by a device (1.14.0); `own_signals`: signalling between the ID's own devices is passed on (1.15.0); `keeps_seconds`: how long a message waits here for a device that is away (30 days; 1.15.0) - a device that was away for longer asks the ID's other devices for what it missed. 403 `unknown_device` for one that is not on the ID's list; 403 `device_removed`, with `devices` - the ID's list - for one that was on it and proved its key, and 403 `logged_out` for one its owner had logged out (1.13.0; see *A device that is out*); 426 `upgrade_required` for a ChatCube from before devices, which names none. `requests: true` from both sides (1.8.0): the client asks its owner before someone new is a contact, and the relay knows contact requests, blocks and signed groups. `devices: true`: the relay keeps device lists (1.10.0) |
 | `POST /v1/logout` | ends this session |
-| `PUT /v1/profile` | `{display_name?, email?, phone?, share_last_seen?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). ChatCube sends them right after an ID is made, so a new user gets the link at registration |
-| `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, emergency_logout_available, emergency_logout, authenticator_available, recovery_available, phone_codes_available, recovery_enabled, share_last_seen, sent}` — the caller's own |
+| `PUT /v1/profile` | `{display_name?, email?, phone?, share_last_seen?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). The answer waits for the SMS to be handed to its gateway; one that could not be sent is not in `sent`, and `phone_code_failed` is true (1.16.0) - the profile is saved all the same. ChatCube sends them right after an ID is made, so a new user gets the link at registration |
+| `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, emergency_logout_available, emergency_logout, authenticator_available, recovery_available, phone_codes_available, phone_code_failed, recovery_enabled, share_last_seen, sent}` — the caller's own. `phone_code_failed`: the last code for the number there now could not be sent (1.16.0) |
 | `GET /confirm-email?token=` | the page the confirmation link opens: the address confirmed (`email_verified`), or 410 when the link expired (a day), was used, was replaced by a newer one, or the address changed since |
 | `POST /v1/profile/verify` | `{channel: "phone", code}` → the profile, the number confirmed. 400 `invalid_code`; 400 `use_the_link` for `"email"` |
-| `POST /v1/profile/verify/resend` | `{channel: "email" \| "phone"}` → a new link (the one before stops working) or code. 429 past five an hour |
+| `POST /v1/profile/verify/resend` | `{channel: "email" \| "phone"}` → a new link (the one before stops working) or code. 503 `not_sent` when the SMS could not be sent (1.16.0), 503 `not_configured` when the relay has no way to send one; 429 past five an hour |
 | `PUT /v1/recovery/escrow` | `{secret_key}` — the caller's own 64-byte Ed25519 key, base64: recovery on (the address confirmed: else 409 `not_verified`; another key: 400 `wrong_key`) |
 | `DELETE /v1/recovery/escrow` | recovery off: the copy is deleted |
 | `POST /v1/recovery/start` | `{address}` (the ID's e-mail address, any capitals), no session → `{recovery_id, poll_token, expires_in}`, the same for an address nobody has; a recovery link to the address only when an ID with recovery on has it confirmed. 429 past five an hour per address and per client |
@@ -226,7 +226,8 @@ can send e-mail; SMS is only for confirming the phone number:
 | `CHATCUBE_RELAY_OUTBOX` | development and tests only: every e-mail and SMS is appended to this file as a JSON line instead of being sent |
 
 BudgetSMS answers `OK <id>` or `ERR <code>`; the relay logs either, the id
-because BudgetSMS asks for it when an SMS did not arrive. `ERR 1002` is a
+because BudgetSMS asks for it when an SMS did not arrive. ChatCube tells the
+owner of the number only that the SMS could not be sent. `ERR 1002` is a
 wrong username, userid or handle, `ERR 1004` a server whose IP address the
 account does not allow (add it to the account), `ERR 1001` an account without
 enough credit. Try the account from the server first: `testsms` answers as
@@ -558,6 +559,7 @@ relay, or a newer one.
 | 11 | 1.12 | what the owner sees of a device: its `name`, and when it was last connected (`last_seen` on `devices`) |
 | 12 | 1.13 | a device its owner had logged out (`logged_out_at`, `logged_out_by` on `devices`), and what an e-mailed link is about (`detail` on `links`) |
 | 13 | 1.14 | the authenticator whose code confirms a logout (`authenticators`: its key, sealed, and the half minute of the last code taken) |
+| 14 | 1.16 | whether the last code for the phone number could not be sent (`phone_code_failed` on `recovery`) |
 | 3 | 1.2 | whether each is confirmed (`email_verified`, `phone_verified`, both starting unconfirmed - also what 1.1 kept), the confirmation and recovery links, the phone's codes, the recovery copies, recoveries under way, and the send counts behind the rate limits |
 
 Relays before 1.2 did not record a version: their databases are recognised

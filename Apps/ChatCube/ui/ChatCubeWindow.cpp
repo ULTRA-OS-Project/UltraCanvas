@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.71 - the status line says when the SMS with the phone number's code could not be sent, which the
+//                   sign-in asks the relay for (OnProfileChanged)
 // Version: 0.3.70 - a device that was linked asks "Copy your chats to this device?" - everything, the last 30
 //                   days, or not now - and says where the copying stands; a chat that is open shows the earlier
 //                   messages it got; a picture of an earlier message is fetched on a click, and a file that
@@ -192,7 +194,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -3579,6 +3581,14 @@ void ChatCubeWindow::RefreshMyPicture() {
             picture->SetPicturePath(show ? p.picturePath : std::string());
         }
         UpdateMePage();
+    });
+}
+
+void ChatCubeWindow::OnProfileChanged() {
+    profileWindow_->ConnectionChanged();    // Edit profile, when open, reads it again
+    UltraIM_FetchAccountProfile(providerId_, [this](const UltraIMResult& r, const UltraIMAccountProfile& p) {
+        if (r && p.phoneCodesAvailable && p.phoneCodeFailed)
+            SetStatus(Tr("The SMS with the code for your phone number could not be sent - Edit profile sends it again."));
     });
 }
 
@@ -10090,6 +10100,9 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             break;
         case UltraIMEventType::AccountGone:
             if (e.providerId == providerId_) OnAccountGone(e.errorText);
+            break;
+        case UltraIMEventType::ProfileChange:
+            if (e.providerId == providerId_) OnProfileChanged();
             break;
         case UltraIMEventType::AuthStepChange:
             if (telegram) UpdateTelegramForm();

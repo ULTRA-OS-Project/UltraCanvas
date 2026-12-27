@@ -584,7 +584,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     #
     # The e-mail address is confirmed by a link the relay e-mails to it - at
     # registration (ChatCube sends the address right after its first sign-in)
-    # and whenever it changes; the phone number by a code sent by SMS. A user
+    # and whenever it changes; the phone number by a code sent by SMS, whose
+    # owner is told when it could not be sent. A user
     # with a confirmed address can turn recovery on: the relay then keeps a
     # copy of their key, encrypted with its recovery key (README: "Account
     # recovery"). On another computer, ChatCube asks for a recovery by that
@@ -635,7 +636,10 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             "If you did not add this address to a ChatCube ID, ignore this message - nothing happens."))
         return True
 
-    def send_phone_code(user_id: str, phone: str) -> bool:
+    async def send_phone_code(user_id: str, phone: str) -> bool:
+        """A code texted to `phone`, the number `user_id` has now. Whether it
+        went out, which is waited for (send_later answers first): who asks is
+        the signed-in owner, and waits for an SMS that would never come."""
         if not notifier.can_sms:
             return False
         limit_key = f"verify:{user_id}:phone"
@@ -644,10 +648,11 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         code = new_code()
         store.put_code(limit_key, code, settings.code_ttl_seconds)
         minutes = settings.code_ttl_seconds // 60
-        send_later(lambda: notifier.send_sms(
-            normalize_phone(phone),
-            f"ChatCube code {code} - confirms this phone number for your ChatCube ID ({minutes} min)."))
-        return True
+        sent = await asyncio.get_running_loop().run_in_executor(
+            None, notifier.send_sms, normalize_phone(phone),
+            f"ChatCube code {code} - confirms this phone number for your ChatCube ID ({minutes} min).")
+        store.note_phone_code(user_id, phone, sent)
+        return sent
 
     def own_profile(user_id: str, sent: list[str] | None = None) -> dict[str, Any]:
         c = store.get_contacts(user_id)
@@ -658,6 +663,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 "emergency_logout": "code" if by_code else "email",
                 "authenticator_available": logout_code_offered(),
                 "recovery_available": recovery_offered(), "phone_codes_available": notifier.can_sms,
+                "phone_code_failed": c.phone_code_failed and not c.phone_verified,
                 "recovery_enabled": store.get_escrow(user_id) is not None,
                 "share_last_seen": store.shares_last_seen(user_id),
                 "sent": sent or []}
@@ -683,7 +689,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             for channel in store.set_contacts(user_id, body.email, body.phone):
                 if channel == "email" and send_confirmation(request, user_id, body.email or ""):
                     sent.append("email")
-                elif channel == "phone" and send_phone_code(user_id, body.phone or ""):
+                elif channel == "phone" and await send_phone_code(user_id, body.phone or ""):
                     sent.append("phone")
         return own_profile(user_id, sent)
 
@@ -707,9 +713,13 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             raise error(404, "not_set", "There is no address to confirm")
         if contacts.email_verified if email else contacts.phone_verified:
             return own_profile(user_id)
-        sent = send_confirmation(request, user_id, address) if email else send_phone_code(user_id, address)
-        if not sent:
+        if not (notifier.can_email if email else notifier.can_sms):
             raise error(503, "not_configured", "This relay cannot send to that channel")
+        if email:
+            send_confirmation(request, user_id, address)
+        elif not await send_phone_code(user_id, address):
+            raise error(503, "not_sent", "The SMS with the code could not be sent - check the phone number, "
+                                         "or try again later")
         return own_profile(user_id, [body.channel])
 
     @app.get("/confirm-email", response_class=HTMLResponse)

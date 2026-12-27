@@ -33,7 +33,7 @@
 // Version: 0.1.2 - UltraIM_ResendAuthCode
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -361,6 +361,9 @@ void UltraIM_SetSignInProtection(const std::string& providerId, const UltraIMPro
 // when opened; a changed phone number gets a code (emailVerified /
 // phoneVerified in the profile say when): UltraIM_VerifyContact sends the
 // phone's code back, UltraIM_ResendContactCode asks for a new link or code.
+// A code that could not be sent is said at once: ResendContactCode fails, and
+// after a changed number the profile's phoneCodeFailed is set (a
+// ProfileChange event says so).
 // UltraIM_SetRecoveryEnabled turns recovery on - the address confirmed - or
 // off. On a computer without the account, UltraIM_StartRecovery(provider,
 // server, the e-mail address) has a link e-mailed to it; UltraIM_FinishRecovery

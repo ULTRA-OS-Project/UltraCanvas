@@ -24,6 +24,9 @@ from .config import Settings
 
 log = logging.getLogger("chatcube_relay.notify")
 
+# An SMS is waited for by the owner who asked for its code, in a ChatCube that
+# gives up on an answer after 30 seconds.
+SMS_TIMEOUT_SECONDS = 15
 BUDGETSMS_URL = "https://api.budgetsms.net/sendsms/"
 # The errors whoever runs the relay can do something about; the others are
 # in chapter 11 of BudgetSMS' "HTTP API Specification".
@@ -37,7 +40,8 @@ BUDGETSMS_ERRORS = {
 
 class Notifier:
     """Sends a text to an e-mail address or a phone number. Blocking: the
-    app calls it on a worker thread, after it has answered."""
+    app calls it on a worker thread - an e-mail after it has answered, an SMS
+    before, to say whether it went out."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -123,9 +127,9 @@ class Notifier:
                 request.add_header("Content-Type", "application/json")
                 if s.sms_webhook_token:
                     request.add_header("Authorization", "Bearer " + s.sms_webhook_token)
-            with urllib.request.urlopen(request, timeout=30) as response:
+            with urllib.request.urlopen(request, timeout=SMS_TIMEOUT_SECONDS) as response:
                 return 200 <= response.status < 300
-        except OSError as error:
+        except (OSError, ValueError, http.client.HTTPException) as error:
             log.warning("SMS to %s not sent: %s", mask_phone(to), error)
             return False
 
@@ -137,7 +141,7 @@ class Notifier:
             "username": s.budgetsms_username, "userid": s.budgetsms_userid, "handle": s.budgetsms_handle,
             "from": s.budgetsms_from, "to": "".join(c for c in to if c.isdigit()), "msg": text})
         try:
-            with urllib.request.urlopen(f"{BUDGETSMS_URL}?{query}", timeout=30) as response:
+            with urllib.request.urlopen(f"{BUDGETSMS_URL}?{query}", timeout=SMS_TIMEOUT_SECONDS) as response:
                 answer = response.read(200).decode("utf-8", "replace").split()
         except (OSError, http.client.HTTPException) as error:
             log.warning("SMS to %s not sent: %s", mask_phone(to), error)
@@ -156,9 +160,13 @@ class Notifier:
 
     def _to_outbox(self, entry: dict) -> bool:
         entry["at"] = int(time.time())
-        with self._outbox_lock:
-            with open(self.settings.outbox, "a", encoding="utf-8") as out:
-                out.write(json.dumps(entry) + "\n")
+        try:
+            with self._outbox_lock:
+                with open(self.settings.outbox, "a", encoding="utf-8") as out:
+                    out.write(json.dumps(entry) + "\n")
+        except OSError as error:
+            log.warning("%s not written to the outbox: %s", entry["channel"], error)
+            return False
         return True
 
 

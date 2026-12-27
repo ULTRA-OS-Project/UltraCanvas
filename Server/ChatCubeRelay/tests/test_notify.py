@@ -183,6 +183,15 @@ def test_a_failing_server_is_a_false_not_an_exception(monkeypatch):
     assert not Notifier(Settings(smtp_host="mail.example.org", smtp_from="x@example.org")).send_email("a@b.c", "s", "t")
 
 
+def test_an_outbox_that_cannot_be_written_is_a_false_too(tmp_path):
+    n = Notifier(Settings(outbox=str(tmp_path)))
+    assert not n.send_sms("+4915123456789", "t") and not n.send_email("erin@example.org", "s", "t")
+
+
+def test_a_webhook_that_is_no_address_is_a_false_too():
+    assert not Notifier(Settings(sms="webhook", sms_webhook_url="gateway")).send_sms("+4915123456789", "t")
+
+
 def test_masks():
     assert mask_email("erin@example.org") == "e***@example.org"
     assert mask_phone("+49 151 2345 6789") == "+49 ••• 89"

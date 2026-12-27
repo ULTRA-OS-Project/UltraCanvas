@@ -40,6 +40,8 @@ class Contacts:
     phone: str = ""
     email_verified: bool = False
     phone_verified: bool = False
+    # The last code for this phone number could not be sent (relay 1.16).
+    phone_code_failed: bool = False
 
 GROUP_PREFIX = "group:"
 
@@ -166,11 +168,12 @@ class Store:
     def get_contacts(self, user_id: str) -> Contacts:
         with self._lock:
             row = self._db.execute(
-                "SELECT email, phone, email_verified, phone_verified FROM recovery WHERE user_id=?",
+                "SELECT email, phone, email_verified, phone_verified, phone_code_failed FROM recovery WHERE user_id=?",
                 (user_id,)).fetchone()
         if not row:
             return Contacts()
-        return Contacts(row["email"], row["phone"], bool(row["email_verified"]), bool(row["phone_verified"]))
+        return Contacts(row["email"], row["phone"], bool(row["email_verified"]), bool(row["phone_verified"]),
+                        bool(row["phone_code_failed"]))
 
     def set_contacts(self, user_id: str, email: str | None, phone: str | None) -> list[str]:
         """None leaves a field as it is; "" removes it. A field that changes
@@ -178,22 +181,23 @@ class Store:
         current = self.get_contacts(user_id)
         changed: list[str] = []
         new_email, email_ok = current.email, current.email_verified
-        new_phone, phone_ok = current.phone, current.phone_verified
+        new_phone, phone_ok, code_failed = current.phone, current.phone_verified, current.phone_code_failed
         if email is not None and email != current.email:
             new_email, email_ok = email, False
             if email:
                 changed.append("email")
         if phone is not None and phone != current.phone:
-            new_phone, phone_ok = phone, False
+            new_phone, phone_ok, code_failed = phone, False, False
             if phone:
                 changed.append("phone")
         with self._lock:
             self._db.execute(
-                "INSERT INTO recovery(user_id, email, phone, email_verified, phone_verified, updated_at) "
-                "VALUES (?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET email=excluded.email, "
+                "INSERT INTO recovery(user_id, email, phone, email_verified, phone_verified, phone_code_failed, "
+                "updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET email=excluded.email, "
                 "phone=excluded.phone, email_verified=excluded.email_verified, "
-                "phone_verified=excluded.phone_verified, updated_at=excluded.updated_at",
-                (user_id, new_email, new_phone, int(email_ok), int(phone_ok), int(time.time())))
+                "phone_verified=excluded.phone_verified, phone_code_failed=excluded.phone_code_failed, "
+                "updated_at=excluded.updated_at",
+                (user_id, new_email, new_phone, int(email_ok), int(phone_ok), int(code_failed), int(time.time())))
             for channel in ("email", "phone"):
                 if channel not in changed and (email if channel == "email" else phone) == "":
                     self._db.execute("DELETE FROM codes WHERE key=?", (f"verify:{user_id}:{channel}",))
@@ -203,6 +207,13 @@ class Store:
         column = "email_verified" if channel == "email" else "phone_verified"
         with self._lock:
             self._db.execute(f"UPDATE recovery SET {column}=1 WHERE user_id=?", (user_id,))
+
+    def note_phone_code(self, user_id: str, phone: str, sent: bool) -> None:
+        """Whether a code for `phone` went out - nothing when the number was
+        changed meanwhile: what is kept is about the one that is there."""
+        with self._lock:
+            self._db.execute("UPDATE recovery SET phone_code_failed=? WHERE user_id=? AND phone=?",
+                             (int(not sent), user_id, phone))
 
     def find_verified(self, address: str) -> str | None:
         """The user whose verified e-mail address or phone number this is."""
