@@ -195,7 +195,7 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeAdTile(const Advertisemen
         if (listing.Installed() || !listing.Available()) return nullptr;
         card = MakeAppCard(listing, id + ".card", clicked);
     } else {
-        card = Theme::Pin(CreateCard(id + ".card", ad.headline));
+        card = Theme::Pin(CreateCard(id + ".card", ad.headline, Tr("Direct ad")));
         CardLook(card, []() { return CardStyleFor(); });
         if (!ad.pictureUrl.empty()) {
             // The picture is 1200 x 440 at its best size.
@@ -221,10 +221,12 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeAdTile(const Advertisemen
     card->boxConstraints.reset();
     card->layoutItem.SetFlexGrow(1).SetFlexShrink(0);
 
-    auto head = Theme::Row(id + ".head", 4.0f);
-    auto mark = Theme::Text(id + ".mark", ad.Direct() ? Tr("Sponsored") + " · " + Tr("Direct ad") : Tr("Sponsored"), 12.0f, FontWeight::Bold, Theme::TextSecondary);
+    // The mark is never shortened: where the links beside it are long (a
+    // translation, a narrow tile) they go to a line of their own.
+    auto head = Theme::Row(id + ".head", 4.0f, true);
+    auto mark = Theme::Text(id + ".mark", Tr("Sponsored"), 12.0f, FontWeight::Bold, Theme::TextSecondary);
     mark->SetWrap(TextWrap::WrapNone);
-    mark->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    mark->layoutItem.SetFlexGrow(1).SetFlexShrink(0);
     head->AddChild(mark);
     auto why = SmallLink(id + ".why", Tr("Why this ad?"));
     why->SetTooltip(TrF("Paid for by {0}", ad.payer));

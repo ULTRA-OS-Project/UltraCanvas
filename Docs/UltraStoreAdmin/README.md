@@ -138,7 +138,7 @@ every five minutes:
   on and no advertising policy is in force.
 - **The page** lists the entries by kind, the longest waiting first, those
   of three days and more in the warning colour. **Open** shows the entry's
-  page at the portal in the browser, **Open the list** all of a kind; only
+  page at the portal in the browser, the one beside a kind all of it; only
   the portal's own pages are opened. What another role decides is listed and
   says so; it does not warn.
 - **A desktop notification** (UltraMessage) tells of what came since the

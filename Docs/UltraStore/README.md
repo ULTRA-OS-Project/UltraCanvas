@@ -55,10 +55,12 @@ Apps/UltraStore/
     StoreQuery.h/.cpp           what the pages list: the catalog joined with what is installed, filtered
     AssetCache.h/.cpp           icons and screenshots, fetched once into the cache
     StoreSettings.h/.cpp        channel, language, servers, trusted keys, the window's size (UltraCanvasAppSettings)
+    Promote.h/.cpp              the advertisements of a page, asked for; what became of them, told
     UltraStoreBuiltin.h.in      -> the compiled-in keys (keys/*.pub) and servers (ULTRASTORE_SERVERS)
   cli/Commands.h/.cpp           UltraStore <command>
   ui/                           the window: StoreWindow (shell, pages, details), StoreJobs (the
-                                worker thread and the Downloads panel), StoreSettingsPage, StoreTheme, main
+                                worker thread and the Downloads panel), StoreSettingsPage, StoreAds
+                                (the Sponsored tiles), StoreCards, StoreTheme, main
   keys/                         the public keys a build trusts out of the box (README.md there)
 Tests/UltraStore/               the core's tests (ctest: UltraStoreCore)
 Docs/UltraStore/                this page, CHANGELOG.md, changelog.d/
@@ -105,6 +107,7 @@ so a mirror or a proxy serving yesterday's file cannot roll anyone back.
   "licence_key": "e52d4fca…40c1ab",
   "market_url": "https://store.example/market",
   "account_url": "https://store.example/account",
+  "promote_url": "https://store.example/v1/promote",
   "publishers": [{ "id": "ultra-os-project", "name": "ULTRA OS Project", "url": "https://ultraos.eu" }],
   "components": [
     { "id": "org.ultraos.runtime", "kind": "runtime", "name": "UltraCanvas runtime",
@@ -147,6 +150,10 @@ Releases are sorted newest first on read; `channel` is `stable` or `beta`
 `trusted_keys` (schema 2) lists the public keys that may sign the catalogs
 after this one: see *Keys*. A schema 1 catalog has none and is read as
 before.
+
+`promote_url` names the service that says which advertisements the store's
+pages show (*Advertisements*, under *The window*); a catalog without it, or
+with something that is no http(s) address, is one of a store that shows none.
 
 Strict where the store relies on it (ids reverse-DNS and unique, versions,
 channel, each package's os / arch / format / absolute http(s) url / 64-hex
@@ -598,7 +605,7 @@ one is for settings several apps read together):
 | What | Root | Linux | macOS | Windows |
 |---|---|---|---|---|
 | installed apps and components, the registry, the catalog cache, downloads | `UltraCanvasLocalDataFolderRoot() / "UltraStore"` | `~/.local/share/UltraStore` | `~/Library/Application Support/UltraStore` | `%LOCALAPPDATA%\UltraStore` |
-| settings: channel, language, servers, trusted keys, the window's size | `UltraCanvasAppSettings("UltraStore")`: the framework's one place for an application's preferences, `<settings root>/UltraCanvas/UltraStore/settings.json` | `~/.config/UltraCanvas/UltraStore/settings.json` | `~/Library/Application Support/UltraCanvas/UltraStore/settings.json` | `%APPDATA%\UltraCanvas\UltraStore\settings.json` |
+| settings: channel, language, servers, trusted keys, the window's size, the advertisements hidden and clicked | `UltraCanvasAppSettings("UltraStore")`: the framework's one place for an application's preferences, `<settings root>/UltraCanvas/UltraStore/settings.json` | `~/.config/UltraCanvas/UltraStore/settings.json` | `~/Library/Application Support/UltraCanvas/UltraStore/settings.json` | `%APPDATA%\UltraCanvas\UltraStore\settings.json` |
 
 The *local* data root because installed binaries are machine-specific and
 large: on Windows that is `%LOCALAPPDATA%`, which does not roam with the
@@ -806,6 +813,40 @@ never touches an element. Closing the window while a job runs asks first.
 catalog's (`ResolveCatalogUrl`); `AssetCache` fetches each once into
 `cache/assets/<sha256 of the url><extension>` on a second thread and the
 cards get them when they arrive; offline, from the cache.
+
+**Advertisements** (`ui/StoreAds.cpp`, `core/Promote.h`; UltraAds, the
+portal's README, *Advertising*). Where the catalog names a `promote_url`, the
+store shows *Sponsored* tiles in four places: a row of its own on Discover,
+the first tiles of a search's results and of a category's list, and the foot
+of an app's page.
+
+- *Two kinds.* An app's advertisement is the app's own card, with its own
+  button; a **direct ad** - on Discover and in a category's list - is a
+  picture, a headline, a line and the website it leads to, which opens in the
+  browser. An app the catalog does not have, that does not run on this
+  machine, or that is installed or bought already is left out.
+- *Marked.* **Sponsored** stands above every tile and is never shortened.
+  **Why this ad?** opens the service's page: who pays, and what on the page it
+  matched. An advertisement without a payer, or whose links lead anywhere but
+  to the service, is not shown.
+- *Asked without saying who asks.* `POST <promote_url>/decide` carries the
+  page - the words searched, the category, the app looked at, the system, the
+  number of results, the apps a short list shows already - and which
+  campaigns this run has shown six times. No account, no licence, nothing
+  kept from an earlier visit; the call is made without the account's token.
+- *Hide this ad* is remembered on the machine (`ads.hidden` in the settings,
+  the last 200) and the service is not told.
+- *The page comes first.* A place is asked for when its page has stood still
+  for half a second, so not every letter of a search is a question; an answer
+  is used for ten minutes. No answer is a page without advertisements, not an
+  error. A tile that has just come in takes no click for 0.7 seconds: a click
+  meant for what was in its place is not one on the advertisement.
+- *What is told* (`POST <promote_url>/events`): *shown*, once a tile is on the
+  screen - not when it is further down the page - *clicked*, and *installed*
+  when an app is installed within seven days of a click. A checkout in that
+  time sends the click's token as `promote`, so the order counts for the
+  advertisement (`ads.clicks` in the settings, one per app). A direct ad's
+  click is counted by the service, on the way to the website.
 
 **A local catalog.** `UltraStore --catalog <catalog.json>` shows that file
 instead of the servers' (no signature check, Refresh does nothing), with
