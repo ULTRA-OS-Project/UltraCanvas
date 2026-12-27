@@ -1,12 +1,15 @@
 // Apps/UltraDesktop/ui/UltraDesktopApplicationMemory.cpp
 // The memory of the applications. See the header.
+// Version: 0.2.0 - SortApplicationMemory
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopApplicationMemory.h"
 
 #include "UltraCanvasHardwareInfo.h"
+#include "UltraCanvasListSortFilterProxy.h"
 
+#include <algorithm>
 #include <utility>
 
 using namespace UltraCanvas;
@@ -17,6 +20,23 @@ namespace {
 constexpr int kRowIcon = 32;   // px; drawn smaller, sharp on a high-DPI display too
 
 } // namespace
+
+void SortApplicationMemory(std::vector<ApplicationMemoryRow>& rows, ApplicationMemoryOrder order, bool ascending) {
+    const auto byNumber = [](auto a, auto b) { return a < b ? -1 : a > b ? 1 : 0; };
+    const auto byName = [](const ApplicationMemoryRow& a, const ApplicationMemoryRow& b) {
+        return UltraCanvasListSortFilterProxy::CompareNatural(a.name, b.name);   // "App 2" before "App 10"
+    };
+    std::sort(rows.begin(), rows.end(), [&](const ApplicationMemoryRow& a, const ApplicationMemoryRow& b) {
+        int c = order == ApplicationMemoryOrder::Name        ? byName(a, b)
+                : order == ApplicationMemoryOrder::Processes ? byNumber(a.processes, b.processes)
+                                                             : byNumber(a.memoryBytes, b.memoryBytes);
+        if (!ascending) c = -c;
+        if (c == 0) c = byNumber(b.memoryBytes, a.memoryBytes);
+        if (c == 0) c = byName(a, b);
+        // Two of one name and size keep their places from reading to reading.
+        return c != 0 ? c < 0 : a.id < b.id;
+    });
+}
 
 // The icon a program file carries - a Windows program does; none elsewhere.
 std::string ApplicationMemoryReader::IconOf(const std::string& program) {

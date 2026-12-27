@@ -8,6 +8,7 @@
 // installed applications - between readings. Read blocks (it opens every
 // process, and extracts icons the first time): for a worker thread, one Read
 // at a time.
+// Version: 0.2.0 - SortApplicationMemory: the rows by name, by processes or by memory
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -39,6 +40,13 @@ struct ApplicationMemoryReading {
     uint64_t memoryTotal = 0;
     int unreadableProcesses = 0;              // the system does not tell their memory
 };
+
+// What the rows are sorted by. The share of the memory is the memory's order.
+enum class ApplicationMemoryOrder { Name, Processes, Memory };
+
+// Rows equal in `order` - most applications have one process - come the
+// largest first and then by name, in either direction.
+void SortApplicationMemory(std::vector<ApplicationMemoryRow>& rows, ApplicationMemoryOrder order, bool ascending);
 
 class ApplicationMemoryReader {
 public:

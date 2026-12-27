@@ -3,30 +3,39 @@
 // of columns (SetColumns), an optional fixed header band, and draggable column
 // widths. One column is the "tree column" (hosts the indent/expander/icon and draws
 // node->data.text); every other column draws its cell from node->data.cells.
+// Version: 1.5.0 - a click on a column's title (onHeaderClicked), the sort triangle beside it
 // Version: 1.4.0 - a title and a cell are on the side their column is aligned to, whatever the direction
 //                  of their text
 // Last Modified: 2026-12-27
 #include "UltraCanvasColumnsTreeView.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasDrawnMarks.h"
 #include <algorithm>
 #include <cmath>
 
 namespace UltraCanvas {
 
     namespace {
+        constexpr int kSortStripGap = 6;   // between a title and its sort triangle
+
+        // Where a text was drawn, from its left to its right.
+        struct TextSpan { double left; double right; };
+
         // Draws a cell's or a title's text on the side its column is aligned
         // to. A layout takes its paragraph's direction from the text and swaps
         // left and right in one that starts with a right-to-left letter, so an
         // Arabic title stood on the other side of its column than the numbers
         // under it: the text is moved by what the layout put it off.
-        void DrawColumnText(IRenderContext* ctx, ITextLayout& layout, TextAlignment alignment,
-                            int columnX, int columnWidth, int y) {
+        TextSpan DrawColumnText(IRenderContext* ctx, ITextLayout& layout, TextAlignment alignment,
+                                int columnX, int columnWidth, int y) {
             const Rect2Dd text = layout.GetLayoutExtents().logical;
             double shift = 0.0;
             if (alignment == TextAlignment::Left) shift = -text.x;
             else if (alignment == TextAlignment::Right) shift = columnWidth - (text.x + text.width);
             // Whole pixels, and none for the rounding of a text that is in place.
-            ctx->DrawTextLayout(layout, Point2Dd(columnX + std::round(shift), y));
+            const double x = columnX + std::round(shift);
+            ctx->DrawTextLayout(layout, Point2Dd(x, y));
+            return {x + text.x, x + text.x + text.width};
         }
     }
 
@@ -50,6 +59,14 @@ namespace UltraCanvas {
         showHeader_ = show;
         // The header band reserves vertical space above the rows.
         UpdateScrollbars();
+        RequestRedraw();
+    }
+
+    void UltraCanvasColumnsTreeView::SetSortIndicator(int column, bool ascending) {
+        if (column < 0) column = -1;
+        if (sortColumn_ == column && sortColumnAscending_ == ascending) return;
+        sortColumn_ = column;
+        sortColumnAscending_ = ascending;
         RequestRedraw();
     }
 
@@ -257,11 +274,30 @@ namespace UltraCanvas {
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
         for (size_t i = 0; i < columns_.size() && i < layout.size(); ++i) {
             const TreeViewColumn &col = columns_[i];
-            if (layout[i].w <= 0 || col.title.empty()) continue;
-            ctx->SetTextAlignment(col.alignment);
-            auto l = ctx->GetOrCreateTextLayout(col.title, Size2Di(layout[i].w, headerRect.height), GetTextIsMarkup());
-            if (l) {
-                DrawColumnText(ctx, *l, col.alignment, layout[i].x, layout[i].w, headerRect.y);
+            int x = layout[i].x, w = layout[i].w;
+            if (w <= 0) continue;
+            // The sorted column's title gives up a strip to the triangle: after
+            // it, or before the title of a right-aligned column, which stays
+            // over its numbers. No room for both: the title alone.
+            const bool atRight = col.alignment == TextAlignment::Right;
+            const int strip = cs.sortIndicatorSize + kSortStripGap;
+            const bool showsOrder = static_cast<int>(i) == sortColumn_ && cs.sortIndicatorSize > 0 && strip < w;
+            if (showsOrder) {
+                w -= strip;
+                if (atRight) x += strip;
+            }
+            const double edge = atRight ? x + w : x;   // where an empty title is
+            TextSpan title{edge, edge};
+            if (!col.title.empty()) {
+                ctx->SetTextAlignment(col.alignment);
+                auto l = ctx->GetOrCreateTextLayout(col.title, Size2Di(w, headerRect.height), GetTextIsMarkup());
+                if (l) title = DrawColumnText(ctx, *l, col.alignment, x, w, headerRect.y);
+            }
+            if (showsOrder) {
+                const double off = kSortStripGap + cs.sortIndicatorSize / 2.0;
+                DrawSortTriangle(ctx, Point2Dd(std::round(atRight ? title.left - off : title.right + off),
+                                               headerRect.y + headerRect.height / 2.0),
+                                 cs.sortIndicatorSize, sortColumnAscending_, cs.headerTextColor);
             }
         }
         ctx->SetFontWeight(FontWeight::Normal);
@@ -295,6 +331,20 @@ namespace UltraCanvas {
                 if (outX) *outX = boundary;
                 return i;
             }
+        }
+        return -1;
+    }
+
+    int UltraCanvasColumnsTreeView::HeaderColumnAt(const Point2Di &point) const {
+        const Rect2Di cr = GetLocalContentRect();
+        const Rect2Di header(cr.x, cr.y, cr.width, GetHeaderHeight());
+        if (header.height <= 0 || !header.Contains(point)) return -1;
+        const int rowLeft = cr.x + 1;
+        const int rowWidth = cr.width - GetVerticalScrollbarWidth() - 2;
+        const auto layout = LayoutColumns(rowLeft, rowWidth, rowLeft + GetTextPadding());
+        // The gap between two columns is half the one's, half the other's.
+        for (int i = 0; i < static_cast<int>(layout.size()); ++i) {
+            if (point.x < layout[i].x + layout[i].w + columnStyle.columnGap / 2) return i;
         }
         return -1;
     }
@@ -360,6 +410,34 @@ namespace UltraCanvas {
                 default:
                     break;
             }
+        }
+
+        // A click on a column's title: press and release on the same one. Before
+        // the rows get the press: it is not one beside them, which clears the
+        // selection. A press on a boundary that can be dragged is the resize's,
+        // above. The second press of two quick ones arrives as a double-click.
+        switch (event.type) {
+            case UCEventType::MouseDown:
+            case UCEventType::MouseDoubleClick: {
+                if (event.button != UCMouseButton::Left || IsDisabled() || !IsVisible()) break;
+                const int col = BoundaryAtX(event.pointer.x, nullptr) < 0 ? HeaderColumnAt(event.pointer) : -1;
+                if (col < 0) break;
+                pressedHeaderColumn_ = col;
+                SetFocus(true);
+                return true;
+            }
+            case UCEventType::MouseUp: {
+                if (pressedHeaderColumn_ < 0 || event.button != UCMouseButton::Left) break;
+                const int pressed = pressedHeaderColumn_;
+                pressedHeaderColumn_ = -1;
+                if (HeaderColumnAt(event.pointer) == pressed && onHeaderClicked) onHeaderClicked(pressed);
+                return true;
+            }
+            case UCEventType::MouseLeave:
+                pressedHeaderColumn_ = -1;
+                break;
+            default:
+                break;
         }
         return UltraCanvasTreeView::OnEvent(event);
     }

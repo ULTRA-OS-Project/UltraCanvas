@@ -2,9 +2,10 @@
 // The Task Manager window: the windows other applications have open - each
 // with its icon, the display it is on (and its virtual desktop where there
 // are several), and Show, Close and Kill task - on a second tab the memory each
-// application holds, the largest first, and the machine itself on a third as
+// application holds, sorted by a click on a column's title, and the machine itself on a third as
 // the framework's UltraCanvasHardwareInfoPanel shows it (CPU load and
 // temperature, memory, storage, the network interfaces and the rest).
+// Version: 0.8.0 - the Memory page sorted by a click on a column's title
 // Version: 0.7.0 - the Memory page: the applications by the memory they hold
 // Version: 0.6.1 - Open(over): the Task Manager opens on the desktop's monitor
 // Version: 0.6.0 - the colours from the theme in force, again when it changes (ApplyLook)
@@ -61,7 +62,11 @@ private:
     // Reads the applications' memory on a worker thread and shows it when it
     // is there. Nothing while the page is not in front, or one is under way.
     void ReadMemory();
-    void ShowMemory(const ApplicationMemoryReading& reading);
+    // Shows memoryShown_, in the order the list's sort triangle says: from its
+    // first row on, or where the list is scrolled to.
+    void ShowMemory(bool fromTheTop = false);
+    // A click on the title of `column`.
+    void SortMemory(int column);
     // The theme changed: the header in the new colours, the rows made again.
     void ApplyLook();
     void OnTimer();
@@ -86,6 +91,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> memoryNote_;
     std::shared_ptr<ApplicationMemoryReader> memoryReader_;   // the worker's while memoryReading_
     bool memoryReading_ = false;
+    ApplicationMemoryReading memoryShown_;   // the last reading, for a new order without waiting for the next
     std::shared_ptr<UltraCanvas::UltraCanvasHardwareInfoPanel> hardware_;
     UltraCanvas::TimerId timer_ = 0;
     int ticks_ = 0;

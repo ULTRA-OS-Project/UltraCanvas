@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopTasksWindow.cpp
 // The Task Manager window. See the header.
+// Version: 0.6.0 - the Memory page sorted by a click on a column's title
 // Version: 0.5.0 - the Memory page: the applications by the memory they hold
 // Version: 0.4.2 - a row is as high as its buttons need: they were cut at the bottom;
 //                  the window no narrower than the row's columns and buttons
@@ -44,6 +45,7 @@
 #include <map>
 #include <vector>
 #include <sstream>
+#include <utility>
 
 using namespace UltraCanvas;
 
@@ -78,8 +80,11 @@ constexpr int kRowBorder = 1;
 constexpr int kRowHeight = kButtonHeight + 2 * (kRowPadding + kRowBorder);
 // The Memory page.
 constexpr int kProcessesColumn = 110;
-constexpr int kMemoryColumn = 110;
-constexpr int kShareColumn = 210;
+constexpr int kMemoryColumn = 126;
+constexpr int kShareColumn = 224;
+constexpr int kNameIndex = 0;        // the places of its columns
+constexpr int kProcessesIndex = 1;
+constexpr int kMemoryIndex = 2;
 constexpr int kMemoryIcon = 18;
 constexpr int kMemoryRowHeight = 26;
 constexpr int kMemoryBarHeight = 10;
@@ -318,6 +323,9 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopTasksWindow::BuildMemoryPage()
                              figures("memory", Tr("Memory"), kMemoryColumn),
                              figures("share", Tr("Share of memory"), kShareColumn)});
     memoryList_->SetShowColumnHeader(true);
+    memoryList_->SetSortIndicator(kMemoryIndex, false);   // the largest first
+    memoryList_->onHeaderClicked = [this](int column) { SortMemory(column); };
+    memoryShown_ = ApplicationMemoryReading();   // not the one of the last time the window was open
     memoryList_->SetRootVisible(false);
     memoryList_->SetLineStyle(TreeLineStyle::NoLine);   // a flat list
     memoryList_->SetShowExpandButtons(false);
@@ -344,12 +352,38 @@ void UltraDesktopTasksWindow::ReadMemory() {
         [reader = memoryReader_, windows = UltraCanvasDesktopShell::ListWindows()]() { return reader->Read(windows); },
         [this](ApplicationMemoryReading reading) {
             memoryReading_ = false;
-            if (open_) ShowMemory(reading);
+            if (!open_) return;
+            memoryShown_ = std::move(reading);
+            ShowMemory();
         });
 }
 
-void UltraDesktopTasksWindow::ShowMemory(const ApplicationMemoryReading& reading) {
+// A name from A, a figure the largest first; the sorted column's title again
+// turns the order round.
+void UltraDesktopTasksWindow::SortMemory(int column) {
+    const bool ascending = column == memoryList_->GetSortIndicatorColumn() ? !memoryList_->GetSortIndicatorAscending()
+                                                                           : column == kNameIndex;
+    memoryList_->SetSortIndicator(column, ascending);
+    if (!memoryShown_.rows.empty()) ShowMemory(/*fromTheTop=*/true);
+}
+
+void UltraDesktopTasksWindow::ShowMemory(bool fromTheTop) {
     if (!memoryList_) return;
+    // A list at its top stays there, whatever place the selected row gets.
+    const auto firstRow = [this]() -> TreeNode* {
+        TreeNode* root = memoryList_->GetRootNode();
+        return root ? root->FirstChild() : nullptr;
+    };
+    if (firstRow() == memoryList_->GetNodeAtY(memoryList_->GetColumnStyle().headerHeight + kMemoryRowHeight / 2)) {
+        fromTheTop = true;
+    }
+    ApplicationMemoryReading& reading = memoryShown_;
+    const int sorted = memoryList_->GetSortIndicatorColumn();
+    SortApplicationMemory(reading.rows,
+                          sorted == kNameIndex        ? ApplicationMemoryOrder::Name
+                          : sorted == kProcessesIndex ? ApplicationMemoryOrder::Processes
+                                                      : ApplicationMemoryOrder::Memory,   // the share is the same
+                          memoryList_->GetSortIndicatorAscending());
     const double total = static_cast<double>(reading.memoryTotal);
     memorySummary_->SetText(reading.memoryTotal > 0
                                     ? TrF("Memory: {0} of {1} in use",
@@ -362,8 +396,8 @@ void UltraDesktopTasksWindow::ShowMemory(const ApplicationMemoryReading& reading
     if (const TreeNode* node = memoryList_->GetFirstSelectedNode()) selected = node->data.nodeId;
     static const std::string genericIcon = NormalizePath(GetResourcesDir() + "media/icons/menu/application.svg");
     {
-        // The rows change places from reading to reading: the view stays
-        // where it is scrolled to.
+        // The rows change places from reading to reading: a view scrolled
+        // down stays where it is.
         TreeRebuildScope keepTheView(*memoryList_);
         TreeNode* root = memoryList_->SetRootNode(TreeNodeData("tmMemoryRoot", ""));
         for (const ApplicationMemoryRow& row : reading.rows) {
@@ -380,6 +414,7 @@ void UltraDesktopTasksWindow::ShowMemory(const ApplicationMemoryReading& reading
         }
         if (root) root->Expand();
     }
+    if (fromTheTop) memoryList_->ScrollTo(firstRow());
 
     const bool unreadable = reading.unreadableProcesses > 0;
     if (unreadable) {

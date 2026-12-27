@@ -1404,6 +1404,31 @@ else()
     message(STATUS "  UltraDesktopCardContentTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== ULTRADESKTOP APPLICATION MEMORY TEST =====
+# The order of the Task Manager's Memory page: by name, processes or memory,
+# either way round. Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraDesktopApplicationMemoryTest...")
+    add_executable(UltraDesktopApplicationMemoryTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopApplicationMemoryTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopApplicationMemory.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSystemReading.cpp
+    )
+    target_include_directories(UltraDesktopApplicationMemoryTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopApplicationMemoryTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopApplicationMemoryTest PRIVATE UltraCanvas)
+    set_target_properties(UltraDesktopApplicationMemoryTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopApplicationMemoryTest COMMAND UltraDesktopApplicationMemoryTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopApplicationMemoryTest")
+else()
+    message(STATUS "  UltraDesktopApplicationMemoryTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== EMBEDDED WINDOW MANAGER TEST =====
 # The in-program window manager (Android's desktop mode, MobilePC):
 # placement, stacking bands, focus, title bars kept with their windows,
@@ -11358,6 +11383,20 @@ if(TARGET UltraCanvas)
     set_target_properties(ColumnsTreeAlignmentTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     add_test(NAME ColumnsTreeAlignmentTest COMMAND ColumnsTreeAlignmentTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: ColumnsTreeAlignmentTest")
+endif()
+
+# ===== COLUMNS TREE SORT HEADER TEST =====
+# A click on a column's title of UltraCanvasColumnsTreeView, and the sort
+# triangle beside it. Events and pixels, without a window; no display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ColumnsTreeSortHeaderTest...")
+    add_executable(ColumnsTreeSortHeaderTest ${CMAKE_CURRENT_SOURCE_DIR}/ColumnsTreeSortHeaderTest.cpp)
+    target_include_directories(ColumnsTreeSortHeaderTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_link_libraries(ColumnsTreeSortHeaderTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_features(ColumnsTreeSortHeaderTest PRIVATE cxx_std_20)
+    set_target_properties(ColumnsTreeSortHeaderTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME ColumnsTreeSortHeaderTest COMMAND ColumnsTreeSortHeaderTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ColumnsTreeSortHeaderTest")
 endif()
 
 # ===== HARDWARE INFO PANEL TEST =====

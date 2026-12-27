@@ -740,7 +740,9 @@ UOS-Settings is followed within a second.
   largest first - services and programs without a window too, all processes of
   one together - with its share of the computer's memory, under how much of
   that is in use; it is read on a worker thread every two seconds, while the
-  tab is in front. The third is the machine — CPU load and temperature,
+  tab is in front. A click on a column's title sorts by it, a second one turns
+  the order round (`SortApplicationMemory`), and the order holds from reading
+  to reading. The third is the machine — CPU load and temperature,
   memory, storage, the interfaces — on the framework's hardware panel.
 - **Settings**: the desktop's settings - each screen's bars, the theme, the wallpaper,
   the RAM disc path, the file manager program, the number of virtual
