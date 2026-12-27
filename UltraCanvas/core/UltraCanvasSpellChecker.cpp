@@ -1,5 +1,7 @@
 // core/UltraCanvasSpellChecker.cpp
 // Implementation of the cross-platform spell checking service
+// Version: 1.10.0 - the same letters in another order are one slip ("fliter": "filter", "dymanic":
+//                  "dynamic"); between two as close the common word is meant
 // Version: 1.9.1 - a new text's words are not judged by the check of the text it replaced; the
 //                  neighbours of a misspelled word are found without counting through the text
 // Version: 1.9.0 - a space in the wrong place (SpellCheckSpacing.h): two words corrected together,
@@ -20,7 +22,7 @@
 //                  (UltraCanvasDataFolder.h): Application Support on macOS, with the
 //                  folder an earlier version left in ~/.local/share moved there once
 // Version: 1.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpellChecker.h"
@@ -739,19 +741,56 @@ double CorrectionDistance(const std::string& typed, const std::string& correctio
     return WeighedDistance(typed, correction, LetterWeights());
 }
 
+static std::string WithFirstLetter(const std::string& word, uint32_t (*change)(uint32_t));
+
+// Among the most common words of its language, at the start of a sentence too.
+static bool IsCommonWord(const SpellCheckSpacing::CommonWords& commonWords, const std::string& word) {
+    return commonWords.GetRank(WithFirstLetter(word, LowerCodepoint)) != 0;
+}
+
+// The most places a letter is moved by, for the fingers to have mixed up the
+// order: "dymanic", "envorinment". Farther, it is another word.
+static constexpr size_t kMixedUpPlaces = 4;
+
+// Over how many places in a row `correction` has the letters that were typed
+// in another order: 2 for two neighbours swapped, 3 for "dymanic". 0 when it
+// has other letters, or another first one.
+static size_t MixedUpLetters(const std::string& typed, const std::string& correction) {
+    std::vector<uint32_t> from = Codepoints(typed);
+    std::vector<uint32_t> to = Codepoints(correction);
+    if (from.size() != to.size()) return 0;
+    for (uint32_t& cp : from) cp = LowerCodepoint(cp);
+    for (uint32_t& cp : to) cp = LowerCodepoint(cp);
+    size_t start = 0;
+    size_t end = from.size();
+    while (start < end && from[start] == to[start]) ++start;
+    while (end > start && from[end - 1] == to[end - 1]) --end;
+    if (start == 0 || start == end) return 0;
+    if (!std::is_permutation(from.begin() + start, from.begin() + end, to.begin() + start)) return 0;
+    return end - start;
+}
+
 // Most words of a language have several others one letter away, so the letter
 // itself has to tell them apart: "wich" is "which" before it is "wish" or
-// "rich". Measured on 10 400 known misspellings with the English dictionary,
-// the word meant stands first for 95 of 100, against 90 as the dictionary
-// lists them and 92 by CorrectionDistance - and on short, common words for 93
-// against 76.
-void SortByCloseness(const std::string& typed, std::vector<std::string>& suggestions) {
+// "rich"; and then how common the words are. A word of as many letters as were
+// typed is not the likelier one for that - a letter left out or typed twice is
+// the most frequent slip of all - but one of the very same letters is.
+//
+// Measured on misspellings that people corrected in their own texts (GitHub
+// Typo Corpus, English dictionary) the word meant stands first for 71 of 100,
+// 69 without the common words, and 47 with those of the same length first.
+void SortByCloseness(const std::string& typed, std::vector<std::string>& suggestions,
+                     const std::string& languageCode) {
     LetterWeights weights;
     weights.missing = 0.8;
     weights.silentH = 0.6;
     weights.vowel = 0.9;
     // "wi ch" is seldom what "wich" was meant to be.
     constexpr double kTakenApart = 1.0;
+    constexpr double kMixedUp = 1.0;     // the same letters in another order, at most
+    constexpr double kSameLetters = 0.1;
+    constexpr double kCommon = 0.3;
+    const SpellCheckSpacing::CommonWords& commonWords = SpellCheckSpacing::CommonWords::ForLanguage(languageCode);
 
     const auto joints = [](const std::string& text) {
         return std::count_if(text.begin(), text.end(), [](char c) { return c == ' ' || c == '-'; });
@@ -763,6 +802,11 @@ void SortByCloseness(const std::string& typed, std::vector<std::string>& suggest
     for (std::string& suggestion : suggestions) {
         double distance = WeighedDistance(typed, suggestion, weights);
         if (joints(suggestion) > typedJoints) distance += kTakenApart;
+        if (const size_t places = MixedUpLetters(typed, suggestion); places > 0) {
+            if (places <= kMixedUpPlaces) distance = std::min(distance, kMixedUp);
+            distance -= kSameLetters;
+        }
+        if (IsCommonWord(commonWords, suggestion)) distance -= kCommon;
         const long rank = std::lround(distance * 1000.0);
         ranked.emplace_back(rank, std::move(suggestion));
     }
@@ -1334,7 +1378,7 @@ std::vector<std::string> UltraCanvasSpellChecker::GetSuggestions(const std::stri
                 suggestions.push_back(std::move(suggestion));
         }
     }
-    SortByCloseness(word, suggestions);
+    SortByCloseness(word, suggestions, GetLanguage());
     if (maxCount >= 0 && suggestions.size() > static_cast<size_t>(maxCount)) suggestions.resize(static_cast<size_t>(maxCount));
     return suggestions;
 }
@@ -1400,7 +1444,7 @@ std::vector<std::string> UltraCanvasSpellChecker::LookUpSuggestions(const std::s
         std::string corrected = word;
         for (auto i = wrong.rbegin(); i != wrong.rend(); ++i) {   // from the end, so the places stay right
             if (forPart[*i].empty()) continue;
-            SpellCheckText::SortByCloseness(parts[*i].text, forPart[*i]);
+            SpellCheckText::SortByCloseness(parts[*i].text, forPart[*i], GetLanguage());
             const std::string& closest = forPart[*i].front();
             if (SpellCheckText::CorrectionDistance(parts[*i].text, closest) <= kSameWord)
                 corrected.replace(parts[*i].start, parts[*i].text.size(), closest);
@@ -1597,6 +1641,7 @@ std::string UltraCanvasSpellChecker::LookUpCorrection(const std::string& word) c
     constexpr double kDoubtful = 0.5;       // the most a word gets that may well be right
     constexpr double kMargin = 0.5;         // clearly closer than every other suggestion
     constexpr size_t kShortLength = 5;      // below it a word has too many neighbours
+    constexpr size_t kMixedUpLength = 6;    // and below it too many of the same letters
 
     // In the dictionary's own order, which says what it takes for likeliest;
     // and more than the menu offers: the apostrophe's place is often the last.
@@ -1610,11 +1655,16 @@ std::string UltraCanvasSpellChecker::LookUpCorrection(const std::string& word) c
     const bool curlyApostrophe = word.find("\xE2\x80\x99") != std::string::npos;
     const bool hyphenated = word.find('-') != std::string::npos;
 
-    std::string best;
-    double bestDistance = 0.0;
-    double nextDistance = 1000.0;  // the closest of the others
-    bool bestIsFirst = false;
-    bool bestIsOrdinary = false;   // for a capitalised word: the dictionary has it in lower case, no name
+    const SpellCheckSpacing::CommonWords& commonWords = SpellCheckSpacing::CommonWords::ForLanguage(GetLanguage());
+    struct Candidate {
+        std::string text;
+        double distance = 0.0;
+        size_t mixedUp = 0;        // the same letters, in another order over this many places
+        bool isCommon = false;
+        bool isFirst = false;      // the dictionary's own first choice
+        bool isOrdinary = false;   // for a capitalised word: the dictionary has it in lower case, no name
+    };
+    std::vector<Candidate> candidates;
     // "asa" is "as a" at least as likely as a name or "ass".
     const bool isParted = runTogether;
     if (isParted && length < kShortLength) return std::string();
@@ -1646,33 +1696,89 @@ std::string UltraCanvasSpellChecker::LookUpCorrection(const std::string& word) c
                 if (distance <= kSameLetters) return std::string();
                 continue;
             }
-            if (candidate == best) {
-                bestIsFirst = bestIsFirst || isFirst;
-                bestIsOrdinary = bestIsOrdinary || isOrdinary;
-            } else if (best.empty() || distance < bestDistance) {
-                if (!best.empty()) nextDistance = bestDistance;
-                best = candidate;
-                bestDistance = distance;
-                bestIsFirst = isFirst;
-                bestIsOrdinary = isOrdinary;
+            const auto known = std::find_if(candidates.begin(), candidates.end(),
+                                            [&candidate](const Candidate& other) { return other.text == candidate; });
+            if (known != candidates.end()) {
+                known->isFirst = known->isFirst || isFirst;
+                known->isOrdinary = known->isOrdinary || isOrdinary;
             } else {
-                nextDistance = std::min(nextDistance, distance);
+                const bool isCommon = IsCommonWord(commonWords, candidate);
+                candidates.push_back({ candidate, distance, MixedUpLetters(word, candidate), isCommon, isFirst, isOrdinary });
             }
             // One with another first letter ("dress" for "adress") does not
             // count as the dictionary's choice.
             if (distance < 1.5) isFirst = false;
         }
     }
-    if (best.empty()) return std::string();
+    if (candidates.empty()) return std::string();
+
+    // "dymanic", "procotol": every letter is there, a few of them in the wrong
+    // order, and no word is closer. By its steps that is two wrong letters,
+    // but there is nothing else it could be.
+    if (length >= kMixedUpLength) {
+        const Candidate* mixedUp = nullptr;
+        size_t count = 0;
+        bool isOtherCloser = false;
+        for (const Candidate& candidate : candidates) {
+            if (candidate.mixedUp > 2 && candidate.mixedUp <= kMixedUpPlaces) {
+                mixedUp = &candidate;
+                ++count;
+            } else if (candidate.distance <= 1.0) {
+                isOtherCloser = true;
+            }
+        }
+        // No name is made of another, nor of a word.
+        const bool isName = capitalised ? mixedUp && !mixedUp->isOrdinary : mixedUp && StartsWithCapital(mixedUp->text);
+        if (count == 1 && !isOtherCloser && !isName) return mixedUp->text;
+    }
+
+    double bestDistance = candidates.front().distance;
+    for (const Candidate& candidate : candidates) bestDistance = std::min(bestDistance, candidate.distance);
+    // Of several as close, the one that is a common word is meant; are none of
+    // them common, the one with the letters that were typed: "fliter" is
+    // "filter" before it is "flitter". Not in a short word, though: "alot" is
+    // neither "alto" nor "allot", and the dictionary has "a lot" before both.
+    const Candidate* chosen = nullptr;
+    size_t closest = 0;
+    size_t common = 0;
+    size_t sameLetters = 0;
+    bool isFirstAmongThem = false;
+    for (const Candidate& candidate : candidates) {
+        if (candidate.distance > bestDistance) continue;
+        ++closest;
+        common += candidate.isCommon ? 1 : 0;
+        sameLetters += candidate.mixedUp > 0 && length >= kShortLength ? 1 : 0;
+        isFirstAmongThem = isFirstAmongThem || candidate.isFirst;
+    }
+    if (closest > 1 && common != 1 && (common > 1 || sameLetters != 1)) return std::string();
+    if (closest > 1 && length < kShortLength && !isFirstAmongThem) return std::string();
+    for (const Candidate& candidate : candidates) {
+        if (candidate.distance > bestDistance) continue;
+        if (closest == 1 || (common == 1 ? candidate.isCommon : candidate.mixedUp > 0)) chosen = &candidate;
+    }
+
+    double nextDistance = 1000.0;   // the closest of the others
+    for (const Candidate& candidate : candidates) {
+        if (&candidate == chosen || candidate.distance <= bestDistance) continue;
+        nextDistance = std::min(nextDistance, candidate.distance);
+        // "fiter" is one slip from "fitter" and little more from "filter",
+        // which is the word people write. But the very letters that were typed
+        // say more than how common a word with another one is: German "Schritf"
+        // is "Schrift", not "Schritt".
+        if (!candidate.isCommon || chosen->isCommon || candidate.distance > bestDistance + kMargin) continue;
+        const bool isOtherLetter = CountCodepoints(candidate.text) == length;
+        if (!(chosen->mixedUp > 0 && isOtherLetter && length >= kMixedUpLength)) return std::string();
+    }
+    const std::string& best = chosen->text;
     const double ahead = nextDistance - bestDistance;
     // Capitals alone say little: "wiederrum" is "wiederum" with a slip, not
     // the noun the German dictionary makes up for it.
     const bool addsCapital = !capitalised && StartsWithCapital(best);
-    if (ahead <= 0.0 || (addsCapital && ahead < kMargin)) return std::string();
+    if (addsCapital && (closest > 1 || ahead < kMargin)) return std::string();
     // The dictionary's first choice, or one so much closer that its order
     // does not matter: it has "final" before "finally" for "finaly".
     const bool clearlyCloser = length >= kShortLength && bestDistance <= kDoubtful && ahead >= kMargin;
-    if (!bestIsFirst && bestDistance > kSameLetters && !clearlyCloser) return std::string();
+    if (closest == 1 && !chosen->isFirst && bestDistance > kSameLetters && !clearlyCloser) return std::string();
 
     const size_t bestLength = CountCodepoints(best);
     double limit = options.maximumDistance;
@@ -1683,7 +1789,7 @@ std::string UltraCanvasSpellChecker::LookUpCorrection(const std::string& word) c
     // Names double their letters and spell out their umlauts as they please -
     // "Andersson", "Weiss", "Mueller" - so none is taken away, and one name is
     // not made into a longer one.
-    if (capitalised && (bestLength < length || (bestLength > length && !bestIsOrdinary))) return std::string();
+    if (capitalised && (bestLength < length || (bestLength > length && !chosen->isOrdinary))) return std::string();
     return best;
 }
 

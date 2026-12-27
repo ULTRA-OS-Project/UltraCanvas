@@ -237,14 +237,22 @@ corrected half back where it stood, corrects several (`corss-platfrom`), and
 leaves one that resembles nothing in the dictionary as typed (`UltraCanvas-baesd`:
 *UltraCanvas-based*).
 
-`SpellCheckText::SortByCloseness(typed, suggestions)` does the sorting, for a
-list from elsewhere too. It weighs the slips as `CorrectionDistance()` does -
+`SpellCheckText::SortByCloseness(typed, suggestions, language)` does the sorting,
+for a list from elsewhere too. It weighs the slips as `CorrectionDistance()` does -
 [the numbers](#correcting-words-as-they-are-typed) - and where that is the same
 for several puts the likelier one first: a letter left out, above all a silent
-*h*, then one vowel typed for another. Two words for one come behind the rest,
-and what is still equal keeps the dictionary's order. On 10 400 known English
-misspellings the word meant is the first one for 95 of 100 (90 in the
-dictionary's order), and for 93 of 100 short, common ones (76).
+*h*, then one vowel typed for another. Two words for one come behind the rest.
+With a language, a common word comes before a rare one about as close (27
+languages have a list of them: `SpellCheckCommonWords.cpp`). What is still equal
+keeps the dictionary's order.
+
+The very letters that were typed, in another order, are one slip, also when they
+are mixed up over up to four places: `fitler` offers *filter* before *fitter*,
+`dymanic` *dynamic*. As *many* letters as were typed is no reason by itself: the
+most frequent slips are a letter left out and one typed twice. On 3754
+misspellings that people had corrected in their own texts (GitHub Typo Corpus,
+English) the word meant is the first one for 71 of 100, and would be for 47 if
+the words of the same length came first.
 
 ## Correcting words as they are typed
 
@@ -274,9 +282,16 @@ stays marked, for the user to choose. The correction must be
 - closer to what was typed than any other suggestion, by the way typing goes
   wrong: a missing apostrophe or accent (0.25), two neighbouring letters
   swapped or a doubled letter typed once (0.5), another letter wrong, missing
-  or extra (1; 1.5 for the first one);
+  or extra (1; 1.5 for the first one). Of several as close the only common
+  word among them is taken, and from five letters on else the only one with the
+  letters that were typed;
+- not a rare word where a common one is nearly as close: `fiter` may be *fitter*
+  or *filter*. Only the typed letters in another order weigh more than a common
+  word with a wrong one (German `Schritf`: *Schrift*, not *Schritt*);
 - the first suggestion of the dictionary, or closer by far than that one;
-- no further away than `maximumDistance`, and at most 0.5 for a word of up to
+- no further away than `maximumDistance` - unless it has the typed letters in
+  another order over up to four places, in a word of six letters or more, and
+  nothing else is close - and at most 0.5 for a word of up to
   four letters, a capitalised word - a name, more often than not - and one that
   may be two words run together - `itcomes` is not made into *incomes*;
 - or the words that a misplaced space would have made of it:
@@ -284,11 +299,13 @@ stays marked, for the user to choose. The correction must be
 
 | Typed | Becomes | |
 |---|---|---|
-| `teh`, `recieve` | `the`, `receive` | letters swapped |
+| `teh`, `recieve`, `fitler`, `fliter` | `the`, `receive`, `filter` | letters swapped |
+| `dymanic`, `envorinment` | `dynamic`, `environment` | the same letters, mixed up |
+| `glas` | `glass` | the common word, not *gals* |
 | `dont`; German `fuer` | `don't`; `für` | apostrophe, accent |
 | `adress`, `begining` | `address`, `beginning` | a doubled letter typed once |
 | `mor eintelligent`, `t he`, `ofthe` | `more intelligent`, `the`, `of the` | the space in the wrong place |
-| `wich` | stays, marked | *which*, *witch*, *wick*, … |
+| `wich`, `fiter` | stays, marked | *which*, *wish*, *with*, …; *fitter*, *filter* |
 | `Lenz`, `frontend` | stays, marked | a name; two words |
 | `HTTP`, `camelCase`, `abc123` | stays | skipped by the check as well |
 
@@ -786,7 +803,8 @@ const SpellError* FindErrorNearCaret(const std::vector<SpellError>& errors, size
 const SpellError* FindPreviousError(const std::vector<SpellError>& errors, size_t startByte);
 bool FindCompletedWord(const std::string& text, size_t caretByte, WordSpan& outWord);
 double CorrectionDistance(const std::string& typed, const std::string& correction);
-void SortByCloseness(const std::string& typed, std::vector<std::string>& suggestions);
+void SortByCloseness(const std::string& typed, std::vector<std::string>& suggestions,
+                     const std::string& languageCode = std::string());
 }
 ```
 
