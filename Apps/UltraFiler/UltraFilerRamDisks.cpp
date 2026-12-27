@@ -14,6 +14,7 @@
 
 #ifdef ULTRAFILER_HAS_RAMDISK
 #include "VirtualFS/VirtualFSRamDisk.h"
+#include "UltraCanvasVirtualFSText.h"
 #endif
 
 #include <algorithm>
@@ -72,7 +73,7 @@ std::string CreateErrorText(VirtualFSResult result, const std::string& name,
             return Tr("This system has no RAM disc facility UltraFiler can use.");
         default:
             return TrF("The RAM disc could not be created ({0}).",
-                       VirtualFS::VirtualFSResultToString(result));
+                       UltraCanvas::VirtualFSResultText(result));
     }
 }
 
@@ -208,7 +209,7 @@ bool Eject(const std::string& mountPath, std::string& outError) {
         if (result == VirtualFSResult::Ok) return true;
         outError = TrF("The RAM disc \"{0}\" could not be ejected ({1}). A program "
                        "may still have a file open on it.",
-                       disk.name, VirtualFS::VirtualFSResultToString(result));
+                       disk.name, UltraCanvas::VirtualFSResultText(result));
         return false;
     }
     outError = TrF("\"{0}\" is not a RAM disc (any more).", mountPath);

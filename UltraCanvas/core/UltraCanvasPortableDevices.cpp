@@ -9,6 +9,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPortableDevices.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <chrono>
@@ -70,8 +71,9 @@ namespace UltraCanvas {
             return backend;
         }
 
-        const char* kNoBackend =
-                "this system has no portable-device access in UltraCanvas";
+        std::string NoBackendText() {
+            return Tr("this system gives no access to phones and cameras");
+        }
 
         // A bare name for Rename and for the last segment of a path: not
         // empty, not "." or "..", no separator.
@@ -97,7 +99,7 @@ namespace UltraCanvas {
                                                 std::string& error) {
         out.clear();
         IPortableDeviceBackend* b = Backend();
-        if (!b) { error = kNoBackend; return false; }
+        if (!b) { error = NoBackendText(); return false; }
         return b->ListFolder(deviceId, NormalizePortableDevicePath(path), out, error);
     }
 
@@ -107,10 +109,10 @@ namespace UltraCanvas {
                                               std::string& error,
                                               const PortableDeviceProgress& progress) {
         IPortableDeviceBackend* b = Backend();
-        if (!b) { error = kNoBackend; return false; }
+        if (!b) { error = NoBackendText(); return false; }
         const std::string p = NormalizePortableDevicePath(path);
-        if (p == "/") { error = "the device itself is not a file"; return false; }
-        if (localFile.empty()) { error = "no local file to copy into"; return false; }
+        if (p == "/") { error = Tr("the device itself is not a file"); return false; }
+        if (localFile.empty()) { error = Tr("no local file given"); return false; }
         return b->Download(deviceId, p, localFile, progress, error);
     }
 
@@ -120,13 +122,13 @@ namespace UltraCanvas {
                                             std::string& error,
                                             const PortableDeviceProgress& progress) {
         IPortableDeviceBackend* b = Backend();
-        if (!b) { error = kNoBackend; return false; }
+        if (!b) { error = NoBackendText(); return false; }
         const std::string p = NormalizePortableDevicePath(path);
         const std::vector<std::string> names = SplitPortableDevicePath(p);
         // A file goes into a storage at the least: the device root holds the
         // storages and nothing else.
         if (names.size() < 2 || !IsBareName(names.back())) {
-            error = "a file goes into a folder of one of the device's storages";
+            error = Tr("a file goes into a folder of one of the device's storages");
             return false;
         }
         return b->Upload(deviceId, localFile, p, progress, error);
@@ -136,11 +138,11 @@ namespace UltraCanvas {
                                                 const std::string& path,
                                                 std::string& error) {
         IPortableDeviceBackend* b = Backend();
-        if (!b) { error = kNoBackend; return false; }
+        if (!b) { error = NoBackendText(); return false; }
         const std::string p = NormalizePortableDevicePath(path);
         const std::vector<std::string> names = SplitPortableDevicePath(p);
         if (names.size() < 2 || !IsBareName(names.back())) {
-            error = "a folder goes into one of the device's storages";
+            error = Tr("a folder goes into one of the device's storages");
             return false;
         }
         return b->MakeFolder(deviceId, p, error);
@@ -150,12 +152,12 @@ namespace UltraCanvas {
                                             const std::string& path,
                                             std::string& error) {
         IPortableDeviceBackend* b = Backend();
-        if (!b) { error = kNoBackend; return false; }
+        if (!b) { error = NoBackendText(); return false; }
         const std::string p = NormalizePortableDevicePath(path);
         // The device and its storages are not files: deleting a storage would
         // be erasing a phone's memory, which no file manager command should do.
         if (SplitPortableDevicePath(p).size() < 2) {
-            error = "the device and its storages cannot be deleted";
+            error = Tr("the device and its storages cannot be deleted");
             return false;
         }
         return b->Delete(deviceId, p, error);
@@ -166,14 +168,14 @@ namespace UltraCanvas {
                                             const std::string& newName,
                                             std::string& error) {
         IPortableDeviceBackend* b = Backend();
-        if (!b) { error = kNoBackend; return false; }
+        if (!b) { error = NoBackendText(); return false; }
         const std::string p = NormalizePortableDevicePath(path);
         if (SplitPortableDevicePath(p).size() < 2) {
-            error = "the device and its storages cannot be renamed";
+            error = Tr("the device and its storages cannot be renamed");
             return false;
         }
         if (!IsBareName(newName)) {
-            error = "\"" + newName + "\" is not a name";
+            error = TrF("not a name: {0}", newName);
             return false;
         }
         return b->Rename(deviceId, p, newName, error);
@@ -185,7 +187,7 @@ namespace UltraCanvas {
         totalBytes = 0;
         freeBytes = 0;
         IPortableDeviceBackend* b = Backend();
-        if (!b) { error = kNoBackend; return false; }
+        if (!b) { error = NoBackendText(); return false; }
         return b->Space(deviceId, totalBytes, freeBytes, error);
     }
 

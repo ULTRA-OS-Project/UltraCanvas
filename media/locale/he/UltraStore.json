@@ -155,7 +155,6 @@
   "cannot place {0}": "לא ניתן למקם את {0}",
   "cannot replace {0}: {1}": "לא ניתן להחליף את {0}: {1}",
   "Cannot write {0}": "לא ניתן לכתוב את {0}",
-  "cannot write {0}": "לא ניתן לכתוב את {0}",
   "Catalog": "קטלוג",
   "Catalog sequence {0}, fetched {1} from {2}": "מספר רצף הקטלוג {0}, הובא {1} מ-{2}",
   "Catalog updated: {0}, sequence {1}, from {2}": "הקטלוג עודכן: {0}, מספר רצף {1}, מ-{2}",

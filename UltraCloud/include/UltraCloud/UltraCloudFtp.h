@@ -110,7 +110,7 @@ bool FtpEntryToEntry(const UltraNetFtpEntry& in, const std::string& folderPath, 
 
 // UltraNet's outcome as a Result. `what` names the operation for the message;
 // a failure keeps UltraNet's diagnostics (Result::diagnostics).
-Result FromFtp(const UltraNetResult& net, const std::string& what);
+Result FromFtp(const UltraNetResult& net, const LocalisedText& what);
 
 // ---- The FTP seam -----------------------------------------------------------
 // The UltraNet_Ftp* free functions by default, fakes in tests - the same seam

@@ -82,7 +82,7 @@ void SetDriveDates(JSONValue& meta, const std::string& localPath, bool creating)
 } // namespace
 
 Result GoogleDriveProvider::GetJson(const Credentials& credentials, const std::string& url,
-                                    JSONValue& out, const std::string& what) {
+                                    JSONValue& out, const LocalisedText& what) {
     UltraNetHttpRequest req;
     req.url = url;
     UltraNetResponse resp;
@@ -99,10 +99,12 @@ Result GoogleDriveProvider::FindChild(const Credentials& credentials, const std:
     Result r = GetJson(credentials,
         std::string(kApi) + "/files" + Query({{"q", GoogleDriveChildQuery(parentId, name)},
                                              {"fields", "files(id,mimeType)"}, {"pageSize", "1"}}),
-        v, "look up " + name);
+        v, TrBoth("look up {0}", name));
     if (!r) return r;
     const JSONValue& files = v["files"];
-    if (files.GetSize() == 0) return Result::Error(ResultCode::NotFound, "no such entry: " + name);
+    if (files.GetSize() == 0)
+        return Result::Error(ResultCode::NotFound,
+                             TrBoth("no such entry: {0}", name));
     id = files[0]["id"].GetString();
     mimeType = files[0]["mimeType"].GetString();
     return Result::Ok();
@@ -156,7 +158,8 @@ Result GoogleDriveProvider::GetUsage(const Account&, const Credentials& credenti
     out.usedBytes = number("usage");
     out.limitBytes = number("limit");
     if (out.usedBytes < 0)
-        return Result::Error(ResultCode::Unsupported, "Google does not say how much is used");
+        return Result::Error(ResultCode::Unsupported,
+                             TrBoth("{0} does not say how much is used", "Google"));
     out.unlimited = out.limitBytes < 0;
     return Result::Ok();
 }
@@ -178,7 +181,7 @@ Result GoogleDriveProvider::List(const Account&, const Credentials& credentials,
             {"pageSize", "200"}};
         if (!pageToken.empty()) params.push_back({"pageToken", pageToken});
         JSONValue v;
-        Result r = GetJson(credentials, std::string(kApi) + "/files" + Query(params), v, "list " + path);
+        Result r = GetJson(credentials, std::string(kApi) + "/files" + Query(params), v, TrBoth("list {0}", path));
         if (!r) return r;
         const JSONValue& files = v["files"];
         for (std::size_t i = 0; i < files.GetSize(); ++i) {
@@ -228,13 +231,13 @@ Result GoogleDriveProvider::MakeDirectory(const Account&, const Credentials& cre
     req.body = Bytes(ToJson(body));
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    return FromHttp(net, resp, "create folder " + path);
+    return FromHttp(net, resp, TrBoth("create folder {0}", path));
 }
 
 Result GoogleDriveProvider::UploadResumable(const Credentials& credentials,
                                             const std::string& localPath, int64_t total,
                                             const std::string& name, const std::string& parentId,
-                                            const std::string& existingId, const std::string& what) {
+                                            const std::string& existingId, const LocalisedText& what) {
     // Open the session: a create (metadata with the parent) or an update in place.
     UltraNetHttpRequest open;
     if (existingId.empty()) {
@@ -266,7 +269,10 @@ Result GoogleDriveProvider::UploadResumable(const Credentials& credentials,
     Result r = FromHttp(net, openResp, what);
     if (!r) return r;
     const std::string sessionUri = openResp.headers.Get("Location");
-    if (sessionUri.empty()) return Result::Error(ResultCode::Server, what + ": no upload session");
+    if (sessionUri.empty())
+        return Result::Error(ResultCode::Server,
+                             Failed(what,
+                                    LocalisedText("no upload session", Tr("the service opened no upload"))));
 
     // The chunks. Google answers 308 (Resume Incomplete) to every chunk but
     // the last, which must not be followed as a redirect.
@@ -295,9 +301,9 @@ Result GoogleDriveProvider::UploadResumable(const Credentials& credentials,
 Result GoogleDriveProvider::Upload(const Account&, const Credentials& credentials,
                                    const std::string& localPath, const std::string& remotePath) {
     const int64_t total = FileSize(localPath);
-    if (total < 0) return Result::Error(ResultCode::IoError, "cannot read " + localPath);
+    if (total < 0) return Result::Error(ResultCode::IoError, TrBoth("cannot read {0}", localPath));
     const std::string p = NormalizePath(remotePath);
-    const std::string what = "upload " + remotePath;
+    const LocalisedText what = TrBoth("upload {0}", remotePath);
     std::string parentId;
     Result rp = ResolveId(credentials, Parent(p), parentId);
     if (!rp) return rp;
@@ -321,7 +327,7 @@ Result GoogleDriveProvider::Upload(const Account&, const Credentials& credential
         // closing boundary, so it is put together in memory - at most
         // simpleUploadLimit_ (5 MB); anything larger went resumable above.
         std::ifstream is(UltraCanvas::PathFromUtf8(localPath), std::ios::binary);
-        if (!is) return Result::Error(ResultCode::IoError, "cannot read " + localPath);
+        if (!is) return Result::Error(ResultCode::IoError, TrBoth("cannot read {0}", localPath));
         std::string data((std::istreambuf_iterator<char>(is)), std::istreambuf_iterator<char>());
         JSONValue meta = JSONValue::MakeObject();
         meta.Set("name", Leaf(p));
@@ -370,7 +376,7 @@ Result GoogleDriveProvider::Download(const Account&, const Credentials& credenti
     UltraNetHttpRequest req;
     req.url = std::string(kApi) + "/files/" + id + Query({{"alt", "media"}});
     // Written to disk as it arrives, not held in memory first.
-    Result r = DownloadToFile(credentials, std::move(req), localPath, "download " + remotePath);
+    Result r = DownloadToFile(credentials, std::move(req), localPath, TrBoth("download {0}", remotePath));
     // The copy keeps the file's dates, asked of its metadata. Best effort:
     // a refusal here leaves the file downloaded, dated now.
     if (r) {
@@ -401,17 +407,18 @@ Result GoogleDriveProvider::CreateShareLink(const Account&, const Credentials& c
     req.body = Bytes(ToJson(perm));
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    Result r = FromHttp(net, resp, "share " + remotePath);
+    Result r = FromHttp(net, resp, TrBoth("share {0}", remotePath));
     if (!r) return r;
     const std::string permissionId = ParseJson(BodyText(resp))["id"].GetString();
 
     JSONValue file;
     Result rl = GetJson(credentials, std::string(kApi) + "/files/" + id + Query({{"fields", "webViewLink"}}),
-                        file, "share " + remotePath);
+                        file, TrBoth("share {0}", remotePath));
     if (!rl) return rl;
     const std::string url = file["webViewLink"].GetString();
     if (url.empty())
-        return Result::Error(ResultCode::Server, "share " + remotePath + ": no link in the answer");
+        return Result::Error(ResultCode::Server,
+                             Failed(TrBoth("share {0}", remotePath), TrBoth("no link in the answer")));
     out = ShareLink{};
     out.url = url;
     out.id = permissionId;

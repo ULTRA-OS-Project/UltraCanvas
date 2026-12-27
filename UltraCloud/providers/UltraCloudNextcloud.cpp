@@ -4,6 +4,7 @@
 // Last Modified: 2026-09-03
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudNextcloud.h>
+#include "core/UltraCloudInternal.h"   // Tr, TrBoth, Failed
 
 #include <DataFormats/UltraCanvasJSON.h>
 #include <UltraNet/UltraNetUrl.h>
@@ -12,6 +13,8 @@
 #include <string>
 
 namespace UltraCloud {
+
+using internal::Failed;
 
 std::string NextcloudDavUrl(const std::string& serverUrl, const std::string& username,
                             const std::string& path) {
@@ -97,12 +100,13 @@ Result NextcloudProvider::CreateShareLink(const Account& account, const Credenti
 
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    Result r = FromHttp(net, resp, "share " + remotePath);
+    Result r = FromHttp(net, resp, TrBoth("share {0}", remotePath));
     if (!r) return r;
 
     std::string error;
     if (!ParseOcsShareResponse(std::string(resp.body.begin(), resp.body.end()), out, error))
-        return Result::Error(ResultCode::Server, "share " + remotePath + ": " + error, resp.statusCode);
+        return Result::Error(ResultCode::Server,
+                             Failed(TrBoth("share {0}", remotePath), error), resp.statusCode);
     out.expiresAt = options.expiresAt;
     return Result::Ok();
 }

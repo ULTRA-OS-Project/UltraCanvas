@@ -61,14 +61,14 @@ public:
 private:
     // POST an RPC-style call (JSON in, JSON out) to api.dropboxapi.com/2/<endpoint>.
     Result Rpc(const Credentials& credentials, const std::string& endpoint,
-               const std::string& jsonBody, UltraNetResponse& response, const std::string& what);
+               const std::string& jsonBody, UltraNetResponse& response, const LocalisedText& what);
     // POST to content.dropboxapi.com/2/<endpoint> with a Dropbox-API-Arg,
     // the body a range of a local file read as it is sent
     // (UltraNetHttpRequest::bodyFilePath) rather than held in memory.
     Result ContentFromFile(const Credentials& credentials, const std::string& endpoint,
                            const std::string& apiArg, const std::string& localPath,
                            int64_t offset, int64_t length, UltraNetResponse& response,
-                           const std::string& what);
+                           const LocalisedText& what);
 
     int64_t simpleUploadLimit_ = kDefaultSimpleUploadLimit;
     int64_t chunkSize_         = kDefaultChunkSize;

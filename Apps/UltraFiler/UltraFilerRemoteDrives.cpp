@@ -62,6 +62,7 @@
 #ifdef ULTRAFILER_HAS_ULTRACLOUD
 #include <UltraCloud/UltraCloud.h>
 #include "UltraCloudResultText.h"      // DescribeResult (UltraCloudUI)
+#include <UltraVault/UltraVaultText.h>   // UnlockStatusText
 #include <UltraCloud/UltraCloudAccounts.h>
 #include <UltraCloud/UltraCloudHttp.h>   // RateLimitPolicy
 #include <UltraCloud/UltraCloudLog.h>
@@ -211,7 +212,7 @@ struct UltraFilerRemoteDrives::Impl {
         const UltraCloud::Result r =
                 accounts->Open("ultrafiler-cloud", dir + "/remote-drives.db");
         if (!r.IsOk()) {
-            error = TrF("cannot open the drive list: {0}", r.message);
+            error = TrF("cannot open the drive list: {0}", r.ShownMessage());
             return false;
         }
         vault = UltraVault::DeviceKeyVault(dir + "/vault",
@@ -220,8 +221,7 @@ struct UltraFilerRemoteDrives::Impl {
             // Why, not only that: "this build has no encryption library" is
             // a different fix from a folder that cannot be written.
             error = TrF("cannot open the credential vault in {0}: {1}", dir + "/vault",
-                        UltraVault::DeviceKeyVault::DescribeUnlockStatus(
-                                vault.GetLastUnlockStatus()));
+                        UltraVault::UnlockStatusText(vault.GetLastUnlockStatus()));
             return false;
         }
         secrets = std::make_shared<UltraCloud::VaultSecretStore>();
@@ -252,12 +252,19 @@ std::string UploadedName(const std::string& localFile, const std::string& remote
 // UltraCloud's class of a failure, in the words the connection log shows,
 // with the number it has in the module - the error code a bug report quotes.
 // What a person reads about a failed cloud call: a sentence in their language
-// by the result's code, and the provider's own words in brackets where it
-// gave any - "550 Permission denied" tells the user what to change, so it
-// stays, as it came.
+// by the result's code, and in brackets what was being done and why it
+// failed. A server's own words in it stay as they came - "550 Permission
+// denied" tells the user what to change.
 std::string CloudFailureText(const UltraCloud::Result& r) {
     const std::string sentence = UltraCloud::DescribeResult(r);
-    return r.message.empty() ? sentence : sentence + " (" + r.message + ")";
+    return r.message.empty() ? sentence : sentence + " (" + r.ShownMessage() + ")";
+}
+
+// What the connection log's error report adds to that: the English message,
+// which is what a bug report is searched by, over the transport's lines.
+std::string CloudFailureDetail(const UltraCloud::Result& r) {
+    if (r.IsOk() || r.ShownMessage() == r.message) return r.diagnostics;
+    return "Message: " + r.message + "\n" + r.diagnostics;
 }
 
 // What kind of failure a result is, for whether the window says it in a
@@ -411,7 +418,7 @@ bool UltraFilerRemoteDrives::Reload(std::string& error) {
     std::vector<UltraCloud::Account> accounts;
     const UltraCloud::Result r = impl_->accounts->List(accounts);
     if (!r.IsOk()) {
-        error = TrF("cannot read the drive list: {0}", r.message);
+        error = TrF("cannot read the drive list: {0}", r.ShownMessage());
         return false;
     }
 
@@ -1518,7 +1525,7 @@ void UltraFilerRemoteDrives::RunOperation(const Job& job, JobOutcome& outcome) {
     outcome.message = lastOperationError_;
     if (outcome.failed) {
         outcome.category = DescribeResultCode(r.code);
-        outcome.diagnostics = r.diagnostics;
+        outcome.diagnostics = CloudFailureDetail(r);
     }
 #endif
 }
@@ -2660,7 +2667,7 @@ void RemoteSignInLog::End(const UltraCloud::Result& result) {
         // service's own words beside it.
         message = CloudFailureText(result);
         category = DescribeResultCode(result.code);
-        diagnostics = result.diagnostics;
+        diagnostics = CloudFailureDetail(result);
     }
 #else
     (void)result;
@@ -2734,7 +2741,7 @@ bool UltraFilerRemoteDrives::FetchListing(const std::string& path, bool isPrefet
         outcome.failed = true;
         outcome.message = CloudFailureText(r);
         outcome.category = DescribeResultCode(r.code);
-        outcome.diagnostics = r.diagnostics;
+        outcome.diagnostics = CloudFailureDetail(r);
         if (!recordFailure) return false;
         std::lock_guard<std::mutex> lk(mutex_);
         return RecordListingFailureLocked(path, isPrefetch, outcome.message);

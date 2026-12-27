@@ -79,7 +79,7 @@ public:
 private:
     // POST {..} to <store>/v1/storage/<what>.
     Result Ask(const Credentials& credentials, const std::string& endpoint,
-               const std::string& jsonBody, UltraNetResponse& response, const std::string& what);
+               const std::string& jsonBody, UltraNetResponse& response, const LocalisedText& what);
 
     std::string accountUrl_, storeUrl_;
 };

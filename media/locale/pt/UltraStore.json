@@ -147,7 +147,6 @@
   "cannot place {0}": "não é possível colocar {0}",
   "cannot replace {0}: {1}": "não é possível substituir {0}: {1}",
   "Cannot write {0}": "Não é possível escrever {0}",
-  "cannot write {0}": "não é possível escrever {0}",
   "Catalog": "Catálogo",
   "Catalog sequence {0}, fetched {1} from {2}": "Catálogo com sequência {0}, obtido em {1} a partir de {2}",
   "Catalog updated: {0}, sequence {1}, from {2}": "Catálogo atualizado: {0}, sequência {1}, a partir de {2}",

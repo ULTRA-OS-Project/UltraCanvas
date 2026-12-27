@@ -263,6 +263,7 @@
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
 #include "VirtualFS/VirtualFS.h"
 #include "UltraCanvasVirtualFSBridge.h"
+#include "UltraCanvasVirtualFSText.h"
 #endif
 
 #include "UltraCanvasFilerWidget.h"
@@ -646,16 +647,27 @@ namespace UltraCanvas {
             return ramp.shades[rank < ramp.count ? rank : ramp.count - 1];
         }
 
-        // Extension -> (type label, category, colour family, rank in it). The
-        // label is completed to "<LABEL> <category noun>" ("PNG Image") in
-        // ApplyEntryTypeInfo. An entry with no family (a format a plugin
-        // registered, which the table below does not list) falls back to its
-        // category's own colour.
+        // Extension -> (type name, category, colour family, rank in it). The
+        // type name is one of two things. A format's own name ("PNG",
+        // "Excel", "Python"), the same in every language: ApplyEntryTypeInfo
+        // completes it with the kind of file ("PNG Image"). Or, for a type
+        // that has no such name, its whole description in the person's
+        // language ("C++ Source", "Installer") - completed like the others
+        // it read "Text Text" and "TrueType Collection Font". An entry with
+        // no family (a format a plugin registered, which the table below does
+        // not list) falls back to its category's own colour.
         struct TypeInfo {
-            const char* label;
+            using Description = std::string (*)();   // asked each time: the language can change
+            const char* format = nullptr;
+            Description description = nullptr;
             FilerFileCategory category;
-            ColorFamily family = ColorFamily::NoneFamily;
-            uint8_t     rank   = 0;
+            ColorFamily family;
+            uint8_t     rank;
+
+            TypeInfo(const char* formatName, FilerFileCategory c, ColorFamily f, uint8_t r)
+                    : format(formatName), category(c), family(f), rank(r) {}
+            TypeInfo(Description describe, FilerFileCategory c, ColorFamily f, uint8_t r)
+                    : description(describe), category(c), family(f), rank(r) {}
         };
 
         const std::map<std::string, TypeInfo>& ExtensionTypeMap() {
@@ -672,7 +684,7 @@ namespace UltraCanvas {
                 {"tif",  {"TIFF", FilerFileCategory::Image, ColorFamily::ImageLossless, 2}},
                 {"tiff", {"TIFF", FilerFileCategory::Image, ColorFamily::ImageLossless, 2}},
                 {"qoi",  {"QOI",  FilerFileCategory::Image, ColorFamily::ImageLossless, 1}},
-                {"ico",  {"Icon", FilerFileCategory::Image, ColorFamily::ImageLossless, 3}},
+                {"ico",  {[] { return Tr("Icon File"); }, FilerFileCategory::Image, ColorFamily::ImageLossless, 3}},
                 // Vector: every format the FileLoader inventory reports for
                 // MediaFormatCategory::Vector - the image pipeline's own
                 // (svg/svgz, and eps/ps where the libvips build has a
@@ -682,13 +694,13 @@ namespace UltraCanvas {
                 // RegisteredCategoryForExtension below; these entries only
                 // give the well-known ones a proper name.
                 {"svg",  {"SVG",  FilerFileCategory::Vector, ColorFamily::VectorArt, 1}},
-                {"svgz", {"SVG (compressed)", FilerFileCategory::Vector, ColorFamily::VectorArt, 0}},
+                {"svgz", {[] { return Tr("Compressed SVG Vector"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 0}},
                 {"eps",  {"EPS",  FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
                 {"epsf", {"EPS",  FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
                 {"ps",   {"PostScript", FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
                 {"ai",   {"Illustrator", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
                 {"cdr",  {"CorelDRAW", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
-                {"cdt",  {"CorelDRAW Template", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
+                {"cdt",  {[] { return TrF("{0} Template", "CorelDRAW"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
                 {"cmx",  {"Corel Metafile", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
                 {"ccx",  {"Corel Exchange", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
                 {"xar",  {"Xara", FilerFileCategory::Vector, ColorFamily::VectorArt, 1}},
@@ -699,12 +711,12 @@ namespace UltraCanvas {
                 {"dxf",  {"AutoCAD DXF", FilerFileCategory::Vector, ColorFamily::VectorArt, 4}},
                 {"dwg",  {"AutoCAD DWG", FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
                 // The same drawing database under AutoCAD's other suffixes.
-                {"dwt",  {"AutoCAD Template", FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
-                {"dws",  {"AutoCAD Standards", FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
-                {"sv$",  {"AutoCAD Autosave", FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
-                {"odg",  {"OpenDocument Drawing", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
-                {"otg",  {"OpenDocument Drawing Template", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
-                {"fodg", {"OpenDocument Drawing", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
+                {"dwt",  {[] { return TrF("{0} Template", "AutoCAD"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
+                {"dws",  {[] { return Tr("AutoCAD Standards File"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
+                {"sv$",  {[] { return Tr("AutoCAD Autosave File"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
+                {"odg",  {[] { return Tr("OpenDocument Drawing"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
+                {"otg",  {[] { return Tr("OpenDocument Drawing Template"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
+                {"fodg", {[] { return Tr("OpenDocument Drawing"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
                 {"stl",  {"STL",  FilerFileCategory::Model3D, ColorFamily::Model3D, 2}},
                 {"obj",  {"Wavefront", FilerFileCategory::Model3D, ColorFamily::Model3D, 5}},
                 {"ply",  {"PLY",  FilerFileCategory::Model3D, ColorFamily::Model3D, 3}},
@@ -758,25 +770,25 @@ namespace UltraCanvas {
                 {"htm",  {"HTML", FilerFileCategory::Document, ColorFamily::Document, 6}},
                 {"tex",  {"LaTeX", FilerFileCategory::Document, ColorFamily::Document, 6}},
                 {"epub", {"EPUB", FilerFileCategory::Document, ColorFamily::Document, 1}},
-                {"txt",  {"Text", FilerFileCategory::Text, ColorFamily::TextCode, 2}},
-                {"log",  {"Log",  FilerFileCategory::Text, ColorFamily::TextCode, 3}},
-                {"ini",  {"Config", FilerFileCategory::Text, ColorFamily::TextCode, 1}},
-                {"conf", {"Config", FilerFileCategory::Text, ColorFamily::TextCode, 1}},
+                {"txt",  {[] { return Tr("Text File"); }, FilerFileCategory::Text, ColorFamily::TextCode, 2}},
+                {"log",  {[] { return Tr("Log File"); },  FilerFileCategory::Text, ColorFamily::TextCode, 3}},
+                {"ini",  {[] { return Tr("Configuration File"); }, FilerFileCategory::Text, ColorFamily::TextCode, 1}},
+                {"conf", {[] { return Tr("Configuration File"); }, FilerFileCategory::Text, ColorFamily::TextCode, 1}},
                 {"json", {"JSON", FilerFileCategory::Text, ColorFamily::TextCode, 1}},
                 {"xml",  {"XML",  FilerFileCategory::Text, ColorFamily::TextCode, 1}},
                 {"yaml", {"YAML", FilerFileCategory::Text, ColorFamily::TextCode, 1}},
                 {"yml",  {"YAML", FilerFileCategory::Text, ColorFamily::TextCode, 1}},
                 {"csv",  {"CSV",  FilerFileCategory::Text, ColorFamily::TextCode, 1}},
                 {"tsv",  {"TSV",  FilerFileCategory::Text, ColorFamily::TextCode, 1}},
-                {"cpp",  {"C++ Source", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
-                {"cc",   {"C++ Source", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
-                {"h",    {"C Header", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
-                {"hpp",  {"C++ Header", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
-                {"c",    {"C Source", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
+                {"cpp",  {[] { return Tr("C++ Source"); }, FilerFileCategory::Text, ColorFamily::TextCode, 0}},
+                {"cc",   {[] { return Tr("C++ Source"); }, FilerFileCategory::Text, ColorFamily::TextCode, 0}},
+                {"h",    {[] { return Tr("C Header"); }, FilerFileCategory::Text, ColorFamily::TextCode, 0}},
+                {"hpp",  {[] { return Tr("C++ Header"); }, FilerFileCategory::Text, ColorFamily::TextCode, 0}},
+                {"c",    {[] { return Tr("C Source"); }, FilerFileCategory::Text, ColorFamily::TextCode, 0}},
                 {"py",   {"Python", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
                 {"js",   {"JavaScript", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
                 {"ts",   {"TypeScript", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
-                {"sh",   {"Shell Script", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
+                {"sh",   {[] { return Tr("Shell Script"); }, FilerFileCategory::Text, ColorFamily::TextCode, 0}},
                 {"ods",  {"OpenDocument", FilerFileCategory::Spreadsheet, ColorFamily::Spreadsheet, 1}},
                 {"xls",  {"Excel", FilerFileCategory::Spreadsheet, ColorFamily::Spreadsheet, 2}},
                 {"xlsx", {"Excel", FilerFileCategory::Spreadsheet, ColorFamily::Spreadsheet, 0}},
@@ -790,31 +802,31 @@ namespace UltraCanvas {
                 {"xz",   {"XZ",   FilerFileCategory::Archive, ColorFamily::Archive, 1}},
                 {"zst",  {"Zstandard", FilerFileCategory::Archive, ColorFamily::Archive, 0}},
                 {"lzma", {"LZMA", FilerFileCategory::Archive, ColorFamily::Archive, 1}},
-                {"jar",  {"Java Archive", FilerFileCategory::Archive, ColorFamily::Archive, 3}},
-                {"exe",  {"Executable", FilerFileCategory::Executable, ColorFamily::Application, 0}},
+                {"jar",  {[] { return Tr("Java Archive"); }, FilerFileCategory::Archive, ColorFamily::Archive, 3}},
+                {"exe",  {[] { return Tr("Executable Program"); }, FilerFileCategory::Executable, ColorFamily::Application, 0}},
                 {"appimage", {"AppImage", FilerFileCategory::Executable, ColorFamily::Application, 1}},
-                {"deb",  {"Debian Package", FilerFileCategory::Executable, ColorFamily::Application, 3}},
-                {"rpm",  {"RPM Package", FilerFileCategory::Executable, ColorFamily::Application, 3}},
-                {"msi",  {"Installer", FilerFileCategory::Executable, ColorFamily::Application, 2}},
+                {"deb",  {[] { return TrF("{0} Package", "Debian"); }, FilerFileCategory::Executable, ColorFamily::Application, 3}},
+                {"rpm",  {[] { return TrF("{0} Package", "RPM"); }, FilerFileCategory::Executable, ColorFamily::Application, 3}},
+                {"msi",  {[] { return Tr("Installer"); }, FilerFileCategory::Executable, ColorFamily::Application, 2}},
                 // Loaded by a program, never launched by the user: their own
                 // category, their own noun, their own ramp of greys.
-                {"so",   {"Shared Object", FilerFileCategory::Library, ColorFamily::Library, 0}},
-                {"dll",  {"Dynamic Link", FilerFileCategory::Library, ColorFamily::Library, 1}},
-                {"dylib",{"Dynamic", FilerFileCategory::Library, ColorFamily::Library, 2}},
-                {"a",    {"Static", FilerFileCategory::Library, ColorFamily::Library, 3}},
-                {"lib",  {"Static", FilerFileCategory::Library, ColorFamily::Library, 3}},
-                {"ttf",  {"TrueType Font", FilerFileCategory::Font, ColorFamily::Font, 3}},
-                {"ttc",  {"TrueType Collection", FilerFileCategory::Font, ColorFamily::Font, 4}},
-                {"otf",  {"OpenType Font", FilerFileCategory::Font, ColorFamily::Font, 2}},
-                {"otc",  {"OpenType Collection", FilerFileCategory::Font, ColorFamily::Font, 4}},
-                {"woff", {"Web Font", FilerFileCategory::Font, ColorFamily::Font, 1}},
-                {"woff2",{"Web Font 2", FilerFileCategory::Font, ColorFamily::Font, 0}},
-                {"pfb",  {"Type 1 Font", FilerFileCategory::Font, ColorFamily::Font, 5}},
-                {"pfa",  {"Type 1 Font", FilerFileCategory::Font, ColorFamily::Font, 5}},
-                {"bdf",  {"Bitmap Font", FilerFileCategory::Font, ColorFamily::Font, 5}},
-                {"pcf",  {"Bitmap Font", FilerFileCategory::Font, ColorFamily::Font, 5}},
-                {"fon",  {"Bitmap Font", FilerFileCategory::Font, ColorFamily::Font, 5}},
-                {"fnt",  {"Bitmap Font", FilerFileCategory::Font, ColorFamily::Font, 5}},
+                {"so",   {[] { return Tr("Shared Library"); }, FilerFileCategory::Library, ColorFamily::Library, 0}},
+                {"dll",  {[] { return Tr("Dynamic Link Library"); }, FilerFileCategory::Library, ColorFamily::Library, 1}},
+                {"dylib",{[] { return Tr("Dynamic Library"); }, FilerFileCategory::Library, ColorFamily::Library, 2}},
+                {"a",    {[] { return Tr("Static Library"); }, FilerFileCategory::Library, ColorFamily::Library, 3}},
+                {"lib",  {[] { return Tr("Static Library"); }, FilerFileCategory::Library, ColorFamily::Library, 3}},
+                {"ttf",  {"TrueType", FilerFileCategory::Font, ColorFamily::Font, 3}},
+                {"ttc",  {[] { return Tr("TrueType Font Collection"); }, FilerFileCategory::Font, ColorFamily::Font, 4}},
+                {"otf",  {"OpenType", FilerFileCategory::Font, ColorFamily::Font, 2}},
+                {"otc",  {[] { return Tr("OpenType Font Collection"); }, FilerFileCategory::Font, ColorFamily::Font, 4}},
+                {"woff", {"WOFF", FilerFileCategory::Font, ColorFamily::Font, 1}},
+                {"woff2",{"WOFF2", FilerFileCategory::Font, ColorFamily::Font, 0}},
+                {"pfb",  {"Type 1", FilerFileCategory::Font, ColorFamily::Font, 5}},
+                {"pfa",  {"Type 1", FilerFileCategory::Font, ColorFamily::Font, 5}},
+                {"bdf",  {[] { return Tr("Bitmap Font"); }, FilerFileCategory::Font, ColorFamily::Font, 5}},
+                {"pcf",  {[] { return Tr("Bitmap Font"); }, FilerFileCategory::Font, ColorFamily::Font, 5}},
+                {"fon",  {[] { return Tr("Bitmap Font"); }, FilerFileCategory::Font, ColorFamily::Font, 5}},
+                {"fnt",  {[] { return Tr("Bitmap Font"); }, FilerFileCategory::Font, ColorFamily::Font, 5}},
             };
             return m;
         }
@@ -3644,7 +3656,9 @@ namespace UltraCanvas {
         auto it = m.find(e.extension);
         if (it != m.end()) {
             e.category = it->second.category;
-            e.typeName = CategoryTypeName(it->second.category, it->second.label);
+            e.typeName = it->second.description
+                    ? it->second.description()
+                    : CategoryTypeName(it->second.category, it->second.format);
         } else {
             // Not in the table: a format one of the registered plugins knows
             // still gets its real category (and with it its colour, its
@@ -5075,7 +5089,7 @@ namespace UltraCanvas {
         // whatever else the FileLoader inventory reports for this build, so a
         // format a plugin registered is listed without the widget knowing it.
         for (const auto& [ext, info] : ExtensionTypeMap())
-            add(ext, info.label, info.category);
+            add(ext, info.description ? info.description() : info.format, info.category);
         for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetAll()) {
             const FilerFileCategory c = CategoryFromMediaCategory(f.category);
             add(f.extension, f.description, c);
@@ -9073,7 +9087,7 @@ namespace UltraCanvas {
                     archive, archiveVictims[archive]);
             if (result != VirtualFS::VirtualFSResult::Ok) {
                 ReportError(TrF("Deleting inside {0} failed: {1}", archive,
-                                VirtualFS::VirtualFSResultToString(result)));
+                                VirtualFSResultText(result)));
                 continue;
             }
             for (const std::string& folder : archiveParents[archive])
