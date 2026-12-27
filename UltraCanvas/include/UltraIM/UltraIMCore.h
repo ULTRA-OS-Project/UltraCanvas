@@ -117,7 +117,8 @@ UltraIMConnectionState UltraIM_GetConnectionState(const std::string& providerId)
 // ---- Data --------------------------------------------------------------------
 // Every connected provider, merged; onResult runs once, after the last one
 // answered (a provider that failed contributes nothing and its error is the
-// result's message).
+// result's message). A PeerToPeer provider keeps its chats on this device:
+// they are listed once it is signing in, also while it cannot connect.
 void UltraIM_FetchConversations(UltraIMConversationsCallback onResult);
 void UltraIM_FetchMessages(const std::string& providerId,
                            const std::string& conversationId,

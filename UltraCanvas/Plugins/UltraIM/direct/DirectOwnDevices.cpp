@@ -20,6 +20,7 @@
 // (GetOwnDevices: its id is not among the devices); becoming the main device
 // there is a later step (the proposal's section 11.4).
 //
+// Version: 0.3.1 - a sign-in that is let in ends the device's being logged out
 // Version: 0.3.0 - a linked device writes nothing into the list, and is told when it is no longer on it; a
 //                  change to the list is told (NoteOwnDevicesChanged)
 // Version: 0.2.0 - this device signs in with its own key (LoginToRelay); one the ID's list does not name is
@@ -130,6 +131,7 @@ void DirectProvider::LoginToRelay(RelayClient* relay, std::function<void(const U
             }
             if (!l.Ok()) return fail(l, std::string());
             relay->SetToken(l.body["token"].GetString());
+            loggedOutHere_ = false;         // let back in, when it was out
             // Where the relay settled: https:// for a bare host, the
             // target of a redirect - so the next start goes straight there.
             start_.Set("relay_url", relay->GetBaseUrl());
