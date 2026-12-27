@@ -11,6 +11,8 @@
 // second start hands over add a tab rather than a window. The class also
 // holds the registry of open windows - File > New Window still opens one -
 // and the application exits with the last of them.
+// Version: 2.11.0 - ToolAction: the main toolbar's buttons that go with the active tool
+//                  (RebuildToolActions); CmdFlip mirrors the selection, CmdSwapColours, CmdDefaultColours
 // Version: 2.10.0 - ShowStartTab: the tab strip's "+" shows the start page in a tab; LiftPreview
 // Version: 2.9.0 - the Adjust panel (UltraPaintAdjustPanel) in the right panel's place: CmdAdjust,
 //                  its preview, Apply and Reset, its histogram; CmdCurves and CmdColourToAlpha are gone
@@ -383,9 +385,15 @@ private:
     void CmdPasteLastImage();
     void CmdDelete();
     void CmdFill(bool foreground);
+    void CmdSwapColours();
+    void CmdDefaultColours();   // black on white
     void CmdScaleImage();
     void CmdCanvasSize();
     void CmdCropToSelection();
+    // Mirrors what is selected - on the active layer, in its place - or the
+    // whole image when nothing is.
+    void CmdFlip(bool horizontal);
+    void CmdRotate90(bool clockwise);
     void CmdFlatten();
     void CmdLayerAdd();
     void CmdLayerDuplicate();
@@ -411,6 +419,13 @@ private:
     // ----- tools -----
     void SelectTool(PaintToolId id);
     void RebuildToolOptions();
+    // The end of the main toolbar is the active tool's: the commands that go
+    // with it (UltraPaintWindow.cpp: ToolActionIds). Rebuild puts the tool's
+    // buttons there; Update greys the ones with nothing to work on, and names
+    // the mirror buttons after what they mirror.
+    void BuildToolActions();
+    void RebuildToolActions();
+    void UpdateToolActions();
     void RebuildLayerPanel();
     // Rebuilds the layer list once the current event has been handled: the
     // request usually comes from a widget in that list (a row's button or
@@ -581,6 +596,17 @@ private:
     int                                        themeHandler = 0;   // UltraCanvasTheme::AddChangeHandler's id
     std::shared_ptr<UltraCanvasLabel>          statusPos, statusZoom, statusSize, statusHint;
     std::shared_ptr<UltraCanvasButton>         undoButton, redoButton;
+    // A command a tool can put on the main toolbar, and what it works on.
+    struct ToolAction {
+        enum class Needs { Nothing, Image, Selection, TextLayer };
+        std::string id;             // as ToolActionIds names it
+        std::string iconPath;
+        std::string tooltip;
+        Needs needs = Needs::Image;
+        std::function<void()> run;
+    };
+    std::vector<ToolAction>                    toolActions;       // every one of them
+    std::vector<std::string>                   shownToolActions;  // the ids on the toolbar, "|" a separator
     // The palette's slots, one per tool group (UltraPaintWindow.cpp:
     // PaletteGroups), top to bottom.
     std::vector<std::shared_ptr<UltraCanvasToolGroupButton>> toolSlots;

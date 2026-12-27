@@ -1265,6 +1265,8 @@
   "Flatten Image": "รวมเลเยอร์ทั้งหมด",
   "Flexible Image Transport System (astronomy)": "Flexible Image Transport System (ดาราศาสตร์)",
   "Flip Horizontal": "พลิกแนวนอน",
+  "Flip Selection Horizontally": "พลิกส่วนที่เลือกแนวนอน",
+  "Flip Selection Vertically": "พลิกส่วนที่เลือกแนวตั้ง",
   "Flip Vertical": "พลิกแนวตั้ง",
   "Fold": "พับ",
   "Folder": "โฟลเดอร์",

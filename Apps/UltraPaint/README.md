@@ -14,7 +14,7 @@ editor is [`Docs/UltraPaint/FeatureGapAnalysis.md`](../../Docs/UltraPaint/Featur
 
 ```
  menu bar:  File  Edit  Image  Layer  Select  Adjust  Filter  View  Help
- toolbar:   new open save | undo redo | zoom- zoom+ fit 100% | new layer export
+ toolbar:   new open save | undo redo | zoom- zoom+ fit 100% | new layer export | the active tool's commands
  ┌────┬──────────────────────────────────────┬──────────────────┐
  │    │ [photo.jpg ×] [Untitled 2 •×] [+]    │ Colour           │
  │tool│                                      │                  │
@@ -143,12 +143,40 @@ in `UltraPaintWindow.cpp`; the fold-out is the framework's
 | Zoom | Z | Click in, Alt/right-click out |
 | Pan | H | Space+drag works with every tool |
 
+### The toolbar follows the tool
+
+The main toolbar ends with the commands that go with the tool in use, so they
+are one click away instead of in a menu:
+
+| Tool | Its commands on the toolbar |
+|---|---|
+| Rectangle / Ellipse Select, Lasso, Magic Wand | Crop to Selection, Flip Horizontal, Flip Vertical; Cut, Copy, Delete, Fill with Foreground; Select All, Deselect, Invert; Feather, Grow, Shrink |
+| Move | Flip Horizontal, Flip Vertical; Duplicate Layer, Move Up, Move Down, Merge Down |
+| Crop | Crop to Selection (applies the rectangle being dragged); Flip, Rotate 90° left / right, Rotate 180°; Scale Image, Canvas Size |
+| Pencil, Paintbrush, Airbrush, Eyedropper, lines and shapes | Swap colours, Default colours |
+| Fill, Gradient | Fill with Foreground, Fill with Background; Swap colours, Default colours |
+| Eraser | Delete, Colour to Alpha |
+| Clone Stamp, Smudge | Gaussian Blur, Sharpen, Despeckle |
+| Dodge, Burn | Brightness / Contrast, Levels, Curves (the [Adjust panel](#the-adjust-panel), at that section) |
+| Text | Edit Text, Rasterize Layer |
+| Zoom, Pan | none of their own: the zoom buttons are always there |
+
+A command that has nothing to work on is greyed: Crop, Deselect, Feather, Grow
+and Shrink without a selection, the text ones without a text layer, all of them
+on the start page. The **mirror buttons** mirror the selected pixels in place
+when something is selected (*Flip Selection Horizontally / Vertically*, one undo
+step), and the whole image otherwise; *Image > Flip* always turns the whole
+image. In a window too narrow for them all, the last ones go into the menu of
+the arrow at the toolbar's end. The lists are `ToolActionIds()` in
+`UltraPaintWindow.cpp`.
+
 `[` and `]` change the brush size; `X` swaps the colours, `Shift+D` resets
 them; the wheel zooms about the pointer, `Ctrl+0` fits, `Ctrl+1` is 100 %.
 
 The icons are line drawings in sets, each sharp at the size it is drawn
 for: `media/icons/ultrapaint/28/` on a 28-unit grid for the palette's flat
-36 px buttons, `media/icons/ultrapaint/` on a 24-unit grid for 24 px, and
+36 px buttons, `media/icons/ultrapaint/` on a 24-unit grid for the toolbar's
+24 px, and
 `media/icons/ultrapaint/16/` on a 16-unit grid with 1 px lines for the menus,
 where every entry has one (an adjustment's or a filter's is named by its
 id: `16/gaussian-blur.svg`). Straight edges sit on whole pixels, and a
@@ -237,6 +265,13 @@ JPEG, ...) holds the text as the pixels it shows.
   Sobel, Laplacian, Canny, Emboss, Find Edges; Add Noise, Despeckle;
   Pixelate, Oil Paint; Erode, Dilate.
 - **View:** zoom commands, pixel grid, selection outline.
+
+**Enter and Escape in the windows.** In every window that asks for values - New
+Image, Scale Image, Canvas Size, Layer Properties, Password Protection, a
+dropped image's Open window, a filter's settings - Enter is the button in the
+accent colour and Escape is *Cancel*. A number being typed counts: Enter takes
+it. With an open list the keys belong to the list, and with *Cancel* focused
+Enter is Cancel.
 
 **The mouse pointer magnification glass.** While the Rectangle Select tool
 is active, a small square view sits in a corner of the canvas and shows the

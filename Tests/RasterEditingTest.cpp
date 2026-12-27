@@ -6,6 +6,7 @@
 // keying (Colour to Alpha), text layers (UltraCanvasRasterText.h), the paint
 // surface's view through a resize, and the PNG and .ucraster round trips (the
 // last three only with libvips).
+// Version: 1.12.0 - TestFlipSelection: the selected pixels mirrored in place, the selection with them
 // Version: 1.11.0 - TestExportIsACopy: ExportToFile leaves the document its file and its unsaved changes
 // Version: 1.10.0 - TestTextLineEndingInSpace: a line of a set spacing that ends in a space is drawn
 //                   as without it, and the editor with the caret at its end draws the layer's pixels
@@ -22,7 +23,7 @@
 //                  text until their pixels change, and survive a project
 // Version: 1.2.0 - TestLinesCurvesArrows: polylines in one pass, curves, arrows
 // Version: 1.1.0 - TestListeners: several observers of one document
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRasterLayer.h"
@@ -1683,6 +1684,58 @@ static void TestProtectedUCD() {
 // Scale Image by method: Nearest copies pixels exactly (with or without
 // libvips); every PixelFX method lands on the size asked; sharpening raises
 // the contrast at an edge and leaves the transparency alone.
+// FlipSelection mirrors what is selected on the active layer inside the
+// selection's bounds, takes the selection along, and is one undo step; the
+// pixels outside, the other layers and a locked layer are left alone.
+static void TestFlipSelection() {
+    const RasterPixel white(255, 255, 255, 255), red(255, 0, 0, 255), blue(0, 0, 255, 255), clear(0, 0, 0, 0);
+    UCRasterDocument doc(12, 8, white);
+    doc.AddLayer("Top");
+    CHECK(!doc.FlipSelection(true));   // nothing selected
+    auto set = [&](int x, int y, const RasterPixel& p) {
+        doc.BeginEdit("Dot", 1, Rect2Di(x, y, 1, 1));
+        doc.GetLayer(1)->SetPixel(x, y, p);
+        doc.EndEdit();
+    };
+    set(2, 2, red);      // the selection's left column
+    set(3, 2, RasterPixel(10, 200, 30, 90));   // half transparent
+    set(9, 2, blue);     // outside
+    auto at = [&](int x, int y) { return doc.GetLayer(1)->GetPixel(x, y); };
+
+    // an L: the row y = 2 from x = 2 to 7, and the column x = 2 down to y = 5
+    std::vector<uint8_t> mask(12 * 8, 0);
+    for (int x = 2; x <= 7; ++x) mask[2 * 12 + x] = 255;
+    for (int y = 2; y <= 5; ++y) mask[static_cast<size_t>(y) * 12 + 2] = 255;
+    doc.GetSelection().SetMask(mask);
+    doc.CommitSelectionChange("L");
+
+    int selectionEvents = 0;
+    doc.onSelectionChanged = [&]() { ++selectionEvents; };
+    CHECK(doc.FlipSelection(true));
+    CHECK(at(7, 2) == red && at(2, 2) == clear);
+    CHECK(at(6, 2) == RasterPixel(10, 200, 30, 90) && at(3, 2) == clear);
+    CHECK(at(9, 2) == blue);
+    CHECK(doc.GetLayer(0)->GetPixel(2, 2) == white && doc.GetLayer(0)->GetPixel(7, 2) == white);
+    CHECK(doc.GetSelection().Coverage(7, 5) == 255 && doc.GetSelection().Coverage(2, 5) == 0);   // the L is mirrored
+    CHECK(selectionEvents == 1);
+    auto pm = doc.GetCompositePixmap();
+    CHECK(pm && (pm->GetPixel(7, 2) & 0x00FFFFFFu) == 0x00FF0000u && (pm->GetPixel(2, 2) & 0x00FFFFFFu) == 0x00FFFFFFu);
+
+    doc.Undo();          // one step: the pixels and the selection
+    CHECK(at(2, 2) == red && at(7, 2) == clear);
+    CHECK(doc.GetSelection().Coverage(2, 5) == 255 && doc.GetSelection().Coverage(7, 5) == 0);
+    doc.Redo();
+    CHECK(at(7, 2) == red && doc.GetSelection().Coverage(7, 5) == 255);
+    CHECK(doc.FlipSelection(true));   // twice is as before
+    CHECK(at(2, 2) == red && at(3, 2) == RasterPixel(10, 200, 30, 90) && doc.GetSelection().GetMask() == mask);
+
+    CHECK(doc.FlipSelection(false));  // top to bottom: bounds y = 2 .. 5
+    CHECK(at(2, 5) == red && at(2, 2) == clear && doc.GetSelection().Coverage(7, 5) == 255);
+
+    doc.SetLayerLocked(1, true);
+    CHECK(!doc.FlipSelection(false) && at(2, 5) == red);
+}
+
 static void TestScaleMethods() {
     {
         UCRasterDocument doc(2, 2, RasterPixel(0, 0, 0, 0));
@@ -1767,6 +1820,7 @@ int main() {
     TestRasterPaint();
     TestLinesCurvesArrows();
     TestDocument();
+    TestFlipSelection();
     TestScaleMethods();
     TestInstalledFontFamilies();
     TestTextLayers();

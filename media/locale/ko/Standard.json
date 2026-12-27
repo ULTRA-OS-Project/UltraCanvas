@@ -1265,6 +1265,8 @@
   "Flatten Image": "이미지 병합",
   "Flexible Image Transport System (astronomy)": "Flexible Image Transport System (천문학)",
   "Flip Horizontal": "가로로 뒤집기",
+  "Flip Selection Horizontally": "선택 영역을 가로로 뒤집기",
+  "Flip Selection Vertically": "선택 영역을 세로로 뒤집기",
   "Flip Vertical": "세로로 뒤집기",
   "Fold": "접기",
   "Folder": "폴더",

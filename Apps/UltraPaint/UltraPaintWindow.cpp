@@ -3,6 +3,9 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.14.0 - the main toolbar ends with the active tool's commands (ToolActionIds): Crop to Selection,
+//                   mirror, Feather and more beside a selection tool; mirroring there turns the selected
+//                   pixels over; what does not fit is in the bar's overflow menu
 // Version: 2.13.0 - the tab strip's "+" shows the start page, in a tab of its own that the image made,
 //                   pasted or opened there takes over, in place of asking for a new image's size; a
 //                   preview (Adjust, a filter) leaves the image with its own pixels when its tab is left
@@ -100,7 +103,7 @@
 //                  buttons in the palette and the toolbar; every menu entry has an
 //                  icon from the 16 px menu set (media/icons/ultrapaint/16)
 // Version: 1.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraPaintWindow.h"
@@ -690,8 +693,8 @@ void UltraPaintWindow::BuildMenuBar() {
             M::Separator(),
             M::Action(Tr("Flip Horizontal"), MenuIconPath("flip-h.svg"), [this]() { CommitTextEdit(); if (document) document->FlipHorizontal(); }),
             M::Action(Tr("Flip Vertical"), MenuIconPath("flip-v.svg"), [this]() { CommitTextEdit(); if (document) document->FlipVertical(); }),
-            M::Action(Tr("Rotate 90° Clockwise"), MenuIconPath("rotate-cw.svg"), [this]() { CommitTextEdit(); if (document) { document->Rotate90(true); surface->ZoomToFit(); } }),
-            M::Action(Tr("Rotate 90° Counter-clockwise"), MenuIconPath("rotate-ccw.svg"), [this]() { CommitTextEdit(); if (document) { document->Rotate90(false); surface->ZoomToFit(); } }),
+            M::Action(Tr("Rotate 90° Clockwise"), MenuIconPath("rotate-cw.svg"), [this]() { CmdRotate90(true); }),
+            M::Action(Tr("Rotate 90° Counter-clockwise"), MenuIconPath("rotate-ccw.svg"), [this]() { CmdRotate90(false); }),
             M::Action(Tr("Rotate 180°"), MenuIconPath("rotate-180.svg"), [this]() { CommitTextEdit(); if (document) document->Rotate180(); }),
             M::Separator(),
             M::Action(Tr("Flatten Image"), MenuIconPath("flatten.svg"), [this]() { CmdFlatten(); }),
@@ -774,8 +777,155 @@ void UltraPaintWindow::BuildToolbar() {
     toolbar->AddSeparator("up-tb-s3");
     toolbar->AddButton("up-tb-layer", "", IconPath("layer-add.svg"), [this]() { CmdLayerAdd(); })->SetTooltip(Tr("New layer (Ctrl+Shift+N)"));
     toolbar->AddButton("up-tb-export", "", IconPath("export.svg"), [this]() { CmdExport(); })->SetTooltip(Tr("Export with options (Ctrl+E)"));
+    // After these come the active tool's commands (RebuildToolActions). A
+    // window too narrow for all of them lists the rest behind a chevron.
+    toolbar->SetOverflowMode(ToolbarOverflowMode::Menu);
+    if (auto more = toolbar->GetOverflowButton()) more->SetTooltip(Tr("More"));
     RoundBarButtons(*toolbar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
     window->AddChild(toolbar);
+    BuildToolActions();
+}
+
+namespace {
+    // The commands that go with a tool, in the order the main toolbar shows
+    // them; "|" is a separator. Zoom and Pan have none of their own: the
+    // zoom buttons are always on the bar.
+    std::vector<std::string> ToolActionIds(PaintToolId tool) {
+        using T = PaintToolId;
+        switch (tool) {
+            case T::RectSelect: case T::EllipseSelect: case T::Lasso: case T::MagicWand:
+                return { "crop-selection", "flip-h", "flip-v", "|",
+                         "cut", "copy", "delete", "fill-fg", "|",
+                         "select-all", "select-none", "select-invert", "|",
+                         "select-feather", "select-grow", "select-shrink" };
+            case T::Move:
+                return { "flip-h", "flip-v", "|",
+                         "layer-duplicate", "layer-up", "layer-down", "layer-merge" };
+            case T::Crop:
+                return { "crop-selection", "|", "flip-h", "flip-v", "rotate-ccw", "rotate-cw", "rotate-180", "|",
+                         "scale", "canvas-size" };
+            case T::Pencil: case T::Brush: case T::Airbrush: case T::Eyedropper:
+            case T::Line: case T::Polyline: case T::Arrow: case T::Curve: case T::Rectangle: case T::Ellipse:
+                return { "swap-colours", "default-colours" };
+            case T::Fill: case T::Gradient:
+                return { "fill-fg", "fill-bg", "|", "swap-colours", "default-colours" };
+            case T::Eraser:
+                return { "delete", "colour-to-alpha" };
+            case T::Clone: case T::Smudge:
+                return { "gaussian-blur", "sharpen", "despeckle" };
+            case T::Dodge: case T::Burn:
+                return { "brightness-contrast", "levels", "curves" };
+            case T::Text:
+                return { "text", "rasterize" };
+            default:
+                return {};
+        }
+    }
+
+    // A command's toolbar id.
+    std::string ToolActionItemId(const std::string& action) { return "up-ta-" + action; }
+
+    // A tooltip with the key that does the same: "Cut (Ctrl+X)".
+    std::string WithKey(const std::string& text, const char* key) { return text + " (" + key + ")"; }
+}
+
+void UltraPaintWindow::BuildToolActions() {
+    using Needs = ToolAction::Needs;
+    toolActions.clear();
+    auto add = [this](const char* id, const std::string& tooltip, Needs needs, std::function<void()> run,
+                      const std::string& icon = std::string()) {
+        toolActions.push_back({ id, icon.empty() ? IconPath(std::string(id) + ".svg") : icon, tooltip, needs, std::move(run) });
+    };
+    add("crop-selection", WithKey(Tr("Crop to Selection"), "Ctrl+Shift+X"), Needs::Selection, [this]() { CmdCropToSelection(); });
+    add("flip-h", Tr("Flip Horizontal"), Needs::Image, [this]() { CmdFlip(true); });
+    add("flip-v", Tr("Flip Vertical"), Needs::Image, [this]() { CmdFlip(false); });
+    add("rotate-cw", Tr("Rotate 90° Clockwise"), Needs::Image, [this]() { CmdRotate90(true); });
+    add("rotate-ccw", Tr("Rotate 90° Counter-clockwise"), Needs::Image, [this]() { CmdRotate90(false); });
+    add("rotate-180", Tr("Rotate 180°"), Needs::Image, [this]() { CommitTextEdit(); if (document) document->Rotate180(); });
+    add("scale", Tr("Scale Image"), Needs::Image, [this]() { CmdScaleImage(); });
+    add("canvas-size", Tr("Canvas Size"), Needs::Image, [this]() { CmdCanvasSize(); });
+
+    add("cut", WithKey(Tr("Cut"), "Ctrl+X"), Needs::Image, [this]() { CmdCut(); }, TexterIconPath("scissors.svg"));
+    add("copy", WithKey(Tr("Copy"), "Ctrl+C"), Needs::Image, [this]() { CmdCopy(false); }, TexterIconPath("copy.svg"));
+    add("delete", WithKey(Tr("Delete"), "Del"), Needs::Image, [this]() { CmdDelete(); });
+    add("fill-fg", WithKey(Tr("Fill with Foreground"), "Alt+Backspace"), Needs::Image, [this]() { CmdFill(true); });
+    add("fill-bg", WithKey(Tr("Fill with Background"), "Ctrl+Backspace"), Needs::Image, [this]() { CmdFill(false); });
+
+    add("select-all", WithKey(Tr("Select All"), "Ctrl+A"), Needs::Image, [this]() { CmdSelectAll(); });
+    add("select-none", WithKey(Tr("Deselect"), "Ctrl+Shift+A"), Needs::Selection, [this]() { CmdSelectNone(); });
+    add("select-invert", WithKey(Tr("Invert Selection"), "Ctrl+I"), Needs::Image, [this]() { CmdSelectInvert(); });
+    add("select-feather", Tr("Feather Selection"), Needs::Selection, [this]() { CmdSelectModify(0); });
+    add("select-grow", Tr("Grow Selection"), Needs::Selection, [this]() { CmdSelectModify(1); });
+    add("select-shrink", Tr("Shrink Selection"), Needs::Selection, [this]() { CmdSelectModify(2); });
+
+    add("layer-duplicate", WithKey(Tr("Duplicate Layer"), "Ctrl+J"), Needs::Image, [this]() { CmdLayerDuplicate(); });
+    add("layer-up", Tr("Move Layer Up"), Needs::Image, [this]() { CmdLayerMove(1); });
+    add("layer-down", Tr("Move Layer Down"), Needs::Image, [this]() { CmdLayerMove(-1); });
+    add("layer-merge", WithKey(Tr("Merge Down"), "Ctrl+Shift+M"), Needs::Image, [this]() { CmdLayerMergeDown(); });
+    add("text", Tr("Edit Text"), Needs::TextLayer, [this]() { CmdEditText(); });
+    add("rasterize", Tr("Rasterize Layer"), Needs::TextLayer, [this]() { CmdRasterizeLayer(); });
+
+    add("swap-colours", WithKey(Tr("Swap colours"), "X"), Needs::Nothing, [this]() { CmdSwapColours(); });
+    add("default-colours", WithKey(Tr("Default colours"), "Shift+D"), Needs::Nothing, [this]() { CmdDefaultColours(); });
+
+    // The catalogue's, named as its menu and panel name them: a filter opens
+    // its window, an adjustment its section of the Adjust panel.
+    for (const char* id : { "gaussian-blur", "sharpen", "despeckle" }) {
+        if (const PaintFilter* f = FindPaintFilter(id)) add(id, f->DisplayTitle(), Needs::Image, [this, f]() { CmdFilter(*f); });
+    }
+    if (const PaintFilter* f = FindPaintFilter("brightness-contrast"))
+        add("brightness-contrast", f->DisplayTitle(), Needs::Image, [this]() { CmdAdjust("light"); });
+    if (const PaintFilter* f = FindPaintFilter("levels"))
+        add("levels", f->DisplayTitle(), Needs::Image, [this]() { CmdAdjust("levels"); });
+    add("curves", WithKey(Tr("Curves"), "Ctrl+M"), Needs::Image, [this]() { CmdAdjust("curves"); });
+    add("colour-to-alpha", Tr("Colour to Alpha"), Needs::Image, [this]() { CmdAdjust("alpha"); });
+}
+
+void UltraPaintWindow::RebuildToolActions() {
+    if (!toolbar) return;
+    const std::vector<std::string> wanted = ToolActionIds(activeTool);
+    if (wanted == shownToolActions) return;   // another tool of the same kind
+    // None of these commands picks a tool with other commands, so no button
+    // is taken off the bar by its own click.
+    toolbar->RemoveItem("up-ta-start");
+    for (size_t i = 0; i < shownToolActions.size(); ++i) {
+        toolbar->RemoveItem(ToolActionItemId(shownToolActions[i] == "|" ? "sep" + std::to_string(i) : shownToolActions[i]));
+    }
+    shownToolActions = wanted;
+    if (!wanted.empty()) toolbar->AddSeparator("up-ta-start");
+    for (size_t i = 0; i < wanted.size(); ++i) {
+        if (wanted[i] == "|") { toolbar->AddSeparator(ToolActionItemId("sep" + std::to_string(i))); continue; }
+        auto it = std::find_if(toolActions.begin(), toolActions.end(),
+                               [&](const ToolAction& a) { return a.id == wanted[i]; });
+        if (it == toolActions.end()) continue;
+        toolbar->AddButton(ToolActionItemId(it->id), "", it->iconPath, it->run)->SetTooltip(it->tooltip);
+    }
+    RoundBarButtons(*toolbar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
+    UpdateToolActions();
+}
+
+void UltraPaintWindow::UpdateToolActions() {
+    if (!toolbar) return;
+    const bool image = document && surface;
+    const bool selected = image && document->GetSelection().IsActive();
+    const auto layer = image ? document->GetActiveLayer() : nullptr;
+    for (const auto& action : toolActions) {
+        auto button = toolbar->GetWidget(ToolActionItemId(action.id));
+        if (!button) continue;
+        bool on = true;
+        switch (action.needs) {
+            case ToolAction::Needs::Nothing:   break;
+            case ToolAction::Needs::Image:     on = image; break;
+            // Crop to Selection takes the Crop tool's own rectangle as well.
+            case ToolAction::Needs::Selection:
+                on = selected || (image && activeTool == PaintToolId::Crop && action.id == "crop-selection");
+                break;
+            case ToolAction::Needs::TextLayer: on = layer && layer->IsTextLayer(); break;
+        }
+        button->SetDisabled(!on);
+        if (action.id == "flip-h") button->SetTooltip(selected ? Tr("Flip Selection Horizontally") : action.tooltip);
+        if (action.id == "flip-v") button->SetTooltip(selected ? Tr("Flip Selection Vertically") : action.tooltip);
+    }
 }
 
 namespace {
@@ -1236,19 +1386,8 @@ void UltraPaintWindow::InstallShortcuts() {
         }
         if (e.alt && k == UCKeys::Backspace) { CmdFill(true); return true; }
         if (k == UCKeys::Delete) { CmdDelete(); return true; }
-        if (k == UCKeys::X && !e.shift) {
-            // swap colours
-            std::swap(foreground, background);
-            colorPicker->SetForegroundColor(foreground.ToColor(), false);
-            colorPicker->SetBackgroundColor(background.ToColor());
-            return true;
-        }
-        if (k == UCKeys::D && e.shift) {
-            foreground = RasterPixel(0, 0, 0, 255); background = RasterPixel(255, 255, 255, 255);
-            colorPicker->SetForegroundColor(foreground.ToColor(), false);
-            colorPicker->SetBackgroundColor(background.ToColor());
-            return true;
-        }
+        if (k == UCKeys::X && !e.shift) { CmdSwapColours(); return true; }
+        if (k == UCKeys::D && e.shift) { CmdDefaultColours(); return true; }
         // Single-letter tool keys, plain or with Shift as the tool says: the
         // Eraser is Shift+X, plain X being the colour swap above. Matching the
         // Shift as well is what makes it reachable - the loop used to skip any
@@ -1497,6 +1636,7 @@ void UltraPaintWindow::ShowStartPage(bool show) {
         if (layerRows) layerRows->ClearChildren();
         if (undoButton) undoButton->SetDisabled(true);
         if (redoButton) redoButton->SetDisabled(true);
+        UpdateToolActions();
         for (const auto& label : {statusPos, statusZoom, statusSize}) if (label) label->SetText("");
         if (window) window->SetWindowTitle("UltraPaint " ULTRAPAINT_VERSION);
     }
@@ -1624,6 +1764,7 @@ void UltraPaintWindow::SwitchToTab(int index) {
     RebuildLayerPanel();
     RebuildToolOptions();
     UpdateUndoButtons();
+    UpdateToolActions();
     UpdateTitle();
     UpdateStatus();
     UpdateMagnifierVisibility();
@@ -1847,10 +1988,14 @@ void UltraPaintWindow::SetDocument(std::shared_ptr<UCRasterDocument> doc, const 
         if (raw != document.get()) return;
         ScheduleLayerPanelRebuild();
         UpdateStatus();
+        UpdateToolActions();   // a text layer has commands of its own
 #ifdef HAS_LIBVIPS
         SchedulePreviewRefresh();
 #endif
         ScheduleAdjustHistogram();
+    };
+    l.selectionChanged = [this, raw]() {
+        if (raw == document.get()) UpdateToolActions();
     };
     // The Adjust panel's histogram counts what is on the picture now: a
     // stroke, a paste, the preview itself.
@@ -1865,6 +2010,7 @@ void UltraPaintWindow::SetDocument(std::shared_ptr<UCRasterDocument> doc, const 
     UpdateTabCaption(activeTab);   // before the title, which shows it
     RebuildLayerPanel();
     UpdateUndoButtons();
+    UpdateToolActions();
     UpdateTitle();
     UpdateStatus();
 #ifdef HAS_LIBVIPS
@@ -2533,6 +2679,7 @@ void UltraPaintWindow::SelectTool(PaintToolId id) {
     if (!t) return;
     if (statusHint) statusHint->SetText(t->name + ": " + t->hint);
     RebuildToolOptions();
+    RebuildToolActions();
     if (!surface) return;   // the start page: SwitchToTab activates it on the first image
     t->Activate(toolContext);
     surface->SetToolCursor(t->Cursor());
@@ -3626,6 +3773,19 @@ void UltraPaintWindow::CmdFill(bool fg) {
     if (document) document->FillSelection(fg ? foreground : background);
 }
 
+void UltraPaintWindow::CmdSwapColours() {
+    std::swap(foreground, background);
+    colorPicker->SetForegroundColor(foreground.ToColor(), false);
+    colorPicker->SetBackgroundColor(background.ToColor());
+}
+
+void UltraPaintWindow::CmdDefaultColours() {
+    foreground = RasterPixel(0, 0, 0, 255);
+    background = RasterPixel(255, 255, 255, 255);
+    colorPicker->SetForegroundColor(foreground.ToColor(), false);
+    colorPicker->SetBackgroundColor(background.ToColor());
+}
+
 namespace {
     // A picture from the system clipboard as a layer; null when it cannot be
     // decoded. Every backend hands images over as encoded file bytes (PNG
@@ -3904,6 +4064,24 @@ void UltraPaintWindow::CmdCropToSelection() {
         return;
     }
     document->CropTo(document->GetSelection().GetBounds());
+    surface->ZoomToFit();
+}
+
+void UltraPaintWindow::CmdFlip(bool horizontal) {
+    CommitTextEdit();
+    if (!document) return;
+    if (!document->GetSelection().IsActive()) {
+        if (horizontal) document->FlipHorizontal(); else document->FlipVertical();
+        return;
+    }
+    if (StopsAtTextLayer(horizontal ? Tr("Flip Selection Horizontally") : Tr("Flip Selection Vertically"))) return;
+    if (!document->FlipSelection(horizontal) && statusHint) statusHint->SetText(Tr("The active layer is locked"));
+}
+
+void UltraPaintWindow::CmdRotate90(bool clockwise) {
+    CommitTextEdit();
+    if (!document) return;
+    document->Rotate90(clockwise);
     surface->ZoomToFit();
 }
 

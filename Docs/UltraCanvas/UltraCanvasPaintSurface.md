@@ -58,6 +58,8 @@ auto doc = std::make_shared<UCRasterDocument>(1024, 768, RasterPixel(255, 255, 2
 doc->AddLayer("Sketch");                       // transparent, above the active layer
 doc->GetSelection().SetEllipse(Rect2Di(100, 100, 400, 300));
 doc->CommitSelectionChange("Ellipse Select");  // undoable, notifies views
+doc->FlipSelection(true);                      // mirrors the selected pixels where they are, the
+                                               // selection with them; FlipHorizontal() the whole image
 
 // A filter over the active layer, written back only inside the selection
 doc->ApplyFilter("Gaussian Blur", [](const PixelFX::PFXImage& img) {
@@ -351,7 +353,7 @@ draws them, and becomes a bitmap at the first change that does not:
 |---|---|
 | attributes (name, opacity, blend, visibility, lock), moving it in the stack, `DuplicateLayer` | a pixel edit on it - `BeginEdit` / `EndEdit`, `RecordEdit`, `ApplyFilter`, `FillSelection`, `DeleteSelection` - whose **undo makes it text again** |
 | `ResizeCanvas` and `CropTo` - the box moves with the pixels | `MergeLayerDown` (onto or into it), `FlattenImage` |
-| `ReplaceLayer` with a layer drawn again (`RenderTextLayerLike`) | `ScaleImage`, `FlipHorizontal` / `FlipVertical`, `Rotate90` / `Rotate180` |
+| `ReplaceLayer` with a layer drawn again (`RenderTextLayerLike`) | `ScaleImage`, `FlipHorizontal` / `FlipVertical`, `FlipSelection`, `Rotate90` / `Rotate180` |
 | | `RasterizeLayer(index)` - the explicit way, one undo step |
 
 `CopySelection` hands out pixels, never a text layer. A pixel edit takes the

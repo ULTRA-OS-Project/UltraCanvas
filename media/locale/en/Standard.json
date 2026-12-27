@@ -923,6 +923,8 @@
   "Flatten Image": "Flatten Image",
   "Flexible Image Transport System (astronomy)": "Flexible Image Transport System (astronomy)",
   "Flip Horizontal": "Flip Horizontal",
+  "Flip Selection Horizontally": "Flip Selection Horizontally",
+  "Flip Selection Vertically": "Flip Selection Vertically",
   "Flip Vertical": "Flip Vertical",
   "Flows between the members of a group round a circle. Reads a square table: the same names down the side and across the top.": "Flows between the members of a group round a circle. Reads a square table: the same names down the side and across the top.",
   "Flows from sources to targets, their widths the amounts. Reads a column of sources, a column of targets and a column of amounts.": "Flows from sources to targets, their widths the amounts. Reads a column of sources, a column of targets and a column of amounts.",

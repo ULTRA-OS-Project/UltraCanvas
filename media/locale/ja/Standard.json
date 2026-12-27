@@ -1265,6 +1265,8 @@
   "Flatten Image": "画像を統合",
   "Flexible Image Transport System (astronomy)": "Flexible Image Transport System (天文学)",
   "Flip Horizontal": "左右反転",
+  "Flip Selection Horizontally": "選択範囲を左右反転",
+  "Flip Selection Vertically": "選択範囲を上下反転",
   "Flip Vertical": "上下反転",
   "Fold": "折りたたみ",
   "Folder": "フォルダー",
