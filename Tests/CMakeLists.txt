@@ -6239,6 +6239,21 @@ if(TARGET UltraCanvasEPSPlugin)
     message(STATUS "    Test registered: EPSProbeTest")
 endif()
 
+# Small PostScript programs that ask for too much - memory, stack, work - or
+# change what is being read: each has to end, with its warning.
+if(TARGET UltraCanvasEPSPlugin)
+    message(STATUS "  Building EPSLimitsTest...")
+    add_executable(EPSLimitsTest ${CMAKE_CURRENT_SOURCE_DIR}/EPSLimitsTest.cpp)
+    target_include_directories(EPSLimitsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(EPSLimitsTest PRIVATE cxx_std_20)
+    target_link_libraries(EPSLimitsTest PRIVATE UltraCanvasEPSPlugin UltraCanvas)
+    set_target_properties(EPSLimitsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME EPSLimitsTest COMMAND EPSLimitsTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    set_tests_properties(EPSLimitsTest PROPERTIES TIMEOUT 300)
+    message(STATUS "    Test registered: EPSLimitsTest")
+endif()
+
 # Round-trips a VectorDocument through the Vector plugin's EPS writer and the
 # EPS plugin's PostScript interpreter: DSC header, every operator understood,
 # no interpreter warnings, and (with cairo) pixel placement. Needs both

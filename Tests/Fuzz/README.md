@@ -223,6 +223,19 @@ zip packages - found something in every one within two minutes:
   a string dereferenced nothing. An arc between far-apart angles was the DXF
   hang over again. And the interpreter's budget of forty million operators
   was nine seconds for a 1.5 KB file; it is ten million.
+- **EPS: a program could keep any amount of memory.** `gsave` copies the
+  path, so 1.9 KB that saved a growing path in a loop took all there was
+  (found by CI after some weeks). Strings, arrays, dictionaries, names and the
+  stacks could each do the same, so the limit is not at `gsave`: everything a
+  program makes comes from one allocator (`PSAlloc`), which ends the program
+  with a warning at 256 MB (`kMaxHeld`), and large copies count towards the
+  operation budget. Reading the interpreter for it turned up more, each now a
+  case of `Tests/EPSLimitsTest.cpp`: procedures and arrays nested without end,
+  names standing for each other and `bind` on a procedure that holds itself
+  overflowed the stack; a procedure, or what `forall` goes through, changed
+  while it ran was read after it was freed; `colorimage` of no components and
+  images of no bits read outside their data; a dictionary that holds itself,
+  as many prologs' do, was leaked at every redraw.
 - **ODG: an ellipse section with an end angle of -1e300** was the same hang
   (`SweepDegrees`); a modifier reference of `$1e308` was converted to an
   index (undefined).
