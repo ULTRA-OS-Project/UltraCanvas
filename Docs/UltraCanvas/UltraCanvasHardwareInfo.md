@@ -148,6 +148,16 @@ modem's dial-up connection - the total is that of the busiest other adapter.
 For a speed, keep a reading and divide the difference to the next by the time
 between them.
 
+**How much memory there is** is two figures. `memory.installedBytes` is what is
+in the machine: the modules together. `memory.totalBytes` is the part of it the
+system can use, and what `usedBytes`, `availableBytes` and `usage` are counted
+against. A processor's built-in graphics and the firmware take the rest before
+the system starts, which can be gigabytes: a laptop sold with 12 GB may have
+9.85 GB to use. The report shows both, and the difference as *Reserved for
+hardware*. `installedBytes` is 0 where it is not known - Linux shows the
+firmware's tables to root only, and a virtual machine may have none - and then
+the report says *Usable* alone rather than calling that figure installed.
+
 **What the memory is used for** is `memory.usage`, four parts that add up to
 `memory.totalBytes`:
 
@@ -177,6 +187,35 @@ if (machine.memory.usage) {
 `UltraCanvasHardwareInfo::DivideMemory(total, applications, cache, free)` is
 the arithmetic on its own: the system gets what is left, and counters that add
 up to more than there is are cut to the total.
+
+**Which program holds how much** is `ListProcessMemory`, every process with the
+memory only it holds, and `GroupProcessMemory`, the same by application, the
+largest first - a browser runs a process per page, and a person wants to know
+about the browser.
+
+```cpp
+for (const ApplicationMemory& application :
+     UltraCanvasHardwareInfo::GroupProcessMemory(UltraCanvasHardwareInfo::ListProcessMemory())) {
+    std::printf("%-30s %3d processes  %s\n", application.name.c_str(),
+                static_cast<int>(application.processIds.size()),
+                UltraCanvasHardwareInfo::FormatBytes(application.memoryBytes).c_str());
+}
+```
+
+| | Linux | Windows | macOS |
+|---|---|---|---|
+| `memoryBytes` | anonymous memory (`RssAnon`) | private working set, as the task manager's "Memory" | physical footprint, as Activity Monitor's "Memory" |
+| of whose processes | everybody's | everybody's, the services too | the person's own; the others are listed without it |
+| `program` | the person's own, and what was started by its full path | what Windows lets the person ask about | nearly all |
+| `description` | - | the program's version resource ("Microsoft Word") | - |
+
+Memory that programs share - their code, files they both read - is in none of
+these figures, so they add up to less than what is in use. Processes belong to
+one application when they run the same program (on macOS, a program of the same
+outermost `.app` bundle); one whose program the system does not tell goes with
+the only program of its name. The kernel's own threads are not listed. The list
+is not part of a snapshot: each call reads it anew, opening every process, so
+call it on a worker thread. It is empty where there is no native backend.
 
 Snapshots are cached for `HardwareInfoOptions::cacheLifetimeMs` (2 s by
 default), so several widgets asking at once cost one probe. `forceRefresh`
@@ -211,7 +250,7 @@ deliberate call, and it clears the snapshot cache so nothing masked is reused.
 | `CPUCacheInfo` | level, type, size, line size, associativity, `instanceCount`, `sharedByLogicalCores`, `Describe()` |
 | `GPUInfo` | vendor, model, driver, PCI ids, `kind` (integrated/discrete/virtual/software), VRAM, compute units, clock, temperature, utilisation |
 | `NPUInfo` | vendor, model, driver, `runtime` (OpenVINO / DirectML / Core ML / RKNN …), integrated flag |
-| `MemoryInfo` | installed / available / used, `usage`, swap, page size, slots, `modules` |
+| `MemoryInfo` | installed (`installedBytes`), usable (`totalBytes`), available, used, `usage`, swap, page size, slots, `modules` |
 | `MemoryUsage` | what the memory is used for: `applicationBytes`, `systemBytes`, `cacheBytes`, `freeBytes` |
 | `MemoryModuleInfo` | slot locator, type (DDR4/DDR5/LPDDR5), form factor, manufacturer, part and serial numbers, configured and rated MT/s, width and ECC, voltage |
 | `StorageDeviceInfo` | device path, model, firmware, serial, `bus`, `media`, `connector`, capacity, on-drive `cacheBytes`, rotation, sector sizes, `temperatureC`, `volumes` |
@@ -318,6 +357,8 @@ internal `UltraCanvasHardwareInfoBackend.h`. `GetBackendName()` returns
 | Instruction sets, psABI level | ✅ CPUID (x86), `/proc/cpuinfo` (ARM) | ✅ CPUID (x86), `PF_ARM_*` (ARM) | ✅ CPUID (Intel), `hw.optional.*` (Apple Silicon) |
 | Emulation / translation | ✖ no reliable check | ✅ `IsWow64Process2` | ✅ `sysctl.proc_translated` |
 | Memory totals, what it is used for | ✅ | ✅ | ✅ |
+| Memory installed | root only (DMI) | ✅ `GetPhysicallyInstalledSystemMemory` | ✅ `hw.memsize` |
+| Memory by process | ✅ `/proc/<pid>/status` | ✅ `NtQuerySystemInformation` | own processes (`proc_pid_rusage`) |
 | Memory modules | root only (DMI) | ✅ `GetSystemFirmwareTable` | ✖ |
 | GPU | ✅ DRM + PCI | ✅ display class registry | ✅ IOKit |
 | GPU temperature / load | ✅ amdgpu, hwmon | ✖ vendor libraries | ✖ |
@@ -405,5 +446,7 @@ thread and hand the result to the panel with `SetSnapshot`.
 `Tests/HardwareInfoTest.cpp` (`ctest -R HardwareInfoTests`) covers the
 formatters, masking, the query selector, report shape, and the invariants a live
 capture must hold on the machine it runs on — cores ≥ 1, physical ≤ logical,
-available memory ≤ installed, the parts of the memory adding up to it, a narrowed query touching nothing else, a sensor
+available memory ≤ usable ≤ installed, the parts of the memory adding up to what is
+usable, the firmware's table with records that have no strings, processes grouped by
+application, the test finding itself among the processes, a narrowed query touching nothing else, a sensor
 refresh preserving the device lists, and the JSON export parsing back.

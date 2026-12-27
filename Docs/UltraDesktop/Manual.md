@@ -427,9 +427,15 @@ balloons.
 
 The Task Manager icon at the foot of the info panel opens it.
 
-- **Windows** lists the open windows, each with **Activate** and **Close**.
+- **Windows** lists the open windows, each with **Show**, **Close** and **Kill
+  task**.
+- **Memory** shows how much memory each application holds, the largest first,
+  with all its processes counted together. Above the list you see how much of
+  the computer's memory is in use. The list is read again every two seconds.
 - **Hardware** shows the machine: CPU load and temperature, memory, storage
-  and the network interfaces.
+  and the network interfaces. Under *Memory*, **Installed** is what is in the
+  computer, **Usable** what programs can have of it, and **Reserved for
+  hardware** what built-in graphics and the firmware keep for themselves.
 
 ### 4.13 The desktop's menus
 

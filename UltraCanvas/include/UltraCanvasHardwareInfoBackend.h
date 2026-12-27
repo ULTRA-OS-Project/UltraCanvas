@@ -3,10 +3,12 @@
 // Applications include UltraCanvasHardwareInfo.h instead; this header exists so
 // OS/<Platform>/UltraCanvas*HardwareInfo.cpp and the shared core agree on one
 // set of entry points.
+// Version: 0.4.0 - QueryProcessMemory; ParseSmbiosTable (from the Windows backend, where a record
+//                  without strings ended the reading); SettleInstalledMemory
 // Version: 0.3.0 - ReadNetworkTraffic: every adapter's totals, and which of them are hardware
 // Version: 0.2.0 - ReadCPUTimes: the counters CPUInfo::utilizationPercent is worked out from
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASHARDWAREINFOBACKEND_H
@@ -79,6 +81,29 @@ int X86MicroarchitectureLevel(const X86CpuFeatures& features);
 // order a reader wants them.
 void AppendX86FeatureNames(const X86CpuFeatures& features, std::vector<std::string>& out);
 
+// ===== SMBIOS TABLE (shared) =====
+// One record of the firmware's table: the formatted bytes, the four header
+// bytes included so that offsets are the specification's, and its strings.
+struct SmbiosStructure {
+    uint8_t type = 0;
+    std::vector<uint8_t> data;
+    std::vector<std::string> strings;
+
+    uint8_t     Byte(size_t offset) const;
+    uint16_t    Word(size_t offset) const;
+    uint32_t    DWord(size_t offset) const;
+    std::string String(size_t offset) const;   // the string whose number is at `offset`
+};
+
+// The records of a whole table as the firmware lays it out, one after the
+// other. Stops at the end-of-table record and at the first malformed one.
+std::vector<SmbiosStructure> ParseSmbiosTable(const uint8_t* table, size_t length);
+
+// What installedBytes is after a backend's QueryMemory: as the backend set it,
+// else the modules together; 0 (not known) when that is less than what the
+// system can use, which a virtual machine's made-up table can say.
+void SettleInstalledMemory(MemoryInfo& memory);
+
 void QuerySystem(SystemInfo& out, std::vector<std::string>& warnings);
 void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<std::string>& warnings);
 void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings);
@@ -105,6 +130,10 @@ bool ReadCPUTimes(uint64_t& busy, uint64_t& total);
 // Every network adapter but the loopback, with its running totals and whether
 // it is hardware (NetworkAdapterTraffic::hardware).
 void ReadNetworkTraffic(std::vector<NetworkAdapterTraffic>& out);
+
+// Every process but the kernel's own threads (ProcessMemory). A process whose
+// memory the system does not tell is listed without memoryBytes.
+void QueryProcessMemory(std::vector<ProcessMemory>& out);
 
 } // namespace HardwareInfoBackend
 } // namespace UltraCanvas

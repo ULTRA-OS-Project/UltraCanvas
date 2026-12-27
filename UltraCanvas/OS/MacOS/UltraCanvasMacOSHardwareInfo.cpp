@@ -4,11 +4,12 @@
 // Apple keeps thermal sensors behind private frameworks (SMC on Intel,
 // IOHIDEventSystem on Apple Silicon) and Wi-Fi association behind CoreWLAN, so
 // those values are reported as warnings rather than guessed at.
+// Version: 0.5.0 - the memory installed; QueryProcessMemory: each process's footprint
 // Version: 0.4.0 - ReadNetworkTraffic: the adapters' totals, hardware being the "en" ones
 // Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, as Activity Monitor divides it
 // Version: 0.2.0 - ReadCPUTimes: the host's CPU load ticks (HOST_CPU_LOAD_INFO)
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -27,10 +28,12 @@
 
 #include <arpa/inet.h>
 #include <ifaddrs.h>
+#include <libproc.h>
 #include <net/if.h>
 #include <net/if_dl.h>
 #include <net/if_types.h>
 #include <sys/mount.h>
+#include <sys/resource.h>
 #include <sys/sysctl.h>
 #include <sys/time.h>
 #include <sys/types.h>
@@ -448,12 +451,49 @@ void ReadMemoryCounters(MemoryInfo& out) {
 
 void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
     out.totalBytes = SysctlUnsigned("hw.memsize", 0);
+    out.installedBytes = out.totalBytes;   // all of it: what the firmware keeps is counted as the system's
     out.pageSizeBytes = SysctlUnsigned("hw.pagesize", 0);
     ReadMemoryCounters(out);
 
     warnings.push_back("Per-module memory detail is unavailable on macOS: the memory is soldered on "
                        "Apple Silicon, and the SMBIOS tables Intel Macs carry are not exported to "
                        "unprivileged processes.");
+}
+
+// ===== MEMORY BY PROCESS =====
+
+void QueryProcessMemory(std::vector<ProcessMemory>& out) {
+    // Asked without a buffer it answers with how many there are; some more
+    // may have started by the time they are read.
+    const int count = ::proc_listallpids(nullptr, 0);
+    if (count <= 0) return;
+    std::vector<pid_t> ids(static_cast<size_t>(count) + 64);
+    const int filled = ::proc_listallpids(ids.data(), static_cast<int>(ids.size() * sizeof(pid_t)));
+    if (filled <= 0) return;
+    ids.resize(std::min(ids.size(), static_cast<size_t>(filled)));
+    for (const pid_t id : ids) {
+        if (id <= 0) continue;   // 0 is the kernel
+        ProcessMemory process;
+        process.processId = static_cast<int>(id);
+        char path[PROC_PIDPATHINFO_MAXSIZE];
+        const int pathLength = ::proc_pidpath(id, path, sizeof(path));
+        if (pathLength > 0) process.program.assign(path, static_cast<size_t>(pathLength));
+        const size_t slash = process.program.find_last_of('/');
+        if (slash != std::string::npos) {
+            process.name = process.program.substr(slash + 1);
+        } else {
+            char name[256];
+            const int nameLength = ::proc_name(id, name, sizeof(name));
+            if (nameLength > 0) process.name.assign(name, static_cast<size_t>(nameLength));
+        }
+        if (process.name.empty()) continue;   // ended meanwhile
+        // Activity Monitor's "Memory". macOS answers for the person's own
+        // processes only.
+        rusage_info_v2 usage{};
+        if (::proc_pid_rusage(id, RUSAGE_INFO_V2, reinterpret_cast<rusage_info_t*>(&usage)) == 0)
+            process.memoryBytes = usage.ri_phys_footprint;
+        out.push_back(std::move(process));
+    }
 }
 
 // ===== GRAPHICS AND ACCELERATORS =====

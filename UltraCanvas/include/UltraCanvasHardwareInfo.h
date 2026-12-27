@@ -2,6 +2,8 @@
 // Read-only hardware inventory and sensor readings: CPU (caches, temperature),
 // GPU, NPU, memory, storage (temperature, connector), network (Ethernet/Wi-Fi),
 // USB controllers and attached devices, Bluetooth adapters and connections.
+// Version: 0.5.0 - MemoryInfo::installedBytes: the memory in the machine, of which the system can use
+//                  totalBytes; ListProcessMemory, GroupProcessMemory: the memory each program holds
 // Version: 0.4.0 - ListNetworkTraffic, TotalNetworkTraffic: what went over the network, each byte
 //                  once (a VPN's bytes are its network card's too)
 // Version: 0.3.0 - MemoryInfo::usage: what the memory is used for (applications, the system, the
@@ -9,7 +11,7 @@
 // Version: 0.2.0 - CPUInfo::utilizationPercent: the share of time the processors were busy between
 //                  two readings (a snapshot and its RefreshSensors), from the platform's CPU time counters
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASHARDWAREINFO_H
@@ -215,7 +217,7 @@ struct MemoryModuleInfo {
     double   voltageVolts  = 0.0;
 };
 
-// What the installed memory is used for right now. The four parts add up to
+// What the memory is used for right now. The four parts add up to
 // MemoryInfo::totalBytes. Each platform counts in its own way; what they share:
 struct MemoryUsage {
     uint64_t applicationBytes = 0;  // held by processes: their own data, shared and compressed memory
@@ -225,6 +227,13 @@ struct MemoryUsage {
 };
 
 struct MemoryInfo {
+    // The memory in the machine: what its modules add up to. 0 where the
+    // firmware's tables cannot be read (Linux shows them to root only).
+    uint64_t installedBytes = 0;
+    // The part of it the system can use, and what every figure below is
+    // counted against. A processor's built-in graphics and the firmware keep
+    // the rest for themselves before the system starts - gigabytes of it on
+    // some laptops.
     uint64_t totalBytes     = 0;
     uint64_t availableBytes = 0;
     uint64_t usedBytes      = 0;
@@ -243,6 +252,28 @@ struct MemoryInfo {
     std::vector<MemoryModuleInfo> modules;
     int slotsTotal = 0;
     int slotsUsed  = 0;
+};
+
+// ===== MEMORY BY PROGRAM =====
+// One process and the memory only it holds: its own data in RAM, without the
+// program code and files it shares with others, which would be counted once per
+// process. It is the figure each system's own task manager shows: the private
+// working set on Windows, the footprint on macOS, the anonymous memory on Linux.
+struct ProcessMemory {
+    int         processId = 0;
+    std::string name;            // the program's file name: "chrome", "WINWORD" (no ".exe")
+    std::string program;         // its path in UTF-8, "" where the system does not tell
+    std::string description;     // what the program calls itself ("Microsoft Word"), "" when it does not say
+    // Nothing where the system does not tell: another user's process on macOS.
+    std::optional<uint64_t> memoryBytes;
+};
+
+// The processes of one application together: a browser runs one per page.
+struct ApplicationMemory {
+    std::string name;            // its description, else the program's file name
+    std::string program;         // the program, or on macOS the bundle ("/Applications/Safari.app")
+    std::vector<int> processIds;
+    uint64_t memoryBytes = 0;
 };
 
 // ===== STORAGE =====
@@ -504,6 +535,17 @@ public:
     // first, then the cache, then the applications.
     static MemoryUsage DivideMemory(uint64_t totalBytes, uint64_t applicationBytes,
                                     uint64_t cacheBytes, uint64_t freeBytes);
+
+    // The memory each running process holds, the kernel's own threads left
+    // out. Empty where there is no native backend. It opens every process
+    // once: tens of milliseconds on a busy machine, so read it off the UI thread.
+    static std::vector<ProcessMemory> ListProcessMemory();
+
+    // The same by application, the largest first. Processes belong together
+    // that run the same program - on macOS, a program of the same outermost
+    // bundle; one whose program the system does not tell goes with the only
+    // program of its name. Processes with no memoryBytes are left out.
+    static std::vector<ApplicationMemory> GroupProcessMemory(const std::vector<ProcessMemory>& processes);
 
     // ----- Single-category convenience -----
     static CPUInfo                           GetCPU();

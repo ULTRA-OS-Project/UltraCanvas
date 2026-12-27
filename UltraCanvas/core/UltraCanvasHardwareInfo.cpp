@@ -3,12 +3,14 @@
 // snapshot caching, identifier masking, the display report and its text/JSON
 // renderings. Every value shown here is read by a platform backend under
 // OS/<Platform>/ - this file never touches the machine directly.
+// Version: 0.5.0 - the memory installed and what of it is reserved for hardware, in the report and the
+//                  JSON; ListProcessMemory, GroupProcessMemory; ParseSmbiosTable
 // Version: 0.4.0 - ListNetworkTraffic, TotalNetworkTraffic
 // Version: 0.3.0 - what the memory is used for (DivideMemory), in the report and the JSON
 // Version: 0.2.0 - CPU utilisation between a snapshot's readings (CPUUtilization, ReadCPUTimes);
 //                  the report's Utilisation row
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -19,6 +21,7 @@
 #include <cmath>
 #include <cctype>
 #include <cstdio>
+#include <map>
 #include <mutex>
 #include <sstream>
 #include <thread>
@@ -31,6 +34,14 @@ namespace {
 int64_t NowUnixSeconds() {
     using namespace std::chrono;
     return duration_cast<seconds>(system_clock::now().time_since_epoch()).count();
+}
+
+// ASCII letters only: file names are compared, and theirs beyond ASCII come
+// from the same system in the same spelling.
+std::string ToLowerAscii(std::string text) {
+    for (char& ch : text)
+        if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
+    return text;
 }
 
 int64_t NowMilliseconds() {
@@ -340,8 +351,10 @@ HardwareSnapshot UltraCanvasHardwareInfo::Capture(HardwareQuery what, bool force
             }
         }
     }
-    if (HasQuery(what, HardwareQuery::Memory))
+    if (HasQuery(what, HardwareQuery::Memory)) {
         HardwareInfoBackend::QueryMemory(snapshot.memory, snapshot.warnings);
+        HardwareInfoBackend::SettleInstalledMemory(snapshot.memory);
+    }
     if (HasQuery(what, HardwareQuery::GPU))
         HardwareInfoBackend::QueryGPUs(snapshot.gpus, sensors, snapshot.warnings);
     if (HasQuery(what, HardwareQuery::NPU))
@@ -415,6 +428,146 @@ MemoryUsage UltraCanvasHardwareInfo::DivideMemory(uint64_t totalBytes, uint64_t 
     usage.systemBytes = rest;
     return usage;
 }
+
+// ===== MEMORY BY PROGRAM =====
+
+std::vector<ProcessMemory> UltraCanvasHardwareInfo::ListProcessMemory() {
+    std::vector<ProcessMemory> processes;
+    HardwareInfoBackend::QueryProcessMemory(processes);
+    return processes;
+}
+
+std::vector<ApplicationMemory> UltraCanvasHardwareInfo::GroupProcessMemory(
+        const std::vector<ProcessMemory>& processes) {
+    // A Windows path is the same in any case, and is told by its backslash.
+    auto pathKey = [](const std::string& program) {
+        return program.find('\\') != std::string::npos ? ToLowerAscii(program) : program;
+    };
+    // "/Applications/Browser.app/.../Browser Helper.app/Contents/MacOS/Browser Helper"
+    // is the browser's: the outermost bundle, "" outside one.
+    auto bundleOf = [](const std::string& program) {
+        const size_t end = program.find(".app/Contents/");
+        return end == std::string::npos ? std::string() : program.substr(0, end + 4);
+    };
+
+    std::vector<ApplicationMemory> applications;
+    std::map<std::string, size_t> byProgram;                // path or bundle -> application
+    std::map<std::string, std::vector<size_t>> byName;      // file name -> its applications
+    auto add = [&applications](size_t index, const ProcessMemory& process) {
+        applications[index].processIds.push_back(process.processId);
+        applications[index].memoryBytes += *process.memoryBytes;
+    };
+    for (const ProcessMemory& process : processes) {
+        if (!process.memoryBytes || process.program.empty()) continue;
+        const std::string bundle = bundleOf(process.program);
+        const std::string& program = bundle.empty() ? process.program : bundle;
+        auto [found, isNew] = byProgram.try_emplace(pathKey(program), applications.size());
+        if (isNew) {
+            ApplicationMemory application;
+            application.program = program;
+            if (!bundle.empty()) {
+                const size_t slash = bundle.find_last_of('/');
+                application.name = bundle.substr(slash + 1, bundle.size() - slash - 1 - 4);
+            }
+            if (application.name.empty())
+                application.name = process.description.empty() ? process.name : process.description;
+            applications.push_back(std::move(application));
+        }
+        std::vector<size_t>& named = byName[ToLowerAscii(process.name)];
+        if (std::find(named.begin(), named.end(), found->second) == named.end()) named.push_back(found->second);
+        add(found->second, process);
+    }
+    // Services of the system run the same program as the person's own ones,
+    // but only of the latter is the program told: with one program of that
+    // name the others are taken for it, with several or none they stay apart.
+    std::map<std::string, size_t> pathless;
+    for (const ProcessMemory& process : processes) {
+        if (!process.memoryBytes || !process.program.empty()) continue;
+        const std::string name = ToLowerAscii(process.name);
+        const auto named = byName.find(name);
+        if (named != byName.end() && named->second.size() == 1) {
+            add(named->second.front(), process);
+            continue;
+        }
+        auto [found, isNew] = pathless.try_emplace(name, applications.size());
+        if (isNew) {
+            ApplicationMemory application;
+            application.name = process.description.empty() ? process.name : process.description;
+            applications.push_back(std::move(application));
+        }
+        add(found->second, process);
+    }
+    std::sort(applications.begin(), applications.end(), [](const ApplicationMemory& a, const ApplicationMemory& b) {
+        return a.memoryBytes != b.memoryBytes ? a.memoryBytes > b.memoryBytes : a.name < b.name;
+    });
+    return applications;
+}
+
+// ===== SMBIOS TABLE =====
+
+namespace HardwareInfoBackend {
+
+uint8_t SmbiosStructure::Byte(size_t offset) const { return offset < data.size() ? data[offset] : 0; }
+
+uint16_t SmbiosStructure::Word(size_t offset) const {
+    return offset + 1 < data.size() ? static_cast<uint16_t>(data[offset] | (data[offset + 1] << 8)) : 0;
+}
+
+uint32_t SmbiosStructure::DWord(size_t offset) const {
+    if (offset + 3 >= data.size()) return 0;
+    return static_cast<uint32_t>(data[offset]) |
+           (static_cast<uint32_t>(data[offset + 1]) << 8) |
+           (static_cast<uint32_t>(data[offset + 2]) << 16) |
+           (static_cast<uint32_t>(data[offset + 3]) << 24);
+}
+
+std::string SmbiosStructure::String(size_t offset) const {
+    const uint8_t index = Byte(offset);
+    if (index == 0 || index > strings.size()) return std::string();
+    return strings[index - 1];
+}
+
+std::vector<SmbiosStructure> ParseSmbiosTable(const uint8_t* table, size_t length) {
+    constexpr uint8_t kEndOfTable = 127;
+    constexpr size_t kMostRecords = 4096;   // a malformed table does not run on for ever
+    std::vector<SmbiosStructure> structures;
+    size_t cursor = 0;
+    while (cursor + 4 <= length && structures.size() < kMostRecords) {
+        SmbiosStructure structure;
+        structure.type = table[cursor];
+        const size_t formattedLength = table[cursor + 1];
+        if (formattedLength < 4 || cursor + formattedLength > length) break;
+        structure.data.assign(table + cursor, table + cursor + formattedLength);
+        cursor += formattedLength;
+
+        // Its strings, each with a zero after it, and a zero after the last.
+        // A record without strings ends in two zeros as well: skipping only
+        // one put every record behind it a byte off, and the memory modules
+        // usually come after such a record.
+        while (cursor < length && table[cursor] != 0) {
+            std::string text;
+            while (cursor < length && table[cursor] != 0) text.push_back(static_cast<char>(table[cursor++]));
+            ++cursor;
+            const size_t first = text.find_first_not_of(" \t");
+            structure.strings.push_back(first == std::string::npos
+                                            ? std::string()
+                                            : text.substr(first, text.find_last_not_of(" \t") - first + 1));
+        }
+        cursor += structure.strings.empty() ? 2 : 1;
+        const bool last = structure.type == kEndOfTable;
+        structures.push_back(std::move(structure));
+        if (last) break;
+    }
+    return structures;
+}
+
+void SettleInstalledMemory(MemoryInfo& memory) {
+    if (memory.installedBytes == 0)
+        for (const MemoryModuleInfo& module : memory.modules) memory.installedBytes += module.sizeBytes;
+    if (memory.installedBytes < memory.totalBytes) memory.installedBytes = 0;
+}
+
+} // namespace HardwareInfoBackend
 
 // ===== SINGLE-CATEGORY CONVENIENCE =====
 
@@ -755,7 +908,10 @@ HardwarePropertyGroup BuildCPUGroup(const CPUInfo& cpu) {
 
 HardwarePropertyGroup BuildMemoryGroup(const MemoryInfo& memory) {
     auto group = MakeGroup("memory", "Memory", HardwareCategory::Memory);
-    AddRow(group, "Installed", memory.totalBytes);
+    AddRow(group, "Installed", memory.installedBytes);   // no row where it is not known
+    AddRow(group, "Usable", memory.totalBytes);
+    if (memory.installedBytes > memory.totalBytes)
+        AddRow(group, "Reserved for hardware", memory.installedBytes - memory.totalBytes);
     AddRow(group, "Available", memory.availableBytes);
     AddRow(group, "In use", memory.usedBytes);
     if (memory.totalBytes > 0 && memory.usedBytes > 0) {
@@ -1180,6 +1336,7 @@ std::string UltraCanvasHardwareInfo::ToJSON(const HardwareSnapshot& snapshot) {
     if (snapshot.Has(HardwareQuery::Memory)) {
         const auto& memory = snapshot.memory;
         JSONValue value = JSONValue::MakeObject();
+        if (memory.installedBytes > 0) value.Set("installedBytes", static_cast<int64_t>(memory.installedBytes));
         value.Set("totalBytes", static_cast<int64_t>(memory.totalBytes));
         value.Set("availableBytes", static_cast<int64_t>(memory.availableBytes));
         value.Set("usedBytes", static_cast<int64_t>(memory.usedBytes));
@@ -1481,6 +1638,8 @@ bool ReadCPUTimes(uint64_t& busy, uint64_t& total) {
 }
 
 void ReadNetworkTraffic(std::vector<NetworkAdapterTraffic>& out) { (void)out; }
+
+void QueryProcessMemory(std::vector<ProcessMemory>& out) { (void)out; }
 
 } // namespace HardwareInfoBackend
 #endif // !ULTRACANVAS_HARDWAREINFO_NATIVE

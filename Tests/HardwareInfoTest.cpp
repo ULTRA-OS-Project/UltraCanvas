@@ -7,12 +7,14 @@
 // Headless — the module has no UI dependency; the panel that renders it is
 // tested through the demo app.
 //
+// Version: 1.4.0 - the firmware's table with records without strings; the memory installed; the memory
+//                  each program holds
 // Version: 1.3.0 - what went over the network as a whole: a VPN's bytes counted once
 // Version: 1.2.1 - the bytes the network adapters received and sent, read again by a refresh
 // Version: 1.2.0 - what the memory is used for: the division, the report, the JSON, a live reading
 // Version: 1.1.0 - the CPU utilisation between two readings of the time counters
 // Version: 1.0.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfo.h"
@@ -21,7 +23,15 @@
 
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <string>
+#include <vector>
+
+#if defined(_WIN32)
+    #include <process.h>   // _getpid
+#elif !defined(__EMSCRIPTEN__)
+    #include <unistd.h>
+#endif
 
 using namespace UltraCanvas;
 
@@ -232,9 +242,11 @@ static void TestLiveCapture() {
         CHECK(snapshot.cpu.physicalCores >= 1, "and at least one physical core");
         CHECK(snapshot.cpu.physicalCores <= snapshot.cpu.logicalCores,
               "physical cores never outnumber threads");
-        CHECK(snapshot.memory.totalBytes > 0, "installed memory is reported");
+        CHECK(snapshot.memory.totalBytes > 0, "the memory the system can use is reported");
         CHECK(snapshot.memory.availableBytes <= snapshot.memory.totalBytes,
-              "available memory never exceeds installed memory");
+              "available memory never exceeds it");
+        CHECK(snapshot.memory.installedBytes == 0 || snapshot.memory.installedBytes >= snapshot.memory.totalBytes,
+              "and it never exceeds the installed memory, where that is known");
     }
 
     // A narrowed capture must leave everything else alone.
@@ -329,7 +341,7 @@ static void TestCPUUtilization() {
 #endif
 }
 
-// The four parts of the memory add up to what is installed, whatever the counters say.
+// The four parts of the memory add up to what the system can use, whatever the counters say.
 static void TestMemoryUsage() {
     std::printf("-- What the memory is used for --\n");
     auto sum = [](const MemoryUsage& u) {
@@ -366,7 +378,7 @@ static void TestMemoryUsage() {
     HardwareSnapshot live = UltraCanvasHardwareInfo::Capture(HardwareQuery::Memory, true);
     CHECK(live.memory.usage.has_value(), "this machine says what its memory is used for");
     if (live.memory.usage) {
-        CHECK(sum(*live.memory.usage) == live.memory.totalBytes, "the parts add up to what is installed");
+        CHECK(sum(*live.memory.usage) == live.memory.totalBytes, "the parts add up to what the system can use");
         CHECK(live.memory.usage->applicationBytes > 0, "the processes hold some of it, this test among them");
     }
     // 64 MB written to, so really there: the next reading of the same
@@ -440,6 +452,151 @@ static void TestNetworkTraffic() {
 #endif
 }
 
+// One record of an SMBIOS table: header, formatted bytes, strings, terminators.
+static void AppendRecord(std::vector<uint8_t>& table, uint8_t type, std::vector<uint8_t> body,
+                         const std::vector<std::string>& strings) {
+    table.push_back(type);
+    table.push_back(static_cast<uint8_t>(4 + body.size()));
+    table.push_back(static_cast<uint8_t>(table.size()));   // the handle: any number
+    table.push_back(0);
+    table.insert(table.end(), body.begin(), body.end());
+    for (const std::string& text : strings) {
+        table.insert(table.end(), text.begin(), text.end());
+        table.push_back(0);
+    }
+    table.push_back(0);
+    if (strings.empty()) table.push_back(0);
+}
+
+static void TestSmbiosTable() {
+    std::printf("-- The firmware's table --\n");
+    std::vector<uint8_t> table;
+    AppendRecord(table, 1, {1, 2}, {"Maker", " Model  "});
+    AppendRecord(table, 32, {0, 0, 0}, {});            // no strings: two zeros, both to be skipped
+    AppendRecord(table, 16, {3, 3}, {});
+    AppendRecord(table, 17, {0x34, 0x12, 0x78, 0x56, 1}, {"DIMM 0"});
+    AppendRecord(table, 127, {}, {});
+    table.insert(table.end(), 32, 0xFF);               // whatever follows the end is not read
+    const auto records = HardwareInfoBackend::ParseSmbiosTable(table.data(), table.size());
+    CHECK(records.size() == 5, "every record is found, the ones behind a record without strings too");
+    if (records.size() == 5) {
+        CHECK(records[0].String(4) == "Maker" && records[0].String(5) == "Model", "strings by their number, trimmed");
+        CHECK(records[1].strings.empty() && records[3].type == 17, "the memory device is where it belongs");
+        CHECK(records[3].Word(4) == 0x1234 && records[3].DWord(4) == 0x56781234u && records[3].String(8) == "DIMM 0",
+              "and reads as it was written");
+        CHECK(records[3].Word(200) == 0 && records[3].DWord(6) == 0 && records[3].String(200).empty(),
+              "an offset past the record is nothing");
+    }
+    CHECK(HardwareInfoBackend::ParseSmbiosTable(table.data(), 0).empty(), "an empty table has no records");
+    for (size_t length = 0; length < table.size(); ++length)   // never past the end, however it is cut
+        HardwareInfoBackend::ParseSmbiosTable(std::vector<uint8_t>(table.begin(), table.begin() + static_cast<long>(length)).data(), length);
+}
+
+static void TestInstalledMemory() {
+    std::printf("-- The memory installed --\n");
+    constexpr uint64_t kGB = 1024ull * 1024 * 1024;
+    MemoryInfo memory;
+    memory.totalBytes = 10 * kGB;
+    HardwareInfoBackend::SettleInstalledMemory(memory);
+    CHECK(memory.installedBytes == 0, "not known without modules");
+    memory.modules.resize(2);
+    memory.modules[0].sizeBytes = 4 * kGB;
+    memory.modules[1].sizeBytes = 8 * kGB;
+    HardwareInfoBackend::SettleInstalledMemory(memory);
+    CHECK(memory.installedBytes == 12 * kGB, "the modules together");
+    memory.installedBytes = 16 * kGB;
+    HardwareInfoBackend::SettleInstalledMemory(memory);
+    CHECK(memory.installedBytes == 16 * kGB, "a backend's own figure is kept");
+    memory.installedBytes = 1 * kGB;
+    HardwareInfoBackend::SettleInstalledMemory(memory);
+    CHECK(memory.installedBytes == 0, "less than the system uses is no answer");
+
+    HardwareSnapshot snapshot;
+    snapshot.captured = HardwareQuery::Memory;
+    snapshot.memory.totalBytes = 10 * kGB;
+    auto row = [&snapshot](const std::string& name) {
+        for (const auto& group : UltraCanvasHardwareInfo::BuildReport(snapshot))
+            for (const auto& property : group.properties)
+                if (property.name == name) return property.value;
+        return std::string();
+    };
+    CHECK(row("Installed").empty() && row("Usable") == "10.0 GB" && row("Reserved for hardware").empty(),
+          "what the system can use is not called installed");
+    snapshot.memory.installedBytes = 12 * kGB;
+    CHECK(row("Installed") == "12.0 GB" && row("Usable") == "10.0 GB" && row("Reserved for hardware") == "2.00 GB",
+          "installed, usable, and the difference");
+    CHECK(JSON::Parse(UltraCanvasHardwareInfo::ToJSON(snapshot)).Get("memory").Get("installedBytes").GetInteger() ==
+                  static_cast<int64_t>(12 * kGB),
+          "and the JSON has it");
+}
+
+static void TestProcessMemory() {
+    std::printf("-- The memory each program holds --\n");
+    auto process = [](int id, const std::string& name, const std::string& program, const std::string& description,
+                      std::optional<uint64_t> bytes) {
+        ProcessMemory p;
+        p.processId = id;
+        p.name = name;
+        p.program = program;
+        p.description = description;
+        p.memoryBytes = bytes;
+        return p;
+    };
+    const auto windows = UltraCanvasHardwareInfo::GroupProcessMemory({
+        process(1, "svchost", "", "", 50),
+        process(2, "chrome", "C:\\Chrome\\chrome.exe", "Google Chrome", 100),
+        process(3, "chrome", "c:\\chrome\\Chrome.exe", "Google Chrome", 200),
+        process(4, "svchost", "C:\\Windows\\svchost.exe", "Host Process", 5),
+        process(5, "setup", "C:\\A\\setup.exe", "", 7),
+        process(6, "setup", "C:\\B\\setup.exe", "B", 8),
+        process(7, "Setup", "", "", 9),
+        process(8, "secret", "C:\\secret.exe", "", std::nullopt),
+    });
+    CHECK(windows.size() == 5, "a program is one application, whatever the case of its path");
+    if (windows.size() == 5) {
+        CHECK(windows[0].name == "Google Chrome" && windows[0].memoryBytes == 300 && windows[0].processIds.size() == 2,
+              "the largest first, its processes together");
+        CHECK(windows[1].name == "Host Process" && windows[1].memoryBytes == 55,
+              "a process whose program is not told goes with the only one of its name");
+        CHECK(windows[2].name == "Setup" && windows[2].program.empty() && windows[3].name == "B" &&
+                      windows[4].name == "setup",
+              "and stays apart where there are several");
+    }
+    const auto mac = UltraCanvasHardwareInfo::GroupProcessMemory({
+        process(1, "Browser", "/Applications/Browser.app/Contents/MacOS/Browser", "", 10),
+        process(2, "Browser Helper",
+                "/Applications/Browser.app/Contents/Frameworks/Browser Helper.app/Contents/MacOS/Browser Helper", "", 20),
+        process(3, "launchd", "/sbin/launchd", "", 5),
+    });
+    CHECK(mac.size() == 2 && mac[0].name == "Browser" && mac[0].program == "/Applications/Browser.app" &&
+                  mac[0].memoryBytes == 30 && mac[1].name == "launchd",
+          "a bundle's helpers are the bundle's");
+    CHECK(UltraCanvasHardwareInfo::GroupProcessMemory({}).empty(), "nothing of nothing");
+
+#if defined(ULTRACANVAS_HARDWAREINFO_NATIVE)
+#if defined(_WIN32)
+    const int self = _getpid();
+#else
+    const int self = static_cast<int>(::getpid());
+#endif
+    std::vector<char> held(64u * 1024 * 1024, 1);   // written to, so really there
+    bool found = false;
+    const auto processes = UltraCanvasHardwareInfo::ListProcessMemory();
+    for (const auto& p : processes) {
+        if (p.processId != self) continue;
+        found = true;
+        CHECK(p.memoryBytes && *p.memoryBytes >= held.size() && held.back() == 1, "this test holds what it filled");
+        CHECK(!p.name.empty() && p.program.find(p.name) != std::string::npos, "its program is known");
+    }
+    CHECK(found, "this test is among the processes");
+    const auto applications = UltraCanvasHardwareInfo::GroupProcessMemory(processes);
+    std::printf("  %zu processes, %zu applications\n", processes.size(), applications.size());
+    for (size_t i = 0; i < applications.size() && i < 5; ++i)
+        std::printf("  %-32s %3zu  %s\n", applications[i].name.c_str(), applications[i].processIds.size(),
+                    UltraCanvasHardwareInfo::FormatBytes(applications[i].memoryBytes).c_str());
+#endif
+}
+
 int main() {
     std::printf("=== UltraCanvasHardwareInfo tests ===\n");
     TestFormatters();
@@ -452,6 +609,9 @@ int main() {
     TestMaskingAppliesToCapture();
     TestCPUUtilization();
     TestMemoryUsage();
+    TestSmbiosTable();
+    TestInstalledMemory();
+    TestProcessMemory();
     TestNetworkTotal();
     TestNetworkTraffic();
     std::printf("=== %s ===\n", g_failures == 0 ? "all tests passed" : "FAILURES");

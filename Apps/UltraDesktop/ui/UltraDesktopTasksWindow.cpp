@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopTasksWindow.cpp
 // The Task Manager window. See the header.
+// Version: 0.5.0 - the Memory page: the applications by the memory they hold
 // Version: 0.4.2 - a row is as high as its buttons need: they were cut at the bottom;
 //                  the window no narrower than the row's columns and buttons
 // Version: 0.4.1 - Open(over): the Task Manager opens on the desktop's monitor
@@ -22,6 +23,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasArchiveRun.h"
 #include "UltraCanvasButton.h"
+#include "UltraCanvasColumnsTreeView.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasConfig.h"
@@ -32,6 +34,7 @@
 #include "UltraCanvasTabbedContainer.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasWindow.h"
+#include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -56,6 +59,7 @@ constexpr int kMinWindowHeight = 360;
 constexpr unsigned kTimerMs = 500;
 constexpr int kListTicks = 4;        // the window list every 2 s
 constexpr int kSensorTicks = 6;      // the sensors every 3 s
+constexpr int kMemoryTicks = 4;      // the applications' memory every 2 s, while its page is in front
 
 // The window list's columns, shared by the header and the rows.
 constexpr int kColumnGap = 8;
@@ -72,6 +76,13 @@ constexpr int kButtonHeight = 26;
 constexpr int kRowPadding = 4;       // above and below
 constexpr int kRowBorder = 1;
 constexpr int kRowHeight = kButtonHeight + 2 * (kRowPadding + kRowBorder);
+// The Memory page.
+constexpr int kProcessesColumn = 110;
+constexpr int kMemoryColumn = 110;
+constexpr int kShareColumn = 210;
+constexpr int kMemoryIcon = 18;
+constexpr int kMemoryRowHeight = 26;
+constexpr int kMemoryBarHeight = 10;
 constexpr unsigned kShowSettleMs = 350;   // a restored window has its place by then
 
 // The window's colours are the theme's: the header on the raised surface,
@@ -139,6 +150,7 @@ void UltraDesktopTasksWindow::Open(UltraCanvasWindowBase* over) {
     };
 
     auto tabs = CreateTabbedContainer("tmTabs", 0, 0, 0, 0);
+    tabs_ = tabs;
 
     // The Windows page: the column header, then the rows, which scroll
     // under it.
@@ -188,6 +200,10 @@ void UltraDesktopTasksWindow::Open(UltraCanvasWindowBase* over) {
     windowsPage->AddChild(windowRows_);
     tabs->AddTab(Tr("Windows"), windowsPage);
 
+    memoryTab_ = UltraCanvasHardwareInfo::IsAvailable() ? tabs->AddTab(Tr("Memory"), BuildMemoryPage()) : -1;
+    // Read as the page comes to the front, not at the next tick.
+    tabs->onTabChange = [this](int, int) { ReadMemory(); };
+
     hardware_ = CreateHardwareInfoPanel("tmHardware", 0, 0, 0, 0, HardwareQuery::All);
     tabs->AddTab(Tr("Hardware"), hardware_);
 
@@ -229,6 +245,12 @@ void UltraDesktopTasksWindow::ApplyLook() {
     for (auto& label : headerLabels_) {
         if (label) label->SetTextColor(Roles().inkMuted);
     }
+    if (memorySummary_) memorySummary_->SetTextColor(Roles().ink);
+    if (memoryNote_) memoryNote_->SetTextColor(Roles().inkMuted);
+    if (memoryBar_) {
+        memoryBar_->SetGaugeColor(Roles().accent);
+        memoryBar_->SetTrackColor(Roles().line);
+    }
     // The rows take the theme as they are made: made again.
     lastListing_.clear();
     RebuildWindowList();
@@ -243,7 +265,131 @@ void UltraDesktopTasksWindow::OnTimer() {
     if (!open_) return;
     ++ticks_;
     if (ticks_ % kListTicks == 0) RebuildWindowList();
+    if (ticks_ % kMemoryTicks == 0) ReadMemory();
     if (ticks_ % kSensorTicks == 0 && hardware_) hardware_->RefreshSensors();
+}
+
+// ===== THE MEMORY PAGE =====
+
+// How much of the machine's memory is in use, in words and as a bar, over the
+// list of the applications.
+std::shared_ptr<UltraCanvasContainer> UltraDesktopTasksWindow::BuildMemoryPage() {
+    auto page = CreateContainer("tmMemoryPage", 0, 0, 0, 0);
+    page->layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    page->SetPadding(8);
+
+    memorySummary_ = CreateLabel("tmMemorySummary", 0, 0, 0, 22, Tr("Reading..."));
+    memorySummary_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(22));
+    memorySummary_->SetTextColor(Roles().ink);
+    memorySummary_->layoutItem.SetFlexShrink(0.0f);
+    page->AddChild(memorySummary_);
+
+    // The framework's progress bar: the gauge as a LinearBar, which at this
+    // height is the bar alone.
+    memoryBar_ = CreateGaugeDiagramElement("tmMemoryBar", 0, 0, 0, kMemoryBarHeight);
+    memoryBar_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kMemoryBarHeight));
+    memoryBar_->SetMode(GaugeMode::LinearBar);
+    memoryBar_->SetOrientation(GaugeOrientation::Horizontal);
+    memoryBar_->SetMinValue(0.0);
+    memoryBar_->SetMaxValue(100.0);
+    memoryBar_->SetValue(0.0);
+    memoryBar_->SetTitle("");
+    memoryBar_->SetUnit("");
+    memoryBar_->SetGaugeColor(Roles().accent);
+    memoryBar_->SetTrackColor(Roles().line);
+    memoryBar_->layoutItem.SetFlexShrink(0.0f);
+    page->AddChild(memoryBar_);
+
+    memoryList_ = std::make_shared<UltraCanvasColumnsTreeView>("tmMemoryList", 0, 0, 0, 0);
+    TreeViewColumn name;
+    name.id = "name";
+    name.title = Tr("Application");
+    name.isTreeColumn = true;
+    name.minWidth = 160;
+    auto figures = [](const std::string& id, const std::string& title, int width) {
+        TreeViewColumn column;
+        column.id = id;
+        column.title = title;
+        column.width = width;
+        column.alignment = TextAlignment::Right;
+        return column;
+    };
+    memoryList_->SetColumns({name, figures("processes", Tr("Processes"), kProcessesColumn),
+                             figures("memory", Tr("Memory"), kMemoryColumn),
+                             figures("share", Tr("Share of memory"), kShareColumn)});
+    memoryList_->SetShowColumnHeader(true);
+    memoryList_->SetRootVisible(false);
+    memoryList_->SetLineStyle(TreeLineStyle::NoLine);   // a flat list
+    memoryList_->SetShowExpandButtons(false);
+    memoryList_->SetRowHeight(kMemoryRowHeight);
+    memoryList_->SetSelectionMode(TreeSelectionMode::Single);
+    memoryList_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    page->AddChild(memoryList_);
+
+    memoryNote_ = CreateLabel("tmMemoryNote", 0, 0, 0, 20, "");
+    memoryNote_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(20));
+    memoryNote_->SetThemeVariant(LabelVariant::Muted);
+    memoryNote_->SetTextColor(Roles().inkMuted);
+    memoryNote_->layoutItem.SetFlexShrink(0.0f);
+    memoryNote_->SetVisible(false);
+    page->AddChild(memoryNote_);
+    return page;
+}
+
+void UltraDesktopTasksWindow::ReadMemory() {
+    if (!open_ || memoryReading_ || memoryTab_ < 0 || !tabs_ || tabs_->GetActiveTab() != memoryTab_) return;
+    memoryReading_ = true;
+    if (!memoryReader_) memoryReader_ = std::make_shared<ApplicationMemoryReader>();
+    work_.Run<ApplicationMemoryReading>(
+        [reader = memoryReader_, windows = UltraCanvasDesktopShell::ListWindows()]() { return reader->Read(windows); },
+        [this](ApplicationMemoryReading reading) {
+            memoryReading_ = false;
+            if (open_) ShowMemory(reading);
+        });
+}
+
+void UltraDesktopTasksWindow::ShowMemory(const ApplicationMemoryReading& reading) {
+    if (!memoryList_) return;
+    const double total = static_cast<double>(reading.memoryTotal);
+    memorySummary_->SetText(reading.memoryTotal > 0
+                                    ? TrF("Memory: {0} of {1} in use",
+                                          UltraLocalisation::FormatFileSize(reading.memoryUsed),
+                                          UltraLocalisation::FormatFileSize(reading.memoryTotal))
+                                    : Tr("Memory: not known"));
+    memoryBar_->SetValue(total > 0 ? 100.0 * static_cast<double>(reading.memoryUsed) / total : 0.0);
+
+    std::string selected;
+    if (const TreeNode* node = memoryList_->GetFirstSelectedNode()) selected = node->data.nodeId;
+    static const std::string genericIcon = NormalizePath(GetResourcesDir() + "media/icons/menu/application.svg");
+    {
+        // The rows change places from reading to reading: the view stays
+        // where it is scrolled to.
+        TreeRebuildScope keepTheView(*memoryList_);
+        TreeNode* root = memoryList_->SetRootNode(TreeNodeData("tmMemoryRoot", ""));
+        for (const ApplicationMemoryRow& row : reading.rows) {
+            TreeNodeData data(row.id, row.name);
+            data.leftIcon = TreeNodeIcon(row.iconFile.empty() ? genericIcon : row.iconFile, kMemoryIcon, kMemoryIcon);
+            data.leftIcon.drawnInTextColor = row.iconFile.empty();   // a black outline
+            data.tooltip = row.program;
+            data.SetCell("processes", UltraLocalisation::FormatInteger(row.processes));
+            data.SetCell("memory", UltraLocalisation::FormatFileSize(row.memoryBytes, 1));
+            data.SetCell("share", total > 0 ? UltraLocalisation::FormatPercent(static_cast<double>(row.memoryBytes) / total, 1)
+                                            : std::string());
+            TreeNode* node = memoryList_->AddNode("tmMemoryRoot", data);
+            if (node && !selected.empty() && row.id == selected) memoryList_->SelectNode(node);
+        }
+        if (root) root->Expand();
+    }
+
+    const bool unreadable = reading.unreadableProcesses > 0;
+    if (unreadable) {
+        memoryNote_->SetText(TrF("Processes whose memory the system does not show: {0}",
+                                 UltraLocalisation::FormatInteger(reading.unreadableProcesses)));
+    }
+    if (memoryNote_->IsVisible() != unreadable) {
+        memoryNote_->SetVisible(unreadable);
+        if (auto* page = memoryNote_->GetParentContainer()) page->InvalidateLayout();
+    }
 }
 
 // The windows of other programs: not the desktop's own (this window, its

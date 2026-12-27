@@ -3,13 +3,14 @@
 // sysfs - no daemon, no helper process, no extra library - so the probe works on
 // a minimal system and inside a container, and degrades to a warning wherever
 // the kernel keeps a value behind root (SMBIOS tables, SMART, ATA IDENTIFY).
+// Version: 0.5.0 - QueryProcessMemory: the anonymous memory of each process
 // Version: 0.4.0 - ReadNetworkTraffic: the adapters' totals, hardware being what has a device
 // Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, from /proc/meminfo
 // Version: 0.2.0 - ReadCPUTimes: the busy and all time of /proc/stat's "cpu" line
 // Version: 0.1.1 - pci.ids / usb.ids ids parsed from a named string: the end
 //                  pointer strtoul returned read a destroyed temporary
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -840,8 +841,8 @@ void ReadMemoryModules(MemoryInfo& out, std::vector<std::string>& warnings) {
         out.modules.push_back(std::move(module));
     }
     if (sawType17 && !readAny)
-        warnings.push_back("Per-module memory detail (type, speed, part number) needs read access "
-                           "to /sys/firmware/dmi/entries, which is restricted to root.");
+        warnings.push_back("The amount of memory installed and its modules (type, speed, part "
+                           "number) need read access to /sys/firmware/dmi/entries, which is restricted to root.");
 }
 
 // The totals and what the memory is used for, from one reading of
@@ -899,6 +900,52 @@ void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
     if (pageSize > 0) out.pageSizeBytes = static_cast<uint64_t>(pageSize);
 
     ReadMemoryModules(out, warnings);
+}
+
+// ===== MEMORY BY PROCESS =====
+
+void QueryProcessMemory(std::vector<ProcessMemory>& out) {
+    for (const std::string& entry : ListDirectory("/proc")) {
+        if (entry.find_first_not_of("0123456789") != std::string::npos) continue;
+        const std::string directory = "/proc/" + entry;
+        ProcessMemory process;
+        process.processId = std::atoi(entry.c_str());
+        std::optional<uint64_t> anonymous, resident;
+        for (const std::string& line : ReadLines(directory + "/status")) {
+            auto kilobytes = [&line](size_t from) {
+                return std::strtoull(line.c_str() + from, nullptr, 10) * 1024ull;
+            };
+            if (StartsWith(line, "Name:")) process.name = Trim(line.substr(5));
+            else if (StartsWith(line, "VmRSS:")) resident = kilobytes(6);
+            else if (StartsWith(line, "RssAnon:")) anonymous = kilobytes(8);
+        }
+        // A thread of the kernel has no memory of its own; a process that
+        // ended meanwhile has no status file.
+        if (!resident) continue;
+        // The kernel divides it since 4.5; before, the shared part is in it.
+        process.memoryBytes = anonymous ? anonymous : resident;
+
+        // The link is readable for the person's own processes only, the
+        // command line for all: a service is started by its full path.
+        char target[PATH_MAX];
+        const ssize_t length = ::readlink((directory + "/exe").c_str(), target, sizeof(target));
+        if (length > 0) {
+            process.program.assign(target, static_cast<size_t>(length));
+            // A program replaced by an update while it runs.
+            const std::string deleted = " (deleted)";
+            if (process.program.size() > deleted.size() &&
+                process.program.compare(process.program.size() - deleted.size(), deleted.size(), deleted) == 0)
+                process.program.resize(process.program.size() - deleted.size());
+        } else {
+            std::ifstream stream(directory + "/cmdline", std::ios::binary);
+            std::string first;
+            std::getline(stream, first, '\0');
+            if (StartsWith(first, "/") && PathExists(first)) process.program = first;
+        }
+        // The status file cuts the name off after 15 characters.
+        if (!process.program.empty()) process.name = BaseName(process.program);
+        out.push_back(std::move(process));
+    }
 }
 
 // ===== GRAPHICS AND ACCELERATORS =====
