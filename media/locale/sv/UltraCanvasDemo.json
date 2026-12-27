@@ -1940,7 +1940,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Gradläget ändrat - länkarna här är oriktade, så Inkommande/Utgående delar varje par efter den ordning det deklarerades i.",
   "Delay & reverb": "Fördröjning och efterklang",
   "Delay ms": "Fördröjning ms",
-  "Delete (Del)": "Ta bort (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Ta bort - Inget markerat. Klicka först på en nod eller länk, sedan Ta bort.",
   "Delete the selected item permanently?": "Ta bort det markerade objektet permanent?",
   "Delete {n} clip on {0}, gap": {

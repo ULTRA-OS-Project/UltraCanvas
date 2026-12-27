@@ -1940,7 +1940,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Derece modu değişti - buradaki bağlantılar yönsüzdür, bu yüzden Gelen/Giden her çifti bildirildiği sıraya göre böler.",
   "Delay & reverb": "Gecikme ve yankı",
   "Delay ms": "Gecikme ms",
-  "Delete (Del)": "Sil (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Sil - Hiçbir şey seçilmedi. Önce bir düğüme veya bağlantıya tıklayın, ardından Sil.",
   "Delete the selected item permanently?": "Seçili öğe kalıcı olarak silinsin mi?",
   "Delete {n} clip on {0}, gap": {

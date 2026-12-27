@@ -1940,7 +1940,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Graadmodus gewijzigd - koppelingen zijn hier ongericht, dus Inkomend/Uitgaand verdeelt elk paar volgens de volgorde waarin het is gedeclareerd.",
   "Delay & reverb": "Vertraging & galm",
   "Delay ms": "Vertraging ms",
-  "Delete (Del)": "Verwijderen (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Verwijderen - niets geselecteerd. Klik eerst op een knooppunt of koppeling en dan op Verwijderen.",
   "Delete the selected item permanently?": "Het geselecteerde item definitief verwijderen?",
   "Delete {n} clip on {0}, gap": {

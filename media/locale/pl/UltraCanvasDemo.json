@@ -1946,7 +1946,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Zmieniono tryb stopni – łącza są tu nieskierowane, więc Incoming/Outgoing dzielą każdą parę według kolejności, w jakiej została zadeklarowana.",
   "Delay & reverb": "Opóźnienie i pogłos",
   "Delay ms": "Opóźnienie ms",
-  "Delete (Del)": "Usuń (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Usuń – nic nie zaznaczono. Najpierw kliknij węzeł lub łącze, potem Delete.",
   "Delete the selected item permanently?": "Trwale usunąć zaznaczony element?",
   "Delete {n} clip on {0}, gap": {

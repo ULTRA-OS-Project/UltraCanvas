@@ -1934,7 +1934,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Mode derajat diubah - tautan di sini tidak berarah, sehingga Incoming/Outgoing membagi setiap pasangan menurut urutan deklarasinya.",
   "Delay & reverb": "Tunda & gema",
   "Delay ms": "Tunda ms",
-  "Delete (Del)": "Hapus (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Hapus - Tidak ada yang dipilih. Klik node atau tautan terlebih dahulu, lalu Delete.",
   "Delete the selected item permanently?": "Hapus item yang dipilih secara permanen?",
   "Delete {n} clip on {0}, gap": {

@@ -1940,7 +1940,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Η λειτουργία βαθμού άλλαξε - οι σύνδεσμοι εδώ είναι μη κατευθυνόμενοι, οπότε τα Incoming/Outgoing χωρίζουν κάθε ζεύγος με τη σειρά που δηλώθηκε.",
   "Delay & reverb": "Καθυστέρηση & αντήχηση",
   "Delay ms": "Καθυστέρηση ms",
-  "Delete (Del)": "Διαγραφή (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Διαγραφή - Δεν έχει επιλεγεί τίποτα. Κάντε πρώτα κλικ σε έναν κόμβο ή σύνδεσμο και μετά Delete.",
   "Delete the selected item permanently?": "Οριστική διαγραφή του επιλεγμένου στοιχείου;",
   "Delete {n} clip on {0}, gap": {

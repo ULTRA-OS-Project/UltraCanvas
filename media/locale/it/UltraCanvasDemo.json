@@ -1940,7 +1940,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Modalità dei gradi cambiata - qui i collegamenti non sono orientati, quindi In entrata/In uscita dividono ogni coppia in base all'ordine in cui è stata dichiarata.",
   "Delay & reverb": "Ritardo e riverbero",
   "Delay ms": "Ritardo ms",
-  "Delete (Del)": "Elimina (Canc)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Elimina - nessuna selezione. Fai prima clic su un nodo o su un collegamento, poi su Elimina.",
   "Delete the selected item permanently?": "Eliminare definitivamente l'elemento selezionato?",
   "Delete {n} clip on {0}, gap": {

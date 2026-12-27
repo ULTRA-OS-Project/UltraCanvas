@@ -17,3 +17,5 @@
   translated**, among them the refusals ("this drive is no longer configured").
   A failed sign-in now says what went wrong in the user's language in the
   connection log, the service's own words beside it.
+- **Connection log:** the error report no longer says "all 0 connections worked"
+  while the first connection is still under way.

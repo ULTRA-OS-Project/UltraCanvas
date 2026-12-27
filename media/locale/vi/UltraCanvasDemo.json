@@ -1934,7 +1934,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Đã đổi chế độ bậc - các liên kết ở đây không có hướng, nên Incoming/Outgoing chia mỗi cặp theo thứ tự khai báo.",
   "Delay & reverb": "Trễ & vang",
   "Delay ms": "Trễ ms",
-  "Delete (Del)": "Xóa (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Xóa - Chưa chọn gì. Hãy nhấn vào một nút hoặc liên kết trước, rồi Xóa.",
   "Delete the selected item permanently?": "Xóa vĩnh viễn mục đã chọn?",
   "Delete {n} clip on {0}, gap": {

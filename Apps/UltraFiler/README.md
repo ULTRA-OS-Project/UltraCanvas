@@ -107,7 +107,10 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   and like the centered **Scan sub folder** button the folder display shows
   when nothing in the folder matches — scans the current folder and everything
   under it for names containing the text (case-insensitive, up to 20 000
-  matches).
+  matches). What was typed comes before the button: its words are shown only
+  while they and the whole text fit the field, and turn into an icon where
+  they do not - in a narrow window, with a long text, or in a language with
+  longer words.
   The scan runs on a worker thread and its matches appear **while it walks**,
   in batches, so the window stays usable and results can be opened before it
   finishes; the status bar counts matches and scanned folders as they come in.

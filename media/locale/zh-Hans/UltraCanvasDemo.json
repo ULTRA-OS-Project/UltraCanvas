@@ -1934,7 +1934,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "度数模式已更改 - 此处的链接是无向的，因此“传入/传出”按声明顺序拆分每一对。",
   "Delay & reverb": "延迟和混响",
   "Delay ms": "延迟 ms",
-  "Delete (Del)": "删除 (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "删除 - 未选择任何内容。请先单击节点或链接，然后删除。",
   "Delete the selected item permanently?": "永久删除所选项目？",
   "Delete {n} clip on {0}, gap": {

@@ -1934,7 +1934,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "次数モードを変更しました - ここのリンクは無向なので、受信/送信は各ペアを宣言された順序で分けます。",
   "Delay & reverb": "ディレイとリバーブ",
   "Delay ms": "ディレイ ms",
-  "Delete (Del)": "削除 (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "削除 - 何も選択されていません。まずノードかリンクをクリックしてから削除してください。",
   "Delete the selected item permanently?": "選択した項目を完全に削除しますか?",
   "Delete {n} clip on {0}, gap": {

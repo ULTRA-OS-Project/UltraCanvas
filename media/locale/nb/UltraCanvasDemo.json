@@ -1940,7 +1940,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Gradmodus endret - koblingene her er urettede, så Inngående/Utgående deler hvert par etter rekkefølgen det ble deklarert i.",
   "Delay & reverb": "Forsinkelse og romklang",
   "Delay ms": "Forsinkelse ms",
-  "Delete (Del)": "Slett (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Slett - ingenting er valgt. Klikk på en node eller kobling først, deretter Slett.",
   "Delete the selected item permanently?": "Vil du slette det valgte elementet permanent?",
   "Delete {n} clip on {0}, gap": {

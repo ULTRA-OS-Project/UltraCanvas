@@ -1940,7 +1940,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "A fokszám módja megváltozott – az itteni kapcsolatok irányítatlanok, így a Bejövő/Kimenő minden párt a deklarálás sorrendje szerint oszt meg.",
   "Delay & reverb": "Késleltetés és visszhang",
   "Delay ms": "Késleltetés ms",
-  "Delete (Del)": "Törlés (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Törlés – nincs kijelölés. Előbb kattintson egy csomópontra vagy kapcsolatra, majd a Törlés gombra.",
   "Delete the selected item permanently?": "Véglegesen törli a kijelölt elemet?",
   "Delete {n} clip on {0}, gap": {

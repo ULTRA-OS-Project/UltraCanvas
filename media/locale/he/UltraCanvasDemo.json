@@ -1952,7 +1952,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "מצב הדרגה שונה - הקישורים כאן אינם מכוונים, ולכן Incoming/Outgoing מפצלים כל זוג לפי הסדר שבו הוצהר.",
   "Delay & reverb": "השהיה והדהוד",
   "Delay ms": "השהיה ms",
-  "Delete (Del)": "מחיקה (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "מחיקה - לא נבחר דבר. לחצו קודם על צומת או קישור, ואז מחיקה.",
   "Delete the selected item permanently?": "למחוק את הפריט הנבחר לצמיתות?",
   "Delete {n} clip on {0}, gap": {

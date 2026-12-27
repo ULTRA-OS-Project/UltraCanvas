@@ -1946,7 +1946,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Modul de grad s-a schimbat - legăturile de aici sunt neorientate, așa că Incoming/Outgoing împart fiecare pereche după ordinea în care a fost declarată.",
   "Delay & reverb": "Ecou și reverberație",
   "Delay ms": "Întârziere ms",
-  "Delete (Del)": "Ștergere (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Ștergere - nimic selectat. Faceți mai întâi clic pe un nod sau pe o legătură, apoi Ștergere.",
   "Delete the selected item permanently?": "Ștergeți definitiv elementul selectat?",
   "Delete {n} clip on {0}, gap": {

@@ -1946,7 +1946,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Режим ступеня змінено - зв’язки тут неспрямовані, тож Incoming/Outgoing ділять кожну пару за порядком її оголошення.",
   "Delay & reverb": "Затримка й реверберація",
   "Delay ms": "Затримка, ms",
-  "Delete (Del)": "Видалити (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Видалення - нічого не вибрано. Спершу клацніть вузол або зв’язок, потім Delete.",
   "Delete the selected item permanently?": "Видалити вибраний елемент назавжди?",
   "Delete {n} clip on {0}, gap": {

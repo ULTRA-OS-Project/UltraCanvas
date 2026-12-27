@@ -1964,7 +1964,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "تغيّر وضع الدرجة - الروابط هنا غير موجّهة، لذا يقسم Incoming/Outgoing كل زوج حسب ترتيب إعلانه.",
   "Delay & reverb": "التأخير والصدى",
   "Delay ms": "التأخير ms",
-  "Delete (Del)": "حذف (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "حذف - لا شيء محدد. انقر عقدة أو رابطًا أولًا، ثم Delete.",
   "Delete the selected item permanently?": "هل تريد حذف العنصر المحدد نهائيًا؟",
   "Delete {n} clip on {0}, gap": {
