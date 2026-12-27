@@ -134054,58 +134054,6 @@ same.
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
 
 ==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/news-feeds-by-country.md
-==============================================================================
-
-- **News feeds of every country.** *Add widget ▸ News*, the plus and the pencil on
-  a news card now open a list of over 850 news feeds instead of an empty address
-  field. Your own country and language are at its top; below them are all
-  countries, by part of the world, and the feeds by language, over ninety of
-  them. *Other address...* at the end of the list takes any other RSS or Atom
-  feed, as before.
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/widget-board-first-page.md
-==============================================================================
-
-- **The widget board starts full.** A board opened for the first time is laid
-  out in columns for the screen it is on: a clock, the weather, the news, CO₂ in
-  the air, the memory, the air quality, exchange rates, the Earth over Asia and
-  Australia, five shares and ULTRA OS News; stock indexes, commodities and the
-  system monitor join them where there is room. A full-HD screen shows all ten
-  without scrolling. A board that has been used stays as it is.
-- **Its news are in your language.** The feed on a new board is one of the
-  reader's language, from their country where there is one (tagesschau in
-  Germany, ORF in Austria), in place of the BBC's for everybody.
-- **The board's buttons are pictures:** a round green plus to add a widget, then
-  refresh, arrange and close, each with its words in the tooltip.
-- **More than one place for the weather.** The weather card has a map pin to
-  choose the place, searched for on the card itself, and a round plus that adds a
-  card for another place beside it. The air quality card has the map pin too.
-- **Five more clocks.** The palette on the clock card offers a station clock, a
-  minimal one, Roman numerals, a digital one and rings beside the classic dial.
-- **News cards show the headlines with their text at first,** and *Add feed* is a
-  round plus.
-- **The corner that sizes a card shows the diagonal pointer,** everywhere a press
-  sizes the card.
-- **The board stays where it was scrolled to** when a card's contents change, and
-  a field being typed in keeps the keys: both were lost each time a reading
-  arrived. A card added to a board with places of its own gets the height its
-  contents need, in line with the column it is put in, and is scrolled to.
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/widget-board-radio.md
-==============================================================================
-
-- **Internet radio on the widget board.** *Add widget ▸ Radio* lists the stations
-  of your country, the most listened to first; click one and it plays, with the
-  song or the programme under its name. The globe lists another country's
-  stations or the ones in a language, the magnifier finds one by its name all over
-  the world or plays the address of a stream. The card has its own volume, and
-  the radio goes on playing when the board is closed. The stations come from
-  Radio Browser, a free directory; the ones that send MP3 are listed.
-
-==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
 ==============================================================================
 
