@@ -79,11 +79,12 @@ that can be changed, Stripe first (*Payment providers*); 0.24.0 keeps the
 files of the cloud storage, in Cloudflare R2 or any storage like it
 (*Cloud storage*, *The files*); *What comes next* names the rest.
 
-For affiliates 0.25.0 has an application of their own, UltraAffiliates, and
+For affiliates 0.27.0 has an application of their own, UltraAffiliates, and
 pays more on the project's own software and hardware (*Affiliates*). Of goods
 the days until a seller or an affiliate is paid count from the delivery, and
 what was never sent is never paid out (*Buying*, *When goods are there*); the
-buyer follows the parcel by mail and in the app (*The shops*, *The buyer is
+buyer follows the parcel by mail and in the app, and its seller is told of the
+sale and reminded to send it (*The shops*, *The buyer is told*, *The seller is
 told*). What the store does by itself every day has its timers (*The timers*).
 
 ## Decisions
@@ -147,11 +148,11 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `GET /v1/categories` | the store's fixed list in its order: `[{id, name, apps}]` |
 | `GET /v1/products` | the shops' live products: `shop=` (`market`, `trade`, `video`, `music`, `books`; required), `kind=`, `genre=`, `q=`, `price_min=`, `price_max=`, `rating=`, `sort=` (the shop's sorts), `page=`, `per_page=` → `{count, page, pages, filters, results: [product]}`; a product is `{id, shop, kind, name, summary, creator, genre, publisher, cover, pricing, rating, sold, views, published, featured, url}` plus `deal`, `goods` (stock, condition, delivery, returns, sku), `offer` (unit, min_order, lead_time_days, samples, origin_country, tiers) or `media` (duration, pages, isbn, language, narrator, series, licence, explicit, sample, companion, chapters, tracks) by its kind |
 | `GET /v1/products/<id>` | one product |
+| `GET /v1/parcels` | the parcels of what an account bought, with a token that was granted the scope `purchases` (*The buyer is told*): `{as_of, unread, parcels: [{id, name, quantity, seller, state, carrier, tracking, tracking_url, paid_on, shipped_on, delivered_on, return_requested_on, returned_on, news_at, unread, url}]}`, the newest fifty; `state` is `preparing`, `shipped`, `delivered`, `returned` or `cancelled` (refunded before it was sent), `url` the purchase's own page. Never cached |
+| `POST /v1/parcels/seen` | `{as_of}` of that answer: everything up to then was shown → `{as_of, unread}` |
 | `GET /v1/publishers/<id>` | `{id, name, url, description, web_url, apps: [card]}` |
 | `GET /v1/storage/plans` | what every account has free and what can be bought: `{free_bytes, currency, url, connected, plans: [{gigabytes, bytes, name, monthly?, yearly?}]}` (*Cloud storage*) |
 | `GET /v1/storage` | what one account may keep and keeps, with `Authorization: Bearer <access token>` of its sign-in: `{limit_bytes, used_bytes, free_bytes, url, connected, paid: [{gigabytes, bytes, cycle, paid_until, renews}]}`; 401 without one. Never cached |
-| `GET /v1/parcels` | the parcels of what an account bought, with a token that was granted the scope `purchases` (*The buyer is told*): `{as_of, unread, parcels: [{id, name, quantity, seller, state, carrier, tracking, tracking_url, paid_on, shipped_on, delivered_on, return_requested_on, returned_on, news_at, unread, url}]}`, the newest fifty; `state` is `preparing`, `shipped`, `delivered`, `returned` or `cancelled` (refunded before it was sent), `url` the purchase's own page. Never cached |
-| `POST /v1/parcels/seen` | `{as_of}` of that answer: everything up to then was shown → `{as_of, unread}` |
 | `POST /v1/storage/list`, `folder`, `upload`, `finish`, `cancel`, `download`, `move`, `delete` | an account's files, with a token that was granted the scope `cloud_storage` (*Cloud storage*, *The files*) |
 | `GET /v1/publish/key` | `{public_key, trusted_keys}`: the key the catalog is signed with |
 | `GET /v1/terms/current` | the publisher terms in force |
@@ -527,7 +528,7 @@ owes a publisher in one currency:
 - a sale's or a renewal's share is due `ULTRASTORE_PORTAL_PAYOUT_HOLD_DAYS`
   (30) after it was paid - the time in which it is most likely given back;
   a refund's or a chargeback's comes off at once;
-- **of the marketplace's goods the days count from the delivery** (0.25.0,
+- **of the marketplace's goods the days count from the delivery** (0.27.0,
   *When goods are there*, below), so nobody is paid for a parcel that is still
   under way, or that was never marked sent; what is given back of them before the share is paid out waits
   with it, instead of coming off what other sales brought;
@@ -552,7 +553,7 @@ is its statement, payment by payment.
 document a payout is to the publisher (a self-billed credit note) - the
 statement says it is not one.
 
-**When goods are there** (0.25.0, `billing/parcels.py`). A buyer sends goods
+**When goods are there** (0.27.0, `billing/parcels.py`). A buyer sends goods
 back only once they have them, so the days in which a sale is most often given
 back begin with the delivery - for the seller's share and for an affiliate's
 commission alike. The seller marks a parcel sent and delivered on
@@ -570,7 +571,7 @@ delivery the store knows of and counts from the payment. A share or a
 commission that waited when the update came follows the rule; what is in a
 payout stays in it.
 
-**When the place the money goes to changes** (0.25.0, `billing/paid_to.py`,
+**When the place the money goes to changes** (0.27.0, `billing/paid_to.py`,
 for publishers and affiliates alike). Whoever gets into somebody's account
 wants the money sent elsewhere, so a change of the payout details - or of an
 affiliate's Skrill address - does three things, wherever it was made, the
@@ -974,7 +975,7 @@ anyone anything.
   comes out of the publisher's proceeds of that sale: the payment's
   `boost_amount`, which *Your share* and the payout leave out. A boost
   changed later does not change a sale already made.
-- **The project's own products pay more** (0.25.0): `AFFILIATE_OWN_SOFTWARE_PERCENT`
+- **The project's own products pay more** (0.27.0): `AFFILIATE_OWN_SOFTWARE_PERCENT`
   (**30**) on the software and `AFFILIATE_OWN_HARDWARE_PERCENT` (**10**) on
   the hardware - the marketplace's goods - that the publishers in
   `AFFILIATE_OWN_PUBLISHERS` (`ultra-os-project`) sell. It is the whole of
@@ -984,9 +985,9 @@ anyone anything.
   boost does, so nobody else pays for it. A boost the publisher set that
   comes to more counts instead. What else the project sells (books, music,
   a trade offer) earns the base.
-- **Without VAT and without delivery** (0.25.0): a commission is reckoned on
+- **Without VAT and without delivery** (0.27.0): a commission is reckoned on
   the price of the goods; what the parcel costs is not in it.
-- **A basket is a sale for each of its lines** (0.25.0). The marketplace's
+- **A basket is a sale for each of its lines** (0.27.0). The marketplace's
   checkout sends each line's link and the last one followed, as the buy
   page does, so two products reached through two affiliates' links earn
   each of them their own.
@@ -1062,7 +1063,7 @@ anyone anything.
   The operator may set another share, or none, for one affiliate.
 - **Pending, then approved** after `AFFILIATE_APPROVAL_DAYS` (**30**).
   **Of hardware - the marketplace's goods, whoever sells them - the days
-  count from the delivery** (0.25.0, *When goods are there*, under *Payouts*
+  count from the delivery** (0.27.0, *When goods are there*, under *Payouts*
   in *Buying*) and nothing is paid before the seller marked the parcel sent;
   the commission is *waiting for delivery* until then. A
   refund or a chargeback takes the commission back in the proportion of the
@@ -1225,7 +1226,7 @@ store's fee and the publishers' boosts.
 written: each is marked paid, up to its day. Commissions approved before
 have no holdback; those approved from now on do.
 
-**The application** (0.25.0). [UltraAffiliates](../../Docs/UltraAffiliates/README.md)
+**The application** (0.27.0). [UltraAffiliates](../../Docs/UltraAffiliates/README.md)
 (`Apps/UltraAffiliates`) does what `/affiliate/` does, in a window on the
 person's machine, signed in with the session every ULTRA OS application
 shares: the desktop's client may ask for the scope `affiliate`
@@ -1305,7 +1306,7 @@ pages and the basket), `web/shops_console.py` (the merchant's side) and
   asks for a return within the product's window from the order page, and
   *Goods back* refunds the order in full. Goods bought without the basket
   have a `Delivery` too, without an address: the merchant asks the buyer.
-- **The buyer is told** (0.25.0, `shops/progress.py`) of every step: sent,
+- **The buyer is told** (0.27.0, `shops/progress.py`) of every step: sent,
   delivered, back and refunded - and when a tracking link comes later or
   changes. A mail goes to the address of the order at each
   (`templates/mail/parcel.txt`), with the carrier's page to follow the
@@ -1318,6 +1319,19 @@ pages and the basket), `web/shops_console.py` (the merchant's side) and
   refused; the order's page and the application say where it leads before it
   is followed, because it is the merchant's word and not the store's. It can
   be added, changed and taken off while the parcel is on its way.
+- **The seller is told** (0.27.0, `shops/selling.py`) of what was bought, as
+  soon as it is paid: one mail for a basket's goods of one seller, to the
+  publisher's support address and the members who can mark a parcel, the
+  owner and the developers (`templates/mail/sold.txt`). The buyer's address
+  is not in it: it stands on `/console/deliveries/`, which also says when the
+  money went back and nothing is to be sent any more. **A parcel that is not
+  marked sent** `ULTRASTORE_PORTAL_SHIP_REMINDER_DAYS` (3; 0: no reminder)
+  after it was paid brings a reminder, then one a week until it is - one mail
+  that names all of a seller's late parcels (`templates/mail/unsent.txt`),
+  from the daily maintenance (*The timers*). A product that promises a longer
+  delivery is late only when that time is over. Left out are orders whose
+  money went back and shares already paid out. Ebooks, music, films and trade
+  offers have no parcel and bring no mail.
 - **Reviews come from paid orders and nowhere else**: one per order, for
   goods once delivered; the merchant replies in public; the product's
   average and count are kept on it. A review says whether the buyer read,
@@ -1956,7 +1970,7 @@ versions*), and commits the catalog's public key to `Apps/UltraStore/keys/`.
 
 Much of what the store promises is done by nobody's click: a commission
 approved, a payout made up that waited for new bank details, an account
-erased when its days are over. Two systemd timers do it (0.25.0, `deploy/`):
+erased when its days are over. Two systemd timers do it (0.27.0, `deploy/`):
 
 | | |
 |---|---|
@@ -1964,9 +1978,10 @@ erased when its days are over. Two systemd timers do it (0.25.0, `deploy/`):
 | `ultrastore-portal-payouts.timer` | on the first of a month at 03:20 UTC: `ultrastore-portal maintain --monthly`, last month's payouts to publishers and affiliates, made out for the operator to pay - no money moves. Leave it off to make them on the payout pages instead |
 
 `maintain` is every module's own maintenance in one run, in this order:
-`money maintain`, `affiliates maintain`, `accounts maintain`, `storage
-maintain` (once there is a bucket), `oidc cleanup`, `promote cleanup`. Each is
-still a command of its own, and safe to run again. A part that fails keeps
+`money maintain`, `affiliates maintain`, `shops remind` (*The seller is
+told*), `accounts maintain`, `storage maintain` (once there is a bucket),
+`oidc cleanup`, `promote cleanup`. Each is still a command of its own, and
+safe to run again. A part that fails keeps
 none of the others from running; the run ends as failed, for `systemctl
 --failed` and whatever watches it. The payouts start the day's maintenance
 first and wait for it. A server that was off at the time runs both when it is
@@ -2015,6 +2030,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `TEXT_GATEWAY_URL`, `TEXT_GATEWAY_TOKEN` | where a text message is sent (an https address taking `to` and `text`) and its bearer token; unset, the operator confirms an affiliate's phone number |
 | `PAYOUT_HOLD_DAYS` (30), `PAYOUT_MINIMUM` (0.01) | the days a sale waits before its share can be paid out, and the least a payout is made for |
 | `DELIVERY_ASSUMED_DAYS` (30) | the days after which a parcel that was sent and never marked delivered counts as delivered: the days of a share and of a commission on goods count from the delivery. One that was never marked sent is not paid out at all |
+| `SHIP_REMINDER_DAYS` (3) | the days after which a seller is reminded by mail of a parcel that is not marked sent, and every week from then on; 0: never |
 | `PAYOUT_DETAILS_HOLD_DAYS` (7) | the days no payout is made to a publisher or an affiliate who changed where their money goes, 0 to 60; 0: payouts do not wait, the mail is sent all the same |
 | `STORE_FEE_PERCENT` (15) | the store's fee: the percentage of what a buyer pays that the store keeps, from 0 to under 100 with at most two decimals; the rest is the publisher's share. Written on each payment, so a change applies to later sales |
 | `RESTRICTED_SECRET`, `RESTRICTED_TTL` (600) | a buyer's download link: nginx's secret and its seconds |
@@ -2087,9 +2103,9 @@ ultrastore_portal/
   web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, news.py, storage.py, forms.py,
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
-                   affiliates.py (the UltraAffiliates application), recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
-                   operators.py (the team's applications signing in), news.py (ULTRA OS News, under /news/), storage.py (cloud storage),
-                   parcels.py (the buyer's parcels, for the UltraStore application)
+                   affiliates.py (the UltraAffiliates application), parcels.py (the buyer's parcels, for the UltraStore application),
+                   recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
+                   operators.py (the team's applications signing in), news.py (ULTRA OS News, under /news/), storage.py (cloud storage)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)

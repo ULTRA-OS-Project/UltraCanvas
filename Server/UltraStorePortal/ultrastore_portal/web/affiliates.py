@@ -4,7 +4,7 @@ boosts and the operator's review, block, ban and payouts
 
 Every page here is a 404 while ULTRASTORE_PORTAL_AFFILIATES is not 1.
 
-Version: 0.25.0 - the forms and the links are shared with the UltraAffiliates
+Version: 0.27.0 - the forms and the links are shared with the UltraAffiliates
                   application's service (affiliates/forms.py, affiliates/links.py)
 Version: 0.14.0 - a Skrill address is asked for only while the store has a Skrill account
 Version: 0.13.0 - the affiliate's numbers for a period, by week, by campaign

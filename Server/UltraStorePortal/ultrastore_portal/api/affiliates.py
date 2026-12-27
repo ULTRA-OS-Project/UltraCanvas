@@ -44,7 +44,7 @@ are {"error", "error_description"}; a form that is not right (400,
 `invalid`) names each field as well: {"fields": {name: {code, message}}}.
 While the programme is switched off, every call is a 404.
 
-Version: 0.25.0 - what the UltraAffiliates application asks
+Version: 0.27.0 - what the UltraAffiliates application asks
 Version: 0.13.0
 """
 

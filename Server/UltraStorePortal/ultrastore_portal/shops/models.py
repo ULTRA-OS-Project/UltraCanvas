@@ -464,6 +464,7 @@ class Delivery(models.Model):
     # and up to when their app has shown it.
     news_at = models.DateTimeField(null=True, blank=True, editable=False)
     seen_at = models.DateTimeField(null=True, blank=True, editable=False)
+    reminded_at = models.DateTimeField(null=True, blank=True, editable=False)   # when the seller last was, to send it (selling.py)
 
     @property
     def address(self) -> str:

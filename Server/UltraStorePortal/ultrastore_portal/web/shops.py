@@ -5,7 +5,7 @@ seller's page (the store, the supplier, the channel, the artist, the
 author), the basket and the checkout of several sellers at once, and what a
 buyer does on a paid order: the download, the review, the return.
 
-Version: 0.25.0 - the basket's checkout carries the affiliates' links
+Version: 0.27.0 - the basket's checkout carries the affiliates' links
 Version: 0.1.0
 """
 
@@ -216,9 +216,12 @@ def product(request, shop: str, app_id: str):
 
 def _owned(request, product: Product) -> bool:
     """Whether this visitor paid for the product: a paid order of it in the
-    session, or on the account."""
+    session, or on the account. Of goods and of a trade offer one buys
+    another as often as one likes."""
     if product.app.is_free:
         return True
+    if product.kind in ("goods", "offer"):
+        return False
     ids = list(request.session.get("orders", {}).keys())
     query = Q(public_id__in=ids)
     if request.user.is_authenticated:

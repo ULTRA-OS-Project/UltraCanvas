@@ -3,8 +3,8 @@ run (store/upkeep.py). The timers in deploy/ start it.
 
     maintain             every day: recurring payments ended, payouts that
                          waited made up, commissions approved and holdbacks
-                         released, accounts erased, uploads and old rows
-                         tidied up
+                         released, sellers reminded of parcels to send,
+                         accounts erased, uploads and old rows tidied up
     maintain --monthly   last month's payouts, publishers' and affiliates',
                          made out for the operator to pay
 

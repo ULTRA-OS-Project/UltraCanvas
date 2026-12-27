@@ -4,7 +4,7 @@
 <div class="page-head"><h1>Deliveries</h1><a class="btn btn-outline-secondary ms-auto" href="{% url 'console:products' %}">Products</a></div>
 <div class="card"><div class="card-body">
 {% if rows %}
-<p class="text-secondary">Mark a parcel on the day it is sent, and on the day it is there. The buyer gets a mail each time, and sees it in the UltraStore app - with your tracking link, if you add one.</p>
+<p class="text-secondary">Mark a parcel on the day it is sent, and on the day it is there. The buyer gets a mail each time, and sees it in the UltraStore app - with your tracking link, if you add one. You get a mail when something was bought{% if reminder_days %}, and a reminder when a parcel is not marked sent after {{ reminder_days }} day{{ reminder_days|pluralize }}{% endif %}.</p>
 <p class="text-secondary"><b>A parcel that is not marked sent is not paid out.</b> The buyer's days to send it back, the {{ hold_days }} days until your share can be paid out{% if affiliates_on %} and the days until an affiliate's commission is approved{% endif %} count from the delivery. A parcel that was sent and never marked delivered counts as delivered {{ assumed_days }} days after it was sent.</p>
 <div class="table-responsive"><table class="table align-middle">
   <thead><tr><th>Paid</th><th>Order</th><th>To</th><th>State</th><th></th></tr></thead>

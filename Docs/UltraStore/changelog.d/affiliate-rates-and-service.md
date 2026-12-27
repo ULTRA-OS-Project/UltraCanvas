@@ -1,5 +1,5 @@
 - **Affiliates earn 30 % on ULTRA OS software and 10 % on ULTRA OS hardware**
-  (portal 0.25.0), on every sale; everything else stays at 5 % and whatever
+  (portal 0.27.0), on every sale; everything else stays at 5 % and whatever
   its publisher adds. The 5 % come out of the store's fee as before, the rest
   out of the ULTRA OS Project's own proceeds. The rates and the publishers
   they are for are settings.
@@ -63,6 +63,15 @@
   the parcel* and *Your purchase*; what is new is marked, and the number of
   news stands beside the name in the header. Whoever is signed in from before
   signs in once more to allow it.
+- **Sellers get a mail when goods are sold**: what was bought, for how much and
+  the page to send it from, one mail for everything of theirs in a basket. It
+  goes to the shop's support address, its owner and its developers.
+- **Sellers are reminded of parcels they did not mark as sent**, three days
+  after the payment and then every week, in one mail for all of them. A
+  product that promises a longer delivery gets that time first; the store sets
+  the days or switches the reminder off.
+- **Goods can be bought again**: whoever had bought one while signed in read
+  *You own this. The file is on your order page* and could not buy another.
 - **Deliveries lists first what waits for the seller**: goods asked to be
   taken back, then parcels to send, then those on their way.
 - **Signing in once more in UltraStore goes to the account the person is

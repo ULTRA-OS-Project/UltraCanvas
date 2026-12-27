@@ -19,7 +19,7 @@ the days are over: a week does not become a month.
 
 A payee is a row of a model that is a store.models.PaidTo.
 
-Version: 0.25.0
+Version: 0.27.0
 """
 
 from __future__ import annotations

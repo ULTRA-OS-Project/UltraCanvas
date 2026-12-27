@@ -24,7 +24,7 @@ transfer's reference. Paying through the provider's own interface, and the
 tax document a payout is to the publisher (a self-billed credit note), are
 not built.
 
-Version: 0.25.0 - no payout to payout details that are new; their owner is
+Version: 0.27.0 - no payout to payout details that are new; their owner is
                   mailed; the days of goods count from their delivery
 Version: 0.9.0
 """

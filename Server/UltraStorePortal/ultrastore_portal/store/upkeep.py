@@ -10,7 +10,7 @@ same: a storage that does not answer must not keep an affiliate's payout from
 being made up. When a run was and what failed in it is kept, so that the
 operator's first page can say that nothing has run for days.
 
-Version: 0.25.0
+Version: 0.27.0
 """
 
 from __future__ import annotations
@@ -31,8 +31,8 @@ log = logging.getLogger(__name__)
 DAILY, MONTHLY = "daily", "monthly"
 PARTS = {
     # Money first, what is only tidied up last.
-    DAILY: [("money", "maintain"), ("affiliates", "maintain"), ("accounts", "maintain"), ("storage", "maintain"), ("oidc", "cleanup"),
-            ("promote", "cleanup")],
+    DAILY: [("money", "maintain"), ("affiliates", "maintain"), ("shops", "remind"), ("accounts", "maintain"), ("storage", "maintain"),
+            ("oidc", "cleanup"), ("promote", "cleanup")],
     # Made out for the operator, who pays them: no money moves.
     MONTHLY: [("money", "payouts"), ("affiliates", "payouts")],
 }

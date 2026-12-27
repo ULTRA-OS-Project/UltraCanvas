@@ -259,7 +259,7 @@ def _whose_turn(delivery: Delivery) -> int:
 def deliveries(request):
     rows = Delivery.objects.filter(order__app__publisher=request.publisher).select_related("order__app").order_by("-order__paid_at")
     return render(request, "console/deliveries.html", {"rows": sorted(rows, key=_whose_turn), "hold_days": settings.PAYOUT_HOLD_DAYS,
-                                                       "assumed_days": settings.DELIVERY_ASSUMED_DAYS})
+                                                       "assumed_days": settings.DELIVERY_ASSUMED_DAYS, "reminder_days": settings.SHIP_REMINDER_DAYS})
 
 
 @require_POST

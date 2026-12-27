@@ -17,7 +17,7 @@ No secret is kept as it was handed out: a client's secret, a code and a
 token are stored as their SHA-256, which is enough for values that are
 256 random bits and lets a request find its row by one indexed lookup.
 
-Version: 0.25.0 - the scopes of an affiliate's profile (affiliate) and of
+Version: 0.27.0 - the scopes of an affiliate's profile (affiliate) and of
                   what a person bought (purchases)
 Version: 0.6.0 - the scope of an account's files (cloud_storage)
 Version: 0.5.0 - the recovery keys applications leave with the account, and

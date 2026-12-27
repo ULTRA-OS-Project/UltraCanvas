@@ -1,8 +1,8 @@
-# The seller's tracking link, and what the buyer was told of a parcel
-# (shops/progress.py). Goods that were bought without the basket had no
-# delivery: they get one, without an address, as nobody is paid for a parcel
-# that is not marked sent any more (billing/parcels.py) - and only a delivery
-# can be marked.
+# The seller's tracking link, what the buyer was told of a parcel
+# (shops/progress.py) and when the seller was reminded of it (selling.py).
+# Goods that were bought without the basket had no delivery: they get one,
+# without an address, as nobody is paid for a parcel that is not marked sent
+# any more (billing/parcels.py) - and only a delivery can be marked.
 
 from django.db import migrations, models
 
@@ -34,6 +34,11 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="delivery",
             name="seen_at",
+            field=models.DateTimeField(blank=True, editable=False, null=True),
+        ),
+        migrations.AddField(
+            model_name="delivery",
+            name="reminded_at",
             field=models.DateTimeField(blank=True, editable=False, null=True),
         ),
         migrations.RunPython(deliveries_for_all, migrations.RunPython.noop),

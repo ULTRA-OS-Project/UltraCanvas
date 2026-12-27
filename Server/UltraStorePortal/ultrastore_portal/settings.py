@@ -1,7 +1,7 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
 
-Version: 0.25.0 - what affiliates earn on the project's own products (AFFILIATE_OWN_...);
+Version: 0.27.0 - what affiliates earn on the project's own products (AFFILIATE_OWN_...);
                   the days payouts wait after new payout details (PAYOUT_DETAILS_HOLD_DAYS)
 Version: 0.24.0 - the object storage behind the cloud storage: STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_REGION,
                   STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY
@@ -412,6 +412,11 @@ if PAYOUT_HOLD_DAYS < 0 or not PAYOUT_MINIMUM.is_finite() or PAYOUT_MINIMUM < De
 DELIVERY_ASSUMED_DAYS = int(env("DELIVERY_ASSUMED_DAYS", "30"))
 if DELIVERY_ASSUMED_DAYS < 0:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_DELIVERY_ASSUMED_DAYS is zero or more")
+# A seller is reminded of a parcel that is not marked sent this many days after
+# it was paid, and every week from then on (shops/selling.py). 0: never.
+SHIP_REMINDER_DAYS = int(env("SHIP_REMINDER_DAYS", "3"))
+if SHIP_REMINDER_DAYS < 0:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_SHIP_REMINDER_DAYS is zero or more")
 # Whoever is paid - a publisher, an affiliate - and changes where the money
 # goes gets no payout for this many days (billing/paid_to.py): the time to
 # notice that it was somebody else. 0: payouts do not wait.

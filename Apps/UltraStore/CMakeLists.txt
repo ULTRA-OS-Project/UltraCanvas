@@ -106,10 +106,10 @@ message(STATUS "  [✓] UltraStore core - ENABLED")
 add_executable(UltraStore
     ui/main.cpp
     ui/StoreWindow.cpp
+    ui/StoreParcels.cpp
     ui/StoreJobs.cpp
     ui/StoreSettingsPage.cpp
     ui/StoreAccountPage.cpp
-    ui/StoreParcels.cpp
     cli/Commands.cpp
 )
 # One copy per user (UltraCanvasSingleInstance.h).

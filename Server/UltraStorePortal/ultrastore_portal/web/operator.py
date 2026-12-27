@@ -3,7 +3,6 @@ releases in review, the decision on each, the reports, the catalog and the
 audit log. Staff only: every operator reads them, and what one may change
 is the role's (accounts/roles.py).
 
-Version: 0.25.0 - the payees whose payouts wait, because where the money goes was changed
 Version: 0.11.0 - an order's recurring payment that is still to be ended; a refund sent twice is made once
 Version: 0.10.0 - the roles: a decision, a publish, a suspension, a report, money each ask for theirs
 Version: 0.9.0 - tax (the rates, a quarter's figures) and the payouts
@@ -26,8 +25,9 @@ import secrets
 
 from django.utils import timezone
 
-from ..billing import paid_to, payouts, providers, tax
+from ..billing import payouts, providers, tax
 from ..billing import services as billing
+from ..billing import paid_to
 from ..billing.models import Order, Payout, VatRate
 from ..store import catalog, constants, services, upkeep
 from ..store.models import App, AuditEntry, Package, Publisher, Release, Report

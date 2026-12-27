@@ -1,12 +1,6 @@
 """What the shops do: the basket in the session, the checkout of several
 sellers in one payment, what follows a paid order (stock, counts, the
-delivery), reviews and quote requests, publishing a product.
-
-Version: 0.25.0 - a parcel is sent and delivered once; an affiliate's
-                  commission is told of both (_moved), and the buyer
-                  (progress.py), with the seller's tracking link; every
-                  order of goods has a delivery to mark
-"""
+delivery), reviews and quote requests, publishing a product."""
 
 from __future__ import annotations
 
@@ -19,8 +13,9 @@ from django.utils import timezone
 from ..billing import services as billing
 from ..billing.models import Order
 from ..store.services import audit
-from . import constants, progress
+from . import constants
 from .models import Basket, BasketLine, Checkout, Delivery, Product, QuoteRequest, Review
+from . import progress, selling
 
 SESSION_KEY = "basket"
 
@@ -122,7 +117,7 @@ def start_checkout(request, basket: Basket, *, email: str, country: str = "", na
 
 def order_paid(order: Order) -> None:
     """After a product's order is paid: the count, the stock, the delivery
-    of goods from the checkout's address."""
+    of goods from the checkout's address, and the mail to their seller."""
     product = Product.objects.select_for_update().get(app=order.app)
     product.sold += order.quantity
     if product.kind == "goods":
@@ -131,6 +126,7 @@ def order_paid(order: Order) -> None:
         if not hasattr(order, "delivery"):   # bought outside the basket, nobody was asked for an address: the parcel is marked all the same
             to = {name: getattr(checkout, name) for name in ("name", "street", "postcode", "city", "country")} if checkout is not None else {}
             Delivery.objects.create(order=order, **to)
+        transaction.on_commit(lambda: selling.sold(order))
     product.save(update_fields=["sold", "stock"])
 
 
