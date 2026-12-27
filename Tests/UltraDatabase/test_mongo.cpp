@@ -3,7 +3,13 @@
 // server), and against a live server (test_mssql.h) inserting, finding,
 // counting, updating, upserting, deleting, aggregating, commands, indexes,
 // cursors, the error codes a caller reacts to, a read-only connection,
-// cancelling a running operation, the introspection and the server views.
+// cancelling a running operation, the introspection and the server views,
+// and a batch of different documents inserted in one call; the document
+// calls run asynchronously.
+// Version: 0.3.0 - mongo_async_document_calls: find, count, aggregate, a write and a cancel off the caller's thread
+// Version: 0.2.2 - a filter, projection, sort, command or index keys that is an array refused
+// Version: 0.2.1 - a replacement that is an array refused; an update that is a pipeline
+// Version: 0.2.0 - mongo_insert_batch: UltraDb_DocInsertBatch ordered and not
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
@@ -16,6 +22,8 @@
 #include <chrono>
 #include <cstdint>
 #include <limits>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -68,6 +76,8 @@ TEST(doc_calls_need_a_document_store) {
     REQUIRE(UltraDb_RegisterConnection(cfg).success);
     std::string id;
     REQUIRE(UltraDb_DocInsert("doc_sqlite", "c", "{}", {}, &id).code == UltraDbResultCode::Unsupported);
+    UltraDbDocumentWrite w;
+    REQUIRE(UltraDb_DocInsertBatch("doc_sqlite", "c", { "{}" }, false, w).code == UltraDbResultCode::Unsupported);
     UltraDb_CloseConnection("doc_sqlite");
 }
 
@@ -105,6 +115,114 @@ TEST(mongo_insert_find_count) {
     REQUIRE_EQ(r.sqlState, std::string("11000"));
     // JSON that does not parse is refused before anything is sent.
     REQUIRE(UltraDb_DocFind(kMongo, "ut_people", "{name: ", {}, {}, docs).code == UltraDbResultCode::InvalidArgument);
+    // So is an array where a document belongs: libbson would read it as
+    // {"0": ...}, a filter that matches nothing, a sort by a field "0".
+    r = UltraDb_DocFind(kMongo, "ut_people", R"([{"name": "Ada"}])", {}, {}, docs);
+    REQUIRE(r.code == UltraDbResultCode::InvalidArgument);
+    REQUIRE(Has(r.message, "the filter is a JSON array"));
+    UltraDbFindOptions listed;
+    listed.projection = R"(["name"])";
+    REQUIRE(Has(UltraDb_DocFind(kMongo, "ut_people", "{}", {}, listed, docs).message, "the projection is a JSON array"));
+    listed.projection.clear();
+    listed.sort = R"( [{"age": -1}])";
+    REQUIRE(Has(UltraDb_DocFind(kMongo, "ut_people", "{}", {}, listed, docs).message, "the sort is a JSON array"));
+    REQUIRE(UltraDb_DocCount(kMongo, "ut_people", "[]", {}, n).code == UltraDbResultCode::InvalidArgument);
+    int64_t gone = 0;
+    REQUIRE(UltraDb_DocDelete(kMongo, "ut_people", R"([{"_id": 2}])", {}, false, gone).code ==
+            UltraDbResultCode::InvalidArgument);
+    std::string reply;
+    REQUIRE(UltraDb_DocCommand(kMongo, R"([{"ping": 1}])", {}, reply).code == UltraDbResultCode::InvalidArgument);
+    std::string indexName;
+    REQUIRE(UltraDb_DocCreateIndex(kMongo, "ut_people", R"(["name"])", false, indexName).code ==
+            UltraDbResultCode::InvalidArgument);
+    REQUIRE(UltraDb_DocCount(kMongo, "ut_people", "{}", {}, n).success);
+    REQUIRE_EQ(n, int64_t(3));
+}
+
+TEST(mongo_insert_batch) {
+    if (!ultradb_test::OpenMongoTestConnection(kMongo)) return;
+    REQUIRE(UltraDb_DocDropCollection(kMongo, "ut_batch").success);
+    UltraDbDocumentWrite w;
+    // Different documents, one call; one without an _id gets one.
+    UltraDbResult r = UltraDb_DocInsertBatch(kMongo, "ut_batch",
+                                             { R"({"_id": 1, "name": "Ada"})", R"({"_id": 2, "tags": ["x"], "n": 2.5})",
+                                               R"({"name": "Grüße"})" },
+                                             true, w);
+    if (!r) std::printf("         %s\n", r.message.c_str());
+    REQUIRE(r.success);
+    REQUIRE_EQ(w.modified, int64_t(3));
+    REQUIRE_EQ(r.affectedRows, int64_t(3));
+    REQUIRE(w.errors.empty());
+    REQUIRE_EQ(w.insertedIds.size(), (size_t)3);
+    REQUIRE_EQ(w.insertedIds[0], std::string("1"));
+    REQUIRE(Has(w.insertedIds[2], "$oid"));
+    // Not ordered: the duplicate (index 1) and the JSON that does not parse
+    // (index 3) are refused, the rest written.
+    r = UltraDb_DocInsertBatch(kMongo, "ut_batch",
+                               { R"({"_id": 10})", R"({"_id": 1})", R"({"_id": 11})", "{name: ", R"({"_id": 12})" },
+                               false, w);
+    REQUIRE(!r.success);
+    REQUIRE(r.code == UltraDbResultCode::ConstraintViolation);
+    REQUIRE(Has(r.message, "document 2:"));
+    REQUIRE_EQ(w.modified, int64_t(3));
+    REQUIRE_EQ(w.insertedIds.size(), (size_t)3);
+    REQUIRE_EQ(w.insertedIds[2], std::string("12"));
+    REQUIRE_EQ(w.errors.size(), (size_t)2);
+    REQUIRE_EQ(w.errors[0].index, (size_t)1);
+    REQUIRE(w.errors[0].duplicateKey);
+    REQUIRE_EQ(w.errors[0].serverCode, std::string("11000"));
+    REQUIRE(w.errors[0].code == UltraDbResultCode::ConstraintViolation);
+    REQUIRE_EQ(w.errors[1].index, (size_t)3);
+    REQUIRE(!w.errors[1].duplicateKey);
+    REQUIRE(w.errors[1].serverCode.empty());
+    REQUIRE(w.errors[1].code == UltraDbResultCode::InvalidArgument);
+    int64_t n = 0;
+    REQUIRE(UltraDb_DocCount(kMongo, "ut_batch", "{}", {}, n).success);
+    REQUIRE_EQ(n, int64_t(6));
+    // Ordered: it stops at the first refused; nothing after it is written.
+    r = UltraDb_DocInsertBatch(kMongo, "ut_batch", { R"({"_id": 20})", R"({"_id": 2})", R"({"_id": 21})" }, true, w);
+    REQUIRE(r.code == UltraDbResultCode::ConstraintViolation);
+    REQUIRE_EQ(w.modified, int64_t(1));
+    REQUIRE_EQ(w.errors.size(), (size_t)1);
+    REQUIRE_EQ(w.errors[0].index, (size_t)1);
+    // Ordered, a document that is not one ends it before anything is sent.
+    r = UltraDb_DocInsertBatch(kMongo, "ut_batch", { "[1]", R"({"_id": 30})" }, true, w);
+    REQUIRE(r.code == UltraDbResultCode::InvalidArgument);
+    REQUIRE(Has(r.message, "document 1: the document is a JSON array"));
+    REQUIRE_EQ(w.modified, int64_t(0));
+    REQUIRE(UltraDb_DocCount(kMongo, "ut_batch", "{}", {}, n).success);
+    REQUIRE_EQ(n, int64_t(7));
+    // A rule the collection holds its documents to is not a duplicate.
+    REQUIRE(UltraDb_DocDropCollection(kMongo, "ut_batch_rule").success);
+    std::string reply;
+    REQUIRE(UltraDb_DocCommand(kMongo, R"({"create": "ut_batch_rule", "validator": {"n": {"$type": "int"}}})", {},
+                               reply).success);
+    r = UltraDb_DocInsertBatch(kMongo, "ut_batch_rule", { R"({"n": 1})", R"({"n": "one"})", R"({"n": 3})" }, false, w);
+    REQUIRE(r.code == UltraDbResultCode::ConstraintViolation);
+    REQUIRE_EQ(w.modified, int64_t(2));
+    REQUIRE_EQ(w.errors.size(), (size_t)1);
+    REQUIRE(!w.errors[0].duplicateKey);
+    REQUIRE_EQ(w.errors[0].serverCode, std::string("121"));
+    // Nothing to insert is not an error.
+    REQUIRE(UltraDb_DocInsertBatch(kMongo, "ut_batch", {}, false, w).success);
+    REQUIRE_EQ(w.modified, int64_t(0));
+    // A batch larger than one message (100,000 documents) is split by the
+    // driver; a document refused in the second part keeps its own number.
+    std::vector<std::string> many;
+    for (int i = 0; i < 120000; ++i) many.push_back("{\"i\": " + std::to_string(i) + "}");
+    many[110000] = R"({"_id": "twice"})";
+    many[110001] = R"({"_id": "twice"})";
+    REQUIRE(UltraDb_DocDropCollection(kMongo, "ut_batch_many").success);
+    r = UltraDb_DocInsertBatch(kMongo, "ut_batch_many", many, false, w);
+    REQUIRE(r.code == UltraDbResultCode::ConstraintViolation);
+    REQUIRE(Has(r.message, "document 110002:"));
+    REQUIRE_EQ(w.modified, int64_t(119999));
+    REQUIRE_EQ(w.insertedIds.size(), (size_t)119999);
+    REQUIRE_EQ(w.errors.size(), (size_t)1);
+    REQUIRE_EQ(w.errors[0].index, (size_t)110001);
+    REQUIRE(w.errors[0].duplicateKey);
+    REQUIRE(UltraDb_DocDropCollection(kMongo, "ut_batch_many").success);
+    REQUIRE(UltraDb_DocDropCollection(kMongo, "ut_batch_rule").success);
 }
 
 TEST(mongo_update_upsert_delete) {
@@ -126,6 +244,19 @@ TEST(mongo_update_upsert_delete) {
     std::vector<std::string> docs;
     REQUIRE(UltraDb_DocFind(kMongo, "ut_upd", R"({"_id": 1})", {}, {}, docs).success);
     REQUIRE(Has(docs[0], "\"replaced\" : true"));
+    // A replacement is a document: an array is refused, not written as {"0": ...}.
+    UltraDbResult r = UltraDb_DocUpdate(kMongo, "ut_upd", R"({"_id": ?})", R"( [{"n": ?}])", { 1, 7 },
+                                        UltraDbDocUpdate::Replace, false, w);
+    REQUIRE(r.code == UltraDbResultCode::InvalidArgument);
+    REQUIRE(Has(r.message, "the replacement is a JSON array"));
+    // An update may be a pipeline of stages.
+    r = UltraDb_DocUpdate(kMongo, "ut_upd", R"({"_id": ?})", R"([{"$set": {"m": {"$add": ["$n", ?]}}}])", { 1, 5 },
+                          UltraDbDocUpdate::One, false, w);
+    if (!r) std::printf("         %s\n", r.message.c_str());
+    REQUIRE(r.success);
+    REQUIRE_EQ(w.modified, int64_t(1));
+    REQUIRE(UltraDb_DocFind(kMongo, "ut_upd", R"({"_id": 1})", {}, {}, docs).success);
+    REQUIRE(Has(docs[0], "\"n\" : 100") && Has(docs[0], "\"m\" : 105") && !Has(docs[0], "\"0\""));
     int64_t deleted = 0;
     REQUIRE(UltraDb_DocDelete(kMongo, "ut_upd", R"({"n": {"$gte": ?}})", { 10 }, false, deleted).success);
     REQUIRE_EQ(deleted, int64_t(1));
@@ -198,6 +329,8 @@ TEST(mongo_read_only_connection) {
     REQUIRE(UltraDb_DocFind(ro, "ut_ro", "{}", {}, {}, docs).success);
     REQUIRE_EQ(docs.size(), (size_t)1);
     REQUIRE(UltraDb_DocInsert(ro, "ut_ro", R"({"v": 2})").code == UltraDbResultCode::Misuse);
+    UltraDbDocumentWrite refused;
+    REQUIRE(UltraDb_DocInsertBatch(ro, "ut_ro", { R"({"v": 2})" }, false, refused).code == UltraDbResultCode::Misuse);
     UltraDbDocumentWrite w;
     REQUIRE(UltraDb_DocUpdate(ro, "ut_ro", "{}", R"({"$set": {"v": 3}})", {}, UltraDbDocUpdate::Many, false, w).code ==
             UltraDbResultCode::Misuse);
@@ -289,4 +422,79 @@ TEST(mongo_introspection_and_server_views) {
     REQUIRE(UltraDb_StopSession(kMongo, 999999999, false, stopped).success);
     REQUIRE(!stopped);   // no such operation
     UltraDb_DocDropCollection(kMongo, "ut_shape_view");
+}
+
+TEST(mongo_async_document_calls) {
+    if (!ultradb_test::OpenMongoTestConnection(kMongo)) return;
+    REQUIRE(UltraDb_DocDropCollection(kMongo, "ut_async").success);
+    UltraDbDocumentWrite w;
+    REQUIRE(UltraDb_DocInsertMany(kMongo, "ut_async", R"({"_id": ?, "k": ?})", { { 1, "a" }, { 2, "b" }, { 3, "a" } }, w)
+                .success);
+    std::mutex m;
+    UltraDbResult found, counted, grouped, sql;
+    std::vector<std::string> docs, groups;
+    int64_t n = -1;
+    UltraDbFindOptions options;
+    options.sort = R"({"_id": -1})";
+    const UltraDbHandle f = UltraDb_DocFindAsync(kMongo, "ut_async", R"({"k": ?})", { "a" }, options,
+                                                 [&](UltraDbResult r, std::vector<std::string> d) {
+                                                     std::lock_guard<std::mutex> lk(m);
+                                                     found = r;
+                                                     docs = std::move(d);
+                                                 });
+    const UltraDbHandle c = UltraDb_DocCountAsync(kMongo, "ut_async", "{}", {}, [&](UltraDbResult r, int64_t count) {
+        std::lock_guard<std::mutex> lk(m);
+        counted = r;
+        n = count;
+    });
+    const UltraDbHandle g = UltraDb_DocAggregateAsync(
+        kMongo, "ut_async", R"([{"$group": {"_id": "$k", "n": {"$sum": 1}}}, {"$sort": {"_id": 1}}])", {},
+        [&](UltraDbResult r, std::vector<std::string> d) {
+            std::lock_guard<std::mutex> lk(m);
+            grouped = r;
+            groups = std::move(d);
+        });
+    // A write through the line, and SQL - which is not MongoDB's.
+    auto changed = std::make_shared<UltraDbDocumentWrite>();
+    std::atomic<int64_t> modified{-1};
+    const UltraDbHandle u = UltraDb_RunAsync(
+        kMongo,
+        [changed]() {
+            return UltraDb_DocUpdate(kMongo, "ut_async", R"({"k": ?})", R"({"$set": {"seen": true}})", { "a" },
+                                     UltraDbDocUpdate::Many, false, *changed);
+        },
+        [changed, &modified](UltraDbResult r) { modified = r ? changed->modified : -1; });
+    const UltraDbHandle q = UltraDb_QueryAsync(kMongo, "SELECT 1", {}, [&](UltraDbResult r, UltraDbResultSet) {
+        std::lock_guard<std::mutex> lk(m);
+        sql = r;
+    });
+    for (UltraDbHandle h : { f, c, g, u, q }) REQUIRE(UltraDb_WaitAsync(h).success);
+    REQUIRE(found.success);
+    REQUIRE_EQ(docs.size(), (size_t)2);
+    REQUIRE(Has(docs[0], "\"_id\" : 3"));
+    REQUIRE(counted.success);
+    REQUIRE_EQ(n, int64_t(3));
+    REQUIRE(grouped.success);
+    REQUIRE_EQ(groups.size(), (size_t)2);
+    REQUIRE_EQ(groups[0], std::string(R"({ "_id" : "a", "n" : 2 })"));
+    REQUIRE_EQ(modified.load(), int64_t(2));
+    REQUIRE(sql.code == UltraDbResultCode::Unsupported);
+    // A find that runs long, cancelled through its handle.
+    UltraDbResult slow;
+    const UltraDbHandle s = UltraDb_DocFindAsync(kMongo, "ut_async", R"({"$where": "sleep(5000) || true"})", {}, {},
+                                                 [&](UltraDbResult r, std::vector<std::string>) {
+                                                     std::lock_guard<std::mutex> lk(m);
+                                                     slow = r;
+                                                 });
+    std::this_thread::sleep_for(std::chrono::milliseconds(700));
+    const auto start = std::chrono::steady_clock::now();
+    REQUIRE(UltraDb_CancelAsync(s).success);
+    REQUIRE(UltraDb_WaitAsync(s).success);
+    if (!slow.success && slow.message.find("$where") != std::string::npos) {
+        std::printf("         [SKIP] server-side JavaScript is off on this server\n");
+    } else {
+        REQUIRE(slow.code == UltraDbResultCode::Cancelled);
+        REQUIRE(std::chrono::steady_clock::now() - start < std::chrono::seconds(4));
+    }
+    REQUIRE(UltraDb_DocDropCollection(kMongo, "ut_async").success);
 }

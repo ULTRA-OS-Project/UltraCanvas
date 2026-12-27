@@ -9,13 +9,16 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import sqlite3
 import threading
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from . import devices, roster
 from .migrations import migrate
+
 
 def code_digest(key: str, code: str) -> str:
     return hashlib.sha256((key + "\n" + code).encode()).hexdigest()
@@ -50,6 +53,16 @@ class User:
     user_id: str
     public_key: bytes
     display_name: str
+    # When they were last online, in Unix seconds (relay 1.7): 0 when it is
+    # not known, or they do not share it.
+    last_seen: int = 0
+
+
+@dataclass
+class Contact:
+    user: User
+    accepted: bool          # by the owner of the list
+    accepted_owner: bool    # the contact has accepted the owner
 
 
 @dataclass
@@ -63,6 +76,15 @@ class Group:
     # One more with every change to the group (relay 1.6): a client keeps
     # the highest it has seen and drops an older record that arrives late.
     revision: int = 1
+    # The signed log of who is in it (roster.py): its last entry's number and
+    # hash, and the members it names; 0 for a group without one.
+    log_seq: int = 0
+    log_head: str = ""
+    log_members: list[str] = field(default_factory=list)
+
+    @property
+    def roster(self) -> roster.State:
+        return roster.State(self.log_seq, self.log_head, self.owner, self.public, list(self.log_members))
 
 
 class Store:
@@ -95,12 +117,49 @@ class Store:
     def get_user(self, user_id: str) -> User | None:
         with self._lock:
             row = self._db.execute(
-                "SELECT user_id, public_key, display_name FROM users WHERE user_id=?", (user_id,)).fetchone()
-        return User(row["user_id"], bytes(row["public_key"]), row["display_name"]) if row else None
+                "SELECT user_id, public_key, display_name, last_seen FROM users WHERE user_id=?",
+                (user_id,)).fetchone()
+        return User(row["user_id"], bytes(row["public_key"]), row["display_name"], row["last_seen"]) if row else None
 
     def set_display_name(self, user_id: str, display_name: str) -> None:
         with self._lock:
             self._db.execute("UPDATE users SET display_name=? WHERE user_id=?", (display_name, user_id))
+
+    def set_uses_requests(self, user_id: str, uses: bool) -> None:
+        """Whether this user's client asks before it lets someone in."""
+        with self._lock:
+            self._db.execute("UPDATE users SET requests=? WHERE user_id=?", (int(uses), user_id))
+
+    def uses_requests(self, user_id: str) -> bool:
+        with self._lock:
+            row = self._db.execute("SELECT requests FROM users WHERE user_id=?", (user_id,)).fetchone()
+        return bool(row and row["requests"])
+
+    # ---- when a user was last online -------------------------------------------
+
+    def note_seen(self, user_id: str) -> int:
+        """The user is online, or was until now: the time kept. Answers it -
+        0, and nothing kept, for one who does not share it."""
+        now = int(time.time())
+        with self._lock:
+            cur = self._db.execute("UPDATE users SET last_seen=? WHERE user_id=? AND share_last_seen=1",
+                                   (now, user_id))
+        return now if cur.rowcount else 0
+
+    def shares_last_seen(self, user_id: str) -> bool:
+        with self._lock:
+            row = self._db.execute("SELECT share_last_seen FROM users WHERE user_id=?", (user_id,)).fetchone()
+        return bool(row and row["share_last_seen"])
+
+    def set_share_last_seen(self, user_id: str, share: bool) -> bool:
+        """Whether others are told when the user was last online. Turned off,
+        the time kept is forgotten too, so there is none to tell. Answers
+        whether that changed anything."""
+        with self._lock:
+            cur = self._db.execute(
+                "UPDATE users SET share_last_seen=?, last_seen=CASE WHEN ? THEN last_seen ELSE 0 END "
+                "WHERE user_id=? AND share_last_seen<>?", (int(share), int(share), user_id, int(share)))
+        return cur.rowcount > 0
 
     # ---- the owner's e-mail and phone, and their verification -------------------
 
@@ -213,7 +272,7 @@ class Store:
     # ---- links e-mailed: confirming the address, approving a recovery ---------------
 
     def put_link(self, token: str, purpose: str, user_id: str, email: str, ttl: int,
-                 recovery_id: str | None = None) -> None:
+                 recovery_id: str | None = None, detail: str = "") -> None:
         """A link's token, kept as its SHA-256 only. A new confirmation link
         replaces the ones before it for that user."""
         with self._lock:
@@ -221,15 +280,15 @@ class Store:
             if purpose == "confirm":
                 self._db.execute("DELETE FROM links WHERE user_id=? AND purpose='confirm'", (user_id,))
             self._db.execute(
-                "INSERT INTO links(token_digest, purpose, user_id, email, recovery_id, expires_at) "
-                "VALUES (?,?,?,?,?,?)", (hash_token(token), purpose, user_id, email, recovery_id, now + ttl))
+                "INSERT INTO links(token_digest, purpose, user_id, email, recovery_id, detail, expires_at) "
+                "VALUES (?,?,?,?,?,?,?)", (hash_token(token), purpose, user_id, email, recovery_id, detail, now + ttl))
 
     def find_link(self, token: str, purpose: str) -> dict | None:
         """The link behind `token` while it can still be used: not expired,
         not used. None otherwise."""
         with self._lock:
             row = self._db.execute(
-                "SELECT user_id, email, recovery_id, expires_at, used_at FROM links "
+                "SELECT user_id, email, recovery_id, detail, expires_at, used_at FROM links "
                 "WHERE token_digest=? AND purpose=?", (hash_token(token), purpose)).fetchone()
         if not row or row["used_at"] is not None or row["expires_at"] < time.time():
             return None
@@ -296,20 +355,30 @@ class Store:
 
     # ---- sessions ------------------------------------------------------------
 
-    def add_session(self, token: str, user_id: str, ttl: int) -> int:
+    def add_session(self, token: str, user_id: str, device: str, ttl: int) -> int:
+        """A sign-in of one device of the user."""
         expires = int(time.time()) + ttl
         with self._lock:
-            self._db.execute("INSERT INTO sessions(token_hash, user_id, expires_at) VALUES (?,?,?)",
-                             (hash_token(token), user_id, expires))
+            self._db.execute("INSERT INTO sessions(token_hash, user_id, device, expires_at) VALUES (?,?,?,?)",
+                             (hash_token(token), user_id, device, expires))
         return expires
 
-    def session_user(self, token: str) -> str | None:
+    def session(self, token: str) -> tuple[str, str] | None:
+        """Who is signed in with `token`: the user, and which device."""
         with self._lock:
-            row = self._db.execute("SELECT user_id, expires_at FROM sessions WHERE token_hash=?",
+            row = self._db.execute("SELECT user_id, device, expires_at FROM sessions WHERE token_hash=?",
                                    (hash_token(token),)).fetchone()
         if not row or row["expires_at"] < time.time():
             return None
-        return row["user_id"]
+        return row["user_id"], row["device"]
+
+    def forget_device(self, user_id: str, device: str) -> None:
+        """A device that left the list: its sign-ins, what waited for it and
+        the keys it published go."""
+        with self._lock:
+            self._db.execute("DELETE FROM sessions WHERE user_id=? AND device=?", (user_id, device))
+            self._db.execute("DELETE FROM messages WHERE recipient=? AND device=?", (user_id, device))
+            self._db.execute("DELETE FROM prekeys WHERE user_id=? AND device=?", (user_id, device))
 
     def remove_session(self, token: str) -> None:
         with self._lock:
@@ -317,41 +386,267 @@ class Store:
 
     # ---- contacts ------------------------------------------------------------
 
-    def add_contact(self, owner: str, contact: str) -> bool:
-        """True when the contact is new to the owner's list."""
+    # A row says `contact` is on `owner`'s list: accepted, or - accepted=0 -
+    # waiting there as a request the owner has not answered.
+
+    def add_contact(self, owner: str, contact: str, accepted: bool = True) -> bool:
+        """True when the contact is new to the owner's list, or a request there
+        is accepted now. A request never takes an acceptance back."""
         with self._lock:
-            cur = self._db.execute("INSERT OR IGNORE INTO contacts(owner, contact, created_at) VALUES (?,?,?)",
-                                   (owner, contact, int(time.time())))
+            cur = self._db.execute(
+                "INSERT INTO contacts(owner, contact, created_at, accepted) VALUES (?,?,?,?) "
+                "ON CONFLICT(owner, contact) DO UPDATE SET accepted=1 WHERE accepted=0 AND excluded.accepted=1",
+                (owner, contact, int(time.time()), int(accepted)))
             return cur.rowcount > 0
+
+    def has_accepted(self, owner: str, contact: str) -> bool:
+        with self._lock:
+            return self._db.execute("SELECT 1 FROM contacts WHERE owner=? AND contact=? AND accepted=1",
+                                    (owner, contact)).fetchone() is not None
 
     def remove_contact(self, owner: str, contact: str) -> None:
         with self._lock:
             self._db.execute("DELETE FROM contacts WHERE owner=? AND contact=?", (owner, contact))
 
-    def contacts(self, owner: str) -> list[User]:
+    def contacts(self, owner: str) -> list[Contact]:
         with self._lock:
             rows = self._db.execute(
-                "SELECT u.user_id, u.public_key, u.display_name FROM contacts c "
-                "JOIN users u ON u.user_id = c.contact WHERE c.owner=? ORDER BY u.display_name",
+                "SELECT u.user_id, u.public_key, u.display_name, u.last_seen, c.accepted, "
+                "COALESCE(t.accepted, 0) AS accepted_owner FROM contacts c "
+                "JOIN users u ON u.user_id = c.contact "
+                "LEFT JOIN contacts t ON t.owner = c.contact AND t.contact = c.owner "
+                "WHERE c.owner=? ORDER BY u.display_name", (owner,)).fetchall()
+        return [Contact(User(r["user_id"], bytes(r["public_key"]), r["display_name"], r["last_seen"]),
+                        bool(r["accepted"]), bool(r["accepted_owner"])) for r in rows]
+
+    def watchers(self, user_id: str) -> list[str]:
+        """Everyone who may know whether this user is online: whoever has them
+        as a contact and was accepted by them, and whoever shares a private
+        group with them - but nobody they blocked. A public group is no
+        introduction."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT uid FROM (SELECT c.owner AS uid FROM contacts c "
+                "JOIN contacts t ON t.owner = c.contact AND t.contact = c.owner AND t.accepted = 1 "
+                "WHERE c.contact=? "
+                "UNION SELECT m2.user_id FROM group_members m1 "
+                "JOIN groups g ON g.group_id = m1.group_id AND g.public = 0 "
+                "JOIN group_members m2 ON m1.group_id = m2.group_id "
+                "WHERE m1.user_id=? AND m2.user_id<>?) "
+                "WHERE uid NOT IN (SELECT blocked FROM blocks WHERE owner=?)",
+                (user_id, user_id, user_id, user_id)).fetchall()
+        return [r["uid"] for r in rows]
+
+    # ---- the devices of an ID (devices.py) -------------------------------------
+
+    def device_state(self, user_id: str) -> devices.State:
+        """Where the user's device list stands; an empty state for none."""
+        with self._lock:
+            user = self._db.execute("SELECT device_seq, device_head FROM users WHERE user_id=?",
+                                    (user_id,)).fetchone()
+            rows = self._db.execute("SELECT device, public_key, main, removed_at FROM devices WHERE user_id=? "
+                                    "ORDER BY rowid", (user_id,)).fetchall()
+        if not user or not user["device_seq"]:
+            return devices.State()
+        present = {r["device"]: r["public_key"] for r in rows if r["removed_at"] is None}
+        main = next((r["device"] for r in rows if r["main"] and r["removed_at"] is None), "")
+        return devices.State(user["device_seq"], user["device_head"], main, present,
+                             [r["device"] for r in rows if r["removed_at"] is not None])
+
+    def write_device_entry(self, user_id: str, entry: dict, state: devices.State) -> None:
+        """A checked entry into the user's device list, and the devices as
+        they are after it."""
+        now = int(time.time())
+        with self._lock:
+            self._db.execute("BEGIN")
+            try:
+                self._db.execute("INSERT INTO device_log(user_id, seq, entry) VALUES (?,?,?)",
+                                 (user_id, entry["seq"], json.dumps(entry, separators=(",", ":"))))
+                self._db.executemany(
+                    "INSERT OR IGNORE INTO devices(user_id, device, public_key, added_at) VALUES (?,?,?,?)",
+                    [(user_id, device, key, now) for device, key in state.devices.items()])
+                self._db.execute("UPDATE devices SET main=(device=?) WHERE user_id=?", (state.main, user_id))
+                self._db.executemany(
+                    "UPDATE devices SET removed_at=COALESCE(removed_at, ?), main=0 WHERE user_id=? AND device=?",
+                    [(now, user_id, device) for device in state.removed])
+                self._db.execute("UPDATE users SET device_seq=?, device_head=? WHERE user_id=?",
+                                 (state.seq, state.head, user_id))
+                self._db.execute("COMMIT")
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
+
+    def own_devices(self, user_id: str) -> list[dict]:
+        """The devices on the user's list as their owner sees them: the main
+        one first, then in the order they were added."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT device, name, main, added_at, last_seen, logged_out_at, logged_out_by FROM devices "
+                "WHERE user_id=? AND removed_at IS NULL ORDER BY main DESC, rowid", (user_id,)).fetchall()
+        return [{"device": r["device"], "name": r["name"], "main": bool(r["main"]), "added_at": r["added_at"],
+                 "last_seen": r["last_seen"], "logged_out_at": r["logged_out_at"] or 0,
+                 "logged_out_by": r["logged_out_by"]} for r in rows]
+
+    def removed_device_key(self, user_id: str, device: str) -> str | None:
+        """The key of a device that was on the user's list and is not any more."""
+        with self._lock:
+            row = self._db.execute("SELECT public_key FROM devices WHERE user_id=? AND device=? AND "
+                                   "removed_at IS NOT NULL", (user_id, device)).fetchone()
+        return row["public_key"] if row else None
+
+    # ---- the emergency logout ---------------------------------------------------
+    # A device its owner had logged out is on the list still - only the ID's
+    # main device takes one off it - but the relay lets it in no more.
+
+    def log_device_out(self, user_id: str, device: str, by: str) -> bool:
+        """True when the device was on the list and not logged out yet. Its sign-ins end."""
+        with self._lock:
+            cur = self._db.execute(
+                "UPDATE devices SET logged_out_at=?, logged_out_by=? WHERE user_id=? AND device=? AND "
+                "removed_at IS NULL AND logged_out_at IS NULL", (int(time.time()), by, user_id, device))
+            if cur.rowcount:
+                self._db.execute("DELETE FROM sessions WHERE user_id=? AND device=?", (user_id, device))
+        return cur.rowcount > 0
+
+    def let_device_in(self, user_id: str, device: str) -> bool:
+        with self._lock:
+            cur = self._db.execute(
+                "UPDATE devices SET logged_out_at=NULL, logged_out_by='' WHERE user_id=? AND device=? AND "
+                "removed_at IS NULL AND logged_out_at IS NOT NULL", (user_id, device))
+        return cur.rowcount > 0
+
+    # The authenticator whose code confirms a logout, for an owner who chose
+    # that over the e-mailed link. Its secret is sealed by the caller.
+
+    def put_authenticator(self, user_id: str, nonce: bytes, sealed: bytes) -> None:
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO authenticators(user_id, nonce, sealed, last_step, created_at) VALUES (?,?,?,0,?) "
+                "ON CONFLICT(user_id) DO UPDATE SET nonce=excluded.nonce, sealed=excluded.sealed, last_step=0, "
+                "created_at=excluded.created_at", (user_id, nonce, sealed, int(time.time())))
+
+    def get_authenticator(self, user_id: str) -> tuple[bytes, bytes] | None:
+        with self._lock:
+            row = self._db.execute("SELECT nonce, sealed FROM authenticators WHERE user_id=?", (user_id,)).fetchone()
+        return (bytes(row["nonce"]), bytes(row["sealed"])) if row else None
+
+    def has_authenticator(self, user_id: str) -> bool:
+        with self._lock:
+            return self._db.execute("SELECT 1 FROM authenticators WHERE user_id=?", (user_id,)).fetchone() is not None
+
+    def take_authenticator_step(self, user_id: str, step: int) -> bool:
+        """Marks the code of half minute `step` as used. False when it, or a
+        later one, was used already - also by a request racing this one."""
+        with self._lock:
+            cur = self._db.execute("UPDATE authenticators SET last_step=? WHERE user_id=? AND last_step<?",
+                                   (step, user_id, step))
+        return cur.rowcount > 0
+
+    def remove_authenticator(self, user_id: str) -> bool:
+        with self._lock:
+            cur = self._db.execute("DELETE FROM authenticators WHERE user_id=?", (user_id,))
+        return cur.rowcount > 0
+
+    def logged_out(self, user_id: str) -> list[str]:
+        """The devices on the user's list that are logged out."""
+        with self._lock:
+            rows = self._db.execute("SELECT device FROM devices WHERE user_id=? AND removed_at IS NULL AND "
+                                    "logged_out_at IS NOT NULL ORDER BY rowid", (user_id,)).fetchall()
+        return [r["device"] for r in rows]
+
+    def device_name(self, user_id: str, device: str) -> str:
+        with self._lock:
+            row = self._db.execute("SELECT name FROM devices WHERE user_id=? AND device=?",
+                                   (user_id, device)).fetchone()
+        return row["name"] if row else ""
+
+    def name_device(self, user_id: str, device: str, name: str) -> bool:
+        with self._lock:
+            cur = self._db.execute("UPDATE devices SET name=? WHERE user_id=? AND device=? AND removed_at IS NULL",
+                                   (name, user_id, device))
+        return cur.rowcount > 0
+
+    def note_device_seen(self, user_id: str, device: str) -> None:
+        """The device is connected, or was until now."""
+        with self._lock:
+            self._db.execute("UPDATE devices SET last_seen=? WHERE user_id=? AND device=?",
+                             (int(time.time()), user_id, device))
+
+    def device_log(self, user_id: str, since: int = 0, limit: int = 500) -> list[dict]:
+        """The entries after number `since`, oldest first."""
+        with self._lock:
+            rows = self._db.execute("SELECT entry FROM device_log WHERE user_id=? AND seq>? ORDER BY seq LIMIT ?",
+                                    (user_id, since, limit)).fetchall()
+        return [json.loads(r["entry"]) for r in rows]
+
+    def device_entry(self, user_id: str, action: str, device: str) -> dict | None:
+        """The entry that did `action` to `device`."""
+        for entry in reversed(self.device_log(user_id, 0, 10 ** 6)):
+            if entry["action"] == action and entry["device"] == device:
+                return entry
+        return None
+
+    def share_a_group(self, one: str, other: str) -> bool:
+        """Whether the two are members of one group, private or public."""
+        with self._lock:
+            return self._db.execute(
+                "SELECT 1 FROM group_members a JOIN group_members b ON a.group_id = b.group_id "
+                "WHERE a.user_id=? AND b.user_id=? LIMIT 1", (one, other)).fetchone() is not None
+
+    # ---- prekeys ---------------------------------------------------------------
+
+    def set_prekeys(self, user_id: str, device: str, prekeys: str) -> None:
+        with self._lock:
+            self._db.execute("INSERT INTO prekeys(user_id, device, prekeys, updated_at) VALUES (?,?,?,?) "
+                             "ON CONFLICT(user_id, device) DO UPDATE SET prekeys=excluded.prekeys, "
+                             "updated_at=excluded.updated_at", (user_id, device, prekeys, int(time.time())))
+
+    def prekeys(self, user_ids: list[str]) -> dict[str, dict[str, str]]:
+        """Of those who have any: user id -> device -> the JSON it sent, for
+        the devices on the user's list."""
+        out: dict[str, dict[str, str]] = {}
+        with self._lock:
+            for user_id in user_ids:
+                rows = self._db.execute(
+                    "SELECT p.device, p.prekeys FROM prekeys p JOIN devices d "
+                    "ON d.user_id = p.user_id AND d.device = p.device AND d.removed_at IS NULL "
+                    "WHERE p.user_id=?", (user_id,)).fetchall()
+                if rows:
+                    out[user_id] = {r["device"]: r["prekeys"] for r in rows}
+        return out
+
+    # ---- blocks ----------------------------------------------------------------
+
+    def block(self, owner: str, blocked: str) -> None:
+        """Nothing from `blocked` reaches `owner`; they are off the list too."""
+        with self._lock:
+            self._db.execute("INSERT OR IGNORE INTO blocks(owner, blocked, created_at) VALUES (?,?,?)",
+                             (owner, blocked, int(time.time())))
+            self._db.execute("DELETE FROM contacts WHERE owner=? AND contact=?", (owner, blocked))
+            self._db.execute("DELETE FROM messages WHERE recipient=? AND sender=? AND conversation NOT LIKE ?",
+                             (owner, blocked, GROUP_PREFIX + "%"))
+
+    def unblock(self, owner: str, blocked: str) -> None:
+        with self._lock:
+            self._db.execute("DELETE FROM blocks WHERE owner=? AND blocked=?", (owner, blocked))
+
+    def has_blocked(self, owner: str, other: str) -> bool:
+        with self._lock:
+            return self._db.execute("SELECT 1 FROM blocks WHERE owner=? AND blocked=?",
+                                    (owner, other)).fetchone() is not None
+
+    def blocked(self, owner: str) -> list[User]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT u.user_id, u.public_key, u.display_name FROM blocks b "
+                "JOIN users u ON u.user_id = b.blocked WHERE b.owner=? ORDER BY u.display_name",
                 (owner,)).fetchall()
         return [User(r["user_id"], bytes(r["public_key"]), r["display_name"]) for r in rows]
 
-    def watchers(self, user_id: str) -> list[str]:
-        """Everyone who should hear this user's presence: whoever has them as a
-        contact, and whoever shares a group with them."""
-        with self._lock:
-            rows = self._db.execute(
-                "SELECT owner AS uid FROM contacts WHERE contact=? "
-                "UNION SELECT m2.user_id FROM group_members m1 "
-                "JOIN group_members m2 ON m1.group_id = m2.group_id "
-                "WHERE m1.user_id=? AND m2.user_id<>?",
-                (user_id, user_id, user_id)).fetchall()
-        return [r["uid"] for r in rows]
-
     # ---- groups --------------------------------------------------------------
 
-    def create_group(self, owner: str, title: str, members: list[str]) -> Group:
-        group_id = uuid.uuid4().hex
+    def create_group(self, owner: str, title: str, members: list[str], group_id: str = "") -> Group:
+        group_id = group_id or uuid.uuid4().hex
         everyone = list(dict.fromkeys([owner] + members))
         with self._lock:
             self._db.execute("BEGIN")
@@ -369,14 +664,16 @@ class Store:
     def get_group(self, group_id: str) -> Group | None:
         with self._lock:
             row = self._db.execute(
-                "SELECT group_id, title, owner, public, description, revision FROM groups WHERE group_id=?",
+                "SELECT group_id, title, owner, public, description, revision, log_seq, log_head, log_members "
+                "FROM groups WHERE group_id=?",
                 (group_id,)).fetchone()
             if not row:
                 return None
             members = [r["user_id"] for r in self._db.execute(
                 "SELECT user_id FROM group_members WHERE group_id=? ORDER BY rowid", (group_id,))]
         return Group(row["group_id"], row["title"], row["owner"], members, bool(row["public"]), row["description"],
-                     row["revision"])
+                     row["revision"], row["log_seq"], row["log_head"],
+                     [m for m in row["log_members"].split(",") if m])
 
     def groups_of(self, user_id: str) -> list[Group]:
         with self._lock:
@@ -387,6 +684,38 @@ class Store:
     # Every change below bumps the group's revision in the same statement or
     # transaction as the change itself, so no two states share a revision.
     # One that changes nothing (a member added twice) leaves it as it is.
+
+    def write_roster(self, group_id: str, entry: dict, state: roster.State) -> None:
+        """A checked entry into the group's log, and what it does to the group:
+        whom it brings, whom it takes out, whether the group is public."""
+        with self._lock:
+            self._db.execute("BEGIN")
+            try:
+                before = self._db.execute("SELECT log_members FROM groups WHERE group_id=?", (group_id,)).fetchone()
+                named = {m for m in before["log_members"].split(",") if m}
+                self._db.execute("INSERT INTO group_log(group_id, seq, entry) VALUES (?,?,?)",
+                                 (group_id, entry["seq"], json.dumps(entry, separators=(",", ":"))))
+                self._db.executemany("INSERT OR IGNORE INTO group_members(group_id, user_id) VALUES (?,?)",
+                                     [(group_id, m) for m in state.members if m not in named]
+                                     + ([(group_id, entry["subject"])] if entry["action"] in ("add", "join") else []))
+                gone = (named - set(state.members)) | (
+                    {entry["subject"]} if entry["action"] in ("remove", "leave") else set())
+                self._db.executemany("DELETE FROM group_members WHERE group_id=? AND user_id=?",
+                                     [(group_id, m) for m in gone])
+                self._db.execute("UPDATE groups SET public=?, log_seq=?, log_head=?, log_members=?, "
+                                 "revision=revision+1 WHERE group_id=?",
+                                 (int(state.public), state.seq, state.head, ",".join(state.members), group_id))
+                self._db.execute("COMMIT")
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
+
+    def group_log(self, group_id: str, since: int = 0, limit: int = 500) -> list[dict]:
+        """The entries after number `since`, oldest first."""
+        with self._lock:
+            rows = self._db.execute("SELECT entry FROM group_log WHERE group_id=? AND seq>? ORDER BY seq LIMIT ?",
+                                    (group_id, since, limit)).fetchall()
+        return [json.loads(r["entry"]) for r in rows]
 
     def rename_group(self, group_id: str, title: str) -> None:
         with self._lock:
@@ -458,35 +787,49 @@ class Store:
 
     # ---- offline queue -------------------------------------------------------
 
-    def enqueue(self, recipient: str, sender: str, message_id: str, conversation: str,
+    # A copy waits for one device of its recipient. What waited before there
+    # were devices has '' for its device: it is the main device's.
+
+    def enqueue(self, recipient: str, device: str, sender: str, message_id: str, conversation: str,
                 envelope: str) -> int | None:
-        """Queues one copy. Returns its id, or None when the recipient already
+        """Queues one copy. Returns its id, or None when that device already
         holds this message id (a resend after a lost answer)."""
         with self._lock:
             try:
                 cur = self._db.execute(
-                    "INSERT INTO messages(recipient, sender, message_id, conversation, envelope, created_at) "
-                    "VALUES (?,?,?,?,?,?)",
-                    (recipient, sender, message_id, conversation, envelope, int(time.time())))
+                    "INSERT INTO messages(recipient, device, sender, message_id, conversation, envelope, created_at) "
+                    "VALUES (?,?,?,?,?,?,?)",
+                    (recipient, device, sender, message_id, conversation, envelope, int(time.time())))
                 return cur.lastrowid
             except sqlite3.IntegrityError:
                 return None
 
-    def pending(self, recipient: str, since: int, limit: int = 500) -> list[dict]:
+    @staticmethod
+    def _devices_of(device: str, is_main: bool) -> tuple[str, ...]:
+        return (device, "") if is_main else (device,)
+
+    def pending(self, recipient: str, device: str, is_main: bool, since: int, limit: int = 500) -> list[dict]:
+        """What waits for `device`; for the main one, what waited before
+        there were devices too."""
+        mine = self._devices_of(device, is_main)
         with self._lock:
             rows = self._db.execute(
                 "SELECT id, sender, message_id, conversation, envelope, created_at FROM messages "
-                "WHERE recipient=? AND id>? ORDER BY id LIMIT ?", (recipient, since, limit)).fetchall()
+                f"WHERE recipient=? AND device IN ({','.join('?' * len(mine))}) AND id>? ORDER BY id LIMIT ?",
+                (recipient, *mine, since, limit)).fetchall()
         return [{"id": r["id"], "from": r["sender"], "message_id": r["message_id"],
                  "conversation": r["conversation"], "envelope": r["envelope"],
                  "created_at": r["created_at"]} for r in rows]
 
-    def acknowledge(self, recipient: str, ids: list[int]) -> int:
+    def acknowledge(self, recipient: str, device: str, is_main: bool, ids: list[int]) -> int:
+        """Deletes copies `device` has: its own, never another device's."""
         if not ids:
             return 0
+        mine = self._devices_of(device, is_main)
         with self._lock:
-            cur = self._db.executemany("DELETE FROM messages WHERE recipient=? AND id=?",
-                                       [(recipient, i) for i in ids])
+            cur = self._db.executemany(
+                f"DELETE FROM messages WHERE recipient=? AND device IN ({','.join('?' * len(mine))}) AND id=?",
+                [(recipient, *mine, i) for i in ids])
             return cur.rowcount
 
     def expire(self, max_age_seconds: int) -> int:

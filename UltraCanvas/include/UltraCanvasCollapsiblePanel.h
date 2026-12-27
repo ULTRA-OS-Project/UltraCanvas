@@ -17,6 +17,8 @@
 // children are framework elements; this class adds the fold, the chevron,
 // the separator and the resize grip.
 //
+// Version: 1.1.1 - SetResizable takes effect (it assigned its parameter to itself, so the top edge of
+//                  every panel stayed a resize grip)
 // Version: 1.1.0 - CollapsiblePanelStyle::FromTheme, ApplyTheme: the panel follows the theme; a SetStyle by hand
 //                  stops the following
 // Version: 1.0.0
@@ -104,7 +106,7 @@ namespace UltraCanvas {
         float GetExpandedHeight() const { return expandedHeight; }
         // Whether dragging the top edge changes the expanded height (for a
         // panel docked at the bottom). On by default.
-        void SetResizable(bool resizable) { resizable = resizable; }
+        void SetResizable(bool canResize) { resizable = canResize; }
         bool IsResizable() const { return resizable; }
         // Whether the header is a toggle at all (off: a fixed panel with a
         // header strip). On by default.

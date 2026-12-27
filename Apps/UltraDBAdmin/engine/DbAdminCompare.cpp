@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminCompare.cpp
+// Version: 0.3.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.2.0 - SQL Server: the sync runs between BEGIN TRANSACTION and COMMIT
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -6,11 +7,18 @@
 
 #include "DbAdminExport.h"   // QuotedName, SqlLiteral
 
+#include <UltraLocalisation/UltraLocalisation.h>
+
 #include <algorithm>
 #include <cctype>
 #include <unordered_map>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+using UltraCanvas::TrN;
+
 namespace {
 
 constexpr size_t kPage = 2000;
@@ -75,7 +83,8 @@ UltraDbResult Describe(const CompareSide& side, Table& out) {
     for (const auto& column : schema.columns) out.columns.push_back(column.name);
     out.key = schema.primaryKey;
     if (out.columns.empty())
-        return UltraDbResult::Error(UltraDbResultCode::NotFound, side.schema + "." + side.table + " has no columns");
+        return UltraDbResult::Error(UltraDbResultCode::NotFound,
+                                    TrF("{0} has no columns", side.schema + "." + side.table));
     return UltraDbResult::Ok();
 }
 
@@ -133,12 +142,12 @@ UltraDbResult CompareTables(const CompareSide& left, const CompareSide& right, c
     if (!result) return result;
     if (l.key.empty())
         return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
-                                    left.table + " has no primary key: rows cannot be matched");
+                                    TrF("{0} has no primary key: rows cannot be matched", left.table));
     // The key first, then every other column both tables have.
     for (const std::string& k : l.key) {
         if (ColumnIndex(r.columns, k) < 0)
             return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
-                                        right.table + " has no column " + k + " of " + left.table + "'s key");
+                                        TrF("{0} has no column {1} of {2}'s key", right.table, k, left.table));
         out.key.push_back(k);
         out.columns.push_back(k);
     }
@@ -174,7 +183,7 @@ UltraDbResult CompareTables(const CompareSide& left, const CompareSide& right, c
     while (!exhausted) {
         if (Stopped(limits)) {
             UltraDb_CloseCursor(cursor);
-            return UltraDbResult::Error(UltraDbResultCode::Cancelled, "stopped");
+            return UltraDbResult::Error(UltraDbResultCode::Cancelled, Tr("stopped"));
         }
         UltraDbResultSet page;
         result = UltraDb_FetchRows(cursor, kPage, page, exhausted);
@@ -185,9 +194,12 @@ UltraDbResult CompareTables(const CompareSide& left, const CompareSide& right, c
         for (const auto& row : page) {
             if (++out.rightRows > limits.maxRows) {
                 UltraDb_CloseCursor(cursor);
-                return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
-                                            right.table + " holds more than " + std::to_string(limits.maxRows) +
-                                                " rows: too many to compare here");
+                return UltraDbResult::Error(
+                    UltraDbResultCode::InvalidArgument,
+                    TrF(TrN("{0} holds more than {n} rows: too many to compare here",
+                            "{0} holds more than {n} rows: too many to compare here",
+                            static_cast<long long>(limits.maxRows)),
+                        right.table));
             }
             Held entry;
             for (size_t i = 0; i < width; ++i) entry.values.push_back(row[i]);
@@ -209,7 +221,7 @@ UltraDbResult CompareTables(const CompareSide& left, const CompareSide& right, c
     while (!exhausted) {
         if (Stopped(limits)) {
             UltraDb_CloseCursor(cursor);
-            return UltraDbResult::Error(UltraDbResultCode::Cancelled, "stopped");
+            return UltraDbResult::Error(UltraDbResultCode::Cancelled, Tr("stopped"));
         }
         UltraDbResultSet page;
         result = UltraDb_FetchRows(cursor, kPage, page, exhausted);
@@ -253,7 +265,7 @@ UltraDbResult CompareTables(const CompareSide& left, const CompareSide& right, c
 
 UltraDbResultSet DifferenceRows(const CompareResult& result, size_t max) {
     UltraDbResultSet rows;
-    std::vector<std::string> columns = { "difference" };
+    std::vector<std::string> columns = { Tr("difference") };
     columns.insert(columns.end(), result.columns.begin(), result.columns.end());
     rows.SetColumns(columns);
     auto text = [](const UltraDbValue& v) { return v.IsNull() ? std::string("NULL") : v.AsString(); };
@@ -261,14 +273,14 @@ UltraDbResultSet DifferenceRows(const CompareResult& result, size_t max) {
         if (rows.Size() >= max) break;
         std::vector<UltraDbValue> values;
         if (d.kind == RowDifference::Kind::Changed) {
-            values.push_back(UltraDbValue("changed"));
+            values.push_back(UltraDbValue(Tr("changed")));
             for (size_t i = 0; i < d.left.size(); ++i) {
                 const bool differs = std::find(d.changed.begin(), d.changed.end(), i) != d.changed.end();
                 values.push_back(differs ? UltraDbValue(text(d.left[i]) + " -> " + text(d.right[i])) : d.left[i]);
             }
         } else {
             const bool here = d.kind == RowDifference::Kind::OnlyLeft;
-            values.push_back(UltraDbValue(here ? "only here" : "only there"));
+            values.push_back(UltraDbValue(here ? Tr("only here") : Tr("only there")));
             for (const UltraDbValue& v : here ? d.left : d.right) values.push_back(v);
         }
         rows.AddRow(std::move(values));
@@ -277,30 +289,35 @@ UltraDbResultSet DifferenceRows(const CompareResult& result, size_t max) {
 }
 
 std::string CompareSummary(const CompareResult& r, const std::string& here, const std::string& there) {
-    auto rows = [](size_t n) { return std::to_string(n) + (n == 1 ? " row" : " rows"); };
-    std::string text = rows(r.leftRows) + " " + here + ", " + rows(r.rightRows) + " " + there + ": ";
+    // "4 rows here, 5 rows in orders on Shop: ..." - {0} and {2} a count of rows, {1} and {3} where
+    // (`here`, `there`, in the person's language already).
+    auto rows = [](size_t n) { return TrN("{n} row", "{n} rows", static_cast<long long>(n)); };
+    std::string text;
     if (r.Differences() == 0) {
-        text += "the same.";
+        text = TrF("{0} {1}, {2} {3}: the same.", rows(r.leftRows), here, rows(r.rightRows), there);
     } else {
-        text += std::to_string(r.same) + " the same, " + std::to_string(r.changed) + " changed, " +
-                std::to_string(r.onlyLeft) + " only " + here + ", " + std::to_string(r.onlyRight) + " only " + there +
-                ".";
+        text = TrF("{0} {1}, {2} {3}: {4} the same, {5} changed, {6} only {1}, {7} only {3}.", rows(r.leftRows), here,
+                   rows(r.rightRows), there, r.same, r.changed, r.onlyLeft, r.onlyRight);
     }
     auto list = [](const std::vector<std::string>& names) {
         std::string out;
         for (const std::string& n : names) out += (out.empty() ? "" : ", ") + n;
         return out;
     };
-    if (!r.onlyLeftColumns.empty()) text += " Not compared, only " + here + ": " + list(r.onlyLeftColumns) + ".";
-    if (!r.onlyRightColumns.empty()) text += " Not compared, only " + there + ": " + list(r.onlyRightColumns) + ".";
-    if (r.truncated) text += " The first " + std::to_string(r.differences.size()) + " differences are kept.";
+    if (!r.onlyLeftColumns.empty()) text += " " + TrF("Not compared, only {0}: {1}.", here, list(r.onlyLeftColumns));
+    if (!r.onlyRightColumns.empty()) text += " " + TrF("Not compared, only {0}: {1}.", there, list(r.onlyRightColumns));
+    if (r.truncated)
+        text += " " + TrN("The first {n} differences are kept.", "The first {n} differences are kept.",
+                          static_cast<long long>(r.differences.size()));
     return text;
 }
 
 bool SyncPlan(const CompareSide& right, const CompareResult& result, OperationPlan& out, std::string& error) {
     out = OperationPlan();
     if (result.truncated) {
-        error = std::to_string(result.Differences()) + " differences are more than were kept: compare a part at a time";
+        error = TrN("{n} differences are more than were kept: compare a part at a time",
+                    "{n} differences are more than were kept: compare a part at a time",
+                    static_cast<long long>(result.Differences()));
         return false;
     }
     if (right.engine == SqlEngine::SqlServer) out.beginText = "BEGIN TRANSACTION";
@@ -332,10 +349,10 @@ bool SyncPlan(const CompareSide& right, const CompareResult& result, OperationPl
             out.statements.push_back("UPDATE " + table + " SET " + set + where(d.left));
         }
     }
-    out.notes.push_back(std::to_string(result.onlyLeft) + " inserted, " + std::to_string(result.changed) +
-                        " updated, " + std::to_string(result.onlyRight) + " deleted in " + right.table);
+    out.notes.push_back(TrF("{0} inserted, {1} updated, {2} deleted in {3}", result.onlyLeft, result.changed,
+                            result.onlyRight, right.table));
     if (!result.onlyRightColumns.empty())
-        out.notes.push_back("columns only " + right.table + " has are left as they are");
+        out.notes.push_back(TrF("columns only {0} has are left as they are", right.table));
     return true;
 }
 

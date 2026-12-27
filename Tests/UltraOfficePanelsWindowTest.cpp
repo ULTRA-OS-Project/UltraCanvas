@@ -63,6 +63,7 @@
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetPivot.h"
 #include "UltraCanvasSpreadsheetPivotPanel.h"
+#include "UltraCanvasTableFormatBox.h"
 #include "UltraCanvasTableSizePicker.h"
 #include "UltraCanvasTabbedContainer.h"
 #include "UltraCanvasToolPanelStack.h"
@@ -579,8 +580,8 @@ int main() {
         const int rows = edit->GetEditor().TableRowCount(caret.blockIndex);
         const int columns = edit->GetEditor().TableColumnCount(caret.blockIndex, 0);
         RichTableProperties made;
-        Check(edit->IsCaretInTable() && rows == 3 && columns == 3 && edit->GetTableProperties(made) && made.headerRow,
-              "...and the table is the size picked, 3 x 3, with a header row (" + std::to_string(rows) + " x " +
+        Check(edit->IsCaretInTable() && rows == 3 && columns == 3 && edit->GetTableProperties(made) && !made.headerRow,
+              "...and the table is the size picked, 3 x 3, a plain grid without a header row (" + std::to_string(rows) + " x " +
                   std::to_string(columns) + ")");
     }
 
@@ -593,42 +594,48 @@ int main() {
     Check(docStack->GetPanel("table")->HasMoreButton(), "...with Table properties as its \"…\"");
     Shoot(*window, "document-1-context-table");
     if (ToolPanels* panels = window->GetToolPanels()) {
-        // Borders: the view's grid line where the table states none, not "-".
-        UltraCanvasSpinner* border = SpinnerIn(panels, "doc-table-border");
-        RichTableProperties own;
-        Check(border && shows(border) && edit->GetTableProperties(own) && own.borderWidthPt < 0.0f &&
-                  std::fabs(border->GetValue() - 0.75) < 0.01,
-              "a table on the view's grid: Borders shows its line, 0.75 pt (" + (border ? border->GetDisplayText() : "") + ")");
-        // Border style: solid on the grid; Dotted chosen in the list, the
-        // table's lines are dotted ones of the grid's width; undone, solid again.
-        auto* lineStyle = dynamic_cast<UltraCanvasDropdown*>(panels->Widget("doc-table-borderstyle"));
-        Check(lineStyle && lineStyle->GetSelectedIndex() == 0, "Border style reads Solid on the view's grid");
-        if (lineStyle) {
-            lineStyle->SetSelectedIndex(2, true);
-            Pump(app, *window, 150);
-            Check(edit->GetTableProperties(own) && own.borderStyle == RichBorderStyle::Dotted &&
-                      std::fabs(own.borderWidthPt - 0.75f) < 0.01f && lineStyle->GetSelectedIndex() == 2,
-                  "Border style Dotted: the table's lines are dotted, 0.75 pt, and the list says so");
-            edit->Undo();
-            caretTo(edit->GetEditor().GetCaret());
-            Check(edit->GetTableProperties(own) && own.borderWidthPt < 0.0f && lineStyle->GetSelectedIndex() == 0,
-                  "...undone: the view's grid, Solid");
-        }
-        // Cell shading, both ways.
-        auto* shading = dynamic_cast<UltraCanvasColorSwatchBar*>(panels->Widget("doc-cell-shading"));
+        // The table box: the designs, the lines of the cell and their look,
+        // the background, all in the panel itself.
+        auto* box = dynamic_cast<UltraCanvasTableFormatBox*>(panels->Widget("doc-table-format"));
+        Check(box && !box->IsDisabled() && box->GetHeight() > 200.0f, "the table box is in the panel, on in a table");
+        RichCellBorderState lines;
         std::string fill;
-        if (shading) {
-            shading->SelectColor(Color(255, 192, 0, 255), true);
+        if (box) {
+            const Rect2Df panelRect = docStack->GetPanel("table")->GetBoundsInWindow();
+            const Rect2Df boxRect = box->GetBoundsInWindow();
+            Check(boxRect.x >= panelRect.x && boxRect.x + boxRect.width <= panelRect.x + panelRect.width + 0.5f,
+                  "...and no wider than it");
+            Check(box->SetLineStyle(RichBorderStyle::Dotted) && edit->GetCellBorders(RichTableScope::Cells, lines) &&
+                      lines.line.style == RichBorderStyle::Dotted && !lines.styleMixed,
+                  "Border style Dotted: the cell's lines are dotted");
+            Pump(app, *window, 150);
+            edit->Undo();
+            Check(box->SetBackground("#FFF2CC"), "Cell background: a colour");
             Pump(app, *window, 150);
         }
-        Check(shading && edit->GetCellShading(fill) && fill == "#FFC000", "Cell shading: the cell is filled (" + fill + ")");
-        caretTo(edit->GetEditor().GetCaret());
-        Check(shading && shading->HasColorSelected() && shading->GetSelectedColor().ToHexString() == "#FFC000",
+        Check(edit->GetCellShading(fill) && fill == "#FFF2CC", "...and the cell is filled (" + fill + ")");
+        auto* swatches = box ? Find<UltraCanvasColorSwatchBar>(box, "doc-table-format.background") : nullptr;
+        Check(swatches && swatches->HasColorSelected() && swatches->GetSelectedColor().ToHexString() == "#FFF2CC",
               "...and the swatch shows it");
-        if (auto* none = dynamic_cast<UltraCanvasButton*>(panels->Widget("doc-cell-noshading")); none && none->onClick) none->onClick();
+        if (box) box->SetBackground(std::string());
         Pump(app, *window, 150);
-        Check(edit->GetCellShading(fill) && fill.empty() && shading && !shading->HasColorSelected(),
-              "No shading: the fill is gone, no swatch chosen");
+        Check(edit->GetCellShading(fill) && fill.empty() && swatches && swatches->IsCheckeredSelected(),
+              "none: the fill is gone, the checkered swatch chosen");
+        // The caret into another cell with other lines: the box follows.
+        if (box) {
+            const RichDocPosition was = edit->GetEditor().GetCaret();
+            box->SetLines(RichTableLines::All(), false);
+            Pump(app, *window, 100);
+            auto* noLines = Find<UltraCanvasButton>(box, "doc-table-format.line-none");
+            Check(noLines && noLines->IsPressed(), "No borders: its button is pressed");
+            RichDocPosition other = was;
+            other.cellRow = edit->GetEditor().TableRowCount(was.blockIndex) - 1;
+            other.byteOffset = 0;
+            caretTo(other);
+            Check(noLines && !noLines->IsPressed(), "...and not with the caret in a cell that has lines");
+            edit->Undo();
+            caretTo(was);
+        }
         // Merging and splitting.
         auto* merge = dynamic_cast<UltraCanvasButton*>(panels->Widget("doc-cell-merge"));
         auto* split = dynamic_cast<UltraCanvasButton*>(panels->Widget("doc-cell-split"));

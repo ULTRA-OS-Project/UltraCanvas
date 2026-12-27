@@ -1,10 +1,13 @@
 // Apps/UltraDBAdmin/engine/DbAdminSnippets.cpp
+// Version: 0.2.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminSnippets.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasPathUtf8.h"
+
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <filesystem>
@@ -13,6 +16,8 @@
 using UltraCanvas::JSONValue;
 using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraDBAdmin {
 namespace {
@@ -40,7 +45,7 @@ bool SnippetStore::Open(const std::string& directory, std::string& error) {
     UltraCanvas::JSONParseResult parsed;
     const JSONValue root = UltraCanvas::JSON::ParseFile(file_, &parsed);
     if (!parsed.errorMessage.empty()) {
-        error = "cannot read " + file_ + ": " + parsed.errorMessage;
+        error = TrF("cannot read {0}: {1}", file_, parsed.errorMessage);
         return false;
     }
     for (const JSONValue& item : root["snippets"].GetElements()) {
@@ -59,8 +64,14 @@ const Snippet* SnippetStore::Find(const std::string& name) const {
 }
 
 bool SnippetStore::Put(const Snippet& snippet, std::string& error) {
-    if (snippet.name.find_first_not_of(" \t") == std::string::npos) { error = "A snippet needs a name."; return false; }
-    if (snippet.sql.find_first_not_of(" \t\r\n;") == std::string::npos) { error = "There is no SQL to keep."; return false; }
+    if (snippet.name.find_first_not_of(" \t") == std::string::npos) {
+        error = Tr("A snippet needs a name.");
+        return false;
+    }
+    if (snippet.sql.find_first_not_of(" \t\r\n;") == std::string::npos) {
+        error = Tr("There is no SQL to keep.");
+        return false;
+    }
     const std::vector<Snippet> before = snippets_;
     snippets_.erase(std::remove_if(snippets_.begin(), snippets_.end(),
                                    [&](const Snippet& s) { return SameName(s.name, snippet.name); }),
@@ -99,13 +110,13 @@ bool SnippetStore::Save(std::string& error) const {
     // Written beside and renamed over, as the connection list is.
     const std::string temp = file_ + ".tmp";
     if (!UltraCanvas::JSON::SerializeToFile(temp, root, options)) {
-        error = "cannot write " + temp;
+        error = TrF("cannot write {0}", temp);
         return false;
     }
     std::error_code ec;
     std::filesystem::rename(PathFromUtf8(temp), PathFromUtf8(file_), ec);
     if (ec) {
-        error = "cannot replace " + file_ + ": " + ec.message();
+        error = TrF("cannot replace {0}: {1}", file_, ec.message());
         return false;
     }
     return true;

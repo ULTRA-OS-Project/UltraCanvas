@@ -1,10 +1,11 @@
 // UltraCloud/providers/UltraCloudOneDrive.cpp
+// Version: 0.7.0 - GetUsage
 // Version: 0.6.0 - a transfer keeps the file's dates: fileSystemInfo sent with an
 //                  upload, read back after a download
 // Version: 0.5.0 - a download is written to disk as it arrives (DownloadToFile),
 //                  an upload sent from the file as it goes (bodyFilePath)
 // Version: 0.4.0 - each further page of a listing is logged
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudOneDrive.h>
 #include <UltraCloud/UltraCloudLog.h>
@@ -83,6 +84,25 @@ Result OneDriveProvider::AccountInfo(const Account&, const Credentials& credenti
     JSONValue v = ParseJson(BodyText(resp));
     username = v["userPrincipalName"].GetString(v["mail"].GetString());
     displayName = v["displayName"].GetString();
+    return Result::Ok();
+}
+
+Result OneDriveProvider::GetUsage(const Account&, const Credentials& credentials,
+                                  StorageUsage& out) {
+    out = StorageUsage{};
+    UltraNetHttpRequest req;
+    req.url = std::string(kGraph) + "/me/drive" + Query({{"$select", "quota"}});
+    UltraNetResponse resp;
+    UltraNetResult net = Send(credentials, req, resp);
+    Result r = FromHttp(net, resp, "read the storage used");
+    if (!r) return r;
+    const JSONValue v = ParseJson(BodyText(resp));
+    const JSONValue& quota = v["quota"];
+    out.usedBytes = quota["used"].GetInteger(StorageUsage::kUnknown);
+    const int64_t total = quota["total"].GetInteger(0);
+    if (total > 0) out.limitBytes = total;
+    if (out.usedBytes < 0)
+        return Result::Error(ResultCode::Unsupported, "OneDrive does not say how much is used");
     return Result::Ok();
 }
 

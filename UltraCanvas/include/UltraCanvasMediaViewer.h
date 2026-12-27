@@ -57,6 +57,12 @@
 // inside that segment so the path can be extended one level; long paths
 // collapse their middle into a "..." overflow menu.
 //
+// A finger swipes to the next file (to the left) or the previous one: the
+// picture follows it with its neighbour beside it, and turns or springs back
+// when let go. A zoomed-in picture is moved by the finger instead, and the
+// first and the last file do not go round. With a mouse, a click turns to the
+// next file; a finger's tap does not.
+//
 // Drag a folder onto the widget to browse it; drag a single file to browse the
 // folder that file lives in (it is shown first), or several files to view just
 // those. The Open dialog follows the same rule.
@@ -80,6 +86,10 @@
 // (SetTransparencyPaletteVisible turns it off, onTransparentBackgroundChanged
 // reports what was picked).
 //
+// On a phone the bars are others (SetPhoneLayout): above the picture Back, what
+// is shown and a menu, below it the information line and Details, all of a
+// size for a finger; a tap on the picture hides them.
+//
 // IsPlayingMedia says whether a shown video or sound is playing, so a host
 // that reopens a file which changed on disk can leave one being played alone.
 //
@@ -88,6 +98,18 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.44.0 - right-click on the path bar: Open folder (in the file manager), Copy path
+// Version: 1.43.0 - Save as for every kind of file, as itself or as a similar type
+//                   (UltraCanvasFileLoader::ConvertFile): a document, a page, text, a deck, a PDF, a
+//                   sheet, an e-book, a 3D model, a .ucd, a font; on the toolbar for every file beside
+//                   Print, in the right-click and the phone menu, and Ctrl+S
+// Version: 1.42.0 - the phone layout (SetPhoneLayout): a header with Back (SetBackAction), the
+//                   file's caption (SetCaptionProvider) and a menu, a touch-sized bar below, and a
+//                   finger's tap on the picture that hides both and brings them back
+// Version: 1.41.0 - a finger's swipe turns to the next or previous file (CanSwipe), its picture beside
+//                   the one on show; SetFilesOnRequest: a list whose files are fetched when reached;
+//                   a finger's tap no longer turns to the next file
+// Version: 1.40.0 - GetProcessedPixels takes the size a drawing is to be drawn for
 // Version: 1.39.0 - the info bar keeps the dark look under a light theme (its text was dark on the
 //                   dark bar) and shows the zoom in a label of its own, which a narrow pane no
 //                   longer cuts off; the wheel zooms a picture by the travel the event measured
@@ -169,7 +191,7 @@
 // Version: 1.13.0 - one compact toolbar row (flat, 16 px icons, scrolls when
 //                   narrow); Details only in the info bar
 // Version: 1.12.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -186,6 +208,7 @@
 #include "UltraCanvasAudioFileInfo.h"  // AudioFileInfo: a sound's facts and tags, likewise
 #include "UltraCanvasSessionLock.h"   // ForgetPasswords when the session locks
 #include <string>
+#include <thread>
 #include <vector>
 #include <memory>
 #include <functional>
@@ -201,6 +224,7 @@ namespace UltraCanvas {
 class UltraCanvasToolbar;
 class UltraCanvasMenu;               // the right-click menu
 class UltraCanvasButton;
+struct ButtonStyle;
 class UltraCanvasDropdown;
 class UltraCanvasLabel;
 class UltraCanvasSlider;
@@ -285,30 +309,36 @@ struct MediaAdjustments {
 // show. The viewer offers only these, so a video, a PDF or a 3D model is not
 // given colour sliders it cannot apply. Details (in the info bar) is always
 // available.
-//   bitmap image          zoom, transform, colour, save
+//   bitmap image          zoom, transform, colour, save (with its edits, in
+//                         any bitmap type)
 //   SVG / vector drawing  zoom, transform, save - on the image surface; the
 //                         vector view zooms and saves. Save writes the
 //                         drawing in any vector or bitmap type, or, turned
 //                         or mirrored here, the picture
-//   *.ucd preview         zoom (it is a picture of a document, not an image)
-//   PDF, e-book           zoom
+//   *.ucd preview         zoom (it is a picture of a document, not an
+//                         image), save
+//   PDF, e-book           zoom, save
 //   audio                 save (in any audio type this build encodes)
 //   video                 save (in any type FileLoader's ConvertVideoFile
 //                         writes - none unless a converter is registered,
 //                         VideoFX's: VideoFX_RegisterWithFileLoader); repair,
 //                         for a damaged MP4 / MOV that can be put right
 //                         (UltraCanvasFileLoader::CanRepairVideoFile)
-//   everything else       nothing: text, spreadsheet, font and 3D model
-//                         views bring their own controls
-// Print is the one tool that stays on the toolbar for every file, greyed
-// where it does not apply: a bitmap or a drawing, a PDF, a word-processing
-// document and a deck shown as its slides print (not while one waits for
-// Unlock) - not a video, a sound, a 3D model, or anything else yet.
+//   everything else       save: text, spreadsheet, font and 3D model views
+//                         bring their own controls
+// Save as and Print stay on the toolbar for every file, greyed where they do
+// not apply. Save as is there for every file that opened (not while it waits
+// for Unlock): where nothing above says otherwise, as itself - a copy - or as
+// a similar type (UltraCanvasFileLoader::AddConversionSaveTypes): a document,
+// page, text or e-book as .odt, .docx, .pdf, .html, .md or .txt, a deck, a
+// spreadsheet, a 3D model or a layered image as another of its kind. Print is
+// for a bitmap or a drawing, a PDF, a word-processing document and a deck
+// shown as its slides - not a video, a sound, a 3D model, or anything else yet.
 struct MediaViewerTools {
     bool zoom      = false;   // zoom out / zoom level / zoom in / fit
     bool transform = false;   // rotate left / right, mirror horizontally / vertically
     bool colour    = false;   // adjustments panel and Curves (with its histogram)
-    bool save      = false;   // Save as... (a picture with its edits, a drawing, a recording, a video)
+    bool save      = false;   // Save as... (what is on show, as its own or a similar type)
     bool unlock    = false;   // Unlock... (a password-protected file not unlocked yet)
     bool repair    = false;   // Repair... (a damaged video whose damage leaves something to repair)
     bool print     = false;   // Print... (a picture as shown, a drawing, a PDF, a word-processing document, a deck)
@@ -380,11 +410,26 @@ public:
     // The same picture in memory - what Print puts on paper: 8-bit RGBA, not
     // premultiplied, top-down, width * 4 bytes per row; shrunk to `maxEdge`
     // pixels on its long side when that is given and it is larger. False,
-    // with `error`, without an image (or without libvips).
+    // with `error`, without an image (or without libvips). `size`: a drawing
+    // is drawn again for that size, as SaveProcessed draws it (at least as
+    // large; the writer shrinks it to fit); a picture ignores it.
     bool GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height, std::string& error,
-                            int maxEdge = 0) const;
+                            int maxEdge = 0, const FileSaveImageSize& size = FileSaveImageSize()) const;
 
     void SetCanvasColor(const Color& c) { canvasColor = c; RequestRedraw(); }
+
+    // ===== SLIDING ASIDE (a finger's swipe) =====
+    // The picture drawn `offset` points aside, and in the space it leaves its
+    // neighbour, fitted to the surface: the next one for a negative offset,
+    // the previous one for a positive. Null while the neighbour is not ready.
+    // 0 puts the picture back; showing another one does too.
+    void SetSlide(double offset, std::shared_ptr<UCImage> neighbour = nullptr,
+                  std::shared_ptr<UCPixmap> neighbourPixmap = nullptr);
+    double GetSlideOffset() const { return slideOffset; }
+    static constexpr double kSlideGap = 16.0;   // between the two pictures
+    // The size a picture is drawn at when fitted, as DrawImage asks for it.
+    // Any thread: `bounds` is the surface's size.
+    static Point2Di FittedPixels(int imageWidth, int imageHeight, const Size2Df& bounds, bool enlarges);
 
     // Whether fit-to-window enlarges a picture smaller than the surface (the
     // default: the picture fills the pane) or shows it at its own size,
@@ -413,6 +458,9 @@ public:
     // +1 == next) and when the view geometry changes (to refresh the info bar).
     std::function<void(int)> onNavigate;
     std::function<void()>    onViewChanged;
+    // A finger's tap on the picture; a double tap (which fits it again)
+    // reports a second one.
+    std::function<void()>    onTap;
     // Called when files are dropped onto the surface (so the host viewer can
     // load them). Lets the drop work whether the event lands on the surface or
     // bubbles up to the viewer.
@@ -491,6 +539,9 @@ private:
     // A touchpad's stream of wheel events zooms by a share of a notch each.
     UltraCanvasWheelZoomStep wheelZoomStep;
     double panX = 0.0, panY = 0.0;
+    double slideOffset = 0.0;                       // SetSlide
+    std::shared_ptr<UCImage>  slideNeighbour;
+    std::shared_ptr<UCPixmap> slideNeighbourPixmap;
     int    rotationQuarters = 0;
     bool   flipH = false, flipV = false;
 
@@ -565,8 +616,24 @@ public:
     void OpenFileWhenShown(const std::string& filePath);
     void OpenFolderWhenShown(const std::string& folderPath, const std::string& selectFile = "");
     void SetFilesWhenShown(const std::vector<std::string>& files, size_t startIndex = 0);
-    // True from one of those until its file is opened; the path it shows.
-    bool IsLoading() const { return !loadingPath.empty(); }
+
+    // A list whose files are not at hand: a photo library's items, which the
+    // system hands out one by one. `request` is asked for a file when it is
+    // reached (and for its neighbours before that, once a finger is in use)
+    // and answers with its path, or "" when it cannot be read - now or later,
+    // on the UI thread. The viewer keeps `request` until another list
+    // replaces it. The entries are shown in the caller's order, whatever they
+    // are; nothing is left out. `startPath`: the first file, when known.
+    using FileRequest = std::function<void(size_t index, std::function<void(const std::string& path)> onReady)>;
+    void SetFilesOnRequest(size_t count, size_t startIndex, FileRequest request,
+                           const std::string& startPath = "");
+    // The same for a host that shows its window first (OpenFileWhenShown).
+    void SetFilesOnRequestWhenShown(size_t count, size_t startIndex, FileRequest request,
+                                    const std::string& startPath);
+
+    // True from one of the WhenShown calls until its file is opened, and
+    // while the current file is being fetched; the path it shows, if known.
+    bool IsLoading() const { return !loadingPath.empty() || fetchingCurrent; }
     const std::string& GetLoadingPath() const { return loadingPath; }
 
     // The file on show changed: the path now shown, the one being loaded
@@ -581,6 +648,11 @@ public:
     void Next();
     void Previous();
     void GoTo(size_t index, bool animated);
+    // Whether a finger's swipe turns to another file now: there is more than
+    // one, and what is on show is a picture that fits, a video or a sound.
+    bool CanSwipe() const;
+    // Whether the file `step` away (-1, 1) is decoded and ready to slide in.
+    bool IsNeighbourReady(int step) const;
 
     // ===== SLIDESHOW =====
     void PlaySlideshow();
@@ -649,7 +721,8 @@ public:
     // ===== CONTEXT MENU =====
     // A right-click on the picture (or the player, the drawing, the model...)
     // opens the viewer's menu: Previous, Next, the slideshow, and Display
-    // with Full screen and the zoom. The document view, the spreadsheet and
+    // with Full screen and the zoom - in the phone layout one list of rows
+    // for a finger, without Full screen: a tap does that. The document view, the spreadsheet and
     // the text views keep the menus of their own. Public so a host and a
     // test can open it at a point in the window.
     void ShowContextMenu(const Point2Di& windowPoint);
@@ -786,6 +859,36 @@ public:
     void SetInfoBarVisible(bool visible);
     bool GetInfoBarVisible() const { return infoBarVisible; }
 
+    // ===== PHONE LAYOUT =====
+    // For a window the size of a phone, worked with a finger: in place of the
+    // path bar and the toolbar a header with a Back button, what is shown
+    // (two lines, see SetCaptionProvider) and a "more" button - the viewer's
+    // menu - and under the picture the information line with Details, every
+    // button 44 points high. A finger's tap on the picture hides both bars and
+    // brings them back; so does what has no picture to tap, such as a video.
+    // The palette for the backdrop of a transparent picture and the colour
+    // adjustments are left out. SetTopBarsVisible is the header here, full
+    // screen and the slide show put both bars aside as they do the others.
+    void SetPhoneLayout(bool on);
+    bool IsPhoneLayout() const { return phoneLayout; }
+    // What the header's Back button does - leaving the viewer is the host's
+    // to do, so without one there is no button. It runs inside the button's
+    // click: a host that destroys the viewer posts that (PostToUIThread).
+    // UltraCanvasMediaViewerWindow closes its window.
+    void SetBackAction(std::function<void()> action);
+    // What the header says of entry `index` of the list: a photo's day, say,
+    // over its time and place. Without a provider the file's name over its
+    // number. Asked again for each file shown, also while it is fetched.
+    struct Caption {
+        std::string title;
+        std::string detail;   // the second line; "" leaves it out
+    };
+    using CaptionProvider = std::function<Caption(size_t index)>;
+    void SetCaptionProvider(CaptionProvider provider);
+    // The phone layout's bars, put aside by a tap or this.
+    void SetPhoneBarsHidden(bool hidden);
+    bool ArePhoneBarsHidden() const { return phoneBarsHidden; }
+
     // ===== TOOLS FOR THE SHOWN FILE =====
     // Which view / edit tools apply to what is on show (see MediaViewerTools),
     // decided on every load. The toolbar shows only these groups,
@@ -837,6 +940,14 @@ public:
     // where GetAvailableTools().print is false; a failure says why in a
     // message and on the info bar, a cancelled dialog says nothing.
     void Print();
+    // Save as... (the toolbar's button, the menus, Ctrl+S): the Save dialog
+    // for what is on show - a picture with its edits in any bitmap type, a
+    // drawing in any vector or bitmap type, a recording or a video in the
+    // types this build encodes, anything else as itself or as a similar type
+    // (UltraCanvasFileLoader::AddConversionSaveTypes / ConvertFile). Does
+    // nothing where GetAvailableTools().save is false; a failure says why in
+    // a message and on the info bar.
+    void ShowSaveDialog();
     // Asks for the password in a dialog over the viewer's window - again
     // when it is not right - and shows the file whole once it is.
     void Unlock();
@@ -894,6 +1005,11 @@ public:
     bool AcceptsFocus() const override { return true; }
     void SetWindow(UltraCanvasWindowBase* win) override;
     bool OnEvent(const UCEvent& event) override;
+    // A finger's swipe to the next or the previous file (CanSwipe).
+    bool CanScrollByTouch(int dx, int dy) const override;
+    bool ScrollByTouch(int dx, int dy) override;
+    bool EndScrollByTouch(float vx, float vy) override;
+    bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override;
     // Lays the children out, then fits the Details panel over the active view
     // (and the loading ring over the middle of the display).
     void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override;
@@ -1035,15 +1151,16 @@ private:
     // Histogram of the shown image for the Curves dialog backdrop, one bin per
     // 8-bit level per channel. Empty when there is no image (or no libvips).
     void FillCurveHistograms(UltraCanvasCurvesDialog& dialog) const;
-    // Save as..., for what is on show: a picture (the edits baked in, any
-    // bitmap type), a drawing (every vector and bitmap type this build
-    // writes - SaveVectorDocument) or a recording (every audio type it
-    // encodes - ConvertAudioFile).
-    void ShowSaveDialog();
     // The PDF of the word-processing document on show - the pages the
     // document view shows, kept for Print; empty for anything else.
     std::vector<uint8_t> shownDocumentPdf;
     void ShowImageSaveDialog();
+    // Anything without a dialog of its own here: the file's own type and the
+    // similar ones FileLoader converts it to (AddConversionSaveTypes).
+    void ShowConvertedSaveDialog();
+    // ... written: the file copied or converted, a sheet as it is on show;
+    // asks before a password-protected file is saved without its password.
+    void SaveConverted(const std::string& source, const std::string& target);
     void ShowDrawingSaveDialog(std::shared_ptr<VectorStorage::VectorDocument> drawing);
     void ShowAudioSaveDialog();
     void ShowVideoSaveDialog();
@@ -1166,8 +1283,23 @@ private:
     bool playButtonShowsPause = false;
     // A deck shown as its slides (not locked, not as its outline).
     bool ShowingSlides() const;
-    bool topBarsVisible = true;    // breadcrumb + toolbars above the surface
+    bool topBarsVisible = true;    // breadcrumb + toolbars, or the phone header, above the surface
     bool infoBarVisible = true;    // the info bar under it
+
+    // ----- The phone layout (SetPhoneLayout) -----
+    void BuildPhoneHeader();
+    void UpdatePhoneHeader();           // the caption of the file on show
+    void AddPhoneMenuItems(UltraCanvasMenu& menu);
+    void OpenMoreMenu();                // under the header's button
+    bool phoneLayout = false;
+    bool phoneBarsHidden = false;
+    std::function<void()> backAction;
+    CaptionProvider captionProvider;
+    std::shared_ptr<UltraCanvasContainer> phoneHeader;
+    std::shared_ptr<UltraCanvasButton>    backButton;
+    std::shared_ptr<UltraCanvasButton>    moreButton;
+    std::shared_ptr<UltraCanvasLabel>     captionTitle, captionDetail;
+    std::shared_ptr<ButtonStyle> desktopBarButton;   // the info bar's icon buttons outside it
 
     std::shared_ptr<UltraCanvasBreadcrumb>   breadcrumb;
     std::shared_ptr<UltraCanvasToolbar>      toolbar;   // browse / slideshow / view / edit
@@ -1177,6 +1309,8 @@ private:
     std::shared_ptr<UltraCanvasContainer>    bottomBar;
     std::shared_ptr<UltraCanvasLabel>        infoLabel;
     std::shared_ptr<UltraCanvasLabel>        zoomLabel;     // the zoom, right of the info text: never cut off
+    bool fileOpened = false;    // the text, sheet, model, book, font ... view read the file on show (Save as)
+    bool sheetEdited = false;   // the sheet on show was changed since it was opened
     bool audioOpened = false;   // the player opened the recording on show (Save as)
     bool videoOpened = false;   // ... and the video on show
     std::shared_ptr<VideoSaveJob> videoSaveJob;   // a video being saved (StartVideoSave)
@@ -1273,7 +1407,47 @@ private:
     void EndLoading();
     void SchedulePendingOpen(unsigned delayMs);
     void RunPendingOpen(unsigned generation);
+    void ShowLoadingRing(bool on);
     std::string loadingPath;
+
+    // ----- Files on request (SetFilesOnRequest) -----
+    // An entry of `playlist` is "" until its file has been fetched.
+    FileRequest fileRequest;
+    unsigned listGeneration = 0;        // an answer for an earlier list is dropped
+    std::set<size_t> requestedFiles;    // asked for, not answered
+    std::set<size_t> missingFiles;      // answered with ""
+    bool fetchingCurrent = false;       // the current one is on its way
+    void RequestListFile(size_t index);
+    void FetchCurrent();
+    // Another list takes over: nothing of this one's is waited for.
+    void ForgetFileList();
+
+    // ----- The swipe -----
+    struct Neighbour {
+        size_t index = 0;
+        std::string path;
+        Size2Df bounds;                 // the surface it was fitted to
+        std::shared_ptr<UCImage> image;
+        std::shared_ptr<UCPixmap> pixmap;
+    };
+    std::vector<Neighbour> neighbours;  // the ready ones, at most two
+    bool neighboursWanted = false;      // a finger is in use
+    std::thread neighbourWorker;        // decodes one; joined before the next and at the end
+    bool neighbourWorking = false;
+    void PrepareNeighbours();
+    void NeighbourDone(unsigned generation, Neighbour done);
+    const Neighbour* FindNeighbour(size_t index) const;
+    bool HasStep(int step) const;       // the file `step` away exists (no going round)
+    void ShowSwipe(double offset);
+    void SettleSwipe(int step);         // slide on to that file, or back (0)
+    void FinishSettling();
+    void CancelSwipe();
+    bool swiping = false;               // a finger is on it
+    double swipeDistance = 0.0;         // how far it went
+    TimerId settleTimer = 0;
+    int settleStep = 0;
+    double settleFrom = 0.0, settleTo = 0.0;
+    std::chrono::steady_clock::time_point settleStart;
     std::function<void()> pendingOpen;
     unsigned openGeneration = 0;        // which BeginLoading a scheduled open belongs to
     bool pendingOpenScheduled = false;  // the after-a-frame open is on its way
@@ -1288,6 +1462,7 @@ private:
     SessionLockListenerId sessionLockListener = 0;
     std::shared_ptr<UltraCanvasButton> unlockButton;   // in the info bar
     std::shared_ptr<UltraCanvasButton> repairButton;   // in the info bar: a damaged video
+    std::shared_ptr<UltraCanvasButton> detailsButton;  // ... the Details
     std::shared_ptr<UltraCanvasButton> settingsButton; // ... and the host's settings (SetSettingsAction)
     std::function<void()> settingsAction;
 

@@ -45,14 +45,15 @@ under `/sys`, one call on the system bus.
 | `SetScreenBrightness(int percent, std::string* error = nullptr)` | 1..100; 0 is refused, since on many panels it switches the light off altogether. False with the reason. |
 | `IsOnBattery()` | Whether the computer is running down its battery right now. False on mains power, with a battery held at a charge limit, and with no battery. |
 | `CanSuspend()`, `Suspend(std::string* error = nullptr)` | Suspend to RAM, as a desktop's "Suspend" does. `Suspend` returns when the system has accepted the request, not when the computer wakes again; false with the reason. |
-| `GetBackendName()` | `"logind+x11"`, `"logind+wayland"` (a Wayland build), or `"null"`. |
+| `GetBackendName()` | `"logind+x11"`, `"logind+wayland"` (a Wayland build), `"windows"`, `"macos"`, or `"null"`. |
 
 ## Backends
 
 | Platform | What answers |
 |---|---|
 | Linux | **Idle time:** the X server's `IDLETIME` counter (the SYNC extension), read on a connection of the module's own; a Wayland build asks the compositor (`ext-idle-notify-v1`, one notification of 5 seconds on a connection of the module's own) and reports `-1` where the compositor lacks the protocol. **Inhibitors:** logind's `ListInhibitors` ("idle" locks in "block" mode), the `org.freedesktop.ScreenSaver` service above, and on X11 the X screen saver's state (MIT-SCREEN-SAVER through `libXss`, loaded at run time where installed); on Wayland a window's `zwp_idle_inhibit` holds the compositor's notification back, so the idle time itself stays 0. **Backlight:** the firmware's or platform's device under `/sys/class/backlight` (else the first), written directly where the file is writable, else through logind's `Session.SetBrightness`. **On battery:** a power supply of type `Battery` - not a mouse's or keyboard's - that reports `Discharging`. **Suspend:** logind's `Manager.CanSuspend` and `Suspend`. **Power manager:** `org.gnome.SettingsDaemon.Power`, `org.kde.Solid.PowerManagement`, `org.xfce.PowerManager`, `org.mate.PowerManager`, `org.cinnamon.SettingsDaemon.Power` or `org.freedesktop.PowerManagement` owned on the session bus. |
-| Windows, macOS | `HasSystemPowerManager()` is true ("Windows", "macOS"): the system dims and suspends itself. The other calls say "not available" (`-1`, false). |
+| Windows | `HasSystemPowerManager()` is true ("Windows"): the system dims and suspends itself, so the brightness and suspending say "not available" (`-1`, false). **Idle time:** `GetLastInputInfo`, the whole session's keyboard, mouse and touch. **Inhibitors:** the system's execution state - a program that asked for the screen to stay on; Windows does not say which, so `who` is empty. **On battery:** `GetSystemPowerStatus`. |
+| macOS | `HasSystemPowerManager()` is true ("macOS"), as on Windows. **Idle time:** the registry's `HIDIdleTime`. **Inhibitors:** the `PreventUserIdleDisplaySleep` power assertion; `who` is empty. **On battery:** the power source macOS says is providing. |
 | Elsewhere | Nothing is read: `-1` and false throughout. |
 
 ## Trying it on a computer
@@ -81,15 +82,18 @@ With `--watch` running, a film in a browser or a player must show as
   saver (`XScreenSaverSuspend`: SDL games, older players) is told to nobody
   by the server, but it shows: the saver's timeout passes and the saver is
   still off. `IsIdleInhibited` reads that. For it to be readable before a
-  screen would dim, `ServeIdleInhibition` makes the caller the X screen
-  saver: a 1x1 window off the screen stands in for the blanking, and the
-  saver's timeout is 20 seconds - so the X server no longer blanks the
-  screen by itself while the caller runs. `StopServingIdleInhibition` puts
-  the user's timeout back; it is kept in a property on the root window
-  meanwhile (`_ULTRACANVAS_SCREEN_SAVER_BEFORE`), so a caller that dies
-  leaves the next one able to. Where another program is the saver already
-  (a locker such as xss-lock) nothing is taken, and its timeout is read the
-  same way. Without `libXss.so.1`, or with the saver switched off
+  screen would dim, `ServeIdleInhibition` sets the X screen saver to a
+  timeout of 20 seconds and to show nothing (no blanking, no exposures) - so
+  the X server no longer blanks the screen by itself while the caller runs.
+  There is no saver window: while one is up, wherever it is, the server draws
+  nothing of 32-bit windows such as UltraCanvas's, and they stand still until
+  the next input. `StopServingIdleInhibition` puts the user's settings back;
+  they are kept in a property on the root window meanwhile
+  (`_ULTRACANVAS_SCREEN_SAVER_BEFORE`), so a caller that dies leaves the next
+  one able to. Where another program is the saver already (a locker such as
+  xss-lock) nothing is taken, and its timeout is read the same way; one that
+  becomes the saver later gets the user's settings back at the next
+  `GetIdleSeconds`. Without `libXss.so.1`, or with the saver switched off
   (`xset s off`) and not taken, a suspension is not seen. A program that
   suspends the saver while the person is already away is seen with the
   next input, not before.

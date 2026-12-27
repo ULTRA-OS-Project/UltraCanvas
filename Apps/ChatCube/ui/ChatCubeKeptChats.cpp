@@ -1,13 +1,18 @@
 // Apps/ChatCube/ui/ChatCubeKeptChats.cpp
 // The kept chats on disk, encrypted (see ChatCubeKeptChats.h).
+// Version: 0.1.3 - what a line about a group's members says ("notice", "names")
+// Version: 0.1.2 - which reactions are our own ("own")
+// Version: 0.1.1 - the drafts ("drafts": the words, the reply, the files waiting), in the same file
 // Version: 0.1.0
-// Last Modified: 2026-12-13
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeKeptChats.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasPathUtf8.h"
+
+#include <algorithm>
 
 #ifdef CHATCUBE_HAS_ULTRACRYPT
 #include "UltraCrypt/UltraCryptCore.h"
@@ -116,6 +121,12 @@ JSONValue MessageToJson(const UltraIMMessage& m) {
     o.Set("text", m.text);
     if (m.type != UltraIMMessageType::Text && m.type != UltraIMMessageType::SystemEvent)
         o.Set("file", AttachmentToJson(m.attachment));
+    if (m.notice != UltraIMNotice::Other) {
+        o.Set("notice", static_cast<int>(m.notice));
+        JSONValue names = JSONValue::MakeArray();
+        for (const std::string& name : m.noticeNames) names.Append(JSONValue(name));
+        o.Set("names", std::move(names));
+    }
     if (!m.replyTo.messageId.empty()) {
         JSONValue r = JSONValue::MakeObject();
         r.Set("id", m.replyTo.messageId);
@@ -135,6 +146,7 @@ JSONValue MessageToJson(const UltraIMMessage& m) {
             JSONValue r = JSONValue::MakeObject();
             r.Set("e", emoji);
             r.Set("n", count);
+            if (std::find(m.ownReactions.begin(), m.ownReactions.end(), emoji) != m.ownReactions.end()) r.Set("own", true);
             list.Append(std::move(r));
         }
         o.Set("reactions", std::move(list));
@@ -154,6 +166,8 @@ UltraIMMessage MessageFromJson(const JSONValue& o) {
     m.type = static_cast<UltraIMMessageType>(o["type"].GetInteger());
     m.text = o["text"].GetString();
     if (o["file"].IsObject()) m.attachment = AttachmentFromJson(o["file"]);
+    m.notice = static_cast<UltraIMNotice>(o["notice"].GetInteger());
+    for (const JSONValue& name : o["names"].GetElements()) m.noticeNames.push_back(name.GetString());
     if (o["reply"].IsObject()) {
         const JSONValue& r = o["reply"];
         m.replyTo.messageId = r["id"].GetString();
@@ -169,8 +183,10 @@ UltraIMMessage MessageFromJson(const JSONValue& o) {
     // One still on its way when ChatCube closed went with it, or did not:
     // the history fetched when the chat opens says which.
     if (m.deliveryStatus == UltraIMDeliveryStatus::Sending) m.deliveryStatus = UltraIMDeliveryStatus::Failed;
-    for (const JSONValue& r : o["reactions"].GetElements())
+    for (const JSONValue& r : o["reactions"].GetElements()) {
         m.reactions.emplace_back(r["e"].GetString(), static_cast<int>(r["n"].GetInteger()));
+        if (r["own"].GetBoolean()) m.ownReactions.push_back(r["e"].GetString());
+    }
     return m;
 }
 
@@ -179,8 +195,8 @@ UltraIMMessage MessageFromJson(const JSONValue& o) {
 #ifndef CHATCUBE_HAS_ULTRACRYPT
 
 bool KeptChatsFile::Available() { return false; }
-bool KeptChatsFile::Save(const KeptMessages&) const { return false; }
-bool KeptChatsFile::Load(KeptMessages&) const { return false; }
+bool KeptChatsFile::Save(const KeptMessages&, const KeptDrafts&) const { return false; }
+bool KeptChatsFile::Load(KeptMessages&, KeptDrafts*) const { return false; }
 
 #else
 
@@ -206,7 +222,7 @@ bool KeptChatsFile::Available() {
     return available;
 }
 
-bool KeptChatsFile::Save(const KeptMessages& chats) const {
+bool KeptChatsFile::Save(const KeptMessages& chats, const KeptDrafts& drafts) const {
     if (!Available() || folder_.empty()) return false;
     std::error_code ec;
     fs::create_directories(PathFromUtf8(folder_), ec);
@@ -226,6 +242,27 @@ bool KeptChatsFile::Save(const KeptMessages& chats) const {
         list.Append(std::move(chat));
     }
     root.Set("chats", std::move(list));
+    // The drafts: a reader before them passes the key by.
+    JSONValue unsent = JSONValue::MakeArray();
+    for (const KeptDraft& d : drafts) {
+        if (d.conversationId.empty() || (d.text.empty() && d.files.empty())) continue;
+        JSONValue draft = JSONValue::MakeObject();
+        draft.Set("conv", d.conversationId);
+        draft.Set("text", d.text);
+        if (!d.replyTo.messageId.empty()) draft.Set("reply", MessageToJson(d.replyTo));
+        if (!d.files.empty()) {
+            JSONValue files = JSONValue::MakeArray();
+            for (const auto& [path, own] : d.files) {
+                JSONValue f = JSONValue::MakeObject();
+                f.Set("path", path);
+                if (own) f.Set("own", true);
+                files.Append(std::move(f));
+            }
+            draft.Set("files", std::move(files));
+        }
+        unsent.Append(std::move(draft));
+    }
+    if (!unsent.GetElements().empty()) root.Set("drafts", std::move(unsent));
     JSONSerializeOptions compact;
     compact.pretty = false;
     std::string text = JSON::Serialize(root, compact);
@@ -242,8 +279,9 @@ bool KeptChatsFile::Save(const KeptMessages& chats) const {
     return WriteAll(DataPath(folder_), file.data(), file.size(), true);
 }
 
-bool KeptChatsFile::Load(KeptMessages& chats) const {
+bool KeptChatsFile::Load(KeptMessages& chats, KeptDrafts* drafts) const {
     chats.clear();
+    if (drafts) drafts->clear();
     if (!Available() || folder_.empty()) return false;
     std::string file;
     if (!ReadAll(DataPath(folder_), file)) return false;
@@ -269,6 +307,21 @@ bool KeptChatsFile::Load(KeptMessages& chats) const {
         std::vector<UltraIMMessage> messages;
         for (const JSONValue& m : chat["messages"].GetElements()) messages.push_back(MessageFromJson(m));
         if (!messages.empty()) chats.emplace_back(conversationId, std::move(messages));
+    }
+    if (!drafts) return true;
+    for (const JSONValue& d : root["drafts"].GetElements()) {
+        KeptDraft draft;
+        draft.conversationId = d["conv"].GetString();
+        draft.text = d["text"].GetString();
+        if (d["reply"].IsObject()) draft.replyTo = MessageFromJson(d["reply"]);
+        for (const JSONValue& f : d["files"].GetElements()) {
+            const std::string path = f["path"].GetString();
+            std::error_code ec;
+            if (!path.empty() && fs::is_regular_file(PathFromUtf8(path), ec))
+                draft.files.emplace_back(path, f["own"].GetBoolean());
+        }
+        if (draft.conversationId.empty() || (draft.text.empty() && draft.files.empty())) continue;
+        drafts->push_back(std::move(draft));
     }
     return true;
 }

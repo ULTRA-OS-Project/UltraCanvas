@@ -1,0 +1,48 @@
+{
+  "@language": "ar",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "zero": "{n} صورة",
+    "one": "{n} صورة",
+    "two": "{n} صورة",
+    "few": "{n} صور",
+    "many": "{n} صورة",
+    "other": "{n} صورة"
+  },
+  "1 selected": {
+    "zero": "تم تحديد {n} عنصر",
+    "one": "تم تحديد {n} عنصر",
+    "two": "تم تحديد {n} عنصر",
+    "few": "تم تحديد {n} عناصر",
+    "many": "تم تحديد {n} عنصرًا",
+    "other": "تم تحديد {n} عنصر"
+  },
+  "1 video": {
+    "zero": "{n} فيديو",
+    "one": "{n} فيديو",
+    "two": "{n} فيديو",
+    "few": "{n} فيديوهات",
+    "many": "{n} فيديو",
+    "other": "{n} فيديو"
+  },
+  "Allow access": "السماح بالوصول",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "اسمح بالصور والفيديوهات ضمن الأذونات في إعدادات UltraAlbum.",
+  "Ask again": "السؤال مجددًا",
+  "Choose more": "اختيار المزيد",
+  "Choose photos": "اختيار الصور",
+  "Days": "الأيام",
+  "No access to your photos": "لا يمكن الوصول إلى صورك",
+  "No photos here": "لا توجد صور هنا",
+  "No photos yet": "لا توجد صور بعد",
+  "Only the photos you chose are shown.": "تظهر الصور التي اخترتها فقط.",
+  "Open settings": "فتح الإعدادات",
+  "Reading your photos": "جارٍ قراءة صورك",
+  "See your photos here": "شاهد صورك هنا",
+  "Select": "تحديد",
+  "The photos and videos you take appear here.": "تظهر هنا الصور والفيديوهات التي تلتقطها.",
+  "This photo cannot be opened. Its file may be gone.": "تعذّر فتح هذه الصورة. ربما لم يعد ملفها موجودًا.",
+  "UltraAlbum cannot read the photos of this device yet.": "لا يستطيع UltraAlbum قراءة صور هذا الجهاز بعد.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "لا يُسمح لـ UltraAlbum بقراءة الصور والفيديوهات على هذا الجهاز، لذلك لا يوجد ما يُعرض.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "يعرض UltraAlbum الصور والفيديوهات الموجودة على هذا الجهاز. وتبقى عليه: لا يُرفع أي شيء.",
+  "You have not chosen any photos for UltraAlbum.": "لم تختر أي صور لـ UltraAlbum."
+}

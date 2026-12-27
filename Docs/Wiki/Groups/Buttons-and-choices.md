@@ -22,6 +22,7 @@
 | [`UltraCanvasSlider`](../Elements/UltraCanvasSlider.md) | A value on a range | `onValueChanged`, `onValueChanging`, `onPress`, `onRelease`, `onClick`, `tickLabelFormatter`, `hoverText`, `onLowerValueChanged` … (+5 inherited) |
 | [`UltraCanvasStepper`](../Elements/UltraCanvasStepper.md) | Step through a sequence | `onStepChanged`, `onStepClicked` (+5 inherited) |
 | `UltraCanvasSwitch` | On-off switch | - |
+| [`UltraCanvasTableFormatBox`](../Elements/UltraCanvasTableFormatBox.md) | A document table's designs, header row, cell borders and background in one box, for the table the caret is in - in a panel, or a popup under a button | `onChanged`, `onClosed` (+8 inherited) |
 | [`UltraCanvasTableSizePicker`](../Elements/UltraCanvasTableSizePicker.md) | The size of a new table - a grid of squares lit from the top-left to the pointer, "3 × 4 table" under it, a click picks; grows at its edge; a popup under its button (`AttachTo`) | `onPick`, `onCancel`, `onHighlightChanged` (+5 inherited) |
 
 ## Related types named in this group

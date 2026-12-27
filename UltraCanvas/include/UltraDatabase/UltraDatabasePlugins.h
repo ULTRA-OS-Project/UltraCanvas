@@ -3,6 +3,7 @@
 // engine family. The built-in SQLite driver implements these same interfaces;
 // PostgreSQL / MySQL / ... arrive as additional drivers (Stage 2+ ships them
 // as loadable DSOs) without changing the core or any caller.
+// Version: 0.7.0 - IUltraDbDocumentStore::InsertBatch (UltraDb_DocInsertBatch)
 // Version: 0.6.0 - CreateVersionTableSql (SQL Server); Documents (UltraDatabaseDocument.h)
 // Version: 0.5.0 - DefaultPort, ThroughTunnel (SSH tunnels); ServerStatus
 // Version: 0.4.0 - server administration (UltraDatabaseServer.h)
@@ -56,6 +57,12 @@ public:
     virtual ~IUltraDbDocumentStore() = default;
     virtual UltraDbResult Insert(const std::string& collection, const std::vector<std::string>& documents,
                                  UltraDbDocumentWrite& out) = 0;
+    // UltraDb_DocInsertBatch: `documents` in one batch, ordered or going on
+    // past each one refused, every one refused in `out.errors` with its
+    // index. The default inserts them one at a time through Insert - right,
+    // only slower; a store that can send a batch overrides it.
+    virtual UltraDbResult InsertBatch(const std::string& collection, const std::vector<std::string>& documents,
+                                      bool ordered, UltraDbDocumentWrite& out);
     virtual UltraDbResult Find(const std::string& collection, const std::string& filter,
                                const UltraDbFindOptions& options, std::vector<std::string>& out) = 0;
     virtual std::unique_ptr<IUltraDbDocumentCursor> OpenCursor(const std::string& collection,

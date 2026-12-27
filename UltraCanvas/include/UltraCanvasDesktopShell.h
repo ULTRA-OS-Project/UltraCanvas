@@ -45,6 +45,17 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.26.0 - DesktopScreenInfo::name: the monitor's name where the system gives one, for what
+//                  is kept per monitor
+// Version: 1.25.0 - DesktopNoticeKind: a notice says whether its count is the publisher's own or a
+//                  total of other programs' (UltraNotifications'), which no taskbar button shows
+// Version: 1.24.0 - UltraCanvasLauncherCounts: the numbers other programs put on their icons
+//                  (com.canonical.Unity.LauncherEntry on Linux), for a taskbar to show
+// Version: 1.23.0 - CanReplaceSystemDesktop(Instead) is false on a Windows without a host for
+//                  its Store applications (Windows 10), and
+//                  GetSystemDesktopSwitchUnavailableReason(how) says so
+// Version: 1.22.1 - CanOpenDisplaySettings is false on Windows while no Microsoft Store
+//                  application can show its window (a desktop instead of Explorer on Windows 10)
 // Version: 1.22.0 - DesktopLaunchOptions: LaunchApplication as administrator and, on Windows,
 //                  in a compatibility mode (CanLaunchAsAdministrator, CompatibilityModes);
 //                  ApplicationEntryFromFile - a program, shortcut or desktop entry a person
@@ -89,7 +100,7 @@
 // Version: 1.4.0 - instead of the system's desktop (DesktopReplacement::Instead),
 //                  the notification area (UltraCanvasTrayHost), EndSession
 // Version: 1.3.0 - in place of the system's desktop (ReplaceSystemDesktop)
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -99,6 +110,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -152,6 +164,12 @@ namespace UltraCanvas {
         // Windows: n of its \\.\DISPLAYn device, which its display settings
         // show in the same way - else 0 (X11 numbers none).
         int number = 0;
+        // The system's name for the monitor's connection, which stays the
+        // same while the monitor is moved or changes its resolution: RandR's
+        // ("HDMI-1") on X11, the output's ("DP-1") on Wayland, "DISPLAY2" on
+        // Windows; empty where the platform names none. Not compared by ==,
+        // which asks whether two entries are the same place on the screen.
+        std::string name;
         // Capture pixels per unit of this rectangle: 1 where it is in
         // pixels already (X11, Wayland, Windows), the display's backing
         // scale on macOS - 2 on a Retina display. x * scale, y * scale,
@@ -207,7 +225,7 @@ namespace UltraCanvas {
         bool vpnConnected = false;      // a tunnel interface that is up
         bool internetInterfaceUp = false;  // any non-loopback interface with carrier
 
-        uint64_t bytesReceived = 0;     // over every non-loopback interface
+        uint64_t bytesReceived = 0;     // over the network, each byte once (TotalNetworkTraffic)
         uint64_t bytesSent = 0;
 
         int usbDeviceCount = 0;         // attached devices, hubs not counted
@@ -315,11 +333,21 @@ namespace UltraCanvas {
         std::string name;
     };
 
+    // What a notice's count is. A program's own (UltraMail's unread mail,
+    // ChatCube's unread messages) belongs on its taskbar button; a total of
+    // other programs' counts (UltraNotifications' unread notifications) does
+    // not - those programs show their own - only on an icon of its own.
+    enum class DesktopNoticeKind {
+        OwnCount,
+        TotalOfOthers
+    };
+
     struct DesktopNotice {
         std::string application;        // the publisher's name, as it was given
         int         count = 0;
         std::string text;               // optional: "14 unread, 3 today"
         int64_t     updatedUnixSeconds = 0;
+        DesktopNoticeKind kind = DesktopNoticeKind::OwnCount;   // a notice without one is OwnCount
     };
 
     class UltraCanvasDesktopShell {
@@ -594,12 +622,19 @@ namespace UltraCanvas {
         // Restoring removes either, and gives the taskbar back the state it
         // had before the first switch - that state, not a default.
         static bool CanReplaceSystemDesktop(DesktopReplacement how = DesktopReplacement::Beside);
-        // Why CanReplaceSystemDesktop() is false on a platform that has the
-        // switch, in a sentence to show the user: on Windows, a copy running
-        // from its MSIX package (the Microsoft Store), whose registry changes
-        // sign-in never sees. "" when the switch can be used, and where the
-        // platform has none - there is nothing to explain there.
-        static std::string GetSystemDesktopSwitchUnavailableReason();
+        // Why CanReplaceSystemDesktop(how) is false on a platform that has
+        // the switch, in a sentence to show the user. On Windows: a copy
+        // running from its MSIX package (the Microsoft Store), whose registry
+        // changes sign-in never sees - either way; and, for Instead, a
+        // Windows without a host for its Store applications when Explorer
+        // does not run (Windows 10: Settings and the other Store applications
+        // would not open, so only Beside is offered there). "" when the
+        // switch can be made, and where the platform has none - there is
+        // nothing to explain there. An account that already runs Instead on
+        // such a Windows keeps doing so: GetSystemDesktopReplacement() says
+        // Instead, and Beside and RestoreSystemDesktop are its ways out.
+        static std::string GetSystemDesktopSwitchUnavailableReason(
+                DesktopReplacement how = DesktopReplacement::Beside);
         static DesktopReplacement GetSystemDesktopReplacement();
         // Any replacement, Beside or Instead (not Off).
         static bool IsSystemDesktopReplaced();
@@ -638,7 +673,10 @@ namespace UltraCanvas {
         // installed (GNOME's or Plasma's settings, xfce4-display-settings,
         // wdisplays on Wayland, arandr on X11, ...). Does not wait for it.
         // False with the reason in `error`; CanOpenDisplaySettings() is
-        // false where there is nothing to open.
+        // false where there is nothing to open - on Windows also while a
+        // desktop runs instead of Explorer and Windows has no host for its
+        // Store applications (Windows 10): Settings is one, and would be
+        // started into a window that never shows.
         static bool CanOpenDisplaySettings();
         static bool OpenDisplaySettings(std::string* error = nullptr);
 
@@ -656,9 +694,12 @@ namespace UltraCanvas {
         // Publish `count` (and an optional line of text) under `application`.
         // Zero keeps the notice with a zero count, so a desktop can tell "no
         // mail" from "no mail client"; RemoveNotice withdraws it. Safe from
-        // any thread; the file is replaced atomically.
+        // any thread; the file is replaced atomically. `kind` says whether
+        // the count is the publisher's own or a total of other programs'
+        // (DesktopNoticeKind).
         static bool PublishNotice(const std::string& application, int count,
-                                  const std::string& text = "");
+                                  const std::string& text = "",
+                                  DesktopNoticeKind kind = DesktopNoticeKind::OwnCount);
         static bool RemoveNotice(const std::string& application);
         static std::vector<DesktopNotice> ReadNotices();
         static DesktopNotice ReadNotice(const std::string& application);
@@ -744,6 +785,56 @@ namespace UltraCanvas {
         std::atomic<bool> running{false};
         std::thread worker;
         PressedCallback callback;
+        struct Impl;
+        std::unique_ptr<Impl> impl;
+    };
+
+    // ===== THE NUMBERS PROGRAMS PUT ON THEIR ICONS =====
+    // What a program asks a panel or dock to show on its icon - the unread
+    // messages of ChatCube or Telegram, a download's count - for
+    // a taskbar that draws it. On Linux the programs send it as the signal
+    // com.canonical.Unity.LauncherEntry.Update on the session bus (the Unity
+    // launcher API, which UltraCanvasWindowBase::SetBadgeCount sends there
+    // too), naming themselves by their desktop entry; listening takes nothing
+    // from KDE's or GNOME's own panel, which hear the same signal. A
+    // program's number goes when the program leaves the bus.
+    //
+    //   UltraCanvasLauncherCounts counts;
+    //   counts.Start([this]() { countsDirty.store(true); });   // background thread!
+    //   ...
+    //   const int unread = counts.CountFor(window);   // DesktopWindowInfo, on the UI thread
+    //
+    // Start answers false, with the reason, without a session bus and where
+    // the platform has no such thing (Windows and macOS draw a program's
+    // number themselves). The callback runs on the listener's thread and
+    // must only hand the news over.
+    class UltraCanvasLauncherCounts {
+    public:
+        using ChangedCallback = std::function<void()>;
+
+        UltraCanvasLauncherCounts();
+        ~UltraCanvasLauncherCounts();
+
+        UltraCanvasLauncherCounts(const UltraCanvasLauncherCounts&) = delete;
+        UltraCanvasLauncherCounts& operator=(const UltraCanvasLauncherCounts&) = delete;
+
+        bool Start(ChangedCallback onChanged, std::string* error = nullptr);
+        // Joins the thread, so no callback runs after this returns. Safe twice.
+        void Stop();
+        bool IsRunning() const { return running.load(); }
+
+        // The numbers shown now, by desktop entry ("ChatCube.desktop",
+        // "org.telegram.desktop.desktop"); a hidden or zero count is left
+        // out. Any thread.
+        std::map<std::string, int> Counts() const;
+        // The number for a window's program, 0 for none: the entry named
+        // after its class or instance (WM_CLASS, any case, also as the last
+        // part of a reverse-DNS name), or the entry whose StartupWMClass= is
+        // its class. Reads desktop entries the first time a program is seen.
+        int CountFor(const DesktopWindowInfo& window) const;
+
+    private:
+        std::atomic<bool> running{false};
         struct Impl;
         std::unique_ptr<Impl> impl;
     };

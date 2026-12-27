@@ -9,7 +9,11 @@
 // picture drawn here - the framework has no calendar element - and its list
 // view, view switch and actions are elements.
 //
-// Version: 2.0.0
+// Version: 2.1.0 - the topology draws what the routers measured
+//                  (GetRadioLinks): this computer's adapter, each device under
+//                  its parent, link quality as colour and figure; its words
+//                  can be translated (SetWords)
+//          2.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSmartHomeAdvancedWidgets.h"
@@ -23,7 +27,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <map>
+#include <set>
 
 namespace UltraCanvas {
 namespace SmartHome {
@@ -83,6 +89,11 @@ const char* DayName(int day, bool shortName) {
     return shortName ? kShort[day] : kLong[day];
 }
 
+// The fair middle of the link-quality scale: gold, not the orange the map
+// gives Zigbee itself.
+const Color kFairLink(0xD4, 0xAC, 0x0D);
+const Color kUnmeasured(0xB0, 0xBE, 0xC5);
+
 std::string DeviceName(const std::string& id) {
     const SmartHomeDeviceInfo info = SMARTHOME_API.GetDevice(id);
     return info.Name.empty() ? id : info.Name;
@@ -100,7 +111,7 @@ SmartHomeNetworkTopology::SmartHomeNetworkTopology(const std::string& identifier
     AsWidget(*this, 8);
 
     auto bar = Row(identifier + "_Toolbar", 8, 26);
-    layoutSelector = Segments(identifier + "_Layout", {"Force", "Radial", "Tree"});
+    layoutSelector = Segments(identifier + "_Layout", {words.force, words.radial, words.tree});
     layoutSelector->SetSelectedIndex(0);
     layoutSelector->onSegmentSelected = [this](int index) {
         static const char* kLayouts[] = {"force", "radial", "tree"};
@@ -135,7 +146,7 @@ SmartHomeNetworkTopology::SmartHomeNetworkTopology(const std::string& identifier
         if (onNodeSelected) onNodeSelected(id);
     };
     diagram->onNodeDoubleClick = [this](const std::string& id) {
-        if (onNodeActivated) onNodeActivated(id);
+        if (onNodeActivated && !IsAdapterNode(id)) onNodeActivated(id);   // the adapter has no page
     };
     AddChild(diagram);
 
@@ -167,31 +178,59 @@ Color SmartHomeNetworkTopology::GetProtocolColor(SmartHomeProtocolType protocol)
 Color SmartHomeNetworkTopology::GetSignalColor(int signal) const {
     // LQI runs 0-255 and RSSI is negative dBm; treat anything negative as RSSI
     // so one scale does not misreport the other. 0 is "not reported".
-    if (signal == 0) return Color(0xB0, 0xBE, 0xC5);
+    if (signal == 0) return kUnmeasured;
     const int quality = signal < 0 ? std::clamp((signal + 100) * 255 / 70, 0, 255)
                                    : std::clamp(signal, 0, 255);
     if (quality > 170) return kGood;
-    if (quality > 85)  return kWarn;
+    if (quality > 85)  return kFairLink;
     return kBad;
+}
+
+namespace {
+
+std::string AdapterId(SmartHomeProtocolType protocol) { return "adapter:" + ProtocolTypeToString(protocol); }
+
+}  // namespace
+
+std::string SmartHomeNetworkTopology::Words(const std::string& pattern, const std::string& arg) const {
+    std::string out = pattern;
+    const auto at = out.find("{0}");
+    if (at != std::string::npos) out.replace(at, 3, arg);
+    return out;
+}
+
+void SmartHomeNetworkTopology::SetWords(const SmartHomeNetworkTopologyWords& w) {
+    words = w;
+    syncing = true;
+    layoutSelector->SetSegmentText(0, words.force);
+    layoutSelector->SetSegmentText(1, words.radial);
+    layoutSelector->SetSegmentText(2, words.tree);
+    syncing = false;
+    FillProtocolChoice();
+    if (!nodes.empty()) FillDiagram();
+    else ShowSelection();
+    RequestRedraw();
+}
+
+bool SmartHomeNetworkTopology::HasMeasuredLinks() const {
+    return std::any_of(links.begin(), links.end(), [](const NetworkLink& l) { return l.Measured; });
 }
 
 void SmartHomeNetworkTopology::LoadNetworkData() {
     nodes.clear();
     links.clear();
 
-    for (const auto& device : SMARTHOME_API.GetDevices()) {
-        if (protocolFilter != SmartHomeProtocolType::Unknown &&
-            device.Protocol != protocolFilter) {
-            continue;
-        }
+    const std::vector<SmartHomeDeviceInfo> devices = SMARTHOME_API.GetDevices();
+    auto shown = [&](SmartHomeProtocolType protocol) {
+        return protocolFilter == SmartHomeProtocolType::Unknown || protocol == protocolFilter;
+    };
+    for (const auto& device : devices) {
+        if (!shown(device.Protocol)) continue;
         TopologyViewNode node;
         node.DeviceId = device.DeviceId;
         node.Name = device.Name.empty() ? device.DeviceId : device.Name;
         node.Protocol = device.Protocol;
         node.State = device.State;
-        node.SignalStrength = 0;
-        node.X = 0.0f;
-        node.Y = 0.0f;
         // Mains-powered kinds route for their neighbours; battery devices do not.
         node.IsRouter = device.Category == SmartHomeDeviceCategory::Gateway ||
                         device.Category == SmartHomeDeviceCategory::Plug ||
@@ -199,19 +238,120 @@ void SmartHomeNetworkTopology::LoadNetworkData() {
         node.IsSelected = device.DeviceId == selectedNodeId;
         nodes.push_back(node);
     }
+    std::map<std::string, size_t> at;
+    for (size_t i = 0; i < nodes.size(); ++i) at[nodes[i].DeviceId] = i;
 
-    // Without per-link data from a backend, the honest thing to draw is each
-    // device's association with a router of its own protocol, not an invented
-    // mesh: a router in the same room when there is one (the nearest, in a
-    // mesh), otherwise the one with the fewest devices so far.
+    // What the routers measured: each one's neighbour table. An empty id is
+    // this computer's own adapter, which gets a node of its own, first.
+    const std::vector<SmartHomeRadioLink> radio = SMARTHOME_API.GetRadioLinks();
+    auto endId = [](const SmartHomeRadioLink& r, const std::string& id) { return id.empty() ? AdapterId(r.Protocol) : id; };
+    auto known = [&](const std::string& id) { return IsAdapterNode(id) || at.count(id) > 0; };
+    std::vector<TopologyViewNode> adapters;
+    for (const auto& r : radio) {
+        if (!shown(r.Protocol) || r.FromDeviceId == r.ToDeviceId) continue;
+        if (!known(endId(r, r.FromDeviceId)) || !known(endId(r, r.ToDeviceId))) continue;
+        if (!r.FromDeviceId.empty() && !r.ToDeviceId.empty()) continue;
+        const std::string id = AdapterId(r.Protocol);
+        if (std::any_of(adapters.begin(), adapters.end(), [&](const TopologyViewNode& n) { return n.DeviceId == id; })) continue;
+        TopologyViewNode adapter;
+        adapter.DeviceId = id;
+        adapter.Name = words.thisComputer;
+        adapter.Protocol = r.Protocol;
+        adapter.State = SmartHomeDeviceState::Online;
+        adapter.IsRouter = true;
+        adapter.IsAdapter = true;
+        adapter.IsSelected = id == selectedNodeId;
+        adapters.push_back(adapter);
+    }
+    nodes.insert(nodes.begin(), adapters.begin(), adapters.end());
+    at.clear();
+    for (size_t i = 0; i < nodes.size(); ++i) at[nodes[i].DeviceId] = i;
+
+    // One link a pair: the two routers' tables both name it, each with how
+    // well it hears the other; the weaker way is what the link is worth.
+    std::vector<SmartHomeProtocolType> measured;
+    std::map<std::pair<std::string, std::string>, size_t> pairAt;
+    std::map<std::string, bool> routes;    // gave a table, or is someone's parent
+    for (const auto& r : radio) {
+        if (!shown(r.Protocol) || r.FromDeviceId == r.ToDeviceId) continue;
+        const std::string from = endId(r, r.FromDeviceId), to = endId(r, r.ToDeviceId);
+        if (!known(from) || !known(to)) continue;
+        if (std::find(measured.begin(), measured.end(), r.Protocol) == measured.end()) measured.push_back(r.Protocol);
+        const bool parentLink = r.Relation != SmartHomeLinkRelation::Neighbour;
+        const std::string parent = r.Relation == SmartHomeLinkRelation::Parent ? to : from;
+        const std::string child = r.Relation == SmartHomeLinkRelation::Parent ? from : to;
+        routes[from] = true;
+        if (parentLink) routes[parent] = true;
+        const std::pair<std::string, std::string> key = from < to ? std::make_pair(from, to) : std::make_pair(to, from);
+        const auto found = pairAt.find(key);
+        if (found == pairAt.end()) {
+            NetworkLink link;
+            link.SourceId = parent;
+            link.TargetId = child;
+            link.LinkQuality = r.LinkQuality;
+            link.Measured = true;
+            link.Parent = parentLink;
+            pairAt[key] = links.size();
+            links.push_back(link);
+            continue;
+        }
+        NetworkLink& link = links[found->second];
+        if (r.LinkQuality >= 0) link.LinkQuality = link.LinkQuality >= 0 ? std::min(link.LinkQuality, r.LinkQuality) : r.LinkQuality;
+        if (parentLink && !link.Parent) {
+            link.Parent = true;
+            link.SourceId = parent;
+            link.TargetId = child;
+        }
+    }
+    for (auto& node : nodes) {
+        if (routes.count(node.DeviceId)) node.IsRouter = true;
+    }
+    // A device has one parent: the best heard, should two tables disagree.
+    // A neighbour link is drawn between two routers only - a router that
+    // hears a sleeping sensor next door is no path of the mesh.
+    std::map<std::string, size_t> parentOf;
+    for (size_t i = 0; i < links.size(); ++i) {
+        NetworkLink& link = links[i];
+        if (!link.Parent) continue;
+        const auto had = parentOf.find(link.TargetId);
+        if (had == parentOf.end()) { parentOf[link.TargetId] = i; continue; }
+        NetworkLink& other = links[had->second];
+        if (link.LinkQuality > other.LinkQuality) {
+            other.Parent = false;
+            had->second = i;
+        } else {
+            link.Parent = false;
+        }
+    }
+    links.erase(std::remove_if(links.begin(), links.end(), [&](const NetworkLink& l) {
+        return !l.Parent && !(nodes[at[l.SourceId]].IsRouter && nodes[at[l.TargetId]].IsRouter);
+    }), links.end());
+    for (auto& link : links) {
+        const TopologyViewNode& a = nodes[at[link.SourceId]];
+        TopologyViewNode& b = nodes[at[link.TargetId]];
+        link.IsActive = a.State == SmartHomeDeviceState::Online && b.State == SmartHomeDeviceState::Online;
+        if (link.Parent) b.SignalStrength = std::max(link.LinkQuality, 0);
+    }
+
+    LoadGuessedLinks(devices, measured);
+}
+
+// A radio whose routers keep no tables to read (or were not read yet): the
+// honest thing to draw is each device's association with a router of its own
+// protocol, not an invented mesh - a router in the same room when there is
+// one (the nearest, in a mesh), otherwise the one with the fewest devices so
+// far. Drawn grey: not measured.
+void SmartHomeNetworkTopology::LoadGuessedLinks(const std::vector<SmartHomeDeviceInfo>& devices,
+                                                const std::vector<SmartHomeProtocolType>& measured) {
+    auto isMeasured = [&](SmartHomeProtocolType p) { return std::find(measured.begin(), measured.end(), p) != measured.end(); };
     std::map<std::string, std::string> roomOf;
-    for (const auto& device : SMARTHOME_API.GetDevices()) roomOf[device.DeviceId] = device.RoomId.empty() ? device.Room : device.RoomId;
+    for (const auto& device : devices) roomOf[device.DeviceId] = device.RoomId.empty() ? device.Room : device.RoomId;
     std::map<std::string, int> load;
     for (const auto& node : nodes) {
-        if (node.IsRouter) continue;
+        if (node.IsRouter || node.IsAdapter || isMeasured(node.Protocol)) continue;
         const TopologyViewNode* chosen = nullptr;
         for (const auto& candidate : nodes) {
-            if (!candidate.IsRouter || candidate.Protocol != node.Protocol) continue;
+            if (!candidate.IsRouter || candidate.IsAdapter || candidate.Protocol != node.Protocol) continue;
             if (!roomOf[node.DeviceId].empty() && roomOf[candidate.DeviceId] == roomOf[node.DeviceId]) {
                 chosen = &candidate;
                 break;
@@ -223,7 +363,7 @@ void SmartHomeNetworkTopology::LoadNetworkData() {
         NetworkLink link;
         link.SourceId = chosen->DeviceId;
         link.TargetId = node.DeviceId;
-        link.LinkQuality = node.SignalStrength;
+        link.LinkQuality = -1;
         link.IsActive = node.State == SmartHomeDeviceState::Online;
         links.push_back(link);
     }
@@ -233,7 +373,7 @@ void SmartHomeNetworkTopology::FillProtocolChoice() {
     syncing = true;
     protocolChoice->ClearItems();
     protocolChoices = {SmartHomeProtocolType::Unknown};
-    protocolChoice->AddItem("All radios");
+    protocolChoice->AddItem(words.allRadios);
     for (const auto& device : SMARTHOME_API.GetDevices()) {
         if (std::find(protocolChoices.begin(), protocolChoices.end(), device.Protocol) != protocolChoices.end()) continue;
         protocolChoices.push_back(device.Protocol);
@@ -242,6 +382,103 @@ void SmartHomeNetworkTopology::FillProtocolChoice() {
     const auto it = std::find(protocolChoices.begin(), protocolChoices.end(), protocolFilter);
     protocolChoice->SetSelectedIndex(it == protocolChoices.end() ? 0 : static_cast<int>(it - protocolChoices.begin()), false);
     syncing = false;
+}
+
+// The tree: this computer's adapter - or each router no table names a
+// parent for - on top. Under a router a column of its devices (a second
+// column only past eight, so the connectors run straight down), and beside
+// it the routers that hang off it, each over its own. Devices no router
+// claims make a block of their own at the end.
+void SmartHomeNetworkTopology::PlaceTree(double kLeafW, double kLeafH, double kHubW, double kHubH,
+                                         double kGapX, double kGapY) {
+    constexpr int kRows = 8;
+    constexpr double kLevel = 50.0;   // from a router's card down to the cards under it
+    const double kApart = 2.0 * kGapX;
+    std::map<std::string, TopologyViewNode*> byId;
+    for (auto& n : nodes) byId[n.DeviceId] = &n;
+    std::map<std::string, std::vector<TopologyViewNode*>> kids;
+    std::set<std::string> hasParent;
+    for (const auto& l : links) {
+        if (!l.Parent || !byId.count(l.SourceId)) continue;
+        const auto child = byId.find(l.TargetId);
+        if (child == byId.end() || !hasParent.insert(l.TargetId).second) continue;
+        kids[l.SourceId].push_back(child->second);
+    }
+    auto isHub = [&](const TopologyViewNode* n) { return n->IsRouter || !kids[n->DeviceId].empty(); };
+    auto columnsWidth = [&](size_t count) {
+        const size_t columns = (count + kRows - 1) / kRows;
+        return columns == 0 ? 0.0 : columns * (kLeafW + kGapX) - kGapX;
+    };
+
+    // How wide each router's block is, its own card or what hangs under it.
+    std::map<std::string, double> width, inner;
+    std::set<std::string> measuring;   // tables that disagree can make a loop
+    std::function<double(TopologyViewNode*)> measure = [&](TopologyViewNode* n) -> double {
+        const auto known = width.find(n->DeviceId);
+        if (known != width.end()) return known->second;
+        if (!measuring.insert(n->DeviceId).second) return 0.0;
+        size_t leaves = 0, blocks = 0;
+        double sum = 0.0;
+        for (auto* k : kids[n->DeviceId]) {
+            if (isHub(k)) { sum += measure(k); ++blocks; }
+            else ++leaves;
+        }
+        if (leaves > 0) { sum += columnsWidth(leaves); ++blocks; }
+        if (blocks > 1) sum += kApart * static_cast<double>(blocks - 1);
+        inner[n->DeviceId] = sum;
+        return width[n->DeviceId] = std::max(isHub(n) ? kHubW : kLeafW, sum);
+    };
+    std::set<std::string> placed;
+    // Past eight, the columns share the devices evenly: nine are five and
+    // four, not eight and one.
+    auto column = [&](const std::vector<TopologyViewNode*>& members, double left, double top) {
+        const size_t columns = (members.size() + kRows - 1) / kRows;
+        const size_t rows = columns == 0 ? 1 : (members.size() + columns - 1) / columns;
+        for (size_t i = 0; i < members.size(); ++i) {
+            const int col = static_cast<int>(i / rows), row = static_cast<int>(i % rows);
+            members[i]->X = static_cast<float>(left + col * (kLeafW + kGapX) + kLeafW / 2.0);
+            members[i]->Y = static_cast<float>(top + row * (kLeafH + kGapY) + kLeafH / 2.0);
+            placed.insert(members[i]->DeviceId);
+        }
+    };
+    // A router's own devices straight under it, so their connectors run
+    // straight down; the routers that hang off it half to the left of that
+    // column, half to the right.
+    std::function<void(TopologyViewNode*, double, double)> place = [&](TopologyViewNode* n, double left, double top) {
+        if (!placed.insert(n->DeviceId).second) return;
+        const double w = measure(n);
+        const double below = top + kHubH + kLevel;
+        std::vector<TopologyViewNode*> leaves, routers;
+        for (auto* k : kids[n->DeviceId]) (isHub(k) ? routers : leaves).push_back(k);
+        const size_t onLeft = leaves.empty() ? routers.size() : routers.size() / 2;
+        double x = left + (w - inner[n->DeviceId]) / 2.0;
+        for (size_t i = 0; i < onLeft; ++i) {
+            place(routers[i], x, below);
+            x += measure(routers[i]) + kApart;
+        }
+        double centre = left + w / 2.0;
+        if (!leaves.empty()) {
+            column(leaves, x, below);
+            centre = x + columnsWidth(leaves.size()) / 2.0;
+            x += columnsWidth(leaves.size()) + kApart;
+        }
+        for (size_t i = onLeft; i < routers.size(); ++i) {
+            place(routers[i], x, below);
+            x += measure(routers[i]) + kApart;
+        }
+        n->X = static_cast<float>(centre);
+        n->Y = static_cast<float>(top + (isHub(n) ? kHubH : kLeafH) / 2.0);
+    };
+
+    double x = 0.0;
+    for (auto& n : nodes) {
+        if (!isHub(&n) || hasParent.count(n.DeviceId)) continue;
+        place(&n, x, 0.0);
+        x += measure(&n) + 3 * kGapX;
+    }
+    std::vector<TopologyViewNode*> unrouted;
+    for (auto& n : nodes) if (!placed.count(n.DeviceId)) unrouted.push_back(&n);
+    column(unrouted, x, kHubH + kLevel);
 }
 
 // The nodes and links into the diagram, placed by the chosen layout, as
@@ -265,41 +502,12 @@ void SmartHomeNetworkTopology::FillDiagram() {
     for (auto& n : nodes) (n.IsRouter ? hubs : leaves).push_back(&n);
 
     if (layoutAlgorithm == "tree") {
-        // Each router heads a column of its devices (a second column only past
-        // eight, so the connectors run straight down);
-        // devices with no router of their radio make a block of their own.
-        std::map<std::string, std::vector<TopologyViewNode*>> under;
-        std::vector<TopologyViewNode*> unrouted;
-        for (auto* leaf : leaves) {
-            auto it = std::find_if(links.begin(), links.end(),
-                                   [&](const NetworkLink& l) { return l.TargetId == leaf->DeviceId; });
-            if (it == links.end()) unrouted.push_back(leaf);
-            else under[it->SourceId].push_back(leaf);
-        }
-        constexpr int kRows = 8;
-        double x = 0.0;
-        auto block = [&](TopologyViewNode* head, const std::vector<TopologyViewNode*>& members) {
-            const int columns = std::max(1, static_cast<int>((members.size() + kRows - 1) / kRows));
-            const double width = std::max(kHubW, columns * (kLeafW + kGapX) - kGapX);
-            if (head) {
-                head->X = static_cast<float>(x + width / 2.0);
-                head->Y = static_cast<float>(kHubH / 2.0);
-            }
-            for (size_t i = 0; i < members.size(); ++i) {
-                const int col = static_cast<int>(i / kRows), row = static_cast<int>(i % kRows);
-                const double blockLeft = x + (width - (columns * (kLeafW + kGapX) - kGapX)) / 2.0;
-                members[i]->X = static_cast<float>(blockLeft + col * (kLeafW + kGapX) + kLeafW / 2.0);
-                members[i]->Y = static_cast<float>(kHubH + 50.0 + row * (kLeafH + kGapY) + kLeafH / 2.0);
-            }
-            x += width + 3 * kGapX;
-        };
-        for (auto* hub : hubs) block(hub, under[hub->DeviceId]);
-        if (!unrouted.empty()) block(nullptr, unrouted);
+        PlaceTree(kLeafW, kLeafH, kHubW, kHubH, kGapX, kGapY);
     } else {
         // Devices around the ring in their routers' order, so each router's
         // devices form one arc; the router sits inside, towards its arc.
         auto routerOf = [&](const TopologyViewNode* leaf) -> std::string {
-            for (const auto& l : links) if (l.TargetId == leaf->DeviceId) return l.SourceId;
+            for (const auto& l : links) if (l.Parent && l.TargetId == leaf->DeviceId) return l.SourceId;
             return {};
         };
         std::stable_sort(leaves.begin(), leaves.end(), [&](const TopologyViewNode* a, const TopologyViewNode* b) {
@@ -322,13 +530,23 @@ void SmartHomeNetworkTopology::FillDiagram() {
             p.first += std::cos(t);
             p.second += std::sin(t);
         }
+        // This computer's adapter in the very middle (side by side when two
+        // radios have one), the other routers half way out.
+        size_t adapters = 0;
+        for (const auto* hub : hubs) if (hub->IsAdapter) ++adapters;
+        size_t adapterNo = 0;
         for (size_t i = 0; i < hubs.size(); ++i) {
+            if (hubs[i]->IsAdapter) {
+                hubs[i]->X = static_cast<float>((static_cast<double>(adapterNo++) - (adapters - 1) / 2.0) * (kHubW + kGapX));
+                hubs[i]->Y = 0.0f;
+                continue;
+            }
             const auto it = pull.find(hubs[i]->DeviceId);
             double t = 2.0 * M_PI * static_cast<double>(i) / std::max<size_t>(hubs.size(), 1);
             if (it != pull.end() && (it->second.first != 0.0 || it->second.second != 0.0)) {
                 t = std::atan2(it->second.second, it->second.first);
             }
-            const double r = hubs.size() == 1 ? 0.0 : radius * 0.5;
+            const double r = hubs.size() - adapters == 1 && adapters == 0 ? 0.0 : radius * 0.5;
             hubs[i]->X = static_cast<float>(r * 1.3 * std::cos(t));
             hubs[i]->Y = static_cast<float>(r * std::sin(t));
         }
@@ -351,13 +569,22 @@ void SmartHomeNetworkTopology::FillDiagram() {
         dn.borderWidth = n.IsRouter ? 2.0 : 1.0;
         dn.textColor = online ? kText : kTextDim;
         dn.fontSize = n.IsRouter ? 11.0 : 10.0;
-        if (info != infos.end()) {
-            dn.iconPath = SmartHomeDeviceIconPath(info->second);
-            dn.iconBackground = online ? SmartHomeCategoryColor(info->second.Category) : Color(0xB0, 0xBE, 0xC5);
-            dn.sublabel = info->second.Room.empty() ? std::string("No room") : info->second.Room;
+        if (n.IsAdapter) {
+            SmartHomeDeviceInfo adapter;
+            adapter.Category = SmartHomeDeviceCategory::Gateway;
+            adapter.Protocol = n.Protocol;
+            dn.iconPath = SmartHomeDeviceIconPath(adapter);
+            dn.iconBackground = SmartHomeCategoryColor(SmartHomeDeviceCategory::Gateway);
+            dn.sublabel = Words(words.adapter, ProtocolTypeToString(n.Protocol));
+        } else {
+            if (info != infos.end()) {
+                dn.iconPath = SmartHomeDeviceIconPath(info->second);
+                dn.iconBackground = online ? SmartHomeCategoryColor(info->second.Category) : kUnmeasured;
+                dn.sublabel = info->second.Room.empty() ? words.noRoom : info->second.Room;
+            }
+            if (n.IsRouter) dn.sublabel = words.router + " · " + dn.sublabel;
+            if (!online) dn.sublabel = (words.state ? words.state(n.State) : DeviceStateToString(n.State)) + " · " + dn.sublabel;
         }
-        if (n.IsRouter) dn.sublabel = "Router · " + dn.sublabel;
-        if (!online) dn.sublabel = DeviceStateToString(n.State) + " · " + dn.sublabel;
         dn.deletable = false;
         diagram->AddNode(dn);
         if (std::find(shown.begin(), shown.end(), n.Protocol) == shown.end()) {
@@ -365,16 +592,29 @@ void SmartHomeNetworkTopology::FillDiagram() {
             diagram->AddLegendEntry(ProtocolTypeToString(n.Protocol), GetProtocolColor(n.Protocol));
         }
     }
+    // A measured link in the colour of its link quality, with the figure on
+    // it; a guessed one grey and unlabelled. Two routers that merely hear
+    // each other are drawn thin, straight even in the tree.
     int linkNo = 0;
+    bool anyMeasured = false, anyGuessed = false;
     for (const auto& l : links) {
         NodeDiagramLink dl("link" + std::to_string(linkNo++), l.SourceId, l.TargetId);
         dl.directed = false;
-        dl.lineColor = l.IsActive ? GetSignalColor(l.LinkQuality) : kTrack;
-        dl.lineWidth = l.IsActive ? 1.5 : 1.0;
-        dl.style = layoutAlgorithm == "tree" ? LinkStyle::SmoothStep : LinkStyle::Straight;
+        const bool rated = l.Measured && l.LinkQuality >= 0;
+        dl.lineColor = !l.IsActive ? kTrack : rated ? GetSignalColor(std::max(l.LinkQuality, 1)) : kUnmeasured;
+        dl.lineWidth = !l.IsActive || !l.Parent ? 1.0 : rated ? 2.0 : 1.5;
+        if (rated) dl.label = std::to_string(l.LinkQuality);
+        dl.style = layoutAlgorithm == "tree" && l.Parent ? LinkStyle::SmoothStep : LinkStyle::Straight;
         dl.deletable = false;
         diagram->AddLink(dl);
+        (rated ? anyMeasured : anyGuessed) = true;
     }
+    if (anyMeasured) {
+        diagram->AddLegendEntry(words.strongLink, kGood);
+        diagram->AddLegendEntry(words.fairLink, kFairLink);
+        diagram->AddLegendEntry(words.weakLink, kBad);
+    }
+    if (anyGuessed && anyMeasured) diagram->AddLegendEntry(words.notMeasured, kUnmeasured);
 
     if (layoutAlgorithm == "force") {
         diagram->SetLayout(NodeDiagramLayout::ForceDirected);
@@ -399,14 +639,32 @@ void SmartHomeNetworkTopology::Render(IRenderContext* ctx, const Rect2Df& dirtyR
 }
 
 void SmartHomeNetworkTopology::ShowSelection() {
-    std::string text = std::to_string(nodes.size()) + " devices, " + std::to_string(links.size()) + " links";
+    const int devices = static_cast<int>(std::count_if(nodes.begin(), nodes.end(), [](const TopologyViewNode& n) { return !n.IsAdapter; }));
+    const int measured = static_cast<int>(std::count_if(links.begin(), links.end(), [](const NetworkLink& l) { return l.Measured; }));
+    std::string text;
+    if (words.summary) {
+        text = words.summary(devices, static_cast<int>(links.size()), measured);
+    } else {
+        text = std::to_string(devices) + " devices, " + std::to_string(links.size()) + " links";
+        if (measured > 0) text += ", " + std::to_string(measured) + " measured";
+    }
     auto it = std::find_if(nodes.begin(), nodes.end(),
                            [&](const TopologyViewNode& n){ return n.DeviceId == selectedNodeId; });
     if (it != nodes.end()) {
-        text = it->Name + " · " + ProtocolTypeToString(it->Protocol) + (it->IsRouter ? " · router" : "") +
-               "   (" + text + ")";
+        std::string about = it->Name + " · ";
+        if (it->IsAdapter) {
+            about += Words(words.adapter, ProtocolTypeToString(it->Protocol));
+        } else {
+            about += ProtocolTypeToString(it->Protocol);
+            if (it->IsRouter) about += " · " + words.router;
+            const auto parent = std::find_if(links.begin(), links.end(), [&](const NetworkLink& l) {
+                return l.Parent && l.Measured && l.LinkQuality >= 0 && l.TargetId == it->DeviceId;
+            });
+            if (parent != links.end()) about += " · " + Words(words.linkQuality, std::to_string(parent->LinkQuality));
+        }
+        text = about + "   (" + text + ")";
     }
-    if (nodes.empty()) text = "No devices to map";
+    if (nodes.empty()) text = words.noDevices;
     summary->SetText(text);
 }
 

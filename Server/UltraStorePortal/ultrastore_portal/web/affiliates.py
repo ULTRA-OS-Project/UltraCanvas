@@ -4,6 +4,7 @@ boosts and the operator's review, block, ban and payouts
 
 Every page here is a 404 while ULTRASTORE_PORTAL_AFFILIATES is not 1.
 
+Version: 0.14.0 - a Skrill address is asked for only while the store has a Skrill account
 Version: 0.13.0 - the affiliate's numbers for a period, by week, by campaign
                   and by product; the statement as CSV and the payout's
                   document; a QR code's colour and caption; the Skrill
@@ -124,7 +125,17 @@ def join(request, handle: str):
 
 # ------------------------------------------------------ the affiliate's pages
 
-class ApplyForm(forms.ModelForm):
+class PaidByForm(forms.ModelForm):
+    """Where a commission is paid: a Skrill address only while the store has
+    a Skrill account to pay it from, or the profile names one."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not services.skrill_api().configured and not self.instance.skrill_email:
+            del self.fields["skrill_email"]
+
+
+class ApplyForm(PaidByForm):
     accept_terms = forms.BooleanField(
         label="I accept the affiliate terms: I say that it is advertising wherever I put a link, I do not bid on a merchant's name in search "
               "advertising, and I am eighteen or older", required=True)
@@ -148,7 +159,7 @@ class ApplyForm(forms.ModelForm):
         return phone
 
 
-class ProfileEditForm(forms.ModelForm):
+class ProfileEditForm(PaidByForm):
     class Meta:
         model = AffiliateProfile
         fields = ["website", "channels", "legal_name", "vat_id", "payout_details", "skrill_email"]
@@ -266,7 +277,7 @@ def home(request):
             data = form.cleaned_data
             try:
                 profile = services.apply(request.user, recruiter=request.session.pop(RECRUITER, ""),
-                                         **{name: data[name] for name in ApplyForm.Meta.fields})
+                                         **{name: data[name] for name in form.fields if name in ApplyForm.Meta.fields})
             except services.AffiliateError as refused:
                 form.add_error(None, str(refused))
             else:

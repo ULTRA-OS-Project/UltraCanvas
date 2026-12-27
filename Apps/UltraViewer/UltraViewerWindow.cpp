@@ -172,6 +172,18 @@ void UltraViewerWindow::Show() {
     if (window) window->Show();
 }
 
+bool UltraViewerWindow::ShownImageSize(const std::string& path, int& width, int& height) const {
+    if (!viewer || path.empty() || viewer->IsLoading()) return false;
+    const std::string shown = viewer->GetCurrentPath();
+    if (shown.empty() || NormalizePath(shown) != NormalizePath(path)) return false;
+    const UltraCanvasMediaSurface* surface = viewer->GetSurface();
+    const auto image = surface ? surface->GetImage() : nullptr;
+    if (!image || image->GetWidth() <= 0 || image->GetHeight() <= 0) return false;
+    width = image->GetWidth();
+    height = image->GetHeight();
+    return true;
+}
+
 void UltraViewerWindow::BringForward() {
     if (!window) return;
     if (window->IsMinimized()) window->Restore();

@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Impossibile registrare un video: {0}",
   "After a snip": "Dopo una cattura",
   "All screens together: {0} × {1} px (key A or Enter)": "Tutti gli schermi insieme: {0} × {1} px (tasto A o Invio)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Un altro programma tiene il tasto Stamp, che quindi fa ancora ciò che dice quel programma - di solito la scorciatoia per gli screenshot del desktop o del gestore delle finestre. Togli Stamp dalle scorciatoie da tastiera di quel programma, poi fai clic su Riprova.",
   "Another type:": "Altro tipo:",
   "Behaviour": "Comportamento",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Comportamento - se la finestra appare dopo una cattura avviata dal desktop.",
@@ -86,7 +87,6 @@
   "The file could not be written.": "Impossibile scrivere il file.",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "Il file si chiama Screen recording <data> <ora>. L'audio non viene ancora registrato e il puntatore non compare nell'immagine.",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "Il file si chiama Screenshot <data> <ora>, nel tipo scelto nella pagina Tipo di file. La cartella predefinita è Screenshots nella cartella Immagini, creata la prima volta che serve.",
-  "The folder could not be opened: {0}": "Impossibile aprire la cartella: {0}",
   "The folder {0} could not be created: {1}": "Impossibile creare la cartella {0}: {1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "La lente compare mentre si sceglie un rettangolo, e mentre trascini un'area con Finestra come forma. Anche il rettangolo trascinato vi è disegnato, così vedi quali pixel prende.",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "L'elenco sotto «Altro tipo» contiene tutti gli altri tipi di immagine che questa versione scrive. Le Impostazioni del tipo - qualità, compressione - sono quelle usate dalla finestra di dialogo Salva del framework, condivise con le altre applicazioni. Gli appunti ricevono sempre un PNG, qualunque sia il tipo.",
@@ -130,7 +130,6 @@
   "Window: the window you click": "Finestra: la finestra su cui fai clic",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Con entrambe disattivate, una cattura appare solo nella finestra, dove Salva con nome e Copia fanno il resto. Salva con nome offre sempre ogni tipo e qualsiasi cartella, qualunque cosa sia impostata qui.",
   "Write every picture to the folder below": "Scrivi ogni immagine nella cartella sotto",
-  "{0} fps": "{0} fps",
   "{0} recorded": "Registrato: {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

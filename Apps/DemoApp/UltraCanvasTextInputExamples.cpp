@@ -1,12 +1,14 @@
 // Apps/DemoApp/UltraCanvasTextInputExamples.cpp
 // Implementation of all component example creators
+// Version: 1.5.0 - a field with its own action button, built as UltraFiler's
+//                  Filter / Search box (framed row, borderless field, button)
 // Version: 1.4.0 - the shared page look (UltraCanvasDemoPageKit): one card per
 //                  example in a wrapping row, inputs as wide as their card,
 //                  every text and checkbox sized to fit
 // Version: 1.3.0 - In-field buttons: the clear cross, and the same button as "Reset";
 //                 the text areas get a frame, and no title is cut off
 // Version: 1.2.0
-// Last Modified: 2026-10-23
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"
@@ -17,6 +19,8 @@
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTextArea.h"
+#include "UltraCanvasContainer.h"
+#include "UltraCanvasButton.h"
 #include <sstream>
 #include "UltraCanvasDebug.h"
 
@@ -116,6 +120,80 @@ namespace UltraCanvas {
         resetInput->onCleared = [clearStatus]() {
             clearStatus->SetText(Tr("\"Reset\" emptied the field\n(onTextChanged, then onCleared)"));
         };
+
+        // ===== FIELD WITH AN ACTION BUTTON (THE ULTRAFILER SEARCH BOX) =====
+        // Not one widget but three: a framed box (a flex row), a borderless
+        // input that takes the room, and a button at its right end. The box
+        // draws the border and the white ground, so the two read as one
+        // control. The button appears with the first typed character, does
+        // what Enter does, and never takes the keyboard from the field.
+        DemoKit::AddText(clearCard, "SearchBoxLabel", Tr("A field with its own button (as in UltraFiler)"));
+
+        auto searchBox = std::make_shared<UltraCanvasContainer>("SearchBox", -1, -1, 300, 30);
+        {
+            ContainerStyle st;
+            st.autoShowScrollbars           = false;
+            st.forceShowVerticalScrollbar   = false;
+            st.forceShowHorizontalScrollbar = false;
+            searchBox->SetContainerStyle(st);
+        }
+        searchBox->layout.SetFlexRow().SetFlexGap(3)
+                         .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        searchBox->SetBackgroundColor(Colors::White);
+        searchBox->SetBorders(1.0f, Color(200, 200, 200, 255), 4.0f);
+        searchBox->SetPadding(1, 3, 1, 1);
+
+        auto searchInput = std::make_shared<UltraCanvasTextInput>("SearchBoxInput", 0, 0, 200, 26);
+        searchInput->SetPlaceholder(Tr("Filter / Search"));
+        {
+            // Borderless inside the box - the box draws the frame.
+            TextInputStyle st = searchInput->GetStyle();
+            st.borderWidth = 0;
+            st.backgroundColor = Colors::White;
+            searchInput->SetStyle(st);
+        }
+        searchInput->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
+                               .SetAlignSelf(CSSLayout::AlignSelf::Center);
+        searchBox->AddChild(searchInput);
+
+        auto searchButton = std::make_shared<UltraCanvasButton>("SearchBoxButton", 0, 0, 80, 24, Tr("Search"));
+        searchButton->SetCornerRadius(3.0f);
+        searchButton->SetColors(Color(0, 120, 215, 255), Color(0, 99, 177, 255),
+                                Color(0, 99, 177, 255), Color(0, 99, 177, 255));
+        searchButton->SetTextColors(Colors::White);
+        searchButton->SetBorder(0.0f, Colors::Transparent);
+        // Clicking must not take the keyboard away from what is being typed.
+        searchButton->SetAcceptsFocus(false);
+        searchButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
+                                .SetAlignSelf(CSSLayout::AlignSelf::Center);
+        searchButton->SetVisible(false);   // appears with the first typed character
+        searchBox->AddChild(searchButton);
+
+        DemoKit::AddStretched(clearCard, searchBox);
+
+        auto searchStatus = DemoKit::AddCaption(clearCard, "SearchBoxStatus",
+                Tr("Type to see the button; it and Enter run the search"));
+
+        // Raw pointers in the callbacks: the box owns the field and the
+        // button, which own these callbacks - a shared_ptr captured here
+        // would keep the whole box alive for ever.
+        UltraCanvasLabel* statusPtr = searchStatus.get();
+        UltraCanvasTextInput* searchInputPtr = searchInput.get();
+        UltraCanvasButton* searchButtonPtr = searchButton.get();
+        auto runSearch = [statusPtr](const std::string& text) {
+            if (text.empty()) return;
+            statusPtr->SetText(TrF("Searched for: {0}", text));
+        };
+        searchInput->onTextChanged = [searchButtonPtr](const std::string& text) {
+            searchButtonPtr->SetVisible(!text.empty());
+        };
+        searchInput->onEnterPressed = [runSearch](const std::string& text) {
+            runSearch(text);
+            return true;
+        };
+        searchButton->SetOnClick([runSearch, searchInputPtr]() {
+            runSearch(searchInputPtr->GetText());
+        });
 
 
         // ===== PASSWORD WITH BAR STRENGTH METER =====

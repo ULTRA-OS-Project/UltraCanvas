@@ -181,6 +181,26 @@ UltraMsgResult UltraMsg_GetAdapterState(UltraMsgHandle endpoint, const std::stri
                                         UltraMsgAdapterState& out);
 
 // ---------------------------------------------------------------------------
+// Permissions (§10) — kept by the broker, in the journal's file
+// ---------------------------------------------------------------------------
+
+// Whether the program behind the endpoint `callerInstance` (envelope.from.
+// instanceId of what it sent) may drive the application of `endpoint`. `out`
+// says who asks, also when the answer is no: what a question to the user
+// names. The broker looks up the caller's program file itself, so a program
+// that merely takes another's app id is not that other.
+UltraMsgResult UltraMsg_CheckPermission(UltraMsgHandle endpoint, const std::string& callerInstance,
+                                        bool& allowed, UltraMsgPermission& out);
+// The user said yes. An application grants only for itself: the target is
+// always the application of `endpoint`.
+UltraMsgResult UltraMsg_GrantPermission(UltraMsgHandle endpoint, const std::string& callerInstance);
+UltraMsgResult UltraMsg_ListPermissions(UltraMsgHandle endpoint, std::vector<UltraMsgPermission>& out);
+// Takes back every permission of `caller` for `target`, whichever program
+// file it was given to.
+UltraMsgResult UltraMsg_RevokePermission(UltraMsgHandle endpoint, const std::string& caller,
+                                         const std::string& target);
+
+// ---------------------------------------------------------------------------
 // Schemas (§5.3)
 // ---------------------------------------------------------------------------
 

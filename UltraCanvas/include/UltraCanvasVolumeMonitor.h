@@ -27,16 +27,19 @@
 // notifications). Where none exists the monitor polls the volume list on a
 // background thread instead, so Start() succeeds on every platform and the
 // caller never needs a fallback of its own.
+// Version: 1.3.0 - VolumeIdOf: which volume a path is on, to tell a deleted file from one whose
+//                  drive is away
 // Version: 1.2.0 - ReadVolumeName: a drive letter's own volume name
 // Version: 1.1.0 - ListGvfsVolumes: phones, cameras and shares a Linux desktop
 //                  mounted through GVFS are volumes too
 // Version: 1.0.0
-// Last Modified: 2026-11-09
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
 #include <atomic>
 #include <condition_variable>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -84,6 +87,15 @@ namespace UltraCanvas {
     // the pass that lists the mounts. Show it as Explorer does:
     // "My Passport Ultra (D:)".
     std::string ReadVolumeName(const std::string& path);
+
+    // Which volume `path` is on, as a number to compare: two paths with the
+    // same one are on the same mounted volume. 0 when nothing is at `path`, or
+    // the system does not say. The number is good while the volume stays
+    // mounted - the next stick may be given it - so keep it for a running
+    // program, never in a file. A file missing from a folder still on the
+    // volume it was seen on was deleted; on another volume (or with no folder
+    // left at all) its drive is away. Asks the disk: call it off the UI thread.
+    uint64_t VolumeIdOf(const std::string& path);
 
     // The places a Linux desktop mounted through GVFS - GNOME's Files and
     // every GIO application share them - below $XDG_RUNTIME_DIR/gvfs: a phone

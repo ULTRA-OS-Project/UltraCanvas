@@ -34,10 +34,11 @@
 // time, the holder of the recorder lease (AcquireRecorder).
 //
 // Not thread-safe: use one instance from one thread.
+// Version: 1.4.0 - ClipboardHistoryPolicy::afterCopy: UltraClipboard's window stays, minimizes or closes after Copy
 // Version: 1.3.0 - MarkCopiedBack / ClipboardRecordResult::CopiedBack: put back from the list, it keeps its place
 // Version: 1.2.0 - ClipboardHistoryPolicy::iconSide: the row's icons left or right of its text
 // Version: 1.1.0 - ClipboardHistoryPolicy::previewStyle: how UltraClipboard previews an image
-// Last Modified: 2026-10-14
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -135,6 +136,16 @@ enum class ClipboardIconSide : int {
     Left = 1
 };
 
+// What UltraClipboard's window does once an entry has been copied from its
+// list (the Copy button, Enter, a double-click, the row menu's Copy): stays
+// as it is, minimizes, or closes - hidden, the program staying in the
+// background, so what it put on the clipboard can still be pasted.
+enum class ClipboardAfterCopy : int {
+    KeepOpen = 0,
+    Minimize = 1,
+    Close = 2
+};
+
 // Shared by every process that opens the history (kept in the database).
 struct ClipboardHistoryPolicy {
     int maxEntries = 500;                        // unpinned
@@ -145,6 +156,7 @@ struct ClipboardHistoryPolicy {
     bool imageThumbnails = true;
     ClipboardPreviewStyle previewStyle = ClipboardPreviewStyle::Modern;
     ClipboardIconSide iconSide = ClipboardIconSide::Right;
+    ClipboardAfterCopy afterCopy = ClipboardAfterCopy::KeepOpen;
     std::vector<std::string> excludedApplications;
 
     static ClipboardHistoryPolicy Defaults();

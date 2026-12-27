@@ -394,8 +394,9 @@ and keep all existing path-based code working; `SetResourcesDir()`
 > wholesale in 2026-08 by a real Emscripten backend that reuses the Cairo
 > render context, is wired into `UltraCanvas/CMakeLists.txt`, and runs in a
 > browser - see `UltraCanvas/OS/WASM/README.md` and
-> `Docs/UltraCanvas/UltraCanvasWebAssembly.md`. The BSD paragraph still
-> applies. The process lessons that follow were drawn from the old state
+> `Docs/UltraCanvas/UltraCanvasWebAssembly.md`. `OS/BSD/` was removed in
+> 2026-12, as item 4 below suggests: nothing built it, and CMake picks
+> `OS/Linux/` on a BSD. The process lessons that follow were drawn from the old state
 > and remain valid.
 
 Both in-tree "ports" were non-building code drops at the time; neither was a

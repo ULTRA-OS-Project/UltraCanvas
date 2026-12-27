@@ -12,6 +12,7 @@
   - [TabStyle](#tabstyle)
   - [TabCloseMode](#tabclosemode)
   - [OverflowDropdownPosition](#overflowdropdownposition)
+  - [OverflowListOrder](#overflowlistorder)
   - [NewTabButtonPosition](#newtabbuttonposition)
   - [NewTabButtonShape](#newtabbuttonshape)
 - [TabData Structure](#tabdata-structure)
@@ -160,6 +161,18 @@ enum class OverflowDropdownPosition {
 > enabling it emits the warning "Overflow dropdown not supported for vertical
 > tabs". Use tab scrolling for vertical layouts instead.
 
+### OverflowListOrder
+The order of the tabs in the overflow button's list and in its search popup.
+The strip itself always keeps its own order.
+
+```cpp
+enum class OverflowListOrder {
+    TabOrder,       // As the tabs stand in the strip (default)
+    RecentFirst,    // The tab used last first; a newly added tab counts as used
+    Alphabetical    // By title, letter case ignored
+};
+```
+
 ### NewTabButtonPosition
 Where the optional "+" button sits in the tab bar.
 
@@ -208,6 +221,7 @@ struct TabData {
     Color badgeBackgroundColor = Color(220, 50, 50);
     std::shared_ptr<UltraCanvasUIElement> content = nullptr; // Tab content
     void* userData = nullptr;                 // Custom user data
+    uint64_t lastUsedSerial = 0;              // When last opened or added (OverflowListOrder::RecentFirst)
 
     TabData(const std::string& tabTitle);
 };
@@ -310,6 +324,9 @@ void SetDropdownSearchEnabled(bool enabled);       // Default: true
 void SetDropdownSearchThreshold(int threshold);    // Default: 5 (min 1)
 void ClearDropdownSearch();
 bool UsesDropdownSearch() const;                   // What the overflow button opens next
+void SetOverflowListOrder(OverflowListOrder order); // Default: TabOrder
+OverflowListOrder GetOverflowListOrder() const;
+std::vector<int> GetOverflowListIndices() const;   // The visible tabs, in the list's order
 ```
 
 The overflow button opens one of two lists of the visible tabs:
@@ -327,6 +344,16 @@ The overflow button opens one of two lists of the visible tabs:
 auto tabs = CreateTabbedContainerWithDropdown("docs", 0, 0, 800, 600,
                                               OverflowDropdownPosition::Right);
 tabs->SetDropdownSearchThreshold(8);   // a plain menu up to 7 tabs, search from 8
+```
+
+Both lists show the tabs in the order `SetOverflowListOrder` chose: as they
+stand in the strip (`TabOrder`, the default), the tab used last first
+(`RecentFirst` - every `SetActiveTab` and every `AddTab` moves a tab to the
+top), or by title (`Alphabetical`). A text editor with many files open wants
+`RecentFirst`: the file just left is one entry down.
+
+```cpp
+tabs->SetOverflowListOrder(OverflowListOrder::RecentFirst);
 ```
 
 #### New Tab Button

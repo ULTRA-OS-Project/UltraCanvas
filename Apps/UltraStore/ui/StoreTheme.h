@@ -2,11 +2,22 @@
 // The store window's look, after the UltraStore shop design (the canvas
 // "UltraStore Shop Design", 2026-11-05): a white ground, ink text, the
 // UltraStore blue of the app icon as the one accent, Manrope for display
-// text over Inter for body text (both in media/fonts, registered with
-// every application), 20 px card corners, pill buttons and chips. The few
+// text (in media/fonts, registered with every application) over the
+// theme's interface font for every other, at the theme's sizes, 20 px
+// card corners, pill buttons and chips. The few
 // helpers every page uses: a wrapping text, the headings, a caption, a
 // styled button, a plain row or column, a card surface. Nothing here
 // paints; the elements do.
+// Version: 0.5.0 - one unit for type and geometry: Unit() is one pixel of the design in the window's (the theme's
+//                  Body over the design's 14 px body), Px() a length of the design, and every helper here takes
+//                  the design's pixels and scales them - a pill, a gap, a card's corners and padding, a chip -
+//                  so the page keeps the design's proportions at any font size or text scale instead of
+//                  clipping fixed-width controls; UnitPin for the web store, which is the design 1:1
+// Version: 0.4.0 - the theme's type: a size here is the design's CSS pixels and Pt() makes it the theme's points
+//                  (the design's 14 px body is the theme's Body, every other size in its proportion - they
+//                  were handed over as points, a third larger than drawn, and followed no font size or text
+//                  scale); the body text in the theme's interface font, as the fields beside it are; Face
+//                  names a text's font; every text is set again when the theme's fonts change
 // Version: 0.3.0 - a dark look: each colour is a function (Panel(), TextSecondary() ...) - the design's token
 //                  under a light look, the theme's role under a dark one - and every element styled here is
 //                  styled again when the look changes
@@ -30,6 +41,7 @@
 #include <glib.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -116,18 +128,97 @@ inline UltraCanvas::Color Faded(const UltraCanvas::Color& fill, const UltraCanva
 // when the look changes.
 template <class E> void Fill(const std::shared_ptr<E>& e, Tone tone) { UltraCanvas::UltraCanvasThemeFollow::Fill(e, tone); }
 template <class E> void Ink(const std::shared_ptr<E>& e, Tone tone) { UltraCanvas::UltraCanvasThemeFollow::Ink(e, tone); }
-template <class E> void Frame(const std::shared_ptr<E>& e, float width, Tone tone, float radius = 0.0f) {
-    UltraCanvas::UltraCanvasThemeFollow::Frame(e, width, tone, radius);
-}
+template <class E> void Frame(const std::shared_ptr<E>& e, float width, Tone tone, float radius = 0.0f);   // after Px
 
 // ===== type =====
-// Manrope carries the display text (the wordmark, headings, card titles),
-// Inter everything else. Both ship in media/fonts; a machine without them
-// falls back to its sans-serif through fontconfig.
+// Manrope carries the display text (the wordmark, headings, card titles):
+// it ships in media/fonts, and a machine without it falls back to its
+// sans-serif through fontconfig. Every other text is in the theme's
+// interface font - the desktop's, or Appearance.conf's over it - as the
+// fields, dropdowns, badges and the downloads panel beside it are, which
+// take their font from the theme themselves; a code or a key in its
+// monospace font.
 inline const char* kDisplayFont = "Manrope";
-inline const char* kBodyFont    = "Inter";
+enum class Face { Body, Display, Mono };
+// A body face of the program's own, in place of the theme's: set before the
+// first page is built. The web store's Inter - a browser has no desktop
+// font to take, and its runtime carries Manrope and Inter alone
+// (UCR_FONTS=subset), so the theme's family there names a font that is not
+// in it.
+inline std::string& BodyFontPin() { static std::string family; return family; }
+inline std::string Family(Face face) {
+    const UltraCanvas::ThemeFonts& fonts = UltraCanvas::UltraCanvasTheme::Current().fonts;
+    switch (face) {
+        case Face::Display: return kDisplayFont;
+        case Face::Mono:    return fonts.mono.fontFamily;
+        case Face::Body:    break;
+    }
+    return BodyFontPin().empty() ? fonts.ui.fontFamily : BodyFontPin();
+}
 
-// ===== sizes =====
+// ===== the unit =====
+// The design is drawn in CSS pixels around a 14 px body (13 px captions,
+// 12 px eyebrows - the theme's Body, Caption and Small to the pixel), in
+// 40 px pills, 20 px card padding, 300 px cards. Here that body is the
+// theme's Body - the desktop's font size under its text scale, the size of
+// every field and menu on the machine - and everything else keeps its
+// proportion to it: Unit() is one pixel of the design in the window's
+// pixels, 12/14 under a 9 pt desktop font, 16/14 under a 12 pt one, half as
+// much again at a text scale of 1.5. So a longer or larger text never meets
+// a control made for a smaller one, and the page is the design at any
+// size. A number of the design reaches the framework through Px (a length)
+// or Pt (a font size), or through a helper of this file, which all take the
+// design's pixels; it is never handed over as it is.
+constexpr float kDesignBody = 14.0f;
+constexpr double kPixelsPerPoint = 96.0 / 72.0;   // the text engine's resolution, on every platform
+// A unit of the program's own, in place of the theme's: set before the first
+// page is built. The web store's 1 - a browser has no desktop text size, its
+// zoom is the reader's scale, so the page is the design pixel for pixel.
+inline float& UnitPin() { static float unit = 0.0f; return unit; }
+inline float Unit() {
+    if (UnitPin() > 0.0f) return UnitPin();
+    const double body = UltraCanvas::UltraCanvasTheme::Current().FontSize(UltraCanvas::ThemeTextRole::Body);
+    return static_cast<float>(body * kPixelsPerPoint / kDesignBody);
+}
+// A length of the design in whole pixels of the window; a hairline stays one.
+inline float Px(float designPx) {
+    if (designPx == 0.0f) return 0.0f;
+    const float px = std::round(std::fabs(designPx) * Unit());
+    return std::copysign(std::max(1.0f, px), designPx);
+}
+// A font size of the design, in the points the text engine takes, to the
+// quarter point as the theme's own roles are: the theme's Body for the
+// design's 14.
+inline float Pt(float designPx) {
+    return static_cast<float>(std::round(designPx * Unit() / kPixelsPerPoint * 4.0) / 4.0);
+}
+
+// A border of `width` pixels (a hairline is one at any size) with corners of
+// the design's `radius`.
+template <class E> void Frame(const std::shared_ptr<E>& e, float width, Tone tone, float radius) {
+    UltraCanvas::UltraCanvasThemeFollow::Frame(e, width, tone, Px(radius));
+}
+
+// A face, a size of the design and a weight on an element with SetFont (a
+// label), and again when the theme's fonts change.
+template <class E>
+void Type(const std::shared_ptr<E>& e, float designPx, UltraCanvas::FontWeight weight = UltraCanvas::FontWeight::Normal,
+          Face face = Face::Body) {
+    UltraCanvas::UltraCanvasThemeFollow::Style(e, "type", [designPx, weight, face](E& x, const UltraCanvas::UltraCanvasTheme&) {
+        x.SetFont(Family(face), Pt(designPx), weight);
+    });
+}
+
+// A size of the design on an element that keeps its own font (a text
+// area), and again when the theme's fonts change.
+template <class E>
+void TypeSize(const std::shared_ptr<E>& e, float designPx = kDesignBody) {
+    UltraCanvas::UltraCanvasThemeFollow::Style(e, "type", [designPx](E& x, const UltraCanvas::UltraCanvasTheme&) {
+        x.SetFontSize(Pt(designPx));
+    });
+}
+
+// ===== sizes: the design's pixels (Px) =====
 constexpr float kPagePadding   = 24.0f;   // the gutter of a page
 constexpr float kSectionGap    = 28.0f;   // between the sections of a page
 constexpr float kGap           = 16.0f;   // between the parts of a section
@@ -168,13 +259,14 @@ inline std::string AppIcon(const char* name) {
 
 // ===== text =====
 // A label that wraps to the width it is given and sizes to its lines.
+// `size` is the design's, in its pixels (Pt).
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel> Text(const std::string& id, const std::string& text,
-                                                           float size = 14.0f,
+                                                           float size = kDesignBody,
                                                            UltraCanvas::FontWeight weight = UltraCanvas::FontWeight::Normal,
                                                            Tone color = TextPrimary,
-                                                           const char* family = kBodyFont) {
+                                                           Face face = Face::Body) {
     auto label = std::make_shared<UltraCanvas::UltraCanvasLabel>(id, text);
-    label->SetFont(family, size, weight);
+    Type(label, size, weight, face);
     Ink(label, color);
     label->SetWrap(UltraCanvas::TextWrap::WrapWordChar);
     label->SetAlignment(UltraCanvas::TextAlignment::Left, UltraCanvas::VerticalAlignment::Top);
@@ -184,7 +276,7 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasLabel> Text(const std::string& id
 // Display text in Manrope: the page title, a section heading, a card title.
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel> Display(const std::string& id, const std::string& text, float size = 22.0f,
                                                               Tone color = TextPrimary) {
-    return Text(id, text, size, UltraCanvas::FontWeight::Bold, color, kDisplayFont);
+    return Text(id, text, size, UltraCanvas::FontWeight::Bold, color, Face::Display);
 }
 
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel> Title(const std::string& id, const std::string& text) {
@@ -221,9 +313,9 @@ enum class ButtonKind { Primary, Soft, Secondary, Ghost, Dark, Danger };
 inline UltraCanvas::ButtonStyle ButtonStyleFor(ButtonKind kind, float height = kControlHeight) {
     UltraCanvas::ButtonStyle s;
     s.borderWidth  = kind == ButtonKind::Secondary ? 1.0f : 0.0f;
-    s.cornerRadius = height / 2.0f;   // a pill
-    s.fontFamily   = kBodyFont;
-    s.fontSize     = 14.0f;
+    s.cornerRadius = Px(height) / 2.0f;   // a pill
+    s.fontFamily   = Family(Face::Body);
+    s.fontSize     = Pt(kDesignBody);
     s.fontWeight   = UltraCanvas::FontWeight::Bold;
     s.focusedColor = Accent();
     // A black line icon (Refresh, Settings, a link) in the text's colour on
@@ -296,7 +388,7 @@ inline void Style(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& b, Butt
 inline std::shared_ptr<UltraCanvas::UltraCanvasButton> Button(const std::string& id, const std::string& text,
                                                               float width, ButtonKind kind = ButtonKind::Secondary,
                                                               float height = kControlHeight) {
-    auto b = UltraCanvas::CreateButton(id, 0, 0, width, height, text);
+    auto b = UltraCanvas::CreateButton(id, 0, 0, Px(width), Px(height), text);
     Style(b, kind, height);
     return Pin(b);
 }
@@ -319,9 +411,14 @@ inline UltraCanvas::ChipStyle ChipStyleFor() {
         s.closeHoverColor = Danger();
         s.closeHoverBg = Roles().ink.WithAlpha(30);
     }
-    s.height = kControlHeight;
-    s.cornerRadius = kControlHeight / 2.0f;
-    s.paddingH = 14.0f;
+    s.height = Px(kControlHeight);
+    s.cornerRadius = s.height / 2.0f;
+    s.paddingH = Px(14.0f);
+    s.iconSize = Px(s.iconSize);
+    s.closeSize = Px(s.closeSize);
+    s.spacing = Px(s.spacing);
+    s.fontStyle.fontFamily = Family(Face::Body);
+    s.fontStyle.fontSize = Pt(kDesignBody);
     return s;
 }
 
@@ -343,23 +440,24 @@ inline UltraCanvas::TextInputStyle SearchStyle(const UltraCanvas::TextInputStyle
     s.placeholderColor = TextSecondary();
     s.caretColor = TextPrimary();
     s.borderWidth = 1;
-    s.borderRadius = static_cast<int>(kControlHeight / 2.0f);
+    s.borderRadius = static_cast<int>(Px(kControlHeight) / 2.0f);
     return s;
 }
 
 // The search pill on a field, and again when the look changes: the theme's
 // own colours for what the pill does not name (the selection, the disabled
-// field) under it, the field's font as it is.
-inline void SearchLook(const std::shared_ptr<UltraCanvas::UltraCanvasTextInput>& input) {
-    UltraCanvas::UltraCanvasThemeFollow::Style(input, "style", [](UltraCanvas::UltraCanvasTextInput& i, const UltraCanvas::UltraCanvasTheme& theme) {
+// field) under it, the theme's interface font at a size of the design (the
+// body's, as every field has, unless one is given).
+inline void SearchLook(const std::shared_ptr<UltraCanvas::UltraCanvasTextInput>& input, float designPx = kDesignBody) {
+    UltraCanvas::UltraCanvasThemeFollow::Style(input, "style", [designPx](UltraCanvas::UltraCanvasTextInput& i, const UltraCanvas::UltraCanvasTheme& theme) {
         UltraCanvas::TextInputStyle themed = UltraCanvas::TextInputStyle::FromTheme(theme, i.GetStyle());
-        themed.fontStyle = i.GetStyle().fontStyle;
+        themed.fontStyle.fontSize = Pt(designPx);
         i.SetStyle(SearchStyle(themed));
     });
 }
 
 // ===== containers =====
-// A container that arranges and never scrolls.
+// A container that arranges and never scrolls; `gap` in the design's pixels.
 inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> Row(const std::string& id, float gap = kInnerGap,
                                                               bool wrap = false) {
     auto row = std::make_shared<UltraCanvas::UltraCanvasContainer>(id);
@@ -368,7 +466,7 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> Row(const std::string&
     row->SetContainerStyle(style);
     row->layout.SetFlexRow()
                .SetFlexWrap(wrap ? UltraCanvas::CSSLayout::FlexWrap::Wrap : UltraCanvas::CSSLayout::FlexWrap::NoWrap)
-               .SetFlexGap(gap)
+               .SetFlexGap(Px(gap))
                .SetFlexAlignItems(UltraCanvas::CSSLayout::AlignItems::Center);
     return Pin(row);
 }
@@ -379,7 +477,7 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> Column(const std::stri
     style.autoShowScrollbars = false;
     col->SetContainerStyle(style);
     col->layout.SetFlexColumn()
-               .SetFlexGap(gap)
+               .SetFlexGap(Px(gap))
                .SetFlexAlignItems(UltraCanvas::CSSLayout::AlignItems::Stretch);
     return Pin(col);
 }
@@ -390,7 +488,7 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> Surface(const std::str
     auto col = Column(id, gap);
     Fill(col, fill);
     Frame(col, 1.0f, Border, kCardRadius);
-    col->SetPadding(kCardPadding);
+    col->SetPadding(Px(kCardPadding));
     return col;
 }
 
@@ -399,7 +497,7 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> RowSurface(const std::
     auto row = Row(id, gap);
     Fill(row, Panel);
     Frame(row, 1.0f, Border, kRowRadius);
-    row->SetPadding(12.0f, 16.0f);
+    row->SetPadding(Px(12.0f), Px(16.0f));
     return row;
 }
 

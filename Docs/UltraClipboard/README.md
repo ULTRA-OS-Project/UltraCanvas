@@ -30,15 +30,37 @@ listed in the settings are left out.
 **The list.** Pinned entries come first, then Today, Yesterday and Earlier.
 Every row has a thumbnail by kind (the picture itself for an image, the
 colour for a colour, a sheet with a `+n` badge for several files), the title,
-a line on what it is and which program it came from, when at the right end
-of that line, and four buttons:
+a line on what it is (for an image its dimensions in pixels and its size,
+*Dimensions 1200 × 730 pixels · 147 KB*), when at the right end of that line,
+and four buttons:
 
 | Button | Key | |
 |---|---|---|
-| Copy | Enter, double-click | puts it back on the clipboard; it moves to the top |
+| Copy | Enter, double-click | puts it back on the clipboard; it keeps its place in the list |
 | Edit | F2, Ctrl+E | the edit dialog; an image opens in UltraPaint |
 | Save as | Ctrl+S | writes the entry to a file, then asks *Delete the item from the clipboard?* |
 | Delete | Delete | with *Undo* in the status bar for 8 seconds (Ctrl+Z) |
+
+**After copying.** Settings, *Display → After copying an entry*, says what the
+window does once you copy an entry from the list (the Copy button, Enter, a
+double-click or *Copy* in the row menu): *Keep the window open* (the default),
+*Minimize the window*, or *Close the window*, so you are back in the program
+you paste into. Closed, UltraClipboard stays in the background - on Linux the
+program that copied hands the copy over when you paste, so it has to stay -
+and the next start shows the window again at once; *Quit* in the *More* menu
+ends it. *Save and copy* in the edit dialog and *Extract text* leave the
+window open.
+
+**The tray icon.** While UltraClipboard runs, its icon is in the notification
+area (the system tray on Windows, the panel on Linux, the menu bar on macOS),
+so a window closed after a copy, or one started in the background, is a click
+away. A click on the icon opens the window; its menu has *Open UltraClipboard*,
+*Recording* (a check mark, the same as the switch in the window) and *Quit
+UltraClipboard*. When recording is paused, the icon's tooltip says so. On
+macOS a click opens the menu, as every menu bar item's does. Settings,
+*Display → Show an icon in the notification area*, turns it off. A Linux
+desktop without a notification area (GNOME without the AppIndicator
+extension) shows no icon, and the setting says *this desktop has none*.
 
 The buttons stand right of the entry's text, or left of it between the
 thumbnail and the text: Settings, *Display → Icons*. The desktop's quick
@@ -111,7 +133,9 @@ nothing copied is kept (the desktop's clipboard button shows it crossed out).
 2,000, pinned ones not counted), for how long (a day to a year, by last use),
 how much in all and the largest single copy, whether images get thumbnails,
 how an image previews, *Display → Icons* (the row's buttons left or right of
-the item text), and the programs whose copies are never recorded. The dialog also says where
+the item text), *Display → After copying an entry* (the window stays open,
+minimizes or closes), *Display → Show an icon in the notification area* (the
+tray icon; on by default), and the programs whose copies are never recorded. The dialog also says where
 the key is kept and what the encryption protects.
 
 **More** (`⋯`): *Find*, *Settings* and *Clear history*, which removes every
@@ -152,7 +176,8 @@ UltraClipboard --version
 `--background` starts it with the history open and no window - UltraDesktop
 does so when *Start with the desktop* names it - and the next start shows the
 window at once. While it runs this way, closing the window only hides it;
-*Quit* in the More menu (Ctrl+Q) ends the program. A background start while
+*Quit* in the More menu (Ctrl+Q) or *Quit UltraClipboard* in the tray icon's
+menu ends the program. A background start while
 it runs changes nothing.
 
 ## Privacy

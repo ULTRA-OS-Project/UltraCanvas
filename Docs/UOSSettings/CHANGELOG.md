@@ -1,3 +1,80 @@
+#### 2026-12-25 *0.43.0*
+- **Desktop: how the wallpaper fits the screen.** *Wallpaper size* fills the
+  screen with the picture's edges cut off, as before, shows the whole picture or
+  stretches it to the screen.
+- **Desktop: the live Earth in the wallpaper's place.** *Live Earth* chooses one
+  of nine pictures of the Earth from space, *New picture* how often the desktop
+  looks for a newer one and *Picture quality* whether it is loaded in the
+  screen's own resolution.
+
+#### 2026-12-24 *0.42.0*
+- **Desktop: the screens.** With more than one monitor the page starts with a
+  picture of them all, each with its bars; under it are the chosen screen's
+  own layout, taskbar and toolbar, each on an edge or not shown.
+- **Handling > Taskbar**, a new page: the order of the running applications'
+  icons - automatic, the one used last on top or at the bottom of a vertical
+  bar, on the right or the left of a horizontal one - or manual. *Apps shown*
+  there chooses between all applications on every taskbar and, on each, only
+  those on the same screen.
+- The layout *Taskbar and right bar* is called *Taskbar and toolbar*, and the
+  explanations on the pages say *toolbar* for the bar with the clock and the
+  tools, which can lie on any edge.
+- The chosen layout's picture has a frame in the accent colour.
+- **Desktop: *Traffic graph* and *Traffic icons* are gone**, and *Upload* and
+  *Download* from the *Info bar* page, as the desktop no longer has these
+  icons.
+
+#### 2026-12-16 *0.41.0*
+- **Every page is translated in all 30 languages.** The English catalogue
+  held about seventy texts no other language had an entry for - a third of
+  the program's - so the *Widgets* and *Launcher* pages, the Desktop page's
+  *Traffic graph* and *Traffic icons* rows with their choices, and the three
+  *Layout* cards showed English whatever the language (German had part of
+  them). All are translated now, each language drafted against its
+  catalogue's own terms and read a second time by an independent reader.
+- **The words for suspending the computer follow Windows.** German says
+  *Standbymodus* - what Windows 11 calls Sleep; *Energiesparmodus* is its
+  battery saver now - and Hebrew says *שינה*, where *מצב שינה* is
+  Hibernate. The other languages were compared with Microsoft's localized
+  pages and match them; for Catalan and Hindi no such page was found, so
+  their wording is unconfirmed.
+- **Widgets: the last paragraph names the cards' real buttons.** It said
+  *Add widget, and Edit on each card*; a card has no Edit, its buttons are
+  *Feed* and *Symbols*.
+- **German: the Apps window has one name.** The texts said *Apps-Fenster*
+  in four places and *Anwendungsfenster* in three; it is *Apps-Fenster*
+  throughout now, as the row that sets it is called.
+
+#### 2026-12-16 *0.40.0*
+- **Desktop > At sign-in: "UltraDesktop instead of Explorer" is offered on
+  Windows 11 only.** On Windows 10 Windows' own Settings and the other
+  Microsoft Store apps do not open without Explorer, so the list has *The
+  Windows desktop* and *UltraDesktop beside Explorer* there, a note under it
+  says why the third choice is missing, and the notes describe beside Explorer
+  alone. An account that already runs instead of Explorer keeps that choice in
+  the list - it shows what is true - and can switch to either of the others;
+  chosen again afterwards, it is refused with the reason (framework changelog,
+  *a desktop instead of Explorer is offered only where Store applications
+  still open*).
+- **Desktop: the note of a copy that cannot switch desktops (the Microsoft
+  Store one) is in the chosen language.** Its reason comes translated from
+  the framework now, and its "At sign-in" heading, which was English text
+  joined on in front, is the translated caption of the row.
+- **Desktop > At sign-in: the notes say what "instead of Explorer" means for
+  Windows' own Settings.** The note listed the Start menu, the quick settings
+  and the notification centre as what goes with Explorer, but not that
+  Windows Settings and the other Microsoft Store apps open on Windows 11 only
+  (where UltraDesktop starts Windows' stand-in for that part of Explorer) and
+  not on Windows 10. A note of its own says so now, with the Control Panel
+  and "beside Explorer" as the ways around; drafted in every language.
+
+#### 2026-12-16 *0.39.0*
+- **Desktop → Tool order.** A new row chooses how the right bar's tools
+  (Sticker board, notes, widgets, clipboard, Snip, UltraToDo) are ordered:
+  *Most used first* (the default), where a tool moves up once it has been
+  used clearly more often than the one above it, or *Fixed*, their usual
+  order (`toolOrder`). A running desktop follows the change at once.
+
 #### 2026-12-14 *0.38.0*
 - **Launcher > Display: Card style and Card headings.** *Card style* shows
   the Apps window's split categories as before (Classic) or with each

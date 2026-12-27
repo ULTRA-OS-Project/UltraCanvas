@@ -40,6 +40,7 @@ add_executable(SmartHomeCenter
     main.cpp
     ui/SmartHomeCenterControls.cpp
     ui/SmartHomeCenterDevicePage.cpp
+    ui/SmartHomeCenterDevicePanels.cpp
     ui/SmartHomeCenterFirstRun.cpp
     ui/SmartHomeCenterRoomsPage.cpp
     ui/SmartHomeCenterScenesPage.cpp
@@ -93,6 +94,9 @@ if(BUILD_TESTS OR ULTRACANVAS_BUILD_SMARTHOME_TESTS)
     target_link_libraries(SmartHomeCenterCliTest PRIVATE SmartHomeCenterCore)
     target_include_directories(SmartHomeCenterCliTest PRIVATE
         ${CMAKE_SOURCE_DIR}/SmartHome/protocols/Simulated)
+    # The shipped catalogues, for the demo home in German.
+    target_compile_definitions(SmartHomeCenterCliTest PRIVATE
+        SHC_LOCALE_DIR="${CMAKE_SOURCE_DIR}/media/locale/")
     add_test(NAME SmartHomeCenterCli COMMAND SmartHomeCenterCliTest)
 endif()
 

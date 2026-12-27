@@ -16,12 +16,14 @@
 // which shows the toasts and does not link the core, includes it as well.
 // Internal to the Windows sources; not a public header.
 //
+// Version: 1.3.0 - the kind of window an application of any installed package
+//                  shows, read from that package's manifest (KindOfApplication)
 // Version: 1.2.0 - the package's folder, and the Application Id the manifest
 //                  gives one of its programs (ApplicationIdOfProgram)
 // Version: 1.1.0 - header-only; the package family name, another process's
 //                  AppUserModelID, any text in the manifest
 // Version: 1.0.0
-// Last Modified: 2026-12-13
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -39,6 +41,8 @@
 #include <iterator>
 #include <string>
 #include <system_error>
+#include <utility>
+#include <vector>
 
 namespace UltraCanvas {
 namespace WindowsPackage {
@@ -185,6 +189,143 @@ inline bool ManifestMentions(const std::string& text) {
 inline bool DeclaresCapability(const std::string& name) {
     return !name.empty() &&
            (ManifestMentions("Name=\"" + name + "\"") || ManifestMentions("Name='" + name + "'"));
+}
+
+// ===== ANOTHER PACKAGE'S APPLICATIONS =====
+
+// What draws the window of an application a package declares. A packaged
+// desktop program (Windows Terminal, a Windows App SDK application) opens an
+// ordinary window of its own. A Store application proper (Settings,
+// Calculator) has a core window inside a frame ApplicationFrameHost draws,
+// which shows only while the session has a host for it - Explorer, or
+// ShellAppRuntime (UltraCanvasShellGuard).
+enum class ApplicationKind {
+    Unknown,   // no such package or application, or a manifest that does not say
+    Classic,   // a window of its own
+    Hosted     // a frame the session's shell host draws
+};
+
+namespace Detail {
+
+    inline std::string LowerAscii(std::string text) {
+        for (char& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return text;
+    }
+
+    inline bool IsXmlSpace(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
+
+    // The attributes of the start tag at `at` (its '<'), as written across
+    // however many lines: their names without a namespace prefix and in
+    // lower case, with their values. `end` is set past the tag.
+    inline std::vector<std::pair<std::string, std::string>> TagAttributes(const std::string& xml, size_t at,
+                                                                          size_t& end) {
+        std::vector<std::pair<std::string, std::string>> attributes;
+        size_t i = at + 1;
+        while (i < xml.size() && !IsXmlSpace(xml[i]) && xml[i] != '>' && xml[i] != '/') ++i;   // the element's name
+        for (;;) {
+            while (i < xml.size() && IsXmlSpace(xml[i])) ++i;
+            if (i >= xml.size() || xml[i] == '>' || xml[i] == '/') break;
+            const size_t nameStart = i;
+            while (i < xml.size() && !IsXmlSpace(xml[i]) && xml[i] != '=' && xml[i] != '>' && xml[i] != '/') ++i;
+            std::string name = xml.substr(nameStart, i - nameStart);
+            while (i < xml.size() && IsXmlSpace(xml[i])) ++i;
+            if (i >= xml.size() || xml[i] != '=') break;   // not XML as a manifest has it
+            ++i;
+            while (i < xml.size() && IsXmlSpace(xml[i])) ++i;
+            if (i >= xml.size() || (xml[i] != '"' && xml[i] != '\'')) break;
+            const char quote = xml[i++];
+            const size_t valueEnd = xml.find(quote, i);
+            if (valueEnd == std::string::npos) break;
+            const size_t colon = name.rfind(':');
+            if (colon != std::string::npos) name.erase(0, colon + 1);
+            attributes.emplace_back(LowerAscii(std::move(name)), xml.substr(i, valueEnd - i));
+            i = valueEnd + 1;
+        }
+        const size_t close = xml.find('>', i);
+        end = close == std::string::npos ? xml.size() : close + 1;
+        return attributes;
+    }
+
+    using PackagesOfFamilyFn = LONG(WINAPI*)(PCWSTR, UINT32*, PWSTR*, UINT32*, WCHAR*);
+    using PackagePathFn = LONG(WINAPI*)(PCWSTR, UINT32*, PWSTR);
+
+} // namespace Detail
+
+// The kind of the <Application Id="applicationId"> a manifest declares (the
+// Id compared without case, as Windows compares an AppUserModelID's).
+// Classic: EntryPoint "Windows.FullTrustApplication" or
+// "Windows.PartialTrustApplication", or a uap10:RuntimeBehavior other than
+// "windowsApp" (packagedClassicApp, win32App, appSilo), or uap10:TrustLevel
+// "mediumIL". Hosted: any other EntryPoint (a class of the application, as
+// "SystemSettings.App"), a StartPage, or RuntimeBehavior "windowsApp".
+inline ApplicationKind ApplicationKindInManifest(const std::string& manifest, const std::string& applicationId) {
+    const std::string wanted = Detail::LowerAscii(applicationId);
+    for (size_t at = manifest.find("<Application"); at != std::string::npos;
+         at = manifest.find("<Application", at + 1)) {
+        const size_t after = at + 12;   // "<Application": not <Applications>
+        if (after >= manifest.size() || !Detail::IsXmlSpace(manifest[after])) continue;
+        size_t end = 0;
+        std::string id, entryPoint, startPage, runtimeBehavior, trustLevel;
+        for (auto& [name, value] : Detail::TagAttributes(manifest, at, end)) {
+            if (name == "id") id = Detail::LowerAscii(value);
+            else if (name == "entrypoint") entryPoint = Detail::LowerAscii(value);
+            else if (name == "startpage") startPage = value;
+            else if (name == "runtimebehavior") runtimeBehavior = Detail::LowerAscii(value);
+            else if (name == "trustlevel") trustLevel = Detail::LowerAscii(value);
+        }
+        if (id != wanted) continue;
+        if (runtimeBehavior == "windowsapp") return ApplicationKind::Hosted;
+        if (!runtimeBehavior.empty() || trustLevel == "mediumil" ||
+            entryPoint == "windows.fulltrustapplication" || entryPoint == "windows.partialtrustapplication")
+            return ApplicationKind::Classic;
+        if (!entryPoint.empty() || !startPage.empty()) return ApplicationKind::Hosted;
+        return ApplicationKind::Unknown;
+    }
+    return ApplicationKind::Unknown;
+}
+
+// The kind of the application an AppUserModelID names - "<package family
+// name>!<Application Id>", as a Store application's is - by the manifest of
+// the package this user has installed for that family. Unknown for an id of
+// another shape (a desktop program's), for a family with no package here,
+// and before Windows 8.1.
+inline ApplicationKind KindOfApplication(const std::wstring& appUserModelId) {
+    const size_t bang = appUserModelId.find(L'!');
+    if (bang == std::wstring::npos || bang == 0 || bang + 1 >= appUserModelId.size()) return ApplicationKind::Unknown;
+    const std::wstring family = appUserModelId.substr(0, bang);
+    std::string applicationId;
+    for (size_t i = bang + 1; i < appUserModelId.size(); ++i) {
+        if (appUserModelId[i] > 0x7f) return ApplicationKind::Unknown;   // an Id is ASCII
+        applicationId += static_cast<char>(appUserModelId[i]);
+    }
+    const auto packagesOf = reinterpret_cast<Detail::PackagesOfFamilyFn>(
+            reinterpret_cast<void*>(Detail::KernelProcedure("GetPackagesByPackageFamily")));
+    const auto pathOf = reinterpret_cast<Detail::PackagePathFn>(
+            reinterpret_cast<void*>(Detail::KernelProcedure("GetPackagePathByFullName")));
+    if (!packagesOf || !pathOf) return ApplicationKind::Unknown;
+    UINT32 count = 0;
+    UINT32 length = 0;
+    if (packagesOf(family.c_str(), &count, nullptr, &length, nullptr) != ERROR_INSUFFICIENT_BUFFER || count == 0)
+        return ApplicationKind::Unknown;
+    std::vector<PWSTR> fullNames(count, nullptr);
+    std::vector<wchar_t> names(length + 1, L'\0');
+    if (packagesOf(family.c_str(), &count, fullNames.data(), &length, names.data()) != ERROR_SUCCESS)
+        return ApplicationKind::Unknown;
+    for (UINT32 i = 0; i < count && i < fullNames.size(); ++i) {
+        if (!fullNames[i]) continue;
+        UINT32 pathLength = 0;
+        if (pathOf(fullNames[i], &pathLength, nullptr) != ERROR_INSUFFICIENT_BUFFER || pathLength == 0) continue;
+        std::wstring folder(pathLength, L'\0');
+        if (pathOf(fullNames[i], &pathLength, folder.data()) != ERROR_SUCCESS) continue;
+        folder.resize(pathLength > 0 ? pathLength - 1 : 0);
+        const std::filesystem::path file = std::filesystem::path(folder) / L"AppxManifest.xml";   // path-string-ok: wide
+        std::ifstream in(file, std::ios::binary);
+        if (!in) continue;
+        const std::string manifest((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        const ApplicationKind kind = ApplicationKindInManifest(manifest, applicationId);
+        if (kind != ApplicationKind::Unknown) return kind;
+    }
+    return ApplicationKind::Unknown;
 }
 
 } // namespace WindowsPackage

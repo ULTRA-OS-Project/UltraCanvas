@@ -26,7 +26,8 @@
 // UltraCanvas folders (crash dumps, settings, cache) and the system's
 // (application data, temporary files, logs, startup, ...), then "Enter
 // location…" (Ctrl+L), which opens a typed path with its %VAR% / $VAR / ~
-// expanded (UltraFilerLocations) - then "Set folder icon" / "Remove folder icon", then Pin / Unpin
+// expanded (UltraFilerLocations), each in a tab of its own - then "Set folder
+// icon" / "Remove folder icon", then Pin / Unpin
 // submenus whose "To Treeview" / "To Favorites" flags follow the current
 // selection. Folder icons: the main user folders carry one of their own
 // (media/icons), and any folder can be given a picture through "Set folder
@@ -65,6 +66,48 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.71.2 - the home folder's name, the status bar with what a drive is doing, the History
+//                  and Favorites tabs, the drive cards, the search's "no match" and the titles of
+//                  the message boxes are in the user's language
+// Version: 1.71.1 - Extras > Open location (its entries, the System heading, the hover of a folder
+//                  that is not there) and the New folder, Drive and Preview buttons go through Tr;
+//                  New folder is as wide as its text
+// Version: 1.71.0 - Extras > Open location opens every location in a new tab; the active tab
+//                  stays on its folder (OpenLocation)
+// Version: 1.70.0 - what the History holds of a USB stick or network drive that is not connected
+//                  is left out and back with the drive; opening the view forgot it for good
+// Version: 1.69.0 - a favorite on a USB stick or network drive that is not connected stays,
+//                  greyed out; it was forgotten. Pins are read behind the window (ReadPins)
+// Version: 1.68.0 - Favorites: a selected file (or folder) shows in the preview pane, as in the
+//                  History (WirePagePreview, MakePageSplit); Refresh and unpinning keep the
+//                  scroll position and the selection
+// Version: 1.67.0 - a file handed over (command line, a later start) is selected in its folder
+// Version: 1.66.0 - right-click on a path bar (the window's, the split view's, a remote drive's):
+//                  Open folder, Open in new tab, Copy path (PathBarFolderMenu)
+// Version: 1.65.0 - History: a selected file (or folder) shows in the preview pane, as in the
+//                  folder display; the three lists are read on a worker thread - at start-up,
+//                  whenever the window comes to the front, and when the view opens - and shown
+//                  from memory, where opening the view looked up every entry on the UI thread and
+//                  only then began to read the system's list (ReadHistory); a narrow window no
+//                  longer cuts the command bar's captions: the search field gives way to 200 px,
+//                  the dropdowns' texts end in "…", then the captions turn into icons (an eye,
+//                  two arrows, a play sign in a frame), then the Video setting goes (FitCommandBar)
+// Version: 1.64.0 - a drawing program's own document (a .xar, a .cdr, a CAD drawing, a layered
+//                  image) starts the program registered for it instead of UltraViewer, when
+//                  "Start the registered program" is chosen (OpenInUltraViewer, UltraFilerOpenRules.h)
+// Version: 1.63.0 - the History lists what was used in other programs: the system's own recent
+//                  files, read on a worker thread and merged with the recorded lists
+//                  (RefreshSystemRecents, UltraFilerSystemRecents.h)
+// Version: 1.62.0 - a drive card on the Computer page has a context menu: Open, Open in new tab,
+//                  Copy path, Pin, Safely remove (USB sticks, cards, external disks), Eject (RAM
+//                  discs), Configure / Remove (remote drives), Open prompt, Attributes, Refresh
+//                  drives; the tree's row of a removable drive offers Safely remove too. Safely
+//                  remove closes the tabs, split view and preview on the drive and Explorer's
+//                  windows on it first; refused, it names the programs holding the drive and
+//                  offers Close programs, End programs and Force remove; finding none on
+//                  Windows without administrator rights, Look as administrator (an elevated
+//                  copy lists them); a program only an administrator may close, Close / End
+//                  as administrator; a service is named with "Can't be closed"
 // Version: 1.61.0 - the previewed file zooms from the keyboard wherever the focus is: Ctrl++ /
 //                  Ctrl+- step, Ctrl+0 fits (the "ufl-preview-zoom" filter, PreviewZoomKeyOf); a
 //                  preview that was clicked into keeps + / - / 0 / 1 from the type-ahead
@@ -201,7 +244,7 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
@@ -247,6 +290,7 @@
 #endif
 
 #include <algorithm>
+#include <cstring>   // std::strchr: the drive dialog's Markdown
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -424,6 +468,10 @@ namespace {
     // interval.
     constexpr unsigned int kFolderPreviewClickDelayMs = 500;
 
+    // How far the pointer may move between the two clicks of a double-click
+    // (px) - a little more than any platform allows.
+    constexpr int kDoubleClickReach = 8;
+
     // Least time between two reopenings of a previewed file that keeps
     // changing on disk (see ReloadChangedPreview): a growing log or a
     // download is shown again every couple of seconds, not on every write.
@@ -452,7 +500,8 @@ namespace {
     // A drive card: the pie chart's square, and the width and height of the
     // card the name button and the size lines are centred in under it.
     constexpr int kComputerPieSize    = 128;
-    constexpr int kComputerCardWidth  = 176;
+    // Wide enough for "56.9 GB free of 252.0 GB" in every language.
+    constexpr int kComputerCardWidth  = 216;
     constexpr int kComputerCardHeight = kComputerPieSize + 100;
 
     // The colour of the used slice: green while there is room, amber when it
@@ -470,7 +519,7 @@ namespace {
     // ApplyLook can style them again from the theme when it changes (the
     // elements that follow the theme by themselves need no entry). Weak:
     // a drive card's button goes with the card.
-    enum class LookKind { ToolButton, FloatingButton, ToggleButton, GroundRow };
+    enum class LookKind { ToolButton, FloatingButton, ToggleButton, GroundRow, CaptionIcon };
     struct StyledElement {
         std::weak_ptr<UltraCanvasUIElement> element;
         LookKind kind;
@@ -524,6 +573,11 @@ namespace {
             if (!element) continue;
             if (e.kind == LookKind::GroundRow) {
                 element->SetBackgroundColor(look.ground);
+                continue;
+            }
+            if (e.kind == LookKind::CaptionIcon) {
+                if (auto* icon = dynamic_cast<UltraCanvasImageElement*>(element.get()))
+                    icon->SetMaskColor(look.ink);
                 continue;
             }
             auto* button = dynamic_cast<UltraCanvasButton*>(element.get());
@@ -841,15 +895,19 @@ namespace {
 
     // A plain flex wrapper that must never scroll itself - the filer, the tree
     // and the preview are the only scroll regions of the window.
-    std::shared_ptr<UltraCanvasContainer> MakeLayoutBox(const std::string& id,
-                                                       float width = -1,
-                                                       float height = -1) {
-        auto c = std::make_shared<UltraCanvasContainer>(id, -1, -1, width, height);
+    void NeverScroll(UltraCanvasContainer& box) {
         ContainerStyle st;
         st.autoShowScrollbars           = false;
         st.forceShowVerticalScrollbar   = false;
         st.forceShowHorizontalScrollbar = false;
-        c->SetContainerStyle(st);
+        box.SetContainerStyle(st);
+    }
+
+    std::shared_ptr<UltraCanvasContainer> MakeLayoutBox(const std::string& id,
+                                                       float width = -1,
+                                                       float height = -1) {
+        auto c = std::make_shared<UltraCanvasContainer>(id, -1, -1, width, height);
+        NeverScroll(*c);
         return c;
     }
 
@@ -928,14 +986,46 @@ namespace {
         int lastWidth = 0;
     };
 
-    std::shared_ptr<UltraCanvasContainer> MakeToolRow(const std::string& id) {
-        auto row = MakeLayoutBox(id);
-        row->layout.SetFlexRow().SetFlexGap(4)
+    // The command bar, which says when the window gave it a new width: what
+    // it shows depends on it (UltraFilerWindow::FitCommandBar). Reported from
+    // Arrange and acted on later, as above; the bar is as wide as the window
+    // whatever is on it, so acting on it cannot report back.
+    class UltraFilerCommandRow : public UltraCanvasContainer {
+    public:
+        explicit UltraFilerCommandRow(const std::string& id)
+                : UltraCanvasContainer(id, -1, -1, -1, -1) {}
+
+        // Fired only when the width changed, not on every layout pass.
+        std::function<void()> onWidthChanged;
+
+        void Arrange(const Rect2Df& finalRect,
+                     const CSSLayout::LayoutContext& ctx) override {
+            UltraCanvasContainer::Arrange(finalRect, ctx);
+            const int width = static_cast<int>(GetWidth());
+            if (width == lastWidth) return;
+            lastWidth = width;
+            if (onWidthChanged) onWidthChanged();
+        }
+
+    private:
+        int lastWidth = 0;
+    };
+
+    // Between two controls of a toolbar row.
+    constexpr float kToolGap = 4.0f;
+
+    void StyleToolRow(const std::shared_ptr<UltraCanvasContainer>& row) {
+        row->layout.SetFlexRow().SetFlexGap(kToolGap)
                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         row->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
                        .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         row->SetBackgroundColor(Look().ground);
         Remember(row, LookKind::GroundRow);
+    }
+
+    std::shared_ptr<UltraCanvasContainer> MakeToolRow(const std::string& id) {
+        auto row = MakeLayoutBox(id);
+        StyleToolRow(row);
         return row;
     }
 
@@ -966,6 +1056,11 @@ namespace {
             b->SetUseIconAsMask(IconDrawnAsMask(iconFile));   // line art in the theme's ink
         }
         if (onClick) b->SetOnClick(std::move(onClick));
+        // A click leaves the keyboard where it was - in the folder display,
+        // usually: after Copy, Back, Up or Refresh, Ctrl+V, Ctrl+A, Delete
+        // and the arrow keys still reach the listing, as in Explorer. Tab
+        // still reaches the button, and Space / Enter click it then.
+        b->SetFocusOnClick(false);
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         return b;
     }
@@ -973,10 +1068,11 @@ namespace {
     // A caption in front of a command-bar control ("View", "Order by",
     // "Video"). It takes the width of its text, so a longer translation
     // ("Sortieren nach") shows whole wherever the window leaves room - a fixed
-    // width cut it to "Sortie…" at any window size. When the bar is too
-    // narrow for everything it gives way, ending in "…", but far more slowly
-    // than the search field beside it, which is the control meant to shrink.
-    // The padding on the left keeps it clear of the control before it.
+    // width cut it to "Sortie…" at any window size. It never gives way: a
+    // caption that reads "Sorti…" names nothing. The search field and the
+    // text in the dropdowns do, and on a bar still too narrow an icon stands
+    // in for it (MakeToolCaptionIcon, UltraFilerWindow::FitCommandBar). The
+    // padding on the left keeps it clear of the control before it.
     std::shared_ptr<UltraCanvasLabel> MakeToolLabel(const std::string& id,
                                                     const std::string& text) {
         auto l = std::make_shared<UltraCanvasLabel>(id, 0, 0, 0, 24);
@@ -985,14 +1081,80 @@ namespace {
         l->SetAlignment(TextAlignment::Right, VerticalAlignment::Middle);
         l->SetPadding(0, 0, 0, 6);
         l->size.width = CSSLayout::Dimension::Auto();
-        CSSLayout::BoxConstraints limits =
-                l->boxConstraints.value_or(CSSLayout::BoxConstraints{});
-        limits.minWidth = CSSLayout::Dimension::Px(30.0f);
-        l->boxConstraints = limits;
-        l->layoutItem.SetFlexGrow(0).SetFlexShrink(0.15f)
+        l->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
                      .SetAlignSelf(CSSLayout::AlignSelf::Center);
         return l;
     }
+
+    // The icon that takes a caption's place in a narrow window, with the
+    // caption's `text` as its tooltip and accessible name. Hidden until
+    // FitCommandBar asks for it.
+    constexpr int kCaptionIconSize = 16;
+    constexpr int kCaptionIconGap  = 6;    // before it, as the caption's padding
+    std::shared_ptr<UltraCanvasImageElement> MakeToolCaptionIcon(
+            const std::string& id, const std::string& text, const std::string& iconFile) {
+        auto icon = CreateImageFromFile(id, 0, 0, kCaptionIconSize, kCaptionIconSize,
+                                        IconPath(iconFile));
+        icon->SetFitMode(ImageFitMode::Contain);
+        icon->SetMaskColor(Look().ink);
+        Remember(icon, LookKind::CaptionIcon);
+        icon->SetMargin(0, 0, 0, static_cast<float>(kCaptionIconGap));
+        icon->SetTooltip(text);
+        icon->SetAccessibleName(text);
+        icon->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
+                        .SetAlignSelf(CSSLayout::AlignSelf::Center);
+        icon->SetVisible(false);
+        return icon;
+    }
+
+    // Lets a command-bar control be narrowed, but not below `px`. False when
+    // that was its limit already.
+    bool SetLeastWidth(UltraCanvasUIElement& element, float px) {
+        CSSLayout::BoxConstraints limits =
+                element.boxConstraints.value_or(CSSLayout::BoxConstraints{});
+        if (limits.minWidth.unit == CSSLayout::DimensionUnit::Pixels &&
+            limits.minWidth.value == px) return false;
+        limits.minWidth = CSSLayout::Dimension::Px(px);
+        element.boxConstraints = limits;
+        return true;
+    }
+
+    // How the command bar gives way. The search field is by far the widest
+    // thing on it and shrinks first, to a width that still holds its button
+    // and a readable field; the dropdowns only once it is there - their full
+    // texts are in the list they open - and never below the arrow, the icon
+    // and a few letters. The weight is what puts the two after each other in
+    // one flex row: next to it the dropdowns' shrink of 1 rounds to nothing.
+    constexpr float kSearchShrink    = 1000.0f;
+    constexpr float kVideoLeastWidth = 84.0f;
+    constexpr int   kToolIconWidth   = 30;     // a button with an icon and no text
+
+    // What says what a dropdown sets: its word, the icon, or its tooltip only.
+    enum class CaptionForm { Text, Icon, Hidden };
+
+    // What is on the bar as the window narrows, widest first; the first that
+    // fits is taken. All the captions change together: a word beside two
+    // icons would read as something else than they do.
+    struct CommandBarFit {
+        bool  videoSetting;       // "Video" and its dropdown
+        CaptionForm captions;     // "View", "Order by", "Video"
+        bool  previewText;        // the Preview button's; its icon always stays
+        float searchLeastWidth;
+        float viewLeastWidth;     // it has an icon
+        float sortLeastWidth;
+    };
+    constexpr CommandBarFit kCommandBarFits[] = {
+        {true,  CaptionForm::Text,   true,  200.0f, 96.0f, 84.0f},
+        {true,  CaptionForm::Icon,   true,  200.0f, 96.0f, 84.0f},
+        {false, CaptionForm::Icon,   true,  200.0f, 96.0f, 84.0f},
+        {false, CaptionForm::Icon,   true,  120.0f, 96.0f, 84.0f},
+        {false, CaptionForm::Icon,   false, 120.0f, 96.0f, 84.0f},
+        // What is chosen says more than what it is chosen for: the icons go
+        // before the dropdowns are down to a letter and "…".
+        {false, CaptionForm::Hidden, false, 120.0f, 96.0f, 84.0f},
+        {false, CaptionForm::Hidden, false, 120.0f, 52.0f, 60.0f},
+        {false, CaptionForm::Hidden, false, 70.0f,  52.0f, 60.0f},
+    };
 
     // A round icon button that floats over the edge of a pane rather than
     // sitting in a row: no label, a full circle, and a light border so it
@@ -1007,6 +1169,9 @@ namespace {
         b.SetIconSpacing(0);
         b.SetUseIconAsMask(IconDrawnAsMask(iconFile));   // line art in the theme's ink
         b.SetTooltip(tooltip);
+        // It floats over a folder display: a click must leave the keyboard
+        // in the display (see MakeToolButton).
+        b.SetFocusOnClick(false);
         if (onClick) b.SetOnClick(std::move(onClick));
     }
 
@@ -1164,12 +1329,23 @@ namespace {
         return data;
     }
 
+    // A drive's size, always with one decimal ("56.9 GB", "252.0 GB"), the
+    // way the person's formats write it.
+    std::string VolumeBytesText(uint64_t bytes) {
+        return UltraLocalisation::FormatFileSize(bytes, 1);
+    }
+
+    // The home folder's name in the tree, on the tabs and on the Computer
+    // page. In a context of its own: "Home" alone is a home page in many
+    // languages' catalogues.
+    std::string HomeFolderName() { return TrC("folder", "Home"); }
+
     // What the tab bar calls a folder. The home folder is "Home", not the
     // account name the folder happens to be named after: a tab says which
     // folder it holds, and "Home" is what the tree row, the Computer page's
     // tile and every command that leads there already call it.
     std::string TabTitleForPath(const std::string& path) {
-        if (IsUserHomeDir(path)) return "Home";
+        if (IsUserHomeDir(path)) return HomeFolderName();
         const std::string name = PathToUtf8(PathFromUtf8(path).filename());
         return name.empty() ? (path.empty() ? Tr("New tab") : path) : name;
     }
@@ -1202,7 +1378,20 @@ namespace {
     // ===== HISTORY =====
 
     // Tab captions of the History view, in HistoryTab order.
-    constexpr const char* kHistoryTabTitles[] = {"Files", "Folders", "Apps"};
+    std::string HistoryTabTitle(int index) {
+        switch (index) {
+            case 0:  return Tr("Files");
+            case 1:  return Tr("Folders");
+            default: return Tr("Apps");
+        }
+    }
+    // The recorded list behind each of the History view's pages.
+    constexpr FilerHistoryKind kHistoryKinds[] = {
+        FilerHistoryKind::File, FilerHistoryKind::Folder, FilerHistoryKind::App};
+    // Least time between two looks at the system's recent files made because
+    // the window came to the front: switching between two windows is not a
+    // new question every time.
+    constexpr std::chrono::seconds kHistoryReadInterval{10};
 
     // Does this entry belong in the History view's Apps tab rather than its
     // Files tab? The widget's Executable category answers for every format it
@@ -1241,6 +1430,42 @@ namespace {
 #endif
     }
 
+    // The extensions (lowercase, no dot) of what is started rather than
+    // opened: programs, scripts the system runs, installers and packages.
+    bool IsApplicationExtension(const std::string& extension) {
+        static const char* const kAppExtensions[] = {
+            "exe", "msi", "com", "bat", "cmd", "appimage", "desktop",
+            "app", "apk", "deb", "rpm", "flatpakref", "snap", "run"};
+        for (const char* ext : kAppExtensions)
+            if (extension == ext) return true;
+        return false;
+    }
+
+    // The same question for an entry of the system's own recent-files list
+    // (UltraFilerSystemRecents.h): a path with no FilerEntry behind it, asked
+    // on a worker thread. Answered by the name - a bundle that is an
+    // application, one of the extensions above - and on the Unixes by the
+    // execute bit of a file with no extension. Not on Windows, where every
+    // file reads as executable and a "LICENSE" would be filed as a program.
+    bool IsApplicationPath(const std::string& path, bool isDirectory) {
+        if (isDirectory) return IsLaunchableBundlePath(path);
+        std::string extension = PathToUtf8(PathFromUtf8(path).extension());
+        if (!extension.empty() && extension.front() == '.') extension.erase(0, 1);
+        for (char& c : extension)
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        if (IsApplicationExtension(extension)) return true;
+#if defined(_WIN32) || defined(_WIN64)
+        return false;
+#else
+        if (!extension.empty()) return false;
+        std::error_code ec;
+        const fs::perms p = fs::status(UltraCanvas::PathFromUtf8(path), ec).permissions();
+        if (ec) return false;
+        return (p & (fs::perms::owner_exec | fs::perms::group_exec |
+                     fs::perms::others_exec)) != fs::perms::none;
+#endif
+    }
+
     bool IsApplicationEntry(const FilerEntry& e) {
         if (IsLaunchableBundle(e)) return true;
         if (e.isDirectory) return false;
@@ -1249,11 +1474,7 @@ namespace {
         // is), one to a document does not.
         if (e.isShortcut) return e.category == FilerFileCategory::Executable;
         if (e.category == FilerFileCategory::Executable) return true;
-        static const char* const kAppExtensions[] = {
-            "exe", "msi", "com", "bat", "cmd", "appimage", "desktop",
-            "app", "apk", "deb", "rpm", "flatpakref", "snap", "run"};
-        for (const char* ext : kAppExtensions)
-            if (e.extension == ext) return true;
+        if (IsApplicationExtension(e.extension)) return true;
         if (!e.extension.empty()) return false;
         std::error_code ec;
         const fs::perms p = fs::status(UltraCanvas::PathFromUtf8(e.path), ec).permissions();
@@ -1261,6 +1482,10 @@ namespace {
         return (p & (fs::perms::owner_exec | fs::perms::group_exec |
                      fs::perms::others_exec)) != fs::perms::none;
     }
+
+    // The lists behind the Favorites view's tabs, in tab order.
+    constexpr FilerFavoriteKind kFavoritesPageKinds[] = {
+        FilerFavoriteKind::File, FilerFavoriteKind::Folder, FilerFavoriteKind::App};
 
     // The favorites list (= Favorites tab) an entry belongs to when pinned.
     // An application bundle is an application here, not the folder it is on
@@ -1335,14 +1560,14 @@ namespace {
     // display — the status bar text of both the folder and the History views.
     std::string DescribeFilerContent(const UltraCanvasFilerWidget* f) {
         const size_t total = f->GetEntries().size();
-        std::string text = std::to_string(total) + (total == 1 ? " item" : " items");
+        std::string text = TrN("{n} item", "{n} items", static_cast<long long>(total));
         const std::vector<FilerEntry> sel = f->GetSelectedEntries();
         if (!sel.empty()) {
             uint64_t bytes = 0;
             for (const FilerEntry& e : sel)
                 if (!e.isDirectory) bytes += e.size;
-            text += "    |    " + std::to_string(sel.size())
-                  + (sel.size() == 1 ? " item selected" : " items selected");
+            text += "    |    " + TrN("{n} item selected", "{n} items selected",
+                                      static_cast<long long>(sel.size()));
             // The widget's own formatting, so the status bar and the info bar
             // under the files never round one selection two ways.
             if (bytes > 0)
@@ -1421,6 +1646,7 @@ UltraFilerWindow::~UltraFilerWindow() {
     volumeMonitor.Stop();
     deviceMonitor.Stop();       // the same, for phones and cameras
     probeAlive->store(false);   // neutralize queued cross-thread tree updates
+    if (window) window->onWindowFocus = nullptr;   // it reads the History lists again
     CancelFolderPreviewTimer(); // its callback captures `this`
     CancelPreviewReloadTimer(); // and so does this one's
     ClearTransferNote();        // and the status note's
@@ -1434,6 +1660,9 @@ UltraFilerWindow::~UltraFilerWindow() {
     if (ramDiskFactsWorker.joinable()) ramDiskFactsWorker.join();
     if (driveListWorker.joinable()) driveListWorker.join();
     if (deviceListWorker.joinable()) deviceListWorker.join();
+    // A removal waits for the system to write out the drive; its answer is
+    // neutralised by the flag above, but its thread is ours.
+    if (safeRemoveWorker.joinable()) safeRemoveWorker.join();
     // A network list can be waiting out a computer that does not answer;
     // its answer is neutralised by the flag above, but its thread is ours.
     if (networkWorker.joinable()) networkWorker.join();
@@ -1513,12 +1742,16 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
         if (historyShown) {
             UltraCanvasFilerWidget* hf = ActiveHistoryFiler();
             if (hf && hf->WantsEscapeKey()) return false;
+            if (previewShown && previewShowsFolder && folderPreview &&
+                folderPreview->WantsEscapeKey()) return false;
             SetHistoryVisible(false);
             return true;
         }
         if (favoritesShown) {
             UltraCanvasFilerWidget* ff = ActiveFavoritesFiler();
             if (ff && ff->WantsEscapeKey()) return false;
+            if (previewShown && previewShowsFolder && folderPreview &&
+                folderPreview->WantsEscapeKey()) return false;
             SetFavoritesVisible(false);
             return true;
         }
@@ -1543,6 +1776,22 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
         SetPreviewEnabled(false);
         return true;
     }, { UCEventType::KeyDown });
+
+    // The first click of a double-click on a picture brings the preview pane
+    // up, and the files move together to make room for it: the second click
+    // lands on another file, between two, or on the pane. What it means is
+    // the file the first one chose.
+    window->InstallEventFilter("ufl-preview-double-click",
+            [this](const UCEvent& e) -> bool {
+        if (e.button != UCMouseButton::Left || previewClickPath.empty()) return false;
+        const std::string path = std::move(previewClickPath);
+        previewClickPath.clear();
+        if (std::chrono::steady_clock::now() - previewClickTime > std::chrono::seconds(1) ||
+            std::abs(e.pointerWindow.x - previewClickAt.x) > kDoubleClickReach ||
+            std::abs(e.pointerWindow.y - previewClickAt.y) > kDoubleClickReach) return false;
+        const FilerEntry* selected = SingleSelectedEntry();
+        return selected && selected->path == path && PreviewSourceFiler()->ActivateSelectedEntry();
+    }, { UCEventType::MouseDoubleClick });
 
     // Split view: the pane the mouse goes down in becomes the active display
     // - its header, its breadcrumb, its docked tree and its display alike -
@@ -1679,7 +1928,9 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     folderPreview->SetActivateOpensWithDefaultApp(true);
     // A double-click in the pane opens the file with the system's program -
     // except a picture, audio file or video, which goes to UltraViewer the
-    // way it does in the main display (Settings > Handling > Opening files).
+    // way it does in the main display (Settings > Handling > Opening files;
+    // a drawing program's own document goes to that program there, and so
+    // here).
     // An installed onFileActivated takes over from the widget's own launch,
     // so the rest is handed back to it - a macOS application bundle (a
     // directory the widget activates rather than enters) included.
@@ -1719,7 +1970,7 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     // out together, so a previewed FILE never shows it.
     folderPreviewPromoteButton = MakeFloatingRoundButton(
             "ufl-folder-preview-promote", "angle-left.svg", kPromoteButtonSize,
-            "Show this folder in the folder display",
+            Tr("Show this folder in the folder display"),
             [this]() { PromoteFolderPreview(); });
     // Out of the pane's flow and over its left edge: top and bottom pinned
     // with the height fixed and the margins left auto, which is what centres
@@ -1741,6 +1992,18 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     // list longer than the limit allows is then trimmed as the file is read,
     // rather than after the first entry is recorded into it.
     history.Load();
+    // Everything the History view shows is read now, in the background, so
+    // it is there when the view first opens - and again when the window comes
+    // to the front, which is when another program may have used something.
+    ReadHistory(HistoryReason::ListsNeeded);
+    window->onWindowFocus = [this]() {
+        if (historyReadBusy || std::chrono::steady_clock::now() - historyReadAt <
+                               kHistoryReadInterval) return;
+        // A network drive back on the network reports nothing, so what it
+        // holds of the pins, and of the History on screen, is looked for now.
+        ReadHistory(historyShown ? HistoryReason::ListsNeeded : HistoryReason::WindowActivated);
+        ReadPins();
+    };
     favorites.Load();
     // Applications pinned before FavoriteKindOf knew them are filed under
     // Folders: move them to Apps, where the heart toggle now looks for them
@@ -1842,6 +2105,7 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     statusShowButton->SetText(Tr("Show"));
     statusShowButton->SetFontSize(UiFontSize());
     statusShowButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    statusShowButton->SetFocusOnClick(false);   // the listing keeps the keyboard
     statusShowButton->SetVisible(false);
     statusShowButton->onClick = [this]() {
         if (backgroundOpSource) backgroundOpSource->BringOperationToFront();
@@ -1858,6 +2122,9 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
         fs::path absolute = fs::absolute(UltraCanvas::PathFromUtf8(start), ec);
         if (!ec) start = PathToUtf8(absolute.lexically_normal());
     }
+    // A file: its folder.
+    if (!start.empty() && fs::is_regular_file(UltraCanvas::PathFromUtf8(start), ec))
+        start = PathToUtf8(UltraCanvas::PathFromUtf8(start).parent_path());
     if (start.empty() || !fs::is_directory(UltraCanvas::PathFromUtf8(start), ec)) start = UserHomeDir();
     if (start.empty()) start = PathToUtf8(fs::current_path(ec));
 
@@ -1993,7 +2260,11 @@ void UltraFilerWindow::OpenFolders(const std::vector<std::string>& paths) {
         std::error_code ec;
         fs::path folder = folderKey(UltraCanvas::PathFromUtf8(path));
         if (!fs::exists(folder, ec)) continue;          // gone, or a URL: nothing to show
-        if (!fs::is_directory(folder, ec)) folder = folder.parent_path();   // a file: its folder
+        std::string file;
+        if (!fs::is_directory(folder, ec)) {   // a file: its folder, with the file selected
+            file = PathToUtf8(folder);
+            folder = folder.parent_path();
+        }
         if (folder.empty() || !fs::is_directory(folder, ec)) continue;
         folder = folderKey(folder);
 
@@ -2015,6 +2286,7 @@ void UltraFilerWindow::OpenFolders(const std::vector<std::string>& paths) {
         } else {
             AddNewTab(PathToUtf8(folder), true);
         }
+        if (!file.empty()) ShowFileSelected(file);
     }
     if (!window) return;
     if (window->IsMinimized()) window->Restore();
@@ -2134,7 +2406,7 @@ void UltraFilerWindow::HandleShare(const std::vector<FilerEntry>& targets) {
     }
     std::string error;
     if (!UltraFilerShare::ShareByEmail(paths, error))
-        UltraCanvasAlert::Error(error, "Share", nullptr, window.get());
+        UltraCanvasAlert::Error(error, Tr("Share"), nullptr, window.get());
     else if (statusLabel)
         statusLabel->SetText(TrN("Share: handed {n} file to the e-mail composer.",
                                  "Share: handed {n} files to the e-mail composer.", static_cast<long long>(paths.size())));
@@ -2232,20 +2504,26 @@ bool UltraFilerWindow::HasRegisteredApplication(const std::string& path) {
 bool UltraFilerWindow::OpenInUltraViewer(const FilerEntry& entry) {
     if (!settings.mediaOpensInUltraViewer) return false;
     if (entry.isDirectory || entry.isShortcut) return false;
-    switch (entry.category) {
-        case FilerFileCategory::Image:
-        case FilerFileCategory::Vector:
-        case FilerFileCategory::Audio:
-        case FilerFileCategory::Video:
-            break;
-        default:
-            return false;
-    }
+    // A picture, an audio file or a video - or a drawing program's own
+    // document, which is a different thing to open (UltraFilerOpenRules.h).
+    const FilerMediaUse use = MediaUseOf(entry.category, entry.extension);
+    if (use == FilerMediaUse::NotMedia) return false;
     // Only a file on the disk: an entry inside an archive or on a remote
     // drive is a path no other program can open - those stay with the
     // preview, which reads them itself.
     std::error_code ec;
     if (!fs::is_regular_file(UltraCanvas::PathFromUtf8(entry.path), ec) || ec)
+        return false;
+    // A Xara, CorelDRAW or CAD drawing, a layered image: worked on, in the
+    // program this system opens it with. With "Start the registered program"
+    // chosen that program comes first - the callers start it once this says
+    // no - and the viewer shows the file only when nothing is registered for
+    // it. The registered program is asked for only where the answer decides
+    // something: it is a cache read, but one a photo has no use for.
+    const bool hasProgram = use == FilerMediaUse::WorkedOn &&
+                            settings.doubleClickOpensRegisteredApp &&
+                            HasRegisteredApplication(entry.path);
+    if (!UltraViewerTakes(use, true, settings.doubleClickOpensRegisteredApp, hasProgram))
         return false;
 
     std::string error;
@@ -2518,13 +2796,14 @@ void UltraFilerWindow::ApplySettings() {
     UpdatePreviewPane();
     // Extras > History & Favorites: how many entries the History view's
     // three lists keep. A lowered limit drops the entries past it and
-    // rewrites history.txt at once, so the view is refreshed when it is the
-    // one on screen.
+    // rewrites history.txt at once, so the view is shown again; a raised one
+    // has room for entries of the system's that were not read. (At start-up
+    // nothing has been read yet, and the reading comes with the list.)
     const size_t historyLimitBefore = history.Limit();
     history.SetLimit(static_cast<size_t>(settings.historyMaxEntries));
-    if (history.Limit() < historyLimitBefore && historyShown) {
-        RefreshHistoryTabs();
-        UpdateStatusBar();
+    if (history.Limit() != historyLimitBefore && (historyReadBusy || historyReadOnce)) {
+        for (int i = 0; i < HistoryTabCount; ++i) ShowHistoryPage(i);
+        ReadHistory(HistoryReason::ListsNeeded);
     }
     // The tree is built after the settings are loaded, so this is a no-op on
     // the first call and does the work on every later one (BuildFolderTree
@@ -2601,10 +2880,8 @@ void UltraFilerWindow::OpenSettingsDialog(UltraFilerSettingsDialog::Page page) {
             [this]() { ApplySettings(); },
             [this]() {   // Clear History
         history.ClearAll();
-        if (historyShown) {
-            RefreshHistoryTabs();
-            UpdateStatusBar();
-        }
+        for (int i = 0; i < HistoryTabCount; ++i) ShowHistoryPage(i);
+        if (historyShown) UpdateStatusBar();
     },
             [this]() {   // Clear Favorites
         favorites.ClearAll();
@@ -2671,6 +2948,18 @@ UltraCanvasFilerWidget* UltraFilerWindow::VisibleFiler() const {
     return filer.get();
 }
 
+void UltraFilerWindow::FocusVisibleDisplay() {
+    if (!window) return;
+    UltraCanvasFilerWidget* shown = VisibleFiler();
+    if (!shown) return;
+    UltraCanvasUIElement* focused = window->GetFocusedElement();
+    if (focused == shown) return;
+    if (focused && !dynamic_cast<UltraCanvasFilerWidget*>(focused) &&
+        !dynamic_cast<UltraCanvasButton*>(focused))
+        return;
+    shown->SetFocus(true);
+}
+
 std::vector<FilerEntry> UltraFilerWindow::PinTargets() const {
     UltraCanvasFilerWidget* f = VisibleFiler();
     if (!f) return {};
@@ -2692,8 +2981,21 @@ std::vector<FilerEntry> UltraFilerWindow::PinTargets() const {
     return {};
 }
 
+FilerFavoriteKind UltraFilerWindow::PinKindOf(const FilerEntry& entry) const {
+    if (entry.unavailable)
+        for (FilerFavoriteKind kind : kFavoritesPageKinds)
+            if (favorites.IsPinned(kind, entry.path)) return kind;
+    return FavoriteKindOf(entry);
+}
+
 std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
     const std::vector<FilerEntry> targets = PinTargets();
+    // A favorite whose drive is away: the one thing to do with it here is to
+    // take it off the list, so that is one click and nothing else is offered.
+    if (std::any_of(targets.begin(), targets.end(),
+                    [](const FilerEntry& e) { return e.unavailable; }))
+        return {MenuItemData::Action(Tr("Unpin"), MenuIconPath("unpin.svg"),
+                                     [this]() { UnpinTargetsFromFavorites(); })};
     const bool allFolders = !targets.empty() &&
             std::all_of(targets.begin(), targets.end(), CanPinToTree);
 
@@ -2703,7 +3005,7 @@ std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
     // reads as "partly pinned" when a flag is off but Unpin is enabled.
     bool allInFavorites = !targets.empty(), anyInFavorites = false;
     for (const FilerEntry& e : targets) {
-        const bool pinned = favorites.IsPinned(FavoriteKindOf(e), e.path);
+        const bool pinned = favorites.IsPinned(PinKindOf(e), e.path);
         allInFavorites = allInFavorites && pinned;
         anyInFavorites = anyInFavorites || pinned;
     }
@@ -2807,13 +3109,15 @@ std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
 std::vector<MenuItemData> UltraFilerWindow::BuildOpenLocationItems() {
     std::vector<MenuItemData> items;
     const std::vector<FilerLocation> locations = FilerOsLocations(
-            DiskCache::Root(), UltraFilerSettings::GetConfigDirectory());
+            DiskCache::Root(), UltraFilerSettings::GetConfigDirectory(),
+            [](const char* text) { return Tr(text); });
     for (size_t i = 0; i < locations.size(); ++i) {
         const FilerLocation& location = locations[i];
         if (i == 0 || location.group != locations[i - 1].group) {
             if (i > 0) items.push_back(MenuItemData::Separator());
             items.push_back(MenuItemData::Header(
-                    location.group == FilerLocationGroup::UltraCanvas ? "UltraCanvas" : "System"));
+                    location.group == FilerLocationGroup::UltraCanvas ? std::string("UltraCanvas")
+                                                                      : Tr("System")));
         }
         const std::string path = location.path;
         MenuItemData item = MenuItemData::Action(location.label,
@@ -2824,7 +3128,7 @@ std::vector<MenuItemData> UltraFilerWindow::BuildOpenLocationItems() {
         // is worth knowing before there are any.
         std::error_code ec;
         item.enabled = fs::is_directory(PathFromUtf8(path), ec) && !ec;
-        item.tooltip = item.enabled ? path : path + "\n(does not exist yet)";
+        item.tooltip = item.enabled ? path : path + "\n" + Tr("(does not exist yet)");
         items.push_back(std::move(item));
     }
 
@@ -2858,7 +3162,13 @@ void UltraFilerWindow::OpenLocation(const std::string& path) {
     if (path.empty()) return;
     std::error_code ec;
     const bool isFolder = fs::is_directory(PathFromUtf8(path), ec) && !ec;
-    OpenHistoryEntry(path, isFolder);
+    const std::string folder = isFolder ? path
+                                        : PathToUtf8(PathFromUtf8(path).parent_path());
+    if (folder.empty()) return;
+    // Always a new tab: these folders are looked into beside the work in the
+    // active tab, which keeps its folder.
+    AddNewTab(folder, true);
+    if (!isFolder) ShowFileSelected(path);
 }
 
 void UltraFilerWindow::PromptForLocation() {
@@ -2895,7 +3205,7 @@ void UltraFilerWindow::OpenTypedLocation(const std::string& typed) {
         RememberFilerLocation(settings.recentLocations, entry,
                               UltraFilerSettings::kMaxRecentLocations);
         settings.Save();
-        NavigateTo(expanded);
+        AddNewTab(expanded, true);
         return;
     }
 
@@ -3051,7 +3361,7 @@ void UltraFilerWindow::SetFolderIconForTargets() {
         RefreshFolderIcons(changed);
         if (!error.empty()) {
             UltraCanvasAlert::Error(TrF("Cannot use this image as a folder icon.\n{0}", error),
-                                    "Set folder icon", nullptr, window.get());
+                                    Tr("Set folder icon"), nullptr, window.get());
         }
     });
 }
@@ -3072,7 +3382,7 @@ std::string UltraFilerWindow::PinnedTreeLabel(const std::string& path) const {
     // System", a drive's volume name, a localised user folder ("Bilder").
     if (TreeNode* row = folderTree ? folderTree->FindNode(path) : nullptr)
         if (!row->data.text.empty()) return row->data.text;
-    if (IsUserHomeDir(path)) return "Home";   // what the Home row is called
+    if (IsUserHomeDir(path)) return HomeFolderName();   // what the Home row is called
     if (path == "/") return Tr("File System");
     std::string label = PathToUtf8(PathFromUtf8(path).filename());
     return label.empty() ? path : label;      // another filesystem root ("C:\")
@@ -3089,6 +3399,8 @@ void UltraFilerWindow::SyncPinnedTreeRows() {
         const std::string icon = FolderIconPath(path);
         entry->data.leftIcon = TreeIcon(
                 icon.empty() ? IconPath(DefaultTreeIconFile(entry.get())) : icon);
+        entry->data.dimmed = PinIsAway(path);
+        entry->data.tooltip = entry->data.dimmed ? PinIsAwayNote(path) : std::string();
     }
     folderTree->RequestRedraw();
 }
@@ -3133,7 +3445,7 @@ void UltraFilerWindow::RefreshFolderIcons(const std::vector<std::string>& folder
 void UltraFilerWindow::PinTargetsToFavorites() {
     bool changed = false;
     for (const FilerEntry& e : PinTargets())
-        changed |= favorites.Pin(FavoriteKindOf(e), e.path);
+        changed |= favorites.Pin(PinKindOf(e), e.path);
     if (changed) RepaintFavoriteMarks();
     if (changed && favoritesShown) {
         RefreshFavoritesTabs();
@@ -3155,7 +3467,7 @@ void UltraFilerWindow::PinTargetsToTree() {
 void UltraFilerWindow::UnpinTargetsFromFavorites() {
     bool changed = false;
     for (const FilerEntry& e : PinTargets())
-        changed |= favorites.Unpin(FavoriteKindOf(e), e.path);
+        changed |= favorites.Unpin(PinKindOf(e), e.path);
     if (changed) RepaintFavoriteMarks();
     if (changed && favoritesShown) {
         RefreshFavoritesTabs();
@@ -3292,7 +3604,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
     // can browse. It sits at the right end of the row, just left of the
     // gear, with the window-level commands rather than in the file commands
     // row below, which acts on the entries of one folder.
-    addDriveButton = MakeToolButton("ufl-add-drive", "Drive", "add-folder.svg", 0,
+    addDriveButton = MakeToolButton("ufl-add-drive", Tr("Drive"), "add-folder.svg", 0,
             [this]() { ShowAddDriveMenu(); });
     // From what the build has: the system has not been asked yet, and is
     // not asked here (see StartRamDiskProbe). Set again when it answers.
@@ -3466,7 +3778,7 @@ void UltraFilerWindow::ShowAddDriveMenu() {
         UltraCanvasAlert::Info(Tr("This build of UltraFiler can add no drives: it "
                                "was made without UltraCloud (FTP and cloud "
                                "drives) and this system offers no RAM disc."),
-                               "Add a drive", nullptr, window.get());
+                               Tr("Add a drive"), nullptr, window.get());
         return;
     }
     MenuStyle style = MenuStyle::Default();
@@ -3522,7 +3834,7 @@ void UltraFilerWindow::AddDriveOfKind(RemoteDriveKind kind) {
     (void)kind;
     UltraCanvasAlert::Info(Tr("This build of UltraFiler was made without "
                            "UltraCloud, so it cannot carry FTP or cloud drives."),
-                           "Add a drive", nullptr, window.get());
+                           Tr("Add a drive"), nullptr, window.get());
 #else
     if (!remoteDrives) return;
     std::string error;
@@ -3536,7 +3848,7 @@ void UltraFilerWindow::AddDriveOfKind(RemoteDriveKind kind) {
     std::shared_ptr<UltraCloud::CloudService> service = remoteDrives->Service();
     if (!service) {
         UltraCanvasAlert::Error(Tr("The drive list is not available."),
-                                "Add a drive", nullptr, window.get());
+                                Tr("Add a drive"), nullptr, window.get());
         return;
     }
     const bool ftp = kind == RemoteDriveKind::FtpOrSftp;
@@ -3715,7 +4027,7 @@ void UltraFilerWindow::ApplyRamDiskList(const std::vector<UltraFilerRamDisks::Ra
         if (disc.sizeBytes > 0)
             label += " (" + UltraFilerRamDisks::FormatSize(disc.sizeBytes) + ")";
         // The Windows fallback without ImDisk: say so wherever it is shown.
-        if (!disc.trueRam) label += " - on disk";
+        if (!disc.trueRam) label += " - " + Tr("on disk");
         AddTreeFolderNode(kRamNodeId, disc.mountPath, label, "drive.png");
         if (folderTree->FindNode(disc.mountPath))
             treeRamDiskNodeIds.push_back(disc.mountPath);
@@ -4014,6 +4326,7 @@ void UltraFilerWindow::RefreshRemoteDriveNodes() {
     // A drive added or removed has its card on the Computer page.
     if (computerShown) RefreshComputerPage();
     SyncPinnedTreeRows();   // a pinned copy of a row just added takes its icon and name
+    ShowFavoritesPages();   // and a favorite on the drive is there, or no longer is
 }
 
 void UltraFilerWindow::ConfirmRemoveRemoteDrive(const std::string& rootPath) {
@@ -4536,7 +4849,7 @@ void UltraFilerWindow::OpenFindTextDialog() {
     // only reachable through its connection.
     if (IsRemoteFilerPath(folder)) {
         UltraCanvasAlert::Info(Tr("Find text searches local folders only."),
-                               "Find text", nullptr, window.get());
+                               Tr("Find text"), nullptr, window.get());
         return;
     }
     ShowFindTextDialog(lastFindText,
@@ -4766,19 +5079,24 @@ void UltraFilerWindow::DrainSubfolderSearch(
                 names += (i ? ", " : "") + state->hiddenFolderNames[i];
         }
         if (hiddenSkipped > state->hiddenFolderNames.size()) names += ", ...";
-        const std::string skipped = std::to_string(hiddenSkipped) +
-                (hiddenSkipped == 1 ? " hidden folder was" : " hidden folders were") +
-                " not searched (" + names + ")";
+        const std::string skipped = LocalisationDetail::Substitute(
+                TrN("{n} hidden folder was not searched ({0})",
+                    "{n} hidden folders were not searched ({0})",
+                    static_cast<long long>(hiddenSkipped)), {names});
         searchStatus += " - " + skipped;
         if (matches == 0 && searchTab && searchTab->filer)
             searchTab->filer->SetFileListEmptyMessage(
-                    "No match for \"" + searchQueryText + "\".\n" + skipped + ".\n"
-                    "Turn on Hidden files (context menu > Display) or Settings >\n"
-                    "Display > Files > Show hidden files to search them too.");
+                    TrF("No match for \"{0}\".", searchQueryText) + "\n" + skipped + ".\n" +
+                    // The menu's and the settings' own names, so the hint
+                    // says what stands there in every language.
+                    TrF("Turn on {0} (context menu > {1}) or\n{2} to search them too.",
+                        Tr("Hidden files"), Tr("Display"),
+                        Tr("Settings") + " > " + Tr("Display") + " > " + Tr("Files") +
+                                " > " + Tr("Show hidden files")));
     } else if (done && matches == 0 && searchTab && searchTab->filer) {
         searchTab->filer->SetFileListEmptyMessage(
-                "No match for \"" + searchQueryText + "\" in " + std::to_string(folders) +
-                (folders == 1 ? " folder." : " folders."));
+                TrF("No match for \"{0}\" in {1}.", searchQueryText,
+                    TrN("{n} folder", "{n} folders", static_cast<long long>(folders))));
     }
 
     if (done) {
@@ -4851,7 +5169,7 @@ void UltraFilerWindow::UpdateScanButton() {
     // and each set here would invalidate the command bar's layout again.
     if (searching != scanButtonStops) {
         scanButtonStops = searching;
-        scanButton->SetText(searching ? "Stop" : Tr("Scan sub folder"));
+        scanButton->SetText(searching ? Tr("Stop") : Tr("Scan sub folder"));
         scanButton->SetTooltip(searching
                 ? Tr("Stop the sub-folder scan")
                 : Tr("Search every sub folder of this folder (Enter)"));
@@ -4868,7 +5186,21 @@ void UltraFilerWindow::UpdateScanButton() {
 // ===== COMMAND BAR (New / clipboard / rename / delete / search / sort / view / preview) =====
 
 std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
-    auto row = MakeToolRow("ufl-command-bar");
+    auto row = std::make_shared<UltraFilerCommandRow>("ufl-command-bar");
+    NeverScroll(*row);
+    StyleToolRow(row);
+    row->onWidthChanged = [this]() {
+        if (commandBarFitPosted) return;
+        UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        commandBarFitPosted = true;
+        auto alive = probeAlive;
+        app->PostToUIThread([this, alive]() {
+            if (!alive->load()) return;   // window destroyed meanwhile
+            commandBarFitPosted = false;
+            FitCommandBar();
+        });
+    };
     commandBarRow = row;
     row->SetPadding(2, 8, 6, 8);
     row->SetBorderBottom(1, Look().line);
@@ -4885,10 +5217,13 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
         // commands): the fresh entry has to be visible and its rename editor
         // reachable, which a filtered listing or a result display cannot
         // guarantee.
-        newButton = MakeToolButton("ufl-new", "New folder", "add-folder.svg",
-                138, [this]() { CreateNewFolderCommand(); });
+        // As wide as its text, which another language makes longer ("Nouveau
+        // dossier"): the arrow's section takes what its icon needs (ratio 0),
+        // the primary one the rest.
+        newButton = MakeToolButton("ufl-new", Tr("New folder"), "add-folder.svg",
+                0, [this]() { CreateNewFolderCommand(); });
         newButton->SetSplitEnabled(true);
-        newButton->SetSplitRatio(0.8f);
+        newButton->SetSplitRatio(0.0f);
         // The arrow is the dropdown icon, not a "▾" glyph: a text renderer
         // draws that at a fraction of the button around it, small enough that
         // the section did not read as "this opens a menu" at all. The icon is
@@ -4907,6 +5242,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     sep1->SetText("|");
     sep1->SetThemeVariant(LabelVariant::Faint);   // follows the theme
     sep1->SetFontSize(UiFontSize());
+    sep1->layoutItem.SetFlexShrink(0);
     row->AddChild(sep1);
 
     row->AddChild(MakeToolButton("ufl-cut", "", "scissors.svg", 30,
@@ -4940,6 +5276,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     sep2->SetText("|");
     sep2->SetThemeVariant(LabelVariant::Faint);
     sep2->SetFontSize(UiFontSize());
+    sep2->layoutItem.SetFlexShrink(0);
     row->AddChild(sep2);
 
     // Search box: the field plus the "Scan sub folder" button sitting inside
@@ -4974,8 +5311,9 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     searchBox->SetBackgroundColor(Look().panel);
     searchBox->SetBorders(1.0f, Look().line, 4.0f);
     searchBox->SetPadding(1, 3, 1, 1);
-    searchBox->layoutItem.SetFlexGrow(0).SetFlexShrink(1)
+    searchBox->layoutItem.SetFlexGrow(0).SetFlexShrink(kSearchShrink)
                          .SetAlignSelf(CSSLayout::AlignSelf::Center);
+    SetLeastWidth(*searchBox, kCommandBarFits[0].searchLeastWidth);
 
     searchInput = CreateTextInput("ufl-search", 0, 0, 200, 24);
     searchInput->SetFontSize(UiFontSize());
@@ -5028,12 +5366,19 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     // It sits ahead of the sort controls: picking the layout is the more
     // frequent choice, and the icon in each entry makes it findable at a
     // glance.
-    row->AddChild(MakeToolLabel("ufl-view-lbl", Tr("View")));
+    auto addCaption = [&row](ToolCaption& caption, const std::string& id,
+                             const std::string& text, const std::string& iconFile) {
+        caption.label = MakeToolLabel(id + "-lbl", text);
+        caption.icon  = MakeToolCaptionIcon(id + "-lbl-icon", text, iconFile);
+        row->AddChild(caption.label);
+        row->AddChild(caption.icon);
+    };
+    addCaption(viewCaption, "ufl-view", Tr("View"), "ultravideo/eye.svg");
 
     // 152 is wide enough for the longest English entry ("Extra large icons")
     // once the icon column and the arrow have taken their share; a longer
     // translation widens the button (SetFitWidthToItems) rather than being
-    // cut off - the button clips its text.
+    // cut off. Only a narrow window narrows it again (FitCommandBar).
     viewDropdown = CreateDropdown("ufl-view", 0, 0, 152, 26);
     ApplyDropdownFontSize(viewDropdown.get());
     viewDropdown->SetFitWidthToItems(true);
@@ -5064,11 +5409,13 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
             FilerViewType::BarSize, FilerViewType::TreeMap};
         if (index >= 0 && index < 8) shown->SetViewType(types[index]);
     };
-    viewDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    viewDropdown->SetTooltip(Tr("View"));   // its caption is an icon in a narrow window, then gone
+    viewDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
+    SetLeastWidth(*viewDropdown, kCommandBarFits[0].viewLeastWidth);
     row->AddChild(viewDropdown);
 
     // Sort field + direction. The dropdown mirrors FilerSortField order.
-    row->AddChild(MakeToolLabel("ufl-sort-lbl", Tr("Order by")));
+    addCaption(sortCaption, "ufl-sort", Tr("Order by"), "menu/sort.svg");
 
     sortDropdown = CreateDropdown("ufl-sort", 0, 0, 128, 26);
     ApplyDropdownFontSize(sortDropdown.get());
@@ -5089,7 +5436,9 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
             FilerSortField::ModifiedDate, FilerSortField::CreatedDate};
         if (index >= 0 && index < 5) filer->SetSortField(fields[index]);
     };
-    sortDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    sortDropdown->SetTooltip(Tr("Order by"));
+    sortDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
+    SetLeastWidth(*sortDropdown, kCommandBarFits[0].sortLeastWidth);
     row->AddChild(sortDropdown);
 
     // Sort direction. The icon IS the state, so it is repainted from the
@@ -5107,13 +5456,13 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     UpdateSortOrderButton();
 
     // Everything after this stretch sits at the right edge of the bar.
-    auto stretch = MakeLayoutBox("ufl-cmd-stretch");
-    stretch->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    row->AddChild(stretch);
+    commandBarStretch = MakeLayoutBox("ufl-cmd-stretch");
+    commandBarStretch->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    row->AddChild(commandBarStretch);
 
     // How the preview treats video files: full playback with sound (default),
     // a 5 second muted clip (album hover-preview style) or a still frame.
-    row->AddChild(MakeToolLabel("ufl-video-lbl", Tr("Video")));
+    addCaption(videoCaption, "ufl-video", Tr("Video"), "menu/video.svg");
 
     videoModeDropdown = CreateDropdown("ufl-video-mode", 0, 0, 104, 26);
     ApplyDropdownFontSize(videoModeDropdown.get());
@@ -5131,17 +5480,85 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
             VideoPreviewMode::Still};
         if (index >= 0 && index < 3) preview->SetVideoPreviewMode(modes[index]);
     };
-    videoModeDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    videoModeDropdown->SetTooltip(Tr("Video"));
+    videoModeDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
+    SetLeastWidth(*videoModeDropdown, kVideoLeastWidth);
     row->AddChild(videoModeDropdown);
 
     // A picture, not the split screen: that icon is the navigation row's
     // split view now, and two buttons with one icon would read as one thing.
-    previewButton = MakeToolButton("ufl-preview-toggle", "Preview", "image.svg", 0,
+    previewButton = MakeToolButton("ufl-preview-toggle", Tr("Preview"), "image.svg", 0,
             [this]() { SetPreviewEnabled(!previewEnabled); });
     StyleToggleButton(previewButton, previewEnabled);
     row->AddChild(previewButton);
 
     return row;
+}
+
+void UltraFilerWindow::FitCommandBar() {
+    if (!commandBarRow || !searchBox || !videoModeDropdown || !previewButton) return;
+    const float room = commandBarRow->GetContentArea().width;
+    if (room <= 0.0f) return;   // not laid out yet: its first width comes back here
+
+    // The least each control can do with. The ones that give way have their
+    // limit; the others keep the width of their text, which is read off them
+    // while they are on the bar and remembered for while they are not.
+    auto leastWidth = [this](const UltraCanvasUIElement* child, const CommandBarFit& fit) {
+        if (child == searchBox.get())         return fit.searchLeastWidth;
+        if (child == viewDropdown.get())      return fit.viewLeastWidth;
+        if (child == sortDropdown.get())      return fit.sortLeastWidth;
+        if (child == videoModeDropdown.get()) return kVideoLeastWidth;
+        if (child == commandBarStretch.get()) return 0.0f;
+        if (child == viewCaption.icon.get() || child == sortCaption.icon.get() ||
+            child == videoCaption.icon.get())
+            return static_cast<float>(kCaptionIconGap + kCaptionIconSize);
+        if (child == previewButton.get()) {
+            if (!fit.previewText) return static_cast<float>(kToolIconWidth);
+            if (previewButton->GetText().empty()) return commandBarWidths[child];
+        }
+        float& width = commandBarWidths[child];
+        if (child->IsVisible() && child->GetWidth() > 0) width = static_cast<float>(child->GetWidth());
+        return width;
+    };
+    // Whether `child` is on the bar at `fit`: only what the fits differ in.
+    auto isShown = [this](const UltraCanvasUIElement* child, const CommandBarFit& fit) {
+        if (child == videoModeDropdown.get()) return fit.videoSetting;
+        for (const ToolCaption* caption : {&viewCaption, &sortCaption, &videoCaption}) {
+            const bool onBar = caption != &videoCaption || fit.videoSetting;
+            if (child == caption->label.get()) return onBar && fit.captions == CaptionForm::Text;
+            if (child == caption->icon.get())  return onBar && fit.captions == CaptionForm::Icon;
+        }
+        return true;
+    };
+    const CommandBarFit* fit = nullptr;
+    for (const CommandBarFit& candidate : kCommandBarFits) {
+        fit = &candidate;
+        float needed = -kToolGap;
+        for (const auto& child : commandBarRow->GetChildren()) {
+            const float width = leastWidth(child.get(), candidate);
+            if (isShown(child.get(), candidate)) needed += width + kToolGap;
+        }
+        if (needed <= room) break;
+    }
+
+    auto show = [&isShown, fit](const std::shared_ptr<UltraCanvasUIElement>& element) {
+        const bool visible = isShown(element.get(), *fit);
+        if (element->IsVisible() != visible) element->SetVisible(visible);
+    };
+    for (const ToolCaption* caption : {&viewCaption, &sortCaption, &videoCaption}) {
+        show(caption->label);
+        show(caption->icon);
+    }
+    show(videoModeDropdown);
+    if (previewButton->GetText().empty() == fit->previewText) {
+        previewButton->SetIconSpacing(fit->previewText ? 5 : 0);
+        previewButton->SetText(fit->previewText ? Tr("Preview") : std::string());
+        previewButton->SetTooltip(fit->previewText ? std::string() : Tr("Preview"));
+        previewButton->InvalidateLayout();
+    }
+    if (SetLeastWidth(*searchBox, fit->searchLeastWidth))  searchBox->InvalidateLayout();
+    if (SetLeastWidth(*viewDropdown, fit->viewLeastWidth)) viewDropdown->InvalidateLayout();
+    if (SetLeastWidth(*sortDropdown, fit->sortLeastWidth)) sortDropdown->InvalidateLayout();
 }
 
 // ===== FOLDER TREE =====
@@ -5203,7 +5620,7 @@ void UltraFilerWindow::BuildFolderTree() {
 
     const std::string home = UserHomeDir();
     if (!home.empty()) {
-        AddTreeFolderNode(kComputerNodeId, home, "Home", "home-user.svg");
+        AddTreeFolderNode(kComputerNodeId, home, HomeFolderName(), "home-user.svg");
         SyncPinnedTreeRows();   // the Pinned section was filled before Home had its row
     }
 
@@ -5483,6 +5900,14 @@ void UltraFilerWindow::BuildFolderTree() {
         // A pinned entry navigates to its target folder, like a bookmark.
         const std::string path = TreeNodeTargetPath(node);
         if (path.empty()) return;
+        // ... unless its drive is away: said, and looked for behind the window
+        // - asked here, a switched-off network drive would hold the window up.
+        // On the status line, not in a dialog: the arrow keys come by here.
+        if (node->data.dimmed && PinIsAway(path)) {
+            if (statusLabel) statusLabel->SetText(PinIsAwayNote(path));
+            ReadPins();
+            return;
+        }
         // A computer is not a folder: its shares are listed and shown.
         if (IsNetworkServerPath(path)) { OpenNetworkServer(path); return; }
         // A remote drive's row is not a local folder, and asking the local
@@ -5634,21 +6059,11 @@ namespace {
 // status bar shows.
 std::string SizeForConflict(uint64_t bytes) { return UltraLocalisation::FormatFileSize(bytes); }
 
-// "40.0 MB, modified 17 Oct 2026 20:10" for the conflict question's two lines.
+// "40.0 MB, modified 10/17/2026 8:10 PM" for the conflict question's two lines.
 std::string DescribeForConflict(uint64_t size, std::time_t modified) {
-    std::string out = SizeForConflict(size);
-    if (modified > 0) {
-        std::tm tm{};
-#if defined(_WIN32)
-        localtime_s(&tm, &modified);
-#else
-        localtime_r(&modified, &tm);
-#endif
-        char buf[64];
-        if (std::strftime(buf, sizeof buf, "%d %b %Y %H:%M", &tm) > 0)
-            out += std::string(", modified ") + buf;
-    }
-    return out;
+    const std::string out = SizeForConflict(size);
+    if (modified <= 0) return out;
+    return TrF("{0}, modified {1}", out, UltraLocalisation::FormatDateTime(modified));
 }
 
 // A local file's modification time as a time_t: the file clock's distance
@@ -6171,12 +6586,11 @@ int UltraFilerWindow::DownloadToLocalFolder(const std::string& folder,
             // A file of that name was already there, so the copy landed
             // beside it. Said now rather than left to be noticed later.
             if (queued == 1 && !renamedTo.empty())
-                line += "  saving as \"" + renamedTo + "\"";
+                line += "  " + TrF("saving as \"{0}\"", renamedTo);
         }
         if (skipped > 0)
-            line += (line.empty() ? "" : "  ") + std::to_string(skipped) +
-                    (skipped == 1 ? " item not downloaded: "
-                                  : " items not downloaded: ") +
+            line += (line.empty() ? "" : "  ") +
+                    TrN("{n} item not downloaded:", "{n} items not downloaded:", skipped) + " " +
                     firstRefusal;
         statusLabel->SetText(line);
         // Same reason as the upload side: the activity line takes the strip
@@ -6230,6 +6644,7 @@ void UltraFilerWindow::RefreshDriveNodes() {
         // that answers slowly - a share, a sleeping disk - is paid for here.
         std::vector<UltraFilerRamDisks::RamDisc> discs;
         std::vector<MountedVolume> volumes;
+        std::vector<RemovableDrive> removable;
         try {
             // Waits for the start-up probe's answer if it is not in yet (the
             // answer is kept once given) - off the UI thread, so nothing
@@ -6243,11 +6658,16 @@ void UltraFilerWindow::RefreshDriveNodes() {
                 const std::string name = ReadVolumeName(volume.path);
                 if (!name.empty()) volume.label = name + " (" + volume.label + ")";
             }
+            // Which of them can be removed safely: a question to the system
+            // service (UDisks2, SetupAPI), so asked here and not when a
+            // context menu opens.
+            removable = UltraCanvasRemovableDrives::List();
         } catch (const std::exception&) {
             // An exception leaving a std::thread ends the process; a listing
             // that failed is a listing with nothing new to show.
             discs.clear();
             volumes.clear();
+            removable.clear();
         }
         UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
         if (!app || !alive->load()) {
@@ -6255,20 +6675,23 @@ void UltraFilerWindow::RefreshDriveNodes() {
             return;
         }
         app->PostToUIThread([this, alive, discs = std::move(discs),
-                             volumes = std::move(volumes)]() {
+                             volumes = std::move(volumes),
+                             removable = std::move(removable)]() {
             if (!alive->load()) return;   // window destroyed meanwhile
             driveListBusy.store(false);
             // A failed listing (empty volumes - the system root is always
             // among them) must not strip every drive row.
-            if (!volumes.empty()) ApplyDriveLists(discs, volumes);
+            if (!volumes.empty()) ApplyDriveLists(discs, volumes, removable);
             if (driveListPending.exchange(false)) RefreshDriveNodes();
         });
     });
 }
 
 void UltraFilerWindow::ApplyDriveLists(const std::vector<UltraFilerRamDisks::RamDisc>& discs,
-                                       const std::vector<MountedVolume>& volumes) {
+                                       const std::vector<MountedVolume>& volumes,
+                                       const std::vector<RemovableDrive>& removable) {
     if (!folderTree) return;
+    knownRemovableDrives = removable;
     // RAM discs first, for the same one-row-per-path reason as at start-up -
     // and because this pass is also how a disc another program made or
     // removed reaches the tree.
@@ -6371,6 +6794,9 @@ void UltraFilerWindow::StartVolumeMonitor() {
             if (!alive->load()) return;   // window destroyed meanwhile
             volumeRefreshPending.store(false);
             RefreshDriveNodes();
+            // What is pinned and remembered on the drive that came or went.
+            ReadPins();
+            ReadHistory(HistoryReason::ListsNeeded);
         });
     });
 }
@@ -6492,6 +6918,8 @@ void UltraFilerWindow::RefreshDeviceNodes() {
     ApplyTreeColors();
     folderTree->RequestRedraw();
     ScheduleTreeFit();
+    SyncPinnedTreeRows();   // a pin on the phone is there, or no longer is
+    ShowFavoritesPages();
 }
 
 // ===== LINUX (WSL) AND NETWORK =====
@@ -6990,6 +7418,9 @@ void UltraFilerWindow::HandleFolderModified(const std::string& folder,
                                             UltraCanvasFilerWidget* source) {
     RecordFolderInHistory(folder);
     RefreshTreeFolder(folder);
+    // A pinned file deleted here is forgotten now, while that is certain: the
+    // next start could not tell it from one whose drive is away.
+    ReadPins();
     // A folder cut away in one tab and pasted in another changed both folders,
     // and only the pasting widget knows it: without this the tab the folder
     // came from went on listing it until it was navigated away from.
@@ -7265,20 +7696,34 @@ std::string UltraFilerWindow::TreeNodeTargetPath(const TreeNode* node) const {
 }
 
 void UltraFilerWindow::RefreshPinnedTreeNodes() {
+    ShowPinnedTreeNodes();
+    ReadPins();
+}
+
+void UltraFilerWindow::ShowPinnedTreeNodes() {
     if (!folderTree) return;
     TreeNode* pinned = folderTree->FindNode(kPinnedNodeId);
     if (!pinned) return;
-    while (!pinned->children.empty())
-        folderTree->RemoveNode(pinned->children.front()->data.nodeId);
-    // Paths() drops pins whose folder no longer exists, so the section heals
-    // itself like the History lists do.
-    for (const std::string& path : favorites.Paths(FilerFavoriteKind::Tree)) {
-        folderTree->AddNode(kPinnedNodeId, MakeFolderNodeData(kPinnedChildPrefix + path,
-                                                              PinnedTreeLabel(path),
-                                                              "folder-brown.svg"));
+    // The rows are made again only when the pins changed: a reading that finds
+    // everything where it was leaves the selection alone.
+    const std::vector<FilerFavoriteItem>& items = favorites.Items(FilerFavoriteKind::Tree);
+    const bool current = std::equal(
+            pinned->children.begin(), pinned->children.end(), items.begin(), items.end(),
+            [](const std::unique_ptr<TreeNode>& row, const FilerFavoriteItem& item) {
+        return row->data.nodeId == kPinnedChildPrefix + item.path;
+    });
+    if (!current) {
+        while (!pinned->children.empty())
+            folderTree->RemoveNode(pinned->children.front()->data.nodeId);
+        for (const FilerFavoriteItem& item : items)
+            folderTree->AddNode(kPinnedNodeId, MakeFolderNodeData(kPinnedChildPrefix + item.path,
+                                                                  PinnedTreeLabel(item.path),
+                                                                  "folder-brown.svg"));
     }
-    // Each bookmark shows the icon and name of the folder's own row.
+    // Each bookmark shows the icon and name of the folder's own row, and
+    // whether its drive is away.
     SyncPinnedTreeRows();
+    if (current && pinned->data.visible == !pinned->children.empty()) return;
     // An empty section is just a header over nothing: hide it entirely while
     // nothing is pinned, and show it open — its entries are the point of it.
     // SetNodeVisible measures the rows again: setting data.visible by hand
@@ -7295,6 +7740,51 @@ void UltraFilerWindow::RevealPinnedTreeSection() {
         folderTree->ExpandNode(pinned);
         folderTree->RequestRedraw();
     }
+}
+
+MenuItemData UltraFilerWindow::BuildPinSubmenu(const std::string& target, bool enabled) {
+    // Pin: the flags show where this folder is pinned right now; toggling a
+    // flag pins it there / unpins it from there. An application bundle (the
+    // tree lists those too on macOS) is pinned as the file display pins it:
+    // under Favorites > Apps, and never into the tree's Pinned section.
+    const bool isFolder = enabled;
+    const FilerFavoriteKind favoriteKind =
+            isFolder ? FavoriteKindOfFolderPath(target) : FilerFavoriteKind::Folder;
+    const bool isApp = favoriteKind == FilerFavoriteKind::App;
+    MenuItemData pinToTree = MenuItemData::Checkbox(Tr("To Treeview"),
+            isFolder && favorites.IsPinned(FilerFavoriteKind::Tree, target),
+            [this, target](bool checked) {
+        if (checked) {
+            favorites.Pin(FilerFavoriteKind::Tree, target);
+            RefreshPinnedTreeNodes();
+            RevealPinnedTreeSection();
+        } else {
+            favorites.Unpin(FilerFavoriteKind::Tree, target);
+            RefreshPinnedTreeNodes();
+        }
+    });
+    pinToTree.enabled = isFolder && !isApp;
+
+    MenuItemData pinToFavorites = MenuItemData::Checkbox(Tr("To Favorites"),
+            isFolder && favorites.IsPinned(favoriteKind, target),
+            [this, target, favoriteKind](bool checked) {
+        if (checked) favorites.Pin(favoriteKind, target);
+        else favorites.Unpin(favoriteKind, target);
+        RepaintFavoriteMarks();
+        if (favoritesShown) {
+            RefreshFavoritesTabs();
+            UpdateStatusBar();
+        }
+    });
+    pinToFavorites.enabled = isFolder;
+    // An application bundle can only go to Favorites, so the menu closes
+    // once it is pinned; a folder's list stays open for the other flag.
+    pinToFavorites.closesMenu = isApp;
+
+    MenuItemData pinSubmenu = MenuItemData::Submenu(Tr("Pin"), MenuIconPath("pin.svg"),
+            {pinToTree, pinToFavorites});
+    pinSubmenu.enabled = isFolder;
+    return pinSubmenu;
 }
 
 void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event) {
@@ -7356,55 +7846,18 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
         if (isRemoteDriveRow) ConfirmRemoveRemoteDrive(target);
         else ConfirmDeleteTreeFolder(target);
     });
-    deleteItem.enabled = isFolder && (!isTopLevelRoot || isRemoteDriveRow);
+    // A pin whose drive is away: nothing there to delete or to paste into.
+    const bool isAway = isPinnedEntry && PinIsAway(target);
+    deleteItem.enabled = isFolder && (!isTopLevelRoot || isRemoteDriveRow) && !isAway;
 
     // Paste needs a target folder under the cursor - and files to paste.
     MenuItemData pasteItem = MenuItemData::Action(Tr("Paste"), MenuIconPath("paste.svg"),
             [this, target]() {
         PasteIntoFolder(target);
     });
-    pasteItem.enabled = isFolder && !clipboardFiles.empty();
+    pasteItem.enabled = isFolder && !clipboardFiles.empty() && !isAway;
 
-    // Pin: the flags show where this folder is pinned right now; toggling a
-    // flag pins it there / unpins it from there. An application bundle (the
-    // tree lists those too on macOS) is pinned as the file display pins it:
-    // under Favorites > Apps, and never into the tree's Pinned section.
-    const FilerFavoriteKind favoriteKind =
-            isFolder ? FavoriteKindOfFolderPath(target) : FilerFavoriteKind::Folder;
-    const bool isApp = favoriteKind == FilerFavoriteKind::App;
-    MenuItemData pinToTree = MenuItemData::Checkbox(Tr("To Treeview"),
-            isFolder && favorites.IsPinned(FilerFavoriteKind::Tree, target),
-            [this, target](bool checked) {
-        if (checked) {
-            favorites.Pin(FilerFavoriteKind::Tree, target);
-            RefreshPinnedTreeNodes();
-            RevealPinnedTreeSection();
-        } else {
-            favorites.Unpin(FilerFavoriteKind::Tree, target);
-            RefreshPinnedTreeNodes();
-        }
-    });
-    pinToTree.enabled = isFolder && !isApp;
-
-    MenuItemData pinToFavorites = MenuItemData::Checkbox(Tr("To Favorites"),
-            isFolder && favorites.IsPinned(favoriteKind, target),
-            [this, target, favoriteKind](bool checked) {
-        if (checked) favorites.Pin(favoriteKind, target);
-        else favorites.Unpin(favoriteKind, target);
-        RepaintFavoriteMarks();
-        if (favoritesShown) {
-            RefreshFavoritesTabs();
-            UpdateStatusBar();
-        }
-    });
-    pinToFavorites.enabled = isFolder;
-    // An application bundle can only go to Favorites, so the menu closes
-    // once it is pinned; a folder's list stays open for the other flag.
-    pinToFavorites.closesMenu = isApp;
-
-    MenuItemData pinSubmenu = MenuItemData::Submenu(Tr("Pin"), MenuIconPath("pin.svg"),
-            {pinToTree, pinToFavorites});
-    pinSubmenu.enabled = isFolder;
+    MenuItemData pinSubmenu = BuildPinSubmenu(target, isFolder);
 
     MenuItemData unpinItem = MenuItemData::Action(Tr("Unpin"), MenuIconPath("unpin.svg"),
             [this, target]() {
@@ -7440,6 +7893,19 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
         ConfirmEjectRamDisk(target);
     });
 
+    // A USB stick's, a memory card's or an external disk's own row: the
+    // drive's volumes unmounted and the drive powered off, so it can be
+    // pulled out.
+    const bool isRemovableRow = isFolder && !isPinnedEntry && !isRamDisc &&
+                                std::find(treeDriveNodeIds.begin(), treeDriveNodeIds.end(),
+                                          id) != treeDriveNodeIds.end() &&
+                                RemovableDriveFor(target) != nullptr;
+    MenuItemData safelyRemove = MenuItemData::Action(Tr("Safely remove"), MenuIconPath("eject.svg"),
+            [this, target]() {
+        SafelyRemoveDrive(target);
+    });
+    safelyRemove.enabled = !safeRemoveBusy.load() && !driveRemoval;
+
     MenuItemData removeFilesApp = MenuItemData::Action(Tr("Remove from the list"),
             MenuIconPath("unpin.svg"), [this, target]() {
         RemoveFilesAppFolder(target);
@@ -7466,6 +7932,7 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
     // Only on a RAM disc's row: on any other row it could only be disabled,
     // and a disabled Eject on every folder suggests folders can be ejected.
     if (isRamDisc) treeContextMenu->AddItem(ejectRamDisk);
+    if (isRemovableRow) treeContextMenu->AddItem(safelyRemove);
     if (isFilesAppRow) treeContextMenu->AddItem(removeFilesApp);
     treeContextMenu->AddItem(refreshDrives);
     treeContextMenu->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
@@ -7742,7 +8209,7 @@ UltraFilerWindow::CreateFolderDisplayState(const std::string& suffix) {
             "ufl-connection-log-" + suffix, kConnectionLogButtonSize,
             kConnectionLogButtonInset, state->filer);
     StyleFloatingRoundButton(*logButton, "network.svg", kConnectionLogButtonSize,
-                             "Connection log", [this]() { OpenConnectionLog(); });
+                             Tr("Connection log"), [this]() { OpenConnectionLog(); });
     state->connectionLogButton = logButton;
     // Over the entries, not behind them.
     state->connectionLogButton->SetZIndex(OverlayZOrder::Overlays);
@@ -7799,6 +8266,7 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
         UpdateStatusBar();
         // The listing a folder opened in the folder preview waited for.
         FinishPendingPreviewStep();
+        FinishPendingShownFile();
     };
     tab->filer->onFolderRefreshed = [this, tab]() {
         // The folder listing changed (a file operation, a drop, a rename):
@@ -7816,6 +8284,7 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
         // has only now listed (a drive) is selected here, which is what
         // brings the pane up on it.
         FinishPendingPreviewStep();
+        FinishPendingShownFile();
         UpdatePreviewPane();
     };
     tab->filer->onFileActivated = [this, tab](const FilerEntry& entry) {
@@ -7885,7 +8354,9 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
         // Settings > Handling > Opening files: pictures, audio and video go to
         // UltraViewer first - ahead of the registered program and of the
         // preview. Falls through when UltraViewer is off, missing, or the
-        // entry is not a media file on the disk.
+        // entry is not a media file on the disk - and for a drawing program's
+        // own document (a .xar, a .cdr, a layered image) that has a
+        // registered program, which is started just below.
         if (OpenInUltraViewer(entry)) return;
         if (settings.doubleClickOpensRegisteredApp) {
             std::error_code ec;
@@ -8010,6 +8481,11 @@ void UltraFilerWindow::HandleTabSwitched(int index) {
         searchQueryText.clear();
     }
     filer = tab->filer;
+    // The keyboard goes with the tab: Ctrl+V, Ctrl+A, Delete and the rest
+    // reach a folder display only while it has the focus. Focus that sits in
+    // another folder display (the right-hand split pane) moves too: the tab
+    // is the active display now, and a paste must land there.
+    FocusVisibleDisplay();
     SyncControlsToActiveDisplay();
     StyleSplitHeaders();
     RefreshPaneBreadcrumbs();
@@ -8114,7 +8590,7 @@ void UltraFilerWindow::SyncCommandBarToVisibleDisplay() {
         return;
     }
     sortOrderButton->SetIcon(IconPath(fixedAscending ? "sort-up.svg" : "sort-down.svg"));
-    sortOrderButton->SetTooltip(fixedLabel + " - this list keeps its own order");
+    sortOrderButton->SetTooltip(TrF("{0} - this list keeps its own order", fixedLabel));
     sortOrderButton->SetDisabled(true);
     sortOrderButton->RequestRedraw();
 }
@@ -8226,6 +8702,41 @@ void UltraFilerWindow::BuildSplitLayout() {
     window->AddChild(contentBox);
 }
 
+// ===== THE PAGES OF THE HISTORY AND FAVORITES VIEWS =====
+
+void UltraFilerWindow::WirePagePreview(UltraCanvasFilerWidget& page) {
+    // With the preview up, a delete of the previewed file moves on to the
+    // next entry, as in the folder display.
+    page.SetSelectNextAfterDelete(previewEnabled);
+    // The preview pane follows the page's selection by the folder display's
+    // rules (see WireFilerCallbacks): not a file gathered with Ctrl, and not
+    // while a selection rectangle is being drawn.
+    page.onSelectionChanged = [this, self = &page](const std::vector<FilerEntry>&) {
+        UpdateStatusBar();
+        if (self != PreviewSourceFiler()) return;   // a page that is not on screen
+        if (SelectionChangedWithCtrl() || self->IsDragInProgress()) return;
+        UpdatePreviewPane();
+    };
+    page.onFolderRefreshed = [this, self = &page]() {
+        UpdateStatusBar();
+        // The previewed file may have gone, or changed.
+        if (self == PreviewSourceFiler()) UpdatePreviewPane();
+    };
+}
+
+std::shared_ptr<UltraCanvasSplitPane> UltraFilerWindow::MakePageSplit(
+        const std::string& id, const std::shared_ptr<UltraCanvasTabbedContainer>& tabs) {
+    auto pageSplit = std::make_shared<UltraCanvasSplitPane>(id, SplitOrientation::Horizontal);
+    pageSplit->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
+                         .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    auto pages = pageSplit->AddPane(1.0);
+    pageSplit->SetPaneMinSize(0, kFilerMinWidth);
+    pages->layout.SetFlexColumn()
+                 .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    pages->AddChild(tabs);
+    return pageSplit;
+}
+
 // ===== HISTORY VIEW (Files | Folders | Apps) =====
 
 void UltraFilerWindow::BuildHistoryView() {
@@ -8246,6 +8757,8 @@ void UltraFilerWindow::BuildHistoryView() {
     historyTabs->onTabChange = [this](int /*oldIndex*/, int /*newIndex*/) {
         UpdateStatusBar();
         SyncCommandBarToVisibleDisplay();   // each page has its own view
+        FocusVisibleDisplay();   // the page left took the focus
+        if (historyShown) UpdatePreviewPane();   // and its own selection
     };
 
     for (int i = 0; i < HistoryTabCount; ++i) {
@@ -8276,11 +8789,10 @@ void UltraFilerWindow::BuildHistoryView() {
         histFiler->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                              .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
-        histFiler->onSelectionChanged = [this](const std::vector<FilerEntry>&) {
-            UpdateStatusBar();
-        };
-        histFiler->onFolderRefreshed = [this]() { UpdateStatusBar(); };
-        histFiler->onFileActivated = [this](const FilerEntry& entry) {
+        WirePagePreview(*histFiler);
+        histFiler->onFileActivated = [this](const FilerEntry& activated) {
+            // A copy: recording it may show the page it came from anew.
+            const FilerEntry entry = activated;
             RecordEntryInHistory(entry);
             RecordFolderInHistory(PathToUtf8(PathFromUtf8(entry.path).parent_path()));
             OpenHistoryEntry(entry.path, false);
@@ -8323,11 +8835,12 @@ void UltraFilerWindow::BuildHistoryView() {
 
         page->AddChild(histFiler);
         historyFilers[i] = histFiler;
-        historyTabs->AddTab(kHistoryTabTitles[i], page);
+        historyTabs->AddTab(HistoryTabTitle(i), page);
     }
     historyTabs->SetActiveTab(HistoryFiles);
 
-    historyPane->AddChild(historyTabs);
+    historySplit = MakePageSplit("ufl-history-split", historyTabs);
+    historyPane->AddChild(historySplit);
     historyPane->SetVisible(false);   // the clock button turns it on
     contentBox->AddChild(historyPane);
 }
@@ -8336,11 +8849,15 @@ void UltraFilerWindow::SetHistoryVisible(bool visible) {
     if (visible == historyShown || !historyPane || !split) return;
     // Only one of the History / Favorites views can replace the split.
     if (visible) SetFavoritesVisible(false);
+    // The preview pane belongs to the view that is being left - and a video
+    // in it went on playing behind the other one. It comes up again beside
+    // what is shown next, for what is selected there.
+    ClosePreviewPane();
     historyShown = visible;
     StyleToggleButton(historyButton, historyShown);
 
     if (visible) {
-        RefreshHistoryTabs();
+        RefreshHistoryTabs(true);
         split->SetVisible(false);
         historyPane->SetVisible(true);
     } else {
@@ -8350,14 +8867,166 @@ void UltraFilerWindow::SetHistoryVisible(bool visible) {
     SyncCommandBarToVisibleDisplay();
     UpdateStatusBar();
     UpdateWindowTitle();
+    FocusVisibleDisplay();
+    QueuePreviewUpdate();
 }
 
-void UltraFilerWindow::RefreshHistoryTabs() {
-    static const FilerHistoryKind kinds[HistoryTabCount] = {
-        FilerHistoryKind::File, FilerHistoryKind::Folder, FilerHistoryKind::App};
-    for (int i = 0; i < HistoryTabCount; ++i) {
-        if (historyFilers[i]) historyFilers[i]->ShowFileList(history.Paths(kinds[i]));
+void UltraFilerWindow::RefreshHistoryTabs(bool fromTop) {
+    for (int i = 0; i < HistoryTabCount; ++i) ShowHistoryPage(i, fromTop);
+    ReadHistory(HistoryReason::ListsNeeded);
+}
+
+void UltraFilerWindow::ShowHistoryPage(int index, bool fromTop) {
+    UltraCanvasFilerWidget* page = historyFilers[index].get();
+    if (!page) return;
+    if (!historyReadOnce) {
+        // Opened faster than the first reading, which hands the pages their
+        // lists when it lands.
+        page->ShowFileList({});
+        page->SetFileListEmptyMessage(Tr("Loading"));
+        return;
     }
+    std::vector<FilerEntry> entries;
+    for (const std::string& path : history.ShownPaths(kHistoryKinds[index])) {
+        // Not read yet: it joins the page with the reading that has it.
+        auto it = historyEntries.find(path);
+        if (it != historyEntries.end()) entries.push_back(it->second);
+    }
+    ShowPageEntries(*page, historyEntriesShown[index], std::move(entries), fromTop);
+}
+
+void UltraFilerWindow::ShowPageEntries(UltraCanvasFilerWidget& page, std::vector<FilerEntry>& shown,
+                                       std::vector<FilerEntry> entries, bool fromTop) {
+    // A page opened on a folder tile shows that folder until it is handed its
+    // list again.
+    const bool current = page.IsShowingFileList() &&
+            std::equal(entries.begin(), entries.end(), shown.begin(), shown.end(),
+                       [](const FilerEntry& a, const FilerEntry& b) {
+                return a.path == b.path && a.modifiedTime == b.modifiedTime &&
+                       a.createdTime == b.createdTime && a.size == b.size &&
+                       a.isDirectory == b.isDirectory && a.isReadOnly == b.isReadOnly &&
+                       a.isHidden == b.isHidden && a.unavailable == b.unavailable;
+            });
+    if (current && !fromTop) return;
+    shown = entries;
+    page.UpdateFileList(std::move(entries), fromTop);
+}
+
+namespace {
+    // What a worker thread read for the History view (ReadHistory).
+    struct HistoryReading {
+        std::shared_ptr<const std::vector<SystemRecentFile>> systemList;   // as the system gave it
+        FilerSystemRecents system;                                         // ... sorted into the pages
+        FilerHistoryCheck recorded[kFilerHistoryKindCount];                // which of its own are there
+        FilerVolumesSeen seenOn;                                           // ... and on which volume
+        std::unordered_map<std::string, FilerEntry> entries;               // what the pages show
+        bool nothingNew = false;   // the system's list is the one read before
+        bool failed = false;
+    };
+
+    bool SameRecentFiles(const std::vector<SystemRecentFile>& a,
+                         const std::vector<SystemRecentFile>& b) {
+        return std::equal(a.begin(), a.end(), b.begin(), b.end(),
+                          [](const SystemRecentFile& x, const SystemRecentFile& y) {
+            return x.lastUsed == y.lastUsed && x.path == y.path &&
+                   x.isDirectory == y.isDirectory;
+        });
+    }
+}
+
+void UltraFilerWindow::ReadHistory(HistoryReason reason) {
+    // One reading at a time; a request made during one is served when it
+    // lands, so the newest state of the lists is what ends up shown.
+    if (historyReadBusy) {
+        historyReadPendingReason = historyReadPending
+                ? std::max(historyReadPendingReason, reason) : reason;
+        historyReadPending = true;
+        return;
+    }
+    historyReadBusy = true;
+    historyReadAt = std::chrono::steady_clock::now();
+
+    auto alive = probeAlive;
+    // Detached, not joined at shutdown: an entry on a share that is gone can
+    // hold the system up for many seconds, and closing the window must not
+    // wait for that. The thread works on its own copy of the lists and reaches
+    // the window only through PostToUIThread, guarded by the alive flag.
+    std::thread([this, alive, reason, seen = systemRecentsSeen, lists = history,
+                 seenOn = historySeenOn]() mutable {
+        auto reading = std::make_shared<HistoryReading>();
+        try {
+            // More than one list's worth is asked for: entries whose file is
+            // gone fall out, and the applications share the count.
+            reading->systemList = std::make_shared<const std::vector<SystemRecentFile>>(
+                    UltraCanvasFileLoader::ListSystemRecentFiles(lists.Limit() * 3 + 100));
+            reading->nothingNew = reason == HistoryReason::WindowActivated && seen &&
+                                  SameRecentFiles(*seen, *reading->systemList);
+            if (!reading->nothingNew) {
+                FilerDiskProbe disk;
+                reading->system = SortSystemRecents(*reading->systemList, lists.Limit(),
+                                                    IsApplicationPath, disk);
+                for (FilerHistoryKind kind : kHistoryKinds) {
+                    const size_t k = static_cast<size_t>(kind);
+                    reading->recorded[k] = CheckHistoryItems(lists.Items(kind), seenOn, disk);
+                    reading->seenOn.merge(reading->recorded[k].seenOn);
+                    lists.SetSystemItems(kind, reading->system.lists[k]);
+                    lists.SetMissing(kind, reading->recorded[k].missing);
+                    for (const std::string& path : lists.ShownPaths(kind)) {
+                        FilerEntry entry;
+                        if (UltraCanvasFilerWidget::StatEntryForPath(path, entry))
+                            reading->entries.emplace(path, std::move(entry));
+                    }
+                }
+            }
+        } catch (const std::exception&) {
+            // An exception leaving a std::thread ends the process; a reading
+            // that failed leaves the lists as they were.
+            reading->failed = true;
+        }
+        UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        app->PostToUIThread([this, alive, reading]() {
+            if (!alive->load()) return;   // window destroyed meanwhile
+            historyReadBusy = false;
+            historyReadOnce = true;
+            if (!reading->failed && !reading->nothingNew) {
+                systemRecentsSeen = reading->systemList;
+                for (FilerHistoryKind kind : kHistoryKinds) {
+                    const size_t k = static_cast<size_t>(kind);
+                    history.SetSystemItems(kind, std::move(reading->system.lists[k]));
+                    // Left out while it is not there; forgotten only when it
+                    // was deleted, not when the stick or the network drive it
+                    // is on is away.
+                    history.SetMissing(kind, reading->recorded[k].missing);
+                    history.Forget(kind, reading->recorded[k].deleted);
+                    // Recorded while the reading was under way: read then.
+                    for (const std::string& path : history.ShownPaths(kind)) {
+                        auto known = historyEntries.find(path);
+                        if (known != historyEntries.end())
+                            reading->entries.emplace(path, std::move(known->second));
+                        auto volume = historySeenOn.find(path);
+                        if (volume != historySeenOn.end())
+                            reading->seenOn.emplace(path, volume->second);
+                    }
+                }
+                historyEntries = std::move(reading->entries);
+                historySeenOn = std::move(reading->seenOn);
+            }
+            for (int i = 0; i < HistoryTabCount; ++i) ShowHistoryPage(i);
+            if (historyReadPending) {
+                historyReadPending = false;
+                ReadHistory(historyReadPendingReason);
+            }
+        });
+    }).detach();
+}
+
+bool UltraFilerWindow::NoteHistoryEntry(const std::string& path) {
+    FilerEntry entry;
+    if (!UltraCanvasFilerWidget::StatEntryForPath(path, entry)) return false;
+    historyEntries[path] = std::move(entry);
+    historySeenOn[path] = VolumeIdOf(path);
+    return true;
 }
 
 void UltraFilerWindow::RecordEntryInHistory(const FilerEntry& entry) {
@@ -8367,6 +9036,7 @@ void UltraFilerWindow::RecordEntryInHistory(const FilerEntry& entry) {
         RecordFolderInHistory(entry.path);
         return;
     }
+    if (!NoteHistoryEntry(entry.path)) return;
     history.Record(IsApplicationEntry(entry) ? FilerHistoryKind::App
                                              : FilerHistoryKind::File,
                    entry.path);
@@ -8459,16 +9129,13 @@ void UltraFilerWindow::StartWindowsLaunch(const FilerEntry& entry,
 #endif
 
 void UltraFilerWindow::RecordFolderInHistory(const std::string& folder) {
-    // Archive interiors are not real directories - they would only be pruned
-    // from the list again on the next read.
+    // Archive interiors are not real directories, and could not be shown.
     std::error_code ec;
     if (folder.empty() || !fs::is_directory(UltraCanvas::PathFromUtf8(folder), ec) || ec) return;
+    if (!NoteHistoryEntry(folder)) return;
     history.Record(FilerHistoryKind::Folder, folder);
     // The Folders tab is stale now if it is on screen.
-    if (historyShown && historyFilers[HistoryFolders]) {
-        historyFilers[HistoryFolders]->ShowFileList(
-                history.Paths(FilerHistoryKind::Folder));
-    }
+    if (historyShown) ShowHistoryPage(HistoryFolders);
 }
 
 void UltraFilerWindow::OpenHistoryEntry(const std::string& path, bool isFolder) {
@@ -8480,7 +9147,10 @@ void UltraFilerWindow::OpenHistoryEntry(const std::string& path, bool isFolder) 
                                         : PathToUtf8(PathFromUtf8(path).parent_path());
     if (target.empty()) return;
     NavigateTo(target);
-    if (!isFolder && filer) filer->SelectPath(path);
+    if (isFolder || !filer) return;
+    // A folder on a drive may still be on its way: selected when it is in.
+    if (IsRemoteFilerPath(path)) ShowFileSelected(path);
+    else filer->SelectPath(path);
 }
 
 UltraCanvasFilerWidget* UltraFilerWindow::ActiveHistoryFiler() const {
@@ -8510,6 +9180,8 @@ void UltraFilerWindow::BuildFavoritesView() {
     favoritesTabs->onTabChange = [this](int /*oldIndex*/, int /*newIndex*/) {
         UpdateStatusBar();
         SyncCommandBarToVisibleDisplay();   // each page has its own view
+        FocusVisibleDisplay();   // the page left took the focus
+        if (favoritesShown) UpdatePreviewPane();   // and its own selection
     };
 
     for (int i = 0; i < HistoryTabCount; ++i) {
@@ -8539,16 +9211,14 @@ void UltraFilerWindow::BuildFavoritesView() {
         favFiler->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                             .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
-        favFiler->onSelectionChanged = [this](const std::vector<FilerEntry>&) {
-            UpdateStatusBar();
-        };
-        favFiler->onFolderRefreshed = [this]() { UpdateStatusBar(); };
+        WirePagePreview(*favFiler);
         // Opening a favorite is a real use, so it enters the History too.
         favFiler->onFileActivated = [this](const FilerEntry& entry) {
             RecordEntryInHistory(entry);
             RecordFolderInHistory(PathToUtf8(PathFromUtf8(entry.path).parent_path()));
             OpenHistoryEntry(entry.path, false);
         };
+        favFiler->onUnavailableUsed = [this](const FilerEntry& entry) { ShowPinIsAway(entry.path); };
         // A folder tile is activated by the widget itself (it navigates into
         // the folder); hand that folder to the browsing view instead of
         // browsing it inside the Favorites view.
@@ -8585,11 +9255,12 @@ void UltraFilerWindow::BuildFavoritesView() {
 
         page->AddChild(favFiler);
         favoritesFilers[i] = favFiler;
-        favoritesTabs->AddTab(kHistoryTabTitles[i], page);
+        favoritesTabs->AddTab(HistoryTabTitle(i), page);
     }
     favoritesTabs->SetActiveTab(HistoryFiles);
 
-    favoritesPane->AddChild(favoritesTabs);
+    favoritesSplit = MakePageSplit("ufl-favorites-split", favoritesTabs);
+    favoritesPane->AddChild(favoritesSplit);
     favoritesPane->SetVisible(false);   // the heart button turns it on
     contentBox->AddChild(favoritesPane);
 }
@@ -8598,11 +9269,12 @@ void UltraFilerWindow::SetFavoritesVisible(bool visible) {
     if (visible == favoritesShown || !favoritesPane || !split) return;
     // Only one of the History / Favorites views can replace the split.
     if (visible) SetHistoryVisible(false);
+    ClosePreviewPane();   // it belongs to the view being left, as in SetHistoryVisible
     favoritesShown = visible;
     StyleToggleButton(favoritesButton, favoritesShown);
 
     if (visible) {
-        RefreshFavoritesTabs();
+        RefreshFavoritesTabs(true);
         split->SetVisible(false);
         favoritesPane->SetVisible(true);
     } else {
@@ -8612,6 +9284,8 @@ void UltraFilerWindow::SetFavoritesVisible(bool visible) {
     SyncCommandBarToVisibleDisplay();
     UpdateStatusBar();
     UpdateWindowTitle();
+    FocusVisibleDisplay();
+    QueuePreviewUpdate();
 }
 
 void UltraFilerWindow::ShowBrowsingView() {
@@ -8621,12 +9295,156 @@ void UltraFilerWindow::ShowBrowsingView() {
     SetComputerPageVisible(false);
 }
 
-void UltraFilerWindow::RefreshFavoritesTabs() {
-    static const FilerFavoriteKind kinds[HistoryTabCount] = {
-        FilerFavoriteKind::File, FilerFavoriteKind::Folder, FilerFavoriteKind::App};
+void UltraFilerWindow::RefreshFavoritesTabs(bool fromTop) {
+    ShowFavoritesPages(fromTop);
+    ReadPins();
+}
+
+void UltraFilerWindow::ShowFavoritesPages(bool fromTop) {
     for (int i = 0; i < HistoryTabCount; ++i) {
-        if (favoritesFilers[i]) favoritesFilers[i]->ShowFileList(favorites.Paths(kinds[i]));
+        UltraCanvasFilerWidget* page = favoritesFilers[i].get();
+        if (!page) continue;
+        const FilerFavoriteKind kind = kFavoritesPageKinds[i];
+        std::vector<FilerEntry> entries;
+        for (const FilerFavoriteItem& item : favorites.Items(kind)) {
+            // Not read yet: it joins the page with the reading that has it.
+            FilerEntry entry;
+            if (PinEntry(item.path, kind == FilerFavoriteKind::Folder, entry))
+                entries.push_back(std::move(entry));
+        }
+        const bool loading = !pinsReadOnce && entries.empty();
+        ShowPageEntries(*page, favoritesEntriesShown[i], std::move(entries), fromTop);
+        page->SetFileListEmptyMessage(loading ? Tr("Loading") : std::string());
     }
+}
+
+namespace {
+    // Not on this computer's disk, and never to be asked for there: a drive of
+    // the Remote Drives section, a computer on the network.
+    bool IsPinOffDisk(const std::string& path) {
+        return IsRemoteFilerPath(path) || IsNetworkServerPath(path);
+    }
+}
+
+bool UltraFilerWindow::PinIsAway(const std::string& path) const {
+    if (IsNetworkServerPath(path)) return false;   // asked when it is opened
+    if (IsRemoteFilerPath(path)) {
+        if (!remoteDrives) return true;
+        const std::vector<RemoteDrive> drives = remoteDrives->Drives();
+        return std::none_of(drives.begin(), drives.end(), [&path](const RemoteDrive& drive) {
+            return IsPathInside(path, drive.rootPath);
+        });
+    }
+    const auto known = knownPins.find(path);
+    return known != knownPins.end() && known->second.entry.unavailable;
+}
+
+bool UltraFilerWindow::PinEntry(const std::string& path, bool isFolder, FilerEntry& entry) const {
+    if (IsPinOffDisk(path)) {
+        entry = UltraCanvasFilerWidget::UnavailableEntry(path, isFolder);
+        if (IsRemoteFilerPath(path)) entry.name = RemoteFilerName(path);
+        entry.unavailable = PinIsAway(path);
+        return true;
+    }
+    const auto known = knownPins.find(path);
+    if (known == knownPins.end()) return false;
+    entry = known->second.entry;
+    return true;
+}
+
+std::string UltraFilerWindow::PinIsAwayNote(const std::string& path) {
+    std::string name = IsRemoteFilerPath(path) ? RemoteFilerName(path)
+                                               : PathToUtf8(PathFromUtf8(path).filename());
+    return TrF("\"{0}\" is not available at the moment.", name.empty() ? path : name);
+}
+
+void UltraFilerWindow::ShowPinIsAway(const std::string& path) {
+    ReadPins();   // it may be back
+    AlertOptions alert;
+    alert.severity = AlertSeverity::Info;
+    alert.parent = window.get();
+    alert.title = Tr("Favorites");
+    alert.message = PinIsAwayNote(path);
+    alert.details = Tr("Its drive may not be connected, or it was moved or deleted. "
+                       "It stays pinned until you unpin it.");
+    UltraCanvasAlert::Show(alert);
+}
+
+void UltraFilerWindow::ReadPins() {
+    // One reading at a time; a request made during one is served when it
+    // lands, so the newest state of the pins is what ends up shown.
+    if (pinReadBusy) {
+        pinReadPending = true;
+        return;
+    }
+    struct PinRead {
+        bool isFolder = false;
+        KnownPin pin;
+        FilerPathState state = FilerPathState::Away;
+    };
+    std::unordered_map<std::string, PinRead> pins;
+    for (FilerFavoriteKind kind : {FilerFavoriteKind::File, FilerFavoriteKind::Folder,
+                                   FilerFavoriteKind::App, FilerFavoriteKind::Tree}) {
+        for (const FilerFavoriteItem& item : favorites.Items(kind)) {
+            if (IsPinOffDisk(item.path)) continue;
+            PinRead& read = pins[item.path];
+            read.isFolder = kind == FilerFavoriteKind::Folder || kind == FilerFavoriteKind::Tree;
+            if (auto known = knownPins.find(item.path); known != knownPins.end())
+                read.pin = known->second;
+        }
+    }
+    pinReadBusy = true;
+    auto alive = probeAlive;
+    // Detached, not joined at shutdown, for the reason ReadHistory's is.
+    std::thread([this, alive, pins = std::move(pins)]() mutable {
+        bool failed = false;
+        try {
+            FilerDiskProbe disk;
+            for (auto& [path, read] : pins) {
+                FilerEntry& entry = read.pin.entry;
+                read.state = LookUpPath(path, read.pin.seenOn, disk);
+                if (read.state == FilerPathState::Present) {
+                    FilerEntry there;
+                    if (UltraCanvasFilerWidget::StatEntryForPath(path, there)) {
+                        entry = std::move(there);
+                        continue;
+                    }
+                    read.state = FilerPathState::Away;   // it went between the two questions
+                }
+                // Seen before in this run, it keeps its icon, size and date.
+                if (entry.path.empty())
+                    entry = UltraCanvasFilerWidget::UnavailableEntry(path, read.isFolder);
+                entry.unavailable = true;
+            }
+        } catch (const std::exception&) {
+            // An exception leaving a std::thread ends the process; a reading
+            // that failed leaves the pins as they were.
+            failed = true;
+        }
+        UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        app->PostToUIThread([this, alive, failed, pins = std::move(pins)]() mutable {
+            if (!alive->load()) return;   // window destroyed meanwhile
+            pinReadBusy = false;
+            pinsReadOnce = true;
+            if (!failed) {
+                std::vector<std::string> deleted;
+                knownPins.clear();
+                for (auto& [path, read] : pins) {
+                    if (read.state == FilerPathState::Deleted) deleted.push_back(path);
+                    else knownPins[path] = std::move(read.pin);
+                }
+                if (favorites.Forget(deleted) > 0) RepaintFavoriteMarks();
+            }
+            ShowPinnedTreeNodes();
+            ShowFavoritesPages();
+            if (favoritesShown) UpdateStatusBar();
+            if (pinReadPending) {
+                pinReadPending = false;
+                ReadPins();
+            }
+        });
+    }).detach();
 }
 
 UltraCanvasFilerWidget* UltraFilerWindow::ActiveFavoritesFiler() const {
@@ -8725,7 +9543,7 @@ void UltraFilerWindow::BuildComputerPage() {
     // ... and the home folder is labelled the way the tree row and the folder
     // tab label it, instead of by the account the folder is named after.
     computerFolders->displayNameProvider = [](const FilerEntry& entry) -> std::string {
-        return IsUserHomeDir(entry.path) ? std::string("Home") : std::string();
+        return IsUserHomeDir(entry.path) ? HomeFolderName() : std::string();
     };
     computerFolders->folderIconProvider = [this](const FilerEntry& entry) -> std::string {
         if (!entry.isDirectory) return {};
@@ -8829,6 +9647,7 @@ void UltraFilerWindow::SetComputerPageVisible(bool visible) {
     UpdateStatusBar();
     UpdateWindowTitle();
     UpdatePreviewPane();
+    FocusVisibleDisplay();
 }
 
 void UltraFilerWindow::ShowComputerSection(ComputerSection section) {
@@ -8893,7 +9712,30 @@ public:
             onPress();
             return true;
         }
+        // A right press is the card's: it goes up to DriveCardBox, which
+        // opens the drive's context menu, instead of to the chart.
+        if ((event.type == UCEventType::MouseDown || event.type == UCEventType::MouseUp) &&
+            event.button == UCMouseButton::Right)
+            return false;
         return UltraCanvasPieChartElement::OnEvent(event);
+    }
+};
+
+// A drive's card on the Computer page: a right press anywhere on it - the
+// ring, the symbol, the name's button, the lines under it - reaches it (none
+// of those keeps a right press it has no menu for) and opens the drive's
+// context menu.
+class DriveCardBox : public UltraCanvasContainer {
+public:
+    using UltraCanvasContainer::UltraCanvasContainer;
+    std::function<void(const UCEvent&)> onContextMenu;
+    bool OnEvent(const UCEvent& event) override {
+        if (event.type == UCEventType::MouseDown && event.button == UCMouseButton::Right &&
+            IsVisible() && !IsDisabled() && onContextMenu) {
+            onContextMenu(event);
+            return true;
+        }
+        return UltraCanvasContainer::OnEvent(event);
     }
 };
 } // namespace
@@ -8918,6 +9760,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
         // The picture shown instead of the ring when no size is known.
         std::string symbol;
         bool neverSized = false;  // an FTP server or a cloud account
+        // What its context menu offers (ShowComputerCardMenu).
+        ComputerCardKind kind = ComputerCardKind::Volume;
     };
     std::vector<CardSource> sources;
     // A RAM disc that is also a mounted volume (ImDisk's drive letter,
@@ -8927,7 +9771,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
     for (const MountedVolume& volume : volumes) {
         if (ramPaths.count(volume.path)) continue;
         sources.push_back({volume.path, DriveNodeLabel(volume), "drive.png", volume.path,
-                           ComputerSection::All, false, "drive.png"});
+                           ComputerSection::All, false, "drive.png", false,
+                           ComputerCardKind::Volume});
     }
     if (remoteDrives) {
         for (const RemoteDrive& d : remoteDrives->Drives()) {
@@ -8937,7 +9782,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
             std::string under = DeviceKindWord(d.deviceKind);
             if (!d.serverUrl.empty()) under += " - " + d.serverUrl;   // the manufacturer
             sources.push_back({d.rootPath, d.displayName, DeviceIconFile(d.deviceKind), under,
-                               ComputerSection::All, false, DeviceIconFile(d.deviceKind)});
+                               ComputerSection::All, false, DeviceIconFile(d.deviceKind), false,
+                               ComputerCardKind::Device});
         }
     }
     // The RAM discs, then the FTP servers and cloud accounts: in the
@@ -8949,7 +9795,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
         std::string under = disc.mountPath;
         if (!disc.trueRam) under += " - " + Tr("on disk");
         sources.push_back({disc.mountPath, disc.name, "drive.png", under,
-                           ComputerSection::Ram, !disc.trueRam, "ram-chip.svg"});
+                           ComputerSection::Ram, !disc.trueRam, "ram-chip.svg", false,
+                           ComputerCardKind::RamDisc});
     }
     if (remoteDrives) {
         // The server under the name, or for an account signed into through
@@ -8960,7 +9807,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
             const char* symbol = d.providerId == "ftp" ? "ftp.svg" : "cloud.svg";
             sources.push_back({d.rootPath, d.displayName, "cloud.svg",
                                d.serverUrl.empty() ? d.providerId : d.serverUrl,
-                               ComputerSection::Remote, false, symbol, true});
+                               ComputerSection::Remote, false, symbol, true,
+                               ComputerCardKind::Remote});
         }
     }
 
@@ -9007,7 +9855,20 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
         const std::string path = source.path;
         const std::string label = source.label;
 
-        auto card = MakeLayoutBox(id, kComputerCardWidth, kComputerCardHeight);
+        // MakeLayoutBox's container, as the card's own class.
+        auto card = std::make_shared<DriveCardBox>(id, -1, -1, kComputerCardWidth,
+                                                   kComputerCardHeight);
+        {
+            ContainerStyle st;
+            st.autoShowScrollbars           = false;
+            st.forceShowVerticalScrollbar   = false;
+            st.forceShowHorizontalScrollbar = false;
+            card->SetContainerStyle(st);
+        }
+        const ComputerCardKind kind = source.kind;
+        card->onContextMenu = [this, kind, path](const UCEvent& event) {
+            ShowComputerCardMenu(kind, path, event);
+        };
         card->layout.SetFlexColumn().SetFlexGap(2)
                     .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         card->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
@@ -9026,7 +9887,7 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
         pie->SetCenterTextColor(Look().ink);
         pie->SetTooltipsEnabled(true);
         pie->SetValueFormatter([](double v) {
-            return FormatVolumeBytes(static_cast<uint64_t>(v < 0.0 ? 0.0 : v));
+            return VolumeBytesText(static_cast<uint64_t>(v < 0.0 ? 0.0 : v));
         });
         pie->SetEnableSelection(false);
         pie->SetEnableZoom(false);
@@ -9107,6 +9968,527 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
     if (computerPane) computerPane->InvalidateLayout();
 }
 
+void UltraFilerWindow::ShowComputerCardMenu(ComputerCardKind kind, const std::string& path,
+                                            const UCEvent& event) {
+    if (!window || path.empty()) return;
+    // A volume of this computer - a drive letter, a mount point, a RAM disc -
+    // is a folder the system's own programs can open; a phone's or a remote
+    // drive's path only means something to UltraFiler.
+    const bool local = kind == ComputerCardKind::Volume || kind == ComputerCardKind::RamDisc;
+
+    MenuStyle style = MenuStyle::Default();
+    style.font.fontSize = UiFontSize();
+    computerCardMenu = std::make_shared<UltraCanvasMenu>("ufl-computer-card-menu", 0, 0, 200, 0);
+    computerCardMenu->SetMenuType(MenuType::PopupMenu);
+    computerCardMenu->SetStyle(style);
+
+    computerCardMenu->AddItem(MenuItemData::Action(Tr("Open"), MenuIconPath("folder.svg"),
+            [this, path]() { NavigateTo(path); }));
+    computerCardMenu->AddItem(MenuItemData::Action(Tr("Open in new tab"), MenuIconPath("new.svg"),
+            [this, path]() { AddNewTab(path, true); }));
+    if (local) {
+        // The system's command line, started on the drive.
+        computerCardMenu->AddItem(MenuItemData::Action(Tr("Open prompt"), MenuIconPath("prompt.svg"),
+                [this, path]() {
+            std::string error;
+            if (!UltraFilerPrompt::Launch(settings.promptApplication, path, error))
+                UltraCanvasAlert::Error(error, Tr("Open prompt"), nullptr, window.get());
+        }));
+    }
+    if (kind != ComputerCardKind::Device) {
+        computerCardMenu->AddItem(MenuItemData::Separator());
+        computerCardMenu->AddItem(MenuItemData::Action(Tr("Copy path"), MenuIconPath("copy-path.svg"),
+                [path]() {
+            if (UltraCanvasClipboard* cb = GetClipboard()) cb->SetText(path);
+        }));
+        computerCardMenu->AddItem(BuildPinSubmenu(path, true));
+    }
+
+    // What can be done to this kind of drive - each only on the cards it
+    // applies to, as in the tree: a disabled Eject on every card would
+    // suggest the system drive can be ejected.
+    std::vector<MenuItemData> driveItems;
+    if (kind == ComputerCardKind::Volume && RemovableDriveFor(path)) {
+        MenuItemData remove = MenuItemData::Action(Tr("Safely remove"), MenuIconPath("eject.svg"),
+                [this, path]() { SafelyRemoveDrive(path); });
+        remove.enabled = !safeRemoveBusy.load() && !driveRemoval;   // one removal at a time
+        driveItems.push_back(remove);
+    }
+    if (kind == ComputerCardKind::RamDisc) {
+        driveItems.push_back(MenuItemData::Action(Tr("Eject RAM disc"), MenuIconPath("eject.svg"),
+                [this, path]() { ConfirmEjectRamDisk(path); }));
+    }
+    if (kind == ComputerCardKind::Remote) {
+        driveItems.push_back(MenuItemData::Action(Tr("Configure drive"), MenuIconPath("settings.svg"),
+                [this, path]() { ConfigureRemoteDrive(path); }));
+        // Forgets the drive's settings and password; the server keeps every file.
+        driveItems.push_back(MenuItemData::Action(Tr("Remove drive"), MenuIconPath("delete.svg"),
+                [this, path]() { ConfirmRemoveRemoteDrive(path); }));
+    }
+    if (!driveItems.empty()) {
+        computerCardMenu->AddItem(MenuItemData::Separator());
+        for (const MenuItemData& item : driveItems) computerCardMenu->AddItem(item);
+    }
+
+    computerCardMenu->AddItem(MenuItemData::Separator());
+    // The manual way to the pass the volume monitor runs on its own: for a
+    // mount the platform reports through a channel nothing listens on.
+    computerCardMenu->AddItem(MenuItemData::Action(Tr("Refresh drives"), MenuIconPath("refresh-drives.svg"),
+            [this]() {
+        RefreshDriveNodes();
+        RefreshDevices();
+    }));
+    computerCardMenu->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
+}
+
+const RemovableDrive* UltraFilerWindow::RemovableDriveFor(const std::string& mountPath) const {
+    // "E:\" and "E:", "/media/bob/STICK/" and "/media/bob/STICK" are one
+    // volume; a drive letter is one in either case.
+    auto key = [](std::string p) {
+        while (p.size() > 1 && (p.back() == '/' || p.back() == '\\')) p.pop_back();
+#ifdef _WIN32
+        std::transform(p.begin(), p.end(), p.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+#endif
+        return p;
+    };
+    const std::string wanted = key(mountPath);
+    if (wanted.empty()) return nullptr;
+    for (const RemovableDrive& drive : knownRemovableDrives)
+        for (const std::string& point : drive.mountPoints)
+            if (key(point) == wanted) return &drive;
+    return nullptr;
+}
+
+void UltraFilerWindow::SafelyRemoveDrive(const std::string& mountPath) {
+    const RemovableDrive* found = RemovableDriveFor(mountPath);
+    if (!found || driveRemoval || safeRemoveBusy.load()) return;
+
+    driveRemoval = std::make_unique<DriveRemoval>();
+    driveRemoval->drive = *found;   // the list may be replaced meanwhile
+    // The drive by the name a person knows it by: its volume's label where
+    // it has one ("64GB (D:)" is what the card says), else vendor and model.
+    driveRemoval->name = found->name;
+    for (const MountedVolume& volume : knownVolumes)
+        if (volume.path == mountPath) driveRemoval->name = DriveNodeLabel(volume);
+
+    // Nothing of this window may hold the drive: every view of it goes, and
+    // no watch of this process is let onto it until the removal is over (a
+    // folder on display is watched, and the watch is an open handle -
+    // Windows refuses to remove a drive while one is open).
+    CloseDriveViews(driveRemoval->drive.mountPoints);
+    driveRemoval->hold = std::make_shared<UltraCanvasFolderWatchHold>(driveRemoval->drive.mountPoints);
+    RunDriveRemovalStep(DriveRemovalStep::Remove);
+}
+
+void UltraFilerWindow::CloseDriveViews(const std::vector<std::string>& mountPoints) {
+    auto onDrive = [&mountPoints](const std::string& path) {
+        if (path.empty()) return false;
+        for (const std::string& point : mountPoints)
+            if (IsPathInside(path, point)) return true;
+        return false;
+    };
+    // The tabs, from the last: closing one moves the ones after it. The
+    // last tab left stays open (the strip refuses to close it) and goes Home.
+    for (int i = static_cast<int>(tabStates.size()) - 1; i >= 0; --i) {
+        FilerTabState* state = tabStates[static_cast<size_t>(i)].get();
+        if (!state || !state->filer || !onDrive(state->filer->GetPath())) continue;
+        if (tabbedContainer && tabStates.size() > 1) tabbedContainer->RemoveTab(i);
+    }
+    // What is left - the last tab, the split view's other display.
+    const std::string home = UserHomeDir();
+    for (FilerTabState* state : FolderDisplayStates()) {
+        if (!state->filer || !onDrive(state->filer->GetPath())) continue;
+        if (!home.empty()) state->filer->SetPath(home);
+    }
+    // A preview of a file on it holds the file open; one of a folder on it
+    // lists and watches the folder.
+    if (previewShown && (onDrive(previewOpenedPath) ||
+                         (folderPreview && onDrive(folderPreview->GetPath()))))
+        ClosePreviewPane();
+}
+
+void UltraFilerWindow::RunDriveRemovalStep(DriveRemovalStep step, std::vector<DriveHolder> programs) {
+    if (!driveRemoval || safeRemoveBusy.exchange(true)) return;
+    const RemovableDrive drive = driveRemoval->drive;
+    const std::string& name = driveRemoval->name;
+    if (statusLabel) {
+        switch (step) {
+            case DriveRemovalStep::Remove:
+                statusLabel->SetText(TrF("Removing {0} safely...", name));
+                break;
+            case DriveRemovalStep::ClosePrograms:
+                statusLabel->SetText(TrF("Asking the programs using {0} to close...", name));
+                break;
+            case DriveRemovalStep::EndPrograms:
+                statusLabel->SetText(TrF("Ending the programs using {0}...", name));
+                break;
+            case DriveRemovalStep::Force:
+                statusLabel->SetText(TrF("Taking {0} away from the programs using it...", name));
+                break;
+            case DriveRemovalStep::LookAsAdministrator:
+                statusLabel->SetText(TrF("Looking as administrator for the programs using {0}...", name));
+                break;
+            case DriveRemovalStep::CloseAsAdministrator:
+                statusLabel->SetText(TrF("Asking the programs using {0} to close, as administrator...", name));
+                break;
+            case DriveRemovalStep::EndAsAdministrator:
+                statusLabel->SetText(TrF("Ending the programs using {0}, as administrator...", name));
+                break;
+        }
+    }
+    const bool asAdministrator =
+            step == DriveRemovalStep::CloseAsAdministrator || step == DriveRemovalStep::EndAsAdministrator;
+    // Asked once the elevated copy has run: a No at its prompt asks nobody.
+    if (!asAdministrator)
+        for (const DriveHolder& program : programs) driveRemoval->askedToClose.insert(program.pid);
+
+    if (safeRemoveWorker.joinable()) safeRemoveWorker.join();
+    auto alive = probeAlive;
+    safeRemoveWorker = std::thread([this, alive, step, drive, programs = std::move(programs)]() {
+        DriveRemovalAnswer answer;
+        try {
+            if (step == DriveRemovalStep::LookAsAdministrator) {
+                // Nothing is removed: an elevated copy of UltraFiler, after
+                // Windows' consent prompt, says who holds the drive.
+                answer.lookedAsAdministrator = UltraCanvasRemovableDrives::ListDriveHoldersAsAdministrator(
+                        drive.mountPoints, answer.holders, &answer.declined, &answer.holdersError);
+            } else {
+                const bool asAdministrator = step == DriveRemovalStep::CloseAsAdministrator ||
+                                             step == DriveRemovalStep::EndAsAdministrator;
+                // The programs only an elevated copy may close: after Windows'
+                // consent prompt it closes those still on the drive, then says
+                // who holds it now - as an administrator sees it.
+                std::vector<DriveHolder> seenByAdministrator;
+                if (asAdministrator) {
+                    for (const DriveHolder& program : programs) answer.askedAsAdministrator.push_back(program.pid);
+                    std::vector<DriveHolderNotClosed> notClosed;
+                    answer.elevatedRan = UltraCanvasRemovableDrives::CloseHoldersAsAdministrator(
+                            drive.mountPoints, answer.askedAsAdministrator,
+                            step == DriveRemovalStep::EndAsAdministrator, &notClosed, &seenByAdministrator,
+                            &answer.declined, &answer.holdersError);
+                    for (const DriveHolderNotClosed& entry : notClosed) {
+                        auto program = std::find_if(programs.begin(), programs.end(),
+                                                    [&entry](const DriveHolder& p) { return p.pid == entry.pid; });
+                        answer.notClosed.push_back(
+                                (program != programs.end() ? program->Title() : std::to_string(entry.pid)) + ": " +
+                                entry.reason);
+                    }
+                }
+                if (step == DriveRemovalStep::ClosePrograms || step == DriveRemovalStep::EndPrograms) {
+                    const bool force = step == DriveRemovalStep::EndPrograms;
+                    for (const DriveHolder& program : programs) {
+                        std::string why;
+                        if (!UltraCanvasRemovableDrives::CloseHolder(program.pid, force, &why))
+                            answer.notClosed.push_back(program.Title() + ": " + why);
+                    }
+                }
+                if (asAdministrator && !answer.elevatedRan) {
+                    // Nothing was done - No at the prompt, or the copy did not
+                    // start: the dialog comes back as it was.
+                } else if (step == DriveRemovalStep::Force) {
+                    answer.removed = UltraCanvasRemovableDrives::ForceRemove(drive.id, &answer.error);
+                } else {
+                    // Explorer's windows on the drive close as their close boxes
+                    // would; it lets go of the folders as they do.
+                    if (UltraCanvasRemovableDrives::CloseFileManagerWindows(drive.mountPoints) > 0)
+                        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+                    // As long as the system needs to write out what the drive
+                    // still holds: seconds on a slow stick.
+                    answer.removed = UltraCanvasRemovableDrives::SafelyRemove(drive.id, &answer.error);
+                    // Refused: who holds it, to say so and to offer what can
+                    // be done - the elevated copy's list when it just looked,
+                    // so what only it sees is not lost again.
+                    if (!answer.removed && asAdministrator) {
+                        answer.holders = std::move(seenByAdministrator);
+                        answer.lookedAsAdministrator = true;
+                    } else if (!answer.removed) {
+                        answer.holders = UltraCanvasRemovableDrives::ListDriveHolders(drive.mountPoints,
+                                                                                       &answer.holdersError);
+                    }
+                }
+                if (step == DriveRemovalStep::Force && !answer.removed)
+                    answer.holders = UltraCanvasRemovableDrives::ListDriveHolders(drive.mountPoints,
+                                                                                   &answer.holdersError);
+            }
+        } catch (const std::exception& e) {
+            // An exception leaving a std::thread ends the process.
+            answer.removed = false;
+            if (answer.error.empty()) answer.error = e.what();
+        }
+        UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app || !alive->load()) {
+            safeRemoveBusy.store(false);
+            return;
+        }
+        app->PostToUIThread([this, alive, step, answer = std::move(answer)]() {
+            if (!alive->load()) return;   // window destroyed meanwhile
+            safeRemoveBusy.store(false);
+            OnDriveRemovalAnswer(step, answer);
+        });
+    });
+}
+
+void UltraFilerWindow::OnDriveRemovalAnswer(DriveRemovalStep step, const DriveRemovalAnswer& answer) {
+    if (!driveRemoval) return;
+    const std::string name = driveRemoval->name;
+    if (answer.removed) {
+        if (statusLabel) statusLabel->SetText(TrF("{0} can be pulled out now", name));
+        FinishDriveRemoval();
+        // The card and the tree row go as soon as the system reports the
+        // unmount; asked now as well, in case it reports it late.
+        RefreshDriveNodes();
+        return;
+    }
+    if (statusLabel) statusLabel->SetText(TrF("{0} is still in use", name));
+    if (answer.elevatedRan)
+        for (int64_t pid : answer.askedAsAdministrator) driveRemoval->askedToClose.insert(pid);
+    const bool elevatedStepNotRun = (step == DriveRemovalStep::CloseAsAdministrator ||
+                                     step == DriveRemovalStep::EndAsAdministrator) &&
+                                    !answer.elevatedRan;
+    if (step == DriveRemovalStep::LookAsAdministrator || elevatedStepNotRun) {
+        // The system's refusal stands; only the list is new - the elevated
+        // copy's, or why there is none. A No at the prompt changes nothing.
+        DriveRemovalAnswer shown = driveRemoval->lastAnswer;
+        if (answer.lookedAsAdministrator) {
+            shown.holders = answer.holders;
+            shown.holdersError.clear();
+            shown.notClosed.clear();
+            shown.lookedAsAdministrator = true;
+        } else if (!answer.declined) {
+            shown.holdersError = answer.holdersError.empty() ? answer.error : answer.holdersError;
+        }
+        driveRemoval->lastAnswer = shown;
+        ShowDriveInUseDialog(shown);
+        return;
+    }
+    driveRemoval->lastAnswer = answer;
+    ShowDriveInUseDialog(answer);
+}
+
+namespace {
+    // Text for the dialog's Markdown: the characters it reads as marks
+    // taken literally. A path goes in a code span instead (CodeSpan).
+    std::string MarkdownText(const std::string& text) {
+        std::string out;
+        out.reserve(text.size() + 8);
+        for (char c : text) {
+            if (std::strchr("\\`*_[]<>#|", c)) out += '\\';
+            out += c;
+        }
+        return out;
+    }
+    // A path as a code span, where a backslash is a backslash.
+    std::string CodeSpan(std::string text) {
+        text.erase(std::remove(text.begin(), text.end(), '`'), text.end());
+        return "`" + text + "`";
+    }
+} // namespace
+
+void UltraFilerWindow::ShowDriveInUseDialog(const DriveRemovalAnswer& answer) {
+    if (!window || !driveRemoval) return;
+    const std::string name = driveRemoval->name;
+
+    // Who can be asked to quit, and who was asked already and is still there:
+    // by UltraFiler itself, or - one running as administrator while UltraFiler
+    // is not - by an elevated copy after Windows' consent prompt. A service,
+    // or another user's program, is listed but never offered.
+    std::vector<DriveHolder> toAsk, toEnd, toAskAsAdministrator, toEndAsAdministrator;
+    for (const DriveHolder& holder : answer.holders) {
+        const bool asked = driveRemoval->askedToClose.count(holder.pid) > 0;
+        if (holder.canClose)
+            (asked ? toEnd : toAsk).push_back(holder);
+        else if (holder.canCloseAsAdministrator)
+            (asked ? toEndAsAdministrator : toAskAsAdministrator).push_back(holder);
+    }
+    const bool nothingToClose =
+            toAsk.empty() && toEnd.empty() && toAskAsAdministrator.empty() && toEndAsAdministrator.empty();
+    // Nothing here to close, and an elevated copy would see more: offered.
+    const bool offerLook = !answer.lookedAsAdministrator && nothingToClose &&
+                           UltraCanvasRemovableDrives::CanLookAsAdministrator();
+
+    std::string details;
+    if (!answer.error.empty()) details += MarkdownText(answer.error) + "\n\n";
+    if (!answer.holdersError.empty()) details += MarkdownText(answer.holdersError) + "\n\n";
+    if (!answer.holders.empty()) {
+        details += Tr("In use by:") + "\n\n";
+        for (const DriveHolder& holder : answer.holders) {
+            std::string line = "- **" + MarkdownText(holder.Title()) + "**";
+            if (holder.isThisProcess)
+                line += " - " + MarkdownText(Tr("this program"));
+            if (holder.isSystemShell)
+                line += " - " + MarkdownText(Tr("its windows on the drive are closed; it may still be reading "
+                                                "the drive for a moment - try again"));
+            if (holder.canCloseAsAdministrator)
+                line += " - **" + MarkdownText(Tr("Needs administrator rights to close")) + "**";
+            else if (!holder.canClose && !holder.isThisProcess && !holder.isSystemShell)
+                line += " - **" + MarkdownText(Tr("Can't be closed")) + "** (" +
+                        MarkdownText(holder.isService ? Tr("a system service")
+                                                      : Tr("runs as administrator or as another user")) + ")";
+            if (holder.runsFromDrive)
+                line += " - " + MarkdownText(Tr("started from the drive"));
+            if (holder.workingFolder)
+                line += " - " + MarkdownText(Tr("its current folder is on the drive"));
+            std::vector<std::string> files;
+            for (const std::string& file : holder.files) files.push_back(CodeSpan(file));
+            if (!files.empty()) {
+                line += ": ";
+                for (size_t i = 0; i < files.size(); ++i) line += (i ? ", " : "") + files[i];
+            }
+            details += line + "\n";
+        }
+        if (offerLook)
+            details += "\n" + MarkdownText(Tr("Programs running as administrator, other users' programs and "
+                                               "the system's services are not listed: look as administrator "
+                                               "to find them.")) + "\n";
+    } else if (!answer.holdersError.empty()) {
+        // Said above: there is no list to speak of.
+    } else if (answer.lookedAsAdministrator) {
+        details += MarkdownText(TrF("Even as administrator, no program was found that locks a file on {0}. "
+                                    "The system itself or a virus scanner may be reading it for a moment - "
+                                    "try again.", name)) + "\n";
+    } else if (offerLook) {
+        details += MarkdownText(TrF("No program could be found that locks a file on {0}. To find the "
+                                    "programs that do, look as administrator - Windows asks for your "
+                                    "permission first.", name)) + "\n";
+    } else if (UltraCanvasRemovableDrives::AdministratorWouldSeeMore()) {
+        // Windows, not elevated, and no elevated copy can be started (an
+        // MSIX package without allowElevation): only an UltraFiler started
+        // as administrator can name the programs left.
+        details += MarkdownText(TrF("No program could be found that locks a file on {0}. To find the "
+                                    "programs that do, UltraFiler must be started with administrator "
+                                    "rights.", name)) + "\n";
+    } else {
+        // Nothing of the person's own: one of the system's, or one they
+        // started as administrator - neither can be looked into.
+        details += MarkdownText(Tr("No program of yours was found using it. A program running as "
+                                   "administrator, or a system service - the search indexer, a virus "
+                                   "scanner - may be reading it; try again in a moment.")) + "\n";
+    }
+    if (!answer.notClosed.empty()) {
+        details += "\n" + Tr("Not closed:") + "\n\n";
+        for (const std::string& line : answer.notClosed) details += "- " + MarkdownText(line) + "\n";
+    }
+    if (!toAskAsAdministrator.empty())
+        details += "\n" + MarkdownText(Tr("Close as administrator asks Windows for your permission first, then "
+                                            "asks those programs to quit.")) + "\n";
+    if (toAsk.empty() && toAskAsAdministrator.empty()) {
+        if (!toEnd.empty())
+            details += "\n" + MarkdownText(Tr("End programs stops them at once: what they have not saved is lost.")) +
+                       "\n";
+        else if (!toEndAsAdministrator.empty())
+            details += "\n" + MarkdownText(Tr("End as administrator stops them at once: what they have not saved is "
+                                                "lost.")) + "\n";
+    }
+
+    // The steps, in their order. The next one is the default: looking as
+    // administrator when nothing here can be closed and an elevated copy
+    // would see more, asking the programs to quit while there are some to
+    // ask - UltraFiler's own first, then those only an administrator may
+    // close - trying again otherwise.
+    struct Step {
+        std::string label;
+        DialogResult result;
+        DialogButtonRole role;
+    };
+    std::vector<Step> steps;
+    if (offerLook) steps.push_back({Tr("Look as administrator"), DialogResult::Ignore, DialogButtonRole::Default});
+    steps.push_back({Tr("Try again"), DialogResult::Retry,
+                     toAsk.empty() && toAskAsAdministrator.empty() && !offerLook ? DialogButtonRole::Default
+                                                                                 : DialogButtonRole::Normal});
+    if (!toAsk.empty())
+        steps.push_back({Tr("Close programs"), DialogResult::Yes, DialogButtonRole::Default});
+    else if (!toEnd.empty())
+        steps.push_back({Tr("End programs"), DialogResult::No, DialogButtonRole::Destructive});
+    if (!toAskAsAdministrator.empty())
+        steps.push_back({Tr("Close as administrator"), DialogResult::Apply,
+                         toAsk.empty() ? DialogButtonRole::Default : DialogButtonRole::Normal});
+    else if (!toEndAsAdministrator.empty())
+        steps.push_back({Tr("End as administrator"), DialogResult::Close, DialogButtonRole::Destructive});
+    if (UltraCanvasRemovableDrives::CanForceRemove())
+        steps.push_back({Tr("Force remove"), DialogResult::Abort, DialogButtonRole::Destructive});
+    steps.push_back({Tr("Cancel"), DialogResult::Cancel, DialogButtonRole::Cancel});
+
+    DialogConfig cfg;
+    cfg.title = Tr("Safely remove");
+    cfg.dialogType = DialogType::Warning;
+    cfg.message = TrF("{0} is still in use and cannot be removed yet.", name);
+    cfg.details = details;
+    cfg.buttons = DialogButtons::NoButtons;   // the steps are added below
+    // The width the message reads well at. The dialog widens itself when its
+    // row of buttons - five of them, or long labels in another language -
+    // needs more.
+    cfg.width = 620;
+    cfg.height = 320;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(cfg);
+    if (!dialog) {
+        FinishDriveRemoval();
+        return;
+    }
+    for (const Step& step : steps) dialog->AddCustomButton(step.label, step.result, step.role);
+    dialog->onResult = [this, toAsk, toEnd, toAskAsAdministrator, toEndAsAdministrator](DialogResult result) {
+        if (!driveRemoval) return;
+        switch (result) {
+            case DialogResult::Retry:
+                RunDriveRemovalStep(DriveRemovalStep::Remove);
+                break;
+            case DialogResult::Yes:
+                RunDriveRemovalStep(DriveRemovalStep::ClosePrograms, toAsk);
+                break;
+            case DialogResult::No:
+                RunDriveRemovalStep(DriveRemovalStep::EndPrograms, toEnd);
+                break;
+            case DialogResult::Abort:
+                ConfirmForceRemove();
+                break;
+            case DialogResult::Ignore:
+                RunDriveRemovalStep(DriveRemovalStep::LookAsAdministrator);
+                break;
+            case DialogResult::Apply:
+                RunDriveRemovalStep(DriveRemovalStep::CloseAsAdministrator, toAskAsAdministrator);
+                break;
+            case DialogResult::Close:
+                RunDriveRemovalStep(DriveRemovalStep::EndAsAdministrator, toEndAsAdministrator);
+                break;
+            default:
+                if (statusLabel) statusLabel->SetText(TrF("{0} was not removed", driveRemoval->name));
+                FinishDriveRemoval();
+                break;
+        }
+    };
+    UltraCanvasDialogManager::ShowDialog(dialog, nullptr, window.get());
+}
+
+void UltraFilerWindow::ConfirmForceRemove() {
+    if (!window || !driveRemoval) return;
+    DialogConfig cfg;
+    cfg.title = Tr("Force remove");
+    cfg.dialogType = DialogType::Warning;
+    cfg.message = TrF("Take {0} away from the programs still using it?", driveRemoval->name);
+    cfg.details = Tr("What the system still holds for the drive is written to it first, so the files on the "
+                     "drive stay whole. The programs using it lose their open files: anything they have not "
+                     "saved is lost, and one may report an error or close.");
+    cfg.buttons = DialogButtons::NoButtons;
+    cfg.width = 540;
+    cfg.height = 220;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(cfg);
+    if (!dialog) return;
+    dialog->AddCustomButton(Tr("Force remove"), DialogResult::Yes, DialogButtonRole::DestructiveDefault);
+    dialog->AddCustomButton(Tr("Cancel"), DialogResult::Cancel, DialogButtonRole::Cancel);
+    dialog->onResult = [this](DialogResult result) {
+        if (!driveRemoval) return;
+        if (result == DialogResult::Yes) RunDriveRemovalStep(DriveRemovalStep::Force);
+        else ShowDriveInUseDialog(driveRemoval->lastAnswer);   // back to the steps
+    };
+    UltraCanvasDialogManager::ShowDialog(dialog, nullptr, window.get());
+}
+
+void UltraFilerWindow::FinishDriveRemoval() {
+    // The hold lifts with the last reference: watches may go onto the drive
+    // again (a removed drive has nothing left to watch).
+    driveRemoval.reset();
+}
+
 void UltraFilerWindow::ApplyVolumeSpaceToCard(const VolumeSpace& space) {
     // Whether the worker has answered for this path: until it has, a drive
     // shows a neutral ring rather than a symbol it may not keep.
@@ -9132,15 +10514,15 @@ void UltraFilerWindow::ApplyVolumeSpaceToCard(const VolumeSpace& space) {
             // A slice of nothing is left out: the pie would still draw its
             // border as a hairline across the ring.
             if (used > 0.0)
-                slices.emplace_back(1, used, 0, "Used", used, VolumeUsedColor(percent));
+                slices.emplace_back(1, used, 0, TrC("drive space", "Used"), used, VolumeUsedColor(percent));
             if (free > 0.0)
-                slices.emplace_back(2, free, 0, "Free", free, Look().freeSlice);
+                slices.emplace_back(2, free, 0, TrC("drive space", "Free"), free, Look().freeSlice);
             char kpi[16];
             std::snprintf(kpi, sizeof kpi, "%.0f%%", percent);
-            card.pie->SetCenterKPI(kpi, "used");
+            card.pie->SetCenterKPI(kpi, TrC("drive space", "used"));
         } else {
             // Nothing known yet: a neutral full ring until the worker answers.
-            slices.emplace_back(1, 1.0, 0, "Size not available", 1.0, Look().freeSlice);
+            slices.emplace_back(1, 1.0, 0, Tr("Size not available"), 1.0, Look().freeSlice);
             card.pie->SetCenterKPI(Tr("n/a"), "");
         }
         auto data = std::make_shared<ChartDataVector>();
@@ -9154,8 +10536,9 @@ void UltraFilerWindow::ApplyVolumeSpaceToCard(const VolumeSpace& space) {
             usage = Tr("Folder on the system drive");
             spaceText = Tr("No size of its own");
         } else if (sized) {
-            usage = DescribeVolumeUsage(space);
-            spaceText = DescribeVolumeSpace(space);
+            usage = TrF("{0}% used", std::lround(VolumeUsedPercent(space)));
+            spaceText = TrF("{0} free of {1}", VolumeBytesText(space.freeBytes),
+                            VolumeBytesText(space.totalBytes));
         } else if (!space.error.empty()) {
             // A phone that was asked and gave none says why where the user
             // can do something about it: one that shows no storage is locked,
@@ -9286,7 +10669,27 @@ void UltraFilerWindow::FillFolderBreadcrumb(
     // volume with no name, the strip keeps the letter.
     if (settings.pathBarVolumeNames)
         options.driveLabel = [this](const std::string& root) { return VolumeDisplayName(root); };
+    options.folderMenu = [this, path, onNavigate](const std::string& folder) {
+        return PathBarFolderMenu(folder, path, onNavigate);
+    };
     BuildFolderBreadcrumb(crumb, path, std::move(onNavigate), options);
+}
+
+std::vector<MenuItemData> UltraFilerWindow::PathBarFolderMenu(
+        const std::string& folder, const std::string& shown,
+        const std::function<void(const std::string&)>& onNavigate) {
+    // This is the file manager, so Open folder opens it here, not through
+    // the system's (FolderPathMenu, what the other path strips offer).
+    MenuItemData open = MenuItemData::Action(Tr("Open folder"), MenuIconPath("folder.svg"),
+            [onNavigate, folder]() { if (onNavigate) onNavigate(folder); });
+    open.enabled = folder != shown;
+    return {
+        open,
+        MenuItemData::Action(Tr("Open in new tab"), MenuIconPath("new.svg"),
+                [this, folder]() { AddNewTab(folder, true); }),
+        MenuItemData::Action(Tr("Copy path"), MenuIconPath("copy-path.svg"),
+                [folder]() { SetClipboardText(folder); }),
+    };
 }
 
 std::string UltraFilerWindow::VolumeDisplayName(const std::string& root) const {
@@ -9342,7 +10745,7 @@ void UltraFilerWindow::FillRemoteBreadcrumb(
     std::string accountId, remote;
     if (!SplitRemoteFilerPath(path, accountId, remote)) return;
 
-    BreadcrumbItem computer("__computer__", "Computer");
+    BreadcrumbItem computer("__computer__", Tr("Computer"));
     computer.tooltip = Tr("Computer - show all drives");
     computer.onClick = [this]() { SetComputerPageVisible(true); };
     computer.hasDropdown = true;
@@ -9365,6 +10768,9 @@ void UltraFilerWindow::FillRemoteBreadcrumb(
     const std::string root = MakeRemoteFilerPath(accountId, "/");
     BreadcrumbItem driveItem(driveLabel);
     driveItem.onClick = [onNavigate, root]() { if (onNavigate) onNavigate(root); };
+    driveItem.contextMenuProvider = [this, path, onNavigate, root]() {
+        return PathBarFolderMenu(root, path, onNavigate);
+    };
     items.push_back(driveItem);
 
     // One node per folder below the root. No sub-folder dropdowns: listing a
@@ -9381,6 +10787,9 @@ void UltraFilerWindow::FillRemoteBreadcrumb(
         const std::string target = MakeRemoteFilerPath(accountId, accum);
         BreadcrumbItem item(seg);
         item.onClick = [onNavigate, target]() { if (onNavigate) onNavigate(target); };
+        item.contextMenuProvider = [this, path, onNavigate, target]() {
+            return PathBarFolderMenu(target, path, onNavigate);
+        };
         items.push_back(item);
     }
     crumb->SetItems(items);
@@ -9392,7 +10801,7 @@ void UltraFilerWindow::ShowComputerBreadcrumb() {
 
 void UltraFilerWindow::FillComputerBreadcrumb(UltraCanvasBreadcrumb* crumb) {
     if (!crumb) return;
-    BreadcrumbItem computer("__computer__", "Computer");
+    BreadcrumbItem computer("__computer__", Tr("Computer"));
     computer.tooltip = Tr("Computer");
     // The drives stay one click away, as they are on every other strip.
     computer.hasDropdown = true;
@@ -9639,10 +11048,9 @@ std::string UltraFilerWindow::DescribeRemoteActivity() const {
         case RemoteActivity::Kind::Uploading: {
             text = TrF("Uploading {0}", quoted.empty() ? Tr("a file") : quoted);
             if (remoteActivity.bytesTotal > 0) {
-                text += " - " +
-                        FormatFileSize(static_cast<size_t>(remoteActivity.bytesDone)) +
-                        " of " +
-                        FormatFileSize(static_cast<size_t>(remoteActivity.bytesTotal));
+                text += " - " + TrF("{0} of {1}",
+                        FormatFileSize(static_cast<size_t>(remoteActivity.bytesDone)),
+                        FormatFileSize(static_cast<size_t>(remoteActivity.bytesTotal)));
                 // Every byte sent, the server still taking them in - which on a
                 // slow line is a while: the step says so ("Finishing the
                 // upload...", then the server's answer) rather than the count
@@ -9653,9 +11061,8 @@ std::string UltraFilerWindow::DescribeRemoteActivity() const {
             } else if (remoteActivity.bytesDone > 0) {
                 // A server that never said how big the file is: what has gone
                 // is still worth showing, and is all there is to show.
-                text += " - " +
-                        FormatFileSize(static_cast<size_t>(remoteActivity.bytesDone)) +
-                        " sent";
+                text += " - " + TrF("{0} sent",
+                        FormatFileSize(static_cast<size_t>(remoteActivity.bytesDone)));
             } else {
                 // Not a byte yet: connecting, signing in, opening the data
                 // connection - the step says which.
@@ -9666,16 +11073,14 @@ std::string UltraFilerWindow::DescribeRemoteActivity() const {
         case RemoteActivity::Kind::Downloading: {
             text = TrF("Downloading {0}", quoted.empty() ? Tr("a file") : quoted);
             if (remoteActivity.bytesTotal > 0) {
-                text += " - " +
-                        FormatFileSize(static_cast<size_t>(remoteActivity.bytesDone)) +
-                        " of " +
-                        FormatFileSize(static_cast<size_t>(remoteActivity.bytesTotal));
+                text += " - " + TrF("{0} of {1}",
+                        FormatFileSize(static_cast<size_t>(remoteActivity.bytesDone)),
+                        FormatFileSize(static_cast<size_t>(remoteActivity.bytesTotal)));
             } else if (remoteActivity.bytesDone > 0) {
                 // A server that never said how big the file is: what has come
                 // down is still worth showing, and is all there is to show.
-                text += " - " +
-                        FormatFileSize(static_cast<size_t>(remoteActivity.bytesDone)) +
-                        " received";
+                text += " - " + TrF("{0} received",
+                        FormatFileSize(static_cast<size_t>(remoteActivity.bytesDone)));
             } else {
                 text += remoteActivity.step.empty() ? "..." : " - " + remoteActivity.step;
             }
@@ -9699,7 +11104,8 @@ std::string UltraFilerWindow::DescribeRemoteActivity() const {
         text += remoteActivity.step.empty() ? "..." : " - " + remoteActivity.step;
     // What is still behind it, so a drop of five files does not look like one.
     if (remoteActivity.queued > 0) {
-        text += "  (" + std::to_string(remoteActivity.queued) + " more queued)";
+        text += "  (" + TrN("{n} more queued", "{n} more queued",
+                            static_cast<long long>(remoteActivity.queued)) + ")";
     }
     return text;
 }
@@ -9777,15 +11183,15 @@ void UltraFilerWindow::UpdateConnectionLogButton(FilerTabState* display) {
 
     std::string tip = Tr("Connection log - every step of the connections to the drives");
     if (sessions > 0) {
-        tip += " (" + std::to_string(sessions) +
-               (sessions == 1 ? " connection" : " connections");
-        if (errors > 0) tip += ", " + std::to_string(errors) + " failed";
+        tip += " (" + TrN("{n} connection", "{n} connections", static_cast<long long>(sessions));
+        if (errors > 0)
+            tip += ", " + TrN("{n} failed", "{n} failed", static_cast<long long>(errors));
         tip += ")";
     }
     if (unseen > 0)
-        tip += ". " + std::to_string(unseen) +
-               (unseen == 1 ? " failure not looked at yet" : " failures not looked at yet") +
-               " - click for the error codes.";
+        tip += ". " + TrN("{n} failure not looked at yet - click for the error codes.",
+                          "{n} failures not looked at yet - click for the error codes.",
+                          static_cast<long long>(unseen));
 
     // Called for every line a running connection logs, so the button and
     // the badge are only touched when what they say changes.
@@ -10091,17 +11497,17 @@ void UltraFilerWindow::UpdateStatusBar() {
         const UltraCanvasTabbedContainer* tabs = historyShown ? historyTabs.get()
                                                               : favoritesTabs.get();
         const int index = tabs ? tabs->GetActiveTab() : -1;
-        std::string title = historyShown ? "History" : "Favorites";
+        std::string title = historyShown ? Tr("History") : Tr("Favorites");
         if (index >= 0 && index < HistoryTabCount)
-            title += " - " + std::string(kHistoryTabTitles[index]);
+            title += " - " + HistoryTabTitle(index);
         const UltraCanvasFilerWidget* shown = historyShown ? ActiveHistoryFiler()
                                                            : ActiveFavoritesFiler();
         info = StatusInfoMarkup(title, shown ? DescribeFilerContent(shown) : std::string());
     } else if (computerShown) {
         // The drives in one line: how many, and how much is free of how much
         // in total over the ones whose sizes are known.
-        std::string text = std::to_string(computerDriveCards.size()) +
-                (computerDriveCards.size() == 1 ? " drive" : " drives");
+        std::string text = TrN("{n} drive", "{n} drives",
+                               static_cast<long long>(computerDriveCards.size()));
         VolumeSpace sum;
         for (const ComputerDriveCard& card : computerDriveCards) {
             auto it = volumeSpaces.find(card.path);
@@ -10110,10 +11516,12 @@ void UltraFilerWindow::UpdateStatusBar() {
             sum.totalBytes += it->second.totalBytes;
             sum.freeBytes  += it->second.freeBytes;
         }
-        if (sum.known) text += ", " + DescribeVolumeSpace(sum) + " in total";
+        if (sum.known)
+            text += ", " + TrF("{0} free of {1} in total", VolumeBytesText(sum.freeBytes),
+                               VolumeBytesText(sum.totalBytes));
         if (computerFolders)
             text += "  ·  " + DescribeFilerContent(computerFolders.get());
-        info = StatusInfoMarkup("Computer", text);
+        info = StatusInfoMarkup(Tr("Computer"), text);
     } else if (filer) {
         // A folder on a drive that could not be listed: the reason stays on
         // the status line, with where to read the rest, rather than giving
@@ -10121,9 +11529,9 @@ void UltraFilerWindow::UpdateStatusBar() {
         if (remoteDrives && IsRemoteFilerPath(filer->GetPath())) {
             if (const std::string error = remoteDrives->ListingError(filer->GetPath());
                 !error.empty()) {
-                addNote("Error: " + error +
-                        "  -  every step and the error codes are in the "
-                        "connection log (the network button at the bottom left)");
+                addNote(TrF("Error: {0}", error) + "  -  " +
+                        Tr("every step and the error codes are in the "
+                           "connection log (the network button at the bottom left)"));
                 noteIsError = true;
             }
         }
@@ -10135,18 +11543,18 @@ void UltraFilerWindow::UpdateStatusBar() {
         const size_t picked = filer->GetSelectionIndices().size();
         if (picked > 1) {
             // "3 items selected" says the count; "of 404" keeps the folder's.
-            primary = std::to_string(picked) + " of " + std::to_string(total) + " selected";
+            primary = TrF("{0} of {1} selected", picked, total);
         } else if (picked == 1) {
-            selection = "1 of " + std::to_string(total) + " selected";
+            selection = TrF("{0} of {1} selected", picked, total);
         }
         // A live filter changes what the counts describe - say so.
         if (!filer->GetNameFilter().empty())
             secondary += (secondary.empty() ? "" : "  ·  ") +
-                         std::string("filtered by \"") + filer->GetNameFilter() + "\"";
+                         TrF("filtered by \"{0}\"", filer->GetNameFilter());
         info = StatusInfoMarkup(primary, secondary);
         // What it shows is being fetched (again).
         if (!pending.empty() && !pendingSaid)
-            addNote(filer->GetEntries().empty() ? pending : "updating: " + pending);
+            addNote(filer->GetEntries().empty() ? pending : TrF("updating: {0}", pending));
         // What the sub-folder scan is doing (or found), so the counts are not
         // the only thing said about a display the search is still filling.
         addNote(searchStatus);
@@ -10163,22 +11571,29 @@ void UltraFilerWindow::UpdateWindowTitle() {
     if (!window) return;
     std::string title = "UltraFiler " ULTRAFILER_VERSION;
     if (historyShown) {
-        title += " - History";
+        title += " - " + Tr("History");
     } else if (favoritesShown) {
-        title += " - Favorites";
+        title += " - " + Tr("Favorites");
     } else if (computerShown) {
-        title += " - Computer";
+        title += " - " + Tr("Computer");
     } else if (filer && !filer->GetPath().empty()) {
         title += " - " + filer->GetPath();
     }
     window->SetWindowTitle(title);
 }
 
+UltraCanvasFilerWidget* UltraFilerWindow::PreviewSourceFiler() const {
+    if (favoritesShown) return ActiveFavoritesFiler();
+    if (historyShown) return ActiveHistoryFiler();
+    return filer.get();
+}
+
 const FilerEntry* UltraFilerWindow::SingleSelectedEntry() const {
-    if (!filer) return nullptr;
-    const std::vector<size_t>& sel = filer->GetSelectionIndices();
+    const UltraCanvasFilerWidget* source = PreviewSourceFiler();
+    if (!source) return nullptr;
+    const std::vector<size_t>& sel = source->GetSelectionIndices();
     if (sel.size() != 1) return nullptr;
-    const std::vector<FilerEntry>& entries = filer->GetEntries();
+    const std::vector<FilerEntry>& entries = source->GetEntries();
     if (sel.front() >= entries.size()) return nullptr;
     return &entries[sel.front()];
 }
@@ -10208,6 +11623,9 @@ void UltraFilerWindow::SetPreviewEnabled(bool enabled) {
 void UltraFilerWindow::ApplyPreviewSelectionPolicy() {
     for (FilerTabState* state : FolderDisplayStates())
         if (state->filer) state->filer->SetSelectNextAfterDelete(previewEnabled);
+    for (const auto& pages : {&historyFilers, &favoritesFilers})
+        for (const auto& page : *pages)
+            if (page) page->SetSelectNextAfterDelete(previewEnabled);
 }
 
 void UltraFilerWindow::ArmFolderPreviewTimer(const std::string& folderPath) {
@@ -10565,6 +11983,55 @@ void UltraFilerWindow::FinishPendingPreviewStep() {
     pendingPreviewStepFolder = opened;
 }
 
+void UltraFilerWindow::ShowFileSelected(const std::string& file) {
+    pendingShownFile = file;
+    FinishPendingShownFile();
+}
+
+void UltraFilerWindow::FinishPendingShownFile() {
+    if (pendingShownFile.empty()) return;
+    // Taken off the books first: the selection reports itself, as in
+    // FinishPendingPreviewStep.
+    const std::string waited = std::move(pendingShownFile);
+    pendingShownFile.clear();
+    const fs::path file = PathFromUtf8(waited);
+    if (!filer || (PathFromUtf8(filer->GetPath()) / "").lexically_normal() !=
+                  (file.parent_path() / "").lexically_normal()) return;
+    const std::string name = PathToUtf8(file.filename());
+    for (const FilerEntry& entry : filer->GetEntries()) {
+        if (entry.name != name) continue;
+        const std::string path = entry.path;   // a copy: the selection may list the folder again
+        filer->SelectPath(path);
+        return;
+    }
+    if (!filer->GetListingPendingStatus().empty()) pendingShownFile = waited;
+}
+
+UltraCanvasSplitPane* UltraFilerWindow::PreviewHostSplit() const {
+    if (previewPane) {
+        for (UltraCanvasSplitPane* host : {favoritesSplit.get(), historySplit.get(),
+                                           rightSplit.get(), split.get()})
+            if (host && host->GetPaneIndex(previewPane.get()) >= 0) return host;
+    }
+    if (favoritesShown && favoritesSplit) return favoritesSplit.get();
+    if (historyShown && historySplit) return historySplit.get();
+    if (splitViewShown && rightSplit) return rightSplit.get();
+    return split.get();
+}
+
+void UltraFilerWindow::QueuePreviewUpdate() {
+    if (previewUpdateQueued) return;
+    UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) { UpdatePreviewPane(); return; }
+    previewUpdateQueued = true;
+    auto alive = probeAlive;
+    app->PostToUIThread([this, alive]() {
+        if (!alive->load()) return;   // window destroyed meanwhile
+        previewUpdateQueued = false;
+        UpdatePreviewPane();
+    });
+}
+
 void UltraFilerWindow::UpdatePreviewPane() {
     if (!split || !preview || !folderPreview) return;
     // A folder opened in the pane is moving the folder display: the pane is
@@ -10581,14 +12048,19 @@ void UltraFilerWindow::UpdatePreviewPane() {
     bool mediaIsRemoteCopy = false;
     std::string previewNote;
     // The Computer page has no selection to preview: the pane folds away
-    // while it is shown.
-    if (previewEnabled && !computerShown) {
-        if (const FilerEntry* e = SingleSelectedEntry()) {
+    // while it is shown (the History or Favorites view may be up in front of
+    // it).
+    if (previewEnabled && (historyShown || favoritesShown || !computerShown)) {
+        if (const FilerEntry* e = SingleSelectedEntry(); e && !e->unavailable) {
             if (e->isDirectory) folderPath = e->path;
             else if (CanShowInDetailView(*e))
                 mediaPath = e->path;
         }
     }
+    // A favorite whose drive is away has nothing to preview: the status line
+    // says why the pane stays shut.
+    if (const FilerEntry* e = SingleSelectedEntry(); e && e->unavailable)
+        previewNote = PinIsAwayNote(e->path);
     // The file whose failure was put in a dialog stays the one asked about
     // only while it stays selected: choosing it again asks again.
     if (const FilerEntry* e = SingleSelectedEntry(); !e || e->path != remoteFileAlertPath)
@@ -10665,7 +12137,22 @@ void UltraFilerWindow::UpdatePreviewPane() {
         folderPreviewReadyPath.clear();
     }
     if (wantFolder || !mediaPath.empty()) {
-        if (!previewShown && splitViewShown && rightSplit) {
+        // Where the pane is, or goes: beside the display it previews.
+        UltraCanvasSplitPane* const host = PreviewHostSplit();
+        UltraCanvasFilerWidget* const source = PreviewSourceFiler();
+        if (!previewShown) {
+            // Opened by a click, which may be the first of two.
+            auto* app = UltraCanvasApplication::GetInstance();
+            const FilerEntry* clicked = SingleSelectedEntry();
+            previewClickPath.clear();
+            if (app && clicked && (app->GetCurrentEvent().type == UCEventType::MouseDown ||
+                                   app->GetCurrentEvent().type == UCEventType::MouseUp)) {
+                previewClickPath = clicked->path;
+                previewClickAt = app->GetCurrentEvent().pointerWindow;
+                previewClickTime = std::chrono::steady_clock::now();
+            }
+        }
+        if (!previewShown && host == rightSplit.get()) {
             // The split view: under the right-hand pane's path bar, beside
             // its display. That pane grows by the preview's width and the two
             // displays stay equal (BalanceSplitPanes).
@@ -10679,7 +12166,7 @@ void UltraFilerWindow::UpdatePreviewPane() {
             else            { previewPane->AddChild(preview); CatchUpTheme(preview); }
             ApplySplitPaneMinSizes();
             BalanceSplitPanes();
-            if (filer) filer->EnsureSelectionVisible();
+            if (source) source->EnsureSelectionVisible();
         } else if (!previewShown) {
             // Pane sizing is weight-proportional, so plain AddPane would
             // shrink every pane — visibly moving the tree | filer splitter.
@@ -10688,16 +12175,18 @@ void UltraFilerWindow::UpdatePreviewPane() {
             // its position.
             std::vector<int> sizes;
             bool arranged = true;
-            for (size_t i = 0; i < split->PaneCount(); ++i) {
-                const int w = static_cast<int>(split->GetPane(i)->GetWidth());
+            for (size_t i = 0; i < host->PaneCount(); ++i) {
+                int w = static_cast<int>(host->GetPane(i)->GetWidth());
+                // The tree's pane just put back (the split view went off).
+                if (w <= 0) w = host->GetPaneFixedSize(i);
                 if (w <= 0) arranged = false;
                 sizes.push_back(w);
             }
 
             previewShown = true;
             previewShowsFolder = wantFolder;
-            previewPane = split->AddPane(1.4);
-            split->SetPaneMinSize(split->PaneCount() - 1, kPreviewMinWidth);
+            previewPane = host->AddPane(1.4);
+            host->SetPaneMinSize(host->PaneCount() - 1, kPreviewMinWidth);
             previewPane->layout.SetFlexColumn()
                                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
             if (wantFolder) AttachFolderPreview();
@@ -10709,14 +12198,26 @@ void UltraFilerWindow::UpdatePreviewPane() {
                 // donors are the weighted panes - the display - each giving
                 // in proportion to its width; the tree pane is fixed and
                 // keeps what it has.
-                const int line = split->EffectiveSplitterThickness();
+                const int line = host->EffectiveSplitterThickness();
                 std::vector<size_t> donors;
                 int donorSum = 0, donorMin = 0;
                 for (size_t i = 0; i < sizes.size(); ++i) {
-                    if (split->GetPaneFixedSize(i) > 0) continue;
+                    if (host->GetPaneFixedSize(i) > 0) continue;
                     donors.push_back(i);
                     donorSum += sizes[i];
-                    donorMin += FolderPaneMinWidth(split->GetPane(i).get());
+                    donorMin += FolderPaneMinWidth(host->GetPane(i).get());
+                }
+                // A view just switched back to has not been laid out since the
+                // pane was last taken down beside it: the display still has
+                // the width it had next to that pane. What it will have is
+                // what the split leaves it.
+                int room = static_cast<int>(host->GetWidth()) -
+                           line * static_cast<int>(sizes.size() - 1);
+                for (size_t i = 0; i < sizes.size(); ++i)
+                    if (host->GetPaneFixedSize(i) > 0) room -= sizes[i];
+                if (room > 0 && donorSum > 0 && room != donorSum) {
+                    TakeFromPanes(sizes, donors, donorSum - room);
+                    donorSum = room;
                 }
                 int previewW = previewPaneWidth > 0
                         ? previewPaneWidth
@@ -10726,14 +12227,14 @@ void UltraFilerWindow::UpdatePreviewPane() {
                 if (previewW >= kPreviewMinWidth && donorSum > 0) {
                     TakeFromPanes(sizes, donors, line + previewW);
                     sizes.push_back(previewW);
-                    split->SetPaneSizes(sizes);
+                    host->SetPaneSizes(sizes);
                 }
                 // else: too narrow for both minimums - let the weight
                 // distribution and the min-size clamps sort it out.
             }
             // The narrowed folder display may now cut off the selected file
             // (the preview covers its spot) - keep it scrolled into view.
-            if (filer) filer->EnsureSelectionVisible();
+            if (source) source->EnsureSelectionVisible();
         } else if (previewShowsFolder != wantFolder) {
             // The pane is up but holds the wrong content — the selection
             // moved between a file and a folder. Swap the child; the pane
@@ -10769,12 +12270,13 @@ void UltraFilerWindow::UpdatePreviewPane() {
 void UltraFilerWindow::ClosePreviewPane() {
     if (!previewShown || !previewPane) return;
     previewShown = false;
-    const bool inRightPane = rightSplit && rightSplit->GetPaneIndex(previewPane.get()) >= 0;
+    UltraCanvasSplitPane* const host = PreviewHostSplit();
+    const bool inRightPane = host == rightSplit.get();
     std::vector<int> sizes;
     bool arranged = !inRightPane;
     if (!inRightPane) {
-        for (size_t i = 0; i + 1 < split->PaneCount(); ++i) {
-            const int w = static_cast<int>(split->GetPane(i)->GetWidth());
+        for (size_t i = 0; i + 1 < host->PaneCount(); ++i) {
+            const int w = static_cast<int>(host->GetPane(i)->GetWidth());
             if (w <= 0) arranged = false;
             sizes.push_back(w);
         }
@@ -10801,24 +12303,24 @@ void UltraFilerWindow::ClosePreviewPane() {
         BalanceSplitPanes();
         return;
     }
-    split->RemovePane(previewPane.get());
+    host->RemovePane(previewPane.get());
     previewPane.reset();
     // Return the preview's width (and its split line) to the displays it
     // came from, in proportion, keeping the tree pane where the user put
     // it.
     if (arranged && !sizes.empty() && prevW > 0) {
-        const int line = split->EffectiveSplitterThickness();
+        const int line = host->EffectiveSplitterThickness();
         std::vector<size_t> takers;
         for (size_t i = 0; i < sizes.size(); ++i)
-            if (split->GetPaneFixedSize(i) == 0) takers.push_back(i);
+            if (host->GetPaneFixedSize(i) == 0) takers.push_back(i);
         if (takers.empty()) takers.push_back(sizes.size() - 1);
         TakeFromPanes(sizes, takers, -(line + prevW));
-        split->SetPaneSizes(sizes);
+        host->SetPaneSizes(sizes);
     }
 }
 
 int UltraFilerWindow::FolderPaneMinWidth(const UltraCanvasContainer* pane) const {
-    if (!splitViewShown) return kFilerMinWidth;
+    if (!splitViewShown || historyShown || favoritesShown) return kFilerMinWidth;
     int min = kSplitPaneMinWidth;
     const bool rightSide = pane == rightPane.get() || pane == rightDisplayPane.get();
     if (treeDockShown && (treeDockSide == SplitSide::Right ? rightSide : pane == filerPane.get()))

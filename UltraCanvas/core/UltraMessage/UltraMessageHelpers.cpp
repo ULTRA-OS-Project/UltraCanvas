@@ -2,6 +2,7 @@
 // The C++ convenience layer of UltraMessageEndpoint.h: the RAII Endpoint and
 // Subscription, and the typed helpers that build and parse the well-known
 // topic bodies so no application assembles the feed's JSON by hand.
+// Version: 0.1.1 - a system notification's appIcon
 // Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -291,6 +292,7 @@ JSONValue MakeSystemNotification(const SystemNotification& n) {
     body.Set("summary", n.summary);
     body.Set("body", n.body);
     if (!n.icon.empty()) body.Set("icon", n.icon);
+    if (!n.appIcon.empty()) body.Set("appIcon", n.appIcon);
     body.Set("urgency", n.urgency);
     JSONValue actions = JSONValue::MakeArray();
     for (const auto& a : n.actions) {
@@ -313,6 +315,7 @@ bool ParseSystemNotification(const JSONValue& body, SystemNotification& out) {
     out.summary = Str(body, "summary");
     out.body = Str(body, "body");
     out.icon = Str(body, "icon");
+    out.appIcon = Str(body, "appIcon");
     out.urgency = Str(body, "urgency");
     if (out.urgency.empty()) out.urgency = "normal";
     out.origin = Str(body, "origin");

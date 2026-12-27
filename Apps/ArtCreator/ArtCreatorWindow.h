@@ -11,6 +11,25 @@
 // start's files all add a tab rather than a window. The class also holds the
 // registry of open windows - File > New Window opens another - and the
 // application exits with the last of them.
+// Version: 1.26.0 - StartRecording / StopRecording (ArtCreatorScriptRecorder); RunCommand: the panels'
+//                  buttons run the menus' commands; the looks before a colour preview are kept for Undo
+// Version: 1.25.0 - the drawing's undo list (DrawingTab::undoSteps / redoSteps, ArtPageStep): page
+//                  add, delete, move and rename are undone with the edits, in order; pages
+//                  dragged in the Pages card (OnPageDrag / OnPageDrop)
+// Version: 1.24.0 - scripts: RunScript, the Script menu's editor and Run Script (ArtCreatorScript);
+//                  RefreshDrawing, the part of OnDocumentChanged a script puts off to its end
+// Version: 1.23.0 - SetLineWidth
+// Version: 1.22.0 - the page manager is the Pages card (pageManager a group box, pageThumbs its rows);
+//                  MakeFoldable
+// Version: 1.21.1 - statusPage: the status bar's "Page N of M" box
+// Version: 1.21.0 - pages: a drawing holds pages (DrawingTab::pageList, each an ArtDrawingPage with
+//                   its own document, selection and history) shown in the page manager beside
+//                   the canvas (New page, Duplicate, Delete, Help, a thumbnail per page; the
+//                   Page menu); Open reads every page (XAR, PDF, DOCX, ODT), Save keeps them
+//                   (XAR, PDF) or saves the page shown as a copy
+// Version: 1.20.0 - SaveToPath(asCopy): an export writes the file and leaves the drawing its own
+// Version: 1.19.0 - the option bar's groups (transformGroup, optionsPanel, linePanel) in a strip with
+//                  arrows at its ends (ShowOptionArrows, RelayoutOptionBar)
 // Version: 1.18.0 - ObjectCountOf: how many objects the drawing open from a file has
 //                   (MobilePC's emulator test asks it after opening an SVG)
 // Version: 1.17.0 - DocumentFonts: the drawing's fonts for the text bar's font list
@@ -54,7 +73,7 @@
 // Version: 1.5.0 - SaveToPath takes the bitmap size: Export saves every type through FileLoader
 // Version: 1.4.0 - ToolIconPath / SharedIconPath; MenuIconPath is the app's 16 px menu set
 // Version: 1.3.0
-// Last Modified: 2026-11-26
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -84,17 +103,22 @@
 #include "UltraCanvasMenuLayout.h"
 #include "UltraCanvasToolbarLayout.h"
 #include "UltraCanvasAppSettings.h"
+#include "UltraScript/UltraScriptValue.h"
 
 #include "ArtCreatorTools.h"
 #include "ArtCreatorDialogs.h"
 #include "ArtCreatorIcon.h"
 #include "ArtCreatorSettings.h"
+#include "ArtCreatorPages.h"
 
 #include <memory>
 #include <string>
 #include <vector>
 
 namespace UltraCanvas {
+
+class ArtCreatorScriptRecorder;
+class ArtCreatorScriptWindow;
 
 class ArtCreatorWindow {
 public:
@@ -129,7 +153,27 @@ public:
     // (MobilePC logs it, and its emulator test waits for that line).
     int ObjectCountOf(const std::string& path) const;
 
+    // Runs an UltraScript on the drawing shown (ArtCreatorScript.h), as one
+    // undo step; one that fails changes nothing. `log` gets each line it
+    // writes with log().
+    UltraScriptResult RunScript(const std::string& script, const std::function<void(const std::string&)>& log = {});
+    // The same once the other applications the script names are running and
+    // have allowed it. `progress` says what is waited for; `done` is called
+    // with the result - at once for a script that names none.
+    void RunScriptWhenReady(const std::string& script, const std::function<void(const std::string&)>& log,
+                            const std::function<void(const std::string&)>& progress, const std::function<void(const UltraScriptResult&)>& done);
+
+    // Records what is done to the drawing shown, from now on, as an
+    // UltraScript (ArtCreatorScriptRecorder.h); StopRecording hands it over,
+    // empty when nothing was done. It stops by itself when the drawing goes.
+    void StartRecording();
+    std::string StopRecording();
+    bool IsRecording() const { return static_cast<bool>(recorder); }
+
 private:
+    friend class ArtCreatorScriptHost;      // what a script reaches of the window
+    friend class ArtCreatorScriptRecorder;  // ... and what a recording follows
+
     // ----- window registry -----
     static std::vector<std::shared_ptr<ArtCreatorWindow>>& OpenWindows();
     static void RetireWindow(ArtCreatorWindow* closed);
@@ -137,18 +181,21 @@ private:
     static ArtCreatorWindow*& LastFocusedWindow();
 
     // ----- tabs: one drawing each -----
-    // What belongs to one drawing. The active tab's are also in the window's
-    // document / canvas / selection / history members (and documentPath,
-    // modified, activeLayerIndex, lastPage and the icon mode's state, which
-    // SwitchToTab stores back here when the tab is left).
+    // What belongs to one drawing: its pages, each with its own document,
+    // selection, undo history and active layer, and the one canvas they are
+    // edited in. The active tab's active page is also in the window's
+    // document / selection / history / activeLayerIndex members, its canvas
+    // in `canvas` (and documentPath, modified, lastPage and the icon mode's
+    // state, which SwitchToTab stores back here when the tab is left).
     struct DrawingTab {
-        std::shared_ptr<VectorStorage::VectorDocument> document;
-        std::shared_ptr<VectorEdit::VectorSelection>   selection;
-        std::unique_ptr<VectorEdit::VectorHistory>     history;
+        std::vector<std::unique_ptr<ArtDrawingPage>> pageList;   // in page order
+        int activePage = 0;
+        // The drawing's undo list (ArtPageStep): its pages' edits and the
+        // changes to the pages, in the order they were made.
+        std::vector<ArtPageStep> undoSteps, redoSteps;
         std::shared_ptr<UltraCanvasVectorCanvas>       canvas;
         std::string documentPath;
         bool modified = false;
-        int activeLayerIndex = 0;
         int untitledNumber = 0;                 // "Untitled 2"; 0 once it has a file
         ArtCreatorPageResult page;
         int iconSize = 0;
@@ -182,6 +229,70 @@ private:
     void UpdateTabTitle(int index);
     void CmdCloseTab();
     void CmdNextTab(int direction);
+
+    // ----- pages: the active drawing's (the page manager) -----
+    // A page with its own selection and history, its notifications going to
+    // the window while it is the one shown.
+    std::unique_ptr<ArtDrawingPage> MakePage(std::shared_ptr<VectorStorage::VectorDocument> doc);
+    // The active drawing's pages, and which one is edited.
+    std::vector<std::unique_ptr<ArtDrawingPage>>& Pages();
+    int PageCount() const;
+    int ActivePageIndex() const;
+    // Stores the window's copies of the active page's state in it.
+    void StoreActivePage();
+    // Makes page `index` of the active drawing the one edited: the canvas,
+    // the tools, the layers and the panels follow it.
+    void ShowPage(int index);
+    // The active drawing's pages become `docs` (Open, New): the first shown.
+    void SetPages(std::vector<std::shared_ptr<VectorStorage::VectorDocument>> docs, const std::string& path);
+    // The page manager: a column beside the canvas with New page /
+    // Duplicate / Delete / Help over the pages' thumbnails.
+    void BuildPageManager();
+    // A right-hand card that folds to its title, remembered under `name`.
+    void MakeFoldable(const std::shared_ptr<UltraCanvasGroupBox>& card, const std::string& name);
+    void RebuildPageManager();
+    // The active page's thumbnail drawn again (after an edit).
+    void ScrollPageIntoView(int index);
+    void RefreshActiveThumbnail();
+    // ----- the drawing's undo list (ArtPageStep) -----
+    // A page's history made a step of its own (or joined one to the last).
+    void NoteEdit(ArtDrawingPage* page, bool joined);
+    // A change to the pages, made and put on the list (Redo's list emptied).
+    void DoPageStep(ArtPageStep step);
+    // Makes (forward) or takes back a page change; the page it is about shown.
+    void ApplyPageStep(ArtPageStep& step, bool forward);
+    // The step Undo / Redo would take, or none; edits a page's history no
+    // longer holds (it keeps a budget) are dropped on the way.
+    ArtPageStep* NextUndoStep();
+    ArtPageStep* NextRedoStep();
+    bool CanUndoStep() { return NextUndoStep() != nullptr; }
+    bool CanRedoStep() { return NextRedoStep() != nullptr; }
+    std::string StepLabel(const ArtPageStep& step, bool undo) const;
+    void UndoStep();
+    void RedoStep();
+    int IndexOfPage(const ArtDrawingPage* page) const;
+    // The recorder, while it is the active drawing it records.
+    ArtCreatorScriptRecorder* ActiveRecorder() const;
+    // The page list changed: `show` is shown (the canvas rebound when it is
+    // not the page edited), the page manager rebuilt.
+    void AfterPagesChanged(ArtDrawingPage* show);
+    // A page dragged in the Pages card: the place it would go marked, and
+    // moved there when let go (an undoable step).
+    int PageDropSlot(const Point2Di& pointerWindow) const;
+    void OnPageDrag(int from, const Point2Di& pointerWindow);
+    void OnPageDrop(int from, const Point2Di& pointerWindow);
+    void MovePage(int from, int to);
+
+    void CmdPageNew();
+    void CmdPageDuplicate();
+    void CmdPageDelete();
+    void CmdPageMove(int direction);
+    void CmdPageRename(int index);
+    void CmdPageStep(int direction);
+    void CmdPagesHelp();
+    void CmdTogglePageManager();
+    // The pages as the writers take them.
+    std::vector<const VectorStorage::VectorDocument*> PageDocuments() const;
 
     // ----- construction -----
     void BuildMenuBar();
@@ -243,10 +354,12 @@ private:
     // Saves through UltraCanvasFileLoader::SaveVectorDocument: a vector type
     // through its writer, a bitmap one with the page drawn at `size`
     // (IsOriginal: the page at 96 DPI). False, after saying why, on failure.
-    bool SaveToPath(const std::string& path, const FileSaveImageSize& size = FileSaveImageSize());
+    // `asCopy`: an export - the file is written, the drawing stays the file it was.
+    bool SaveToPath(const std::string& path, const FileSaveImageSize& size = FileSaveImageSize(), bool asCopy = false);
     void ShowDialog(const std::shared_ptr<UltraCanvasWindow>& dialog);
     void ConfirmDiscard(const std::string& question, const std::function<void()>& proceed);
     void OnDocumentChanged();
+    void RefreshDrawing();      // everything that shows the drawing
     void OnSelectionChanged();
     void UpdateTitle();
     void UpdateStatus();
@@ -317,6 +430,22 @@ private:
     std::vector<std::shared_ptr<VectorStorage::VectorImage>> SelectedPictures() const;
     // The open effects dialog (one at a time).
     std::shared_ptr<UltraCanvasWindow> effectsDialog;
+    // Script > Script Editor and Run Script (ArtCreatorScript.cpp).
+    void CmdScriptEditor();
+    void CmdRunScriptFile();
+    void CmdScriptPermissions();
+    void CmdStopRecording();
+    void ShowRecorded(const std::string& script);
+    void UpdateRecordingStatus();
+    // The recording ends when `tab`, the drawing it follows, closes or gets
+    // another document.
+    void EndRecordingOf(const DrawingTab* tab);
+    std::shared_ptr<ArtCreatorScriptRecorder> recorder;     // while recording
+    // A command as its menu item runs it: what the panels' buttons press.
+    void RunCommand(const std::string& id);
+    std::shared_ptr<ArtCreatorScriptWindow> scriptWindow;
+    bool scriptRunning = false;     // what shows the drawing waits for its end
+    int lastStepId = 0;             // of the undo lists (ArtPageStep::id)
     bool CanTraceBitmap() const;
     // Picture sizes in pixels for the status bar, by image object.
     std::map<const VectorStorage::VectorImage*, std::pair<size_t, Size2Di>> pictureSizes;
@@ -330,7 +459,8 @@ private:
     void CmdGroup();
     void CmdUngroup();
     void CmdMirror(bool horizontal);
-    void CmdAlign(VectorEdit::AlignMode mode, bool toPage);
+    void CmdAlign(VectorEdit::AlignMode mode);
+    void CmdCentreOnPage();
     void CmdDistribute(VectorEdit::DistributeMode mode);
     void CmdConvertToPath();
     void CmdCombine(VectorEdit::CombineOp op);
@@ -339,6 +469,10 @@ private:
     void CmdRemoveFill();
     void CmdRemoveLine();
     void CmdLineWidth(float width);
+    // The width for new lines and for the selected elements; `merge` puts it
+    // into the last width change's undo step. The width fields are brought
+    // up to date where they stand, never rebuilt: one may be typed in.
+    void SetLineWidth(float width, bool merge);
     // `pixels` icon pixels in icon mode, 96 DPI pixels (0.75 pt) otherwise.
     void CmdLineWidthPixels(int pixels);
     void CmdLayerAdd();
@@ -422,6 +556,8 @@ private:
     // the tools that draw lines, and with the Selector or Shape Editor while
     // a line (an open stroke) is selected.
     void UpdateToolCards();
+    void ShowOptionArrows();
+    void RelayoutOptionBar(bool fromStart);
     void RebuildLayerPanel();
     void RebuildLinePanel();
     void RefreshLineWidthPreviews();
@@ -431,6 +567,13 @@ private:
     // selection's strokes.
     void ApplyLineGallery(const std::string& label);
     void ApplyFillColour(const Color& c, bool commit);
+    // While the mouse is down in the colour picker or on the gradient ramp the
+    // drawing shows the colour under it, outside the undo history: what the
+    // shapes looked like before is kept, and the undo step begins there.
+    struct LooksBefore { VectorStorage::VectorStyle style; std::vector<std::optional<Color>> words; };
+    std::map<std::string, LooksBefore> beforePreview;       // by the shape's Id
+    void KeepLooksBeforePreview();
+    void RestoreLooksBeforePreview();
     void ApplyLineColour(const Color& c, bool commit);
     void ApplyRamp(bool commit);
 
@@ -523,25 +666,38 @@ private:
     bool toolIdle = false;                                    // deactivated on the tab left
     std::shared_ptr<UltraCanvasVectorCanvas>    canvas;       // the active tab's
     std::shared_ptr<UltraCanvasContainer>       rightPanel;
+    std::shared_ptr<UltraCanvasGroupBox>        pageManager;   // the Pages card in the right-hand panel
+    std::shared_ptr<UltraCanvasContainer>       pageThumbs;    // its thumbnails, two to a row
+    float                                       pageThumbWidth = 128.0f;
+    std::vector<std::shared_ptr<ArtPageThumbnail>> thumbnails; // the active drawing's, in page order
     std::shared_ptr<UltraCanvasColorPicker>     colorPicker;
     ArtCreatorSettings                          settings;
     std::shared_ptr<UltraCanvasColorPaletteManager> palettes;   // the palette rows under the picker
     std::shared_ptr<UltraCanvasGradientEditor>  ramp;
     // The right panel's cards (SectionCard group boxes, as UltraPaint's).
-    std::shared_ptr<UltraCanvasGroupBox>        optionsPanel;
+    // The option bar's groups (transformBar holds them): the options of the
+    // tool in use, and a line's
+    std::shared_ptr<ArtOptionBar>               optionsPanel;
     std::shared_ptr<UltraCanvasGroupBox>        fillPanel;
-    std::shared_ptr<UltraCanvasGroupBox>        linePanel;
+    std::shared_ptr<ArtOptionBar>               linePanel;
     std::shared_ptr<UltraCanvasGroupBox>        layersPanel;
     std::shared_ptr<UltraCanvasContainer>       layerRows;
     std::shared_ptr<UltraCanvasContainer>       statusBar;
-    std::shared_ptr<UltraCanvasLabel>           statusPos, statusZoom, statusSelection, statusHint;
+    std::shared_ptr<UltraCanvasLabel>           statusPos, statusZoom, statusPage, statusSelection, statusHint;
+    std::shared_ptr<UltraCanvasLabel>           statusRecording;    // "Recording: 3 steps", and its Stop button
+    std::shared_ptr<UltraCanvasButton>          stopRecording;
     std::shared_ptr<UltraCanvasSlider>          qualitySlider;
     std::shared_ptr<UltraCanvasLabel>           qualityLabel;
-    std::shared_ptr<UltraCanvasContainer>       transformBar;
+    std::shared_ptr<UltraCanvasContainer>       transformBar;     // the option bar
+    std::shared_ptr<UltraCanvasContainer>       transformGroup;   // the Selector's place, size and angles
+    std::shared_ptr<UltraCanvasContainer>       optionsDivider, lineDivider;
+    std::shared_ptr<ArtOptionStrip>             optionStrip;      // the groups, scrolled where wider than the bar
+    std::shared_ptr<UltraCanvasButton>          optionsBack, optionsOn;   // the arrows at its ends
     std::shared_ptr<UltraCanvasReferencePointPicker> referencePicker;
     std::shared_ptr<UltraCanvasSpinner>         posXBox, posYBox, sizeWBox, sizeHBox, scaleWBox, scaleHBox;
     std::shared_ptr<UltraCanvasSpinner>         rotationBox, shearBox;
     std::shared_ptr<UltraCanvasButton>          ratioLockButton;
+    std::vector<std::shared_ptr<UltraCanvasImageElement>> transformIcons;   // the rotation and shear marks
     std::shared_ptr<UltraCanvasContainer>       centreGroup;
     std::shared_ptr<UltraCanvasButton>          centreModeButton;
     std::shared_ptr<UltraCanvasLabel>           centreXCaption, centreYCaption;
@@ -568,6 +724,7 @@ private:
     Color fillColour = Color(60, 120, 220, 255);
     Color lineColour = Color(30, 30, 40, 255);
     bool syncingColours = false;
+    bool settingLineWidth = false;      // SetLineWidth is at it: the line's cells are not rebuilt
     bool syncingTransform = false;
     // The change being applied is a step of a spinner's arrows, keys or
     // wheel; and a run of such steps is open (one undo step so far).

@@ -1,0 +1,33 @@
+{
+  "@language": "ja",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "other": "写真 {n} 枚"
+  },
+  "1 selected": {
+    "other": "{n} 件を選択中"
+  },
+  "1 video": {
+    "other": "動画 {n} 本"
+  },
+  "Allow access": "アクセスを許可",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "UltraAlbum の設定の「権限」で写真と動画を許可してください。",
+  "Ask again": "もう一度確認する",
+  "Choose more": "さらに選択",
+  "Choose photos": "写真を選択",
+  "Days": "日",
+  "No access to your photos": "写真にアクセスできません",
+  "No photos here": "ここには写真がありません",
+  "No photos yet": "写真はまだありません",
+  "Only the photos you chose are shown.": "選択した写真だけを表示しています。",
+  "Open settings": "設定を開く",
+  "Reading your photos": "写真を読み込んでいます",
+  "See your photos here": "ここで写真を見ましょう",
+  "Select": "選択",
+  "The photos and videos you take appear here.": "撮影した写真と動画がここに表示されます。",
+  "This photo cannot be opened. Its file may be gone.": "この写真を開けません。ファイルがなくなっている可能性があります。",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum はまだこのデバイスの写真を読み取れません。",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum にはこのデバイスの写真と動画を読み取る権限がないため、表示するものがありません。",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum はこのデバイスの写真と動画を表示します。データはデバイス内にとどまり、アップロードされることはありません。",
+  "You have not chosen any photos for UltraAlbum.": "UltraAlbum 用の写真がまだ選択されていません。"
+}

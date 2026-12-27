@@ -108,6 +108,8 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
   - [Finished copies and moves](#finished-copies-and-moves)
 - [File list (search results)](#file-list-search-results)
   - [Growing a file list while it is produced](#growing-a-file-list-while-it-is-produced)
+  - [A file list read in the background](#a-file-list-read-in-the-background)
+  - [Entries that are not there now](#entries-that-are-not-there-now)
 - [Name filter (filter-as-you-type)](#name-filter-filter-as-you-type)
 - [File type filter (load / save dialogs)](#file-type-filter-load--save-dialogs)
 - [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder)
@@ -597,7 +599,12 @@ Notes:
 - **Compress** is a submenu of archive formats (ZIP, 7-Zip, TAR, TAR+gzip,
   TAR+bzip2, TAR+xz, TAR+Zstd). Picking one opens a modal compress dialog
   showing the archive's file-type icon, an editable file name with the chosen
-  extension fixed beside it, and the destination folder as smaller text. The
+  extension fixed beside it, and the destination folder under it in smaller
+  text, as breadcrumbs like the file questions' places (*Location:* / › tmp ›
+  **Downloads**: the folder itself bold, the middle folders of a long path
+  giving way to an ellipsis). The drag hint above the field wraps onto a
+  second line where a translation needs it, and each button is as wide as its
+  label (*Komprimieren*). The
   name field is a real `UltraCanvasTextInput`, like the inline rename editor,
   so it has a caret, click-to-position, selection, clipboard and undo; it opens
   with the suggested name selected, so typing replaces it. The suggestion is
@@ -750,7 +757,7 @@ if (filer->DetailViewEnabledFor(entry)) { /* open the pane */ }
 | `PDF` | PDF | pdf | the first page, rendered by the PDF plugin (`ULTRACANVAS_PLUGIN_PDF`) and outlined as a sheet of paper |
 | `Text` | Text | txt, log, ini, conf, json, xml, yaml, and every source-text extension the syntax highlighter knows (`SyntaxTokenizer::GetLanguageExtensions()`: Swift, Rust, SQL, Go, Kotlin, Java, PHP, Lua, Ruby, C#, CSS, Pascal, R, Scala, MATLAB (.m), VBA (.vba, .cls, .frm), the assemblers, ...; .bas is BASIC; the shared extensions .cls (VBA / LaTeX), .m (MATLAB / Objective-C) and .pl (Perl / Prolog) are named after what their first lines say, else after the first-named default, and their switch names both languages; binary members of a language's list - .mat, .mlx, .svgz - excluded; the widget's table and registered plugins claim an extension first) | a miniature page holding the first lines of the file; each extension has its own switch under Text, and a source file's type is named after its language ("Swift Text") |
 | `Docs` | Docs | odt, doc, docx, pptx (and pptm, ppsx, ppsm, potx, potm), odp (and otp, fodp), rtf, md, html, tex, and the e-book containers | a **word-processing document shows its first page** - odt, doc and docx laid out with their fonts, pictures, colours, header and footer, as they print (see [Document pages](#document-pages)); the others the same page of text, with tex read through the rich-document reader (a `.tex` shows its title and sections, not its markup), a PowerPoint or OpenDocument deck as its slides' text - each slide's number and title, then its bullets, tables and notes ([UltraCanvasPresentationPptx](UltraCanvasPresentationPptx.md), [UltraCanvasPresentationOdp](UltraCanvasPresentationOdp.md)) - and HTML stripped of its tags. A password-protected `.docx` or `.pptx` cannot be read without its password and keeps its type glyph. An **e-book shows its cover** (epub, and the Mobipocket / Kindle mobi, prc, azw, azw3), the way Finder shows a folder of books — see [E-book covers](#e-book-covers) |
-| `Spreadsheets` | Spreadsheets | ods, xlsx, xls, csv, tsv | the first cells of the first sheet as a small grid. An `.xls` is read by the [legacy workbook reader](UltraCanvasSpreadsheetXls.md) (Excel 97-2003 and 5.0/95), and so is what else is saved under the name — an HTML table, an Excel 2003 XML file; an `.xlsx` renamed `.xls` previews as one, and delimited text as CSV. An encrypted workbook, or a binary one above 32 MB (it is read whole), keeps its glyph. The grid's column widths follow the content: a column is as wide as its widest shown cell, floored at about six characters so text stays recognizable — unless its own content is narrower (a column of one-digit values takes only what it needs). Columns that then no longer fit are clipped at the right edge instead of squeezing every column down to a letter |
+| `Spreadsheets` | Spreadsheets | ods, xlsx, xls, csv, tsv | the first cells of the first sheet as a small grid. An `.xls` is read by the [legacy workbook reader](UltraCanvasSpreadsheetXls.md) (Excel 97-2003 and 5.0/95), and so is what else is saved under the name — an HTML table, an Excel 2003 XML file; an `.xlsx` renamed `.xls` previews as one, and delimited text as CSV. A `.csv`'s separator is detected: tab, `;`, `,` or `|`, whichever every one of the first rows holds outside quotes (`;` before `,`, so `18.02.2026;-34,90;EUR` is three cells), or the one an Excel `sep=;` first line names; a quoted value keeps its separators and line breaks in its cell. Each cell of an `.ods` / `.xlsx` keeps its column — empty, repeated (`table:number-columns-repeated`) and covered cells included. An encrypted workbook, or a binary one above 32 MB (it is read whole), keeps its glyph. The grid's column widths follow the content: a column is as wide as its widest shown cell (at most about 10 characters, a date), the columns together as wide as the page; squeezed, a column keeps about six characters so text stays recognizable — unless its own content is narrower (a column of one-digit values takes only what it needs). Columns that do not fit with that are left out instead of squeezing every column down to a letter, so a small tile shows fewer columns. A value runs on over the empty cells to its right, as in a sheet; the lines sit on whole pixels and each value is centred in its row and clipped to its cell |
 | `Videos` | Videos | mp4, mkv, avi, mov, webm, wmv | the poster frame, when a video backend is available |
 | `Audio` | Audio | mp3, flac, wav, ogg, m4a, m4b, aac, opus | **nothing** — no thumbnail producer here reads cover art yet, so the Thumbnails switches report audio as unsupported. The Detail view switches are the point of this kind: a host's viewer does play the file |
 | `Fonts` | Fonts | ttf, ttc, otf, otc, woff, woff2, pfa, pfb, bdf, pcf, fon, fnt | a card with a line of the font's own glyphs, rasterized by FreeType — see [`UltraCanvasFontFile.md`](UltraCanvasFontFile.md). The font does not have to be installed, so a folder of downloaded fonts previews like a folder of photos; a symbol or icon face shows its own first glyphs instead. Its Detail view opens the glyph browser ([`UltraCanvasFontViewer`](UltraCanvasFontViewer.md)) — every glyph in the file, scrolling, with a picker for the ranges it covers. woff / woff2 report as unsupported for thumbnails unless the installed FreeType was built with zlib / Brotli |
@@ -1669,6 +1676,16 @@ std::erase_if(retired, [](const auto& f) { return f->BackgroundStopped(); });
   started has returned; the destructor's joins are then instant.
 - A retired widget is not shown or used again.
 
+A widget that goes down with its window instead - the program ends, or its
+window closes, with a copy, move or delete still running - stops that
+operation and waits for it all the same, but reaches neither the window nor
+the host on the way: by then the window's own destructor has run and has had
+its elements forget it (`GetWindow()` is null, and a widget held elsewhere
+finds `UltraCanvasWindowBase::IsAlive` false), and the host - UltraFiler's
+window object - may be gone. What the stopped operation could not do goes to
+the diagnostic output, not to `onError`. A rename box or the compress fields
+open at that moment go down the same way, without reading the window's focus.
+
 ## Hidden entries
 
 `SetShowHiddenFiles(bool)` (default `false`) decides whether hidden entries are
@@ -2177,6 +2194,12 @@ fires); it returns `false` when that path is not among the displayed entries.
 Use it to point the view at a file right after opening its folder — the
 UltraFiler does that when a tile of its History view is activated.
 
+`ActivateSelectedEntry()` opens the one selected entry as a double-click on it
+or Enter does, and returns `false` when not exactly one is selected. It is for
+a host whose layout changes on the first click of a double-click: a preview
+pane that comes up beside the display moves the files, and the second click
+lands somewhere else than the first.
+
 ## Hover icon menu
 
 When enabled (`SetHoverIconMenuEnabled`, default on, also toggled by
@@ -2263,16 +2286,38 @@ filer->CreateNewDocument({"Text", "txt", ""});
 ### Delete: to the Trash, or permanently
 
 **Del** and **Shift+Del** open the same confirmation, `Delete "X"?` /
-`Delete 212 items?`, an [operation dialog](#the-operation-dialog) whose two
+`Delete folder "X"?` (one folder alone; a link to a folder is named as an
+entry, since only the link goes) / `Delete 212 items?`, an [operation dialog](#the-operation-dialog) whose two
 answers are its two buttons: **Move to Trash** (*Recycle Bin* on Windows) and
 **Delete permanently**, the latter drawn red, plus Cancel. Del makes the trash
 the coloured default (Return takes it), Shift+Del the permanent delete — the
 keys Explorer gives the two — and the note under the list says what each
 means: *Move to Trash can be undone from the Trash. Delete permanently cannot
 be undone.* The context menu has both, **Delete** (Del) and **Delete
-Permanently** (Shift+Del). The facts under the question name the folder the
-entries are in (*From*) and, for several, how much is going (*Size:* `3 folders
-and 209 files (1.4 GB in the files)` — the files' own sizes, no tree walk).
+Permanently** (Shift+Del).
+
+The dialog is drawn in the [progress window](UltraCanvasProgressDialog.md)'s
+look, so the question and the work it starts read as one: the entry's own
+icon (48 px, the display's drawing - thumbnail, type glyph or host icon)
+beside the question in bold, and under it the folder the entries are in as
+breadcrumbs (*From:* C: › Users › Anna › **Downloads**). Under those, a
+**strip of figures** on the theme's well, a muted caption over a bold value
+in each cell, the cells parted by hairlines:
+
+| Asked about | The strip |
+|---|---|
+| a file | *Type* · *Size* · *Modified* |
+| a folder | *Size* · *Files* · *Folders* - what goes with it, from the background walk the info bar uses: *counting…* and a dash until the walk lands, then filled in without the question being held back |
+| several entries | *Items* · *Size* · *Files* · *Folders*, the selected entries and what their folders hold |
+| a folder on a remote drive or in an archive | *Type* · *Items* (what it holds) · *Modified* - it cannot be walked |
+
+Several entries on a remote drive or in an archive count the selection alone,
+marked *≥* (`≥ 1.4 GB`): what their folders hold is not known here. The note
+sits in a tinted box with a glyph at its left (`OperationNoteTone`): the
+accent's tint and the information glyph while the trash can take the entries,
+the danger colour's and the warning glyph when only **Delete permanently** is
+offered. The dialog keeps the question and the facts (*From*, *Size*) as its
+message and details all the same, for anything that asks it what it says.
 
 The trash is `UltraCanvasTrash` (`MoveToTrash`): the Recycle Bin through the
 shell, the Finder's Trash through NSFileManager (so *Put Back* works), and the
@@ -2441,10 +2486,11 @@ shape, and launch feedback there belongs to the Dock's bouncing icon.
 ### Delete problems (locked / failing entries)
 
 A delete that runs into trouble pauses on a **problem dialog** — an
-[operation dialog](#the-operation-dialog) with the entry's path and the reason
-as its facts, the answers as buttons, **Stop** as the last of them (it keeps
+[operation dialog](#the-operation-dialog) with the entry's icon and its folder
+(and the file inside it that stopped the delete) as breadcrumbs, the reason in
+the strip, the answers as buttons, **Stop** as the last of them (it keeps
 what was already deleted and drops the rest), and an *Apply to all …* checkbox
-beside them:
+above them:
 
 - A **write-protected (locked) entry** asks *before* the attempt —
   `"X" is write-protected.` — with **Skip** (the default) / **Delete anyway**
@@ -2799,12 +2845,27 @@ is skipped for a cut and duplicated with a unique " (2)" style name for a copy.
 ### The operation dialog
 
 Every question a copy, move or delete asks is the same dialog
-(`ShowOperationDialog`, private): the **question** on top, the **facts** under
-it as Markdown (*From*, *Into*, *Reason*, *Size* — paths in code spans, so a
-Windows backslash survives), an optional **list** of entries with the display's
-own icons (at most 200 rows, ten at a time), a **note** under the list, and a
-footer with an optional **Apply to all …** checkbox at the left and the
-**answers as buttons** at the right. The answer is the button: no switch to set
+(`ShowOperationDialog`, private), and every one opens the way the delete
+question does (`BuildOperationHead`): the entry's **icon** beside the
+**question** in bold, and under the question the places as **breadcrumbs** -
+*From*, *Into*, *Folder*, *Archive*, *Stopped at* - the folders leading up
+quiet, the folder or file each ends in bold, a long path giving up its middle
+folders, never its end. A summary, about several entries, shows the glyph of
+its kind in the icon's place. The figures follow in a **strip**
+(`BuildOperationFigures`): a failure's *Reason* - the operating system's own
+words, wrapped over up to three lines - beside *In use by* for a file a
+program holds; a delete's *Type*, *Size*, *Modified* or *Size*, *Files*,
+*Folders*. Then an optional **list** of entries with the display's own icons
+and dates (at most 200 rows, ten at a time; its label and note columns as
+wide as their texts, within the list), a **note** - in a tinted box with a
+glyph, the accent's for advice (`OperationNoteTone::Info`), the danger
+colour's for what cannot be undone (`Caution`), as tall as the note wraps
+to - an optional **Apply to all …** checkbox on a row of its own, and the
+**answers as buttons**. (The checkbox sat beside the buttons until a German
+window had no room for both: its label was cut short and the last button
+pushed out.) The dialog still holds the question and its facts as Markdown -
+paths in code spans, so a Windows backslash survives - for anything that asks
+it what it says. The answer is the button: no switch to set
 and no *Continue* to press afterwards. Each button is as wide as its label, the
 one with `DialogButtonRole::Default` is drawn in the accent colour and is what
 Return takes, a destructive one (*Delete permanently*, *Replace* a folder) is
@@ -2863,7 +2924,7 @@ With the scope checked the condition holds for the rest of the paste too, the
 files a folder merge brings in included; the panel opens with the last
 choice of the session, folded or open as it was left.
 
-The checkbox beside the buttons, **"Apply to all 7 remaining conflicts"**,
+The checkbox above the buttons, **"Apply to all 7 remaining conflicts"**,
 counts the entries still to come whose name is taken (folders and files are
 counted, and answered, apart: *Apply to all 2 remaining folder conflicts*);
 it is absent when there are none. Copy-pasting a file alongside its original
@@ -3410,6 +3471,64 @@ back to the top each time. Called before any `ShowFileList()`,
 `AppendToFileList()` behaves like one. The list is sorted like a folder
 listing after every batch unless `SetFileListOrderPreserved(true)` keeps the
 given order.
+
+### A file list read in the background
+
+`ShowFileList()` looks every path up on the calling thread. For a list from
+all over the filesystem that is the wrong one: a few hundred lookups are
+noticeable, and one path on a network drive that is gone can hold the window
+up for many seconds. `UpdateFileList(entries)` takes entries that were
+already read - on a worker thread, with the static
+`StatEntryForPath(path, entry)`, which uses no widget and returns `false`
+when nothing is at the path - and does not look them up again:
+
+```cpp
+std::thread([display = filer, paths = recentlyUsedPaths]() {
+    std::vector<FilerEntry> read;
+    for (const std::string& path : paths) {
+        FilerEntry entry;
+        if (UltraCanvasFilerWidget::StatEntryForPath(path, entry)) read.push_back(std::move(entry));
+    }
+    UltraCanvasApplication::GetInstance()->PostToUIThread([display, read]() {
+        display->UpdateFileList(read);
+    });
+}).detach();
+```
+
+It brings the list on display up to date rather than starting it anew: the
+scroll position, the selection on the entries still listed and the
+thumbnails of the files that did not change stay. `UpdateFileList(entries,
+true)` shows it from the top with nothing selected - for a view that is being
+opened - and still keeps the thumbnails. While a name is being typed the
+update waits for the rename to end. `Refresh()` reads the list from the disk
+again, as it does after `ShowFileList()`.
+
+### Entries that are not there now
+
+A list of bookmarks holds entries on a USB stick that is pulled out or a
+network drive that is switched off. The host can keep them on display: an
+entry with `FilerEntry::unavailable` set is drawn greyed out and can be
+selected, but not opened, copied, dragged, renamed or deleted - each attempt
+calls `onUnavailableUsed(entry)` instead, for the host to say why. Its context
+menu has *Copy path* and what `extrasMenuProvider` returns. The widget does not
+look for such an entry on the disk, also not in `Refresh()`; the host hands
+over the list with `UpdateFileList()` when it is back. An entry read before
+keeps its icon and thumbnail with the flag set; for one that never was,
+`UnavailableEntry(path, isDirectory)` makes it from the path.
+
+```cpp
+std::vector<FilerEntry> list;
+for (const std::string& path : bookmarks) {
+    FilerEntry entry;
+    if (!UltraCanvasFilerWidget::StatEntryForPath(path, entry))
+        entry = UltraCanvasFilerWidget::UnavailableEntry(path, /*isDirectory=*/false);
+    list.push_back(std::move(entry));
+}
+filer->onUnavailableUsed = [](const FilerEntry& entry) {
+    UltraCanvasAlert::Info(entry.name + " is on a drive that is not connected.", "Bookmarks");
+};
+filer->UpdateFileList(std::move(list));
+```
 
 ## Name filter (filter-as-you-type)
 

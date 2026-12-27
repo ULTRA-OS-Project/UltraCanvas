@@ -61,6 +61,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetSystemFontStyle` | `void SetSystemFontStyle(const FontStyle& style)` |  |
 | `SetDefaultMonospacedFontStyle` | `void SetDefaultMonospacedFontStyle(const FontStyle& style)` |  |
 | `SetDefaultWindowIcon` | `void SetDefaultWindowIcon(const std::string& iconPath)` | Application icon |
+| `ShowEditMenuNative` | `virtual bool ShowEditMenuNative(UltraCanvasUIElement& element, const Point2Di& positionInWindow)` | Opens the platform's own edit menu (Cut, Copy, Paste, Select All) for a text element, at a point in its window. False where the platform has none for it: the framework's menu opens then (ShowEditMenu, UltraCanvasEditMenu.h). |
 
 ## Queries
 
@@ -83,6 +84,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetCapturedElement` | `UltraCanvasUIElement* GetCapturedElement()` |  |
 | `FindWindow` | `UltraCanvasWindow* FindWindow(NativeWindowHandle nativeHandle)` |  |
 | `GetCurrentEvent` | `const UCEvent& GetCurrentEvent()` |  |
+| `IsTouchHeld` | `bool IsTouchHeld() const` | Whether a finger that rested on an element, which took the hold, is still down. Its mouse moves go nowhere; an element that goes on with it (the album's hold-and-drag selection) follows the touches. |
 | `GetHostAppearance` | `const HostAppearance& GetHostAppearance()` | What the desktop says now - dark or light, high contrast, reduced motion, its accent, its interface and monospace fonts, its text scale (UltraCanvasHostAppearance.h) - read on the first call and kept; the platform's change event (WM_SETTINGCHANGE, AppKit's effectiveAppearance) reads it again. … |
 | `GetAppLook` | `std::string GetAppLook() const` | Light or dark for this application alone, whatever the desktop and Appearance.conf say: "system" (the default: what they say), "light" or "dark". It is the look line of the application's own appearance file, Appearance.&lt;App&gt;.conf in the settings folder (UltraCanvasAppearanceSettings.h), applied over the host after … |
 | `GetThemePolicy` | `ThemePolicy GetThemePolicy() const` |  |
@@ -139,6 +141,14 @@ Everything that configures the element: appearance, behaviour and content.
 | `CleanupElementReferences` | `void CleanupElementReferences(UltraCanvasUIElement* elem)` |  |
 | `SelectMouseCursorNative` | `virtual bool SelectMouseCursorNative(UltraCanvasWindowBase *win, UCMouseCursor ptr) = 0` | bool HandleFocusedWindowChange(UltraCanvasWindow* window); |
 | `SelectMouseCursorNative` | `virtual bool SelectMouseCursorNative(UltraCanvasWindowBase *win, UCMouseCursor ptr, const char* filename, int hotspotX, int hotspotY) = 0` |  |
+
+## Public fields
+
+Fields set directly (often the element's style or state struct).
+
+| Member | Signature | Notes |
+|---|---|---|
+| `TouchDragSlop` | `static constexpr int TouchDragSlop = 10` | How far a finger moves before its press is taken for a drag, in logical pixels: Android's touch slop is 8 dp, iOS's about 10 points. |
 
 ## Overridable (protected)
 
@@ -236,6 +246,7 @@ A press a finger made (UCEvent::fromTouch) that drags past a few points over a s
 | `swallow` | `bool swallow = false` | the press stopped a fling, which is all it does |
 | `window` | `UltraCanvasWindowBase* window = nullptr` |  |
 | `pressed` | `UltraCanvasUIElement* pressed = nullptr` | what the press landed on |
+| `pressedAt` | `Point2Df pressedAt` | ... and where it was in the window then |
 | `scroller` | `UltraCanvasUIElement* scroller = nullptr` |  |
 | `start` | `Point2Di start` |  |
 | `last` | `Point2Di last` |  |

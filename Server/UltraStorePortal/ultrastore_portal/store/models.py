@@ -68,7 +68,7 @@ class Publisher(models.Model):
     description = models.TextField(blank=True, max_length=2000, help_text="A few lines about who you are.")
     # For the payouts (billing/payouts.py): where the publisher's share goes,
     # and who it is to the tax office. Seen by the publisher's owner and the operator.
-    payout_details = models.TextField(blank=True, max_length=500, help_text="Where your share is paid: the account holder and IBAN (with the BIC outside the SEPA area), or a Skrill address.")
+    payout_details = models.TextField(blank=True, max_length=500, help_text="Where your share is paid: the account holder and IBAN (with the BIC outside the SEPA area).")
     legal_name = models.CharField(max_length=200, blank=True, help_text="The name the account is held in: yours, or the company's.")
     vat_id = models.CharField("VAT id", max_length=32, blank=True, help_text="If you have one.")
     state = models.CharField(max_length=16, choices=STATES, default=APPLIED, db_index=True)
@@ -234,6 +234,8 @@ class App(models.Model):
         return pictures.Picture(self.icon, self.icon_variants)
 
     def get_absolute_url(self) -> str:
+        if self.kind == constants.STORAGE:
+            return reverse("storage:home")
         if self.kind not in constants.SOFTWARE:   # a shop's product has its page in its shop (shops/)
             return reverse("shops:product", args=[constants.SHOP_OF_KIND.get(self.kind, "market"), self.app_id])
         return reverse("store:app", args=[self.app_id])

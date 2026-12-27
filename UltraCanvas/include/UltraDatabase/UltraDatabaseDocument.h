@@ -5,7 +5,11 @@
 // projections, sorts and pipelines are JSON text (MongoDB Extended JSON, so
 // {"$oid": ...}, {"$date": ...} and {"$numberDecimal": ...} say what plain
 // JSON cannot), and documents come back as Relaxed Extended JSON - parse them
-// with UltraCanvasJSON or any JSON reader.
+// with UltraCanvasJSON or any JSON reader. Each is an object ({...}) but a
+// pipeline and an update of fields, which may be a pipeline too: a JSON array
+// given as a document, a filter, a projection, a sort, a command or index
+// keys is refused (InvalidArgument), where MongoDB would read it as an object
+// with the fields "0", "1", ... and match nothing, or write those fields.
 //
 // **Values are bound, never pasted in.** Every `?` that stands where a JSON
 // value may stand - outside a string - takes the next value of `params`, in
@@ -53,6 +57,17 @@
 //   UltraDb_DocUpdate("crm", "contacts", R"({"name": ?})", R"({"$set": {"seen": true}})", { "Erika" },
 //                     UltraDbDocUpdate::Many, false, written);
 //
+//   // Documents that differ from each other - a file's - in one batch,
+//   // going on past those the collection already has.
+//   std::vector<std::string> file = { R"({"_id": 1, "name": "Ada"})", R"({"_id": 2, "name": "Lin"})" };
+//   UltraDb_DocInsertBatch("crm", "contacts", file, false, written);
+//   for (const UltraDbDocumentError& refused : written.errors)
+//       if (!refused.duplicateKey) { /* refused.index, refused.message */ }
+//
+// Version: 0.3.0 - UltraDb_DocFindAsync, UltraDb_DocAggregateAsync, UltraDb_DocCountAsync
+// Version: 0.2.2 - every JSON that must be an object refuses an array, not only documents
+// Version: 0.2.1 - a replacement that is a JSON array is refused
+// Version: 0.2.0 - UltraDb_DocInsertBatch: different documents in one batch, each one refused reported
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -60,7 +75,9 @@
 #include "UltraDatabaseCore.h"
 #include "UltraDatabaseValue.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -73,18 +90,28 @@ struct UltraDbFindOptions {
     int64_t     skip = 0;     // after leaving out this many
 };
 
+// A document a batch insert did not write (UltraDb_DocInsertBatch).
+struct UltraDbDocumentError {
+    size_t            index = 0;          // its place in the documents given, from 0
+    UltraDbResultCode code = UltraDbResultCode::QueryFailed;   // ConstraintViolation: a duplicate key or a failed validation
+    bool              duplicateKey = false;   // the collection already had its _id, or another unique key it holds
+    std::string       serverCode;         // the store's own code ("11000"); "" when refused before sending
+    std::string       message;
+};
+
 // What a write did.
 struct UltraDbDocumentWrite {
     int64_t                  matched = 0;    // update / replace: documents the filter found
     int64_t                  modified = 0;   // inserted, modified or deleted
     std::vector<std::string> insertedIds;    // each inserted document's _id, as JSON ({"$oid": "..."})
     std::string              upsertedId;     // an upsert that inserted: the new _id, as JSON; else ""
+    std::vector<UltraDbDocumentError> errors;   // UltraDb_DocInsertBatch: each document refused, in order
 };
 
 enum class UltraDbDocUpdate {
     One,        // the first document the filter matches
     Many,       // every document it matches
-    Replace     // the first, replaced whole by the update document (no operators)
+    Replace     // the first, replaced whole by the update document (no operators; a JSON array is refused)
 };
 
 // Insert one document. Without an _id it is given an ObjectId, returned in
@@ -100,6 +127,27 @@ UltraDbResult UltraDb_DocInsertMany(const std::string& connection, const std::st
                                     const std::string& document, const std::vector<UltraDbParams>& rows,
                                     UltraDbDocumentWrite& out);
 
+// Insert `documents` - whole JSON documents that differ from each other, as
+// a file holds them - in one batch: a round trip carries thousands of them,
+// where UltraDb_DocInsert sends one. Nothing is bound (a `?` is no
+// placeholder here; JSON has none outside a string). A document that does
+// not parse, or is a JSON array, is refused like one the store refuses,
+// before it is sent; a batch larger than the store takes in one message
+// (MongoDB: 48 MB, 100,000 documents) is split by its driver, the indexes
+// still the list's.
+// `ordered`: the first document refused stops the batch - those before it
+// are written, none after - as UltraDb_DocInsertMany does. Not ordered: the
+// store goes on past each one refused and writes the rest, so a file
+// imported again inserts what is new and leaves out what is there
+// (`duplicateKey`). Either way `out.modified` counts the documents written,
+// `out.insertedIds` names them, and `out.errors` lists the refused with
+// their index; the result is an error, coded and worded by the first of
+// them ("document 7: ..."), whenever one was refused. An empty list writes
+// nothing and succeeds.
+UltraDbResult UltraDb_DocInsertBatch(const std::string& connection, const std::string& collection,
+                                     const std::vector<std::string>& documents, bool ordered,
+                                     UltraDbDocumentWrite& out);
+
 // The documents `filter` matches ("" or "{}" for all).
 UltraDbResult UltraDb_DocFind(const std::string& connection, const std::string& collection,
                               const std::string& filter, const UltraDbParams& params,
@@ -110,8 +158,10 @@ UltraDbResult UltraDb_DocCount(const std::string& connection, const std::string&
                                const std::string& filter, const UltraDbParams& params, int64_t& count);
 
 // Update (or replace) what `filter` matches; `params` bind the filter's `?`
-// first, then the update's. With `upsert`, a filter that matches nothing
-// inserts a document instead (out.upsertedId).
+// first, then the update's. An update is operators (`{"$set": ...}`) or a
+// pipeline of stages (`[{"$set": ...}]`); a replacement is a document, and a
+// JSON array given as one is refused (InvalidArgument). With `upsert`, a
+// filter that matches nothing inserts a document instead (out.upsertedId).
 UltraDbResult UltraDb_DocUpdate(const std::string& connection, const std::string& collection,
                                 const std::string& filter, const std::string& update,
                                 const UltraDbParams& params, UltraDbDocUpdate mode, bool upsert,
@@ -144,6 +194,34 @@ UltraDbResult UltraDb_DocDropCollection(const std::string& connection, const std
 // own, from the keys - in `name`.
 UltraDbResult UltraDb_DocCreateIndex(const std::string& connection, const std::string& collection,
                                      const std::string& keys, bool unique, std::string& name);
+
+// ---- Asynchronous -----------------------------------------------------------
+
+// The reads a view shows, run as UltraDb_QueryAsync runs a query: on
+// UltraDatabase's worker threads, in the connection's line - one after
+// another in the order started, different connections side by side - and
+// answered exactly once, on the worker (post to your own thread from there;
+// do not block). The documents, or the count, are the callback's to keep;
+// every outcome reaches it, Cancelled included. UltraDb_CancelAsync and
+// UltraDb_WaitAsync (UltraDatabaseQuery.h) take the handle. The other
+// document calls - the writes, a command, a cursor's pages - run there
+// through UltraDb_RunAsync. UltraDb_QueryAsync itself is SQL: on a document
+// store it answers Unsupported, as UltraDb_Query does.
+using UltraDbDocumentsCallback = std::function<void(UltraDbResult result, std::vector<std::string> documents)>;
+using UltraDbCountCallback     = std::function<void(UltraDbResult result, int64_t count)>;
+
+UltraDbHandle UltraDb_DocFindAsync(const std::string& connection, const std::string& collection,
+                                   const std::string& filter, const UltraDbParams& params,
+                                   const UltraDbFindOptions& options, UltraDbDocumentsCallback onDone,
+                                   UltraDbResult* error = nullptr);
+
+UltraDbHandle UltraDb_DocAggregateAsync(const std::string& connection, const std::string& collection,
+                                        const std::string& pipeline, const UltraDbParams& params,
+                                        UltraDbDocumentsCallback onDone, UltraDbResult* error = nullptr);
+
+UltraDbHandle UltraDb_DocCountAsync(const std::string& connection, const std::string& collection,
+                                    const std::string& filter, const UltraDbParams& params,
+                                    UltraDbCountCallback onDone, UltraDbResult* error = nullptr);
 
 // ---- Cursors ---------------------------------------------------------------
 // A find read a page at a time, so a collection too large to hold is never

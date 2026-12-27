@@ -6,13 +6,14 @@
 // linking proves the package: the headers resolve from the install prefix
 // (including the ones that reach into Plugins/), the exported targets carry
 // their dependencies, and the symbols are there. Running proves only what
-// can run without a display, so main() exercises the JSON engine and the
-// UTF-8 path helpers and prints the version. The windowed path is compiled
+// can run without a display, so main() exercises the JSON engine, the UTF-8
+// path helpers and an AudioFX effect and prints the version. The windowed path is compiled
 // and linked but never executed: a window needs a display server, and CI
 // has none.
 //
+// Version: 1.1.0 - an effect of the AudioFX module, which the package carries
 // Version: 1.0.0
-// Last Modified: 2026-10-01
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -22,6 +23,7 @@
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasAudioFXBridge.h"
 #include "DataFormats/UltraCanvasJSON.h"
 // A plugin element, from include/Plugins: the catalogue's charts, diagrams and
 // gauges are part of the same library and must come with the package.
@@ -92,6 +94,18 @@ int main() {
     const std::string folder = PathToUtf8(PathFromUtf8("ไทย/🎨") / "file.txt");
     if (folder.find("file.txt") == std::string::npos) {
         std::cerr << "PathUtf8 round trip failed: " << folder << "\n";
+        return EXIT_FAILURE;
+    }
+
+    // A module's own functions, which the core itself never calls: they have to
+    // be in the library whole, and the module's header in the package.
+    AudioFXBuffer sound;
+    sound.sampleRate = 8000;
+    sound.channels = 1;
+    sound.samples = { 0.25f, -0.5f };
+    const AudioFXResult louder = AudioFX_Normalize(sound, 0.0f);
+    if (!louder || sound.samples[0] < 0.49f || !AudioFX_ToAudio(sound)) {
+        std::cerr << "AudioFX failed: " << louder.message << "\n";
         return EXIT_FAILURE;
     }
 

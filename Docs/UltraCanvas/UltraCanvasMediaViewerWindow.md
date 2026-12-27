@@ -21,7 +21,8 @@ thing itself.
 
 It hosts an `UltraCanvasMediaViewer`, so it needs no per-format case of its own:
 images, video, audio, documents, spreadsheets, e-books, 3D models and fonts all
-open the same way, and Prev / Next walk the rest of the folder.
+open the same way, and Prev / Next - or a finger's swipe - walk the rest of the
+folder.
 
 `UltraCanvasImageViewer` is still the right choice for a picture that wants zoom
 and pan over a dark lightbox. This is the general one.
@@ -65,6 +66,9 @@ and decoding a large picture no longer hold the window back.
 | --- | --- | --- |
 | `title` | empty | Window title; empty means the name of the file on show, following the arrow keys. |
 | `browseFolder` | `true` | Open the rest of the folder as a playlist, so the next file is one key away. `false` shows the one file alone. |
+| `requestFile`, `fileCount`, `fileIndex` | none | The files to walk in place of the folder, in your order, each fetched when it is reached: `UltraCanvasMediaViewer::SetFilesOnRequest`. The path given to `Show` is number `fileIndex`. For a photo library's items. |
+| `phoneLayout` | `false` | The viewer's [layout for a phone](UltraCanvasMediaViewer.md#layout-for-a-phone), with a Back button that closes the window. The window is then as narrow as its host (otherwise at least 640 wide, for the toolbar). |
+| `caption` | none | What the phone layout's header says of each file: `UltraCanvasMediaViewer::SetCaptionProvider`. |
 | `width` / `height` | 1040 × 720 | Size used when there is no `host`. |
 | `background` | dark | The window's background. |
 
@@ -92,7 +96,9 @@ the ones that come back false.
 
 ## Closing the file
 
-`Close()` calls `CloseFile()` on the viewer before dropping the window, so no
+`Close()` calls `CloseFile()` on the viewer before dropping the window, and so
+does closing the window by its title bar, a phone's back key or the Back
+button: no video goes on playing, and no
 document engine is left holding the file — on Windows an open handle blocks a
 rename, which is exactly the trap a file manager falls into. A host that shows
 the same file in a preview pane should close *that* before opening the window,

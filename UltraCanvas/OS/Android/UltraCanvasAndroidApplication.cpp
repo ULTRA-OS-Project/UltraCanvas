@@ -1,5 +1,12 @@
 // OS/Android/UltraCanvasAndroidApplication.cpp
 // Android platform implementation for UltraCanvas Framework.
+// Version: 1.7.1 - a tap on the field that has the caret asks for the soft keyboard again: one put
+//                 away with the back button stayed away (ShowKeyboardForTapOnCaret)
+// Version: 1.7.0 - OpenURLAndroid: an address opened by UltraCanvasActivity.openUrl (ACTION_VIEW)
+// Version: 1.6.1 - a pending keyboard hide waits while a finger is down: a tap on Next that focused the
+//                 next field closed the keyboard all the same
+// Version: 1.6.0 - the soft keyboard's height, reported by the activity: the phone's windows are laid out
+//                 above it (ApplyKeyboardHeight)
 // Version: 1.5.0 - the phone's windows are a stack (UltraCanvasScreenWindowStack): the top one presents and
 //                 takes the finger, the keys and the back button; a gesture stays with the window it began in
 // Version: 1.4.0 - a finger's mouse events are marked fromTouch, so its drag over a scroll view scrolls it
@@ -8,7 +15,7 @@
 // Version: 1.1.0 - RegisterPlatformBundledFonts: the bundled fonts' registration, shared with a tool
 // Version: 1.0.1 - InitializeNative marks the application initialized, so Run() runs
 // Version: 1.0.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -24,6 +31,7 @@
 #include "UltraCanvasCaret.h"
 #include "UltraCanvasUIElement.h"
 #include "UltraCanvasDebug.h"
+#include "UltraCanvasUtils.h"     // OpenURLAndroid
 
 #include <android/configuration.h>
 #include <android/log.h>
@@ -332,9 +340,64 @@ namespace UltraCanvas {
         env->DeleteLocalRef(decor);
     }
 
+    // ===== OPENING AN ADDRESS =====
+
+    // OpenURL's Android half: UltraCanvasActivity.openUrl starts an
+    // ACTION_VIEW intent for it on the UI thread - the browser for a web
+    // page. A plain NativeActivity has no such method: nothing opens.
+    void OpenURLAndroid(const std::string& url) {
+        JNIEnv* env = AndroidJni::GetEnv();
+        jobject activity = AndroidJni::GetActivity();
+        if (!env || !activity) return;
+        // NewStringUTF reads modified UTF-8, which has no 4-byte sequences
+        // (an emoji in an address): every byte past ASCII goes percent-
+        // encoded, which is the same address to the browser.
+        static const char* const kHex = "0123456789ABCDEF";
+        std::string ascii;
+        ascii.reserve(url.size());
+        for (unsigned char c : url) {
+            if (c < 0x80) {
+                ascii += static_cast<char>(c);
+            } else {
+                ascii += '%';
+                ascii += kHex[c >> 4];
+                ascii += kHex[c & 0x0F];
+            }
+        }
+        jclass activityClass = env->GetObjectClass(activity);
+        jmethodID mid = env->GetMethodID(activityClass, "openUrl", "(Ljava/lang/String;)V");
+        env->DeleteLocalRef(activityClass);
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();   // NoSuchMethodError: a plain NativeActivity
+            debugOutput << "UltraCanvas: OpenURL needs UltraCanvasActivity: " << url << std::endl;
+            return;
+        }
+        jstring jurl = env->NewStringUTF(ascii.c_str());
+        if (AndroidJni::ClearException(env, "NewStringUTF") || !jurl) return;
+        env->CallVoidMethod(activity, mid, jurl);
+        AndroidJni::ClearException(env, "openUrl");
+        env->DeleteLocalRef(jurl);
+    }
+
+    void UltraCanvasAndroidApplication::SetKeyboardHeightFromJava(int px) {
+        reportedKeyboardHeight.store(std::max(0, px));
+        WakeUpEventLoop();
+    }
+
+    void UltraCanvasAndroidApplication::ApplyKeyboardHeight() {
+        const int reported = reportedKeyboardHeight.exchange(-1);
+        if (reported < 0 || reported == keyboardHeightPx) return;
+        keyboardHeightPx = reported;
+        __android_log_print(ANDROID_LOG_INFO, "UltraCanvas", "keyboard: %d px", reported);
+        // Every phone window, the covered ones too: the one beneath is the
+        // next to be seen, at the height the keyboard leaves.
+        phoneWindows.ForEach([](UltraCanvasAndroidWindow* win) { win->HandleKeyboardHeightChanged(); });
+    }
+
     void UltraCanvasAndroidApplication::OnTextEditingChanged(bool active) {
         if (active) {
             pendingImeHide = false;
+            keyboardAskedSinceTap = true;
             ShowSoftKeyboard();
         } else {
             // Deferred to the next CollectAndProcessNativeEvents turn: focus
@@ -345,14 +408,48 @@ namespace UltraCanvas {
         }
     }
 
+    void UltraCanvasAndroidApplication::ShowKeyboardForTapOnCaret() {
+        // Editing that started with this tap has asked already; a keyboard
+        // that is up (its height reported) needs nothing.
+        if (keyboardAskedSinceTap || keyboardHeightPx > 0) return;
+        UltraCanvasCaret& caret = UltraCanvasCaret::GetInstance();
+        UltraCanvasUIElement* owner = caret.GetOwner();
+        // The caret forgets a window that closes, so a window it is on is
+        // still open.
+        if (!owner || !tapWindow || !caret.IsOnWindow(tapWindow)) return;
+        // On the field itself (or on a part of it): a tap anywhere else - a
+        // message, a button that keeps the focus where it was - leaves the
+        // keyboard down.
+        UltraCanvasUIElement* hit = tapWindow->FindElementAtPoint(tapPoint, true);
+        for (UltraCanvasUIElement* e = hit; e; e = e->GetParentContainer()) {
+            if (e == owner) {
+                ShowSoftKeyboard();
+                return;
+            }
+        }
+    }
+
     // ===== EVENT PUMP =====
 
     void UltraCanvasAndroidApplication::CollectAndProcessNativeEvents() {
         if (!androidApp) return;
 
+        // A tap released last turn, now handled: on the field that has the
+        // caret, with the keyboard down, it asks for the keyboard again.
+        if (tapToCheck) {
+            tapToCheck = false;
+            ShowKeyboardForTapOnCaret();
+        }
+
         // Text editing stopped last turn and nothing re-claimed the caret
-        // since: retire the soft keyboard now.
-        if (pendingImeHide) {
+        // since: retire the soft keyboard now - unless a finger is still
+        // down. A button takes the focus when the finger lands on it and may
+        // give it to another field when the finger lifts (sign-up's Next):
+        // hidden in between, and asked for again a moment later, the
+        // keyboard went and stayed gone - two calls so close together leave
+        // the IME closed. The tap's release decides: a field focused by it
+        // cancels the hide, anything else lets it happen on the next turn.
+        if (pendingImeHide && !fingerDown) {
             pendingImeHide = false;
             HideSoftKeyboard();
         }
@@ -389,6 +486,8 @@ namespace UltraCanvas {
 
         // What the Java InputConnection queued meanwhile (it woke the looper).
         DrainImeQueue();
+        // The keyboard came up or went down meanwhile (it woke the looper too).
+        ApplyKeyboardHeight();
         // And what the external display and a captured mouse sent.
         desktop.Pump();
 
@@ -615,6 +714,14 @@ namespace UltraCanvas {
     }
 
     int32_t UltraCanvasAndroidApplication::HandleMotionEvent(AInputEvent* motionEvent) {
+        // A keyboard hide waits for the finger (CollectAndProcessNativeEvents);
+        // tracked before desktop mode takes any of it, so a lift it takes
+        // still counts.
+        const int32_t fingerAction = AMotionEvent_getAction(motionEvent) & AMOTION_EVENT_ACTION_MASK;
+        if (fingerAction == AMOTION_EVENT_ACTION_DOWN) fingerDown = true;
+        if (fingerAction == AMOTION_EVENT_ACTION_UP || fingerAction == AMOTION_EVENT_ACTION_CANCEL)
+            fingerDown = false;
+
         // Desktop mode takes the phone's touches while the desktop is on the
         // phone's screen, and a mouse always.
         if (UltraCanvasAndroidDesktop::Get().HandleMotionEvent(motionEvent)) return 1;
@@ -722,6 +829,10 @@ namespace UltraCanvas {
 
         switch (maskedAction) {
             case AMOTION_EVENT_ACTION_DOWN: {
+                tapStartX = physX;
+                tapStartY = physY;
+                tapToCheck = false;
+                keyboardAskedSinceTap = false;
                 // Double-tap synthesis, same rules as the Linux backend.
                 const int64_t timeNs = AMotionEvent_getEventTime(motionEvent);
                 const int64_t deltaMs = (timeNs - lastTapTimeNs) / 1'000'000;
@@ -754,6 +865,17 @@ namespace UltraCanvas {
                 break;
             }
             case AMOTION_EVENT_ACTION_UP:
+                // A tap (a finger that lifted where it landed) is checked
+                // for the keyboard at the next turn.
+                if (std::abs(physX - tapStartX) <= doubleClickDistance &&
+                    std::abs(physY - tapStartY) <= doubleClickDistance) {
+                    tapToCheck = true;
+                    tapWindow = win;
+                    tapPoint = Point2Df(static_cast<float>(event.pointerWindow.x),
+                                        static_cast<float>(event.pointerWindow.y));
+                }
+                event.type = UCEventType::MouseUp;
+                break;
             case AMOTION_EVENT_ACTION_CANCEL:
                 event.type = UCEventType::MouseUp;
                 break;

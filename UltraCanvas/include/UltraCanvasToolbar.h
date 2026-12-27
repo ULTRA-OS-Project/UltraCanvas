@@ -29,6 +29,9 @@
 // fills it from a ToolbarLayout - groups of command ids - and a command
 // registry, and RefreshCommandStates re-reads each command's enabled, checked
 // and label state into its button.
+// Version: 1.18.0 - 2026-12-15 - SetItemBadgeGrowInward: every item badge of the bar grows
+//                  towards its item's middle when it is wider than tall ("99+", "100"), so a
+//                  count on a bar at the screen's edge is not cut off
 // Version: 1.17.0 - 2026-12-13 - an item reorder ends when its press ended elsewhere (a move
 //                  with no button held, a new press): an item no longer sticks to the pointer
 // Version: 1.16.0 - 2026-12-05 - a theme change re-styles the buttons' faces, pressed fills and
@@ -425,6 +428,15 @@ namespace UltraCanvas {
         // Where the badge straddles the item; changes apply to badges set
         // afterwards. Defaults keep an 18 px pill inside a 44 px item.
         void SetItemBadgeCorner(BadgeCorner corner, float offsetX = -7.0f, float offsetY = 7.0f);
+        // A badge wider than it is tall ("99+", "100", "DEU") is centred on
+        // its corner by default, so half of what it gained in width hangs
+        // over the item's edge - and is cut off where the bar ends there, as
+        // on a bar along the screen's edge. With grow-inward on, every badge
+        // of this bar - the ones it has and the ones set later - keeps a
+        // round badge's place at the corner and widens towards the item's
+        // middle instead (UltraCanvasBadge::SetGrowInward). Off by default.
+        void SetItemBadgeGrowInward(bool on);
+        bool GetItemBadgeGrowInward() const { return badgeGrowInward; }
 
         // Convenience builders — each creates a real widget, adds it as a child,
         // and returns the typed shared_ptr for inline configuration.
@@ -643,6 +655,7 @@ namespace UltraCanvas {
         BadgeCorner badgeCorner = BadgeCorner::TopRight;
         float badgeOffsetX = -7.0f;
         float badgeOffsetY = 7.0f;
+        bool badgeGrowInward = false;
         std::shared_ptr<UltraCanvasBadge> EnsureItemBadge(const std::string& id);
         void CalculateMagnification();
         void RenderDockMagnification(IRenderContext* ctx);

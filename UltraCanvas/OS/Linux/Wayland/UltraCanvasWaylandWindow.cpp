@@ -1,5 +1,6 @@
 // OS/Linux/Wayland/UltraCanvasWaylandWindow.cpp
 // A window on Wayland. See the header.
+// Version: 0.7.0 - SetBadgeCount: the number on the application's icon (com.canonical.Unity.LauncherEntry)
 // Version: 0.6.0 - WindowType::Popup beside a layer-shell desktop: the overlay layer, no keys
 // Version: 0.5.0 - WindowType::Tooltip: placed by its parent like a popup or a panel, with
 //                  no input region and never the keys
@@ -22,6 +23,7 @@
 #include "xdg-activation-v1-client-protocol.h"
 #include "ext-session-lock-v1-client-protocol.h"
 #include "UltraCanvasWaylandClipboard.h"
+#include "../UltraCanvasLinuxLauncherEntry.h"
 
 #include <sys/mman.h>
 #include <unistd.h>
@@ -806,6 +808,11 @@ namespace UltraCanvas {
         _windowVisible = false;
         HandleWindowHidden();
         if (onWindowHide) onWindowHide();
+    }
+
+    void UltraCanvasWaylandWindow::SetBadgeCount(int count) {
+        auto* app = App();
+        LinuxLauncherEntry::SetCount(app ? app->GetAppName() : std::string(), count);
     }
 
     void UltraCanvasWaylandWindow::RaiseAndFocus() {

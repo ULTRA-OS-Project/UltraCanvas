@@ -1,13 +1,14 @@
 // Apps/UltraMail/engine/UltraMailSenderIconCache.cpp
+// Version: 0.3.0 - a website's icon is found by UltraNet (UltraNetSiteIcon.h)
 // Version: 0.2.0 - the loader threads (Request), website icons, keys
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSenderIconCache.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
+#include "UltraNet/UltraNetSiteIcon.h"
 
 #include <algorithm>
 #include <cctype>
-#include <cstdlib>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
@@ -32,14 +33,6 @@ namespace {
 // place so IconForBrand and Store cannot disagree about where a file lands.
 const char* const kExtensions[] = { "png", "ico", "svg", "jpg", "gif", "webp" };
 
-bool StartsWith(const std::vector<uint8_t>& b, std::initializer_list<uint8_t> magic,
-                std::size_t offset = 0) {
-    if (b.size() < offset + magic.size()) return false;
-    std::size_t i = offset;
-    for (uint8_t m : magic) if (b[i++] != m) return false;
-    return true;
-}
-
 int64_t Now() { return static_cast<int64_t>(std::time(nullptr)); }
 
 constexpr const char* kSitePrefix = "site:";
@@ -49,33 +42,12 @@ constexpr const char* kSiteFolder = "sites";
 // Loader threads at most; each ends after this long with nothing to do.
 constexpr int kMaxLoaders = 3;
 constexpr auto kLoaderIdle = std::chrono::seconds(20);
-// A website's icon: its home page, then at most this many icon URLs.
-constexpr int kSiteIconTries = 4;
 
 bool IsSiteKey(const std::string& key) { return key.rfind(kSitePrefix, 0) == 0; }
 
 std::string Lower(std::string s) {
     for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return s;
-}
-
-bool StartsWithNoCase(const std::string& s, const std::string& prefix) {
-    return s.size() >= prefix.size() && Lower(s.substr(0, prefix.size())) == prefix;
-}
-
-// A host name that is safe as a file name and can be a website's.
-bool ValidSiteDomain(const std::string& d) {
-    if (d.empty() || d.size() > 253 || d.find('.') == std::string::npos) return false;
-    if (d.front() == '.' || d.back() == '.' || d.front() == '-' ||
-        d.find("..") != std::string::npos)
-        return false;
-    for (char c : d)
-        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-'))
-            return false;
-    // An IP address has no website icon worth asking for.
-    const std::string last = d.substr(d.rfind('.') + 1);
-    return !std::all_of(last.begin(), last.end(),
-                        [](char c) { return c >= '0' && c <= '9'; });
 }
 
 // A registry brand id: what the brand table uses, and safe as a file name.
@@ -88,228 +60,14 @@ bool ValidBrandId(const std::string& id) {
 }
 
 bool ValidKey(const std::string& key) {
-    return IsSiteKey(key) ? ValidSiteDomain(key.substr(5)) : ValidBrandId(key);
-}
-
-// ---- URLs ----------------------------------------------------------------
-// "https://www.example.com/a/b.html?x#y" -> scheme "https", origin
-// "https://www.example.com", path "/a/b.html". False when it is no http(s) URL.
-bool SplitUrl(const std::string& url, std::string& scheme, std::string& origin,
-              std::string& path) {
-    const std::size_t colon = url.find("://");
-    if (colon == std::string::npos) return false;
-    scheme = Lower(url.substr(0, colon));
-    if (scheme != "http" && scheme != "https") return false;
-    const std::size_t hostStart = colon + 3;
-    std::size_t pathStart = url.find_first_of("/?#", hostStart);
-    if (pathStart == std::string::npos) pathStart = url.size();
-    if (pathStart == hostStart) return false;   // no host
-    origin = scheme + "://" + url.substr(hostStart, pathStart - hostStart);
-    path = url.substr(pathStart);
-    const std::size_t cut = path.find_first_of("?#");
-    if (cut != std::string::npos) path.erase(cut);
-    if (path.empty() || path.front() != '/') path = "/" + path;
-    return true;
-}
-
-// "/a/./b/../c" -> "/a/c".
-std::string RemoveDotSegments(const std::string& path) {
-    std::vector<std::string> out;
-    std::size_t start = 1;
-    while (start <= path.size()) {
-        std::size_t slash = path.find('/', start);
-        if (slash == std::string::npos) slash = path.size();
-        const std::string seg = path.substr(start, slash - start);
-        if (seg == "..") { if (!out.empty()) out.pop_back(); }
-        else if (seg != ".") out.push_back(seg);
-        start = slash + 1;
-    }
-    std::string result;
-    for (const auto& seg : out) result += "/" + seg;
-    // "/a/b/" keeps its trailing slash ("/a/b/." as well).
-    if (!path.empty() && (path.back() == '/' ||
-                          (path.size() >= 2 && path.compare(path.size() - 2, 2, "/.") == 0)))
-        result += "/";
-    return result.empty() ? "/" : result;
-}
-
-// `href` resolved against `base`; "" unless it is an http(s) URL.
-std::string ResolveUrl(const std::string& base, const std::string& href) {
-    if (href.empty()) return "";
-    if (StartsWithNoCase(href, "http://") || StartsWithNoCase(href, "https://"))
-        return href;
-    std::string scheme, origin, path;
-    if (!SplitUrl(base, scheme, origin, path)) return "";
-    if (href.compare(0, 2, "//") == 0) return scheme + ":" + href;
-    // Any other scheme (data:, javascript:, ftp:) is not fetched.
-    const std::size_t colon = href.find(':');
-    if (colon != std::string::npos && colon < href.find_first_of("/?#")) return "";
-    std::string rest = href, suffix;
-    const std::size_t cut = rest.find_first_of("?#");
-    if (cut != std::string::npos) { suffix = rest.substr(cut); rest.erase(cut); }
-    std::string joined;
-    if (!rest.empty() && rest.front() == '/') joined = rest;
-    else joined = path.substr(0, path.rfind('/') + 1) + rest;
-    return origin + RemoveDotSegments(joined) + suffix;
-}
-
-// The attributes of one tag, from just after its name to its '>'; names
-// lowercased. `end` is left after the '>'.
-std::map<std::string, std::string> TagAttributes(const std::string& html, std::size_t pos,
-                                                 std::size_t& end) {
-    std::map<std::string, std::string> attrs;
-    const std::size_t n = html.size();
-    while (pos < n) {
-        while (pos < n && (std::isspace(static_cast<unsigned char>(html[pos])) || html[pos] == '/'))
-            ++pos;
-        if (pos >= n || html[pos] == '>') { ++pos; break; }
-        const std::size_t nameStart = pos;
-        while (pos < n && !std::isspace(static_cast<unsigned char>(html[pos])) &&
-               html[pos] != '=' && html[pos] != '>' && html[pos] != '/')
-            ++pos;
-        std::string name = Lower(html.substr(nameStart, pos - nameStart));
-        while (pos < n && std::isspace(static_cast<unsigned char>(html[pos]))) ++pos;
-        std::string value;
-        if (pos < n && html[pos] == '=') {
-            ++pos;
-            while (pos < n && std::isspace(static_cast<unsigned char>(html[pos]))) ++pos;
-            if (pos < n && (html[pos] == '"' || html[pos] == '\'')) {
-                const char quote = html[pos++];
-                const std::size_t close = html.find(quote, pos);
-                const std::size_t stop = close == std::string::npos ? n : close;
-                value = html.substr(pos, stop - pos);
-                pos = stop == n ? n : stop + 1;
-            } else {
-                const std::size_t valueStart = pos;
-                while (pos < n && !std::isspace(static_cast<unsigned char>(html[pos])) &&
-                       html[pos] != '>')
-                    ++pos;
-                value = html.substr(valueStart, pos - valueStart);
-            }
-        }
-        if (!name.empty() && !attrs.count(name)) attrs[name] = value;
-    }
-    end = pos;
-    return attrs;
-}
-
-std::string DecodeAmpersands(std::string s) {
-    for (std::size_t at = s.find("&amp;"); at != std::string::npos; at = s.find("&amp;", at + 1))
-        s.replace(at, 5, "&");
-    return s;
-}
-
-std::vector<std::string> Words(const std::string& s) {
-    std::vector<std::string> words;
-    std::string word;
-    for (char c : s + " ") {
-        if (std::isspace(static_cast<unsigned char>(c))) {
-            if (!word.empty()) words.push_back(word);
-            word.clear();
-        } else {
-            word += c;
-        }
-    }
-    return words;
-}
-
-// The largest edge a sizes="16x16 32x32" names; 0 when none (or "any").
-int LargestSize(const std::string& sizes) {
-    int best = 0;
-    for (const std::string& token : Words(Lower(sizes))) {
-        const std::size_t x = token.find('x');
-        if (x == std::string::npos || x == 0) continue;
-        const int edge = std::atoi(token.substr(0, x).c_str());
-        best = std::max(best, edge);
-    }
-    return best;
+    return IsSiteKey(key) ? UltraNet_IsSiteHost(key.substr(5)) : ValidBrandId(key);
 }
 
 } // namespace
 
 std::string SiteIconKey(const std::string& domain) {
     const std::string reg = RegistrableDomain(Lower(domain));
-    return ValidSiteDomain(reg) ? std::string(kSitePrefix) + reg : std::string();
-}
-
-std::vector<std::string> FindSiteIconUrls(const std::string& html, const std::string& pageUrl) {
-    // Only the head names icons; a page that never closes it is read for
-    // its first 512 KB.
-    std::string lower = Lower(html.substr(0, 512 * 1024));
-    std::size_t headEnd = std::min(lower.find("</head"), lower.find("<body"));
-    if (headEnd == std::string::npos) headEnd = lower.size();
-
-    struct Candidate { int tier; int order; std::string url; };
-    std::vector<Candidate> found;
-    for (std::size_t at = lower.find("<link"); at != std::string::npos && at < headEnd;
-         at = lower.find("<link", at + 5)) {
-        std::size_t end = 0;
-        const auto attrs = TagAttributes(html, at + 5, end);
-        const auto rel = attrs.find("rel");
-        const auto href = attrs.find("href");
-        if (rel == attrs.end() || href == attrs.end()) continue;
-        bool icon = false, touch = false;
-        for (const std::string& word : Words(Lower(rel->second))) {
-            if (word == "icon") icon = true;
-            if (word == "apple-touch-icon" || word == "apple-touch-icon-precomposed") touch = true;
-        }
-        if (!icon && !touch) continue;   // mask-icon is a one-colour outline
-        std::string trimmed = DecodeAmpersands(href->second);
-        trimmed.erase(0, trimmed.find_first_not_of(" \t\r\n"));
-        trimmed.erase(trimmed.find_last_not_of(" \t\r\n") + 1);
-        const std::string url = ResolveUrl(pageUrl, trimmed);
-        if (url.empty()) continue;
-
-        const auto type = attrs.find("type");
-        std::string path, scheme, origin;
-        SplitUrl(url, scheme, origin, path);
-        const bool svg = (type != attrs.end() && Lower(type->second).find("svg") != std::string::npos) ||
-                         (path.size() > 4 && Lower(path.substr(path.size() - 4)) == ".svg");
-        const auto sizes = attrs.find("sizes");
-        const int size = sizes == attrs.end() ? 0 : LargestSize(sizes->second);
-
-        // Best first: a raster icon big enough for a badge on a high-density
-        // screen, nearest 64 px; then bigger ones; the home-screen icon; an
-        // icon of no stated size; SVG (not every platform draws it); tiny ones.
-        Candidate c{ 0, 0, url };
-        if (touch && !icon)          { c.tier = 2; c.order = 0; }
-        else if (svg)                { c.tier = 4; c.order = 0; }
-        else if (size >= 32 && size <= 256) { c.tier = 0; c.order = std::abs(size - 64); }
-        else if (size > 256)         { c.tier = 1; c.order = size; }
-        else if (size == 0)          { c.tier = 3; c.order = 0; }
-        else                         { c.tier = 5; c.order = 32 - size; }
-        found.push_back(c);
-        at = std::max(at, end > 5 ? end - 5 : at);
-    }
-    std::stable_sort(found.begin(), found.end(), [](const Candidate& a, const Candidate& b) {
-        return a.tier != b.tier ? a.tier < b.tier : a.order < b.order;
-    });
-
-    std::vector<std::string> urls;
-    auto add = [&urls](const std::string& url) {
-        if (!url.empty() && std::find(urls.begin(), urls.end(), url) == urls.end())
-            urls.push_back(url);
-    };
-    for (const auto& c : found) add(c.url);
-    std::string scheme, origin, path;
-    if (SplitUrl(pageUrl, scheme, origin, path)) add(origin + "/favicon.ico");
-    return urls;
-}
-
-std::string SniffImageExtension(const std::vector<uint8_t>& b) {
-    if (b.size() < 8) return "";
-    if (StartsWith(b, { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A })) return "png";
-    if (StartsWith(b, { 0xFF, 0xD8, 0xFF }))                            return "jpg";
-    if (StartsWith(b, { 'G', 'I', 'F', '8' }))                          return "gif";
-    if (StartsWith(b, { 0x00, 0x00, 0x01, 0x00 }))                      return "ico";
-    if (StartsWith(b, { 'R', 'I', 'F', 'F' }) && StartsWith(b, { 'W', 'E', 'B', 'P' }, 8))
-        return "webp";
-    // SVG: an XML or <svg opening within the first bytes.
-    const std::string head(b.begin(), b.begin() + std::min<std::size_t>(b.size(), 200));
-    if (head.find("<svg") != std::string::npos ||
-        (head.find("<?xml") != std::string::npos && head.find("svg") != std::string::npos))
-        return "svg";
-    return "";
+    return UltraNet_IsSiteHost(reg) ? std::string(kSitePrefix) + reg : std::string();
 }
 
 // ---------------------------------------------------------------------------
@@ -337,30 +95,9 @@ bool CarryOut(const std::string& iconUrl, const std::string& siteDomain,
               const SenderIconCache::PageFetcher& pageFetcher,
               std::vector<uint8_t>& bytes) {
     if (!iconUrl.empty())
-        return fetcher(iconUrl, bytes) && !SniffImageExtension(bytes).empty();
-
-    std::vector<std::string> urls;
-    if (pageFetcher) {
-        for (const std::string& page : { "https://" + siteDomain + "/",
-                                         "https://www." + siteDomain + "/" }) {
-            std::string html, finalUrl;
-            if (pageFetcher(page, html, finalUrl) && !html.empty()) {
-                urls = FindSiteIconUrls(html, finalUrl.empty() ? page : finalUrl);
-                break;
-            }
-        }
-    }
-    if (urls.empty())
-        urls = { "https://" + siteDomain + "/favicon.ico",
-                 "https://www." + siteDomain + "/favicon.ico" };
-    int tries = 0;
-    for (const std::string& url : urls) {
-        if (tries++ == kSiteIconTries) break;
-        bytes.clear();
-        if (fetcher(url, bytes) && !SniffImageExtension(bytes).empty()) return true;
-    }
-    bytes.clear();
-    return false;
+        return fetcher(iconUrl, bytes) && !UltraNet_ImageExtension(bytes).empty();
+    return UltraNet_FetchSiteIcon({ "https://" + siteDomain + "/", "https://www." + siteDomain + "/" },
+                                  { fetcher, pageFetcher }, bytes);
 }
 
 } // namespace
@@ -609,7 +346,7 @@ void SenderIconCache::NoteFailure(const std::string& key) {
 
 std::string SenderIconCache::Store(const std::string& key,
                                    const std::vector<uint8_t>& bytes) {
-    const std::string ext = SniffImageExtension(bytes);
+    const std::string ext = UltraNet_ImageExtension(bytes);
     std::lock_guard<std::mutex> lock(mutex_);
     if (root_.empty() || !ValidKey(key) || ext.empty()) return "";
 

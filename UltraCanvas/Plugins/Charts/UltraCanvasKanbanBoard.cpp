@@ -3,6 +3,8 @@
 // with priorities/due dates/assignees/tags, drag & drop, a built-in card
 // editor, move history for flow metrics, text-definition (Mermaid kanban)
 // and JSON loading, and a preset-based design/palette system.
+// Version: 1.5.0 - a card's link, onAddCard, onEditCard, pasting into the editor and a column's
+//                  name, a column's look as a button's (GetColumnButtonStyle)
 // Version: 1.4.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
 // Version: 1.3.0 - onDeleteKey: the application decides what the Delete key does to a card
 // Version: 1.2.0 - pictures beside the text, centred titles, the context
@@ -10,10 +12,12 @@
 // Version: 1.1.0 - card pictures (cardImageProvider)
 // Version: 1.0.1 - a press on the board's background (focus, deselect) is the board's
 // Version: 1.0.0
-// Last Modified: 2026-10-07
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasKanbanBoard.h"
+#include "UltraCanvasButton.h"
+#include "UltraCanvasClipboard.h"
 #include "UltraCanvasTheme.h"
 #include "DataFormats/UltraCanvasJSON.h"
 #include <algorithm>
@@ -393,6 +397,9 @@ bool KanbanDataSource::SetCardTitle(int cardId, const std::string& title) {
 }
 bool KanbanDataSource::SetCardDescription(int cardId, const std::string& text) {
     UC_KANBAN_CARD_SETTER(card->description = text)
+}
+bool KanbanDataSource::SetCardLink(int cardId, const std::string& link) {
+    UC_KANBAN_CARD_SETTER(card->link = link)
 }
 bool KanbanDataSource::SetCardAssignee(int cardId, const std::string& assignee) {
     UC_KANBAN_CARD_SETTER(card->assignee = assignee)
@@ -843,6 +850,7 @@ std::string KanbanDataSource::ToJSON(bool pretty) const {
         if (card.laneId >= 0) jc.Set("laneId", static_cast<int64_t>(card.laneId));
         jc.Set("title", card.title);
         if (!card.description.empty()) jc.Set("description", card.description);
+        if (!card.link.empty()) jc.Set("link", card.link);
         if (!card.assignee.empty()) jc.Set("assignee", card.assignee);
         if (!card.tags.empty()) {
             JSONValue tags = JSONValue::MakeArray();
@@ -945,6 +953,7 @@ bool KanbanDataSource::LoadFromJSONText(const std::string& jsonText,
         card.laneId = static_cast<int>(jc["laneId"].GetInteger(-1));
         card.title = jc["title"].GetString("");
         card.description = jc["description"].GetString("");
+        card.link = jc["link"].GetString("");
         card.assignee = jc["assignee"].GetString("");
         const JSONValue& tags = jc["tags"];
         for (size_t t = 0; t < tags.GetSize(); ++t) {
@@ -1385,6 +1394,56 @@ Color UltraCanvasKanbanBoardElement::ColumnColor(size_t columnIndex,
             style.palette.empty() ? KanbanPalettes::Get(KanbanPalette::Vibrant)
                                   : style.palette;
     return palette[columnIndex % palette.size()];
+}
+
+Color UltraCanvasKanbanBoardElement::HeaderInk(const Color& accent) const {
+    // A text row has no ground of its own; the other shapes are filled with
+    // the column's colour, which a light one of needs a dark ink on.
+    if (style.headerShape == KanbanHeaderShape::TextRow) return style.headerTextColor;
+    return IsLightColor(accent) ? Color(40, 42, 48) : style.headerTextColor;
+}
+
+std::string UltraCanvasKanbanBoardElement::HeaderCaption(const KanbanColumn& col) const {
+    std::string caption = style.uppercaseHeaders ? ToUpper(col.title) : col.title;
+    auto ds = GetKanbanDataSource();
+    if (style.showCardCount && ds) {
+        caption += " (" + std::to_string(ds->CardCountInColumn(col.id)) + ")";
+    }
+    return caption;
+}
+
+std::string UltraCanvasKanbanBoardElement::GetColumnCaption(int columnId) const {
+    auto ds = GetKanbanDataSource();
+    const KanbanColumn* col = ds ? ds->FindColumn(columnId) : nullptr;
+    return col ? HeaderCaption(*col) : std::string();
+}
+
+ButtonStyle UltraCanvasKanbanBoardElement::GetColumnButtonStyle(int columnId) const {
+    ButtonStyle button;
+    auto ds = GetKanbanDataSource();
+    const KanbanColumn* col = ds ? ds->FindColumn(columnId) : nullptr;
+    if (!col) return button;
+
+    const bool textRow = style.headerShape == KanbanHeaderShape::TextRow;
+    const Color accent = ColumnColor(static_cast<size_t>(ds->ColumnIndexOf(columnId)), *col);
+    // A text row's header is bare text on the board, over a rule.
+    const Color ground = style.boardPanelColor.a != 0 ? style.boardPanelColor : style.background;
+    const Color face = textRow ? ground.WithAlpha(255) : accent;
+    const Color ink = HeaderInk(accent);
+    // The pointer over it and the press move the face toward its ink, so
+    // both show on a light and on a dark column.
+    button.normalColor = face;
+    button.hoverColor = face.Blend(ink, 0.14f).WithAlpha(255);
+    button.pressedColor = face.Blend(ink, 0.26f).WithAlpha(255);
+    button.normalTextColor = button.hoverTextColor = button.pressedTextColor = ink;
+    button.borderColor = textRow ? style.separatorColor.WithAlpha(255) : face;
+    button.focusedColor = ink;
+    button.borderWidth = 1.0f;
+    button.fontSize = style.headerFontSize;
+    button.fontWeight = FontWeight::Bold;
+    button.cornerRadius = textRow || style.headerShape == KanbanHeaderShape::Bar
+                                  ? 3.0f : style.headerHeight / 2.0f;
+    return button;
 }
 
 Color UltraCanvasKanbanBoardElement::CardFaceColor(const KanbanCard& card,
@@ -2021,10 +2080,10 @@ void UltraCanvasKanbanBoardElement::RenderColumnHeader(IRenderContext* ctx,
     Color accent = ColumnColor(columnIndex, col);
     bool renaming = renamingColumnId == col.id;
 
-    std::string caption = renaming ? renameBuffer + "|" : col.title;
-    if (style.uppercaseHeaders) caption = ToUpper(caption);
-    if (!renaming && style.showCardCount) {
-        caption += " (" + std::to_string(ds->CardCountInColumn(col.id)) + ")";
+    std::string caption = HeaderCaption(col);
+    if (renaming) {
+        caption = renameBuffer + "|";
+        if (style.uppercaseHeaders) caption = ToUpper(caption);
     }
 
     Rect2Dd headerRect = cl.headerRect;
@@ -2065,10 +2124,7 @@ void UltraCanvasKanbanBoardElement::RenderColumnHeader(IRenderContext* ctx,
             break;
     }
 
-    Color textColor = style.headerShape == KanbanHeaderShape::TextRow
-                              ? style.headerTextColor
-                              : (IsLightColor(accent) ? Color(40, 42, 48)
-                                                      : style.headerTextColor);
+    Color textColor = HeaderInk(accent);
     ctx->SetTextPaint(textColor);
     ctx->SetFontSize(style.headerFontSize);
     ctx->SetFontWeight(FontWeight::Bold);
@@ -2728,6 +2784,7 @@ std::string UltraCanvasKanbanBoardElement::BuildCardTooltip(
         if (lane) out << "\nLane: " << lane->title;
     }
     if (!card.description.empty()) out << "\n" << card.description;
+    if (!card.link.empty()) out << "\n" << card.link;
     if (card.priority != KanbanPriority::NoPriority) {
         out << "\nPriority: " << PriorityName(card.priority);
     }
@@ -2990,11 +3047,13 @@ bool UltraCanvasKanbanBoardElement::HandleDoubleClick(const UCEvent& event) {
 
     const CardLayout* over = CardAt(event.pointer);
     if (over) {
-        SelectCard(over->cardId);
+        const int cardId = over->cardId;   // the layout may go with a callback
+        SelectCard(cardId);
         if (editable) {
-            OpenCardEditor(over->cardId);
+            if (onEditCard && onEditCard(cardId)) return true;
+            OpenCardEditor(cardId);
         }
-        if (onCardDoubleClick) onCardDoubleClick(over->cardId);
+        if (onCardDoubleClick) onCardDoubleClick(cardId);
         return true;
     }
     return false;
@@ -3013,7 +3072,43 @@ static bool IsTypedText(const UCEvent& event) {
     return first >= 32 && first != 127;
 }
 
+// Ctrl+V (Cmd+V on a Mac) and Shift+Insert.
+static bool IsPasteKey(const UCEvent& event) {
+    if (event.alt) return false;
+    if (event.virtualKey == UCKeys::V) return (event.ctrl || event.meta) && !event.shift;
+    return event.virtualKey == UCKeys::Insert && event.shift && !event.ctrl && !event.meta;
+}
+
+void UltraCanvasKanbanBoardElement::PasteText() {
+    std::string text;
+    if (!GetClipboardText(text) || text.empty()) return;
+    const bool multiline = renamingColumnId < 0 && editor.open &&
+                           editor.fields[editor.focusedField].multiline;
+    std::string clean;
+    clean.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i) {
+        unsigned char ch = static_cast<unsigned char>(text[i]);
+        // A Windows line end is one line end; in a one-line field each of
+        // them, and a tab anywhere, is a space.
+        if (ch == '\r') {
+            if (i + 1 < text.size() && text[i + 1] == '\n') continue;
+            ch = '\n';
+        }
+        if (ch == '\t' || (ch == '\n' && !multiline)) ch = ' ';
+        if ((ch < 32 && ch != '\n') || ch == 127) continue;
+        clean += static_cast<char>(ch);
+    }
+    if (!multiline) clean = TrimText(clean);
+    if (renamingColumnId >= 0) renameBuffer += clean;
+    else if (editor.open) editor.fields[editor.focusedField].text += clean;
+    RequestRedraw();
+}
+
 bool UltraCanvasKanbanBoardElement::HandleKeyDown(const UCEvent& event) {
+    if ((renamingColumnId >= 0 || editor.open) && IsPasteKey(event)) {
+        PasteText();
+        return true;
+    }
     // Inline column rename.
     if (renamingColumnId >= 0) {
         if (event.virtualKey == UCKeys::Return) CommitRename(true);
@@ -3123,6 +3218,7 @@ void UltraCanvasKanbanBoardElement::CommitRename(bool save) {
 void UltraCanvasKanbanBoardElement::StartAddCard(int columnId) {
     auto ds = GetKanbanDataSource();
     if (!ds) return;
+    if (onAddCard && onAddCard(columnId)) return;
     int laneId = -1;
     if (!ds->GetLanes().empty()) laneId = ds->GetLanes().front().id;
     int cardId = ds->AddCard(columnId, "", laneId);

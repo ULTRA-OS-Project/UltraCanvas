@@ -30,6 +30,11 @@
 //
 // Built only when libmongoc is found (ULTRADATABASE_HAS_MONGO); without it
 // the driver is not registered, and a "mongodb" connection says so.
+// Version: 0.2.2 - a filter, projection, sort, command or index keys that is a JSON array is refused;
+//                 only an update may be one (a pipeline)
+// Version: 0.2.1 - a replace refuses a JSON array as its replacement, as an insert does
+// Version: 0.2.0 - InsertBatch: one insertMany, ordered or not, each document refused reported;
+//                 a JSON array is not taken as a document to insert
 // Version: 0.1.1
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -148,8 +153,8 @@ bool UpdateTakesComment() {
     return takes;
 }
 
-// `what` ("the filter") parsed; "" is an empty document.
-bool Parse(const std::string& json, const char* what, Doc& out, UltraDbResult& error) {
+// JSON text parsed; "" is an empty document.
+bool ParseJson(const std::string& json, const char* what, Doc& out, UltraDbResult& error) {
     const std::string text = json.empty() ? std::string("{}") : json;
     bson_error_t e;
     bson_t* doc = bson_new_from_json(reinterpret_cast<const uint8_t*>(text.data()), static_cast<ssize_t>(text.size()), &e);
@@ -160,6 +165,27 @@ bool Parse(const std::string& json, const char* what, Doc& out, UltraDbResult& e
     }
     out = Doc(doc);
     return true;
+}
+
+// `what` ("the filter") parsed as a document. A JSON array is refused:
+// libbson takes one as a document with the keys "0", "1", ... - a filter, a
+// projection or a sort that matches or names nothing without an error, a
+// document written with those fields. Only an update may be an array, a
+// pipeline of stages (ParseUpdate).
+bool Parse(const std::string& json, const char* what, Doc& out, UltraDbResult& error) {
+    const size_t first = json.find_first_not_of(" \t\r\n");
+    if (first != std::string::npos && json[first] == '[') {
+        error = UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
+                                     std::string(what) + " is a JSON array, not a document ({...})", kDriverId);
+        return false;
+    }
+    return ParseJson(json, what, out, error);
+}
+
+// An update: operators ({"$set": ...}) or a pipeline of stages ([...]),
+// which libmongoc tells by those keys "0", "1", ...
+bool ParseUpdate(const std::string& json, Doc& out, UltraDbResult& error) {
+    return ParseJson(json, "the update", out, error);
 }
 
 // ===== ERRORS =====
@@ -185,6 +211,8 @@ UltraDbResultCode MapError(const bson_error_t& e) {
             return UltraDbResultCode::QueryFailed;
     }
 }
+
+bool DuplicateKeyCode(int64_t code) { return code == 11000 || code == 11001 || code == 12582; }
 
 UltraDbResult Fail(const bson_error_t& e, const std::string& context) {
     UltraDbResult r = UltraDbResult::Error(MapError(e), context + ": " + e.message, kDriverId);
@@ -478,6 +506,125 @@ public:
         return r;
     }
 
+    UltraDbResult InsertBatch(const std::string& collection, const std::vector<std::string>& documents, bool ordered,
+                              UltraDbDocumentWrite& out) override {
+        out = UltraDbDocumentWrite{};
+        if (config_.readOnly) return ReadOnly("an insert");
+        // Parsed first: one that does not parse is refused here, before it is
+        // sent - in order, the batch ends at it.
+        std::vector<Doc> docs;
+        std::vector<const bson_t*> pointers;
+        std::vector<size_t> origin;          // the index in `documents` of each one sent
+        std::vector<std::string> ids;
+        docs.reserve(documents.size());
+        for (size_t i = 0; i < documents.size(); ++i) {
+            Doc parsed;
+            UltraDbResult r;
+            if (!Parse(documents[i], "the document", parsed, r)) {
+                UltraDbDocumentError refused;
+                refused.index = i;
+                refused.code = r.code;
+                refused.message = r.message;
+                out.errors.push_back(std::move(refused));
+                if (ordered) break;
+                continue;
+            }
+            if (!bson_has_field(parsed.get(), "_id")) {
+                bson_t* withId = bson_new();
+                bson_oid_t oid;
+                bson_oid_init(&oid, nullptr);
+                BSON_APPEND_OID(withId, "_id", &oid);
+                bson_concat(withId, parsed.get());
+                parsed = Doc(withId);
+            }
+            bson_iter_t iter;
+            bson_iter_init_find(&iter, parsed.get(), "_id");
+            ids.push_back(ValueJson(&iter));
+            docs.push_back(std::move(parsed));
+            pointers.push_back(docs.back().get());
+            origin.push_back(i);
+        }
+        std::vector<UltraDbDocumentError> refusedBefore = std::move(out.errors);
+        out.errors.clear();
+        std::vector<bool> written(pointers.size(), false);
+        if (!pointers.empty()) {
+            ULTRADB_MONGO_COLLECTION(collection);
+            Doc opts(BCON_NEW("ordered", BCON_BOOL(ordered), "comment", BCON_UTF8(tag_.c_str())));
+            bson_t reply;
+            bson_error_t e;
+            const bool ok =
+                mongoc_collection_insert_many(coll.c, pointers.data(), pointers.size(), opts.get(), &reply, &e);
+            const int64_t inserted = NumberAt(&reply, "insertedCount");
+            // The server's refusals, by their place in what was sent.
+            std::vector<bool> refusedHere(pointers.size(), false);
+            bson_iter_t iter, item;
+            if (bson_iter_init_find(&iter, &reply, "writeErrors") && BSON_ITER_HOLDS_ARRAY(&iter) &&
+                bson_iter_recurse(&iter, &item)) {
+                while (bson_iter_next(&item)) {
+                    if (!BSON_ITER_HOLDS_DOCUMENT(&item)) continue;
+                    uint32_t length = 0;
+                    const uint8_t* data = nullptr;
+                    bson_iter_document(&item, &length, &data);
+                    bson_t entry;
+                    if (!bson_init_static(&entry, data, length)) continue;
+                    const int64_t at = NumberAt(&entry, "index", -1);
+                    if (at < 0 || at >= static_cast<int64_t>(pointers.size())) continue;
+                    const int64_t code = NumberAt(&entry, "code");
+                    bson_error_t one{};
+                    one.domain = MONGOC_ERROR_SERVER;
+                    one.code = static_cast<uint32_t>(code);
+                    UltraDbDocumentError refused;
+                    refused.index = origin[static_cast<size_t>(at)];
+                    refused.code = MapError(one);
+                    refused.duplicateKey = DuplicateKeyCode(code);
+                    refused.serverCode = std::to_string(code);
+                    refused.message = StringAt(&entry, "errmsg");
+                    out.errors.push_back(std::move(refused));
+                    refusedHere[static_cast<size_t>(at)] = true;
+                }
+            }
+            bson_destroy(&reply);
+            // Written: in order, those before the first refusal; else every
+            // one not refused - as many as the server counted.
+            int64_t counted = 0;
+            for (size_t k = 0; k < pointers.size() && counted < inserted; ++k) {
+                if (refusedHere[k]) {
+                    if (ordered) break;
+                    continue;
+                }
+                written[k] = true;
+                ++counted;
+            }
+            out.modified = counted;
+            for (size_t k = 0; k < pointers.size(); ++k)
+                if (written[k]) out.insertedIds.push_back(ids[k]);
+            // Failed with nothing a document did: the connection, a write
+            // concern - the whole call's error.
+            if (!ok && out.errors.empty()) return Fail(e, "the insert failed");
+        }
+        // In order, a refusal before the document that did not parse means
+        // it was never reached.
+        for (UltraDbDocumentError& refused : refusedBefore) {
+            if (ordered && !out.errors.empty() && out.errors.front().index < refused.index) break;
+            out.errors.push_back(std::move(refused));
+        }
+        std::sort(out.errors.begin(), out.errors.end(),
+                  [](const UltraDbDocumentError& a, const UltraDbDocumentError& b) { return a.index < b.index; });
+        if (ordered && out.errors.size() > 1) out.errors.resize(1);
+        if (out.errors.empty()) {
+            UltraDbResult ok = UltraDbResult::Ok();
+            ok.affectedRows = out.modified;
+            return ok;
+        }
+        const UltraDbDocumentError& first = out.errors.front();
+        UltraDbResult r = UltraDbResult::Error(first.code,
+                                               "document " + std::to_string(first.index + 1) + ": " + first.message,
+                                               kDriverId);
+        r.sqlState = first.serverCode;
+        r.affectedRows = out.modified;
+        return r;
+    }
+
     UltraDbResult Find(const std::string& collection, const std::string& filter, const UltraDbFindOptions& options,
                        std::vector<std::string>& out) override {
         out.clear();
@@ -525,7 +672,11 @@ public:
         if (config_.readOnly) return ReadOnly(mode == UltraDbDocUpdate::Replace ? "a replace" : "an update");
         UltraDbResult r;
         Doc query, change;
-        if (!Parse(filter, "the filter", query, r) || !Parse(update, "the update", change, r)) return r;
+        if (!Parse(filter, "the filter", query, r)) return r;
+        // A replacement is a document; an update, operators or a pipeline.
+        if (mode == UltraDbDocUpdate::Replace ? !Parse(update, "the replacement", change, r)
+                                              : !ParseUpdate(update, change, r))
+            return r;
         ULTRADB_MONGO_COLLECTION(collection);
         Doc opts(BCON_NEW("upsert", BCON_BOOL(upsert)));
         if (UpdateTakesComment()) BSON_APPEND_UTF8(opts.b, "comment", tag_.c_str());

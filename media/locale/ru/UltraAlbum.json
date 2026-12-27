@@ -1,0 +1,39 @@
+{
+  "@language": "ru",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "one": "{n} фото",
+    "few": "{n} фото",
+    "many": "{n} фото"
+  },
+  "1 selected": {
+    "one": "Выбрано: {n}",
+    "few": "Выбрано: {n}",
+    "many": "Выбрано: {n}"
+  },
+  "1 video": {
+    "one": "{n} видео",
+    "few": "{n} видео",
+    "many": "{n} видео"
+  },
+  "Allow access": "Разрешить доступ",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "Разрешите фото и видео в разделе «Разрешения» в настройках UltraAlbum.",
+  "Ask again": "Спросить снова",
+  "Choose more": "Выбрать ещё",
+  "Choose photos": "Выбрать фото",
+  "Days": "Дни",
+  "No access to your photos": "Нет доступа к вашим фото",
+  "No photos here": "Здесь нет фото",
+  "No photos yet": "Пока нет фото",
+  "Only the photos you chose are shown.": "Показаны только выбранные вами фото.",
+  "Open settings": "Открыть настройки",
+  "Reading your photos": "Чтение ваших фото",
+  "See your photos here": "Смотрите здесь свои фото",
+  "Select": "Выбрать",
+  "The photos and videos you take appear here.": "Здесь появятся снятые вами фото и видео.",
+  "This photo cannot be opened. Its file may be gone.": "Это фото не удаётся открыть. Возможно, его файла больше нет.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum пока не умеет читать фото на этом устройстве.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum не разрешено читать фото и видео на этом устройстве, поэтому показывать нечего.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum показывает фото и видео с этого устройства. Они остаются на нём: ничего не отправляется.",
+  "You have not chosen any photos for UltraAlbum.": "Вы не выбрали ни одного фото для UltraAlbum."
+}

@@ -11,8 +11,9 @@
 //   status->SetText(UltraCloud::DescribeResult(r));
 //   status->SetTooltip(UltraCloud::ResultDetail(r));
 //
+// Version: 0.2.0 - StorageFull
 // Version: 0.1.0
-// Last Modified: 2026-11-06
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -41,6 +42,7 @@ inline std::string DescribeResult(const Result& r) {
         case ResultCode::IoError:         return Tr("A file on this computer could not be read or written.");
         case ResultCode::RateLimited:     return Tr("The cloud service is limiting requests - wait a moment and try again.");
         case ResultCode::Cancelled:       return Tr("Cancelled");
+        case ResultCode::StorageFull:     return Tr("The cloud storage is full - delete files there or get more storage.");
         case ResultCode::Unknown:         break;
     }
     return Tr("Something went wrong with the cloud service.");

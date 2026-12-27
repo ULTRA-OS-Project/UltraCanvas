@@ -1,7 +1,7 @@
 # Trusted signing keys
 
-The public keys `ultrastore` trusts out of the box, one per file, as 64 hex
-digits (`ultrastore pubkey <seed>` prints one; `ultrastore keygen` makes a
+The public keys `UltraStore` trusts out of the box, one per file, as 64 hex
+digits (`UltraStore pubkey <seed>` prints one; `UltraStore keygen` makes a
 pair). The build compiles every `*.pub` here into the program through the
 generated `UltraStoreBuiltin.h`, so a fresh install trusts the right key with
 nothing fetched; the user adds further keys on the window's Settings page,

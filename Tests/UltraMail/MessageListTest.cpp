@@ -15,25 +15,43 @@
 // out from here hands the selection to the one after it.
 //
 // The filter panel beside the search field narrows the list by an address,
-// the subject and a span of days, together.
+// the subject and a span of days, together. Its two date fields show a whole
+// date however narrow the list is: there its Clear button goes under them.
+// The list's title ends in "…" there when it is too long, and the whole of it
+// is the tooltip under the pointer.
 //
 // The search field finds a word in the text of the downloaded messages, read
 // off the UI thread, as well as in the sender and the subject.
 //
+// A deletion shows while the server works on it: the rows red and counted in
+// the title, each one out of the list as the server confirms it.
+//
+// A filter belongs to its account: another account starts unfiltered, and
+// coming back puts it on again and asks "Keep filter" / "Reset filter".
+//
 // Builds the mail view on an in-memory store in a real window, so it runs
 // under Xvfb (xvfb-run -a) and skips itself without a DISPLAY.
+// Version: 1.5.0 - the list's title in a narrow list
+// Version: 1.4.0 - the filter panel's date fields in a narrow list
+// Version: 1.3.0 - a deletion shows while it runs (MarkDeleting, MessageDeleted)
+// Version: 1.3.0 - so does what the search field holds
+// Version: 1.2.0 - a filter belongs to its account (Keep filter / Reset filter)
 // Version: 1.1.0 - the search field looks in the messages' text
 // Version: 1.0.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasDatePicker.h"
 #include "UltraCanvasGroupBox.h"
 #include "UltraCanvasListView.h"
+#include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasSplitPane.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTooltipManager.h"
 #include "UltraCanvasWindow.h"
 #include "UltraMailMailView.h"
 #include "UltraMailStorage.h"
@@ -326,6 +344,80 @@ int main() {
     view.SetCriteria({});
     TEST("no condition: everything again", view.ShownMessages().size() == 81);
 
+    // ----- its date fields, in a wide and in the narrowest list -----
+    auto* split = dynamic_cast<UltraCanvasSplitPane*>(root->FindChildById("mailInnerSplit"));
+    auto* from  = dynamic_cast<UltraCanvasDatePicker*>(root->FindChildById("messageFilterFrom"));
+    auto* to    = dynamic_cast<UltraCanvasDatePicker*>(root->FindChildById("messageFilterTo"));
+    auto* clear = root->FindChildById("messageFilterClear");
+    TEST("the panel has its date fields and its Clear button", split && from && to && clear);
+    if (funnel && panel && split && from && to && clear) {
+        funnel->onClick();
+        const auto topOf    = [](UltraCanvasUIElement* e) { return e->GetPositionInWindow().y; };
+        const auto bottomOf = [&](UltraCanvasUIElement* e) { return topOf(e) + e->GetHeight(); };
+        const auto rightOf  = [](UltraCanvasUIElement* e) { return e->GetPositionInWindow().x + e->GetWidth(); };
+        // What a field needs for a whole date, beside its margin and button.
+        IRenderContext* ctx = window->GetRenderContext();
+        ctx->SetFontFace(from->GetStyle().fontFamily, FontWeight::Normal, FontSlant::Normal);
+        ctx->SetFontSize(from->GetStyle().fontSize);
+        const float needed = static_cast<float>(ctx->GetTextLineWidth("2026-12-24"))
+                           + from->GetStyle().paddingLeft + from->GetStyle().buttonWidth;
+
+        split->SetPaneFixedSize(0, 520);
+        frames();
+        TEST("a wide list has the dates and Clear in one row",
+             bottomOf(clear) <= bottomOf(from) + 1 && bottomOf(to) <= bottomOf(from) + 1);
+        TEST("a wide list's date fields show a whole date", from->GetWidth() >= needed && to->GetWidth() >= needed);
+        split->SetPaneFixedSize(0, 300);
+        frames();
+        std::cerr << "      300 px: fields " << from->GetWidth() << " / " << to->GetWidth()
+                  << ", a date needs " << needed << std::endl;
+        TEST("the narrowest list's date fields show a whole date",
+             from->GetWidth() >= needed && to->GetWidth() >= needed);
+        TEST("... beside each other, with Clear under them",
+             topOf(from) == topOf(to) && topOf(clear) >= bottomOf(from));
+        TEST("... all of it inside the panel, and the list under it",
+             bottomOf(clear) <= bottomOf(panel) + 1 && rightOf(to) <= rightOf(panel) + 1
+             && topOf(list) >= bottomOf(clear));
+        funnel->onClick();
+
+        // ----- the list's title there: all 81 selected make it a long one -----
+        list->OnEvent(Key(UCKeys::A, /*shift=*/false, /*ctrl=*/true));
+        frames();
+        const std::string mark = "\xE2\x80\xA6";
+        const std::string whole = box->GetTitle();
+        const std::string cut   = box->GetShownTitle();
+        std::cerr << "      300 px: \"" << cut << "\" of \"" << whole << "\"" << std::endl;
+        TEST("a title too long for the list ends in an ellipsis",
+             whole.find("81 selected") != std::string::npos && cut != whole
+             && cut.size() > mark.size() && cut.compare(cut.size() - mark.size(), mark.size(), mark) == 0);
+        const auto pointAt = [&](UCEventType type, int x, int y) {
+            UCEvent event;
+            event.type = type;
+            event.pointer = Point2Di(x, y);
+            const Point2Df origin = box->GetPositionInWindow();
+            event.pointerWindow = Point2Di(static_cast<int>(origin.x) + x, static_cast<int>(origin.y) + y);
+            box->OnEvent(event);
+        };
+        const auto tooltipShows = [&](const std::string& text) {
+            return (UltraCanvasTooltipManager::IsVisible() || UltraCanvasTooltipManager::IsPending())
+                   && UltraCanvasTooltipManager::GetCurrentText() == text;
+        };
+        UltraCanvasTooltipManager::HideTooltipImmediately();
+        pointAt(UCEventType::MouseMove, 60, 8);
+        TEST("and the whole of it is the tooltip under the pointer", tooltipShows(whole));
+        pointAt(UCEventType::MouseLeave, -1, -1);
+        TEST("which goes with the pointer", !UltraCanvasTooltipManager::IsPending());
+        split->SetPaneFixedSize(0, 520);
+        frames();
+        TEST("a wide list shows the whole title", box->GetShownTitle() == whole);
+        UltraCanvasTooltipManager::HideTooltipImmediately();
+        pointAt(UCEventType::MouseMove, 60, 8);
+        TEST("and needs no tooltip for it",
+             !UltraCanvasTooltipManager::IsPending() && !UltraCanvasTooltipManager::IsVisible());
+        selection->Select(0);
+        frames();
+    }
+
     // ----- the search field and the messages' text -----
     namespace fs = std::filesystem;
     const fs::path mailDir = fs::temp_directory_path() / "ultramail-message-list-test";
@@ -378,6 +470,250 @@ int main() {
         TEST("an empty search: everything again", view.ShownMessages().size() == 81);
     }
     fs::remove_all(mailDir, ec);
+
+    // ----- a filter belongs to its account -----
+    // Left with a filter, an account gets it back on the next visit, with
+    // the question whether to keep it; another account starts unfiltered.
+    UltraCanvasDialogManager::SetUseNativeDialogs(false);
+    accounts.resize(2);
+    accounts[1].accountId = "max";
+    accounts[1].email = "max@example.com";
+    accounts[1].shortName = "max";
+    store.UpsertAccount(accounts[1]);
+    UltraMail::Folder maxInbox = inbox;
+    maxInbox.accountId = "max";
+    store.UpsertFolder(maxInbox);
+    for (int64_t uid = 1; uid <= 3; ++uid) {
+        MessageEnvelope m = Mail(uid, /*read=*/false);
+        m.accountId = "max";
+        store.UpsertMessage(m);
+    }
+    view.SetAccounts(accounts);
+    auto settle = [&]() {
+        app.ProcessPostedTasks();   // the question is asked a moment after the switch
+        frames();
+    };
+    auto question = []() { return UltraCanvasDialogManager::GetCurrentModalDialog(); };
+    auto answer = [&](const std::string& label) {
+        auto dialog = question();
+        if (!dialog) return false;
+        auto* button = dynamic_cast<UltraCanvasButton*>(dialog->FindChildById("DialogBtn_Custom_" + label));
+        if (!button || !button->onClick) return false;
+        button->onClick();
+        settle();
+        return question() == nullptr;
+    };
+    MessageCriteria fromSender1;
+    fromSender1.address = "sender1@example";
+    auto filterErika = [&]() {
+        view.SetCriteria(fromSender1);
+        MessageFilter unread;
+        unread.kind = MessageFilterKind::Unread;
+        view.SetFilter(unread);
+    };
+    filterErika();
+    const std::size_t filtered = view.ShownMessages().size();
+    TEST("the account's list is filtered (unread, from sender 1)",
+         filtered > 0 && filtered < 20 && view.Criteria().Active() && view.Filter().Active());
+
+    view.ShowAccount("max");
+    settle();
+    TEST("another account starts unfiltered", !view.Criteria().Active() && !view.Filter().Active() &&
+                                              view.ShownMessages().size() == 3);
+    TEST("and asks nothing", question() == nullptr);
+
+    view.ShowAccount("erika");
+    settle();
+    TEST("coming back puts the account's filter on again",
+         view.Criteria() == fromSender1 && view.Filter().kind == MessageFilterKind::Unread &&
+         view.ShownMessages().size() == filtered);
+    auto asked = question();
+    TEST("and asks about it, naming the account and the filter",
+         asked && asked->GetHeading().find("erika@example.com") != std::string::npos &&
+         asked->GetHeading().find("Unread") != std::string::npos &&
+         asked->GetHeading().find("sender1@example") != std::string::npos);
+    TEST("Keep filter closes the question", answer("Keep filter"));
+    TEST("and the filter stays", view.Criteria() == fromSender1 && view.ShownMessages().size() == filtered);
+
+    view.ShowAccount("max");
+    view.ShowAccount("erika");
+    settle();
+    TEST("the next return asks again", question() != nullptr);
+    TEST("Reset filter closes the question", answer("Reset filter"));
+    TEST("and shows all of the account's mail", !view.Criteria().Active() && !view.Filter().Active() &&
+                                               view.ShownMessages().size() == 81);
+    view.ShowAccount("max");
+    view.ShowAccount("erika");
+    settle();
+    TEST("an account left unfiltered asks nothing on the way back", question() == nullptr);
+
+    // A counter of the account bar sets a filter of its own: the parked one goes.
+    filterErika();
+    view.ShowAccount("max");
+    MessageFilter newToday;
+    newToday.kind = MessageFilterKind::NewToday;
+    view.ShowInbox("erika", newToday);
+    settle();
+    TEST("a counter's filter is not asked about", question() == nullptr && !view.Criteria().Active() &&
+                                                 view.Filter().kind == MessageFilterKind::NewToday);
+    view.SetFilter(MessageFilter{});
+    view.ShowAccount("max");
+    view.ShowAccount("erika");
+    settle();
+    TEST("and the filter it replaced is gone", question() == nullptr);
+
+    // The new-mail notification opens its message, not a filter that could hide it.
+    filterErika();
+    view.ShowAccount("max");
+    TEST("a message opened from the notification is shown",
+         view.OpenMessage("erika", "INBOX", 80));
+    settle();
+    TEST("unfiltered, and nothing asked", question() == nullptr && !view.Criteria().Active());
+    view.ShowAccount("max");
+    view.ShowAccount("erika");
+    settle();
+    TEST("the filter waits for the next visit", question() != nullptr && view.Criteria() == fromSender1);
+    TEST("Reset filter again", answer("Reset filter"));
+
+    // The app's own way from a notification: it switches to the account
+    // (which puts the account's filter on again) and then opens the message.
+    filterErika();
+    view.ShowAccount("max");
+    view.ShowAccount("erika");                       // SwitchToAccount
+    TEST("a message the filter put on again would hide is shown",
+         view.OpenMessage("erika", "INBOX", 80));     // sender 0: not sender 1
+    settle();
+    TEST("the filter is off and nothing is asked",
+         question() == nullptr && !view.Criteria().Active() && !view.Filter().Active() &&
+         Uids(view.SelectedMessages()) == std::vector<int64_t>{80});
+    view.ShowAccount("max");
+    view.ShowAccount("erika");
+    settle();
+    TEST("it is asked about on the next visit", question() != nullptr && view.Criteria() == fromSender1);
+    TEST("Reset filter once more", answer("Reset filter"));
+
+    // A notification of the account on screen, while its filter hides the message.
+    filterErika();
+    TEST("a message the account's own filter hides is shown",
+         view.OpenMessage("erika", "INBOX", 80));
+    settle();
+    TEST("with the filter off", !view.Criteria().Active() && !view.Filter().Active() &&
+                                Uids(view.SelectedMessages()) == std::vector<int64_t>{80});
+    view.ShowAccount("max");
+    view.ShowAccount("erika");
+    settle();
+    TEST("and kept for the next visit", question() != nullptr);
+    TEST("Reset filter after the notification", answer("Reset filter"));
+
+    // ... and while the search hides it.
+    if (search) {
+        search->SetText("Message 3");
+        if (search->onTextChanged) search->onTextChanged("Message 3");
+        TEST("the search hides the message", view.ShownMessages().size() < 81);
+        TEST("a message the search hides is shown", view.OpenMessage("erika", "INBOX", 80));
+        TEST("with the search emptied", search->GetText().empty() && view.ShownMessages().size() == 81);
+    }
+
+    view.ShowAccount("max");
+    view.ShowAccount("erika");
+    settle();
+    TEST("the search is asked about on the next visit", question() != nullptr);
+    TEST("Reset filter empties the search field",
+         answer("Reset filter") && search && search->GetText().empty() && view.ShownMessages().size() == 81);
+
+    // ----- the search belongs to its account too -----
+    if (search) {
+        auto type = [&](const std::string& text) {
+            search->SetText(text);
+            if (search->onTextChanged) search->onTextChanged(text);
+        };
+        type("Message 7");
+        const std::size_t found = view.ShownMessages().size();
+        TEST("a search narrows the list", found > 0 && found < 81);
+        view.ShowAccount("max");
+        settle();
+        TEST("another account starts with an empty search field", search->GetText().empty());
+        TEST("and lists all of its mail, asking nothing",
+             view.ShownMessages().size() == 3 && question() == nullptr &&
+             box->GetTitle().find("Message 7") == std::string::npos);
+
+        type("Message 2");
+        TEST("it has a search of its own", view.ShownMessages().size() == 1);
+        view.ShowInbox("erika", MessageFilter{});   // its card in the account bar
+        settle();
+        TEST("coming back fills in the account's own search",
+             search->GetText() == "Message 7" && view.ShownMessages().size() == found);
+        asked = question();
+        TEST("and asks about it, naming what was searched",
+             asked && asked->GetHeading().find("Message 7") != std::string::npos);
+        TEST("Keep filter keeps the search",
+             answer("Keep filter") && search->GetText() == "Message 7" && view.ShownMessages().size() == found);
+
+        view.ShowFolder("max", "INBOX");            // its folder in the tree
+        settle();
+        TEST("each account gets its own back", search->GetText() == "Message 2" &&
+                                               view.ShownMessages().size() == 1 && question() != nullptr);
+        TEST("Reset filter shows all of its mail",
+             answer("Reset filter") && search->GetText().empty() && view.ShownMessages().size() == 3);
+        view.ShowAccount("erika");
+        settle();
+        TEST("and leaves the other account's search alone",
+             search->GetText() == "Message 7" && answer("Reset filter") && view.ShownMessages().size() == 81);
+        view.ShowAccount("max");
+        view.ShowAccount("erika");
+        settle();
+        TEST("no search, no question", question() == nullptr && search->GetText().empty());
+    }
+
+    // A filter that lets the message through stays on.
+    filterErika();
+    TEST("a message the filter lets through is shown", view.OpenMessage("erika", "INBOX", 85));
+    TEST("and the filter stays", view.Criteria() == fromSender1 && view.Filter().Active());
+    view.SetCriteria({});
+    view.SetFilter(MessageFilter{});
+
+    // ----- a deletion shows while the server works on it -----
+    // The app marks what it deletes as it starts (red rows, "deleting {n}…")
+    // and reports each message the server has done: its row goes at once.
+    const std::vector<MessageEnvelope> three(view.ShownMessages().begin(),
+                                             view.ShownMessages().begin() + 3);
+    view.MarkDeleting(three, true);
+    frames();
+    TEST("the messages being deleted are marked",
+         view.IsDeleting(three[0]) && view.IsDeleting(three[1]) && view.IsDeleting(three[2]) &&
+         !view.IsDeleting(view.ShownMessages()[3]));
+    TEST("the title says how many are being deleted",
+         box->GetTitle().find("deleting 3") != std::string::npos);
+    deletedOne.clear();
+    deletedMany.clear();
+    list->OnEvent(Key(UCKeys::A, /*shift=*/false, /*ctrl=*/true));
+    list->OnEvent(Key(UCKeys::Delete));
+    TEST("a second Delete leaves out what is being deleted already",
+         deletedMany.size() == 1 && deletedMany[0].size() == view.ShownMessages().size() - 3);
+    selection->Select(0);
+    frames();
+    deletedOne.clear();
+    view.DeleteSelected();
+    TEST("one being deleted already is not handed over again", deletedOne.empty());
+    view.Reload();
+    frames();
+    TEST("a refresh of the list keeps them marked",
+         view.IsDeleting(three[1]) && box->GetTitle().find("deleting 3") != std::string::npos);
+
+    const std::size_t before = view.ShownMessages().size();
+    store.RemoveMessage("erika", "INBOX", three[0].uid);   // the server took the first
+    view.MessageDeleted(three[0]);
+    app.ProcessPostedTasks();
+    frames();
+    TEST("a message the server has deleted leaves the list at once",
+         view.ShownMessages().size() == before - 1 && !view.IsDeleting(three[0]) &&
+         box->GetTitle().find("deleting 2") != std::string::npos);
+    view.MarkDeleting({three[1], three[2]}, false);         // the server refused the rest
+    frames();
+    TEST("a failed deletion leaves the rest as they were",
+         !view.IsDeleting(three[1]) && !view.IsDeleting(three[2]) &&
+         view.ShownMessages().size() == before - 1 &&
+         box->GetTitle().find("deleting") == std::string::npos);
 
     window->Close();
     std::cerr << "----------------------------------------" << std::endl;

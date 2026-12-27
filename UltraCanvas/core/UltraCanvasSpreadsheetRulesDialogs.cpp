@@ -4,11 +4,12 @@
 // SetSelectionValidation, SetCellComment, SetCellHyperlink, OpenHyperlink)
 // and the dialogs that edit them, each a form (UltraCanvasFormLayout) of the
 // framework's own elements in a modal dialog.
+// Version: 1.2.0 - a rule's line in the list is one translated sentence per comparison (TrF)
 // Version: 1.1.0 - conditional formats and validation rules are undo steps (RecordRulesStep), the
 //                  dialogs' changes too; a dialog is as tall as the rows shown (FitRulesForm), holds
 //                  its caption column, and its lists and fields fill its width
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheet.h"
@@ -472,15 +473,30 @@ int PresetOfColours(const ConditionalFormatRule& rule) {
 
 // One line naming a rule, for the list of those over the selection.
 std::string DescribeRule(const ConditionalFormat& format, const ConditionalFormatRule& rule) {
-    const std::vector<std::string> kinds = RuleKindNames();
-    std::string text = format.range.ToString() + ": " + kinds[static_cast<size_t>(KindOfRule(rule))];
+    // A whole sentence per comparison, so a language puts the words in its
+    // own order: the range is {0}, the values {1} and {2}
+    const std::string range = format.range.ToString();
     if (rule.type == ConditionalFormatType::CellValue) {
-        text += " " + OperatorNames()[static_cast<size_t>(OperatorIndex(rule.op))] + " " + rule.formula1;
-        if (NeedsSecondValue(rule.op)) text += " " + Tr("and") + " " + rule.formula2;
-    } else if (!rule.formula1.empty() && rule.type != ConditionalFormatType::AboveAverage) {
-        text += " " + rule.formula1;
+        const std::string& a = rule.formula1;
+        const std::string& b = rule.formula2;
+        switch (rule.op) {
+            case ValidationOperator::Between:        return TrF("{0}: cell value between {1} and {2}", range, a, b);
+            case ValidationOperator::NotBetween:     return TrF("{0}: cell value not between {1} and {2}", range, a, b);
+            case ValidationOperator::Equal:          return TrF("{0}: cell value equal to {1}", range, a);
+            case ValidationOperator::NotEqual:       return TrF("{0}: cell value not equal to {1}", range, a);
+            case ValidationOperator::GreaterThan:    return TrF("{0}: cell value greater than {1}", range, a);
+            case ValidationOperator::LessThan:       return TrF("{0}: cell value less than {1}", range, a);
+            case ValidationOperator::GreaterOrEqual: return TrF("{0}: cell value greater than or equal to {1}", range, a);
+            case ValidationOperator::LessOrEqual:    return TrF("{0}: cell value less than or equal to {1}", range, a);
+            default: break;
+        }
     }
-    return text;
+    const std::string kind = RuleKindNames()[static_cast<size_t>(KindOfRule(rule))];
+    if (!rule.formula1.empty() && rule.type != ConditionalFormatType::CellValue
+            && rule.type != ConditionalFormatType::AboveAverage) {
+        return TrF("{0}: {1} {2}", range, kind, rule.formula1);
+    }
+    return TrF("{0}: {1}", range, kind);
 }
 
 struct ConditionalDialogState {

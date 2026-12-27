@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminRoutines.cpp
+// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.3.0 - SQL Server: triggers, functions and procedures from sys.objects; CREATE OR ALTER to edit
 // Version: 0.2.0 - MySQL / MariaDB: triggers, functions and procedures; DELIMITER scripts to edit
 // Version: 0.1.0
@@ -7,9 +8,14 @@
 
 #include "DbAdminExport.h"   // QuotedName
 
+#include <UltraLocalisation/UltraLocalisation.h>
+
 #include <cctype>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+
 namespace {
 
 std::string Text(const UltraDbRow& row, const char* column) {
@@ -206,15 +212,15 @@ std::string WithoutDefiner(const std::string& sql) {
     return sql.substr(0, at) + sql.substr(end);
 }
 
-const char* RoutineKindText(RoutineInfo::Kind kind) {
+std::string RoutineKindText(RoutineInfo::Kind kind) {
     switch (kind) {
-        case RoutineInfo::Kind::Trigger:   return "trigger";
-        case RoutineInfo::Kind::Function:  return "function";
-        case RoutineInfo::Kind::Procedure: return "procedure";
-        case RoutineInfo::Kind::Aggregate: return "aggregate";
-        case RoutineInfo::Kind::Window:    return "window function";
+        case RoutineInfo::Kind::Trigger:   return Tr("trigger");
+        case RoutineInfo::Kind::Function:  return Tr("function");
+        case RoutineInfo::Kind::Procedure: return Tr("procedure");
+        case RoutineInfo::Kind::Aggregate: return Tr("aggregate");
+        case RoutineInfo::Kind::Window:    return Tr("window function");
     }
-    return "routine";
+    return Tr("routine");
 }
 
 UltraDbResult ListRoutines(const std::string& connection, SqlEngine engine, const std::string& schema,
@@ -308,8 +314,8 @@ OperationPlan DropRoutinePlan(SqlEngine engine, const RoutineInfo& routine) {
         plan.statements.push_back(std::string("DROP ") + what + QualifiedName(engine, routine.schema, routine.name));
         plan.transaction = false;   // MySQL commits a DROP as it runs
         if (routine.kind != RoutineInfo::Kind::Trigger)
-            plan.notes.push_back("A trigger, a view or another routine that calls it fails from now on: MySQL does "
-                                 "not check.");
+            plan.notes.push_back(Tr("A trigger, a view or another routine that calls it fails from now on: MySQL does "
+                                    "not check."));
         return plan;
     }
     if (engine == SqlEngine::SqlServer) {
@@ -321,8 +327,8 @@ OperationPlan DropRoutinePlan(SqlEngine engine, const RoutineInfo& routine) {
         plan.statements.push_back(std::string("DROP ") + what + QualifiedName(engine, routine.schema, routine.name));
         plan.beginText = "BEGIN TRANSACTION";
         if (routine.kind != RoutineInfo::Kind::Trigger)
-            plan.notes.push_back("A view or a function bound WITH SCHEMABINDING to it makes the server refuse; "
-                                 "other callers fail from now on.");
+            plan.notes.push_back(Tr("A view or a function bound WITH SCHEMABINDING to it makes the server refuse; "
+                                    "other callers fail from now on."));
         return plan;
     }
     switch (routine.kind) {
@@ -344,8 +350,8 @@ OperationPlan DropRoutinePlan(SqlEngine engine, const RoutineInfo& routine) {
         case RoutineInfo::Kind::Window:
             plan.statements.push_back("DROP FUNCTION " + QualifiedName(engine, routine.schema, routine.name) + "(" +
                                       routine.arguments + ")");
-            plan.notes.push_back("A trigger or a default that calls it makes the server refuse: CASCADE is never "
-                                 "written here.");
+            plan.notes.push_back(Tr("A trigger or a default that calls it makes the server refuse: CASCADE is never "
+                                    "written here."));
             break;
     }
     return plan;

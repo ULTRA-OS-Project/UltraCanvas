@@ -16,6 +16,10 @@
 // held by a shared_ptr: the answers that can come after its window closed -
 // the file and cloud pickers, the plain-text question, a Link… or Picture…
 // dialog - hold it weakly and find nothing to change.
+// A window closed with something written in it asks first whether to keep the
+// message in the Drafts folder (AllowClose, onSaveDraft).
+// Version: 0.12.0 - spell checking (UltraMailSpellCheck) and its button;
+//                   AllowClose: "Save this email into the Draft folder?"
 // Version: 0.11.0 - the Security row: Off | S/MIME | OpenPGP, Sign, Encrypt
 //                  (SetSecureMethods; the draft's secureMethod, sign, encrypt)
 // Version: 0.10.0 - SetAttachmentsRight, kPreferredWidth; the action row on top
@@ -31,7 +35,7 @@
 // Version: 0.6.0 - the full formatting toolbar, and the Plain text | Formatted
 //                  switch
 // Version: 0.5.0
-// Last Modified: 2026-10-14
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -50,6 +54,7 @@
 #include "UltraMailFormatBar.h"
 #include "UltraMailComposer.h"
 #include "UltraMailRecipientComplete.h"
+#include "UltraMailSpellCheck.h"
 
 #include <UltraCloud/UltraCloudService.h>
 
@@ -93,6 +98,29 @@ public:
     // Open the cloud link picker (what the "Cloud link…" button does).
     void OpenCloudLinkPicker() { ChooseCloudLink(); }
 
+    // The message as it is now.
+    Draft CurrentDraft() const { return CollectDraft(); }
+    // Whether it differs from the message the window opened with, or from the
+    // one kept last (MarkSaved). A signature or a quote put in when it opened
+    // is no change, and neither is typing something and deleting it again.
+    bool HasUnsavedChanges() const;
+    void MarkSaved() { saved_ = CurrentState(); }
+
+    // For the window's onWindowClosing: whether it may close now. True when
+    // nothing was written, or the message has been sent (CloseWithoutAsking).
+    // Otherwise false, and the question "Save this email into the Draft
+    // folder?" opens: Yes hands the message to onSaveDraft and closes the
+    // window, No closes it, Escape goes back to writing.
+    bool AllowClose();
+    // Said under the question, for a message whose answers mean something
+    // else than usual (one of the outbox). Empty: where a draft is kept.
+    void SetCloseHint(std::string hint) { closeHint_ = std::move(hint); }
+    // Closes the window as it is: the message has been sent.
+    void CloseWithoutAsking();
+    // The message could be kept: true, and the window closes. False - said to
+    // the user by then - and it stays open, so nothing written is lost.
+    std::function<bool(const Draft&)> onSaveDraft;
+
     // Raised when Send is clicked, with the edited draft.
     std::function<void(const Draft&)> onSend;
     // Raised when Cancel is clicked.
@@ -115,6 +143,19 @@ public:
     RecipientAction markRecipientSpam;        // "Set as SPAM"
 
 private:
+    // What the writer can change, to tell whether anything was.
+    struct State {
+        std::string fields;      // recipients, subject, security, attachments
+        std::string body;        // as written: plain text, or the HTML
+        std::string plainBody;   // the text alone
+        bool        formatted = false;
+        bool operator==(const State& o) const {
+            // Switched between plain and formatted: the same text is no change.
+            return fields == o.fields &&
+                   (formatted == o.formatted ? body == o.body : plainBody == o.plainBody);
+        }
+    };
+    State CurrentState() const;
     Draft CollectDraft() const;
     void ChooseFileToAttach();
     void ChooseCloudLink();
@@ -153,6 +194,11 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>         signBox_;
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>         encryptBox_;
     FormatBar formatBar_;
+    std::shared_ptr<ComposeSpelling> spelling_;
+    State       saved_;
+    std::string closeHint_;
+    bool closeConfirmed_ = false;      // answered, or sent: close without asking
+    bool closeQuestionOpen_ = false;
     bool formatted_ = false;        // which of body_ / rich_ holds the message
     bool switchingMode_ = false;    // SetSelectedIndex from code, not a click
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> attachWrap_;

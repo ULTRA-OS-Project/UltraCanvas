@@ -10,6 +10,11 @@
 // with the tool panels, beside the grid with the toolbar; each change in it is applied to the
 // pivot at once.
 //
+// Version: 0.14.0 - the spelling tools are shared with the documents (UltraOfficeSpelling.h)
+// Version: 0.13.0 - correcting misspelled words as they are entered is remembered
+// Version: 0.12.0 - Insert: rows and columns inserted and deleted; Data: the function list, SUM over the values
+//                   beside the cell; Home: a custom number format, negative numbers in red; Review: spelling,
+//                   its dictionary, both remembered
 // Version: 0.11.0 - Currency and Percent style beside the number format (the Number panel, the Home bar): on
 //                   while the active cell is one, back to General when clicked on
 // Version: 0.10.0 - the pivot field list moves into the Pivot table panel while the tools are panels
@@ -29,10 +34,11 @@
 //                  its properties and Delete chart
 // Version: 0.2.0 - Export as PDF and Print, through the sheet's print pages
 // Version: 0.1.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
+#include "UltraOfficeSpelling.h"
 #include "UltraOfficeToolbar.h"
 #include "UltraOfficeTools.h"
 
@@ -43,6 +49,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetChart.h"
+#include "UltraCanvasSpreadsheetFormulaValues.h"
 #include "UltraCanvasSpreadsheetPivot.h"
 #include "UltraCanvasSpreadsheetPivotPanel.h"
 #include "UltraCanvasModalDialog.h"
@@ -112,6 +119,15 @@ public:
         sheet_->onChartsChange = changed;
         sheet_->onChartSelectionChange = [this](int) { Sync(); };
         sheet_->onPivotTablesChange = changed;
+        sheet_->onSpellCheckChange = [this](bool on) {
+            if (settings_) {
+                OfficeSettings settings(*settings_);
+                settings.SetSheetSpellCheck(on);
+                RememberSpelling(settings);
+                settings.Save();
+            }
+            Sync();
+        };
         BuildTools();
         bars_.Build(tools_, window_);
     }
@@ -131,7 +147,8 @@ public:
     void ApplySettings() override {
         if (!settings_) return;
         sheet_->SetShowGridlines(OfficeSettings(*settings_).GetShowGridlines());
-        SyncView();
+        ApplySpelling();
+        Sync();
     }
 
     void ZoomIn() override { SetZoom(sheet_->GetZoomLevel() + 10); }
@@ -203,7 +220,7 @@ public:
 
     std::string GetStatusText() const override {
         const CellRange range = sheet_->GetSelection();
-        double sum = 0;
+        FormulaSum sum;   // as SUM adds
         int count = 0;
         const long long cells = static_cast<long long>(range.RowCount()) * range.ColCount();
         if (cells > 1 && cells <= 100000) {
@@ -211,14 +228,14 @@ public:
                 for (int c = range.start.col; c <= range.end.col; ++c) {
                     const SpreadsheetCell* cell = sheet_->GetCellIfExists(r, c);
                     if (!cell) continue;
-                    if (const auto number = cell->TryGetNumber()) { sum += *number; ++count; }
+                    if (const auto number = cell->TryGetNumber()) { sum.Add(*number); ++count; }
                 }
             }
         }
         const std::string where = range.ToString();
         if (count == 0) return where;
-        return where + "    " + TrF("Sum {0}", StatusNumber(sum)) + "    " +
-               TrF("Average {0}", StatusNumber(sum / count)) + "    " + TrF("Count {0}", count);
+        return where + "    " + TrF("Sum {0}", StatusNumber(sum.Result())) + "    " +
+               TrF("Average {0}", StatusNumber(sum.Result() / count)) + "    " + TrF("Count {0}", count);
     }
 
 private:
@@ -238,6 +255,29 @@ private:
     // The tools, and the command tabs' bars and the view group built from them.
     ToolTable tools_;
     ToolBars bars_;
+    bool applyingSpelling_ = false;
+
+    // Spelling as it was left: on or off, automatic detection, the dictionary,
+    // words corrected as they are entered.
+    // No dictionary is looked for while it is off.
+    void ApplySpelling() {
+        const OfficeSettings settings(*settings_);
+        PrepareSpelling(settings);
+        if (!settings.GetSheetSpellCheck()) {
+            sheet_->SetSpellCheckEnabled(false);
+            return;
+        }
+        if (sheet_->IsSpellCheckEnabled() || applyingSpelling_) return;
+        applyingSpelling_ = true;   // starting the checker tells its language, and the window comes back here
+        sheet_->SetSpellCheckEnabled(true);
+        applyingSpelling_ = false;
+    }
+
+    // The function list and SUM work on the formula being typed; any other
+    // entry is finished first.
+    void FinishTextEntry() {
+        if (sheet_->IsEditing() && sheet_->GetEditBuffer().rfind("=", 0) != 0) sheet_->StopEditing(true);
+    }
 
     std::function<void()> Act(std::function<void(UltraCanvasSpreadsheet&)> action) {
         UltraCanvasSpreadsheet* sheet = sheet_.get();
@@ -296,20 +336,27 @@ private:
         {
             ToolEntry& format = w.List("sheet-format", Tr("Number format"), Tr("Number format"), P::Number);
             format.list.items = [] {
-                return std::vector<std::string>{Tr("General"), Tr("Number"), Tr("Currency"), Tr("Percent"), Tr("Date"), Tr("Text")};
+                return std::vector<std::string>{TrC("Spreadsheet", "General"), Tr("Number"), Tr("Currency"), Tr("Percent"),
+                                                Tr("Date"),    Tr("Text"),   Tr("Custom format...")};
             };
             format.list.choose = [this, sheet](int index) {
                 static const std::vector<std::function<NumberFormat()>> formats = {
                     [] { return NumberFormat::General(); }, [] { return NumberFormat::Number(2, true); },
                     [] { return NumberFormat::Currency(); }, [] { return NumberFormat::Percentage(0); },
                     [] { return NumberFormat::Date(); },    [] { return NumberFormat::Text(); }};
-                if (index >= static_cast<int>(formats.size())) return;
+                if (index >= static_cast<int>(formats.size())) {
+                    sheet->ShowNumberFormatDialog();
+                    Sync();   // the list shows the cell's format, not the entry that opened the dialog
+                    return;
+                }
                 sheet->SetSelectionNumberFormat(formats[static_cast<size_t>(index)]());
                 sheet->SetFocus(true);
                 if (onChanged) onChanged();
             };
             format.list.selected = [sheet]() {
-                switch (sheet->GetActiveCellNumberFormat().category) {
+                const NumberFormat now = sheet->GetActiveCellNumberFormat();
+                if (now.UsesFormatCode()) return 6;
+                switch (now.category) {
                     case NumberFormatCategory::Number: return 1;
                     case NumberFormatCategory::Currency: case NumberFormatCategory::Accounting: return 2;
                     case NumberFormatCategory::Percentage: return 3;
@@ -338,11 +385,24 @@ private:
                  Act([](auto& s) { s.AdjustSelectionDecimalPlaces(1); })).labelOnBar = true;
         w.Button("sheet-lessdec", "", ".0-", Tr("Fewer decimal places"), P::Number,
                  Act([](auto& s) { s.AdjustSelectionDecimalPlaces(-1); })).labelOnBar = true;
+        w.Toggle("sheet-negative-red", "office/negative-red.svg", Tr("Highlight negative numbers"),
+                 Tr("Highlight negative numbers"), P::Number,
+                 Act([](auto& s) { s.SetSelectionNegativeRed(!s.GetActiveCellNegativeRed()); }),
+                 [sheet]() { return sheet->GetActiveCellNegativeRed(); });
 
-        // Insert: a chart of the selected cells, of the type picked in the
+        // Insert: rows and columns, and deleting them | a chart of the selected cells, of the type picked in the
         // chart gallery; the selected chart's type and properties, and
         // deleting it | a pivot table.
         w.Tab("insert", Tr("Insert"), "office-sheet-insert");
+        w.Button("sheet-insert-row", "office/insert-row.svg", Tr("Insert rows above"), Tr("Insert rows above"),
+                 P::Insert, Act([](auto& s) { s.InsertSelectedRows(); }));
+        w.Button("sheet-insert-column", "office/insert-column.svg", Tr("Insert columns left"),
+                 Tr("Insert columns left"), P::Insert, Act([](auto& s) { s.InsertSelectedColumns(); }));
+        w.Button("sheet-delete-row", "office/delete-row.svg", Tr("Delete rows"), Tr("Delete rows"), P::Insert,
+                 Act([](auto& s) { s.DeleteSelectedRows(); }));
+        w.Button("sheet-delete-column", "office/delete-column.svg", Tr("Delete columns"), Tr("Delete columns"), P::Insert,
+                 Act([](auto& s) { s.DeleteSelectedColumns(); }));
+        w.NextGroup();
         w.Button("sheet-chart", "chart.svg", Tr("Chart"), Tr("A chart of the selected cells: every chart type, by category, drawn from them"),
                  P::Insert, Act([](auto& s) { s.ShowInsertChartDialog(); })).labelOnBar = true;
         {
@@ -392,8 +452,10 @@ private:
         w.Button("sheet-fillright", "", Tr("Fill right"), Tr("Copy the left cells across the selection (Ctrl+R)"), P::Data,
                  Act([](auto& s) { s.FillSelectionRight(); })).labelOnBar = true;
         w.NextGroup();
-        w.Button("sheet-sum", "office/sum.svg", Tr("Sum"), Tr("Sum: insert the SUM function"), P::Data,
-                 Act([](auto& s) { s.InsertFunction("SUM"); }));
+        w.Button("sheet-sum", "office/sum.svg", Tr("Sum"), Tr("Sum: insert the SUM function"),
+                 P::Data, [this]() { FinishTextEntry(); sheet_->InsertFunction("SUM"); Sync(); });
+        w.Button("sheet-functions", "office/function.svg", Tr("Functions"), Tr("Functions"),
+                 P::Data, [this]() { FinishTextEntry(); sheet_->OpenFunctionMenu(); });
         w.NextGroup();
         w.Button("sheet-conditional", "menu/palette.svg", Tr("Conditional formatting"),
                  Tr("Colour the selected cells by their values: rules, colour scales, data bars"), P::Data,
@@ -436,6 +498,12 @@ private:
                  Act([](auto& s) { s.OpenHyperlink(s.GetActiveCell().row, s.GetActiveCell().col); })).labelOnBar = true;
         w.Button("sheet-link-remove", "link-slash.svg", Tr("Remove link"), Tr("Remove the active cell's link"), P::Insert,
                  Act([](auto& s) { s.RemoveCellHyperlink(s.GetActiveCell().row, s.GetActiveCell().col); })).labelOnBar = true;
+
+        w.NextGroup();
+        AddSpellingSwitch(w, "sheet", P::Insert, [sheet]() { return sheet->IsSpellCheckEnabled(); },
+                          [this](bool on) { sheet_->RequestSpellCheck(on); Sync(); }).labelOnBar = true;
+        AddDictionaryList(w, "sheet", P::Insert, [sheet]() { return sheet->IsSpellCheckEnabled(); },
+                          [this]() { sheet_->SetFocus(true); });
 
         // Page: how the sheet prints - the print area | paper turned or not,
         // fitted to the page's width, gridlines and row and column headings.

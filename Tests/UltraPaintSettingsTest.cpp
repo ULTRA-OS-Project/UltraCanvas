@@ -14,9 +14,14 @@
 //
 // The text bar's recent fonts (text.recentfonts) go to the file and back in
 // their order, and SaveRecentFonts keeps the rest of the file as SavePicker does.
+//
+// The Adjust panel's open sections (adjust.sections) come back as they were
+// left - none of them too, which is not the same as a file without the key -
+// and SaveAdjustSections keeps the rest of the file.
+// Version: 1.2.0 - the Adjust panel's open sections
 // Version: 1.1.0 - the recent fonts
 // Version: 1.0.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraPaintSettings.h"
@@ -193,6 +198,40 @@ int main() {
         UltraPaintSettings none;
         none.Load();
         TEST("no file: no recent fonts", none.recentFonts.empty());
+    }
+
+    // ===== The Adjust panel's open sections =====
+    {
+        std::filesystem::remove(path);
+        const std::vector<std::string> firstUse = {"light", "colour"};
+        UltraPaintSettings fresh;
+        TEST("the Adjust panel starts with Light and Colour open", fresh.adjustSections == firstUse);
+
+        UltraPaintSettings other;
+        other.magnifierSize = 250;
+        other.Save();
+        UltraPaintSettings s;   // read before the magnifier changed
+        s.adjustSections = {"colour", "curves", "alpha"};
+        TEST("the open sections are saved", s.SaveAdjustSections());
+        TEST("the file names them",
+             ReadFile(path).find("adjust.sections = colour, curves, alpha\n") != std::string::npos);
+        UltraPaintSettings loaded;
+        loaded.Load();
+        TEST("they come back in their order", loaded.adjustSections == s.adjustSections);
+        TEST("and SaveAdjustSections keeps the rest of the file", loaded.magnifierSize == 250);
+
+        // Every section folded is a state of its own, not "never used".
+        s.adjustSections.clear();
+        s.SaveAdjustSections();
+        UltraPaintSettings folded;
+        folded.Load();
+        TEST("every section folded comes back as none open", folded.adjustSections.empty());
+
+        // A file from before the panel has no such key.
+        WriteFile(path, "display.magnifier.size = 200\n");
+        UltraPaintSettings older;
+        older.Load();
+        TEST("a file without the key leaves Light and Colour open", older.adjustSections == firstUse);
     }
 
     std::filesystem::remove_all(scratch);

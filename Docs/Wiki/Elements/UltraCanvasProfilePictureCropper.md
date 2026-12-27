@@ -33,7 +33,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 
 | Callback | Signature | When it fires |
 |---|---|---|
-| `onFrameChanged` | `std::function<void(const ProfilePictureFrame&)> onFrameChanged` | The frame moved or zoomed by the user (or by a notifying SetFrame / SetZoom). |
+| `onFrameChanged` | `std::function<void(const ProfilePictureFrame&)> onFrameChanged` | The frame moved, zoomed or turned by the user (or by a notifying SetFrame / SetZoom / TurnClockwise). |
 
 **Inherited callbacks:**
 
@@ -61,6 +61,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetFrame` | `const ProfilePictureFrame& GetFrame() const` |  |
 | `GetZoom` | `double GetZoom() const` |  |
 | `GetMaxZoom` | `double GetMaxZoom() const` |  |
+| `GetQuarterTurns` | `int GetQuarterTurns() const` |  |
 | `GetStyle` | `const ProfilePictureStyle& GetStyle() const` |  |
 | `GetAccessibleRole` | `AccessibleRole GetAccessibleRole() const override` |  |
 
@@ -68,6 +69,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `TurnClockwise` | `void TurnClockwise(bool notify = false)` | The picture a quarter turn clockwise (the R key with the focus), the same part of it still in the circle; four turns are where it started. |
 | `CircleRect` | `Rect2Df CircleRect() const` | The circle, in the element's own coordinates. |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
@@ -78,15 +80,16 @@ Everything that configures the element: appearance, behaviour and content.
 
 ### struct `ProfilePictureFrame`
 
-Which square of a picture is shown: its centre as a fraction of the picture's width and height (0.5, 0.5 is the middle), and the zoom - 1 is the largest square that fits the picture (its shorter side), 2 a square half as wide. Clamped so the square never leaves the picture.
+`width` x `height` below is always the picture's own size, as UCImage reports it; the frame turns it.
 
 | Field | Declaration | Notes |
 |---|---|---|
 | `centerX` | `double centerX = 0.5` |  |
 | `centerY` | `double centerY = 0.5` |  |
 | `zoom` | `double zoom = 1.0` |  |
+| `quarterTurns` | `int quarterTurns = 0` | 1: a quarter turn clockwise, 2: upside down, 3: a quarter anticlockwise |
 
-Methods: `SquareIn`, `Clamped`
+Methods: `TurnedSize`, `SquareIn`, `SourceSquareIn`, `Clamped`, `TurnedClockwise`
 
 ### struct `ProfilePictureStyle`
 

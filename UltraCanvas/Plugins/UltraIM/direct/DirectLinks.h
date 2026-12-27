@@ -1,6 +1,12 @@
 // Plugins/UltraIM/direct/DirectLinks.h
-// ChatCube Direct - one WebRTC data channel per contact, set up through
-// signalling the provider carries (relay WebSocket or local network)
+// ChatCube Direct - one WebRTC data channel per device of a contact, set up
+// through signalling the provider carries (relay WebSocket or local network)
+//
+// A link is between two devices: `peerId` is a device's address
+// ("<user>/<device>", DirectDevices.h) and so is the local id, which settles
+// who keeps their offer when both offered at once.
+// Version: 0.2.1 - GiveUp: a link that is being built and whose signalling reached nobody
+// Version: 0.2.0 - a link is between two devices: keyed by the device's address
 // Version: 0.1.0
 // Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
@@ -19,7 +25,7 @@ namespace UltraIMDirect {
 
 class LinkManager {
 public:
-    // Signalling out: the provider signs `data` and delivers it to `to`.
+    // Signalling out: the provider signs `data` and delivers it to the device `to`.
     std::function<void(const std::string& to, const std::string& kind,
                        const std::string& session, const std::string& data)> sendSignal;
     std::function<void(const std::string& peerId)> onOpen;
@@ -36,8 +42,13 @@ public:
     void HandleSignal(const std::string& from, const std::string& kind,
                       const std::string& session, const std::string& data);
     bool IsOpen(const std::string& peerId);
+    // Whether there is a link with the peer, open or still being built.
+    bool Has(const std::string& peerId);
     bool Send(const std::string& peerId, const std::string& text);
     void Close(const std::string& peerId);
+    // A link still being built whose signalling reached nobody: given up
+    // now, not when its time is over (onClosed says so). `session` names it.
+    void GiveUp(const std::string& session);
     void CloseAll();
     // Gives up on links that did not open within timeoutMs (call periodically).
     void ExpireStale(int64_t nowMs, int64_t timeoutMs);
@@ -61,7 +72,7 @@ private:
     std::mutex mutex_;
     std::string localUserId_;
     std::vector<UltraRtcIceServer> iceServers_;
-    std::map<std::string, Link> links_;   // peer id -> link
+    std::map<std::string, Link> links_;   // the peer device's address -> link
 };
 
 } // namespace UltraIMDirect

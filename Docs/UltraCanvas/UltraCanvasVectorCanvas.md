@@ -71,6 +71,13 @@ rect->Id = GenerateId();                        // or EnsureIds(*doc) after load
 layer->AddChild(rect);
 ```
 
+`GenerateId` counts from 1 in every run of a program, and `EnsureIds` moves
+the count past the Ids a document holds. Call it on every document that is
+opened, also one whose elements all have an Id: without it a new shape or a
+copy gets the Id of one saved earlier, and an undo selects the wrong one.
+`ReserveId(id)` does the same for a single Id the program did not generate,
+as a name the user typed.
+
 Tree helpers: `ParentOf`, `IndexInParent`, `LayerOf`, `TopLevelOf` (the
 layer's child that contains an element — what a click selects unless the
 user goes "inside" a group), `ParentToDocument` (the matrix from an
@@ -119,11 +126,47 @@ history.EndEdit();
 // Repeated nudges collapse into one step.
 history.Record("Nudge", [&] { TranslateElements(selection.Elements(), 1, 0); }, /*coalesce*/ true);
 
+// Several edits, one undo step (a script, a macro): BeginEdit / EndEdit and
+// Record inside work as always and leave no entries of their own.
+history.BeginGroup("Run Script");
+history.Record("Move", [&] { TranslateElements(selection.Elements(), 10, 0); });
+history.MarkGroupEdited();      // for a change made without BeginEdit
+history.EndGroup();             // or CancelGroup(): as it was at BeginGroup
+
 history.Undo();  history.Redo();  history.UndoLabel();
 history.SetMemoryLimit(256 * 1024 * 1024);
 ```
 
-`CancelEdit()` restores the state at `BeginEdit` (Escape during a drag).
+`CancelEdit()` restores the state at `BeginEdit` (Escape during a drag, or a
+press that moved nothing). `onChanged` fires for it too, as the document's
+content was replaced; `LastChange()` says what the change was - `Edit`,
+`Undo`, `Redo`, `Cancel` or `Clear` - so a host that keeps an "unsaved
+changes" flag leaves it alone after a `Cancel`:
+
+```cpp
+history.onChanged = [&] {
+    if (history.LastChange() != VectorHistory::Change::Cancel) modified = true;
+    selection.Rebind(*doc);
+    canvas->Refresh();
+};
+```
+
+`BeforeLastStep()` and `AfterLastStep()` are the document before and after
+the step Undo would take back - the history's own snapshots, to read only,
+null when there is none. Compared, they say what was done.
+
+An edit made with `coalesce` (the same label as the step before) grows that
+step instead of adding one; `LastEditJoined()` says so for the `Edit` just
+reported. A host that keeps its own list of the steps - a drawing of several
+pages, each with its history, undone in the order things were done - adds a
+step only when it is `false`:
+
+```cpp
+history.onChanged = [&] {
+    if (history.LastChange() == VectorHistory::Change::Edit && !history.LastEditJoined())
+        steps.push_back(page);   // one step on the drawing's list
+};
+```
 
 ## Hit testing
 
@@ -267,6 +310,24 @@ What the element does by itself:
   `SetZoom` / `SetZoomAt` / `ZoomStep` / `ZoomToPage` / `ZoomToPageWidth` /
   `ZoomToDrawing` / `ZoomToSelection` / `ZoomToRect` / `CenterOn` / `PanBy`; `DocToView` / `ViewToDoc` /
   `PixelsToDoc`; `VisibleDocRect`, `CanvasArea`.
+- **Scrollbars.** One along the bottom and one down the right
+  (`UltraCanvasScrollbar`, in the application's scrollbar style and the
+  theme's colours), each shown while the page - the drawing, for a document
+  without a page size - is not all in view on its axis: zoomed in past the
+  canvas area, or moved partly off it. Once the page is back in view the
+  bar goes.
+  - A bar scrolls the page with 24 pixels of pasteboard round it from end
+    to end. A view moved further out than that by hand (the Push tool, the
+    wheel) is part of the bar's range while it lasts.
+  - A bar that shows takes its track off `CanvasArea()`. A fit
+    (`ZoomToPage`, `ZoomToRect`, `ZoomToPageWidth`) works with the area
+    without them: a page that fits needs none.
+  - Over a bar the wheel scrolls it, the pointer is an arrow whatever the
+    tool's cursor, and nothing reaches the tool. A drag of a tool's own
+    that passes over a bar stays the tool's.
+  - `SetShowScrollbars(false)` turns them off; `GetHorizontalScrollbar()` /
+    `GetVerticalScrollbar()` give the bars (`IsVisible()`, `GetBounds()`
+    element-local, the scroll position in view pixels).
 - **Page** on a pasteboard with a shadow; **grid** with subdivisions that
   hide when too dense; **rulers** in any unit with the pointer marked;
   **guides** pulled out of the rulers, alt-dragged to move, dropped back
@@ -343,7 +404,8 @@ catalogue ([UltraCanvasUIElements](UltraCanvasUIElements.md)) alongside
 
 `Tests/VectorEditTest.cpp` (CTest `VectorEditTest`) covers the node model,
 selection, history, hit testing, every operation, the canvas's view maths,
-snapping and handles, and the gradient editor — all without a window.
+snapping, handles and scrollbars, and the gradient editor — all without a
+window.
 `Tests/VectorModelTest.cpp` covers the model and the renderer.
 `Tests/VectorPixelSnapTest.cpp` (CTest `VectorPixelSnapTest`) covers
 `SnapToPixels` and `SnapToPixel`.

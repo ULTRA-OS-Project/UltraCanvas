@@ -1,4 +1,5 @@
 // UltraCloud/providers/UltraCloudFtp.cpp
+// Version: 0.9.0 - an upload past the account's allocation (552) is StorageFull
 // Version: 0.8.0 - FtpServerOf / FtpServerUrl / FtpDefaultPort for a form that
 //                  asks for the protocol, the host and the port; Verify
 //                  refuses a scheme the provider does not speak
@@ -10,7 +11,7 @@
 // Version: 0.5.0 - a transfer called off is Cancelled, not a server refusal
 // Version: 0.4.0 - SFTP with a private key (Credentials::privateKeyFile)
 // Version: 0.2.0 - a failure carries UltraNet's diagnostics
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudFtp.h>
 
@@ -371,6 +372,7 @@ Result FtpProvider::Upload(const Account& account, const Credentials& credential
     // subfolder is the common case, and one request beats mkdir per level.
     options.createMissingDirs = true;
 
+    auto full = std::make_shared<bool>(false);
     // CloudService wants to know when the server has created the file -
     // from then on what is at that name is this upload's - and whether it
     // refused to (internal::UploadReport).
@@ -412,7 +414,8 @@ Result FtpProvider::Upload(const Account& account, const Credentials& credential
             UltraNetFtpLogCallback threadSink = UltraNet_SetThreadFtpLog({});
             UltraNet_SetThreadFtpLog(threadSink);
             auto storSent = std::make_shared<bool>(false);
-            options.onLog = [report, opened, threadSink, storSent](const UltraNetFtpLogLine& line) {
+            options.onLog = [report, opened, threadSink, storSent,
+                             full](const UltraNetFtpLogLine& line) {
                 if (line.kind == UltraNetFtpLogKind::Command) {
                     *storSent = line.text.rfind("STOR ", 0) == 0 ||
                                 line.text.rfind("APPE ", 0) == 0;
@@ -422,6 +425,10 @@ Result FtpProvider::Upload(const Account& account, const Credentials& credential
                     if (line.replyCode < 200) opened();
                     else if (line.replyCode >= 400) report->refused = true;
                 }
+                // 552: the account's storage allocation is used up - said to
+                // the STOR itself, or once the bytes went past it.
+                if (line.kind == UltraNetFtpLogKind::Response && line.replyCode == 552)
+                    *full = true;
                 if (threadSink) threadSink(line);
             };
         }
@@ -433,7 +440,9 @@ Result FtpProvider::Upload(const Account& account, const Credentials& credential
     options.setRemoteModificationTime = modified;
     const UltraNetResult net = ops_.upload(localPath, FtpUrl(account, remotePath, false),
                                            options);
-    return FromFtp(net, "upload " + NormalizePath(remotePath));
+    Result r = FromFtp(net, "upload " + NormalizePath(remotePath));
+    if (!r && *full) r.code = ResultCode::StorageFull;
+    return r;
 }
 
 Result FtpProvider::Download(const Account& account, const Credentials& credentials,

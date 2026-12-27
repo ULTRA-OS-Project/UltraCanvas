@@ -1,0 +1,42 @@
+{
+  "@language": "he",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "one": "{n} תמונה",
+    "two": "{n} תמונות",
+    "many": "{n} תמונות",
+    "other": "{n} תמונות"
+  },
+  "1 selected": {
+    "one": "נבחרה {n}",
+    "two": "נבחרו {n}",
+    "many": "נבחרו {n}",
+    "other": "נבחרו {n}"
+  },
+  "1 video": {
+    "one": "{n} סרטון",
+    "two": "{n} סרטונים",
+    "many": "{n} סרטונים",
+    "other": "{n} סרטונים"
+  },
+  "Allow access": "אישור גישה",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "יש לאשר תמונות וסרטונים תחת הרשאות בהגדרות של UltraAlbum.",
+  "Ask again": "לשאול שוב",
+  "Choose more": "בחירת עוד",
+  "Choose photos": "בחירת תמונות",
+  "Days": "ימים",
+  "No access to your photos": "אין גישה לתמונות שלך",
+  "No photos here": "אין כאן תמונות",
+  "No photos yet": "אין עדיין תמונות",
+  "Only the photos you chose are shown.": "מוצגות רק התמונות שבחרת.",
+  "Open settings": "פתיחת ההגדרות",
+  "Reading your photos": "קריאת התמונות שלך",
+  "See your photos here": "התמונות שלך במקום אחד",
+  "Select": "בחירה",
+  "The photos and videos you take appear here.": "התמונות והסרטונים שיצולמו יופיעו כאן.",
+  "This photo cannot be opened. Its file may be gone.": "אי אפשר לפתוח את התמונה הזאת. ייתכן שהקובץ שלה כבר לא קיים.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum עדיין לא יכול לקרוא את התמונות במכשיר הזה.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "ל־UltraAlbum אין הרשאה לקרוא את התמונות והסרטונים במכשיר הזה, ולכן אין מה להציג.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum מציג את התמונות והסרטונים שבמכשיר הזה. הם נשארים בו: שום דבר לא מועלה.",
+  "You have not chosen any photos for UltraAlbum.": "לא בחרת תמונות עבור UltraAlbum."
+}

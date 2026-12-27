@@ -1,18 +1,31 @@
 // MatterProtocol.h
-// Matter (CHIP) Protocol Implementation
-// Version: 1.0.0
-// Last Modified: 2025-12-08
+// The Matter backend: a controller on the in-tree Matter stack
+// (protocols/Matter/stack - no third-party SDK). It commissions devices that
+// are already on the home's IP network - including ones shared from another
+// Matter app, which opens a pairing window for exactly this - and controls
+// them over CASE, with a subscription per device so the home sees changes as
+// they happen. Devices that still need Wi-Fi or Thread credentials over
+// Bluetooth are not reached.
+//
+// Version: 2.1.0 - bindings (access list + Binding cluster), a device's other apps
+// Version: 2.0.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #pragma once
 
 #include "SmartHomeProtocolBase.h"
 #include "ISmartHomeProtocol.h"
+#include "MatterController.h"
 #include <memory>
 #include <vector>
 #include <map>
 #include <thread>
 #include <atomic>
+#include <chrono>
+#include <functional>
+#include <mutex>
+#include <tuple>
 
 namespace UltraCanvas {
 namespace SmartHome {
@@ -86,27 +99,20 @@ struct MatterAttribute {
 };
 
 /**
- * @brief Matter protocol implementation using connectedhomeip SDK
- * 
- * Implements the Matter (formerly CHIP/Project Connected Home over IP) protocol
- * for smart home device communication. Supports multi-fabric, multi-admin
- * architecture with secure commissioning.
- * 
- * Key features:
- * - BLE and WiFi commissioning
- * - Thread border router support
- * - Multi-fabric (multiple controllers)
- * - OTA firmware updates
- * - Binding and groups
- * - Secure communication (CASE/PASE)
+ * @brief Matter controller backend on the in-tree stack.
+ *
+ * One device per Matter node, except a bridge: each device behind it (each
+ * bridged endpoint) is a device of its own, "matter-<node>-<endpoint>".
+ * The fabric - its keys and the devices on it - is kept in one file
+ * (SetStoragePath, or LoadConfig with a path; by default matter-fabric.bin
+ * in the SmartHome data directory). Losing it loses control of the devices,
+ * so it is written atomically and readable only by its owner.
  */
 class MatterProtocol : public SmartHomeProtocolBase, public IMatterProtocol {
 public:
     MatterProtocol();
     virtual ~MatterProtocol();
-    
-    // ===== LIFECYCLE (ISmartHomeProtocol) =====
-    
+
     // Both SmartHomeProtocolBase and IMatterProtocol override GetType();
     // under virtual inheritance neither dominates, so the concrete class has
     // to name the winner itself.
@@ -116,33 +122,34 @@ public:
 
     bool Initialize() override;
     void Shutdown() override;
-    
+
     // ===== HARDWARE =====
-    
+    // Matter needs no radio of its own: it rides on the IP network.
     bool IsHardwareAvailable() const override;
     std::vector<std::string> GetAvailableAdapters() const override;
     bool SelectAdapter(const std::string& adapterId) override;
-    
+
     // ===== NETWORK =====
-    
     bool FormNetwork(const std::string& networkName) override;
     bool JoinNetwork(const std::string& networkId) override;
     bool LeaveNetwork() override;
     NetworkTopology GetTopology() const override;
-    
+
     // ===== DISCOVERY =====
-    
+    // Lists devices announcing an open pairing window (as discovered
+    // devices); pairing one still needs its setup code.
     bool StartDiscovery(int timeoutSeconds = 30) override;
     void StopDiscovery() override;
-    
+
     // ===== PAIRING =====
-    
+    // Matter has no "join mode": a device is added with its setup code
+    // (CommissionWithCode, or PairDevice with "code"). StartPairing only
+    // marks the window in which the manager forwards a code here.
     bool StartPairing(int timeoutSeconds = 120) override;
     void StopPairing() override;
     bool PermitJoin(int timeoutSeconds) override;
-    
+
     // ===== DEVICE OPERATIONS =====
-    
     bool RemoveDevice(const std::string& deviceId) override;
     bool InterviewDevice(const std::string& deviceId) override;
     std::vector<std::shared_ptr<ISmartHomeDevice>> GetDevices() const override;
@@ -154,171 +161,156 @@ public:
     bool UnpairDevice(const std::string& deviceId) override;
     bool GetDeviceState(const std::string& deviceId,
                         std::map<std::string, std::string>& state) override;
-    
+
     // ===== COMMANDS =====
-    
-    bool SendCommand(const std::string& deviceId, 
+    bool SendCommand(const std::string& deviceId,
                      const std::string& command,
                      const std::map<std::string, std::string>& params) override;
-    
     bool SendGroupCommand(uint16_t groupId,
                           const std::string& command,
                           const std::map<std::string, std::string>& params) override;
-    
-    // ===== GROUPS =====
-    
+
+    // ===== GROUPS (kept by this controller; commands go to each member) =====
     bool CreateGroup(uint16_t groupId, const std::string& name) override;
     bool DeleteGroup(uint16_t groupId) override;
     bool AddToGroup(const std::string& deviceId, uint16_t groupId) override;
     bool RemoveFromGroup(const std::string& deviceId, uint16_t groupId) override;
     std::vector<uint16_t> GetGroups() const override;
     std::vector<std::string> GetGroupMembers(uint16_t groupId) const override;
-    
+
     // ===== BINDING =====
-    
+    // The source (a switch) gets the target (a light) in its Binding list,
+    // for the clusters it sends that the target has, and the target's
+    // access list lets the source operate them (MatterController::Bind).
+    // GetBindings reads the source's list as its subscription last reported.
     bool BindDevices(const std::string& sourceId, const std::string& targetId) override;
     bool UnbindDevices(const std::string& sourceId, const std::string& targetId) override;
     std::vector<std::string> GetBindings(const std::string& deviceId) const override;
-    
-    // ===== OTA =====
-    
+
+    // ===== OTHER APPS ON A DEVICE (its fabrics) =====
+    std::vector<SmartHomeDeviceController> GetDeviceControllers(const std::string& deviceId) override;
+    bool RemoveDeviceController(const std::string& deviceId, int index) override;
+
+    // ===== OTA (a device updates itself from its maker; not driven here) =====
     bool StartOTAUpdate(const std::string& deviceId, const std::string& firmwarePath) override;
     int GetOTAProgress(const std::string& deviceId) const override;
     bool CancelOTAUpdate(const std::string& deviceId) override;
-    
+
     // ===== SECURITY =====
-    
     SmartHomeSecurityLevel GetSecurityLevel() const override;
     bool SetNetworkKey(const std::vector<uint8_t>& key) override;
-    
+
     // ===== CONFIGURATION =====
-    
+    // `path` is the fabric file; Initialize reads it.
     bool LoadConfig(const std::string& path) override;
     bool SaveConfig(const std::string& path) override;
-    
+    void SetStoragePath(const std::string& path);
+
     std::vector<SmartHomeDeviceCategory> GetSupportedDeviceCategories() const override;
-    
+
     // ===== MATTER-SPECIFIC (IMatterProtocol) =====
-    
+    // This controller has one fabric of its own; these report it.
     bool AddFabric(const MatterFabric& fabric);
     bool RemoveFabric(uint64_t fabricId);
     std::vector<MatterFabric> GetFabrics() const;
-    
+
+    // Opens a pairing window on a device so another Matter app can add it
+    // too; GenerateSetupCode / GenerateQRCode then give the code to enter
+    // there, until the window closes.
     bool OpenCommissioningWindow(const std::string& deviceId, int timeoutSeconds) override;
     bool CloseCommissioningWindow(const std::string& deviceId) override;
-    
     std::string GenerateSetupCode(const std::string& deviceId) const override;
     std::string GenerateQRCode(const std::string& deviceId) const override;
-    
+
     bool CommissionWithCode(const std::string& setupCode) override;
     bool CommissionWithQR(const std::string& qrPayload) override;
     bool CommissionWithParams(const MatterCommissioningParams& params);
-    
+    // Commissions at a known address ("host:port" or "[v6]:port"), skipping
+    // discovery: for a device the network's mDNS does not reach.
+    bool CommissionAt(const std::string& setupCode, const std::string& address);
+    std::string GetLastError() const;
+
     bool ReadAttribute(const std::string& deviceId, uint16_t endpoint,
                        uint32_t clusterId, uint32_t attributeId,
                        std::string& outValue) override;
-    
     bool WriteAttribute(const std::string& deviceId, uint16_t endpoint,
                         uint32_t clusterId, uint32_t attributeId,
                         const std::string& value) override;
-    
     bool SubscribeAttribute(const std::string& deviceId, uint16_t endpoint,
                             uint32_t clusterId, uint32_t attributeId,
                             OnAttributeChange callback);
-    
     bool InvokeCommand(const std::string& deviceId, uint16_t endpoint,
                        uint32_t clusterId, uint32_t commandId,
                        const std::map<std::string, std::string>& fields) override;
-    
+
     // ===== MATTER NODE ACCESS =====
-    
     MatterNode GetMatterNode(const std::string& deviceId) const;
     std::vector<MatterNode> GetAllMatterNodes() const;
-    
+
     // ===== THREAD INTEGRATION =====
-    
+    // Thread devices are reached through the home's border router over IP;
+    // this controller does not hand out Thread credentials.
     bool SetThreadDataset(const std::vector<uint8_t>& dataset);
     std::vector<uint8_t> GetThreadDataset() const;
     bool IsThreadBorderRouter() const;
 
+    // ===== FOR THE DEVICE OBJECTS =====
+    SmartHomeDeviceInfo GetUnitInfo(const std::string& deviceId) const;
+    // The device's last reported value of an attribute on its endpoint.
+    bool GetValue(const std::string& deviceId, uint32_t clusterId, uint32_t attributeId,
+                  MatterTlv::Element& out) const;
+    bool HasCluster(const std::string& deviceId, uint32_t clusterId) const;
+    // 0-100, or -1 when the device reports no battery.
+    int BatteryPercent(const std::string& deviceId) const;
+    // Writes the device's own label, so other Matter apps show the name too.
+    bool SetUnitName(const std::string& deviceId, const std::string& name);
+    bool Refresh(const std::string& deviceId);
+
 private:
-    // ===== INTERNAL METHODS =====
-    
-    bool InitializeStack();
-    void ShutdownStack();
-    
-    bool InitializeController();
-    void ShutdownController();
-    
-    void DiscoveryThread();
-    void CommissioningThread();
-    void EventLoopThread();
-    
-    void ProcessDiscoveredCommissionable(const std::string& instanceName,
-                                          uint16_t discriminator,
-                                          uint16_t vendorId,
-                                          uint16_t productId);
-    
-    void OnCommissioningComplete(uint64_t nodeId, bool success, const std::string& error);
-    void OnDeviceConnected(uint64_t nodeId);
-    void OnDeviceDisconnected(uint64_t nodeId);
-    void OnAttributeChanged(uint64_t nodeId, uint16_t endpoint,
-                            uint32_t clusterId, uint32_t attributeId,
-                            const std::string& value);
-    
-    SmartHomeDeviceInfo NodeToDeviceInfo(const MatterNode& node) const;
+    // A device as the home sees it: a node, or one bridged endpoint of one.
+    struct Unit {
+        std::string DeviceId;
+        uint64_t NodeId = 0;
+        uint16_t Endpoint = 1;
+        bool Bridged = false;
+        std::vector<uint32_t> DeviceTypes;
+        std::vector<uint32_t> Clusters;
+    };
+
+    std::string DefaultStoragePath() const;
+    bool LoadState(std::vector<uint8_t>& state, std::string& error) const;
+    void SaveState(const std::vector<uint8_t>& state);
+    void RebuildUnits();
+    bool Commission(const MatterSetupPayload& payload, const MatterAddress* address);
+    bool FindUnit(const std::string& deviceId, Unit& out) const;
+    SmartHomeDeviceInfo UnitInfo(const Unit& unit, const MatterNodeRecord& node) const;
     SmartHomeDeviceCategory DetermineDeviceCategory(const std::vector<uint32_t>& deviceTypes) const;
-    
-    std::string CommandToCluster(const std::string& command,
-                                  uint32_t& clusterId,
-                                  uint32_t& commandId) const;
-    
-    // ===== MATTER SDK WRAPPER =====
-    
-    // Forward declaration for SDK wrapper
-    class MatterSDKWrapper;
-    std::unique_ptr<MatterSDKWrapper> sdkWrapper;
-    
-    // ===== INTERNAL CALLBACKS =====
-    
-    void UpdateNodeAttribute(uint64_t nodeId, const std::string& attrName, const std::string& value);
-    
-    // ===== STATE =====
-    
-    std::vector<MatterFabric> fabrics;
-    std::map<std::string, MatterNode> matterNodes;  // deviceId -> MatterNode
-    std::map<uint64_t, std::string> nodeIdToDeviceId;  // nodeId -> deviceId
-    mutable std::mutex matterMutex;
-    
-    // Groups
-    std::map<uint16_t, std::string> groups;  // groupId -> name
-    std::map<uint16_t, std::vector<std::string>> groupMembers;  // groupId -> deviceIds
-    
-    // Bindings
-    std::map<std::string, std::vector<std::string>> bindings;  // sourceId -> targetIds
-    
-    // Active commissioning
-    MatterCommissioningParams activeCommissioningParams;
-    std::atomic<bool> commissioningInProgress{false};
-    
-    // Threads
-    std::thread discoveryThread;
-    std::thread commissioningThread;
-    std::thread eventLoopThread;
-    std::atomic<bool> running{false};
-    
-    // Thread dataset for Thread network commissioning
-    std::vector<uint8_t> threadDataset;
-    
-    // Attribute subscriptions
-    std::map<std::string, OnAttributeChange> attributeSubscriptions;
-    
-    // OTA state
-    std::map<std::string, int> otaProgress;  // deviceId -> progress %
-    
-    // Configuration
+    void OnAttribute(uint64_t nodeId, const MatterAttributeReport& report);
+    void OnNodeOnline(uint64_t nodeId, bool online);
+    MatterTlv::Element ValueFromText(const std::string& text) const;
+
+    std::unique_ptr<MatterController> controller;
     std::string storagePath;
     std::string selectedAdapter;
+    std::string lastError;
+
+    mutable std::mutex matterMutex;
+    std::map<std::string, Unit> units;   // deviceId -> unit
+    std::map<std::string, std::shared_ptr<ISmartHomeDevice>> deviceObjects;
+    std::map<uint64_t, uint64_t> lastSeen;   // nodeId -> when it last reported (ms since 1970)
+    struct OpenWindow {
+        MatterSetupPayload Code;
+        std::chrono::steady_clock::time_point Expires;
+    };
+    std::map<std::string, OpenWindow> openWindows;   // deviceId -> the code it can be shared with
+    std::map<std::string, MatterAddress> discoveredAddresses;   // discovered deviceId -> where it answers
+    std::vector<std::pair<std::tuple<std::string, uint16_t, uint32_t, uint32_t>, OnAttributeChange>> attributeSubscriptions;
+
+    std::map<uint16_t, std::string> groups;
+    std::map<uint16_t, std::vector<std::string>> groupMembers;
+    std::vector<uint8_t> threadDataset;
+    std::thread discoveryThread;
+    std::atomic<bool> running{false};
 };
 
 /**

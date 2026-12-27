@@ -20,10 +20,13 @@
 //     disconnecting a paired device switch its installed services
 //     (BluetoothSetServiceState) - disabling them drops the link, enabling
 //     them makes Windows connect again - as Windows does for headphones.
+// Version: 1.2.0 - HasSystemSettings is false, and OpenSystemSettings fails
+//   with the reason, while no Microsoft Store application can show its
+//   window (Win32::StoreApplicationsCanShow): Settings is one
 // Version: 1.1.0 - the reasons a call fails with and a device's kind are
 //   translated (Tr); what Windows said (SystemMessage) stays as Windows said it
 // Version: 1.0.0
-// Last Modified: 2026-10-31
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0A00
@@ -52,6 +55,8 @@
 #endif
 #include <windows.h>
 #include <shellapi.h>
+
+#include "UltraCanvasWindowsDesktopShellInternal.h"   // StoreApplicationsCanShow
 
 #if __has_include(<wlanapi.h>)
     #include <wlanapi.h>
@@ -936,9 +941,15 @@ bool RemoveBluetoothDevice(const std::string& address, std::string& error) {
 // Windows pairs a device that starts pairing through its own prompt.
 void PairingHandlerChanged(bool) {}
 
-bool HasSystemSettings(WirelessRadio) { return true; }
+// Settings is a Microsoft Store application: none to open while those
+// cannot show a window (a desktop instead of Explorer on Windows 10).
+bool HasSystemSettings(WirelessRadio) { return DesktopShellBackend::Win32::StoreApplicationsCanShow(); }
 
 bool OpenSystemSettings(WirelessRadio radio, std::string& error) {
+    if (!DesktopShellBackend::Win32::StoreApplicationsCanShow()) {
+        error = DesktopShellBackend::Win32::StoreApplicationsUnavailableReason();
+        return false;
+    }
     const wchar_t* page = radio == WirelessRadio::WiFi ? L"ms-settings:network-wifi" : L"ms-settings:bluetooth";
     const auto result = reinterpret_cast<INT_PTR>(::ShellExecuteW(nullptr, L"open", page, nullptr, nullptr, SW_SHOWNORMAL));
     if (result <= 32) {

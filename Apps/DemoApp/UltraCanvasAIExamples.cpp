@@ -57,14 +57,15 @@ namespace {
         std::string caption;
     };
 
-    // Every .ai file shipped under media/vector/AI. Both are CorelDRAW
-    // exports: a valid PDF container whose page is empty, with the line art
-    // in the Illustrator private data.
+    // Every .ai file shipped under media/vector/AI: a CorelDRAW export and
+    // one that media/vector/make_samples.py writes. Both are a valid PDF
+    // container whose page is empty, with the line art in the Illustrator
+    // private data.
     // Built on each call so the captions are in the current language.
     std::vector<AISample> AISamples() {
         return {
                 {"turtle.ai", TrF("{0} - decorative line art", "turtle.ai")},
-                {"mandalorian-star-wars.ai", TrF("{0} - flat-colour line art", "mandalorian-star-wars.ai")},
+                {"lighthouse.ai", TrF("{0} - flat-colour line art", "lighthouse.ai")},
         };
     }
 

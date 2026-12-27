@@ -1,5 +1,10 @@
 // OS/MSWindows/UltraCanvasWindowsWindow.cpp
 // Complete Windows window implementation with Cairo rendering
+// Version: 1.18.0 - SetBadgeCount: the number up to 99, above it a plus; the digits as large as the
+//                   badge allows, two of them on a rounded square
+// Version: 1.17.0 - RequestAttention: the taskbar button flashes and stays lit until the window is
+//                   activated (FlashWindowEx); SetBadgeCount: a red disc with the number as the
+//                   taskbar button's overlay icon (ITaskbarList3::SetOverlayIcon)
 // Version: 1.16.0 - SetAlwaysOnTop (HWND_TOPMOST / HWND_NOTOPMOST while the window lives); RaiseAndFocus
 //                   keeps a topmost window at the top of the topmost ones, takes the foreground with
 //                   an empty input of its own when Windows still refuses it, and lifts a window that
@@ -35,7 +40,7 @@
 // Version: 1.2.0 - WindowType::Notification: topmost, out of the taskbar, never activated
 // Version: 1.1.1 - window icon pixels converted to straight alpha
 // Version: 1.1.0 - Per-Monitor HiDPI: physical surface/window, WM_DPICHANGED
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "../../include/UltraCanvasWindow.h"
@@ -43,6 +48,11 @@
 #include "../../include/UltraCanvasFileDragIcon.h"   // kDragMimeType of a save drag
 #include "UltraCanvasWindowsApplication.h"
 #include "UltraCanvasWindowsAccessibility.h"
+#include "../../libspecific/Cairo/ImageCairo.h"
+#include <shobjidl.h>   // ITaskbarList3
+#include <cairo.h>
+#include <algorithm>
+#include <string>
 #include <iostream>
 #include "UltraCanvasDebug.h"
 
@@ -927,6 +937,90 @@ namespace {
             SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
         SetFocus(hwnd);
+    }
+
+    void UltraCanvasWindowsWindow::RequestAttention(bool on) {
+        if (!_created || !hwnd) return;
+        if (on && GetForegroundWindow() == hwnd) return;
+        FLASHWINFO flash;
+        ZeroMemory(&flash, sizeof(flash));
+        flash.cbSize = sizeof(flash);
+        flash.hwnd = hwnd;
+        // A few flashes, then the button stays lit until the window comes to
+        // the front.
+        flash.dwFlags = on ? (FLASHW_TRAY | FLASHW_TIMERNOFG) : FLASHW_STOP;
+        flash.uCount = on ? 3 : 0;
+        FlashWindowEx(&flash);
+    }
+
+    namespace {
+        // The badge, the size of a small icon (Windows draws an overlay at
+        // that size over the button's corner): the number in white on red, a
+        // disc for one digit, a rounded square for two, and above 99 a plus.
+        HICON MakeBadgeIcon(int count) {
+            const int side = std::max(16, GetSystemMetrics(SM_CXSMICON));
+            UCPixmapCairo pixmap(side, side);
+            if (!pixmap.IsValid()) return nullptr;
+            cairo_t* cr = cairo_create(pixmap.GetSurface());
+            cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+            cairo_paint(cr);
+            cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+            const std::string text = count > 99 ? "+" : std::to_string(count);
+            const bool twoDigits = text.size() > 1;
+            const double pi = 3.14159265358979;
+            const double r = side / 2.0;
+            double boxW = side * 0.66, boxH = side * 0.66;  // the room the number's ink may fill
+            if (twoDigits) {
+                const double e = 0.25, w = side - 2 * e, c = side * 0.34;
+                cairo_new_sub_path(cr);
+                cairo_arc(cr, e + w - c, e + c, c, -pi / 2, 0);
+                cairo_arc(cr, e + w - c, e + w - c, c, 0, pi / 2);
+                cairo_arc(cr, e + c, e + w - c, c, pi / 2, pi);
+                cairo_arc(cr, e + c, e + c, c, pi, 3 * pi / 2);
+                cairo_close_path(cr);
+                boxW = side * 0.86;
+                boxH = side * 0.64;
+            } else {
+                cairo_arc(cr, r, r, r - 0.25, 0, 2 * pi);
+            }
+            cairo_set_source_rgb(cr, 0.86, 0.15, 0.15);
+            cairo_fill(cr);
+            // The number as large as the shape allows: measured at the icon's
+            // size, then scaled until its ink fills the room.
+            cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+            cairo_set_font_size(cr, side);
+            cairo_text_extents_t ext;
+            cairo_text_extents(cr, text.c_str(), &ext);
+            if (ext.width > 0 && ext.height > 0)
+                cairo_set_font_size(cr, side * std::min(boxW / ext.width, boxH / ext.height));
+            cairo_text_extents(cr, text.c_str(), &ext);
+            cairo_move_to(cr, r - ext.width / 2.0 - ext.x_bearing, r - ext.height / 2.0 - ext.y_bearing);
+            cairo_set_source_rgb(cr, 1, 1, 1);
+            cairo_show_text(cr, text.c_str());
+            cairo_destroy(cr);
+            return UltraCanvasWindowsApplication::IconFromPixmap(pixmap, false, 0, 0);
+        }
+    }
+
+    void UltraCanvasWindowsWindow::SetBadgeCount(int count) {
+        count = std::max(0, count);
+        if (!_created || !hwnd || count == badgeCount_) return;
+        // COM on this thread for the call, unless it has it already.
+        const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        ITaskbarList3* taskbar = nullptr;
+        if (SUCCEEDED(CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_ITaskbarList3,
+                                       reinterpret_cast<void**>(&taskbar))) && taskbar) {
+            if (SUCCEEDED(taskbar->HrInit())) {
+                HICON icon = count > 0 ? MakeBadgeIcon(count) : nullptr;
+                const std::wstring words = count > 0 ? std::to_wstring(count) : std::wstring();
+                // The taskbar keeps a copy of the icon.
+                if (SUCCEEDED(taskbar->SetOverlayIcon(hwnd, icon, words.empty() ? nullptr : words.c_str())))
+                    badgeCount_ = count;
+                if (icon) DestroyIcon(icon);
+            }
+            taskbar->Release();
+        }
+        if (com == S_OK || com == S_FALSE) CoUninitialize();
     }
 
     void UltraCanvasWindowsWindow::SetAlwaysOnTop(bool onTop) {

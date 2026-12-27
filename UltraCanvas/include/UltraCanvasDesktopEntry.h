@@ -14,10 +14,11 @@
 // std::filesystem, so it is safe on background threads and costs no
 // dependency; nothing here launches anything (see UltraCanvasFileAssociations
 // for that).
+// Version: 1.4.1 - the values without the format's own escapes (\s, \n, \t, \r, \\)
 // Version: 1.4.0 - entryFile: the .desktop file an entry was read from
 // Version: 1.3.0 - appUserModelId, for Microsoft Store applications on Windows
 // Version: 1.2.0 - shortcutPath, for the Start menu's applications on Windows
-// Last Modified: 2026-10-15
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -36,7 +37,7 @@ namespace UltraCanvas {
         std::string name;             // Name=, in the user's language
         std::string genericName;      // GenericName=, e.g. "Web Browser"
         std::string comment;          // Comment=, the tooltip text
-        std::string exec;             // Exec=, verbatim (field codes intact)
+        std::string exec;             // Exec=, its quotes and field codes intact
         std::string tryExec;          // TryExec=
         std::string workingDirectory; // Path=
         std::string iconName;         // Icon=, an icon name or an absolute path

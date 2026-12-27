@@ -26,7 +26,7 @@ onto an HTML `<canvas>`.
 |---|---|---|
 | `app.Run()` | Blocks until the last window closes | **Never returns.** The browser owns the event loop; each animation frame runs one framework iteration. The application object must have static or heap storage (see below). |
 | Files | The user's disk | The Emscripten virtual filesystem (MEMFS), lost on reload. `WASMFileSystem` can mount an IndexedDB-backed subtree that persists. |
-| Open / Save dialogs | Native pickers | Synchronous pickers are impossible; `UltraCanvasNativeDialogs::OpenFile` / `SaveFile` / `SelectFolder` return "cancelled". Use `SaveContent()` to save (it becomes a browser download) and `WASMBrowser::PickFilesAsync()` to import. |
+| Open / Save dialogs | Native pickers | `UltraCanvasFileLoader::OpenFileDialog` / `OpenMultipleFilesDialog` / `SaveFileDialog` are the browser's, whichever dialogs the application chose: Open is the browser's file picker (the dialog's types become its accepted types) and answers a copy in the virtual filesystem, `/tmp/picked/<n>/<name>`; Save asks the file name (`window.prompt` with native dialogs, the framework's input dialog without) and answers `/tmp/downloads/<n>/<name>`; for a picture its [save settings](UltraCanvasFileDialog.md#after-the-platforms-save-dialog) are asked for in between. Each time the application writes a path either dialog answered - Save after Save As, or Save on an opened file - the browser downloads the file under its name, once its size and time have held still for one look (twice a second). `SelectFolderDialog` and the synchronous `UltraCanvasNativeDialogs::OpenFile` / `SaveFile` / `SelectFolder` still return Cancel. `SaveContent()` downloads too, and `WASMBrowser::PickFilesAsync()` imports without a dialog. |
 | Message boxes | Native message dialogs | `window.alert` / `window.confirm`; two buttons at most, the title becomes the first line. |
 | Text input dialog | Native | `window.prompt`. Password prompts report Cancel (prompt() echoes the text). |
 | Clipboard | System clipboard, all formats | Text only, through the async Clipboard API plus a `paste`-event bridge. Copy (Ctrl+C) writes to the system clipboard; paste works with Ctrl+V / Cmd+V. Menu-driven Paste sees the last text the browser let the page read. |
@@ -197,7 +197,7 @@ what the browser has no backend for:
 | Audio Player, Level Meter, Audio FX, and the Waveform, Spectrogram and Audio Analysis charts | `ULTRACANVAS_ENABLE_AUDIO` is off in the browser: no playback, and the sample tracks the charts analyse are decoded by the audio module |
 | Video Player | `ULTRACANVAS_ENABLE_VIDEO` is off: the null backend plays nothing (the Video Timeline, a pure element, stays) |
 | STL 3D Models | its one sample is a 25 MB file; the model formats page shows the other readers from the smaller samples |
-| OpenGL, CDR, XAR, EPS, PDF, OCR, Vectorizer, LaTeX, Ultra Net | compiled out by `UltraCanvas/CMakeLists.txt` for every WebAssembly build, so their pages are absent or say so, as on a desktop build without them |
+| OpenGL, CDR, EPS, PDF, OCR, Vectorizer, LaTeX, Ultra Net | compiled out by `UltraCanvas/CMakeLists.txt` for every WebAssembly build, so their pages are absent or say so, as on a desktop build without them. The XAR plugin is not: a static library on zlib alone, it is the Vector plugin's `.xar` / `.web` reader, so ArtCreator opens a Xara drawing in the browser as on the desktop |
 
 **SVG** takes a different road in the browser: the wasm sysroot's libvips has
 no SVG loader, so `UCImage` reads an .svg through the vector preview seam
@@ -227,7 +227,9 @@ runtime (prototype) splits it off: UltraCanvas is linked once into a main
 module that a browser extension installs, or the site serves, and an app is
 a side module of its own code - the same `main()` and the same C++ API,
 built with `ultracanvas_wasm_app()`. The sample app is 8.5 KB compressed on
-top of the runtime. See [`UltraCanvasWasmRuntime.md`](UltraCanvasWasmRuntime.md).
+top of the runtime. The runtime is built single-threaded, without libvips,
+for any host, or threaded with libvips, for a cross-origin-isolated site.
+See [`UltraCanvasWasmRuntime.md`](UltraCanvasWasmRuntime.md).
 
 ## Known limitations
 

@@ -3,8 +3,15 @@
 // categories (Docs, Work, Home to begin with). A file dropped onto a category
 // joins it at once, with no question asked; the same file dropped again moves
 // to the new category rather than appearing twice. Double-clicking a file
-// opens it with the system's default application; the board's own
-// "+ Add card" still makes plain notes, which open its editor.
+// opens it with the system's default application, double-clicking a note
+// opens it for editing.
+//
+// "+ Add card" opens the card dialog: a title, a text, and files - chosen,
+// dropped onto it or pasted into it. A paste on the board itself - files, a
+// picture or a text - asks for its category first: a small preview of the
+// content over the categories as buttons, in the colours their headers have
+// on the board (UltraDesktopCardDialogs). A pasted picture has no file, so
+// the board keeps one for it in a folder of its own (UltraDesktopCardContent).
 //
 // The board is the framework's UltraCanvasKanbanBoardElement; the bar above
 // it carries the title, an UltraCanvasDropdown for the display style (Sticky
@@ -22,6 +29,9 @@
 // and the size of the hover preview - the larger picture of a file that
 // opens beside its card as soon as the pointer comes to rest on it.
 // UOS-Settings offers the same two choices.
+// Version: 0.7.0 - paste on the board with a category to choose, the card dialog for "+ Add card" and
+//                  Edit, a file's path as its card's link with room for a text beside it, a note's
+//                  text on its card
 // Version: 0.6.0 - the ground, the bar and the title from the theme in force,
 //                  again when it changes (ApplyLook)
 // Version: 0.5.0 - the Delete key asks first and does what the menu's Delete
@@ -50,6 +60,7 @@
 #include <vector>
 
 namespace UltraCanvas {
+    struct UCEvent;
     struct KanbanCard;
     class UltraCanvasLabel;
     class UltraCanvasDropdown;
@@ -61,6 +72,8 @@ namespace UltraCanvas {
 namespace UltraDesktop {
 
 class UltraDesktopWindow;
+struct CardContent;
+struct CardDraft;
 
 // A file as a picture `pixels` high (and up to twice as wide): what it holds
 // as UltraFiler's tiles show it - the picture, a PDF's first page, a book's
@@ -88,6 +101,11 @@ public:
     // board has none of that name (files dropped on the wallpaper go to
     // "Unsorted").
     void AddFilesToCategory(const std::vector<std::string>& files, const std::string& category);
+    // A key pressed on the board's window: true when it was the paste key
+    // and the board took it - the category picker is open then, or a word
+    // that the clipboard has nothing. While a category's name is being
+    // typed the key is that field's.
+    bool HandlePasteKey(const UltraCanvas::UCEvent& event);
     // "stickynotes", "poster", "schematic" or "dark"; anything else is
     // Sticky notes.
     void SetDesign(const std::string& design);
@@ -106,6 +124,24 @@ public:
 
 private:
     void SaveBoard();
+    // Boards of earlier versions kept a file's path as its card's
+    // description: moved to the card's link.
+    void AdoptFileCards();
+    // The card that stands for the file at `path`; -1 = none.
+    int FileCard(const std::string& path) const;
+    // The clipboard onto the board: into `columnId`, or - kAskCategory -
+    // into the category the person picks.
+    static constexpr int kAskCategory = -1;
+    void Paste(int columnId);
+    void AddContent(const CardContent& content, int columnId);
+    // The card dialog for a new card in `columnId`, or for one there is.
+    void ShowNewCardDialog(int columnId);
+    void ShowEditCardDialog(int cardId);
+    // The dialog's answer: the card (-1 = a new one) and, with several
+    // files, a card for each of the others.
+    void SaveCard(int cardId, int columnId, const CardDraft& draft);
+    // The board changed under these cards: shown, saved, drawn again.
+    void CardsChanged(int cardId);
     // The ground, the bar and the title in the current theme's colours.
     void ApplyLook();
     void OpenCardFile(int cardId);
@@ -143,6 +179,7 @@ private:
     std::string design_ = "stickynotes";
     std::string display_ = "thumbnail";
     std::string hoverPreview_ = "medium";
+    int lastPasteColumn_ = -1;      // the category picked last, first in the picker's focus
 
     // The hover preview: the card under the pointer, the card the pointer
     // has come to rest on (-1 while it moves), the timer that waits for the

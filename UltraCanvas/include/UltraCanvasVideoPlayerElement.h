@@ -1,9 +1,12 @@
 // include/UltraCanvasVideoPlayerElement.h
 // Composite UI control wrapping UltraCanvasVideoPlayer: video surface + transport bar
+// Version: 0.3.0 - full screen: VideoPlayerStyle::showFullScreenButton (a button in the bar, a double click on
+//                  the picture), onFullScreenRequested asks the host for the screen, SetFullScreen says it has it;
+//                  the keys of a player that has it (Escape, F11, Space, Left, Right)
 // Version: 0.2.0 - VideoPlayerStyle::FromTheme, ApplyTheme: the player takes the theme's accent; a SetStyle by
 //                  hand stops the following
 // Version: 0.1.6
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-22
 // V0.1.6: VideoPlayerStyle::showSafeArea draws a dashed title-safe guide
 //   (safeAreaInset of the picture in from each edge, safeAreaColor) over it;
 //   zoomReferenceHeight makes a Pixels zoom relative to a picture of that
@@ -64,6 +67,7 @@ struct VideoPlayerStyle {
     bool  showTimeLabels = true;
     bool  autoHideControls = true;     // fade the bar out while playing + idle
     bool  showControls = true;
+    bool  showFullScreenButton = false;   // at the bar's end, and a double click on the picture: onFullScreenRequested
     int   targetFps = 30;              // frame-pull / redraw cadence
 
     // A player is a dark stage with a translucent bar whatever the window:
@@ -104,6 +108,21 @@ public:
     void Seek(double seconds);
     void TogglePlayPause();
 
+    // ===== FULL SCREEN =====
+    // A player does not take the screen itself: with
+    // VideoPlayerStyle::showFullScreenButton the button in the bar, a double
+    // click on the picture and, while it has the screen, Escape and F11 call
+    // onFullScreenRequested with what is wanted. The host then lays the
+    // player over its window (and makes that full screen), or puts it back,
+    // and says so with SetFullScreen: the button's icon follows, and the
+    // player takes the keyboard while it has the screen - Space plays and
+    // pauses, Left and Right go 5 seconds back and on. Called from within the
+    // player's event: a host that moves the player to another container does
+    // it once the event is over (PostToUIThread).
+    void SetFullScreen(bool on);
+    bool IsFullScreen() const { return fullScreen; }
+    std::function<void(bool on)> onFullScreenRequested;
+
     // ===== STYLE =====
     void SetStyle(const VideoPlayerStyle& s);
     void ApplyTheme(const UltraCanvasTheme& theme) override { SetStyle(VideoPlayerStyle::FromTheme(theme, style)); }
@@ -127,6 +146,8 @@ public:
     // ===== UIElement OVERRIDES =====
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     bool OnEvent(const UCEvent& event) override;
+    // The keys go to a player that has the whole screen.
+    bool AcceptsFocus() const override { return fullScreen; }
 
 private:
     std::shared_ptr<UltraCanvasVideoPlayer> player;
@@ -157,7 +178,10 @@ private:
     Rect2Di volumeBarRect;
     Rect2Di muteButtonRect;
     Rect2Di timeLabelRect;
+    Rect2Di fullScreenRect;
 
+    bool fullScreen = false;
+    bool hoverFullScreen = false;
     bool draggingSeek = false;
     bool draggingVolume = false;
     bool hoverPlay = false;
@@ -173,6 +197,8 @@ private:
     void DrawVideoSurface(IRenderContext* ctx);
     void DrawControlBar(IRenderContext* ctx);
     bool ControlsVisible() const;
+    void RequestFullScreen(bool on);
+    bool HandleKey(const UCEvent& event);
     static std::string FormatTime(double seconds);
     static Rect2Di FitContain(const Rect2Di& dst, int srcW, int srcH);
 };

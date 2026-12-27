@@ -6,6 +6,9 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
+// Version: 1.19.1 - the network's totals count each byte once (a VPN's went through its network card)
+// Version: 1.19.0 - a notice's kind ("kind": "own" / "total-of-others" in its file)
+// Version: 1.18.0 - UltraCanvasLauncherCounts: the fallback where programs publish no numbers
 // Version: 1.17.1 - a file's change time as a long long in the icon cache key: std::to_string
 //                   was ambiguous with Windows' file clock
 // Version: 1.17.0 - LaunchApplication with DesktopLaunchOptions (as administrator, a Windows
@@ -14,6 +17,7 @@
 //                  OS/MacOS/UltraCanvasMacOSScreens.cpp (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
 // Version: 1.15.0 - KillProcess by process id; FindApplicationIcon
 // Version: 1.14.0 - GetPointerPosition
+// Version: 1.14.0 - GetSystemDesktopSwitchUnavailableReason(how)
 // Version: 1.13.0 - CanCaptureScreen; macOS takes its screen capture from
 //                  OS/MacOS/UltraCanvasMacOSScreenCapture.mm (ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE)
 // Version: 1.12.0 - OpenDisplaySettings, CanOpenDisplaySettings
@@ -31,7 +35,7 @@
 // Version: 1.4.0 - Microsoft Store applications launch (appUserModelId), ListScreens
 // Version: 1.3.0 - DesktopReplacement::Instead, the tray host's thread, EndSession
 // Version: 1.2.0 - the platform's own application list; shortcut entries launch
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
@@ -175,6 +179,8 @@ namespace {
         out.count = static_cast<int>(root.Get("count").GetInteger(0));
         out.text = root.Get("text").GetString();
         out.updatedUnixSeconds = root.Get("updated").GetInteger(0);
+        out.kind = root.Get("kind").GetString() == "total-of-others" ? DesktopNoticeKind::TotalOfOthers
+                                                                     : DesktopNoticeKind::OwnCount;
         if (out.application.empty()) out.application = PathToUtf8(file.stem());
         return true;
     }
@@ -665,12 +671,15 @@ std::string UltraCanvasDesktopShell::DefaultRecordingPath() {
 DesktopDeviceActivity UltraCanvasDesktopShell::ReadDeviceActivity() {
     DesktopDeviceActivity activity;
 
+    const NetworkTraffic traffic =
+        UltraCanvasHardwareInfo::TotalNetworkTraffic(UltraCanvasHardwareInfo::ListNetworkTraffic());
+    activity.bytesReceived = traffic.bytesReceived;
+    activity.bytesSent = traffic.bytesSent;
+
     // Network: what UltraCanvasHardwareInfo already knows how to read, so the
     // desktop and the hardware panel never disagree about an interface.
     for (const NetworkInterfaceInfo& adapter : UltraCanvasHardwareInfo::ListNetworkInterfaces()) {
         if (adapter.type == NetworkLinkType::Loopback || adapter.name == "lo") continue;
-        activity.bytesReceived += adapter.bytesReceived;
-        activity.bytesSent += adapter.bytesSent;
         const bool carrier = adapter.up && adapter.connected;
         if (carrier) activity.internetInterfaceUp = true;
         if (adapter.wifi || adapter.type == NetworkLinkType::WiFi) {
@@ -1179,8 +1188,9 @@ bool UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement how) {
     return how != DesktopReplacement::Off && DesktopShellBackend::CanReplaceSystemDesktop(how);
 }
 
-std::string UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason() {
-    return DesktopShellBackend::SystemDesktopSwitchUnavailableReason();
+std::string UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason(DesktopReplacement how) {
+    if (how == DesktopReplacement::Off) return {};
+    return DesktopShellBackend::SystemDesktopSwitchUnavailableReason(how);
 }
 
 DesktopReplacement UltraCanvasDesktopShell::GetSystemDesktopReplacement() {
@@ -1282,7 +1292,7 @@ std::string UltraCanvasDesktopShell::NoticesDirectory() {
 }
 
 bool UltraCanvasDesktopShell::PublishNotice(const std::string& application, int count,
-                                            const std::string& text) {
+                                            const std::string& text, DesktopNoticeKind kind) {
     if (application.empty()) return false;
     std::error_code ec;
     const fs::path dir = PathFromUtf8(NoticesDirectory());
@@ -1294,6 +1304,7 @@ bool UltraCanvasDesktopShell::PublishNotice(const std::string& application, int 
     root.Set("count", count);
     root.Set("text", text);
     root.Set("updated", static_cast<int64_t>(std::time(nullptr)));
+    root.Set("kind", kind == DesktopNoticeKind::TotalOfOthers ? "total-of-others" : "own");
     JSONSerializeOptions options;
     options.pretty = true;
 
@@ -1519,6 +1530,26 @@ bool UltraCanvasTrayHost::ActivateMenuItem(const std::string& id, int32_t itemId
     return DesktopShellBackend::TrayHostMenuActivate(impl->state, id, itemId);
 }
 
+// ===== THE NUMBERS PROGRAMS PUT ON THEIR ICONS =====
+// The listener is OS/Linux/UltraCanvasLinuxLauncherEntry.cpp; elsewhere
+// there is nothing to hear.
+
+#ifndef ULTRACANVAS_LAUNCHER_COUNTS_NATIVE
+struct UltraCanvasLauncherCounts::Impl {};
+
+UltraCanvasLauncherCounts::UltraCanvasLauncherCounts() : impl(std::make_unique<Impl>()) {}
+UltraCanvasLauncherCounts::~UltraCanvasLauncherCounts() { Stop(); }
+
+bool UltraCanvasLauncherCounts::Start(ChangedCallback, std::string* error) {
+    if (error) *error = "Programs do not publish numbers for their icons on this system.";
+    return false;
+}
+
+void UltraCanvasLauncherCounts::Stop() { running.store(false); }
+std::map<std::string, int> UltraCanvasLauncherCounts::Counts() const { return {}; }
+int UltraCanvasLauncherCounts::CountFor(const DesktopWindowInfo&) const { return 0; }
+#endif // !ULTRACANVAS_LAUNCHER_COUNTS_NATIVE
+
 // ===== FALLBACK BACKEND =====
 
 // ===== EMBEDDED HOST =====
@@ -1669,7 +1700,7 @@ namespace DesktopShellBackend {
     }
     bool RestoreSystemDesktop(std::string&) { return true; }   // nothing was ever replaced
     bool IsSystemDesktopRunning() { return true; }              // whatever runs is the system's
-    std::string SystemDesktopSwitchUnavailableReason() { return {}; }   // there is no switch
+    std::string SystemDesktopSwitchUnavailableReason(DesktopReplacement) { return {}; }   // there is no switch
 
     bool CanEndSession() { return false; }
     bool EndSession(SessionEnd, std::string& error) {

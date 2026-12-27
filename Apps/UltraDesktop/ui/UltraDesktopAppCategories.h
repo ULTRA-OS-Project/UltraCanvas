@@ -17,11 +17,17 @@
 // the group-box view) and the ULTRA OS app suite (the suite's own
 // applications that are installed: UltraFiler, UltraOffice, UltraPaint,
 // ArtCreator, UltraVideo, UltraClipboard, UltraToDo, UltraSnip, UltraStore,
-// UltraAI). Like Recent they show an application a second time and are no
+// UltraAI, UltraMail, ChatCube, UltraViewer, UltraAuthenticator,
+// UltraNotifications, UltraPassword, SmartHome Center, UltraTexter,
+// UltraAccount, UltraFeedback, UltraCanvasDemo). They show an application a
+// second time - beside its own category; Recent leaves the suite's to the
+// suite's group while that is shown - and are no
 // target for a move.
 //
 // No UI in here: the window (UltraDesktopAppStarter) asks GroupApplications
 // for the groups and draws each as a card of tiles or as a group box.
+// Version: 0.3.0 - the suite has 21 applications; with AppGroupingOptions::suite,
+//                  Recent leaves the suite's applications to the suite's group
 // Version: 0.2.0 - the Pinned and ULTRA OS app suite groups (AppGroupingOptions::
 //                  pinned, ::suite; UltraOSSuiteIndex, IsCategoryGroup)
 // Version: 0.1.0
@@ -68,8 +74,9 @@ bool IsCategoryGroup(AppCategory category);
 const std::vector<std::string>& UltraOSSuite();
 // Where `entry` stands in UltraOSSuite(), -1 when it is not one of the
 // suite. Its name or its program's file name (without ".exe", any case:
-// "ultrastore", "UltraAIApp") is matched; an action of one ("Snip an area")
-// is none.
+// "ultrastore", "UltraAIApp", "Texter" for UltraTexter) is matched; an
+// action of one ("Snip an area") is none, and neither is another program
+// whose name merely begins the same (UltraFeedback Admin).
 int UltraOSSuiteIndex(const UltraCanvas::UCDesktopEntry& entry);
 
 // Where `entry` belongs. `subcategory` is a heading for people ("Web
@@ -141,7 +148,8 @@ struct AppGroupingOptions {
     // group first, when any of them is installed. Empty: no such group.
     std::vector<std::string> pinned;
     // The ULTRA OS app suite as a group of its own, after Recent, when any
-    // of it is installed.
+    // of it is installed. Recent then leaves the suite's applications out:
+    // they stand in the group right below it.
     bool suite = false;
 };
 
@@ -149,7 +157,8 @@ struct AppGroupingOptions {
 // options.suite), then the categories in AppCategories' order, empty ones
 // left out, then the folders' own categories by name. Recent
 // holds the applications of the history that are still installed, up to
-// recentShown, in the order they were last started, and is never split.
+// recentShown, in the order they were last started, and is never split;
+// with options.suite the suite's applications are not among them.
 // Inside a split category the sections are sorted by title, "Other" last;
 // the applications keep the order of `apps` (by name).
 std::vector<AppGroup> GroupApplications(const std::vector<UltraCanvas::UCDesktopEntry>& apps,

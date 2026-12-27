@@ -7,6 +7,7 @@
 // statement and running it again (CREATE OR REPLACE; a SQLite trigger is
 // dropped and created). Functions an extension brought are left out: they
 // are the extension's.
+// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.3.0 - SQL Server (sys.objects, CREATE OR ALTER)
 // Version: 0.2.0 - MySQL / MariaDB; WithoutDefiner shared with the dump
 // Version: 0.1.0
@@ -35,7 +36,7 @@ struct RoutineInfo {
     std::string definition;     // the CREATE statement; "" where none is reported (an aggregate)
 };
 
-const char* RoutineKindText(RoutineInfo::Kind kind);   // "trigger", "function", ...
+std::string RoutineKindText(RoutineInfo::Kind kind);   // "trigger", "function", ... in the person's language
 
 // The routines of `schema`: triggers by table and name, then functions,
 // procedures and aggregates by name. Call it on a worker.

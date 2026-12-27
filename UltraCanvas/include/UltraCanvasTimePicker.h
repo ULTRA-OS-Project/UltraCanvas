@@ -13,10 +13,13 @@
 // circular clock-face dial (UltraCanvasTimeClockView) with a Windows-10-style
 // dual-ring 24-hour face.
 //
+// Version: 1.5.0 - the picker's own hint ("Select time") is translated and follows a language switched at run
+//                  time; SetPlaceholder reaches the field, which kept "Select time" whatever was set
+// Version: 1.4.0 - ForgetDestroyedWindow reaches its popup, which SetWindow reaches too
 // Version: 1.3.0 - TimePickerStyle::FromTheme, ApplyTheme on the picker and the clock view: they follow the
 //                  theme; a SetStyle by hand stops the following; SetStyle reaches the field's editor
 // Version: 1.2.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -246,7 +249,7 @@ namespace UltraCanvas {
             : UltraCanvasTimePicker(identifier, -1, -1, w, h) {}
         explicit UltraCanvasTimePicker(const std::string& identifier)
             : UltraCanvasTimePicker(identifier, -1, -1, -1, -1) {}
-        ~UltraCanvasTimePicker() override = default;
+        ~UltraCanvasTimePicker() override;
 
         // ===== VALUE =====
         void   SetTime(const UCTime& t, bool runCallbacks = false);
@@ -270,7 +273,10 @@ namespace UltraCanvas {
         void SetTimeFormat(const std::string& fmt) { explicitFormat = fmt; RequestRedraw(); }
         std::string GetTimeFormat() const { return EffectiveFormat(); }
 
-        void SetPlaceholder(const std::string& text) { placeholder = text; RequestRedraw(); }
+        // The hint shown while no time is in, set at any time. Until one is
+        // set it is "Select time" in the current language, again when that
+        // changes.
+        void SetPlaceholder(const std::string& text);
         const std::string& GetPlaceholder() const { return placeholder; }
 
         void SetAllowTextInput(bool allow);
@@ -297,6 +303,7 @@ namespace UltraCanvas {
 
         // ===== OVERRIDES =====
         void SetWindow(UltraCanvasWindowBase* win) override;
+        void ForgetDestroyedWindow() override;
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
         bool AcceptsFocus() const override { return true; }
@@ -334,7 +341,9 @@ namespace UltraCanvas {
         int  minuteStep = 1;
         int  secondStep = 1;
         std::string explicitFormat;      // empty => derive from flags
-        std::string placeholder = "Select time";
+        std::string placeholder;         // "Select time", translated, until the application sets one
+        bool customPlaceholder = false;
+        int languageHandler = 0;         // UltraLocalisation change handler, removed in the destructor
         bool allowTextInput = true;
         UCTime minTime, maxTime;         // empty => unbounded
 

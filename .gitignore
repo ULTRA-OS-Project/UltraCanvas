@@ -24,7 +24,7 @@ CMakeFiles/
 *.pfx
 *.p12
 # package-win.sh: the zip and the installer it builds from /dist/
-/UCDemo-Windows-*.zip
+/UltraCanvas-Windows-*.zip
 /UltraCanvas-Setup-Windows-*.exe
 # package-win-msix.sh's packages
 /dist-msix/

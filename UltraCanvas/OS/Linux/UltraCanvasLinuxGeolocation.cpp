@@ -9,20 +9,20 @@
 // whose Latitude, Longitude and Accuracy are the answer. Stop and done.
 // GeoClue picks its sources (Wi-Fi, a GPS, a static file, the network's
 // address) and, where the desktop runs its agent, asks the person first.
+// Version: 1.0.1 - a program updated while it runs still asks under its own name
 // Version: 1.0.0
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGeolocation.h"
+#include "UltraCanvasLinuxProgramPath.h"
 
 #if defined(__linux__) && !defined(__ANDROID__)
 
 #include <gio/gio.h>
 
-#include <climits>
 #include <string>
 #include <thread>
-#include <unistd.h>
 
 namespace UltraCanvas {
 namespace GeolocationBackend {
@@ -37,15 +37,10 @@ constexpr guint32 kAccuracyExact = 8;
 // This program's name, as its .desktop file is named: the executable's
 // file name ("ChatCube")
 std::string DesktopId() {
-    char path[PATH_MAX];
-    const ssize_t n = readlink("/proc/self/exe", path, sizeof(path) - 1);
-    if (n > 0) {
-        path[n] = '\0';
-        std::string name = path;
-        const size_t slash = name.rfind('/');
-        if (slash != std::string::npos) name = name.substr(slash + 1);
-        if (!name.empty()) return name;
-    }
+    std::string name = LinuxProgramPath::Get();
+    const size_t slash = name.rfind('/');
+    if (slash != std::string::npos) name = name.substr(slash + 1);
+    if (!name.empty()) return name;
     const char* prg = g_get_prgname();
     return prg ? prg : "ultracanvas";
 }

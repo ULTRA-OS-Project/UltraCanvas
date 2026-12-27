@@ -46,6 +46,8 @@
 // where the same spot serves every page that has one. The backdrop behind
 // transparent images is no longer a page here: the media viewer's own colour
 // strip under the picture chooses it, and the choice is saved from there.
+// Version: 1.24.2 - Handling > Opening files says what happens to a drawing program's own document,
+//                  and scrolls when its notes do not fit the window
 // Version: 1.24.1 - the thumbnail cache's sizes as the person's formats write them (FormatFileSize)
 // Version: 1.24.0 - Display > Favorite folders: a solid background, a border or a shade in one
 //                  colour, the heart on or off, and a preview of sample folders
@@ -67,7 +69,7 @@
 //                   preview forgets Unlock's passwords (0: never)
 // Version: 1.16.1 - the colour popup's picker is the framework's ColorPickerStyle::Light
 // Version: 1.16.0
-// Last Modified: 2026-11-19
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "UltraFilerSettingsDialog.h"
@@ -1900,6 +1902,19 @@ namespace {
     std::shared_ptr<UltraCanvasContainer> BuildOpeningFilesPage(DialogState* d) {
         PageParts parts = MakePage("ufl-set-page-opening", Tr("Opening files"),
                 Tr("Double-click (or Enter) on a file - what it does:"));
+        // Three controls and a page of notes: in a language that needs more
+        // room than English the notes ran past the foot of the window and
+        // their last paragraphs could not be read. The page scrolls when
+        // they do - laid out as it was, the controls first and the notes at
+        // the foot, where MakePage's own scrolling layout puts the notes
+        // ahead of the controls (it is made for a long list of them).
+        // Vertically only, and the page's own style kept, as there.
+        {
+            ContainerStyle scrolling = parts.page->GetContainerStyle();
+            scrolling.autoShowScrollbars = true;
+            scrolling.autoShowHorizontalScrollbar = false;
+            parts.page->SetContainerStyle(scrolling);
+        }
 
         d->mediaUltraViewerBox = MakeCheckbox("ufl-set-open-ultraviewer",
                 Tr("Open pictures, audio and video in UltraViewer"), kTextWidth,
@@ -1937,6 +1952,12 @@ namespace {
                    "with the rest of its folder a key press away. When UltraViewer "
                    "is not installed, or this is switched off, such a file is "
                    "handled like any other, by the choice below it."));
+        AddNote(parts, "ufl-set-open-note0b",
+                Tr("A drawing program's own document - a Xara, CorelDRAW, "
+                   "Illustrator or CAD drawing, a layered image - is worked on "
+                   "rather than looked at: with \"Start the registered program\" "
+                   "chosen it opens in the program registered for it, and in "
+                   "UltraViewer only when there is none."));
         AddNote(parts, "ufl-set-open-note1",
                 Tr("\"Start the registered program\" is what a double-click does "
                    "in Explorer and the Finder: the file opens in the program its "

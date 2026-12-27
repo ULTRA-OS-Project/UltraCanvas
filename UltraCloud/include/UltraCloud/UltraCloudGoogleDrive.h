@@ -5,8 +5,9 @@
 // (or a media update when the name already exists in the folder); a share
 // link is an "anyone with the link" reader permission plus the file's
 // webViewLink. Signs in with OAuth2 + PKCE, offline access.
+// Version: 0.3.0 - GetUsage
 // Version: 0.2.0
-// Last Modified: 2026-09-04
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -19,7 +20,7 @@ namespace UltraCloud {
 // The Drive query for "name inside parent, not trashed" (quotes escaped).
 std::string GoogleDriveChildQuery(const std::string& parentId, const std::string& name);
 
-class GoogleDriveProvider : public OAuthProviderBase {
+class GoogleDriveProvider : public OAuthProviderBase, public IStorageUsageProvider {
 public:
     // Files above this size go through a resumable upload (Google recommends
     // it above 5 MB); chunks are multiples of 256 KiB.
@@ -55,6 +56,9 @@ public:
     Result CreateShareLink(const Account& account, const Credentials& credentials,
                            const std::string& remotePath,
                            const ShareLinkOptions& options, ShareLink& out) override;
+    // about.storageQuota: shared by Drive, Gmail and Photos.
+    Result GetUsage(const Account& account, const Credentials& credentials,
+                    StorageUsage& out) override;
 
     // The file id of a provider path ("root" for "/"); NotFound when absent.
     Result ResolveId(const Credentials& credentials, const std::string& path, std::string& id);

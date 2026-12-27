@@ -14,6 +14,7 @@
 // Embedded by UltraCanvasMediaViewer as the display for MediaKind::Font, and
 // usable on its own - a font manager, or a font picker that wants to show
 // coverage rather than just a family name.
+// Version: 1.2.0 - a press in the grid takes the keyboard focus, so the arrows work after a click
 // Version: 1.1.0 - FontViewerStyle::FromTheme, ApplyTheme: the viewer follows the theme; a SetStyle by hand stops
 //                  the following
 // Version: 1.0.0

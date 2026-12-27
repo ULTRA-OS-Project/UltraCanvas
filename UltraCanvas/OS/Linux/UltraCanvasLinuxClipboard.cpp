@@ -1,13 +1,15 @@
 // OS/Linux/UltraCanvasLinuxClipboard.cpp
 // X11-specific clipboard implementation for Linux
+// Version: 1.3.0 - GetClipboardImage reads WebP, TIFF and GIF as well, and asks only for what is offered
 // Version: 1.2.2 - a picture is no answer to a request for text, HTML or a file list: an owner that answers
 //                  every target with its one flavour (xclip -t image/png) no longer pastes as text
 // Version: 1.2.1 - the file URI helpers moved to UltraCanvasLinuxUriList (shared with Wayland)
 // Version: 1.2.0
-// Last Modified: 2026-10-08
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxClipboard.h"
+#include "UltraCanvasLinuxImageTypes.h"
 #include "UltraCanvasLinuxUriList.h"
 #include "UltraCanvasApplication.h"
 #include <iostream>
@@ -143,9 +145,6 @@ namespace UltraCanvas {
         atomString = XInternAtom(display, "STRING", False);
         atomTextPlain = XInternAtom(display, "text/plain", False);
         atomTextPlainUtf8 = XInternAtom(display, "text/plain;charset=utf-8", False);
-        atomImagePng = XInternAtom(display, "image/png", False);
-        atomImageJpeg = XInternAtom(display, "image/jpeg", False);
-        atomImageBmp = XInternAtom(display, "image/bmp", False);
         atomTextUriList = XInternAtom(display, "text/uri-list", False);
         atomApplicationOctetStream = XInternAtom(display, "application/octet-stream", False);
         atomGnomeCopiedFiles = XInternAtom(display, "x-special/gnome-copied-files", False);
@@ -396,13 +395,17 @@ namespace UltraCanvas {
 
 // ===== FORMAT DETECTION =====
     std::vector<std::string> UltraCanvasLinuxClipboard::GetAvailableFormats() {
+        return OfferedTargets(atomClipboard);
+    }
+
+    std::vector<std::string> UltraCanvasLinuxClipboard::OfferedTargets(Atom selection) {
         std::vector<std::string> formats;
 
         // Try to get the TARGETS atom to see what formats are available
         std::vector<uint8_t> data;
         std::string format;
 
-        if (ReadClipboardData(atomClipboard, atomTargets, data, format)) {
+        if (ReadClipboardData(selection, atomTargets, data, format)) {
             // Parse the targets list
             size_t atomCount = data.size() / sizeof(Atom);
             Atom* atoms = reinterpret_cast<Atom*>(data.data());
@@ -459,12 +462,15 @@ namespace UltraCanvas {
 
 // ===== IMAGE OPERATIONS =====
     bool UltraCanvasLinuxClipboard::ReadImageFromClipboard(Atom selection, std::vector<uint8_t>& imageData, std::string& format) {
-        // Try different image formats
-        std::vector<Atom> imageFormats = {atomImagePng, atomImageJpeg, atomImageBmp};
+        // The owner's list first: of the formats read here only the ones on
+        // it are asked for. An owner that answers with no list is asked for
+        // each.
+        const std::vector<std::string> offered = OfferedTargets(selection);
 
-        for (Atom imageFormat : imageFormats) {
-            if (ReadClipboardData(selection, imageFormat, imageData, format)) {
-                format = AtomToString(imageFormat);
+        for (const char* type : LinuxImageTypes::kReadable) {
+            if (!offered.empty() && std::find(offered.begin(), offered.end(), type) == offered.end()) continue;
+            if (ReadClipboardData(selection, StringToAtom(type, true), imageData, format)) {
+                format = type;
                 return true;
             }
         }
@@ -1075,9 +1081,7 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasLinuxClipboard::IsImageFormat(Atom target) {
-        return (target == atomImagePng ||
-                target == atomImageJpeg ||
-                target == atomImageBmp);
+        return LinuxImageTypes::RankOf(AtomToString(target)) < LinuxImageTypes::kReadable.size();
     }
 
     bool UltraCanvasLinuxClipboard::IsFileFormat(Atom target) {

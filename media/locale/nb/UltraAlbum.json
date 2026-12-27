@@ -1,0 +1,36 @@
+{
+  "@language": "nb",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "one": "{n} bilde",
+    "other": "{n} bilder"
+  },
+  "1 selected": {
+    "one": "{n} valgt",
+    "other": "{n} valgt"
+  },
+  "1 video": {
+    "one": "{n} video",
+    "other": "{n} videoer"
+  },
+  "Allow access": "Gi tilgang",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "Tillat bilder og videoer under Tillatelser i innstillingene for UltraAlbum.",
+  "Ask again": "Spør igjen",
+  "Choose more": "Velg flere",
+  "Choose photos": "Velg bilder",
+  "Days": "Dager",
+  "No access to your photos": "Ingen tilgang til bildene dine",
+  "No photos here": "Ingen bilder her",
+  "No photos yet": "Ingen bilder ennå",
+  "Only the photos you chose are shown.": "Bare bildene du har valgt, vises.",
+  "Open settings": "Åpne innstillinger",
+  "Reading your photos": "Leser bildene dine",
+  "See your photos here": "Se bildene dine her",
+  "Select": "Velg",
+  "The photos and videos you take appear here.": "Bildene og videoene du tar, vises her.",
+  "This photo cannot be opened. Its file may be gone.": "Bildet kan ikke åpnes. Filen finnes kanskje ikke lenger.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum kan ikke lese bildene på denne enheten ennå.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum har ikke lov til å lese bildene og videoene på denne enheten, så det er ingenting å vise.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum viser bildene og videoene på denne enheten. De blir værende på den: ingenting lastes opp.",
+  "You have not chosen any photos for UltraAlbum.": "Du har ikke valgt noen bilder for UltraAlbum."
+}

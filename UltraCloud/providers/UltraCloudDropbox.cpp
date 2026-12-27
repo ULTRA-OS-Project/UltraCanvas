@@ -1,10 +1,11 @@
 // UltraCloud/providers/UltraCloudDropbox.cpp
+// Version: 0.7.0 - GetUsage
 // Version: 0.6.0 - a transfer keeps the file's date: client_modified on an upload,
 //                  Dropbox-API-Result's on a download
 // Version: 0.5.0 - a download is written to disk as it arrives (DownloadToFile),
 //                  an upload sent from the file as it goes (bodyFilePath)
 // Version: 0.4.0 - each further page of a listing is logged
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudDropbox.h>
 #include <UltraCloud/UltraCloudLog.h>
@@ -108,6 +109,29 @@ Result DropboxProvider::AccountInfo(const Account&, const Credentials& credentia
     JSONValue v = ParseJson(BodyText(resp));
     username = v["email"].GetString();
     displayName = v["name"]["display_name"].GetString();
+    return Result::Ok();
+}
+
+Result DropboxProvider::GetUsage(const Account&, const Credentials& credentials,
+                                 StorageUsage& out) {
+    out = StorageUsage{};
+    UltraNetResponse resp;
+    Result r = Rpc(credentials, "users/get_space_usage", "null", resp, "read the storage used");
+    if (!r) return r;
+    const JSONValue v = ParseJson(BodyText(resp));
+    const JSONValue& allocation = v["allocation"];
+    out.usedBytes = v["used"].GetInteger(StorageUsage::kUnknown);
+    int64_t limit = allocation["allocated"].GetInteger(StorageUsage::kUnknown);
+    if (allocation[".tag"].GetString() == "team") {
+        // A member's own limit inside the team's space; 0 is none, and then
+        // what counts is the space the team shares.
+        const int64_t own = allocation["user_within_team_space_allocated"].GetInteger(0);
+        if (own > 0) limit = own;
+        else out.usedBytes = allocation["used"].GetInteger(out.usedBytes);
+    }
+    if (limit > 0) out.limitBytes = limit;
+    if (out.usedBytes < 0)
+        return Result::Error(ResultCode::Unsupported, "Dropbox does not say how much is used");
     return Result::Ok();
 }
 

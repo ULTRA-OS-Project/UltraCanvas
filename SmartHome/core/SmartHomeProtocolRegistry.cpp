@@ -74,6 +74,11 @@ void UnregisterProtocolFactory(SmartHomeProtocolType type) {
     FactoryTable().erase(type);
 }
 
+bool HasProtocolFactory(SmartHomeProtocolType type) {
+    std::lock_guard<std::mutex> lock(FactoryMutex());
+    return FactoryTable().count(type) > 0;
+}
+
 std::shared_ptr<ISmartHomeProtocol> CreateSmartHomeProtocol(SmartHomeProtocolType type) {
     SmartHomeProtocolFactory factory;
     {

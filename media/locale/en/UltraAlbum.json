@@ -1,0 +1,43 @@
+{
+  "@language": "en",
+  "@inherited": [
+    "Done",
+    "Library",
+    "Months",
+    "Today",
+    "Years",
+    "Yesterday"
+  ],
+  "1 photo": {
+    "one": "1 photo",
+    "other": "{n} photos"
+  },
+  "1 selected": {
+    "one": "1 selected",
+    "other": "{n} selected"
+  },
+  "1 video": {
+    "one": "1 video",
+    "other": "{n} videos"
+  },
+  "Allow access": "Allow access",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "Allow photos and videos under Permissions in the settings for UltraAlbum.",
+  "Ask again": "Ask again",
+  "Choose more": "Choose more",
+  "Choose photos": "Choose photos",
+  "Days": "Days",
+  "No access to your photos": "No access to your photos",
+  "No photos here": "No photos here",
+  "No photos yet": "No photos yet",
+  "Only the photos you chose are shown.": "Only the photos you chose are shown.",
+  "Open settings": "Open settings",
+  "Reading your photos": "Reading your photos",
+  "See your photos here": "See your photos here",
+  "Select": "Select",
+  "The photos and videos you take appear here.": "The photos and videos you take appear here.",
+  "This photo cannot be opened. Its file may be gone.": "This photo cannot be opened. Its file may be gone.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum cannot read the photos of this device yet.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.",
+  "You have not chosen any photos for UltraAlbum.": "You have not chosen any photos for UltraAlbum."
+}

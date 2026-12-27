@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Không thể ghi video: {0}",
   "After a snip": "Sau khi chụp",
   "All screens together: {0} × {1} px (key A or Enter)": "Tất cả màn hình cùng lúc: {0} × {1} px (phím A hoặc Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Một chương trình khác đang giữ phím Print Screen, nên phím vẫn làm theo chương trình đó - thường là phím tắt chụp màn hình riêng của màn hình nền hoặc trình quản lý cửa sổ. Hãy gỡ Print khỏi phím tắt của chương trình đó, rồi bấm Thử lại.",
   "Another type:": "Loại khác:",
   "Behaviour": "Hành vi",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Hành vi - cửa sổ có xuất hiện sau bản chụp lấy từ màn hình nền hay không.",
@@ -86,7 +87,6 @@
   "The file could not be written.": "Không thể ghi tệp.",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "Tệp được đặt tên Screen recording <ngày> <giờ>. Hiện chưa ghi âm thanh, và con trỏ không có trong hình.",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "Tệp được đặt tên Screenshot <ngày> <giờ> theo loại đã chọn ở trang Loại tệp. Thư mục mặc định là Screenshots trong thư mục Pictures, được tạo khi cần đến lần đầu.",
-  "The folder could not be opened: {0}": "Không thể mở thư mục: {0}",
   "The folder {0} could not be created: {1}": "Không thể tạo thư mục {0}: {1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "Kính lúp hiện ra khi đang chọn một hình chữ nhật, và khi bạn kéo một vùng với hình dạng là Cửa sổ. Hình chữ nhật đang kéo cũng được vẽ trong kính lúp, nên bạn thấy nó lấy những điểm ảnh nào.",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "Danh sách dưới \"Loại khác\" chứa mọi loại ảnh khác mà bản dựng này ghi được. Cài đặt của loại - chất lượng, nén - là cài đặt mà hộp thoại Lưu của framework sử dụng, dùng chung với các ứng dụng khác. Bảng tạm luôn nhận PNG, bất kể loại nào.",
@@ -130,7 +130,6 @@
   "Window: the window you click": "Cửa sổ: cửa sổ bạn nhấp vào",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Khi cả hai đều tắt, bản chụp chỉ hiện trong cửa sổ, nơi Lưu thành và Sao chép làm phần còn lại. Lưu thành luôn cung cấp mọi loại và bất kỳ thư mục nào, bất kể cài đặt ở đây.",
   "Write every picture to the folder below": "Ghi mọi ảnh vào thư mục bên dưới",
-  "{0} fps": "{0} fps",
   "{0} recorded": "Đã ghi {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

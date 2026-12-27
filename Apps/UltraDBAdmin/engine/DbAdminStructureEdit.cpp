@@ -1,4 +1,6 @@
 // Apps/UltraDBAdmin/engine/DbAdminStructureEdit.cpp
+// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN); one row of a failed
+//                  foreign-key check is "1 row ... refers to a row", not "1 rows"
 // Version: 0.3.0 - SQL Server: ALTER COLUMN, sp_rename, ADD without COLUMN; defaults refused
 // Version: 0.2.0 - MySQL / MariaDB: MODIFY COLUMN, DROP INDEX ... ON, each step committing on its own
 // Version: 0.1.0
@@ -8,9 +10,16 @@
 #include "DbAdminEditBuffer.h"
 #include "DbAdminExport.h"   // SqlLiteral
 
+#include <UltraLocalisation/UltraLocalisation.h>
+
 #include <algorithm>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+using UltraCanvas::TrN;
+
 namespace {
 
 const char* const kSqliteAutoIndex = "sqlite_autoindex_";
@@ -68,17 +77,17 @@ void StructureEdit::Revert() {
 }
 
 std::string StructureEdit::ReadOnlyReason() const {
-    if (table_.name.empty()) return "Pick a table.";
+    if (table_.name.empty()) return Tr("Pick a table.");
     switch (table_.kind) {
         case UltraDbObjectKind::Table:
             return std::string();
         case UltraDbObjectKind::View:
         case UltraDbObjectKind::MaterializedView:
-            return "A view's structure is its query: change it with CREATE OR REPLACE VIEW in the SQL tab.";
+            return Tr("A view's structure is its query: change it with CREATE OR REPLACE VIEW in the SQL tab.");
         case UltraDbObjectKind::ForeignTable:
-            return "A foreign table is changed with ALTER FOREIGN TABLE, in the SQL tab.";
+            return Tr("A foreign table is changed with ALTER FOREIGN TABLE, in the SQL tab.");
         case UltraDbObjectKind::Sequence:
-            return "A sequence is changed with ALTER SEQUENCE, in the SQL tab.";
+            return Tr("A sequence is changed with ALTER SEQUENCE, in the SQL tab.");
     }
     return std::string();
 }
@@ -137,44 +146,45 @@ bool StructureEdit::Destructive() const {
 }
 
 bool StructureEdit::CheckColumn(const ColumnDraft& draft, const ColumnDraft* replacing, std::string& error) const {
-    if (draft.name.empty()) { error = "A column needs a name."; return false; }
-    if (draft.name.find('\0') != std::string::npos) { error = "A name cannot contain a NUL byte."; return false; }
+    if (draft.name.empty()) { error = Tr("A column needs a name."); return false; }
+    if (draft.name.find('\0') != std::string::npos) { error = Tr("A name cannot contain a NUL byte."); return false; }
     for (const auto& other : columns_) {
         if (&other == replacing) continue;
         if (!other.dropped && SameName(other.name, draft.name)) {
-            error = "There is already a column " + draft.name + ".";
+            error = TrF("There is already a column {0}.", draft.name);
             return false;
         }
         // Renames run before drops and adds: until then the old name is taken.
         if (!draft.origin.empty() && draft.name != draft.origin && !other.origin.empty() &&
             SameName(other.origin, draft.name)) {
-            error = draft.name + " is still the name of another column when the rename runs; "
-                    "apply that change first.";
+            error = TrF("{0} is still the name of another column when the rename runs; "
+                        "apply that change first.", draft.name);
             return false;
         }
     }
     if (engine_ == SqlEngine::Postgres && draft.type.empty()) {
-        error = "PostgreSQL needs a type: text, integer, numeric(12,2), timestamptz…";
+        error = Tr("PostgreSQL needs a type: text, integer, numeric(12,2), timestamptz…");
         return false;
     }
     if (engine_ == SqlEngine::MySql && draft.type.empty()) {
-        error = "MySQL needs a type: varchar(80), int, decimal(12,2), datetime…";
+        error = Tr("MySQL needs a type: varchar(80), int, decimal(12,2), datetime…");
         return false;
     }
     if (engine_ == SqlEngine::SqlServer && draft.type.empty()) {
-        error = "SQL Server needs a type: nvarchar(80), int, decimal(12,2), datetime2…";
+        error = Tr("SQL Server needs a type: nvarchar(80), int, decimal(12,2), datetime2…");
         return false;
     }
-    if (!draft.type.empty() && !CheckSqlFragment(draft.type, "The type", error)) return false;
+    // The subject of CheckSqlFragment's sentence ("{0} cannot contain a comment.").
+    if (!draft.type.empty() && !CheckSqlFragment(draft.type, Tr("The type"), error)) return false;
     if (draft.hasDefault) {
         if (draft.defaultExpression.empty()) {
-            error = "Default is ticked but empty: write a value such as 0, 'text' or CURRENT_TIMESTAMP.";
+            error = Tr("Default is ticked but empty: write a value such as 0, 'text' or CURRENT_TIMESTAMP.");
             return false;
         }
-        if (!CheckSqlFragment(draft.defaultExpression, "The default", error)) return false;
+        if (!CheckSqlFragment(draft.defaultExpression, Tr("The default"), error)) return false;
     }
     if (draft.origin.empty() && engine_ == SqlEngine::Sqlite && draft.notNull && !draft.hasDefault) {
-        error = "SQLite adds a NOT NULL column only with a default, which the rows it already has receive.";
+        error = Tr("SQLite adds a NOT NULL column only with a default, which the rows it already has receive.");
         return false;
     }
     return true;
@@ -197,9 +207,9 @@ bool StructureEdit::AddColumn(const ColumnDraft& given, std::string& error) {
 bool StructureEdit::UpdateColumn(size_t at, const ColumnDraft& given, std::string& error) {
     error = ReadOnlyReason();
     if (!error.empty()) return false;
-    if (at >= columns_.size()) { error = "No such column."; return false; }
+    if (at >= columns_.size()) { error = Tr("No such column."); return false; }
     ColumnDraft& current = columns_[at];
-    if (current.dropped) { error = current.name + " is to be dropped; restore it to change it."; return false; }
+    if (current.dropped) { error = TrF("{0} is to be dropped; restore it to change it.", current.name); return false; }
     ColumnDraft draft = given;
     draft.origin = current.origin;
     draft.dropped = false;
@@ -210,7 +220,7 @@ bool StructureEdit::UpdateColumn(size_t at, const ColumnDraft& given, std::strin
         const ColumnDraft was = DraftOf(*original);
         if (draft.type != was.type || draft.notNull != was.notNull || draft.hasDefault != was.hasDefault ||
             draft.defaultExpression != was.defaultExpression) {
-            error = current.name + " is computed by the database: its definition is changed with SQL.";
+            error = TrF("{0} is computed by the database: its definition is changed with SQL.", current.name);
             return false;
         }
     }
@@ -226,12 +236,12 @@ bool StructureEdit::UpdateColumn(size_t at, const ColumnDraft& given, std::strin
 bool StructureEdit::DropColumn(size_t at, std::string& error) {
     error = ReadOnlyReason();
     if (!error.empty()) return false;
-    if (at >= columns_.size()) { error = "No such column."; return false; }
+    if (at >= columns_.size()) { error = Tr("No such column."); return false; }
     const ColumnDraft& draft = columns_[at];
     if (draft.dropped) return true;
     for (const auto& index : newIndexes_) {
         if (Contains(index.columns, draft.name)) {
-            error = "The new index " + index.name + " uses " + draft.name + ": drop the index first.";
+            error = TrF("The new index {0} uses {1}: drop the index first.", index.name, draft.name);
             return false;
         }
     }
@@ -241,24 +251,24 @@ bool StructureEdit::DropColumn(size_t at, std::string& error) {
     }
     size_t remaining = 0;
     for (const auto& column : columns_) remaining += !column.dropped;
-    if (remaining <= 1) { error = "A table needs at least one column."; return false; }
+    if (remaining <= 1) { error = Tr("A table needs at least one column."); return false; }
     if (engine_ == SqlEngine::Sqlite) {
         // What SQLite's DROP COLUMN refuses, said before Apply rather than at it.
         if (Contains(table_.primaryKey, draft.origin)) {
-            error = "SQLite cannot drop a column of the primary key.";
+            error = Tr("SQLite cannot drop a column of the primary key.");
             return false;
         }
         for (const auto& fk : table_.foreignKeys) {
             if (Contains(fk.columns, draft.origin)) {
-                error = "SQLite cannot drop a column of a foreign key (to " + fk.refTable + ").";
+                error = TrF("SQLite cannot drop a column of a foreign key (to {0}).", fk.refTable);
                 return false;
             }
         }
         for (const auto& index : table_.indexes) {
             if (!Contains(index.columns, draft.origin) || IndexDropped(index.name)) continue;
             error = index.name.rfind(kSqliteAutoIndex, 0) == 0
-                        ? "SQLite cannot drop a column of a UNIQUE constraint."
-                        : "SQLite cannot drop a column an index uses: drop the index " + index.name + " first.";
+                        ? Tr("SQLite cannot drop a column of a UNIQUE constraint.")
+                        : TrF("SQLite cannot drop a column an index uses: drop the index {0} first.", index.name);
             return false;
         }
     }
@@ -280,26 +290,26 @@ bool StructureEdit::AddIndex(const IndexDraft& given, std::string& error) {
     if (!error.empty()) return false;
     IndexDraft draft = given;
     draft.name = Trim(draft.name);
-    if (draft.name.empty()) { error = "An index needs a name."; return false; }
-    if (draft.name.find('\0') != std::string::npos) { error = "A name cannot contain a NUL byte."; return false; }
+    if (draft.name.empty()) { error = Tr("An index needs a name."); return false; }
+    if (draft.name.find('\0') != std::string::npos) { error = Tr("A name cannot contain a NUL byte."); return false; }
     for (const auto& index : table_.indexes) {
         if (SameName(index.name, draft.name) && !IndexDropped(index.name)) {
-            error = "There is already an index " + draft.name + ".";
+            error = TrF("There is already an index {0}.", draft.name);
             return false;
         }
     }
     for (const auto& index : newIndexes_) {
-        if (SameName(index.name, draft.name)) { error = "There is already an index " + draft.name + "."; return false; }
+        if (SameName(index.name, draft.name)) { error = TrF("There is already an index {0}.", draft.name); return false; }
     }
-    if (draft.columns.empty()) { error = "Tick the columns the index is on."; return false; }
+    if (draft.columns.empty()) { error = Tr("Tick the columns the index is on."); return false; }
     for (size_t i = 0; i < draft.columns.size(); ++i) {
         const std::string& name = draft.columns[i];
         const bool exists = std::any_of(columns_.begin(), columns_.end(),
                                         [&](const ColumnDraft& c) { return !c.dropped && c.name == name; });
-        if (!exists) { error = "No column " + name + " to index."; return false; }
+        if (!exists) { error = TrF("No column {0} to index.", name); return false; }
         if (std::find(draft.columns.begin(), draft.columns.begin() + static_cast<std::ptrdiff_t>(i), name) !=
             draft.columns.begin() + static_cast<std::ptrdiff_t>(i)) {
-            error = name + " is in the index twice.";
+            error = TrF("{0} is in the index twice.", name);
             return false;
         }
     }
@@ -315,15 +325,18 @@ bool StructureEdit::DropIndex(const std::string& name, std::string& error) {
     }
     for (const auto& index : table_.indexes) {
         if (index.name != name) continue;
-        if (index.primary) { error = "The primary key is part of the table's definition, not an index of its own."; return false; }
+        if (index.primary) {
+            error = Tr("The primary key is part of the table's definition, not an index of its own.");
+            return false;
+        }
         if (engine_ == SqlEngine::Sqlite && name.rfind(kSqliteAutoIndex, 0) == 0) {
-            error = "This index belongs to a UNIQUE constraint of the table's definition; SQLite cannot drop it.";
+            error = Tr("This index belongs to a UNIQUE constraint of the table's definition; SQLite cannot drop it.");
             return false;
         }
         if (!IndexDropped(name)) droppedIndexes_.push_back(name);
         return true;
     }
-    error = "No index " + name + ".";
+    error = TrF("No index {0}.", name);
     return false;
 }
 
@@ -331,7 +344,7 @@ bool StructureEdit::RenameTable(const std::string& given, std::string& error) {
     error = ReadOnlyReason();
     if (!error.empty()) return false;
     const std::string name = Trim(given);
-    if (name.find('\0') != std::string::npos) { error = "A name cannot contain a NUL byte."; return false; }
+    if (name.find('\0') != std::string::npos) { error = Tr("A name cannot contain a NUL byte."); return false; }
     newName_ = name == table_.name ? std::string() : name;
     return true;
 }
@@ -399,9 +412,9 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
         std::string why;
         if (!ParseCreateTable(source.createSql, parsed, why)) {
             return UltraDbResult::Error(UltraDbResultCode::Unsupported,
-                                        "SQLite changes a column's type, NOT NULL or default only by rebuilding the "
-                                        "table from its definition, and this definition cannot be read here: " +
-                                            why + ". Change it with SQL in the SQL tab.");
+                                        TrF("SQLite changes a column's type, NOT NULL or default only by rebuilding "
+                                            "the table from its definition, and this definition cannot be read "
+                                            "here: {0}. Change it with SQL in the SQL tab.", why));
         }
         std::vector<ColumnRewrite> rewrites;
         bool newAlias = false;
@@ -428,7 +441,7 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
         const std::string temporary = qualify(kRebuildPrefix + table_.name);
         std::string create;
         if (!RewriteCreateTable(source.createSql, temporary, rewrites, create, why))
-            return UltraDbResult::Error(UltraDbResultCode::Unsupported, "The table cannot be rebuilt here: " + why + ".");
+            return UltraDbResult::Error(UltraDbResultCode::Unsupported, TrF("The table cannot be rebuilt here: {0}.", why));
 
         // Every stored column, by name; the rowid too where no column is it,
         // so the rows keep the numbers they had.
@@ -443,22 +456,22 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
 
         if (source.foreignKeys) {
             add(DdlStep::Phase::Before, "PRAGMA foreign_keys = OFF",
-                "Before the transaction (SQLite ignores it inside one): the old table is dropped below, "
-                "which must not cascade to the rows that refer to it.");
+                Tr("Before the transaction (SQLite ignores it inside one): the old table is dropped below, "
+                   "which must not cascade to the rows that refer to it."));
         }
         add(DdlStep::Phase::Inside, create,
-            "Rebuild " + table_.name + ": SQLite cannot change a column's type, NOT NULL or default in place. "
-            "The new table is the old definition with only those columns rewritten.");
+            TrF("Rebuild {0}: SQLite cannot change a column's type, NOT NULL or default in place. "
+                "The new table is the old definition with only those columns rewritten.", table_.name));
         add(DdlStep::Phase::Inside, "INSERT INTO " + temporary + " (" + list + ") SELECT " + list + " FROM " + target);
         add(DdlStep::Phase::Inside, "DROP TABLE " + target);
         add(DdlStep::Phase::Inside, "PRAGMA legacy_alter_table = ON",
-            "So the rename leaves the views and triggers that name " + table_.name + " as they are.");
+            TrF("So the rename leaves the views and triggers that name {0} as they are.", table_.name));
         add(DdlStep::Phase::Inside, "ALTER TABLE " + temporary + " RENAME TO " + quote(table_.name));
         if (!source.legacyAlterTable) add(DdlStep::Phase::Inside, "PRAGMA legacy_alter_table = OFF");
         if (source.sequence >= 0) {
             const std::string sequence = qualify("sqlite_sequence");
             DdlStep* clear = add(DdlStep::Phase::Inside, "DELETE FROM " + sequence + " WHERE name = ?",
-                                 "AUTOINCREMENT goes on from where it was.");
+                                 Tr("AUTOINCREMENT goes on from where it was."));
             clear->params = {UltraDbValue(table_.name)};
             clear->preview = "DELETE FROM " + sequence + " WHERE name = " + PreviewLiteral(UltraDbValue(table_.name));
             DdlStep* keep = add(DdlStep::Phase::Inside, "INSERT INTO " + sequence +
@@ -472,11 +485,11 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
         bool first = true;
         for (const auto& [name, sql] : source.indexes) {
             if (IndexDropped(name)) continue;
-            add(DdlStep::Phase::Inside, sql, first ? "The indexes and triggers the drop took with it." : "");
+            add(DdlStep::Phase::Inside, sql, first ? Tr("The indexes and triggers the drop took with it.") : std::string());
             first = false;
         }
         for (const auto& sql : source.triggers) {
-            add(DdlStep::Phase::Inside, sql, first ? "The triggers the drop took with it." : "");
+            add(DdlStep::Phase::Inside, sql, first ? Tr("The triggers the drop took with it.") : std::string());
             first = false;
         }
     } else if (mysql) {
@@ -495,9 +508,9 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
             if (!original->comment.empty())
                 definition += " COMMENT " + SqlLiteral(UltraDbValue(original->comment), SqlEngine::MySql);
             add(inside, alter + " MODIFY COLUMN " + definition,
-                first ? "MODIFY states the whole column: its AUTO_INCREMENT, collation and comment are kept, "
-                        "an ON UPDATE clause is not."
-                      : "");
+                first ? Tr("MODIFY states the whole column: its AUTO_INCREMENT, collation and comment are kept, "
+                           "an ON UPDATE clause is not.")
+                      : std::string());
             first = false;
         }
     } else if (mssql) {
@@ -512,9 +525,9 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
                 (draft.hasDefault && draft.defaultExpression != was.defaultExpression)) {
                 result = UltraDbResult::Error(
                     UltraDbResultCode::Unsupported,
-                    "SQL Server keeps a column's default as a named constraint: change the default of " +
-                        draft.origin + " with ALTER TABLE ... DROP CONSTRAINT / ADD CONSTRAINT ... DEFAULT in the "
-                        "SQL tab.");
+                    TrF("SQL Server keeps a column's default as a named constraint: change the default of {0} with "
+                        "ALTER TABLE ... DROP CONSTRAINT / ADD CONSTRAINT ... DEFAULT in the SQL tab.",
+                        draft.origin));
                 break;
             }
             if (draft.type != was.type || draft.notNull != was.notNull)
@@ -589,15 +602,15 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
             DdlStep* check = add(DdlStep::Phase::Inside,
                                  "PRAGMA " + (schema.empty() ? std::string() : quote(schema) + ".") +
                                      "foreign_key_check(" + quote(name) + ")",
-                                 first ? "Must find nothing, or everything above is rolled back." : "");
+                                 first ? Tr("Must find nothing, or everything above is rolled back.") : std::string());
             check->check = true;
-            check->checkFailure = "rows of " + name + " refer to rows that are not there";
+            check->checkTable = name;
             first = false;
         }
-        add(DdlStep::Phase::After, "PRAGMA foreign_keys = ON", "After the transaction, whatever its outcome.");
+        add(DdlStep::Phase::After, "PRAGMA foreign_keys = ON", Tr("After the transaction, whatever its outcome."));
     }
     if (mysql && !out.empty()) {
-        const std::string note = "MySQL commits each statement as it runs: should one fail, those before it stay done.";
+        const std::string note = Tr("MySQL commits each statement as it runs: should one fail, those before it stay done.");
         out.front().note = out.front().note.empty() ? note : note + " " + out.front().note;
     }
     if (!result) out.clear();
@@ -646,8 +659,11 @@ UltraDbResult StructureEdit::Apply(const std::string& connection, const std::vec
             UltraDbResultSet rows;
             result = UltraDb_QueryInTx(tx, step.sql, step.params, rows);
             if (result && !rows.Empty()) {
+                const long long count = static_cast<long long>(rows.Size());
                 result = UltraDbResult::Error(UltraDbResultCode::ConstraintViolation,
-                                              std::to_string(rows.Size()) + " " + step.checkFailure);
+                                              TrF(TrN("{n} row of {0} refers to a row that is not there",
+                                                      "{n} rows of {0} refer to rows that are not there", count),
+                                                  step.checkTable));
             }
         } else {
             result = UltraDb_ExecInTx(tx, step.sql, step.params);

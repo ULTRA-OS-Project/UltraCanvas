@@ -21,10 +21,12 @@
 // draws the maps grey.
 //
 // Docs: Docs/UltraCanvas/UltraCanvasMapView.md
+// Version: 1.2.0 - markers: many places at once, each with a colour, a size, a
+//                  shape and a tooltip (SetMarkers, onMarkerClicked)
 // Version: 1.1.0 - a finger's drag on the map moves the map; it never scrolls the view around it
 // Version: 1.0.1 - no tiles without UltraNet (WebAssembly)
 // Version: 1.0.0 - from ChatCube's location window, made a framework element
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASMAPVIEW_H
@@ -37,6 +39,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace UltraCanvas {
 
@@ -46,6 +49,18 @@ class IRenderContext;
 struct GeoPoint {
     double latitude = 0.0;
     double longitude = 0.0;
+};
+
+// One of many places on a map (UltraCanvasMapView::SetMarkers), beside the
+// one pin. Two kinds of places need two shapes: a colour alone does not tell
+// them apart for everybody.
+enum class MapMarkerShape { Circle, Diamond };
+struct MapMarker {
+    GeoPoint at;
+    Color color = Color(37, 125, 224, 255);
+    float radius = 6.0f;                        // of the circle; the diamond is as large
+    MapMarkerShape shape = MapMarkerShape::Circle;
+    std::string tooltip;                        // shown while the pointer is on it; "" = none
 };
 
 namespace WebMercator {
@@ -76,12 +91,13 @@ namespace MapTiles {
     void RemoveListener(int id);
 } // namespace MapTiles
 
-// The map around `centre` at `zoom` drawn into `rect`, the pin (if given)
-// where it lies, the attribution in the bottom-right corner when
+// The map around `centre` at `zoom` drawn into `rect`, the markers and the
+// pin (if given) where they lie, the attribution in the bottom-right corner when
 // `attribution`. Tiles not here yet are asked for and drawn grey; a
 // MapTiles listener hears when they come. For a list's row or a card.
 void DrawMap(IRenderContext* ctx, const Rect2Dd& rect, const GeoPoint& centre, int zoom,
-             const GeoPoint* pin = nullptr, bool attribution = true);
+             const GeoPoint* pin = nullptr, bool attribution = true,
+             const std::vector<MapMarker>* markers = nullptr);
 
 // The same as straight RGBA, width x height, from the tiles here now (the
 // missing ones grey; they are asked for). False only for a size of 0.
@@ -90,6 +106,8 @@ bool RenderMapToRgba(const GeoPoint& centre, int zoom, int width, int height, co
 
 // The pin both draw: a red disc with a white ring, its centre the place
 void DrawMapPin(IRenderContext* ctx, const Point2Dd& at);
+// A marker as the map draws it, `at` its centre: also for a legend
+void DrawMapMarker(IRenderContext* ctx, const Point2Dd& at, const MapMarker& marker);
 
 // ui-reuse-exempt: the map itself - the server's tiles drawn where Web
 // Mercator puts them, the pin over them; there is no element to compose it of.
@@ -111,6 +129,16 @@ public:
     // Whether a click puts the pin where it lands (true by default)
     void SetPinOnClick(bool on) { pinOnClick_ = on; }
 
+    // Many places at once, drawn under the pin, the first at the bottom
+    void SetMarkers(std::vector<MapMarker> markers);
+    const std::vector<MapMarker>& GetMarkers() const { return markers_; }
+    // The marker at a point of the element, the topmost where several are;
+    // -1 for none. A marker is a little larger to the pointer than drawn.
+    int MarkerAt(const Point2Di& point) const;
+
+    // A marker was clicked; the click then puts no pin. Unset, a click on a
+    // marker is a click on the map.
+    std::function<void(size_t)> onMarkerClicked;
     // A click put the pin here
     std::function<void(const GeoPoint&)> onPinMoved;
     // The centre or the zoom changed (a drag, the wheel, Zoom, CentreOn)
@@ -126,6 +154,10 @@ public:
     }
 
 private:
+    void HoverMarker(int index, const Point2Di& inWindow);
+
+    std::vector<MapMarker> markers_;
+    int hovered_ = -1;          // the marker whose tooltip shows
     Point2Dd centre_;           // world pixels at zoom_
     int zoom_ = 3;
     bool hasPin_ = false;

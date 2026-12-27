@@ -3,6 +3,7 @@
 // UltraDb_Migrate, parameter binding throughout. Text search is a LIKE over
 // the extracted text column in this phase; an FTS5 index is a later step so
 // the journal does not depend on how the system sqlite3 was compiled.
+// Version: 0.2.0 - journal-v3: which application may drive which (permissions)
 // Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -79,6 +80,16 @@ const std::vector<UltraDbMigration>& Migrations() {
          "  name TEXT PRIMARY KEY,"
          "  enabled INTEGER DEFAULT 1,"
          "  changed_ms INTEGER DEFAULT 0"
+         ");"},
+        {3, "journal-v3-permissions",
+         "CREATE TABLE IF NOT EXISTS permissions ("
+         "  caller TEXT NOT NULL,"
+         "  program TEXT NOT NULL,"
+         "  target TEXT NOT NULL,"
+         "  caller_name TEXT DEFAULT '',"
+         "  target_name TEXT DEFAULT '',"
+         "  granted_ms INTEGER DEFAULT 0,"
+         "  PRIMARY KEY (caller, program, target)"
          ");"},
     };
     return steps;
@@ -584,6 +595,64 @@ UltraMsgResult Journal::SetAdapterEnabled(const std::string& name, bool enabled)
                                    " changed_ms = excluded.changed_ms",
                                    {name, enabled, NowMs()});
     if (!r) return DbError(r, "write adapter switch");
+    return UltraMsgResult::Ok();
+}
+
+UltraMsgResult Journal::FindPermission(const UltraMsgPermission& asked, bool& found) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    found = false;
+    if (connection_.empty()) return UltraMsgResult::Error(UltraMsgResultCode::JournalError, "journal closed");
+    UltraDbResultSet rows;
+    UltraDbResult r = UltraDb_Query(connection_,
+                                    "SELECT 1 FROM permissions WHERE caller = ? AND program = ? AND target = ?",
+                                    {asked.caller, asked.callerProgram, asked.target}, rows);
+    if (!r) return DbError(r, "read permission");
+    found = !rows.Empty();
+    return UltraMsgResult::Ok();
+}
+
+UltraMsgResult Journal::AddPermission(const UltraMsgPermission& permission) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (connection_.empty()) return UltraMsgResult::Error(UltraMsgResultCode::JournalError, "journal closed");
+    UltraDbResult r = UltraDb_Exec(connection_,
+                                   "INSERT INTO permissions(caller, program, target, caller_name, target_name, granted_ms)"
+                                   " VALUES (?,?,?,?,?,?) ON CONFLICT(caller, program, target) DO UPDATE SET"
+                                   " caller_name = excluded.caller_name, target_name = excluded.target_name,"
+                                   " granted_ms = excluded.granted_ms",
+                                   {permission.caller, permission.callerProgram, permission.target,
+                                    permission.callerName, permission.targetName, NowMs()});
+    if (!r) return DbError(r, "write permission");
+    return UltraMsgResult::Ok();
+}
+
+UltraMsgResult Journal::ListPermissions(std::vector<UltraMsgPermission>& out) {
+    out.clear();
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (connection_.empty()) return UltraMsgResult::Error(UltraMsgResultCode::JournalError, "journal closed");
+    UltraDbResultSet rows;
+    UltraDbResult r = UltraDb_Query(connection_,
+                                    "SELECT caller, program, target, caller_name, target_name, granted_ms FROM permissions"
+                                    " ORDER BY caller, target, program", {}, rows);
+    if (!r) return DbError(r, "list permissions");
+    for (const UltraDbRow& row : rows) {
+        UltraMsgPermission p;
+        p.caller = row["caller"].AsString();
+        p.callerProgram = row["program"].AsString();
+        p.target = row["target"].AsString();
+        p.callerName = row["caller_name"].AsString();
+        p.targetName = row["target_name"].AsString();
+        p.grantedAtMs = row["granted_ms"].AsInt64();
+        out.push_back(std::move(p));
+    }
+    return UltraMsgResult::Ok();
+}
+
+UltraMsgResult Journal::RemovePermission(const std::string& caller, const std::string& target) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (connection_.empty()) return UltraMsgResult::Error(UltraMsgResultCode::JournalError, "journal closed");
+    UltraDbResult r = UltraDb_Exec(connection_, "DELETE FROM permissions WHERE caller = ? AND target = ?",
+                                   {caller, target});
+    if (!r) return DbError(r, "remove permission");
     return UltraMsgResult::Ok();
 }
 

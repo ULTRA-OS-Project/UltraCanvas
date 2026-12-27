@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminImportDialog.cpp
+// Version: 0.2.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminImportDialog.h"
@@ -17,6 +18,7 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasTextUtils.h"
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -61,7 +63,7 @@ UltraCanvasButton* AddButtons(UltraCanvasModalDialog* dialog, const std::string&
     buttons->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     buttons->layoutItem.SetFlexShrink(0);
     buttons->AddStretchSpacer(1);
-    auto cancel = MakeDialogButton(id + "-cancel", "Cancel", 90);
+    auto cancel = MakeDialogButton(id + "-cancel", Tr("Cancel"), 90);
     cancel->SetOnClick([dialog]() { dialog->CloseDialog(DialogResult::Cancel); });
     buttons->AddChild(cancel);
     UltraCanvasButton* raw = nullptr;
@@ -75,14 +77,15 @@ UltraCanvasButton* AddButtons(UltraCanvasModalDialog* dialog, const std::string&
     return raw;
 }
 
-// "4 512" for a count read at a glance.
-std::string Count(size_t n, const char* one, const char* many) {
+// "4 512" for a count read at a glance; the word after it is the sentence's
+// (TrN picks its form).
+std::string Digits(size_t n) {
     std::string digits = std::to_string(n), grouped;
     for (size_t i = 0; i < digits.size(); ++i) {
         if (i > 0 && (digits.size() - i) % 3 == 0) grouped += " ";   // thin space
         grouped += digits[i];
     }
-    return grouped + " " + (n == 1 ? one : many);
+    return grouped;
 }
 
 // ----- the row import's state -----
@@ -109,10 +112,12 @@ void ShowPreview(RowForm& form) {
     const ImportGrid& grid = form.grids[form.grid];
     form.preview->Replace(ImportPreview(form.table, grid, form.mapping, kPreviewRows));
     const size_t rows = DataRows(grid, form.mapping);
-    form.intro->SetText(Count(rows, "row", "rows") + " to import from " + grid.name + " into " + form.table.name +
-                        ". Each column of the table takes a column of the file, or is left to its default." +
-                        (form.production ? " This is a production connection." : ""));
-    form.import->SetText("Import " + Count(rows, "row", "rows"));
+    const long long count = static_cast<long long>(rows);
+    form.intro->SetText(TrF(TrN("{0} row to import from {1} into {2}.", "{0} rows to import from {1} into {2}.", count),
+                            Digits(rows), grid.name, form.table.name) +
+                        " " + Tr("Each column of the table takes a column of the file, or is left to its default.") +
+                        (form.production ? " " + Tr("This is a production connection.") : std::string()));
+    form.import->SetText(TrF(TrN("Import {0} row", "Import {0} rows", count), Digits(rows)));
     form.error->SetText(CheckMapping(form.table, grid, form.mapping));
 }
 
@@ -124,7 +129,7 @@ void FillSources(RowForm& form) {
         UltraCanvasDropdown* dropdown = form.sources[t];
         if (!dropdown) continue;
         dropdown->ClearItems();
-        dropdown->AddItem("(not imported - its default)");
+        dropdown->AddItem(Tr("(not imported - its default)"));
         for (const auto& name : names) dropdown->AddItem(name);
         dropdown->SetSelectedIndex(form.mapping.source[t] + 1, false);
     }
@@ -197,38 +202,39 @@ ImportCell ReadSheetCell(const SpreadsheetCell* cell) {
 
 void ShowSqlImportDialog(UltraCanvasWindowBase* parent, const SqlImportInfo& info,
                          std::function<void(bool oneTransaction)> onRun) {
-    auto dialog = MakeDialog("Import SQL into " + info.connectionName, 560, 330);
+    auto dialog = MakeDialog(TrF("Import SQL into {0}", info.connectionName), 560, 330);
     if (!dialog) return;
     UltraCanvasModalDialog* raw = dialog.get();
     const ScriptSummary& summary = info.summary;
     const bool runnable = summary.unsupported.empty() && summary.statements > 0;
 
-    dialog->AddChild(MakeText("dbsFile", info.fileName + " - " + info.sizeText +
-                                             (runnable ? ", " + Count(summary.statements, "statement", "statements")
-                                                       : std::string()) + "."));
+    dialog->AddChild(MakeText("dbsFile", runnable ? TrF(TrN("{0} - {1}, {2} statement.", "{0} - {1}, {2} statements.",
+                                                            static_cast<long long>(summary.statements)),
+                                                        info.fileName, info.sizeText, Digits(summary.statements))
+                                                  : info.fileName + " - " + info.sizeText + "."));
     if (!summary.unsupported.empty()) {
-        auto why = MakeText("dbsWhy", "It cannot run here: " + summary.unsupported + ".", 60);
-        why->SetTextColor(ErrorColor());
+        auto why = MakeText("dbsWhy", TrF("It cannot run here: {0}.", summary.unsupported), 60);
+        MessageInk(why, true);
         dialog->AddChild(why);
     } else if (summary.statements == 0) {
-        dialog->AddChild(MakeText("dbsWhy", "It holds no statements."));
+        dialog->AddChild(MakeText("dbsWhy", Tr("It holds no statements.")));
     }
 
     UltraCanvasCheckbox* rawAtomic = nullptr;
     if (runnable) {
         const std::string risky = RiskyText(summary);
         if (!risky.empty()) {
-            auto warning = MakeText("dbsRisky", "It changes or removes what is there: " + risky + ".");
-            warning->SetTextColor(ErrorColor());
+            auto warning = MakeText("dbsRisky", TrF("It changes or removes what is there: {0}.", risky));
+            MessageInk(warning, true);
             dialog->AddChild(warning);
         }
         if (info.production) {
-            auto warning = MakeText("dbsProduction", info.connectionName + " is a production connection.");
-            warning->SetTextColor(ErrorColor());
+            auto warning = MakeText("dbsProduction", TrF("{0} is a production connection.", info.connectionName));
+            MessageInk(warning, true);
             dialog->AddChild(warning);
         }
         auto atomic = UltraCanvasCheckbox::CreateCheckbox(
-            "dbsAtomic", 0, 0, 0, 24, "All or nothing: run it as one transaction", !summary.ownTransactions);
+            "dbsAtomic", 0, 0, 0, 24, Tr("All or nothing: run it as one transaction"), !summary.ownTransactions);
         atomic->layoutItem.SetFlexShrink(0);
         atomic->SetDisabled(summary.ownTransactions);
         rawAtomic = atomic.get();
@@ -236,10 +242,10 @@ void ShowSqlImportDialog(UltraCanvasWindowBase* parent, const SqlImportInfo& inf
         dialog->AddChild(MakeText(
             "dbsAtomicNote",
             summary.ownTransactions
-                ? "The file begins and commits its transactions itself, so it runs as written: what it commits "
-                  "before a failure stays."
-                : "If a statement fails, or you press Stop, nothing of the file stays. Without it, what ran "
-                  "before the failure stays.",
+                ? Tr("The file begins and commits its transactions itself, so it runs as written: what it commits "
+                     "before a failure stays.")
+                : Tr("If a statement fails, or you press Stop, nothing of the file stays. Without it, what ran "
+                     "before the failure stays."),
             44));
     }
     dialog->AddStretchSpacer(1);
@@ -251,7 +257,7 @@ void ShowSqlImportDialog(UltraCanvasWindowBase* parent, const SqlImportInfo& inf
             if (onRun) onRun(atomic);
         };
     }
-    AddButtons(raw, "dbsButtons", "Run", std::move(run));
+    AddButtons(raw, "dbsButtons", Tr("Run"), std::move(run));
     UltraCanvasDialogManager::ShowDialog(dialog, nullptr, parent);
 }
 
@@ -265,13 +271,13 @@ void ShowRowImportDialog(UltraCanvasWindowBase* parent, const UltraDbTableSchema
     form->onImport = std::move(onImport);
     form->mapping.header = GuessHeader(table, form->grids[0]);
 
-    auto dialog = MakeDialog("Import rows into " + table.name, 780, 620);
+    auto dialog = MakeDialog(TrF("Import rows into {0}", table.name), 780, 620);
     if (!dialog) return;
     form->dialog = dialog.get();
 
     auto intro = MakeText("dbiIntro", "", 40);
     form->intro = intro.get();
-    if (production) intro->SetTextColor(ErrorColor());
+    if (production) MessageInk(intro, true);
     dialog->AddChild(intro);
 
     auto options = CreateContainer("dbiOptions", 0, 0, 0, 28);
@@ -282,7 +288,7 @@ void ShowRowImportDialog(UltraCanvasWindowBase* parent, const UltraDbTableSchema
         sheet->layoutItem.SetFlexShrink(0);
         for (const auto& grid : form->grids) sheet->AddItem(grid.name);
         sheet->SetSelectedIndex(0, false);
-        sheet->SetTooltip("The sheet to import");
+        sheet->SetTooltip(Tr("The sheet to import"));
         sheet->onSelectionChanged = [form](int index, const DropdownItem&) {
             if (form->filling || index < 0 || static_cast<size_t>(index) >= form->grids.size()) return;
             form->grid = static_cast<size_t>(index);
@@ -293,15 +299,15 @@ void ShowRowImportDialog(UltraCanvasWindowBase* parent, const UltraDbTableSchema
         options->AddChild(sheet);
     }
     auto header = UltraCanvasCheckbox::CreateCheckbox("dbiHeader", 0, 0, 290, 24,
-                                                      "The first row names the columns", form->mapping.header);
+                                                      Tr("The first row names the columns"), form->mapping.header);
     header->layoutItem.SetFlexShrink(0);
     form->header = header.get();
     header->onChecked   = [form]() { if (!form->filling) { form->mapping.header = true; Remap(*form); } };
     header->onUnchecked = [form]() { if (!form->filling) { form->mapping.header = false; Remap(*form); } };
     options->AddChild(header);
-    auto empty = UltraCanvasCheckbox::CreateCheckbox("dbiEmpty", 0, 0, 230, 24, "An empty cell is NULL", true);
+    auto empty = UltraCanvasCheckbox::CreateCheckbox("dbiEmpty", 0, 0, 230, 24, Tr("An empty cell is NULL"), true);
     empty->layoutItem.SetFlexShrink(0);
-    empty->SetTooltip("Else it is empty text.");
+    empty->SetTooltip(Tr("Else it is empty text."));
     form->emptyIsNull = empty.get();
     empty->onChecked   = [form]() { form->mapping.emptyIsNull = true; ShowPreview(*form); };
     empty->onUnchecked = [form]() { form->mapping.emptyIsNull = false; ShowPreview(*form); };
@@ -319,12 +325,12 @@ void ShowRowImportDialog(UltraCanvasWindowBase* parent, const UltraDbTableSchema
         const UltraDbColumnSchema& column = table.columns[t];
         const std::string id = "dbiCol" + std::to_string(index++);
         auto caption = CreateFormCaption(id + "-caption", column.name);
-        std::string type = column.declaredType.empty() ? std::string("any type") : column.declaredType;
-        if (!column.nullable && !column.hasDefault && !column.autoIncrement) type += ", must have a value";
+        std::string type = column.declaredType.empty() ? Tr("any type") : column.declaredType;
+        if (!column.nullable && !column.hasDefault && !column.autoIncrement) type = TrF("{0}, must have a value", type);
         caption->SetTooltip(type);
         auto source = CreateDropdown(id + "-source", 0, 0, 0, kRowHeight);
         if (column.generated) {
-            source->AddItem("(computed by the database)");
+            source->AddItem(Tr("(computed by the database)"));
             source->SetSelectedIndex(0, false);
             source->SetDisabled(true);
             form->sources.push_back(nullptr);
@@ -342,23 +348,23 @@ void ShowRowImportDialog(UltraCanvasWindowBase* parent, const UltraDbTableSchema
     columns->AddChild(grid);
     dialog->AddChild(columns);
 
-    dialog->AddChild(MakeText("dbiPreviewCaption", "The first rows, as they will be inserted:"));
+    dialog->AddChild(MakeText("dbiPreviewCaption", Tr("The first rows, as they will be inserted:")));
     form->preview = std::make_shared<ResultSetModel>();
     auto preview = std::make_shared<UltraCanvasListView>("dbiPreview", -1, -1, 400, 160);
     preview->SetModel(form->preview);
     preview->SetShowHeader(true);
     preview->SetShowItemTooltips(true);
-    StyleList(*preview);
+    StyleList(preview);
     FitResultColumns(*preview);
     preview->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(0)).SetFlexGrow(1).SetFlexShrink(1)
         .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     dialog->AddChild(preview);
 
     auto error = MakeText("dbiError", "", 36);
-    error->SetTextColor(ErrorColor());
+    MessageInk(error, true);
     form->error = error.get();
     dialog->AddChild(error);
-    form->import = AddButtons(dialog.get(), "dbiButtons", "Import", [form]() { Import(*form); });
+    form->import = AddButtons(dialog.get(), "dbiButtons", Tr("Import"), [form]() { Import(*form); });
 
     Remap(*form);
     UltraCanvasDialogManager::ShowDialog(dialog, nullptr, parent);
@@ -368,7 +374,7 @@ bool GridsFromWorkbook(const std::string& path, std::vector<ImportGrid>& out, st
     out.clear();
     UltraCanvasSpreadsheet book("dbaImportBook", 0, 0, 10, 10);
     if (!book.LoadFromFile(path)) {
-        error = book.GetLastError().empty() ? std::string("it cannot be read") : book.GetLastError();
+        error = book.GetLastError().empty() ? Tr("it cannot be read") : book.GetLastError();
         return false;
     }
     for (int s = 0; s < book.GetSheetCount(); ++s) {
@@ -388,7 +394,7 @@ bool GridsFromWorkbook(const std::string& path, std::vector<ImportGrid>& out, st
         }
         if (!grid.rows.empty()) out.push_back(std::move(grid));
     }
-    if (out.empty()) { error = "it holds no rows"; return false; }
+    if (out.empty()) { error = Tr("it holds no rows"); return false; }
     return true;
 }
 
@@ -401,7 +407,7 @@ bool WriteWorkbook(const std::string& path, const std::string& sheetName, const 
     UltraCanvasSpreadsheet book("dbaExportBook", 0, 0, 10, 10);
     SpreadsheetSheet* sheet = book.GetSheet(0);
     if (!sheet) sheet = book.AddSheet(sheetName);
-    if (!sheet) { error = "no sheet to write to"; return false; }
+    if (!sheet) { error = Tr("no sheet to write to"); return false; }
     if (!sheetName.empty()) book.RenameSheet(0, sheetName.substr(0, 31));   // a sheet name's limit
     const std::vector<std::string>& columns = rows.Columns();
     std::vector<bool> numeric(columns.size(), false);
@@ -426,7 +432,7 @@ bool WriteWorkbook(const std::string& path, const std::string& sheetName, const 
         ++r;
     }
     if (!book.SaveToFile(path)) {
-        error = book.GetLastError().empty() ? std::string("it could not be written") : book.GetLastError();
+        error = book.GetLastError().empty() ? Tr("it could not be written") : book.GetLastError();
         return false;
     }
     return true;

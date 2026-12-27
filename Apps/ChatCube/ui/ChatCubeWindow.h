@@ -5,14 +5,24 @@
 // password or code):
 //                        ChatCube
 //      Chat directly with the people you know - end-to-end encrypted
+//   A new ID, in two steps - the name first, the rest on its own page:
+//                 Step 1 of 2: your name
 //                 [ Your name               ]
+//                 [ Next                    ]
+//                 [ Recover my ChatCube ID  ]
+//                       status line
+//
+//                 Step 2 of 2: keeping your ID safe
 //                 [ E-mail address          ]   to recover the account
 //                 [ Phone number (+...)     ]   with, kept for you alone
 //                 [x] Also find people on this network
 //                 Signing in on this computer: [ No password v ]
 //                 [ Password ] [ Repeat ]        (when one is chosen)
-//                 [ Create my ChatCube ID   ]   (or: Sign in)
+//                 [ Create my ChatCube ID   ]
+//                 [ Back                    ]
 //                       status line
+//
+//   An ID already here, behind a password or a code: [ Sign in ] / [ Unlock ].
 //
 // The relay is not asked for here: it is a setting (Settings > Networks >
 // Relay), https://relay-chatcube.ultraos.eu unless changed.
@@ -24,13 +34,22 @@
 //                      Connecting…
 //                relay-chatcube.ultraos.eu
 //                     status / error
-//            [ Try again ]  [ Settings ]       (when it failed)
+//            [ Try again ]  [ Settings ]       (when the ID could not be opened)
+//
+// ChatCube's relay out of reach keeps nobody from the chats, nor from the
+// other messengers: those sign in as soon as the ID is open (its password
+// and code, when it has them, were right), and the page gives way to the
+// chat view when the relay did not answer, one of them connected, or a few
+// seconds went by. Over the chats a notice then says why ChatCube is not
+// connected, with Try again; it is tried again by itself, too.
 //
 // An ID behind a password or an authenticator code (UltraIM's sign-in
 // protection) is asked for them at every start, one after the other, on the
 // same page: [ Password ] and then [ The code UltraAuthenticator shows ].
 // The person button beside the ID opens the Edit profile window
 // (ChatCubeProfileWindow): the name, e-mail and phone, and the protection.
+// So does a click on the round picture at the left of the ID: my profile
+// picture once one is set, the ChatCube logo until then.
 //
 // Chat view:
 //
@@ -61,15 +80,15 @@
 //   |          | > Matrix      |    |        |  Telegram account                  |
 //   |          | > Telegram    |    |  -->   |  [ Phone number, e.g. +44 ...    ] |
 //   |          | # IRC         |    |        |  [ Send me the code              ] |
-//   | > Mastodon (3 new messages · 2 chats) v|  [ Sign in with a QR code instead] |
+//   | > Mastodon     (3 new messages)      v|  [ Sign in with a QR code instead] |
 //   | ● Bob              14:05      |        |  status                            |
 //
 // A messenger that is connected has a row above the chat list instead, and
 // ChatCube's own chats one too from then on. A row's logo and name are a
 // switch: every chat is in the one list while no switch is on, and with
 // some on the list shows the chats of those messengers only. Beside the
-// name a pill says how many messages are new in how many of its chats ("No
-// new messages" in quiet words otherwise), blinking while one of those
+// name a pill says how many messages are new in its chats ("No new
+// messages" in quiet words otherwise), blinking while one of those
 // messages is less than half an hour old - so a messenger the list leaves
 // out still says when something came. The arrow at the end of the row
 // opens its menu: the newest unread chat, a Matrix account's room keys,
@@ -83,10 +102,24 @@
 // place with a back arrow before the name, and the arrow (or Android's back
 // key) returns to the list:
 //
-//   | [My ID 3f2a 9c01] [Copy][Gear]  |        | [<] Bob   online  [Call][Video] |
-//   | [ Add: a ChatCube ID ...  ][+]  |  -->   |  ( hello )                      |
-//   | ● Bob              14:05        |  <--   |            ( hi, how are you )  |
-//   | # Team             13:40        |        | [+] [ Message...       ] [Send] |
+//   | (AM) Chats          [S] [New]   |        | [<] (B) Bob  online [S][C][V]   |
+//   | Not connected. Trying again…    |  -->   |  ( hello )                      |
+//   | (B) Bob              14:05      |  <--   |            ( hi, how are you )  |
+//   | (T) Team             13:40      |        | [+] [ Message      ] [:)] [Mic] |
+//
+// The list's column has pages there (SidebarPage): the chats, under a bar
+// with my picture, "Chats", a search of the chats' names and New chat;
+// Me - my picture opens it: my ID in two lines and Copy, Edit profile, the
+// messengers (their switches and menus, and those to sign in to) and
+// Settings; New chat - the ID to add, a new group, a messenger to sign in
+// to, people nearby and public groups. The banner under the bar says when
+// ChatCube is not connected (the status line is gone there). In the
+// conversation the search opens from the header's magnifier, the composer
+// keeps the +, the field, the smileys and the microphone - the send button
+// in its place once there is something to send - and puts the rest behind
+// the +. A menu (a message's, a chat's, the +'s) is a sheet from the
+// bottom edge (MenuSheet), and press and hold opens what a right click
+// opens.
 //
 // A call shows a bar across the top of the chat view:
 //
@@ -103,6 +136,81 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.69 - the earlier chats on a device that was linked: AskForHistory, OnHistoryChanged, FetchFailure
+// Version: 0.3.68 - ChatCube's own network that cannot connect keeps nobody from the chats and the other
+//                   messengers (OnOwnOpened, OnOwnFailed), with a notice that says why and tries again
+// Version: 0.3.63 - earlier messages come when the reader scrolls up to the oldest ones shown (LoadEarlierMessages)
+// Version: 0.3.62 - the people to tick are a PeoplePicker (PeopleToPick says who): the new group's, and Add
+//                   members' - its own window (ChatCubeAddMembersWindow), the group's network's people not in it
+// Version: 0.3.61 - copying several messages: Copy chooses messages as Forward does (StartCopying), and the
+//                   bar's Copy puts their words on the clipboard (CopyChosenMessages); the choosing is one
+//                   mechanism for both (Choosing, StartChoosing, EndChoosing, ToggleChoice, UpdateChoosingBar)
+// Version: 0.3.60 - a device taken out, and the spare key: Settings > Networks > Devices gets its hooks; the ID
+//                   gone from this device (OnAccountGone)
+// Version: 0.3.59 - linking this device to an ID on another one (ToggleLinkForm, LinkThisDevice, OnDeviceLink)
+// Version: 0.3.58 - callNoMicrophone_, callNoSpeaker_: a device that would not open, said in the call bar
+// Version: 0.3.57 - SetCallFullWindow: the other side's picture across the whole window; BeginScreenShare
+//                   with the window picked, which the share follows
+// Version: 0.3.56 - sharing the screen in a call: Share screen (a monitor, a window or an area), the
+//                   other side's screen shown large (ChatCubeScreenShare)
+// Version: 0.3.54 - ShowWholeMessage, SaveAsMarkdown: a message cut short in its bubble whole, in a window of its
+//                   own (messageWindow_); words written in Markdown saved as a .md file
+// Version: 0.3.53 - PictureFile, CopyPicture, EditPicture: a message's picture copied, or edited in UltraPaint
+// Version: 0.3.52 - AlertNewMessage: called once the message is drawn
+// Version: 0.3.51 - Report: a chat or a message reported to the network's moderators, in the network's steps
+//                   (reportMenu_ for the reason it asks for)
+// Version: 0.3.50 - BlocksMembers: a group's Block on Telegram too (its bans), not on ChatCube's network alone
+// Version: 0.3.49 - a chat with someone who is no contact yet is a request: Accept, Delete and Block in place of
+//                   the field; Block in a chat's menu
+// Version: 0.3.48 - ShowMessageMenu knows a finger's press from a mouse's (Select text on an iPad)
+// Version: 0.3.47 - a video in the chat in a pane of its own under the messages, two thirds of the height, with a
+//                   bar to drag, and over the whole screen (SetVideoFullScreen)
+// Version: 0.3.46 - reacting to a message: CanReact, ToggleReaction, OpenReactionPicker
+// Version: 0.3.45 - a reply's quote leads to the message it answers: JumpToMessage (older history fetched
+//                   for it when it is not shown, LookForMessage), RevealMessage / HoldReveal, and its
+//                   picture opens (OpenQuoted; of a message older than those loaded: FindQuoted); the picture in the bar over the field; OpenAttachment
+//                   and PlayVideoInChat take the message, not its row
+// Version: 0.3.44 - FetchVideoForPreview / NextVideoFetch: a video without a preview picture fetched
+//                   in the background for one, as Handling > Video previews allows; IsVideoClip: a
+//                   preview that is a clip itself is made a picture of
+// Version: 0.3.43 - forwarding: the message menu's and the hover bar's Forward chooses messages (a box
+//                   beside each, the one it was asked on ticked; a bar with the count in the field's
+//                   place), the bar's Forward opens ChatCubeForwardWindow (the network, then the chats),
+//                   and ForwardMessages sends them there, with the words typed to go with them
+// Version: 0.3.42 - ShowSendFailureSoon: a click on a message that was not sent shows the report once it
+//                   cannot be a double-click's first any more
+// Version: 0.3.41 - a double-click on words we cannot change selects the word under it (SelectMessageWord;
+//                   a finger's in Select text); OpenLink writes "ChatCube: link opened" to the debug log
+// Version: 0.3.40 - links in messages open (OpenLink); part of a message's words selected and copied
+//                   (PressMessageText, SetMessageSelection, a phone's StartSelectText and selectBar_)
+// Version: 0.3.39 - the Chats page's empty-state hint (chatsEmpty_, UpdateChatsEmpty)
+// Version: 0.3.38 - a new ID in two steps (signUpStep_): the name and Next, then the e-mail, phone and
+//                   how this device signs in, with Back; signUpStepLabel_ and signUpBack_
+// Version: 0.3.37 - Android: LogTestPlaces, where the controls the emulator test taps are (debug log on)
+// Version: 0.3.36 - NetworkRow without the count of chats: the pill says the new messages alone;
+//                   the drafts on disk with the kept chats (encrypted), back after a restart; DraftLine
+// Version: 0.3.35 - drafts_: what a chat had in its composer (words, a reply, files waiting) kept while
+//                   another is open, and back when it is opened again; textBeforeEdit_; the chat's
+//                   network beside its name (headerNetwork_)
+// Version: 0.3.34 - signInWidths_: the sign-in page's widths as built, for fitting it to a phone
+// Version: 0.3.33 - the phone layout: the compact list's pages (Chats, Me, New chat, Messengers), the
+//                   banner, a search of the chats, the conversation's search behind a button, the
+//                   composer's microphone turning into Send, the menus as sheets (MenuSheet)
+// Version: 0.3.32 - the new group's members ticked from the chat list's people (FillGroupContacts),
+//                   those of one network at a time; the ID field for anyone else
+// Version: 0.3.31 - the new group's form closes: Cancel, Escape, or the Group button again (it reads
+//                   "Chats" while the form is open) - ShowGroupForm
+// Version: 0.3.31 - Handling > Transfer images: a picture goes as an optimized copy, after asking, or as
+//                   the original file (SendAttachment's `original`, AskPictureTransfer)
+// Version: 0.3.30 - Mute / Unmute in the chat list's menu (SetMuted); a call or a muted chat announces
+//                   nothing
+// Version: 0.3.29 - a new message while ChatCube is not in front, or in another chat: the chime, the
+//                   desktop notification, the taskbar button (AlertNewMessage, alerts_); the number
+//                   of new messages on the taskbar button and in the title (UpdateUnreadSignals)
+// Version: 0.3.28 - a paused sound goes on where it stopped: pausedVoice_, PauseVoicePlayback
+// Version: 0.3.27 - the hover action bar's Download on a message with a file (MessageHasFile)
+// Version: 0.3.26 - my own profile picture in place of the logo beside my ID (myPicture_,
+//                   RefreshMyPicture); a click on it, or on the logo, opens Edit profile
 // Version: 0.3.25 - a message that was not sent says why: sendFailures_ (the network's words), its
 //                   report (ShowSendFailure) on a click on its bubble or from its right-click menu
 // Version: 0.3.24 - the kept chats saved to disk, encrypted (ChatCubeKeptChats): they open at once after a
@@ -182,14 +290,23 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "ChatCubeAddMembersWindow.h"
+#include "ChatCubeAlerts.h"
+#include "ChatCubeForwardWindow.h"
 #include "ChatCubeGroupWindow.h"
 #include "ChatCubeProfileWindow.h"
 #include "ChatCubeSettings.h"
 #include "ChatCubeSettingsWindow.h"
+#include "ChatCubeSheet.h"
+#include "ChatCubeTranslation.h"
+#include "ChatCubeUserWindow.h"
+#include "ChatCubeMessageWindow.h"
+#include "ChatCubePeoplePicker.h"
+#include "ChatCubeScreenShare.h"
 #include "ChatCubeEmoji.h"
 #include "ChatCubeLocationWindow.h"
 #include "ChatCubeViews.h"
@@ -199,6 +316,7 @@
 #include "UltraCanvasWindow.h"
 #include "UltraIM/UltraIMTypes.h"
 
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <functional>
@@ -220,7 +338,9 @@ class UltraCanvasImageElement;
 class UltraCanvasLabel;
 class UltraCanvasListView;
 class UltraCanvasMenu;
+class UltraCanvasProfilePicture;
 class UltraCanvasSegmentedControl;
+class UltraCanvasSplitPane;
 class UltraCanvasQRCode;
 class UltraCanvasTextArea;
 class UltraCanvasTextInput;
@@ -264,6 +384,48 @@ private:
     // Which column a compact window shows: the list, or the open conversation.
     void ApplyCompactPanes();
     void ShowConversationList();
+    // The compact list's column, one page at a time (side by side the
+    // column is the desktop's, every part of it where it always was).
+    enum class SidebarPage { Chats, Me, NewChat, Messengers };
+    void ShowSidebarPage(SidebarPage page);
+    // Each part of the column shown or hidden for the layout and the page:
+    // the parts that come and go by themselves (the group form, the network
+    // rows, nearby, public groups) say whether they would be shown in their
+    // *Shown_ flags, and this has the last word.
+    void ApplySidebarPage();
+    // The Chats page with no row to show: in the list's place, "No chats
+    // yet" and what to do (on a phone, Start a chat), or "No chats match"
+    // when the search or the messengers chosen hide them all. Not before the
+    // first list came (chatsFetched_): an empty list then is no news.
+    void UpdateChatsEmpty();
+    // Me: my name, my picture, how many messengers are signed in.
+    void UpdateMePage();
+    // The messengers this build reaches and is not signed in to, a row each
+    // (New chat, Messengers): a tap opens its sign-in.
+    void UpdateMessengerList();
+    // The notice over the chats: why ChatCube could not connect, with Try
+    // again; on a phone also what its connection does while it is not up.
+    void UpdateBanner();
+    // The search over the open conversation: always there side by side; in
+    // the compact layout only once the header's magnifier opened it.
+    void ApplySearchRow();
+    void ToggleSearchRow();
+    // The compact chats' search: the field under the bar, the list showing
+    // the chats whose name has the words.
+    void ToggleChatSearch();
+    // A menu built as on the desktop, opened as a sheet in the compact
+    // layout: true when it was (the caller opens it as a menu otherwise).
+    bool OpenAsSheet(UltraCanvas::UltraCanvasMenu& menu, const std::string& title = std::string(),
+                     MenuSheet::Style style = MenuSheet::Style::Rows);
+    // Compact: the microphone while there is nothing to send, the send
+    // button in its place once there is.
+    void UpdateSendButton();
+    // Where a feature's button goes: the settings' place side by side; in
+    // the compact layout the smileys and the voice message in the field,
+    // the rest behind the +.
+    FeaturePlace PlaceOf(Feature feature) const;
+    // The composer's hint: the send key side by side, "Message" on a phone.
+    void UpdateComposerPlaceholder();
     // Whether the microphone (and with `camera` the camera) may be used now.
     // Always on the desktop, which asks by itself. On Android, false the
     // first time: the system's prompt is shown, and `retry` runs once it is
@@ -275,7 +437,29 @@ private:
     bool NetworkAvailable(const std::string& providerId) const;
 
     // ---- actions -------------------------------------------------------------
+    // To ChatCube's own network: makes the ID, unlocks it, connects - and
+    // connects again (Try again, ScheduleOwnRetry), behind the chats when
+    // they are shown. One at a time.
     void SignIn();
+    // The ID is open and its relay is asked: the other messengers start, and
+    // the chats show in a few seconds at the latest.
+    void OnOwnOpened();
+    // Connected, by a sign-in or by the provider itself: the lists are read
+    // when it was not before.
+    void OnOwnConnected();
+    // The ID is open and its network not reached: the chats and the other
+    // messengers are there without it, under a notice that says `why`.
+    void OnOwnFailed(const std::string& why);
+    void ScheduleOwnRetry();            // SignIn again: soon, then less and less often
+    void StopOwnTimers();
+    void ShowChatsMeanwhile();          // the chat view, with ChatCube not connected
+    void ShowMyId();
+    void ForgetTypedSecrets();          // the passwords and the code, once used
+    // The other messengers' stored sessions, resumed - once, at the start.
+    // Telegram's own: it waits a moment for the relay's keys.
+    void StartOtherNetworks();
+    void ResumeTelegram();
+    bool CanResume(const std::string& providerId) const;   // signed in before, and not now
     // The sign-in page's fields for what it does now: create an ID (name,
     // e-mail, phone, how to sign in), or sign in (the password or the code
     // the provider asks for).
@@ -284,10 +468,32 @@ private:
     // once; an authenticator finished in the Edit profile window).
     void FinishCreatedProtection(UltraIMSignInProtection chosen, const std::string& password);
     void EditProfile();
+    // My profile picture beside my ID, or the logo while there is none.
+    void RefreshMyPicture();
     // "Recover my ChatCube ID": the address, then - once the link e-mailed
     // to it was opened and approved - signed in. While it waits, the relay is
     // asked every few seconds (PollRecovery).
     void ToggleRecoveryForm();
+    // "Link this device to my ChatCube ID": this device's name, then the
+    // pairing code and its QR code for the ID's main device - and, after a
+    // typed code, the number both show. Each step comes as a
+    // DeviceLinkChange event (OnDeviceLink); once it is Done, signed in.
+    void ToggleLinkForm();
+    void LinkThisDevice();
+    void OnDeviceLink(const UltraIMDeviceLink& link);
+    // The ID's devices changed; `newDeviceId`: one that was just linked - said
+    // on every device.
+    // `note`: something to tell the owner with it ("" nothing).
+    void OnDevicesChanged(const std::string& newDeviceId, const std::string& note);
+    // The chats from before this device was linked: the owner is asked once,
+    // after linking, whether one of the other devices is to send them here
+    // (AskForHistory) - and told where that stands (OnHistoryChanged; of a
+    // chat: it got earlier messages).
+    void AskForHistory();
+    void OnHistoryChanged(const std::string& conversationId);
+    // The ChatCube ID is on this device no more: the first page again.
+    void OnAccountGone(const std::string& why);
+    void ShowSignUpStep(int step);     // a new ID's step: 0 the name, 1 the rest
     void Recover();
     void PollRecovery();
     void StopRecoveryPolling();
@@ -400,7 +606,19 @@ private:
     std::string ProviderOfAddress(const std::string& address) const;
     // The provider of a conversation (Direct, or Matrix for its rooms).
     std::string ProviderOf(const std::string& conversationId) const;
+    // The new group's form over the chat list, open or closed. Closed, its
+    // fields are emptied; open, the Group button reads "Chats".
     void ToggleGroupForm();
+    void ShowGroupForm(bool show);
+    // The people to tick as members: everyone the chat list has a chat with,
+    // on a network that makes groups. Ticking one on a network greys out
+    // those on the others - a group is on one network.
+    void FillGroupContacts();
+    // The people of the chat list a group may have: their direct chats, on
+    // `providerId` ("" for every network that makes groups), those in
+    // `except` left out; by name, the network beside it when there are several.
+    std::vector<PickablePerson> PeopleToPick(const std::string& providerId,
+                                             const std::vector<std::string>& except) const;
     void CreateGroup();
     void CopyMyId();
     void OpenConversation(const std::string& conversationId);
@@ -417,7 +635,8 @@ private:
     // it has gone, an area of it chosen (a window clicked, or a rectangle
     // dragged; Esc gives up), and the picture goes into the strip like a
     // pasted one. The window comes back either way.
-    void TakeScreenshot();
+    // forShare: the area chosen is shared in the call, not put in a message.
+    void TakeScreenshot(bool forShare = false);
     void PickScreenArea();
     void StageScreenshot(const UltraCanvas::Rect2Di& area);
     void EndScreenshot();
@@ -461,8 +680,16 @@ private:
     void SendText(const std::string& text, const std::string& replyTo = std::string());
     // `seconds`: a recording's length; `voice`: a recording from the
     // microphone, sent as a voice message (a file where the network has none).
+    // `original`: a picture goes as the file it is, whatever Handling >
+    // Transfer images says (the answer to its question); without it the
+    // setting decides - an optimized copy when that is smaller, or the file.
     void SendAttachment(const std::string& path, const std::string& caption, const std::string& replyTo = std::string(),
-                        double seconds = 0, bool voice = false);
+                        double seconds = 0, bool voice = false, bool original = false);
+    // Handling > Transfer images, "Ask each time": the pictures waiting in
+    // the strip are measured (in the background), and when a copy would make
+    // one smaller the person is asked - with the size of the originals and
+    // of the copies - which is to go; then what waits is sent.
+    void AskPictureTransfer();
 
     // ---- reply and edit --------------------------------------------------------
     // The composer answers a message (Reply), or changes one of ours (Edit:
@@ -471,10 +698,104 @@ private:
     bool CanReply(const UltraIMMessage& message) const;
     bool CanEdit(const UltraIMMessage& message) const;
     void StartReply(const UltraIMMessage& message);
+    // Reactions, where the network takes them: a click on a reaction's pill
+    // gives the same one, or takes ours back; React (the hover bar, the
+    // message menu) lists what the message can be given, by a point of the
+    // window. The network's MessageUpdate shows the outcome.
+    bool CanReact(const UltraIMMessage& message) const;
+    void ToggleReaction(const UltraIMMessage& message, const std::string& emoji);
+    void OpenReactionPicker(const UltraIMMessage& message, const UltraCanvas::Point2Di& at);
     void StartEdit(const UltraIMMessage& message);
     void SaveEdit(const std::string& text);
     void ClearComposerMode();
     void UpdateComposerBar();
+
+    // ---- to the message a reply answers ------------------------------------------
+    // A click on a reply's quote (or the message menu's "Go to the replied
+    // message"): the chat scrolls to that message and lights it for a
+    // moment. One older than what is loaded is looked for in the history,
+    // page by page, and shown with everything between; a search's matches
+    // give way to the chat first.
+    void JumpToMessage(const std::string& messageId);
+    // Shows and lights a message that is in the list; false when it is not.
+    bool RevealMessage(const std::string& messageId);
+    // Rows are measured as they are painted, and history comes behind: for
+    // a moment the message gone to is kept in sight, until the reader scrolls.
+    bool RevealHeld() const;
+    void HoldReveal();
+    // A jump that waits for the chat's messages (jumpId_): done now when
+    // they have it; `all` when no more of them come by themselves.
+    void SettleJump(bool all);
+    void LookForMessage(const std::string& messageId);
+    struct OlderSearch;
+    void LookForMessageOn(const std::shared_ptr<OlderSearch>& search);
+    // The messages answered by the replies shown but older than what is
+    // loaded, for the pictures in their quotes: out of ChatCube's own
+    // history, which is all on this device. The other networks are not
+    // asked - their pages come over the line, with every file in them.
+    void FindQuoted();
+    void FindQuotedOn(const std::string& conversationId, std::set<std::string> wanted, const std::string& before,
+                      int page);
+    // A click on the picture in a reply's quote: the original's picture or
+    // file opened, its video played.
+    void OpenQuoted(const UltraIMMessage& original);
+
+    // ---- choosing messages: to forward them, or to copy them ------------------------
+    // Forward and Copy (the message menu, the hover bar) start choosing:
+    // each message has a box beside it, the one it was asked on ticked, and
+    // in the field's place a bar - x, "2 selected", and Forward or Copy. A
+    // click on a message ticks it or takes the tick away; x, Escape or
+    // another chat end it.
+    //   Forward  opens the forward window: the network (when more than one
+    //            has chats), then its chats; Send there forwards the
+    //            messages ticked, oldest first, to every chat ticked, and
+    //            the words typed with them after.
+    //   Copy     puts the words of the messages ticked on the clipboard,
+    //            oldest first (CopiedText, ChatCubeViews.h: one message's
+    //            words as they are, several each with its time and who
+    //            wrote it) - the bar's Copy, Enter, or Ctrl+C.
+    enum class Choosing { Off, ToForward, ToCopy };
+    bool CanForward(const UltraIMMessage& message) const;
+    // Words to copy: a message that has some.
+    bool CanCopyText(const UltraIMMessage& message) const;
+    void StartForwarding(const UltraIMMessage& message);
+    void StartCopying(const UltraIMMessage& message);
+    void StartChoosing(Choosing what, const UltraIMMessage& message);
+    void EndChoosing();
+    void ToggleChoice(int row);
+    void UpdateChoosingBar();
+    void OpenForwardWindow();
+    void CopyChosenMessages();
+    // Who wrote a message, for a line of copied text: the owner's own name,
+    // the sender's, or - in a chat with one person - that person's.
+    std::string WriterOf(const UltraIMMessage& message) const;
+    // The messages chosen, in the chat's order.
+    std::vector<UltraIMMessage> ChosenMessages() const;
+    // What is being forwarded, in words, for the window's preview.
+    std::string ForwardPreview(const std::vector<UltraIMMessage>& messages) const;
+    // Each message to each chat of `providerId`, in order: a file not on
+    // this computer yet is fetched from the chat it is in first. Then `note`
+    // ("" none) as a text of its own.
+    void ForwardMessages(const std::string& providerId, const std::vector<std::string>& conversationIds,
+                         const std::vector<UltraIMMessage>& messages, const std::string& note);
+
+    // ---- drafts ------------------------------------------------------------------
+    // What the open chat has in its composer - the words, a reply under way,
+    // the files waiting - goes with it when another chat is opened
+    // (StashDraft), and comes back when it is opened again (RestoreDraft);
+    // its row says "Draft:" meanwhile. A chat that goes takes its draft
+    // with it (DropDraft). An edit under way is given up; the words it took
+    // the field from are the draft. They go to disk with the kept chats
+    // (SaveKept), the open chat's composer too, and come back at the next start.
+    void StashDraft();
+    void RestoreDraft(const std::string& conversationId);
+    void DropDraft(const std::string& conversationId);
+    // What a draft's row says after "Draft:" ("" when there is nothing to keep).
+    std::string DraftLine(const std::string& text, size_t files) const;
+    // The field's words set by ChatCube, not typed: no "typing" told for them.
+    void SetComposerText(const std::string& text);
+    // The networks' icons and names for the chat list's marks, and the header's.
+    void UpdateNetworkMarks();
 
     // ---- search ------------------------------------------------------------------
     // The field over the chat: what is typed searches the conversation's
@@ -501,7 +822,8 @@ private:
     // A message that came, changed or went in a chat that is kept and not open.
     void UpdateKept(const UltraIMEvent& e);
     // A fetch's answer for the open chat: in place of what is shown, at its
-    // end when the reader was there, else where they were reading.
+    // end when the reader was there, else where they were reading. Older
+    // history a jump brought (olderShown_) stays above it.
     void ShowFetchedMessages(const std::vector<UltraIMMessage>& list);
     // The newest chats of the list not kept yet, one after the other.
     void PrefetchChats();
@@ -518,6 +840,14 @@ private:
     std::string keptFolder_;
     bool keptLoaded_ = false;
     UltraCanvas::TimerId keptSaveTimer_ = 0;
+#if defined(__ANDROID__)
+    // The emulator test (scripts/android-emulator-chatcube.sh) taps the
+    // controls it needs: with the debug log on, where each is - or that it
+    // is hidden - goes to the log whenever that changes.
+    void LogTestPlaces();
+    UltraCanvas::TimerId testPlacesTimer_ = 0;
+    std::map<std::string, std::string> testPlaces_;
+#endif
     std::map<std::string, KeptChat> keptChats_;
     uint64_t keptClock_ = 0;
     std::deque<std::string> prefetchQueue_;
@@ -541,6 +871,14 @@ private:
     // copy into a bug report - and a dialog that shows it.
     std::string SendFailureReport(const UltraIMMessage& message) const;
     void ShowSendFailure(const UltraIMMessage& message);
+    // A click on our message that was not sent: the report, once the click
+    // cannot be a double click's first any more (that selects a word, and
+    // CancelSendFailureSoon gives the report up). Not shown if the message
+    // has left the chat meanwhile.
+    void ShowSendFailureSoon(const UltraIMMessage& message);
+    void CancelSendFailureSoon();
+    UltraCanvas::TimerId failureTimer_ = 0;
+    std::string failureId_;            // ShowSendFailureSoon: whose report
 
     // ---- recordings ------------------------------------------------------------
     // The microphone: a bar in the composer while it records (its length, x
@@ -554,40 +892,145 @@ private:
     void CloseVideoRecorder(bool keepFile);
     void SendVideoMessage();
     // A sound's bubble - a voice message or a song: played here, or paused;
-    // fetched first.
+    // fetched first. A paused one goes on from where it stopped.
     void ToggleVoicePlayback(int row);
-    // A video played in the chat: a player over the field, with its own
-    // controls and a x; fetched first.
-    void PlayVideoInChat(int row);
-    void ShowVideoPlayer(const std::string& path, const std::string& title);
+    // A video played in the chat: a player under the messages, with its own
+    // controls and a x; fetched first. The bar between the two is dragged to
+    // make it larger or smaller (kept: Settings::videoShare); its full-screen
+    // button and a double click on the picture give it the whole screen.
+    void PlayVideoInChat(const UltraIMMessage& message);
+    void ShowVideoPlayer(const std::string& path, const std::string& title, const std::string& clientId);
     void CloseVideoPlayer();
+    // The player over the whole window, which is made full screen, or back
+    // in the chat; it plays on either way.
+    void SetVideoFullScreen(bool on);
     // A search's kind (the chips over the chat): everything, or pictures,
     // videos, audio, files or links only.
     void SetSearchKind(UltraIMSearchKind kind);
-    // A video here without a preview picture (its sender's ChatCube made
-    // none): one made from the file, in the background, with the clip's
-    // size and length - once per message.
+    // A video without a preview picture (its sender's ChatCube made none,
+    // the network has none) or with one that is a short clip itself (an
+    // MPEG-4 preview a Telegram sender gave): a picture made from the file
+    // here - the video's own, else the clip - in the background, with the
+    // video's size and length, once per message. A video not here is fetched
+    // for it first when Handling > Video previews allows its size
+    // (FetchVideoForPreview).
     void EnsureVideoPreview(const UltraIMMessage& message);
+    // A video of the open chat fetched in the background for its preview
+    // picture, as Handling > Video previews allows: two at a time, the
+    // latest asked first, none of a chat no longer open.
+    void FetchVideoForPreview(const UltraIMMessage& message);
+    void NextVideoFetch();
+    // Whether a file is a video clip (MP4 / QuickTime, WebM / Matroska) by
+    // its first bytes - a preview picture that is one cannot be drawn.
+    bool IsVideoClip(const std::string& path);
     // Runs `f` on the UI thread, unless the window has gone meanwhile.
     void OnUI(std::function<void()> f);
     void PlayVoice(const std::string& clientId, const std::string& path);
     void StopVoicePlayback();
+    // A message from someone else, new now: the chime when it is not in
+    // sight, and while ChatCube is not in front the notification on the
+    // desktop and the taskbar button (Settings > Messages > New messages).
+    // OnEvent calls it in the loop's next turn, once the message is drawn.
+    void AlertNewMessage(const UltraIMEvent& e);
+    // A message's picture on this computer ("" none: not a picture, or not
+    // here yet); onto the clipboard as a PNG; a copy of it opened in UltraPaint.
+    std::string PictureFile(const UltraIMMessage& m) const;
+    // Why a file could not be fetched, as the status line says it. A file
+    // of an earlier message is on another of the owner's devices: said so
+    // that the owner can do something about it.
+    std::string FetchFailure(const std::string& provider, const std::string& name, const UltraIMResult& r) const;
+    void CopyPicture(const UltraIMMessage& m);
+    void EditPicture(const UltraIMMessage& m);
+    // The copy opened in UltraPaint, watched: saved there, it is offered in
+    // its chat - in the strip over the message field, for Send (the chat
+    // open; otherwise once it is opened). Watched while ChatCube runs, for
+    // kPaintWatchHours at most.
+    struct PaintEdit {
+        std::string path;
+        std::string providerId;
+        std::string conversationId;
+        int64_t written = 0;        // the file's time when copied, then when last offered
+        int64_t seenTime = 0;       // at the last look: a save still being written settles first
+        int64_t seenSize = -1;
+        bool ready = false;         // saved, its chat not open: offered when it is
+        int64_t sinceMs = 0;        // when it was opened in UltraPaint
+    };
+    std::vector<PaintEdit> paintEdits_;
+    uint64_t paintTimer_ = 0;
+    void WatchPaintEdit(const std::string& path, const std::string& providerId, const std::string& conversationId);
+    void PollPaintEdits();
+    void OfferPaintEdit(const PaintEdit& edit);     // into the strip, the open chat's
+    // A message whole, in a window of its own: one cut short in its bubble
+    // ("Show the whole message"), or one written in Markdown.
+    void ShowWholeMessage(const UltraIMMessage& m);
+    // A message translated on this device (Settings > Handling >
+    // Translation, off until turned on). Its menu's items for that - how many
+    // they are; what Translate does: finds out the language, or asks it when
+    // that is not clear, and asks before it downloads one.
+    int  AddTranslationItems(UltraCanvas::UltraCanvasMenu& menu, const UltraIMMessage& message);
+    std::vector<UltraCanvas::MenuItemData> LanguageItems(const UltraIMMessage& message);
+    void TranslateMessage(const UltraIMMessage& message, const std::string& source);
+    // A message's words as they were written - Markdown, marks and all -
+    // into a .md file where the user says.
+    void SaveAsMarkdown(const UltraIMMessage& m);
+    // The new messages of every chat counted: on the taskbar button (the
+    // Dock's icon) and at the head of the title, "(3) ChatCube 0.1.44".
+    void UpdateUnreadSignals();
+    // Holds the sound playing where it is (pausedVoice_); Stop forgets it.
+    void PauseVoicePlayback();
     // Where a recording is written: ChatCube's cache, a name by the time.
     std::string RecordingPath(const std::string& prefix, const std::string& extension) const;
     // Whether the open conversation's network takes pictures and files.
     bool AttachmentsPossible() const;
     // A click on a bubble's picture or file: shown in the media viewer, fetched
     // first when the provider has not yet (a video, a file).
-    void OpenAttachment(int row);
+    void OpenAttachment(const UltraIMMessage& message);
     void ShowAttachment(const std::string& path);
     // A right click on a message: its file opened or saved to a place of
     // the user's choosing, and the message deleted - for oneself, for
     // everyone - as far as its messenger's rules allow now
-    // (UltraIM_GetDeleteChoices).
-    void ShowMessageMenu(int row, int windowX, int windowY);
+    // (UltraIM_GetDeleteChoices). `byFinger`: opened by a press and hold,
+    // which offers Select text in every layout.
+    void ShowMessageMenu(int row, int windowX, int windowY, bool byFinger);
+
+    // ---- a message's words: its links, and part of it selected ----------
+    // A press on a message's words (the list's onCellPressed): a mouse
+    // selects by dragging across them, as in any text, and a click on a link
+    // opens it. A finger's tap on a link opens it and its drag scrolls the
+    // chat - unless the message is the one a phone's Select text is on, where
+    // a drag selects. False leaves the press to the list (a picture, a file).
+    bool PressMessageText(int row, const UltraCanvas::Point2Di& at, const UltraCanvas::UCEvent& event);
+    void DragMessageText(int row, const UltraCanvas::Point2Di& at);
+    void ReleaseMessageText(int row, const UltraCanvas::Point2Di& at);
+    // A double-click on a message's words that are not ours to change (the
+    // list's onCellDoubleClicked; ours open the editor): the word under it
+    // selected, as in any text (WordAt). A finger's double tap starts Select
+    // text with that word, so its bar's Copy is at hand. On a link nothing:
+    // its first click opened it.
+    void SelectMessageWord(int row, const UltraCanvas::Point2Di& at);
+    // The part of a message's words selected, bytes [begin, end) in either
+    // order: shown by the bubbles, copied by Ctrl+C, the menu's Copy selection,
+    // the hover bar's Copy and the phone's bar. begin == end: nothing.
+    void SetMessageSelection(const std::string& clientId, int begin, int end);
+    void ClearMessageSelection();
+    std::string SelectedMessageText() const;           // "" for none
+    // Puts the selected words on the clipboard; false when none are.
+    bool CopyMessageSelection();
+    // A phone's Select text: the message's words all selected (or bytes
+    // [begin, end) of them, when end > begin), and in the field's place a
+    // bar with Copy, Select all and Done; a finger's drag on the words
+    // chooses what is selected. Done, Copy, another chat, or a tap off the
+    // words ends it.
+    void StartSelectText(const UltraIMMessage& message, int begin = 0, int end = -1);
+    void EndSelectText();
+    // A link in a message, in the browser. Only http and https (FindLinks
+    // makes no other), and never through a shell (OpenURL).
+    void OpenLink(const std::string& url);
     // The hover action bar over a message (MessageListView): whether a
     // button does something for that row's message, and what it does.
     bool MessageActionAllowed(int row, MessageAction action) const;
+    // A picture, video, audio or file to save (a sticker is none).
+    bool MessageHasFile(int row) const;
     void OnMessageAction(int row, MessageAction action, const UltraCanvas::Point2Di& buttonBottomLeftInWindow);
     // The message's file copied to where the user says, fetched first when
     // it is not on this computer yet.
@@ -617,6 +1060,11 @@ private:
     void FollowNewMessage(bool added);
     // The reader scrolled the messages (MessageListView::onScrolled).
     void OnMessagesScrolled(bool atEnd);
+    // The page before the oldest message shown, fetched and put above it:
+    // asked for when the reader scrolls up to within a screen of it. The
+    // reader stays where they are. Not among a search's matches, one page
+    // at a time, and no more once nothing earlier came.
+    void LoadEarlierMessages();
     // Messages that came while scrolled up are in sight: the chat marked read.
     void SeeMessagesBelow();
     // The Down button shown while the chat is scrolled away from its end,
@@ -632,6 +1080,7 @@ private:
     //   Open                      Members (3)  >  Bob     >  Send a message
     //   Mark as unread                             Carol      Copy ID
     //   Pin to top                                 You        Remove from group
+    //   Mute
     //   ----------------          Add members
     //   Voice call / Video call   Rename group
     //   Copy ChatCube ID          ----------------
@@ -640,8 +1089,11 @@ private:
     //   Delete chat
     void ShowConversationMenu(int row, int windowX, int windowY);
     bool ProviderCan(const std::string& providerId, UltraIMCapabilityFlags capability) const;
-    // Pinned and marked unread: kept in the settings file, shown in the list.
+    // Pinned, marked unread and muted: kept in the settings file, shown in
+    // the list. A muted chat announces no new message and is not counted on
+    // the taskbar or in the title.
     void SetPinned(const std::string& conversationId, bool pinned);
+    void SetMuted(const std::string& conversationId, bool muted);
     void SetMarkedUnread(const std::string& conversationId, bool unread);
     void MarkConversationRead(const std::string& conversationId);
     void ApplyMarks();
@@ -658,15 +1110,34 @@ private:
     std::string TypingText(const UltraIMConversation& conversation) const;
     void MessageMember(const std::string& providerId, const std::string& memberId);
     void RemoveMember(const std::string& conversationId, const std::string& memberId);
-    // Asked in a dialog, then done through UltraIM.
+    // Asked in a dialog (Add members: its own window, people to tick), then
+    // done through UltraIM.
     void AskToRenameGroup(const std::string& conversationId);
     void AskToAddMembers(const std::string& conversationId);
     void AddToGroup(const std::string& groupId, const std::string& memberId);
     void AskToLeave(const std::string& conversationId);
+    // A chat with someone who is no contact (UltraIMConversation::isRequest):
+    // who asks, with Accept, Delete and Block, in place of the field.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildRequestBar();
+    void UpdateRequestBar();
+    void AcceptRequest();
+    // Asks, then hears nothing more from the person of a 1:1 chat.
+    void AskToBlock(const std::string& conversationId);
     // The group editor (name, description, public, members, blocked).
     void OpenGroupEditor(const std::string& conversationId);
+    // The picture or the name over the open chat clicked: who it is with - the
+    // group editor for a group, ChatCubeUserWindow for a person.
+    void OpenConversationInfo();
     // The owner's: out of the group, and kept out until unblocked (asks first).
     void BlockMember(const std::string& conversationId, const std::string& memberId);
+    // Whether the network keeps a group's members out: ChatCube's blocks, Telegram's bans.
+    bool BlocksMembers(const std::string& provider) const;
+    // To the network's moderators (UltraIM_Report): the chat as a whole
+    // (messageIds {}) or those messages. The network leads: a reason chosen
+    // from its own list (reportMenu_), a few words, until it is made.
+    void Report(const std::string& provider, const std::string& conversationId,
+                const std::vector<std::string>& messageIds, const std::string& optionId = std::string(),
+                const std::string& text = std::string());
     // The open conversation gone (left, deleted, its network signed out of).
     void CloseConversationView();
 
@@ -693,6 +1164,19 @@ private:
     void ToggleMute();
     void ToggleCamera();
     void ConnectVideo();            // the call's pictures into the tiles
+    // Sharing the screen: what to share (a whole monitor, or a window or an
+    // area through the screenshot's picker), the share itself, its end.
+    bool CanShareScreen() const;
+    void OpenShareMenu();
+    // `windowId`: the window the area is (followed when it moves), 0 for an
+    // area or a monitor; `desktop`: the screen it is kept on.
+    void BeginScreenShare(const UltraCanvas::Rect2Di& area, uint64_t windowId = 0,
+                          const UltraCanvas::Rect2Di& desktop = UltraCanvas::Rect2Di());
+    void StopScreenShare(const std::string& why = std::string());
+    void ShowCallPictures();        // the video panel's size and captions for what is shown
+    // The other side's picture across the whole window, the chat out of the
+    // way (a double-click on it, Escape back)
+    void SetCallFullWindow(bool on);
     void OnCallEvent(const UltraIMEvent& event);
     void UpdateCallBar();
     std::string ContactName(const std::string& contactId) const;
@@ -725,9 +1209,37 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    recoverToggle_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> recoverAddress_;
     bool        recovering_ = false;
+    // Linking this device to an ID that is on another one, instead of
+    // making or recovering one.
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    linkToggle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> linkName_;          // what the owner calls this device
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> linkBox_;           // the code, its QR code, the hint
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     linkCode_;          // the pairing code, then the number
+    std::shared_ptr<UltraCanvas::UltraCanvasQRCode>    linkQr_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     linkHint_;
+    bool               linkingDevice_ = false;
+    bool               askHistory_ = false;         // linked just now: the earlier chats are offered
+    std::string        historyStatus_;              // what the status line said of them last
+    bool               historyRunning_ = false;     // seen on their way: "copied" is said when they are here
+    bool               historyWaited_ = false;      // ... or waited for, with nothing asked: that line goes again
+    UltraIMDeviceLink  deviceLink_;        // where the pairing stands
+    // Making an ID: 0 - the name (Next); 1 - recovery, network and protection
+    // (Create my ChatCube ID, Back).
+    int signUpStep_ = 0;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     signUpStepLabel_;   // "Step 1 of 2: your name"
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    signUpBack_;        // step 2 back to step 1
     std::string recoveryId_;           // "" until the link is on its way
     uint64_t    recoveryTimer_ = 0;    // asks the relay whether it was opened (0: none)
     bool        recoveryAsking_ = false;
+    // ChatCube's own network, and the start of the others.
+    bool        signingIn_ = false;    // a SignIn not answered yet
+    bool        ownOpen_ = false;      // the ID is open: unlocked, its chats readable
+    bool        ownOnline_ = false;    // connected, and its lists read
+    std::string ownProblem_;           // why it could not connect ("" nothing to say)
+    bool        othersStarted_ = false;
+    int         ownRetryMs_ = 0;       // the wait before the last retry (0 none yet)
+    uint64_t    ownRetryTimer_ = 0;
+    uint64_t    connectWaitTimer_ = 0; // ends the wait on the Connecting page
     // The Connecting page.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> connectingPage_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     connectingTitle_;
@@ -745,11 +1257,60 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    back_;            // compact: back to the list
     bool compact_ = false;              // the list and the conversation take turns
     bool compactShowsChat_ = false;     // compact: the conversation is the one shown
+    SidebarPage sidebarPage_ = SidebarPage::Chats;   // compact: the list's page
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> idRow_;      // side by side: my ID, Copy, Settings
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> addRow_;     // the ID to add (New chat)
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> doors_;      // Group, Add messenger
+    // Compact, over the chats: my picture (Me), "Chats", the search, New chat.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> phoneBar_;
+    std::shared_ptr<UltraCanvas::UltraCanvasProfilePicture> barPicture_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> chatSearch_;
+    bool chatSearchOpen_ = false;
+    // Over the chats while ChatCube is not connected (UpdateBanner).
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> banner_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     bannerText_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerRetry_;
+    // Compact, over Me, New chat and Messengers: the way back and the page's name.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> pageHeader_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    pageBack_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     pageTitle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> mePage_;
+    std::shared_ptr<UltraCanvas::UltraCanvasProfilePicture> mePicture_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     meName_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     meId_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    meMessengers_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     newChatCaption_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     newChatHint_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> chatsEmpty_;       // UpdateChatsEmpty
+    std::shared_ptr<UltraCanvas::UltraCanvasImageElement> chatsEmptyLogo_; // a phone's only (side by side, the chat pane has one)
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     chatsEmptyTitle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     chatsEmptyText_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    chatsEmptyNew_;    // a phone's Start a chat
+    bool chatsFetched_ = false;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     messengerCaption_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> messengerList_;
+    std::vector<std::string>                           messengerListIds_;   // its rows, in order
+    std::string myName_;                                // my display name, as the profile has it
+    std::map<UltraCanvas::CSSLayout::Element*, float>  signInWidths_;   // the sign-in page's, as built (FitWidths)
+    // Whether these would be shown, the layout aside (ApplySidebarPage).
+    bool groupFormShown_ = false;
+    bool networkRowsShown_ = false;
+    bool nearbyShown_ = false;
+    bool publicShown_ = false;
+    bool addMessengerShown_ = true;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    searchToggle_;   // compact: the conversation's search
+    bool searchOpen_ = false;
+    MenuSheet sheet_;                   // compact: the menu open as a sheet
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     myId_;
+    std::shared_ptr<UltraCanvas::UltraCanvasImageElement>    myLogo_;     // beside my ID, without a picture
+    std::shared_ptr<UltraCanvas::UltraCanvasProfilePicture>  myPicture_;  // beside my ID, with one
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> contactId_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    newGroup_;       // opens and closes groupForm_
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> groupForm_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> groupTitle_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> groupMembers_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     groupContactsTitle_;  // "Members"
+    std::unique_ptr<PeoplePicker>                      groupContacts_;       // their boxes, scrolling
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> nearbyBox_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> publicBox_;     // "Public groups"
     bool showAllPublic_ = false;                                       // past the first few
@@ -800,14 +1361,13 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     accountHeading_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     accountStatus_;
     // The connected messengers, one row each above the chat list:
-    //   > Telegram                       (3 new messages · 2 chats)
+    //   > Telegram                       (3 new messages)
     struct NetworkRow {
         std::string providerId;
         std::shared_ptr<UltraCanvas::UltraCanvasButton> name;    // the logo and the name: the list's switch for it
         std::shared_ptr<UltraCanvas::UltraCanvasButton> more;    // the arrow: the row's menu (none: ChatCube's own row)
         std::shared_ptr<UltraCanvas::UltraCanvasBadge>  news;    // the new messages, or that there are none
         int  unread = -1;       // new messages, in all its chats (-1: not counted yet)
-        int  chats = 0;         // the chats they are in
         bool fresh = false;     // one of them came in the last half hour: the pill blinks
     };
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> networkRows_;
@@ -817,6 +1377,7 @@ private:
     uint64_t networkBlinkTimer_ = 0;        // the pills' blink (0: none)
     bool     networkBlinkOn_ = false;       // its lit half
     std::shared_ptr<UltraCanvas::UltraCanvasMenu> networkMenu_;   // "Add on which network?"
+    std::shared_ptr<UltraCanvas::UltraCanvasMenu> reportMenu_;    // the reasons a network offers for a report
     std::string activeProvider_;    // the open conversation's provider
     std::shared_ptr<UltraCanvas::UltraCanvasListView>  conversationList_;
     std::shared_ptr<ConversationListModel>             conversations_;
@@ -827,16 +1388,43 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasImageElement> headerPhoto_; // or their picture, when there is one
     std::string headerPhotoPath_;                                       // what headerPhoto_ shows
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     title_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    headerNetwork_;  // the chat's network, left of its name
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     subtitle_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    voiceCall_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    videoCall_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> emptyHint_;   // the logo and the words before a conversation is open
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> messagesBox_;   // the list, and the Down button over it
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> messagesBox_;   // the split below
+    std::shared_ptr<UltraCanvas::UltraCanvasSplitPane> messagesSplit_; // the list's pane, and under it a video's while one plays
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> listPane_;      // the list, and the Down button over it
     std::shared_ptr<MessageListView>                   messageList_;
     // Over the messages' bottom right corner while the chat is scrolled up:
     //                                               (v)    back to the newest
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    jumpDown_;
     bool        followEnd_ = true;     // the reader is at the newest message: new ones scroll in
+    // JumpToMessage: the message to go to once the chat's messages are here,
+    // the number of the look through the history (an older one's pages are
+    // dropped), whether older history than the newest page is shown, when a
+    // quote was last clicked (the second click of a double click lands on
+    // whatever is there by then), and the message kept in sight.
+    std::string jumpId_;
+    int         jumpSerial_ = 0;
+    int         lookSerial_ = 0;       // of the look the status line speaks of
+    bool        olderShown_ = false;
+    // Earlier messages (LoadEarlierMessages): the list - by searchSerial_ -
+    // a page is on its way for, the one that has nothing earlier to be had,
+    // and how many answers in a row brought nothing.
+    int         earlierLoading_ = -1;
+    int         earlierEnd_ = -1;
+    int         earlierEmpty_ = 0;
+    std::set<std::string> quotedGone_;    // FindQuoted: not in the history, or too far back
+    // A click on a quote or a reaction: a second one soon after is no double
+    // click on the message, whose rows may have moved.
+    std::chrono::steady_clock::time_point partClicked_{};
+    mutable std::map<std::string, bool> reacts_;    // CanReact: a network's answer, asked once
+    int         reactSerial_ = 0;                   // the picker asked for last
+    std::string revealId_;             // its client id; "" none
+    int         revealOffset_ = 0;     // where the list was scrolled for it
+    std::chrono::steady_clock::time_point revealUntil_{};
     int         unseenBelow_ = 0;      // messages come while scrolled up, not yet seen
     uint64_t    blinkTimer_ = 0;       // the Down button's blink (0: none)
     bool        blinkOn_ = false;      // its blink's lit half
@@ -857,10 +1445,14 @@ private:
     // the frozen screen, and the picker over it
     uint64_t screenshotTimer_ = 0;
     bool     screenshotRunning_ = false;
+    bool     screenPickForShare_ = false;     // the area picked is for the call
     UltraCanvas::DesktopScreenImage screenShot_;
     std::unique_ptr<UltraCanvas::UltraCanvasScreenAreaPicker> screenPicker_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    send_;
     // What goes with the next message, in the strip above the field.
+    bool pictureAsking_ = false;        // the pictures are being measured, or the question is open
+    bool pictureAnswered_ = false;      // answered, for the send that follows
+    bool pictureOriginal_ = false;      // ... with "Send original"
     struct StagedAttachment {
         std::string path;
         bool ownFile = false;                                       // deleted when dropped
@@ -868,9 +1460,17 @@ private:
     };
     // Reply and edit: the bar over the field.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> composerBar_;
+    std::shared_ptr<UltraCanvas::UltraCanvasImageElement> composerBarPicture_;   // of the message replied to
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     composerBarTitle_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     composerBarText_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> composerRow_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> inputRow_;       // the field with all its bars
+    // A request's: in place of the field.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> requestBar_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     requestTitle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     requestText_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    requestDelete_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    requestBlock_;
     UltraIMMessage replyTo_;            // replying when its messageId is set
     UltraIMMessage editing_;            // editing when its clientMessageId is set
     // Search.
@@ -890,6 +1490,33 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    recordVoice_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    recordVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> recordBar_;
+    // A phone's Select text: Copy, Select all, Done - in the field's place.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> selectBar_;
+    // Choosing messages: x, the count, and Forward or Copy - in the field's place.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> forwardBar_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     forwardCount_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    forwardGo_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    copyGo_;
+    Choosing              choosing_ = Choosing::Off;   // StartChoosing: what the messages are chosen for
+    std::set<std::string> forwardChosen_;               // the client ids ticked
+    std::unique_ptr<ChatCubeForwardWindow> forwardWindow_;
+    // The press on a message's words, until its release (PressMessageText).
+    struct TextPress {
+        bool active = false;
+        std::string clientId;
+        int anchor = -1;               // the byte it landed on
+        UltraCanvas::Point2Di at;      // where, in the row
+        std::string link;              // the link it landed on, until it moved
+        bool dragged = false;
+        bool selects = true;           // a drag selects: a mouse's, or a finger's in Select text
+        bool failed = false;           // our message that was not sent: a click says why
+    };
+    TextPress textPress_;
+    std::string selectedTextId_;       // SetMessageSelection: whose words
+    int selectedTextBegin_ = 0;
+    int selectedTextEnd_ = 0;
+    bool selectTextMode_ = false;      // StartSelectText
+    bool pressByFinger_ = false;       // the last press on a message: a finger's (SelectMessageWord)
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     recordText_;
     std::shared_ptr<UltraCanvas::UltraCanvasAudioRecorder> voiceRecorder_;
     uint64_t    recordTimer_ = 0;
@@ -905,6 +1532,9 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> videoPlayerPanel_;
     std::shared_ptr<UltraCanvas::UltraCanvasVideoPlayerElement> videoPlayer_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     videoPlayerTitle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> videoOverlay_;   // holds the player while it has the whole screen
+    bool        windowWasFull_ = false;     // the window was full screen before the video was
+    std::string videoKeepId_;               // the message played: still in sight once the player took its room
     // Everything sent goes through one thread of its own, in order: reading
     // a big file, making a video's preview picture and handing the file to
     // the network never hold up the window. alive_ turns false when the
@@ -925,16 +1555,42 @@ private:
     std::shared_ptr<bool>      alive_ = std::make_shared<bool>(true);
     std::unique_ptr<SendQueue> sendQueue_ = std::make_unique<SendQueue>();
     std::unique_ptr<SendQueue> previewQueue_ = std::make_unique<SendQueue>();   // previews of videos received
+    std::unique_ptr<Translation> translation_;      // null in a build without the translator
+    std::string                translatedInto_;     // the language what is shown was translated into
     std::set<std::string>      previewAsked_;
     std::map<std::string, UltraIMAttachment> previewsMade_;   // client id -> what was learned of its video
+    struct VideoFetch {
+        std::string    provider;
+        UltraIMMessage message;
+    };
+    std::deque<VideoFetch>      videoFetchWaiting_;   // videos to fetch for their picture, the latest last
+    std::set<std::string>       videoFetchAsked_;     // "<provider>/<client id>" fetched or on its way
+    int                         videoFetchesRunning_ = 0;
+    std::map<std::string, bool> videoClipFiles_;      // preview file -> whether it is a clip
     std::string playingVoice_;          // the client id of the voice message playing
+    std::string pausedVoice_;           // the one paused in voicePlayer_, to go on with
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> attachmentStrip_;
     std::vector<StagedAttachment>                      staged_;
+    // A chat's composer while another is open (StashDraft).
+    struct Draft {
+        std::string text;
+        UltraIMMessage replyTo;
+        std::vector<StagedAttachment> staged;   // their tiles out of the strip (none yet: read from disk)
+    };
+    std::map<std::string, Draft>                       drafts_;         // by conversation id
+    std::string textBeforeEdit_;        // the field's words an edit took the place of
+    bool settingComposerText_ = false;  // SetComposerText at work
     int                                                stagedCount_ = 0;   // ids for the tiles
     UltraCanvas::UltraCanvasMediaViewerWindow          viewer_;         // a picture or a video, full size
     std::shared_ptr<UltraCanvas::UltraCanvasMenu>      messageMenu_;    // a message's right-click menu
     std::unique_ptr<ChatCubeProfileWindow>             profileWindow_;  // Edit profile
     std::unique_ptr<ChatCubeGroupWindow>               groupWindow_;    // a group's editor
+    std::unique_ptr<ChatCubeAddMembersWindow>          addMembersWindow_;
+    std::unique_ptr<ChatCubeUserWindow>                userWindow_;     // who a chat is with
+    std::unique_ptr<ChatCubeMessageWindow>             messageWindow_;  // a message whole
+    std::unique_ptr<MessageAlerts>                     alerts_;          // the chime and the notifications
+    std::set<std::string>                              alerted_;         // messages told of already
+    int                                                unreadShown_ = -1; // the count in the title and on the button
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     status_;
     std::string actionStatus_;
     std::map<std::string, std::string> providerStatus_;   // provider id -> its state
@@ -944,7 +1600,17 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callAccept_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callMute_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callCamera_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    callShare_;
+    std::shared_ptr<UltraCanvas::UltraCanvasMenu>      shareMenu_;
+    std::unique_ptr<ChatCubeScreenShare>               screenShare_;
+    bool             sharingScreen_ = false;    // ours goes out
+    bool             remoteScreen_ = false;     // the other side's comes in
+    bool             remotePictures_ = false;   // the other side sends pictures (camera or screen)
+    bool             callFullWindow_ = false;   // its picture across the window (SetCallFullWindow)
+    bool             callNoMicrophone_ = false; // the call's devices that would not open
+    bool             callNoSpeaker_ = false;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> videoPanel_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> chatBody_;     // under the call's pictures
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> remoteVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> selfVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callEnd_;

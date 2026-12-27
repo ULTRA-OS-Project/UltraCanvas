@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Videota ei voi tallentaa: {0}",
   "After a snip": "Kaappauksen jälkeen",
   "All screens together: {0} × {1} px (key A or Enter)": "Kaikki näytöt yhdessä: {0} × {1} px (näppäin A tai Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Toinen ohjelma pitää Print Screen -näppäintä, joten se tekee yhä mitä se ohjelma sanoo - yleensä työpöydän tai ikkunointiohjelman oma kuvakaappauksen pikanäppäin. Poista Print kyseisen ohjelman pikanäppäimistä ja napsauta sitten Yritä uudelleen.",
   "Another type:": "Muu tyyppi:",
   "Behaviour": "Toiminta",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Toiminta - näytetäänkö ikkuna työpöydältä otetun kaappauksen jälkeen.",
@@ -86,7 +87,6 @@
   "The file could not be written.": "Tiedostoa ei voitu kirjoittaa.",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "Tiedoston nimi on Screen recording <päivämäärä> <aika>. Ääntä ei vielä tallenneta, eikä osoitin näy kuvassa.",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "Tiedoston nimi on Screenshot <päivämäärä> <aika>, ja sen tyyppi on Tiedostotyyppi-sivulla valittu. Oletuskansio on Pictures-kansion Screenshots, joka luodaan, kun sitä tarvitaan ensimmäisen kerran.",
-  "The folder could not be opened: {0}": "Kansiota ei voitu avata: {0}",
   "The folder {0} could not be created: {1}": "Kansiota {0} ei voitu luoda: {1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "Suurennuslasi näkyy, kun valitaan suorakulmiota ja kun vedät aluetta muodon ollessa Ikkuna. Myös vedettävä suorakulmio piirretään siihen, joten näet, mitkä pikselit se kattaa.",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "Kohdan ”Muu tyyppi” luettelossa ovat kaikki muut kuvatyypit, joita tämä versio osaa kirjoittaa. Tyypin asetukset - laatu, pakkaus - ovat samat, joita kehyksen Tallenna-ikkuna käyttää, ja ne jaetaan muiden sovellusten kanssa. Leikepöydälle menee aina PNG tyypistä riippumatta.",
@@ -130,7 +130,6 @@
   "Window: the window you click": "Ikkuna: napsauttamasi ikkuna",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Kun molemmat ovat pois päältä, kaappaus näkyy vain ikkunassa, jossa Tallenna nimellä ja Kopioi hoitavat loput. Tallenna nimellä tarjoaa aina kaikki tyypit ja minkä tahansa kansion riippumatta siitä, mitä tässä on asetettu.",
   "Write every picture to the folder below": "Kirjoita jokainen kuva alla olevaan kansioon",
-  "{0} fps": "{0} fps",
   "{0} recorded": "{0} tallennettu",
   "{0} × {1} px": "{0} × {1} px"
 }

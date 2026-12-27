@@ -636,7 +636,7 @@ void AdminWindow::ShowDetail(const Item& item) {
 
     product_ = CreateDropdown("fadProductPick", 0, 0, 0, Ui::kControlHeight);
     FillProductPicker(product_, item.product);
-    AddFormRow(grid, "fadProductRow", Tr("About"), product_);
+    AddFormRow(grid, "fadProductRow", TrC("feedback", "About"), product_);
     component_ = CreateDropdown("fadComponentPick", 0, 0, 0, Ui::kControlHeight);
     AddFormRow(grid, "fadComponentRow", Tr("Part"), component_);
     productOther_ = CreateTextInput("fadProductOther", 0, 0, 0, Ui::kControlHeight);

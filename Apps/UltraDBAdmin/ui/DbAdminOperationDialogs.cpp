@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminOperationDialogs.cpp
+// Version: 0.6.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.5.0 - SQL Server types in the new table
 // Version: 0.4.0 - the relay dialog: Sign in, titled "Connect to a DB relay"; the new table's and the compare's notes under their buttons (Note)
 // Version: 0.3.0 - the data compare dialog
@@ -20,6 +21,7 @@
 #include "UltraCanvasSpacer.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <memory>
@@ -58,13 +60,13 @@ std::shared_ptr<UltraCanvasLabel> Intro(const std::string& id, const std::string
 // stays on top, as Intro).
 std::shared_ptr<UltraCanvasLabel> Note(const std::string& id, const std::string& text, float height = 40) {
     auto label = Intro(id, text, height);
-    label->SetTextColor(StatusColor());
+    MessageInk(label);
     return label;
 }
 
 std::shared_ptr<UltraCanvasLabel> ErrorLine(const std::string& id) {
     auto error = CreateLabel(id, 0, 0, 0, 36, "");
-    error->SetTextColor(ErrorColor());
+    MessageInk(error, true);
     error->SetWrap(TextWrap::WrapWord);
     error->layoutItem.SetFlexShrink(0);
     return error;
@@ -176,7 +178,7 @@ void AddColumnLine(const std::shared_ptr<NewTableForm>& form, const NewColumn& c
     const bool sqlite = form->engine == SqlEngine::Sqlite;
 
     auto name = CreateTextInput(id + "-name", 0, 0, 140, kLineHeight);
-    name->SetPlaceholder("name");
+    name->SetPlaceholder(Tr("name"));
     name->SetText(column.name);
     name->layoutItem.SetFlexShrink(0);
     line.name = name.get();
@@ -187,7 +189,7 @@ void AddColumnLine(const std::shared_ptr<NewTableForm>& form, const NewColumn& c
     const bool mssql = form->engine == SqlEngine::SqlServer;
     type->SetPlaceholder(sqlite ? "TEXT" : mysql ? "varchar(80)" : mssql ? "nvarchar(80)" : "text");
     type->SetText(column.type);
-    type->SetTooltip(sqlite  ? "INTEGER, TEXT, REAL, BLOB, NUMERIC - or none at all"
+    type->SetTooltip(sqlite  ? Tr("INTEGER, TEXT, REAL, BLOB, NUMERIC - or none at all")
                      : mysql ? "int, bigint, varchar(80), text, decimal(10,2), tinyint(1), date, datetime, "
                                "timestamp, json, blob ..."
                      : mssql ? "int, bigint, nvarchar(80), nvarchar(max), decimal(10,2), bit, date, datetime2, "
@@ -198,28 +200,29 @@ void AddColumnLine(const std::shared_ptr<NewTableForm>& form, const NewColumn& c
     line.type = type.get();
     line.row->AddChild(type);
 
-    auto notNull = LineBox(id + "-notnull", "NOT NULL", 106, "The column must hold a value", column.notNull);
+    auto notNull = LineBox(id + "-notnull", "NOT NULL", 106, Tr("The column must hold a value"), column.notNull);
     line.notNull = notNull.get();
     line.row->AddChild(notNull);
-    auto key = LineBox(id + "-key", "Key", 56, "Part of the primary key: Browse edits rows by it", column.primaryKey);
+    auto key = LineBox(id + "-key", Tr("Key"), 56, Tr("Part of the primary key: Browse edits rows by it"),
+                       column.primaryKey);
     line.key = key.get();
     line.row->AddChild(key);
-    auto counted = LineBox(id + "-counted", "Numbered", 100,
-                           sqlite ? "INTEGER PRIMARY KEY AUTOINCREMENT: the database numbers new rows"
-                                  : "An identity column: the database numbers new rows",
+    auto counted = LineBox(id + "-counted", Tr("Numbered"), 100,
+                           sqlite ? Tr("INTEGER PRIMARY KEY AUTOINCREMENT: the database numbers new rows")
+                                  : Tr("An identity column: the database numbers new rows"),
                            column.autoIncrement);
     line.counted = counted.get();
     line.row->AddChild(counted);
 
     auto defaultValue = CreateTextInput(id + "-default", 0, 0, 0, kLineHeight);
-    defaultValue->SetPlaceholder("default (SQL)");
-    defaultValue->SetTooltip("Written after DEFAULT, as SQL: 0, 'none', CURRENT_TIMESTAMP");
+    defaultValue->SetPlaceholder(Tr("default (SQL)"));
+    defaultValue->SetTooltip(Tr("Written after DEFAULT, as SQL: 0, 'none', CURRENT_TIMESTAMP"));
     defaultValue->SetText(column.defaultExpression);
     defaultValue->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(0)).SetFlexGrow(1).SetFlexShrink(1);
     line.defaultValue = defaultValue.get();
     line.row->AddChild(defaultValue);
 
-    auto remove = MakeActionButton(id + "-remove", "", "delete", "Take this column out", ButtonRole::Danger);
+    auto remove = MakeActionButton(id + "-remove", "", "delete", Tr("Take this column out"), ButtonRole::Danger);
     UltraCanvasContainer* row = line.row.get();
     std::weak_ptr<NewTableForm> weak = form;
     remove->SetOnClick([weak, row]() {
@@ -249,7 +252,7 @@ void ShowPlanDialog(UltraCanvasWindowBase* parent, const std::string& title, con
     dialog->AddChild(SqlView("dbpSql", sql));
     auto buttons = ButtonRow("dbpButtons");
     buttons->AddStretchSpacer(1);
-    auto cancel = MakeDialogButton("dbpCancel", "Cancel", 90);
+    auto cancel = MakeDialogButton("dbpCancel", Tr("Cancel"), 90);
     cancel->SetOnClick([raw]() { raw->CloseDialog(DialogResult::Cancel); });
     buttons->AddChild(cancel);
     auto run = MakeDialogButton("dbpRun", action, 140, role);
@@ -290,7 +293,7 @@ void ShowOperationDialog(UltraCanvasWindowBase* parent, const OperationDialogSpe
         box->onChecked = [form]() { Preview(*form); };
         box->onUnchecked = [form]() { Preview(*form); };
         form->options.push_back(box.get());
-        AddFormRow(grid, "dboOptionRow" + std::to_string(i), i == 0 ? std::string("Options") : std::string(), box);
+        AddFormRow(grid, "dboOptionRow" + std::to_string(i), i == 0 ? Tr("Options") : std::string(), box);
     }
     dialog->AddChild(grid);
 
@@ -302,11 +305,11 @@ void ShowOperationDialog(UltraCanvasWindowBase* parent, const OperationDialogSpe
     dialog->AddChild(error);
 
     auto buttons = ButtonRow("dboButtons");
-    auto show = MakeDialogButton("dboPreview", "Preview SQL", 120);
+    auto show = MakeDialogButton("dboPreview", Tr("Preview SQL"), 120);
     show->SetOnClick([form]() { Preview(*form); });
     buttons->AddChild(show);
     buttons->AddStretchSpacer(1);
-    auto cancel = MakeDialogButton("dboCancel", "Cancel", 90);
+    auto cancel = MakeDialogButton("dboCancel", Tr("Cancel"), 90);
     cancel->SetOnClick([form]() { form->dialog->CloseDialog(DialogResult::Cancel); });
     buttons->AddChild(cancel);
     auto run = MakeDialogButton("dboRun", spec.action, 140, spec.role);
@@ -328,16 +331,16 @@ void ShowNewTableDialog(UltraCanvasWindowBase* parent, SqlEngine engine, const s
     form->engine = engine;
     form->onPreview = std::move(onPreview);
     form->onCreate = std::move(onCreate);
-    auto dialog = MakeDialog("New table in " + schema, 820, 600);
+    auto dialog = MakeDialog(TrF("New table in {0}", schema), 820, 600);
     if (!dialog) return;
     form->dialog = dialog.get();
 
     auto nameRow = ButtonRow("dbnNameRow");
-    auto nameLabel = CreateLabel("dbnNameLabel", 0, 0, 60, 24, "Name");
+    auto nameLabel = CreateLabel("dbnNameLabel", 0, 0, 60, 24, Tr("Name"));
     nameLabel->layoutItem.SetFlexShrink(0);
     nameRow->AddChild(nameLabel);
     auto name = CreateTextInput("dbnName", 0, 0, 260, kLineHeight);
-    name->SetPlaceholder("the table's name");
+    name->SetPlaceholder(Tr("the table's name"));
     name->layoutItem.SetFlexShrink(0);
     form->name = name.get();
     nameRow->AddChild(name);
@@ -372,7 +375,7 @@ void ShowNewTableDialog(UltraCanvasWindowBase* parent, SqlEngine engine, const s
     dialog->AddChild(error);
 
     auto buttons = ButtonRow("dbnButtons");
-    auto add = MakeDialogButton("dbnAdd", "Add column", 120);
+    auto add = MakeDialogButton("dbnAdd", Tr("Add column"), 120);
     add->SetIcon(IconPath("add"));
     add->SetIconSize(16, 16);
     std::weak_ptr<NewTableForm> weak = form;
@@ -380,7 +383,7 @@ void ShowNewTableDialog(UltraCanvasWindowBase* parent, SqlEngine engine, const s
         if (auto form = weak.lock()) AddColumnLine(form, NewColumn());
     });
     buttons->AddChild(add);
-    auto show = MakeDialogButton("dbnPreview", "Preview SQL", 120);
+    auto show = MakeDialogButton("dbnPreview", Tr("Preview SQL"), 120);
     show->SetOnClick([form]() {
         std::string text;
         const bool ok = form->onPreview && form->onPreview(form->name->GetText(), form->Columns(), text);
@@ -389,10 +392,10 @@ void ShowNewTableDialog(UltraCanvasWindowBase* parent, SqlEngine engine, const s
     });
     buttons->AddChild(show);
     buttons->AddStretchSpacer(1);
-    auto cancel = MakeDialogButton("dbnCancel", "Cancel", 90);
+    auto cancel = MakeDialogButton("dbnCancel", Tr("Cancel"), 90);
     cancel->SetOnClick([form]() { form->dialog->CloseDialog(DialogResult::Cancel); });
     buttons->AddChild(cancel);
-    auto create = MakeDialogButton("dbnCreate", "Create table", 130, ButtonRole::Primary);
+    auto create = MakeDialogButton("dbnCreate", Tr("Create table"), 130, ButtonRole::Primary);
     create->SetOnClick([form]() {
         const std::string failed = form->onCreate ? form->onCreate(form->name->GetText(), form->Columns()) : std::string();
         if (!failed.empty()) { form->error->SetText(failed); return; }
@@ -401,8 +404,8 @@ void ShowNewTableDialog(UltraCanvasWindowBase* parent, SqlEngine engine, const s
     buttons->AddChild(create);
     dialog->AddChild(buttons);
     dialog->AddChild(Note("dbnIntro",
-                          "A line per column; an empty line is left out. A type and a default are SQL, as the "
-                          "database writes them. More columns, indexes and keys can follow in Structure.",
+                          Tr("A line per column; an empty line is left out. A type and a default are SQL, as the "
+                             "database writes them. More columns, indexes and keys can follow in Structure."),
                           40));
     UltraCanvasDialogManager::ShowDialog(dialog, nullptr, parent);
 }
@@ -420,12 +423,12 @@ void ShowTextDialog(UltraCanvasWindowBase* parent, const std::string& title, con
     area->SetWordWrap(true);
     area->SetText(text, false);
     area->SetReadOnly(true);
-    area->SetBorders(1.0f, UltraCanvasTheme::Current().roles.line, 6.0f);
+    FrameLine(area);
     area->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(0)).SetFlexGrow(1).SetFlexShrink(1);
     dialog->AddChild(area);
     auto buttons = ButtonRow("dbtButtons");
     buttons->AddStretchSpacer(1);
-    auto ok = MakeDialogButton("dbtOk", "OK", 90, ButtonRole::Primary);
+    auto ok = MakeDialogButton("dbtOk", Tr("OK"), 90, ButtonRole::Primary);
     ok->SetOnClick([raw]() { raw->CloseDialog(DialogResult::OK); });
     buttons->AddChild(ok);
     dialog->AddChild(buttons);
@@ -462,8 +465,8 @@ void RunCompare(const std::shared_ptr<CompareForm>& form) {
     form->busy = true;
     form->compare->SetDisabled(true);
     form->sync->SetDisabled(true);
-    form->summary->SetText("Comparing…");
-    form->summary->SetTextColor(StatusColor());
+    form->summary->SetText(Tr("Comparing…"));
+    MessageInk(form->summary);
     // The dialog may be closed before the answer comes.
     std::weak_ptr<CompareForm> weak = form;
     form->onCompare(form->Choice(), [weak](const std::string& error, const std::string& summary,
@@ -474,7 +477,7 @@ void RunCompare(const std::shared_ptr<CompareForm>& form) {
         form->compare->SetDisabled(false);
         form->sync->SetDisabled(!error.empty() || !canSync);
         form->summary->SetText(error.empty() ? summary : error);
-        form->summary->SetTextColor(error.empty() ? StatusColor() : ErrorColor());
+        MessageInk(form->summary, !error.empty());
         form->model->Replace(rows);
         FitResultColumns(*form->grid);
     });
@@ -499,21 +502,21 @@ void ShowCompareDialog(UltraCanvasWindowBase* parent, const CompareDialogSpec& s
     if (!spec.connections.empty())
         connection->SetSelectedIndex(std::clamp(spec.connection, 0, static_cast<int>(spec.connections.size()) - 1), false);
     form->connection = connection.get();
-    AddFormRow(grid, "dbdConnectionRow", "Compare with", connection);
+    AddFormRow(grid, "dbdConnectionRow", Tr("Compare with"), connection);
     auto schema = CreateTextInput("dbdSchema", 0, 0, 0, kLineHeight);
     schema->SetText(spec.schema);
-    schema->SetPlaceholder("the schema (\"main\" for a SQLite file)");
+    schema->SetPlaceholder(Tr("the schema (\"main\" for a SQLite file)"));
     form->schema = schema.get();
-    AddFormRow(grid, "dbdSchemaRow", "Schema", schema);
+    AddFormRow(grid, "dbdSchemaRow", Tr("Schema"), schema);
     auto table = CreateTextInput("dbdTable", 0, 0, 0, kLineHeight);
     table->SetText(spec.table);
     form->table = table.get();
-    AddFormRow(grid, "dbdTableRow", "Table", table);
+    AddFormRow(grid, "dbdTableRow", Tr("Table"), table);
     dialog->AddChild(grid);
 
-    auto summary = CreateLabel("dbdSummary", 0, 0, 0, 40, "Pick the other table, then Compare.");
+    auto summary = CreateLabel("dbdSummary", 0, 0, 0, 40, Tr("Pick the other table, then Compare."));
     summary->SetWrap(TextWrap::WrapWord);
-    summary->SetTextColor(StatusColor());
+    MessageInk(summary);
     summary->layoutItem.SetFlexShrink(0);
     form->summary = summary.get();
     dialog->AddChild(summary);
@@ -523,7 +526,7 @@ void ShowCompareDialog(UltraCanvasWindowBase* parent, const CompareDialogSpec& s
     rows->SetModel(form->model);
     rows->SetShowHeader(true);
     rows->SetShowItemTooltips(true);
-    StyleList(*rows);
+    StyleList(rows);
     FitResultColumns(*rows);
     rows->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(0)).SetFlexGrow(1).SetFlexShrink(1);
     rows->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
@@ -531,9 +534,9 @@ void ShowCompareDialog(UltraCanvasWindowBase* parent, const CompareDialogSpec& s
     dialog->AddChild(rows);
 
     auto buttons = ButtonRow("dbdButtons");
-    auto sync = MakeDialogButton("dbdSync", "Make the other the same…", 200);
-    sync->SetTooltip("Insert, update and delete rows of the other table until it holds what this one holds - "
-                     "the SQL is shown first");
+    auto sync = MakeDialogButton("dbdSync", Tr("Make the other the same…"), 200);
+    sync->SetTooltip(Tr("Insert, update and delete rows of the other table until it holds what this one holds - "
+                        "the SQL is shown first"));
     sync->SetDisabled(true);
     form->sync = sync.get();
     // The buttons hold the form, so it lives as long as the dialog; what
@@ -547,10 +550,10 @@ void ShowCompareDialog(UltraCanvasWindowBase* parent, const CompareDialogSpec& s
     });
     buttons->AddChild(sync);
     buttons->AddStretchSpacer(1);
-    auto close = MakeDialogButton("dbdClose", "Close", 90);
+    auto close = MakeDialogButton("dbdClose", Tr("Close"), 90);
     close->SetOnClick([form]() { form->dialog->CloseDialog(DialogResult::Cancel); });
     buttons->AddChild(close);
-    auto compare = MakeDialogButton("dbdCompare", "Compare", 110, ButtonRole::Primary);
+    auto compare = MakeDialogButton("dbdCompare", Tr("Compare"), 110, ButtonRole::Primary);
     form->compare = compare.get();
     compare->SetOnClick([form]() { RunCompare(form); });
     buttons->AddChild(compare);
@@ -583,7 +586,7 @@ void ShowRelayDialog(UltraCanvasWindowBase* parent, const std::string& url, bool
     form->onSignIn = std::move(onSignIn);
     // Its title is the window's: the title bar on a desktop, and in a browser
     // the one the WebAssembly backend draws above a dialog.
-    auto dialog = MakeDialog("Connect to a DB relay", 560, 310);
+    auto dialog = MakeDialog(Tr("Connect to a DB relay"), 560, 310);
     if (!dialog) return;
     form->dialog = dialog.get();
     auto grid = CreateFormGrid("dbrForm", 8.0f, 10.0f);
@@ -592,11 +595,11 @@ void ShowRelayDialog(UltraCanvasWindowBase* parent, const std::string& url, bool
     address->SetText(url);
     address->SetPlaceholder("wss://db.example.com/relay");
     form->url = address.get();
-    AddFormRow(grid, "dbrUrlRow", "Relay", address);
+    AddFormRow(grid, "dbrUrlRow", Tr("Relay"), address);
     auto token = CreatePasswordInput("dbrToken", 0, 0, 0, kLineHeight);
-    token->SetPlaceholder("the token the relay's administrator gave you");
+    token->SetPlaceholder(Tr("the token the relay's administrator gave you"));
     form->token = token.get();
-    AddFormRow(grid, "dbrTokenRow", "Token", token);
+    AddFormRow(grid, "dbrTokenRow", Tr("Token"), token);
     dialog->AddChild(grid);
     auto error = ErrorLine("dbrError");
     form->error = error.get();
@@ -605,11 +608,11 @@ void ShowRelayDialog(UltraCanvasWindowBase* parent, const std::string& url, bool
     auto buttons = ButtonRow("dbrButtons");
     buttons->AddStretchSpacer(1);
     if (cancellable) {
-        auto cancel = MakeDialogButton("dbrCancel", "Cancel", 90);
+        auto cancel = MakeDialogButton("dbrCancel", Tr("Cancel"), 90);
         cancel->SetOnClick([form]() { form->dialog->CloseDialog(DialogResult::Cancel); });
         buttons->AddChild(cancel);
     }
-    auto connect = MakeDialogButton("dbrConnect", "Connect", 110, ButtonRole::Primary);
+    auto connect = MakeDialogButton("dbrConnect", Tr("Connect"), 110, ButtonRole::Primary);
     form->connect = connect.get();
     std::weak_ptr<RelayForm> weak = form;
     // The answer to Connect or Sign in: "" closes the dialog.
@@ -623,24 +626,24 @@ void ShowRelayDialog(UltraCanvasWindowBase* parent, const std::string& url, bool
             form->dialog->CloseDialog(DialogResult::OK);
             return;
         }
-        form->error->SetTextColor(ErrorColor());
+        MessageInk(form->error, true);
         form->error->SetText(failed);
     };
     // The address, checked; "" when it is not one.
     auto checkedUrl = [form]() -> std::string {
         const std::string text = form->url->GetText();
         if (text.rfind("ws://", 0) != 0 && text.rfind("wss://", 0) != 0) {
-            form->error->SetTextColor(ErrorColor());
-            form->error->SetText("The relay's address begins wss:// (or ws:// on this computer).");
+            MessageInk(form->error, true);
+            form->error->SetText(Tr("The relay's address begins wss:// (or ws:// on this computer)."));
             return std::string();
         }
         return text;
     };
-    auto start = [form](const char* what) {
+    auto start = [form](const std::string& what) {
         form->busy = true;
         form->connect->SetDisabled(true);
         if (form->signIn) form->signIn->SetDisabled(true);
-        form->error->SetTextColor(StatusColor());
+        MessageInk(form->error);
         form->error->SetText(what);
     };
     auto run = [form, checkedUrl, start, done]() {
@@ -649,23 +652,23 @@ void ShowRelayDialog(UltraCanvasWindowBase* parent, const std::string& url, bool
         if (url.empty()) return;
         const std::string secret = form->token->GetText();
         if (secret.empty()) {
-            form->error->SetTextColor(ErrorColor());
-            form->error->SetText(form->onSignIn ? "Type your token, or sign in." : "Type your token.");
+            MessageInk(form->error, true);
+            form->error->SetText(form->onSignIn ? Tr("Type your token, or sign in.") : Tr("Type your token."));
             return;
         }
-        start("Asking the relay…");
+        start(Tr("Asking the relay…"));
         form->onConnect(url, secret, done);
     };
     connect->SetOnClick(run);
     if (form->onSignIn) {
-        auto signIn = MakeDialogButton("dbrSignIn", "Sign in", 110);
-        signIn->SetTooltip("Sign in with the account the relay's administrator set up for you (OpenID Connect)");
+        auto signIn = MakeDialogButton("dbrSignIn", Tr("Sign in"), 110);
+        signIn->SetTooltip(Tr("Sign in with the account the relay's administrator set up for you (OpenID Connect)"));
         form->signIn = signIn.get();
         signIn->SetOnClick([form, checkedUrl, start, done]() {
             if (form->busy) return;
             const std::string url = checkedUrl();
             if (url.empty()) return;
-            start("Signing in…");
+            start(Tr("Signing in…"));
             form->onSignIn(url, done);
         });
         buttons->AddChild(signIn);
@@ -678,9 +681,9 @@ void ShowRelayDialog(UltraCanvasWindowBase* parent, const std::string& url, bool
     dialog->AddChild(buttons);
     // What a relay is, under the buttons, for whoever wants to know.
     dialog->AddChild(Note("dbrIntro",
-                          "An UltraDBAdmin relay runs your queries on the databases its administrator set up, "
-                          "with passwords that stay on the relay. Your token - or signing in, where the relay "
-                          "offers it - says who you are and what you may read or change.",
+                          Tr("An UltraDBAdmin relay runs your queries on the databases its administrator set up, "
+                             "with passwords that stay on the relay. Your token - or signing in, where the relay "
+                             "offers it - says who you are and what you may read or change."),
                           78));
     dialog->AddChild(std::make_shared<UltraCanvasSpacer>(0, 0, 1.0f));
     UltraCanvasDialogManager::ShowDialog(dialog, nullptr, parent);

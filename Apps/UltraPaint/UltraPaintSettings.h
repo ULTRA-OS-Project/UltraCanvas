@@ -4,6 +4,7 @@
 // config.ini - ~/.config/UltraCanvas/UltraPaint/config.ini on Linux). The
 // settings window (UltraPaintSettingsDialog) applies a change to the running
 // editor at once and saves it right away, so there is no OK / Cancel.
+// Version: 1.7.0 - the Adjust panel's open sections (adjust.sections)
 // Version: 1.6.0 - the magnifying glass enlarges up to six times (kMaxMagnifierFactor; it ended at four)
 // Version: 1.5.0 - the text bar's recent fonts (text.recentfonts)
 // Version: 1.4.0 - the palettes made with "Add palette" (picker.userpalettes)
@@ -12,7 +13,7 @@
 // Version: 1.2.0 - the colour picker's design and whether its channels are open
 // Version: 1.1.0 - Tool palette: an adaptive or a static toolbar
 // Version: 1.0.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -120,6 +121,24 @@ public:
         return onDisk.Save();
     }
 
+    // ===== ADJUST PANEL =====
+    // The sections of the Adjust panel that are unfolded ("light", "colour",
+    // "levels", "curves", "effects", "alpha", "more"), so the panel opens
+    // the way it was left (adjust.sections, the names separated by commas;
+    // the key without a name is every section folded). Light and Colour
+    // until the panel has been used: what is reached for first. Saved as a
+    // section folds or unfolds.
+    static std::vector<std::string> DefaultAdjustSections() { return {"light", "colour"}; }
+    std::vector<std::string> adjustSections = DefaultAdjustSections();
+
+    // Only the sections go into the file, as SavePicker does.
+    bool SaveAdjustSections() const {
+        UltraPaintSettings onDisk;
+        onDisk.Load();
+        onDisk.adjustSections = adjustSections;
+        return onDisk.Save();
+    }
+
     // ===== THE FILE =====
     // Empty when the environment names no home to keep settings in.
     static std::filesystem::path ConfigFolder() {
@@ -172,6 +191,8 @@ public:
         if (it != kv.end()) userPalettes = it->second;
         it = kv.find("text.recentfonts");
         if (it != kv.end()) recentFonts = SplitNames(it->second);
+        it = kv.find("adjust.sections");
+        if (it != kv.end()) adjustSections = SplitNames(it->second);
         return true;
     }
 
@@ -193,6 +214,8 @@ public:
         if (!palettes.empty()) file << "picker.palettes = " << palettes << "\n";
         if (!userPalettes.empty()) file << "picker.userpalettes = " << userPalettes << "\n";
         if (!recentFonts.empty()) file << "text.recentfonts = " << JoinNames(recentFonts) << "\n";
+        // Always written: no name is "every section folded", no key is the defaults.
+        file << "adjust.sections = " << JoinNames(adjustSections) << "\n";
         return file.good();
     }
 

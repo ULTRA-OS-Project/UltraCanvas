@@ -3,11 +3,12 @@
 // half every caller shares: a VectorDocument fitted into an offscreen render
 // context and read back as a pixmap.
 //
+// Version: 1.4.0 - ImportVectorPages, PagedVectorSaveExtensions, ExportVectorPages
 // Version: 1.3.0 - CanImportVectorExtension, ImportableVectorExtensions: the
 //                 provider's ImportExtensions are opened, never previewed
 // Version: 1.2.0 - LoadVectorPreviewDocumentFromMemory
 // Version: 1.1.0
-// Last Modified: 2026-10-14
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorPreview.h"
@@ -192,6 +193,48 @@ bool ExportVectorDocument(const VectorStorage::VectorDocument& document,
     const VectorPreviewProvider provider = CurrentProvider();
     if (!provider.Valid() || !provider.Save) return false;
     return provider.Save(document, path, note);
+}
+
+std::vector<std::shared_ptr<VectorStorage::VectorDocument>> ImportVectorPages(
+        const std::string& path, const VectorPreviewProvider::NoteFn& note) {
+    std::vector<std::shared_ptr<VectorStorage::VectorDocument>> pages;
+    const VectorPreviewProvider provider = CurrentProvider();
+    if (!provider.Valid()) return pages;
+    if (!CanImportVectorExtension(path)) return pages;
+    if (provider.ImportPages) {
+        for (auto& page : provider.ImportPages(path, note))
+            if (page) pages.push_back(std::move(page));
+        return pages;
+    }
+    if (auto doc = ImportVectorDocument(path, note)) pages.push_back(std::move(doc));
+    return pages;
+}
+
+std::vector<std::string> PagedVectorSaveExtensions() {
+    std::vector<std::string> extensions;
+    const VectorPreviewProvider provider = CurrentProvider();
+    if (provider.Valid() && provider.PagedSaveExtensions && provider.SavePages) {
+        for (std::string e : provider.PagedSaveExtensions()) {
+            for (char& c : e) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (!e.empty()) extensions.push_back(std::move(e));
+        }
+    }
+    std::sort(extensions.begin(), extensions.end());
+    extensions.erase(std::unique(extensions.begin(), extensions.end()), extensions.end());
+    return extensions;
+}
+
+bool ExportVectorPages(const std::vector<const VectorStorage::VectorDocument*>& pages,
+                       const std::string& path,
+                       const VectorPreviewProvider::NoteFn& note) {
+    if (pages.empty() || std::find(pages.begin(), pages.end(), nullptr) != pages.end()) return false;
+    const VectorPreviewProvider provider = CurrentProvider();
+    if (!provider.Valid()) return false;
+    const auto paged = PagedVectorSaveExtensions();
+    if (std::find(paged.begin(), paged.end(), ExtensionOf(path)) != paged.end())
+        return provider.SavePages(pages, path, note);
+    if (pages.size() > 1) return false;
+    return ExportVectorDocument(*pages.front(), path, note);
 }
 
 std::shared_ptr<UCPixmap> RenderVectorDocumentPixmap(

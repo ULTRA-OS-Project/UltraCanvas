@@ -15,11 +15,11 @@ A **formatted document** edited as it looks — fonts, sizes, colours, headings,
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasRichTextEdit](../../UltraCanvas/UltraCanvasRichTextEdit.md)
+- [UltraCanvasTableFormatBox](../../UltraCanvas/UltraCanvasTableFormatBox.md)
 - [WordProcessingFeatureCoverage](../../UltraCanvas/WordProcessingFeatureCoverage.md)
 - [UltraCanvasHTMLReader](../../UltraCanvas/UltraCanvasHTMLReader.md)
+- [UltraCanvasSpellChecker](../../UltraCanvas/UltraCanvasSpellChecker.md)
 - [UltraCanvasDocumentNavigator](../../UltraCanvas/UltraCanvasDocumentNavigator.md)
-- [UltraCanvasFontFile](../../UltraCanvas/UltraCanvasFontFile.md)
-- [UltraCanvasTextFormatBar](../../UltraCanvas/UltraCanvasTextFormatBar.md)
 
 ## Creating it
 
@@ -57,6 +57,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onFilesDropped` | `std::function<bool(const std::vector<std::string>& paths, const RichDocPosition& at)> onFilesDropped` | Files dropped from another application, with the document position under the drop. Return true to consume them; otherwise the picture files among them (IsOfficePictureFile) are inserted there as pictures in the line. A drop that holds no picture is not handled, so it reaches the element's parents and the window - a … |
 | `onContextMenu` | `std::function<bool(const UCEvent& event)> onContextMenu` | Right-click, before the built-in spell popup. Return true to consume it, which is how a host puts the suggestions inside its own context menu. |
 | `onPrepareSpellCheck` | `std::function<void(SpellCheckOptions&, const std::string&)> onPrepareSpellCheck` | Called with a copy of the options and the text about to be checked, so a host can fill in SpellCheckOptions::shouldSkipRange for that text. THREADING: see SpellCheckOptions::shouldSkipRange — the hook it installs runs on the spell worker thread. |
+| `onSpellCheckChange` | `std::function<void(bool)> onSpellCheckChange` | Checking turned on or off by RequestSpellCheck or from the Spelling menu, or correcting as typed or automatic detection switched there: for an application that remembers them. |
 | `onSpellLanguageSuggested` | `std::function<void(const std::string& )> onSpellLanguageSuggested` | A finished check suggests another dictionary (automatic detection, see SpellLanguageDetectionOptions). The element does not switch: the language is shared, so the host decides. UI thread, outside the render pass. |
 
 **Inherited callbacks:**
@@ -111,19 +112,24 @@ Everything that configures the element: appearance, behaviour and content.
 | `RemoveSelectedChart` | `bool RemoveSelectedChart()` | Removes the selected chart from its line, one undo step; false when no chart is selected. |
 | `SetParagraphFormat` | `bool SetParagraphFormat(const RichParagraphFormat& format)` |  |
 | `SetListMarker` | `bool SetListMarker(const RichListMarker& marker)` |  |
-| `InsertTable` | `void InsertTable(int rows, int columns, bool headerRow = false)` | Structural table editing, addressed from the caret: a menu item says "insert row below" and means the row the caret is in, so the element resolves the caret's cell to its grid position and the editing core does the span bookkeeping. Each returns false when the caret is not in a table (or the operation does not apply), … |
+| `InsertTable` | `void InsertTable(int rows, int columns, bool headerRow = false)` | The lines between a table's columns can be dragged with the pointer (it turns into a left-right arrow over one): the two columns beside a line share their width anew, and the table's right edge - the left one of a table at the right, both of a centred one - sets the last (first) column's width and the table's. One … |
+| `InsertTable` | `void InsertTable(int rows, int columns, const RichTableDesign& design)` | With lines and fills of its own (RichTableDesigns): it looks on the page as it does in the saved file. |
 | `InsertRowAbove` | `bool InsertRowAbove()` |  |
 | `InsertRowBelow` | `bool InsertRowBelow()` |  |
 | `InsertColumnLeft` | `bool InsertColumnLeft()` |  |
 | `InsertColumnRight` | `bool InsertColumnRight()` |  |
 | `SetTableProperties` | `bool SetTableProperties(const RichTableProperties& properties)` |  |
 | `SetCellShading` | `bool SetCellShading(const std::string& colour)` |  |
+| `SetCellShading` | `bool SetCellShading(RichTableScope scope, const std::string& colour)` |  |
+| `SetCellBorders` | `bool SetCellBorders(RichTableScope scope, const RichTableLines& lines, const RichBorder& line)` |  |
+| `SetTableColumnWidths` | `bool SetTableColumnWidths(const std::vector<float>& widths, std::optional<float> tableWidthPt = std::nullopt)` | The caret's table's column widths (UCRichDocumentEditor::SetTableColumnWidths). |
 | `SetAutoFormatEnabled` | `void SetAutoFormatEnabled(bool enabled)` | On by default: typed quotes become “curly”, "--" a dash, "..." an ellipsis, (c) ©, and "1. ", "- ", "\[ \] ", "# " or "&gt; " opening a paragraph make it a list, check list, heading or quote; a paragraph of "---" becomes a rule on Enter. Each correction is its own undo step, so Ctrl+Z straight after takes back just the … |
 | `SetAutoFormatOptions` | `void SetAutoFormatOptions(const RichAutoFormatOptions& options)` |  |
 | `SetFindOptions` | `void SetFindOptions(const RichFindOptions& options)` | FindNext starts at the end of the selection (so repeated calls walk forwards through matches) and FindPrevious at its start. A match becomes the selection and is scrolled into view. |
 | `SetSpellCheckEnabled` | `void SetSpellCheckEnabled(bool enabled)` | Checking runs on the shared UltraCanvasSpellChecker worker thread, over the document's text with blocks joined by '\n' — one job for the document, not one per block. Results are drained while rendering. |
 | `SetSpellCheckOptions` | `void SetSpellCheckOptions(const SpellCheckOptions& options)` |  |
 | `ShowSpellSuggestionMenu` | `bool ShowSpellSuggestionMenu(const UCEvent& event)` | Opens the built-in suggestion popup for a right-click; false when the click was not on a flagged word, so a host can show its own menu. |
+| `SetAutoCorrectEnabled` | `void SetAutoCorrectEnabled(bool enabled)` | Whether a misspelled word typed here is corrected, once UltraCanvasSpellChecker::SetAutoCorrectOptions has switched that on (on by default). Code, formulas, fields and table cells are left as typed. Each correction is an undo step, and a word whose correction was undone is not corrected again. |
 | `SetPageSetup` | `bool SetPageSetup(const RichPageSetup& page)` | Gives the document that page (size, margins, header and footer distance): one undo step, laid out again at once. |
 | `SetZoom` | `void SetZoom(float factor)` | 1 = 100%. Everything is drawn scaled - text, pictures, pages - and outside page view the text rewraps to the zoomed width, as a word processor's web view does. Ctrl+wheel zooms too. 0.25 to 5, unless SetZoomRange widened it. |
 | `SetZoomRange` | `void SetZoomRange(float minimum, float maximum)` | The zoom SetZoom (and Ctrl+wheel) stays within. An element that edits text lying on a zoomable canvas - a bitmap editor's text layer - follows the canvas's zoom, which goes well past a word processor's 0.25 to 5. |
@@ -193,6 +199,10 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetTableProperties` | `bool GetTableProperties(RichTableProperties& out) const` | The caret's table's width, alignment, header row, borders and cell padding (RichTableProperties); false when the caret is not in a table. |
 | `GetEffectiveTableProperties` | `bool GetEffectiveTableProperties(RichTableProperties& out) const` | The same as the table is drawn: where the document states no lines (borderWidthPt &lt; 0) the width of the view's own grid line, where it states no cell padding the view's default, in points. |
 | `GetCellShading` | `bool GetCellShading(std::string& colour) const` | The fill of the caret's cell, or of every selected cell ("#RRGGBB", "" for none; false outside a table or for cells that differ), and the same given to them: one undo step. |
+| `GetCellShading` | `bool GetCellShading(RichTableScope scope, std::string& colour) const` |  |
+| `GetCellBorders` | `bool GetCellBorders(RichTableScope scope, RichCellBorderState& out) const` | The lines round and between the cells of a scope - the selected cells (the caret's), their rows, their columns or the whole table: read, set (a width of 0 takes them away), and those already there given another width, style or colour. See UCRichDocumentEditor's of the same names. |
+| `GetColumnLineAt` | `bool GetColumnLineAt(const Point2Df& localPoint, int& blockIndex, int& line) const` | The line between two columns (or the table's edge) at an element-local point that a press there would drag; false for none. `line` counts from the table's left edge: 1 is the right side of the first column. |
+| `GetLaidOutColumnWidths` | `std::vector<float> GetLaidOutColumnWidths(int blockIndex) const` | The width of each column of that table as it is laid out, in points (empty for a block that is no table, or before it is laid out). |
 | `IsAutoFormatEnabled` | `bool IsAutoFormatEnabled() const` |  |
 | `GetAutoFormatOptions` | `const RichAutoFormatOptions& GetAutoFormatOptions() const` |  |
 | `GetFindOptions` | `const RichFindOptions& GetFindOptions() const` |  |
@@ -203,6 +213,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSpellCheckOptions` | `const SpellCheckOptions& GetSpellCheckOptions() const` |  |
 | `GetSpellErrors` | `const std::vector<SpellError>& GetSpellErrors() const` |  |
 | `GetSpellErrorAtPosition` | `const SpellError* GetSpellErrorAtPosition(int x, int y)` | The error under an element-local point, or null. |
+| `IsAutoCorrectEnabled` | `bool IsAutoCorrectEnabled() const` |  |
 | `GetEffectivePageSetup` | `RichPageSetup GetEffectivePageSetup() const` | The page the document is laid out on: its own, or A4 with 2 cm margins. |
 | `GetZoom` | `float GetZoom() const` |  |
 | `GetZoomFit` | `ZoomFit GetZoomFit() const` |  |
@@ -290,10 +301,17 @@ Everything that configures the element: appearance, behaviour and content.
 | `MergeWithCellBelow` | `bool MergeWithCellBelow()` |  |
 | `MergeSelectedCells` | `bool MergeSelectedCells()` |  |
 | `SplitCurrentCell` | `bool SplitCurrentCell()` |  |
+| `RestyleCellBorders` | `bool RestyleCellBorders(RichTableScope scope, const RichBorder& line, bool width, bool style, bool color)` |  |
+| `ApplyTableDesign` | `bool ApplyTableDesign(const RichTableDesign& design)` | The caret's table given a ready-made look (RichTableDesigns). |
 | `ReplaceCurrent` | `bool ReplaceCurrent(const std::string& needle, const std::string& replacement)` | Replaces the selection when it already holds a match of `needle`, then moves to the next one — the usual behaviour of a Replace button, which does nothing destructive when the user has not found anything yet. |
 | `ReplaceAll` | `int ReplaceAll(const std::string& needle, const std::string& replacement)` |  |
 | `RunSpellCheck` | `void RunSpellCheck()` | Re-checks now (after changing dictionary or user words). |
-| `ApplySpellSuggestion` | `bool ApplySpellSuggestion(const SpellError& error, const std::string& replacement)` | Replaces the flagged word and re-queues a check. |
+| `RequestSpellCheck` | `void RequestSpellCheck(bool enabled)` | SetSpellCheckEnabled as a menu or a toolbar button runs it: the service is started, and a message says why when there is no dictionary. |
+| `BuildSpellingMenuItems` | `std::vector<MenuItemData> BuildSpellingMenuItems()` | Check spelling, correcting as typed, the replacement list, the dictionaries, automatic detection and a recheck: the Spelling entry of an application's own menu. |
+| `BuildSpellSuggestionItems` | `std::vector<MenuItemData> BuildSpellSuggestionItems(const Point2Di& at)` | The corrections for the misspelled word at an element-local point, for the top of an application's own context menu; empty when there is none. |
+| `ApplySpellSuggestion` | `bool ApplySpellSuggestion(const SpellError& error, const std::string& replacement)` | Replaces the flagged word and re-queues a check. The caret keeps its place in the text, unless it is in the word: it then goes behind it. |
+| `OpenSpellSuggestions` | `bool OpenSpellSuggestions()` | Opens the context menu at a misspelled word with its first suggestion highlighted, so the arrow keys and Enter choose the correction: what the key set with UltraCanvasSpellChecker::SetSuggestionShortcut (F7) does. Which word, and the rest, as UltraCanvasTextArea::OpenSpellSuggestions. |
+| `OpenContextMenuAtCaret` | `bool OpenContextMenuAtCaret()` | The context menu at the caret, which the context-menu key and Shift+F10 open: a right-click there, with the first entry highlighted. A misspelled word at the caret counts as clicked. |
 | `ExportToPdf` | `bool ExportToPdf(const std::string& utf8Path, std::string& error)` | The document as a PDF: its pages as page view lays them out (whether or not the element is in page view), with headers, footers and page numbers, as vectors with real text - and without anything that belongs to editing (selection, caret, margin marks, table guides). Works on an element that has never been shown. |
 | `ExportToPdf` | `bool ExportToPdf(std::vector<uint8_t>& pdfBytes, std::string& error)` | The same, into memory (for printing, attaching, uploading). |
 | `BeginPrintLayout` | `int BeginPrintLayout(IRenderContext* ctx)` | Lays the document out as pages, measuring with `ctx`, and returns how many there are. Until EndPrintLayout() the element is in its output state (page view, zoom 1, no editing marks) and should not be shown. |
@@ -433,6 +451,8 @@ Methods: `IsEmpty`
 | `cells` | `std::vector<std::unique_ptr<BlockLayout>> cells` | Table blocks: one layout per cell, plus the geometry to draw them. |
 | `cellColumns` | `std::vector<int> cellColumns` |  |
 | `cellRows` | `std::vector<int> cellRows` |  |
+| `columnEdges` | `std::vector<float> columnEdges` | Tables: the x of every column line (one more than there are columns), and the room the table may take from the block's left. |
+| `tableRoom` | `float tableRoom = 0.0f` |  |
 | `textTop` | `float textTop = 0.0f` | Table cells: where the text sits inside `bounds` (padding plus vertical alignment) - used alike by drawing, caret and hit testing. |
 | `textHeight` | `float textHeight = 0.0f` |  |
 | `textBottomPad` | `float textBottomPad = 0.0f` |  |
@@ -561,6 +581,21 @@ The view as it was before BeginPrintLayout(), for EndPrintLayout().
 | `scrollOffset` | `float scrollOffset = 0.0f` |  |
 | `hScrollOffset` | `float hScrollOffset = 0.0f` |  |
 | `visibleArea` | `Rect2Df visibleArea{0, 0, 0, 0}` |  |
+
+### struct `ColumnDrag`
+
+A column line being dragged: the table's columns as they are laid out meanwhile (pixels), and as they were when it began.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `blockIndex` | `int blockIndex = -1` |  |
+| `line` | `int line = 0` |  |
+| `startX` | `float startX = 0.0f` |  |
+| `startWidths` | `std::vector<float> startWidths` |  |
+| `widths` | `std::vector<float> widths` |  |
+| `room` | `float room = 0.0f` | the widest the table may get |
+
+Methods: `Moved`, `AtEdge`
 
 ---
 

@@ -1,9 +1,12 @@
 // UltraCanvasSmartHomeAdvancedWidgets.h
 // Smart Home Advanced UI Widgets
-// Version: 2.0.0 - containers of framework elements: the topology is a node
+// Version: 2.1.0 - the topology draws the links the routers measured
+//                  (GetRadioLinks) with their link quality, and this
+//                  computer's adapter; its words can be translated (SetWords)
+//          2.0.0 - containers of framework elements: the topology is a node
 //                  diagram, the energy history a line chart, the editors,
 //                  scheduler list and group control inputs and list views
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -144,7 +147,8 @@ enum class AutomationConditionType {
     TimeRange,      ///< Within time range
     DayOfWeek,      ///< Specific days
     SensorValue,    ///< Sensor threshold
-    WeatherCondition ///< Weather-based
+    WeatherCondition, ///< Weather-based
+    Presence        ///< Someone (Person) or anyone is home or away (Value "home" / "away")
 };
 
 /**
@@ -157,6 +161,8 @@ struct AutomationTrigger {
     std::string Value;              ///< Trigger value
     std::string Time;               ///< For Time trigger (HH:MM)
     int SunOffset = 0;              ///< Minutes offset from sun event
+    std::string LocationEvent;      ///< For Location: arrive, leave, firstArrive, lastLeave; "" either
+    std::string Person;             ///< For Location: whose; "" anyone's
 };
 
 /**
@@ -171,6 +177,7 @@ struct AutomationCondition {
     std::string StartTime;          ///< For TimeRange
     std::string EndTime;
     std::vector<int> Days;          ///< For DayOfWeek (0-6)
+    std::string Person;             ///< For Presence; "" anyone
 };
 
 /**
@@ -256,22 +263,53 @@ private:
 struct TopologyViewNode {
     std::string DeviceId;
     std::string Name;
-    SmartHomeProtocolType Protocol;
-    SmartHomeDeviceState State;
-    int SignalStrength;         ///< RSSI or LQI
-    float X, Y;                 ///< Position in view
-    bool IsRouter;              ///< Router/coordinator role
-    bool IsSelected;
+    SmartHomeProtocolType Protocol = SmartHomeProtocolType::Unknown;
+    SmartHomeDeviceState State = SmartHomeDeviceState::Unknown;
+    int SignalStrength = 0;     ///< RSSI or LQI of its link to its parent; 0 none
+    float X = 0, Y = 0;         ///< Position in view
+    bool IsRouter = false;      ///< Router/coordinator role
+    bool IsSelected = false;
+    bool IsAdapter = false;     ///< This computer's own radio (the coordinator), "adapter:<radio>"
 };
 
 /**
  * @brief Network link for topology visualization
+ *
+ * Measured links are the routers' own neighbour tables
+ * (SmartHomeAPI::GetRadioLinks); the others are a guess - each device tied
+ * to a router of its radio - for a radio that keeps no tables.
  */
 struct NetworkLink {
-    std::string SourceId;
+    std::string SourceId;       ///< the parent, for a parent link
     std::string TargetId;
-    int LinkQuality;
-    bool IsActive;
+    int LinkQuality = -1;       ///< LQI 0-255 when measured (the weaker way of the two); -1 none
+    bool IsActive = true;
+    bool Measured = false;      ///< from a router's table, not guessed
+    bool Parent = true;         ///< Source is Target's parent (the layouts follow these); false: two routers that hear each other
+};
+
+/**
+ * @brief The words the topology shows, in the host's language
+ *
+ * English by default. A host with its own translations fills them in and
+ * hands them to SmartHomeNetworkTopology::SetWords.
+ */
+struct SmartHomeNetworkTopologyWords {
+    std::string force = "Force", radial = "Radial", tree = "Tree";
+    std::string allRadios = "All radios";
+    std::string router = "Router";
+    std::string noRoom = "No room";
+    std::string thisComputer = "This computer";
+    std::string adapter = "{0} adapter";            ///< {0}: the radio, "Zigbee"
+    std::string strongLink = "Strong link", fairLink = "Fair link", weakLink = "Weak link";
+    std::string notMeasured = "Not measured";
+    std::string noDevices = "No devices to map";
+    /// "Link quality {0} of 255"
+    std::string linkQuality = "Link quality {0} of 255";
+    /// The line under the map: devices shown, links drawn, of them measured.
+    std::function<std::string(int devices, int links, int measured)> summary;
+    /// A device's state ("Offline") when it is not online; DeviceStateToString when unset.
+    std::function<std::string(SmartHomeDeviceState)> state;
 };
 
 /**
@@ -309,6 +347,21 @@ public:
      */
     void SetAutoRefresh(bool enable, int intervalMs = 5000);
 
+    /**
+     * @brief The words shown, in the host's language (English by default)
+     */
+    void SetWords(const SmartHomeNetworkTopologyWords& words);
+
+    /**
+     * @brief Whether the map shows any link a router measured
+     */
+    bool HasMeasuredLinks() const;
+
+    /**
+     * @brief Whether a node is this computer's own radio adapter, not a device
+     */
+    static bool IsAdapterNode(const std::string& nodeId) { return nodeId.rfind("adapter:", 0) == 0; }
+
     std::string GetSelectedNode() const { return selectedNodeId; }
 
     void SetOnNodeSelected(std::function<void(const std::string&)> callback) {
@@ -338,8 +391,14 @@ private:
     Color GetProtocolColor(SmartHomeProtocolType protocol) const;
     Color GetSignalColor(int signal) const;
 
+    void LoadGuessedLinks(const std::vector<SmartHomeDeviceInfo>& devices,
+                          const std::vector<SmartHomeProtocolType>& measured);
+    void PlaceTree(double kLeafW, double kLeafH, double kHubW, double kHubH, double kGapX, double kGapY);
+    std::string Words(const std::string& pattern, const std::string& arg) const;
+
     std::vector<TopologyViewNode> nodes;
     std::vector<NetworkLink> links;
+    SmartHomeNetworkTopologyWords words;
 
     SmartHomeProtocolType protocolFilter = SmartHomeProtocolType::Unknown;
     std::vector<SmartHomeProtocolType> protocolChoices;   // by dropdown index; [0] = all

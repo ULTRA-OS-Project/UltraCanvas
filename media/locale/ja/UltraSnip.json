@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "ビデオを録画できません: {0}",
   "After a snip": "キャプチャ後",
   "All screens together: {0} × {1} px (key A or Enter)": "すべての画面をまとめて: {0} × {1} px (キー A または Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "別のプログラムが Print Screen キーを使っているため、キーはそのプログラムの設定どおりに動きます。多くはデスクトップやウィンドウマネージャー自身のスクリーンショット用ショートカットです。そのプログラムのキーボードショートカットから Print を外してから、[再試行] をクリックしてください。",
   "Another type:": "その他の形式:",
   "Behaviour": "動作",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "動作 - デスクトップから撮ったキャプチャの後にウィンドウを表示するかどうか。",
@@ -86,7 +87,6 @@
   "The file could not be written.": "ファイルを書き込めませんでした。",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "ファイル名は Screen recording <日付> <時刻> になります。音声はまだ録音されず、ポインターも映像には含まれません。",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "ファイル名は Screenshot <日付> <時刻> で、形式は「ファイル形式」ページで選んだものになります。デフォルトのフォルダーは Pictures フォルダー内の Screenshots で、初めて必要になったときに作成されます。",
-  "The folder could not be opened: {0}": "フォルダーを開けませんでした: {0}",
   "The folder {0} could not be created: {1}": "フォルダー {0} を作成できませんでした: {1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "拡大鏡は、長方形を選んでいる間と、形状が「ウィンドウ」のときに範囲をドラッグしている間に表示されます。ドラッグ中の長方形も拡大鏡に描かれるので、どのピクセルが含まれるかがわかります。",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "「その他の形式」の一覧には、このビルドが書き出せる他のすべての画像形式が含まれます。形式の設定 (品質、圧縮) はフレームワークの保存ダイアログが使用するもので、他のアプリケーションと共有されます。形式にかかわらず、クリップボードには常に PNG が送られます。",
@@ -130,7 +130,6 @@
   "Window: the window you click": "ウィンドウ: クリックしたウィンドウ",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "両方をオフにすると、キャプチャはウィンドウに表示されるだけになり、あとは「名前を付けて保存」と「コピー」で行います。「名前を付けて保存」では、ここでの設定にかかわらず、常にすべての形式と任意のフォルダーを選べます。",
   "Write every picture to the folder below": "すべての画像を下のフォルダーに書き出す",
-  "{0} fps": "{0} fps",
   "{0} recorded": "{0} 録画済み",
   "{0} × {1} px": "{0} × {1} px"
 }

@@ -2,8 +2,9 @@
 // The provider seam declared in UltraCanvasModelPreview.h: one installed
 // provider, guarded, folded together with core's own STL loader.
 //
+// Version: 1.1.0 - ConvertModelFile, WritableModelExtensions
 // Version: 1.0.0
-// Last Modified: 2026-09-11
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasModelPreview.h"
@@ -102,6 +103,44 @@ bool LoadModelPreviewMesh(const std::string& path, Mesh3D& out) {
     if (!provider.Load(path, out) || out.Empty()) return false;
     if (!out.bounds.IsValid()) out.ComputeBounds();
     return true;
+}
+
+std::vector<std::string> WritableModelExtensions() {
+    std::vector<std::string> extensions{"stl"};
+    const ModelPreviewProvider provider = CurrentProvider();
+    if (provider.Valid() && provider.CanConvert())
+        for (const std::string& written : provider.SaveExtensions()) extensions.push_back(ExtensionOf(written));
+    std::sort(extensions.begin(), extensions.end());
+    extensions.erase(std::unique(extensions.begin(), extensions.end()), extensions.end());
+    return extensions;
+}
+
+bool ConvertModelFile(const std::string& source, const std::string& target, std::string& error) {
+    error.clear();
+    const std::string type = ExtensionOf(target);
+    const std::vector<std::string> writable = WritableModelExtensions();
+    if (std::find(writable.begin(), writable.end(), type) == writable.end()) {
+        error = "This build does not write ." + type + " models";
+        return false;
+    }
+    if (type == "stl") {
+        // Triangles are all an STL holds, so the mesh every previewable
+        // model gives is the whole of what can be written.
+        Mesh3D mesh;
+        if (!LoadModelPreviewMesh(source, mesh)) {
+            error = "The model could not be read, or holds no triangles";
+            return false;
+        }
+        return UltraCanvasSTLLoader::Save(target, mesh, STLFormat::Auto, &error);
+    }
+    const ModelPreviewProvider provider = CurrentProvider();
+    if (!provider.CanConvert()) {
+        error = "This build does not write ." + type + " models";
+        return false;
+    }
+    if (provider.Convert(source, target, error)) return true;
+    if (error.empty()) error = "The model could not be written";
+    return false;
 }
 
 } // namespace UltraCanvas

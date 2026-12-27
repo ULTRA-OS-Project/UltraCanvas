@@ -2,6 +2,8 @@
 // Internal shared declarations for the UltraDatabase core: the connection
 // manager (registry + handle tables) and the built-in SQLite driver
 // accessor. Not a public header.
+// Version: 0.7.0 - IsDocumentStore (the relay's server)
+// Version: 0.6.0 - NextHandle (UltraDatabaseAsync.cpp)
 // Version: 0.5.0 - the SQL Server driver's internals; the MongoDB driver
 // Version: 0.4.0 - the encrypting SQLite VFS's internals (UltraDatabaseSqliteCipher.cpp)
 // Version: 0.3.0 - the MySQL / MariaDB driver's internals
@@ -36,6 +38,10 @@ UltraDbResult SqliteCipherPrepare(const std::string& path, const UltraCryptSecur
 // Right after opening: the page geometry of a new file, temporary data in memory.
 UltraDbResult SqliteCipherConfigure(sqlite3* db, bool isNew);
 
+// A new handle - prepared statements, transactions, cursors and asynchronous
+// queries share one sequence, so no two of them are ever the same number.
+UltraDbHandle NextHandle();
+
 // Returns the process-wide built-in SQLite driver singleton and guarantees it
 // is registered exactly once. Called by the manager before resolving drivers.
 IUltraDbDriverPlugin* BuiltinSqliteDriver();
@@ -57,6 +63,11 @@ IUltraDbDriverPlugin* BuiltinMongoDriver();
 // The "relay" driver (UltraDatabaseRelay.h), always built: it needs no
 // library, only the transport an application installs.
 IUltraDbDriverPlugin* BuiltinRelayDriver();
+
+// Whether the registered `connection` is a document store (its connection
+// has Documents()): the relay's server tells its clients so. Opens the
+// connection when it is not open; false when it cannot.
+bool IsDocumentStore(const std::string& connection);
 
 // What MySQL treats as text or a comment, starting at `i` - a '...' or "..."
 // string (a backslash escapes in it), a `name`, a # or "-- " comment, a

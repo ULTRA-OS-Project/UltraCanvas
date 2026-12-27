@@ -1,4 +1,5 @@
 // Apps/UltraFiler/UltraFilerRemoteDrives.cpp
+// Version: 1.17.1 - a full cloud storage (ResultCode::StorageFull) is named in the log
 // Version: 1.17.0 - Submit puts a change ahead of the transfers waiting (ChangeQueuePositionLocked)
 // Version: 1.16.0 - onTransferFailed (a failed upload or download, to try again); DropQueuedTransfers;
 //                  a MakeDirectory that may exist looks at the drive first; an upload that went
@@ -31,7 +32,7 @@
 //                   under a name of its own; CachedListing, Revalidate
 // Version: 1.9.0 - a running preview copy can be called off (CancelActivePreviewLocked)
 // Version: 1.8.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #include "UltraFilerRemoteDrives.h"
 #include "UltraFilerRemoteCache.h"
@@ -268,6 +269,7 @@ RemoteFailure FailureOf(const UltraCloud::Result& r) {
         case UltraCloud::ResultCode::Server:
         case UltraCloud::ResultCode::InvalidArgument:
         case UltraCloud::ResultCode::IoError:
+        case UltraCloud::ResultCode::StorageFull:
         case UltraCloud::ResultCode::Unknown:     return RemoteFailure::Lasting;
     }
     return RemoteFailure::Lasting;
@@ -293,6 +295,8 @@ std::string DescribeResultCode(UltraCloud::ResultCode code) {
             words = "Rate limited - the service asks to wait before more requests"; break;
         case UltraCloud::ResultCode::Cancelled:
             words = "Cancelled"; break;
+        case UltraCloud::ResultCode::StorageFull:
+            words = "Storage full - the account has no room for the file"; break;
     }
     return words + " (UltraCloud code " + std::to_string(static_cast<int>(code)) + ")";
 }
@@ -638,7 +642,7 @@ std::string UltraFilerRemoteDrives::ListingStatus(const std::string& path) const
     if (folder.empty()) folder = "/";
 
     // Fetched beside the transfer the worker is in the middle of.
-    if (sideListingPaths_.count(path)) return "Reading " + folder + " from " + server;
+    if (sideListingPaths_.count(path)) return TrF("Reading {0} from {1}", folder, server);
 
     // The worker reading this folder - not an upload into it, whose job has
     // the same path and whose steps are the transfer's.
@@ -649,8 +653,8 @@ std::string UltraFilerRemoteDrives::ListingStatus(const std::string& path) const
         // stalled connection stalls ("Command: MLSD" - 25 s) is the thing
         // the user needs to read off this notice.
         std::string line = activeJobStep_.empty()
-                ? "Connecting to " + server + " and reading " + folder
-                : "Reading " + folder + " from " + server + " - " + activeJobStep_;
+                ? TrF("Connecting to {0} and reading {1}", server, folder)
+                : TrF("Reading {0} from {1}", folder, server) + " - " + activeJobStep_;
         // A server that answers within a moment needs no clock; one that
         // does not gets a count, so a stalled connection looks stalled and
         // not frozen.
@@ -665,9 +669,9 @@ std::string UltraFilerRemoteDrives::ListingStatus(const std::string& path) const
         if (j.path == path && j.isListing) break;
         ++ahead;
     }
-    if (ahead == 0) return "Waiting for " + server;
-    return "Waiting for " + server + " - " + std::to_string(ahead) +
-           (ahead == 1 ? " request ahead" : " requests ahead");
+    if (ahead == 0) return TrF("Waiting for {0}", server);
+    return TrF("Waiting for {0}", server) + " - " +
+           TrN("{n} request ahead", "{n} requests ahead", static_cast<long long>(ahead));
 }
 
 bool UltraFilerRemoteDrives::CachedListing(const std::string& path,

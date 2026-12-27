@@ -90,10 +90,10 @@ formats and gets the same popup. `Copy` puts the whole listing on the clipboard.
 
 ## Who uses it
 
-The image export dialog (*Export with Options* in UltraPaint, the DemoApp's
-export button): its Metadata section shows a **Show…** button and an entry
-count only when the image being saved actually carries metadata — an image
-flattened in memory carries none, and then there is nothing to offer.
+The image export dialog (the DemoApp's export button): its Metadata section
+shows a **Show…** button and an entry count only when the image being saved
+actually carries metadata — an image flattened in memory carries none, and
+then there is nothing to offer.
 
 ## See also
 

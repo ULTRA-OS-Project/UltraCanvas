@@ -1,11 +1,13 @@
 // UltraCloud/core/UltraCloudService.cpp
+// Version: 0.9.1 - UploadAndShare to a service without share links is refused before the upload
+// Version: 0.9.0 - GetUsage
 // Version: 0.8.0 - an upload complete under its part name when the connection
 //                  went is given its name by the next call, not removed
 // Version: 0.7.0 - uploads to FTP / SFTP by way of a part name; what an
 //                  unfinished one left is removed by the next call
 // Version: 0.6.0 - TransfersInProgress: uploads and downloads count while
 //                  they run
-// Last Modified: 2026-10-19
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudService.h>
 #include <UltraCloud/UltraCloudLog.h>
@@ -213,6 +215,17 @@ Result CloudService::List(const std::string& accountId, const std::string& path,
     return r;
 }
 
+Result CloudService::GetUsage(const std::string& accountId, StorageUsage& out) {
+    out = StorageUsage{};
+    return Run(accountId, [&](const Account& a, const Credentials& c, ICloudProvider& p) {
+        auto* usage = dynamic_cast<IStorageUsageProvider*>(&p);
+        if (!usage)
+            return Result::Error(ResultCode::Unsupported,
+                                 p.DisplayName() + " cannot say how much storage is used");
+        return usage->GetUsage(a, c, out);
+    });
+}
+
 Result CloudService::Delete(const std::string& accountId, const std::string& path,
                             bool isDirectory) {
     return Run(accountId, [&](const Account& a, const Credentials& c, ICloudProvider& p) {
@@ -293,6 +306,9 @@ Result CloudService::UploadAndShareWith(const Account& a, const Credentials& c, 
     std::error_code ec;
     if (!std::filesystem::is_regular_file(UltraCanvas::PathFromUtf8(localPath), ec))
         return Result::Error(ResultCode::IoError, "not a file: " + localPath);
+    // Said before the upload, which would only leave a file nobody asked for.
+    if (!p.Capabilities().shareLinks)
+        return Result::Error(ResultCode::Unsupported, p.DisplayName() + " has no links to share");
 
     const std::string folder = NormalizePath(remoteFolder.empty() ? a.remoteFolder : remoteFolder);
     if (folder != "/") {

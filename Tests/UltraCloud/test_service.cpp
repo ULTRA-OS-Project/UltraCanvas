@@ -376,3 +376,35 @@ TEST(an_upload_is_listed_as_in_progress_while_it_runs) {
     // The registry outlives the test; its fake points at this test's locals.
     RegisterProvider(std::make_shared<WebDavProvider>());
 }
+
+// A service that has no links says so before it takes the file: the upload
+// would only leave one there that nobody asked for.
+TEST(service_upload_and_share_needs_share_links) {
+    struct NoLinks : MemoryProvider {
+        std::string Id() const override { return "nolinks"; }
+        ProviderCapabilities Capabilities() const override {
+            ProviderCapabilities c = MemoryProvider::Capabilities();
+            c.shareLinks = false;
+            return c;
+        }
+    };
+    RegisterProvider(std::make_shared<NoLinks>());
+    const std::string dir = TempDir("nolinks");
+    AccountStore accounts;
+    REQUIRE(accounts.Open("uctest-nolinks", ":memory:"));
+    MemorySecretStore secrets;
+    CloudService service(accounts, secrets);
+    Account a;
+    a.providerId = "nolinks";
+    REQUIRE(service.AddAccount(a, {}, true));
+    MemoryProvider::Seed(a.accountId, "/Documents", -1);
+    std::ofstream(UltraCanvas::PathFromUtf8(dir + "/up.bin")) << "12345";
+    ShareLink link;
+    std::string remote;
+    REQUIRE(service.UploadAndShare(a.accountId, dir + "/up.bin", "/Documents", {}, link, &remote).code ==
+            ResultCode::Unsupported);
+    REQUIRE(remote.empty());
+    std::vector<Entry> docs;
+    REQUIRE(service.List(a.accountId, "/Documents", docs));
+    for (const Entry& e : docs) REQUIRE(e.name != "up.bin");
+}

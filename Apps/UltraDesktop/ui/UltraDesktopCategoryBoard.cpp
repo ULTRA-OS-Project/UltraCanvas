@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopCategoryBoard.cpp
 // The Sticker board: files sorted into categories. See the header.
+// Version: 0.6.0 - Paste, the card dialog, KanbanCard::link for a file's path, a note's text on its card
 // Version: 0.5.0 - the board's ground, its bar and its title from the theme in
 //                  force, again when it changes (ApplyLook); a light design on the
 //                  theme's ground in a dark look
@@ -12,6 +13,8 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopCategoryBoard.h"
+#include "UltraDesktopCardContent.h"
+#include "UltraDesktopCardDialogs.h"
 #include "UltraDesktopWindow.h"
 
 #include "UltraCanvasApplication.h"
@@ -52,6 +55,8 @@ constexpr float kBarHeight = 38;
 constexpr float kCardTitleFont = 10.0f;
 constexpr float kCardTextFont = 9.0f;
 constexpr float kCardMetaFont = 8.5f;
+// Lines of a note's text on its card; the tooltip has all of it.
+constexpr int kCardTextLines = 4;
 // The thumbnail band on a card, and the pixels it is made at (twice the
 // band, sharp on a HiDPI screen).
 constexpr float kThumbnailHeight = 58.0f;
@@ -160,6 +165,11 @@ std::string KindTag(const std::string& path) {
     return ext.empty() ? "file" : ext;
 }
 
+// The framework's icons, for a system without an icon theme.
+std::string IconFolder() {
+    return NormalizePath(GetResourcesDir() + "media/icons/");
+}
+
 // A PDF in a build that cannot draw its pages (no MuPDF - a Windows build
 // whose MSYS2 had no package, say): the board shows no picture of it, on
 // the card or as the hover preview, rather than the type's icon.
@@ -227,7 +237,7 @@ UltraDesktopCategoryBoard::UltraDesktopCategoryBoard(const std::string& identifi
     // Its size and weight are the board's own: the colour is set from the
     // theme by ApplyLook, not by the framework's re-style.
     title_->SetFollowTheme(false);
-    title_->SetTooltip(Tr("Drop files onto a category to add them; double-click one to open it."));
+    title_->SetTooltip(Tr("Drop files onto a category, or paste them; double-click one to open it."));
     title_->layoutItem.SetFlexShrink(0.0f);
     bar->AddChild(title_);
 
@@ -281,9 +291,17 @@ UltraDesktopCategoryBoard::UltraDesktopCategoryBoard(const std::string& identifi
         if (columnId >= 0) AddFiles(files, columnId);
     };
     board_->onBoardChanged = [this]() { SaveBoard(); };
-    // A file's card opens the file; a note's card keeps the editor the
-    // board opened for it.
-    board_->onCardDoubleClick = [this](int cardId) { OpenCardFile(cardId); };
+    // "+ Add card" and a note's double click open the card dialog in place
+    // of the editor the element draws; a file's double click opens the file.
+    board_->onAddCard = [this](int columnId) {
+        ShowNewCardDialog(columnId);
+        return true;
+    };
+    board_->onEditCard = [this](int cardId) {
+        if (!CardFile(cardId).empty()) OpenCardFile(cardId);
+        else ShowEditCardDialog(cardId);
+        return true;
+    };
     // The Delete key does what the card's menu's Delete does - as on the
     // desktop icons, after a question: a file's card moves the file to the
     // trash, a note is deleted. "Remove from the board" stays on the menu.
@@ -335,6 +353,7 @@ void UltraDesktopCategoryBoard::LoadFrom(const DesktopSettings& settings) {
         data_->Clear();
         for (const std::string& name : DefaultCategories()) data_->AddColumn(name);
     }
+    AdoptFileCards();
     data_->SetCurrentDate(Today());
     designPicker_->SetSelectedIndex(DesignIndex(cb.design), /*runNotifications=*/false);
     display_ = KnownDisplay(cb.display);
@@ -351,9 +370,11 @@ void UltraDesktopCategoryBoard::SetDesign(const std::string& design) {
     KanbanBoardStyle& style = board_->EditStyle();
     style.showTitle = false;
     style.showPriorityLegend = false;
-    // A file's path is its description: the tooltip shows it, the card
-    // keeps to the name.
-    style.showCardDescription = false;
+    // The start of a note's text under its title, but not on Schematic's
+    // small blocks. A file's path is its card's link: the tooltip shows it,
+    // the card keeps to the name.
+    style.showCardDescription = design_ != "schematic";
+    style.descriptionMaxLines = kCardTextLines;
     // No file-type chips ("pdf", "jpg"): the name already carries its
     // extension, and boards saved with a chip on each card hide it too.
     style.showTags = false;
@@ -471,15 +492,9 @@ void UltraDesktopCategoryBoard::AddFiles(const std::vector<std::string>& files, 
     int last = -1;
     for (const std::string& path : files) {
         if (path.empty()) continue;
+        missing_.erase(path);   // a file may have come where there was none
         // One card per file: dropped again, it moves to the new category.
-        int existing = -1;
-        for (const KanbanColumn& column : data_->GetColumns()) {
-            for (int id : data_->GetCardsInColumn(column.id)) {
-                const KanbanCard* card = data_->FindCard(id);
-                if (card && card->description == path) { existing = id; break; }
-            }
-            if (existing >= 0) break;
-        }
+        const int existing = FileCard(path);
         if (existing >= 0) {
             data_->MoveCard(existing, columnId);
             last = existing;
@@ -487,26 +502,236 @@ void UltraDesktopCategoryBoard::AddFiles(const std::vector<std::string>& files, 
         }
         const int cardId = data_->AddCard(columnId, DisplayName(path));
         if (cardId < 0) continue;
-        data_->SetCardDescription(cardId, path);
+        data_->SetCardLink(cardId, path);
         last = cardId;
     }
-    if (last >= 0) board_->ScrollToCard(last);
+    CardsChanged(last);
+}
+
+void UltraDesktopCategoryBoard::CardsChanged(int cardId) {
+    if (cardId >= 0) board_->ScrollToCard(cardId);
     SaveBoard();
+    board_->InvalidateLayout();
     board_->RequestRedraw();
+}
+
+int UltraDesktopCategoryBoard::FileCard(const std::string& path) const {
+    if (path.empty()) return -1;
+    for (const KanbanColumn& column : data_->GetColumns()) {
+        for (int id : data_->GetCardsInColumn(column.id)) {
+            const KanbanCard* card = data_->FindCard(id);
+            if (card && card->link == path) return id;
+        }
+    }
+    return -1;
+}
+
+void UltraDesktopCategoryBoard::AdoptFileCards() {
+    for (const KanbanColumn& column : data_->GetColumns()) {
+        for (int id : data_->GetCardsInColumn(column.id)) {
+            const KanbanCard* card = data_->FindCard(id);
+            if (!card || !card->link.empty() || card->description.empty()) continue;
+            const std::string path = card->description;
+            // A file's card was titled with the file's name, also after the
+            // file has gone.
+            std::error_code ec;
+            const bool named = path != card->title && DisplayName(path) == card->title;
+            if (!named && !(PathFromUtf8(path).is_absolute() && fs::exists(PathFromUtf8(path), ec))) continue;
+            data_->SetCardLink(id, path);
+            data_->SetCardDescription(id, "");
+        }
+    }
+}
+
+// ===== PASTE =====
+
+bool UltraDesktopCategoryBoard::HandlePasteKey(const UCEvent& event) {
+    if (!IsPasteKey(event) || board_->IsTyping()) return false;
+    Paste(kAskCategory);
+    return true;
+}
+
+void UltraDesktopCategoryBoard::Paste(int columnId) {
+    UltraCanvasWindowBase* window = GetWindow();
+    if (!window) return;
+    board_->HideCardPreview();
+    CardContent content = ReadCardContent(GetClipboard());
+    if (content.Empty()) {
+        UltraCanvasDialogManager::ShowInformation(Tr("There is nothing on the clipboard to paste."),
+                                                  Tr("Sticker board"), nullptr, window);
+        return;
+    }
+    if (columnId != kAskCategory) {
+        AddContent(content, columnId);
+        return;
+    }
+    std::vector<CategoryChoice> categories;
+    for (const KanbanColumn& column : data_->GetColumns()) {
+        categories.push_back({column.id, board_->GetColumnCaption(column.id),
+                              board_->GetColumnButtonStyle(column.id)});
+    }
+    // The board can go while its dialog is open (its window closed from
+    // outside).
+    std::weak_ptr<UltraCanvasUIElement> alive = weak_from_this();
+    ShowCategoryPicker(window, content, categories, lastPasteColumn_, IconFolder(),
+                       [this, alive, content](int chosen) {
+        if (alive.expired()) return;
+        if (chosen != kNewCategory) {
+            lastPasteColumn_ = chosen;
+            AddContent(content, chosen);
+            return;
+        }
+        // A new category at the end, its name open for typing.
+        const int added = data_->AddColumn(Tr("New category"));
+        lastPasteColumn_ = added;
+        AddContent(content, added);
+        board_->BeginColumnRename(added, /*startEmpty=*/true);
+    });
+}
+
+void UltraDesktopCategoryBoard::AddContent(const CardContent& content, int columnId) {
+    std::vector<std::string> files = content.files;
+    if (!content.picture.empty()) {
+        const std::string kept = KeepPastedPicture(content.picture, content.pictureType);
+        if (kept.empty()) {
+            UltraCanvasDialogManager::ShowWarning(Tr("The picture on the clipboard could not be kept."),
+                                                  Tr("Sticker board"), nullptr, GetWindow());
+            return;
+        }
+        files.push_back(kept);
+    } else if (content.text.size() > kLongestNote) {
+        const std::string kept = KeepPastedText(content.text);
+        if (!kept.empty()) files.push_back(kept);
+    }
+    if (!files.empty()) {
+        AddFiles(files, columnId);
+        return;
+    }
+    if (content.text.empty()) return;
+    const NoteText note = SplitNoteText(content.text);
+    data_->SetCurrentDate(Today());
+    const int cardId = data_->AddCard(columnId, note.title);
+    if (cardId < 0) return;
+    data_->SetCardDescription(cardId, note.body);
+    CardsChanged(cardId);
+}
+
+// ===== THE CARD DIALOG =====
+
+void UltraDesktopCategoryBoard::ShowNewCardDialog(int columnId) {
+    const KanbanColumn* column = data_->FindColumn(columnId);
+    UltraCanvasWindowBase* window = GetWindow();
+    if (!column || !window) return;
+    std::weak_ptr<UltraCanvasUIElement> alive = weak_from_this();
+    ShowCardDialog(window, column->title.empty() ? Tr("New category") : column->title, CardDraft(), IconFolder(),
+                   [this, alive, columnId](const CardDraft& draft) {
+        if (!alive.expired()) SaveCard(-1, columnId, draft);
+    });
+}
+
+void UltraDesktopCategoryBoard::ShowEditCardDialog(int cardId) {
+    const KanbanCard* card = data_->FindCard(cardId);
+    UltraCanvasWindowBase* window = GetWindow();
+    if (!card || !window) return;
+    board_->HideCardPreview();
+    CardDraft draft;
+    draft.title = card->title;
+    draft.text = card->description;
+    if (!card->link.empty()) draft.files.push_back(card->link);
+    draft.assignee = card->assignee;
+    draft.tags = card->tags;
+    draft.priority = card->priority;
+    draft.hasDueDate = card->hasDueDate;
+    draft.dueDate = card->dueDate;
+    std::weak_ptr<UltraCanvasUIElement> alive = weak_from_this();
+    ShowCardDialog(window, "", draft, IconFolder(), [this, alive, cardId](const CardDraft& edited) {
+        if (!alive.expired()) SaveCard(cardId, -1, edited);
+    });
+}
+
+void UltraDesktopCategoryBoard::SaveCard(int cardId, int columnId, const CardDraft& draft) {
+    const KanbanCard* edited = data_->FindCard(cardId);
+    if (edited) columnId = edited->columnId;
+    if (!data_->FindColumn(columnId)) return;
+    data_->SetCurrentDate(Today());
+    const std::string before = edited ? edited->link : std::string();
+
+    // The file that is this card's: the one it had, else the only one.
+    // Each of several others is a card of its own.
+    std::string own;
+    if (!before.empty() && std::find(draft.files.begin(), draft.files.end(), before) != draft.files.end()) own = before;
+    else if (draft.files.size() == 1) own = draft.files.front();
+
+    const auto setDetails = [this, &draft](int id) {
+        data_->SetCardAssignee(id, draft.assignee);
+        data_->SetCardTags(id, draft.tags);
+        data_->SetCardPriority(id, draft.priority);
+        if (draft.hasDueDate) data_->SetCardDueDate(id, draft.dueDate);
+        else data_->ClearCardDueDate(id);
+    };
+
+    NoteText note{draft.title, draft.text};
+    if (note.title.empty()) {
+        if (!own.empty()) note.title = DisplayName(own);
+        else if (!note.body.empty()) note = SplitNoteText(note.body);
+    }
+    int last = -1;
+    const int present = edited ? -1 : FileCard(own);
+    if (present >= 0) {
+        // A file that is on the board already keeps its card, which comes
+        // here. Only what was typed replaces what the card had.
+        data_->MoveCard(present, columnId);
+        if (!draft.title.empty()) data_->SetCardTitle(present, draft.title);
+        if (!draft.text.empty()) data_->SetCardDescription(present, draft.text);
+        if (!draft.assignee.empty()) data_->SetCardAssignee(present, draft.assignee);
+        if (!draft.tags.empty()) data_->SetCardTags(present, draft.tags);
+        if (draft.priority != KanbanPriority::NoPriority) data_->SetCardPriority(present, draft.priority);
+        if (draft.hasDueDate) data_->SetCardDueDate(present, draft.dueDate);
+        missing_.erase(own);
+        last = present;
+    } else if (edited || !own.empty() || !note.title.empty()) {
+        const int id = edited ? cardId : data_->AddCard(columnId, note.title);
+        if (!note.title.empty()) data_->SetCardTitle(id, note.title);
+        data_->SetCardDescription(id, note.body);
+        data_->SetCardLink(id, own);
+        missing_.erase(own);
+        setDetails(id);
+        last = id;
+    }
+    for (const std::string& path : draft.files) {
+        if (path.empty() || path == own) continue;
+        missing_.erase(path);
+        int id = FileCard(path);
+        if (id >= 0) {
+            data_->MoveCard(id, columnId);
+        } else {
+            id = data_->AddCard(columnId, DisplayName(path));
+            if (id < 0) continue;
+            data_->SetCardLink(id, path);
+            setDetails(id);
+        }
+        last = id;
+    }
+    // A pasted picture taken off its only card is on no other program's
+    // list: to the trash with it, not lost and not left lying.
+    if (IsBoardFile(before) && FileCard(before) < 0) {
+        std::string error;
+        if (!TrashAvailable() || !MoveToTrash(before, error)) DropBoardFile(before);
+    }
+    CardsChanged(last);
 }
 
 std::string UltraDesktopCategoryBoard::CardFile(int cardId) const {
     const KanbanCard* card = data_->FindCard(cardId);
-    if (!card || card->description.empty()) return "";
+    if (!card || card->link.empty()) return "";
     std::error_code ec;
-    if (!fs::exists(PathFromUtf8(card->description), ec)) return "";   // a note, not a file
-    return card->description;
+    if (!fs::exists(PathFromUtf8(card->link), ec)) return "";   // the file has gone
+    return card->link;
 }
 
 void UltraDesktopCategoryBoard::OpenCardFile(int cardId) {
     const std::string path = CardFile(cardId);
     if (path.empty()) return;
-    board_->CloseCardEditor(/*save=*/false);
     std::string error;
     if (!FileAssociations::OpenWithDefaultApplication({path}, error)) {
         debugOutput << "UltraDesktop: could not open " << path << ": " << error << std::endl;
@@ -528,14 +753,19 @@ void UltraDesktopCategoryBoard::ShowContextMenu(int cardId, int columnId, const 
         menu_->AddItem(MenuItemData::Header(card->title.empty() ? Tr("Note") : card->title));
         if (!file.empty()) {
             menu_->AddItem(MenuItemData::Action(Tr("Open"), [this, cardId]() { OpenCardFile(cardId); }));
+            menu_->AddItem(MenuItemData::Action(Tr("Edit"), [this, cardId]() { ShowEditCardDialog(cardId); }));
             menu_->AddItem(MenuItemData::Action(Tr("Copy"), [this, cardId]() { CopyCard(cardId); }));
             menu_->AddItem(MenuItemData::ActionWithShortcut(
                     TrashAvailable() ? Tr("Delete (move to the trash)") : Tr("Delete"), "Delete",
                     [this, cardId]() { DeleteCardFile(cardId); }));
-            menu_->AddItem(MenuItemData::Action(Tr("Remove from the board"), [this, cardId]() { RemoveCard(cardId); }));
+            // A pasted picture is nowhere but here: it is deleted or stays.
+            if (!IsBoardFile(file)) {
+                menu_->AddItem(MenuItemData::Action(Tr("Remove from the board"),
+                                                    [this, cardId]() { RemoveCard(cardId); }));
+            }
         } else {
             // A note, or a file that has gone: its text, and the card.
-            menu_->AddItem(MenuItemData::Action(Tr("Open"), [this, cardId]() { board_->OpenCardEditor(cardId); }));
+            menu_->AddItem(MenuItemData::Action(Tr("Edit"), [this, cardId]() { ShowEditCardDialog(cardId); }));
             menu_->AddItem(MenuItemData::Action(Tr("Copy"), [this, cardId]() { CopyCard(cardId); }));
             menu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Delete"), "Delete",
                                                             [this, cardId]() { DeleteNote(cardId); }));
@@ -550,6 +780,7 @@ void UltraDesktopCategoryBoard::ShowContextMenu(int cardId, int columnId, const 
         if (!targets.empty()) menu_->AddItem(MenuItemData::Submenu(Tr("Move to"), targets));
         menu_->AddItem(MenuItemData::Separator());
     } else if (columnId >= 0) {
+        menu_->AddItem(MenuItemData::Action(Tr("Paste here"), [this, columnId]() { Paste(columnId); }));
         menu_->AddItem(MenuItemData::Action(Tr("Rename category"), [this, columnId]() {
             board_->BeginColumnRename(columnId);
         }));
@@ -586,8 +817,14 @@ void UltraDesktopCategoryBoard::CopyCard(int cardId) {
     }
     const KanbanCard* card = data_->FindCard(cardId);
     if (!card) return;
+    // A pasted text whose first line was cut for the title is in the
+    // description whole (SplitNoteText).
     std::string text = card->title;
-    if (!card->description.empty()) text += (text.empty() ? "" : "\n") + card->description;
+    const std::string cut = "\u2026";
+    const bool whole = text.size() > cut.size() && text.compare(text.size() - cut.size(), cut.size(), cut) == 0 &&
+                       card->description.compare(0, text.size() - cut.size(), text, 0, text.size() - cut.size()) == 0;
+    if (whole) text = card->description;
+    else if (!card->description.empty()) text += (text.empty() ? "" : "\n") + card->description;
     SetClipboardText(text);
 }
 
@@ -691,7 +928,7 @@ void UltraDesktopCategoryBoard::PrepareHoverPreview(int cardId, bool show) {
     }
     if (previewPending_.count(key)) return;   // shown when it arrives
     previewPending_.insert(key);
-    const std::string icons = NormalizePath(GetResourcesDir() + "media/icons/");
+    const std::string icons = IconFolder();
     work_.Run<std::shared_ptr<UCPixmap>>(
         [path, pixels, icons]() { return BoardPicture(path, pixels, icons); },
         [this, key, cardId, size](std::shared_ptr<UCPixmap> pixmap) {
@@ -711,13 +948,13 @@ void UltraDesktopCategoryBoard::SaveBoard() {
 }
 
 std::shared_ptr<UCPixmap> UltraDesktopCategoryBoard::Thumbnail(const KanbanCard& card) {
-    const std::string& path = card.description;   // a file's card keeps its path there
+    const std::string& path = card.link;   // a file's card keeps its path there
     if (path.empty()) return nullptr;
     auto ready = thumbnails_.find(path);
     if (ready != thumbnails_.end()) return ready->second;
     if (pending_.count(path) || missing_.count(path)) return nullptr;
     pending_.insert(path);
-    const std::string icons = NormalizePath(GetResourcesDir() + "media/icons/");
+    const std::string icons = IconFolder();
     // Off the UI thread: a photo decodes, the system is asked for an icon.
     work_.Run<std::shared_ptr<UCPixmap>>(
         [path, icons]() { return BoardPicture(path, kThumbnailPixels, icons); },

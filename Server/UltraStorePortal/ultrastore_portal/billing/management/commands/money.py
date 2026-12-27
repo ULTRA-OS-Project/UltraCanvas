@@ -10,6 +10,11 @@
                                 the payouts for everything due on that day
                                 (default: the last day of last month)
     money owed                  what no payout has taken yet, by publisher
+    money maintain              asks the payment provider again to end every
+                                recurring payment it did not end when the
+                                licence was taken back (a daily timer)
+    money provider              the payment provider the store sells through,
+                                and what is wrong with its set-up
 """
 
 import datetime as dt
@@ -17,13 +22,13 @@ import datetime as dt
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from ultrastore_portal.billing import payouts, tax
+from ultrastore_portal.billing import payouts, providers, services, tax
 from ultrastore_portal.billing.models import VatRate
 from ultrastore_portal.store.models import Publisher
 
 
 class Command(BaseCommand):
-    help = "Tax and payouts: the VAT rates, a quarter's tax, the payouts."
+    help = "Tax, payouts and the payment provider."
 
     def add_arguments(self, parser):
         sub = parser.add_subparsers(dest="what", required=True)
@@ -34,6 +39,8 @@ class Command(BaseCommand):
         quarter.add_argument("q", type=int, choices=[1, 2, 3, 4])
         sub.add_parser("payouts").add_argument("--until")
         sub.add_parser("owed")
+        sub.add_parser("maintain")
+        sub.add_parser("provider")
 
     def handle(self, *args, what: str, **options):
         getattr(self, what.replace("-", "_"))(**options)
@@ -70,3 +77,21 @@ class Command(BaseCommand):
         for publisher in Publisher.objects.order_by("slug"):
             for row in payouts.owed(publisher):
                 self.stdout.write(f"{publisher.slug}\t{row['amount']} {row['currency']}\t{row['payments']} payment(s)")
+
+    def maintain(self, **_):
+        ended, left = services.end_due()
+        self.stdout.write(f"{ended} recurring payment(s) ended, {left} still to be ended")
+
+    def provider(self, **_):
+        provider = providers.current()
+        if provider is None:
+            raise CommandError("No payment provider is set (ULTRASTORE_PORTAL_PAYMENT_PROVIDER): the store sells nothing")
+        wrong = ["not set: " + name for name in services.missing_settings()]
+        if provider.configured:
+            try:
+                wrong += provider.problems()
+            except providers.ProviderError as refused:
+                wrong.append(str(refused))
+        if wrong:
+            raise CommandError(f"{provider.name}: " + "; ".join(wrong))
+        self.stdout.write(f"The store sells through {provider.name}{' (no real money)' if provider.sandbox else ''}, and it is set up")

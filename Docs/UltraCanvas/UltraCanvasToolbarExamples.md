@@ -122,12 +122,21 @@ std::shared_ptr<UltraCanvasBadge> SetItemBadgeDot(const std::string& id, const C
 std::shared_ptr<UltraCanvasBadge> GetItemBadge(const std::string& id);
 void ClearItemBadge(const std::string& id);
 void SetItemBadgeCorner(BadgeCorner corner, float offsetX = -7, float offsetY = 7);
+void SetItemBadgeGrowInward(bool on);
+bool GetItemBadgeGrowInward() const;
 ```
 
 Each call replaces what the item showed before; a count of 0 hides the badge
 (the `UltraCanvasBadge` rule), `ClearItemBadge` removes it. The badge follows
 its item through reorders and scrolling. The returned badge is the real
 [`UltraCanvasBadge`](UltraCanvasBadge.md) for any further styling.
+
+A badge wider than it is tall - "99+", "100", "DEU" - is centred on its
+corner, so half of what it gained in width hangs over the item's edge and is
+cut off where the bar ends there. `SetItemBadgeGrowInward(true)` makes every
+badge of the bar, the ones it has and the ones set later, keep a round
+badge's place and widen towards the item's middle instead: what a bar along
+the edge of the screen needs. Off by default.
 
 ### Convenience Methods
 

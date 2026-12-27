@@ -3,6 +3,7 @@
 // is written against, vendor registrations, validation and the persistence
 // decision the journal makes from it. Deliberately lightweight — field names,
 // types and required-ness — rather than JSON Schema.
+// Version: 0.1.1 - system.notification: appIcon
 // Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -61,7 +62,7 @@ std::vector<UltraMsgTopicSchema> WellKnownSchemas() {
                "A desktop notification any application raised",
                {Field("appId", "string"), Field("appName", "string", true),
                 Field("category", "string"), Field("summary", "string", true),
-                Field("body", "string"), Field("icon", "string"),
+                Field("body", "string"), Field("icon", "string"), Field("appIcon", "string"),
                 Field("urgency", "string"), Field("actions", "array"),
                 Field("origin", "string"), Field("launch", "string")}),
         Schema(UltraMsgTopics::SystemNotificationAction, false,

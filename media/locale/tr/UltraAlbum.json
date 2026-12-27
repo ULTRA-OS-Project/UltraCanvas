@@ -1,0 +1,36 @@
+{
+  "@language": "tr",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "one": "{n} fotoğraf",
+    "other": "{n} fotoğraf"
+  },
+  "1 selected": {
+    "one": "{n} seçildi",
+    "other": "{n} seçildi"
+  },
+  "1 video": {
+    "one": "{n} video",
+    "other": "{n} video"
+  },
+  "Allow access": "Erişime izin ver",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "UltraAlbum ayarlarındaki İzinler bölümünde fotoğraf ve videolara izin verin.",
+  "Ask again": "Yeniden sor",
+  "Choose more": "Daha fazla seç",
+  "Choose photos": "Fotoğraf seç",
+  "Days": "Günler",
+  "No access to your photos": "Fotoğraflarınıza erişim yok",
+  "No photos here": "Burada fotoğraf yok",
+  "No photos yet": "Henüz fotoğraf yok",
+  "Only the photos you chose are shown.": "Yalnızca seçtiğiniz fotoğraflar gösteriliyor.",
+  "Open settings": "Ayarları aç",
+  "Reading your photos": "Fotoğraflarınız okunuyor",
+  "See your photos here": "Fotoğraflarınızı burada görün",
+  "Select": "Seç",
+  "The photos and videos you take appear here.": "Çektiğiniz fotoğraf ve videolar burada görünür.",
+  "This photo cannot be opened. Its file may be gone.": "Bu fotoğraf açılamıyor. Dosyası artık olmayabilir.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum bu cihazdaki fotoğrafları henüz okuyamıyor.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum'un bu cihazdaki fotoğraf ve videoları okumasına izin verilmedi, bu yüzden gösterilecek bir şey yok.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum bu cihazdaki fotoğraf ve videoları gösterir. Hepsi cihazda kalır: hiçbir şey yüklenmez.",
+  "You have not chosen any photos for UltraAlbum.": "UltraAlbum için hiç fotoğraf seçmediniz."
+}

@@ -232,7 +232,51 @@ that call. The walk stops at a frame it cannot unwind, and is skipped for a
 stack overflow, whose filter runs on what is left of the exhausted stack;
 ARM64 builds name the faulting function without the call stack.
 
-**The crash dump.** The same filter writes a minidump before it shows the
+**A program that ended itself.** `abort()` is no fault, so there is no address
+to name; the report gives the reason instead, and the call stack the way there
+(the names and numbers are made up):
+
+```
+MyApp crashed: the program ended itself (abort). Windows 11 (10.0 build 26200)
+
+Reason: a C++ exception that nothing could catch: std::bad_alloc
+Call stack:
+  #0 libUltraCanvas.dll+0x3A71C4 UltraCanvas::(anonymous namespace)::AbortReporter+0x34
+  #1 ucrtbase.dll+0x220BD raise+0xED
+  #2 ucrtbase.dll+0x25DCF abort+0x1F
+  ...
+  #9 libUltraCanvas.dll+0x12F0A2 UltraCanvas::UltraCanvasExample::Load+0x5B2
+Memory: 7912 MB in use by the program; 24102 of 24410 MB by all
+```
+
+Everything that ends in `abort()` arrives here:
+
+- a C++ exception that nothing catches - on a worker thread, or leaving a
+  destructor or a `noexcept` function. The reason is the exception's text.
+- a `std::thread` destroyed while it still runs, a failed `assert()`, a pure
+  virtual call.
+- a GLib fatal error. A block of memory GLib (and with it libvips and Pango)
+  cannot get is one.
+
+`HEAP_CORRUPTION` (0xC0000374) is the other end Windows makes without asking
+the filter: the program wrote outside a block of memory or freed one twice.
+The call stack names the code that noticed, which is rarely the code that did
+it.
+
+The *Memory* line is in every report: what the program had committed, and what
+all programs had of what the system can give. The second pair close together
+means the system had run out, which ends several programs in the same moment.
+
+Up to version 1.2.1 of the reporter these ends closed the window with no
+message, no log line and no dump. A stack overflow could do the same: its
+report runs on what is left of the exhausted stack, which Windows keeps to a
+few kilobytes unless asked for more. The interface's thread now asks for
+128 KB; any other thread has Windows' own reserve, so its stack overflow may
+go unreported.
+`CrashReporterTest` crashes a program in each of these ways on the Windows CI
+rows.
+
+**The crash dump.** The reporter writes a minidump before it shows the
 message box, and the box (and the log line after the crash line) names the
 file:
 
@@ -268,8 +312,8 @@ program: Windows Error Reporting only keeps a `Report.wer` (the exception code
 and the faulting module, no stack) under `%LOCALAPPDATA%\Microsoft\Windows\WER\ReportArchive`,
 and **Event Viewer → Windows Logs → Application** records the same two facts
 as an *Application Error* event. A second dump from Windows itself, for a
-crash the filter could not reach (one in the loader, or before
-`InstallWindowsCrashReporter` ran), needs the LocalDumps registry key:
+crash the reporter could not see (one in the loader, one before
+`InstallWindowsCrashReporter` ran, or a direct `__fastfail`), needs the LocalDumps registry key:
 
 ```
 reg add "HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\UltraFiler.exe" /v DumpFolder /t REG_EXPAND_SZ /d "%LOCALAPPDATA%\CrashDumps" /f
@@ -319,7 +363,7 @@ running anything:
    gives exactly this dialog for every `.exe` in it. (The reverse — the x86_64
    package on an ARM64 machine — runs under emulation on Windows 11 and gives
    this dialog on Windows 10, which cannot emulate x64.) Check the name of the
-   ZIP you downloaded: `UCDemo-Windows-<version>-x86_64.zip` is the one for an
+   ZIP you downloaded: `UltraCanvas-Windows-<version>-x86_64.zip` is the one for an
    Intel/AMD machine.
 2. **A truncated or empty file.** A download that stopped early, or an
    extraction that gave up part-way (some tools stop silently on a long path
@@ -343,7 +387,7 @@ File size   : 21843456 bytes
     code, no event-log entry and no log to read. The reason:
     - this executable is built for ARM64 but this machine is x64. It is the
       arm64 package; the one for this PC is the x86_64 package
-      (UCDemo-Windows-<version>-x86_64.zip).
+      (UltraCanvas-Windows-<version>-x86_64.zip).
 ```
 
 `uc-diagnose.ps1 -CheckOnly .\UltraFiler.exe` does only this check (and the
@@ -665,7 +709,7 @@ executables only), so an application's CMake needs nothing for it; with
 `ULTRACANVAS_NO_ERROR_DIALOG=1` the text goes to stderr instead of a box.
 
 Two things keep packages apart in the first place. The ZIP (`package-win.sh`)
-holds one folder named after it - `UCDemo-Windows-<version>-<arch>\` - instead
+holds one folder named after it - `UltraCanvas-Windows-<version>-<arch>\` - instead
 of the files themselves, so extracting it into a folder of programs makes a
 folder of its own. And the installer's folder page reads the marker: a folder
 that holds `libUltraCanvas.dll` or `libVideoFX.dll` from another version or
@@ -891,7 +935,7 @@ bool        AttachParentConsole();
 bool        ReleaseOwnConsole();     // closes a console only this process is attached to, unless debugOutput is on
 std::string GetWindowsVersionString();
 void        LogWindowsStartupBanner(const std::string& appName);
-void        InstallWindowsCrashReporter(const std::string& appName);   // the filter, the log line and the minidump
+void        InstallWindowsCrashReporter(const std::string& appName);   // the filter, abort(), a corrupted heap: the log line, the minidump, the box
 void        ReportWindowsStartupFailure(const std::string& stage, const std::string& detail);
 std::string DescribeWin32Error(unsigned long error);
 void        ArmWindowsExitWatchdog();      // RunAfterMainLoop(): end the process if it does not end

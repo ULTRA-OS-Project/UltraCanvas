@@ -36,7 +36,7 @@ std::string KindPlural(const std::string& kind) {
 }
 
 std::string StatusLabel(const std::string& status) {
-    if (status == "new") return Tr("New");
+    if (status == "new") return TrC("status", "New");
     if (status == "confirmed") return Tr("Verified");
     if (status == "under_review") return Tr("Under review");
     if (status == "planned") return Tr("Planned");

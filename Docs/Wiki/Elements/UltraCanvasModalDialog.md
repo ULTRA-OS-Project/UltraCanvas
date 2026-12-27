@@ -209,6 +209,7 @@ The dialog is `height` tall at least and grows with its prompt: a long one wraps
 | `imageWidth` | `int imageWidth = 0` | Save: the size of the picture being saved, in pixels (0: not a picture, or not said). With it, the Settings of a bitmap type start with a Size row, to write the picture at another size this once; the size chosen is GetSaveImageSize(). |
 | `imageHeight` | `int imageHeight = 0` |  |
 | `imageIsDrawing` | `bool imageIsDrawing = false` | ... and it is a drawing (a vector picture): it has no pixel size of its own, imageWidth x imageHeight is the size it is drawn at unless another is chosen, and the Size row says it is drawn sharp at any. |
+| `picturePixels` | `FileSavePixelSource picturePixels` | ... and the picture itself: with it, those Settings show what the file will look like (UltraCanvasExportPreview). |
 
 Methods: `AddFilter`, `ClearFilters`, `SetFiltersFromString`
 

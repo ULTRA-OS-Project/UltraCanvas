@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Impossible d'enregistrer une vidéo : {0}",
   "After a snip": "Après une capture",
   "All screens together: {0} × {1} px (key A or Enter)": "Tous les écrans ensemble : {0} × {1} px (touche A ou Entrée)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Un autre programme tient la touche Impr. écran, qui fait donc toujours ce que ce programme lui dit - le plus souvent le raccourci de capture d'écran du bureau ou du gestionnaire de fenêtres. Retirez Impr. écran des raccourcis clavier de ce programme, puis cliquez sur Réessayer.",
   "Another type:": "Autre type :",
   "Behaviour": "Comportement",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Comportement - si la fenêtre apparaît après une capture lancée depuis le bureau.",
@@ -86,7 +87,6 @@
   "The file could not be written.": "Impossible d'écrire le fichier.",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "Le fichier s'appelle Screen recording <date> <heure>. Le son n'est pas encore enregistré, et le pointeur n'apparaît pas dans l'image.",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "Le fichier s'appelle Screenshot <date> <heure>, dans le type choisi sur la page Type de fichier. Le dossier par défaut est Screenshots dans le dossier Images, créé la première fois qu'il est nécessaire.",
-  "The folder could not be opened: {0}": "Impossible d'ouvrir le dossier : {0}",
   "The folder {0} could not be created: {1}": "Impossible de créer le dossier {0} : {1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "La loupe s'affiche pendant le choix d'un rectangle, et pendant que vous faites glisser une zone avec Fenêtre comme forme. Le rectangle tracé y est dessiné aussi : vous voyez quels pixels il prend.",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "La liste sous « Autre type » contient tous les autres types d'image que cette version écrit. Les paramètres du type - qualité, compression - sont ceux de la boîte de dialogue Enregistrer du framework, partagés avec les autres applications. Le presse-papiers reçoit toujours un PNG, quel que soit le type.",
@@ -130,7 +130,6 @@
   "Window: the window you click": "Fenêtre : la fenêtre sur laquelle vous cliquez",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Les deux désactivés, une capture n'apparaît que dans la fenêtre, où Enregistrer sous et Copier font le reste. Enregistrer sous propose toujours tous les types et n'importe quel dossier, quels que soient les réglages ici.",
   "Write every picture to the folder below": "Écrire chaque image dans le dossier ci-dessous",
-  "{0} fps": "{0} fps",
   "{0} recorded": "Enregistré : {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

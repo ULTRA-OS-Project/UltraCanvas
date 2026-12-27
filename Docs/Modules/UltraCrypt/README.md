@@ -4,7 +4,7 @@
 progress (§8).
 **Version:** 0.4.0
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-11-19
+**Last Modified:** 2026-12-23
 
 UltraCrypt is the cryptographic module of the ULTRA OS / UltraCanvas
 framework: the single place where hashing, message authentication,
@@ -31,7 +31,8 @@ Argon2id key derivation (one lane through libsodium; more - what files
 written elsewhere record, LibreOffice's ODF 1.4 encryption 4 - through the
 module's own RFC 9106 implementation on libsodium's BLAKE2b,
 `UltraCryptArgon2.cpp`, checked against libargon2), HKDF-SHA-256/512, Ed25519 signatures (§5.8),
-X25519 key agreement (§5.8.1),
+X25519 key agreement (§5.8.1), ML-KEM-768 key encapsulation (§5.8.2, on the
+vendored mlkem-native),
 AES-128/192/256-CBC and -CTR, AES-GCM decryption on the same portable AES
 (`UltraCrypt_AesGcmDecrypt`, every CPU, the GCM specification's vectors) and
 PBKDF2-HMAC-SHA-256/512 (and -SHA-1, legacy-gated) for foreign
@@ -958,6 +959,53 @@ with `InvalidKeySize`. Covered by the RFC 7748 §6.1 vector, the low-order
 refusal, and converted Ed25519 identities and an ephemeral pair agreeing.
 
 *Serves:* ChatCube Direct's end-to-end message encryption
+(`Docs/Research/ChatCubeDirectPlan.md` §4).
+
+#### 5.8.2 Key encapsulation (ML-KEM-768)
+
+What X25519 rests on, a large quantum computer would undo - and a message
+recorded today could be opened then. ML-KEM (FIPS 203, the standardised
+Kyber) does not rest on it. One side makes a secret for the other's public
+key and sends the ciphertext that carries it:
+
+```cpp
+enum class UltraCryptKemAlgorithm : uint8_t { MLKEM768 };
+size_t UltraCrypt_GetKemPublicKeySize(UltraCryptKemAlgorithm);      // 1184
+size_t UltraCrypt_GetKemSecretKeySize(UltraCryptKemAlgorithm);      // 2400
+size_t UltraCrypt_GetKemCiphertextSize(UltraCryptKemAlgorithm);     // 1088
+size_t UltraCrypt_GetKemSharedSecretSize(UltraCryptKemAlgorithm);   // 32
+size_t UltraCrypt_GetKemSeedSize(UltraCryptKemAlgorithm);           // 64
+UltraCryptResult UltraCrypt_GenerateKemKeyPair(UltraCryptKemAlgorithm,
+                                               std::vector<uint8_t>& outPublicKey,
+                                               UltraCryptSecureBuffer& outSecretKey);
+UltraCryptResult UltraCrypt_KemKeyPairFromSeed(UltraCryptKemAlgorithm,
+                                               const UltraCryptSecureBuffer& seed,
+                                               std::vector<uint8_t>& outPublicKey,
+                                               UltraCryptSecureBuffer& outSecretKey);
+UltraCryptResult UltraCrypt_KemEncapsulate(UltraCryptKemAlgorithm,
+                                           const std::vector<uint8_t>& theirPublicKey,
+                                           std::vector<uint8_t>& outCiphertext,
+                                           UltraCryptSecureBuffer& outSharedSecret);
+UltraCryptResult UltraCrypt_KemDecapsulate(UltraCryptKemAlgorithm,
+                                           const UltraCryptSecureBuffer& mySecretKey,
+                                           const std::vector<uint8_t>& ciphertext,
+                                           UltraCryptSecureBuffer& outSharedSecret);
+```
+
+Rules: use it **with** X25519, never instead of it - both secrets, one after
+the other, into `UltraCrypt_DeriveKeyHkdf` - so what comes out holds as long
+as one of the two does. It authenticates nobody. A ciphertext that was altered
+or is for another key is no error; it gives a secret nobody else has, and the
+message sealed with the right one does not open.
+
+libsodium had no ML-KEM for long, and the supported systems ship such older
+releases, so the algorithm comes from the vendored
+`UltraCanvas/third_party/mlkem-native` (its portable C, in every build); the
+random numbers are the backend's. Covered by vectors of a second, independent
+implementation (key pair, decapsulation, implicit rejection), both ways round,
+and refusals of bytes that are no key.
+
+*Serves:* ChatCube Direct's forward secrecy
 (`Docs/Research/ChatCubeDirectPlan.md` §4).
 
 ---

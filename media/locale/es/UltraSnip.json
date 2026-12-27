@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "No se puede grabar un vídeo: {0}",
   "After a snip": "Tras una captura",
   "All screens together: {0} × {1} px (key A or Enter)": "Todas las pantallas juntas: {0} × {1} px (tecla A o Intro)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Otro programa tiene la tecla Impr Pant, así que sigue haciendo lo que ese programa dice: normalmente el atajo de captura de pantalla del escritorio o del gestor de ventanas. Quite Impr Pant de los atajos de teclado de ese programa y luego haga clic en Reintentar.",
   "Another type:": "Otro tipo:",
   "Behaviour": "Comportamiento",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Comportamiento - si la ventana aparece tras una captura hecha desde el escritorio.",
@@ -86,7 +87,6 @@
   "The file could not be written.": "No se pudo escribir el archivo.",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "El archivo se llama Screen recording <fecha> <hora>. Aún no se graba sonido, y el puntero no aparece en la imagen.",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "El archivo se llama Screenshot <fecha> <hora>, en el tipo elegido en la página Tipo de archivo. La carpeta predeterminada es Screenshots, dentro de la carpeta Imágenes, que se crea la primera vez que se necesita.",
-  "The folder could not be opened: {0}": "No se pudo abrir la carpeta: {0}",
   "The folder {0} could not be created: {1}": "No se pudo crear la carpeta {0}: {1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "La lupa se muestra mientras se elige un rectángulo, y mientras arrastra un área con Ventana como forma. El rectángulo que se arrastra también se dibuja en ella, para que vea qué píxeles abarca.",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "La lista de «Otro tipo» contiene todos los demás tipos de imagen que escribe esta compilación. Los ajustes del tipo - calidad, compresión - son los que usa el cuadro de diálogo Guardar del framework, compartidos con las demás aplicaciones. El portapapeles siempre recibe un PNG, sea cual sea el tipo.",
@@ -130,7 +130,6 @@
   "Window: the window you click": "Ventana: la ventana en la que hace clic",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Con ambas desactivadas, una captura solo se muestra en la ventana, donde Guardar como y Copiar hacen el resto. Guardar como siempre ofrece todos los tipos y cualquier carpeta, independientemente de lo que se ajuste aquí.",
   "Write every picture to the folder below": "Escribir cada imagen en la carpeta de abajo",
-  "{0} fps": "{0} fps",
   "{0} recorded": "Grabado: {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

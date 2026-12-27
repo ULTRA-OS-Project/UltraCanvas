@@ -29,6 +29,11 @@
 // hardware-gated; AES-CBC and AES-CTR (and the PBKDF2 those formats key them
 // with) exist only for foreign formats and are portable.
 //
+// Key encapsulation (ML-KEM-768) is the one part libsodium's older releases
+// have nothing of: it comes from the vendored mlkem-native and is in every
+// build, but its random numbers are the backend's.
+//
+// Version: 0.7.0 - key encapsulation: ML-KEM-768 (FIPS 203), which a quantum computer does not break
 // Version: 0.6.1 - UltraCrypt_HashFile and UltraCryptHasher take UltraCryptHashOptions and refuse
 //                  SHA1 without allowLegacy, as UltraCrypt_Hash always did
 // Version: 0.6.0 - UltraCrypt_AesGcmDecrypt (portable AES-GCM, interop); Argon2id with more than
@@ -606,6 +611,57 @@ UltraCryptResult UltraCrypt_SignatureSecretKeyToKeyExchange(
 UltraCryptResult UltraCrypt_KeyExchange(const UltraCryptSecureBuffer& mySecretKey,
                                         const std::vector<uint8_t>& theirPublicKey,
                                         UltraCryptSecureBuffer& outSharedSecret);
+
+// ============================================================================
+// Key encapsulation (ML-KEM-768, FIPS 203)
+// ============================================================================
+// Agreeing on a secret with someone's public key, in a way a quantum computer
+// does not break: UltraCrypt_KemEncapsulate makes a fresh secret and the
+// ciphertext that carries it; the holder of the secret key gets the same
+// secret with UltraCrypt_KemDecapsulate.
+//
+// Use it TOGETHER with X25519, never in its place: feed both secrets, one
+// after the other, to UltraCrypt_DeriveKeyHkdf. What comes out is safe as long
+// as one of the two is, so a weakness found in the young algorithm costs
+// nothing.
+//
+// It authenticates nobody: anyone can encapsulate to a public key, and a
+// ciphertext that is not meant for the key, or was altered, decapsulates to a
+// secret nobody has (no error - FIPS 203's implicit rejection), which shows
+// when the message sealed with it does not open.
+enum class UltraCryptKemAlgorithm : uint8_t {
+    MLKEM768     // the security of AES-192; what the large messengers use
+};
+
+size_t UltraCrypt_GetKemPublicKeySize(UltraCryptKemAlgorithm algorithm);     // 1184
+size_t UltraCrypt_GetKemSecretKeySize(UltraCryptKemAlgorithm algorithm);     // 2400
+size_t UltraCrypt_GetKemCiphertextSize(UltraCryptKemAlgorithm algorithm);    // 1088
+size_t UltraCrypt_GetKemSharedSecretSize(UltraCryptKemAlgorithm algorithm);  // 32
+size_t UltraCrypt_GetKemSeedSize(UltraCryptKemAlgorithm algorithm);          // 64
+
+UltraCryptResult UltraCrypt_GenerateKemKeyPair(UltraCryptKemAlgorithm algorithm,
+                                               std::vector<uint8_t>& outPublicKey,
+                                               UltraCryptSecureBuffer& outSecretKey);
+
+// The pair a 64-byte random seed stands for (FIPS 203's d and z): what a key
+// is kept as where 2400 bytes are too many, and what test vectors name.
+UltraCryptResult UltraCrypt_KemKeyPairFromSeed(UltraCryptKemAlgorithm algorithm,
+                                               const UltraCryptSecureBuffer& seed,
+                                               std::vector<uint8_t>& outPublicKey,
+                                               UltraCryptSecureBuffer& outSecretKey);
+
+// A new secret for the holder of `theirPublicKey`, and the ciphertext to send
+// them. InvalidArgument for bytes that are no public key.
+UltraCryptResult UltraCrypt_KemEncapsulate(UltraCryptKemAlgorithm algorithm,
+                                           const std::vector<uint8_t>& theirPublicKey,
+                                           std::vector<uint8_t>& outCiphertext,
+                                           UltraCryptSecureBuffer& outSharedSecret);
+
+// The secret in a ciphertext made for my public key.
+UltraCryptResult UltraCrypt_KemDecapsulate(UltraCryptKemAlgorithm algorithm,
+                                           const UltraCryptSecureBuffer& mySecretKey,
+                                           const std::vector<uint8_t>& ciphertext,
+                                           UltraCryptSecureBuffer& outSharedSecret);
 
 // ============================================================================
 // Base32 into a secure buffer

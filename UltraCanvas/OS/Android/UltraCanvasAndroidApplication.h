@@ -3,11 +3,15 @@
 // Runs inside android_native_app_glue's android_main thread: the framework's
 // blocking Run() loop is hosted there and CollectAndProcessNativeEvents pumps
 // the glue's ALooper (activity commands + input queue).
+// Version: 1.2.2 - a tap on the field that has the caret asks for the soft keyboard again (tapToCheck)
+// Version: 1.2.1 - fingerDown: a pending keyboard hide waits until the finger lifts
+// Version: 1.2.0 - the soft keyboard's height (SetKeyboardHeightFromJava): the phone's windows are
+//                 laid out above it
 // Version: 1.1.0 - the phone's windows are a stack (UltraCanvasScreenWindowStack): the top one has the
 //                 screen, the finger and the keys
 // Version: 1.0.1 - firstTapLogged
 // Version: 1.0.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -21,6 +25,7 @@
 #include "../../include/UltraCanvasCommonTypes.h"
 #include "../../include/UltraCanvasScreenWindowStack.h"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -112,6 +117,16 @@ namespace UltraCanvas {
         // platform bug.
         void ShowSoftKeyboard();
         void HideSoftKeyboard();
+
+        // How much of the screen's bottom the soft keyboard covers, in
+        // physical px (0 while it is down). The activity is immersive, so the
+        // system does not shrink it: UltraCanvasActivity measures the
+        // keyboard and reports it (Java UI thread, any time); the glue thread
+        // takes it up at its next turn and lays the phone's windows out in
+        // the part above it (UltraCanvasAndroidWindow::HandleKeyboardHeightChanged),
+        // so a field at the bottom stays in sight while it is typed in.
+        void SetKeyboardHeightFromJava(int px);
+        int GetKeyboardHeightPx() const { return keyboardHeightPx; }
 
         // ===== IME DELIVERY (called from the Java InputConnection) =====
         // The InputConnection runs on the Java UI thread, so its calls are
@@ -218,9 +233,27 @@ namespace UltraCanvas {
                                     int32_t metaState);
 
         // Caret-driven soft keyboard: hides are deferred one event-loop turn
-        // so focus moving between two text widgets doesn't flicker the IME.
+        // so focus moving between two text widgets doesn't flicker the IME,
+        // and for as long as a finger is down: a tap on a button that puts
+        // the focus in another field (Next) takes the focus at the press and
+        // gives it to the field at the release, a turn or more later.
         void OnTextEditingChanged(bool active);
         bool pendingImeHide = false;
+        bool fingerDown = false;
+
+        // A tap on the field that already has the caret asks for the keyboard
+        // again, as an EditText does: put away with the back button, it came
+        // back only when editing stopped and started anew. Checked at the
+        // next turn, once the framework has handled the tap (it may have
+        // moved the caret, or closed the window). tapWindow is only compared
+        // with the caret's window, never followed unless it is that one.
+        void ShowKeyboardForTapOnCaret();
+        bool tapToCheck = false;
+        bool keyboardAskedSinceTap = false;
+        UltraCanvasAndroidWindow* tapWindow = nullptr;
+        Point2Df tapPoint;
+        int tapStartX = 0;
+        int tapStartY = 0;
 
         // ===== IME QUEUE (filled on the Java UI thread) =====
         struct ImeOp {
@@ -234,6 +267,12 @@ namespace UltraCanvas {
         std::mutex imeQueueMutex;
         std::vector<ImeOp> imeQueue;
         void QueueImeOp(ImeOp op);
+
+        // The keyboard's height as last reported (-1: nothing new), and as
+        // the windows were last laid out for (glue thread).
+        std::atomic<int> reportedKeyboardHeight{-1};
+        int keyboardHeightPx = 0;
+        void ApplyKeyboardHeight();     // glue thread
         void DrainImeQueue();           // glue thread
         void ApplyImeOp(const ImeOp& op);
 

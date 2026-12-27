@@ -1,10 +1,11 @@
 // UltraCloud/providers/UltraCloudGoogleDrive.cpp
+// Version: 0.7.0 - GetUsage
 // Version: 0.6.0 - a transfer keeps the file's dates: modifiedTime / createdTime
 //                  sent with an upload, read back after a download
 // Version: 0.5.0 - a download is written to disk as it arrives (DownloadToFile),
 //                  an upload sent from the file as it goes (bodyFilePath)
 // Version: 0.4.0 - each further page of a listing is logged
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudGoogleDrive.h>
 #include <UltraCloud/UltraCloudLog.h>
@@ -133,6 +134,30 @@ Result GoogleDriveProvider::AccountInfo(const Account&, const Credentials& crede
     if (!r) return r;
     username = v["user"]["emailAddress"].GetString();
     displayName = v["user"]["displayName"].GetString();
+    return Result::Ok();
+}
+
+Result GoogleDriveProvider::GetUsage(const Account&, const Credentials& credentials,
+                                     StorageUsage& out) {
+    out = StorageUsage{};
+    JSONValue v;
+    Result r = GetJson(credentials,
+                       std::string(kApi) + "/about" + Query({{"fields", "storageQuota"}}), v,
+                       "read the storage used");
+    if (!r) return r;
+    // Google writes its 64-bit numbers as strings. No "limit": the account
+    // has none.
+    const JSONValue& quota = v["storageQuota"];
+    auto number = [&quota](const char* name) {
+        const std::string text = quota[name].GetString();
+        return text.empty() ? StorageUsage::kUnknown
+                            : static_cast<int64_t>(std::strtoll(text.c_str(), nullptr, 10));
+    };
+    out.usedBytes = number("usage");
+    out.limitBytes = number("limit");
+    if (out.usedBytes < 0)
+        return Result::Error(ResultCode::Unsupported, "Google does not say how much is used");
+    out.unlimited = out.limitBytes < 0;
     return Result::Ok();
 }
 

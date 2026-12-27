@@ -1,3 +1,303 @@
+#### 2026-12-25 *0.8.43*
+- **Scripts that control other applications** (`Docs/ArtCreator/Scripting.md`,
+  *Other applications*). `application("UltraPaint")` opens files, chooses from
+  menus, fills in dialogs and presses buttons in any UltraCanvas application
+  that runs one copy at a time. One that is not running is started, after
+  asking; and each asks, once, whether ArtCreator may control it. *Script >
+  Script Permissions* lists what has been allowed and takes it back.
+- **Scripts of other applications draw in ArtCreator**, too, once you allow it:
+  they find the same `document` as a script of its own, in the window used
+  last. One undo step, and nothing left behind when the script fails.
+
+#### 2026-12-24 *0.8.42*
+- **Scripts in English sentences** (`Docs/ArtCreator/Scripting.md`, *The three
+  syntaxes*). A list in the Script Editor chooses between *Modern*, which reads
+  like JavaScript, *Natural* - `set fill of sun to "gold"`, `move sun by 10, 5`
+  - and *Classic*, the same in `tell` blocks. The script in the editor is
+  written in the one chosen and does the same; recorded scripts come in it, and
+  *Reference* shows its words. A script file runs in whichever it is written.
+
+#### 2026-12-24 *0.8.41*
+- **Script > Record Script writes a script of what you do**
+  (`Docs/ArtCreator/Scripting.md`, *Recording a script*). Draw, move, colour,
+  align, group, add layers and pages; *Stop Recording* opens the script in the
+  Script Editor. What was selected at the start is `selected` in it, so it
+  works on other shapes too; an undone step is not in it; what scripts have no
+  word for is noted in a comment. A red *Recording* and a *Stop Recording*
+  button stand in the status bar meanwhile.
+- **Scripts can say more**: gradients (`linearGradient`, `radialGradient`),
+  `shadow`, `feather`, `dash`, arrowheads, line profiles and brushes, a path's
+  `data`, a text's `underline`, `align`, `letterSpacing` and `lineSpacing`,
+  `scale` about a point, and `document.plainStyle` to draw the same whatever
+  the panels show. A line break in a text begins a new line of it.
+- **Fixed: Undo after dragging in the colour picker or on the gradient ramp**
+  went back to a colour passed on the way, not to the one before.
+- *Align > Centre on Page* is one undo step instead of two.
+- **A script is one undo step whatever it did**: the shapes on every page and
+  the pages it added or moved go together, and a script that fails leaves
+  nothing in the undo list and what could be redone before it still can.
+- **Fixed: what was done on a page could be lost to Undo and Redo.** A new
+  page undone and redone came back without what had been drawn on it, and
+  after bringing back a deleted page the steps made on it could no longer be
+  undone.
+- The Script Editor's text and output go from edge to edge of its window.
+
+#### 2026-12-24 *0.8.40*
+- **Page changes are undone with the edits.** A drawing keeps one undo list
+  for all its pages, in the order things were done: adding, duplicating,
+  deleting, moving and renaming a page are steps on it beside the edits on
+  each page, and Undo / Redo walk it, showing the page a step is about
+  (*Undo Delete Page* brings the page back with its content and its own
+  undo history). Delete no longer asks first.
+- **Pages are dragged to their place in the Pages card.** A blue bar marks
+  where the page would go; the panel scrolls on near its edges; the move is
+  an undo step.
+- **A PDF's text opens as lines to edit as sentences.** Its words, which
+  many PDFs set one by one, are joined into one text per line (see the
+  framework's entry).
+
+#### 2026-12-24 *0.8.39*
+- **Scripts: ArtCreator can be automated with UltraScript**
+  (`Docs/ArtCreator/Scripting.md`). The new *Script* menu has a *Script
+  Editor* - a script to type, run (F5), open and save, what it writes and an
+  error's line below it, and a reference of everything it can say - and *Run
+  Script...* for one from a file.
+  - A script draws shapes, texts and paths, finds shapes by name, changes
+    their place, size, angle, colours, line and text, works with layers,
+    groups, pages and the selection, and runs the menus' commands
+    (`app.run("align.left")`).
+  - It is one undo step. One that fails changes nothing.
+  - It reaches the drawing shown, not files, other programs or the network,
+    and is stopped after 30 seconds or 200,000 new shapes.
+- **Fixed: after opening a saved drawing, a copied or newly drawn shape could
+  share its internal name with one already there**, and an undo could then
+  select the wrong one of the two.
+
+#### 2026-12-23 *0.8.38*
+- **Export shows what the file will look like.** The settings of a picture type
+  have a preview: a square part of the drawing, enlarged, as the file will show
+  it; left of it a small picture of the page with a frame that chooses the part,
+  and a *Zoom* list from 1 to 5 times; and about how large the file will be. It
+  follows the settings and the size chosen.
+- **The line width has a list of widths, and follows what is typed.** The
+  *Line width* field in the option bar was a number with two small step
+  arrows. Its arrow now opens a list - 0, 0.25, 0.5, 0.75, 1, 2, 4, 8, 16, 24
+  and 36 pt - and any other width is typed into the field. The drawing changes
+  with every key, not only on Return; Esc goes back to the width before, and
+  one typed number is one undo step. The arrow keys and the wheel still step
+  the width.
+  - **With the drawing tools the width changes the selected object too**, as
+    the line's style, arrowheads and brush did already: a rectangle just drawn
+    takes a new width without a change to the Selector.
+  - **0 is no line.** The object keeps the line's colour, dashes and
+    arrowheads for when it has a width again. An open line drawn at 0 becomes
+    a hairline, so that it can be seen.
+  - Stepping a selected line's width with the Selector no longer stops after
+    one step: the field was rebuilt under the key that was held.
+
+#### 2026-12-17 *0.8.37*
+- **The browser build fills the browser window.** ArtCreator's page opened
+  a 1280 x 840 window in the corner of the page. Its window is now
+  maximized to the browser window, and it follows when that is resized or
+  zoomed.
+
+#### 2026-12-17 *0.8.36*
+- **A click that selects no longer marks the drawing changed.** The Selector
+  begins an edit on every press and gives it up when nothing moved; the
+  window took that for a change, so clicking an object put the unsaved dot on
+  the tab and Close asked to save an untouched drawing. A cancelled edit now
+  leaves the drawing as it was; a drag, a nudge and every real edit still
+  mark it.
+- **Pages, with a page manager.** A drawing can have several pages, each with
+  its own size, layers and undo history. The page manager, the *Pages*
+  card at the foot of the right-hand panel, shows every page small, two to a
+  row, with its number and name, the one being
+  edited marked: a click shows a page, a double click names it, and *New
+  page*, *Duplicate*, *Delete* and *Help...* sit above the list. The new
+  *Page* menu moves pages up and down and steps between them (Page Up /
+  Page Down go to the previous / next page); *View > Page Manager* hides or
+  shows the card (kept as `view.pages`). The status bar shows *Page 3 of
+  12* after the zoom.
+- **A multi-page XAR, PDF, DOCX, ODT or DOC opens with all its pages**, and
+  Save keeps every page in XAR and PDF. Saving a drawing of several pages to a
+  format with one page saves the page shown as a copy, and the status bar
+  says so; Save of a drawing opened from a word-processing document offers
+  XAR.
+- **Text cut into lines keeps its line breaks and line spacing in XAR.**
+- **The right-hand cards fold.** A click on the title of Colour, Gradient,
+  Layers, Pages or Icon folds the card to its title bar or opens it, and the
+  cards under it move up; which are folded is kept between starts
+  (`panels.folded`).
+
+#### 2026-12-16 *0.8.35*
+- **The Wave tool's forms "Triangle" and "Square" have their own
+  translations.** They shared the catalogue entries of the arrowhead shapes
+  of the same English names, so a square wave read as the geometric square
+  (German "Quadrat" where a wave is a "Rechteck"). They are their own
+  entries now (`TrC("wave", ...)`), translated in all 30 languages in the
+  form of "Sine" and "Sawtooth" beside them.
+
+#### 2026-12-16 *0.8.34*
+- **In a browser, a drawing saved as `.xar` opens again.** The browser
+  builds - the page and the app on the UltraCanvas runtime - read Xara
+  drawings, as the desktop does: the XAR plugin's reader is in them now.
+
+#### 2026-12-16 *0.8.33*
+- **The option bar's new texts are translated** in the 28 languages that
+  lacked them: the Crop, Rotate and Scale tooltips, the rotation handle's
+  two looks, *Line Style* with *Dash-dot* and *Long dashes*, the scroll
+  buttons of a long option bar, and the export status lines. Each read a
+  second time by an independent reader.
+
+#### 2026-12-16 *0.8.32*
+- **The speech bubble, spiral and wave options and 50 other texts are
+  translated** in all 30 languages; they were English in every one. Drafted
+  per language and read a second time by an independent reader, who looked
+  the tail kinds up in the source (*Swept*: curved along one edge to a
+  sharp point; *Flush*: one edge running straight on from the body).
+
+#### 2026-12-16 *0.8.31*
+- **Scrollbars on the drawing**: zoomed in until the page no longer fits the
+  window, the drawing shows a scrollbar along the bottom and one down the
+  right, to see where the view is on the page and to move it - drag the
+  thumb, click the track, or turn the wheel over a bar. They go again once
+  the whole page is in view (the framework's vector canvas, see
+  `Docs/UltraCanvas/CHANGELOG.md`: "The vector canvas has scrollbars").
+- **Crop is the Selector's middle set of handles**: a click on the selected
+  object steps to the next handles - Scale, then Crop where it is a picture,
+  then Rotate, and round again. Until now a second click went from Scale to
+  Rotate, and cropping was a tool of its own, reached from the palette or by
+  a double click.
+  - The handles switch in the option bar is three icons - Scale | Crop |
+    Rotate, each with its tooltip - no wider than the two words it was. Crop
+    is greyed unless one picture is selected.
+  - While cropping, the same switch stands in the bar, so Scale and Rotate
+    are one click back; *Show whole picture* is under it.
+  - The crop handles are crop marks - a heavy angle at each corner of the
+    frame and a bar on the middle of each side - not the squares of Scale,
+    so the frame says what a drag does.
+  - The Bitmap menu's Crop item has a 16 px drawing of its own.
+- **Icon mode: the Icon card's checkboxes are no longer cut off.** Grid, Snap
+  and Mark soft had widths fixed for the English words, so the German ones
+  read "Raste", "Ausric", "Weiche mar". Each box is now as wide as its text,
+  and the row goes onto a second line where the three do not fit.
+- The system's Save and Open windows now take ArtCreator's own look, the
+  export settings window is in the reader's language, and the number fields'
+  arrows are in proportion to the text on Windows: three framework changes,
+  described in the framework's changelog.
+- **The line gallery is tested**: what a line's style is made of - the
+  width profiles, the brushes, the dash patterns - and how a style is put
+  into a line and read back from one moved out of the window's code into a
+  header of its own (`ArtCreatorLineGallery.h`), where a test reaches it.
+  `ArtCreatorLineGalleryTest` holds it to this: every profile, brush and
+  dash style reads back as itself at any line width; the dashes keep their
+  proportions when the width changes; a dash pattern an imported drawing
+  brought is left alone; a line without arrowheads leaves the arrow size as
+  it was. Nothing changes in what is drawn.
+- **Sharper Mirror icons**: Mirror Horizontally and Mirror Vertically show
+  UltraPaint's flip icons in the menus - the two triangles a clear pixel
+  either side of a finely dashed axis, where the old drawing's four dashes
+  ran into them. The toolbar's 24 px pair is drawn the same way: the
+  triangles two pixels from a one-pixel dashed axis.
+- **Options show what they do**: in the option bar a choice is a picture of
+  its result wherever one tells it, and is named only where none does.
+  - **A line's lists are samples of the line**: each arrowhead on the end
+    of a line, each width profile as the line thinning or bulging (start
+    thick and go thin, and the others), each brush stamped along it. The
+    samples are rendered by the drawing's own renderer from what the choice
+    puts into the drawing, so the sample is the result; its name is the
+    row's tooltip.
+  - **Line style is new**: solid, dotted, dashed, dash-dot or long dashes,
+    picked from samples too. The dashes are measured in line widths, so a
+    line keeps its pattern's proportions when its width is changed; a dash
+    pattern an imported drawing brought, which is none of the five, is left
+    as it is.
+  - **A choice of a few is a switch of icons**: fill type, transparency
+    shape, shadow kind, wave form, polygon or star, spiral spacing and
+    direction, mould kind, the speech bubble's body and tail - each icon
+    named by its tooltip. They were lists of words.
+  - **A yes-or-no is an icon that stays pressed**: fill with the fill
+    colour, line with the line colour, fill a closed stroke, an oscillating
+    wave, an outer bevel - checkboxes with a sentence each before.
+  - **A bevel's profile** is a list of small bevelled slabs beside their
+    names; **a contour's and a blend's colours** are the colour runs
+    themselves.
+  - Most bars are narrower for it, so they scroll less often.
+  - Sliders, length fields and the transparency's mix stay as they were.
+- **New Drawing / Document Setup: Portrait and Landscape are a page upright
+  and a page on its side, each above its name.** The two choices of the
+  orientation switch carry a small drawing of the page over the word
+  (`opt-page-portrait.svg`, `opt-page-landscape.svg`, drawn in the text's
+  colour), so the row is taller than the others and the window a little
+  taller with it.
+- The window's unit and orientation switches keep the look's colours and
+  follow a change of look while the window is open. On Windows they were
+  white on the dark window: the framework fix is *Windows: controls built by
+  a program ignored the dark look* in the framework's changelog.
+- **A pasted or placed picture is sharp at every zoom**: a picture larger
+  than the page is fitted to it when pasted, and was then drawn from a copy
+  of that reduced size - soft as soon as the page was zoomed in, though the
+  drawing held the picture at its full quality all along. It is drawn from
+  its own pixels now (the framework's vector renderer, see
+  `Docs/UltraCanvas/CHANGELOG.md`: "A picture in a drawing was drawn from a
+  copy the size of its box").
+- **Export asks a bitmap type's size and settings.** ArtCreator uses the
+  system's save window, which has no Settings button, so a drawing exported
+  as PNG, JPEG, WebP ... was always written at the page's size at 96 DPI
+  with whatever settings were stored. Once the system's window has the name
+  of a bitmap type, FileLoader's settings window now follows: the size (the
+  page's to begin with, an icon's its own; a drawing is sharp at any) and
+  the format's settings - JPEG quality, PNG compression. Cancel there writes
+  nothing.
+- **An export is a copy.** Exporting to a type ArtCreator can also open -
+  the proposed PDF, an SVG - made that file the drawing's own: the tab took
+  its name and the next Save wrote the PDF again instead of the drawing.
+  The drawing now stays the file it was; the status bar says what was
+  exported.
+- **Export opens on the proposed name's type.** The name (`drawing.pdf`, an
+  icon's `.png`) was set after the types were added, so the type list began
+  with the alphabet's first vector type and not the one the name ends in.
+- **Open and Save As take their file types from FileLoader alone.** Save As
+  kept a list of its own (XAR, SVG, DXF, EMF, WMF) and Open two extra filters
+  (SVG, Xara) beside the one FileLoader fills: a writer added by a plugin was
+  not offered. Save As now lists every vector type this build writes, each
+  under FileLoader's name for it, the proposed name's type first.
+- **The tool palette's fold-out bars follow the dark look**: the bar of a
+  tool group - the zoom and hand tools, the shapes - stayed white under the
+  dark look, with its icons in white on it. It is dark there now (the
+  framework's tool group, see `Docs/UltraCanvas/CHANGELOG.md`: "A tool
+  group's fold-out bar was white under a dark look").
+- **The option bar shows the options of the tool in use**: the bar under the
+  toolbar - two rows high - now holds the options of the tool picked in the
+  palette on the left, and only that tool's. The *Tool Options* and *Line*
+  cards on the right are gone: that side is the colours and the layers (and
+  the Gradient card with the Fill tool).
+  - **Selector**: the selection's place, size, scale and angles as before,
+    then the handles switch (Scale | Rotate) over the rotation handle's
+    (Dial | Stem), arrange over distribute, and align across over align
+    down - all of which were on the right.
+  - **Pen, Freehand, Straight Line**: fill and line, the line width, and the
+    line's arrowheads, arrow size, profile and brush beside them.
+  - **Every other tool** - Shape Editor, Rectangle, Ellipse, Quick Shape,
+    Spiral, Wave, Speech Bubble, Crop, Fill, Transparency, Shadow, Feather,
+    Contour, Bevel, Blend, Mould - its own options in the bar. Zoom and Push
+    have none; the Text tool keeps its text bar there.
+  - With the Selector or the Shape Editor, a selected line's width,
+    arrowheads, profile and brush follow the tool's own options.
+  - Where the options are wider than the window, an arrow at each end of the
+    bar moves them along, and so does the wheel over the bar.
+  - The transform fields show with the Selector only; with another tool the
+    bar is that tool's.
+- **The Selector's bar in the dark look**: the aspect lock, the rotation and
+  shear marks beside their fields and the rotation centre's button are drawn
+  in the look's ink on a dark bar - they were dark grey drawings on dark
+  grey, and the two buttons kept a light button's colours. A lock that is on
+  is the accent, as a pressed option is. The light look is as it was.
+
+#### 2026-12-15 *0.8.30*
+- ArtCreator builds as a web page: `ArtCreator.html` from an Emscripten build with `-DBUILD_ARTCREATOR_APP=ON` (README, *In the browser*). One window with a new drawing, no single-instance lock. Open is the browser's file picker; Save asks the file name and the browser downloads the file.
+- ArtCreator also runs on the UltraCanvas runtime for browsers, as a side module of its own code with the icons as its file package: `ArtCreator.html` on the runtime's site (README, *In the browser*).
+
 #### 2026-12-06 *0.8.29*
 - **Swept and flush bubble tails**: the Speech Bubble's Tail option adds
   Swept and Flush. A swept tail curves along its outer edge and runs nearly

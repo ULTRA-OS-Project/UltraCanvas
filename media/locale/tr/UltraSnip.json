@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Video kaydedilemiyor: {0}",
   "After a snip": "Alıntıdan sonra",
   "All screens together: {0} × {1} px (key A or Enter)": "Tüm ekranlar birlikte: {0} × {1} px (A veya Enter tuşu)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Print Screen tuşunu başka bir program tutuyor, bu yüzden tuş hâlâ o programın dediğini yapıyor - genellikle masaüstünün veya pencere yöneticisinin kendi ekran görüntüsü kısayolu. Print'i o programın klavye kısayollarından kaldırın, ardından Yeniden dene'ye tıklayın.",
   "Another type:": "Başka tür:",
   "Behaviour": "Davranış",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Davranış - masaüstünden alınan bir alıntıdan sonra pencerenin görünüp görünmeyeceği.",
@@ -86,7 +87,6 @@
   "The file could not be written.": "Dosya yazılamadı.",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "Dosyanın adı Screen recording <tarih> <saat> olur. Henüz ses kaydedilmez ve işaretçi görüntüde yer almaz.",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "Dosyanın adı Screenshot <tarih> <saat> olur ve Dosya türü sayfasında seçilen türde yazılır. Varsayılan klasör, Pictures klasöründeki Screenshots klasörüdür; ilk gerektiğinde oluşturulur.",
-  "The folder could not be opened: {0}": "Klasör açılamadı: {0}",
   "The folder {0} could not be created: {1}": "{0} klasörü oluşturulamadı: {1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "Büyüteç, bir dikdörtgen seçilirken ve şekil olarak Pencere seçiliyken bir alan sürüklerken görünür. Sürüklenen dikdörtgen de büyüteçte çizilir; böylece hangi pikselleri aldığını görürsünüz.",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "“Başka tür” altındaki liste, bu derlemenin yazabildiği diğer tüm resim türlerini içerir. Türün Ayarları - kalite, sıkıştırma - çerçevenin Kaydet iletişim kutusunun kullandıklarıdır ve diğer uygulamalarla ortaktır. Tür ne olursa olsun panoya her zaman PNG gider.",
@@ -130,7 +130,6 @@
   "Window: the window you click": "Pencere: tıkladığınız pencere",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "İkisi de kapalıyken alıntı yalnızca pencerede görünür; gerisini Farklı kaydet ve Kopyala yapar. Farklı kaydet, burada ne ayarlanmış olursa olsun her zaman her türü ve her klasörü sunar.",
   "Write every picture to the folder below": "Her resmi aşağıdaki klasöre yaz",
-  "{0} fps": "{0} fps",
   "{0} recorded": "{0} kaydedildi",
   "{0} × {1} px": "{0} × {1} px"
 }

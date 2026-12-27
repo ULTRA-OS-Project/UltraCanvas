@@ -22,16 +22,26 @@ Quick pointers:
   see *Core conventions* in `AGENTS.md`
 - Text a person reads goes through `Tr` (`UltraLocalisation`); after adding
   one, run `python3 scripts/extract_ui_strings.py` (the English catalogues
-  under `media/locale/en/`) and `python3 scripts/check_locale_catalogues.py`;
+  under `media/locale/en/`) and `python3 scripts/check_locale_catalogues.py
+  --base origin/main`: a text a branch adds comes translated in every
+  language, or the check fails (`python3 scripts/locale_gaps.py` lists what
+  is missing, writes work lists and merges the translations);
   a catalogue there that conflicts in a merge is never merged by hand - merge
   the base, rerun `extract_ui_strings.py` (it rebuilds the conflicted file),
-  `git add` it
+  `git add` it (`scripts/merge_main.py` does all of that, and the translated
+  catalogues with it)
+- A window that is not an application's first opens over the window it
+  comes from, on that window's monitor: a parent (`config.parentWindow` /
+  `SetTransientParent`) and `CenterOnParent`, or `CenterOnActiveWindow()` -
+  never the platform's default place - see *Core conventions* in `AGENTS.md`
 - File paths are UTF-8 in every application: convert with `PathToUtf8` /
   `PathFromUtf8` (`UltraCanvasPathUtf8.h`), never `p.string()` or
   `fs::path(str)` — see *Core conventions* in `AGENTS.md`
 - End every reply that reports work with a `## Delivery` block, a
   `## Next Task` block and an `## Other recommendations` block — see
-  *Reporting back* in `AGENTS.md`
+  *Reporting back* in `AGENTS.md`; a question or offer to the user goes in
+  those blocks (an offer is the recommendation's own bullet), never in a
+  separate paragraph under them
 - `## Delivery` is not optional when code was written. Run
   `git status --short` before writing it and report what it says:
   1. **anything uncommitted?** — this container is thrown away when the
@@ -51,18 +61,39 @@ Quick pointers:
   `python3 scripts/check_pr_overlap.py` (or with `--branches` and the open
   PRs' heads from the GitHub tools): it predicts conflicts with the other open
   pull requests - see rule 4 of *Branch and pull-request rules* in `AGENTS.md`
+- Work that comes in steps is one pull request, opened when it is
+  complete: the steps are commits, verified where the session runs and
+  pushed with no pull request open - a pull request builds on three
+  machines at every push to it and cancels the build that was running - see
+  rule 11 of *Branch and pull-request rules* in `AGENTS.md`
+- When `main` has overtaken a branch (GitHub says the pull request
+  conflicts), run `python3 scripts/merge_main.py`: it merges `origin/main`
+  and resolves what a rule can - both sides' `// Version:` lines, the
+  catalogues in every language, generated files - and lists what is left for
+  a person; it never pushes - see rule 4 of *Branch and pull-request rules*
+  in `AGENTS.md`
+- A pull request that changes the browser build (`UltraCanvas/OS/WASM/`,
+  the wasm sysroot, `EMSCRIPTEN` branches, or an app built as a page or on
+  the runtime: UltraPaint, ArtCreator, UltraDBAdmin, the UltraStore web
+  store, UltraWeb) gets the `ci:wasm` label, or the WebAssembly build first
+  runs on `main` - see *Building and testing* in `AGENTS.md`
 - A pull request whose change is platform-specific (a platform layer,
   packaging, a bundled library, or code that behaves differently on Windows /
   macOS / ARM - file names, paths, `#ifdef _WIN32`) gets the `ci:distro`
-  label (and `ci:intel` when it touches macOS), or Linux arm64, Windows ARM
+  label (and `ci:macos-intel` when it touches macOS; one row alone is its own
+  label, `ci:linux-arm64`, `ci:windows-arm64`, ...), or Linux arm64, Windows ARM
   (and macOS Intel) are not built; a left-out row still
   reads green in seconds, so count only the rows that built - see rule 8 of
   *Branch and pull-request rules* in `AGENTS.md`; an Android change also gets
   `ci:emulator` (x86_64 and the emulator jobs, which a pull request
-  otherwise skips)
-- Apps listed in `.github/ci-apps.json` (UltraFIBU) are outside the
-  standard build: a pull request that changes one gets the label
-  `ci:<app>` (`ci:UltraFIBU`), or CI never builds it - see *Building and
+  otherwise skips), and an iOS change `ci:ios` (the iOS build, which a
+  pull request otherwise skips)
+- Apps listed in `.github/ci-apps.json` (UltraFIBU, UltraClaude, and the
+  `admin` group) are outside the standard build: a pull request that changes
+  one gets the label `ci:<app>` (`ci:UltraFIBU`, `ci:UltraClaude`,
+  `ci:admin`), or CI never builds it. The admin tools (UltraStoreAdmin,
+  UltraFeedback Admin, ULTRA OS News Admin, UltraAI ServerAdmin) are never in
+  a public package; a new admin app joins that group - see *Building and
   testing* in `AGENTS.md`
 - When you open a pull request, rename the chat so its title starts with
   the PR number (`#<n> <title>`, via `set_session_title`) — see rule 7 of

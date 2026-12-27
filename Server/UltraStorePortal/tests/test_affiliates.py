@@ -810,7 +810,9 @@ class BoundRenewalTests(BindingCase):
         self.report(order.public_id, amount="4.00", url="/v1/skrill/recurring", mb_transaction_id="900101")
         lines = [(l.payment.kind, l.basis, l.amount, l.merchant_part) for l in Commission.objects.order_by("id")]
         self.assertEqual(lines, [("sale", "bound_customer", D("0.20"), D("0.00")), ("renewal", "bound_customer", D("0.20"), D("0.00"))])
+        self.answers.append("<response><result>OK</result></response>")            # Skrill ends the recurring payment
         self.report(order.public_id, status="-3", mb_transaction_id="900100")      # the first payment charged back
+        self.assertEqual([fields["action"] for _, fields in self.calls], ["cancel_rec_payment"])
         self.assertEqual(sum(l.amount for l in Commission.objects.filter(affiliate=self.anna)), D("0.20"))
 
     def test_a_renewal_follows_the_customer(self):
@@ -1241,7 +1243,7 @@ class RestOfPhaseThreeTests(AffiliateCase):
 
     def test_a_payout_is_paid_through_skrill(self):
         from unittest import mock
-        from ultrastore_portal.billing import skrill
+        from ultrastore_portal.billing.providers import skrill
         calls = []
         def fake(url, fields):
             calls.append((url, fields))

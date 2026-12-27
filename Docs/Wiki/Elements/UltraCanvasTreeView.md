@@ -195,6 +195,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `AcceptsFocus` | `bool AcceptsFocus() const override` | The tree takes the keyboard focus - by Tab, or by a click on it - and while it holds it the arrow keys move the selection: Up / Down to the previous / next row, Left collapses or goes to the parent, Right expands or goes to the first child, Page Up / Page Down move a page of rows, Home / End go to the first / last … |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `Arrange` | `void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override` | TreeView is externally sized (explicit size or parent stretch); it has no intrinsic size, so the base block measure is sufficient. We only hook Arrange to recompute scrollbar geometry against the resolved finalBounds. |
+| `ForgetDestroyedWindow` | `void ForgetDestroyedWindow() override` |  |
 
 ## Overridable (protected)
 

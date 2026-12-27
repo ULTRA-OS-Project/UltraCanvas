@@ -2,6 +2,16 @@
 // CSS Flexbox layout: https://www.w3.org/TR/css-flexbox-1/#layout-algorithm
 // Implemented: row/column/reverse, wrap, grow, shrink, basis, gap,
 // justify-content, align-items, align-self, align-content (no Baseline).
+// Version: 1.7.0 - a line's free space is shared out from the items' flex base
+//                 sizes (CSS Flexbox 9.7), not from their hypothetical sizes: two
+//                 buttons with flex: 1 1 0 are half the line each, and one whose
+//                 minimum is more keeps it; a round freezes only the items held
+//                 by the kind of limit the line came out wrong for
+// Version: 1.6.5 - the cached lines and sizes belong to the padding and border they
+//                 were computed with: a scrolling container that keeps a strip
+//                 free for its scrollbar arranges at the same rectangle with a
+//                 wider padding, and a wrapping row in it was laid out in three
+//                 lines at the height of the two the wider content had
 // Version: 1.6.4 - an item's cross margins come off the cross extent it is measured at:
 //                 a wrapping label with side margins in a column was measured at the
 //                 column's full width, reported one line, and was then arranged
@@ -51,7 +61,7 @@
 //                 its content extent from the constraint rather than its own
 //                 explicit size, so a grown/stretched flex container lays out
 //                 its children against its USED size, not its flex-basis.
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"
@@ -204,15 +214,23 @@ namespace UltraCanvas {
 
             // ---- Step 5: resolve flexible lengths ------------------------------
 
+            // CSS Flexbox 9.7. The line's free space is shared out from the
+            // items' flex BASE sizes; an item's minimum or maximum only decides
+            // where it stops. Two buttons with flex: 1 1 0 are therefore half
+            // the line each, whatever their words - and one whose word needs
+            // more than half keeps that (its minimum) while the other takes
+            // the rest. Shared out on top of the hypothetical sizes, as it was,
+            // every item got its own minimum plus an equal part: "Auto" came
+            // out narrower than "Equalize".
             void resolveFlexibleLengths(std::vector<Item*>& line,
                                         float availableMain,
                                         float mainGap) {
                 if (line.empty()) return;
 
-                // Free space = inner main size − Σ(outer flex base sizes) − Σ gaps,
-                // where "outer" includes each item's main-axis margins (CSS Flexbox §9.7).
-                // Margins must be deducted here so grow items don't absorb the margin
-                // slack of their (frozen) siblings and overflow the container.
+                // Free space = inner main size − Σ(outer sizes) − Σ gaps, where
+                // "outer" includes each item's main-axis margins. Margins must be
+                // deducted here so grow items don't absorb the margin slack of
+                // their (frozen) siblings and overflow the container.
                 float marginMain = 0.f;
                 for (auto* it : line) marginMain += it->marginMainStart + it->marginMainEnd;
 
@@ -220,52 +238,71 @@ namespace UltraCanvas {
                 float sumHypo = 0.f;
                 for (auto* it : line) sumHypo += it->hypoMain;
 
+                // Step 1: grow when the hypothetical sizes leave room, shrink otherwise.
                 bool growing = (sumHypo + used) < availableMain;
 
-                // Initialize target sizes = hypothetical.
+                // Step 2: what cannot flex takes its hypothetical size - no
+                // factor, or a base size already past where flexing could
+                // take it (above its maximum when growing, below its minimum
+                // when shrinking). Everything else starts at its base size.
                 for (auto* it : line) {
-                    it->mainSize = it->hypoMain;
-                    it->frozen = false;
+                    const float factor = growing ? it->fi.grow : it->fi.shrink;
+                    it->frozen = factor <= 0.f ||
+                                 (growing ? it->baseSize > it->hypoMain : it->baseSize < it->hypoMain);
+                    it->mainSize = it->frozen ? it->hypoMain : it->baseSize;
                 }
 
-                // Items with grow=0 (or shrink=0 in the shrink case) cannot flex.
-                for (auto* it : line) {
-                    if (growing  && it->fi.grow   == 0.f) it->frozen = true;
-                    if (!growing && it->fi.shrink == 0.f) it->frozen = true;
-                }
-
-                // Fixed-point iteration: distribute remaining free space until
-                // all items are frozen by min/max clamping or the budget is spent.
-                for (int iter = 0; iter < 64; ++iter) {
-                    float sumSize = 0.f;
-                    for (auto* it : line) sumSize += it->mainSize;
-                    float free = availableMain - used - sumSize;
-                    if (std::fabs(free) < 0.001f) break;
-
+                // Step 4: share the free space among the unfrozen, clamp, and
+                // freeze the ones the clamp caught - only those the line as a
+                // whole came out wrong for: the ones held up by a minimum when
+                // the line is now too long, the ones held down by a maximum
+                // when it is too short. The others are sized again in the next
+                // round, from their base sizes and what is then left. Every
+                // round freezes at least one item.
+                std::vector<int> violation(line.size(), 0);   // +1 raised to a minimum, -1 cut to a maximum
+                for (size_t round = 0; round <= line.size(); ++round) {
+                    float taken = 0.f;         // frozen: their size; unfrozen: their base size
                     float totalFactor = 0.f;
                     for (auto* it : line) {
-                        if (it->frozen) continue;
+                        if (it->frozen) { taken += it->mainSize; continue; }
+                        taken += it->baseSize;
                         totalFactor += growing ? it->fi.grow
                                                : it->fi.shrink * std::max(1.f, it->baseSize);
                     }
-                    if (totalFactor <= 0.f) break;
+                    if (totalFactor <= 0.f) break;   // nothing left to flex
 
-                    bool anyClamped = false;
-                    for (auto* it : line) {
+                    float free = availableMain - used - taken;
+                    free = growing ? std::max(0.f, free) : std::min(0.f, free);
+
+                    float totalViolation = 0.f;
+                    for (size_t i = 0; i < line.size(); ++i) {
+                        Item* it = line[i];
+                        violation[i] = 0;
                         if (it->frozen) continue;
                         float factor = growing
                             ? it->fi.grow
                             : it->fi.shrink * std::max(1.f, it->baseSize);
-                        float delta = free * (factor / totalFactor);
-                        float target = it->mainSize + delta;
-                        float clamped = std::clamp(target, it->minMain, it->maxMain);
-                        if (clamped != target) {
-                            anyClamped = true;
-                            it->frozen = true;
-                        }
+                        float target = it->baseSize + free * (factor / totalFactor);
+                        // A minimum above the maximum wins, as in CSS.
+                        float clamped = std::max(std::min(target, it->maxMain), it->minMain);
+                        if (clamped > target + 0.0005f)      violation[i] = 1;
+                        else if (clamped < target - 0.0005f) violation[i] = -1;
+                        totalViolation += clamped - target;
                         it->mainSize = clamped;
                     }
-                    if (!anyClamped) break;
+
+                    bool anyLeft = false;
+                    for (size_t i = 0; i < line.size(); ++i) {
+                        Item* it = line[i];
+                        if (it->frozen) continue;
+                        if (std::fabs(totalViolation) < 0.001f ||
+                            (totalViolation > 0.f ? violation[i] > 0 : violation[i] < 0)) {
+                            it->frozen = true;
+                        } else {
+                            anyLeft = true;
+                        }
+                    }
+                    if (!anyLeft) break;
                 }
             }
 
@@ -706,12 +743,13 @@ namespace UltraCanvas {
                                        const MeasureConstraints& c,
                                        const LayoutContext& ctx) {
                 if (auto* fc = dynamic_cast<FlexComputed*>(e.layoutComputed.get());
-                    fc && fc->valid && fc->key == c) {
+                    fc && fc->valid && fc->key == c && fc->BoxMatches(e.box)) {
                     return fc->state;
                 }
                 int prevCount = e.layoutComputed ? e.layoutComputed->recomputeCount : 0;
                 auto fc = std::make_unique<FlexComputed>();
                 fc->key   = c;
+                fc->TakeBox(e.box);
                 fc->valid = true;
                 fc->recomputeCount = prevCount + 1;
                 fc->state = computeFlex(e, c, ctx);

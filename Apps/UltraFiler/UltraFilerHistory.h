@@ -9,8 +9,34 @@
 // How many entries a list keeps is Settings > Extras > History & Favorites'
 // "Limit of entries" (UltraFilerSettings::historyMaxEntries), applied through
 // SetLimit(); the cap is per section, so files cannot crowd out apps.
+//
+// What UltraFiler records is only what was used through UltraFiler. What was
+// used in any other program - a document saved from a word processor, a
+// download, a picture a messenger wrote - is in the system's own recent-files
+// list, which the window reads off the UI thread and hands over with
+// SetSystemItems(). ShownPaths() answers with both: one list, newest first, one
+// row per file, as long as the limit allows. The system's entries are never
+// written to history.txt - the list is the system's, and is read again each
+// in the background. "Clear History" cannot empty that list (it serves
+// every other program too), so it remembers when it was asked instead
+// (a "cleared" line in history.txt) and shows nothing the system saw used
+// before that moment.
+//
+// Showing the lists asks nothing of the disk: ShownPaths() answers from
+// memory. Which recorded entries are still there is found out off the UI
+// thread (UltraFilerPathReading.h) and handed over - a share that is gone
+// takes the system many seconds to say so, and the clock button used to wait
+// for it. An entry that is not there now is left out of the view but stays
+// recorded (SetMissing): the stick or the network drive it is on may come
+// back. Only one that was deleted for certain is forgotten (Forget).
+// Version: 1.4.0 - Forget: only what was deleted leaves the lists. An entry whose drive was not
+//                  connected was dropped for good (ForgetMissing, Paths)
+// Version: 1.3.0 - ShownPaths: the lists without touching the disk; SetMissing / ForgetMissing,
+//                  which entries are gone being found out on a worker thread
+// Version: 1.2.0 - the system's own recent files join the lists (SetSystemItems, a merged
+//                  Paths()); Clear / ClearAll remember when, so they hide those too
 // Version: 1.1.1 - a name outside the Windows code page is no longer forgotten
-// Last Modified: 2026-10-07
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -24,6 +50,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace UltraCanvas {
@@ -77,6 +104,7 @@ public:
     void Record(FilerHistoryKind kind, const std::string& path) {
         if (path.empty()) return;
         std::vector<FilerHistoryItem>& list = ListOf(kind);
+        missing[IndexOf(kind)].erase(path);   // used just now, so it is there
 
         FilerHistoryItem item;
         item.path = path;
@@ -93,29 +121,120 @@ public:
         Save();
     }
 
-    // ===== READING =====
-    // The remembered paths, most recently used first. Entries that have
-    // meanwhile disappeared from disk are forgotten here rather than shown as
-    // dead tiles, so the lists heal themselves as the filesystem changes.
-    std::vector<std::string> Paths(FilerHistoryKind kind) {
-        std::vector<FilerHistoryItem>& list = ListOf(kind);
-        std::vector<std::string> paths;
-        paths.reserve(list.size());
-        const size_t before = list.size();
-        std::error_code ec;
-        for (size_t i = 0; i < list.size();) {
-            // The path is UTF-8. Handed over as a plain string, Windows read
-            // it in the ANSI code page, found no such file for any name the
-            // code page cannot hold (Thai, CJK, emoji) and dropped the entry.
-            if (!std::filesystem::exists(UltraCanvas::PathFromUtf8(list[i].path), ec) || ec) {
-                ec.clear();
-                list.erase(list.begin() + i);
-                continue;
-            }
-            paths.push_back(list[i].path);
-            ++i;
+    // ===== THE SYSTEM'S OWN LIST =====
+    // What the platform lists as used lately in any program, already sorted
+    // into this history's kinds and newest first (UltraFilerSystemRecents.h
+    // does both, off the UI thread, and leaves out what is no longer on
+    // disk). Replaces the list handed over before. Says whether anything
+    // changed, so a view on screen is redrawn only when it has something new
+    // to show.
+    bool SetSystemItems(FilerHistoryKind kind, std::vector<FilerHistoryItem> items) {
+        std::vector<FilerHistoryItem>& list = systemLists[IndexOf(kind)];
+        const bool same = list.size() == items.size() &&
+                std::equal(list.begin(), list.end(), items.begin(),
+                        [](const FilerHistoryItem& a, const FilerHistoryItem& b) {
+                            return a.lastUsed == b.lastUsed && a.path == b.path;
+                        });
+        if (same) return false;
+        list = std::move(items);
+        return true;
+    }
+
+    const std::vector<FilerHistoryItem>& SystemItems(FilerHistoryKind kind) const {
+        return systemLists[IndexOf(kind)];
+    }
+
+    // The moment the list was last cleared (0: never). What the system saw
+    // used at or before it is not shown.
+    std::time_t ClearedAt(FilerHistoryKind kind) const {
+        return clearedAt[IndexOf(kind)];
+    }
+
+    // One file under two spellings: the system writes "C:\Users\..." where
+    // a path UltraFiler recorded may say "c:/Users/...". The key the two are
+    // compared by - never a path to open.
+    static std::string PathKey(const std::string& path) {
+        std::string key = path;
+#if defined(_WIN32) || defined(_WIN64)
+        for (char& c : key) {
+            if (c == '/') c = '\\';
+            else if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
         }
-        if (list.size() != before) Save();
+#endif
+        // "C:\Work\" is "C:\Work"; a root ("/", "C:\") keeps its separator.
+        while (key.size() > 1 && (key.back() == '/' || key.back() == '\\') &&
+               !(key.size() == 3 && key[1] == ':'))
+            key.pop_back();
+        return key;
+    }
+
+    // ===== WHAT IS GONE FROM THE DISK =====
+    // The recorded entries found missing, as they were when they were looked
+    // for: they are left out of ShownPaths(), but stay recorded - a stick
+    // that is pulled out, a share out of reach, comes back. Replaces what was
+    // found missing before. An entry used again since it was looked for is
+    // there, whatever the search said.
+    void SetMissing(FilerHistoryKind kind, const std::vector<FilerHistoryItem>& gone) {
+        std::unordered_set<std::string>& set = missing[IndexOf(kind)];
+        set.clear();
+        for (const FilerHistoryItem& item : gone) {
+            const std::vector<FilerHistoryItem>& list = ListOf(kind);
+            auto it = std::find_if(list.begin(), list.end(),
+                    [&item](const FilerHistoryItem& i) { return i.path == item.path; });
+            if (it != list.end() && it->lastUsed == item.lastUsed) set.insert(item.path);
+        }
+    }
+
+    // Forgets entries whose file was deleted for certain (CheckHistoryItems),
+    // as they were when they were looked for: one used again since stays.
+    // Returns how many went.
+    size_t Forget(FilerHistoryKind kind, const std::vector<FilerHistoryItem>& deleted) {
+        std::vector<FilerHistoryItem>& list = ListOf(kind);
+        size_t forgotten = 0;
+        for (const FilerHistoryItem& item : deleted) {
+            auto it = std::find_if(list.begin(), list.end(),
+                    [&item](const FilerHistoryItem& i) { return i.path == item.path; });
+            if (it == list.end() || it->lastUsed != item.lastUsed) continue;
+            missing[IndexOf(kind)].erase(item.path);
+            list.erase(it);
+            ++forgotten;
+        }
+        if (forgotten > 0) Save();
+        return forgotten;
+    }
+
+    // ===== READING =====
+    // The remembered paths, most recently used first: what UltraFiler
+    // recorded and what the system lists (SetSystemItems), as one list with
+    // one row per file, cut at the limit. From memory: what was last found
+    // missing (SetMissing) is left out, and nothing is asked of the disk.
+    std::vector<std::string> ShownPaths(FilerHistoryKind kind) const {
+        const std::vector<FilerHistoryItem>& list = lists[IndexOf(kind)];
+        const std::unordered_set<std::string>& gone = missing[IndexOf(kind)];
+        // Both lists by date. The recorded entries go in first and the sort
+        // is stable, so of two uses in the same second UltraFiler's own
+        // leads; of one file in both, the newer use is the row that stays.
+        const std::vector<FilerHistoryItem>& system = systemLists[IndexOf(kind)];
+        const std::time_t cleared = clearedAt[IndexOf(kind)];
+        std::vector<const FilerHistoryItem*> rows;
+        rows.reserve(list.size() + system.size());
+        for (const FilerHistoryItem& item : list)
+            if (!gone.count(item.path)) rows.push_back(&item);
+        for (const FilerHistoryItem& item : system)
+            if (item.lastUsed > cleared) rows.push_back(&item);
+        std::stable_sort(rows.begin(), rows.end(),
+                [](const FilerHistoryItem* a, const FilerHistoryItem* b) {
+                    return a->lastUsed > b->lastUsed;
+                });
+
+        std::vector<std::string> paths;
+        paths.reserve(std::min(rows.size(), itemsPerKind));
+        std::unordered_set<std::string> shown;
+        for (const FilerHistoryItem* row : rows) {
+            if (paths.size() >= itemsPerKind) break;
+            if (!shown.insert(PathKey(row->path)).second) continue;
+            paths.push_back(row->path);
+        }
         return paths;
     }
 
@@ -124,13 +243,21 @@ public:
     }
 
     // ===== CLEARING =====
+    // Empties what UltraFiler recorded, and notes the moment: the system's
+    // list is not UltraFiler's to empty, so what it holds from before now is
+    // left out of the view instead.
     void Clear(FilerHistoryKind kind) {
         ListOf(kind).clear();
+        missing[IndexOf(kind)].clear();
+        clearedAt[IndexOf(kind)] = std::time(nullptr);
         Save();
     }
 
     void ClearAll() {
+        const std::time_t now = std::time(nullptr);
         for (std::vector<FilerHistoryItem>& list : lists) list.clear();
+        for (std::unordered_set<std::string>& gone : missing) gone.clear();
+        for (std::time_t& cleared : clearedAt) cleared = now;
         Save();
     }
 
@@ -148,6 +275,8 @@ public:
 
     bool Load() {
         for (std::vector<FilerHistoryItem>& list : lists) list.clear();
+        for (std::unordered_set<std::string>& gone : missing) gone.clear();
+        for (std::time_t& cleared : clearedAt) cleared = 0;
 
         std::ifstream file(UltraCanvas::PathFromUtf8(GetHistoryPath()));
         if (!file.is_open()) return false;
@@ -165,6 +294,17 @@ public:
             if (t2 == std::string::npos) continue;
             const size_t t3 = line.find('\t', t2 + 1);
             if (t3 == std::string::npos) continue;
+
+            // "cleared <TAB> when <TAB> 0 <TAB> kind": the moment a list was
+            // last cleared. A line of its own kind, so a release that does
+            // not know it skips it like any other it cannot read.
+            if (line.compare(0, t1, kClearedLine) == 0) {
+                FilerHistoryKind clearedKind;
+                if (ParseKind(line.substr(t3 + 1), clearedKind))
+                    clearedAt[IndexOf(clearedKind)] = static_cast<std::time_t>(
+                            std::strtoll(line.substr(t1 + 1, t2 - t1 - 1).c_str(), nullptr, 10));
+                continue;
+            }
 
             FilerHistoryKind kind;
             if (!ParseKind(line.substr(0, t1), kind)) continue;
@@ -195,9 +335,8 @@ public:
         }
         // A file longer than the limit in force - the limit was lowered while
         // UltraFiler was not running, or the file was edited by hand - is
-        // written back at its new length, the way Paths() writes back the
-        // entries it found gone. What the view shows and what the file holds
-        // then stay the same thing.
+        // written back at its new length, so what the view shows and what the
+        // file holds stay the same thing.
         if (TrimToLimit()) Save();
         return true;
     }
@@ -213,6 +352,11 @@ public:
 
         file << "# UltraFiler History\n";
         file << "# kind<TAB>last used (epoch seconds)<TAB>use count<TAB>path\n";
+        for (size_t k = 0; k < kFilerHistoryKindCount; ++k) {
+            if (clearedAt[k] > 0)
+                file << kClearedLine << '\t' << static_cast<long long>(clearedAt[k])
+                     << "\t0\t" << KindName(static_cast<FilerHistoryKind>(k)) << '\n';
+        }
         for (size_t k = 0; k < kFilerHistoryKindCount; ++k) {
             for (const FilerHistoryItem& item : lists[k]) {
                 file << KindName(static_cast<FilerHistoryKind>(k)) << '\t'
@@ -267,7 +411,16 @@ private:
         return false;
     }
 
+    // The first field of the line that says when a list was cleared.
+    static constexpr const char* kClearedLine = "cleared";
+
     std::vector<FilerHistoryItem> lists[kFilerHistoryKindCount];
+    // What the system lists, per kind - never saved (see the file's head).
+    std::vector<FilerHistoryItem> systemLists[kFilerHistoryKindCount];
+    // The recorded paths last found gone from the disk, per kind (SetMissing).
+    std::unordered_set<std::string> missing[kFilerHistoryKindCount];
+    // When each list was last cleared; 0 when it never was.
+    std::time_t clearedAt[kFilerHistoryKindCount] = {};
     size_t itemsPerKind = kDefaultItemsPerKind;
 };
 

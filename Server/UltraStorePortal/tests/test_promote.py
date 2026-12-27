@@ -17,6 +17,7 @@ from django.test import override_settings
 from django.utils import timezone
 
 from ultrastore_portal.billing.models import Order
+from ultrastore_portal.billing.providers import skrill
 from ultrastore_portal.promote import decide, services
 from ultrastore_portal.promote.models import Attribution, Balance, Campaign, Click, DayCount, LedgerEntry, Placement, TopUp
 from ultrastore_portal.store.models import AuditEntry, Report, Setting
@@ -254,8 +255,9 @@ class CountingTests(PromoteCase):
         self.assertEqual(DayCount.objects.filter(orders__gt=0).count(), 0)    # an order that is not paid is no order
         from ultrastore_portal.billing import services as billing
         found = Order.objects.get(public_id=order["order_id"])
-        billing.report_status(billing.test_report(found, "2"))
-        billing.report_status(billing.test_report(found, "2"))                # the provider repeats itself
+        report = billing.test_report(found)
+        billing.apply(report)
+        billing.apply(report)                # the provider repeats itself
         count = DayCount.objects.get(campaign__app=paid)
         self.assertEqual((count.orders, count.revenue), (1, Decimal("19.90")))
         total = services.report(Campaign.objects.filter(app=paid))["total"]
@@ -442,14 +444,11 @@ class BalanceTests(PromoteCase):
         # Coming back proves nothing: only the provider's signed report pays in.
         self.client.get(f"/promote/topup/{topup.public_id}/return/")
         self.assertEqual(self.balance(self.acme), Decimal("0.00"))
-        forged = {**services.test_topup_report(topup, "2"), "md5sig": "0" * 32}
-        from ultrastore_portal.billing import services as billing
-        with self.assertRaises(billing.BillingError):
-            services.topup_report(forged)
-        less = services.test_topup_report(topup, "2")
-        less.update(amount="1.00", mb_amount="1.00")
-        with self.assertRaises(billing.BillingError):
-            services.topup_report(less)                                             # signed for another amount than was paid in
+        with self.settings(SKRILL_PAY_TO_EMAIL="shop@ultraos.eu", SKRILL_SECRET_WORD="the secret word", SKRILL_MERCHANT_ID="4711"):
+            for amount, right, status in (("25.00", False, 403), ("1.00", True, 400)):             # not Skrill's; another amount than was to be paid in
+                fields = {"transaction_id": topup.public_id, "mb_transaction_id": "1", "mb_amount": amount, "mb_currency": "EUR", "status": "2"}
+                fields["md5sig"] = skrill.status_signature("4711", topup.public_id, "the secret word", amount, "EUR", "2") if right else "0" * 32
+                self.assertEqual(self.client.post("/v1/skrill/status", fields).status_code, status)
         self.assertEqual(self.balance(self.acme), Decimal("0.00"))
         self.client.post(f"/promote/topup/{topup.public_id}/test/", {"outcome": "paid"})
         self.client.post(f"/promote/topup/{topup.public_id}/test/", {"outcome": "paid"})   # the report again

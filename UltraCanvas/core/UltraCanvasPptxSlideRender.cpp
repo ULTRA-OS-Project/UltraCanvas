@@ -1,5 +1,7 @@
 // core/UltraCanvasPptxSlideRender.cpp
 // A PowerPoint slide drawn as a picture - see UltraCanvasPptxSlideRender.h.
+// Version: 1.7.0 - a preset shape's text in the preset's text rectangle (an ellipse's, a hexagon's,
+//                  an arrow's shaft ...), not the whole box
 // Version: 1.6.0 - a Windows metafile picture (EMF, WMF: a .ppt's OLE objects, charts among them) drawn
 //                  through the vector readers, as vectors
 // Version: 1.5.0 - PptxSlideDrawOptions::background (false: the shapes alone)
@@ -212,6 +214,54 @@ void Arrowhead(IRenderContext* ctx, double fromX, double fromY, double tipX, dou
     ctx->ClosePath();
     ctx->SetFillPaint(color);
     ctx->Fill();
+}
+
+// Where a preset shape's text goes: the preset's text rectangle (ECMA-376
+// presetShapeDefinitions.xml, a:rect) worked out for a `w` x `h` box with the
+// preset's default adjust values (as the outline is drawn), in the box's
+// coordinates; the whole box for a preset not listed here.
+Rect2Dd PresetTextBox(const std::string& preset, double w, double h) {
+    const double ss = std::min(w, h), hc = w / 2, vc = h / 2;
+    auto box = [](double l, double t, double r, double b) { return Rect2Dd(l, t, std::max(0.0, r - l), std::max(0.0, b - t)); };
+    if (preset == "roundRect") {                              // adj 16667
+        const double i = ss * 16667.0 / 100000.0 * 29289.0 / 100000.0;
+        return box(i, i, w - i, h - i);
+    }
+    if (preset == "ellipse" || preset == "flowChartConnector") {
+        const double dx = w / 2 * std::cos(45 * kDegrees), dy = h / 2 * std::sin(45 * kDegrees);
+        return box(hc - dx, vc - dy, hc + dx, vc + dy);
+    }
+    if (preset == "diamond" || preset == "flowChartDecision") return box(w / 4, h / 4, w * 3 / 4, h * 3 / 4);
+    if (preset == "triangle") return box(w / 4, vc, w * 3 / 4, h);                 // adj 50000
+    if (preset == "rtTriangle") return box(0, h * 7 / 12, w * 5 / 12, h);
+    if (preset == "octagon") {                                // adj 29289
+        const double i = ss * 29289.0 / 100000.0 / 2;
+        return box(i, i, w - i, h - i);
+    }
+    if (preset == "hexagon") {                                // adj 25000, vf 115470
+        const double maxAdj = 50000.0 * w / ss, a = std::clamp(25000.0, 0.0, maxAdj);
+        const double q1 = -maxAdj / 2, q2 = a + q1;
+        const double q3 = q2 > 0 ? 4 : 2, q4 = q2 > 0 ? 3 : 2, q5 = q2 > 0 ? q1 : 0;
+        const double q8 = q3 - (a + q5) / q1 * q4;
+        return box(w * q8 / 24, h * q8 / 24, w - w * q8 / 24, h - h * q8 / 24);
+    }
+    // Block arrows (adj1 50000: the shaft half the width across; adj2 50000):
+    // the shaft and as far into the head as the shaft's edge reaches.
+    if (preset == "rightArrow" || preset == "leftArrow") {
+        const double a2 = std::clamp(50000.0, 0.0, 100000.0 * w / ss);
+        const double dx1 = ss * a2 / 100000, dy1 = h * 50000.0 / 200000, y1 = vc - dy1, y2 = vc + dy1;
+        const double dx2 = vc > 0 ? y1 * dx1 / vc : 0;
+        if (preset == "rightArrow") return box(0, y1, w - dx1 + dx2, y2);
+        return box(dx1 - dx2, y1, w, y2);
+    }
+    if (preset == "downArrow" || preset == "upArrow") {
+        const double a2 = std::clamp(50000.0, 0.0, 100000.0 * h / ss);
+        const double dy1 = ss * a2 / 100000, dx1 = w * 50000.0 / 200000, x1 = hc - dx1, x2 = hc + dx1;
+        const double dy2 = hc > 0 ? x1 * dy1 / hc : 0;
+        if (preset == "downArrow") return box(x1, 0, x2, h - dy1 + dy2);
+        return box(x1, dy1 - dy2, x2, h);
+    }
+    return Rect2Dd(0, 0, w, h);
 }
 
 // "emf" or "wmf" when the bytes are a Windows metafile, else "": an EMF's
@@ -665,6 +715,18 @@ private:
             ctx_->Translate(cx, cy);
             ctx_->Rotate(turn * kDegrees);
             ctx_->Translate(-cx, -cy);
+        }
+        // A drawn preset's text in the preset's text rectangle, which flips
+        // with the shape (its words do not). The context is turned about the
+        // box's centre, by 180 more when flipped upside down: the rectangle
+        // is given before that turn - so mirrored across when exactly one of
+        // the flips is set, and never up and down. Vertical text keeps the
+        // whole box.
+        if (shape.customPath.empty() && !shape.geometry.empty() && shape.placeholder.empty() &&
+            shape.textRotation == 0) {
+            Rect2Dd area = PresetTextBox(shape.geometry, box.width, box.height);
+            if (shape.flipH != shape.flipV) area.x = box.width - area.x - area.width;
+            frame = Rect2Dd(box.x + area.x, box.y + area.y, area.width, area.height);
         }
         if (shape.textRotation == 90 || shape.textRotation == 270)
             frame = Rect2Dd(cx - box.height * 0.5, cy - box.width * 0.5, box.height, box.width);

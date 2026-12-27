@@ -111,12 +111,13 @@ bool Base64UrlDecode(const std::string& text, std::vector<uint8_t>& out) {
 
 } // namespace
 
-HttpCall UltraNetHttpCall() {
-    return [](const std::string& method, const std::string& url, const std::string& jsonBody) {
+HttpCall UltraNetHttpCall(const std::string& bearerToken) {
+    return [bearerToken](const std::string& method, const std::string& url, const std::string& jsonBody) {
         HttpReply out;
         if (!UltraNet_IsInitialized()) UltraNet_Initialize();
         UltraNetHttpRequest request;
         request.url = url;
+        if (!bearerToken.empty()) request.headers.Set("Authorization", "Bearer " + bearerToken);
         request.method = method == "POST" ? UltraNetHttpMethod::Post : UltraNetHttpMethod::Get;
         request.options.httpsOnlyRedirects = true;
         request.options.maxReceiveSize = int64_t(1) << 20;
@@ -132,6 +133,41 @@ HttpCall UltraNetHttpCall() {
         if (!response.IsComplete()) out.error = response.transferError;
         return out;
     };
+}
+
+namespace {
+// "https", "store.ultraos.eu:8443" of "https://Store.UltraOS.eu:8443/v1"; false for anything else.
+bool SchemeAndHost(const std::string& url, std::string& scheme, std::string& host) {
+    const size_t colon = url.find("://");
+    if (colon == std::string::npos) return false;
+    scheme.clear();
+    for (size_t i = 0; i < colon; ++i) scheme += static_cast<char>(std::tolower(static_cast<unsigned char>(url[i])));
+    size_t end = url.find_first_of("/?#", colon + 3);
+    if (end == std::string::npos) end = url.size();
+    host.clear();
+    for (size_t i = colon + 3; i < end; ++i) host += static_cast<char>(std::tolower(static_cast<unsigned char>(url[i])));
+    // No user:password@ in front of a host a token is sent to.
+    return !host.empty() && host.find('@') == std::string::npos && (scheme == "https" || scheme == "http");
+}
+
+bool ThisMachine(const std::string& hostAndPort) {
+    if (hostAndPort.rfind("[::1]", 0) == 0) return true;
+    const std::string host = hostAndPort.substr(0, hostAndPort.find(':'));
+    return host == "localhost" || host == "127.0.0.1";
+}
+} // namespace
+
+bool PaymentServiceIsTheAccounts(const std::string& paymentUrl, const std::string& accountUrl) {
+    std::string payScheme, payHost, accountScheme, accountHost;
+    if (!SchemeAndHost(paymentUrl, payScheme, payHost) || !SchemeAndHost(accountUrl, accountScheme, accountHost)) return false;
+    const bool local = ThisMachine(payHost) && ThisMachine(accountHost);
+    if (!local && (payScheme != "https" || accountScheme != "https")) return false;
+    if (payHost == accountHost) return true;
+    // account.<domain> and store.<domain>, the domain itself two labels or more.
+    const std::string accountPrefix = "account.", storePrefix = "store.";
+    if (accountHost.rfind(accountPrefix, 0) != 0 || payHost.rfind(storePrefix, 0) != 0) return false;
+    const std::string domain = accountHost.substr(accountPrefix.size());
+    return domain == payHost.substr(storePrefix.size()) && domain.find('.') != std::string::npos && domain.find(':') == std::string::npos;
 }
 
 std::string BuyerCountry(const std::string& setting, const std::string& accountCountry, const std::string& systemCountry) {

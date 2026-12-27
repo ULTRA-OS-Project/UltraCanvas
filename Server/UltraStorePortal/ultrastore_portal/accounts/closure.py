@@ -16,18 +16,23 @@ Two ways to leave, because they mean different things:
 still names something, with the address replaced (and free again), the name
 and the password gone, every grant, token, sign-in and consent removed, the
 second factor removed, the
-recovery keys applications left with it removed, the memberships removed, the name taken off what it wrote on the
+recovery keys applications left with it removed, everything it kept in the
+cloud storage deleted, the memberships removed, the name taken off what it wrote on the
 feedback board, and the audit rows it acted in naming "account <id>"
 in place of the address. Orders are not the account's (a purchase is
 reached by its order's secret) and stay as the law asks.
 
 An operator's account and the owner of a publisher cannot leave this way:
 the first is removed by another operator, the second hands the publisher
-over first - an app must not be left with nobody behind it.
+over first - an app must not be left with nobody behind it. Nor can an
+account whose cloud storage is renewed (storage/): its subscription is
+cancelled first.
 
 `maintain()` erases what is due; a daily timer runs it
 (`ultrastore-portal accounts maintain`).
 
+Version: 0.24.0 - what an account keeps in the cloud storage goes with it
+Version: 0.22.0 - a storage subscription is cancelled before its account goes
 Version: 0.8.0
 """
 
@@ -57,6 +62,8 @@ def refusal(user) -> str:
         return "An operator's account is removed by another operator, not from this page."
     if PublisherMember.objects.filter(user=user, role=PublisherMember.OWNER).exists():
         return "This account owns a publisher. Hand the publisher over, or ask the store to close it, before the account goes."
+    if _storage().renewed_for(user).exists():
+        return "This account pays for cloud storage that is renewed. Cancel the subscription on the store's storage page before the account goes."
     return ""
 
 
@@ -80,6 +87,15 @@ def _affiliates():
     account's profile is closed with it, comes back with it, and is
     emptied when the account is erased."""
     from ..affiliates import services
+
+    return services
+
+
+def _storage():
+    """The cloud storage an account pays for: a subscription is ended
+    before its account goes, so that nobody pays for what they cannot
+    reach."""
+    from ..storage import services
 
     return services
 
@@ -150,6 +166,7 @@ def erase(user) -> User:
     from ..feedback import services as feedback
     from ..identity import recovery
     from ..identity.models import Consent, Grant, SignIn
+    from ..storage import files
     from ..store.models import AuditEntry, PublisherMember
     from ..store.services import audit
 
@@ -164,6 +181,9 @@ def erase(user) -> User:
     recovery.erase(user)                          # the halves of the applications' recovery keys
     PublisherMember.objects.filter(user=user).delete()
     _affiliates().account_erased(user)
+    storage = _storage()
+    storage.end_renewals(storage.renewed_for(user), "the account was erased")
+    files.erase(user)                             # what it kept in the cloud storage
     feedback.account_erased(user)                 # what they wrote stays, without their name
     AuditEntry.objects.filter(actor=user).update(actor_name=f"account {user.pk}")
     user.email = f"erased-{user.pk}@erased.invalid"

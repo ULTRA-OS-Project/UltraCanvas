@@ -1,11 +1,18 @@
 // Apps/UltraDBAdmin/engine/DbAdminImport.cpp
+// Version: 0.2.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminImport.h"
 
+#include <UltraLocalisation/UltraLocalisation.h>
+
 #include <algorithm>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+
 namespace {
 
 bool Digit(char c) { return c >= '0' && c <= '9'; }
@@ -152,7 +159,7 @@ std::vector<std::string> FileColumnNames(const ImportGrid& grid, bool header) {
     for (size_t c = 0; c < width; ++c) {
         std::string name;
         if (header && !grid.rows.empty() && c < grid.rows[0].size()) name = Trimmed(grid.rows[0][c].text);
-        names.push_back(name.empty() ? "Column " + std::to_string(c + 1) : name);
+        names.push_back(name.empty() ? TrF("Column {0}", c + 1) : name);
     }
     return names;
 }
@@ -210,19 +217,19 @@ size_t DataRows(const ImportGrid& grid, const ImportMapping& mapping) {
 }
 
 std::string CheckMapping(const UltraDbTableSchema& table, const ImportGrid& grid, const ImportMapping& mapping) {
-    if (DataRows(grid, mapping) == 0) return "The file has no rows to import.";
-    if (mapping.source.size() != table.columns.size()) return "The mapping does not fit the table.";
+    if (DataRows(grid, mapping) == 0) return Tr("The file has no rows to import.");
+    if (mapping.source.size() != table.columns.size()) return Tr("The mapping does not fit the table.");
     bool any = false;
     for (size_t t = 0; t < table.columns.size(); ++t) {
         const UltraDbColumnSchema& column = table.columns[t];
         if (mapping.source[t] >= 0) {
-            if (column.generated) return column.name + " is computed by the database: it takes no value.";
+            if (column.generated) return TrF("{0} is computed by the database: it takes no value.", column.name);
             any = true;
         } else if (!Optional(column)) {
-            return column.name + " must have a value and has no default: give it a column of the file.";
+            return TrF("{0} must have a value and has no default: give it a column of the file.", column.name);
         }
     }
-    return any ? std::string() : "Give at least one column of the table a column of the file.";
+    return any ? std::string() : Tr("Give at least one column of the table a column of the file.");
 }
 
 UltraDbValue ImportValue(const ImportCell& cell, const UltraDbColumnSchema& column, bool emptyIsNull) {

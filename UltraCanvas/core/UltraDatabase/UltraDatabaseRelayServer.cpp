@@ -22,15 +22,36 @@
 //   server  {c, view, filter, schema}    -> {rows}       sessions / settings / sizes / status
 //   stopsql {c, target, end}             -> {sql}
 //   stop    {c, target, end}             -> {stopped}
-// exec, batch, cursor and fetch run under the statement time-out
-// (UltraDbRelayLimits): a watchdog thread cancels the session's connection
-// when one outlives it.
+// A document store's (MongoDB's) verbs, UltraDatabaseDocument.h's: open
+// answers {documents: true} for one, and each answers {result, ...} - the
+// outcome travels as a statement's does, so a write that failed half-way
+// still says what it wrote:
+//   docinsert   {c, collection, documents, batch, ordered} -> {result, write}
+//   docfind     {c, collection, filter, options}           -> {result, documents}
+//   doccount    {c, collection, filter}                    -> {result, count}
+//   docupdate   {c, collection, filter, update, mode, upsert} -> {result, write}
+//   docdelete   {c, collection, filter, many}              -> {result, deleted}
+//   docaggregate{c, collection, pipeline}                  -> {result, documents}
+//   doccommand  {c, command}                               -> {result, reply}
+//   doccollections {c}                                     -> {result, collections}
+//   docdrop     {c, collection}                            -> {result}
+//   docindex    {c, collection, keys, unique}              -> {result, name}
+//   doccursor   {c, collection, filter, options}           -> {cursor}
+//   docfetch    {cursor, max}                              -> {documents, exhausted}
+// The JSON arrives bound (the client's core bound its `?`), so it is run with
+// no values. A relay offers a database, not a server: a document store's
+// schemas are its own database only, and objects / describe refuse another.
+// exec, batch, cursor, fetch and the document verbs run under the statement
+// time-out (UltraDbRelayLimits): a watchdog thread cancels the session's
+// connection when one outlives it.
+// Version: 0.3.0 - a document store's verbs (MongoDB), its cursors; its schemas its own database only
 // Version: 0.2.0 - the statement time-out; methods, and a sign-in of the program's own
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabase/UltraDatabaseRelay.h"
 
 #include "UltraDatabase/UltraDatabase.h"
+#include "UltraDatabaseInternal.h"
 #include "UltraDatabaseRelayJson.h"
 
 #include <algorithm>
@@ -106,10 +127,11 @@ bool SameSecret(const std::string& a, const std::string& b) {
     return diff == 0;
 }
 
-// "postgresql", "mysql" or "sqlite", whatever id the config used.
+// "postgresql", "mysql", "sqlite" or "mongodb", whatever id the config used.
 std::string EngineOf(const std::string& driver) {
     if (driver == "postgres" || driver == "postgresql" || driver == "pg") return "postgresql";
     if (driver == "mysql" || driver == "mariadb") return "mysql";
+    if (driver == "mongo") return "mongodb";
     return driver == "sqlite3" ? "sqlite" : driver;
 }
 
@@ -120,7 +142,9 @@ struct Session {
     std::map<std::string, UltraDbRelayAccess> access;
     std::mutex m;
     std::map<int64_t, std::string> connections;       // handle -> the relay's own name
+    std::map<int64_t, std::string> databases;         // handle -> a document store's database
     std::map<int64_t, UltraDbHandle> cursors;         // handle -> the module's cursor
+    std::map<int64_t, UltraDbHandle> docCursors;      // handle -> the module's document cursor
     std::map<int64_t, std::string> cursorConnections; // handle -> the relay's name it runs on
     int64_t next = 1;
 };
@@ -277,14 +301,17 @@ struct UltraDbRelayServer::Impl {
 
     void Release(Session& s) {
         std::map<int64_t, std::string> connections;
-        std::map<int64_t, UltraDbHandle> cursors;
+        std::map<int64_t, UltraDbHandle> cursors, docCursors;
         {
             std::lock_guard<std::mutex> lock(s.m);
             connections.swap(s.connections);
             cursors.swap(s.cursors);
+            docCursors.swap(s.docCursors);
             s.cursorConnections.clear();
+            s.databases.clear();
         }
         for (const auto& [unused, cursor] : cursors) UltraDb_CloseCursor(cursor);
+        for (const auto& [unused, cursor] : docCursors) UltraDb_DocCloseCursor(cursor);
         for (const auto& [unused, name] : connections) {
             UltraDb_CancelQuery(name);
             UltraDb_CloseConnection(name);
@@ -292,7 +319,188 @@ struct UltraDbRelayServer::Impl {
             audit->served.erase(name);
         }
     }
+
+    // A document store's verb on the relay's connection `name`, under the
+    // statement time-out.
+    std::string HandleDocuments(int64_t id, const std::string& op, const Json& req, Session& session,
+                                const std::string& name);
 };
+
+namespace {
+
+UltraDbFindOptions ToFindOptions(const Json* json) {
+    UltraDbFindOptions options;
+    if (json == nullptr) return options;
+    options.projection = json->Str("projection");
+    options.sort = json->Str("sort");
+    options.limit = json->Num("limit");
+    options.skip = json->Num("skip");
+    return options;
+}
+
+Json FromWrite(const UltraDbDocumentWrite& write) {
+    Json out = Json::Object();
+    out.Set("matched", Json::Int(write.matched));
+    out.Set("modified", Json::Int(write.modified));
+    out.Set("insertedIds", ultradb_relay::FromStrings(write.insertedIds));
+    out.Set("upsertedId", Json::String(write.upsertedId));
+    Json errors = Json::Array();
+    for (const UltraDbDocumentError& e : write.errors) {
+        Json one = Json::Object();
+        one.Set("index", Json::Int(static_cast<int64_t>(e.index)));
+        one.Set("code", Json::String(ultradb_relay::CodeName(e.code)));
+        one.Set("duplicateKey", Json::Truth(e.duplicateKey));
+        one.Set("serverCode", Json::String(e.serverCode));
+        one.Set("message", Json::String(e.message));
+        errors.Push(std::move(one));
+    }
+    out.Set("errors", std::move(errors));
+    return out;
+}
+
+} // namespace
+
+std::string UltraDbRelayServer::Impl::HandleDocuments(int64_t id, const std::string& op, const Json& req,
+                                                      Session& session, const std::string& name) {
+    const std::string collection = req.Str("collection");
+    const UltraDbParams none;
+    const int timeout = Timeout();
+    const uint64_t watch = timeout > 0 ? watchdog.Arm(name, timeout) : 0;
+    auto finish = [&](UltraDbResult r) {
+        if (watch != 0 && watchdog.Disarm(watch) && !r) r = TimedOut(timeout);
+        return r;
+    };
+    size_t cap = 0;
+    {
+        std::lock_guard<std::mutex> lock(m);
+        cap = limits.rowsPerResult;
+    }
+    // What a read answers: its documents, unless there are more than the relay sends at once.
+    auto documentsAnswer = [&](const UltraDbResult& r, const std::vector<std::string>& documents) {
+        if (r && documents.size() > cap)
+            return Refused(id, UltraDbResultCode::InvalidArgument,
+                           std::to_string(documents.size()) + " documents are more than the relay sends at once (" +
+                               std::to_string(cap) + "): read them with a cursor, or limit them");
+        Json answer = Answer(id);
+        answer.Set("result", ultradb_relay::FromResult(r));
+        if (r) answer.Set("documents", ultradb_relay::FromStrings(documents));
+        return answer.Dump();
+    };
+    if (op == "docinsert") {
+        const std::vector<std::string> documents = ultradb_relay::ToStrings(req.Get("documents"));
+        UltraDbDocumentWrite write;
+        UltraDbResult r;
+        if (req.Flag("batch") || documents.size() != 1) {
+            r = finish(UltraDb_DocInsertBatch(name, collection, documents, req.Flag("batch") ? req.Flag("ordered") : true,
+                                              write));
+        } else {
+            std::string insertedId;
+            r = finish(UltraDb_DocInsert(name, collection, documents[0], none, &insertedId));
+            if (r) {
+                write.modified = 1;
+                if (!insertedId.empty()) write.insertedIds.push_back(insertedId);
+            }
+        }
+        Json answer = Answer(id);
+        answer.Set("result", ultradb_relay::FromResult(r));
+        answer.Set("write", FromWrite(write));
+        return answer.Dump();
+    }
+    if (op == "docfind") {
+        std::vector<std::string> documents;
+        const UltraDbResult r =
+            finish(UltraDb_DocFind(name, collection, req.Str("filter"), none, ToFindOptions(req.Get("options")), documents));
+        return documentsAnswer(r, documents);
+    }
+    if (op == "docaggregate") {
+        std::vector<std::string> documents;
+        const UltraDbResult r = finish(UltraDb_DocAggregate(name, collection, req.Str("pipeline"), none, documents));
+        return documentsAnswer(r, documents);
+    }
+    if (op == "doccount") {
+        int64_t count = 0;
+        const UltraDbResult r = finish(UltraDb_DocCount(name, collection, req.Str("filter"), none, count));
+        Json answer = Answer(id);
+        answer.Set("result", ultradb_relay::FromResult(r));
+        answer.Set("count", Json::Int(count));
+        return answer.Dump();
+    }
+    if (op == "docupdate") {
+        const std::string mode = req.Str("mode");
+        UltraDbDocUpdate how = UltraDbDocUpdate::One;
+        if (mode == "many") how = UltraDbDocUpdate::Many;
+        else if (mode == "replace") how = UltraDbDocUpdate::Replace;
+        else if (mode != "one") {
+            watchdog.Disarm(watch);
+            return Refused(id, UltraDbResultCode::InvalidArgument, "an update's mode is one, many or replace");
+        }
+        UltraDbDocumentWrite write;
+        const UltraDbResult r = finish(UltraDb_DocUpdate(name, collection, req.Str("filter"), req.Str("update"), none,
+                                                         how, req.Flag("upsert"), write));
+        Json answer = Answer(id);
+        answer.Set("result", ultradb_relay::FromResult(r));
+        answer.Set("write", FromWrite(write));
+        return answer.Dump();
+    }
+    if (op == "docdelete") {
+        int64_t deleted = 0;
+        const UltraDbResult r =
+            finish(UltraDb_DocDelete(name, collection, req.Str("filter"), none, req.Flag("many"), deleted));
+        Json answer = Answer(id);
+        answer.Set("result", ultradb_relay::FromResult(r));
+        answer.Set("deleted", Json::Int(deleted));
+        return answer.Dump();
+    }
+    if (op == "doccommand") {
+        std::string reply;
+        const UltraDbResult r = finish(UltraDb_DocCommand(name, req.Str("command"), none, reply));
+        Json answer = Answer(id);
+        answer.Set("result", ultradb_relay::FromResult(r));
+        answer.Set("reply", Json::String(reply));
+        return answer.Dump();
+    }
+    if (op == "doccollections") {
+        std::vector<std::string> collections;
+        const UltraDbResult r = finish(UltraDb_DocListCollections(name, collections));
+        Json answer = Answer(id);
+        answer.Set("result", ultradb_relay::FromResult(r));
+        answer.Set("collections", ultradb_relay::FromStrings(collections));
+        return answer.Dump();
+    }
+    if (op == "docdrop") {
+        const UltraDbResult r = finish(UltraDb_DocDropCollection(name, collection));
+        Json answer = Answer(id);
+        answer.Set("result", ultradb_relay::FromResult(r));
+        return answer.Dump();
+    }
+    if (op == "docindex") {
+        std::string index;
+        const UltraDbResult r = finish(UltraDb_DocCreateIndex(name, collection, req.Str("keys"), req.Flag("unique"), index));
+        Json answer = Answer(id);
+        answer.Set("result", ultradb_relay::FromResult(r));
+        answer.Set("name", Json::String(index));
+        return answer.Dump();
+    }
+    if (op == "doccursor") {
+        UltraDbResult r;
+        const UltraDbHandle cursor =
+            UltraDb_DocOpenCursor(name, collection, req.Str("filter"), none, ToFindOptions(req.Get("options")), &r);
+        r = finish(cursor == UltraDbInvalidHandle ? r : UltraDbResult::Ok());
+        if (cursor == UltraDbInvalidHandle) return Refused(id, r);
+        int64_t mine = 0;
+        {
+            std::lock_guard<std::mutex> lock(session.m);
+            mine = session.next++;
+            session.docCursors[mine] = cursor;
+            session.cursorConnections[mine] = name;
+        }
+        Json answer = Answer(id);
+        answer.Set("cursor", Json::Int(mine));
+        return answer.Dump();
+    }
+    watchdog.Disarm(watch);
+    return Refused(id, UltraDbResultCode::Unsupported, "no such request: " + op);
+}
 
 UltraDbRelayServer::UltraDbRelayServer() : impl_(std::make_unique<Impl>()) {
     std::shared_ptr<AuditState> audit = impl_->audit;
@@ -485,13 +693,16 @@ std::string UltraDbRelayServer::Handle(uint64_t sessionId, const std::string& re
             impl_->audit->served.erase(config.name);
             return Refused(id, r);
         }
+        const bool documents = ultradb_internal::IsDocumentStore(config.name);
         {
             std::lock_guard<std::mutex> lock(session->m);
             session->connections[handle] = config.name;
+            if (documents) session->databases[handle] = config.database;
         }
         Json answer = Answer(id);
         answer.Set("c", Json::Int(handle));
         answer.Set("engine", Json::String(EngineOf(config.driver)));
+        if (documents) answer.Set("documents", Json::Truth(true));
         return answer.Dump();
     }
 
@@ -503,6 +714,45 @@ std::string UltraDbRelayServer::Handle(uint64_t sessionId, const std::string& re
         name = it->second;
         return true;
     };
+    if (op == "docfetch" || op == "docuncursor") {
+        const int64_t mine = req.Num("cursor");
+        UltraDbHandle cursor = UltraDbInvalidHandle;
+        std::string runsOn;
+        {
+            std::lock_guard<std::mutex> lock(session->m);
+            const auto it = session->docCursors.find(mine);
+            if (it != session->docCursors.end()) {
+                cursor = it->second;
+                if (op == "docuncursor") session->docCursors.erase(it);
+            }
+            const auto on = session->cursorConnections.find(mine);
+            if (on != session->cursorConnections.end()) {
+                runsOn = on->second;
+                if (op == "docuncursor") session->cursorConnections.erase(on);
+            }
+        }
+        if (cursor == UltraDbInvalidHandle) return Refused(id, UltraDbResultCode::NotFound, "no such cursor");
+        if (op == "docuncursor") {
+            UltraDb_DocCloseCursor(cursor);
+            return Answer(id).Dump();
+        }
+        size_t max = static_cast<size_t>(std::max<int64_t>(1, req.Num("max", 500)));
+        {
+            std::lock_guard<std::mutex> lock(impl_->m);
+            max = std::min(max, impl_->limits.rowsPerPage);
+        }
+        std::vector<std::string> documents;
+        bool exhausted = false;
+        const int timeout = impl_->Timeout();
+        const uint64_t watch = timeout > 0 && !runsOn.empty() ? impl_->watchdog.Arm(runsOn, timeout) : 0;
+        UltraDbResult r = UltraDb_DocFetch(cursor, max, documents, exhausted);
+        if (watch && impl_->watchdog.Disarm(watch) && !r) r = TimedOut(timeout);
+        if (!r) return Refused(id, r);
+        Json answer = Answer(id);
+        answer.Set("documents", ultradb_relay::FromStrings(documents));
+        answer.Set("exhausted", Json::Truth(exhausted));
+        return answer.Dump();
+    }
     if (op == "fetch" || op == "uncursor") {
         UltraDbHandle cursor = UltraDbInvalidHandle;
         {
@@ -618,8 +868,33 @@ std::string UltraDbRelayServer::Handle(uint64_t sessionId, const std::string& re
         answer.Set("cursor", Json::Int(mine));
         return answer.Dump();
     }
+    // A document store's database, when the connection is one: the relay
+    // offers that database alone.
+    std::string database;
+    bool documentStore = false;
+    {
+        std::lock_guard<std::mutex> lock(session->m);
+        const auto it = session->databases.find(handle);
+        if (it != session->databases.end()) {
+            database = it->second;
+            documentStore = true;
+        }
+    }
+    auto notOffered = [&](const std::string& schema) {
+        return documentStore && !schema.empty() && schema != database;
+    };
+    if (op.rfind("doc", 0) == 0) {
+        if (!documentStore)
+            return Refused(id, UltraDbResultCode::Unsupported, "not a document store: the document calls need MongoDB");
+        return impl_->HandleDocuments(id, op, req, *session, name);
+    }
     if (op == "schemas") {
         std::vector<std::string> schemas;
+        if (documentStore) {
+            Json answer = Answer(id);
+            answer.Set("schemas", ultradb_relay::FromStrings({ database }));
+            return answer.Dump();
+        }
         const UltraDbResult r = UltraDb_ListSchemas(name, schemas);
         if (!r) return Refused(id, r);
         Json answer = Answer(id);
@@ -627,6 +902,8 @@ std::string UltraDbRelayServer::Handle(uint64_t sessionId, const std::string& re
         return answer.Dump();
     }
     if (op == "objects") {
+        if (notOffered(req.Str("schema")))
+            return Refused(id, UltraDbResultCode::NotFound, "no database " + req.Str("schema") + " here");
         std::vector<UltraDbObjectSummary> objects;
         const UltraDbResult r = UltraDb_ListObjects(name, req.Str("schema"), objects);
         if (!r) return Refused(id, r);
@@ -635,6 +912,8 @@ std::string UltraDbRelayServer::Handle(uint64_t sessionId, const std::string& re
         return answer.Dump();
     }
     if (op == "describe") {
+        if (notOffered(req.Str("schema")))
+            return Refused(id, UltraDbResultCode::NotFound, "no database " + req.Str("schema") + " here");
         UltraDbTableSchema table;
         const UltraDbResult r = UltraDb_DescribeTable(name, req.Str("schema"), req.Str("table"), table);
         if (!r) return Refused(id, r);
@@ -648,7 +927,11 @@ std::string UltraDbRelayServer::Handle(uint64_t sessionId, const std::string& re
         UltraDbResult r;
         if (view == "sessions") r = UltraDb_ServerSessions(name, rows);
         else if (view == "settings") r = UltraDb_ServerSettings(name, req.Str("filter"), rows);
-        else if (view == "sizes") r = UltraDb_ServerSizes(name, req.Str("schema"), rows);
+        else if (view == "sizes") {
+            if (notOffered(req.Str("schema")))
+                return Refused(id, UltraDbResultCode::NotFound, "no database " + req.Str("schema") + " here");
+            r = UltraDb_ServerSizes(name, documentStore ? database : req.Str("schema"), rows);
+        }
         else if (view == "status") r = UltraDb_ServerStatus(name, rows);
         else return Refused(id, UltraDbResultCode::InvalidArgument, "no server view " + view);
         if (!r) return Refused(id, r);

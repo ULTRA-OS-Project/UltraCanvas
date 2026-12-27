@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Неможливо записати відео: {0}",
   "After a snip": "Після знімка",
   "All screens together: {0} × {1} px (key A or Enter)": "Усі екрани разом: {0} × {1} px (клавіша A або Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Клавішу Print Screen утримує інша програма, тож вона й далі робить те, що задала ця програма, - зазвичай це власне сполучення для знімка екрана в робочого столу чи віконного менеджера. Приберіть Print зі сполучень клавіш цієї програми, а потім натисніть «Спробувати ще раз».",
   "Another type:": "Інший тип:",
   "Behaviour": "Поведінка",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Поведінка - чи з’являється вікно після знімка, зробленого з робочого столу.",
@@ -86,7 +87,6 @@
   "The file could not be written.": "Не вдалося записати файл.",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "Файл має назву Screen recording <дата> <час>. Звук поки що не записується, а вказівник не потрапляє в зображення.",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "Файл має назву Screenshot <дата> <час> і тип, вибраний на сторінці «Тип файлу». Типова папка — Screenshots у папці Pictures; її буде створено, коли вона знадобиться вперше.",
-  "The folder could not be opened: {0}": "Не вдалося відкрити папку: {0}",
   "The folder {0} could not be created: {1}": "Не вдалося створити папку {0}: {1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "Лупа показується під час вибору прямокутника та під час перетягування області, коли вибрано форму «Вікно». Прямокутник, який перетягується, теж малюється в ній, тож видно, які пікселі він охоплює.",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "У списку «Інший тип» зібрано всі інші типи зображень, які записує ця збірка. Налаштування типу — якість, стиснення — ті самі, що використовує діалог збереження фреймворку, і вони спільні з іншими програмами. До буфера обміну завжди потрапляє PNG, хоч би який тип було вибрано.",
@@ -130,7 +130,6 @@
   "Window: the window you click": "Вікно: вікно, яке ви клацнете",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Якщо обидва параметри вимкнено, знімок лише показується у вікні, де решту роблять «Зберегти як» і «Копіювати». «Зберегти як» завжди пропонує будь-який тип і будь-яку папку, незалежно від цих налаштувань.",
   "Write every picture to the folder below": "Записувати кожне зображення до папки нижче",
-  "{0} fps": "{0} кадр/с",
   "{0} recorded": "Записано: {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

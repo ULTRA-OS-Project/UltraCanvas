@@ -3,9 +3,10 @@
 // Applications include UltraCanvasHardwareInfo.h instead; this header exists so
 // OS/<Platform>/UltraCanvas*HardwareInfo.cpp and the shared core agree on one
 // set of entry points.
+// Version: 0.3.0 - ReadNetworkTraffic: every adapter's totals, and which of them are hardware
 // Version: 0.2.0 - ReadCPUTimes: the counters CPUInfo::utilizationPercent is worked out from
 // Version: 0.1.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASHARDWAREINFOBACKEND_H
@@ -100,6 +101,10 @@ void RefreshSensors(HardwareSnapshot& snapshot);
 // unit the platform counts in (only their differences are used). False where
 // the platform has none.
 bool ReadCPUTimes(uint64_t& busy, uint64_t& total);
+
+// Every network adapter but the loopback, with its running totals and whether
+// it is hardware (NetworkAdapterTraffic::hardware).
+void ReadNetworkTraffic(std::vector<NetworkAdapterTraffic>& out);
 
 } // namespace HardwareInfoBackend
 } // namespace UltraCanvas

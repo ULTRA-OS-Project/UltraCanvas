@@ -199,7 +199,7 @@ JPEG, ...) holds the text as the pixels it shows.
 
 - **File:** New (presets, background; in a new tab), New Window, Open (in a
   new tab), Import Image (merge into this image or open it in a new tab),
-  Save, Save As, Export with Options (the framework's format dialog), Password
+  Save, Save As, Export with Options (see *Files*), Password
   Protection (see *Files*), Close Tab, Next / Previous Tab, Quit.
 - **Edit:** Undo / Redo, Cut, Copy, Copy Merged, Paste as New Layer, Paste
   as New Image, Paste Last Copied Image (Ctrl+Alt+V), Delete, Fill with
@@ -225,9 +225,9 @@ JPEG, ...) holds the text as the pixels it shows.
   place (Enter or a click elsewhere keeps the name, Escape the old one; undo
   takes a rename back).
 - **Select:** All, None, Invert, From Layer Alpha, Feather, Grow, Shrink.
-- **Adjust:** Brightness / Contrast, Hue / Saturation, Gamma, Levels,
-  Curves, Posterize, Threshold, Solarize, Invert, Desaturate, Sepia,
-  Equalize, Auto Contrast, Colour to Alpha.
+- **Adjust:** no list - choosing it puts the [Adjust panel](#the-adjust-panel)
+  in the place of the colour, tool option and layer cards (and choosing it
+  again, or *Back to Tools*, brings them back). `Ctrl+M` opens it at Curves.
 - **Filter:** Gaussian / Box / Motion Blur, Median; Sharpen, Unsharp Mask;
   Sobel, Laplacian, Canny, Emboss, Find Edges; Add Noise, Despeckle;
   Pixelate, Oil Paint; Erode, Dilate.
@@ -243,21 +243,78 @@ It keeps out of the way: when the pointer comes within 48 px of it, it moves
 to the corner farthest from the pointer, and it takes no clicks, so a drag
 can pass under it.
 
-Every adjustment and filter with parameters opens a dialog with sliders, a
-Preview toggle and OK / Cancel; the preview runs on the canvas itself and is
-one undo entry once accepted. All of them respect the selection. The
-catalogue is data in `UltraPaintFilters.cpp` — one entry per filter, and
-the menus are generated from it.
+Every filter with parameters opens a dialog with sliders, a Preview toggle
+and OK / Cancel; the preview runs on the canvas itself and is one undo entry
+once accepted. Filters and adjustments respect the selection. The catalogue
+is data in `UltraPaintFilters.cpp` — one entry per filter; the Filter menu
+and the Adjust panel are generated from it.
+
+### The Adjust panel
+
+Every adjustment of the image in one column beside it, so none has to be
+found in a menu and opened in a window of its own:
+
+```
+ Adjust                            [ Back to Tools ]
+ +------------------------------------------------+
+ | histogram: lightness behind red, green, blue    |   stays in view
+ | [ All | R | G | B | Lightness ]                 |
+ +------------------------------------------------+
+ [ Auto ] [ Equalize ]  [ Grey ] [ Sepia ]  [ Invert ]
+ v Light      Brightness, Contrast, Gamma
+ v Colour     Hue, Saturation, Lightness
+ > Levels     input black / white, gamma, output black / white
+ > Curves     the curve editor, RGB or one channel
+ > Effects    Posterize, Threshold, Solarize - each with its switch
+ > Colour to Alpha                                     the sections scroll
+ 2 adjustments
+ [        Reset        ] [        Apply        ]       stays in view
+```
+
+- **Move a control and the picture follows**, while a slider is dragged
+  too. Several adjustments are shown together: the panel holds a stack of
+  them and previews the whole stack.
+- **Apply** makes what is shown part of the picture as one step to undo
+  (named after the adjustment when it is one, *Adjustments* otherwise) and
+  puts the controls back, ready for the next round. **Reset** drops
+  everything; a section's own *Reset*, in its header while the section
+  changes something, drops that section alone.
+- A value off its neutral setting is written in the accent colour, its
+  section says *changed*, and the foot of the panel counts the adjustments.
+- **The histogram** counts the picture as it is shown, the preview included,
+  so it moves with the sliders: red, green and blue over the overall
+  lightness, or one of the four alone. A pile-up at pure black or pure white
+  is cut off at the top instead of flattening the rest. A large picture is
+  counted from a sample (every k-th pixel, about 600,000 of them).
+- The one-click buttons (Auto Contrast, Equalize, Desaturate, Sepia, Invert)
+  are switches: pressed, they are part of the stack; pressed again, out.
+- The adjustments are applied in one fixed order, whatever order they were
+  set in: Auto Contrast and Equalize first, then Levels, Brightness /
+  Contrast, Gamma, Curves, Hue / Saturation, the effects, Desaturate, Sepia,
+  Invert, and Colour to Alpha last.
+- Leaving the panel with adjustments not applied asks: apply them, drop
+  them, or stay. Saving applies them first - the file holds what is shown.
+- The image can still be painted on while the panel is open; the preview
+  starts again from the picture as it then is.
+- The panel opens the way it was left: the sections that were unfolded are
+  unfolded again at the next start (`adjust.sections` in the settings file;
+  *Light* and *Colour* until the panel has been used).
+
+The panel's sections come from the catalogue: an adjustment added there
+appears under *More* (or among the one-click buttons, when it has no
+parameters) without a line in the panel. The stack - order, what counts as
+a change, the one composed operation - is `UltraPaintAdjustments.{h,cpp}`,
+tested without a window by `Tests/UltraPaintAdjustStackTest.cpp`.
 
 ### Colour to Alpha
 
-*Adjust ▸ Colour to Alpha…* turns one colour into transparency across the
-layer — knocking a white page out from behind a scanned logo, dropping a
-flat backdrop, or just fading a colour back.
+The Adjust panel's *Colour to Alpha* section turns one colour into
+transparency across the layer — knocking a white page out from behind a
+scanned logo, dropping a flat backdrop, or just fading a colour back.
 
 | Control | What it does |
 |---|---|
-| Colour | The colour to key out. Starts at the foreground colour; the picker's eyedropper takes it straight off the canvas |
+| Colour | The colour to key out: white, black, the foreground or the background colour (pick any colour as the foreground first, with the eyedropper straight off the canvas) |
 | Tolerance | How far a pixel may be from that colour and still count as it (0–255, the same distance the magic wand and the fill use) |
 | Softness | The width of the ramp past the tolerance. A few steps of softness is what keeps an anti-aliased edge smooth instead of jagged |
 | Transparency % | How transparent the colour becomes: 100 removes it, 40 takes 40 % of its opacity away and leaves the rest |
@@ -278,7 +335,14 @@ Opens and saves the formats the framework's FileLoader lists for this build
 PNG, JPEG, WebP, AVIF, HEIC, TIFF, GIF, BMP, JXL, TGA, QOI, ICO, camera RAW,
 … - whatever libvips and the framework's plugins read and write here), not
 a list of its own. *Save* / *Save As* write the flattened image in the
-format of the extension; *Export with Options* adds the per-format knobs.
+format of the extension. *Save As* and *Export with Options* (Ctrl+E) ask for the
+settings of a picture type - its quality, compression, transparency, the size
+to write it at - with a preview of the file, in the framework's own window:
+after the system's save window, which has no such settings. Cancel there
+writes nothing. The settings are kept per format, and *Save* uses them.
+*Export* writes a copy: the image stays with the file it has, its layers and
+its unsaved changes included, and the next *Save* goes there. *Save As* goes
+on with the new file.
 Layered work is kept in one of the two **layered images** FileLoader lists:
 
 - **`.ucd`, an UltraCanvas layered image** - the UCD 2.2 container
@@ -431,6 +495,51 @@ mkdir build && cd build && cmake .. && make UltraPaint
 Needs libvips for filters and file formats; the editor, layers, selection
 and brushes build without it.
 
+### In the browser
+
+UltraPaint builds as a web page too, `UltraPaint.html` with its `.js`, `.wasm` and
+`.data`, from an Emscripten build of the repository root (the wasm sysroot
+and the commands are in [`UltraCanvas/OS/WASM/README.md`](../../UltraCanvas/OS/WASM/README.md)):
+
+```bash
+emcmake cmake -B build-wasm -S . -DCMAKE_BUILD_TYPE=Release -DBUILD_ULTRAPAINT_APP=ON
+cmake --build build-wasm --target UltraPaint
+cd build-wasm && python3 ../UltraCanvas/OS/WASM/demo/serve.py 8080   # open http://127.0.0.1:8080/UltraPaint.html
+```
+
+The WebAssembly workflow's baseline variant builds it into the
+`wasm-demo-baseline` download and opens it in Chrome. The page is threaded,
+so it needs the cross-origin isolation headers `serve.py` sends. It opens
+one window with a new image; there is no command line and no
+single-instance lock. Open and Save are the browser's, through the file
+loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md, *Open / Save dialogs*):
+*Open* is the browser's file picker, and *Save As* asks the file name, after
+which the browser downloads the picture. A later *Save*, of a picture saved
+or opened this way, downloads it again.
+
+It also runs on the UltraCanvas runtime for browsers
+([`Docs/UltraCanvas/UltraCanvasWasmRuntime.md`](../../Docs/UltraCanvas/UltraCanvasWasmRuntime.md)),
+which a visitor downloads once for every app on it: `UltraPaint.html` on the
+runtime's site is UltraPaint's own code as a side module, `UltraPaint.wasm`, with
+the icons and its app icon as its file package. An Emscripten build of the
+root with `-DULTRACANVAS_WASM_DYNAMIC=ON` builds it (`UCR_APPS`), on one of
+the runtime's two builds:
+
+- **threaded** (`-DULTRACANVAS_WASM_THREADS=ON`, the WebAssembly workflow's
+  `dynamic-threads` variant, the `ultracanvas-runtime-dynamic-threads`
+  download): the runtime with libvips. Filters, the Adjust panel, Export
+  with Options and the bitmap formats (PNG, JPEG, ...) are there, as on the
+  baseline page, and *Save As* proposes `untitled.png`. Like that
+  page, it needs a site that sends the cross-origin isolation headers
+  (`serve.py`, which the download carries);
+- **single-threaded** (`-DULTRACANVAS_WASM_THREADS=OFF`, the `dynamic`
+  variant, the `ultracanvas-runtime-dynamic` download): any host serves it,
+  but it has no libvips. Filters, the Adjust panel and Export say they
+  need it, and Save writes UltraPaint's own layered `.ucd` only
+  (*Save As* proposes `untitled.ucd`, whatever the picture was opened as).
+
+On both, 3D models do not import: the runtime has no Models plugin.
+
 ## Source map
 
 | File | Contents |
@@ -439,5 +548,7 @@ and brushes build without it.
 | `UltraPaintWindow.{h,cpp}` | Window composition, the open-window registry, menus, panels, every command, import / drop handling, filter preview |
 | `UltraPaintTools.{h,cpp}` | The tools and their option panels |
 | `UltraPaintFilters.{h,cpp}` | The PixelFX filter catalogue and the parameter dialog |
-| `UltraPaintDialogs.{h,cpp}` | New Image, Scale / Canvas Size, Text, Layer Properties, Colour to Alpha, Import (drop / vector raster size) |
+| `UltraPaintAdjustments.{h,cpp}` | The Adjust panel's stack of adjustments: order, what counts as a change, the composed operation |
+| `UltraPaintAdjustPanel.{h,cpp}` | The Adjust panel: histogram, one-click buttons, the sections' controls, Apply and Reset |
+| `UltraPaintDialogs.{h,cpp}` | New Image, Scale / Canvas Size, Text, Layer Properties, Import (drop / vector raster size) |
 | `UltraPaint.desktop`, `UltraPaint-mimetypes.xml` | The freedesktop shortcut the desktop launches and drops files onto, and the MIME types of `.ucraster` and `.ucd` (an UltraCanvas document; a layered image recognised by its `UCBitmap` signature) |

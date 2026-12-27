@@ -11,13 +11,16 @@ screenshots and recordings with it, and ChatCube's screenshot button puts the
 chosen area into the message being written.
 
 **File Location**: `include/UltraCanvasScreenAreaPicker.h`, `core/UltraCanvasScreenAreaPicker.cpp`
-**Version**: 1.4.0 - `SetScreenMarks`: a monitor's number (or any short label) drawn large in the middle of its part of the dimmed screen, for a choice of monitor made beside the picker; 1.3.1 - `SetCoveredArea`: the glass lies in the very corner of the screen and gives way only to a window the caller keeps over the picker; the mouse pointer magnification glass (`SetMagnifier`): the pixels around the pointer enlarged in a corner, as in UltraPaint; at a display scale above 1 (125 %, 150 %, 200 % on X11 and Windows) the picker is the size of the capture and shows it one pixel to one; `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
+**Version**: 1.6.0 - the hint line on the pointer's monitor, or centred under the caller's bar (`SetHintCentre`); the magnification glass in a corner of the pointer's monitor; 1.5.0 - with several monitors a drag stays on the one it began on, and the size label keeps to that monitor: over the rectangle near the monitor's bottom (`ScreenArea::ScreenIndexAt`, `KeepInRect`, `PlaceSizeLabel`); 1.4.0 - `SetScreenMarks`: a monitor's number (or any short label) drawn large in the middle of its part of the dimmed screen, for a choice of monitor made beside the picker; 1.3.1 - `SetCoveredArea`: the glass lies in the very corner of the screen and gives way only to a window the caller keeps over the picker; the mouse pointer magnification glass (`SetMagnifier`): the pixels around the pointer enlarged in a corner, as in UltraPaint; at a display scale above 1 (125 %, 150 %, 200 % on X11 and Windows) the picker is the size of the capture and shows it one pixel to one; `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
 **Author**: UltraCanvas Framework
 
 ## Features
 
 - ✅ The frozen screen, dimmed, with the dragged rectangle in full colour and
   its size in pixels beside it; a crosshair under the pointer
+- ✅ **One monitor at a time**: with several monitors a drag stays on the one
+  it began on, and the size label keeps to that monitor - see *One monitor at
+  a time*
 - ✅ The **mouse pointer magnification glass**: a square in a corner showing
   the capture's pixels around the pointer enlarged (four times unless set,
   two to six), with a crosshair on the pointer's own pixel and the rectangle
@@ -108,6 +111,7 @@ private:
 | `Close()` | Take the picker down without calling either callback. |
 | `SetMode(mode)` | The shape while it is open: `ScreenAreaMode::Rectangle` or `ScreenAreaMode::Window` (`FullScreen` is for the caller, which then takes the whole capture without the picker). |
 | `SetHintTop(top)` | Where the hint line starts from the top, in logical pixels - lower while something of the caller's sits over the top of the screen (UltraSnip's bar). |
+| `SetHintCentre(x)` | Where the hint line is centred from side to side, in the units of `GetPlacement`: under a window the caller keeps over the picker (UltraSnip's bar, which is on one monitor). Without it, or with an `x` left of the picker, the hint is centred on the monitor the pointer is on - never across the seam of two. Kept on its monitor from side to side. While open, again whenever that window moves. |
 | `SetCoveredArea(area)` | The rectangle a window of the caller's covers over the open picker (UltraSnip's bar), in the units of `GetPlacement`, with the window's frame; an empty rectangle for none. A corner of the magnification glass that would lie under it lies below it (above it, for a bottom corner); every other corner is the screen's own. While open, and again whenever that window moves. |
 | `SetMagnifier(enabled, factor, size)` | The mouse pointer magnification glass: whether it shows, how many times the screen's size it enlarges (`ScreenArea::kMinMagnifierFactor` 2 to `kMaxMagnifierFactor` 6; `kDefaultMagnifierFactor` 4) and the square's side in logical pixels (`kMinMagnifierSize` 100 to `kMaxMagnifierSize` 400; `kDefaultMagnifierSize` 180). Values out of range are brought into it. Before `Open` or while open; without a call the glass shows at 4 times, 180 pixels across. |
 | `SetScreenMarks(marks)` | Labels drawn large in the middle of rectangles of the screen - `ScreenAreaMark{bounds, text}`, the bounds in screen pixels as the capture counts them - white on a dark rounded square sized from the rectangle, under the dragged rectangle and the hint. For a choice of monitor made in a window of the caller's beside the picker: each monitor's number on the monitor itself, as display settings show them (UltraSnip's *Full screen* with several monitors). Before `Open` or while open; empty for none. |
@@ -124,6 +128,9 @@ private:
 | `RectBetween(a, b)` | The rectangle between two drag corners, either way round, both corners inside it (a click is 1 x 1). |
 | `ClipRect(rect, bounds)` | `rect` cut down to `bounds`; width or height 0 when they do not meet. |
 | `CropToRgba(shot, area, out, &taken)` | `area` (screen pixels) out of `shot` as straight, opaque RGBA - what `ClipboardDib::EncodePng`, the clipboard and the image element take. Clipped to the shot; `taken` says what was taken. False when nothing of it is in the shot. |
+| `ScreenIndexAt(screens, point)` | The index of the monitor `point` is on; in a gap between monitors of different sizes (which the picker covers too), the nearest one; -1 for an empty list. |
+| `KeepInRect(point, rect)` | `point` moved the least way into `rect` - onto its last column or row where it lies past it; as it is for an empty `rect`. What keeps a drag on its monitor. |
+| `PlaceSizeLabel(hole, width, height, screen, gap)` | Where the size label of the rectangle `hole` goes on `screen`: centred under it with `gap` between, over it where there is no room under it before the screen's bottom, just inside its foot where there is room neither under nor over it; kept on the screen from side to side. |
 | `TopmostWindowAt(windows, point)` | The index of the topmost window under `point` (the list bottom first); -1 for none. |
 | `ListPickableWindows()` | The windows Window mode offers: `UltraCanvasDesktopShell::ListWindows` without the minimized ones and those kept out of the taskbar, with their bounds, bottom first. Empty where the platform lists no windows (Wayland, macOS). |
 
@@ -132,7 +139,34 @@ private:
 The marquee element the picker lays over the frozen screen: the dimming, the
 dragged rectangle and its size, the crosshair, the lit window and the hint.
 The picker builds it; it is public for a caller that shows a capture in a
-window of its own.
+window of its own. `SetScreens(rects)` gives it the monitors in its own
+(logical) coordinates; without them the whole element is one monitor.
+
+## One monitor at a time
+
+With several monitors the picker covers all of them, but an area is chosen
+on one: a drag stays on the monitor it began on. The rectangle stops at that
+monitor's edges however far the pointer goes on - onto the next monitor, or
+into the gap beside a shorter one - so a snip never takes half a window from
+one screen and a strip of the next. The monitors are
+`UltraCanvasDesktopShell::ListScreens`', read when the picker opens and cut to
+the capture; on macOS the capture is one display, which the whole picker is.
+
+The hint line and the magnification glass keep to one monitor too: the hint
+across the top of the monitor the pointer is on (or under the caller's bar,
+`SetHintCentre`), the glass in a corner of the monitor the pointer - or the
+drag - is on. Both went by the whole desktop: the hint lay across the seam
+of two monitors, and the glass sat in a corner of the desktop's bounding
+rectangle, which can be on another monitor or on none.
+
+The size label goes with it. It lies under the rectangle; where the rectangle
+comes so near that monitor's bottom that the label would not fit under it,
+over the rectangle; where the rectangle fills the monitor's height, just
+inside its bottom edge. From side to side it is kept on the monitor too. The
+label of a lit window (Window mode) keeps to the monitor the window's middle
+is on. The label used to be placed by the whole desktop's height, so on a
+monitor shorter than the one beside it the label went below the monitor's
+foot, out of sight.
 
 ## Above every window
 

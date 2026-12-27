@@ -1,5 +1,13 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.23.0 - a Markdown task list shows checkboxes, ticked when a press is let go on one; a press
+//                 dragged off it selects text; they are read as part of the line
+// Version: 3.22.0 - error and warning markers are drawn (they were only kept)
+// Version: 3.21.0 - typing asks for the correction of the word it completed; F7, the context-menu key and
+//                 Shift+F10 open the context menu; undoing a correction keeps the word as typed
+// Version: 3.20.0 - a right press on an editable area nobody has a menu for opens the edit menu
+//                 (ShowEditContextMenu); a finger's press on the selection keeps it, its tremor
+//                 selects nothing
 // Version: 3.19.0 - 2026-12-05 - ApplyDarkTheme and ApplyTheme set the punctuation, assembly and
 //                 register colours (black, unreadable on a dark ground, until now); ApplyLightTheme
 //                 puts them and the default colour back to black after the dark preset
@@ -49,7 +57,7 @@
 //                 says "Remote image:" / "Missing image:" instead of "🌐" / "⚠"
 // Version: 3.7.3 - style.scrollbarWidth / scrollbarCornerRadius / scrollbarThumbInset
 //                 replace the fixed 15px square scrollbar
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextArea.h"
@@ -59,6 +67,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasCaret.h"
 #include "UltraCanvasClipboard.h"
+#include "UltraCanvasEditMenu.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasUtilsUtf8.h"
 #include "UltraCanvasListView.h"
@@ -335,6 +344,14 @@ namespace UltraCanvas {
     std::string UltraCanvasTextArea::GetAccessibleName() const {
         // The placeholder says what belongs in the area when nothing else does.
         return GetAccessibleNameOverride().empty() ? placeholderText : GetAccessibleNameOverride();
+    }
+
+    bool UltraCanvasTextArea::SetAccessibleValueText(const std::string& text) {
+        if (isReadOnly || IsDisabled()) return false;
+        SelectAll();
+        if (!text.empty()) InsertText(text);
+        else DeleteSelection();
+        return true;
     }
 
     // The text as a screen reader moves through it, in characters (code
@@ -628,9 +645,12 @@ namespace UltraCanvas {
             if (auto* bulleted = dynamic_cast<UnorderedListItemLayout*>(line)) {
                 const auto& bullets = area.markdownStyle.nestedBulletCharacters;
                 const int depth = std::clamp(bulleted->listDepth - 1, 0, static_cast<int>(bullets.size()) - 1);
-                marker = bullets[static_cast<size_t>(depth)] + " ";
+                marker = line->checkbox ? std::string() : bullets[static_cast<size_t>(depth)] + " ";
             } else if (auto* numbered = dynamic_cast<OrderedListItemLayout*>(line)) {
                 marker = std::to_string(numbered->orderedItemNumber) + ". ";
+            }
+            if (line->checkbox && line->checkbox->drawn) {
+                marker += line->checkbox->checked ? "\xE2\x98\x91 " : "\xE2\x98\x90 ";   // a ticked or an empty box
             }
             const int markerLength = utf8_length(marker);
             shown.text = marker + line->layout->GetText();
@@ -1593,6 +1613,11 @@ namespace UltraCanvas {
         return true;
     }
 
+    bool UltraCanvasTextArea::ShowEditContextMenu(const UCEvent& event) {
+        if (!editContextMenu || isReadOnly || displayOnly) return false;
+        return ShowEditMenu(*this, event, editMenu);   // nothing to offer in hex mode
+    }
+
     void UltraCanvasTextArea::CutSelection() {
         if (!HasSelection() || isReadOnly) return;
 
@@ -1743,6 +1768,7 @@ namespace UltraCanvas {
             // Inside the text clip so marks never bleed over the gutter or the
             // scrollbars, and after the glyphs so they sit on top of them.
             DrawSpellErrorMarks(ctx);
+            DrawMarkerUnderlines(ctx);
             ctx->PopState();
 
             // Grey hint drawn over the (empty) text area, whether focused or not,
@@ -1847,6 +1873,7 @@ namespace UltraCanvas {
                 context->SetTextPaint(style.lineNumbersColor);
                 context->SetFontWeight(FontWeight::Normal);
             }
+            DrawMarkerBar(context, i, Rect2Dd(bounds.x, numY, gutterW, ll->bounds.height));
             if (ll->logicalLineNumber) {
                 context->DrawTextInRect(std::to_string(ll->logicalLineNumber),
                                         Rect2Dd(bounds.x, numY, gutterW - 4, ll->bounds.height));
@@ -1865,14 +1892,16 @@ namespace UltraCanvas {
     void UltraCanvasTextArea::DrawCurrentLineBackground(IRenderContext* context) {
         auto bounds = GetContentRect();
 
-        if (highlightCurrentLine && currentLine) {
+        const LineLayoutBase* caretLine = currentLine.get();
+        if (!caretLine && ShowsCaretLineRendered()) caretLine = lineLayouts[cursorPosition.lineIndex].get();
+        if (highlightCurrentLine && caretLine) {
             float highlightX = style.showLineNumbers ? computedLineNumbersWidth : 0;
             float highlightW = bounds.width - (style.showLineNumbers ? computedLineNumbersWidth : 0);
-            float highlightY = visibleTextArea.y + currentLine->bounds.y - verticalScrollOffset;
+            float highlightY = visibleTextArea.y + caretLine->bounds.y - verticalScrollOffset;
             context->PushState();
             context->ClipRect(visibleTextArea);
             context->SetFillPaint(style.currentLineHighlightColor);
-            context->FillRectangle(Rect2Dd(highlightX, highlightY, highlightW, currentLine->bounds.height));
+            context->FillRectangle(Rect2Dd(highlightX, highlightY, highlightW, caretLine->bounds.height));
             context->PopState();
         }
     }
@@ -2139,6 +2168,10 @@ namespace UltraCanvas {
                     UltraCanvasTooltipManager::HideTooltip();
                     hiddenCharacterTooltipShown = false;
                 }
+                if (markerTooltipShown) {
+                    UltraCanvasTooltipManager::HideTooltip();
+                    markerTooltipShown = false;
+                }
                 return false;
             case UCEventType::MouseDoubleClick:
                 return HandleMouseDoubleClick(event);
@@ -2295,8 +2328,10 @@ namespace UltraCanvas {
 
             const bool handled = (onContextMenu && onContextMenu(event)) ||
                                  ShowSpellSuggestionMenu(event) ||
-                                 ShowReadOnlyContextMenu(event);
+                                 ShowReadOnlyContextMenu(event) ||
+                                 ShowEditContextMenu(event);
             if (handled) {
+                fingerOnSelection = false;   // the release that ends the press is no tap
                 // Safe now that the menu is built: an action that works at the
                 // caret - Paste above all - acts where the user clicked.
                 if (textMode && !keepSelection && hit.IsValid()) {
@@ -2308,7 +2343,8 @@ namespace UltraCanvas {
             // which does its own hit test against an unmoved caret.
         }
 
-        // --- Markdown link/image click: intercept before cursor move ---
+        // --- A task's checkbox and a Markdown link/image: intercept before cursor move ---
+        if (PressCheckbox(event)) return true;
         if (editingMode == TextAreaEditingMode::MarkdownHybrid && HandleMarkdownClick(event.pointer.x, event.pointer.y)) {
             return true;
         }
@@ -2359,6 +2395,16 @@ namespace UltraCanvas {
         }
 
         // --- Single click ---
+        // A finger on the selection leaves it be for now (fingerOnSelection).
+        fingerPress = event.fromTouch;
+        fingerPressAt = event.pointerWindow;
+        fingerOnSelection = event.fromTouch && !event.shift && IsPositionInsideSelection(event.pointer);
+        if (fingerOnSelection) {
+            selectionAnchor = {clickedLine, clickedCol};
+            isSelectingText = true;
+            UltraCanvasApplication::GetInstance()->CaptureMouse(this);
+            return true;
+        }
         SetCursorPosition({clickedLine, clickedCol});
 
         if (event.shift && selectionStart.lineIndex >= 0) {
@@ -2383,6 +2429,9 @@ namespace UltraCanvas {
 
     bool UltraCanvasTextArea::HandleMouseDoubleClick(const UCEvent& event) {
         if (!Contains(event.pointer)) return false;
+
+        // The second press of two quick ones on a checkbox: one more tick.
+        if (PressCheckbox(event)) return true;
 
         LineColumnIndex clicked = PosToLineColumn({event.pointer.x, event.pointer.y});
         if (clicked.lineIndex < 0) return true;
@@ -2462,6 +2511,8 @@ namespace UltraCanvas {
 
         // --- Hidden characters: the code of the one under the pointer ---
         const bool overHiddenCharacter = !isSelectingText && UpdateHiddenCharacterTooltip(event);
+        // --- Markers: what is wrong with the line under the pointer ---
+        if (!overHiddenCharacter && !isSelectingText) UpdateMarkerTooltip(event);
 
         // --- Scrollbar hover cursor --- (element-local coordinates)
         if (!isSelectingText) {
@@ -2488,8 +2539,23 @@ namespace UltraCanvas {
             }
         }
 
+        // A press on a checkbox dragged off it selects text from there.
+        if (pressedCheckboxLine >= 0) {
+            if (FindCheckboxAt(event.pointer, event.fromTouch) == pressedCheckboxLine) return true;
+            pressedCheckboxLine = -1;
+            selectionAnchor = PosToLineColumn(checkboxPressAt);
+            isSelectingText = true;
+        }
+
         // --- Text drag selection ---
         if (isSelectingText && selectionAnchor.lineIndex >= 0) {
+            if (fingerPress) {
+                const int dx = event.pointerWindow.x - fingerPressAt.x;
+                const int dy = event.pointerWindow.y - fingerPressAt.y;
+                constexpr int slop = UltraCanvasApplicationBase::TouchDragSlop;
+                if (dx * dx + dy * dy < slop * slop) return true;
+                fingerPress = fingerOnSelection = false;
+            }
             LineColumnIndex drag = PosToLineColumn({event.pointer.x, event.pointer.y});
             if (drag.lineIndex < 0) return true;
 
@@ -2521,9 +2587,22 @@ namespace UltraCanvas {
             return true;
         }
 
+        if (pressedCheckboxLine >= 0) {
+            const int line = std::exchange(pressedCheckboxLine, -1);
+            if (FindCheckboxAt(event.pointer, event.fromTouch) == line) ToggleMarkdownCheckbox(line);
+            return true;
+        }
+
         // Finalize text selection dragging
         if (isSelectingText) {
             isSelectingText = false;
+            // A tap on the selection puts the caret there, as elsewhere.
+            if (fingerOnSelection && Contains(event.pointer)) {
+                ClearSelection();
+                SetCursorPosition(selectionAnchor);
+                if (onCursorPositionChanged) onCursorPositionChanged(cursorPosition);
+            }
+            fingerPress = fingerOnSelection = false;
             selectionAnchor = LineColumnIndex::INVALID;
 
             // If start equals end, there's no real selection — clear it
@@ -2618,6 +2697,10 @@ namespace UltraCanvas {
         // Keep the cursor solid while the user is typing or navigating
         UltraCanvasCaret::GetInstance().ResetBlink(this);
 
+        if (spellCheckEnabled && UltraCanvasSpellChecker::Instance().IsSuggestionShortcut(event) &&
+            OpenSpellSuggestions()) return true;
+        if (UltraCanvasMenu::IsContextMenuKey(event) && OpenContextMenuAtCaret()) return true;
+
         switch (event.virtualKey) {
             case UCKeys::Left:
                 if (event.ctrl && !event.alt) {
@@ -2691,6 +2774,9 @@ namespace UltraCanvas {
                 if (!IsMarkdownHybridMode() || !TryContinueMarkdownList()) {
                     InsertNewLine();
                 }
+                // Behind the line break, in front of a list marker it added.
+                size_t lineStart = 0;
+                if (LineColumnToByteOffset({cursorPosition.lineIndex, 0}, lineStart)) RequestAutoCorrection(lineStart);
                 break;
             }
             case UCKeys::Tab:
@@ -2698,6 +2784,7 @@ namespace UltraCanvas {
                     EditStep step(*this, TextEditKind::Typing, "\t", {}, /*join*/true);
                     if (HasSelection()) DeleteSelection();
                     InsertTab();
+                    RequestAutoCorrection(CaretByteOffset());
                 } else {
                     handled = false;
                 }
@@ -2778,6 +2865,7 @@ namespace UltraCanvas {
                     DeleteSelection();
                 }
                 InsertText(event.text);
+                RequestAutoCorrection(CaretByteOffset());
                 handled = true;
             }
         }
@@ -3493,6 +3581,9 @@ namespace UltraCanvas {
             current.kind            = previous.kind;
             current.editText        = previous.editText;
             current.editReplacement = previous.editReplacement;
+            current.autoCorrected   = previous.autoCorrected;
+            // Taken back: the word was meant as it was typed.
+            if (previous.autoCorrected) UltraCanvasSpellChecker::Instance().RejectAutoCorrection(previous.editText);
             redoStack.push_back(std::move(current));
             current = std::move(previous);
         }
@@ -3521,6 +3612,8 @@ namespace UltraCanvas {
             current.kind            = next.kind;
             current.editText        = next.editText;
             current.editReplacement = next.editReplacement;
+            current.autoCorrected   = next.autoCorrected;
+            if (next.autoCorrected) UltraCanvasSpellChecker::Instance().RejectAutoCorrection(next.editText, false);
             undoStack.push_back(std::move(current));
             current = std::move(next);
         }
@@ -4137,8 +4230,100 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasTextArea::ClearMarkers() {
+        if (markers.empty()) return;
         markers.clear();
+        if (markerTooltipShown) {
+            UltraCanvasTooltipManager::HideTooltip();
+            markerTooltipShown = false;
+        }
         RequestRedraw();
+    }
+
+    const UltraCanvasTextArea::Marker* UltraCanvasTextArea::MarkerOfLine(int lineIndex) const {
+        const Marker* found = nullptr;
+        for (const Marker& marker : markers) {
+            if (marker.line == lineIndex && (!found || marker.type < found->type)) found = &marker;
+        }
+        return found;
+    }
+
+    void UltraCanvasTextArea::DrawMarkerBar(IRenderContext* ctx, int lineIndex, const Rect2Dd& gutterLineRect) {
+        const Marker* marker = MarkerOfLine(lineIndex);
+        if (!marker) return;
+        ctx->SetFillPaint(marker->type == Marker::Error ? style.errorMarkerColor : style.warningMarkerColor);
+        ctx->FillRectangle(Rect2Dd(gutterLineRect.x, gutterLineRect.y, 4, gutterLineRect.height));
+    }
+
+    void UltraCanvasTextArea::DrawMarkerUnderlines(IRenderContext* ctx) {
+        if (markers.empty()) return;
+        SpellCheckStyle wave;       // the look of a misspelling's line, in the marker's colour
+        // At the foot of the line, not below it: a caret put on the line scrolls
+        // it just into view, and the view's edge would cut the wave off.
+        wave.verticalOffset = -(wave.waveAmplitude + wave.strokeWidth * 0.5f);
+        ctx->PushState();
+        for (const Marker& marker : markers) {
+            if (marker.line < 0 || marker.line >= static_cast<int>(std::min(lines.size(), lineLayouts.size()))) continue;
+            // What is in view only: a build log can have thousands.
+            const LineLayoutBase* line = GetActualLineLayout(marker.line);
+            if (!line) continue;
+            const float top = static_cast<float>(line->bounds.y) - static_cast<float>(verticalScrollOffset);
+            if (top >= visibleTextArea.height || top + line->bounds.height <= 0) continue;
+            if (MarkerOfLine(marker.line) != &marker) continue;         // one line, one colour
+            // From the first letter to the last: not under the indentation.
+            const std::string& text = lines[marker.line];
+            const size_t first = text.find_first_not_of(" \t\r\n");
+            size_t lineStart = 0;
+            wave.markColor = marker.type == Marker::Error ? style.errorMarkerColor : style.warningMarkerColor;
+            if (first != std::string::npos && LineColumnToByteOffset({marker.line, 0}, lineStart)) {
+                const size_t last = text.find_last_not_of(" \t\r\n");
+                for (const Rect2Df& part : GetCharacterRangeBounds(lineStart + first, last + 1 - first))
+                    SpellCheckRendering::DrawSpellErrorMark(ctx, part, wave, SpellErrorKind::Misspelled);
+                continue;
+            }
+            // An empty line, a script that ends too early: a short one where
+            // the text would begin.
+            SpellCheckRendering::DrawSpellErrorMark(
+                ctx, Rect2Df(static_cast<float>(visibleTextArea.x), static_cast<float>(visibleTextArea.y) + top,
+                             12.0f, static_cast<float>(line->bounds.height)),
+                wave, SpellErrorKind::Misspelled);
+        }
+        ctx->PopState();
+    }
+
+    std::string UltraCanvasTextArea::GetMarkerMessageAt(int x, int y) {
+        std::string messages;
+        if (markers.empty() || editingMode == TextAreaEditingMode::Hex) return messages;
+        // The text and the gutter beside it, not the scrollbars.
+        if (x < 0 || x >= visibleTextArea.x + visibleTextArea.width) return messages;
+        if (y < visibleTextArea.y || y >= visibleTextArea.y + visibleTextArea.height) return messages;
+        const float contentY = static_cast<float>(y - visibleTextArea.y) + verticalScrollOffset;
+        for (int i = 0; i < static_cast<int>(lineLayouts.size()); ++i) {
+            const LineLayoutBase* line = GetActualLineLayout(i);
+            if (!line) continue;
+            if (line->bounds.y > contentY) break;
+            if (contentY >= line->bounds.y + line->bounds.height) continue;
+            for (const Marker& marker : markers) {
+                if (marker.line != i || marker.message.empty()) continue;
+                if (!messages.empty()) messages += "\n";
+                messages += marker.message;
+            }
+            break;
+        }
+        return messages;
+    }
+
+    void UltraCanvasTextArea::UpdateMarkerTooltip(const UCEvent& event) {
+        const std::string message = GetMarkerMessageAt(event.pointer.x, event.pointer.y);
+        auto* win = GetWindow();
+        if (message.empty() || !win) {
+            if (markerTooltipShown) {
+                UltraCanvasTooltipManager::HideTooltip();
+                markerTooltipShown = false;
+            }
+            return;
+        }
+        UltraCanvasTooltipManager::UpdateAndShowTooltip(win, message, event.pointerWindow);
+        markerTooltipShown = true;
     }
 
 // ===== AUTO-COMPLETE =====
@@ -4548,8 +4733,10 @@ namespace UltraCanvas {
             return Rect2Di::INVALID;
         }
         // make plain line for formatted line as plain line will be edited then
+        // (a caret line that stays rendered has its caret in the rendered text)
         std::unique_ptr<LineLayoutBase> tmplPLainLineLayoutPtr;
-        if (line->layoutType != LineLayoutType::PlainLine) {
+        if (line->layoutType != LineLayoutType::PlainLine &&
+            !(idx.lineIndex == cursorPosition.lineIndex && ShowsCaretLineRendered())) {
             tmplPLainLineLayoutPtr = MakePlainLineLayout(GetRenderContext(), idx.lineIndex);
             tmplPLainLineLayoutPtr->bounds.x = line->bounds.x;
             tmplPLainLineLayoutPtr->bounds.y = line->bounds.y;
@@ -4560,10 +4747,9 @@ namespace UltraCanvas {
 
         std::string layoutText = line->layout->GetText();
         int layoutCpCount = utf8_length(layoutText);
-        // After the temp-plain-line construction above, `line` always has an identity
+        // After the temp-plain-line construction above, `line` has an identity
         // cpMap, so SourceCpToVisibleCp returns idx.columnIndex unchanged for in-bounds
-        // queries — but we route through it anyway so any future caller passing a
-        // non-plain `line` would still work.
+        // queries; the rendered caret line of a selection maps through its own.
         int layoutCol = std::max(0, std::min(SourceCpToVisibleCp(line->cpMap, idx.columnIndex),
                                              layoutCpCount));
         // While composing, the caret is in the composition.
@@ -4652,6 +4838,16 @@ namespace UltraCanvas {
         return nullptr;
     }
 
+    bool UltraCanvasTextArea::ShowsCaretLineRendered() const {
+        if (editingMode != TextAreaEditingMode::MarkdownHybrid || isSelectingText || !preeditText.empty() ||
+            !HasSelection() || selectionStart.lineIndex == selectionEnd.lineIndex) return false;
+        // A line without a text layout of its own (a table row, a rule) has
+        // no place for a caret: it stays source.
+        const int caretLine = cursorPosition.lineIndex;
+        return caretLine >= 0 && caretLine < static_cast<int>(lineLayouts.size()) &&
+               lineLayouts[caretLine] && lineLayouts[caretLine]->layout;
+    }
+
     void UltraCanvasTextArea::UpdateLineLayouts(IRenderContext* ctx) {
         // Refresh the markdown-wide index (abbreviations / footnotes / anchors / backlinks)
         // before line layouts query it. Lazy — only reruns when content changed.
@@ -4716,7 +4912,7 @@ namespace UltraCanvas {
             }
         }
 
-        if (cursorPosition.lineIndex >= 0 &&
+        if (cursorPosition.lineIndex >= 0 && !ShowsCaretLineRendered() &&
             !(isReadOnly && editingMode == TextAreaEditingMode::MarkdownHybrid)) {
             currentLine = MakePlainLineLayout(ctx, cursorPosition.lineIndex, /*withComposition=*/true);
             currentLineIndex = cursorPosition.lineIndex;
@@ -5236,6 +5432,15 @@ namespace UltraCanvas {
             }
         };
 
+        // A task list item's box; the caret's line has it as text.
+        auto drawCheckbox = [&]() {
+            if (!line->checkbox || !line->checkbox->drawn) return;
+            const Rect2Df& box = line->checkbox->bounds;
+            DrawCheckboxMark(ctx, Rect2Dd(layoutOrigin.x + box.x, layoutOrigin.y + box.y, box.width, box.height),
+                             line->checkbox->checked, markdownStyle.checkboxBorderColor,
+                             markdownStyle.checkboxCheckedColor, markdownStyle.checkboxCheckmarkColor);
+        };
+
         switch (line->layoutType) {
             case LineLayoutType::PlainLine:
             case LineLayoutType::MarkDownLine: {
@@ -5310,6 +5515,11 @@ namespace UltraCanvas {
                                          static_cast<int>(bullets.size()) - 1);
                 const std::string& bullet = bullets[bulletIdx];
                 int markerX = posOrigin.x + (depth - 1) * listIndentPx;
+                if (line->checkbox) {
+                    drawCheckbox();
+                    drawLayout();
+                    return;
+                }
                 const Point2Dd markerPos(static_cast<float>(markerX), static_cast<float>(posOrigin.y));
                 // The standard bullets are drawn: the bundled UI font has no
                 // "◦" or "▪", which showed as hex boxes where no fallback font
@@ -5336,6 +5546,7 @@ namespace UltraCanvas {
                 ctx->DrawText(numStr, Point2Dd(static_cast<float>(markerX),
                                                static_cast<float>(posOrigin.y)));
                 ctx->PopState();
+                drawCheckbox();
                 drawLayout();
                 return;
             }
@@ -5423,6 +5634,7 @@ namespace UltraCanvas {
                 // box with the alt text / url when the image is missing, invalid, or remote.
                 auto* il = dynamic_cast<ImageLineLayout*>(line);
                 if (!il) { drawLayout(); return; }
+                drawCheckbox();
                 Rect2Dd dst(static_cast<double>(layoutOrigin.x),
                             static_cast<double>(layoutOrigin.y),
                             static_cast<double>(line->bounds.width  - 2 * style.textPadding),
@@ -5511,6 +5723,9 @@ namespace UltraCanvas {
         style.scrollbarColor = r.lineStrong;
         style.tokenStyles.defaultStyle.color = r.ink;
         style.tokenStyles.punctuationStyle.color = r.ink;
+        markdownStyle.checkboxBorderColor = r.lineStrong;
+        markdownStyle.checkboxCheckedColor = r.accent;
+        markdownStyle.checkboxCheckmarkColor = r.onAccent;
         RequestRedraw();
     }
 } // namespace UltraCanvas

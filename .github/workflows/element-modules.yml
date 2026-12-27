@@ -206,7 +206,8 @@ jobs:
             -DBUILD_EMAILCLEANER=OFF \
             -DBUILD_CHATCUBE=OFF \
             -DBUILD_ULTRACLIPBOARD=OFF \
-            -DBUILD_ULTRASNIP=OFF 2>&1 | tee configure.log
+            -DBUILD_ULTRASNIP=OFF \
+            -DBUILD_ULTRAALBUM=OFF 2>&1 | tee configure.log
           grep -q "$expected" configure.log
           grep -q "Charts: compiled in \[\], modules \[ParallelCoordinate\]" configure.log
 

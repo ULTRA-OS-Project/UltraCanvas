@@ -1,14 +1,24 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterWindow.cpp
+// Version: 0.4.2 - the Home page is named by a text of its own (page): the standard set's "Home" is the home
+//   folder in several languages (ru "Домашняя папка", ar, cs, pl, th, uk, vi, zh-Hans)
+// Version: 0.4.1 - the window opens no larger than the screen it is on (it was 1360 x 860 on any screen,
+//                  the inspector past the edge of a 1280 x 800 one); the stats and the scene buttons
+//                  wrap where a line has no room for them
+// Version: 0.4.0 - type sizes from the theme (Type), its words through Tr; labels as tall as their text,
+//                  the date in the reader's language
 // Version: 0.3.0 - a dark look: the window, its sidebar, tiles, stats, inspector, charts and tables take the
 //                  colours of the look in force (SmartHomeCenterStyle.h) and again when it changes
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterWindow.h"
+
+#include "ISmartHomeProtocol.h"   // IMatterProtocol, CreateSmartHomeProtocol: adding a Matter device
 // The module's widgets before anything that pulls in X11 (its `None` macro).
 #include "UltraCanvasSmartHomeAdvancedWidgets.h"
 #include "SmartHomeCenterDemo.h"   // the demo scenes' ids
 #include "SmartHomeCenterStyle.h"
 #include "SmartHomeCenterControls.h"
+#include "UltraCanvasFormLayout.h"
 
 #include "Plugins/Charts/UltraCanvasSpecificChartElements.h"
 #include "Plugins/Diagrams/UltraCanvasNodeDiagram.h"   // the network map's ground and legend
@@ -17,6 +27,7 @@
 #include "UltraCanvasListModel.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <chrono>
@@ -53,9 +64,8 @@ std::string TodayText() {
 #else
     localtime_r(&t, &local);
 #endif
-    char text[64];
-    std::strftime(text, sizeof text, "%A, %d %B", &local);
-    return text;
+    // The weekday and date in the reader's language and order.
+    return UltraLocalisation::FormatDate(local, UltraLocalisation::DateStyle::Full);
 }
 
 std::string Greeting() {
@@ -66,10 +76,27 @@ std::string Greeting() {
 #else
     localtime_r(&t, &local);
 #endif
-    if (local.tm_hour < 5) return "Good night";
-    if (local.tm_hour < 12) return "Good morning";
-    if (local.tm_hour < 18) return "Good afternoon";
-    return "Good evening";
+    if (local.tm_hour < 5) return Tr("Good night");
+    if (local.tm_hour < 12) return Tr("Good morning");
+    if (local.tm_hour < 18) return Tr("Good afternoon");
+    return Tr("Good evening");
+}
+
+// A page's name, as the navigation and the page's title show it.
+std::string PageName(Page page) {
+    switch (page) {
+        case Page::Home: return TrC("page", "Home");
+        case Page::Rooms: return Tr("Rooms");
+        case Page::Devices: return Tr("Devices");
+        case Page::Scenes: return Tr("Scenes");
+        case Page::Energy: return Tr("Energy");
+        case Page::Network: return Tr("Network");
+        case Page::Activity: return Tr("Activity");
+        case Page::Settings: return Tr("Settings");
+        case Page::Device: return Tr("Device");
+        case Page::FirstRun: return Tr("Getting started");
+    }
+    return TrC("page", "Home");
 }
 
 // The demo panel's amber and the alarm banner's red, turned for a dark look.
@@ -91,6 +118,11 @@ void StyleAddButton(const std::shared_ptr<UltraCanvasButton>& button) {
     });
 }
 
+// Seconds on a clock that only goes forward, for "how long ago".
+int64_t SteadySeconds() {
+    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
 } // namespace
 
 // ===== TABLE MODELS =====
@@ -103,10 +135,11 @@ public:
     int GetRowCount() const override { return static_cast<int>(rows.size()); }
     int GetColumnCount() const override { return 8; }
     ListColumnDef GetColumnDef(int column) const override {
-        static const ListColumnDef columns[] = {
-            {"Name", 190}, {"Room", 120}, {"Type", 160}, {"State", 210},
-            {"Battery", 74, TextAlignment::Right}, {"Power", 80, TextAlignment::Right},
-            {"Protocol", 96}, {"Last seen", 100}};
+        // Built at each call, in the language in force.
+        const ListColumnDef columns[] = {
+            {Tr("Name"), 190}, {Tr("Room"), 120}, {Tr("Type"), 160}, {Tr("State"), 210},
+            {Tr("Battery"), 74, TextAlignment::Right}, {TrC("reading", "Power"), 80, TextAlignment::Right},
+            {Tr("Protocol"), 96}, {Tr("Last seen"), 100}};
         return columns[std::clamp(column, 0, 7)];
     }
     ListDataValue GetData(const ListIndex& index, ListDataRole role) const override {
@@ -121,11 +154,11 @@ public:
         if (role != ListDataRole::DisplayRole) return {};
         switch (index.column) {
             case 0: return v->info.Name;
-            case 1: return v->info.Room.empty() ? std::string(kNoRoom) : v->info.Room;
+            case 1: return RoomText(v->info.Room);
             case 2: return v->typeName;
             case 3: return v->value.empty() ? v->state : v->value + " · " + v->state;
-            case 4: return v->battery >= 0 ? FormatPercent(v->battery) : std::string("mains");
-            case 5: return v->metered ? FormatPower(v->power) : std::string("-");
+            case 4: return v->battery >= 0 ? FormatPercent(v->battery) : Tr("mains");
+            case 5: return v->metered ? FormatPower(v->power) : std::string(kNoValue);
             case 6: return ProtocolTypeToString(v->info.Protocol);
             case 7: return AgoText(v->info.LastSeen);
             default: return {};
@@ -145,7 +178,7 @@ public:
     int GetRowCount() const override { return static_cast<int>(entries.size()); }
     int GetColumnCount() const override { return 4; }
     ListColumnDef GetColumnDef(int column) const override {
-        static const ListColumnDef columns[] = {{"Time", 104}, {"Device", 220}, {"Room", 140}, {"What happened", 560}};
+        const ListColumnDef columns[] = {{Tr("Time"), 104}, {Tr("Device"), 220}, {Tr("Room"), 140}, {Tr("What happened"), 560}};
         return columns[std::clamp(column, 0, 3)];
     }
     ListDataValue GetData(const ListIndex& index, ListDataRole role) const override {
@@ -176,6 +209,11 @@ SmartHomeCenterWindow::~SmartHomeCenterWindow() {
     if (uiTimer_ != 0) {
         if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->StopTimer(uiTimer_);
     }
+    // A Matter device being added notes its outcome here; it gives up within
+    // its own time limit.
+    if (commissionThread_.joinable()) commissionThread_.join();
+    // So does a reading of the mesh: each router answers or times out.
+    if (radioLinksThread_.joinable()) radioLinksThread_.join();
 }
 
 bool SmartHomeCenterWindow::Initialize(bool demoHome, bool firstRun) {
@@ -193,10 +231,11 @@ bool SmartHomeCenterWindow::Initialize(bool demoHome, bool firstRun) {
     config.width = 1360;
     config.height = 860;
     config.minWidth = 1000;
-    config.minHeight = 720;   // the navigation and the demo panel, one above the other
+    config.minHeight = 680;   // the navigation and the demo panel, one above the other
     config.backgroundColor = Palette::Canvas();
     window_ = CreateWindow(config);
     if (!window_) return false;
+    FitToScreen(config);
 
     root_ = Row("shcRoot", 0, CSSLayout::AlignItems::Stretch);
     Fill(window_, Palette::Canvas);
@@ -245,8 +284,11 @@ bool SmartHomeCenterWindow::Initialize(bool demoHome, bool firstRun) {
         firstRunPage_->Start();
         ShowPage(Page::FirstRun);
     }
-    Log("SmartHome Center", "", demoHome_ ? "Opened the demo home - every device here is simulated"
-                                          : "Opened the home", false);
+    Log("SmartHome Center", "", demoHome_ ? Tr("Opened the demo home - every device here is simulated")
+                                          : Tr("Opened the home"), false);
+    // Phones that say who is home, when they did when the window last closed.
+    const std::string phones = SettingsPage::RestorePhones();
+    if (!phones.empty()) Log(Tr("Presence"), "", TrF("Phones cannot say who is home: {0}", phones), true);
 
     if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
         uiTimer_ = app->StartTimer(kUiTimerMs, /*periodic=*/true, [this](TimerId) { OnTimer(); });
@@ -258,12 +300,58 @@ void SmartHomeCenterWindow::Show() {
     if (window_) window_->Show();
 }
 
+void SmartHomeCenterWindow::FitToScreen(WindowConfig& config) {
+    // 1360 x 860 is the design's size; a smaller screen (a 1280 x 800
+    // laptop) had the window run past its edge, the inspector with it. The
+    // window takes at most the screen it is on, less a margin for the
+    // taskbar or dock and the title bar, and no less than its least size.
+    int x = 0, y = 0, width = 0, height = 0;
+    window_->GetScreenBounds(x, y, width, height);
+    if (width <= 0 || height <= 0) return;
+    // In the window's own units: the bounds are physical pixels on Windows
+    // and X11 (the window's size is not, on a scaled display), points on
+    // macOS, which the window's size is in too.
+#ifndef __APPLE__
+    const int screenWidth = window_->PhysicalToLogical(width);
+    const int screenHeight = window_->PhysicalToLogical(height);
+#else
+    const int screenWidth = width;
+    const int screenHeight = height;
+#endif
+    const int fitWidth = std::max(config.minWidth, std::min(config.width, screenWidth - 40));
+    const int fitHeight = std::max(config.minHeight, std::min(config.height, screenHeight - 90));
+    if (fitWidth == config.width && fitHeight == config.height) return;
+    config.width = fitWidth;
+    config.height = fitHeight;
+    window_->SetWindowSize(fitWidth, fitHeight);
+    // Centred on that screen, where the position is in its units again.
+#ifndef __APPLE__
+    const int physicalWidth = window_->LogicalToPhysical(fitWidth);
+    const int physicalHeight = window_->LogicalToPhysical(fitHeight);
+#else
+    const int physicalWidth = fitWidth;
+    const int physicalHeight = fitHeight;
+#endif
+    window_->SetWindowPosition(x + std::max(0, (width - physicalWidth) / 2),
+                               y + std::max(0, (height - physicalHeight) / 2 - 20));
+}
+
 void SmartHomeCenterWindow::LayoutForSize(float width, float height) {
     if (!root_) return;
     // SetElementSize, not SetBounds: the layout engine sizes from the CSS
     // dimensions, so a bounds-only change is overwritten on the next pass.
     root_->SetElementAbsolutePosition(Point2Df(0, 0));
     root_->SetElementSize(Size2Df(std::max(800.0f, width), std::max(500.0f, height)));
+    // The Home page's four stats: abreast while each gets 150 at least, two
+    // and two in a narrower window (1280 x 800 leaves the middle ~580).
+    const float middle = width - kSidebarWidth - 56.0f - kInspectorWidth - 36.0f;
+    const bool abreast = middle >= 4 * 150.0f + 3 * 14.0f;
+    for (Stat* stat : {&climateStat_, &lightsStat_, &securityStat_, &powerStat_}) {
+        if (!stat->card) continue;
+        // In pixels: a percentage basis is not resolved while the row's
+        // height is measured, which dropped the second line.
+        stat->card->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(abreast ? 0.0f : std::max(150.0f, middle / 2 - 30.0f)));
+    }
     root_->InvalidateLayout();
     if (window_) window_->AddDirtyRectangle(Rect2Di(0, 0, static_cast<int>(width), static_cast<int>(height)));
 }
@@ -280,42 +368,44 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildSidebar() {
 
     // Brand
     auto brand = Row("shcBrand", 12);
-    Fixed(brand, -1, 44);
+    Fixed(brand, -1, -1);
     auto logo = CreateImageElement("shcLogo", 36, 36);
     logo->LoadFromFile(NormalizePath(GetResourcesDir() + "media/appicon/SmartHomeCenter.png"));
     logo->SetFitMode(ImageFitMode::Contain);
     Fixed(logo, 36, 36);
     brand->AddChild(logo);
     auto names = Column("shcBrandNames", 0);
-    names->AddChild(Text("shcBrandName", "SmartHome", 16, Palette::Ink, true, 20));
-    names->AddChild(Text("shcBrandSub", "Center", 12, Palette::Muted, false, 16));
-    Fixed(names, 150, 38);
+    // The program's name, in two lines: a proper name, not translated.
+    names->AddChild(Text("shcBrandName", "SmartHome", Type::Heading, Palette::Ink, true));
+    names->AddChild(Text("shcBrandSub", "Center", Type::Caption, Palette::Muted, false));
+    Fixed(names, -1, -1);
     brand->AddChild(names);
     side->AddChild(brand);
 
     auto gap = CreateContainer("shcBrandGap");
     Fixed(gap, -1, 18);
     side->AddChild(gap);
-    side->AddChild(Text("shcNavCaption", "MENU", 11, Palette::Faint, true, 22));
+    side->AddChild(Text("shcNavCaption", Tr("MENU"), Type::Small, Palette::Faint, true));
 
-    const struct { Page page; const char* text; const char* icon; } items[] = {
-        {Page::Home, "Home", "home"},
-        {Page::Rooms, "Rooms", "rooms"},
-        {Page::Devices, "Devices", "devices"},
-        {Page::Scenes, "Scenes", "scenes"},
-        {Page::Energy, "Energy", "energy"},
-        {Page::Network, "Network", "gateway"},
-        {Page::Activity, "Activity", "activity"},
-        {Page::Settings, "Settings", "settings"},
+    // `id` names the button; `text` is what a person reads.
+    const struct { Page page; const char* id; std::string text; const char* icon; } items[] = {
+        {Page::Home, "Home", PageName(Page::Home), "home"},
+        {Page::Rooms, "Rooms", PageName(Page::Rooms), "rooms"},
+        {Page::Devices, "Devices", PageName(Page::Devices), "devices"},
+        {Page::Scenes, "Scenes", PageName(Page::Scenes), "scenes"},
+        {Page::Energy, "Energy", PageName(Page::Energy), "energy"},
+        {Page::Network, "Network", PageName(Page::Network), "gateway"},
+        {Page::Activity, "Activity", PageName(Page::Activity), "activity"},
+        {Page::Settings, "Settings", PageName(Page::Settings), "settings"},
     };
     for (const auto& item : items) {
-        auto button = CreateButton(std::string("shcNav") + item.text, 0, 0, 200, 40, item.text);
+        auto button = CreateButton(std::string("shcNav") + item.id, 0, 0, 200, 40, item.text);
         button->SetIcon(iconsDir_ + item.icon + ".svg");
         button->SetIconSize(20, 20);
         button->SetIconPosition(ButtonIconPosition::Left);
         button->SetIconSpacing(12);
         button->SetTextAlign(TextAlignment::Left);
-        button->SetFontSize(14);
+        FollowType(button, Type::Body);
         button->SetCornerRadius(10);
         button->SetBorder(0, Colors::Transparent);
         button->SetPadding(0, 14);
@@ -336,8 +426,8 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildSidebar() {
         demo->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     }
 
-    auto about = CreateButton("shcAbout", 0, 0, 200, 34, "About SmartHome Center");
-    about->SetFontSize(12);
+    auto about = CreateButton("shcAbout", 0, 0, 200, 34, Tr("About SmartHome Center"));
+    FollowType(about, Type::Caption);
     UltraCanvasThemeFollow::Style(about, "kind", [](UltraCanvasButton& b, const UltraCanvasTheme&) {
         b.SetTextColors(Palette::Muted(), Palette::Ink());
         b.SetColors(Colors::Transparent, Palette::Hover());
@@ -359,31 +449,32 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildDemoPanel() {
     Fill(panel, DemoFill);
     Frame(panel, 1.0f, DemoEdge, 12.0f);
     panel->SetPadding(12);
-    panel->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(238));
+    // As tall as what is in it, at the size the theme gives its texts.
+    panel->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
 
-    auto badge = CreateBadge("shcDemoBadge", 0, 0, "DEMO HOME", BadgeVariant::Warning);
-    Fixed(badge, 108, 20);
+    auto badge = CreateBadge("shcDemoBadge", 0, 0, Tr("DEMO HOME"), BadgeVariant::Warning);
+    Fixed(badge, -1, 20);
+    badge->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
     panel->AddChild(badge);
-    auto note = Text("shcDemoNote", "Simulated devices - nothing here controls real hardware.", 12, DemoInk, false, 52);
-    note->SetWrap(TextWrap::WrapWord);
-    note->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
-    panel->AddChild(note);
+    panel->AddChild(Paragraph("shcDemoNote", Tr("Simulated devices - nothing here controls real hardware."), Type::Caption, DemoInk));
 
     auto stage = [this](const std::string& name, const std::string& command, const std::string& what) {
-        const std::string id = FindDeviceByName(name);
+        const std::string id = FindDemoDevice(name);
         if (id.empty()) return;
         SmartHomeAPI::Instance().SendCommand({id, command, {}});
-        Log(name, "", what, command == "simulateTrigger" && name.find("leak") != std::string::npos);
+        Log(SmartHomeAPI::Instance().GetDevice(id).Name, "", what,
+            command == "simulateTrigger" && name.find("leak") != std::string::npos);
         SelectDevice(id);
     };
-    const struct { const char* id; const char* text; const char* device; const char* command; const char* what; } actions[] = {
-        {"shcDemoMotion", "Motion in the hallway", "Hallway motion", "simulateTrigger", "Simulated: someone walks through"},
-        {"shcDemoDoor", "Open the patio door", "Patio door", "simulateTrigger", "Simulated: the patio door opens"},
-        {"shcDemoLeak", "Water under the sink", "Under-sink leak sensor", "simulateTrigger", "Simulated: water under the sink"},
+    // `device` is the demo home's English name, found in any language.
+    const struct { const char* id; std::string text; const char* device; const char* command; std::string what; } actions[] = {
+        {"shcDemoMotion", Tr("Motion in the hallway"), "Hallway motion", "simulateTrigger", Tr("Simulated: someone walks through")},
+        {"shcDemoDoor", Tr("Open the patio door"), "Patio door", "simulateTrigger", Tr("Simulated: the patio door opens")},
+        {"shcDemoLeak", Tr("Water under the sink"), "Under-sink leak sensor", "simulateTrigger", Tr("Simulated: water under the sink")},
     };
     for (const auto& a : actions) {
         auto button = CreateButton(a.id, 0, 0, 180, 32, a.text);
-        button->SetFontSize(12);
+        FollowType(button, Type::Caption);
         button->SetCornerRadius(8);
         UltraCanvasThemeFollow::Style(button, "kind", [](UltraCanvasButton& b, const UltraCanvasTheme&) {
             b.SetColors(Palette::Surface(), DemoHover());
@@ -404,22 +495,23 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildDemoPanel() {
 std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildHeader() {
     auto header = Row("shcHeader", 12);
     auto titles = Column("shcTitles", 2);
-    pageTitle_ = Text("shcPageTitle", "Home", 24, Palette::Ink, true, 30);
-    pageSubtitle_ = Text("shcPageSubtitle", "", 13, Palette::Muted, false, 18);
+    pageTitle_ = Text("shcPageTitle", PageName(Page::Home), Type::Title, Palette::Ink, true);
+    pageSubtitle_ = Text("shcPageSubtitle", "", Type::Body, Palette::Muted, false);
     titles->AddChild(pageTitle_);
     titles->AddChild(pageSubtitle_);
     Grow(titles);
     header->AddChild(titles);
 
-    addButton_ = CreateButton("shcAdd", 0, 0, 150, 40, "Add device");
+    addButton_ = CreateButton("shcAdd", 0, 0, 150, 40, Tr("Add device"));
     addButton_->SetIcon(iconsDir_ + "plus.svg");
     addButton_->SetIconSize(18, 18);
     addButton_->SetIconSpacing(8);
-    addButton_->SetFontSize(14);
+    FollowType(addButton_, Type::Body);
     addButton_->SetCornerRadius(10);
+    addButton_->SetPadding(0, 18);
     StyleAddButton(addButton_);
     addButton_->SetOnClick([this]() { AddDevice(); });
-    Fixed(addButton_, 150, 40);
+    Fixed(addButton_, -1, 40);   // as wide as its text in the reader's language
     header->AddChild(addButton_);
     return header;
 }
@@ -433,8 +525,11 @@ SmartHomeCenterWindow::Stat SmartHomeCenterWindow::MakeStat(const std::string& i
     Stat stat;
     stat.card = Column(id, 4);
     Card(stat.card, 14);
-    stat.card->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(112));
+    stat.card->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
     Grow(stat.card);
+    // Abreast where there is room; the row wraps where there is not (the
+    // Home page's four are set two and two then, in LayoutForSize).
+    stat.card->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(170));
     stat.card->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Auto);
 
     auto top = Row(id + "Top", 8);
@@ -450,15 +545,19 @@ SmartHomeCenterWindow::Stat SmartHomeCenterWindow::MakeStat(const std::string& i
     Fixed(stat.icon, 16, 16);
     stat.badge->AddChild(stat.icon);
     top->AddChild(stat.badge);
-    auto captionLabel = Text(id + "Caption", caption, 12, Palette::Muted, false, 18);
+    auto captionLabel = Text(id + "Caption", caption, Type::Caption, Palette::Muted, false);
     Grow(captionLabel);
     captionLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
     top->AddChild(captionLabel);
     stat.card->AddChild(top);
 
-    stat.value = Text(id + "Value", "-", 20, Palette::Ink, true, 28);
+    // Both wrap rather than cut off: "Alle verriegelt" or a long device
+    // name takes a second line in a narrow card.
+    stat.value = Text(id + "Value", kNoValue, Type::Title, Palette::Ink, true);
+    stat.value->SetWrap(TextWrap::WrapWord);
+    stat.value->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
     stat.card->AddChild(stat.value);
-    stat.detail = Text(id + "Detail", "", 12, Palette::Muted, false, 16);
+    stat.detail = Paragraph(id + "Detail", "", Type::Caption, Palette::Muted);
     stat.card->AddChild(stat.detail);
     return stat;
 }
@@ -480,7 +579,7 @@ void SmartHomeCenterWindow::RebuildScenesRow() {
         button->SetIconSize(22, 22);
         button->SetIconSpacing(10);
         button->SetTextAlign(TextAlignment::Left);
-        button->SetFontSize(14);
+        FollowType(button, Type::Body);
         UltraCanvasThemeFollow::Style(button, "kind", [](UltraCanvasButton& b, const UltraCanvasTheme&) {
             b.SetIconMaskColor(Palette::Accent());
             b.SetColors(Palette::Surface(), Palette::AccentSoft(), Palette::AccentSoftPressed(), Palette::Surface());
@@ -495,7 +594,8 @@ void SmartHomeCenterWindow::RebuildScenesRow() {
         if (scene.Actions.size() > 4) hint += " …";
         button->SetTooltip(hint);
         button->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(52));
-        Grow(button);
+        // As wide as its name, so a line holds what fits and the rest wraps.
+        Fixed(button, -1, 52);
         button->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Auto);
         const std::string id = scene.SceneId, name = scene.Name;
         button->SetOnClick([this, id, name]() { ActivateScene(id, name); });
@@ -503,8 +603,8 @@ void SmartHomeCenterWindow::RebuildScenesRow() {
     }
     // The way to the rest, when there is a rest (or nothing yet).
     if (scenes.empty() || scenes.size() > shown) {
-        auto more = MakeButton("shcSceneMore", scenes.empty() ? "Make a scene" : "All scenes", ButtonKind::Quiet, 52);
-        Fixed(more, 120, 52);
+        auto more = MakeButton("shcSceneMore", scenes.empty() ? Tr("Make a scene") : Tr("All scenes"), ButtonKind::Quiet, 52);
+        Fixed(more, -1, 52);
         more->SetOnClick([this]() { ShowPage(Page::Scenes); });
         scenesRow_->AddChild(more);
     }
@@ -529,7 +629,7 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildHomePage() {
     Fill(alertBanner_, AlertFill);
     Frame(alertBanner_, 1.0f, AlertEdge, 12.0f);
     alertBanner_->SetPadding(10, 16);
-    Fixed(alertBanner_, -1, 48);
+    Fixed(alertBanner_, -1, -1);
     alertBanner_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     auto alertIcon = CreateImageElement("shcAlertIcon", 22, 22);
     alertIcon->LoadFromFile(iconsDir_ + "water.svg");
@@ -538,7 +638,7 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildHomePage() {
     });
     Fixed(alertIcon, 22, 22);
     alertBanner_->AddChild(alertIcon);
-    alertText_ = Text("shcAlertText", "", 14, AlertInk, true, 22);
+    alertText_ = Text("shcAlertText", "", Type::Body, AlertInk, true);
     Grow(alertText_);
     alertText_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
     alertBanner_->AddChild(alertText_);
@@ -546,18 +646,22 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildHomePage() {
     roomsColumn_->AddChild(alertBanner_);
 
     auto stats = Row("shcStats", 14, CSSLayout::AlignItems::Stretch);
-    Fixed(stats, -1, 112);
+    stats->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
+    Fixed(stats, -1, -1);   // as tall as its cards
     stats->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    climateStat_ = MakeStat("shcStatClimate", "Inside", "thermostat");
-    lightsStat_ = MakeStat("shcStatLights", "Lights", "light");
-    securityStat_ = MakeStat("shcStatSecurity", "Doors", "lock");
-    powerStat_ = MakeStat("shcStatPower", "Power now", "energy");
+    climateStat_ = MakeStat("shcStatClimate", Tr("Inside"), "thermostat");
+    lightsStat_ = MakeStat("shcStatLights", Tr("Lights"), "light");
+    securityStat_ = MakeStat("shcStatSecurity", Tr("Doors"), "lock");
+    powerStat_ = MakeStat("shcStatPower", Tr("Power now"), "energy");
     for (Stat* s : {&climateStat_, &lightsStat_, &securityStat_, &powerStat_}) stats->AddChild(s->card);
     roomsColumn_->AddChild(stats);
 
-    roomsColumn_->AddChild(Text("shcScenesTitle", "Scenes", 15, Palette::Ink, true, 22));
+    roomsColumn_->AddChild(Text("shcScenesTitle", PageName(Page::Scenes), Type::Heading, Palette::Ink, true));
     scenesRow_ = Row("shcScenes", 12);
-    Fixed(scenesRow_, -1, 52);
+    // The scene buttons wrap to a second line rather than run past the edge.
+    scenesRow_->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
+    scenesRow_->layout.SetFlexAlignContent(CSSLayout::AlignContent::Start);
+    Fixed(scenesRow_, -1, -1);
     scenesRow_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     roomsColumn_->AddChild(scenesRow_);
     RebuildScenesRow();
@@ -610,16 +714,16 @@ SmartHomeCenterWindow::Tile SmartHomeCenterWindow::MakeTile(const DeviceView& vi
         };
         top->AddChild(tile.toggle);
     } else if (!view.value.empty()) {
-        tile.value = Text("shcTileValue_" + id, view.value, 18, Palette::Ink, true, 26);
+        tile.value = Text("shcTileValue_" + id, view.value, Type::Heading, Palette::Ink, true);
         tile.value->SetAlignment(TextAlignment::Right);
-        Fixed(tile.value, 100, 26);
+        Fixed(tile.value, 100, -1);
         top->AddChild(tile.value);
     }
     tile.card->AddChild(top);
 
-    tile.name = Text("shcTileName_" + id, view.info.Name, 14, Palette::Ink, true, 20);
+    tile.name = Text("shcTileName_" + id, view.info.Name, Type::Body, Palette::Ink, true);
     tile.card->AddChild(tile.name);
-    tile.state = Text("shcTileState_" + id, view.state, 12, Palette::Muted, false, 18);
+    tile.state = Text("shcTileState_" + id, view.state, Type::Caption, Palette::Muted, false);
     tile.card->AddChild(tile.state);
 
     // A press anywhere on the card that its switch did not take selects the
@@ -677,18 +781,18 @@ void SmartHomeCenterWindow::RebuildRooms() {
 
         std::vector<const DeviceView*> members;
         for (const DeviceView& v : views_) {
-            if ((v.info.Room.empty() ? std::string(kNoRoom) : v.info.Room) == room) members.push_back(&v);
+            if ((v.info.Room.empty() ? std::string(kNoRoom) : v.info.Room) == room) members.push_back(&v);   // kNoRoom: RoomsOf's key
         }
 
         auto heading = Row("shcRoomHead_" + key, 10);
-        Fixed(heading, -1, 24);
+        Fixed(heading, -1, -1);
         heading->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         // The count sits right after the name: the far edge of the column is
         // where the scrollbar goes.
-        auto title = Text("shcRoomTitle_" + key, room, 16, Palette::Ink, true, 24);
+        // RoomsOf names the room-less devices' group by its English key.
+        auto title = Text("shcRoomTitle_" + key, room == kNoRoom ? RoomText("") : room, Type::Heading, Palette::Ink, true);
         heading->AddChild(title);
-        auto countLabel = Text("shcRoomCount_" + key, "", 12, Palette::Muted, false, 20);
-        Fixed(countLabel, 200, 20);
+        auto countLabel = Text("shcRoomCount_" + key, "", Type::Caption, Palette::Muted, false);
         countLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
         heading->AddChild(countLabel);
         roomCounts_.emplace_back(room, countLabel);
@@ -720,8 +824,8 @@ void SmartHomeCenterWindow::UpdateRoomCounts() {
             ++count;
             if (v.active) ++active;
         }
-        std::string text = std::to_string(count) + (count == 1 ? " device" : " devices");
-        if (active > 0) text += " · " + std::to_string(active) + " active";
+        std::string text = TrN("{n} device", "{n} devices", count);
+        if (active > 0) text += " · " + TrN("{n} active", "{n} active", active);
         label->SetText(text);
     }
 }
@@ -745,8 +849,8 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildInspector() {
     inspectorBadge_->AddChild(inspectorIcon_);
     head->AddChild(inspectorBadge_);
     auto names = Column("shcInspNames", 2);
-    inspectorName_ = Text("shcInspName", "", 17, Palette::Ink, true, 24);
-    inspectorType_ = Text("shcInspType", "", 12, Palette::Muted, false, 18);
+    inspectorName_ = Text("shcInspName", "", Type::Heading, Palette::Ink, true);
+    inspectorType_ = Text("shcInspType", "", Type::Caption, Palette::Muted, false);
     names->AddChild(inspectorName_);
     names->AddChild(inspectorType_);
     Grow(names);
@@ -779,8 +883,8 @@ void SmartHomeCenterWindow::RebuildInspector() {
 
     const DeviceView* v = Selected();
     if (!v) {
-        inspectorName_->SetText("Nothing selected");
-        inspectorType_->SetText("Choose a device to see its controls");
+        inspectorName_->SetText(Tr("Nothing selected"));
+        inspectorType_->SetText(Tr("Choose a device to see its controls"));
         inspectorStatus_->SetVisible(false);
         inspectorIcon_->LoadFromFile(iconsDir_ + "devices.svg");
         PaintToneBadge(inspectorBadge_, inspectorIcon_, kIdle);
@@ -789,38 +893,45 @@ void SmartHomeCenterWindow::RebuildInspector() {
     inspectorStatus_->SetVisible(true);
     const std::string id = v->info.DeviceId;
 
-    inspectorBody_->AddChild(Caption("shcInspCap_controls", "CONTROLS"));
+    inspectorBody_->AddChild(Caption("shcInspCap_controls", Tr("CONTROLS")));
     inspectorControls_->Build(*v);
     inspectorBody_->AddChild(inspectorControls_->Panel());
 
-    inspectorBody_->AddChild(Caption("shcInspCap_details", "DETAILS"));
-    for (const char* fact : {"Room", "Type", "Protocol", "Battery", "Last seen"}) {
-        auto row = Row(std::string("shcInspFact_") + fact, 8);
-        Fixed(row, -1, 22);
-        row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        auto key = Text(std::string("shcInspFactKey_") + fact, fact, 13, Palette::Muted, false, 20);
-        Fixed(key, 96, 20);
-        row->AddChild(key);
-        auto value = Text(std::string("shcInspFactValue_") + fact, "", 13, Palette::Ink, false, 20);
-        Grow(value);
-        row->AddChild(value);
-        inspectorBody_->AddChild(row);
+    inspectorBody_->AddChild(Caption("shcInspCap_details", Tr("DETAILS")));
+    // `fact` is the key UpdateInspector looks up; `shown` what a person reads.
+    const struct { const char* fact; std::string shown; } facts[] = {
+        {"Room", Tr("Room")}, {"Type", Tr("Type")}, {"Protocol", Tr("Protocol")},
+        {"Battery", Tr("Battery")}, {"Last seen", Tr("Last seen")}};
+    // A form grid: the captions' column as wide as the widest caption in
+    // the reader's language ("Zuletzt gesehen"), the values in one column
+    // after it, wrapping when long.
+    auto factsGrid = CreateFormGrid("shcInspFacts", 6.0f, 16.0f);
+    factsGrid->layout.SetGridAlignItems(CSSLayout::AlignItems::Start);
+    // As wide as its column, said outright: a grid wraps its cells only at a
+    // width it knows, and a column measures its children at an at-most one.
+    factsGrid->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Auto());
+    for (const auto& [fact, shown] : facts) {
+        auto key = Text(std::string("shcInspFactKey_") + fact, shown, Type::Body, Palette::Muted, false);
+        factsGrid->AddChild(key);
+        auto value = Paragraph(std::string("shcInspFactValue_") + fact, "", Type::Body, Palette::Ink);
+        factsGrid->AddChild(value);
         inspectorFacts_.emplace_back(fact, value);
     }
+    inspectorBody_->AddChild(factsGrid);
 
-    auto open = MakeButton("shcInspOpen", "Open device page", ButtonKind::Secondary, 36);
+    auto open = MakeButton("shcInspOpen", Tr("Open device page"), ButtonKind::Secondary, 36);
     open->SetIcon(iconsDir_ + "devices.svg");
     open->SetIconSize(16, 16);
     open->SetIconSpacing(8);
     open->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    open->SetTooltip("History, every detail, name and room");
+    open->SetTooltip(Tr("History, every detail, name and room"));
     open->SetOnClick([this, id]() { OpenDevice(id); });
     inspectorBody_->AddChild(open);
 
     if (demoHome_) {
-        auto offline = MakeButton("shcInspSimOffline", v->online ? "Simulate: take offline" : "Simulate: bring back online",
+        auto offline = MakeButton("shcInspSimOffline", v->online ? Tr("Simulate: take offline") : Tr("Simulate: bring back online"),
                                   ButtonKind::Quiet, 32);
-        offline->SetFontSize(12);
+        FollowType(offline, Type::Caption);
         offline->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         const bool online = v->online;
         offline->SetOnClick([id, online]() {
@@ -852,8 +963,8 @@ void SmartHomeCenterWindow::UpdateInspector() {
         if (fact == "Room") text = RoomText(v->info.Room);
         else if (fact == "Type") text = v->typeName;
         else if (fact == "Protocol") text = v->info.Protocol == SmartHomeProtocolType::Simulated
-                                          ? "Simulated (demo home)" : ProtocolTypeToString(v->info.Protocol);
-        else if (fact == "Battery") text = v->battery >= 0 ? FormatPercent(v->battery) : "Mains powered";
+                                          ? Tr("Simulated (demo home)") : ProtocolTypeToString(v->info.Protocol);
+        else if (fact == "Battery") text = v->battery >= 0 ? FormatPercent(v->battery) : Tr("Mains powered");
         else if (fact == "Last seen") text = AgoText(v->info.LastSeen);
         label->SetText(text);
         Ink(label, fact == "Battery" && v->battery >= 0 && v->battery < 15 ? Palette::Alarm : Palette::Ink);
@@ -878,7 +989,8 @@ std::string SmartHomeCenterWindow::FindDeviceByName(const std::string& name) con
     for (const DeviceView& v : views_) {
         if (v.info.Name == name) return v.info.DeviceId;
     }
-    return "";
+    // The demo's English name, whatever language the window is in.
+    return demoHome_ ? FindDemoDevice(name) : std::string();
 }
 
 // ===== DEVICES =====
@@ -907,26 +1019,28 @@ void SmartHomeCenterWindow::UpdateDevicesTable() {
 // ===== ENERGY =====
 
 namespace {
-constexpr const char* kEnergyNote =
-    "Metered plugs, live, in watts, biggest first. Lights and heating are not metered in this home.";
+std::string EnergyNote() {
+    return Tr("Metered plugs, live, in watts, biggest first. Lights and heating are not metered in this home.");
+}
 }
 
 std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildEnergyPage() {
     auto page = Column("shcEnergyPage", 18);
     auto stats = Row("shcEnergyStats", 14, CSSLayout::AlignItems::Stretch);
-    Fixed(stats, -1, 112);
+    stats->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
+    Fixed(stats, -1, -1);   // as tall as its cards
     stats->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    energyNowStat_ = MakeStat("shcEnergyNow", "Drawing now", "energy");
-    energyTotalStat_ = MakeStat("shcEnergyTotal", "Metered so far", "power");
-    energyTopStat_ = MakeStat("shcEnergyTop", "Biggest consumer", "plug");
+    energyNowStat_ = MakeStat("shcEnergyNow", Tr("Drawing now"), "energy");
+    energyTotalStat_ = MakeStat("shcEnergyTotal", Tr("Metered so far"), "power");
+    energyTopStat_ = MakeStat("shcEnergyTop", Tr("Biggest consumer"), "plug");
     for (Stat* s : {&energyNowStat_, &energyTotalStat_, &energyTopStat_}) stats->AddChild(s->card);
     page->AddChild(stats);
 
     auto card = Column("shcEnergyCard", 8);
     Card(card, 16);
     Grow(card);
-    card->AddChild(Text("shcEnergyCardTitle", "Power by device", 15, Palette::Ink, true, 22));
-    energyNoteText_ = Text("shcEnergyCardNote", kEnergyNote, 12, Palette::Muted, false, 18);
+    card->AddChild(Text("shcEnergyCardTitle", Tr("Power by device"), Type::Heading, Palette::Ink, true));
+    energyNoteText_ = Paragraph("shcEnergyCardNote", EnergyNote(), Type::Caption, Palette::Muted);
     card->AddChild(energyNoteText_);
 
     // The framework's bar chart, run sideways: one row per plug drawing
@@ -941,10 +1055,10 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildEnergyPage() {
     energyChart_->SetBarSpacing(0.35);
     energyChart_->SetShowValueLabels(true);
     ChartLook(energyChart_, iconsDir_ + "plug.svg");
-    energyChart_->SetSeriesName("Power");
+    energyChart_->SetSeriesName(TrC("reading", "Power"));
     energyChart_->SetCustomTooltipGenerator([](const ChartDataPoint& point, size_t) {
-        return point.label + ": " + FormatPower(static_cast<float>(point.y)) +
-               ", " + FormatEnergy(static_cast<float>(point.value)) + " metered";
+        return TrF("{0}: {1}, {2} metered", point.label, FormatPower(static_cast<float>(point.y)),
+                   FormatEnergy(static_cast<float>(point.value)));
     });
     energyChart_->SetDataSource(energyData_);
     Grow(energyChart_);
@@ -987,21 +1101,22 @@ void SmartHomeCenterWindow::UpdateEnergy() {
     // With no bars the chart says why, in place of bare axes.
     const bool allIdle = metered > 0 && bars.empty();
     if (metered == 0) {
-        energyChart_->SetEmptyMessage("No metered plugs", "Plugs that measure power show up here.");
+        energyChart_->SetEmptyMessage(Tr("No metered plugs"), Tr("Plugs that measure power show up here."));
     } else {
-        energyChart_->SetEmptyMessage("Nothing is drawing power",
-                                      metered == 1 ? std::string("The metered plug is idle.")
-                                                   : "All " + std::to_string(metered) + " metered plugs are idle.");
+        energyChart_->SetEmptyMessage(Tr("Nothing is drawing power"),
+                                      TrN("The metered plug is idle.", "All {n} metered plugs are idle.",
+                                          static_cast<long long>(metered)));
     }
-    energyNoteText_->SetText(idle == 0 || allIdle ? std::string(kEnergyNote)
-                             : std::string(kEnergyNote) + " " + std::to_string(idle) +
-                                   (idle == 1 ? " idle plug is" : " idle plugs are") + " not shown.");
+    // Two sentences, each whole in the reader's language.
+    energyNoteText_->SetText(idle == 0 || allIdle ? EnergyNote()
+                             : EnergyNote() + " " + TrN("{n} idle plug is not shown.", "{n} idle plugs are not shown.",
+                                                        static_cast<long long>(idle)));
     energyNowStat_.value->SetText(FormatPower(now));
-    energyNowStat_.detail->SetText(std::to_string(metered) + " metered plugs");
+    energyNowStat_.detail->SetText(TrN("{n} metered plug", "{n} metered plugs", static_cast<long long>(metered)));
     energyTotalStat_.value->SetText(FormatEnergy(total));
-    energyTotalStat_.detail->SetText("since each plug started metering");
-    energyTopStat_.value->SetText(topName.empty() || allIdle ? "-" : topName);
-    energyTopStat_.detail->SetText(!allIdle && topWatts > 0 ? FormatPower(topWatts) + " now" : "");
+    energyTotalStat_.detail->SetText(Tr("since each plug started metering"));
+    energyTopStat_.value->SetText(topName.empty() || allIdle ? std::string(kNoValue) : topName);
+    energyTopStat_.detail->SetText(!allIdle && topWatts > 0 ? TrF("{0} now", FormatPower(topWatts)) : "");
     for (Stat* s : {&energyNowStat_, &energyTotalStat_, &energyTopStat_}) PaintToneBadge(s->badge, s->icon, kLit);
 }
 
@@ -1058,12 +1173,16 @@ void SmartHomeCenterWindow::ConnectApi() {
     l.PairingComplete = [this](bool success, const SmartHomeDeviceInfo& device) {
         std::lock_guard<std::mutex> lock(pendingMutex_);
         pendingAll_ = true;
-        pendingNotes_.push_back(success ? "Added " + device.Name + " - give it a room in its details"
-                                        : "Pairing found nothing");
+        pendingNotes_.emplace_back(success ? TrF("Added {0} - give it a room in its details", device.Name)
+                                           : Tr("Pairing found nothing"), false);
     };
     l.Error = [this](int, const std::string& message) {
         std::lock_guard<std::mutex> lock(pendingMutex_);
-        pendingNotes_.push_back("Error: " + message);
+        pendingNotes_.emplace_back(TrF("Error: {0}", message), true);
+    };
+    l.PairingInput = [this](const SmartHomePairingInput& request) {
+        std::lock_guard<std::mutex> lock(pendingMutex_);
+        pendingInputs_.push_back(request);
     };
     l.HomeChange = [this]() {
         std::lock_guard<std::mutex> lock(pendingMutex_);
@@ -1083,24 +1202,35 @@ void SmartHomeCenterWindow::ConnectApi() {
 
 void SmartHomeCenterWindow::OnTimer() {
     std::set<std::string> ids;
-    std::vector<std::string> notes;
+    std::vector<std::pair<std::string, bool>> notes;
     std::vector<SmartHomeEvent> events;
+    std::vector<SmartHomePairingInput> inputs;
     bool all = false, home = false;
     {
         std::lock_guard<std::mutex> lock(pendingMutex_);
         ids.swap(pendingIds_);
         notes.swap(pendingNotes_);
         events.swap(pendingEvents_);
+        inputs.swap(pendingInputs_);
         all = pendingAll_;
         pendingAll_ = false;
         home = pendingHome_;
         pendingHome_ = false;
     }
-    for (const std::string& note : notes) Log("SmartHome Center", "", note, note.rfind("Error", 0) == 0);
+    for (const auto& [note, alert] : notes) Log("SmartHome Center", "", note, alert);
+    for (const SmartHomePairingInput& request : inputs) AskPairingInput(request);
+    bool presence = false;
     for (const SmartHomeEvent& event : events) {
-        const std::string who = event.Kind == "scene" ? "Scene" : event.Kind == "error" ? "SmartHome" : "Automation";
+        presence = presence || event.Kind == "presence";
+        const std::string who = event.Kind == "scene"      ? Tr("Scene")
+                              : event.Kind == "presence" ? Tr("Presence")
+                              : event.Kind == "error"    ? std::string("SmartHome")
+                                                         : Tr("Automation");
         Log(who, "", event.Text, event.Kind == "error" || event.Text.rfind("Notice:", 0) == 0);
     }
+    // Someone came or went - a phone, an automation, the switch: the
+    // Settings page's switches follow.
+    if (presence && page_ == Page::Settings) settingsPage_->PresenceChanged();
     if (all) {
         ReloadAll();
     } else if (!ids.empty()) {
@@ -1110,18 +1240,26 @@ void SmartHomeCenterWindow::OnTimer() {
         if (page_ == Page::Rooms) roomsPage_->Refresh();
         devicePage_->RoomsChanged();
     }
+    // What the device page asked of a device, finished.
+    if (page_ == Page::Device) devicePage_->Poll();
     if (all || !ids.empty()) {
         // The page in view follows the home at once.
         if (page_ == Page::Rooms) roomsPage_->UpdateStates();
         if (page_ == Page::Device) devicePage_->UpdateStates();
     }
+    // The routers' tables, read on their own thread, are in.
+    if (linksMeasured_.exchange(false)) {
+        if (page_ == Page::Network) topology_->RefreshTopology();
+        UpdateNetworkFoot();
+    }
     // Once a second, the things that change with time alone: "last seen",
     // the subtitle, the pairing button.
     if (++ticks_ % 4 == 0) {
         if (addButton_) {
-            const bool pairing = SmartHomeAPI::Instance().IsPairing();
-            addButton_->SetText(pairing ? "Searching…" : "Add device");
-            addButton_->SetDisabled(pairing);
+            const bool adding = commissioning_;
+            const bool pairing = !adding && SmartHomeAPI::Instance().IsPairing();
+            addButton_->SetText(adding ? Tr("Adding…") : pairing ? Tr("Searching…") : Tr("Add device"));
+            addButton_->SetDisabled(adding || pairing);
         }
         if (page_ == Page::Devices) UpdateDevicesTable();
         if (page_ == Page::Home) {
@@ -1130,6 +1268,7 @@ void SmartHomeCenterWindow::OnTimer() {
         }
         if (page_ == Page::Device) devicePage_->Tick();
         if (page_ == Page::Scenes) scenesPage_->Refresh();
+        if (page_ == Page::Settings) settingsPage_->Tick();
     }
 }
 
@@ -1195,37 +1334,37 @@ void SmartHomeCenterWindow::ApplyChanged(const std::set<std::string>& ids) {
 void SmartHomeCenterWindow::UpdateSummary() {
     const HomeSummary s = SummarizeHome(views_);
 
-    climateStat_.value->SetText(s.hasInsideTemperature ? FormatTemperature(s.insideTemperature) : "-");
-    climateStat_.detail->SetText(s.heating > 0 ? std::to_string(s.heating) + (s.heating == 1 ? " room heating" : " rooms heating")
-                                               : "Heating idle");
+    climateStat_.value->SetText(s.hasInsideTemperature ? FormatTemperature(s.insideTemperature) : std::string(kNoValue));
+    climateStat_.detail->SetText(s.heating > 0 ? TrN("{n} room heating", "{n} rooms heating", s.heating)
+                                               : Tr("Heating idle"));
     const Tone climate = s.heating > 0 ? kHeat : kClimate;
     PaintToneBadge(climateStat_.badge, climateStat_.icon, climate);
 
-    lightsStat_.value->SetText(std::to_string(s.lightsOn) + " on");
-    lightsStat_.detail->SetText("of " + std::to_string(s.lights) + " lights");
+    lightsStat_.value->SetText(TrF("{0} on", s.lightsOn));
+    lightsStat_.detail->SetText(TrN("of {n} light", "of {n} lights", s.lights));
     const Tone lights = s.lightsOn > 0 ? kLit : kIdle;
     PaintToneBadge(lightsStat_.badge, lightsStat_.icon, lights);
 
-    securityStat_.value->SetText(s.unlocked == 0 ? "All locked" : std::to_string(s.unlocked) + " unlocked");
-    securityStat_.detail->SetText(s.unlocked == 0 ? std::to_string(s.locks) + " locks" : s.firstUnlocked);
+    securityStat_.value->SetText(s.unlocked == 0 ? Tr("All locked") : TrF("{0} unlocked", s.unlocked));
+    securityStat_.detail->SetText(s.unlocked == 0 ? TrN("{n} lock", "{n} locks", s.locks) : s.firstUnlocked);
     const Tone security = s.unlocked == 0 ? kOpen : kHeat;
     PaintToneBadge(securityStat_.badge, securityStat_.icon, security);
     securityStat_.icon->LoadFromFile(iconsDir_ + (s.unlocked == 0 ? "lock.svg" : "unlock.svg"));
 
     powerStat_.value->SetText(FormatPower(s.power));
-    powerStat_.detail->SetText("metered plugs");
+    powerStat_.detail->SetText(Tr("metered plugs"));
     PaintToneBadge(powerStat_.badge, powerStat_.icon, kLit);
 
     const bool alarming = s.alerts > 0;
-    if (alarming) alertText_->SetText(s.alerts == 1 ? s.firstAlert : s.firstAlert + "  (and " + std::to_string(s.alerts - 1) + " more)");
+    if (alarming) alertText_->SetText(s.alerts == 1 ? s.firstAlert : TrF("{0}  (and {1} more)", s.firstAlert, s.alerts - 1));
     if (alertBanner_->IsVisible() != alarming) {
         alertBanner_->SetVisible(alarming);
         roomsColumn_->InvalidateLayout();
     }
 
-    std::string subtitle = TodayText() + "  ·  " + std::to_string(s.devices) + " devices";
-    if (s.online < s.devices) subtitle += ", " + std::to_string(s.devices - s.online) + " offline";
-    subtitle += alarming ? "  ·  needs attention" : "  ·  all quiet";
+    std::string subtitle = TodayText() + "  ·  " + TrN("{n} device", "{n} devices", s.devices);
+    if (s.online < s.devices) subtitle += ", " + TrF("{0} offline", s.devices - s.online);
+    subtitle += "  ·  " + (alarming ? Tr("needs attention") : Tr("all quiet"));
     if (page_ == Page::Home) {
         pageTitle_->SetText(Greeting());
         pageSubtitle_->SetText(subtitle);
@@ -1256,7 +1395,7 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildNetworkPage() 
             if (!s) return;
             SegmentedControlStyle style = theme.dark ? SegmentedControlStyle::FromTheme(theme, own) : own;
             style.fontFamily = own.fontFamily;
-            style.fontSize = own.fontSize;
+            style.fontSize = TypeSize(Type::Caption, theme);   // the window's type, not the widget's own points
             s->SetStyle(style);
         });
     }
@@ -1291,32 +1430,96 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildNetworkPage() 
         });
     }
     Grow(topology_);
+    SmartHome::SmartHomeNetworkTopologyWords words;
+    words.force = TrC("map layout", "Force");
+    words.radial = TrC("map layout", "Radial");
+    words.tree = TrC("map layout", "Tree");
+    words.allRadios = Tr("All radios");
+    words.router = Tr("Router");
+    words.noRoom = Tr("No room");
+    words.thisComputer = Tr("This computer");
+    words.adapter = Tr("{0} adapter");
+    words.strongLink = Tr("Strong link");
+    words.fairLink = Tr("Fair link");
+    words.weakLink = Tr("Weak link");
+    words.notMeasured = Tr("Not measured");
+    words.noDevices = Tr("No devices to map");
+    words.linkQuality = Tr("Link quality {0} of 255");
+    words.summary = [](int devices, int links, int measured) {
+        std::string text = TrN("{n} device", "{n} devices", devices) + ", " + TrN("{n} link", "{n} links", links);
+        if (measured > 0) text += ", " + TrN("{n} measured", "{n} measured", measured);
+        return text;
+    };
+    words.state = [](SmartHome::SmartHomeDeviceState state) {
+        return state == SmartHome::SmartHomeDeviceState::Online ? Tr("Online") : Tr("Offline");
+    };
+    topology_->SetWords(words);
     topology_->SetOnNodeSelected([this](const std::string& id) {
+        if (SmartHome::SmartHomeNetworkTopology::IsAdapterNode(id)) {
+            // "adapter:Zigbee": the radio's name after the colon.
+            networkHint_->SetText(TrF("This computer's {0} adapter: the devices of that radio reach it through the routers",
+                                      id.substr(id.find(':') + 1)));
+            networkOpen_->SetDisabled(true);
+            return;
+        }
         std::string name = id;
         for (const DeviceView& v : views_) if (v.info.DeviceId == id) name = v.info.Name;
-        networkHint_->SetText(name + " - double-click it, or Open, to see its page");
+        networkHint_->SetText(TrF("{0} - double-click it, or Open, to see its page", name));
         networkOpen_->SetDisabled(false);
     });
     topology_->SetOnNodeActivated([this](const std::string& id) { OpenDevice(id); });
     card->AddChild(topology_);
 
     auto foot = Row("shcNetworkFoot", 10);
-    Fixed(foot, -1, 36);
+    Fixed(foot, -1, -1);
     foot->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    networkHint_ = Text("shcNetworkHint", "Choose a device on the map", 12, Palette::Muted, false, 20);
+    networkHint_ = Text("shcNetworkHint", Tr("Choose a device on the map"), Type::Caption, Palette::Muted, false);
     Grow(networkHint_);
     networkHint_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
-    networkOpen_ = MakeButton("shcNetworkOpen", "Open device", ButtonKind::Secondary);
-    Fixed(networkOpen_, 130, 36);
+    networkOpen_ = MakeButton("shcNetworkOpen", Tr("Open device"), ButtonKind::Secondary, 36);
+    Fixed(networkOpen_, -1, 36);
     networkOpen_->SetDisabled(true);
     networkOpen_->SetOnClick([this]() {
         if (!topology_->GetSelectedNode().empty()) OpenDevice(topology_->GetSelectedNode());
     });
+    // Asks the routers again how well they hear each other: they are not
+    // asked by themselves more than every ten minutes, a reading being radio
+    // traffic on every router.
+    networkMeasure_ = MakeButton("shcNetworkMeasure", Tr("Measure links"), ButtonKind::Secondary, 36);
+    Fixed(networkMeasure_, -1, 36);
+    networkMeasure_->SetOnClick([this]() { MeasureRadioLinks(); });
     foot->AddChild(networkHint_);
+    foot->AddChild(networkMeasure_);
     foot->AddChild(networkOpen_);
     card->AddChild(foot);
     page->AddChild(card);
     return page;
+}
+
+void SmartHomeCenterWindow::MeasureRadioLinks() {
+    if (measuringLinks_) return;
+    if (radioLinksThread_.joinable()) radioLinksThread_.join();   // the last one, finished
+    measuringLinks_ = true;
+    linksReadAt_ = SteadySeconds();
+    UpdateNetworkFoot();
+    radioLinksThread_ = std::thread([this]() {
+        SmartHomeAPI::Instance().RefreshRadioLinks();
+        measuringLinks_ = false;
+        linksMeasured_ = true;
+    });
+}
+
+void SmartHomeCenterWindow::UpdateNetworkFoot() {
+    const bool measuring = measuringLinks_;
+    if (networkMeasure_) {
+        networkMeasure_->SetText(measuring ? Tr("Measuring…") : Tr("Measure links"));
+        networkMeasure_->SetDisabled(measuring);
+    }
+    if (page_ != Page::Network) return;
+    pageSubtitle_->SetText(topology_->HasMeasuredLinks()
+        ? Tr("Link quality as the routers measured it, 0-255  ·  double-click a device to open it")
+        : measuring ? Tr("Asking the routers how well they hear each other…")
+                    : Tr("Each device linked to a router of its radio  ·  double-click one to open it"));
 }
 
 // ===== PAGES =====
@@ -1336,60 +1539,66 @@ void SmartHomeCenterWindow::ShowPage(Page page) {
             b.SetTextColors(current ? Palette::Accent() : Palette::NavInk());
             b.SetIconMaskColor(current ? Palette::Accent() : Palette::Muted());
         });
-        button->SetFont("", 14, current ? FontWeight::Bold : FontWeight::Normal);
+        button->SetFont("", TypeSize(Type::Body), current ? FontWeight::Bold : FontWeight::Normal);
     }
     switch (page) {
         case Page::Home:
             UpdateSummary();
             break;
         case Page::Devices:
-            pageTitle_->SetText("Devices");
-            pageSubtitle_->SetText(std::to_string(views_.size()) + " devices in " + std::to_string(RoomsOf(views_).size()) +
-                                   " rooms  ·  double-click one to open it");
+            pageTitle_->SetText(PageName(Page::Devices));
+            // "1 rooms" read wrong: each count is a plural of its own.
+            pageSubtitle_->SetText(
+                TrF("{0} in {1}  ·  double-click one to open it",
+                    TrN("{n} device", "{n} devices", static_cast<long long>(views_.size())),
+                    TrN("{n} room", "{n} rooms", static_cast<long long>(RoomsOf(views_).size()))));
             UpdateDevicesTable();
             break;
         case Page::Energy:
-            pageTitle_->SetText("Energy");
-            pageSubtitle_->SetText("What the metered plugs draw, live");
+            pageTitle_->SetText(PageName(Page::Energy));
+            pageSubtitle_->SetText(Tr("What the metered plugs draw, live"));
             UpdateEnergy();
             break;
         case Page::Network:
-            pageTitle_->SetText("Network");
-            pageSubtitle_->SetText("Each device linked to a router of its radio  ·  double-click one to open it");
+            pageTitle_->SetText(PageName(Page::Network));
             topology_->RefreshTopology();
+            // The routers' tables, read again when the last reading is ten
+            // minutes old: the map shows the last one meanwhile.
+            if (linksReadAt_ == 0 || SteadySeconds() - linksReadAt_ > 600) MeasureRadioLinks();
+            UpdateNetworkFoot();
             break;
         case Page::Activity:
-            pageTitle_->SetText("Activity");
-            pageSubtitle_->SetText("Everything that happened since SmartHome Center opened, newest first");
+            pageTitle_->SetText(PageName(Page::Activity));
+            pageSubtitle_->SetText(Tr("Everything that happened since SmartHome Center opened, newest first"));
             if (activityModel_) activityModel_->Changed();
             break;
         case Page::Rooms:
-            pageTitle_->SetText("Rooms");
+            pageTitle_->SetText(PageName(Page::Rooms));
             pageSubtitle_->SetText(roomsPage_->Subtitle());
             roomsPage_->Refresh();
             break;
         case Page::Scenes:
-            pageTitle_->SetText("Scenes");
+            pageTitle_->SetText(PageName(Page::Scenes));
             pageSubtitle_->SetText(scenesPage_->Subtitle());
             scenesPage_->Refresh();
             break;
         case Page::Settings:
-            pageTitle_->SetText("Settings");
-            pageSubtitle_->SetText(std::string("SmartHome Center ") + SMARTHOMECENTER_VERSION +
-                                   (demoHome_ ? "  ·  demo home" : ""));
+            pageTitle_->SetText(PageName(Page::Settings));
+            pageSubtitle_->SetText(demoHome_ ? TrF("SmartHome Center {0}  ·  demo home", SMARTHOMECENTER_VERSION)
+                                             : std::string("SmartHome Center ") + SMARTHOMECENTER_VERSION);
             settingsPage_->Refresh();
             break;
         case Page::Device:
             // The page's own head names the device.
-            pageTitle_->SetText("Device");
-            pageSubtitle_->SetText("Its controls, history and details  ·  Back returns to " +
-                                   std::string(backPage_ == Page::Rooms ? "Rooms" : backPage_ == Page::Devices ? "Devices"
-                                               : backPage_ == Page::Scenes ? "Scenes"
-                                               : backPage_ == Page::Network ? "Network" : "Home"));
+            pageTitle_->SetText(Tr("Device"));
+            pageSubtitle_->SetText(TrF("Its controls, history and details  ·  Back returns to {0}",
+                                       PageName(backPage_ == Page::Rooms || backPage_ == Page::Devices ||
+                                                backPage_ == Page::Scenes || backPage_ == Page::Network
+                                                    ? backPage_ : Page::Home)));
             break;
         case Page::FirstRun:
-            pageTitle_->SetText("Getting started");
-            pageSubtitle_->SetText("A minute to set up the home - every step can be changed later");
+            pageTitle_->SetText(Tr("Getting started"));
+            pageSubtitle_->SetText(Tr("A minute to set up the home - every step can be changed later"));
             break;
     }
     addButton_->SetVisible(page != Page::FirstRun);
@@ -1421,19 +1630,118 @@ void SmartHomeCenterWindow::ToggleDevice(const std::string& id, bool on) {
 }
 
 void SmartHomeCenterWindow::AddDevice() {
+    if (commissioning_) return;
+    // Matter devices are not searched for: each is added with its own setup
+    // code, which is also what lets a device shared from another Matter app
+    // in. So the code comes first, and an empty one means a radio search.
+    if (!HasProtocolFactory(SmartHomeProtocolType::Matter)) {
+        SearchWithRadios();
+        return;
+    }
+    UltraCanvasDialogManager::ShowInputDialog(
+        Tr("For a Matter device, its setup code: the 11 or 21 digits on the device or its box, or the text "
+           "under its QR code. Leave it empty to search with the radios instead."),
+        Tr("Add device"), "", InputType::Text,
+        [this](DialogResult result, const std::string& text) {
+            if (result != DialogResult::OK) return;
+            std::string code = text;
+            code.erase(0, code.find_first_not_of(" \t\r\n"));
+            code.erase(code.find_last_not_of(" \t\r\n") + 1);
+            if (code.empty()) SearchWithRadios();
+            else CommissionMatter(code);
+        },
+        window_.get());
+}
+
+void SmartHomeCenterWindow::SearchWithRadios() {
     auto& api = SmartHomeAPI::Instance();
-    const auto protocols = api.GetEnabledProtocols();
+    std::vector<SmartHomeProtocolType> protocols;
+    for (SmartHomeProtocolType type : api.GetEnabledProtocols())
+        if (type != SmartHomeProtocolType::Matter) protocols.push_back(type);
     if (protocols.empty()) {
-        UltraCanvasDialogManager::ShowMessage("No radio is enabled, so there is nothing to search with.",
-                                              "Add device", DialogType::Information, DialogButtons::OK, nullptr,
-                                              window_.get());
+        UltraCanvasDialogManager::ShowMessage(
+            Tr("No radio is enabled, so there is nothing to search with. A Matter device is added with its setup code."),
+            Tr("Add device"), DialogType::Information, DialogButtons::OK, nullptr, window_.get());
         return;
     }
     if (api.StartPairing(protocols.front(), 60)) {
-        Log("SmartHome Center", "", "Looking for new devices - put yours in pairing mode", false);
-        addButton_->SetText("Searching…");
+        Log("SmartHome Center", "", Tr("Looking for new devices - put yours in pairing mode"), false);
+        addButton_->SetText(Tr("Searching…"));
         addButton_->SetDisabled(true);
     }
+}
+
+void SmartHomeCenterWindow::AskPairingInput(const SmartHomePairingInput& request) {
+    if (request.Kind != "zwave-s2-pin") {
+        // Nothing this window knows how to ask: the backend stops waiting.
+        SmartHomeAPI::Instance().ProvidePairingInput("");
+        return;
+    }
+    Log("SmartHome Center", "", Tr("A device asks for its PIN before it gets its keys"), false);
+    // The backend gives the rest of the device's key (its DSK) so the person
+    // can see it is the device on the label in their hand, not another one
+    // that joined at the same moment.
+    const std::string prompt =
+        TrF("A Z-Wave device - a door lock, most likely - wants the network's secure keys. Type its 5-digit PIN: "
+            "the first five digits of the key printed on the device or its box, usually underlined.\n\n"
+            "The rest of that key should read:\n{0}\n\nIf it does not, cancel: another device is trying to join.",
+            request.Detail);
+    UltraCanvasDialogManager::ShowInputDialog(
+        prompt, Tr("Device PIN"), "", InputType::Text,   // Text: a PIN may start with 0
+        [this](DialogResult result, const std::string& text) {
+            const bool taken = SmartHomeAPI::Instance().ProvidePairingInput(result == DialogResult::OK ? text : "");
+            if (result != DialogResult::OK)
+                Log("SmartHome Center", "", Tr("The device was added without its keys: its secure functions will not work"), true);
+            else if (!taken)
+                Log("SmartHome Center", "", Tr("The device stopped waiting for its PIN - add it again"), true);
+        },
+        window_.get());
+}
+
+void SmartHomeCenterWindow::CommissionMatter(const std::string& code) {
+    if (commissioning_) return;
+    if (commissionThread_.joinable()) commissionThread_.join();   // the last one, long finished
+    commissioning_ = true;
+    addButton_->SetText(Tr("Adding…"));
+    addButton_->SetDisabled(true);
+    Log("SmartHome Center", "", Tr("Adding the Matter device - this can take a minute"), false);
+    const bool demo = demoHome_;
+    commissionThread_ = std::thread([this, code, demo]() {
+        std::string note;
+        bool alert = false;
+        if (demo) {
+            // The demo home stays simulated: the device goes into this
+            // computer's own Matter fabric, which makes the next start open
+            // the real home with it.
+            auto matter = std::dynamic_pointer_cast<IMatterProtocol>(CreateSmartHomeProtocol(SmartHomeProtocolType::Matter));
+            std::string error;
+            if (matter) matter->SetOnError([&error](int, const std::string& message) { error = message; });
+            const bool ok = matter && matter->Initialize() && matter->CommissionWithCode(code);
+            if (matter) matter->Shutdown();
+            if (ok) {
+                note = Tr("Matter device added. SmartHome Center opens your own home, with it, the next time it starts.");
+            } else {
+                note = TrF("The Matter device was not added: {0}", error);
+                alert = true;
+            }
+        } else {
+            // Through the home, which then adopts the device; the listener
+            // notes "Added", and a refusal arrives as an error.
+            auto& api = SmartHomeAPI::Instance();
+            const bool ok = api.StartPairing(SmartHomeProtocolType::Matter, 180) && api.CommissionDevice(code);
+            api.StopPairing();
+            if (!ok) {
+                note = Tr("The Matter device was not added");   // its error is logged with it
+                alert = true;
+            }
+        }
+        {
+            std::lock_guard<std::mutex> lock(pendingMutex_);
+            if (!note.empty()) pendingNotes_.emplace_back(note, alert);
+            pendingAll_ = true;
+        }
+        commissioning_ = false;
+    });
 }
 
 void SmartHomeCenterWindow::ActivateScene(const std::string& sceneId, const std::string& name) {
@@ -1444,11 +1752,11 @@ void SmartHomeCenterWindow::ActivateScene(const std::string& sceneId, const std:
 
 void SmartHomeCenterWindow::ShowAbout() {
     std::string text = std::string("SmartHome Center ") + SMARTHOMECENTER_VERSION +
-        "\nUltraCanvas Framework " + UltraCanvas::versionString +
-        "\n\nControl the whole home from one window: every device, room, scene and"
-        " meter, over Matter, Thread, Zigbee, Z-Wave and KNX - locally, with no cloud.";
-    if (demoHome_) text += "\n\nThis is the demo home: simulated devices, no radio.";
-    UltraCanvasDialogManager::ShowMessage(text, "About SmartHome Center", DialogType::Information,
+        "\nUltraCanvas Framework " + UltraCanvas::versionString + "\n\n" +
+        Tr("Control the whole home from one window: every device, room, scene and"
+           " meter, over Matter, Thread, Zigbee, Z-Wave and KNX - locally, with no cloud.");
+    if (demoHome_) text += "\n\n" + Tr("This is the demo home: simulated devices, no radio.");
+    UltraCanvasDialogManager::ShowMessage(text, Tr("About SmartHome Center"), DialogType::Information,
                                           DialogButtons::OK, nullptr, window_.get());
 }
 

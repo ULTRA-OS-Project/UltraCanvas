@@ -1,5 +1,7 @@
 // OS/MacOS/UltraCanvasMacOSWindow.mm
 // Complete macOS window implementation with Cocoa and Cairo
+// Version: 2.16.0 - RequestAttention: the Dock icon bounces once (requestUserAttention, ended by
+//                   cancelUserAttentionRequest); SetBadgeCount: the Dock tile's badge label
 // Version: 2.15.0 - a window moved (SetWindowPosition) or shown asks for its display's backing
 //                   scale itself and makes its surface anew when it differs, not only when AppKit
 //                   says so: a window placed on another display before it is shown (the
@@ -1101,6 +1103,27 @@ namespace UltraCanvas {
 
         @autoreleasepool {
             [nsWindow makeKeyAndOrderFront:nil];
+        }
+    }
+
+    void UltraCanvasMacOSWindow::RequestAttention(bool on) {
+        @autoreleasepool {
+            if (on) {
+                if (!_created || [NSApp isActive]) return;
+                attentionRequest = static_cast<long>([NSApp requestUserAttention:NSInformationalRequest]);
+            } else if (attentionRequest != 0) {
+                [NSApp cancelUserAttentionRequest:static_cast<NSInteger>(attentionRequest)];
+                attentionRequest = 0;
+            }
+        }
+    }
+
+    void UltraCanvasMacOSWindow::SetBadgeCount(int count) {
+        @autoreleasepool {
+            NSString* label = nil;
+            if (count > 99) label = @"99+";
+            else if (count > 0) label = [NSString stringWithFormat:@"%d", count];
+            [[NSApp dockTile] setBadgeLabel:label];
         }
     }
 

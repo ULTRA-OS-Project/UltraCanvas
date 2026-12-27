@@ -98,6 +98,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `DayOfWeek` | /&lt; Specific days |
 | `SensorValue` | /&lt; Sensor threshold |
 | `WeatherCondition` | /&lt; Weather-based |
+| `Presence` | /&lt; Someone (Person) or anyone is home or away (Value "home" / "away") |
 
 ### struct `AutomationTrigger`
 
@@ -111,6 +112,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `Value` | `std::string Value` | /&lt; Trigger value |
 | `Time` | `std::string Time` | /&lt; For Time trigger (HH:MM) |
 | `SunOffset` | `int SunOffset = 0` | /&lt; Minutes offset from sun event |
+| `LocationEvent` | `std::string LocationEvent` | /&lt; For Location: arrive, leave, firstArrive, lastLeave; "" either |
+| `Person` | `std::string Person` | /&lt; For Location: whose; "" anyone's |
 
 ### struct `AutomationCondition`
 
@@ -126,6 +129,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `StartTime` | `std::string StartTime` | /&lt; For TimeRange |
 | `EndTime` | `std::string EndTime` |  |
 | `Days` | `std::vector<int> Days` | /&lt; For DayOfWeek (0-6) |
+| `Person` | `std::string Person` | /&lt; For Presence; "" anyone |
 
 ### struct `TopologyViewNode`
 
@@ -135,23 +139,45 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `DeviceId` | `std::string DeviceId` |  |
 | `Name` | `std::string Name` |  |
-| `Protocol` | `SmartHomeProtocolType Protocol` |  |
-| `State` | `SmartHomeDeviceState State` |  |
-| `SignalStrength` | `int SignalStrength` | /&lt; RSSI or LQI |
-| `Y` | `float X, Y` | /&lt; Position in view |
-| `IsRouter` | `bool IsRouter` | /&lt; Router/coordinator role |
-| `IsSelected` | `bool IsSelected` |  |
+| `Protocol` | `SmartHomeProtocolType Protocol = SmartHomeProtocolType::Unknown` |  |
+| `State` | `SmartHomeDeviceState State = SmartHomeDeviceState::Unknown` |  |
+| `SignalStrength` | `int SignalStrength = 0` | /&lt; RSSI or LQI of its link to its parent; 0 none |
+| `X` | `float X = 0, Y = 0` | /&lt; Position in view |
+| `IsRouter` | `bool IsRouter = false` | /&lt; Router/coordinator role |
+| `IsSelected` | `bool IsSelected = false` |  |
+| `IsAdapter` | `bool IsAdapter = false` | /&lt; This computer's own radio (the coordinator), "adapter:&lt;radio&gt;" |
 
 ### struct `NetworkLink`
 
-@brief Network link for topology visualization
+@brief Network link for topology visualization Measured links are the routers' own neighbour tables (SmartHomeAPI::GetRadioLinks); the others are a guess - each device tied to a router of its radio - for a radio that keeps no tables.
 
 | Field | Declaration | Notes |
 |---|---|---|
-| `SourceId` | `std::string SourceId` |  |
+| `SourceId` | `std::string SourceId` | /&lt; the parent, for a parent link |
 | `TargetId` | `std::string TargetId` |  |
-| `LinkQuality` | `int LinkQuality` |  |
-| `IsActive` | `bool IsActive` |  |
+| `LinkQuality` | `int LinkQuality = -1` | /&lt; LQI 0-255 when measured (the weaker way of the two); -1 none |
+| `IsActive` | `bool IsActive = true` |  |
+| `Measured` | `bool Measured = false` | /&lt; from a router's table, not guessed |
+| `Parent` | `bool Parent = true` | /&lt; Source is Target's parent (the layouts follow these); false: two routers that hear each other |
+
+### struct `SmartHomeNetworkTopologyWords`
+
+@brief The words the topology shows, in the host's language English by default. A host with its own translations fills them in and hands them to SmartHomeNetworkTopology::SetWords.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `force` | `std::string force = "Force", radial = "Radial", tree = "Tree"` |  |
+| `allRadios` | `std::string allRadios = "All radios"` |  |
+| `router` | `std::string router = "Router"` |  |
+| `noRoom` | `std::string noRoom = "No room"` |  |
+| `thisComputer` | `std::string thisComputer = "This computer"` |  |
+| `adapter` | `std::string adapter = "{0} adapter"` | /&lt; {0}: the radio, "Zigbee" |
+| `strongLink` | `std::string strongLink = "Strong link", fairLink = "Fair link", weakLink = "Weak link"` |  |
+| `notMeasured` | `std::string notMeasured = "Not measured"` |  |
+| `noDevices` | `std::string noDevices = "No devices to map"` |  |
+| `linkQuality` | `std::string linkQuality = "Link quality {0} of 255"` | / "Link quality {0} of 255" |
+| `summary` | `std::function<std::string(int devices, int links, int measured)> summary` | / The line under the map: devices shown, links drawn, of them measured. |
+| `state` | `std::function<std::string(SmartHomeDeviceState)> state` | / A device's state ("Offline") when it is not online; DeviceStateToString when unset. |
 
 ### struct `EnergyReading`
 

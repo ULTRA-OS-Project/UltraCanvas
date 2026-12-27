@@ -4,6 +4,9 @@
 // Search and the SQL log; DbAdminWindowSchema.cpp, Relations, Routines and
 // Server): its sizes, its tab order and the small layout
 // helpers its pages are built with. Internal to the window.
+// Version: 0.5.0 - MakeToolbar wraps the buttons that do not fit on to a further line (wrap, the default)
+// Version: 0.4.0 - the splitters, a bar's status and the lists follow the look (StylePanes, MessageInk);
+//                  KindWord in the person's language
 // Version: 0.3.0 - ProductionNote shared
 // Version: 0.2.0 - the Relations, Routines and Server tabs
 // Version: 0.1.0
@@ -21,6 +24,7 @@
 #include "UltraCanvasTextArea.h"
 
 #include <UltraDatabase/UltraDatabase.h>
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -89,12 +93,26 @@ inline void MakePlainColumn(const std::shared_ptr<UltraCanvasContainer>& contain
     container->SetContainerStyle(plain);
 }
 
-inline std::shared_ptr<UltraCanvasContainer> MakeToolbar(const std::string& id, float height = kBarHeight) {
+// A bar of buttons, one line of `height` while they fit. With `wrap` the
+// buttons that do not fit go on to a further line - in a language whose words
+// are longer than English (German, French, Russian, Greek...) at the default
+// window width - instead of running past the edge, where the last of them
+// (Commit, Apply) could not be reached.
+inline std::shared_ptr<UltraCanvasContainer> MakeToolbar(const std::string& id, float height = kBarHeight,
+                                                         bool wrap = true) {
     auto bar = CreateContainer(id, 0, 0, 0, height);
     bar->layout.SetFlexRow()
                .SetFlexGap(6)
                .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-    bar->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height));
+    if (wrap) {
+        bar->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
+        bar->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
+        CSSLayout::BoxConstraints limits;
+        limits.minHeight = CSSLayout::Dimension::Px(height);
+        bar->boxConstraints = limits;
+    } else {
+        bar->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height));
+    }
     ContainerStyle plainBar;
     plainBar.autoShowScrollbars = false;
     bar->SetContainerStyle(plainBar);
@@ -113,7 +131,7 @@ inline std::shared_ptr<UltraCanvasLabel> MakeBarStatus(const std::string& id, co
     label->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(0));
     label->layoutItem.SetFlexGrow(1);
     label->layoutItem.SetFlexShrink(1);
-    label->SetTextColor(StatusColor());
+    MessageInk(label);
     label->SetAlignment(TextAlignment::Left);
     return label;
 }
@@ -127,15 +145,18 @@ inline std::shared_ptr<UltraCanvasContainer> MakeTabPage(const std::string& id) 
     return page;
 }
 
-// The splitters are the gaps between the cards: the ground, a grip on it.
-inline SplitPaneStyle PaneStyle() {
-    SplitPaneStyle style;
-    style.splitterThickness = 8;
-    style.splitterHitMargin = 3;
-    style.handle.shape      = SplitterHandleShape::RoundedSquare;
-    style.handle.crossSize  = 8;
-    style.handle.axisLength = 40;
-    return SplitPaneStyle::FromTheme(UltraCanvasTheme::Current(), style);
+// The splitters are the gaps between the cards: the ground, a grip on it;
+// styled again when the look changes.
+inline void StylePanes(const std::shared_ptr<UltraCanvasSplitPane>& split) {
+    UltraCanvasThemeFollow::Style(split, "style", [](UltraCanvasSplitPane& pane, const UltraCanvasTheme& theme) {
+        SplitPaneStyle style;
+        style.splitterThickness = 8;
+        style.splitterHitMargin = 3;
+        style.handle.shape      = SplitterHandleShape::RoundedSquare;
+        style.handle.crossSize  = 8;
+        style.handle.axisLength = 40;
+        pane.SetSplitPaneStyle(SplitPaneStyle::FromTheme(theme, style));
+    });
 }
 
 // The tree's icon for a node of the given kind.
@@ -155,19 +176,20 @@ inline std::shared_ptr<UltraCanvasListView> MakeList(const std::string& id, cons
     view->SetModel(model);
     view->SetShowHeader(true);
     view->SetShowItemTooltips(true);
-    StyleList(*view);
+    StyleList(view);
     return view;
 }
 
-inline const char* KindWord(UltraDbObjectKind kind) {
+// The kind's word in the person's language, for a sentence's {0}.
+inline std::string KindWord(UltraDbObjectKind kind) {
     switch (kind) {
-        case UltraDbObjectKind::Table:            return "table";
-        case UltraDbObjectKind::View:             return "view";
-        case UltraDbObjectKind::MaterializedView: return "materialized view";
-        case UltraDbObjectKind::ForeignTable:     return "foreign table";
-        case UltraDbObjectKind::Sequence:         return "sequence";
+        case UltraDbObjectKind::Table:            return Tr("table");
+        case UltraDbObjectKind::View:             return Tr("view");
+        case UltraDbObjectKind::MaterializedView: return Tr("materialized view");
+        case UltraDbObjectKind::ForeignTable:     return Tr("foreign table");
+        case UltraDbObjectKind::Sequence:         return Tr("sequence");
     }
-    return "object";
+    return Tr("object");
 }
 
 // "4 512" rather than "4512": a row count is read at a glance.

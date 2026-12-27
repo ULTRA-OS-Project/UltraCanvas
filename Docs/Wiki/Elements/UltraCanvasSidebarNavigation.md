@@ -140,7 +140,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `badgeBackgroundColor` | `Color badgeBackgroundColor = Colors::Selection` |  |
 | `badgeTextColor` | `Color badgeTextColor = Colors::White` |  |
 | `focusColor` | `Color focusColor = Colors::Selection` |  |
-| `itemHeight` | `float itemHeight = 34.0f` |  |
+| `itemHeight` | `float itemHeight = 34.0f` | The least: a row is as tall as its font needs when that is more (ItemHeight, SectionHeight, BadgeHeight), which at the default fonts it is not. |
 | `sectionHeight` | `float sectionHeight = 26.0f` |  |
 | `sectionGap` | `float sectionGap = 6.0f` | above a section header |
 | `paddingH` | `float paddingH = 10.0f` | the list's horizontal inset |
@@ -160,7 +160,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `sectionFont` | `FontStyle sectionFont` | bold 11 by default |
 | `badgeFont` | `FontStyle badgeFont` | bold 11 by default |
 
-Methods: `Default`, `FromTheme`
+Methods: `ItemHeight`, `SectionHeight`, `BadgeHeight`, `Default`, `FromTheme`
 
 ### struct `Row`
 

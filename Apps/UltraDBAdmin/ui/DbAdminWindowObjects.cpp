@@ -5,6 +5,15 @@
 // as SQL), the Search tab and the SQL log under the tabs, and the console's
 // saved snippets; DbAdminWindowSchema.cpp has Relations, Routines and Server. DbAdminWindow.cpp has the rest; DbAdminWindow.h says what
 // the window is.
+// Version: 0.5.1 - the integrity check's dialog title is its own text ("maintenance title|{0} of {1}"), not the
+//                  document count's "{0} of {1}", which wants another word order in some languages
+// Version: 0.5.0 - the dark look (MessageInk, MakeCard) and the texts in the person's language (Tr / TrF / TrN);
+//                  closing a tab with one staged change says it has not been written (it said "has been")
+// Version: 0.4.1 - Search's MongoDB check reads the tree's selection alone (SelectedConnection)
+// Version: 0.4.0 - Search says MongoDB has no tables to search (NoSqlReason) instead of finding nothing
+// Version: 0.3.0 - Search a table at a time on UltraDatabase's workers, on a session of its own;
+//                  Stop cancels the table being searched; the SQL log marks it (Search)
+// Version: 0.2.1 - the SQL log marks Browse's own session (Browse)
 // Version: 0.2.0 - the tree menu leads to Relations, Routines and Server
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -20,6 +29,8 @@
 #include "UltraCanvasListSelection.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
+
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <filesystem>
 #include <set>
@@ -37,15 +48,28 @@ namespace {
 // A chip's text: a long name ellipsized, so ten tabs still fit.
 std::string ChipText(const std::string& label) { return CellText(UltraDbValue(label), 28); }
 
-const char* KindTitle(UltraDbObjectKind kind) {
+// A chip's tooltip: the object's kind and its name.
+std::string KindTitle(UltraDbObjectKind kind, const std::string& name) {
     switch (kind) {
-        case UltraDbObjectKind::Table:            return "Table";
-        case UltraDbObjectKind::View:             return "View";
-        case UltraDbObjectKind::MaterializedView: return "Materialized view";
-        case UltraDbObjectKind::ForeignTable:     return "Foreign table";
-        case UltraDbObjectKind::Sequence:         return "Sequence";
+        case UltraDbObjectKind::Table:            return TrF("Table {0}", name);
+        case UltraDbObjectKind::View:             return TrF("View {0}", name);
+        case UltraDbObjectKind::MaterializedView: return TrF("Materialized view {0}", name);
+        case UltraDbObjectKind::ForeignTable:     return TrF("Foreign table {0}", name);
+        case UltraDbObjectKind::Sequence:         return TrF("Sequence {0}", name);
     }
-    return "Object";
+    return TrF("Object {0}", name);
+}
+
+// What a maintenance task does to `where`, as the status says it while it runs.
+std::string MaintenanceOf(Maintenance task, const std::string& where) {
+    switch (task) {
+        case Maintenance::Vacuum:         return TrF("Vacuum {0}", where);
+        case Maintenance::Analyze:        return TrF("Analyze {0}", where);
+        case Maintenance::IntegrityCheck: return TrF("Check integrity {0}", where);
+        case Maintenance::QuickCheck:     return TrF("Quick check {0}", where);
+        case Maintenance::Optimize:       return TrF("Optimize {0}", where);
+    }
+    return where;
 }
 
 } // namespace
@@ -60,9 +84,9 @@ int DbAdminWindow::FindTab(const NodeRef& ref) const {
 
 bool DbAdminWindow::TabSwitchBlocked() {
     if (!committing_ && !applying_ && !importing_) return false;
-    SetStatus(committing_ ? "Rows are being committed: the tab changes once that has finished."
-              : applying_ ? "The structure is being changed: the tab changes once that has finished."
-                          : "Rows are being imported: the tab changes once that has finished.");
+    SetStatus(committing_ ? Tr("Rows are being committed: the tab changes once that has finished.")
+              : applying_ ? Tr("The structure is being changed: the tab changes once that has finished.")
+                          : Tr("Rows are being imported: the tab changes once that has finished."));
     return true;
 }
 
@@ -105,8 +129,12 @@ void DbAdminWindow::OpenFromTree(const NodeRef& ref) {
         for (size_t i = 0; i < openTabs_.size() && drop < 0; ++i)
             if (static_cast<int>(i) != activeTab_ && StagedChanges(openTabs_[i]) == 0) drop = static_cast<int>(i);
         if (drop < 0) {
-            SetStatus(std::to_string(kMaxTabs) + " tables are open with changes staged: commit or revert one, or close "
-                      "its tab, to open another.", true);
+            SetStatus(TrN("{n} table is open with changes staged: commit or revert it, or close its tab, to open "
+                          "another.",
+                          "{n} tables are open with changes staged: commit or revert one, or close its tab, to open "
+                          "another.",
+                          static_cast<long long>(kMaxTabs)),
+                      true);
             return;
         }
         openTabs_.erase(openTabs_.begin() + drop);
@@ -138,7 +166,7 @@ void DbAdminWindow::ShowTab(int index) {
 
 void DbAdminWindow::RestoreObject(const ObjectTab& tab) {
     const ConnectionSpec* spec = store_.Find(tab.ref.connectionId);
-    if (!spec) { ClearObject("The connection is gone."); return; }
+    if (!spec) { ClearObject(Tr("The connection is gone.")); return; }
     ClearObject("");
     objectConnectionId_ = spec->id;
     objectRef_ = tab.ref;
@@ -172,9 +200,11 @@ void DbAdminWindow::CloseTab(int index) {
     if (staged == 0) { DropTab(index); return; }
     const NodeRef ref = tab.ref;
     UltraCanvasDialogManager::ShowConfirmation(
-        "Drop " + std::to_string(staged) + (staged == 1 ? " staged change" : " staged changes") + " to " + tab.label +
-            " and close its tab? " + (staged == 1 ? "It has" : "None of them has") + " been written.",
-        "Uncommitted changes",
+        TrF(TrN("Drop {n} staged change to {0} and close its tab? It has not been written.",
+                "Drop {n} staged changes to {0} and close its tab? None of them has been written.",
+                static_cast<long long>(staged)),
+            tab.label),
+        Tr("Uncommitted changes"),
         [this, ref](bool confirmed) {
             if (!confirmed) return;
             const int at = FindTab(ref);
@@ -190,7 +220,7 @@ void DbAdminWindow::DropTab(int index) {
     if (shown) {
         activeTab_ = -1;             // what the window shows is the dropped tab's: not stashed
         if (openTabs_.empty()) {
-            ClearObject("Pick a table or view in the tree.");
+            ClearObject(Tr("Pick a table or view in the tree."));
             RebuildObjectStrip();
         } else {
             ShowTab(std::min(index, static_cast<int>(openTabs_.size()) - 1));
@@ -211,7 +241,7 @@ void DbAdminWindow::CloseTabsOf(const std::string& connectionId) {
                     openTabs_.end());
     if (shownGoes || activeTab_ < 0) {
         activeTab_ = -1;
-        if (openTabs_.empty()) ClearObject("Pick a table or view in the tree.");
+        if (openTabs_.empty()) ClearObject(Tr("Pick a table or view in the tree."));
         else ShowTab(0);
     } else {
         activeTab_ = FindTab(shown);
@@ -236,7 +266,7 @@ void DbAdminWindow::BuildObjectStrip() {
     if (!objectStrip_) return;
     objectStrip_->ClearChildren();
     if (openTabs_.empty()) {
-        objectStrip_->AddChild(MakeBarStatus("dbaObjectsNone", "A table picked in the tree opens here in a tab of its own."));
+        objectStrip_->AddChild(MakeBarStatus("dbaObjectsNone", Tr("A table picked in the tree opens here in a tab of its own.")));
     }
     for (size_t i = 0; i < openTabs_.size(); ++i) {
         const ObjectTab& tab = openTabs_[i];
@@ -245,12 +275,14 @@ void DbAdminWindow::BuildObjectStrip() {
         const std::string id = "dbaObject" + std::to_string(i);
         const int index = static_cast<int>(i);
         auto chip = MakeActionButton(id, ChipText(tab.label) + (staged > 0 ? " *" : ""), "",
-                                     std::string(KindTitle(tab.ref.objectKind)) + " " + tab.label +
-                                         (staged > 0 ? " - " + std::to_string(staged) + " staged, not written" : ""),
+                                     KindTitle(tab.ref.objectKind, tab.label) +
+                                         (staged > 0 ? " - " + TrN("{n} staged, not written", "{n} staged, not written",
+                                                                   static_cast<long long>(staged))
+                                                     : std::string()),
                                      shown ? ButtonRole::Primary : ButtonRole::Standard);
         chip->SetOnClick([this, index]() { ActivateTab(index); });
         objectStrip_->AddChild(chip);
-        auto close = MakeActionButton(id + "-close", "", "close", "Close this tab");
+        auto close = MakeActionButton(id + "-close", "", "close", Tr("Close this tab"));
         close->SetPadding(4.0f, 4.0f);
         close->SetOnClick([this, index]() { CloseTab(index); });
         objectStrip_->AddChild(close);
@@ -263,7 +295,7 @@ void DbAdminWindow::BuildObjectStrip() {
 // ===== TREE MENU =====
 
 std::string DbAdminWindow::WriteBlockReason(const ConnectionSpec& spec) const {
-    if (spec.readOnly) return "The connection is read only.";
+    if (spec.readOnly) return Tr("The connection is read only.");
     return std::string();
 }
 
@@ -284,7 +316,7 @@ std::vector<MenuItemData> DbAdminWindow::MaintenanceItems(const NodeRef& ref, co
     }
     if (engine == SqlEngine::Sqlite && table.empty()) {
         std::vector<MenuItemData> modes;
-        modes.push_back(MenuItemData::Action("Show the journal mode", [this, ref, schema]() { JournalMode(ref, schema, ""); }));
+        modes.push_back(MenuItemData::Action(Tr("Show the journal mode"), [this, ref, schema]() { JournalMode(ref, schema, ""); }));
         modes.push_back(MenuItemData::Separator());
         for (const auto& mode : JournalModes()) {
             MenuItemData item = MenuItemData::Action(mode, [this, ref, schema, mode]() { JournalMode(ref, schema, mode); });
@@ -292,7 +324,7 @@ std::vector<MenuItemData> DbAdminWindow::MaintenanceItems(const NodeRef& ref, co
             modes.push_back(item);
         }
         items.push_back(MenuItemData::Separator());
-        items.push_back(MenuItemData::Submenu("Journal mode", modes));
+        items.push_back(MenuItemData::Submenu(Tr("Journal mode"), modes));
     }
     return items;
 }
@@ -333,78 +365,78 @@ void DbAdminWindow::ShowTreeMenu(TreeNode* node, const UCEvent& event) {
         const bool schemaLevel = ref.kind == NodeRef::Kind::Schema || sqlite;
         NodeRef target = ref;
         if (ref.kind == NodeRef::Kind::Connection) target.schema = "main";
-        const std::string what = ref.kind == NodeRef::Kind::Connection ? std::string("database") : std::string("schema");
-        menu_->AddItem(MenuItemData::Action("Open in the SQL tab", IconPath("run"), [this, select]() {
+        menu_->AddItem(MenuItemData::Action(Tr("Open in the SQL tab"), IconPath("run"), [this, select]() {
             select();
             tabs_->SetActiveTab(kSqlTab);
             sqlEditor_->SetFocus(true);
         }));
         if (schemaLevel) {
-            menu_->AddItem(writing(MenuItemData::Action("New table", IconPath("table-add"), [this, target]() { NewTable(target); })));
-            menu_->AddItem(MenuItemData::Action("Search every table", IconPath("search"), [this, select]() {
+            menu_->AddItem(writing(MenuItemData::Action(Tr("New table"), IconPath("table-add"), [this, target]() { NewTable(target); })));
+            menu_->AddItem(MenuItemData::Action(Tr("Search every table"), IconPath("search"), [this, select]() {
                 select();
                 tabs_->SetActiveTab(kSearchTab);
                 searchInput_->SetFocus(true);
             }));
-            menu_->AddItem(MenuItemData::Action("Export the " + what + " as SQL", IconPath("export"),
-                                                [this, target]() { DumpSchema(target); }));
-            menu_->AddItem(MenuItemData::Action("Relations", IconPath("tab-relations"), [this, select]() {
+            menu_->AddItem(MenuItemData::Action(ref.kind == NodeRef::Kind::Connection ? Tr("Export the database as SQL")
+                                                                                      : Tr("Export the schema as SQL"),
+                                                IconPath("export"), [this, target]() { DumpSchema(target); }));
+            menu_->AddItem(MenuItemData::Action(Tr("Relations"), IconPath("tab-relations"), [this, select]() {
                 select();
                 tabs_->SetActiveTab(kRelationsTab);
                 OnPageShown(kRelationsTab);
             }));
-            menu_->AddItem(MenuItemData::Action("Routines", IconPath("tab-routines"), [this, select]() {
+            menu_->AddItem(MenuItemData::Action(Tr("Routines"), IconPath("tab-routines"), [this, select]() {
                 select();
                 tabs_->SetActiveTab(kRoutinesTab);
                 OnPageShown(kRoutinesTab);
             }));
             const std::vector<MenuItemData> maintenance = MaintenanceItems(target, target.schema, "");
-            if (!maintenance.empty()) menu_->AddItem(MenuItemData::Submenu("Maintenance", IconPath("maintenance"), maintenance));
+            if (!maintenance.empty()) menu_->AddItem(MenuItemData::Submenu(Tr("Maintenance"), IconPath("maintenance"), maintenance));
         } else {
             // PostgreSQL's maintenance runs on the database, from the connection.
             const std::vector<MenuItemData> maintenance = MaintenanceItems(ref, "", "");
-            if (!maintenance.empty()) menu_->AddItem(MenuItemData::Submenu("Maintenance", IconPath("maintenance"), maintenance));
+            if (!maintenance.empty()) menu_->AddItem(MenuItemData::Submenu(Tr("Maintenance"), IconPath("maintenance"), maintenance));
         }
         if (ref.kind == NodeRef::Kind::Connection)
-            menu_->AddItem(MenuItemData::Action(sqlite ? "The file" : "Server", IconPath("tab-server"), [this, select]() {
+            menu_->AddItem(MenuItemData::Action(sqlite ? Tr("The file") : Tr("Server"), IconPath("tab-server"), [this, select]() {
                 select();
                 tabs_->SetActiveTab(kServerTab);
                 OnPageShown(kServerTab);
             }));
         menu_->AddItem(MenuItemData::Separator());
-        menu_->AddItem(MenuItemData::Action("Refresh", IconPath("refresh"), [this, select]() { select(); RefreshSelected(); }));
+        menu_->AddItem(MenuItemData::Action(Tr("Refresh"), IconPath("refresh"), [this, select]() { select(); RefreshSelected(); }));
         if (ref.kind == NodeRef::Kind::Connection) {
-            menu_->AddItem(MenuItemData::Action("Edit connection", IconPath("edit"), [this, select]() { select(); EditConnection(); }));
-            menu_->AddItem(MenuItemData::Action("Remove connection", IconPath("delete"),
+            menu_->AddItem(MenuItemData::Action(Tr("Edit connection"), IconPath("edit"), [this, select]() { select(); EditConnection(); }));
+            menu_->AddItem(MenuItemData::Action(Tr("Remove connection"), IconPath("delete"),
                                                 [this, select]() { select(); RemoveConnection(); }));
         }
-        menu_->AddItem(MenuItemData::Action("Copy name", IconPath("copy"), [this, ref]() { CopyName(ref); }));
+        menu_->AddItem(MenuItemData::Action(Tr("Copy name"), IconPath("copy"), [this, ref]() { CopyName(ref); }));
     } else {
         const bool table = ref.objectKind == UltraDbObjectKind::Table;
-        menu_->AddItem(MenuItemData::Action("Open", IconPath("tab-browse"), [this, ref]() {
+        menu_->AddItem(MenuItemData::Action(Tr("Open"), IconPath("tab-browse"), [this, ref]() {
             OpenFromTree(ref);
             tabs_->SetActiveTab(kBrowseTab);
         }));
-        menu_->AddItem(MenuItemData::Action("Structure", IconPath("tab-structure"), [this, ref]() {
+        menu_->AddItem(MenuItemData::Action(Tr("Structure"), IconPath("tab-structure"), [this, ref]() {
             OpenFromTree(ref);
             tabs_->SetActiveTab(kStructureTab);
         }));
         if (ref.objectKind != UltraDbObjectKind::Sequence)
-            menu_->AddItem(MenuItemData::Action("Export rows", IconPath("export"), [this, ref]() { ExportFromTree(ref); }));
-        menu_->AddItem(MenuItemData::Action("Copy name", IconPath("copy"), [this, ref]() { CopyName(ref); }));
+            menu_->AddItem(MenuItemData::Action(Tr("Export rows"), IconPath("export"), [this, ref]() { ExportFromTree(ref); }));
+        menu_->AddItem(MenuItemData::Action(Tr("Copy name"), IconPath("copy"), [this, ref]() { CopyName(ref); }));
         menu_->AddItem(MenuItemData::Separator());
-        if (table) menu_->AddItem(writing(MenuItemData::Action("Copy table", IconPath("copy"), [this, ref]() { CopyTable(ref); })));
+        if (table) menu_->AddItem(writing(MenuItemData::Action(Tr("Copy table"), IconPath("copy"), [this, ref]() { CopyTable(ref); })));
         if (table)
-            menu_->AddItem(MenuItemData::Action("Compare data…", IconPath("compare"), [this, ref]() { CompareData(ref); }));
+            menu_->AddItem(MenuItemData::Action(Tr("Compare data…"), IconPath("compare"), [this, ref]() { CompareData(ref); }));
         if (table || !sqlite)
-            menu_->AddItem(writing(MenuItemData::Action("Rename", IconPath("rename"), [this, ref]() { RenameObject(ref); })));
+            menu_->AddItem(writing(MenuItemData::Action(Tr("Rename"), IconPath("rename"), [this, ref]() { RenameObject(ref); })));
         if (table) {
             const std::vector<MenuItemData> maintenance = MaintenanceItems(ref, ref.schema, ref.name);
-            if (!maintenance.empty()) menu_->AddItem(MenuItemData::Submenu("Maintenance", IconPath("maintenance"), maintenance));
+            if (!maintenance.empty()) menu_->AddItem(MenuItemData::Submenu(Tr("Maintenance"), IconPath("maintenance"), maintenance));
             menu_->AddItem(MenuItemData::Separator());
-            menu_->AddItem(writing(MenuItemData::Action("Empty table", IconPath("clear"), [this, ref]() { EmptyTable(ref); })));
+            menu_->AddItem(writing(MenuItemData::Action(Tr("Empty table"), IconPath("clear"), [this, ref]() { EmptyTable(ref); })));
         }
-        menu_->AddItem(writing(MenuItemData::Action(std::string("Drop ") + KindWord(ref.objectKind), IconPath("delete"),
+        menu_->AddItem(writing(MenuItemData::Action(TrF("Drop {0}", KindWord(ref.objectKind)), IconPath("delete"),
                                                     [this, ref]() { DropObject(ref); })));
     }
     PopupElementSettings settings;
@@ -428,7 +460,7 @@ void DbAdminWindow::RunOperation(const std::string& connectionId, const std::str
         if (!result && failed < plan.statements.size()) failedSql = plan.statements[failed];
         return [this, result, rows, failedSql, done]() {
             if (!result) {
-                SetStatus("Not done: " + OneLine(result.message), true);
+                SetStatus(TrF("Not done: {0}", OneLine(result.message)), true);
                 if (!failedSql.empty()) statusLabel_->SetTooltip(failedSql + "\n\n" + result.message);
             }
             if (done) done(result, rows);
@@ -452,7 +484,7 @@ void DbAdminWindow::ReadTableThen(const NodeRef& ref,
     const std::string connection = RegisteredName(*spec);
     const bool sqliteTable = spec->IsSqlite() && ref.objectKind == UltraDbObjectKind::Table;
     const std::string schema = ref.schema, name = ref.name;
-    SetStatus("Reading " + schema + "." + name + "…");
+    SetStatus(TrF("Reading {0}…", schema + "." + name));
     Background([this, connection, schema, name, sqliteTable, then = std::move(then)]() -> std::function<void()> {
         UltraDbTableSchema table;
         UltraDbResult result = UltraDb_DescribeTable(connection, schema, name, table);
@@ -496,10 +528,10 @@ void DbAdminWindow::NewTable(const NodeRef& ref) {
             OperationPlan plan;
             std::string error;
             if (!CreateTablePlan(engine, schema, name, columns, plan, error)) return error;
-            RunOperation(id, "Creating " + name, plan, [this, id, schema, name](const UltraDbResult& result, const UltraDbResultSet&) {
+            RunOperation(id, TrF("Creating {0}", name), plan, [this, id, schema, name](const UltraDbResult& result, const UltraDbResultSet&) {
                 if (!result) return;
                 ReloadSchemaNode(id, schema);
-                SetStatus("Table " + schema + "." + name + " created. Its structure can be changed in Structure.");
+                SetStatus(TrF("Table {0} created. Its structure can be changed in Structure.", schema + "." + name));
             });
             return std::string();
         });
@@ -509,10 +541,10 @@ void DbAdminWindow::CompareData(const NodeRef& ref) {
     const ConnectionSpec* spec = store_.Find(ref.connectionId);
     if (!spec) return;
     CompareDialogSpec dialog;
-    dialog.title = "Compare " + ref.schema + "." + ref.name;
-    dialog.intro = "The rows of " + ref.name + " on " + spec->name +
-                   " (here) beside another table's on any connection (there) - matched by its primary key, the "
-                   "columns both have compared. Nothing is changed unless you ask.";
+    dialog.title = TrF("Compare {0}", ref.schema + "." + ref.name);
+    dialog.intro = TrF("The rows of {0} on {1} (here) beside another table's on any connection (there) - matched by its "
+                       "primary key, the columns both have compared. Nothing is changed unless you ask.",
+                       ref.name, spec->name);
     std::vector<std::string> ids;
     for (const ConnectionSpec& c : store_.All()) {
         if (c.id == spec->id) dialog.connection = static_cast<int>(ids.size());
@@ -522,7 +554,7 @@ void DbAdminWindow::CompareData(const NodeRef& ref) {
     dialog.schema = ref.schema;
     dialog.table = ref.name;
     const CompareSide left{ RegisteredName(*spec), EngineOf(*spec), ref.schema, ref.name };
-    const std::string here = "here";
+    const std::string here = Tr("here");
     // The last compare: the other table's connection and side, and what it found.
     struct Last {
         std::string connectionId;
@@ -545,10 +577,10 @@ void DbAdminWindow::CompareData(const NodeRef& ref) {
                                      other ? EngineOf(*other) : SqlEngine::Sqlite, trim(choice.schema),
                                      trim(choice.table) };
             if (!other || right.table.empty()) {
-                shown("Pick the other table's connection and name it.", "", UltraDbResultSet(), false);
+                shown(Tr("Pick the other table's connection and name it."), "", UltraDbResultSet(), false);
                 return;
             }
-            const std::string there = "there";
+            const std::string there = Tr("there");
             const std::string otherId = other->id;
             Background([left, right, here, there, otherId, last, shown]() -> std::function<void()> {
                 auto result = std::make_shared<CompareResult>();
@@ -556,7 +588,7 @@ void DbAdminWindow::CompareData(const NodeRef& ref) {
                 auto rows = std::make_shared<UltraDbResultSet>(compared ? DifferenceRows(*result) : UltraDbResultSet());
                 return [compared, result, rows, right, here, there, otherId, last, shown]() {
                     if (!compared) {
-                        shown("Not compared: " + OneLine(compared.message), "", UltraDbResultSet(), false);
+                        shown(TrF("Not compared: {0}", OneLine(compared.message)), "", UltraDbResultSet(), false);
                         return;
                     }
                     last->connectionId = otherId;
@@ -581,15 +613,18 @@ void DbAdminWindow::CompareData(const NodeRef& ref) {
                 SetStatus(error, true);
                 return;
             }
-            const std::string table = last->right.table + " on " + target->name;
-            ConfirmOperation(target->id, "Make " + table + " the same",
-                             "These statements make " + table + " hold what the compared table holds, as one "
-                             "transaction" + (target->IsSqlite() || EngineOf(*target) != SqlEngine::MySql
-                                                  ? "."
-                                                  : " (InnoDB tables; others keep what ran before a failure)."),
-                             plan, "Make it the same", ButtonRole::Danger,
-                             [this, table, again](const UltraDbResult& result, const UltraDbResultSet&) {
-                                 if (result) SetStatus(table + " now holds the same rows.");
+            const std::string table = last->right.table, on = target->name;
+            ConfirmOperation(target->id, TrF("Make {0} on {1} the same", table, on),
+                             target->IsSqlite() || EngineOf(*target) != SqlEngine::MySql
+                                 ? TrF("These statements make {0} on {1} hold what the compared table holds, as one "
+                                       "transaction.",
+                                       table, on)
+                                 : TrF("These statements make {0} on {1} hold what the compared table holds, as one "
+                                       "transaction (InnoDB tables; others keep what ran before a failure).",
+                                       table, on),
+                             plan, Tr("Make it the same"), ButtonRole::Danger,
+                             [this, table, on, again](const UltraDbResult& result, const UltraDbResultSet&) {
+                                 if (result) SetStatus(TrF("{0} on {1} now holds the same rows.", table, on));
                                  if (again) again();
                              });
         });
@@ -601,16 +636,18 @@ void DbAdminWindow::CopyTable(const NodeRef& ref) {
         if (!spec) return;
         const SqlEngine engine = EngineOf(*spec);
         OperationDialogSpec dialog;
-        dialog.title = "Copy " + ref.schema + "." + ref.name;
-        dialog.intro = ProductionNote(*spec) + "A new table of the same definition in the same schema" +
-                       (engine == SqlEngine::Sqlite ? " - its CREATE TABLE as written, and its indexes."
-                                                    : " - LIKE ... INCLUDING ALL: defaults, constraints, indexes, "
-                                                      "identity and comments.");
-        dialog.nameLabel = "New name";
+        dialog.title = TrF("Copy {0}", ref.schema + "." + ref.name);
+        dialog.intro = ProductionNote(*spec) +
+                       (engine == SqlEngine::Sqlite
+                            ? Tr("A new table of the same definition in the same schema - its CREATE TABLE as written, "
+                                 "and its indexes.")
+                            : Tr("A new table of the same definition in the same schema - LIKE ... INCLUDING ALL: "
+                                 "defaults, constraints, indexes, identity and comments."));
+        dialog.nameLabel = Tr("New name");
         dialog.name = ref.name + "_copy";
-        dialog.options = {{"With its rows", true}};
-        dialog.optionTips = {"Copy every row too; without, the copy is empty"};
-        dialog.action = "Copy table";
+        dialog.options = {{Tr("With its rows"), true}};
+        dialog.optionTips = {Tr("Copy every row too; without, the copy is empty")};
+        dialog.action = Tr("Copy table");
         auto plan = [engine, table, source](const OperationChoice& choice, OperationPlan& out, std::string& error) {
             return CopyTablePlan(engine, table, source, choice.name, !choice.options.empty() && choice.options[0], out, error);
         };
@@ -629,10 +666,10 @@ void DbAdminWindow::CopyTable(const NodeRef& ref) {
                 std::string error;
                 if (!plan(choice, out, error)) return error;
                 const std::string name = choice.name;
-                RunOperation(id, "Copying to " + name, out, [this, id, schema, name](const UltraDbResult& result, const UltraDbResultSet&) {
+                RunOperation(id, TrF("Copying to {0}", name), out, [this, id, schema, name](const UltraDbResult& result, const UltraDbResultSet&) {
                     if (!result) return;
                     ReloadSchemaNode(id, schema);
-                    SetStatus("Copied to " + schema + "." + name + ".");
+                    SetStatus(TrF("Copied to {0}.", schema + "." + name));
                 });
                 return std::string();
             });
@@ -645,17 +682,17 @@ void DbAdminWindow::RenameObject(const NodeRef& ref) {
     const int tab = FindTab(ref);
     if (tab >= 0) StashActiveTab();
     if (tab >= 0 && StagedChanges(openTabs_[static_cast<size_t>(tab)]) > 0) {
-        SetStatus("Commit or revert the changes staged to " + ref.schema + "." + ref.name + " first.");
+        SetStatus(TrF("Commit or revert the changes staged to {0} first.", ref.schema + "." + ref.name));
         return;
     }
     const SqlEngine engine = EngineOf(*spec);
     OperationDialogSpec dialog;
-    dialog.title = "Rename " + ref.schema + "." + ref.name;
-    dialog.intro = ProductionNote(*spec) + "What refers to it by name elsewhere - a query in a program, a function - "
-                                           "is not changed.";
-    dialog.nameLabel = "New name";
+    dialog.title = TrF("Rename {0}", ref.schema + "." + ref.name);
+    dialog.intro = ProductionNote(*spec) + Tr("What refers to it by name elsewhere - a query in a program, a function - "
+                                              "is not changed.");
+    dialog.nameLabel = Tr("New name");
     dialog.name = ref.name;
-    dialog.action = "Rename";
+    dialog.action = Tr("Rename");
     ShowOperationDialog(
         window_.get(), dialog,
         [engine, ref](const OperationChoice& choice, std::string& text) {
@@ -669,13 +706,13 @@ void DbAdminWindow::RenameObject(const NodeRef& ref) {
             std::string error;
             if (!RenameObjectPlan(engine, ref.schema, ref.name, ref.objectKind, choice.name, plan, error)) return error;
             const std::string name = choice.name;
-            RunOperation(ref.connectionId, "Renaming " + ref.name, plan,
+            RunOperation(ref.connectionId, TrF("Renaming {0}", ref.name), plan,
                          [this, ref, name](const UltraDbResult& result, const UltraDbResultSet&) {
                              if (!result) return;
                              const int at = FindTab(ref);
                              if (at >= 0) DropTab(at);     // it showed the old name; nothing was staged
                              ReloadSchemaNode(ref.connectionId, ref.schema);
-                             SetStatus(ref.schema + "." + ref.name + " is now " + name + ".");
+                             SetStatus(TrF("{0} is now {1}.", ref.schema + "." + ref.name, name));
                          });
             return std::string();
         });
@@ -685,7 +722,7 @@ void DbAdminWindow::EmptyTable(const NodeRef& ref) {
     const int tab = FindTab(ref);
     if (tab >= 0) StashActiveTab();
     if (tab >= 0 && StagedChanges(openTabs_[static_cast<size_t>(tab)]) > 0) {
-        SetStatus("Commit or revert the changes staged to " + ref.schema + "." + ref.name + " first.");
+        SetStatus(TrF("Commit or revert the changes staged to {0} first.", ref.schema + "." + ref.name));
         return;
     }
     ReadTableThen(ref, [this, ref](const UltraDbTableSchema& table, const SqliteTableSource& source) {
@@ -696,17 +733,23 @@ void DbAdminWindow::EmptyTable(const NodeRef& ref) {
         const bool identity = engine == SqlEngine::Postgres || engine == SqlEngine::SqlServer;
         for (const auto& column : table.columns) numbered = numbered || (identity && column.autoIncrement);
         OperationDialogSpec dialog;
-        dialog.title = "Empty " + ref.schema + "." + ref.name;
-        dialog.intro = ProductionNote(*spec) + "Every row of the table goes" +
-                       (table.approxRows >= 0 ? " - about " + Grouped(table.approxRows) + " of them" : std::string()) +
-                       ". The table, its columns and indexes stay.";
+        dialog.title = TrF("Empty {0}", ref.schema + "." + ref.name);
+        dialog.intro = ProductionNote(*spec) +
+                       (table.approxRows >= 0
+                            ? TrF(TrN("Every row of the table goes - about {0} of them. The table, its columns and "
+                                      "indexes stay.",
+                                      "Every row of the table goes - about {0} of them. The table, its columns and "
+                                      "indexes stay.",
+                                      table.approxRows),
+                                  Grouped(table.approxRows))
+                            : Tr("Every row of the table goes. The table, its columns and indexes stay."));
         if (numbered) {
-            dialog.options = {{"Number new rows from 1 again", false}};
-            dialog.optionTips = {engine == SqlEngine::Sqlite      ? "Reset the AUTOINCREMENT counter in sqlite_sequence"
-                                 : engine == SqlEngine::SqlServer ? "TRUNCATE TABLE: the IDENTITY starts again"
-                                                                  : "TRUNCATE ... RESTART IDENTITY"};
+            dialog.options = {{Tr("Number new rows from 1 again"), false}};
+            dialog.optionTips = {engine == SqlEngine::Sqlite      ? Tr("Reset the AUTOINCREMENT counter in sqlite_sequence")
+                                 : engine == SqlEngine::SqlServer ? Tr("TRUNCATE TABLE: the IDENTITY starts again")
+                                                                  : std::string("TRUNCATE ... RESTART IDENTITY")};
         }
-        dialog.action = "Empty table";
+        dialog.action = Tr("Empty table");
         dialog.role = ButtonRole::Danger;
         auto plan = [engine, ref](const OperationChoice& choice) {
             return EmptyTablePlan(engine, ref.schema, ref.name, !choice.options.empty() && choice.options[0]);
@@ -718,14 +761,14 @@ void DbAdminWindow::EmptyTable(const NodeRef& ref) {
                 return true;
             },
             [this, plan, ref](const OperationChoice& choice) -> std::string {
-                RunOperation(ref.connectionId, "Emptying " + ref.name, plan(choice),
+                RunOperation(ref.connectionId, TrF("Emptying {0}", ref.name), plan(choice),
                              [this, ref](const UltraDbResult& result, const UltraDbResultSet&) {
                                  if (!result) return;
                                  if (FindTab(ref) == activeTab_ && activeTab_ >= 0 && pager_) {
                                      LoadPage(0);
                                      CountRows();
                                  }
-                                 SetStatus(ref.schema + "." + ref.name + " is empty.");
+                                 SetStatus(TrF("{0} is empty.", ref.schema + "." + ref.name));
                              });
                 return std::string();
             });
@@ -739,19 +782,19 @@ void DbAdminWindow::DropObject(const NodeRef& ref) {
     if (tab >= 0) StashActiveTab();
     const size_t staged = tab >= 0 ? StagedChanges(openTabs_[static_cast<size_t>(tab)]) : 0;
     const OperationPlan plan = DropObjectPlan(EngineOf(*spec), ref.schema, ref.name, ref.objectKind);
-    std::string intro = std::string("The ") + KindWord(ref.objectKind) + " " + ref.schema + "." + ref.name +
-                        " goes for good: nothing here brings it back.";
+    std::string intro = TrF("The {0} {1} goes for good: nothing here brings it back.", KindWord(ref.objectKind),
+                            ref.schema + "." + ref.name);
     if (staged > 0)
-        intro += " Its tab closes, and the " + std::to_string(staged) + (staged == 1 ? " change" : " changes") +
-                 " staged to it with it.";
-    ConfirmOperation(ref.connectionId, "Drop " + ref.schema + "." + ref.name, intro, plan,
-                     std::string("Drop ") + KindWord(ref.objectKind), ButtonRole::Danger,
+        intro += " " + TrN("Its tab closes, and the {n} change staged to it with it.",
+                           "Its tab closes, and the {n} changes staged to it with it.", static_cast<long long>(staged));
+    ConfirmOperation(ref.connectionId, TrF("Drop {0}", ref.schema + "." + ref.name), intro, plan,
+                     TrF("Drop {0}", KindWord(ref.objectKind)), ButtonRole::Danger,
                      [this, ref](const UltraDbResult& result, const UltraDbResultSet&) {
                          if (!result) return;
                          const int at = FindTab(ref);
                          if (at >= 0) DropTab(at);
                          ReloadSchemaNode(ref.connectionId, ref.schema);
-                         SetStatus(ref.schema + "." + ref.name + " dropped.");
+                         SetStatus(TrF("{0} dropped.", ref.schema + "." + ref.name));
                      });
 }
 
@@ -762,29 +805,29 @@ void DbAdminWindow::RunMaintenance(const NodeRef& ref, const std::string& schema
     const SqlEngine engine = EngineOf(*spec);
     const OperationPlan plan = MaintenancePlan(engine, task, schema, table);
     const std::string where = table.empty() ? (schema.empty() ? spec->name : schema) : schema + "." + table;
-    const std::string what = std::string(MaintenanceText(task)) + " " + where;
+    const std::string what = MaintenanceOf(task, where);
     auto done = [this, task, where](const UltraDbResult& result, const UltraDbResultSet& rows) {
         if (!result) return;
         if (task == Maintenance::IntegrityCheck || task == Maintenance::QuickCheck) {
             std::string findings;
             for (size_t i = 0; i < rows.Size(); ++i) findings += rows.Row(i)[0].AsString() + "\n";
             if (rows.Size() == 1 && rows.Row(0)[0].AsString() == "ok") {
-                SetStatus(std::string(MaintenanceText(task)) + " of " + where + ": ok - nothing is damaged.");
+                SetStatus(TrF("{0} of {1}: ok - nothing is damaged.", MaintenanceText(task), where));
                 return;
             }
-            SetStatus(std::string(MaintenanceText(task)) + " of " + where + " found problems.", true);
-            ShowTextDialog(window_.get(), std::string(MaintenanceText(task)) + " of " + where,
-                           "SQLite reports what it found damaged, a line each. A backup taken before the damage, "
-                           "or sqlite3's .recover, is the way back.",
+            SetStatus(TrF("{0} of {1} found problems.", MaintenanceText(task), where), true);
+            ShowTextDialog(window_.get(), TrF(TrC("maintenance title", "{0} of {1}"), MaintenanceText(task), where),
+                           Tr("SQLite reports what it found damaged, a line each. A backup taken before the damage, "
+                              "or sqlite3's .recover, is the way back."),
                            findings);
             return;
         }
-        SetStatus(std::string(MaintenanceText(task)) + " of " + where + " done.");
+        SetStatus(TrF("{0} of {1} done.", MaintenanceText(task), where));
     };
     // VACUUM rewrites a SQLite file: said first, as it holds the database.
     if (task == Maintenance::Vacuum && engine == SqlEngine::Sqlite) {
-        ConfirmOperation(ref.connectionId, "Vacuum " + where, std::string(MaintenanceAbout(task, engine)) + ".", plan,
-                         "Vacuum", ButtonRole::Primary, done);
+        ConfirmOperation(ref.connectionId, MaintenanceOf(task, where), MaintenanceAbout(task, engine) + ".", plan,
+                         Tr("Vacuum"), ButtonRole::Primary, done);
         return;
     }
     RunOperation(ref.connectionId, what, plan, done);
@@ -797,14 +840,14 @@ void DbAdminWindow::JournalMode(const NodeRef& ref, const std::string& schema, c
     auto done = [this, schema](const UltraDbResult& result, const UltraDbResultSet& rows) {
         if (!result) return;
         const std::string now = rows.Size() == 1 ? rows.Row(0)[0].AsString() : std::string("?");
-        SetStatus("The journal mode of " + schema + " is " + now + ".");
+        SetStatus(TrF("The journal mode of {0} is {1}.", schema, now));
     };
     if (!plan.notes.empty()) {
-        ConfirmOperation(ref.connectionId, "Journal mode " + mode, plan.notes.front(), plan, "Set " + mode,
+        ConfirmOperation(ref.connectionId, TrF("Journal mode {0}", mode), plan.notes.front(), plan, TrF("Set {0}", mode),
                          ButtonRole::Danger, done);
         return;
     }
-    RunOperation(ref.connectionId, mode.empty() ? std::string("Reading the journal mode") : "Setting the journal mode to " + mode,
+    RunOperation(ref.connectionId, mode.empty() ? Tr("Reading the journal mode") : TrF("Setting the journal mode to {0}", mode),
                  plan, done);
 }
 
@@ -813,23 +856,24 @@ void DbAdminWindow::DumpSchema(const NodeRef& ref) {
     if (!spec || exporting_) return;
     const SqlEngine engine = EngineOf(*spec);
     if (engine == SqlEngine::SqlServer) {
-        SetStatus("UltraDBAdmin writes no dump of a SQL Server schema: export each table, or use SQL Server's own "
-                  "BACKUP DATABASE or sqlpackage.",
+        SetStatus(Tr("UltraDBAdmin writes no dump of a SQL Server schema: export each table, or use SQL Server's own "
+                     "BACKUP DATABASE or sqlpackage."),
                   true);
         return;
     }
     const std::string schema = ref.schema.empty() ? std::string("main") : ref.schema;
     OperationDialogSpec dialog;
-    dialog.title = "Export " + (engine == SqlEngine::Sqlite ? spec->name : schema) + " as SQL";
+    dialog.title = TrF("Export {0} as SQL", engine == SqlEngine::Sqlite ? spec->name : schema);
     dialog.intro = engine == SqlEngine::Sqlite
-                       ? "Every table with its rows, indexes, triggers and views, as sqlite3's .dump writes them: the "
-                         "file rebuilds the database - in Import SQL, or sqlite3."
-                       : "Every table of " + schema + " with its rows, keys, constraints, indexes and comments, and its "
-                         "views. Functions, triggers and types are pg_dump's to write.";
-    dialog.options = {{"Structure (CREATE statements)", true}, {"Rows (INSERT statements)", true},
-                      {"Drop what is there first (DROP ... IF EXISTS)", false}};
-    dialog.optionTips = {"", "", "So the file can be run over a database that already has the tables"};
-    dialog.action = "Choose a file";
+                       ? Tr("Every table with its rows, indexes, triggers and views, as sqlite3's .dump writes them: the "
+                            "file rebuilds the database - in Import SQL, or sqlite3.")
+                       : TrF("Every table of {0} with its rows, keys, constraints, indexes and comments, and its "
+                             "views. Functions, triggers and types are pg_dump's to write.",
+                             schema);
+    dialog.options = {{Tr("Structure (CREATE statements)"), true}, {Tr("Rows (INSERT statements)"), true},
+                      {Tr("Drop what is there first (DROP ... IF EXISTS)"), false}};
+    dialog.optionTips = {"", "", Tr("So the file can be run over a database that already has the tables")};
+    dialog.action = Tr("Choose a file");
     auto options = [](const OperationChoice& choice) {
         DumpOptions out;
         out.structure = choice.options.size() > 0 && choice.options[0];
@@ -845,18 +889,21 @@ void DbAdminWindow::DumpSchema(const NodeRef& ref) {
         window_.get(), dialog,
         [options, engine](const OperationChoice& choice, std::string& text) {
             const DumpOptions chosen = options(choice);
-            if (!chosen.structure && !chosen.data) { text = "Tick the structure, the rows, or both."; return false; }
-            text = std::string("-- The file holds, in this order:\n") +
+            if (!chosen.structure && !chosen.data) { text = Tr("Tick the structure, the rows, or both."); return false; }
+            // The statements as they are; the comments, for the reader, in the person's language.
+            text = "-- " + Tr("The file holds, in this order:") + "\n" +
                    (engine == SqlEngine::Sqlite ? "PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n" : "BEGIN;\n") +
-                   (chosen.dropFirst ? "DROP ... IF EXISTS ...;   -- every view and table first\n" : "") +
-                   (chosen.structure ? "CREATE TABLE ...;          -- each table, then its rows\n" : "") +
+                   (chosen.dropFirst ? "DROP ... IF EXISTS ...;   -- " + Tr("every view and table first") + "\n"
+                                     : std::string()) +
+                   (chosen.structure ? "CREATE TABLE ...;          -- " + Tr("each table, then its rows") + "\n"
+                                     : std::string()) +
                    (chosen.data ? "INSERT INTO ... VALUES (...);\n" : "") +
                    (chosen.structure ? "CREATE INDEX / TRIGGER / VIEW ...;\n" : "") + "COMMIT;\n";
             return true;
         },
         [this, options, id, schema, base, engine](const OperationChoice& choice) -> std::string {
             const DumpOptions chosen = options(choice);
-            if (!chosen.structure && !chosen.data) return "Tick the structure, the rows, or both.";
+            if (!chosen.structure && !chosen.data) return Tr("Tick the structure, the rows, or both.");
             // The Save dialog once this one has closed.
             auto* app = UltraCanvasApplicationBase::GetCurrent();
             if (!app) return std::string();
@@ -864,8 +911,8 @@ void DbAdminWindow::DumpSchema(const NodeRef& ref) {
             app->PostToUIThread([this, alive, chosen, id, schema, base, engine]() {
                 if (alive.expired()) return;
                 FileDialogOptions save;
-                save.SetTitle("Export as SQL").SetDefaultFileName(base + ".sql").SetParentWindow(window_.get());
-                save.AddFilter("SQL scripts (.sql)", std::vector<std::string>{"sql"});
+                save.SetTitle(Tr("Export as SQL")).SetDefaultFileName(base + ".sql").SetParentWindow(window_.get());
+                save.AddFilter(Tr("SQL scripts (.sql)"), std::vector<std::string>{"sql"});
                 UltraCanvasFileLoader::SaveFileDialog(save, [this, chosen, id, schema, engine](DialogResult result,
                                                                                               const std::string& path) {
                     if (result != DialogResult::OK || path.empty() || exporting_) return;
@@ -875,15 +922,16 @@ void DbAdminWindow::DumpSchema(const NodeRef& ref) {
                     UpdateExportButtons();
                     const std::string connection = RegisteredName(*spec);
                     const std::string name = PathToUtf8(PathFromUtf8(path).filename());
-                    SetStatus("Exporting " + schema + " to " + name + "…");
+                    SetStatus(TrF("Exporting {0} to {1}…", schema, name));
                     std::weak_ptr<char> alive = alive_;
                     auto progress = [this, alive, name](const std::string& table, size_t rows) {
                         auto* app = UltraCanvasApplicationBase::GetCurrent();
                         if (!app || alive.expired()) return;
                         app->PostToUIThread([this, alive, name, table, rows]() {
                             if (!alive.expired() && exporting_)
-                                SetStatus("Exporting to " + name + "… " + table + ", " +
-                                          Grouped(static_cast<int64_t>(rows)) + " rows");
+                                SetStatus(TrF(TrN("Exporting to {0}… {1}, {2} row", "Exporting to {0}… {1}, {2} rows",
+                                                  static_cast<long long>(rows)),
+                                              name, table, Grouped(static_cast<int64_t>(rows))));
                         });
                     };
                     const std::shared_ptr<std::atomic<bool>> stop = exportStop_;
@@ -894,13 +942,15 @@ void DbAdminWindow::DumpSchema(const NodeRef& ref) {
                         return [this, result, tables, rows, path, name]() {
                             exporting_ = false;
                             UpdateExportButtons();
-                            if (!result) { SetStatus("Not exported: " + OneLine(result.message), true); return; }
+                            if (!result) { SetStatus(TrF("Not exported: {0}", OneLine(result.message)), true); return; }
                             std::error_code ec;
                             const auto size = std::filesystem::file_size(PathFromUtf8(path), ec);
-                            SetStatus(std::to_string(tables) + (tables == 1 ? " table, " : " tables, ") +
-                                      Grouped(static_cast<int64_t>(rows)) + (rows == 1 ? " row" : " rows") +
-                                      " exported to " + name +
-                                      (ec ? std::string(".") : " (" + HumanSize(static_cast<int64_t>(size)) + ")."));
+                            const std::string tableCount = TrN("{n} table", "{n} tables", static_cast<long long>(tables));
+                            const std::string rowCount =
+                                TrF(TrN("{0} row", "{0} rows", static_cast<long long>(rows)), Grouped(static_cast<int64_t>(rows)));
+                            SetStatus(ec ? TrF("{0}, {1} exported to {2}.", tableCount, rowCount, name)
+                                         : TrF("{0}, {1} exported to {2} ({3}).", tableCount, rowCount, name,
+                                               HumanSize(static_cast<int64_t>(size))));
                         };
                     });
                 });
@@ -933,8 +983,8 @@ void DbAdminWindow::CopyName(const NodeRef& ref) {
     else if (ref.kind == NodeRef::Kind::Schema) text = QuotedName(engine, ref.schema);
     else text = spec->name;
     if (text.empty()) return;
-    if (!SetClipboardText(text)) { SetStatus("The clipboard cannot be reached.", true); return; }
-    SetStatus(text + " copied.");
+    if (!SetClipboardText(text)) { SetStatus(Tr("The clipboard cannot be reached."), true); return; }
+    SetStatus(TrF("{0} copied.", text));
 }
 
 // ===== SEARCH =====
@@ -946,27 +996,28 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildSearchPage() {
     searchInput_->layoutItem.SetFlexShrink(0);
     searchInput_->SetFollowTheme(true);
     searchInput_->SetShowValidationState(false);
-    searchInput_->SetPlaceholder("text to find");
+    searchInput_->SetPlaceholder(Tr("text to find"));
     searchInput_->onEnterPressed = [this](const std::string&) { StartSearch(); return true; };
     bar->AddChild(searchInput_);
 
     searchMode_ = CreateDropdown("dbaSearchMode", 0, 0, 150, kControlHeight);
     searchMode_->layoutItem.SetFlexShrink(0);
     searchMode_->SetFollowTheme(true);
-    searchMode_->AddItem("contains");
-    searchMode_->AddItem("is exactly");
+    searchMode_->AddItem(Tr("contains"));
+    searchMode_->AddItem(Tr("is exactly"));
     searchMode_->SetSelectedIndex(0, false);
-    searchMode_->SetTooltip("Contains: anywhere in the value, in any case. Is exactly: the whole value, case and all.");
+    searchMode_->SetTooltip(Tr("Contains: anywhere in the value, in any case. Is exactly: the whole value, case and all."));
     bar->AddChild(searchMode_);
 
-    searchButton_ = MakeActionButton("dbaSearchRun", "Search", "search",
-                                     "Look for the text in every table and view of the schema picked in the tree (Enter)",
+    searchButton_ = MakeActionButton("dbaSearchRun", Tr("Search"), "search",
+                                     Tr("Look for the text in every table and view of the schema picked in the tree (Enter)"),
                                      ButtonRole::Primary);
     searchButton_->SetOnClick([this]() { StartSearch(); });
     bar->AddChild(searchButton_);
-    searchStopButton_ = MakeActionButton("dbaSearchStop", "Stop", "stop", "Stop after the table being searched now",
+    searchStopButton_ = MakeActionButton("dbaSearchStop", Tr("Stop"),
+                                         "stop", Tr("Stop the search, and the query on the table being searched now"),
                                          ButtonRole::Danger);
-    searchStopButton_->SetOnClick([this]() { StopSearch("Stopped"); });
+    searchStopButton_->SetOnClick([this]() { StopSearch(Tr("Stopped")); });
     bar->AddChild(searchStopButton_);
     searchInfo_ = MakeBarStatus("dbaSearchInfo");
     bar->AddChild(searchInfo_);
@@ -995,30 +1046,47 @@ bool DbAdminWindow::SchemaScope(std::string& connectionId, std::string& schema) 
     return true;
 }
 
+std::string DbAdminWindow::NoSqlReason(const ConnectionSpec& spec) {
+    if (!spec.IsMongo()) return std::string();
+    return TrF("{0} is MongoDB: it keeps documents, not tables, and runs no SQL - a collection picked in the "
+               "tree opens in the Documents tab, where a filter finds its documents.",
+               spec.name);
+}
+
 void DbAdminWindow::UpdateSearchBar() {
     if (!searchButton_) return;
     std::string connectionId, schema;
     const bool scoped = SchemaScope(connectionId, schema);
-    searchButton_->SetDisabled(searching_ || !scoped);
+    const ConnectionSpec* spec = scoped ? store_.Find(connectionId) : nullptr;
+    // The connection itself picked is no schema, but MongoDB is said all the same.
+    const ConnectionSpec* picked = SelectedConnection();
+    const std::string noSql = picked ? NoSqlReason(*picked) : std::string();
+    searchButton_->SetDisabled(searching_ || !scoped || !noSql.empty());
     searchStopButton_->SetDisabled(!searching_);
     if (searching_) return;                 // the search says where it is
-    const ConnectionSpec* spec = scoped ? store_.Find(connectionId) : nullptr;
-    std::string text = spec ? "In every table of " + schema + " (" + spec->name + ")"
-                            : std::string("Pick a schema in the tree, or anything in it.");
+    if (!noSql.empty()) {
+        searchInfo_->SetText(noSql);
+        searchInfo_->SetTooltip(noSql);
+        MessageInk(searchInfo_);
+        return;
+    }
+    std::string text = spec ? TrF("In every table of {0} ({1})", schema, spec->name)
+                            : Tr("Pick a schema in the tree, or anything in it.");
     if (!searchSummary_.empty()) text = searchSummary_ + " - " + text;
     searchInfo_->SetText(text);
     searchInfo_->SetTooltip(text);
-    searchInfo_->SetTextColor(StatusColor());
+    MessageInk(searchInfo_);
 }
 
 void DbAdminWindow::StartSearch() {
     if (searching_) return;
     const std::string text = searchInput_->GetText();
-    if (text.empty()) { searchInfo_->SetText("Type the text to find."); return; }
+    if (text.empty()) { searchInfo_->SetText(Tr("Type the text to find.")); return; }
     std::string connectionId, schema;
     if (!SchemaScope(connectionId, schema)) { UpdateSearchBar(); return; }
     const ConnectionSpec* spec = store_.Find(connectionId);
     if (!spec) return;
+    if (!NoSqlReason(*spec).empty()) { UpdateSearchBar(); return; }   // Enter in the box: nothing to search there
     searching_ = true;
     const uint64_t generation = ++searchGen_;
     searchConnectionId_ = connectionId;
@@ -1031,63 +1099,81 @@ void DbAdminWindow::StartSearch() {
     searchSummary_.clear();
     searchModel_->Clear();
     UpdateSearchBar();
-    searchInfo_->SetText("Listing the tables of " + schema + "…");
-    const std::string connection = RegisteredName(*spec);
-    Background([this, connection, schema, generation]() -> std::function<void()> {
-        std::vector<UltraDbObjectSummary> targets;
-        const UltraDbResult result = SearchTargets(connection, schema, targets);
-        return [this, result, targets, generation]() {
+    // A session of the search's own, for as long as it runs: its queries
+    // hold up no page, and Stop cancels them without touching anything else.
+    const UltraDbResult registered = store_.RegisterSearch(*spec, searchSession_);
+    if (!registered) { StopSearch(TrF("Not searched: {0}", OneLine(registered.message))); return; }
+    searchInfo_->SetText(TrF("Listing the tables of {0}…", schema));
+    const std::string connection = searchSession_;
+    auto targets = std::make_shared<std::vector<UltraDbObjectSummary>>();
+    searchQuery_ = RunOnSession(
+        connection, [connection, schema, targets]() { return SearchTargets(connection, schema, *targets); },
+        [this, targets, generation](const UltraDbResult& result) {
             if (generation != searchGen_) return;
-            if (!result) { StopSearch("Not searched: " + OneLine(result.message)); return; }
-            searchTargets_ = targets;
+            searchQuery_ = UltraDbInvalidHandle;
+            if (!result) { StopSearch(TrF("Not searched: {0}", OneLine(result.message))); return; }
+            searchTargets_ = std::move(*targets);
             SearchNext(generation);
-        };
-    });
+        });
 }
 
 void DbAdminWindow::SearchNext(uint64_t generation) {
     if (generation != searchGen_) return;
     if (searchIndex_ >= searchTargets_.size()) {
-        StopSearch("Done");
+        StopSearch(Tr("Done"));
         return;
     }
     const UltraDbObjectSummary target = searchTargets_[searchIndex_++];
     const ConnectionSpec* spec = store_.Find(searchConnectionId_);
-    if (!spec) { StopSearch("The connection is gone"); return; }
-    searchInfo_->SetText("Searching " + target.name + " (" + std::to_string(searchIndex_) + " of " +
-                         std::to_string(searchTargets_.size()) + ")…");
-    searchInfo_->SetTextColor(StatusColor());
-    const std::string connection = RegisteredName(*spec);
+    if (!spec) { StopSearch(Tr("The connection is gone")); return; }
+    searchInfo_->SetText(TrF("Searching {0} ({1} of {2})…", target.name, searchIndex_, searchTargets_.size()));
+    MessageInk(searchInfo_);
+    const std::string connection = searchSession_;
     const SqlEngine engine = EngineOf(*spec);
     const std::string schema = searchSchema_, text = searchText_;
     const SearchMode mode = searchModeValue_;
-    // One job per table: a Browse page waits for one table at most.
-    Background([this, connection, engine, schema, target, text, mode, generation]() -> std::function<void()> {
-        UltraDbTableSchema table;
-        std::vector<SearchHit> hits;
-        UltraDbResult result = UltraDb_DescribeTable(connection, schema, target.name, table);
-        if (result) result = SearchTable(connection, engine, table, text, mode, hits);
-        return [this, result, hits, target, generation]() {
+    // One query per table, on the search's session: Stop cancels this one.
+    auto hits = std::make_shared<std::vector<SearchHit>>();
+    searchQuery_ = RunOnSession(
+        connection,
+        [connection, engine, schema, target, text, mode, hits]() {
+            UltraDbTableSchema table;
+            UltraDbResult result = UltraDb_DescribeTable(connection, schema, target.name, table);
+            if (result) result = SearchTable(connection, engine, table, text, mode, *hits);
+            return result;
+        },
+        [this, hits, target, generation](const UltraDbResult& result) {
             if (generation != searchGen_) return;
+            searchQuery_ = UltraDbInvalidHandle;
             if (!result) searchFailures_.push_back(target.name + ": " + OneLine(result.message));
-            searchModel_->Append(hits);
+            searchModel_->Append(*hits);
             SearchNext(generation);
-        };
-    });
+        });
 }
 
 void DbAdminWindow::StopSearch(const std::string& why) {
     if (!searching_) return;
     ++searchGen_;                       // what is still on its way is dropped
     searching_ = false;
+    // The table being searched: still waiting, it never runs; running, its
+    // query is stopped on the database. Then the session goes - a query still
+    // finishing keeps it until it returns.
+    if (searchQuery_ != UltraDbInvalidHandle) UltraDb_CancelAsync(searchQuery_);
+    searchQuery_ = UltraDbInvalidHandle;
+    if (!searchSession_.empty()) UltraDb_CloseConnection(searchSession_);
+    searchSession_.clear();
     std::set<std::string> tables;
     for (int i = 0; i < searchModel_->GetRowCount(); ++i) tables.insert(searchModel_->At(i)->table);
     const int hits = searchModel_->GetRowCount();
-    searchSummary_ = why + ": " + (hits == 0 ? std::string("not found")
-                                             : std::to_string(hits) + (hits == 1 ? " column" : " columns") + " in " +
-                                                   std::to_string(tables.size()) + (tables.size() == 1 ? " table" : " tables"));
+    // How it ended, then what it found: each its own clause.
+    searchSummary_ = why + ": " +
+                     (hits == 0 ? Tr("not found")
+                                : TrF(TrN("{n} column in {0}", "{n} columns in {0}", hits),
+                                      TrN("{n} table", "{n} tables", static_cast<long long>(tables.size()))));
     if (!searchFailures_.empty())
-        searchSummary_ += ", " + std::to_string(searchFailures_.size()) + " not searched (" + searchFailures_.front() + ")";
+        searchSummary_ += ", " + TrF(TrN("{n} not searched ({0})", "{n} not searched ({0})",
+                                         static_cast<long long>(searchFailures_.size())),
+                                     searchFailures_.front());
     UpdateSearchBar();
 }
 
@@ -1124,30 +1210,30 @@ void DbAdminWindow::OpenSearchHit(int row) {
 std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildLogPanel() {
     auto pane = CreateContainer("dbaLogPane", 0, 0, 0, 0);
     MakePlainColumn(pane);
-    MakeCard(*pane);
+    MakeCard(pane);
     pane->SetPadding(4.0f, 6.0f);
     pane->layout.SetFlexGap(2);
     auto bar = MakeToolbar("dbaLogBar", 30);
-    auto heading = CreateLabel("dbaLogHeading", 0, 0, 0, 22, "SQL LOG");
+    auto heading = CreateLabel("dbaLogHeading", 0, 0, 0, 22, Tr("SQL LOG"));
     heading->SetFontSize(10.5f);
     heading->SetFontWeight(FontWeight::Bold);
-    heading->SetTextColor(StatusColor());
+    MessageInk(heading);
     heading->layoutItem.SetFlexShrink(0);
     heading->SetMargin(0.0f, 4.0f);
     bar->AddChild(heading);
-    logInfo_ = MakeBarStatus("dbaLogInfo", "Every statement the app runs, newest at the bottom; bound values are not shown.");
+    logInfo_ = MakeBarStatus("dbaLogInfo", Tr("Every statement the app runs, newest at the bottom; bound values are not shown."));
     bar->AddChild(logInfo_);
-    logSchemaReads_ = UltraCanvasCheckbox::CreateCheckbox("dbaLogSchema", 0, 0, 136, 24, "Schema reads", false);
+    logSchemaReads_ = UltraCanvasCheckbox::CreateCheckbox("dbaLogSchema", 0, 0, 136, 24, Tr("Schema reads"), false);
     logSchemaReads_->layoutItem.SetFlexShrink(0);
-    logSchemaReads_->SetTooltip("Also the tree's and Structure's reads of the catalog");
+    logSchemaReads_->SetTooltip(Tr("Also the tree's and Structure's reads of the catalog"));
     logSchemaReads_->onChecked = [this]() { RefillLog(); };
     logSchemaReads_->onUnchecked = [this]() { RefillLog(); };
     bar->AddChild(logSchemaReads_);
-    auto copy = MakeActionButton("dbaLogCopy", "Copy", "copy",
-                                 "The selected statements - or all of them - as SQL, each under a comment line");
+    auto copy = MakeActionButton("dbaLogCopy", Tr("Copy"), "copy",
+                                 Tr("The selected statements - or all of them - as SQL, each under a comment line"));
     copy->SetOnClick([this]() { CopyLog(); });
     bar->AddChild(copy);
-    auto clear = MakeActionButton("dbaLogClear", "Clear", "clear", "Empty the log");
+    auto clear = MakeActionButton("dbaLogClear", Tr("Clear"), "clear", Tr("Empty the log"));
     clear->SetOnClick([this]() {
         log_->Clear();
         logModel_->Clear();
@@ -1175,8 +1261,13 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildLogPanel() {
 std::string DbAdminWindow::ConnectionLabel(const std::string& registered) const {
     const ConnectionSpec* spec = store_.Find(ConnectionIdOf(registered));
     if (!spec) return registered;
-    const bool console = registered.size() > 8 && registered.compare(registered.size() - 8, 8, ".console") == 0;
-    return spec->name + (console ? " (SQL)" : "");
+    auto endsWith = [&](const std::string& tail) {
+        return registered.size() > tail.size() &&
+               registered.compare(registered.size() - tail.size(), tail.size(), tail) == 0;
+    };
+    if (endsWith(".browse")) return TrF("{0} (Browse)", spec->name);
+    if (endsWith(".search")) return TrF("{0} (Search)", spec->name);
+    return spec->name + (endsWith(".console") ? " (SQL)" : "");
 }
 
 void DbAdminWindow::RefreshLog() {
@@ -1199,10 +1290,13 @@ void DbAdminWindow::RefreshLog() {
     if (following) logView_->ScrollToRow(logModel_->GetRowCount() - 1);
     size_t failed = 0;
     for (const auto& entry : logModel_->Entries()) failed += entry.ok ? 0 : 1;
-    const std::string text = std::to_string(logModel_->GetRowCount()) +
-                             (logModel_->GetRowCount() == 1 ? " statement" : " statements") +
-                             (failed > 0 ? ", " + std::to_string(failed) + " failed" : std::string()) +
-                             ". Double-click one to put it in the SQL tab.";
+    const int count = logModel_->GetRowCount();
+    const std::string text =
+        failed > 0 ? TrF(TrN("{0}, {n} failed. Double-click one to put it in the SQL tab.",
+                             "{0}, {n} failed. Double-click one to put it in the SQL tab.", static_cast<long long>(failed)),
+                         TrN("{n} statement", "{n} statements", count))
+                   : TrN("{n} statement. Double-click one to put it in the SQL tab.",
+                         "{n} statements. Double-click one to put it in the SQL tab.", count);
     logInfo_->SetText(text);
 }
 
@@ -1220,10 +1314,10 @@ void DbAdminWindow::CopyLog() {
     for (const int row : rows)
         if (const LogEntry* entry = logModel_->At(row)) entries.push_back(*entry);
     if (entries.empty()) entries = logModel_->Entries();
-    if (entries.empty()) { SetStatus("The log is empty."); return; }
+    if (entries.empty()) { SetStatus(Tr("The log is empty.")); return; }
     const std::string text = LogText(entries, [this](const std::string& registered) { return ConnectionLabel(registered); });
-    if (!SetClipboardText(text)) { SetStatus("The clipboard cannot be reached.", true); return; }
-    SetStatus(std::to_string(entries.size()) + (entries.size() == 1 ? " statement" : " statements") + " copied as SQL.");
+    if (!SetClipboardText(text)) { SetStatus(Tr("The clipboard cannot be reached."), true); return; }
+    SetStatus(TrN("{n} statement copied as SQL.", "{n} statements copied as SQL.", static_cast<long long>(entries.size())));
 }
 
 // ===== SNIPPETS =====
@@ -1232,7 +1326,7 @@ void DbAdminWindow::ShowSnippetsMenu() {
     if (!window_ || !snippetsButton_) return;
     menu_ = std::make_shared<UltraCanvasMenu>("dbaSnippetsMenu", 0, 0, 260, 0);
     menu_->SetMenuType(MenuType::PopupMenu);
-    if (snippets_.All().empty()) menu_->AddItem(MenuItemData::Header("No snippets kept yet"));
+    if (snippets_.All().empty()) menu_->AddItem(MenuItemData::Header(Tr("No snippets kept yet")));
     for (const auto& snippet : snippets_.All()) {
         const std::string sql = snippet.sql;
         MenuItemData item = MenuItemData::Action(snippet.name, [this, sql]() {
@@ -1243,7 +1337,7 @@ void DbAdminWindow::ShowSnippetsMenu() {
         menu_->AddItem(item);
     }
     menu_->AddItem(MenuItemData::Separator());
-    MenuItemData save = MenuItemData::Action("Keep the editor's SQL as a snippet", IconPath("add"), [this]() { SaveSnippet(); });
+    MenuItemData save = MenuItemData::Action(Tr("Keep the editor's SQL as a snippet"), IconPath("add"), [this]() { SaveSnippet(); });
     save.enabled = sqlEditor_->GetText().find_first_not_of(" \t\r\n;") != std::string::npos;
     menu_->AddItem(save);
     if (!snippets_.All().empty()) {
@@ -1253,10 +1347,10 @@ void DbAdminWindow::ShowSnippetsMenu() {
             remove.push_back(MenuItemData::Action(name, [this, name]() {
                 std::string error;
                 if (!snippets_.Remove(name, error)) SetStatus(error, true);
-                else SetStatus("Snippet " + name + " removed.");
+                else SetStatus(TrF("Snippet {0} removed.", name));
             }));
         }
-        menu_->AddItem(MenuItemData::Submenu("Remove a snippet", IconPath("delete"), remove));
+        menu_->AddItem(MenuItemData::Submenu(Tr("Remove a snippet"), IconPath("delete"), remove));
     }
     const Rect2Df bounds = snippetsButton_->GetBoundsInWindow();
     PopupElementSettings settings;
@@ -1268,12 +1362,13 @@ void DbAdminWindow::ShowSnippetsMenu() {
 void DbAdminWindow::SaveSnippet() {
     const std::string sql = sqlEditor_->HasSelection() ? sqlEditor_->GetSelectedText() : sqlEditor_->GetText();
     UltraCanvasDialogManager::ShowInputDialog(
-        "A name for the snippet (one of the same name is replaced):", "Keep as a snippet", FirstLine(sql), InputType::Text,
+        Tr("A name for the snippet (one of the same name is replaced):"), Tr("Keep as a snippet"), FirstLine(sql),
+        InputType::Text,
         [this, sql](DialogResult result, const std::string& name) {
             if (result != DialogResult::OK) return;
             std::string error;
             if (!snippets_.Put({name, sql}, error)) { SetStatus(error, true); return; }
-            SetStatus("Snippet " + name + " kept.");
+            SetStatus(TrF("Snippet {0} kept.", name));
         },
         window_.get());
 }

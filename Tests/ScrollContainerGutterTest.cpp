@@ -4,11 +4,15 @@
 // them a scrollbar's width short, so the right edge of every row - a
 // right-aligned value, a slider's end, a card - sat under the bar.
 //
+// And a child put in a container's padding (a card's size grip) is found under
+// the pointer when the container draws it there (clipChildren = false).
+//
 // The real layout engine over real containers, with an offscreen render
 // context standing in for a window. Headless.
 //
+// Version: 1.1.0 - a child in the padding of a container that does not clip
 // Version: 1.0.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -119,6 +123,35 @@ void TestNoFabricatedHorizontalBar() {
           "the vertical bar does not push the rows into a horizontal overflow");
 }
 
+// A 200 x 100 card with 20 px of padding and a 14 px grip 3 px from its
+// bottom-right corner: all of the grip lies in the padding.
+void TestChildInThePadding(bool clips) {
+    std::printf("\n[a grip in the padding, children %s]\n", clips ? "clipped" : "not clipped");
+    auto page = std::make_shared<PageRoot>(300.0f, 200.0f);
+    auto card = CreateContainer("card", 0, 0, 0, 0);
+    card->SetElementSize(Size2Df(200, 100));
+    card->SetPadding(20.0f);
+    ContainerStyle style = card->GetContainerStyle();
+    style.clipChildren = clips;
+    card->SetContainerStyle(style);
+    auto grip = CreateContainer("grip", 0, 0, 0, 0);
+    grip->SetElementSize(Size2Df(14, 14));
+    grip->layoutItem.SetPositionType(PositionType::Absolute);
+    grip->layoutItem.SetPositionInsets({Dimension::Auto(), Dimension::Px(3), Dimension::Px(3), Dimension::Auto()});
+    card->AddChild(grip);
+    page->AddChild(card);
+    LayOut(*page, 300.0f, 200.0f);
+
+    const Rect2Df at = card->GetBounds();
+    const auto under = [&](float fromRight, float fromBottom) {
+        return page->FindElementAtPoint(Point2Df(at.x + at.width - fromRight, at.y + at.height - fromBottom), true);
+    };
+    const UltraCanvasUIElement* inCorner = clips ? static_cast<UltraCanvasUIElement*>(card.get()) : grip.get();
+    Check(under(5, 5) == inCorner && under(10, 10) == inCorner && under(16, 16) == inCorner,
+          clips ? "it is not drawn there, and the card answers" : "the grip answers wherever it is drawn");
+    Check(under(1, 1) == card.get() && under(30, 30) == card.get(), "beside it the card does");
+}
+
 } // namespace
 
 int main() {
@@ -126,6 +159,8 @@ int main() {
     TestTallContentClearsTheBar();
     TestShortContentKeepsFullWidth();
     TestNoFabricatedHorizontalBar();
+    TestChildInThePadding(false);
+    TestChildInThePadding(true);
     std::printf("\n%s (%d failure%s)\n", g_failures ? "FAILED" : "PASSED", g_failures, g_failures == 1 ? "" : "s");
     return g_failures ? 1 : 0;
 }

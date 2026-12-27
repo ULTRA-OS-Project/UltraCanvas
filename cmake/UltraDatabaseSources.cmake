@@ -11,6 +11,7 @@
 # list, as are the SQL Server and MongoDB ones: without
 # ULTRADATABASE_HAS_POSTGRES / _MYSQL / _MSSQL / _MONGO they
 # compile to the stubs the manager's EnsureBuiltins() links against.
+# Version: 0.6.0 - the asynchronous queries (UltraDatabaseAsync.cpp)
 # Version: 0.5.0 - the SQL Server (ODBC) and MongoDB drivers, the document API
 # Version: 0.4.0 - the encrypting SQLite VFS (UltraDatabaseEncryption.h)
 # Version: 0.3.0 - the relay (UltraDatabaseRelay.h): its wire format, driver and server
@@ -22,6 +23,7 @@ function(ultradatabase_sources out_var ultracanvas_dir)
     set(${out_var}
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseValue.cpp
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseManager.cpp
+        ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseAsync.cpp
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseSqliteDriver.cpp
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseSqliteSchema.cpp
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseSqliteCipher.cpp

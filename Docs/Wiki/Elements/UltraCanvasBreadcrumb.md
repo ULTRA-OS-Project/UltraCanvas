@@ -87,8 +87,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetItemIndexById` | `int GetItemIndexById(const std::string& id) const` |  |
 | `GetItems` | `const std::vector<BreadcrumbItem>& GetItems() const` |  |
 | `GetPath` | `std::string GetPath(char separator = '/') const` | Returns reconstructed path joining item texts with `separator`. |
-| `IsDropdownOpen` | `bool IsDropdownOpen() const` | Only one dropdown (an item's sibling list or the overflow "..." menu) is ever open at a time: opening one closes whichever was open before, and clicking the same chevron again toggles it shut. |
-| `GetOpenDropdownItemIndex` | `int GetOpenDropdownItemIndex() const` | Index of the item whose dropdown is open, -1 when none is open or the open menu is the overflow menu. |
+| `IsDropdownOpen` | `bool IsDropdownOpen() const` | Only one menu (an item's sibling list, the overflow "..." menu or a right-click menu) is ever open at a time: opening one closes whichever was open before, and clicking the same chevron again toggles it shut. |
+| `GetOpenDropdownItemIndex` | `int GetOpenDropdownItemIndex() const` | Index of the item whose dropdown is open, -1 when none is open or the open menu is the overflow menu or a right-click menu. |
 | `GetCurrentIndex` | `int GetCurrentIndex() const` |  |
 | `GetStyle` | `const BreadcrumbStyle& GetStyle() const` |  |
 | `GetStyle` | `BreadcrumbStyle& GetStyle()` |  |
@@ -172,6 +172,7 @@ Optional leading badge that shows each item's level number (1-based).
 | `dropdownAvailableProvider` | `std::function<bool()> dropdownAvailableProvider` | Cheap "does this dropdown have anything in it?" probe for a lazily filled dropdown. When it answers false the item shows no chevron and reserves no dropdown click area — an empty list gets no control at all. Asked once per item and cached (see RefreshDropdownAvailability), so it must be much cheaper than … |
 | `sortDropdownItems` | `bool sortDropdownItems = false` | Sort the dropdown entries by label (case-insensitive) before showing them. Off by default: a hand-written menu is usually already in the order its author meant. Lists gathered from elsewhere — the folders of a directory, the mounted drives — set it. |
 | `onClick` | `std::function<void()> onClick` | Per-item click callback |
+| `contextMenuProvider` | `std::function<std::vector<MenuItemData>()> contextMenuProvider` | What a right-click on the item opens at the pointer, asked for as it opens. Unset, or an empty answer: no menu. A right-click on the strip beside the items, or on the overflow "...", opens the current item's. |
 | `userData` | `void* userData = nullptr` | Arbitrary user data |
 | `cachedDropdownAvailability` | `mutable int cachedDropdownAvailability = -1` | Cached answer of dropdownAvailableProvider: -1 unknown, 0 empty, 1 has entries. Mutable because layout only ever reads an item. |
 
@@ -248,6 +249,7 @@ Every dropdown below - the drives under "Computer" as much as the sub-folders un
 | `subFolderDropdowns` | `bool subFolderDropdowns = true` | Per-segment dropdown listing the folders inside that segment, so the path can be extended one level straight from the strip. |
 | `onComputerClick` | `std::function<void()> onComputerClick` | What a click on the "Computer" node itself does. Unset, it navigates to the drive root of the shown path; a file manager with a page of its own for the machine (UltraFiler's Computer page) opens that instead. The node's dropdown lists the drives either way. |
 | `driveLabel` | `std::function<std::string(const std::string& root)> driveLabel` | What a drive or mounted volume is called on the strip - its own node and its entry in the "Computer" node's list - given its root ("D:\\", "/media/bob/USB STICK"). Unset, or an empty answer, keeps the default: the drive letter on Windows, the root path elsewhere. A file manager that has read the volumes' own names … |
+| `folderMenu` | `std::function<std::vector<MenuItemData>(const std::string& folder)> folderMenu` | The right-click menu of a node, given the folder a click on it goes to: FolderPathMenu below, or a host's own. Unset: no menu. A "Computer" node with an onComputerClick of its own has none: it is no folder. |
 
 ### struct `ItemSlot`
 

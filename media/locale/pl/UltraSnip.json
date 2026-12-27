@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Nie można nagrać wideo: {0}",
   "After a snip": "Po wycinku",
   "All screens together: {0} × {1} px (key A or Enter)": "Wszystkie ekrany razem: {0} × {1} px (klawisz A lub Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Inny program przechwytuje klawisz Print Screen, więc nadal robi on to, co każe ten program - zwykle własny skrót zrzutu ekranu pulpitu lub menedżera okien. Usuń Print ze skrótów klawiszowych tego programu, a następnie kliknij Spróbuj ponownie.",
   "Another type:": "Inny typ:",
   "Behaviour": "Zachowanie",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Zachowanie - czy okno pojawia się po wycinku wykonanym z pulpitu.",
@@ -86,7 +87,6 @@
   "The file could not be written.": "Nie można zapisać pliku.",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "Plik ma nazwę Screen recording <data> <godzina>. Dźwięk nie jest jeszcze nagrywany, a wskaźnika nie ma na obrazie.",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "Plik ma nazwę Screenshot <data> <godzina> i typ wybrany na stronie Typ pliku. Folder domyślny to Screenshots w folderze Pictures, tworzony przy pierwszej potrzebie.",
-  "The folder could not be opened: {0}": "Nie można otworzyć folderu: {0}",
   "The folder {0} could not be created: {1}": "Nie można utworzyć folderu {0}: {1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "Lupa jest widoczna podczas wybierania prostokąta oraz podczas przeciągania obszaru, gdy kształtem jest Okno. Przeciągany prostokąt też jest w niej rysowany, więc widać, które piksele obejmuje.",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "Lista „Inny typ” zawiera wszystkie pozostałe typy obrazów, które ta wersja potrafi zapisać. Ustawienia typu - jakość, kompresja - są tymi samymi, których używa okno zapisu frameworka, i są współdzielone z innymi aplikacjami. Do schowka zawsze trafia PNG, niezależnie od typu.",
@@ -130,7 +130,6 @@
   "Window: the window you click": "Okno: okno, które klikniesz",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Gdy obie opcje są wyłączone, wycinek pojawia się tylko w oknie, gdzie resztę załatwiają Zapisz jako i Kopiuj. Zapisz jako zawsze oferuje każdy typ i dowolny folder, niezależnie od tego, co ustawiono tutaj.",
   "Write every picture to the folder below": "Zapisuj każdy obraz w folderze poniżej",
-  "{0} fps": "{0} fps",
   "{0} recorded": "Nagrano: {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

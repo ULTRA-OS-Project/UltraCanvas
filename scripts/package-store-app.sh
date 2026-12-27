@@ -37,6 +37,8 @@
 #            <App>/lib/              what the loader resolves inside the suite's lib/
 #            <App>/share/media/      the media the framework loads (MEDIA below)
 #            <App>/share/<App>/      the application's own data, where the suite has it
+#            <App>/share/applications/  its desktop entry, which the store puts into the
+#                                    application menu (ApplicationMenu.h), made its own machine's
 #            The runtime: lib/, bin/Plugins/, share/media/, etc/ at the top.
 #   Windows  dist/ (package-win.sh)                ->  dist-store/<id>-<v>-windows-<arch>.zip
 #            <App>/<App>.exe and .com, UltraFeedback.exe (COMPANIONS below), the
@@ -51,6 +53,10 @@
 #            --notarize) there; this script zips it as it is.
 #            An app on macOS is always on its own: `open` passes no
 #            environment, so neither --runtime nor --on-runtime applies.
+#
+# THIRD_PARTY_LICENSES.md, the notices of the libraries and fonts carried, is
+# in every package: in <App>/, at the top of the runtime, in the Resources/ of
+# a macOS bundle.
 #
 # Companions: the programs the application starts by name that have to be
 # beside its executable - UltraFeedback, behind "Report a problem" - as
@@ -93,9 +99,19 @@
 #   --companions LIST the programs carried beside the application, space-
 #                     separated, or "none" (default: scripts/companion_programs.txt)
 #   --media LIST      the media folders, space-separated (default: MEDIA below)
+#   --installer       Windows, an application on its own: also its installer,
+#                     <output>/<App>-Setup-Windows-<v>-<arch>.exe, of the very
+#                     folder the archive holds (scripts/build-windows-installer.sh
+#                     --app; needs NSIS, as package-win.sh --installer does) -
+#                     the download of one application for a website, per user,
+#                     with its own Start-menu and Apps & features entries
 #   ARCH=<label>      the architecture label (default as the suite packagers
 #                     derive it: x86_64 or arm64)
 #
+# Version: 1.5.0 - THIRD_PARTY_LICENSES.md in every package
+# Version: 1.4.0 - Linux: the application's desktop entry, for the menu
+# Version: 1.3.0 - --installer: the Windows installer of the application on
+#                  its own, from the same folder as the archive
 # Version: 1.2.0 - the companions (UltraFeedback) beside the application
 # Version: 1.1.0 - the runtime (--runtime) and an app on it (--on-runtime);
 #                  macOS from package-macos.sh --store-app
@@ -127,6 +143,7 @@ COMPANIONS_GIVEN=false
 # opens more (media/microtex for LaTeX, media/flags) names it with --media.
 MEDIA=(fonts icons appicon lib locale emoji)
 ON_RUNTIME=false
+INSTALLER=false
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -139,6 +156,7 @@ while [ $# -gt 0 ]; do
         --plugins)    PLUGINS_ARG="$2"; PLUGINS_GIVEN=true; shift 2 ;;
         --companions) COMPANIONS_ARG="$2"; COMPANIONS_GIVEN=true; shift 2 ;;
         --media)      read -r -a MEDIA <<< "$2"; shift 2 ;;
+        --installer)  INSTALLER=true; shift ;;
         -h|--help)    usage; exit 0 ;;
         -*) echo "Unknown option: $1" >&2; exit 2 ;;
         *)
@@ -250,6 +268,12 @@ if [ "$OS" = "macos" ] && [ "$MODE" != "app" ]; then
     exit 2
 fi
 
+if $INSTALLER && { [ "$OS" != "windows" ] || [ "$MODE" != "app" ]; }; then
+    echo "Error: --installer builds the Windows installer of one application on its own:" >&2
+    echo "  on Windows, for <App> - not with --runtime or --on-runtime (an installer has no runtime to stand on)" >&2
+    exit 2
+fi
+
 if [ "$OS" = "windows" ]; then
     ARCH="${ARCH:-${MSYSTEM_CARCH:-x86_64}}"
     [ "$ARCH" = "aarch64" ] && ARCH="arm64"
@@ -289,11 +313,23 @@ esac
 
 # ── Shared helpers ──────────────────────────────────────────────────────────
 
+# With $3 = "app" the translations are the application's and its companions'
+# alone (scripts/locale_bundle.py), not every application's: a runtime, which
+# many applications share, keeps them all.
 copy_media() {
-    local from="$1" to="$2" m
+    local from="$1" to="$2" for="${3:-}" m py c
     mkdir -p "$to"
     for m in "${MEDIA[@]}"; do
-        if [ -d "$from/$m" ]; then
+        if [ "$m" = "locale" ] && [ "$for" = "app" ] && [ -d "$from/$m" ]; then
+            py="$(command -v python3 || command -v python || true)"
+            if [ -z "$py" ]; then
+                echo "Error: python3 is needed to package $APP's translations (scripts/locale_bundle.py)" >&2
+                exit 1
+            fi
+            set -- --app "$APP"
+            for c in $COMPANIONS; do set -- "$@" --app "$c"; done
+            "$py" "$SCRIPT_DIR/locale_bundle.py" "$@" --locale "$from/$m" --out "$to/$m"
+        elif [ -d "$from/$m" ]; then
             cp -R "$from/$m" "$to/$m"
         else
             echo "  Warning: $from/$m is not in the suite package"
@@ -580,7 +616,7 @@ if [ "$OS" = "linux" ]; then
         if [ -z "$EXCLUDE" ]; then
             echo "  $COLLECTED libraries from the suite's lib/"
             mkdir -p "$PKG/share"
-            copy_media "$SOURCE/share/media" "$PKG/share/media"
+            copy_media "$SOURCE/share/media" "$PKG/share/media" app
         else
             echo "  $COLLECTED libraries the runtime does not carry"
         fi
@@ -590,6 +626,15 @@ if [ "$OS" = "linux" ]; then
             cp -R "$SOURCE/share/$own" "$PKG/share/$own"
             echo "  The application's own data: share/$own"
         done < <(own_data_folder "$SOURCE/share")
+        # Its icon is in share/media/appicon, the runtime's or its own.
+        MENU_ENTRY="$(grep -lxF "TryExec=$APP" "$SOURCE"/share/applications/*.desktop 2>/dev/null | head -1 || true)"
+        if [ -n "$MENU_ENTRY" ]; then
+            mkdir -p "$PKG/share/applications"
+            cp "$MENU_ENTRY" "$PKG/share/applications/"
+            echo "  Its desktop entry: share/applications/$(basename "$MENU_ENTRY")"
+        else
+            echo "  Warning: no desktop entry for $APP in $SOURCE/share/applications - the store makes one from the catalog"
+        fi
         CHECK_PATH="$PKG/lib${EXCLUDE:+:$EXCLUDE/lib}"
         ENTRY="$APP/$APP"
         RUN=("$PKG/$APP")
@@ -732,7 +777,7 @@ elif [ "$OS" = "windows" ]; then
                 [ -f "$dll" ] && [ -f "$EXCLUDE/$(basename "$dll")" ] && rm -f "$dll"
             done
         else
-            copy_media "$SOURCE/Resources/media" "$PKG/Resources/media"
+            copy_media "$SOURCE/Resources/media" "$PKG/Resources/media" app
         fi
         # The CA bundle the bundled libcurl verifies HTTPS against: beside the
         # executable, where UltraNet looks for it.
@@ -793,10 +838,21 @@ else
         fi
         echo "  Beside it: Contents/MacOS/$companion"
     done
+    # The notices are in the bundle, under its signature: package-macos.sh put
+    # them there.
+    if [ ! -f "$PKG/$APP.app/Contents/Resources/THIRD_PARTY_LICENSES.md" ]; then
+        echo "Error: $APP.app has no Contents/Resources/THIRD_PARTY_LICENSES.md - cut it again with ./package-macos.sh --store-app $APP" >&2
+        exit 1
+    fi
     MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$PKG/$APP.app/Contents/Info.plist" 2>/dev/null || true)
     ENTRY="$APP.app"
     RUN=("$PKG/$APP.app/Contents/MacOS/$APP")
     FORMAT="zip"
+fi
+
+# The third-party notices, on Linux and Windows at the top of the package.
+if [ "$OS" != "macos" ]; then
+    cp "$PROJECT_DIR/THIRD_PARTY_LICENSES.md" "$PKG/THIRD_PARTY_LICENSES.md"
 fi
 
 # ── An application that answers --version runs from inside the package ─────
@@ -888,6 +944,22 @@ else
     (cd "$STAGE" && zip -q -r "$ARCHIVE" "$APP")
 fi
 
+# ── The installer (--installer) ─────────────────────────────────────────────
+# The same folder the archive holds, checked above by running it, as the
+# download of one application: per user, with its own Start-menu and Apps &
+# features entries (Windows/Installer/UltraCanvasAppSetup.nsi).
+SETUP=""
+if $INSTALLER; then
+    SETUP="$OUTPUT/$APP-Setup-Windows-$PKG_VERSION-$ARCH.exe"
+    rm -f "$SETUP"
+    echo "Building the installer..."
+    "$SCRIPT_DIR/build-windows-installer.sh" --app "$APP" "$PKG" "$PKG_VERSION" "$ARCH" "$SETUP"
+    if [ ! -f "$SETUP" ]; then
+        echo "Error: scripts/build-windows-installer.sh --app $APP wrote no $SETUP" >&2
+        exit 1
+    fi
+fi
+
 SHA256=$( (sha256sum "$ARCHIVE" 2>/dev/null || shasum -a 256 "$ARCHIVE") | cut -d' ' -f1)
 unpacked=$(du -sk "$PKG" | cut -f1)
 packed=$(du -sk "$ARCHIVE" | cut -f1)
@@ -907,6 +979,10 @@ echo "  SHA-256:  $SHA256"
 [ -n "$ENTRY" ] && echo "  Entry:    $ENTRY"
 [ -n "$VARIANT" ] && echo "  Variant:  $VARIANT"
 [ -n "$MIN_OS" ] && echo "  Min. OS:  $MIN_OS"
+if [ -n "$SETUP" ]; then
+    echo "  Installer: $SETUP ($(mb "$(du -sk "$SETUP" | cut -f1)"))"
+    echo "  Installer SHA-256: $( (sha256sum "$SETUP" 2>/dev/null || shasum -a 256 "$SETUP") | cut -d' ' -f1)"
+fi
 echo ""
 echo "Into the admin backend:"
 if [ "$MODE" = "runtime" ]; then
@@ -922,6 +998,9 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
         echo "|---|---:|"
         echo "| **$(basename "$ARCHIVE")** | $(mb "$packed") |"
         echo "| unpacked | $(mb "$unpacked") |"
+        if [ -n "$SETUP" ]; then
+            echo "| **$(basename "$SETUP")** | $(mb "$(du -sk "$SETUP" | cut -f1)") |"
+        fi
         echo ""
         echo "\`$RELEASE\`"
         echo ""

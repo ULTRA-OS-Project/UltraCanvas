@@ -192,12 +192,14 @@ Everything that configures the element: appearance, behaviour and content.
 | `DoAccessibleAction` | `virtual bool DoAccessibleAction()` |  |
 | `NotifyAccessibility` | `void NotifyAccessibility(AccessibilityEventType type)` | Tells the platform bridges about a change (ValueChanged, StateChanged, NameChanged, ...). Cheap when nobody listens. |
 | `DrawsTextComposition` | `virtual bool DrawsTextComposition() const` | True for an element that shows an input method's pre-edit text in place (TextComposition events). While one has focus the platform input method leaves the composing to it; any other element gets the input method's own composition window. |
+| `ForgetDestroyedWindow` | `virtual void ForgetDestroyedWindow()` | Its window is being destroyed: this element and every element inside it forget it - the pointer only, none of SetWindow's work (giving up the focus asks the window, which is past answering). UltraCanvasWindowBase's destructor calls it on its elements before it releases them, so nothing they do on their way out - nor … |
 | `Render` | `virtual void Render(IRenderContext* ctx, const Rect2Df& dirtyRect)` | dirtyRect is in element-local coordinates (matches the translated ctx). |
 | `Arrange` | `void Arrange(const Rect2Df& newFinalRect, const CSSLayout::LayoutContext& ctx) override` |  |
 | `ArrangeOwnBox` | `void ArrangeOwnBox(const Rect2Df& newFinalRect)` | Arrange() for an element that places its children itself: takes the box and redraws what it covered, but runs no layout of the children. |
 | `OnEvent` | `virtual bool OnEvent(const UCEvent& event)` |  |
 | `OnEventFilter` | `virtual bool OnEventFilter(const UCEvent& event)` |  |
 | `ScrollByTouch` | `virtual bool ScrollByTouch(int dx, int dy)` |  |
+| `EndScrollByTouch` | `virtual bool EndScrollByTouch(float vx, float vy)` | The finger that scrolled this element let go, moving at (vx, vy) points per second - 0, 0 when it had come to rest, or when a second finger ended the drag. True: the element settles by itself (a page that turns or springs back) and is not flung on. |
 | `ClaimsTouchDrag` | `virtual bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const` | An element that uses a finger's drag itself - a slider's thumb, a drawing surface, a scrollbar - keeps a drag that started on it at `pressInWindow` (window coordinates) and set off in the direction (dx, dy): it is never taken for scrolling. Asked of the element under the finger and of each one around it, up to the … |
 | `InvalidateRect` | `virtual void InvalidateRect(const Rect2Df& localRect)` | Adds localRect (in this element's local coords) to the appropriate dirty-rect manager: the containing popup's, or the window's. |
 | `RequestRedraw` | `void RequestRedraw()` |  |

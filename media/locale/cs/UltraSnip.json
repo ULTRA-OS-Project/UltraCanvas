@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Video nelze nahrát: {0}",
   "After a snip": "Po výstřižku",
   "All screens together: {0} × {1} px (key A or Enter)": "Všechny obrazovky dohromady: {0} × {1} px (klávesa A nebo Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Klávesu Print Screen drží jiný program, takže stále dělá to, co určuje on - obvykle vlastní zkratka pro snímek obrazovky prostředí nebo správce oken. Odeberte Print z klávesových zkratek toho programu a pak klikněte na Zkusit znovu.",
   "Another type:": "Jiný typ:",
   "Behaviour": "Chování",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Chování - zda se okno zobrazí po výstřižku pořízeném z plochy.",
@@ -86,7 +87,6 @@
   "The file could not be written.": "Soubor nelze zapsat.",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "Soubor se jmenuje Screen recording <datum> <čas>. Zvuk se zatím nenahrává a ukazatel v obraze není.",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "Soubor se jmenuje Screenshot <datum> <čas> a má typ zvolený na stránce Typ souboru. Výchozí složka je Screenshots ve složce Pictures, vytvořená při prvním použití.",
-  "The folder could not be opened: {0}": "Složku nelze otevřít: {0}",
   "The folder {0} could not be created: {1}": "Složku {0} nelze vytvořit: {1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "Lupa se zobrazuje při výběru obdélníku a při tažení oblasti, když je tvarem Okno. Tažený obdélník se v ní kreslí také, takže vidíte, které pixely zabírá.",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "Seznam pod „Jiný typ“ obsahuje všechny ostatní typy obrázků, které tato verze umí zapsat. Nastavení typu - kvalita, komprese - jsou stejná, jaká používá dialog Uložit v rámci frameworku, a sdílí je i ostatní aplikace. Do schránky se vždy vloží PNG bez ohledu na typ.",
@@ -130,7 +130,6 @@
   "Window: the window you click": "Okno: okno, na které kliknete",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Když jsou obě vypnuté, výstřižek se zobrazí jen v okně, kde zbytek obstarají Uložit jako a Kopírovat. Uložit jako vždy nabízí všechny typy a libovolnou složku bez ohledu na to, co je nastaveno zde.",
   "Write every picture to the folder below": "Zapisovat každý obrázek do složky níže",
-  "{0} fps": "{0} fps",
   "{0} recorded": "Nahráno: {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

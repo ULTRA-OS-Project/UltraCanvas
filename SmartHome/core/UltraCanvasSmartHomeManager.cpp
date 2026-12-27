@@ -9,14 +9,34 @@
 #include "ISmartHomeDevice.h"
 #include <chrono>
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <locale>
+#include <random>
 #include <set>
 #include <sstream>
 #include "UltraCanvasTextUtils.h"   // TryParseFloat / FormatFloatClassic
+#include "DataFormats/UltraCanvasJSON.h"   // the people's presence in the store
 
 namespace UltraCanvas {
 namespace SmartHome {
+
+namespace {
+// Presence: people are found by name, not minding case or outer blanks.
+constexpr double kLeaveMarginMeters = 50.0;   // past the radius, before someone home is away
+
+std::string PersonKey(const std::string& name) {
+    std::string key = name;
+    for (char& c : key) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return key;
+}
+
+std::string TrimName(const std::string& name) {
+    const size_t a = name.find_first_not_of(" \t");
+    if (a == std::string::npos) return "";
+    return name.substr(a, name.find_last_not_of(" \t") - a + 1);
+}
+} // namespace
 
 // ===== SINGLETON INSTANCE =====
 
@@ -62,6 +82,11 @@ void SmartHomeManager::Shutdown() {
     running = false;
     discovering = false;
     pairing = false;
+    {
+        // No phone reports into a home being shut down.
+        std::lock_guard<std::mutex> lock(hookMutex);
+        if (presenceHook) presenceHook->Stop();
+    }
     
     // Signal command queue to wake up
     commandCondition.notify_all();
@@ -111,6 +136,12 @@ void SmartHomeManager::Shutdown() {
         automations.clear();
     }
     CloseStore();
+    {
+        // The store keeps who is home; positions are not kept anywhere.
+        std::lock_guard<std::mutex> lock(presenceMutex);
+        people.clear();
+        homeRadius = 100.0;
+    }
     // The threads are gone; what the engine remembered goes with them.
     engine.reset();
     {
@@ -229,12 +260,22 @@ bool SmartHomeManager::EnableProtocol(SmartHomeProtocolType type) {
     // A backend reports that something about a device changed; the info the
     // registry holds (state, reachability, last seen) is re-read from the
     // device so GetDevices() does not go stale.
-    proto->SetOnDeviceUpdate([this](const std::string& deviceId) {
+    proto->SetOnDeviceUpdate([this, proto](const std::string& deviceId) {
+        AttachDevice(proto, deviceId);
         RefreshDeviceInfo(deviceId);
     });
 
     proto->SetOnError([this](int code, const std::string& message) {
         DispatchError(code, message);
+    });
+
+    // A program that does not listen for these cannot answer one: the
+    // backend is told no at once rather than wait out the question.
+    proto->SetOnPairingInput([this, proto, type](const SmartHomePairingInput& request) {
+        SmartHomePairingInput copy = request;
+        copy.Protocol = type;
+        inputProtocol = type;
+        if (!DispatchPairingInput(copy)) proto->ProvidePairingInput(std::string());
     });
 
     lock.unlock();
@@ -247,6 +288,67 @@ bool SmartHomeManager::EnableProtocol(SmartHomeProtocolType type) {
         AdoptDevice(proto, info);
     }
 
+    return true;
+}
+
+namespace {
+
+// The backend for a type, made from its factory when there is none yet.
+std::shared_ptr<ISmartHomeProtocol> BackendFor(SmartHomeManager& manager, SmartHomeProtocolType type) {
+    if (auto backend = manager.GetProtocol(type)) return backend;
+    if (auto backend = CreateSmartHomeProtocol(type)) manager.RegisterProtocol(type, backend);
+    return manager.GetProtocol(type);
+}
+
+}  // namespace
+
+std::vector<std::string> SmartHomeManager::GetProtocolAdapters(SmartHomeProtocolType type) const {
+    auto backend = GetProtocol(type);
+    return backend ? backend->GetAvailableAdapters() : std::vector<std::string>{};
+}
+
+// Something configured for a protocol (an adapter named, a setup imported)
+// is reason enough to run it, whether or not the search at start found it.
+bool SmartHomeManager::StartConfiguredProtocol(SmartHomeProtocolType type) {
+    if (IsProtocolEnabled(type)) return true;
+    {
+        std::lock_guard<std::mutex> lock(protocolMutex);
+        auto it = protocols.find(type);
+        if (it == protocols.end()) return false;
+        it->second.Available = true;
+    }
+    return EnableProtocol(type);
+}
+
+bool SmartHomeManager::SelectProtocolAdapter(SmartHomeProtocolType type, const std::string& adapter) {
+    auto backend = BackendFor(*this, type);
+    if (!backend || !backend->SelectAdapter(adapter)) return false;
+    return StartConfiguredProtocol(type);
+}
+
+bool SmartHomeManager::ImportProtocolSetup(SmartHomeProtocolType type, const std::string& path, std::string* error) {
+    auto backend = BackendFor(*this, type);
+    if (!backend) {
+        if (error) *error = "This build does not carry " + ProtocolTypeToString(type) + ".";
+        return false;
+    }
+    // Started first, so what the import makes joins the home as it appears.
+    if (!StartConfiguredProtocol(type)) {
+        if (error) *error = ProtocolTypeToString(type) + " could not be started.";
+        return false;
+    }
+    if (!backend->LoadConfig(path)) {
+        if (error) {
+            const auto diagnostics = backend->GetDiagnostics();
+            auto it = diagnostics.find("lastError");
+            *error = it != diagnostics.end() && !it->second.empty() ? it->second : "The file could not be read.";
+        }
+        return false;
+    }
+    // The backend says so too, a moment later; adopted now, the devices are
+    // there when this returns.
+    for (const SmartHomeDeviceInfo& info : backend->GetPairedDevices()) AttachDevice(backend.get(), info.DeviceId);
+    RecordEvent({Now(), "device", "", "", ProtocolTypeToString(type) + " setup imported"});
     return true;
 }
 
@@ -580,6 +682,36 @@ void SmartHomeManager::AdoptDevice(ISmartHomeProtocol* protocol, const SmartHome
     NotifyHomeChange();
 }
 
+void SmartHomeManager::AttachDevice(ISmartHomeProtocol* protocol, const std::string& deviceId) {
+    if (!protocol) return;
+    std::shared_ptr<ISmartHomeDevice> registered;
+    bool known = false;
+    {
+        std::lock_guard<std::mutex> lock(deviceMutex);
+        auto it = devices.find(deviceId);
+        if (it != devices.end()) {
+            known = true;
+            registered = it->second.Device;
+        }
+    }
+    std::shared_ptr<ISmartHomeDevice> current = protocol->GetDevice(deviceId);
+    if (known) {
+        // A new object (or a new kind of one) replaces the old; a backend
+        // that has none keeps what was registered.
+        if (!current || current == registered) return;
+        std::lock_guard<std::mutex> lock(deviceMutex);
+        auto it = devices.find(deviceId);
+        if (it != devices.end()) it->second.Device = current;
+        return;
+    }
+    for (const SmartHomeDeviceInfo& info : protocol->GetPairedDevices()) {
+        if (info.DeviceId == deviceId) {
+            AdoptDevice(protocol, info);
+            return;
+        }
+    }
+}
+
 // ===== DISCOVERY =====
 
 bool SmartHomeManager::StartDiscovery(SmartHomeProtocolType protocol) {
@@ -676,6 +808,13 @@ bool SmartHomeManager::CommissionDevice(const std::string& setupCode) {
     }
     
     return matterProto->CommissionWithCode(setupCode);
+}
+
+bool SmartHomeManager::ProvidePairingInput(const std::string& value) {
+    const SmartHomeProtocolType type = inputProtocol.load();
+    if (type == SmartHomeProtocolType::Unknown) return false;
+    auto proto = GetProtocol(type);
+    return proto && proto->ProvidePairingInput(value);
 }
 
 // ===== COMMAND PROCESSING =====
@@ -937,6 +1076,7 @@ void SmartHomeManager::EnsureAutomationEngine() {
     host.ran = [this](const std::string& automationId) { DispatchAutomationTrigger(automationId); };
     host.log = [this](const SmartHomeEvent& event) { RecordEvent(event); };
     host.location = [this](double& latitude, double& longitude) { return GetHomeLocation(latitude, longitude); };
+    host.presence = [this](const std::string& person) { return IsHome(person); };
     engine = std::make_unique<SmartHomeAutomationEngine>(std::move(host));
 }
 
@@ -1014,6 +1154,20 @@ void SmartHomeManager::DispatchPairingProgress(int progress, const std::string& 
 void SmartHomeManager::DispatchPairingComplete(bool success, const SmartHomeDeviceInfo& device) {
     pairing = false;
     Notify(&SmartHomeListener::PairingComplete, success, device);
+}
+
+bool SmartHomeManager::DispatchPairingInput(const SmartHomePairingInput& request) {
+    bool anyone = false;
+    {
+        std::lock_guard<std::mutex> lock(callbackMutex);
+        anyone = static_cast<bool>(primary.PairingInput);
+        for (const auto& [id, entry] : listeners) {
+            if (entry->fns.PairingInput && !entry->removed) anyone = true;
+        }
+    }
+    if (!anyone) return false;
+    Notify(&SmartHomeListener::PairingInput, request);
+    return true;
 }
 
 void SmartHomeManager::DispatchSensorRead(const std::string& deviceId, const SmartHomeSensorReading& reading) {
@@ -1144,6 +1298,31 @@ bool SmartHomeManager::OpenStore(const std::string& path) {
             homeLongitude = longitude;
         }
     }
+
+    // Who is home: the store's, under the people reported before it opened.
+    bool presenceToSave = false;
+    {
+        double radius = 0;
+        const auto savedRadius = store->GetSetting("presence.radius");
+        const auto savedPeople = store->GetSetting("presence.people");
+        JSONParseResult parsed;
+        const JSONValue list = savedPeople ? JSON::Parse(*savedPeople, &parsed) : JSONValue();
+        std::lock_guard<std::mutex> lock(presenceMutex);
+        if (savedRadius && TryParseFloat(*savedRadius, radius) && radius >= 10 && radius <= 100000) homeRadius = radius;
+        presenceToSave = !people.empty();
+        if (savedPeople && parsed.success) {
+            for (const JSONValue& entry : list.GetElements()) {
+                const std::string name = TrimName(entry.Get("person").GetString());
+                const std::string key = PersonKey(name);
+                if (name.empty() || people.count(key)) continue;
+                PersonState& person = people[key];
+                person.name = name;
+                person.atHome = entry.Get("home").GetBoolean();
+                person.since = entry.Get("since").GetInteger();
+            }
+        }
+    }
+    if (presenceToSave) SavePresence();
 
     // The rooms: the store's, and the ones met before it opened (devices
     // brought them, or the person made them) that it does not have yet. A
@@ -1422,7 +1601,8 @@ void SmartHomeManager::SetOnHomeChange(OnHomeChange callback) {
 }
 
 bool SmartHomeManager::SetHomeLocation(double latitude, double longitude) {
-    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return false;
+    // Written so that NaN, which compares false with everything, is refused too.
+    if (!(latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180)) return false;
     {
         std::lock_guard<std::mutex> lock(locationMutex);
         hasLocation = true;
@@ -1449,6 +1629,298 @@ bool SmartHomeManager::GetSunTimes(int64_t& sunrise, int64_t& sunset) const {
     double latitude = 0, longitude = 0;
     if (!GetHomeLocation(latitude, longitude)) return false;
     return SmartHomeAutomationEngine::ComputeSunTimes(latitude, longitude, Now(), sunrise, sunset);
+}
+
+// ===== RADIO LINKS =====
+
+namespace {
+// The enabled backends, taken out from under the lock: their tables are read
+// (and, for a refresh, asked of the radio) without it.
+std::vector<std::shared_ptr<ISmartHomeProtocol>> EnabledBackends(
+    const std::map<SmartHomeProtocolType, ProtocolRegistration>& protocols, std::mutex& mutex) {
+    std::vector<std::shared_ptr<ISmartHomeProtocol>> backends;
+    std::lock_guard<std::mutex> lock(mutex);
+    for (const auto& [type, registration] : protocols) {
+        (void)type;
+        if (registration.Enabled && registration.Protocol) backends.push_back(registration.Protocol);
+    }
+    return backends;
+}
+}  // namespace
+
+std::vector<SmartHomeRadioLink> SmartHomeManager::GetRadioLinks() const {
+    std::vector<SmartHomeRadioLink> links;
+    for (const auto& backend : EnabledBackends(protocols, protocolMutex)) {
+        std::vector<SmartHomeRadioLink> own = backend->GetRadioLinks();
+        for (SmartHomeRadioLink& link : own) {
+            if (link.Protocol == SmartHomeProtocolType::Unknown) link.Protocol = backend->GetType();
+            links.push_back(std::move(link));
+        }
+    }
+    return links;
+}
+
+bool SmartHomeManager::RefreshRadioLinks() {
+    bool any = false;
+    for (const auto& backend : EnabledBackends(protocols, protocolMutex)) any = backend->RefreshRadioLinks() || any;
+    return any;
+}
+
+// ===== BINDINGS AND SHARED DEVICES =====
+
+std::shared_ptr<ISmartHomeProtocol> SmartHomeManager::BackendOf(const std::string& deviceId) const {
+    SmartHomeProtocolType type = SmartHomeProtocolType::Unknown;
+    {
+        std::lock_guard<std::mutex> lock(deviceMutex);
+        auto it = devices.find(deviceId);
+        if (it == devices.end()) return nullptr;
+        type = it->second.Info.Protocol;
+    }
+    return GetProtocol(type);
+}
+
+bool SmartHomeManager::BindDevices(const std::string& sourceId, const std::string& targetId) {
+    auto backend = BackendOf(sourceId);
+    if (!backend || backend != BackendOf(targetId)) return false;   // one backend binds its own devices
+    // The two-argument form is the one the backends implement (the older
+    // form with a cluster has the same name).
+    bool (ISmartHomeProtocol::*bind)(const std::string&, const std::string&) = &ISmartHomeProtocol::BindDevices;
+    return ((*backend).*bind)(sourceId, targetId);
+}
+
+bool SmartHomeManager::UnbindDevices(const std::string& sourceId, const std::string& targetId) {
+    auto backend = BackendOf(sourceId);
+    if (!backend || backend != BackendOf(targetId)) return false;
+    bool (ISmartHomeProtocol::*unbind)(const std::string&, const std::string&) = &ISmartHomeProtocol::UnbindDevices;
+    return ((*backend).*unbind)(sourceId, targetId);
+}
+
+std::vector<std::string> SmartHomeManager::GetBindings(const std::string& deviceId) const {
+    auto backend = BackendOf(deviceId);
+    return backend ? backend->GetBindings(deviceId) : std::vector<std::string>{};
+}
+
+std::vector<SmartHomeDeviceController> SmartHomeManager::GetDeviceControllers(const std::string& deviceId) {
+    auto backend = BackendOf(deviceId);
+    return backend ? backend->GetDeviceControllers(deviceId) : std::vector<SmartHomeDeviceController>{};
+}
+
+bool SmartHomeManager::RemoveDeviceController(const std::string& deviceId, int index) {
+    auto backend = BackendOf(deviceId);
+    return backend && backend->RemoveDeviceController(deviceId, index);
+}
+
+// ===== DEVICE SETTINGS AND FAILED DEVICES =====
+
+std::vector<SmartHomeDeviceParameter> SmartHomeManager::GetDeviceParameters(const std::string& deviceId) const {
+    auto backend = BackendOf(deviceId);
+    return backend ? backend->GetDeviceParameters(deviceId) : std::vector<SmartHomeDeviceParameter>{};
+}
+
+bool SmartHomeManager::RefreshDeviceParameters(const std::string& deviceId, int number) {
+    auto backend = BackendOf(deviceId);
+    return number >= 0 && backend && backend->RefreshDeviceParameters(deviceId, number);
+}
+
+bool SmartHomeManager::SetDeviceParameter(const std::string& deviceId, int number, int64_t value) {
+    auto backend = BackendOf(deviceId);
+    return number > 0 && backend && backend->SetDeviceParameter(deviceId, number, value);
+}
+
+bool SmartHomeManager::IsReadingDeviceParameters(const std::string& deviceId) const {
+    auto backend = BackendOf(deviceId);
+    return backend && backend->IsReadingDeviceParameters(deviceId);
+}
+
+bool SmartHomeManager::IsDeviceFailed(const std::string& deviceId) const {
+    auto backend = BackendOf(deviceId);
+    return backend && backend->IsDeviceFailed(deviceId);
+}
+
+bool SmartHomeManager::ReplaceFailedDevice(const std::string& deviceId) {
+    auto backend = BackendOf(deviceId);
+    return backend && backend->ReplaceFailedDevice(deviceId);
+}
+
+// ===== PRESENCE =====
+
+bool SmartHomeManager::SetPersonPresence(const std::string& person, bool atHome) {
+    return ReportPresence(person, atHome, false, 0, 0);
+}
+
+bool SmartHomeManager::SetPersonLocation(const std::string& person, double latitude, double longitude) {
+    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return false;
+    return ReportPresence(person, std::nullopt, true, latitude, longitude);
+}
+
+bool SmartHomeManager::ReportPresence(const std::string& person, std::optional<bool> atHome,
+                                      bool hasPosition, double latitude, double longitude) {
+    std::string name = TrimName(person);
+    if (name.empty()) return false;
+    double homeLat = 0, homeLon = 0;
+    const bool haveHome = GetHomeLocation(homeLat, homeLon);
+    if (!atHome && !haveHome) return false;   // a position means nothing without the home's
+    const int64_t now = Now();
+
+    bool first = false, changed = false, nowHome = false;
+    int before = 0, after = 0;
+    {
+        std::lock_guard<std::mutex> lock(presenceMutex);
+        for (const auto& [key, p] : people) before += p.atHome ? 1 : 0;
+        PersonState& p = people[PersonKey(name)];
+        first = p.name.empty();
+        if (first) p.name = name;
+        name = p.name;   // as first reported, whatever the case this time
+        if (hasPosition) {
+            p.hasPosition = true;
+            p.latitude = latitude;
+            p.longitude = longitude;
+        }
+        nowHome = atHome ? *atHome : [&] {
+            const double distance = SmartHomeAutomationEngine::DistanceMeters(homeLat, homeLon, latitude, longitude);
+            // Someone home stays home until clearly outside: a position
+            // wavering at the edge does not flap.
+            return distance <= homeRadius + (!first && p.atHome ? kLeaveMarginMeters : 0.0);
+        }();
+        changed = first || p.atHome != nowHome;
+        if (changed) {
+            p.atHome = nowHome;
+            p.since = now;
+        }
+        for (const auto& [key, q] : people) after += q.atHome ? 1 : 0;
+    }
+    if (!changed) return true;
+    SavePresence();
+    if (first) {
+        RecordEvent({now, "presence", "", name, "Following " + name + ": " + (nowHome ? "at home" : "away")});
+        return true;   // where someone is when first reported is not an arrival
+    }
+    RecordEvent({now, "presence", "", name, name + (nowHome ? " came home" : " left")});
+    if (engine) engine->PresenceChanged(GetAllAutomations(), name, nowHome, before, after, now);
+    return true;
+}
+
+bool SmartHomeManager::RemovePerson(const std::string& person) {
+    {
+        std::lock_guard<std::mutex> lock(presenceMutex);
+        if (people.erase(PersonKey(TrimName(person))) == 0) return false;
+    }
+    SavePresence();
+    return true;
+}
+
+std::vector<SmartHomePresence> SmartHomeManager::GetPresence() const {
+    double homeLat = 0, homeLon = 0;
+    const bool haveHome = GetHomeLocation(homeLat, homeLon);
+    std::vector<SmartHomePresence> result;
+    std::lock_guard<std::mutex> lock(presenceMutex);
+    for (const auto& [key, p] : people) {
+        SmartHomePresence out;
+        out.Person = p.name;
+        out.AtHome = p.atHome;
+        out.Since = p.since;
+        out.HasPosition = p.hasPosition;
+        out.Latitude = p.latitude;
+        out.Longitude = p.longitude;
+        if (p.hasPosition && haveHome)
+            out.DistanceMeters = SmartHomeAutomationEngine::DistanceMeters(homeLat, homeLon, p.latitude, p.longitude);
+        result.push_back(std::move(out));
+    }
+    return result;
+}
+
+std::optional<bool> SmartHomeManager::IsHome(const std::string& person) const {
+    std::lock_guard<std::mutex> lock(presenceMutex);
+    if (TrimName(person).empty()) {
+        if (people.empty()) return std::nullopt;
+        for (const auto& [key, p] : people)
+            if (p.atHome) return true;
+        return false;
+    }
+    auto it = people.find(PersonKey(TrimName(person)));
+    if (it == people.end()) return std::nullopt;
+    return it->second.atHome;
+}
+
+bool SmartHomeManager::SetHomeRadius(double meters) {
+    if (!(meters >= 10 && meters <= 100000)) return false;
+    {
+        std::lock_guard<std::mutex> lock(presenceMutex);
+        homeRadius = meters;
+    }
+    if (store) store->SetSetting("presence.radius", FormatFloatClassic(meters, 10));
+    return true;
+}
+
+double SmartHomeManager::GetHomeRadius() const {
+    std::lock_guard<std::mutex> lock(presenceMutex);
+    return homeRadius;
+}
+
+bool SmartHomeManager::StartPresenceHook(int port, const std::string& token, std::string* error) {
+    std::lock_guard<std::mutex> lock(hookMutex);
+    if (!presenceHook) presenceHook = std::make_unique<SmartHomePresenceHook>();
+    const bool started = presenceHook->Start(port, token, [this](const SmartHomePresenceHook::Report& report) {
+        return report.HasPosition ? SetPersonLocation(report.Person, report.Latitude, report.Longitude)
+                                  : SetPersonPresence(report.Person, report.AtHome.value_or(false));
+    }, error);
+    if (started && store && store->IsOpen()) {
+        // The port asked for: 0 stays 0, a new free one next time.
+        store->SetSetting("presence.hook.port", std::to_string(port));
+        store->SetSetting("presence.hook.token", token);
+        store->SetSetting("presence.hook.on", "1");
+    }
+    return started;
+}
+
+void SmartHomeManager::StopPresenceHook() {
+    std::lock_guard<std::mutex> lock(hookMutex);
+    if (presenceHook) presenceHook->Stop();
+    if (store && store->IsOpen()) store->SetSetting("presence.hook.on", "0");
+}
+
+SmartHomePresenceHookStatus SmartHomeManager::GetPresenceHookStatus() const {
+    SmartHomePresenceHookStatus status;
+    std::lock_guard<std::mutex> lock(hookMutex);
+    if (!presenceHook || !presenceHook->IsRunning()) return status;
+    status.Running = true;
+    status.Port = presenceHook->Port();
+    status.Addresses = SmartHomePresenceHook::LocalAddresses();
+    const SmartHomePresenceHook::LastRequest last = presenceHook->Last();
+    status.LastRequestAt = last.When;
+    status.LastStatus = last.HttpStatus;
+    status.LastResult = last.Text;
+    status.Requests = last.Count;
+    return status;
+}
+
+bool SmartHomeManager::GetPresenceHookSettings(int& port, std::string& token, bool& on) const {
+    if (!store || !store->IsOpen()) return false;
+    const auto savedToken = store->GetSetting("presence.hook.token");
+    if (!savedToken) return false;
+    const auto savedPort = store->GetSetting("presence.hook.port");
+    const auto savedOn = store->GetSetting("presence.hook.on");
+    double number = 0;
+    port = savedPort && TryParseFloat(*savedPort, number) && number >= 0 && number <= 65535 ? static_cast<int>(number) : 0;
+    token = *savedToken;
+    on = savedOn && *savedOn == "1";
+    return true;
+}
+
+void SmartHomeManager::SavePresence() {
+    if (!store || !store->IsOpen()) return;
+    JSONValue list = JSONValue::MakeArray();
+    {
+        std::lock_guard<std::mutex> lock(presenceMutex);
+        for (const auto& [key, p] : people) {
+            JSONValue entry = JSONValue::MakeObject();
+            entry.Set("person", p.name);
+            entry.Set("home", JSONValue(p.atHome));
+            entry.Set("since", JSONValue(p.since));
+            list.Append(std::move(entry));
+        }
+    }
+    store->SetSetting("presence.people", JSON::Serialize(list));
 }
 
 namespace {
@@ -1485,6 +1957,12 @@ std::optional<std::string> SmartHomeManager::ReadDeviceAttribute(const std::stri
         if (a == "power" && sw->SupportsPowerMonitoring()) return Number(sw->GetPower());
         if (a == "energy" && sw->SupportsPowerMonitoring()) return Number(sw->GetEnergyUsage());
     }
+    // A reading the device has not reported is not 0: the condition cannot
+    // be read, and fails.
+    if ((a == "temperature" || a == "target" || a == "humidity" || a == "position" || a == "tilt" ||
+         a == "value") && !device->HasReading(a)) {
+        return std::nullopt;
+    }
     if (auto t = std::dynamic_pointer_cast<ISmartThermostat>(device)) {
         if (a == "temperature") return Number(t->GetCurrentTemperature());
         if (a == "target") return Number(t->GetTargetTemperature());
@@ -1514,6 +1992,7 @@ std::optional<std::string> SmartHomeManager::ReadDeviceAttribute(const std::stri
         }
         if ((a == "temperature" && r.Type == SmartHomeSensorType::Temperature) ||
             (a == "humidity" && r.Type == SmartHomeSensorType::Humidity)) {
+            if (!sensor->HasReading("value")) return std::nullopt;
             return Number(r.Value);
         }
     }
@@ -1533,6 +2012,15 @@ void SmartHomeManager::RecordReadings(const std::string& deviceId) {
     bool binary = false;
     if (auto sensor = std::dynamic_pointer_cast<ISmartSensor>(device)) {
         reading = sensor->GetReading();
+        // A measuring sensor that has not reported has no reading to keep.
+        switch (reading.Type) {
+            case SmartHomeSensorType::Temperature: case SmartHomeSensorType::Humidity:
+            case SmartHomeSensorType::Light: case SmartHomeSensorType::Pressure:
+            case SmartHomeSensorType::AirQuality:
+                if (!sensor->HasReading("value")) return;
+                break;
+            default: break;
+        }
         switch (reading.Type) {
             case SmartHomeSensorType::Temperature: deadband = 0.1f; break;
             case SmartHomeSensorType::Humidity: deadband = 1.0f; break;
@@ -1541,6 +2029,7 @@ void SmartHomeManager::RecordReadings(const std::string& deviceId) {
             default: binary = true; break;
         }
     } else if (auto thermostat = std::dynamic_pointer_cast<ISmartThermostat>(device)) {
+        if (!thermostat->HasReading("temperature")) return;   // no 0 °C in its history
         reading.Type = SmartHomeSensorType::Temperature;
         reading.Value = thermostat->GetCurrentTemperature();
         reading.Unit = "°C";
@@ -1736,6 +2225,9 @@ bool SmartHomeAPI::EnableProtocol(SmartHomeProtocolType protocol) { return Smart
 bool SmartHomeAPI::DisableProtocol(SmartHomeProtocolType protocol) { return SmartHomeManager::Instance().DisableProtocol(protocol); }
 bool SmartHomeAPI::IsProtocolEnabled(SmartHomeProtocolType protocol) const { return SmartHomeManager::Instance().IsProtocolEnabled(protocol); }
 bool SmartHomeAPI::IsProtocolAvailable(SmartHomeProtocolType protocol) const { return SmartHomeManager::Instance().IsProtocolAvailable(protocol); }
+std::vector<std::string> SmartHomeAPI::GetProtocolAdapters(SmartHomeProtocolType protocol) const { return SmartHomeManager::Instance().GetProtocolAdapters(protocol); }
+bool SmartHomeAPI::SelectProtocolAdapter(SmartHomeProtocolType protocol, const std::string& adapter) { return SmartHomeManager::Instance().SelectProtocolAdapter(protocol, adapter); }
+bool SmartHomeAPI::ImportProtocolSetup(SmartHomeProtocolType protocol, const std::string& path, std::string* error) { return SmartHomeManager::Instance().ImportProtocolSetup(protocol, path, error); }
 std::vector<SmartHomeProtocolType> SmartHomeAPI::GetEnabledProtocols() const { return SmartHomeManager::Instance().GetEnabledProtocols(); }
 std::vector<SmartHomeProtocolType> SmartHomeAPI::GetAvailableProtocols() const { return SmartHomeManager::Instance().GetAvailableProtocols(); }
 
@@ -1764,6 +2256,7 @@ bool SmartHomeAPI::StartPairing(SmartHomeProtocolType protocol, int timeoutSecon
 void SmartHomeAPI::StopPairing() { SmartHomeManager::Instance().StopPairing(); }
 bool SmartHomeAPI::IsPairing() const { return SmartHomeManager::Instance().IsPairing(); }
 bool SmartHomeAPI::CommissionDevice(const std::string& setupCode) { return SmartHomeManager::Instance().CommissionDevice(setupCode); }
+bool SmartHomeAPI::ProvidePairingInput(const std::string& value) { return SmartHomeManager::Instance().ProvidePairingInput(value); }
 
 bool SmartHomeAPI::SendCommand(const SmartHomeCommand& command) { return SmartHomeManager::Instance().QueueCommand(command); }
 bool SmartHomeAPI::WaitForCommands(int timeoutMs) { return SmartHomeManager::Instance().WaitForCommands(timeoutMs); }
@@ -1798,6 +2291,14 @@ bool SmartHomeAPI::SetThermostatMode(const std::string& deviceId, const std::str
     SmartHomeCommand cmd;
     cmd.DeviceId = deviceId;
     cmd.Command = "setMode";
+    cmd.Parameters["mode"] = mode;
+    return SendCommand(cmd);
+}
+
+bool SmartHomeAPI::SetThermostatFanMode(const std::string& deviceId, const std::string& mode) {
+    SmartHomeCommand cmd;
+    cmd.DeviceId = deviceId;
+    cmd.Command = "setFanMode";
     cmd.Parameters["mode"] = mode;
     return SendCommand(cmd);
 }
@@ -1840,7 +2341,14 @@ SmartHomeLightState SmartHomeAPI::GetLightState(const std::string& deviceId) con
 
 SmartHomeThermostatState SmartHomeAPI::GetThermostatState(const std::string& deviceId) const {
     auto thermostat = DeviceAs<ISmartThermostat>(deviceId);
-    return thermostat ? thermostat->GetThermostatState() : SmartHomeThermostatState{};
+    SmartHomeThermostatState state;
+    if (thermostat) state = thermostat->GetThermostatState();
+    // Whatever the backend filled in, a reading the device has not reported
+    // is none.
+    state.HasCurrentTemperature = thermostat && thermostat->HasReading("temperature");
+    state.HasTargetTemperature = thermostat && thermostat->HasReading("target");
+    state.HasHumidity = thermostat && thermostat->HasReading("humidity");
+    return state;
 }
 
 SmartHomeLockState SmartHomeAPI::GetLockState(const std::string& deviceId) const {
@@ -1857,12 +2365,20 @@ bool SmartHomeAPI::GetSwitchState(const std::string& deviceId) const {
 
 SmartHomeSensorReading SmartHomeAPI::GetSensorReading(const std::string& deviceId) const {
     auto sensor = DeviceAs<ISmartSensor>(deviceId);
-    return sensor ? sensor->GetReading() : SmartHomeSensorReading{};
+    SmartHomeSensorReading reading;
+    if (sensor) reading = sensor->GetReading();
+    reading.HasValue = sensor && sensor->HasReading("value");
+    return reading;
 }
 
 uint8_t SmartHomeAPI::GetBlindPosition(const std::string& deviceId) const {
     auto blind = DeviceAs<ISmartBlind>(deviceId);
     return blind ? blind->GetPosition() : 0;
+}
+
+bool SmartHomeAPI::HasReading(const std::string& deviceId, const std::string& attribute) const {
+    auto device = SmartHomeManager::Instance().GetDevice(deviceId);
+    return device && device->HasReading(attribute);
 }
 
 int SmartHomeAPI::GetBatteryLevel(const std::string& deviceId) const {
@@ -1903,6 +2419,46 @@ void SmartHomeAPI::SetOnHomeChange(OnHomeChange callback) { SmartHomeManager::In
 bool SmartHomeAPI::SetHomeLocation(double latitude, double longitude) { return SmartHomeManager::Instance().SetHomeLocation(latitude, longitude); }
 bool SmartHomeAPI::GetHomeLocation(double& latitude, double& longitude) const { return SmartHomeManager::Instance().GetHomeLocation(latitude, longitude); }
 bool SmartHomeAPI::GetSunTimes(int64_t& sunrise, int64_t& sunset) const { return SmartHomeManager::Instance().GetSunTimes(sunrise, sunset); }
+bool SmartHomeAPI::BindDevices(const std::string& sourceId, const std::string& targetId) { return SmartHomeManager::Instance().BindDevices(sourceId, targetId); }
+bool SmartHomeAPI::UnbindDevices(const std::string& sourceId, const std::string& targetId) { return SmartHomeManager::Instance().UnbindDevices(sourceId, targetId); }
+std::vector<std::string> SmartHomeAPI::GetBindings(const std::string& deviceId) const { return SmartHomeManager::Instance().GetBindings(deviceId); }
+std::vector<SmartHomeDeviceController> SmartHomeAPI::GetDeviceControllers(const std::string& deviceId) { return SmartHomeManager::Instance().GetDeviceControllers(deviceId); }
+bool SmartHomeAPI::RemoveDeviceController(const std::string& deviceId, int index) { return SmartHomeManager::Instance().RemoveDeviceController(deviceId, index); }
+std::vector<SmartHomeDeviceParameter> SmartHomeAPI::GetDeviceParameters(const std::string& deviceId) const { return SmartHomeManager::Instance().GetDeviceParameters(deviceId); }
+bool SmartHomeAPI::RefreshDeviceParameters(const std::string& deviceId, int number) { return SmartHomeManager::Instance().RefreshDeviceParameters(deviceId, number); }
+bool SmartHomeAPI::SetDeviceParameter(const std::string& deviceId, int number, int64_t value) { return SmartHomeManager::Instance().SetDeviceParameter(deviceId, number, value); }
+bool SmartHomeAPI::IsReadingDeviceParameters(const std::string& deviceId) const { return SmartHomeManager::Instance().IsReadingDeviceParameters(deviceId); }
+bool SmartHomeAPI::IsDeviceFailed(const std::string& deviceId) const { return SmartHomeManager::Instance().IsDeviceFailed(deviceId); }
+bool SmartHomeAPI::ReplaceFailedDevice(const std::string& deviceId) { return SmartHomeManager::Instance().ReplaceFailedDevice(deviceId); }
+std::vector<SmartHomeRadioLink> SmartHomeAPI::GetRadioLinks() const { return SmartHomeManager::Instance().GetRadioLinks(); }
+bool SmartHomeAPI::RefreshRadioLinks() { return SmartHomeManager::Instance().RefreshRadioLinks(); }
+bool SmartHomeAPI::SetPersonPresence(const std::string& person, bool atHome) { return SmartHomeManager::Instance().SetPersonPresence(person, atHome); }
+bool SmartHomeAPI::SetPersonLocation(const std::string& person, double latitude, double longitude) { return SmartHomeManager::Instance().SetPersonLocation(person, latitude, longitude); }
+bool SmartHomeAPI::RemovePerson(const std::string& person) { return SmartHomeManager::Instance().RemovePerson(person); }
+std::vector<SmartHomePresence> SmartHomeAPI::GetPresence() const { return SmartHomeManager::Instance().GetPresence(); }
+bool SmartHomeAPI::IsAnyoneHome() const { return SmartHomeManager::Instance().IsHome("").value_or(false); }
+bool SmartHomeAPI::SetHomeRadius(double meters) { return SmartHomeManager::Instance().SetHomeRadius(meters); }
+bool SmartHomeAPI::StartPresenceHook(int port, const std::string& token, std::string* error) {
+    return SmartHomeManager::Instance().StartPresenceHook(port, token, error);
+}
+void SmartHomeAPI::StopPresenceHook() { SmartHomeManager::Instance().StopPresenceHook(); }
+SmartHomePresenceHookStatus SmartHomeAPI::GetPresenceHookStatus() const { return SmartHomeManager::Instance().GetPresenceHookStatus(); }
+bool SmartHomeAPI::GetPresenceHookSettings(int& port, std::string& token, bool& on) const {
+    return SmartHomeManager::Instance().GetPresenceHookSettings(port, token, on);
+}
+std::string SmartHomeAPI::NewPresenceToken() {
+    // std::random_device: the system's random source (getrandom, BCrypt,
+    // arc4random) on every platform this module builds for.
+    std::random_device random;
+    static const char* kHex = "0123456789abcdef";
+    std::string token;
+    for (int i = 0; i < 8; ++i) {
+        const uint32_t word = random();
+        for (int nibble = 0; nibble < 4; ++nibble) token += kHex[(word >> (nibble * 4)) & 0x0F];
+    }
+    return token;
+}
+double SmartHomeAPI::GetHomeRadius() const { return SmartHomeManager::Instance().GetHomeRadius(); }
 std::vector<SmartHomeEvent> SmartHomeAPI::GetEventLog(int64_t since, size_t limit) const { return SmartHomeManager::Instance().GetEventLog(since, limit); }
 void SmartHomeAPI::SetOnAutomationNotify(OnAutomationNotify callback) { SmartHomeManager::Instance().SetOnAutomationNotify(std::move(callback)); }
 void SmartHomeAPI::SetOnEvent(OnSmartHomeEvent callback) { SmartHomeManager::Instance().SetOnEvent(std::move(callback)); }
@@ -1934,6 +2490,7 @@ void SmartHomeAPI::SetOnDeviceUpdate(OnDeviceUpdate callback) { SmartHomeManager
 void SmartHomeAPI::SetOnNetworkChange(OnNetworkChange callback) { SmartHomeManager::Instance().SetOnNetworkChange(callback); }
 void SmartHomeAPI::SetOnPairingProgress(OnPairingProgress callback) { SmartHomeManager::Instance().SetOnPairingProgress(callback); }
 void SmartHomeAPI::SetOnPairingComplete(OnPairingComplete callback) { SmartHomeManager::Instance().SetOnPairingComplete(callback); }
+void SmartHomeAPI::SetOnPairingInput(OnPairingInput callback) { SmartHomeManager::Instance().SetOnPairingInput(callback); }
 void SmartHomeAPI::SetOnSensorRead(OnSensorRead callback) { SmartHomeManager::Instance().SetOnSensorRead(callback); }
 void SmartHomeAPI::SetOnAutomationTrigger(OnAutomationTrigger callback) { SmartHomeManager::Instance().SetOnAutomationTrigger(callback); }
 void SmartHomeAPI::SetOnSmartHomeError(OnSmartHomeError callback) { SmartHomeManager::Instance().SetOnSmartHomeError(callback); }

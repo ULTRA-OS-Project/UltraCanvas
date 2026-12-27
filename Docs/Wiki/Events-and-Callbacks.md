@@ -211,6 +211,35 @@ public:
 };
 ```
 
+### A finger that rests is a right-click
+
+A finger that rests on one spot for half a second sends the element it pressed
+a right press (`MouseDown` with `UCMouseButton::Right`, marked `fromTouch`), so
+a context menu written for the mouse opens under a finger too. When an element
+takes it, lifting the finger clicks nothing. The press goes to the element that
+was pressed even when it has moved since, as a field does when the keyboard
+comes up.
+
+A text field answers with Cut, Copy, Paste and Select All
+([`UltraCanvasEditMenu.h`](../../UltraCanvas/include/UltraCanvasEditMenu.h)).
+A text element of your own that has an `IAccessibleText` gets the same menu,
+and Apple's on iOS, from its right press:
+
+```cpp
+class NoteText : public UltraCanvasUIElement {
+public:
+    using UltraCanvasUIElement::UltraCanvasUIElement;
+    bool OnEvent(const UCEvent& event) override {
+        if (event.type == UCEventType::MouseDown && event.button == UCMouseButton::Right) {
+            return ShowEditMenu(*this, event, menu);   // its entries arrive as Ctrl+X, C, V and A
+        }
+        return UltraCanvasUIElement::OnEvent(event);
+    }
+private:
+    std::shared_ptr<UltraCanvasMenu> menu;   // outlives the press that opened it
+};
+```
+
 ## Focus and the keyboard
 
 `element->SetFocus(true)` (or `window->SetFocusedElement(element)`) moves the

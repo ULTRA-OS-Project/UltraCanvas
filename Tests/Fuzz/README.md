@@ -70,10 +70,11 @@ named for a fault - `points-past-record.emf`, `huge-entry.zip`,
 `exit-outside-loop.eps`, `shared-stream-points.cdr` and the like - are the
 inputs the fuzzers found it with.
 
-A real Illustrator file and a real drawing run as seeds too, from where they
-already are: `media/vector/AI/mandalorian-star-wars.ai` and
-`media/vector/DWG/Audi-Q5-DWGFree.com_.dwg` (R2013: compressed pages, which
-the R2000 fixture has none of). So do `media/vector/CDR/dubai-atlantis.cdr`
+A whole Illustrator file and a real drawing run as seeds too, from where they
+already are: `media/vector/AI/lighthouse.ai` and
+`media/3D/DWG/bagno_3d_1.dwg` (R2013: compressed pages, which the R2000
+fixture has none of; at 920 KB it is why the DWG target takes inputs of up to
+1 MB). So do `media/vector/CDR/dubai-atlantis.cdr`
 (a zip of streams, as CorelDRAW X4 and later write), `ODG/gradients.odg`,
 `XAR/Apple5.xar`, the two under `EPS` and `media/images/dice.ico`. Each
 target has a dictionary of its format's keywords, markers and edge counts
@@ -119,8 +120,8 @@ mkdir -p work && cp Tests/Fuzz/corpus/html/* work/
 build-fuzz/bin/HTMLParserFuzzer work -dict=Tests/Fuzz/html.dict -max_len=65536 -max_total_time=600
 build-fuzz/bin/HTMLParserFuzzer crash-<hash>                      # reproduce one crash
 
-mkdir -p work-dwg && cp Tests/Fuzz/corpus/dwg/* media/vector/DWG/Audi-Q5-DWGFree.com_.dwg work-dwg/
-build-fuzz/bin/DwgReaderFuzzer work-dwg -dict=Tests/Fuzz/dwg.dict -max_len=262144 -max_total_time=600
+mkdir -p work-dwg && cp Tests/Fuzz/corpus/dwg/* media/3D/DWG/bagno_3d_1.dwg work-dwg/
+build-fuzz/bin/DwgReaderFuzzer work-dwg -dict=Tests/Fuzz/dwg.dict -max_len=1048576 -max_total_time=600
 ```
 
 A reader that starts to need another source file fails to link here first:

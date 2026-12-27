@@ -12,9 +12,10 @@ from decimal import Decimal
 from django.core import mail
 from django.test import RequestFactory, override_settings
 
-from ultrastore_portal.billing import licence, skrill, split
+from ultrastore_portal.billing import licence, split
 from ultrastore_portal.billing import services as billing
 from ultrastore_portal.billing.models import Order, Payment
+from ultrastore_portal.billing.providers import skrill
 from ultrastore_portal.store import catalog
 from ultrastore_portal.web import pay
 
@@ -42,8 +43,8 @@ class BillingCase(PortalCase):
             self.calls.append((url, fields))
             return self.answers.pop(0)
 
-        self.addCleanup(setattr, billing, "api_call", billing.api_call)
-        billing.api_call = fake_api
+        self.addCleanup(setattr, skrill, "api_call", skrill.api_call)
+        skrill.api_call = fake_api
 
     def checkout(self, app_id="org.acme.paid", **extra) -> dict:
         response = self.client.post("/v1/checkout", json.dumps({"app": app_id, **extra}), content_type="application/json")

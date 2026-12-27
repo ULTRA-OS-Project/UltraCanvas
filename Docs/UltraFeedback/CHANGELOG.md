@@ -1,3 +1,24 @@
+#### 2026-12-16 *0.1.5*
+- **"Following" in the sidebar and on an item's button are two texts now.**
+  The sidebar's entry names a list (the items you follow), the button a
+  state (you follow this one); English has one word for both, most
+  languages do not, and both showed the state's wording. The sidebar's is
+  its own catalogue entry (`TrC("list", "Following")`), translated in all 30
+  languages, and the button's tooltip names the sidebar entry as it reads.
+
+#### 2026-12-16 *0.1.4*
+- **UltraFeedback speaks all 30 languages.** Its 151 texts had no
+  translation in any language. All are translated now, each language drafted
+  against its catalogues' own terms and read a second time by an
+  independent reader.
+- **The form's *About* row and the status *New* mean what they say.** Both
+  took the shared translation of those words, which means something else:
+  the row that asks which application a report concerns read *About this
+  program* (German *Über*, Hungarian *Névjegy*, Russian *О программе*), and
+  a report that has just come in carried the File menu's *New* (Russian
+  *Создать*). Each has an entry of its own now (German *Betrifft* and
+  *Neu*).
+
 #### 2026-12-13 *0.1.3*
 - **Started from the store packages and from a debug build.** *Report a
   problem* found no UltraFeedback in UltraStore's and the Microsoft Store's

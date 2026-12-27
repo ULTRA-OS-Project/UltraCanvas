@@ -12,6 +12,7 @@
 //   ChatCube --debug             and say what the networks do, on stderr
 //   ChatCube --log <file>        the same, appended to a file
 //   ChatCube --minimized         start in the background, the window minimized
+//   ChatCube --relay <url>       use that relay from now on (as Settings > Networks > Relay)
 //                                (what UltraDesktop's "start with the desktop" asks)
 //   ChatCube --version / --help
 //
@@ -19,9 +20,16 @@
 // ultracanvas_app_main(), which the framework's android_main() calls once
 // the sandbox, the unpacked assets and the first surface exist; the
 // providers are linked in and registered here rather than loaded as modules
-// (android/ChatCubeAndroidProviders.h), and there is no second copy to hand
+// (linked/ChatCubeLinkedProviders.h), and there is no second copy to hand
 // off to - the activity is one. Packaging: Apps/ChatCube/android/README.md.
+// On iOS and iPadOS likewise: ChatCube.app, whose main() is the framework's
+// (OS/iOS/UltraCanvasiOSMain.mm) and calls ultracanvas_app_main() once UIKit
+// has launched; the providers linked in, one copy kept by the system.
+// Packaging: Apps/ChatCube/ios/README.md.
 //
+// Version: 0.2.6 - macOS: the provider modules in the bundle's Contents/PlugIns/UltraIM (package-macos.sh)
+// Version: 0.2.5 - --relay <url>: the relay to use, kept as the Settings window keeps it
+// Version: 0.2.4 - iOS / iPadOS: ultracanvas_app_main, the providers linked in, no single-instance lock
 // Version: 0.2.3 - Android: ultracanvas_app_main, the providers linked in, no single-instance lock
 // Version: 0.2.2 - provider modules on demand: ChatCube Direct and the networks in use at start
 // Version: 0.2.1 - the look decided again at every change (the desktop's, the Settings window's): the
@@ -36,7 +44,7 @@
 // Version: 0.1.2 - --dark
 // Version: 0.1.1 - --debug and --log
 // Version: 0.1.0
-// Last Modified: 2026-11-21
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ui/ChatCubeSettings.h"
@@ -47,6 +55,7 @@
 #include "UltraCanvasDataFolder.h"
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasImage.h"
+#include "UltraCanvasNotificationActivation.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSingleInstance.h"
 #include "UltraCanvasUtils.h"
@@ -70,8 +79,17 @@
 #include "VideoFX/VideoFX.h"
 #endif
 
-#if defined(__ANDROID__)
-#include "ChatCubeAndroidProviders.h"
+// Android and iOS keep one copy of an app themselves, and start it through
+// the framework's own entry point (ultracanvas_app_main below).
+#if defined(__ANDROID__) || defined(ULTRACANVAS_IOS)
+#define CHATCUBE_MOBILE 1
+#endif
+
+// The providers linked into the app instead of loaded as modules: CMake
+// defines CHATCUBE_LINKED_PROVIDERS where it links them (always on Android
+// and iOS, -DCHATCUBE_LINK_PROVIDERS=ON elsewhere).
+#if defined(CHATCUBE_LINKED_PROVIDERS)
+#include "ChatCubeLinkedProviders.h"
 #endif
 
 // CHATCUBE_VERSION comes from the build alone: CMake reads the first line of
@@ -84,7 +102,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-#if !defined(__ANDROID__)
+#if !defined(CHATCUBE_LINKED_PROVIDERS)
 bool HasModule(const fs::path& dir) {
     std::error_code ec;
     for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
@@ -94,13 +112,20 @@ bool HasModule(const fs::path& dir) {
     return false;
 }
 
-// Where the provider modules are: $CHATCUBE_PLUGIN_DIR, else Plugins/UltraIM
-// next to the program or up to two folders above it (the build tree keeps
-// executables and plug-ins side by side under build/).
+// Where the provider modules are: $CHATCUBE_PLUGIN_DIR, else - in a macOS
+// bundle - Contents/PlugIns/UltraIM, else Plugins/UltraIM next to the
+// program or up to two folders above it (the build tree keeps executables
+// and plug-ins side by side under build/).
 std::string ResolvePluginDirectory() {
     const std::string fromEnv = UltraCanvas::GetEnvUtf8("CHATCUBE_PLUGIN_DIR");
     if (!fromEnv.empty()) return fromEnv;
     fs::path base = UltraCanvas::PathFromUtf8(UltraCanvas::GetExecutableDir());
+#if defined(__APPLE__)
+    // Contents/MacOS/ChatCube: the bundle's plug-ins folder, spelt as macOS
+    // spells it - a case-sensitive volume has no Contents/Plugins.
+    const fs::path inBundle = base.parent_path() / "PlugIns" / "UltraIM";
+    if (HasModule(inBundle)) return UltraCanvas::PathToUtf8(inBundle);
+#endif
     for (int up = 0; up < 3; ++up) {
         const fs::path candidate = base / "Plugins" / "UltraIM";
         if (HasModule(candidate)) return UltraCanvas::PathToUtf8(candidate);
@@ -120,7 +145,9 @@ bool WriteJpegPreview(const std::string& from, const std::string& out, int maxSi
     if (!image || !image->IsValid()) return false;
     UltraCanvas::UCImageSave::ImageExportOptions options;
     options.format = UltraCanvas::UCImageSaveFormat::JPEG;
-    options.jpeg.quality = 72;
+    // A preview is small and passing (72); a picture a network asks for at
+    // full size - Telegram's photo, 2560 a side - is the one people keep.
+    options.jpeg.quality = maxSide > 640 ? 88 : 72;
     options.preserveTransparency = false;
     options.preserveMetadata = false;
     options.maintainAspectRatio = true;
@@ -192,10 +219,13 @@ bool MakePreview(const std::string& path, const std::string& mimeType, int maxSi
 
 void PrintUsage(const char* program) {
     std::printf("ChatCube %s - the ULTRA OS messenger\n\n"
-                "Usage: %s [--dark] [--minimized] [--debug | --log <file>] [--version | --help]\n\n"
+                "Usage: %s [--dark] [--minimized] [--relay <url>] [--debug | --log <file>]\n"
+                "       [--version | --help]\n\n"
                 "  --dark                the dark look (otherwise the one chosen in Settings)\n"
                 "  --minimized           start with the window minimized: messages arrive in\n"
                 "                        the background (a desktop starting it with itself)\n"
+                "  --relay <url>         use this relay from now on, as Settings > Networks >\n"
+                "                        Relay would (a test's own relay, a private one)\n"
                 "  --debug               say what the networks do (sign-ins, TDLib's answers,\n"
                 "                        the relay) on stderr; Telegram's own log goes to\n"
                 "                        telegram/tdlib.log in the data folder either way\n"
@@ -209,15 +239,20 @@ void PrintUsage(const char* program) {
 
 } // namespace
 
-#if defined(__ANDROID__)
-// A shared library loaded by the activity, not a program (as the demo's).
+#if defined(CHATCUBE_MOBILE)
+// Android: a shared library loaded by the activity, not a program (as the
+// demo's). iOS: the framework's main() calls this once UIKit has launched.
 extern "C" int ultracanvas_app_main(int argc, char** argv) {
 #else
 int main(int argc, char** argv) {
 #endif
     bool dark = false;
     bool minimized = false;
+    std::string relay;
     for (int i = 1; i < argc; ++i) {
+        // Windows starts ChatCube with it for a click on one of its toasts
+        // (ChatCubeAlerts: RegisterNotificationActivator) - not an option.
+        if (UltraCanvas::IsNotificationActivationArgument(argv[i])) continue;
         if (std::strcmp(argv[i], "--version") == 0) {
             std::printf("ChatCube %s\n", CHATCUBE_VERSION);
             return EXIT_SUCCESS;
@@ -232,6 +267,14 @@ int main(int argc, char** argv) {
         }
         if (std::strcmp(argv[i], "--minimized") == 0) {
             minimized = true;
+            continue;
+        }
+        if (std::strcmp(argv[i], "--relay") == 0) {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "ChatCube: --relay needs a relay's address\n");
+                return EXIT_FAILURE;
+            }
+            relay = argv[++i];
             continue;
         }
         if (std::strcmp(argv[i], "--debug") == 0) {
@@ -251,9 +294,10 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-#if !defined(__ANDROID__)
+#if !defined(CHATCUBE_MOBILE)
     // One ChatCube per user: two would share, and fight over, one identity.
-    // (On Android the activity is the one copy; a second launch raises it.)
+    // (On Android the activity is the one copy, and on iOS the app is; a
+    // second launch raises it.)
     using UltraCanvas::UltraCanvasSingleInstance;
     UltraCanvasSingleInstance instance("org.ultraos.chatcube", "ChatCube");
     const UltraCanvasSingleInstance::Start start = instance.Claim();
@@ -265,7 +309,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "ChatCube: the UltraCanvas application could not be initialised (no display?)\n");
         return EXIT_FAILURE;
     }
-#if !defined(__ANDROID__)
+#if !defined(CHATCUBE_MOBILE)
     if (start == UltraCanvasSingleInstance::Start::AlreadyRunning)
         return UltraCanvasSingleInstance::RunAlreadyRunningAlert(app, "ChatCube");
 #endif
@@ -273,6 +317,12 @@ int main(int argc, char** argv) {
     // System - and --dark over it.
     ChatCube::Settings settings;
     settings.Load();
+    // --relay: kept as the Settings window keeps it, before the window signs
+    // in. (The emulator test points the phone at a relay on its host.)
+    if (!relay.empty() && relay != settings.relayServer) {
+        settings.relayServer = relay;
+        settings.Save();
+    }
     ChatCube::SetLookChoice(settings.look);
     if (dark) ChatCube::ForceDarkLook();
     app.SetDefaultWindowIcon(UltraCanvas::NormalizePath(UltraCanvas::GetResourcesDir() + "media/appicon/ChatCube.png"));
@@ -297,20 +347,21 @@ int main(int argc, char** argv) {
 
     UltraIMConfig config;
     config.appId = "org.ultraos.chatcube";
-#if !defined(__ANDROID__)
+#if !defined(CHATCUBE_LINKED_PROVIDERS)
     config.pluginDirectory = ResolvePluginDirectory();
     // UltraNet's plug-ins (mDNS for the local network) sit next to UltraIM's.
     const fs::path netPlugins = UltraCanvas::PathFromUtf8(config.pluginDirectory).parent_path() / "UltraNet";
     std::error_code netError;
     if (fs::is_directory(netPlugins, netError)) UltraNet_SetPluginDirectory(UltraCanvas::PathToUtf8(netPlugins));
 #endif
-    // (On Android: no module folder - the providers are registered below.)
+    // (Linked in, on Android and iOS: no module folder - the providers are
+    // registered below.)
     const fs::path data = UltraCanvas::UltraCanvasDataFolder("ChatCube");
     config.dataDirectory = UltraCanvas::PathToUtf8(data);
     config.cacheDirectory = UltraCanvas::PathToUtf8(data / "cache");
     UltraIM_Initialize(config);
-#if defined(__ANDROID__)
-    // The providers linked into libChatCube.so, before anything asks for one:
+#if defined(CHATCUBE_LINKED_PROVIDERS)
+    // The providers linked into the app, before anything asks for one:
     // UltraIM_LoadProvider below then finds them registered.
     ChatCube::RegisterLinkedProviders();
 #endif
@@ -338,11 +389,11 @@ int main(int argc, char** argv) {
                 // cannot be iconified.
                 app.StartTimer(400, false, [&window](UltraCanvas::TimerId) { window.Minimize(); });
             }
-#if !defined(__ANDROID__)
+#if !defined(CHATCUBE_MOBILE)
             instance.ListenRaise();
 #endif
             app.Run();
-#if !defined(__ANDROID__)
+#if !defined(CHATCUBE_MOBILE)
             instance.Close();
 #endif
         }

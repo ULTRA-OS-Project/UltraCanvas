@@ -52,6 +52,12 @@ Anthropic's Message Batches and OpenAI's Batch API. Every other provider
 gets the same interface over one request at a time. See
 [`../Docs/Modules/UltraAI/Batches.md`](../Docs/Modules/UltraAI/Batches.md).
 
+And the **Ultra AI Pool** (`UltraAIPool.h`, `UltraAI_Pool`): a computer lends
+its local models, or an AI API it may use, to universities and schools that
+cannot pay for AI. `PoolClient` joins a pool and reads what is connected and
+where; `PoolShare` answers the questions while the computer is not needed. See
+[`../Docs/Modules/UltraAI/Pool.md`](../Docs/Modules/UltraAI/Pool.md).
+
 ### Text recognition for UltraCanvas applications
 
 `UltraAI::RegisterUltraAITextRecognition()` (`ui/include/UltraAITextRecognition.h`,
@@ -125,6 +131,8 @@ default, nothing leaves the network.
 | `comfyui` | `IImageGen`, `IVideoGen` | local — a ComfyUI server the user runs | `ULTRAAI_ADAPTER_COMFYUI` (ON) |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads, starts and supervises; nothing to install | `ULTRAAI_LOCAL_RUNTIME` (ON; in-tree only) |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process | `ULTRAAI_ADAPTER_LLAMACPP` (OFF — vendors the engine) |
+| `moonshine` | `ITextToSpeech` | local, in-process (Moonshine Voice: Kokoro and Piper voices, no GPL phonemiser) | `ULTRAAI_ADAPTER_MOONSHINE` (OFF — fetches its prebuilt library) |
+| `marian` | `ITranslator` | local, in-process — small translation models (Firefox's) on UltraAI's own engine, with language detection, for German, English, French, Portuguese, Russian and Spanish; ChatCube's *Translate* | `ULTRAAI_ADAPTER_MARIAN` (OFF; ChatCube builds it for itself) |
 | *text-LLM translator* | `ITranslator` through any `ITextLLM` above, under that provider's id (`anthropic`, `openai`, `qwen`, `llama-cpp`, …) | wherever the LLM runs | always built (`UltraAITextLLMTranslator.h`) |
 
 `Docs/Modules/UltraAI/Adapters.md` documents each adapter's configuration,
@@ -187,6 +195,7 @@ UltraAI/
 │   └── UltraAIBatch.h             # batches: native (anthropic, openai) or one at a time
 ├── src/                           # Capability factories (registry)
 ├── runtime/                       # The local runtime: engine gallery, model catalogue, installs, supervision
+├── pool/                          # UltraAI_Pool: this computer as a donor of an Ultra AI Pool
 ├── ui/                            # UltraAI_UI: the "Get a local model" dialog every application shows, and UltraAI as FileLoader's text recognizer and speech transcriber (in-tree, on the UltraCanvas core)
 ├── adapters/
 │   ├── _shared/                   # Credentials, error mapping, retry, transport seam (HTTP/SSE/byte stream/WebSocket), base64, multipart, job polling, cassettes
@@ -199,6 +208,7 @@ UltraAI/
 │   ├── qwen/                      # Qwen on a local OpenAI-compatible server
 │   ├── colibri/                   # A local colibri server: its setup, its state, start / stop, install (ITextLLM)
 │   ├── comfyui/                   # Local ComfyUI image + video generation
+│   ├── marian/                    # Offline translation with small models (ITranslator; prototype, opt-in)
 │   └── llamacpp/                  # Local llama.cpp inference (ITextLLM + IEmbeddings; opt-in)
 ├── tests/                         # cassert-based unit tests
 ├── Docs/
@@ -280,9 +290,11 @@ cmake -S UltraAI -B build \
 | ComfyUI adapter (`IImageGen`: txt2img / img2img / inpaint / upscale templates, uploads, WebSocket progress and previews, `/history` fallback, `/object_info` capabilities; `IVideoGen`: Stable Video Diffusion image-to-video) | Complete (v0.2 — text-to-video needs a caller-supplied workflow) |
 | WebSocket on the transport seam (`ITransport::WebSocketStream`, UltraNet-backed, scriptable, recordable) | Complete |
 | Text-LLM translator (`ITranslator` over any `ITextLLM`: batched JSON exchange, auto-detect, formality, domain, glossary, markup preservation, language detection; registered for every text-LLM provider) | Complete (v0.1 — quality is the chosen model's; no vendor glossary ids) |
+| Offline translator (`UltraAIMarianTranslator.h`: small translation models on the module's own engine; German, English, French, Portuguese, Russian, Spanish) | Prototype (opt-in — no language detection, no du / Sie; `OfflineTranslation.md` has what it gets wrong) |
 | Agents (`UltraAIAgent.h`: the model ↔ tool loop over any `ITextLLM`; tools as C++ handlers with `ToolArguments`, permission and after-call hooks, progress events, streaming, turn limits, cancellation, `RunAsync`, conversations, subagents) | Complete (v0.1 — tools run one at a time; no built-in tools) |
 | Batches (`UltraAIBatch.h`: `ITextBatch` submit / get / cancel / results, `RunBatch`; Anthropic Message Batches, OpenAI Batch API, one-at-a-time fallback for every other provider) | Complete (v0.1 — chat requests only) |
-| Unit tests | Complete (19 test programs, all passing) |
+| Ultra AI Pool (`UltraAIPool.h`: joining, capacity and map, the worker that answers with a local model or an AI API; the server is `Server/UltraAIPool`) | Complete (v0.1 — chat in text, one question at a time) |
+| Unit tests | Complete (21 test programs, all passing) |
 | UltraVault credential lookup | Live — `apiKeyVaultRef` resolves through the UltraVault module (memory + encrypted-file backends; on by default in-tree) |
 
 ---
@@ -296,11 +308,16 @@ cmake -S UltraAI -B build \
   credential-storage architecture comparison and recommendation.
 * [`../Docs/Modules/UltraAI/Agents.md`](../Docs/Modules/UltraAI/Agents.md) —
   agents: the tool loop, options, hooks, events, cancellation, subagents.
+* [`../Docs/Modules/UltraAI/OfflineTranslation.md`](../Docs/Modules/UltraAI/OfflineTranslation.md) —
+  offline translation with small models (the `marian` prototype): how to try
+  it, and what it translates well and what not.
 * [`../Docs/Modules/UltraAI/Batches.md`](../Docs/Modules/UltraAI/Batches.md) —
   batches: native and fallback providers, `RunBatch`, results.
 * [`../Docs/Modules/UltraAI/LocalRuntime.md`](../Docs/Modules/UltraAI/LocalRuntime.md) —
   the local runtime as built: the gallery and catalogue formats, storage,
   settings, the engine's command line, the `local` provider, testing.
+* [`../Docs/Modules/UltraAI/Pool.md`](../Docs/Modules/UltraAI/Pool.md) —
+  the Ultra AI Pool: sharing a computer, the worker library, what reaches it.
 * [`../Docs/Research/UltraAILocalRuntimeDesignProposal.md`](../Docs/Research/UltraAILocalRuntimeDesignProposal.md) —
   the design it follows: why separate processes, why a gallery of our own,
   the phases still to come (UI, speech, images, the supervisor process).

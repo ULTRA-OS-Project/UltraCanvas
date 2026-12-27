@@ -90,9 +90,9 @@ never to "every desktop".
 | Call | Meaning |
 |---|---|
 | `GetScreenSize(w, h)` | The default screen's size in pixels; on Windows the primary monitor's, the one at 0,0 that a desktop window covers; on macOS the main display's - the one with the menu bar - in points (see `ListScreens`). |
-| `ListScreens()` | Every monitor as a `DesktopScreenInfo` — `x`, `y`, `width`, `height` in physical pixels, `primary`, `number` - the system's own number for the monitor where it gives one (Windows: n of `\\.\DISPLAYn`, as its display settings number them; 0 on X11) - and `scale`, the capture's pixels per unit of the rectangle (1 where it is in pixels already; a display's backing scale on macOS, 2 on a Retina display: the rectangle times `scale` is the monitor as `CaptureScreenImage` and `CaptureScreenArea` count it) — the primary first, the rest left to right. On Windows `EnumDisplayMonitors`, the primary at 0,0 and a monitor left of or above it at negative coordinates; on X11 RandR's monitors in root-window coordinates, and while nobody chose a primary the one at the origin. On macOS the active displays (Quartz Display Services; of displays that mirror one another one is listed), in **points** - what a window is placed and sized in there, so a rectangle from here goes to `SetWindowPosition` as it is on every platform: the main display (the one with the menu bar) is the primary at 0,0, y runs down, a display left of or above it lies at negative coordinates, and `number` is 0. A capture there counts a display's own pixels, `scale` times as many. Where the platform tells no monitors apart, the one screen `GetScreenSize` reports; a monitor that spans others (a server's automatic whole-screen monitor listed beside ones set with `xrandr --setmonitor`) is left out. A desktop puts its own window on the primary monitor through `WindowConfig::desktopArea` and covers the others with windows of `WindowType::Desktop` placed the same way — UltraDesktop puts its wallpaper there, so a monitor is not left black. |
+| `ListScreens()` | Every monitor as a `DesktopScreenInfo` — `x`, `y`, `width`, `height` in physical pixels, `primary`, `number` - the system's own number for the monitor where it gives one (Windows: n of `\\.\DISPLAYn`, as its display settings number them; 0 on X11), `name` - what the system calls it (X11: the RandR monitor, `HDMI-1`; Windows: `DISPLAY2`; Wayland: the output's; empty where it gives none), to keep a setting per monitor by; two infos that differ only in it compare equal - and `scale`, the capture's pixels per unit of the rectangle (1 where it is in pixels already; a display's backing scale on macOS, 2 on a Retina display: the rectangle times `scale` is the monitor as `CaptureScreenImage` and `CaptureScreenArea` count it) — the primary first, the rest left to right. On Windows `EnumDisplayMonitors`, the primary at 0,0 and a monitor left of or above it at negative coordinates; on X11 RandR's monitors in root-window coordinates, and while nobody chose a primary the one at the origin. On macOS the active displays (Quartz Display Services; of displays that mirror one another one is listed), in **points** - what a window is placed and sized in there, so a rectangle from here goes to `SetWindowPosition` as it is on every platform: the main display (the one with the menu bar) is the primary at 0,0, y runs down, a display left of or above it lies at negative coordinates, and `number` is 0. A capture there counts a display's own pixels, `scale` times as many. Where the platform tells no monitors apart, the one screen `GetScreenSize` reports; a monitor that spans others (a server's automatic whole-screen monitor listed beside ones set with `xrandr --setmonitor`) is left out. A desktop puts its own window on the primary monitor through `WindowConfig::desktopArea` and covers the others with windows of `WindowType::Desktop` placed the same way — UltraDesktop puts its wallpaper there, so a monitor is not left black. |
 | `GetPointerPosition(x, y)` | Where the mouse pointer is, in the units of `ListScreens` - to open a window on the monitor the person is working on (UltraSnip's bar). X11: `XQueryPointer` on the root window; Windows: `GetCursorPos`; macOS: the location of an event made for the purpose (`CGEventCreate`), in points, without a permission. False with 0,0 on Wayland, which tells a client the pointer only over its own surfaces, and where the window system cannot answer (Windows' secure desktop). |
-| `ReserveScreenEdges(windowId, left, right, top, bottom)` | Reserve strips along the screen's edges for a window — a desktop's bars, a dock — so maximised and tiled windows stop short of them (`_NET_WM_STRUT_PARTIAL` and `_NET_WM_STRUT` on X11; the work area shrinks accordingly). Physical pixels, 0 for an edge that reserves nothing, each strip the full length of its edge; call again to change, four zeros to release. `windowId` is the window's native handle. On X11 a strut is measured from the root window's edge whatever monitor the window is on, so a window that covers one monitor of several reserves an edge only where its monitor lies on that edge of the root (a strip from the root's edge across another monitor would push that monitor's windows aside) and its strips run the window's own extent, not the root's: a desktop on the right monitor reserves its right bar along its own height and nothing on the left. On Windows each edge is an appbar of its own while Explorer's taskbar runs (placed beside Explorer's bars, and released when the window closes), and the work area itself (`SPI_SETWORKAREA`) when nothing else keeps it — UltraDesktop as the shell; call it from the window's own thread. Asking again for the same strips changes nothing. |
+| `ReserveScreenEdges(windowId, left, right, top, bottom)` | Reserve strips along the screen's edges for a window — a desktop's bars, a dock — so maximised and tiled windows stop short of them (`_NET_WM_STRUT_PARTIAL` and `_NET_WM_STRUT` on X11; the work area shrinks accordingly). Physical pixels, 0 for an edge that reserves nothing, each strip the full length of its edge; call again to change, four zeros to release. `windowId` is the window's native handle. On X11 a strut is measured from the root window's edge whatever monitor the window is on, so a window that covers one monitor of several reserves an edge only where its monitor lies on that edge of the root (a strip from the root's edge across another monitor would push that monitor's windows aside) and its strips run the window's own extent, not the root's: a desktop on the right monitor reserves its right bar along its own height and nothing on the left. On Windows the edges are those of the monitor the window is on, so a bar on every monitor can reserve its own; each edge is an appbar of its own while Explorer's taskbar runs (placed beside Explorer's bars, and released when the window closes), and the work area itself (`SPI_SETWORKAREA`) when nothing else keeps it — UltraDesktop as the shell; call it from the window's own thread. Asking again for the same strips changes nothing. |
 | `KeepMinimizedWindowsHidden()` | For a desktop that is the session's shell: on Windows without Explorer's taskbar, minimized windows kept out of sight as Explorer keeps them, instead of parked as small title bars along the bottom of the screen (Windows' behaviour when no shell says otherwise). Switches `ARW_HIDE` on for the session whenever something turned it off - an Explorer started and ended during the session puts it back as it ends - and moves a minimized window parked meanwhile off the screen, still minimized. Cheap enough every few seconds; UltraDesktop calls it every two. False beside Explorer's taskbar and on other systems. |
 | `CanCaptureScreen()` | Whether this build can capture the screen at all: Linux (X11, and Wayland through the desktop portal), the BSDs, Windows and macOS; false on Android and WebAssembly, where a screenshot button is better not shown (ChatCube hides its). True does not promise a capture - it can still fail, with its reason (macOS before the person allows it). To let the person choose an area of the capture, see [UltraCanvasScreenAreaPicker](UltraCanvasScreenAreaPicker.md). |
 | `CaptureScreen(pngPath, &error)` | The whole screen as PNG. The directory is created; false with the reason. On macOS, here and in `CaptureScreenImage`, the screen is the display the mouse pointer is on (the main one where that cannot be told): each display has pixels of its own there, and a window cannot span two. |
@@ -131,7 +131,7 @@ best-effort and `warnings` saying in words what could not be read:
 | `microphoneInUse`, `speakerPlaying` | `/proc/asound/card*/pcm*c/sub*/status` (capture) and `pcm*p` (playback) say `state: RUNNING` — no sound-server dependency | an active Core Audio session on any capture or render endpoint |
 | `bluetoothPresent`, `bluetoothPowered`, `bluetoothConnectedDevices` | `UltraCanvasHardwareInfo::ListBluetoothAdapters` | the same |
 | `wifiPresent`, `wifiConnected`, `wifiSsid`, `lanConnected`, `vpnConnected`, `internetInterfaceUp` | `UltraCanvasHardwareInfo::ListNetworkInterfaces`; a tunnel is the `Tunnel` link type or a `tun`/`tap`/`wg`/`ppp`/`vpn`/`tailscale`… name | the same |
-| `bytesReceived`, `bytesSent` | running totals over every non-loopback interface — keep the previous reading and show the difference | the same |
+| `bytesReceived`, `bytesSent` | running totals over the network, each byte once: `UltraCanvasHardwareInfo::TotalNetworkTraffic` over the hardware adapters, so a VPN's bytes are not in them twice — keep the previous reading and show the difference over the time between the two (a reading takes a while of its own) | the same |
 | `usbDeviceCount` | `UltraCanvasHardwareInfo::ListUSBDevices`, hubs not counted | the same |
 | `batteryPresent`, `batteryPercent`, `batteryCharging` | `/sys/class/power_supply/*` of type `Battery` (a wireless mouse's or keyboard's, scope `Device`, is not the computer's) | `GetSystemPowerStatus`; on the mains and full counts as charging, as Linux's `Full` does |
 | `batterySecondsToEmpty`, `batterySecondsToFull` | how long the battery lasts at the rate it is drained right now, and how long until it is full at the rate it is charged: `energy_now` over `power_now` (or `charge_now` over `current_now`), and what is missing to `energy_full` over the same rate; `-1` while the battery reports no rate | `SYSTEM_POWER_STATUS::BatteryLifeTime` for the time to empty (`-1` while Windows has no estimate); no time to full |
@@ -186,9 +186,9 @@ if (UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead
 
 | Call | Meaning |
 |---|---|
-| `CanReplaceSystemDesktop(how = Beside)` | Whether this platform has that switch for which desktop a session starts: true on Windows, for both; false where the session itself decides (ULTRA OS, Linux) and elsewhere - and on Windows from a copy running out of its MSIX package (the Microsoft Store), whose `HKEY_CURRENT_USER` writes stay in the package's own registry, which sign-in never reads. |
-| `GetSystemDesktopSwitchUnavailableReason()` | Why `CanReplaceSystemDesktop()` is false where the platform has the switch, as a sentence to show the user (today: the MSIX package, with the installer as the way); `""` when the switch can be used and where there is none. UltraDesktop's settings menu and UOS-Settings show it where the switch would be. `ReplaceSystemDesktop` fails with the same sentence, and `RestoreSystemDesktop` from a package fails unless nothing was replaced. |
-| `ReplaceSystemDesktop(program, arguments, &error, how = Beside)` | From now on this account's sign-in starts `program` (an absolute path) with `arguments`, beside the system's desktop or instead of it. One at a time: switching to one removes the other. `Instead` is refused, writing nothing, when UltraCanvasShellGuard is not beside `program`. No administrator rights; no other account changes. |
+| `CanReplaceSystemDesktop(how = Beside)` | Whether this platform has that switch for which desktop a session starts: true on Windows for `Beside`, and for `Instead` where Windows has a host for its Microsoft Store applications without Explorer (`%SystemRoot%\System32\ShellAppRuntime.exe`, Windows 11) - on Windows 10 Settings and the other Store applications would not open instead of Explorer, so only `Beside` is offered there; false where the session itself decides (ULTRA OS, Linux) and elsewhere - and on Windows from a copy running out of its MSIX package (the Microsoft Store), whose `HKEY_CURRENT_USER` writes stay in the package's own registry, which sign-in never reads. |
+| `GetSystemDesktopSwitchUnavailableReason(how = Beside)` | Why `CanReplaceSystemDesktop(how)` is false where the platform has the switch, as a sentence to show the user (the MSIX package, with the installer as the way, for both; for `Instead` also a Windows without the Store applications' host - Windows 10); `""` when the switch can be made and where there is none. An account that already runs `Instead` on such a Windows is not touched: `GetSystemDesktopReplacement()` says `Instead`, and `Beside` and `RestoreSystemDesktop` are its ways out. UltraDesktop's settings menu and UOS-Settings show it where the switch would be. `ReplaceSystemDesktop` fails with the same sentence, and `RestoreSystemDesktop` from a package fails unless nothing was replaced. |
+| `ReplaceSystemDesktop(program, arguments, &error, how = Beside)` | From now on this account's sign-in starts `program` (an absolute path) with `arguments`, beside the system's desktop or instead of it. One at a time: switching to one removes the other. `Instead` is refused, writing nothing, when UltraCanvasShellGuard is not beside `program`, and on a Windows where `CanReplaceSystemDesktop(Instead)` is false, with that reason. No administrator rights; no other account changes. |
 | `RestoreSystemDesktop(&error)` | The way back from either: the start at sign-in removed, the account's shell setting removed when it names the guard (never another program's), and the taskbar given the recorded state — as it was, not a default. True, changing nothing, when nothing was replaced (and on every platform without the switch). |
 | `GetSystemDesktopReplacement()` | `Off`, `Beside` or `Instead`, as the account is set now. |
 | `IsSystemDesktopReplaced()` | Whether it is anything but `Off`. |
@@ -219,7 +219,21 @@ that the screen is never left empty:
   the desktop is up, hides minimized windows instead of parking them at the
   screen's corner, and starts the programs that start with Windows (the `Run`
   and `RunOnce` keys, the policy `Run` lists, the Startup folders — except
-  those switched off in Task Manager).
+  those switched off in Task Manager);
+- before the desktop, every time it starts it, it starts the host Windows 11
+  has for a session without Explorer,
+  `%SystemRoot%\System32\ShellAppRuntime.exe`, unless someone holds the
+  session's shell window (`GetShellWindow`) already, and waits up to five
+  seconds for the host to hold it. The host is what lets a Microsoft Store
+  application (Settings, Calculator) show its window: with no host,
+  `IApplicationActivationManager::ActivateApplication` and an `ms-settings:`
+  link end in `0x80040900` or at a splash screen, and a host started after
+  the desktop leaves them at the splash screen too. A Windows without the
+  file (Windows 10) goes without, and the log says so. The host starts the
+  programs that start with Windows itself, as Explorer does, so where it
+  holds the shell window the guard leaves them to it; and the guard ends it
+  before it starts Explorer, which takes the desktop only while no one holds
+  the shell window.
 
 It is a program of its own, linking nothing of the framework and its C++
 runtime statically, so a desktop that cannot even load — a DLL missing after
@@ -229,10 +243,31 @@ What it did is logged to `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`. Exit
 codes: 0 the desktop exited normally or Explorer took over, 1 it could not be
 started, 2 no program named, 3 three failures within a minute.
 
+Two `DWORD` values under `HKEY_CURRENT_USER\Software\UltraCanvas\DesktopShell`,
+read when the guard starts as the session's shell, are for a Windows on which
+the host misbehaves: `StartShellAppRuntime` = 0 does not start it, and
+`StartupProgramsByGuard` = 1 has the guard start the programs that start with
+Windows also beside it.
+
 Without Explorer, Windows has nobody for the parts of its interface Explorer
 hosts: the Start menu, the quick settings and the notification centre,
 Explorer's own keyboard shortcuts (Win+E, Win+R, Win+X …), and programs that
-measure the taskbar (`SHAppBarMessage`) are told there is none.
+measure the taskbar (`SHAppBarMessage`) are told there is none. Microsoft
+Store applications open where the guard's host runs — Windows 11 — with a
+plain backdrop in place of Mica and acrylic, whose wallpaper surface Explorer
+supplies. On Windows 10 nobody holds the shell window while the desktop runs
+instead of Explorer, and the calls that would open Settings say so:
+`CanOpenDisplaySettings()` and `UltraCanvasWireless::HasSystemSettings()` are
+false, and `OpenDisplaySettings` / `OpenSystemSettings` fail with the reason.
+So does `LaunchApplication` (and `OpenApplication`) for a Store application
+proper - one whose installed manifest gives it a class of its own as entry
+point or a start page (Settings, Calculator), which sits in a frame the shell's
+host draws. A packaged desktop program (`EntryPoint="Windows.FullTrustApplication"`,
+or a `uap10:RuntimeBehavior` such as `packagedClassicApp`: Windows Terminal, a
+Windows App SDK application) has a window of its own and starts as ever, and
+so does a desktop program's AppUserModelID. An application whose manifest
+cannot be read is tried, and refused with the same reason when the activation
+fails.
 
 ### The notification area
 
@@ -290,6 +325,41 @@ program has a short timeout and clicks expect no reply, so a hung program
 holds up nothing but its own icon. `Stop()` closes the connection, which
 releases the names at once.
 
+### The numbers programs put on their icons
+
+<!-- doc-check: std::atomic<bool> countsDirty; DesktopWindowInfo window; -->
+
+`UltraCanvasLauncherCounts` hears the number a program asks a panel or dock
+to show on its icon - unread messages, a download's count - so a taskbar can
+draw it on the program's button. On Linux the programs send it as
+`com.canonical.Unity.LauncherEntry.Update(app_uri, {count, count-visible})`
+on the session bus (the Unity launcher API, which KDE Plasma, the GNOME Dash
+to Dock / Ubuntu Dock, Plank and Latte show, and which
+`UltraCanvasWindowBase::SetBadgeCount` sends for an UltraCanvas
+application). Listening takes nothing from another panel: every listener
+hears the same signal.
+
+```cpp
+UltraCanvasLauncherCounts counts;   // a member: Stop() runs in its destructor
+std::string error;
+if (!counts.Start([this]() { countsDirty.store(true); }, &error)) {   // the listener's thread!
+    debugOutput << "No numbers on the icons: " << error << std::endl;
+}
+// On the UI thread, when countsDirty was set:
+const int unread = counts.CountFor(window);   // 0: none shown
+```
+
+| Call | Meaning |
+|---|---|
+| `Start(onChanged, &error)` | Listens on a thread of its own (a `GMainContext` of its own). False, saying why, without a D-Bus session bus (it never autolaunches one) and where programs publish no such number (Windows and macOS draw it themselves). `onChanged` runs on the listener's thread and must only hand the news over. |
+| `Stop()` | Joins, so no callback runs after it returns; the numbers go. `IsRunning()`. |
+| `Counts()` | The numbers shown now, by desktop entry (`"ChatCube.desktop"`), hidden (`count-visible` false) and zero ones left out. Any thread. |
+| `CountFor(window)` | A `DesktopWindowInfo`'s program's number, 0 for none: the entry named after its class or instance (any case, also as the last part of a reverse-DNS name, `org.gnome.Nautilus`), or the entry whose `StartupWMClass=` is its class, read from the applications folders the first time. Any thread. |
+
+A program's number goes when its connection leaves the bus (`NameOwnerChanged`),
+so a program that crashed leaves no number behind. An `Update` that names
+only one of `count` and `count-visible` changes only that one.
+
 ### The end of the session, and the lock
 
 | Call | Meaning |
@@ -297,7 +367,7 @@ releases the names at once.
 | `CanEndSession()` | Whether this backend can sign out, restart and shut down: true on Windows, and on Linux while logind answers on the system bus (decided once). |
 | `EndSession(how, &error)` | `SessionEnd::SignOut`, `Restart` or `ShutDown`: the system asks every program to close, and a program may still refuse. On Windows `ExitWindowsEx`, with the shutdown privilege every account that may shut down holds switched on first. On Linux logind: its manager's `Reboot` and `PowerOff` (with the "interactive" flag, so polkit is asked as the desktops' own menus ask it, and an active local session needs no password), and `Terminate` on this process's own session to sign out, after which the display manager shows the sign-in again. What a desktop's menu offers when it is the shell and no Start menu runs. |
 | `CanLockSession()` | Whether `LockSession` has anyone to ask: true on Windows; on Linux with logind or a session bus. |
-| `CanOpenDisplaySettings()` | Whether `OpenDisplaySettings` has something to open: true on Windows and macOS; on Linux when one of the display tools below is installed. |
+| `CanOpenDisplaySettings()` | Whether `OpenDisplaySettings` has something to open: true on macOS; on Windows while someone holds the session's shell window (`GetShellWindow`: Explorer, or the host UltraCanvasShellGuard starts on Windows 11) - Settings is a Microsoft Store application, which shows no window without one, so a desktop instead of Explorer on Windows 10 has nothing to open; on Linux when one of the display tools below is installed. |
 | `OpenDisplaySettings(&error)` | Open the system's own display settings - resolution, arrangement, the primary monitor - and not wait for them: `ms-settings:display` on Windows, System Settings > Displays on macOS, on Linux the first installed of `gnome-control-center display`, `systemsettings` / `kcmshell6` / `kcmshell5 kcm_kscreen`, `xfce4-display-settings`, `cinnamon-settings display`, `mate-display-properties`, `lxqt-config-monitor`, `budgie-control-center display`, `wdisplays`, `nwg-displays`, `arandr`, `lxrandr` (the session's own desktop's first, `XDG_CURRENT_DESKTOP`; the xrandr front ends not under Wayland). False with the reason. |
 | `LockSession(&error)` | Lock the screen - a desktop's *Lock screen* and Super+L. Windows `LockWorkStation`; on Linux `Lock` on this process's logind session, which sends the `Lock` signal the screen locker waits for ([UltraCanvasSessionLock](UltraCanvasSessionLock.md) reports it like any other lock), and without logind `org.freedesktop.ScreenSaver.Lock` on the session bus, which every screensaver implements. False with the reason. |
 
@@ -338,9 +408,23 @@ mail icon. The transport is one small JSON file per application in
 `$XDG_CACHE_HOME`, else `~/.cache`), written atomically, so a publisher needs
 no link to the desktop and the desktop none to the publisher.
 
-`PublishNotice(app, count, text)`, `RemoveNotice(app)`, `ReadNotices()`,
+`PublishNotice(app, count, text, kind)`, `RemoveNotice(app)`, `ReadNotices()`,
 `ReadNotice(app)` (a `DesktopNotice { application, count, text,
-updatedUnixSeconds }`; `updatedUnixSeconds` 0 means nobody published).
+updatedUnixSeconds, kind }`; `updatedUnixSeconds` 0 means nobody published).
+
+`kind` says what the count is. `DesktopNoticeKind::OwnCount`, the default, is
+the publisher's own number: its unread mail or messages, which the desktop
+also puts on the publisher's taskbar button. `DesktopNoticeKind::TotalOfOthers`
+is a total of other programs' counts, such as UltraNotifications' unread
+notifications from every program; the desktop shows it where it has a place
+for it (the bell) but never on the publisher's button, because each of those
+programs already shows its own number. A file written before the kind
+existed reads as `OwnCount`.
+
+```cpp
+UltraCanvasDesktopShell::PublishNotice("UltraMail", 14, "14 unread, 3 today");
+UltraCanvasDesktopShell::PublishNotice("UltraNotifications", 9, "", DesktopNoticeKind::TotalOfOthers);
+```
 
 ### The monitor
 

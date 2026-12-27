@@ -33,6 +33,15 @@ What leaks:
 - A run-numbered restore **without `restore-keys`**: the exact key is new
   every run, so it never hits.
 
+What restores another row's files:
+
+- A `restore-keys` prefix that **ends at the runner's name**
+  (`apt-debs-${{ matrix.os }}-`): one runner's name can be the start of
+  another's. `apt-debs-ubuntu-22.04-` matched the arm64 row's
+  `apt-debs-ubuntu-22.04-arm-...` on 2026-12-24, and `vcpkg-macos-15-`
+  the Intel row's `vcpkg-macos-15-intel-...` before it. Name the
+  architecture after the runner.
+
     python3 scripts/check_cache_keys.py [--strict] [files...]
 
 Lists each finding as file:line and exits 1 with --strict when there are
@@ -58,6 +67,8 @@ _RUN_ID = re.compile(r"\$\{\{\s*github\.run_id\s*\}\}")
 _RUN_ATTEMPT = re.compile(r"\$\{\{\s*github\.run_attempt\s*\}\}")
 _COMMIT = re.compile(r"\$\{\{\s*github\.(?:sha|event\.pull_request\.head\.sha|event\.workflow_run\.head_sha)\s*\}\}")
 _RUN_NUMBER = re.compile(r"\$\{\{\s*github\.run_number\s*\}\}")
+# A restore prefix that stops at the runner's name, its dash included or not
+_ENDS_AT_RUNNER = re.compile(r"\$\{\{\s*matrix\.os\s*\}\}-?$")
 _OUTPUT_KEY = re.compile(r"^\$\{\{\s*steps\.([A-Za-z0-9_-]+)\.outputs\.cache-primary-key\s*\}\}$")
 
 
@@ -113,6 +124,12 @@ def key_shape(key):
     return "content"
 
 
+def restore_prefixes(step):
+    """The prefixes a step restores by: its `restore-keys`, one per line."""
+    keys = (step.get("with") or {}).get("restore-keys")
+    return [line.strip() for line in str(keys or "").splitlines() if line.strip()]
+
+
 def check_workflow(workflow, pruned_names=None):
     """Findings for one parsed workflow, as (step name, message) pairs.
     `pruned_names` are the workflow names cache-prune.yml runs after; None
@@ -124,6 +141,14 @@ def check_workflow(workflow, pruned_names=None):
         job_steps = [s for s in (jobs[job_id].get("steps") or []) if isinstance(s, dict)]
         key = resolve_key(step, job_steps)
         name = str(step.get("name") or step.get("id") or step.get("uses"))
+        for prefix in restore_prefixes(step):
+            if _ENDS_AT_RUNNER.search(prefix):
+                findings.append((name, f"restore-keys prefix {prefix} ends at the runner's name, "
+                                       "which can be the start of another's (ubuntu-22.04 and "
+                                       "ubuntu-22.04-arm, macos-15 and macos-15-intel): this row "
+                                       "then restores the other row's files. Name the "
+                                       "architecture after it: "
+                                       "${{ matrix.os }}-${{ matrix.arch_label }}-."))
         shape = key_shape(key)
         if shape == "commit":
             findings.append((name, f"key ends in a commit hash ({key}): a new entry on every "

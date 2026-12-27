@@ -1,12 +1,14 @@
 // UltraCloud/core/UltraCloudOAuth.cpp
+// Version: 0.7.0 - the ULTRA OS account's own client is built in
 // Version: 0.6.0 - a provider without a client of its own signs in through the
 //                  sign-in service
 // Version: 0.5.0 - the browser sign-in says its steps in the thread's log,
 //                  and can be called off (SetThreadSignInCancel)
-// Last Modified: 2026-10-15
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudOAuth.h>
 #include <UltraCloud/UltraCloudLog.h>
+#include <UltraCloud/UltraCloudUltraOs.h>
 
 #include <ctime>
 
@@ -29,6 +31,11 @@ void EnsureOAuthAppsRegistered() {
         UltraNet_OAuth2AddAppEnvPrefix("ULTRACLOUD_");
         UltraNet_OAuth2SetAppAlias("googledrive", "google");
         UltraNet_OAuth2SetAppAlias("onedrive", "microsoft");
+        // The account's own applications are one public client of it, with no
+        // secret to keep: the account knows it from its installation on.
+        OAuthApp account;
+        account.clientId = UltraOsProvider::kClientId;
+        UltraNet_OAuth2SetBuiltInApp("ultraos", account);
         return true;
     }();
     (void)once;

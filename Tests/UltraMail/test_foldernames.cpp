@@ -69,6 +69,9 @@ TEST(new_folder_name_places_and_encodes_the_typed_name) {
     REQUIRE_EQ(NewFolderName("2026", "Work", plain, error), std::string("Work/2026"));
     REQUIRE_EQ(NewFolderName("B\xC3\xBC" "cher & Hefte", "", plain, error),
                std::string("B&APw-cher &- Hefte"));
+    // A JMAP server names its folders in UTF-8: nothing is encoded for it.
+    REQUIRE_EQ(NewFolderName("B\xC3\xBC" "cher & Hefte", "Work", plain, error, MailProtocol::Jmap),
+               std::string("Work/B\xC3\xBC" "cher & Hefte"));
 
     // Every folder below the inbox (Courier): a new top-level one goes there.
     std::vector<Folder> courier = { F("INBOX", "."), F("INBOX.Drafts", "."), F("INBOX.Work", ".") };

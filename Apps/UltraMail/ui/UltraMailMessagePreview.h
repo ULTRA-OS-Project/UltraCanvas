@@ -3,6 +3,9 @@
 // the body (HTML rendered natively through HTMLReader / CSSLayout, plain text
 // in a read-only text area) and the attachment strip. Fed one envelope at a
 // time from the mail view's list; the cached .eml body is decoded on show.
+// Version: 0.21.0 - a draft kept on this computer (SetDraftStore): shown from the
+//                   drafts database, with Edit and Delete as its actions
+// Version: 0.20.0 - copiedButton_ / copySerial_: the copy button that is green from the last copy
 // Version: 0.19.0 - a link of a message the warning strip warns of asks first: "Do you
 //                   really want to open the link?" with the strip's reasons
 //                   (LinkNeedsConfirmation, LinkCautionText)
@@ -41,7 +44,7 @@
 //                  pictures hosted on trusted websites load by themselves.
 // Version: 0.4.0 - the sender badge replaces the initial avatar, and a warning
 //                  strip above the body says why a message looks like a scam.
-// Last Modified: 2026-11-12
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -57,6 +60,7 @@
 #include "UltraMailAttachmentStrip.h"
 #include "UltraMailInlineImages.h"
 #include "UltraMailComposer.h"   // SourceMessage
+#include "UltraMailDraftStore.h"
 #include "UltraMailSenderBadge.h"
 #include "UltraMailTypes.h"
 #include "UltraMailThreatScan.h"   // MessageLink
@@ -97,6 +101,11 @@ public:
     // The store the pane reads a message's scan verdict from — and writes it
     // back to when it scans a body for the first time.
     void SetStore(LocalStore* store) { store_ = store; }
+    // The drafts kept on this computer (not owned): an envelope with a local
+    // draft's UID (IsLocalDraftUid) is shown from here instead of a downloaded
+    // body, and offers Edit and Delete - there is nobody to reply to.
+    void SetDraftStore(const DraftStore* drafts) { drafts_ = drafts; }
+    std::function<void(const MessageEnvelope&)> onEditDraft;
     // The address book and the icon cache behind the sender badge.
     // The address book, for the sender badge. When the shown message's sender
     // joined it (or left it), the message is shown again: its badge and its
@@ -304,6 +313,7 @@ private:
     bool                 bodyMissing_ = false;   // shown without a downloaded body
     bool                 junkFolder_ = false;
     LocalStore*          store_ = nullptr;
+    const DraftStore*    drafts_ = nullptr;
     SenderBadgeResolver  badges_;
     const SenderIconCache* icons_ = nullptr;
     std::function<void(const std::string& key)> requestIcon_;
@@ -312,6 +322,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> root_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> actions_;      // Reply · Forward · Junk · Delete · More
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    junkBtn_;      // hidden while reading the Junk mailbox
+    // The other actions of a received message, and the one of a kept draft.
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    replyBtn_, forwardBtn_, moreBtn_, editBtn_;
     std::shared_ptr<UltraCanvas::UltraCanvasMenu>      moreMenu_;     // "Mark as Unread" / "View source"
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     subject_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     from_;
@@ -349,6 +361,11 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> codeBar_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     codeText_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    codeCopy_;
+    // The copy button that is green from the last copy (CopyCode), and the
+    // number of that copy: a later copy turns the earlier button back at once,
+    // and the earlier copy's timer then leaves the buttons alone.
+    std::weak_ptr<UltraCanvas::UltraCanvasButton>      copiedButton_;
+    std::shared_ptr<uint64_t>                          copySerial_ = std::make_shared<uint64_t>(0);
     AttachmentStrip attachmentStrip_;
     SourceMessage   current_;   // the shown message, for Reply / Forward
     MessageEnvelope curEnv_;    // the shown message's identity, for Delete / Junk / Mark-Unread

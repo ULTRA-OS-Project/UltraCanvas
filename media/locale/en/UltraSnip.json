@@ -18,8 +18,11 @@
     "Settings",
     "Start",
     "Stop",
+    "The folder could not be opened: {0}",
     "The picture could not be read.",
+    "Try again",
     "Videos",
+    "{0} fps",
     "{0} s"
   ],
   "2x - twice the size": "2x - twice the size",
@@ -32,6 +35,7 @@
   "A video cannot be recorded: {0}": "A video cannot be recorded: {0}",
   "After a snip": "After a snip",
   "All screens together: {0} × {1} px (key A or Enter)": "All screens together: {0} × {1} px (key A or Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.",
   "Another type:": "Another type:",
   "Behaviour": "Behaviour",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Behaviour - whether the window appears after a snip taken from the desktop.",
@@ -107,7 +111,6 @@
   "The file could not be written.": "The file could not be written.",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.",
-  "The folder could not be opened: {0}": "The folder could not be opened: {0}",
   "The folder {0} could not be created: {1}": "The folder {0} could not be created: {1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.",
@@ -151,7 +154,6 @@
   "Window: the window you click": "Window: the window you click",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.",
   "Write every picture to the folder below": "Write every picture to the folder below",
-  "{0} fps": "{0} fps",
   "{0} recorded": "{0} recorded",
   "{0} × {1} px": "{0} × {1} px"
 }

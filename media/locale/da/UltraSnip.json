@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Der kan ikke optages video: {0}",
   "After a snip": "Efter et klip",
   "All screens together: {0} × {1} px (key A or Enter)": "Alle skærme samlet: {0} × {1} px (tast A eller Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Et andet program har Print Screen-tasten, så den gør stadig, hvad det program siger - som regel skrivebordets eller vindueshåndteringens egen genvej til skærmbilleder. Fjern Print fra det programs tastaturgenveje, og klik derefter på Prøv igen.",
   "Another type:": "En anden type:",
   "Behaviour": "Adfærd",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Adfærd - om vinduet vises efter et klip taget fra skrivebordet.",
@@ -86,7 +87,6 @@
   "The file could not be written.": "Filen kunne ikke skrives.",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "Filen hedder Screen recording <dato> <klokkeslæt>. Der optages endnu ingen lyd, og markøren er ikke med i billedet.",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "Filen hedder Screenshot <dato> <klokkeslæt> i den type, der er valgt på siden Filtype. Standardmappen er Screenshots i mappen Pictures, som oprettes, første gang den skal bruges.",
-  "The folder could not be opened: {0}": "Mappen kunne ikke åbnes: {0}",
   "The folder {0} could not be created: {1}": "Mappen {0} kunne ikke oprettes: {1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "Forstørrelsesglasset vises, mens der vælges et rektangel, og mens du trækker et område med Vindue som form. Rektanglet, der trækkes, tegnes også i det, så du kan se, hvilke pixels det omfatter.",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "Listen under »En anden type« rummer alle andre billedtyper, denne version kan skrive. Typens indstillinger - kvalitet, komprimering - er dem, rammeværkets Gem-dialog bruger, og de deles med de andre programmer. Udklipsholderen får altid en PNG, uanset typen.",
@@ -130,7 +130,6 @@
   "Window: the window you click": "Vindue: det vindue, du klikker på",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Med begge slået fra vises et klip kun i vinduet, hvor Gem som og Kopiér klarer resten. Gem som tilbyder altid alle typer og enhver mappe, uanset hvad der er indstillet her.",
   "Write every picture to the folder below": "Skriv hvert billede til mappen nedenfor",
-  "{0} fps": "{0} fps",
   "{0} recorded": "{0} optaget",
   "{0} × {1} px": "{0} × {1} px"
 }

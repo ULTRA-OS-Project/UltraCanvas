@@ -96,7 +96,9 @@ std::vector<std::string> argv =
 ```
 
 `Exec=` is tokenized the way the specification says (double quotes group, a
-backslash escapes inside them) and its field codes are expanded: `%f`, `%F`,
+backslash escapes inside them - under the format's own escapes, which
+`ReadDesktopEntry` undoes in every value, so a dollar in quotes is `\\$` in
+the file) and its field codes are expanded: `%f`, `%F`,
 `%u` and `%U` are replaced by the files, `%i`, `%c`, `%k` and unknown codes
 are dropped, `%%` is a literal percent, and an entry with no file code at all
 gets the files appended. The result is ready for `exec()`; launching it —

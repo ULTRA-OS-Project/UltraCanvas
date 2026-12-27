@@ -14,6 +14,13 @@
 // suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.10.0 - no upload and download items on the info bar; the traffic panel's checks went with it
+// Version: 1.9.0 - the applications of each screen (TaskbarOfWindow, MergeShownOrder, appsShown)
+// Version: 1.8.0 - the running applications by last use (UltraDesktopAppOrder); the bars of each
+//                  screen (ScreenBars, DesktopScreenKey)
+// Version: 1.7.0 - the info bar's Chat item; a program's number on its taskbar button
+//                  (UltraDesktopProgramNumbers: names, notices by their kind, both sources)
+// Version: 1.6.0 - the organiser's tools ordered by use: toolOrder, toolUses, NoteToolUsed, OrderTools
 // Version: 1.5.1 - the Apps window's default display is the cards
 // Version: 1.5.0 - dimming and suspending on idle: the three times and IdleWatch
 // Version: 1.4.0 - the battery warnings: the two levels and BatteryWatch
@@ -25,11 +32,13 @@
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopAppCategories.h"
+#include "UltraDesktopAppOrder.h"
 #include "UltraDesktopBatteryWatch.h"
 #include "UltraDesktopIdleWatch.h"
+#include "UltraDesktopProgramNumbers.h"
 #include "UltraDesktopSettings.h"
-#include "UltraDesktopTraffic.h"
 
+#include <algorithm>
 #include <chrono>
 
 #include <iostream>
@@ -441,6 +450,96 @@ void TestMacOSFolders() {
           "five in a maker's folder are a category; the system's folders are none");
 }
 
+// The organiser's tools by use: a tool moves up only past one it was used
+// clearly more often than, the counts halve once they add up past
+// kToolUsesHalved, "fixed" keeps the usual order, and the counts and their
+// order survive a save.
+void TestToolOrder() {
+    std::cout << "Tool order\n";
+    const std::vector<std::string> tools = {"categoryboard", "stickerboard", "widgets",
+                                            "clipboard",     "screenshot",   "todo"};
+    const auto uses = [](const DesktopSettings& s, const std::string& id) {
+        for (const DesktopSettings::ToolUse& tool : s.toolUses) {
+            if (tool.id == id) return tool.uses;
+        }
+        return -1;
+    };
+    DesktopSettings settings;
+    Check(settings.toolOrder == "use", "the tools are ordered by use by default");
+    Check(settings.OrderTools(tools) == tools, "with nothing used, the usual order");
+
+    settings.NoteToolUsed("clipboard", tools);
+    Check(settings.toolUses.size() == tools.size(), "the first use lists every tool, the others at no uses");
+    Check(settings.OrderTools(tools) == tools, "one use is not clearly more than none");
+    settings.NoteToolUsed("clipboard", tools);
+    Check(settings.OrderTools(tools).front() == "clipboard", "two uses pass the tools never used");
+    settings.NoteToolUsed("todo", tools);
+    settings.NoteToolUsed("todo", tools);
+    std::vector<std::string> order = settings.OrderTools(tools);
+    Check(order[0] == "clipboard" && order[1] == "todo" && order[2] == "categoryboard",
+          "used as often as the first, the next one stops under it");
+    settings.NoteToolUsed("todo", tools);
+    Check(settings.OrderTools(tools)[0] == "clipboard", "one use more is not enough to pass it");
+    settings.NoteToolUsed("todo", tools);
+    Check(settings.OrderTools(tools)[0] == "todo", "two more uses pass it");
+
+    // Two tools used about as often do not change places at every click.
+    DesktopSettings even;
+    for (int i = 0; i < 20; ++i) even.NoteToolUsed("widgets", tools);
+    for (int i = 0; i < 20; ++i) even.NoteToolUsed("screenshot", tools);
+    order = even.OrderTools(tools);
+    Check(order[0] == "widgets" && order[1] == "screenshot", "a tie keeps the one that got there first");
+    even.NoteToolUsed("screenshot", tools);
+    even.NoteToolUsed("screenshot", tools);
+    Check(even.OrderTools(tools)[0] == "widgets", "22 against 20 is not clearly more (a tenth, at least one)");
+    even.NoteToolUsed("screenshot", tools);
+    Check(even.OrderTools(tools)[0] == "screenshot", "23 against 20 is");
+    even.NoteToolUsed("widgets", tools);
+    Check(even.OrderTools(tools)[0] == "screenshot", "and the other does not take it back with one click");
+
+    DesktopSettings aged;
+    for (int i = 0; i < DesktopSettings::kToolUsesHalved; ++i) aged.NoteToolUsed("todo", tools);
+    aged.NoteToolUsed("clipboard", tools);
+    int total = 0;
+    for (const DesktopSettings::ToolUse& tool : aged.toolUses) total += tool.uses;
+    Check(total <= DesktopSettings::kToolUsesHalved / 2 + 1, "the counts halve once they add up past the limit");
+    Check(aged.OrderTools(tools)[0] == "todo", "halving keeps the order");
+
+    DesktopSettings fixed = settings;
+    fixed.toolOrder = "fixed";
+    Check(fixed.OrderTools(tools) == tools, "\"fixed\" keeps the usual order");
+    fixed.NoteToolUsed("screenshot", tools);
+    Check(uses(fixed, "screenshot") == uses(settings, "screenshot") + 1, "uses are counted in the fixed order too");
+
+    DesktopSettings loaded;
+    Check(loaded.FromJson(settings.ToJson()), "the settings with tool uses read back");
+    Check(loaded.OrderTools(tools) == settings.OrderTools(tools), "the tools' order survives a save");
+    bool same = loaded.toolUses.size() == settings.toolUses.size();
+    for (size_t i = 0; same && i < loaded.toolUses.size(); ++i) {
+        same = loaded.toolUses[i].id == settings.toolUses[i].id &&
+               loaded.toolUses[i].uses == settings.toolUses[i].uses;
+    }
+    Check(same, "the counts survive a save");
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"toolOrder":"random","toolUses":[{"id":"todo","uses":-4},{"id":"todo","uses":9},)"
+                       R"({"uses":3},{"id":"future-tool","uses":7},5]})"),
+          "odd tool values read");
+    Check(odd.toolOrder == "use", "an unknown order is the default");
+    Check(odd.toolUses.size() == 2 && odd.toolUses[0].id == "todo" && odd.toolUses[0].uses == 0,
+          "a tool is kept once, its count not below zero, an entry without an id dropped");
+    Check(odd.toolUses[1].id == "future-tool", "a tool this desktop does not know is kept, for a newer one");
+    order = odd.OrderTools(tools);
+    Check(order.size() == tools.size() &&
+              std::find(order.begin(), order.end(), "future-tool") == order.end(),
+          "an unknown tool is not shown on the organiser");
+    odd.NoteToolUsed("todo", tools);
+    Check(odd.toolUses.size() == tools.size() + 1 && odd.toolUses[1].id == "future-tool",
+          "a use lists the missing tools after the ones the file had");
+    DesktopSettings fixedFile;
+    Check(fixedFile.FromJson(R"({"toolOrder":"fixed"})") && fixedFile.toolOrder == "fixed",
+          "the fixed order reads back");
+}
+
 void TestSettings() {
     std::cout << "Settings\n";
     DesktopSettings settings;
@@ -502,10 +601,24 @@ void TestPinnedAndSuite() {
         Entry("Snip an area", {"Graphics"}, "/usr/bin/UltraSnip"),
         Entry("UltraToDo", {"Office"}),
         Entry("UltraFiler", {"System"}, "/opt/other/UltraFiler"),
+        Entry("Texter", {"Office", "TextEditor"}),
+        Entry("SmartHome Center", {"Utility"}),
+        Entry("UltraFeedback Admin", {"Utility"}),
+        Entry("UltraCanvas Demo", {"Development"}, "C:\\Programs\\UltraCanvasDemo.exe"),
+        Entry("Thunderbird", {"Network", "Email"}),
     };
     apps[5].exec = "/usr/bin/UltraSnip --rectangle";
 
-    Check(UltraOSSuite().size() == 10, "the suite has ten applications");
+    Check(UltraOSSuite().size() == 21, "the suite has twenty-one applications");
+    for (const char* name : {"UltraMail", "ChatCube", "UltraViewer", "UltraAuthenticator", "UltraToDo",
+                             "UltraNotifications", "UltraPassword", "UltraAccount", "UltraFeedback"}) {
+        Check(UltraOSSuiteIndex(Entry(name, {"Utility"})) >= 0, std::string(name) + " is one of the suite");
+    }
+    Check(UltraOSSuiteIndex(apps[8]) >= 0 && UltraOSSuite()[static_cast<size_t>(UltraOSSuiteIndex(apps[8]))] == "UltraTexter",
+          "Texter is UltraTexter");
+    Check(UltraOSSuiteIndex(apps[9]) >= 0, "SmartHome Center is, by its name with a space");
+    Check(UltraOSSuiteIndex(apps[10]) < 0, "UltraFeedback Admin is not UltraFeedback");
+    Check(UltraOSSuiteIndex(apps[11]) == 20, "the UltraCanvas demo is, by its program, last");
     Check(UltraOSSuiteIndex(apps[0]) < 0, "Firefox is not one of the suite");
     Check(UltraOSSuiteIndex(apps[2]) == 0, "UltraFiler is, first");
     Check(UltraOSSuiteIndex(apps[3]) == 8, "a name with a space matches (Ultra Store)");
@@ -533,10 +646,32 @@ void TestPinnedAndSuite() {
         const std::vector<size_t>& pinned = groups[0].sections.at(0).apps;
         Check(pinned == std::vector<size_t>({6, 0}), "the pins in the taskbar's order, an uninstalled one left out");
         const std::vector<size_t>& suite = groups[2].sections.at(0).apps;
-        Check(suite == std::vector<size_t>({2, 6, 1, 3, 4}),
+        Check(suite == std::vector<size_t>({2, 6, 1, 3, 4, 9, 8, 11}),
               "the suite in its own order, each application once, its actions left out");
-        Check(groups[2].count == 5, "the suite's count");
+        Check(groups[2].count == 8, "the suite's count");
     }
+
+    // Recent beside the suite: the suite's applications are in the group
+    // right below, so Recent leaves them out and shows who came before.
+    options.recent = {"/usr/bin/UltraFiler", "/usr/bin/Thunderbird", "/usr/bin/Texter", "/usr/bin/Firefox",
+                      "/usr/bin/UltraFeedback Admin"};
+    options.recentShown = 2;
+    groups = GroupApplications(apps, options);
+    Check(groups.size() >= 2 && groups[1].category == AppCategory::Recent &&
+              groups[1].sections.at(0).apps == std::vector<size_t>({12, 0}),
+          "with the suite shown, Recent holds the last two that are not of the suite");
+    options.suite = false;
+    groups = GroupApplications(apps, options);
+    Check(groups.size() >= 2 && groups[1].category == AppCategory::Recent &&
+              groups[1].sections.at(0).apps == std::vector<size_t>({2, 12}),
+          "without the suite's group, Recent shows the suite's applications as any other");
+    options.suite = true;
+    options.recent = {"/usr/bin/UltraFiler", "/usr/bin/Texter"};
+    groups = GroupApplications(apps, options);
+    Check(groups.size() >= 2 && groups[1].category == AppCategory::Suite,
+          "only suite applications started lately: no Recent group, the suite follows Pinned");
+    options.recent = {"/usr/bin/Firefox"};
+    options.recentShown = 8;
     Check(!IsCategoryGroup(AppCategory::Pinned) && !IsCategoryGroup(AppCategory::Suite) &&
               !IsCategoryGroup(AppCategory::Recent) && IsCategoryGroup(AppCategory::Office),
           "Pinned, Recent and the suite are no category to move an application to");
@@ -583,47 +718,122 @@ void TestLayout() {
     Check(whole, "each layout has a name and its own picture");
 }
 
-// The traffic panel: the span kept across a save, and the samples laid out
-// as the graph's columns.
-void TestTraffic() {
-    std::cout << "\nThe traffic panel's span and graph\n";
+// The running applications by last use: at the end the settings name, those
+// never used beyond the oldest one, and the choice kept across a save.
+void TestAppOrder() {
+    std::cout << "\nThe order of the running applications\n";
+    using Keys = std::vector<std::string>;
+    const std::vector<RunningApp> bar = {{"mail", {1}}, {"web", {2, 3}}, {"text", {4}}, {"music", {5}}};
+    Check(OrderByLastUse(bar, {}, true) == Keys({"mail", "web", "text", "music"}) &&
+              OrderByLastUse(bar, {}, false) == Keys({"mail", "web", "text", "music"}),
+          "nothing used yet: as they are, whichever end is the last one's");
+    Check(OrderByLastUse(bar, {4}, true) == Keys({"text", "mail", "web", "music"}), "the one used last comes first");
+    Check(OrderByLastUse(bar, {4}, false) == Keys({"mail", "web", "music", "text"}), "or last, at the other end");
+    Check(OrderByLastUse(bar, {3, 4, 2, 1}, true) == Keys({"web", "text", "mail", "music"}),
+          "the latest of an application's windows counts, the one never used is at the far end");
+    Check(OrderByLastUse(bar, {3, 4, 2, 1}, false) == Keys({"music", "mail", "text", "web"}),
+          "the other end is the same order turned around");
+    Check(OrderByLastUse(bar, {99, 5}, true).front() == "music", "a window that is not on the bar changes nothing");
+    Check(OrderByLastUse({}, {1, 2}, true).empty(), "an empty bar stays empty");
+
+    using UltraDesktop::MergeShownOrder;
+    Check(MergeShownOrder({"a", "b", "c", "d"}, {"d", "b"}) == Keys({"a", "d", "c", "b"}),
+          "a drag on a bar with some of the applications leaves the others where they are");
+    Check(MergeShownOrder({"a", "b", "c"}, {"c", "a", "b"}) == Keys({"c", "a", "b"}), "one with all of them is the order");
+    Check(MergeShownOrder({"a", "b"}, {"x", "b", "a"}) == Keys({"b", "a"}), "an application that is gone is left out");
+
+    // Two screens beside each other, the main one on the left, and a third
+    // above them that has no taskbar.
+    using UltraDesktop::TaskbarOfWindow;
+    using UltraDesktop::TaskbarScreen;
+    const std::vector<TaskbarScreen> screens = {
+            {0, 0, 1920, 1080, true}, {1920, 0, 1280, 1024, true}, {0, -1080, 1920, 1080, false}};
+    Check(TaskbarOfWindow(100, 100, 800, 600, screens) == 0, "a window is on its own screen's taskbar");
+    Check(TaskbarOfWindow(2000, 100, 800, 600, screens) == 1, "also on the second screen");
+    Check(TaskbarOfWindow(1700, 100, 800, 600, screens) == 1, "one across two screens on the one with the most of it");
+    Check(TaskbarOfWindow(100, -900, 800, 600, screens) == 0, "one on a screen without a taskbar on the main one's");
+    Check(TaskbarOfWindow(9000, 9000, 800, 600, screens) == 0 && TaskbarOfWindow(0, 0, 0, 0, screens) == 0,
+          "one on no screen on the main one's");
+    Check(TaskbarOfWindow(100, 100, 800, 600, {{0, 0, 1920, 1080, false}, {1920, 0, 1280, 1024, true}}) == 1,
+          "with no taskbar on the main screen, on the first there is");
+    Check(TaskbarOfWindow(100, 100, 800, 600, {}) == 0, "no screens, no other taskbar");
+
     DesktopSettings settings;
-    Check(settings.trafficMinutes == 15, "a new settings file shows the last 15 minutes");
-    settings.trafficMinutes = 120;
-    Check(settings.trafficIconColors, "the traffic icons show activity in colour by default");
-    settings.trafficIconColors = false;
+    Check(settings.appsShown == "all", "every taskbar shows every application by default");
+    settings.appsShown = "screen";
+    {
+        DesktopSettings kept, wrong;
+        Check(kept.FromJson(settings.ToJson()) && kept.appsShown == "screen", "its own screen's is kept across a save");
+        Check(wrong.FromJson(R"({"appsShown":"some"})") && wrong.appsShown == "all", "an unknown value reads as all");
+    }
+    Check(settings.appOrder == "automatic", "the applications are ordered by last use by default");
+    Check(settings.LastUsedFirst(true) && !settings.LastUsedFirst(false),
+          "the last used one is at the top of an upright bar, on the right of a lying one");
+    settings.appOrder = "manual";
+    settings.appOrderVertical = "bottom";
+    settings.appOrderHorizontal = "left";
+    Check(!settings.LastUsedFirst(true) && settings.LastUsedFirst(false), "each place can be the other end");
     DesktopSettings loaded;
-    Check(loaded.FromJson(settings.ToJson()) && loaded.trafficMinutes == 120, "the span is kept across a save");
-    Check(!loaded.trafficIconColors, "the yellow dot in place of the colours is kept across a save");
+    Check(loaded.FromJson(settings.ToJson()) && loaded.appOrder == "manual" && loaded.appOrderVertical == "bottom" &&
+              loaded.appOrderHorizontal == "left",
+          "the order and the two places are kept across a save");
     DesktopSettings odd;
-    Check(odd.FromJson(R"({"trafficMinutes":45})") && odd.trafficMinutes == 15, "a span the panel does not offer reads as 15");
+    Check(odd.FromJson(R"({"appOrder":"random","appOrderVertical":"left","appOrderHorizontal":"top"})") &&
+              odd.appOrder == "automatic" && odd.appOrderVertical == "top" && odd.appOrderHorizontal == "right",
+          "unknown values read as the defaults");
+}
 
-    using Clock = std::chrono::steady_clock;
-    const Clock::time_point now = Clock::now();
-    TrafficHistory history;
-    history.Add({now - std::chrono::minutes(125), 9000, 9000});   // older than the longest span
-    history.Add({now - std::chrono::minutes(40), 500, 50, 1000, 100});
-    history.Add({now - std::chrono::minutes(10), 2000, 100, 4000, 200});
-    history.Add({now - std::chrono::seconds(2), 1000, 300, 2000, 600});
-    const TrafficTotals lastQuarter = SumTraffic(history.Samples(), now, 15);
-    Check(lastQuarter.down == 6000 && lastQuarter.up == 800, "15 minutes: the bytes of the samples inside them");
-    const TrafficTotals lastHour = SumTraffic(history.Samples(), now, 60);
-    Check(lastHour.down == 7000 && lastHour.up == 900, "60 minutes adds the sample of 40 minutes ago");
-    Check(history.Latest().down == 1000 && history.Latest().up == 300, "the newest sample is the rate now");
+// Each screen's bars: the main screen's are the settings a file has always
+// had, the others' an entry each, by the monitor's name or its place.
+void TestScreenBars() {
+    std::cout << "\nThe bars of each screen\n";
+    DesktopSettings settings;
+    ScreenBars main = settings.MainBars();
+    Check(main.layout == "bars" && main.taskbar && main.toolbar && main.taskbarEdge == TaskbarEdge::Left &&
+              main.toolbarEdge == TaskbarEdge::Right,
+          "the main screen has the taskbar on the left and the toolbar on the right");
+    Check(settings.BarsOn("HDMI-1").Empty(), "another screen shows the wallpaper alone until it is given bars");
 
-    const TrafficColumns quarter = LayOutTraffic(history.Samples(), now, 15, 30);
-    Check(quarter.down.size() == 30 && quarter.peak == 2000, "15 minutes: the peak is the highest rate inside them");
-    Check(quarter.down[29] == 1000 && quarter.up[29] == 300, "the newest sample is the last column");
-    Check(quarter.down[9] == 2000 || quarter.down[10] == 2000, "ten minutes ago is a third of the way in");
-    Check(quarter.down[0] < 0 && quarter.down[20] < 0, "columns without a sample are gaps");
-    const TrafficColumns hour = LayOutTraffic(history.Samples(), now, 60, 30);
-    Check(hour.down[9] == 500 || hour.down[10] == 500, "60 minutes takes in the sample of 40 minutes ago");
-    history.Add({now, 1, 1});
-    bool dropped = true;
-    for (const TrafficSample& sample : history.Samples()) dropped = dropped && sample.down != 9000;
-    Check(dropped, "samples past the longest span are dropped");
-    Check(IsTrafficSpan(15) && IsTrafficSpan(30) && IsTrafficSpan(60) && IsTrafficSpan(120) && !IsTrafficSpan(0),
-          "the four spans are known");
+    main.toolbar = false;
+    main.taskbarEdge = TaskbarEdge::Right;
+    settings.SetBarsOn(main);
+    Check(!settings.toolbarShown && settings.taskbarEdge == TaskbarEdge::Right && settings.screens.empty(),
+          "the main screen's bars are the settings of their own, not an entry");
+    ScreenBars other;
+    other.screen = "HDMI-1";
+    other.layout = "dock";
+    other.toolbarEdge = TaskbarEdge::Bottom;
+    settings.SetBarsOn(other);
+    other.layout = "panel";
+    settings.SetBarsOn(other);
+    Check(settings.screens.size() == 1 && settings.BarsOn("HDMI-1") == other, "one entry a screen, the latest");
+
+    DesktopSettings loaded;
+    Check(loaded.FromJson(settings.ToJson()) && loaded.MainBars() == settings.MainBars() &&
+              loaded.screens == settings.screens,
+          "every screen's bars are kept across a save");
+    DesktopSettings old;
+    Check(old.FromJson(R"({"layout":"dock","taskbarEdge":"top"})") && old.MainBars().layout == "dock" &&
+              old.MainBars().taskbarEdge == TaskbarEdge::Top && old.taskbarShown && old.toolbarShown &&
+              old.screens.empty(),
+          "a file from before has its bars on the main screen, both shown");
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"toolbarEdge":"middle","screens":[{"layout":"dock"},7,)"
+                       R"({"screen":"DP-1","layout":"cube","taskbar":true,"taskbarEdge":"up"}]})") &&
+              odd.toolbarEdge == TaskbarEdge::Right && odd.screens.size() == 1 && odd.screens[0].layout == "bars" &&
+              odd.screens[0].taskbar && !odd.screens[0].toolbar && odd.screens[0].taskbarEdge == TaskbarEdge::Left,
+          "an entry without a screen is dropped, unknown values read as the defaults");
+
+    Check(DesktopScreenKey("DP-2", 0, 0, 2560, 1440) == "DP-2", "a screen is kept by its name");
+    Check(DesktopScreenKey("", 1920, 0, 1920, 1080) == "1920x1080+1920+0" &&
+              DesktopScreenKey("", -1280, 40, 1280, 1024) == "1280x1024-1280+40",
+          "without a name, by its size and place");
+    bool edges = true;
+    for (const TaskbarEdge edge : {TaskbarEdge::Left, TaskbarEdge::Top, TaskbarEdge::Bottom, TaskbarEdge::Right}) {
+        TaskbarEdge read = TaskbarEdge::Left;
+        edges = edges && ParseTaskbarEdge(TaskbarEdgeName(edge), read) && read == edge;
+    }
+    Check(edges, "the four edges read back by their names");
 }
 
 void TestStartupDefaults() {
@@ -705,6 +915,35 @@ void TestBatteryAndRamDisc() {
     Check(doubled.FromJson(R"({"hiddenInfoItems":["mail","mail","future-thing"]})", &error) &&
               doubled.hiddenInfoItems == std::vector<std::string>({"mail", "future-thing"}),
           "a repeated id is read once; an id this desktop does not know is kept");
+
+    // ChatCube's unread messages: an item of its own, after Email.
+    const std::vector<InfoItem>& items = DesktopSettings::InfoItems();
+    // A file from before the upload and download icons were removed.
+    Check(std::none_of(items.begin(), items.end(),
+                       [](const InfoItem& item) {
+                           const std::string id = item.id;
+                           return id == "upload" || id == "download";
+                       }),
+          "there are no upload and download icons");
+    DesktopSettings older;
+    Check(older.FromJson(R"({"hiddenInfoItems":["upload","vpn"],"trafficMinutes":60,"trafficIconColors":false})",
+                         &error) &&
+              !older.ShowsInfoItem("vpn") && older.ShowsInfoItem("lan") &&
+              older.ToJson().find("traffic") == std::string::npos,
+          "a file that still has them, and their settings, is read; the settings are not written again");
+    const auto chat = std::find_if(items.begin(), items.end(),
+                                   [](const InfoItem& item) { return std::string(item.id) == "chat"; });
+    Check(chat != items.end() && chat != items.begin() && std::string(std::prev(chat)->id) == "mail",
+          "the Chat item is listed, right after Email");
+    Check(chat != items.end() && InfoItemTitle("chat") == "Chat" &&
+              InfoItemLabel(*chat) == "Chat - the unread messages from ChatCube",
+          "the Chat item has its title and its label for UOS-Settings");
+    DesktopSettings noChat;
+    noChat.SetShowsInfoItem("chat", false);
+    DesktopSettings noChatAgain;
+    Check(noChatAgain.FromJson(noChat.ToJson(), &error) && !noChatAgain.ShowsInfoItem("chat") &&
+              noChatAgain.ShowsInfoItem("mail"),
+          "the Chat item switched off survives a save");
 
     std::cout << "\nThe tray icons with a place on the info bar\n";
     DesktopSettings tray;
@@ -867,6 +1106,62 @@ void TestIdleWatch() {
     }
 }
 
+void TestProgramNumbers() {
+    std::cout << "\nA program's number on its taskbar button\n";
+    Check(BareProgramName("/usr/share/applications/ChatCube.desktop", true) == "chatcube" &&
+              BareProgramName("ChatCube.exe", false) == "chatcube" && BareProgramName("ChatCube", false) == "chatcube" &&
+              BareProgramName("", true).empty(),
+          "a name is compared bare: no folder, .desktop or .exe, lower case");
+
+    DesktopWindowInfo window;
+    window.appClass = "ChatCube";
+    window.appName = "chatcube";
+    UCDesktopEntry entry;
+    entry.entryFile = "/usr/share/applications/org.ultraos.ChatCube.desktop";
+    entry.startupWMClass = "ChatCube";
+    entry.program = "/usr/bin/chatcube";
+    Check(ProgramNames(&window, nullptr) == std::vector<std::string>({"chatcube"}),
+          "a window's class and instance, once each");
+    Check(ProgramNames(nullptr, &entry) == std::vector<std::string>({"chatcube", "org.ultraos.chatcube"}),
+          "an entry's StartupWMClass=, file and program, once each");
+    Check(ProgramNames(nullptr, nullptr).empty(), "nothing to go by, no names");
+
+    // The desktop notices: the programs' own counts, not the bell's.
+    DesktopNotice chatNotice{"ChatCube", 4, "", 1700000000};
+    DesktopNotice mailNotice{"UltraMail", 12, "12 unread", 1700000000};
+    DesktopNotice bell{"UltraNotifications", 9, "9 unread notifications", 1700000000,
+                       DesktopNoticeKind::TotalOfOthers};
+    DesktopNotice otherTotal{"SomeHub", 5, "", 1700000000, DesktopNoticeKind::TotalOfOthers};
+    DesktopNotice zero{"UltraClipboard", 0, "", 1700000000};
+    DesktopNotice never{"Other", 3, "", 0};
+    const std::map<std::string, int> notices =
+            ProgramNotices({chatNotice, mailNotice, bell, otherTotal, zero, never});
+    Check(notices == std::map<std::string, int>({{"chatcube", 4}, {"ultramail", 12}}),
+          "ChatCube's and UltraMail's notices are their numbers; a total of others', a 0 and an unpublished one are not");
+    Check(!NoticeIsProgramNumber(bell) && !NoticeIsProgramNumber(otherTotal) && NoticeIsProgramNumber(chatNotice),
+          "a notice that totals other programs' counts says so itself - any publisher, no list of names");
+
+    const std::vector<std::string> chatNames = ProgramNames(&window, &entry);
+    Check(ProgramNumber(chatNames, {}, 0, notices) == 4, "a running ChatCube's number from its notice");
+    Check(ProgramNumber(chatNames, {{"ChatCube.desktop", 6}}, 0, notices) == 6,
+          "the larger of the two sources: its icon's 6 over the notice's 4");
+    Check(ProgramNumber(chatNames, {}, 7, notices) == 7, "the window's own number (CountFor) counts");
+    Check(ProgramNumber(ProgramNames(nullptr, &entry), {{"org.ultraos.ChatCube.desktop", 2}}, 0, {}) == 2,
+          "a pin's number by its entry's file name");
+    DesktopWindowInfo windowsWindow;
+    windowsWindow.appClass = "UltraMail.exe";
+    Check(ProgramNumber(ProgramNames(&windowsWindow, nullptr), {}, 0, notices) == 12,
+          "on Windows a window's program, with .exe, finds UltraMail's notice");
+    DesktopWindowInfo bellWindow;
+    bellWindow.appClass = "UltraNotifications";
+    Check(ProgramNumber(ProgramNames(&bellWindow, nullptr), {}, 0, notices) == 0,
+          "UltraNotifications' own button shows no number");
+    DesktopWindowInfo other;
+    other.appClass = "Firefox";
+    Check(ProgramNumber(ProgramNames(&other, nullptr), {{"ChatCube.desktop", 6}}, 0, notices) == 0,
+          "another program's numbers are not this one's");
+}
+
 int main() {
     std::cout << "UltraDesktopAppCategoriesTest\n";
     TestFreedesktopCategories();
@@ -879,13 +1174,16 @@ int main() {
     TestFoldersAndMoves();
     TestMacOSFolders();
     TestSettings();
+    TestToolOrder();
     TestPinnedAndSuite();
     TestStartupDefaults();
     TestLayout();
-    TestTraffic();
+    TestAppOrder();
+    TestScreenBars();
     TestBatteryAndRamDisc();
     TestBatteryWarnings();
     TestIdleWatch();
+    TestProgramNumbers();
     std::cout << (g_failures == 0 ? "All passed\n" : std::to_string(g_failures) + " failed\n");
     return g_failures == 0 ? 0 : 1;
 }

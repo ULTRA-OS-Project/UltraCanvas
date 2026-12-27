@@ -10,8 +10,11 @@
 // sticker is sent as a PNG of 256 x 256 pixels, written into ChatCube's
 // cache, so every network shows it.
 //
+// The same grid lists the reactions a message can be given (OpenReactions).
+//
+// Version: 0.1.1 - OpenReactions
 // Version: 0.1.0
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -65,11 +68,24 @@ public:
     // The list of sets by the button, each with its example; choosing one
     // opens its grid at the same place
     void OpenSetList(UltraCanvas::UltraCanvasWindow& window, const UltraCanvas::Rect2Di& anchor);
+    // The reactions a message can be given, `emoji` in the network's order,
+    // in a grid by `anchor` as OpenGrid places it; those in `own` are given
+    // already and tinted. One pick closes it.
+    void OpenReactions(UltraCanvas::UltraCanvasWindow& window, const UltraCanvas::Rect2Di& anchor,
+                       const std::vector<std::string>& emoji, const std::vector<std::string>& own,
+                       std::function<void(const std::string& emoji)> onPick);
     void Close();
 
 private:
+    // An empty grid under its title, for `count` cells; the container they go in.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeGrid(const std::string& title, int count, int columns,
+                                                                int cell);
+    // The grid just above `anchor`, else under it, inside the window.
+    void PlaceGrid(const UltraCanvas::Rect2Di& anchor);
+
     UltraCanvas::UltraCanvasWindow* window_ = nullptr;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> grid_;
+    UltraCanvas::Size2Di gridSize_;
     std::shared_ptr<UltraCanvas::UltraCanvasMenu> list_;
 };
 

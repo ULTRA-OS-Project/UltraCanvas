@@ -1,0 +1,40 @@
+{% extends "operator/base.html" %}
+{% block title %}ULTRA OS News - Operator{% endblock %}
+{% block content %}
+<div class="page-head d-flex flex-wrap align-items-center gap-2">
+  <h1 class="me-auto">ULTRA OS News</h1>
+  <a class="btn btn-outline-secondary btn-sm" href="{% url 'news:list' %}">The public page</a>
+  {% if may.news_post %}<a class="btn btn-primary btn-sm" href="{% url 'operator:news_new' %}">Write a post</a>{% endif %}
+</div>
+<div class="card"><div class="card-body">
+  <p class="text-secondary">What the desktop's <i>ULTRA OS News</i> widget, the <a href="{% url 'news:atom' %}">Atom feed</a> and the <a href="{% url 'news:posts' %}">JSON service</a> show: the live posts, pinned ones first. A desktop reads it again every half hour or so.</p>
+  <div class="table-responsive">
+  <table class="table align-middle">
+    <thead><tr><th>Post</th><th>Category</th><th>State</th><th>Published</th><th></th></tr></thead>
+    <tbody>
+    {% for post in posts %}
+    <tr data-post="{{ post.slug }}">
+      <td>{% if post.pinned %}<span class="badge bg-primary-subtle text-primary-emphasis">Pinned</span> {% endif %}<b>{% if may.news_post %}<a href="{% url 'operator:news_edit' post.pk %}">{{ post.title }}</a>{% else %}{{ post.title }}{% endif %}</b>
+        <div class="small text-secondary">{{ post.summary|truncatechars:100 }}</div></td>
+      <td>{{ post.get_category_display }}</td>
+      <td><span class="badge">{{ post.state }}</span></td>
+      <td class="small">{{ post.published_at|date:"j M Y H:i"|default:"-" }}{% if post.expires_at %}<div class="text-secondary">until {{ post.expires_at|date:"j M Y H:i" }}</div>{% endif %}</td>
+      <td class="text-end text-nowrap">{% if may.news_post %}
+        <form class="d-inline" method="post" action="{% url 'operator:news_action' post.pk post.pinned|yesno:'unpin,pin' %}">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">{{ post.pinned|yesno:"Unpin,Pin" }}</button></form>
+        {% if post.published_at %}<form class="d-inline" method="post" action="{% url 'operator:news_action' post.pk 'unpublish' %}">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">Withdraw</button></form>
+        {% else %}<form class="d-inline" method="post" action="{% url 'operator:news_action' post.pk 'publish' %}">{% csrf_token %}<button class="btn btn-primary btn-sm">Publish now</button></form>{% endif %}
+        <form class="d-inline" method="post" action="{% url 'operator:news_action' post.pk 'delete' %}" onsubmit="return confirm('Delete this post?')">{% csrf_token %}<button class="btn btn-soft-danger btn-sm">Delete</button></form>
+      {% endif %}</td>
+    </tr>
+    {% empty %}<tr><td colspan="5" class="text-secondary">No post yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if not may.news_post %}{% include "operator/_read_only.html" %}{% endif %}
+</div></div>
+{% if history %}<div class="card mt-3"><div class="card-body">
+  <h2>Recently</h2>
+  <ul class="list-unstyled small mb-0">{% for entry in history %}<li>{{ entry.created|date:"j M H:i" }} - {{ entry.actor_name }}: {{ entry.action }} <span class="font-monospace">{{ entry.target }}</span></li>{% endfor %}</ul>
+</div></div>{% endif %}
+{% endblock %}

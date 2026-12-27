@@ -1,14 +1,21 @@
 // Apps/UltraDBAdmin/engine/DbAdminTablePager.cpp
+// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.3.0 - MySQL: CAST AS CHAR, LIKE with '!' as the escape
 // Version: 0.2.0 - filters per column
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminTablePager.h"
 
+#include <UltraLocalisation/UltraLocalisation.h>
+
 #include <algorithm>
 #include <utility>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+
 namespace {
 
 // A LIKE pattern matching `text` literally: %, _ and the escape itself
@@ -37,18 +44,18 @@ const std::vector<FilterOp>& FilterOps() {
     return ops;
 }
 
-const char* FilterOpText(FilterOp op) {
+std::string FilterOpText(FilterOp op) {
     switch (op) {
-        case FilterOp::Contains:       return "contains";
-        case FilterOp::StartsWith:     return "starts with";
+        case FilterOp::Contains:       return Tr("contains");
+        case FilterOp::StartsWith:     return Tr("starts with");
         case FilterOp::Equals:         return "=";
         case FilterOp::NotEquals:      return "\u2260";
         case FilterOp::Less:           return "<";
         case FilterOp::LessOrEqual:    return "\u2264";
         case FilterOp::Greater:        return ">";
         case FilterOp::GreaterOrEqual: return "\u2265";
-        case FilterOp::IsNull:         return "is NULL";
-        case FilterOp::IsNotNull:      return "is not NULL";
+        case FilterOp::IsNull:         return Tr("is NULL");
+        case FilterOp::IsNotNull:      return Tr("is not NULL");
     }
     return "=";
 }
@@ -58,9 +65,15 @@ bool FilterTakesValue(FilterOp op) {
 }
 
 std::string FilterText(const ColumnFilter& filter) {
-    std::string text = filter.column + " " + FilterOpText(filter.op);
-    if (FilterTakesValue(filter.op)) text += " '" + filter.value + "'";
-    return text;
+    // The operators that are words read as a sentence; the symbols as written.
+    switch (filter.op) {
+        case FilterOp::Contains:   return TrF("{0} contains '{1}'", filter.column, filter.value);
+        case FilterOp::StartsWith: return TrF("{0} starts with '{1}'", filter.column, filter.value);
+        case FilterOp::IsNull:     return TrF("{0} is NULL", filter.column);
+        case FilterOp::IsNotNull:  return TrF("{0} is not NULL", filter.column);
+        default:                   break;
+    }
+    return filter.column + " " + FilterOpText(filter.op) + " '" + filter.value + "'";
 }
 
 TablePager::TablePager(std::string connection, UltraDbTableSchema table, size_t pageSize, SqlEngine engine)
@@ -70,13 +83,13 @@ TablePager::TablePager(std::string connection, UltraDbTableSchema table, size_t 
 bool TablePager::SetFilter(const ColumnFilter& filter, std::string& error) {
     error.clear();
     if (!HasColumn(table_, filter.column)) {
-        error = "The table has no column named " + filter.column + ".";
+        error = TrF("The table has no column named {0}.", filter.column);
         return false;
     }
     // "= nothing" would match the empty text only; "contains nothing" all
     // rows. Neither is what an empty field means: ask for a value.
     if (FilterTakesValue(filter.op) && filter.value.empty()) {
-        error = "Type a value to compare " + filter.column + " with, or choose \"is NULL\".";
+        error = TrF("Type a value to compare {0} with, or choose \"is NULL\".", filter.column);
         return false;
     }
     RemoveFilter(filter.column);

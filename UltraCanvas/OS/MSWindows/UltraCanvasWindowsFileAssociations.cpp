@@ -39,8 +39,9 @@
 // core calls this backend from both the UI thread and its prewarm worker.
 // All entry points are serialized by the core's backend mutex (see
 // UltraCanvasFileAssociationsBackend.h) — no locking here.
+// Version: 1.4.0 - ShowInFolder: Explorer with the file selected
 // Version: 1.3.2
-// Last Modified: 2026-10-01
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 // SHAssocEnumHandlers / IAssocHandler are Vista+ and SetThreadErrorMode is
@@ -576,6 +577,19 @@ bool LaunchDefault(const std::vector<std::string>& paths, std::string& outError)
                     ShellExecuteFailureText(opened) + ".";
     }
     return allOk;
+}
+
+bool ShowInFolder(const std::string& path, std::string& outError) {
+    ComScope com;
+    QuietLoaderScope quietLoader;
+    // With no children named, the item itself is the one selected in its
+    // folder. An Explorer window already on that folder comes forward.
+    PIDLIST_ABSOLUTE item = nullptr;
+    HRESULT hr = SHParseDisplayName(NativeShellPath(path).c_str(), nullptr, &item, 0, nullptr);
+    if (SUCCEEDED(hr) && item) hr = SHOpenFolderAndSelectItems(item, 0, nullptr, 0);
+    if (item) ILFree(item);
+    if (SUCCEEDED(hr)) return true;
+    return LaunchDefault({ PathToUtf8(PathFromUtf8(path).parent_path()) }, outError);
 }
 
 namespace {

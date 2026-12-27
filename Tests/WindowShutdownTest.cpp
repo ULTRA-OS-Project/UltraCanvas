@@ -23,19 +23,34 @@
 // all is the result. The X server answers the second - a window that was
 // really destroyed is BadWindow.
 //
+// 3. Its elements kept naming it. A window releases its elements only after
+//    its own destructor has run, so an element that reached for its window on
+//    its way out called into a half-destroyed one: the Filer, ending a file
+//    operation still running, hid the busy pointer through it and the process
+//    died in the cursor code. An element kept alive elsewhere named the dead
+//    window for good. The window now has its elements forget it first
+//    (ForgetDestroyedWindow), and so do the parts an element hands the window
+//    outside its children (a date picker's calendar, a popup list).
+//
 // X11 only (it asks the X server about windows the framework has dropped);
 // runs headless under Xvfb. Skips - rather than fails - without a display,
 // unless ULTRACANVAS_TEST_DISPLAY_REQUIRED says a display was to be there.
+// Version: 1.1.0 - the elements forget the window before it releases them: one destroyed with it
+//                  finds no window on its way out, one kept alive elsewhere names none, nor does
+//                  a kept date picker's calendar, which is not among its children
 // Version: 1.0.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasContainer.h"
+#include "UltraCanvasDatePicker.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasWindow.h"
 #include "DisplayRequired.h"
 
 #include <cstdlib>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -134,6 +149,17 @@ std::shared_ptr<UltraCanvasMenu> OpenMenuOn(TestApplication& app,
     return menu;
 }
 
+// An element that reaches for its window as it is destroyed, as the Filer
+// does to end a file operation still running: it reports what it found.
+class WindowProbe : public UltraCanvasUIElement {
+public:
+    using UltraCanvasUIElement::UltraCanvasUIElement;
+    std::function<void(UltraCanvasWindowBase*)> onDestroyed;
+    ~WindowProbe() override {
+        if (onDestroyed) onDestroyed(GetWindow());
+    }
+};
+
 } // namespace
 #endif
 
@@ -193,6 +219,45 @@ int main() {
         // it is checked here because the two must not disagree.)
         TEST("the X window was destroyed with it", !XWindowAlive(app.GetDisplay(), windowX));
         TEST("and so was the popup window's", !XWindowAlive(app.GetDisplay(), popupX));
+
+        // ===== The elements forget the window before it releases them =====
+        std::cerr << "\n-- A window destroyed with its elements --" << std::endl;
+        auto third = OpenWindow("Shutdown Elements");
+        if (!third) SKIP_ALL("the third window could not be created");
+        // A box holding an element kept alive here too, and one that only
+        // the box holds: that one goes with the window.
+        auto box = std::make_shared<UltraCanvasContainer>("ShutdownBox", 0, 0, 200, 100);
+        auto kept = std::make_shared<UltraCanvasUIElement>("ShutdownKept", 60, 20);
+        auto probe = std::make_shared<WindowProbe>("ShutdownProbe", 60, 20);
+        bool probeRan = false;
+        bool probeFoundWindow = true;
+        probe->onDestroyed = [&probeRan, &probeFoundWindow](UltraCanvasWindowBase* found) {
+            probeRan = true;
+            probeFoundWindow = found != nullptr;
+        };
+        // A date picker kept alive here: its calendar opens as a popup, so
+        // it is not among the picker's children - the picker hands it the
+        // window itself, and has to take it back itself.
+        auto picker = std::make_shared<UltraCanvasDatePicker>("ShutdownPicker", 0, 40, 160, 28);
+        box->AddChild(kept);
+        box->AddChild(probe);
+        box->AddChild(picker);
+        third->AddChild(box);
+        TEST("setup: the elements name their window",
+             box->GetWindow() == third.get() && kept->GetWindow() == third.get() &&
+             probe->GetWindow() == third.get() && picker->GetCalendar() &&
+             picker->GetCalendar()->GetWindow() == third.get());
+        std::weak_ptr<UltraCanvasUIElement> boxAlive = box;
+        box.reset();
+        probe.reset();
+        third.reset();
+        app.DestroyWindows();
+        TEST("the box went with the window", boxAlive.expired());
+        TEST("an element destroyed with its window finds no window on its way out",
+             probeRan && !probeFoundWindow);
+        TEST("an element kept alive elsewhere names no window afterwards", kept->GetWindow() == nullptr);
+        TEST("nor does a part outside its children: a kept date picker's calendar",
+             picker->GetWindow() == nullptr && picker->GetCalendar()->GetWindow() == nullptr);
 
         // ===== The application destroyed with a window still open =====
         // What UltraMail's message-pane suite did at the end of its main(),

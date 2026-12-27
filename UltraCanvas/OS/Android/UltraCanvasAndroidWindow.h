@@ -10,13 +10,14 @@
 // In desktop mode (UltraCanvasAndroidDesktop) a window is instead one of the
 // embedded window manager's: an image surface of its own size, composited
 // onto the desktop's output, which it moves, resizes, stacks and decorates.
+// Version: 1.7.0 - the soft keyboard: laid out above it (HandleKeyboardHeightChanged)
 // Version: 1.6.0 - phone mode: every window covers the surface, the top one of the stack presents
 // Version: 1.5.0 - desktop mode: a window of the embedded window manager
 // Version: 1.3.0 - a destructor, which releases the native half
 // Version: 1.2.0 - an in-place rotation resizes: the window's own size is re-read
 // Version: 1.1.0 - the surface is the window's real pixel size at any density
 // Version: 1.0.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -97,6 +98,10 @@ namespace UltraCanvas {
         void HandleNativeSurfaceDestroyed();
         // APP_CMD_WINDOW_RESIZED / APP_CMD_CONFIG_CHANGED.
         void HandleNativeSurfaceResized();
+        // The soft keyboard came up, went down or changed its height
+        // (UltraCanvasAndroidApplication::GetKeyboardHeightPx): the window is
+        // laid out again in the part of the screen above it.
+        void HandleKeyboardHeightChanged();
         // Hidden only because the surface went (backgrounded): shown again
         // when it comes back, and still the window the activity's focus is for.
         bool WaitsForSurface() const { return autoHiddenBySurfaceLoss; }
@@ -126,6 +131,13 @@ namespace UltraCanvas {
         bool autoHiddenBySurfaceLoss = false;
 
         bool CreateNativeCairoSurface();
+        // The keyboard's height over this window in physical px (0 while it
+        // is down, on the desktop, or when it would leave too little), the
+        // height left above it, and the buffer geometry for a surface that
+        // is shorter than the window while the keyboard is up.
+        int KeyboardHeightPx() const;
+        int VisiblePhysicalHeight() const;
+        void SetBufferGeometryFor(int surfW, int surfH);
         void DestroyNativeCairoSurface();
         // Copy the image surface into the ANativeWindow buffer, converting
         // Cairo's native-endian xRGB words to the buffer's RGBX byte order.

@@ -39,6 +39,8 @@
 // of time (Preload, a little after it starts), and a later Open shows that
 // list at once and reads it again behind it. One click starts an
 // application; a right click pins it to the taskbar or unpins it.
+// Version: 0.10.1 - Open(over): on the desktop's monitor - the new window was measured and
+//                   centred on whichever monitor the platform first put it on
 // Version: 0.10.0 - the display switch as icons, the cards first and the
 //                   default; a settings button (Hooks::openSettings); the
 //                   cards' style and heading size (Hooks::cardStyle,
@@ -99,6 +101,7 @@ namespace UltraCanvas {
     class UltraCanvasSimpleListModel;
     class UltraCanvasTreeView;
     class UltraCanvasUIElement;
+    class UltraCanvasWindowBase;
     struct UCEvent;
 }
 
@@ -188,7 +191,8 @@ public:
     explicit UltraDesktopAppStarter(Hooks hooks);
     ~UltraDesktopAppStarter();
 
-    void Open();
+    // On the monitor of `over` (the desktop's window)
+    void Open(UltraCanvas::UltraCanvasWindowBase* over = nullptr);
     void Raise();
     // Open while its window is: a window destroyed without its close
     // (the system took it down) opens anew rather than being raised.

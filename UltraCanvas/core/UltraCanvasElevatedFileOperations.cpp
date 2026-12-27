@@ -4,13 +4,14 @@
 // every platform), the command-line and report encodings the two processes
 // agree on, and the fallbacks for platforms without a backend. Every
 // operating-system call lives in OS/<Platform>/.
+// Version: 1.3.0 - RegisterHelperTask / RunElevatedTask: other modules' tasks in the helper
 // Version: 1.2.0 - the helper removes through UltraCanvasFileRemoval: read-only
 //                  folders lifted too, delete-pending entries a success, and
 //                  a failure names the entry inside that refused and says
 //                  when a program holds it
 // Version: 1.1.0 - IsAvailable() asks NativeCanStartElevatedCopy (MSIX packages)
 // Version: 1.0.0
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #include "UltraCanvasElevatedFileOperations.h"
 #include "UltraCanvasFileRemoval.h"   // RemoveFileSystemTree
@@ -18,6 +19,8 @@
 
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -38,6 +41,24 @@ namespace UltraCanvas {
             fs::path PathFromUtf8(const std::string& utf8) {
                 return std::filesystem::path(std::u8string(utf8.begin(), utf8.end()));   // path-string-ok: char8_t is UTF-8 by definition
             }
+
+            // The other modules' tasks, by flag. Filled from static
+            // initialisers, so a function-local static: it exists before the
+            // first of them runs, whatever order the files are initialised in.
+            struct TaskTable {
+                std::mutex mutex;
+                std::map<std::string, HelperTask> tasks;
+            };
+            TaskTable& Tasks() {
+                static TaskTable table;
+                return table;
+            }
+            HelperTask FindTask(const std::string& flag) {
+                TaskTable& table = Tasks();
+                std::lock_guard<std::mutex> lock(table.mutex);
+                auto it = table.tasks.find(flag);
+                return it == table.tasks.end() ? nullptr : it->second;
+            }
         }
 
         // ===== NO-BACKEND FALLBACKS =====
@@ -56,6 +77,11 @@ namespace UltraCanvas {
                                      ElevatedDeleteResult&) {
             return false;
         }
+
+        bool NativeRunElevatedTask(const std::string&, const std::vector<std::string>&,
+                                   ElevatedTaskResult&) {
+            return false;
+        }
 #endif
 
         // ===== HOST SIDE =====
@@ -66,7 +92,18 @@ namespace UltraCanvas {
                 for (int i = 0; i < argc; ++i)
                     args.emplace_back(argv[i] ? argv[i] : "");
             }
-            if (args.size() < 2 || args[1] != kHelperDeleteFlag) return false;
+            if (args.size() < 2) return false;
+            if (args[1] != kHelperDeleteFlag) {
+                // Another module's task, or an ordinary start.
+                HelperTask task = FindTask(args[1]);
+                if (!task) return false;
+                if (args.size() < 3 || args[2].empty()) {
+                    exitCode = kHelperExitBadArguments;
+                    return true;
+                }
+                exitCode = task(args[2], std::vector<std::string>(args.begin() + 3, args.end()));
+                return true;
+            }
 
             // From here on this process IS the helper: whatever happens, the
             // caller returns exitCode instead of starting the application.
@@ -121,6 +158,40 @@ namespace UltraCanvas {
                 result.outcome = ElevatedOutcome::Unavailable;
                 result.error = "Retrying with administrator rights is not "
                                "available on this platform.";
+            }
+            return result;
+        }
+
+        // ===== OTHER WORK AS ADMINISTRATOR =====
+        bool RegisterHelperTask(const std::string& flag, HelperTask task) {
+            if (!task || flag.rfind("--uc-elevated-", 0) != 0 || flag == kHelperDeleteFlag ||
+                flag.find_first_of(" \t\"") != std::string::npos)
+                return false;
+            TaskTable& table = Tasks();
+            std::lock_guard<std::mutex> lock(table.mutex);
+            return table.tasks.emplace(flag, task).second;
+        }
+
+        ElevatedTaskResult RunElevatedTask(const std::string& flag,
+                                           const std::vector<std::string>& arguments) {
+            ElevatedTaskResult result;
+            if (!FindTask(flag)) {
+                // The elevated copy would not know it either, and would start
+                // the whole application as administrator instead.
+                result.outcome = ElevatedOutcome::Failed;
+                result.error = "No task is registered for " + flag + ".";
+                return result;
+            }
+            if (!IsAvailable()) {
+                result.outcome = ElevatedOutcome::Unavailable;
+                result.error = helperInstalled
+                        ? "Running this as administrator is not available here."
+                        : "The application has not enabled running work as administrator.";
+                return result;
+            }
+            if (!NativeRunElevatedTask(flag, arguments, result)) {
+                result.outcome = ElevatedOutcome::Unavailable;
+                result.error = "Running this as administrator is not available on this platform.";
             }
             return result;
         }

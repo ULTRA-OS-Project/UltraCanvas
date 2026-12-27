@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "無法錄製影片：{0}",
   "After a snip": "擷取後",
   "All screens together: {0} × {1} px (key A or Enter)": "所有螢幕合在一起：{0} × {1} px（按鍵 A 或 Enter）",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "另一個程式佔用了 Print Screen 鍵，因此它仍依該程式的設定運作——通常是桌面或視窗管理員內建的截圖快速鍵。請從該程式的鍵盤快速鍵中移除 Print，然後按一下「重試」。",
   "Another type:": "其他格式：",
   "Behaviour": "行為",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "行為 - 從桌面擷取後是否顯示視窗。",
@@ -86,7 +87,6 @@
   "The file could not be written.": "無法寫入檔案。",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "檔案名稱為 Screen recording <日期> <時間>。目前不會錄製聲音，畫面中也不包含指標。",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "檔案名稱為 Screenshot <日期> <時間>，格式為「檔案格式」頁中所選的格式。預設資料夾是 Pictures 資料夾中的 Screenshots，會在首次需要時建立。",
-  "The folder could not be opened: {0}": "無法開啟資料夾：{0}",
   "The folder {0} could not be created: {1}": "無法建立資料夾 {0}：{1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "選擇矩形時，以及在形狀為「視窗」時拖曳出區域的過程中，會顯示放大鏡。正在拖曳的矩形也會畫在其中，因此可以看到它包含哪些像素。",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "「其他格式」下的清單包含此版本可寫入的所有其他圖片格式。格式的設定（品質、壓縮）與架構的「儲存」對話方塊所用的相同，並與其他應用程式共用。無論選擇何種格式，剪貼簿一律取得 PNG。",
@@ -130,7 +130,6 @@
   "Window: the window you click": "視窗：按一下的視窗",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "兩者皆關閉時，擷取內容只會顯示在視窗中，其餘操作由「另存新檔」和「複製」完成。無論此處如何設定，「另存新檔」一律提供所有格式和任何資料夾。",
   "Write every picture to the folder below": "將每張圖片寫入下方資料夾",
-  "{0} fps": "{0} fps",
   "{0} recorded": "已錄製 {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

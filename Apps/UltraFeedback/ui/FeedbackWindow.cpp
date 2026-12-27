@@ -1,4 +1,6 @@
 // Apps/UltraFeedback/ui/FeedbackWindow.cpp
+// Version: 0.2.1 - the sidebar's Following (the list) has its own catalogue entry, apart from the
+//                  item button's Following (the state): one word in English, two in most languages
 // Version: 0.2.0 - a Theme button in the top bar: System, Light or Dark for UltraFeedback alone
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -231,7 +233,9 @@ std::shared_ptr<UltraCanvasContainer> FeedbackWindow::BuildSidebar() {
     navRoadmap_->onClick = [this]() { ShowView(View::Roadmap); };
     navMine_ = MakeNav("fbNavMine", Tr("My items"));
     navMine_->onClick = [this]() { ShowView(View::Mine); };
-    navFollowing_ = MakeNav("fbNavFollowing", Tr("Following"));
+    // Its own entry: the list of what you follow, where the item's button says the state
+    // ("Following" - you follow it). One word in English, two in most languages.
+    navFollowing_ = MakeNav("fbNavFollowing", TrC("list", "Following"));
     navFollowing_->onClick = [this]() { ShowView(View::Following); };
     for (const auto& nav : {navBoard_, navRoadmap_, navMine_, navFollowing_}) side->AddChild(nav);
     side->AddStretchSpacer(1);

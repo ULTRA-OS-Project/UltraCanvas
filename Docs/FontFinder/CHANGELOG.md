@@ -1,3 +1,7 @@
+#### 2026-12-16 *0.1.4*
+- **19 texts that were English in 28 languages are translated** (German
+  had them): the file-information rows and the card settings.
+
 #### 2026-12-13 *0.1.3*
 - **A font with nothing to see says so.** A family whose preview has no ink
   at all (Adobe Blank, made to draw nothing) shows *This font has no visible

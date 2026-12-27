@@ -4,9 +4,10 @@
 // a brand and that a brand name worn by a foreign domain is not a match), the
 // address-book index, the classification that turns all of it into a badge,
 // and the icon cache with a fake fetcher.
+// Version: 0.3.1 - finding a page's icons is tested with UltraNet (test_site_icon.cpp)
 // Version: 0.3.0 - the icon loader (Request, the ready handler, a cache that
 //                  goes away mid-download), website icons (SiteIconKey,
-//                  FindSiteIconUrls, the page fetcher, the favicon fallback)
+//                  the page fetcher, the favicon fallback)
 // Version: 0.2.0 - the phishing-target registry: consistency, categories,
 //                  keyword-only names, mailbox addresses in display names
 // Version: 0.1.0
@@ -627,37 +628,6 @@ TEST(site_icon_key_is_the_registrable_domain) {
     REQUIRE_EQ(SiteIconKey("192.168.0.10"), std::string());
     REQUIRE_EQ(SiteIconKey("bad_name.com"), std::string());
     REQUIRE_EQ(SiteIconKey(""), std::string());
-}
-
-TEST(site_icon_urls_are_ranked_and_resolved) {
-    const std::string html =
-        "<!doctype html><html><head><title>Shop</title>\n"
-        "<link rel=\"stylesheet\" href=\"/s.css\">\n"
-        "<link rel=\"icon\" href=\"/favicon-16.png\" sizes=\"16x16\">\n"
-        "<link rel='icon' type='image/png' sizes='32x32' href='img/fav32.png?v=2&amp;x=1'>\n"
-        "<link rel=\"apple-touch-icon\" href=\"//cdn.example.net/touch.png\">\n"
-        "<link rel=\"icon\" href=\"/icon.svg\" type=\"image/svg+xml\">\n"
-        "<link rel=\"mask-icon\" href=\"/mask.svg\" color=\"#000\">\n"
-        "<LINK REL=\"SHORTCUT ICON\" HREF=\"../legacy.ico\">\n"
-        "<link rel=\"icon\" href=\"data:image/png;base64,AAAA\">\n"
-        "<link rel=\"icon\" href=\"javascript:alert(1)\">\n"
-        "</head><body><link rel=\"icon\" href=\"/late.png\"></body></html>";
-    const auto urls = FindSiteIconUrls(html, "https://www.example.com/en/index.html?lang=en");
-    const std::vector<std::string> expected = {
-        "https://www.example.com/en/img/fav32.png?v=2&x=1",   // a size a badge can use
-        "https://cdn.example.net/touch.png",                  // the home-screen icon
-        "https://www.example.com/legacy.ico",                 // no stated size
-        "https://www.example.com/icon.svg",                   // SVG
-        "https://www.example.com/favicon-16.png",             // tiny
-        "https://www.example.com/favicon.ico",                // the fallback
-    };
-    REQUIRE_EQ(urls.size(), expected.size());
-    for (std::size_t i = 0; i < expected.size(); ++i) REQUIRE_EQ(urls[i], expected[i]);
-
-    // A page that names no icon still has the site's /favicon.ico.
-    const auto bare = FindSiteIconUrls("<html><body>Hello</body></html>", "http://example.org");
-    REQUIRE_EQ(bare.size(), static_cast<std::size_t>(1));
-    REQUIRE_EQ(bare[0], std::string("http://example.org/favicon.ico"));
 }
 
 TEST(site_icon_comes_from_the_page_the_site_serves) {

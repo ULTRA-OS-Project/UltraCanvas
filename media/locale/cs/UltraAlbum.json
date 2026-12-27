@@ -1,0 +1,39 @@
+{
+  "@language": "cs",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "one": "{n} fotka",
+    "few": "{n} fotky",
+    "other": "{n} fotek"
+  },
+  "1 selected": {
+    "one": "Vybrána {n}",
+    "few": "Vybrány {n}",
+    "other": "Vybráno {n}"
+  },
+  "1 video": {
+    "one": "{n} video",
+    "few": "{n} videa",
+    "other": "{n} videí"
+  },
+  "Allow access": "Povolit přístup",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "Povolte fotky a videa v části Oprávnění v nastavení aplikace UltraAlbum.",
+  "Ask again": "Zeptat se znovu",
+  "Choose more": "Vybrat další",
+  "Choose photos": "Vybrat fotky",
+  "Days": "Dny",
+  "No access to your photos": "Bez přístupu k fotkám",
+  "No photos here": "Nejsou tu žádné fotky",
+  "No photos yet": "Zatím žádné fotky",
+  "Only the photos you chose are shown.": "Zobrazují se jen fotky, které jste vybrali.",
+  "Open settings": "Otevřít nastavení",
+  "Reading your photos": "Načítají se vaše fotky",
+  "See your photos here": "Prohlížejte si zde své fotky",
+  "Select": "Vybrat",
+  "The photos and videos you take appear here.": "Zde se objeví fotky a videa, které pořídíte.",
+  "This photo cannot be opened. Its file may be gone.": "Tuto fotku nelze otevřít. Její soubor už možná neexistuje.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum zatím neumí číst fotky z tohoto zařízení.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum nesmí číst fotky a videa v tomto zařízení, takže není co zobrazit.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum zobrazuje fotky a videa v tomto zařízení. Zůstávají v něm: nic se neodesílá.",
+  "You have not chosen any photos for UltraAlbum.": "Pro UltraAlbum jste nevybrali žádné fotky."
+}

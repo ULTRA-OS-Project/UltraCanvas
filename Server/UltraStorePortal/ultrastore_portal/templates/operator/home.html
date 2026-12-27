@@ -4,6 +4,7 @@
 <div class="page-head"><h1>Review queue</h1></div>
 <div class="panels">
 {% if selling_missing %}<div class="alert alert-warning"><b>The store is not selling:</b> paid apps show their price and nothing can be bought. Missing: {{ selling_missing|join:", " }}</div>{% endif %}
+{% if still_charged %}<div class="alert alert-warning"><b>Buyers who may still be charged:</b> the licence is taken back and the payment provider has not ended the recurring payment.{% for order in still_charged %} <a href="{% url 'operator:order' order.pk %}">{{ order.app_name }}, {{ order.payer_email|default:order.public_id }}</a>{% if not forloop.last %},{% endif %}{% endfor %}</div>{% endif %}
 <div><div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-3">
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Releases in review</span><b>{{ queue|length }}</b></div></div></div>
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Publisher applications</span><b>{{ applications|length }}</b></div></div></div>

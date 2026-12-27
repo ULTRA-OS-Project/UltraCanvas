@@ -406,7 +406,8 @@ namespace UltraCanvas {
         // Load image with libvips
         vips::VImage img;
         try {
-            img = vips::VImage::new_from_file(imagePath.c_str());
+            // Upright by its EXIF orientation, as the file loader reads pictures.
+            img = UltraCanvasFileLoader::OrientDecodedImage(vips::VImage::new_from_file(imagePath.c_str()));
         } catch (const vips::VError& e) {
             setErr(std::string("Failed to open image: ") + e.what());
             return results;

@@ -1,5 +1,17 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.29.0 - the end of a finger's scroll goes to the element first (EndScrollByTouch), then flings it
+// Version: 1.28.4 - a second finger landing ends the first one's press without a click: a pinch that
+//                  began on a button pressed it (EndTouchPressForGesture)
+// Version: 1.28.3 - the export previews still being made are waited for before the image library shuts
+//                  down (UltraCanvasExportPreview::FinishBackgroundWork)
+// Version: 1.28.2 - a hold goes to the element that was pressed, moved with it: the keyboard its press
+//                  raised moves a field at the bottom of a phone's screen away from the finger
+// Version: 1.28.1 - a finger's press starts no hover tooltip: a tap left the element's tooltip up on a
+//                  phone, with no mouse to move away
+// Version: 1.28.0 - press and hold: a finger resting on one spot for half a second sends the element
+//                  under it a right press (its context menu); when one takes it, the finger's press
+//                  is ended unclicked and the rest of its gesture goes nowhere (TouchHoldFired)
 // Version: 1.27.0 - finger-drag scrolling: HandleTouchScroll turns a finger's press that drags
 //                  over a scroll view into scrolling (ScrollByTouch) and flings it on when let go
 // Version: 1.26.3 - Escape closes one popup per press (UltraCanvasWindowBase::HandlePopupEscapeKey):
@@ -65,10 +77,11 @@
 //                  the bundled fonts when the scan takes long (AdoptSystemFontsWithin);
 //                  Initialize() times each of its steps (GetStartupTimings)
 // Version: 1.5.2 - modal fixes: close transient children with parent, ignore unmapped modals, raise modal on outside click
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
+#include "UltraCanvasExportPreview.h"
 #include "UltraCanvasSettingsWatcher.h"
 #include "UltraCanvasSettingsFolder.h"
 #include <algorithm>
@@ -173,6 +186,7 @@ namespace UltraCanvas {
         // ShutdownImageSubsysterm): left running into exit, it loaded
         // ImageMagick's coders after libgomp's finaliser and aborted the
         // exit in goacc_register (UCImageRaster::FinishImageMagickWarmUp).
+        UltraCanvasExportPreview::FinishBackgroundWork();   // the same, for a preview
         UCImage::FinishImageMagickWarmUp();
         if (themeHandler != 0) UltraCanvasTheme::RemoveChangeHandler(themeHandler);
         themeHandler = 0;
@@ -1659,6 +1673,7 @@ namespace UltraCanvas {
         StopSettingsWatcher();
         ShutdownNative();
 
+        UltraCanvasExportPreview::FinishBackgroundWork();
         UCImage::ShutdownImageSubsysterm();
         RunAfterMainLoop();
     }
@@ -1748,7 +1763,10 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasApplicationBase::CleanupWindowReferences(UltraCanvasWindowBase* win) {
-        if (touchScroll.window == win) touchScroll = TouchScrollState{};
+        if (touchScroll.window == win) {
+            touchScroll = TouchScrollState{};
+            CancelTouchHold();
+        }
         if (touchFling.scroller && touchFling.scroller->GetWindow() == win) StopTouchFling();
         UnregisterModalWindow(win);
         // A tooltip of the window goes with it, and so does the tooltip's own
@@ -2466,20 +2484,26 @@ namespace UltraCanvas {
 
                         hoveredElement = elementUnderPointer;
                         // Show tooltip if element has one; a structured
-                        // TooltipContent wins over the plain-text tooltip
+                        // TooltipContent wins over the plain-text tooltip.
+                        // Not for a finger: a tap is a press where it lands,
+                        // and the element under it then counted as hovered,
+                        // so its tooltip came up after the delay and stayed -
+                        // there is no mouse to move away. On a phone a hold
+                        // is what asks about an element, and it opens the
+                        // element's menu.
                         auto& tooltipContent = elementUnderPointer->GetTooltipContent();
-                        if (tooltipContent && !tooltipContent->Empty()) {
+                        if (!event.fromTouch && tooltipContent && !tooltipContent->Empty()) {
                             UltraCanvasTooltipManager::UpdateAndShowTooltip(
                                     targetWindow, *tooltipContent,
                                     event.pointerWindow);
-                        } else if (!elementUnderPointer->GetTooltip().empty()) {
+                        } else if (!event.fromTouch && !elementUnderPointer->GetTooltip().empty()) {
                             UltraCanvasTooltipManager::UpdateAndShowTooltip(
                                     targetWindow, elementUnderPointer->GetTooltip(),
                                     event.pointerWindow);
                         }
                     }
                     // Update tooltip position as mouse moves
-                    if (elementUnderPointer->HasTooltip() &&
+                    if (!event.fromTouch && elementUnderPointer->HasTooltip() &&
                         (UltraCanvasTooltipManager::IsVisible() || UltraCanvasTooltipManager::IsPending())) {
                         UltraCanvasTooltipManager::UpdateTooltipPosition(
                             event.pointerWindow);
@@ -2615,9 +2639,8 @@ namespace UltraCanvas {
     // ===== FINGER-DRAG SCROLLING =====
 
     namespace {
-        // How far a finger moves before its press is taken for a drag, in
-        // logical pixels: Android's touch slop is 8 dp, iOS's about 10 points.
-        constexpr int kTouchScrollSlop = 10;
+        // How far a finger moves before its press is taken for a drag.
+        constexpr int kTouchScrollSlop = UltraCanvasApplicationBase::TouchDragSlop;
         // The finger's speed when it lets go is measured over its last
         // positions in this window; a finger that rested this long before
         // lifting has stopped, and the content stays where it is.
@@ -2634,11 +2657,16 @@ namespace UltraCanvas {
         // Where the release that ends a press a scroll took lands: outside
         // every element, so nothing takes it for a click.
         constexpr int kFarOutside = -1000000;
+        // How long a finger rests on one spot before its press is a hold:
+        // Android's long-press timeout, and about what iOS waits before a
+        // context menu.
+        constexpr unsigned kTouchHoldMs = 500;
     }
 
     bool UltraCanvasApplicationBase::HandleTouchScroll(const UCEvent& event,
                                                        UltraCanvasWindowBase* window) {
-        if (endingTouchPress) return false;   // EndTouchPress's own release
+        // EndTouchPress's own release, and the right press a hold sends.
+        if (endingTouchPress || touchHoldDispatching) return false;
         TouchScrollState& ts = touchScroll;
         const auto now = std::chrono::steady_clock::now();
         auto addSample = [&](const Point2Di& at) {
@@ -2653,7 +2681,11 @@ namespace UltraCanvas {
             case UCEventType::MouseDoubleClick: {
                 // Any press stops a fling. A finger's that did is spent on
                 // it, as on every touch platform: no click, no drag.
+                CancelTouchHold();
+                touchHeld = false;
                 const bool stoppedFling = StopTouchFling();
+                // The release of the last drag never came: it ends here.
+                if (ts.scrolling && ts.scroller) ts.scroller->EndScrollByTouch(0.0f, 0.0f);
                 ts = TouchScrollState{};
                 if (!event.fromTouch || event.button != UCMouseButton::Left || !window) return false;
                 ts.tracking = true;
@@ -2662,12 +2694,20 @@ namespace UltraCanvas {
                 ts.start = ts.last = event.pointerWindow;
                 if (!stoppedFling) {
                     ts.pressed = window->FindElementAtPoint(event.pointerWindow, true);
+                    if (ts.pressed) ts.pressedAt = ts.pressed->GetPositionInWindow();
+                    // Resting here a moment makes it a hold.
+                    StartTouchHold();
                 }
                 addSample(event.pointerWindow);
                 return stoppedFling;
             }
 
             case UCEventType::MouseMove: {
+                // A hold's finger moving on: the gesture is spent.
+                if (touchHeld && event.fromTouch) return true;
+                // A drag that is the element's own: only where the finger is,
+                // for a second finger ending it (MouseUp).
+                if (!ts.tracking && event.fromTouch && window == ts.window) ts.last = event.pointerWindow;
                 if (!ts.tracking || !event.fromTouch || window != ts.window) return false;
                 const Point2Di at = event.pointerWindow;
                 addSample(at);
@@ -2675,13 +2715,21 @@ namespace UltraCanvas {
                     const int dx = at.x - ts.start.x;
                     const int dy = at.y - ts.start.y;
                     if (dx * dx + dy * dy < kTouchScrollSlop * kTouchScrollSlop) return ts.swallow;
+                    // The finger moved off the spot: a drag, not a hold.
+                    CancelTouchHold();
                     UltraCanvasUIElement* scroller = FindTouchScroller(window, ts.start, dx, dy);
                     if (!scroller) {
                         // Nothing scrolls that way, or the element under the
                         // finger keeps its drag: the press goes on as it
                         // began (a swallowed one stays swallowed).
-                        if (!ts.swallow) ts = TouchScrollState{};
-                        return ts.swallow;
+                        if (ts.swallow) return true;
+                        TouchScrollState own;
+                        own.window = ts.window;
+                        own.pressed = ts.pressed;
+                        own.start = ts.start;
+                        own.last = at;
+                        ts = own;
+                        return false;
                     }
                     if (!ts.swallow) EndTouchPress(window);
                     ts.scrolling = true;
@@ -2699,20 +2747,46 @@ namespace UltraCanvas {
             }
 
             case UCEventType::MouseUp: {
-                if (!ts.tracking) return false;
+                CancelTouchHold();
+                if (touchHeld) {
+                    // The release of a hold: not a click on what was held,
+                    // nor a pick from the menu that opened under the finger.
+                    touchHeld = false;
+                    ts = TouchScrollState{};
+                    return true;
+                }
+                // A second finger landed, and the backend ends the first
+                // one's press: two fingers are a gesture, not a click.
+                if (event.fromTouch && event.touchPointCount >= 2 && window && window == ts.window &&
+                    !ts.scrolling && !ts.swallow) {
+                    EndTouchPressForGesture(window, event.touchPointCount);
+                    ts = TouchScrollState{};
+                    return true;
+                }
+                if (!ts.tracking) {
+                    ts = TouchScrollState{};
+                    return false;
+                }
                 const bool taken = ts.scrolling || ts.swallow;
-                // A second finger ending the mouse path (a pinch beginning)
-                // is no fling.
-                if (ts.scrolling && ts.scroller && event.touchPointCount < 2) {
-                    if (event.fromTouch && window == ts.window) addSample(event.pointerWindow);
-                    const auto& newest = ts.samples.back();
-                    const auto& oldest = ts.samples.front();
-                    const double seconds = std::chrono::duration<double>(newest.first - oldest.first).count();
-                    if (seconds > 0.0 && now - newest.first <= kTouchRestBeforeLift) {
-                        const float vx = static_cast<float>((newest.second.x - oldest.second.x) / seconds);
-                        const float vy = static_cast<float>((newest.second.y - oldest.second.y) / seconds);
-                        if (std::hypot(vx, vy) >= kTouchFlingMinSpeed) StartTouchFling(ts.scroller, vx, vy);
+                if (ts.scrolling && ts.scroller) {
+                    float vx = 0.0f, vy = 0.0f;
+                    // A second finger ending the mouse path (a pinch
+                    // beginning) is no fling.
+                    if (event.touchPointCount < 2) {
+                        if (event.fromTouch && window == ts.window) addSample(event.pointerWindow);
+                        const auto& newest = ts.samples.back();
+                        const auto& oldest = ts.samples.front();
+                        const double seconds = std::chrono::duration<double>(newest.first - oldest.first).count();
+                        if (seconds > 0.0 && now - newest.first <= kTouchRestBeforeLift) {
+                            vx = static_cast<float>((newest.second.x - oldest.second.x) / seconds);
+                            vy = static_cast<float>((newest.second.y - oldest.second.y) / seconds);
+                        }
                     }
+                    // One that settles by itself is not flung (and may be
+                    // gone once it has: ts.scroller is cleared then).
+                    if (!ts.scroller->EndScrollByTouch(vx, vy) && ts.scroller &&
+                        std::hypot(vx, vy) >= kTouchFlingMinSpeed)
+                        StartTouchFling(ts.scroller, vx, vy);
                 }
                 ts = TouchScrollState{};
                 return taken;
@@ -2736,14 +2810,34 @@ namespace UltraCanvas {
         return nullptr;
     }
 
+    void UltraCanvasApplicationBase::EndTouchPressForGesture(UltraCanvasWindowBase* window, int fingers) {
+        const TouchScrollState& ts = touchScroll;
+        // What a finger drags - a slider's thumb, a drawing surface - is let
+        // go where the finger was: a release far outside would end a line
+        // being drawn there. In any direction, as a press that has not moved
+        // yet has none.
+        const UltraCanvasUIElement* pressed = ts.pressed;
+        const bool dragged = (!ts.tracking && capturedElement) ||
+                (pressed && (pressed->ClaimsTouchDrag(ts.start, kTouchScrollSlop, 0) ||
+                             pressed->ClaimsTouchDrag(ts.start, -kTouchScrollSlop, 0) ||
+                             pressed->ClaimsTouchDrag(ts.start, 0, kTouchScrollSlop) ||
+                             pressed->ClaimsTouchDrag(ts.start, 0, -kTouchScrollSlop)));
+        EndTouchPress(window, dragged ? ts.last : Point2Di(kFarOutside, kFarOutside), fingers);
+    }
+
     void UltraCanvasApplicationBase::EndTouchPress(UltraCanvasWindowBase* window) {
+        EndTouchPress(window, Point2Di(kFarOutside, kFarOutside), 0);
+    }
+
+    void UltraCanvasApplicationBase::EndTouchPress(UltraCanvasWindowBase* window, const Point2Di& at, int fingers) {
         UCEvent release;
         release.type = UCEventType::MouseUp;
         release.button = UCMouseButton::Left;
         release.fromTouch = true;
+        release.touchPointCount = fingers;
         release.targetWindow = window->GetWindowWeakPtr();
         release.nativeWindowHandle = window->GetNativeHandle();
-        release.pointerWindow = Point2Di(kFarOutside, kFarOutside);
+        release.pointerWindow = at;
         release.pointer = release.pointerWindow;
         release.pointerGlobal = release.pointerWindow;
 
@@ -2769,6 +2863,58 @@ namespace UltraCanvas {
         UltraCanvasTooltipManager::HideTooltip();
         endingTouchPress = false;
         touchScroll.pressed = nullptr;
+    }
+
+    void UltraCanvasApplicationBase::StartTouchHold() {
+        CancelTouchHold();
+        touchHoldTimer = StartTimer(kTouchHoldMs, false, [this](TimerId) { TouchHoldFired(); });
+    }
+
+    void UltraCanvasApplicationBase::CancelTouchHold() {
+        if (touchHoldTimer != InvalidTimerId) StopTimer(touchHoldTimer);
+        touchHoldTimer = InvalidTimerId;
+    }
+
+    void UltraCanvasApplicationBase::TouchHoldFired() {
+        touchHoldTimer = InvalidTimerId;   // a one-shot: spent
+        TouchScrollState& ts = touchScroll;
+        // Still down, on the spot, and not spent on a fling it stopped.
+        if (!ts.tracking || ts.scrolling || ts.swallow || !ts.window) return;
+        UltraCanvasWindowBase* window = ts.window;
+        // A hold inside an open popup (a menu, a drop-down's list) is a press
+        // like any other: what it would open, it opens with a tap.
+        if (window->GetActivePopupElement()) return;
+        // What was pressed, which may have moved since: the point goes with it.
+        UltraCanvasUIElement* under = ts.pressed;
+        if (!under || !under->IsVisible() || under->GetWindow() != window) return;
+        const Point2Df movedTo = under->GetPositionInWindow();
+        const Point2Di at(ts.start.x + static_cast<int>(std::lround(movedTo.x - ts.pressedAt.x)),
+                          ts.start.y + static_cast<int>(std::lround(movedTo.y - ts.pressedAt.y)));
+
+        UCEvent press;
+        press.type = UCEventType::MouseDown;
+        press.button = UCMouseButton::Right;
+        press.fromTouch = true;
+        press.touchPointCount = 1;
+        press.targetWindow = window->GetWindowWeakPtr();
+        press.nativeWindowHandle = window->GetNativeHandle();
+        press.pointerWindow = at;
+        press.pointer = press.pointerWindow;
+        press.pointerGlobal = press.pointerWindow;
+        // No hover from a finger: the press is the element's first word.
+        UltraCanvasTooltipManager::HideTooltipImmediately();
+        touchHoldDispatching = true;
+        const bool taken = HandleEventWithBubbling(under, press);
+        touchHoldDispatching = false;
+        // Nothing has a menu here: the press goes on, and its release clicks.
+        if (!taken) return;
+
+        // The finger's own press ends where nothing can be clicked, and the
+        // rest of its gesture is spent. No right release follows: a menu that
+        // opened under the finger would take it for a pick. (A handler that
+        // closed the window has had its references cleared already.)
+        if (touchScroll.window == window) EndTouchPress(window);
+        touchHeld = true;
     }
 
     void UltraCanvasApplicationBase::StartTouchFling(UltraCanvasUIElement* scroller, float vx, float vy) {

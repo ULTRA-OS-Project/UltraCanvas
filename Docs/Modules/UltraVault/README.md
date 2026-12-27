@@ -151,7 +151,7 @@ vault.Lock();                                       // wipes the derived key
 | Taking turns | `Use(function)`, `UseWithPassphrase(passphrase, function)` - opens this vault's file, runs the function, closes it again, under the lock every `DeviceKeyVault` in the process shares. The process has **one** open UltraVault store, so two vaults in one program (two messenger providers, say) take turns in it; a vault unlocked directly keeps working too - it re-opens its own file before each read or write when another vault took the store meanwhile (see below) |
 | Unlocking | `TryAutoUnlock()`, `Unlock(passphrase) -> UnlockStatus`, `GetLastUnlockStatus()` (why the last attempt left it closed), `DescribeUnlockStatus(status)` (that, in words), `PersistDeviceKey(passphrase)`, `IsUnlocked()`, `Lock()`, `Exists()`, `VaultPath()` |
 | A Primary Password | `NeedsPassphrase()` (a vault without a device key: it opens only with its passphrase), `ChangePassphrase(current, new, keepAsDeviceKey)`, `NewDeviceKey()`, `ForgetDeviceKey()` - see below |
-| Secrets | `Store(account, secret)`, `Retrieve(account, out)`, `Has(account)`, `Remove(account)`, `KeyFor(account)` |
+| Secrets | `Store(account, secret)`, `Retrieve(account, out)`, `Has(account)`, `Holds(account)` (whether there is one, without opening the file each time - see below), `Remove(account)`, `KeyFor(account)` |
 | OAuth2 token sets | `StoreOAuthTokens`, `RetrieveOAuthTokens`, `HasOAuthTokens`, `RemoveOAuthTokens`, `MethodFor(account) -> SignInMethod` |
 
 `UnlockStatus` tells a wrong master password (`WrongPassphrase` — also what a
@@ -200,6 +200,24 @@ key is written beside the old one first (`device.key.next`, which
 opens it is on disk. A device key left by an interrupted change to a Primary
 Password no longer opens the file; the application asks for the passphrase
 and, once it works, calls `ForgetDeviceKey()`.
+
+**Is there a secret?** Opening a vault derives its key, which is slow on
+purpose (Argon2id: about a tenth of a second and 64 MB), so a question asked
+at every event - "is somebody signed in here?" - must not open it. It is put
+to `Holds(account)`, on a vault that may well be closed:
+
+<!-- doc-check: UltraVault::DeviceKeyVault vault; -->
+```cpp
+if (vault.Holds("session")) { /* sign in with what is stored */ }
+```
+
+It opens the file (as `Use()` does) the first time, and again only once the
+file or its device key has changed; between, the answer comes from memory and
+waits for no other vault. Only the yes or no is remembered, for the accounts
+asked for, never a secret, and every `Store` and `Remove` in the process keeps
+it right. A vault with no file yet holds nothing, and asking makes none.
+Behind a Primary Password the file cannot be opened for the question: ask
+`NeedsPassphrase()` first.
 
 UltraVault itself is one store per process, so several `DeviceKeyVault`s
 in one program - ChatCube's three messenger providers, each with its own

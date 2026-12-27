@@ -24,6 +24,8 @@
 // The GridLayout gaps are the border-spacing: between the cells and around the
 // outer ones, as in CSS. Vertical alignment of a cell's content is the cell's
 // own business (a flex-column cell with justify-content does it).
+// Version: 1.5.2 - the cached widths and states belong to the padding and border they
+//                 were computed with (a change of either computes them again)
 // Version: 1.5.1 - a cell's changed percentage base clears all its cached measurements
 // Version: 1.5.0 - the cells' width is the column width while their row's height is
 //                 measured (widthSetByParent): a width="50%" cell no longer
@@ -36,7 +38,7 @@
 // Version: 1.2.0 - a percentage height resolves against a block parent's set height
 // Version: 1.2.0 (main) - MinContentWidth shared with block layout (floats)
 // Version: 1.1.0 - max-width caps the table's width
-// Last Modified: 2026-10-12
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"
@@ -178,9 +180,10 @@ namespace UltraCanvas {
 
             TableIntrinsic& ObtainIntrinsic(Element& e, const LayoutContext& ctx) {
                 auto* tc = dynamic_cast<TableComputed*>(e.layoutComputed.get());
-                if (!tc || !tc->valid) {
+                if (!tc || !tc->valid || !tc->BoxMatches(e.box)) {
                     int prevCount = e.layoutComputed ? e.layoutComputed->recomputeCount : 0;
                     auto fresh = std::make_unique<TableComputed>();
+                    fresh->TakeBox(e.box);
                     fresh->valid = true;
                     fresh->recomputeCount = prevCount + 1;
                     tc = fresh.get();

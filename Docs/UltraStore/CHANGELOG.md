@@ -1,3 +1,157 @@
+#### 2026-12-25 *0.1.51*
+- **On Linux an installed app is in the application menu**, with its icon, and is
+  offered under *Open with* for the files it reads. Apps installed before get
+  their entry when the store next refreshes its catalog. Removing an app takes
+  its entry out; an entry you changed or deleted yourself is left that way.
+
+#### 2026-12-24 *0.1.50*
+- **The cloud storage keeps files** (portal 0.24.0). An account's folders and
+  files are held in an object storage behind the store - Cloudflare R2 first,
+  or any other with the S3 API, by changing the settings - and an application
+  stores and fetches them through links for one file each. The storage's own
+  key never leaves the server.
+- **The amount an account has is binding**: a file that does not fit is refused
+  before it is sent, uploads on their way count, and nothing is deleted when an
+  amount runs out. The storage page and the account's page say how much is
+  used, and the page for closing an account says that its files go with it.
+- **Nothing is sold before there is a storage**: the offers show once one is
+  connected and `ultrastore-portal storage check` can be asked whether it does
+  what it must.
+
+#### 2026-12-24 *0.1.49*
+- **The store can change its payment service.** It sells through Stripe now;
+  Skrill stays available, and a subscription bought through the one before
+  goes on where it began. Buyers see the same steps: the payment page opens in
+  the browser, and the app is yours as soon as the payment is confirmed.
+- **Whoever gets a subscription refunded is not charged again.** A full refund
+  took the licence back and left the recurring payment running at the payment
+  service. Now both end together; if the payment service does not answer, it
+  is asked again every day until it has ended the payment. Subscriptions
+  refunded before this update are ended too.
+- **Money the store is not owed goes back by itself:** an order paid twice, or
+  a renewal charged after the subscription was refunded.
+- **Disputing a payment at your bank stops further charges**, and a refund
+  made on the payment service's own pages shows up in the order.
+
+#### 2026-12-24 *0.1.48*
+- **The store portal sells cloud storage** (portal 0.22.0). The operator sets
+  how much every account has free and offers larger amounts for a price a
+  month, a price a year, or both (`/operator/storage/`); an account buys one on
+  `/storage/` as a subscription, with the receipt, the tax invoice and the
+  renewals of any other purchase. A running subscription keeps its amount and
+  its price; buying another amount ends the renewal of the one before; an
+  account cannot be closed while its storage is renewed. No page and no offer
+  is shown until the operator adds the first one.
+- `GET /v1/storage` tells an application how much the signed-in account may
+  keep, `GET /v1/storage/plans` what is free and what can be bought. The
+  service that keeps the files is not connected yet
+  (`Server/UltraStorePortal/README.md`, *Cloud storage*).
+
+#### 2026-12-18 *0.1.47*
+- **A way back.** The header starts with a back arrow, as a browser's: it
+  shows the page before - the section, the app page, the screenshot - and
+  is greyed out when there is none. Alt+Left and the mouse's back button do
+  the same. Before, an app page had only its breadcrumb, and nothing led
+  back from one section to the last.
+- **The tiles fill a wide window with more columns, not wider tiles.** The
+  rows of *New and updated* were two columns at any width, each stretched
+  across half the window; they now wrap like the cards, as many to a line
+  as fit, and grow only up to a reading width. The cards grow with the
+  room up to a most as well, so a line of them ends at the window's edge.
+- **Screenshots at full size.** A screenshot on the app page opens in the
+  window at its size: the wheel zooms, a drag pans, a double-click fits it
+  again; the arrows (and the Left and Right keys) step to the previous and
+  the next, and *Back to the app* or Escape returns.
+- **The featured app says what it is.** The hero on Discover has its
+  description in the middle now, on a white card between the text and the
+  screenshot: *About this app*, the first three lines or so (cut at a
+  word), and *Read more* for the app page. In a window too narrow for three
+  columns the card goes under the text and the screenshot, full width.
+- **The program is `UltraStore`, as every ULTRA OS app is named after
+  itself.** It was `ultrastore` (`ultrastore.exe`, `ultrastore.com`); now
+  `UltraStore`, `UltraStore.exe` and `UltraStore.com` beside it for a
+  prompt. The shortcut starts `UltraStore`, the help and `--version` say
+  `UltraStore`, and the commands are `UltraStore install …`,
+  `UltraStore installed` and so on. The `ultrastore://` links keep their
+  lower-case scheme. A script that called `ultrastore` on Linux calls
+  `UltraStore` now; on Windows and macOS either spelling finds it.
+
+#### 2026-12-16 *0.1.46*
+- **The texts of signing in with the ULTRA OS account are translated.** The
+  30 texts that came with the browser sign-in (the sign-in and sign-up
+  notes, "Manage your account", what the account does in the store) showed
+  in English in every other language; they are translated in all 30.
+
+#### 2026-12-16 *0.1.45*
+- **Sign in is back, with the ULTRA OS account.** The header had no *Sign
+  in*: the pill showed only when the catalog named an account service, and
+  the service it meant was removed on 2026-12-02, so the store's catalog
+  names none. The pill is now always there and signs in with the
+  UltraAccount - the UltraStore portal's account, the one UltraAccount and
+  UltraFeedback use. *Sign in with the browser* or *Create an account*
+  opens the account's own page in the browser; the password is typed there
+  and never into the store, and the store goes on by itself once the person
+  has allowed it (*Open the page again* and *Cancel* while it waits). The
+  sign-in is the machine's: a person signed in with UltraAccount is signed
+  in to the store too, and *Sign out* signs every ULTRA OS application on
+  the machine out. Signed in, the pill shows the initials and the name and
+  opens the account page: the name, the address, *Manage your account*
+  (the account's page in the browser) and *Sign out*.
+- **An app bought while signed in is recorded on the account**: the
+  checkout carries the account's access token, which the portal reads to
+  know the buyer. The token goes only to a payment service that is the
+  account's own installation - the same host, or `store.<domain>` beside
+  `account.<domain>`, over https - because it signs in as the person; a
+  store on another operator's catalog gets none. The licence stays on the
+  machine it was bought on, as before: the account does not bring it to
+  another machine yet, and the store does not list a person's purchases -
+  the portal has no service for either.
+- The sign-in and account pages of the earlier account service are shown
+  instead when the settings or the catalog name such a service.
+- The new texts are in English in every language until the next
+  translation pass.
+- **The text was a third too large, and followed no font setting.** The shop
+  design is drawn in CSS pixels - a 14 px body, 13 px captions, a 36 px
+  title - and those numbers were handed to the text engine as points, so
+  every text came out a third larger than drawn (14 pt is 18.7 px), half as
+  large again as the fields, the dropdowns and the downloads strip in the
+  same window, which take their size from the theme. The desktop's font
+  size, its text scale and `Appearance.conf`'s `fontsize` and `scale`
+  changed nothing. The design's body is now the theme's `Body` - the size
+  of every field and menu on the machine - and each other size keeps its
+  proportion to it (`Theme::Pt`, `StoreTheme.h`), so the store's text is
+  the size of the text around it (9 pt on a stock Windows, where it was
+  14) and grows with the text scale. The body text is in the theme's
+  interface font, as the fields beside it always were (it was Inter,
+  whatever the desktop's font); headings, app names and the wordmark stay
+  in Manrope.
+- **The window keeps the design's proportions at any text size.** Its
+  lengths were fixed pixels - 40 px pills, 300 px cards, a 240 px filter
+  column - whatever the size of the text in them, so a large text scale
+  clipped the filter checkboxes and the sort dropdown and a small desktop
+  font left the page loose. Every length is now the design's pixels at the
+  same unit as the text (`Theme::Unit`, `Theme::Px`): pills, cards, icons,
+  pictures, paddings and gaps grow and shrink with the text. The first
+  window opens at the design's size at that unit, never larger than the
+  screen; the header has one more level for a narrow window at a large
+  text (the section pills as wide as their texts), and the featured app's
+  picture moves under its text when the two no longer fit side by side.
+- A change of the desktop's font, its size or the text scale reaches the
+  open window at once: the texts are set again and the window is built
+  again at the new size, on the page that was open. A form's typed,
+  unsaved text does not survive that rebuild.
+- Web store: its texts are the design's sizes (they were a third larger
+  too), and its search field is in Inter like the rest of the page - it
+  named the theme's font, which the browser runtime does not carry. The
+  page is the design pixel for pixel: a browser has no desktop text size,
+  its zoom is the reader's scale.
+
+#### 2026-12-16 *0.1.44*
+- **45 texts that were English in every language are translated** - game
+  genres, controller and player details, system requirements, the PEGI
+  descriptors, the affiliate link's notes - in all 30 languages, each read
+  a second time by an independent reader.
+
 #### 2026-12-14 *0.1.43*
 - Web store: the rows under *New and updated* get their number and their id from the same count. The number was raised and read in one call, so in what order was up to the compiler, and a row's id could be one off from its number.
 - The web store (`Apps/UltraStore/web`) builds again: it named the colour constants (`Theme::kSurface`, `kAccent`, `kTextBody` ...) that the dark look turned into functions, so the WebAssembly runtime build (the `dynamic` variant) stopped compiling. A colour is now called where one is set and handed over uncalled where an element keeps it - texts, surfaces, the eyebrow and the badges, which take their fill and ink as functions.

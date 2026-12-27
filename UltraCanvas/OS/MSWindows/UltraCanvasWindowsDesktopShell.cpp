@@ -56,8 +56,25 @@
 //     (UltraCanvasWindowsTrayHost.cpp).
 //   - The end of the session: ExitWindowsEx; the lock: LockWorkStation.
 //   - The loudspeaker: the default render endpoint's IAudioEndpointVolume.
+// Version: 1.16.0 - ReserveScreenEdges reserves on the monitor the window is on, not always on the
+//                  primary; ListScreens gives each monitor its device's name ("DISPLAY2")
+// Version: 1.15.2 - every reason a call fails with goes through Tr / TrF
+// Version: 1.15.1 - the reason an MSIX copy cannot switch desktops goes through Tr
+// Version: 1.15.0 - DesktopReplacement::Instead only where Windows has a host
+//                  for its Store applications without Explorer
+//                  (ShellAppRuntime.exe, Windows 11): refused with the reason
+//                  elsewhere, which SystemDesktopSwitchUnavailableReason(how)
+//                  gives; an account that already runs instead keeps doing so
+// Version: 1.14.0 - LaunchPackagedApplication fails with the reason for a
+//                  Store application whose frame nobody would draw (no one
+//                  at the shell window, and its manifest makes it no desktop
+//                  program), instead of reporting a start that shows nothing
 // Version: 1.13.0 - LaunchPackageProgram: from an MSIX package a program of the
 //                  package starts as the application the manifest declares for it
+// Version: 1.13.0 - CanOpenDisplaySettings is false, and OpenDisplaySettings
+//                  fails with the reason, while no one holds the session's
+//                  shell window: Settings is a Store application, which
+//                  then never shows (Win32::StoreApplicationsCanShow)
 // Version: 1.12.0 - the battery's time to empty (SYSTEM_POWER_STATUS::BatteryLifeTime)
 // Version: 1.11.1 - the loudspeaker's messages go through Tr
 // Version: 1.11.0 - GetPointerPosition (GetCursorPos)
@@ -81,7 +98,7 @@
 // Version: 1.2.0 - DesktopReplacement::Instead, EndSession, LaunchShortcut;
 //                  our own Shell_TrayWnd is not Explorer's taskbar
 // Version: 1.1.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-13
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 // IVirtualDesktopManager, DWMWA_CLOAKED and the cloaking events are declared
@@ -511,7 +528,17 @@ namespace {
     std::mutex g_edgeMutex;
     std::map<uint64_t, EdgeStrips> g_edges;     // by the window that reserved them
 
-    RECT PrimaryMonitorRect() {
+    // The monitor a window that reserves edges is on, and that monitor's
+    // rectangle: a desktop has a window of its own on every screen, and each
+    // reserves its bars where it is. The primary monitor's for no window.
+    HMONITOR MonitorOf(HWND window) {
+        return MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY);
+    }
+
+    RECT MonitorRect(HMONITOR monitor) {
+        MONITORINFO info = {};
+        info.cbSize = sizeof(info);
+        if (monitor && GetMonitorInfoW(monitor, &info)) return info.rcMonitor;
         RECT rc = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
         return rc;
     }
@@ -526,7 +553,9 @@ namespace {
         data.cbSize = sizeof(data);
         data.hWnd = bar;
         data.uEdge = edge;
-        data.rc = PrimaryMonitorRect();
+        // On the monitor of the window that reserved the edge (its owner);
+        // the bar itself is not placed yet the first time.
+        data.rc = MonitorRect(MonitorOf(GetWindow(bar, GW_OWNER)));
         SHAppBarMessage(ABM_QUERYPOS, &data);
         switch (edge) {
             case ABE_LEFT:   data.rc.right = data.rc.left + thickness; break;
@@ -610,18 +639,26 @@ namespace {
         else PostMessageW(bar, WM_CLOSE, 0, 0);
     }
 
-    // Without Explorer: the primary monitor less the widest strip any window
-    // reserved on each edge. Caller holds g_edgeMutex.
-    void ApplyWorkAreaLocked() {
+    // Without Explorer: `monitor` less the widest strip any window on it
+    // reserved on each edge. Windows sets the work area of the monitor the
+    // rectangle lies on. Caller holds g_edgeMutex.
+    void ApplyWorkAreaLocked(HMONITOR monitor) {
         int left = 0, right = 0, top = 0, bottom = 0;
-        for (const auto& [id, strips] : g_edges) {
-            if (strips.explorer) continue;
+        for (auto it = g_edges.begin(); it != g_edges.end();) {
+            const HWND owner = ToHwnd(it->first);
+            if (!IsWindow(owner)) {   // gone without releasing its edges
+                it = g_edges.erase(it);
+                continue;
+            }
+            const EdgeStrips& strips = it->second;
+            ++it;
+            if (strips.explorer || MonitorOf(owner) != monitor) continue;
             left = std::max(left, strips.left);
             right = std::max(right, strips.right);
             top = std::max(top, strips.top);
             bottom = std::max(bottom, strips.bottom);
         }
-        RECT area = PrimaryMonitorRect();
+        RECT area = MonitorRect(monitor);
         area.left += left;
         area.right -= right;
         area.top += top;
@@ -723,8 +760,8 @@ namespace {
         IMMDeviceEnumerator* enumerator = nullptr;
         if (FAILED(CoCreateInstance(kClsidMMDeviceEnumerator, nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
                                     reinterpret_cast<void**>(&enumerator)))) {
-            activity.warnings.push_back("Windows audio is not available, so the microphone and speaker "
-                                        "state is unknown.");
+            activity.warnings.push_back(Tr("Windows audio is not available, so the microphone and speaker "
+                                           "state is unknown."));
             return;
         }
         activity.microphoneInUse = AudioSessionRunning(enumerator, eCapture);
@@ -736,8 +773,8 @@ namespace {
         bool known = false;
         activity.webcamInUse = CapabilityInUse(L"webcam", known);
         if (!known) {
-            activity.warnings.push_back("This Windows does not record camera use, so the webcam state is "
-                                        "unknown.");
+            activity.warnings.push_back(Tr("This Windows does not record camera use, so the webcam state is "
+                                           "unknown."));
         }
     }
 
@@ -1006,16 +1043,14 @@ namespace {
         if (!ShellIsOurGuard()) return true;
         const LSTATUS removed = RegDeleteKeyValueW(HKEY_CURRENT_USER, kWinlogonKey, kShellValue);
         if (removed == ERROR_SUCCESS || removed == ERROR_FILE_NOT_FOUND) return true;
-        error = "The account's shell setting could not be put back to Explorer (Windows error " +
-                std::to_string(removed) + ").";
+        error = TrF("The account's shell setting could not be put back to Explorer (Windows error {0}).", removed);
         return false;
     }
 
     bool RemoveRunValue(std::string& error) {
         const LSTATUS removed = RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, kRunValue);
         if (removed == ERROR_SUCCESS || removed == ERROR_FILE_NOT_FOUND) return true;
-        error = "The desktop's start at sign-in could not be removed (Windows error " + std::to_string(removed) +
-                ").";
+        error = TrF("The desktop's start at sign-in could not be removed (Windows error {0}).", removed);
         return false;
     }
 
@@ -1192,6 +1227,15 @@ std::string ProgramNameOfProcess(DWORD pid) {
 
 bool ForeignTrayWindowRunning() {
     return ExplorerTaskbarRunning();
+}
+
+bool StoreApplicationsCanShow() {
+    return ::GetShellWindow() != nullptr;
+}
+
+std::string StoreApplicationsUnavailableReason() {
+    return Tr("Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: "
+              "without it they cannot show a window.");
 }
 
 } // namespace Win32
@@ -1495,28 +1539,28 @@ bool MoveWindowTo(uint64_t id, int x, int y) {
 
 bool KillProcess(int processId, std::string& error) {
     if (processId <= 4) {
-        error = processId <= 0 ? "The window does not say which program it belongs to."
-                               : "That is a part of Windows itself.";
+        error = processId <= 0 ? Tr("The window does not say which program it belongs to.")
+                               : Tr("That is a part of Windows itself.");
         return false;
     }
     if (static_cast<DWORD>(processId) == GetCurrentProcessId()) {
-        error = "That is the desktop itself.";
+        error = Tr("That is the desktop itself.");
         return false;
     }
     HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, static_cast<DWORD>(processId));
     if (!process) {
         const DWORD code = GetLastError();
         error = code == ERROR_ACCESS_DENIED
-                    ? "The program runs as administrator (or as another user); the desktop may not end it."
-                    : code == ERROR_INVALID_PARAMETER ? "The program has already ended."
-                                                      : "The program could not be ended (error " + std::to_string(code) + ").";
+                    ? Tr("The program runs as administrator (or as another user); the desktop may not end it.")
+                    : code == ERROR_INVALID_PARAMETER ? Tr("The program has already ended.")
+                                                      : TrF("The program could not be ended (error {0}).", code);
         return false;
     }
     const BOOL ended = ::TerminateProcess(process, 1);
     const DWORD code = ended ? 0 : GetLastError();
     CloseHandle(process);
     if (!ended) {
-        error = "The program could not be ended (error " + std::to_string(code) + ").";
+        error = TrF("The program could not be ended (error {0}).", code);
         return false;
     }
     return true;
@@ -1614,6 +1658,9 @@ namespace {
         size_t digits = device.size();
         while (digits > 0 && iswdigit(device[digits - 1])) --digits;
         if (digits < device.size()) screen.number = std::stoi(device.substr(digits));
+        // The same without the "\\.\": the name what is kept per monitor goes by.
+        const size_t slash = device.find_last_of(L'\\');
+        screen.name = Narrow(slash == std::wstring::npos ? device : device.substr(slash + 1));
         reinterpret_cast<std::vector<DesktopScreenInfo>*>(param)->push_back(screen);
         return TRUE;
     }
@@ -1711,7 +1758,7 @@ bool ReserveScreenEdges(uint64_t id, int left, int right, int top, int bottom) {
 
     if (!explorer) {
         if (!releasing) g_edges.emplace(id, std::move(strips));
-        ApplyWorkAreaLocked();
+        ApplyWorkAreaLocked(MonitorOf(owner));
         return true;
     }
     if (releasing) return true;
@@ -1738,7 +1785,7 @@ bool CaptureScreenPixels(DesktopScreenImage& out, std::string& error, const int*
     const int screenWidth = GetSystemMetrics(SM_CXVIRTUALSCREEN);
     const int screenHeight = GetSystemMetrics(SM_CYVIRTUALSCREEN);
     if (screenWidth <= 0 || screenHeight <= 0) {
-        error = "Windows reports an empty screen.";
+        error = Tr("Windows reports an empty screen.");
         return false;
     }
     int left = screenLeft, top = screenTop, width = screenWidth, height = screenHeight;
@@ -1748,7 +1795,7 @@ bool CaptureScreenPixels(DesktopScreenImage& out, std::string& error, const int*
         const int r = std::min(screenLeft + screenWidth, area[0] + area[2]);
         const int b = std::min(screenTop + screenHeight, area[1] + area[3]);
         if (r <= l || b <= t) {
-            error = "The area to capture lies off the screen.";
+            error = Tr("The area to capture lies off the screen.");
             return false;
         }
         left = l;
@@ -1758,7 +1805,7 @@ bool CaptureScreenPixels(DesktopScreenImage& out, std::string& error, const int*
     }
     HDC screen = GetDC(nullptr);
     if (!screen) {
-        error = "No screen to capture: this program runs without a desktop.";
+        error = Tr("No screen to capture: this program runs without a desktop.");
         return false;
     }
     BITMAPINFO bitmap = {};
@@ -1773,15 +1820,15 @@ bool CaptureScreenPixels(DesktopScreenImage& out, std::string& error, const int*
     HDC memory = dib ? CreateCompatibleDC(screen) : nullptr;
     bool ok = false;
     if (!dib || !memory || !bits) {
-        error = "Not enough memory for a " + std::to_string(width) + "x" + std::to_string(height) + " image.";
+        error = TrF("Not enough memory for a {0}x{1} image.", width, height);
     } else {
         HGDIOBJ previous = SelectObject(memory, dib);
         // No CAPTUREBLT: with the compositor (Windows 8 and later, always)
         // layered windows are in the copy anyway, and the flag makes the
         // mouse pointer flicker while it runs.
         if (!BitBlt(memory, 0, 0, width, height, screen, left, top, SRCCOPY)) {
-            error = "Windows refused to hand over the screen contents (the screen is locked, or a secure "
-                    "desktop is showing).";
+            error = Tr("Windows refused to hand over the screen contents (the screen is locked, or a secure "
+                       "desktop is showing).");
         } else {
             GdiFlush();
             const int stride = width * 4;   // 32-bit DIB rows have no padding
@@ -1796,8 +1843,7 @@ bool CaptureScreenPixels(DesktopScreenImage& out, std::string& error, const int*
                 ok = true;
             } catch (const std::bad_alloc&) {
                 out = DesktopScreenImage();
-                error = "Not enough memory for a " + std::to_string(width) + "x" + std::to_string(height) +
-                        " image.";
+                error = TrF("Not enough memory for a {0}x{1} image.", width, height);
             }
         }
         SelectObject(memory, previous);
@@ -1859,23 +1905,23 @@ void HideWindowThumbnail(uint64_t thumbnail) {
 bool CaptureWindowImage(uint64_t id, DesktopScreenImage& out, std::string& error) {
     const HWND hwnd = ToHwnd(id);
     if (id == 0 || !IsWindow(hwnd)) {
-        error = "The window is gone.";
+        error = Tr("The window is gone.");
         return false;
     }
     if (IsIconic(hwnd)) {
-        error = "The window is minimized.";
+        error = Tr("The window is minimized.");
         return false;
     }
     RECT rect = {};
     if (!GetWindowRect(hwnd, &rect) || rect.right <= rect.left || rect.bottom <= rect.top) {
-        error = "The window has no size.";
+        error = Tr("The window has no size.");
         return false;
     }
     const int width = rect.right - rect.left;
     const int height = rect.bottom - rect.top;
     HDC screen = GetDC(nullptr);
     if (!screen) {
-        error = "No screen: this program runs without a desktop.";
+        error = Tr("No screen: this program runs without a desktop.");
         return false;
     }
     BITMAPINFO bitmap = {};
@@ -1890,7 +1936,7 @@ bool CaptureWindowImage(uint64_t id, DesktopScreenImage& out, std::string& error
     HDC memory = dib ? CreateCompatibleDC(screen) : nullptr;
     bool ok = false;
     if (!dib || !memory || !bits) {
-        error = "Not enough memory for a " + std::to_string(width) + "x" + std::to_string(height) + " image.";
+        error = TrF("Not enough memory for a {0}x{1} image.", width, height);
     } else {
         HGDIOBJ previous = SelectObject(memory, dib);
         // PW_RENDERFULLCONTENT (Windows 8.1): the window draws itself into
@@ -1898,7 +1944,7 @@ bool CaptureWindowImage(uint64_t id, DesktopScreenImage& out, std::string& error
         // other windows cover it on the screen.
         constexpr UINT kRenderFullContent = 0x00000002;
         if (!PrintWindow(hwnd, memory, kRenderFullContent)) {
-            error = "The window did not draw itself.";
+            error = Tr("The window did not draw itself.");
         } else {
             GdiFlush();
             const int stride = width * 4;
@@ -1913,8 +1959,7 @@ bool CaptureWindowImage(uint64_t id, DesktopScreenImage& out, std::string& error
                 ok = true;
             } catch (const std::bad_alloc&) {
                 out = DesktopScreenImage();
-                error = "Not enough memory for a " + std::to_string(width) + "x" + std::to_string(height) +
-                        " image.";
+                error = TrF("Not enough memory for a {0}x{1} image.", width, height);
             }
         }
         SelectObject(memory, previous);
@@ -1932,15 +1977,14 @@ bool CaptureScreen(const std::string& pngPath, std::string& error) {
     cairo_surface_t* surface = cairo_image_surface_create_for_data(shot.pixels.data(), CAIRO_FORMAT_RGB24,
                                                                    shot.width, shot.height, shot.stride);
     if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS) {
-        error = std::string("Could not wrap the screen image: ") +
-                cairo_status_to_string(cairo_surface_status(surface));
+        error = TrF("Could not wrap the screen image: {0}", cairo_status_to_string(cairo_surface_status(surface)));
         cairo_surface_destroy(surface);
         return false;
     }
     const bool written = WindowsIcons::WriteSurfacePng(surface, pngPath);
     cairo_surface_destroy(surface);
     if (!written) {
-        error = "Could not write \"" + pngPath + "\".";
+        error = TrF("Could not write \"{0}\".", pngPath);
         return false;
     }
     return true;
@@ -1997,6 +2041,19 @@ std::string AppUserModelIdIconFile(const std::string& appUserModelId, int size) 
 bool LaunchPackagedApplication(const std::string& appUserModelId, std::string& error) {
     ComScope com;
     const std::wstring id = Widen(appUserModelId);
+    // With no one at the shell window a Store application proper is started
+    // into a frame nobody draws: the activation, or the Applications folder
+    // after it, reports a start and nothing shows. A packaged desktop program
+    // (Windows Terminal) has a window of its own and starts as ever, and so
+    // does a desktop program's id, which names no package. The manifest says
+    // which it is; one it does not say it for is tried.
+    const bool noHost = !Win32::StoreApplicationsCanShow();
+    const WindowsPackage::ApplicationKind kind =
+        noHost ? WindowsPackage::KindOfApplication(id) : WindowsPackage::ApplicationKind::Unknown;
+    if (kind == WindowsPackage::ApplicationKind::Hosted) {
+        error = Win32::StoreApplicationsUnavailableReason();
+        return false;
+    }
     IApplicationActivationManager* manager = nullptr;
     HRESULT hr = CoCreateInstance(kClsidApplicationActivationManager, nullptr, CLSCTX_LOCAL_SERVER,
                                   __uuidof(IApplicationActivationManager), reinterpret_cast<void**>(&manager));
@@ -2005,6 +2062,17 @@ bool LaunchPackagedApplication(const std::string& appUserModelId, std::string& e
         hr = manager->ActivateApplication(id.c_str(), nullptr, AO_NONE, &processId);
         Release(manager);
         if (SUCCEEDED(hr)) return true;
+    }
+    // A package's application of a kind its manifest did not tell, refused
+    // while no one could draw it: the Applications folder below would run
+    // the same activation and call it started.
+    if (noHost && kind == WindowsPackage::ApplicationKind::Unknown && id.find(L'!') != std::wstring::npos) {
+        char code[16] = {};
+        std::snprintf(code, sizeof code, "0x%08lX", static_cast<unsigned long>(hr));
+        debugOutput << "UltraCanvas: " << appUserModelId << " was not activated (" << code
+                    << ") and no one holds the shell window" << std::endl;
+        error = Win32::StoreApplicationsUnavailableReason();
+        return false;
     }
     // The shell's own way in: the Applications folder's item, opened.
     const std::wstring item = L"shell:AppsFolder\\" + id;
@@ -2016,7 +2084,7 @@ bool LaunchPackagedApplication(const std::string& appUserModelId, std::string& e
     if (ShellExecuteExW(&info)) return true;
     char code[16] = {};
     std::snprintf(code, sizeof code, "0x%08lX", static_cast<unsigned long>(hr));
-    error = "\"" + appUserModelId + "\" could not be started (error " + code + ").";
+    error = TrF("\"{0}\" could not be started (error {1}).", appUserModelId, std::string(code));
     return false;
 }
 
@@ -2092,17 +2160,44 @@ bool LaunchShortcut(const std::string& shortcutPath, std::string& error) {
 // program's writes there land in the package's own registry, which sign-in
 // never reads: from an MSIX package the switch would report success and change
 // nothing (UltraCanvasWindowsPackage.h).
-std::string SystemDesktopSwitchUnavailableReason() {
-    if (!WindowsPackage::IsRunningFromPackage()) return {};
-    return "This UltraDesktop runs from an MSIX package (the Microsoft Store version), and Windows keeps a "
-           "packaged program's settings inside the package, where sign-in never sees them - so it cannot "
-           "become the Windows desktop. To use UltraDesktop as your desktop, install it with the UltraCanvas "
-           "installer.";
+//
+// Instead of Explorer there is one more condition. The Microsoft Store
+// applications - Windows' own Settings, Windows Security, the Store - sit in
+// frames the session's shell host draws, and without Explorer Windows has
+// such a host only where it ships ShellAppRuntime.exe (Windows 11), which
+// UltraCanvasShellGuard starts. Where it does not (Windows 10) a desktop
+// instead of Explorer would leave the user without them, so that switch is
+// not made there: beside Explorer is the way. An account that already runs
+// instead is not touched - it reads back as Instead, and goes beside or back.
+namespace {
+    bool HasStoreApplicationHost() {
+        wchar_t system[MAX_PATH] = {};
+        const UINT n = GetSystemDirectoryW(system, MAX_PATH);
+        if (n == 0 || n >= MAX_PATH) return false;
+        const std::wstring host = std::wstring(system, n) + L"\\ShellAppRuntime.exe";
+        const DWORD attributes = GetFileAttributesW(host.c_str());
+        return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+    }
+} // namespace
+
+std::string SystemDesktopSwitchUnavailableReason(DesktopReplacement how) {
+    if (WindowsPackage::IsRunningFromPackage()) {
+        return Tr("This UltraDesktop runs from an MSIX package (the Microsoft Store version), and Windows keeps a "
+                  "packaged program's settings inside the package, where sign-in never sees them - so it cannot "
+                  "become the Windows desktop. To use UltraDesktop as your desktop, install it with the UltraCanvas "
+                  "installer.");
+    }
+    if (how == DesktopReplacement::Instead && !HasStoreApplicationHost()) {
+        return Tr("A desktop instead of Explorer needs Windows 11: on this Windows only Explorer can show Microsoft "
+                  "Store applications, Windows' own Settings among them. Beside Explorer, everything keeps working.");
+    }
+    return {};
 }
 
 bool CanReplaceSystemDesktop(DesktopReplacement how) {
     if (WindowsPackage::IsRunningFromPackage()) return false;
-    return how == DesktopReplacement::Beside || how == DesktopReplacement::Instead;
+    if (how == DesktopReplacement::Instead) return HasStoreApplicationHost();
+    return how == DesktopReplacement::Beside;
 }
 
 DesktopReplacement GetSystemDesktopReplacement() {
@@ -2115,8 +2210,8 @@ DesktopReplacement GetSystemDesktopReplacement() {
 
 bool ReplaceSystemDesktop(const std::string& program, const std::vector<std::string>& arguments,
                           DesktopReplacement how, std::string& error) {
-    if (WindowsPackage::IsRunningFromPackage()) {
-        error = SystemDesktopSwitchUnavailableReason();
+    if (const std::string why = SystemDesktopSwitchUnavailableReason(how); !why.empty()) {
+        error = why;
         return false;
     }
     const std::wstring wideProgram = Widen(program);
@@ -2132,14 +2227,15 @@ bool ReplaceSystemDesktop(const std::string& program, const std::vector<std::str
             (slash == std::wstring::npos ? std::wstring() : wideProgram.substr(0, slash + 1)) + kShellGuardProgram;
         const DWORD attributes = GetFileAttributesW(guard.c_str());
         if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) {
-            error = Narrow(kShellGuardProgram) + std::string(" is not installed beside ") + program +
-                    ". It is what brings Explorer back if the desktop fails, so without it the switch is not made.";
+            error = TrF("{0} is not installed beside {1}. It is what brings Explorer back if the desktop fails, so "
+                        "without it the switch is not made.",
+                        Narrow(kShellGuardProgram), program);
             return false;
         }
         const std::wstring shell = L"\"" + guard + L"\" " + command;
         const DWORD bytes = static_cast<DWORD>((shell.size() + 1) * sizeof(wchar_t));
         if (!WriteValue(kWinlogonKey, kShellValue, REG_SZ, shell.c_str(), bytes)) {
-            error = "Windows did not let this account change its shell: the Winlogon key could not be written.";
+            error = Tr("Windows did not let this account change its shell: the Winlogon key could not be written.");
             return false;
         }
         // Not also beside: one desktop at sign-in. Explorer's taskbar goes
@@ -2161,7 +2257,7 @@ bool ReplaceSystemDesktop(const std::string& program, const std::vector<std::str
     }
     const DWORD bytes = static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t));
     if (!WriteValue(kRunKey, kRunValue, REG_SZ, command.c_str(), bytes)) {
-        error = "Windows did not let this account start a program at sign-in: the Run key could not be written.";
+        error = Tr("Windows did not let this account start a program at sign-in: the Run key could not be written.");
         return false;
     }
     // Beside Explorer from now on, not instead of it.
@@ -2176,10 +2272,10 @@ bool RestoreSystemDesktop(std::string& error) {
     // that made the switch is the one that can take it back.
     if (WindowsPackage::IsRunningFromPackage()) {
         if (GetSystemDesktopReplacement() == DesktopReplacement::Off) return true;
-        error = "UltraDesktop was made the Windows desktop by the copy the UltraCanvas installer installed. "
-                "Switch back from that copy (UltraDesktop or UOS-Settings from the installer's Start menu "
-                "folder): this one runs from an MSIX package (the Microsoft Store version), whose registry "
-                "changes sign-in never sees.";
+        error = Tr("UltraDesktop was made the Windows desktop by the copy the UltraCanvas installer installed. "
+                   "Switch back from that copy (UltraDesktop or UOS-Settings from the installer's Start menu "
+                   "folder): this one runs from an MSIX package (the Microsoft Store version), whose registry "
+                   "changes sign-in never sees.");
         return false;
     }
     if (!RemoveRunValue(error)) return false;
@@ -2206,13 +2302,13 @@ bool EndSession(SessionEnd how, std::string& error) {
         // Every account that may shut the computer down holds the privilege
         // switched off; a program switches it on for itself first.
         if (!EnablePrivilege(SE_SHUTDOWN_NAME)) {
-            error = "This account is not allowed to shut the computer down.";
+            error = Tr("This account is not allowed to shut the computer down.");
             return false;
         }
         flags = how == SessionEnd::Restart ? EWX_REBOOT : EWX_POWEROFF;
     }
     if (!ExitWindowsEx(flags, reason)) {
-        error = "Windows refused (error " + std::to_string(GetLastError()) + ").";
+        error = TrF("Windows refused (error {0}).", GetLastError());
         return false;
     }
     return true;
@@ -2224,7 +2320,7 @@ bool LockSession(std::string& error) {
     // What Win+L does: the secure desktop shows, and the session reports
     // WTS_SESSION_LOCK to UltraCanvasSessionLock's listeners.
     if (!LockWorkStation()) {
-        error = "Windows did not lock the screen (error " + std::to_string(GetLastError()) + ").";
+        error = TrF("Windows did not lock the screen (error {0}).", GetLastError());
         return false;
     }
     return true;
@@ -2232,15 +2328,22 @@ bool LockSession(std::string& error) {
 
 // ===== THE DISPLAYS =====
 
-bool CanOpenDisplaySettings() { return true; }
+// Settings is a Microsoft Store application: there is nothing to open while
+// none of them can show a window (a desktop instead of Explorer where
+// Windows has no host for them, Windows 10).
+bool CanOpenDisplaySettings() { return Win32::StoreApplicationsCanShow(); }
 
 bool OpenDisplaySettings(std::string& error) {
+    if (!Win32::StoreApplicationsCanShow()) {
+        error = Win32::StoreApplicationsUnavailableReason();
+        return false;
+    }
     // Settings > System > Display, where the monitors are arranged and the
     // main display is chosen.
     const auto result = reinterpret_cast<INT_PTR>(
             ::ShellExecuteW(nullptr, L"open", L"ms-settings:display", nullptr, nullptr, SW_SHOWNORMAL));
     if (result <= 32) {
-        error = "Windows' display settings did not open.";
+        error = Tr("Windows' display settings did not open.");
         return false;
     }
     return true;
@@ -2447,7 +2550,7 @@ ShortcutState* ShortcutOpen(const std::string& accelerator, std::string& error, 
         // The Win key alone is a tap of it; any other modifier alone is not
         // a shortcut.
         if (modifiers != MOD_WIN) {
-            error = "\"" + accelerator + "\" names no key.";
+            error = TrF("\"{0}\" names no key.", accelerator);
             return nullptr;
         }
         auto* state = new ShortcutState();
@@ -2455,14 +2558,14 @@ ShortcutState* ShortcutOpen(const std::string& accelerator, std::string& error, 
         state->wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         if (!state->wake) {
             delete state;
-            error = "No event for the shortcut's thread.";
+            error = Tr("No event for the shortcut's thread.");
             return nullptr;
         }
         return state;
     }
     const UINT vk = VirtualKeyFor(key);
     if (vk == 0) {
-        error = "\"" + key + "\" is not a key name.";
+        error = TrF("\"{0}\" is not a key name.", key);
         return nullptr;
     }
 
@@ -2477,7 +2580,7 @@ ShortcutState* ShortcutOpen(const std::string& accelerator, std::string& error, 
         state->wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         if (!state->wake) {
             delete state;
-            error = "No event for the shortcut's thread.";
+            error = Tr("No event for the shortcut's thread.");
             return nullptr;
         }
         return state;
@@ -2504,7 +2607,7 @@ ShortcutState* ShortcutOpen(const std::string& accelerator, std::string& error, 
     state->wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!state->wake) {
         delete state;
-        error = "No event for the shortcut's thread.";
+        error = Tr("No event for the shortcut's thread.");
         return nullptr;
     }
     return state;

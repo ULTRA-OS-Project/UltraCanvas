@@ -3,6 +3,7 @@
 # formatting, the Browse pager, the SQL runner - without a window. Compiles
 # the engine sources directly, as Tests/UltraFIBU does, so it runs where the
 # UI library cannot be built. Enabled by ULTRACANVAS_BUILD_ULTRADBADMIN_TESTS.
+# Version: 0.7.0 - UltraLocalisation: the engine's messages go through Tr
 # Version: 0.6.0 - the relay's sign-in in UltraDBAdminRelayTests
 # Version: 0.5.0 - the relay program (its listener, UltraNet's WebSocket, the engine through it)
 # Version: 0.4.0 - the SSH tunnel program (UltraNet's SSH plug-in, a bastion, both servers)
@@ -61,7 +62,7 @@ foreach(_suite UltraDBAdminEngineTests UltraDBAdminOperationsTests UltraDBAdminS
         ${_dbadmin}/engine
         ${CMAKE_SOURCE_DIR}/UltraCanvas/include
         ${CMAKE_SOURCE_DIR}/UltraCanvas/third_party/yyjson)
-    target_link_libraries(${_suite} PRIVATE UltraDatabase UltraVault Threads::Threads)
+    target_link_libraries(${_suite} PRIVATE UltraDatabase UltraVault UltraLocalisation Threads::Threads)
     set_target_properties(${_suite} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 endforeach()
 
@@ -87,7 +88,7 @@ if(TARGET UltraNet AND TARGET UltraNetSshPlugin)
         ${_dbadmin}/engine
         ${CMAKE_SOURCE_DIR}/UltraCanvas/include
         ${CMAKE_SOURCE_DIR}/UltraCanvas/third_party/yyjson)
-    target_link_libraries(UltraDBAdminTunnelTests PRIVATE UltraDatabase UltraVault UltraNet Threads::Threads)
+    target_link_libraries(UltraDBAdminTunnelTests PRIVATE UltraDatabase UltraVault UltraNet UltraLocalisation Threads::Threads)
     add_dependencies(UltraDBAdminTunnelTests UltraNetSshPlugin)
     target_compile_definitions(UltraDBAdminTunnelTests PRIVATE
         ULTRADBADMIN_TEST_SSH_PLUGIN_DIR="$<TARGET_FILE_DIR:UltraNetSshPlugin>")
@@ -111,7 +112,7 @@ if(TARGET UltraNet AND UNIX AND NOT EMSCRIPTEN)
         ${_dbadmin}/engine
         ${CMAKE_SOURCE_DIR}/UltraCanvas/include
         ${CMAKE_SOURCE_DIR}/UltraCanvas/third_party/yyjson)
-    target_link_libraries(UltraDBAdminRelayTests PRIVATE UltraDatabase UltraVault UltraNet Threads::Threads)
+    target_link_libraries(UltraDBAdminRelayTests PRIVATE UltraDatabase UltraVault UltraNet UltraLocalisation Threads::Threads)
     set_target_properties(UltraDBAdminRelayTests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     # The OpenID Connect sign-in, where the relay itself has it. The relay
     # checks signatures through UltraCrypt; the test makes its tokens with

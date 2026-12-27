@@ -4,6 +4,8 @@
 // screen capture (with an origin, as a Windows virtual screen has) into
 // straight RGBA, the topmost window under a point, where the recording bar
 // goes, the elapsed-time words, and a file written whole under its UTF-8 name.
+// Version: 0.1.4 - ScreenIndexAt, KeepInRect, PlaceSizeLabel: a drag kept to one monitor, its
+//                  size label on that monitor
 // Version: 0.1.3 - ScreensInShot, ShrinkToFit
 // Version: 0.1.2 - ToWindowUnits
 // Version: 0.1.1 - SnipFilePath
@@ -211,6 +213,43 @@ int main() {
         Check(same.width == 4 && same.height == 2, "ShrinkToFit: a picture that fits stays as it is");
         const ClipboardDib::RgbaImage tiny = ShrinkToFit(image, 1, 1);
         Check(tiny.width == 1 && tiny.height == 1, "ShrinkToFit: never smaller than one pixel");
+    }
+
+    // ---- a drag kept to one monitor ----
+    {
+        // Two monitors side by side, the right one shorter: a gap under it
+        const std::vector<Rect2Di> screens{Rect2Di(0, 0, 1920, 1200), Rect2Di(1920, 0, 1920, 1080)};
+        Check(ScreenArea::ScreenIndexAt(screens, Point2Di(100, 100)) == 0, "ScreenIndexAt: the left monitor");
+        Check(ScreenArea::ScreenIndexAt(screens, Point2Di(1920, 0)) == 1, "ScreenIndexAt: the right one from its first column");
+        Check(ScreenArea::ScreenIndexAt(screens, Point2Di(3000, 1150)) == 1,
+              "ScreenIndexAt: in the gap under the shorter monitor, the nearest");
+        Check(ScreenArea::ScreenIndexAt({}, Point2Di(0, 0)) == -1, "ScreenIndexAt: no monitors, none");
+        const Point2Di kept = ScreenArea::KeepInRect(Point2Di(2500, 1300), screens[0]);
+        Check(kept.x == 1919 && kept.y == 1199, "KeepInRect: a drag past the monitor stops at its last pixel");
+        const Point2Di inside = ScreenArea::KeepInRect(Point2Di(50, 60), screens[0]);
+        Check(inside.x == 50 && inside.y == 60, "KeepInRect: a point inside stays");
+        const Point2Di left = ScreenArea::KeepInRect(Point2Di(1800, -5), screens[1]);
+        Check(left.x == 1920 && left.y == 0, "KeepInRect: from the right monitor, its first column");
+        const Point2Di any = ScreenArea::KeepInRect(Point2Di(-7, 9), Rect2Di());
+        Check(any.x == -7 && any.y == 9, "KeepInRect: no rectangle, the point as it is");
+    }
+    // ---- the size label ----
+    {
+        const Rect2Df screen(1920, 0, 1920, 1080);
+        Rect2Df label = ScreenArea::PlaceSizeLabel(Rect2Df(2000, 100, 400, 300), 100, 24, screen, 6);
+        Check(label.y == 406 && label.x == 2150, "PlaceSizeLabel: centred under the rectangle");
+        label = ScreenArea::PlaceSizeLabel(Rect2Df(2000, 700, 400, 360), 100, 24, screen, 6);
+        Check(label.y == 670, "PlaceSizeLabel: over the rectangle near the monitor's bottom");
+        label = ScreenArea::PlaceSizeLabel(Rect2Df(2000, 10, 400, 1065), 100, 24, screen, 6);
+        Check(label.y == 1075 - 6 - 24, "PlaceSizeLabel: inside its foot when it fills the monitor's height");
+        label = ScreenArea::PlaceSizeLabel(Rect2Df(1925, 100, 20, 20), 100, 24, screen, 6);
+        Check(label.x == 1926, "PlaceSizeLabel: kept on the monitor at its left edge");
+        label = ScreenArea::PlaceSizeLabel(Rect2Df(3820, 100, 20, 20), 100, 24, screen, 6);
+        Check(label.x + label.width == 3834, "PlaceSizeLabel: kept on the monitor at its right edge");
+        // The left monitor is taller: the label of a rectangle at the foot
+        // of the right one is no longer put under it, off that monitor
+        label = ScreenArea::PlaceSizeLabel(Rect2Df(2000, 900, 400, 170), 100, 24, screen, 6);
+        Check(label.y + label.height <= 1080, "PlaceSizeLabel: never below a shorter monitor's foot");
     }
 
     if (g_failures) {

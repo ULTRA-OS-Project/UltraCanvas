@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopDesktopIcons.cpp
 // The Desktop folder as icons on the wallpaper. See UltraDesktopDesktopIcons.h.
+// Version: 0.4.1 - the wallpaper between the icons takes its own presses (Contains); the layer
+//                  answered for them before
 // Version: 0.4.0 - F2 / Rename
 // Version: 0.3.0 - Delete, Ctrl+A, Enter, Escape
 // Version: 0.2.0 - several icons selected (Ctrl+click, Shift+click, a rubber
@@ -690,6 +692,8 @@ bool UltraDesktopDesktopIcons::Contains(const Point2Df& point) {
     if (!IsVisible()) return false;
     // A drag or a rubber band follows the pointer anywhere.
     if (banding_ || dragging_ || !pressedName_.empty()) return true;
+    // The field of a name being changed is wider than its icon.
+    if (renameField_ && renameField_->GetBounds().Contains(point)) return true;
     for (const auto& [name, icon] : icons_) {
         if (Rect2Df(icon.place.x, icon.place.y, kTileWidth, kTileHeight).Contains(point)) return true;
     }
@@ -703,24 +707,12 @@ bool UltraDesktopDesktopIcons::OnEvent(const UCEvent& event) {
             if (OnKey(event)) return true;
             break;
         case UCEventType::MouseDown: {
-            // The keys go to the icons from the first click on them or on
-            // the wallpaper between them (the window itself is not raised).
+            // The keys go to the icons from the first click on them (the
+            // window itself is not raised), or on the wallpaper between them
+            // (UltraDesktopWindow::BuildWorkArea).
             if (!IsFocused()) SetFocus(true);
             Icon* icon = IconAt(event.pointer);
-            if (!icon) {
-                // The wallpaper between the icons: the layer lies over it and
-                // takes its presses, so it answers for it - a rubber band, or
-                // the desktop's menu on the release.
-                if (event.button == UCMouseButton::Left) {
-                    BeginRubberBand(event.pointer, event.ctrl);
-                    return true;
-                }
-                if (event.button == UCMouseButton::Right) {
-                    rightOnGround_ = true;
-                    return true;
-                }
-                break;
-            }
+            if (!icon) break;
             const std::string name = icon->name;
             const bool selected = selected_.count(name) > 0;
             if (event.button == UCMouseButton::Right) {
@@ -792,11 +784,6 @@ bool UltraDesktopDesktopIcons::OnEvent(const UCEvent& event) {
         case UCEventType::MouseUp:
             if (banding_) {
                 EndRubberBand();
-                return true;
-            }
-            if (event.button == UCMouseButton::Right && rightOnGround_) {
-                rightOnGround_ = false;
-                if (desktop_) desktop_->ShowDesktopMenu(event.pointerWindow.x, event.pointerWindow.y);
                 return true;
             }
             if (event.button == UCMouseButton::Right && rightPressPending_) {

@@ -1,5 +1,7 @@
 // OS/Android/UltraCanvasAndroidWindow.cpp
 // Android window implementation for UltraCanvas Framework.
+// Version: 1.7.0 - the soft keyboard: the window is laid out in the part of the screen above it,
+//                 and the buffer stays at the window's own size (no stretching)
 // Version: 1.6.0 - one of the phone's stack of windows: presents only while it has the screen
 // Version: 1.5.0 - desktop mode: a window of the embedded window manager
 // Version: 1.4.0 - the destructor releases the native half (the drawing surface)
@@ -8,7 +10,7 @@
 // Version: 1.2.0 - surface at the window's real pixel size, not logical x scale
 // Version: 1.1.0 - logs the first frame it presents, for the emulator smoke test
 // Version: 1.0.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -45,6 +47,50 @@ namespace UltraCanvas {
         // left its OS window and surfaces behind, because
         // ~UltraCanvasWindowBase cannot reach a virtual override.
         if (_created) DestroyNative();
+    }
+
+    // ===== THE SOFT KEYBOARD =====
+    //
+    // The activity's window keeps the whole screen while the keyboard is up
+    // (it is immersive, so the system does not resize it): the keyboard is
+    // drawn over its bottom. The window is laid out in the part above it
+    // instead - its logical height is that part's - so a field at the bottom
+    // (a messenger's composer) moves up and stays in sight. The buffer handed
+    // to the compositor keeps the window's own size, or the compositor would
+    // stretch the shorter frame over the whole screen; PresentSurface fills
+    // the rows under the keyboard.
+
+    int UltraCanvasAndroidWindow::KeyboardHeightPx() const {
+        if (desktopClient || systemPhysH <= 0) return 0;
+        auto* application = UltraCanvasAndroidApplication::GetInstance();
+        const int keyboard = application ? application->GetKeyboardHeightPx() : 0;
+        // A keyboard that leaves less than a fifth of the window (a phone
+        // turned sideways, with a tall keyboard) would leave nothing to lay
+        // out in: then the window keeps its size, as before.
+        return keyboard > 0 && keyboard < systemPhysH * 4 / 5 ? keyboard : 0;
+    }
+
+    int UltraCanvasAndroidWindow::VisiblePhysicalHeight() const {
+        return std::max(1, systemPhysH - KeyboardHeightPx());
+    }
+
+    void UltraCanvasAndroidWindow::SetBufferGeometryFor(int surfW, int surfH) {
+        if (!nativeWindow) return;
+        // Over the keyboard the frame is shorter than the window: the buffer
+        // stays the window's height, so nothing is scaled.
+        const int bufferH = KeyboardHeightPx() > 0 ? std::max(surfH, systemPhysH) : surfH;
+        ANativeWindow_setBuffersGeometry(nativeWindow, surfW, bufferH, WINDOW_FORMAT_RGBX_8888);
+    }
+
+    void UltraCanvasAndroidWindow::HandleKeyboardHeightChanged() {
+        if (desktopClient || !nativeWindow || !_created) return;
+        if (UltraCanvasAndroidDesktop::Get().DesktopOnPhone()) return;
+        const int logW = PhysicalToLogical(systemPhysW);
+        const int logH = PhysicalToLogical(VisiblePhysicalHeight());
+        if (logW <= 0 || logH <= 0) return;
+        if (logW != config_.width || logH != config_.height) {
+            HandleResizeEvent(logW, logH);   // rebuilds the surface, lays out again
+        }
     }
 
     // ===== CREATION / DESTRUCTION =====
@@ -99,7 +145,7 @@ namespace UltraCanvas {
             config_.x = 0;
             config_.y = 0;
             config_.width = PhysicalToLogical(physW);
-            config_.height = PhysicalToLogical(physH);
+            config_.height = PhysicalToLogical(VisiblePhysicalHeight());
             SetBounds(Rect2Di(0, 0, config_.width, config_.height));
         }
 
@@ -155,13 +201,14 @@ namespace UltraCanvas {
         const int slack = static_cast<int>(std::ceil(deviceScale));
         int pixW = LogicalToPhysical(config_.width);
         int pixH = LogicalToPhysical(config_.height);
+        const int visibleH = systemPhysH > 0 ? VisiblePhysicalHeight() : 0;
         if (systemPhysW > 0 && std::abs(systemPhysW - pixW) <= slack) pixW = systemPhysW;
-        if (systemPhysH > 0 && std::abs(systemPhysH - pixH) <= slack) pixH = systemPhysH;
+        if (visibleH > 0 && std::abs(visibleH - pixH) <= slack) pixH = visibleH;
 
         // Fix the producer buffer geometry so PresentSurface's row copy and
-        // the lock buffer agree on size and format.
-        ANativeWindow_setBuffersGeometry(nativeWindow, pixW, pixH,
-                                         WINDOW_FORMAT_RGBX_8888);
+        // the lock buffer agree on size and format (the window's full height
+        // while the keyboard is up: SetBufferGeometryFor).
+        SetBufferGeometryFor(pixW, pixH);
 
         // Image surface at PHYSICAL px, presented by PresentSurface() - the
         // same model as the Windows backend (which blits via SetDIBitsToDevice).
@@ -288,6 +335,16 @@ namespace UltraCanvas {
                           | ((px & 0x000000FFu) << 16);
             }
         }
+        // Under the keyboard the buffer is taller than the frame: the last
+        // row goes on down, so the strip the keyboard slides over (and
+        // uncovers as it goes) is the window's bottom edge, not stale pixels.
+        if (copyH > 0 && copyH < buffer.height) {
+            const uint32_t* lastRow = dstBase + (copyH - 1) * buffer.stride;
+            for (int y = copyH; y < buffer.height; ++y) {
+                std::memcpy(dstBase + y * buffer.stride, lastRow,
+                            static_cast<size_t>(copyW) * sizeof(uint32_t));
+            }
+        }
 
         ANativeWindow_unlockAndPost(nativeWindow);
 
@@ -297,15 +354,21 @@ namespace UltraCanvas {
             // Straight to logcat, like the JNI bridge check: the emulator
             // smoke test in android-build.yml waits for this line, and
             // debugOutput can be switched off (debug.ultracanvas.log).
-            // The surface's size against the window's own (systemPhysW/H) and
-            // the scale: the smoke test checks they agree, and that the
-            // scale is the display density / 160.
+            // The frame handed to the compositor (the buffer) against the
+            // window's own size (systemPhysW/H) and the scale: the smoke test
+            // checks they agree, and that the scale is the display density /
+            // 160. While the keyboard is up the window is laid out above it,
+            // in a shorter surface, and the line says so: the emulator test
+            // of ChatCube checks that its composer is in that part.
             char scale[16];
             std::snprintf(scale, sizeof(scale), "%.3f", deviceScale);   // locale-ok: log text only
+            const int keyboard = KeyboardHeightPx();
             const std::string line = std::string(firstFrame ? "first" : "resized") +
-                    " frame presented: " + std::to_string(srcW) +
-                    "x" + std::to_string(srcH) + ", window " + std::to_string(systemPhysW) +
+                    " frame presented: " + std::to_string(buffer.width) +
+                    "x" + std::to_string(buffer.height) + ", window " + std::to_string(systemPhysW) +
                     "x" + std::to_string(systemPhysH) + ", scale " + scale +
+                    (keyboard > 0 ? ", keyboard " + std::to_string(keyboard) + " px, laid out in " +
+                                    std::to_string(srcW) + "x" + std::to_string(srcH) : std::string()) +
                     (uniform ? ", one colour everywhere (nothing drawn)" : ", with content");
             __android_log_write(uniform ? ANDROID_LOG_WARN : ANDROID_LOG_INFO,
                                 "UltraCanvas", line.c_str());
@@ -325,7 +388,7 @@ namespace UltraCanvas {
         systemPhysW = physW;   // a new window: no buffer geometry set on it yet
         systemPhysH = physH;
         const int logW = PhysicalToLogical(physW);
-        const int logH = PhysicalToLogical(physH);
+        const int logH = PhysicalToLogical(VisiblePhysicalHeight());
 
         if (logW > 0 && logH > 0 && (logW != config_.width || logH != config_.height)) {
             // Rotation while the surface was gone: run the normal resize path
@@ -381,18 +444,20 @@ namespace UltraCanvas {
         auto* surface = static_cast<cairo_surface_t*>(nativeSurface);
         const int surfW = surface ? cairo_image_surface_get_width(surface) : 0;
         const int surfH = surface ? cairo_image_surface_get_height(surface) : 0;
+        // Laid out above the keyboard, when it is up (KeyboardHeightPx).
+        const int visibleH = VisiblePhysicalHeight();
         const int logW = PhysicalToLogical(physW);
-        const int logH = PhysicalToLogical(physH);
+        const int logH = PhysicalToLogical(visibleH);
         if (logW != config_.width || logH != config_.height) {
             HandleResizeEvent(logW, logH);   // rebuilds the surface at the new size
-        } else if (physW != surfW || physH != surfH) {
+        } else if (physW != surfW || visibleH != surfH) {
             // Same logical size, other pixels (rounding at this density).
             RecreateNativeSurface();
             AddDirtyRectangle(Rect2Di(0, 0, config_.width, config_.height));
             RequestWindowComposition();
         } else {
             // Nothing changed: put the buffer back at the surface's size.
-            ANativeWindow_setBuffersGeometry(nativeWindow, surfW, surfH, WINDOW_FORMAT_RGBX_8888);
+            SetBufferGeometryFor(surfW, surfH);
         }
     }
 

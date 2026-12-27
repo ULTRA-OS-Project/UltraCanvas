@@ -5,9 +5,16 @@
 // factories every page and dialog builds its buttons, cards and bars from,
 // so a button looks the same wherever it is.
 //
-// The theme is set once, before the window is built, and never switched:
-// the elements are styled from it as they are made, so a button can carry a
-// colour of its own beyond the theme's variants (a destructive one's red).
+// Light or dark, as the host asks (the desktop's look, Appearance.conf, the
+// app's own look in Appearance.UltraDBAdmin.conf, ULTRACANVAS_HOST_APPEARANCE
+// for one run): main()'s provider builds AppTheme from it at start and on
+// every change. The elements follow the theme (SetFollowThemeByDefault); a
+// colour set here beyond the theme's own - a destructive button's red, a
+// card's fill, a status line's muted ink - is kept with
+// UltraCanvasThemeFollow and set again when the look changes, so an open
+// window turns dark or light at once.
+// Version: 0.2.0 - a dark look; every colour set here follows the look (UltraCanvasThemeFollow);
+//                  the styling helpers take the element's shared_ptr; MessageInk, AccentInk
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -15,6 +22,7 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasTheme.h"
+#include "UltraCanvasThemeFollow.h"
 
 #include <memory>
 #include <string>
@@ -26,8 +34,11 @@ class UltraCanvasTreeView;
 
 namespace UltraDBAdmin {
 
-// The theme the app runs in; main() makes it current before the window.
-UltraCanvas::UltraCanvasTheme AppTheme();
+// The theme the app runs in, its light or its dark look: the provider main()
+// gives the application hands it the host's choice. Both keep the app's
+// blue (its icon's) for the accent; the dark one is the framework's dark
+// greys under it.
+UltraCanvas::UltraCanvasTheme AppTheme(bool dark = false);
 
 // An icon of media/icons/dbadmin by its name ("add", "node-table", ...).
 std::string IconPath(const std::string& name);
@@ -50,11 +61,12 @@ std::shared_ptr<UltraCanvas::UltraCanvasButton> MakeActionButton(const std::stri
 std::shared_ptr<UltraCanvas::UltraCanvasButton> MakeDialogButton(const std::string& id, const std::string& text,
                                                                  float width, ButtonRole role = ButtonRole::Standard);
 
-// The theme's look on a button made elsewhere, keeping its icon.
-void StyleButton(UltraCanvas::UltraCanvasButton& button, ButtonRole role);
+// The theme's look on a button made elsewhere, keeping its icon; styled
+// again when the look changes.
+void StyleButton(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& button, ButtonRole role);
 
-// A white card on the ground: the panel colour, a hairline border, round corners.
-void MakeCard(UltraCanvas::UltraCanvasContainer& container);
+// A card on the ground: the panel colour, a hairline border, round corners.
+void MakeCard(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& container);
 
 // A thin upright line between two groups of a bar's buttons.
 std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeBarDivider(const std::string& id);
@@ -62,17 +74,46 @@ std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeBarDivider(const std::str
 // The theme's colours for a message: an error - and a production
 // connection, a slip on which is the costly kind - in its danger red, any
 // other status in its muted ink.
+// Read when called: for a colour nothing keeps (a tree row's, a chart's).
 UltraCanvas::Color ErrorColor();
 UltraCanvas::Color StatusColor();
+// The accent as text (a title, a filter in force): the deep blue on the
+// light look, a light blue of the same hue on the dark, where the fill's
+// blue would read too faintly.
+UltraCanvas::Color AccentTextColor();
 
-// The lists' and the tree's colours, rows and header from the theme.
-void StyleList(UltraCanvas::UltraCanvasListView& view);
+// A label's (or a field's) text in one of the three, kept through a change
+// of the look; a later call replaces the earlier (a status that turns into
+// an error and back).
+template <class E>
+void MessageInk(const std::shared_ptr<E>& element, bool error = false) {
+    UltraCanvas::UltraCanvasThemeFollow::Ink(element, error ? &UltraCanvas::ThemeRoles::danger
+                                                             : &UltraCanvas::ThemeRoles::inkMuted);
+}
+// The same for one a dialog's form holds by pointer (the dialog owns it).
+template <class E>
+void MessageInk(E* element, bool error = false) {
+    if (element) MessageInk(std::static_pointer_cast<E>(element->shared_from_this()), error);
+}
+template <class E>
+void AccentInk(const std::shared_ptr<E>& element) {
+    UltraCanvas::UltraCanvasThemeFollow::Ink(element, &AccentTextColor);
+}
+// A text area's or an image's hairline frame, round-cornered.
+template <class E>
+void FrameLine(const std::shared_ptr<E>& element, float radius = 6.0f) {
+    UltraCanvas::UltraCanvasThemeFollow::Frame(element, 1.0f, &UltraCanvas::ThemeRoles::line, radius);
+}
+
+// The lists' and the tree's colours, rows and header from the theme, set
+// again when the look changes.
+void StyleList(const std::shared_ptr<UltraCanvas::UltraCanvasListView>& view);
 // A grid of query results (a ResultSetModel): every column as wide as its
 // widest text and its title, measured by the view at the first paint after
 // the rows change - not estimated from a character count - and at most
 // kResultColumnMaxWidth, so one long text does not take the whole grid.
 // The user's drag of a border ends the fitting.
 void FitResultColumns(UltraCanvas::UltraCanvasListView& view);
-void StyleTree(UltraCanvas::UltraCanvasTreeView& tree);
+void StyleTree(const std::shared_ptr<UltraCanvas::UltraCanvasTreeView>& tree);
 
 } // namespace UltraDBAdmin

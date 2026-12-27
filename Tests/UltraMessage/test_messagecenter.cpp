@@ -4,6 +4,8 @@
 // replace rules; and, on a private bus, the element receiving live messages,
 // reading the journal, and posting feed.read / feed.dismissed /
 // system.notification.action back for the sources.
+// Version: 0.2.1 - times are formatted against midday today, not the clock: run in
+//                  the first minute after midnight, "a minute ago" was yesterday
 // Version: 0.2.0 - a run of one sender's messages (short rows), deleting all from a
 //                  sender, Delete on the selected row, the list's place kept on a read
 // Version: 0.1.1 - a NoJournal notice makes no row
@@ -15,6 +17,7 @@
 #include "Plugins/UltraMessage/UltraCanvasMessageCenter.h"
 
 #include <chrono>
+#include <ctime>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -36,6 +39,24 @@ namespace {
 int64_t Now() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
                std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+// Midday today, local time. FormatTime decides "today" by the calendar day,
+// so a check against the clock fails in the first minute after midnight,
+// when "a minute ago" was yesterday and reads as a weekday (CI, 00:00:05 UTC).
+int64_t MiddayToday() {
+    const time_t now = std::time(nullptr);
+    std::tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    local.tm_hour = 12;
+    local.tm_min = 0;
+    local.tm_sec = 0;
+    local.tm_isdst = -1;
+    return static_cast<int64_t>(std::mktime(&local)) * 1000;
 }
 
 UltraMsgMessage Message(const std::string& id, const std::string& topic, const JSONValue& body,
@@ -139,7 +160,7 @@ TEST(message_center_translates_feed_messages_into_rows) {
 }
 
 TEST(message_center_formats_times_relative_to_now) {
-    const int64_t now = Now();
+    const int64_t now = MiddayToday();
     const std::string today = UltraCanvasMessageCenter::FormatTime(now - 60 * 1000, now);
     REQUIRE_EQ(today.size(), size_t(5));
     REQUIRE_EQ(today[2], ':');

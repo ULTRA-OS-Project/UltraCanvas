@@ -91,7 +91,14 @@ so every start of the application names the same class, and its program path is
 written again on every start, so a moved installation is followed. The
 installer's uninstaller (`Windows/Installer/UltraCanvasSetup.nsi`) walks the
 list and removes each AppUserModelID key and CLSID key, then the list;
-`RemoveNotificationRegistrations()` does the same from code.
+`RemoveNotificationRegistrations()` does the same from code. The installer of
+one application on its own (`Windows/Installer/UltraCanvasAppSetup.nsi`,
+UltraMail's download) removes only the entries whose `LocalServer32` starts a
+program in its own folder, and the list only when nothing is left in it: the
+suite, or the same application installed elsewhere, keeps its own. Both
+uninstallers are 32-bit programs, which Windows gives a copy of their own of
+`Software\Classes\CLSID` (`Wow6432Node`); they read and remove these keys in
+the 64-bit view (`SetRegView 64`), where the applications wrote them.
 
 A folder unpacked from the ZIP package has no uninstaller, so the same removal
 is offered three more ways:
@@ -150,7 +157,10 @@ the package did not have. So:
 - the package of one application makes each companion that is an application
   of the suite (`scripts/companion_programs.txt`) one of its own
   applications too, hidden from the Start menu (`AppListEntry="none"`), with
-  its activator declared as above;
+  its activator declared as above. The package for the Microsoft Store
+  (`--mode store`) does not: Partner Center refuses a hidden application, so
+  there the companion runs as a plain process under the application's ID, as
+  described above;
 - `UltraCanvasDesktopShell::LaunchProgram`, from a package, starts a program
   the manifest makes an application of as that application
   (`IApplicationActivationManager`, the arguments passed on), so it runs

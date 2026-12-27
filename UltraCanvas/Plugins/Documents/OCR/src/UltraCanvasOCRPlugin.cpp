@@ -1,10 +1,12 @@
 // UltraCanvasOCRPlugin.cpp
 // OCR plugin facade: engine selection, image bridging, and exporters.
+// Version: 0.2.2 - RecognizeFile reads the picture upright by its EXIF orientation, as the file
+//                  loader reads pictures (UltraCanvasFileLoader::OrientDecodedImage)
 // Version: 0.2.1 - RecognizeFile decodes with libvips (every type the image pipeline reads,
 //                  UTF-8 names), Leptonica only as the fallback
 // Version: 0.2.0 - RecognizeRaw, RegisterOCRTextRecognition
 // Version: 0.1.0
-// Last Modified: 2026-11-06
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasOCRPlugin.h"
@@ -134,8 +136,13 @@ OCRResult UltraCanvasOCR::RecognizeFile(const std::string& path) {
     // HEIC, AVIF, JPEG XL ... which Leptonica does not), and its file names
     // are UTF-8 on every platform. The engine's own reader is the fallback.
     try {
-        const vips::VImage image = vips::VImage::new_from_file(
-                path.c_str(), vips::VImage::option()->set("access", VIPS_ACCESS_SEQUENTIAL));
+        // Upright, as the file loader reads pictures: a phone photo stored on
+        // its side is read the way its text runs. Opened sequentially, so a
+        // picture to be turned is decoded into memory first.
+        const vips::VImage image = UltraCanvasFileLoader::OrientDecodedImage(
+                vips::VImage::new_from_file(path.c_str(),
+                                            vips::VImage::option()->set("access", VIPS_ACCESS_SEQUENTIAL)),
+                true);
         std::vector<uint8_t> raw;
         int w = 0, h = 0, bpp = 0, stride = 0;
         if (ImageToRaw(image, raw, w, h, bpp, stride))

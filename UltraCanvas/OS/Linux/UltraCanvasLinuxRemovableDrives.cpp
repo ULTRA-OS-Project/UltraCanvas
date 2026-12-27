@@ -12,9 +12,20 @@
 //     every unlocked container, then Drive.PowerOff - or Eject for a disc or
 //     a card reader that cannot power off. polkit lets the active local
 //     session do all of it without a password.
+//   - ListHolders: /proc - each process's open files (fd/), current folder
+//     (cwd), program (exe) and mapped files (maps) - what fuser -m and lsof
+//     read. Another user's processes cannot be looked into and are passed
+//     over.
+//   - CloseHolder: SIGTERM (SIGKILL when forced), then wait for it to go.
+//   - No ForceRemove: a lazy unmount only hides the mount while the
+//     programs keep writing to the device, so pulling it then loses data.
+// Version: 1.2.0 - ListHolders (a system account's holder is a service), CloseHolder,
+//                  CanCloseHolder; CanForceRemove, AdministratorWouldSeeMore and
+//                  CanCloseHolderAsAdministrator are false,
+//                  CloseFileManagerWindows 0
 // Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.0.0
-// Last Modified: 2026-10-31
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRemovableDrivesBackend.h"
@@ -28,6 +39,17 @@
 #include <set>
 #include <string>
 #include <vector>
+
+#include <cerrno>
+#include <chrono>
+#include <csignal>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <thread>
+#include <dirent.h>
+#include <sys/types.h>
+#include <unistd.h>
 
 namespace UltraCanvas {
 namespace RemovableDrivesBackend {
@@ -261,6 +283,197 @@ bool SafelyRemove(const std::string& id, std::string& error) {
     }
     error.clear();
     return true;
+}
+
+// ===== WHO HOLDS THE DRIVE =====
+
+namespace {
+    // The target of a /proc symlink; empty when it cannot be read (another
+    // user's process, a process that just ended).
+    std::string ReadLink(const std::string& path) {
+        char buffer[4096];
+        const ssize_t length = ::readlink(path.c_str(), buffer, sizeof(buffer) - 1);
+        if (length <= 0) return std::string();
+        std::string target(buffer, static_cast<size_t>(length));
+        // A file deleted while it is open still holds the drive.
+        const char* deleted = " (deleted)";
+        if (target.size() > std::strlen(deleted) &&
+            target.compare(target.size() - std::strlen(deleted), std::string::npos, deleted) == 0)
+            target.resize(target.size() - std::strlen(deleted));
+        return target;
+    }
+
+    bool OnAnyMount(const std::string& path, const std::vector<std::string>& mountPoints) {
+        if (path.empty() || path[0] != '/') return false;   // "socket:[123]", "pipe:", "anon_inode:"
+        for (const std::string& point : mountPoints)
+            if (PathIsOnMount(path, point, false)) return true;
+        return false;
+    }
+
+    std::string BaseName(const std::string& path) {
+        const size_t slash = path.find_last_of('/');
+        return slash == std::string::npos ? path : path.substr(slash + 1);
+    }
+
+    // The process's name: comm, unless the kernel cut it at 15 characters
+    // ("gnome-terminal-"), then the program file's name.
+    std::string ProcessName(const std::string& procDir, const std::string& program) {
+        std::ifstream in(procDir + "/comm");
+        std::string comm;
+        std::getline(in, comm);
+        if ((comm.empty() || comm.size() >= 15) && !program.empty()) return BaseName(program);
+        return comm;
+    }
+
+    // A zombie has ended: only its parent has still to collect it.
+    // A system service: run by a system account (below uid 1000: root, and
+    // the daemons' own accounts), and either another account than this
+    // process's or in systemd's system slice (or init itself) rather than a
+    // person's session. A person's programs are neither - nor, on a CI
+    // runner that systemd starts, are its own (an ordinary account).
+    bool IsSystemService(const std::string& procDir) {
+        long uid = -1;
+        {
+            std::ifstream status(procDir + "/status");
+            std::string line;
+            while (std::getline(status, line))
+                if (line.rfind("Uid:", 0) == 0) {
+                    uid = std::strtol(line.c_str() + 4, nullptr, 10);
+                    break;
+                }
+        }
+        if (uid < 0 || uid >= 1000) return false;
+        if (uid != static_cast<long>(::getuid())) return true;
+        std::ifstream cgroup(procDir + "/cgroup");
+        std::string line;
+        while (std::getline(cgroup, line))
+            if (line.find("/system.slice") != std::string::npos || line.find("/init.scope") != std::string::npos)
+                return true;
+        return false;
+    }
+
+    bool ProcessGone(pid_t pid) {
+        if (::kill(pid, 0) != 0 && errno == ESRCH) return true;
+        std::ifstream in("/proc/" + std::to_string(pid) + "/stat");
+        std::string line;
+        if (!std::getline(in, line)) return true;
+        const size_t close = line.rfind(')');
+        return close != std::string::npos && close + 2 < line.size() && line[close + 2] == 'Z';
+    }
+
+    constexpr size_t kFilesPerHolder = 5;
+} // namespace
+
+std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints, std::string& error) {
+    (void)error;
+    std::vector<DriveHolder> out;
+    DIR* proc = ::opendir("/proc");
+    if (!proc) {
+        error = Tr("The programs using the drive could not be looked up.");
+        return out;
+    }
+    const pid_t self = ::getpid();
+    while (dirent* entry = ::readdir(proc)) {
+        char* end = nullptr;
+        const long pid = std::strtol(entry->d_name, &end, 10);
+        if (pid <= 0 || !end || *end != '\0') continue;
+        const std::string dir = std::string("/proc/") + entry->d_name;
+
+        DriveHolder holder;
+        holder.pid = pid;
+        holder.program = ReadLink(dir + "/exe");
+        holder.runsFromDrive = OnAnyMount(holder.program, mountPoints);
+        const std::string cwd = ReadLink(dir + "/cwd");
+        holder.workingFolder = OnAnyMount(cwd, mountPoints);
+        std::set<std::string> seen;
+        auto note = [&](const std::string& path) {
+            if (!OnAnyMount(path, mountPoints) || !seen.insert(path).second) return;
+            if (holder.files.size() < kFilesPerHolder) holder.files.push_back(path);
+        };
+        if (holder.workingFolder) note(cwd);
+        if (DIR* fds = ::opendir((dir + "/fd").c_str())) {
+            while (dirent* fd = ::readdir(fds)) {
+                if (fd->d_name[0] == '.') continue;
+                note(ReadLink(dir + "/fd/" + fd->d_name));
+            }
+            ::closedir(fds);
+        }
+        // Files mapped into memory - a library, or a database - hold the
+        // drive as an open file does.
+        {
+            std::ifstream maps(dir + "/maps");
+            std::string line;
+            while (std::getline(maps, line)) {
+                const size_t slash = line.find('/');
+                if (slash == std::string::npos) continue;
+                std::string path = line.substr(slash);
+                const char* deleted = " (deleted)";
+                if (path.size() > std::strlen(deleted) &&
+                    path.compare(path.size() - std::strlen(deleted), std::string::npos, deleted) == 0)
+                    path.resize(path.size() - std::strlen(deleted));
+                note(path);
+            }
+        }
+        if (!holder.runsFromDrive && !holder.workingFolder && seen.empty()) continue;
+        holder.name = ProcessName(dir, holder.program);
+        if (holder.name.empty()) holder.name = entry->d_name;
+        holder.isThisProcess = pid == self;
+        holder.isService = IsSystemService(dir);
+        out.push_back(holder);
+    }
+    ::closedir(proc);
+    return out;
+}
+
+// Signal 0 delivers nothing; it answers whether a signal would be allowed.
+bool CanCloseHolder(int64_t pid) {
+    const pid_t target = static_cast<pid_t>(pid);
+    return target > 0 && target != ::getpid() && ::kill(target, 0) == 0;
+}
+
+// No elevated helper here (ElevatedFileOperations has no backend): what this
+// process may not signal, nothing here closes.
+bool CanCloseHolderAsAdministrator(int64_t) { return false; }
+
+bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error) {
+    const pid_t target = static_cast<pid_t>(pid);
+    if (target == ::getpid()) {
+        error = Tr("This program cannot close itself.");
+        return false;
+    }
+    if (::kill(target, force ? SIGKILL : SIGTERM) != 0) {
+        if (errno == ESRCH) return true;   // already gone
+        error = errno == EPERM
+                        ? Tr("The program belongs to another user, to the system or to an administrator, and cannot be closed from here.")
+                        : Tr("The program could not be closed.");
+        return false;
+    }
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(waitMs);
+    for (;;) {
+        if (ProcessGone(target)) return true;
+        if (std::chrono::steady_clock::now() >= deadline) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    error = force ? Tr("The program did not end.")
+                  : Tr("The program is still running - it may be asking whether to save.");
+    return false;
+}
+
+// The file managers of a Linux desktop (GIO's) leave a drive's folders on
+// their own when it is about to be unmounted.
+int CloseFileManagerWindows(const std::vector<std::string>&) { return 0; }
+
+// Root would see every process, but a desktop program is not run as root.
+bool AdministratorWouldSeeMore() { return false; }
+
+bool CanForceRemove() { return false; }
+
+bool ForceRemove(const std::string&, std::string& error) {
+    // UDisks2's "force" is a lazy unmount: the mount disappears, the programs
+    // go on writing to the device, and pulling it then loses what they wrote.
+    error = Tr("This system cannot take a drive away from the programs still using it without "
+               "losing data. Close them, then remove the drive.");
+    return false;
 }
 
 } // namespace RemovableDrivesBackend

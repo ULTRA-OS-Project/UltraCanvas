@@ -1,0 +1,33 @@
+{
+  "@language": "vi",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "other": "{n} ảnh"
+  },
+  "1 selected": {
+    "other": "Đã chọn {n}"
+  },
+  "1 video": {
+    "other": "{n} video"
+  },
+  "Allow access": "Cho phép truy cập",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "Hãy cho phép ảnh và video trong mục Quyền ở phần cài đặt của UltraAlbum.",
+  "Ask again": "Hỏi lại",
+  "Choose more": "Chọn thêm",
+  "Choose photos": "Chọn ảnh",
+  "Days": "Ngày",
+  "No access to your photos": "Không có quyền truy cập ảnh của bạn",
+  "No photos here": "Không có ảnh ở đây",
+  "No photos yet": "Chưa có ảnh",
+  "Only the photos you chose are shown.": "Chỉ hiển thị những ảnh bạn đã chọn.",
+  "Open settings": "Mở cài đặt",
+  "Reading your photos": "Đang đọc ảnh của bạn",
+  "See your photos here": "Xem ảnh của bạn tại đây",
+  "Select": "Chọn",
+  "The photos and videos you take appear here.": "Ảnh và video bạn chụp sẽ xuất hiện ở đây.",
+  "This photo cannot be opened. Its file may be gone.": "Không mở được ảnh này. Tệp của ảnh có thể không còn nữa.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum chưa thể đọc ảnh trên thiết bị này.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum không được phép đọc ảnh và video trên thiết bị này nên không có gì để hiển thị.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum hiển thị ảnh và video trên thiết bị này. Tất cả vẫn ở trên thiết bị: không có gì được tải lên.",
+  "You have not chosen any photos for UltraAlbum.": "Bạn chưa chọn ảnh nào cho UltraAlbum."
+}

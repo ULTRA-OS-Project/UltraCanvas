@@ -2,6 +2,7 @@
 // The registry of the adapters compiled into this build (§9), and the
 // translation helpers the notification adapters share. Each platform or
 // plugin file contributes a factory; the build defines which exist.
+// Version: 0.4.2 - ReadPresentedContent: the application's own icon (appIconFile)
 // Version: 0.4.1 - LINE is a messenger (GuessAppKind); a mirror carries the notification's icon
 // Version: 0.4.0 - the presenters' shared half (content, responses, what is on screen); macos-presenter
 // Version: 0.3.0 - the presenters, and the registry of what they showed
@@ -245,6 +246,7 @@ bool ReadPresentedContent(const UltraMsgMessage& notification, int presenterProc
         out.subtitle = out.appName;
     out.senderProcessId = from.verified && from.processId > 0 ? from.processId : 0;
     out.iconFile = IconFilePath(n.icon);
+    out.appIconFile = IconFilePath(n.appIcon);
     out.launch = n.launch;
     out.urgency = (n.urgency == "low" || n.urgency == "critical") ? n.urgency : "normal";
     for (const auto& action : n.actions) {
