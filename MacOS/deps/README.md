@@ -96,6 +96,8 @@ library builds it from that copy, so its home site being down - as
 download.gnome.org was for glib on 2026-10-08 - no longer fails the build.
 `UC_VCPKG_ONLY_DOWNLOADS=1 scripts/macos-deps.sh` fetches the sources without
 building anything, which is how CI fills it.
+The iOS build (`ios-build.yml`) reads the same copy: its libraries come from
+the same vcpkg commit.
 Fetching vcpkg itself (the pinned commit, then the tool its bootstrap
 downloads) is tried up to four times, 15, 30 and 60 seconds apart
 (`UC_NET_ATTEMPTS`, `UC_NET_RETRY_DELAY`), so one moment of a runner's DNS

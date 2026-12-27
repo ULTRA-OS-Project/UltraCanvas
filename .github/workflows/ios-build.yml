@@ -229,6 +229,21 @@ jobs:
             ios-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/iOS/packaging/**', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/ios-bootstrap-sysroot.sh') }}-
             ios-vcpkg-${{ env.TRIPLET }}-
 
+      # The source archives the macOS build keeps (vcpkg-assets-* in build.yml):
+      # the same vcpkg commit, so freetype, fontconfig, cairo and the others
+      # are the same files. vcpkg looks here before the library's own site and
+      # checks the SHA-512 either way. On 2026-12-27 gitlab.freedesktop.org
+      # answered 429 for freetype and then sent a fontconfig archive with
+      # another hash, try after try. Read only: build.yml is the one that saves
+      # it; without it the sources are downloaded as before.
+      - name: Restore the macOS build's source archives
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ github.workspace }}/.vcpkg/asset-cache
+          key: vcpkg-assets-${{ hashFiles('MacOS/deps/**', 'scripts/macos-deps.sh') }}
+          restore-keys: |
+            vcpkg-assets-
+
       - name: Count the restored cache
         id: cache-before
         run: |
@@ -240,12 +255,15 @@ jobs:
         timeout-minutes: 180
         env:
           VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/.vcpkg/binary-cache,readwrite
+          X_VCPKG_ASSET_SOURCES: clear;x-azurl,file://${{ github.workspace }}/.vcpkg/asset-cache/,,read
           # Report every port that fails in one run, not just the first.
           UC_VCPKG_KEEP_GOING: "1"
           # Outside the workspace: CMake refuses to export a link directory
           # from inside the source tree.
           UC_IOS_SYSROOT: ${{ runner.temp }}/ios-sysroot
         run: |
+          mkdir -p .vcpkg/asset-cache
+          echo "Sources in the asset cache: $(find .vcpkg/asset-cache -type f | wc -l | tr -d ' ') files"
           # shellcheck disable=SC2086  # FEATURES is a list of options
           prefix=$(scripts/ios-bootstrap-sysroot.sh $FEATURES "$KIND" | tail -n 1)
           echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
