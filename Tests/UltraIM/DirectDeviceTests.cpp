@@ -3980,6 +3980,13 @@ void TestALogoutConfirmedByAnAuthenticatorsCode(const std::string& relayUrl, con
         return e.type == UltraIMEventType::ConnectionStateChange &&
                e.connectionState == UltraIMConnectionState::Connected;
     }));
+    // (Bob's ChatCube hears of it when it hears of it, and seals nothing for
+    // that device until then: he asks until one of his messages is there.)
+    CHECK(WaitUntil([&]() {
+        if (!Say(bob, alice.id, "are you back?")) return false;
+        Nap(300);
+        return Has(alice, bob.id, "are you back?");
+    }));
     CHECK(!alice.provider->GetDeviceSafety().isLoggedOutHere);
     CHECK(WaitUntil([&]() { return !DeviceOf(phone, mainDevice).isLoggedOut; }));
     CHECK(Say(bob, alice.id, "the main device is back"));
