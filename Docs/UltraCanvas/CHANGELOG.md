@@ -1,3 +1,24 @@
+#### 2026-12-27 *0.9.785*
+- **A finished release build is no longer refused by GitHub (403).** The tag of
+  a version was made when its release build published, hours after the version's
+  commit. GitHub allows that only while a branch still has the same workflow
+  files as the commit, so a change to `build.yml` on `main` in between could
+  stop it: 0.9.730, 0.9.734, 0.9.735 and 0.9.764 were built on every platform
+  and never released. `changelog-fold.yml` now makes the tag together with the
+  version's commit, and the release build uses it.
+- **A release build that GitHub had no macOS machine for is tried again.** The
+  workflow that repeats such builds (`build-result.yml`) goes by the events
+  GitHub sends when a Build run ends, and GitHub sends none for a release
+  build, which `changelog-fold.yml` starts with the repository's own token: 20
+  of the 46 release builds that failed between 2026-11-26 and 2026-12-25 had
+  only lost their macOS job that way, and nobody repeated them.
+  `scripts/rerun_dropped_builds.py` now looks for them itself, whenever a
+  Build run ends and once an hour, and gives them the same six attempts.
+  - Only the newest dropped version is repeated, and none once a later build
+    of `main` has published: each version has the changes of those before it.
+  - GitHub's "Latest" release is the newest version, also when an older one
+    is made after it.
+
 #### 2026-12-27 *0.9.784*
 - **UltraIM: the earlier chats on a device that was linked** (plug-in
   interface 23). `UltraIM_RequestHistory(provider, scope, cb)` asks another
