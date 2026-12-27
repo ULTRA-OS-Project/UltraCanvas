@@ -1113,10 +1113,25 @@ paid with the transfer's reference, which is refused empty. An affiliate's
 own page makes that one affiliate's payout for what is due today, for the
 one who is leaving.
 
-**A text message** is one POST to `ULTRASTORE_PORTAL_TEXT_GATEWAY_URL`
-(`to`, `text`; the bearer token `TEXT_GATEWAY_TOKEN`). Without it the store
-cannot send one: the affiliate's page says so, and the operator confirms the
-number at the review.
+**A text message** goes through [BudgetSMS](https://www.budgetsms.net)
+(0.29.0; before, through a gateway of the operator's own, `TEXT_GATEWAY_URL`,
+which is not read any more): one GET with the account - `BUDGETSMS_USERNAME`,
+`BUDGETSMS_USERID` and `BUDGETSMS_HANDLE`, as its control panel shows them -
+and the sender, `BUDGETSMS_FROM`. Without the account the store cannot send
+one: the affiliate's page says so, and the operator confirms the number at
+the review. BudgetSMS answers `OK <id>` or `ERR <code>`; the log has either,
+the id because BudgetSMS asks for it when a text did not arrive. `ERR 1002`
+is a wrong username, userid or handle, `ERR 1004` a server whose IP address
+the account does not allow (add it to the account), `ERR 1001` an account
+without enough credit. Try the account from the server first: `testsms`
+answers as `sendsms` does, but sends nothing and costs nothing:
+
+```bash
+curl -G "https://api.budgetsms.net/testsms/" \
+  --data-urlencode "username=USERNAME" --data-urlencode "userid=USERID" \
+  --data-urlencode "handle=HANDLE" --data-urlencode "from=UltraStore" \
+  --data-urlencode "to=49612345678" --data-urlencode "msg=Hello from UltraStore"
+```
 
 **The timers.** Daily, `ultrastore-portal affiliates maintain` lifts blocks
 whose time is over, approves what is due and sets its holdback aside,
@@ -1849,7 +1864,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `SELLER_NAME`, `SELLER_ADDRESS`, `SELLER_VAT_ID`, `SELLER_COUNTRY` | the store as the seller on every invoice: its name, its address (lines separated by `\|`), its VAT id, its country (two letters). Until all four are set no tax is reckoned and no invoice written |
 | `INVOICE_PREFIX` | what stands before an invoice's year and number (`UO-` gives `UO-2026-000001`) |
 | `AFFILIATES`, `AFFILIATE_BASE_PERCENT` (5), `AFFILIATE_SUPER_PERCENT` (10), `AFFILIATE_LINK_DAYS` (90), `AFFILIATE_APPROVAL_DAYS` (30), `AFFILIATE_WINBACK_MONTHS` (6), `AFFILIATE_WINBACK_DAYS` (14), `AFFILIATE_HOLDBACK_PERCENT` (5), `AFFILIATE_HOLDBACK_MONTHS` (6), `AFFILIATE_PAYOUT_MINIMUM` (25.00) | the affiliate programme on (`1`); the base commission in percent of the net price, out of the store's fee (so not above it); the superaffiliate's share of a commission; the days a link counts, for its product and for binding a new customer; the days a commission waits; the months without a payment after which a customer can be won back, and the days after a link in which they must buy; the share of an approved commission held back (0 to 50; 0 holds nothing), for how many months from the sale; the balance from which a currency is paid out, a smaller one being carried |
-| `TEXT_GATEWAY_URL`, `TEXT_GATEWAY_TOKEN` | where a text message is sent (an https address taking `to` and `text`) and its bearer token; unset, the operator confirms an affiliate's phone number |
+| `BUDGETSMS_USERNAME`, `BUDGETSMS_USERID`, `BUDGETSMS_HANDLE`, `BUDGETSMS_FROM` (`UltraStore`) | the BudgetSMS account a text message goes through, all three or none, and its sender: up to 11 letters and digits, or up to 16 digits; without the account the operator confirms an affiliate's phone number |
 | `PAYOUT_HOLD_DAYS` (30), `PAYOUT_MINIMUM` (0.01) | the days a sale waits before its share can be paid out, and the least a payout is made for |
 | `STORE_FEE_PERCENT` (15) | the store's fee: the percentage of what a buyer pays that the store keeps, from 0 to under 100 with at most two decimals; the rest is the publisher's share. Written on each payment, so a change applies to later sales |
 | `RESTRICTED_SECRET`, `RESTRICTED_TTL` (600) | a buyer's download link: nginx's secret and its seconds |

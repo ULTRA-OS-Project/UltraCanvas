@@ -218,11 +218,26 @@ can send e-mail; SMS is only for confirming the phone number:
 | `CHATCUBE_RELAY_RECOVERY_KEY` | 32 random bytes, base64: `openssl rand -base64 32`. Keep it as you keep the database's backups - apart from them; lose it and no copy can be read |
 | `CHATCUBE_RELAY_PUBLIC_URL` | the relay's address as browsers reach it (`https://relay.example.org`): the links in the e-mails start with it. Unset, the links use the address the request came to - right only when nothing (nginx) sits in front |
 | `CHATCUBE_RELAY_SMTP_HOST`, `_PORT` (587), `_SECURITY` (`starttls`, `ssl` or `none`), `_USER`, `_PASSWORD`, `_FROM` | the SMTP server the e-mail goes through, and its sender (`ChatCube <no-reply@example.org>`) |
-| `CHATCUBE_RELAY_SMS` | `twilio` or `webhook` (optional: the phone's confirmation code) |
+| `CHATCUBE_RELAY_SMS` | `budgetsms`, `twilio` or `webhook` (optional: the phone's confirmation code) |
+| `CHATCUBE_RELAY_BUDGETSMS_USERNAME`, `_USERID`, `_HANDLE`, `_FROM` (`ChatCube`) | the [BudgetSMS](https://www.budgetsms.net) account (1.16.0), all three as its control panel shows them, and the sender the SMS comes from: up to 11 letters and digits, or up to 16 digits. Without them, or with another sender, the relay sends no SMS and says so at its start |
 | `CHATCUBE_RELAY_TWILIO_ACCOUNT_SID`, `_AUTH_TOKEN`, `_FROM` | Twilio's Messages API and the sending number |
 | `CHATCUBE_RELAY_SMS_WEBHOOK_URL`, `_TOKEN` | any other gateway: one `POST` of `{"to", "text"}` per SMS, with `Authorization: Bearer <token>` when one is set; a 2xx answer counts as sent |
 | `CHATCUBE_RELAY_RECOVERY_STARTS_PER_CLIENT` | recoveries one network address may start in an hour (30); each e-mail address has its own limit of five |
 | `CHATCUBE_RELAY_OUTBOX` | development and tests only: every e-mail and SMS is appended to this file as a JSON line instead of being sent |
+
+BudgetSMS answers `OK <id>` or `ERR <code>`; the relay logs either, the id
+because BudgetSMS asks for it when an SMS did not arrive. `ERR 1002` is a
+wrong username, userid or handle, `ERR 1004` a server whose IP address the
+account does not allow (add it to the account), `ERR 1001` an account without
+enough credit. Try the account from the server first: `testsms` answers as
+`sendsms` does, but sends nothing and costs nothing:
+
+```bash
+curl -G "https://api.budgetsms.net/testsms/" \
+  --data-urlencode "username=USERNAME" --data-urlencode "userid=USERID" \
+  --data-urlencode "handle=HANDLE" --data-urlencode "from=ChatCube" \
+  --data-urlencode "to=49612345678" --data-urlencode "msg=Hello from ChatCube"
+```
 
 A relay without a recovery key or an e-mail sender works as before and says
 `recovery_available: false`; ChatCube then tells the user that their ID
@@ -617,7 +632,7 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.15.0","calls":{"stun":true,"turn":true}}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.16.0","calls":{"stun":true,"turn":true}}
 ```
 
 (The database's file is whatever `CHATCUBE_RELAY_DB` names in

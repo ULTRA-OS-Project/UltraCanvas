@@ -1,14 +1,20 @@
-"""The senders: what goes to an SMS webhook, to Twilio and to an SMTP server."""
+"""The senders: what goes to BudgetSMS, to an SMS webhook, to Twilio and to an
+SMTP server."""
 
 from __future__ import annotations
 
 import base64
+import io
 import json
+import logging
 import smtplib
 import threading
+import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import pytest
 
 from chatcube_relay.config import Settings
 from chatcube_relay.notify import Notifier, mask_email, mask_phone
@@ -68,6 +74,73 @@ def test_twilio_gets_its_form_and_basic_auth(monkeypatch):
     assert seen["url"] == "https://api.twilio.com/2010-04-01/Accounts/AC123/Messages.json"
     assert seen["auth"] == "Basic " + base64.b64encode(b"AC123:secret").decode()
     assert seen["form"] == {"To": ["+4915123456789"], "From": ["+15550000000"], "Body": ["code 123456"]}
+
+
+BUDGETSMS = dict(sms="budgetsms", budgetsms_username="ultraosdev", budgetsms_userid="123456", budgetsms_handle="s3cret")
+
+
+def budgetsms_answers(monkeypatch, answer):
+    """BudgetSMS stands in: every request is noted and gets `answer`, an
+    HTTP 200 with that text, or an exception raised."""
+    asked = []
+
+    def fake_urlopen(url, timeout=0):
+        asked.append(url)
+        if isinstance(answer, Exception):
+            raise answer
+        return io.BytesIO(answer)
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    return asked
+
+
+def test_budgetsms_gets_the_account_the_sender_and_the_number_without_its_plus(monkeypatch, caplog):
+    asked = budgetsms_answers(monkeypatch, b"OK 25487134\n")
+    n = Notifier(Settings(**BUDGETSMS))
+    with caplog.at_level(logging.INFO):
+        assert n.can_sms and n.send_sms("+4915123456789", "code 123456 & more")
+    url = urllib.parse.urlsplit(asked[0])
+    assert (url.scheme, url.netloc, url.path) == ("https", "api.budgetsms.net", "/sendsms/")
+    assert urllib.parse.parse_qs(url.query) == {
+        "username": ["ultraosdev"], "userid": ["123456"], "handle": ["s3cret"], "from": ["ChatCube"],
+        "to": ["4915123456789"], "msg": ["code 123456 & more"]}
+    assert "25487134" in caplog.text                            # what BudgetSMS asks for when an SMS did not arrive
+
+
+@pytest.mark.parametrize("answer, reason", [
+    (b"ERR 1001", "not enough credit"),
+    (b"ERR 1004", "IP address"),
+    (b"ERR 2010", "2010"),
+    (b"<html>maintenance</html>", "neither OK nor ERR"),
+    (b"", "neither OK nor ERR"),
+    (urllib.error.URLError("connection refused"), "connection refused"),
+])
+def test_an_sms_budgetsms_did_not_take_is_not_sent_though_it_answers_200(monkeypatch, caplog, answer, reason):
+    asked = budgetsms_answers(monkeypatch, answer)
+    assert not Notifier(Settings(**BUDGETSMS)).send_sms("+4915123456789", "code 123456")
+    assert len(asked) == 1 and reason in caplog.text
+    for private in ("4915123456789", "123456", "s3cret"):       # the number, the code, the account
+        assert private not in caplog.text
+
+
+@pytest.mark.parametrize("wrong", [
+    {"budgetsms_username": ""}, {"budgetsms_userid": ""}, {"budgetsms_handle": ""},
+    {"budgetsms_from": "TwelveLetter"}, {"budgetsms_from": "Chat Cube"}, {"budgetsms_from": "1" * 17}])
+def test_budgetsms_set_up_wrongly_offers_no_sms_and_says_so(caplog, wrong):
+    n = Notifier(Settings(**{**BUDGETSMS, **wrong}))
+    assert not n.can_sms and not n.send_sms("+4915123456789", "code 123456")
+    assert "CHATCUBE_RELAY_BUDGETSMS_USERNAME" in caplog.text
+
+
+def test_budgetsms_is_set_up_from_the_environment(monkeypatch):
+    for name, value in {"SMS": "BudgetSMS", "BUDGETSMS_USERNAME": "ultraosdev", "BUDGETSMS_USERID": "123456",
+                        "BUDGETSMS_HANDLE": " s3cret ", "BUDGETSMS_FROM": ""}.items():
+        monkeypatch.setenv("CHATCUBE_RELAY_" + name, value)
+    s = Settings.from_environment()
+    assert (s.sms, s.budgetsms_username, s.budgetsms_userid, s.budgetsms_handle) == ("budgetsms", "ultraosdev", "123456", "s3cret")
+    assert s.budgetsms_from == "ChatCube" and Notifier(s).can_sms
+    monkeypatch.setenv("CHATCUBE_RELAY_BUDGETSMS_FROM", "ULTRAOS")
+    assert Settings.from_environment().budgetsms_from == "ULTRAOS"
 
 
 def test_smtp_starttls_login_and_message(monkeypatch):
