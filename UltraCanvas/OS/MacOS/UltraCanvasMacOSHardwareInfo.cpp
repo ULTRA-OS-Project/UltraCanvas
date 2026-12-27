@@ -4,6 +4,8 @@
 // Apple keeps thermal sensors behind private frameworks (SMC on Intel,
 // IOHIDEventSystem on Apple Silicon) and Wi-Fi association behind CoreWLAN, so
 // those values are reported as warnings rather than guessed at.
+// Version: 0.6.0 - the notes on what is missing say which value it is (HardwareWarning); no made-up names
+//                  for USB and Bluetooth controllers, the report has them in the person's language
 // Version: 0.5.0 - the memory installed; QueryProcessMemory: each process's footprint
 // Version: 0.4.0 - ReadNetworkTraffic: the adapters' totals, hardware being the "en" ones
 // Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, as Activity Monitor divides it
@@ -247,7 +249,7 @@ bool IsAvailable() { return true; }
 
 // ===== SYSTEM =====
 
-void QuerySystem(SystemInfo& out, std::vector<std::string>& warnings) {
+void QuerySystem(SystemInfo& out, std::vector<HardwareWarning>& warnings) {
     out.hostName = SysctlString("kern.hostname");
     out.osName = "macOS";
     out.osVersion = SysctlString("kern.osproductversion");
@@ -294,12 +296,13 @@ void QuerySystem(SystemInfo& out, std::vector<std::string>& warnings) {
         if (now > bootTime.tv_sec) out.uptimeSeconds = static_cast<uint64_t>(now - bootTime.tv_sec);
     }
     if (out.productName.empty())
-        warnings.push_back("System model is unavailable: hw.model returned nothing.");
+        warnings.push_back({HardwareNote::ComputerIdentity,
+            "System model is unavailable: hw.model returned nothing."});
 }
 
 // ===== CPU =====
 
-void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<std::string>& warnings) {
+void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<HardwareWarning>& warnings) {
     out.model = SysctlString("machdep.cpu.brand_string");
     out.vendor = SysctlString("machdep.cpu.vendor");
     if (out.vendor.empty()) out.vendor = "Apple";
@@ -383,16 +386,17 @@ void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<std::string>& warni
     // the model and core counts below describe the silicon, while the feature
     // list is what the translator permits (no AVX at all under Rosetta).
     if (SysctlUnsigned("sysctl.proc_translated", 0) != 0) {
-        out.emulation = "x86_64 image translated by Rosetta on Apple Silicon";
-        warnings.push_back("This process is not running natively (" + out.emulation + "): the model "
-                           "and core counts describe the machine, but the instruction sets are the "
-                           "ones the translator permits, which are a subset (Rosetta implements no "
-                           "AVX).");
+        out.emulation = "x86_64 \xE2\x86\x92 ARM64 (Rosetta)";
+        warnings.push_back({HardwareNote::TranslatedProgram,
+            "This process is not running natively (" + out.emulation + "): the model and core counts "
+            "describe the machine, but the instruction sets are the ones the translator permits, "
+            "which are a subset (Rosetta implements no AVX)."});
     }
 
     if (includeSensors)
-        warnings.push_back("CPU temperature is unavailable on macOS: Apple exposes it only through "
-                           "private interfaces (the SMC on Intel, IOHIDEventSystem on Apple Silicon).");
+        warnings.push_back({HardwareNote::ProcessorTemperature,
+            "CPU temperature is unavailable on macOS: Apple exposes it only through private interfaces "
+            "(the SMC on Intel, IOHIDEventSystem on Apple Silicon)."});
 
     double loadAverage[3] = {0, 0, 0};
     if (::getloadavg(loadAverage, 3) > 0 && out.logicalCores > 0)
@@ -449,15 +453,15 @@ void ReadMemoryCounters(MemoryInfo& out) {
 
 } // namespace
 
-void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
+void QueryMemory(MemoryInfo& out, std::vector<HardwareWarning>& warnings) {
     out.totalBytes = SysctlUnsigned("hw.memsize", 0);
     out.installedBytes = out.totalBytes;   // all of it: what the firmware keeps is counted as the system's
     out.pageSizeBytes = SysctlUnsigned("hw.pagesize", 0);
     ReadMemoryCounters(out);
 
-    warnings.push_back("Per-module memory detail is unavailable on macOS: the memory is soldered on "
-                       "Apple Silicon, and the SMBIOS tables Intel Macs carry are not exported to "
-                       "unprivileged processes.");
+    warnings.push_back({HardwareNote::MemoryModules,
+        "Per-module memory detail is unavailable on macOS: the memory is soldered on Apple Silicon, and "
+        "the SMBIOS tables Intel Macs carry are not exported to unprivileged processes."});
 }
 
 // ===== MEMORY BY PROCESS =====
@@ -498,7 +502,7 @@ void QueryProcessMemory(std::vector<ProcessMemory>& out) {
 
 // ===== GRAPHICS AND ACCELERATORS =====
 
-void QueryGPUs(std::vector<GPUInfo>& out, bool includeSensors, std::vector<std::string>& warnings) {
+void QueryGPUs(std::vector<GPUInfo>& out, bool includeSensors, std::vector<HardwareWarning>& warnings) {
     // Intel Macs and eGPUs present the adapter as a PCI display device; Apple
     // Silicon has no PCI GPU and is read from the accelerator service instead.
     ForEachService("IOPCIDevice", [&out](io_object_t service) {
@@ -540,13 +544,15 @@ void QueryGPUs(std::vector<GPUInfo>& out, bool includeSensors, std::vector<std::
     });
 
     if (includeSensors)
-        warnings.push_back("GPU temperature and utilisation are unavailable on macOS: Apple exposes "
-                           "them only through private interfaces.");
+        warnings.push_back({HardwareNote::GraphicsSensors,
+            "GPU temperature and utilisation are unavailable on macOS: Apple exposes them only through "
+            "private interfaces."});
     if (out.empty())
-        warnings.push_back("No graphics adapter was found in the IOKit registry.");
+        warnings.push_back({HardwareNote::NoGraphicsAdapter,
+            "No graphics adapter was found in the IOKit registry."});
 }
 
-void QueryNPUs(std::vector<NPUInfo>& out, bool includeSensors, std::vector<std::string>& warnings) {
+void QueryNPUs(std::vector<NPUInfo>& out, bool includeSensors, std::vector<HardwareWarning>& warnings) {
     (void)includeSensors; (void)warnings;
     // The Neural Engine's driver class has changed name across generations, so
     // try each; the part is only reported when IOKit actually shows it.
@@ -573,7 +579,7 @@ void QueryNPUs(std::vector<NPUInfo>& out, bool includeSensors, std::vector<std::
 // ===== STORAGE =====
 
 void QueryStorage(std::vector<StorageDeviceInfo>& out, bool includeSensors,
-                  std::vector<std::string>& warnings) {
+                  std::vector<HardwareWarning>& warnings) {
     // Volumes first, so each drive can list the ones carved out of it.
     std::map<std::string, std::vector<StorageVolumeInfo>> volumesByDevice;
     struct statfs* mounts = nullptr;
@@ -649,9 +655,12 @@ void QueryStorage(std::vector<StorageDeviceInfo>& out, bool includeSensors,
         out.push_back(std::move(device));
     });
 
-    if (includeSensors && !out.empty())
-        warnings.push_back("Drive temperature and health are unavailable on macOS: SMART data is "
-                           "reachable only through a privileged driver interface.");
+    if (includeSensors && !out.empty()) {
+        const char* detail = "Drive temperature and health are unavailable on macOS: SMART data is "
+                             "reachable only through a privileged driver interface.";
+        warnings.push_back({HardwareNote::DriveTemperatures, detail});
+        warnings.push_back({HardwareNote::DriveHealth, detail});
+    }
 }
 
 // ===== NETWORK =====
@@ -676,12 +685,13 @@ std::vector<std::string> WirelessInterfaceNames() {
 
 } // namespace
 
-void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::string>& warnings) {
+void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<HardwareWarning>& warnings) {
     const std::vector<std::string> wirelessNames = WirelessInterfaceNames();
 
     ifaddrs* interfaceList = nullptr;
     if (::getifaddrs(&interfaceList) != 0) {
-        warnings.push_back("Network interfaces are unavailable: getifaddrs failed.");
+        warnings.push_back({HardwareNote::NetworkAdapters,
+            "Network interfaces are unavailable: getifaddrs failed."});
         return;
     }
 
@@ -748,14 +758,15 @@ void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::strin
         if (adapter.type == NetworkLinkType::WiFi && !adapter.wifi) adapter.wifi = WiFiInfo{};
 
     if (!wirelessNames.empty())
-        warnings.push_back("Wi-Fi network details (SSID, access point, rate) need the CoreWLAN "
-                           "framework, which this backend does not link.");
+        warnings.push_back({HardwareNote::WiFiDetails,
+            "Wi-Fi network details (SSID, access point, rate) need the CoreWLAN framework, which this "
+            "backend does not link."});
 }
 
 // ===== USB =====
 
 void QueryUSB(std::vector<USBControllerInfo>& controllers, std::vector<USBDeviceInfo>& devices,
-              bool includeHubs, std::vector<std::string>& warnings) {
+              bool includeHubs, std::vector<HardwareWarning>& warnings) {
     (void)warnings;
     auto SpeedName = [](uint64_t code) -> std::string {
         switch (code) {
@@ -799,7 +810,6 @@ void QueryUSB(std::vector<USBControllerInfo>& controllers, std::vector<USBDevice
     ForEachService("IOUSBHostController", [&controllers](io_object_t service) {
         USBControllerInfo controller;
         controller.name = EntryString(service, "IOClass");
-        if (controller.name.empty()) controller.name = "USB host controller";
         controller.portCount = static_cast<int>(EntryUnsigned(service, "PortCount"));
         controllers.push_back(std::move(controller));
     });
@@ -807,11 +817,10 @@ void QueryUSB(std::vector<USBControllerInfo>& controllers, std::vector<USBDevice
 
 // ===== BLUETOOTH =====
 
-void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::string>& warnings) {
+void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<HardwareWarning>& warnings) {
     ForEachService("IOBluetoothHCIController", [&out](io_object_t service) {
         BluetoothAdapterInfo adapter;
         adapter.name = EntryString(service, "HCIControllerName");
-        if (adapter.name.empty()) adapter.name = "Bluetooth controller";
         adapter.manufacturer = EntryString(service, "ControllerVendor");
         adapter.powered = EntryUnsigned(service, "HCIControllerPowerState") != 0;
 
@@ -834,10 +843,12 @@ void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::str
     });
 
     if (out.empty())
-        warnings.push_back("No Bluetooth controller is present.");
+        warnings.push_back({HardwareNote::NoBluetoothAdapter,
+            "No Bluetooth controller is present."});
     else
-        warnings.push_back("Paired and connected Bluetooth devices need the IOBluetooth framework, "
-                           "which this backend does not link.");
+        warnings.push_back({HardwareNote::BluetoothDevices,
+            "Paired and connected Bluetooth devices need the IOBluetooth framework, which this backend "
+            "does not link."});
 }
 
 // ===== SENSOR REFRESH =====

@@ -3214,6 +3214,10 @@ if (BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvas/third_party/yyjson
     )
     target_compile_features(HardwareInfoTests PRIVATE cxx_std_20)
+    # The report's texts go through Tr; UltraLocalisation is UI-free.
+    target_link_libraries(HardwareInfoTests PRIVATE UltraLocalisation)
+    target_compile_definitions(HardwareInfoTests PRIVATE
+        HARDWAREINFO_LOCALE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/media/locale")
     if(WIN32)
         target_link_libraries(HardwareInfoTests PRIVATE
             iphlpapi wlanapi setupapi bthprops ole32 advapi32 ws2_32)

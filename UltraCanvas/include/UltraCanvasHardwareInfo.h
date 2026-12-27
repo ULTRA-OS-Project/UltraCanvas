@@ -2,6 +2,9 @@
 // Read-only hardware inventory and sensor readings: CPU (caches, temperature),
 // GPU, NPU, memory, storage (temperature, connector), network (Ethernet/Wi-Fi),
 // USB controllers and attached devices, Bluetooth adapters and connections.
+// Version: 0.6.0 - the report is in the interface's language (UltraLocalisation), its rows have an id that
+//                  is the same in every one; HardwareSnapshot::warnings says which value is missing
+//                  (HardwareWarning, HardwareNote) beside the technical reason
 // Version: 0.5.0 - MemoryInfo::installedBytes: the memory in the machine, of which the system can use
 //                  totalBytes; ListProcessMemory, GroupProcessMemory: the memory each program holds
 // Version: 0.4.0 - ListNetworkTraffic, TotalNetworkTraffic: what went over the network, each byte
@@ -17,6 +20,7 @@
 #ifndef ULTRACANVASHARDWAREINFO_H
 #define ULTRACANVASHARDWAREINFO_H
 
+#include <compare>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -129,8 +133,9 @@ struct CPUInfo {
     // drags them in.
     int x86MicroarchitectureLevel = 0;
 
-    // Set when this process is not running natively on the CPU above - "x64
-    // image on an ARM64 machine", "x86_64 image translated by Rosetta". Empty
+    // Set when this process is not running natively on the CPU above, as what it
+    // was built for and what it runs on - "x64 → ARM64", "x86_64 → ARM64
+    // (Rosetta)". Empty
     // when native. It matters here because the two halves of this struct then
     // describe different things: `model` and the core counts come from the
     // silicon, while `instructionSets` is what the emulator permits (Windows on
@@ -437,6 +442,42 @@ struct SystemInfo {
     uint64_t    uptimeSeconds = 0;
 };
 
+// ===== WHAT IS MISSING =====
+// The value, or the part of the machine, a capture could not read. The report
+// says it in the interface's language.
+enum class HardwareNote {
+    NoProbe,                // no native backend on this platform
+    ComputerIdentity,       // manufacturer and model
+    TranslatedProgram,      // the process runs under an emulator (CPUInfo::emulation)
+    ProcessorTemperature,
+    ProcessorCaches,
+    InstalledMemory,        // it and the modules need an administrator
+    MemoryModules,
+    NoGraphicsAdapter,
+    GraphicsSensors,        // temperature and utilisation
+    DriveTemperatures,
+    DriveHealth,            // and the power-on hours
+    DriveCaches,
+    NetworkAdapters,
+    NoNetworkAdapter,
+    NoWiFiAdapter,
+    WiFiDetails,
+    USBDevices,
+    USBSpeeds,              // and their power
+    NoBluetoothAdapter,
+    BluetoothState,
+    BluetoothDevices        // the paired ones, their names and batteries
+};
+
+struct HardwareWarning {
+    HardwareNote note = HardwareNote::NoProbe;
+    // Why, for a log or a support bundle: the interface that would be needed
+    // or the file that cannot be read. Always English; not in the report.
+    std::string  detail;
+
+    auto operator<=>(const HardwareWarning&) const = default;
+};
+
 // ===== SNAPSHOT =====
 // One consistent reading of the machine. Categories not named in the capture's
 // HardwareQuery are left default-constructed; `captured` records which were
@@ -454,10 +495,9 @@ struct HardwareSnapshot {
     std::vector<BluetoothAdapterInfo> bluetoothAdapters;
 
     HardwareQuery captured = HardwareQuery::Nothing;
-    // Why a value is missing, in the words a user can act on ("drive temperature
-    // needs read access to /dev/sda"). Never an error channel: a capture that
+    // Which values are missing, and why. Never an error channel: a capture that
     // reaches nothing still returns a snapshot.
-    std::vector<std::string> warnings;
+    std::vector<HardwareWarning> warnings;
     int64_t capturedAtUnixSeconds = 0;
 
     bool Has(HardwareQuery category) const { return HasQuery(captured, category); }
@@ -483,7 +523,10 @@ struct HardwareInfoOptions {
 // The display-ready shape of a snapshot: nested groups of name/value rows, which
 // is what a properties panel, a text dump and a JSON export all need. Building
 // it once here keeps the three renderings from drifting apart.
+// Titles, names and words among the values are in the interface's language, and
+// numbers as it writes them; the ids are the same in every language.
 struct HardwareProperty {
+    std::string id;                // unique in its group, stable across refreshes ("installed")
     std::string name;
     std::string value;
     std::string tooltip;           // optional longer form / raw value
@@ -572,18 +615,20 @@ public:
     static bool        IsAvailable();
 
     // ----- Presentation -----
-    // Flatten a snapshot into display groups (also what the panel element and the
-    // exporters below consume).
+    // Flatten a snapshot into display groups (also what the panel element and
+    // ToText consume), in the interface's language. ToJSON is for programs and
+    // support: its keys and words are English whatever the language.
     static std::vector<HardwarePropertyGroup> BuildReport(const HardwareSnapshot& snapshot);
     static std::string ToText(const HardwareSnapshot& snapshot);
     static std::string ToJSON(const HardwareSnapshot& snapshot);
 
     // ----- Formatting helpers (shared with the panel) -----
+    // In the interface's language: "16,0 GB" in German, "16,0 Go" in French.
     static std::string FormatBytes(uint64_t bytes);            // "16.0 GB", "512 KB"
     static std::string FormatFrequencyMHz(double megahertz);   // "3.60 GHz"
     static std::string FormatTemperature(double celsius);      // "48.5 °C"
     static std::string FormatBitrateMbps(double megabitsPerSecond); // "2.5 Gb/s"
-    static std::string FormatDuration(uint64_t seconds);       // "3 d 04:15"
+    static std::string FormatDuration(uint64_t seconds);       // "3 days, 04:15"
 
     // ----- Enum names -----
     static std::string ToString(HardwareCategory category);

@@ -3,13 +3,32 @@
 // of columns (SetColumns), an optional fixed header band, and draggable column
 // widths. One column is the "tree column" (hosts the indent/expander/icon and draws
 // node->data.text); every other column draws its cell from node->data.cells.
-// Last Modified: 2026-11-15
+// Version: 1.4.0 - a title and a cell are on the side their column is aligned to, whatever the direction
+//                  of their text
+// Last Modified: 2026-12-27
 #include "UltraCanvasColumnsTreeView.h"
 #include "UltraCanvasApplication.h"
 #include <algorithm>
 #include <cmath>
 
 namespace UltraCanvas {
+
+    namespace {
+        // Draws a cell's or a title's text on the side its column is aligned
+        // to. A layout takes its paragraph's direction from the text and swaps
+        // left and right in one that starts with a right-to-left letter, so an
+        // Arabic title stood on the other side of its column than the numbers
+        // under it: the text is moved by what the layout put it off.
+        void DrawColumnText(IRenderContext* ctx, ITextLayout& layout, TextAlignment alignment,
+                            int columnX, int columnWidth, int y) {
+            const Rect2Dd text = layout.GetLayoutExtents().logical;
+            double shift = 0.0;
+            if (alignment == TextAlignment::Left) shift = -text.x;
+            else if (alignment == TextAlignment::Right) shift = columnWidth - (text.x + text.width);
+            // Whole pixels, and none for the rounding of a text that is in place.
+            ctx->DrawTextLayout(layout, Point2Dd(columnX + std::round(shift), y));
+        }
+    }
 
     void UltraCanvasColumnsTreeView::SetDisplayMode(TreeDisplayMode mode) {
         if (displayMode == mode) return;
@@ -211,7 +230,7 @@ namespace UltraCanvas {
             ctx->SetTextPaint(color);
             auto l = ctx->GetOrCreateTextLayout(text, Size2Di(colW, rowHeight), GetTextIsMarkup());
             if (l) {
-                ctx->DrawTextLayout(*l, Point2Dd(colX, nodeY));
+                DrawColumnText(ctx, *l, col.alignment, colX, colW, nodeY);
             }
         }
         ctx->SetTextAlignment(TextAlignment::Left);
@@ -242,7 +261,7 @@ namespace UltraCanvas {
             ctx->SetTextAlignment(col.alignment);
             auto l = ctx->GetOrCreateTextLayout(col.title, Size2Di(layout[i].w, headerRect.height), GetTextIsMarkup());
             if (l) {
-                ctx->DrawTextLayout(*l, Point2Dd(layout[i].x, headerRect.y));
+                DrawColumnText(ctx, *l, col.alignment, layout[i].x, layout[i].w, headerRect.y);
             }
         }
         ctx->SetFontWeight(FontWeight::Normal);

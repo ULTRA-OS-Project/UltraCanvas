@@ -3,6 +3,7 @@
 // Applications include UltraCanvasHardwareInfo.h instead; this header exists so
 // OS/<Platform>/UltraCanvas*HardwareInfo.cpp and the shared core agree on one
 // set of entry points.
+// Version: 0.5.0 - the notes are HardwareWarning; ReadUdevMemory (Linux)
 // Version: 0.4.0 - QueryProcessMemory; ParseSmbiosTable (from the Windows backend, where a record
 //                  without strings ended the reading); SettleInstalledMemory
 // Version: 0.3.0 - ReadNetworkTraffic: every adapter's totals, and which of them are hardware
@@ -33,9 +34,12 @@ namespace UltraCanvas {
 namespace HardwareInfoBackend {
 
 // Every Query* function is best-effort: it fills what it can reach, appends a
-// human-readable line to `warnings` for what it cannot, and never throws. The
-// shared core owns caching, identifier masking and presentation - a backend
-// reports raw values only.
+// note to `warnings` for what it cannot, and never throws. The shared core owns
+// caching, identifier masking and presentation - a backend reports raw values
+// only, and leaves a name empty rather than making one up: the report has a
+// word for it in the person's language. A word a backend does put in a value (a
+// chassis type, a USB device class) is English, and gets its entry in the core's
+// ShownTerm.
 
 std::string BackendName();
 bool        IsAvailable();
@@ -104,16 +108,23 @@ std::vector<SmbiosStructure> ParseSmbiosTable(const uint8_t* table, size_t lengt
 // system can use, which a virtual machine's made-up table can say.
 void SettleInstalledMemory(MemoryInfo& memory);
 
-void QuerySystem(SystemInfo& out, std::vector<std::string>& warnings);
-void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<std::string>& warnings);
-void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings);
-void QueryGPUs(std::vector<GPUInfo>& out, bool includeSensors, std::vector<std::string>& warnings);
-void QueryNPUs(std::vector<NPUInfo>& out, bool includeSensors, std::vector<std::string>& warnings);
-void QueryStorage(std::vector<StorageDeviceInfo>& out, bool includeSensors, std::vector<std::string>& warnings);
-void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::string>& warnings);
+#if defined(__linux__) && !defined(__ANDROID__)
+// Fills the slots and modules from what the device manager keeps of the
+// firmware's table: a udev database entry's text, one "E:NAME=value" a line.
+// False, with `memory` untouched, when it has no memory device in it.
+bool ReadUdevMemory(const std::string& databaseEntry, MemoryInfo& memory);
+#endif
+
+void QuerySystem(SystemInfo& out, std::vector<HardwareWarning>& warnings);
+void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<HardwareWarning>& warnings);
+void QueryMemory(MemoryInfo& out, std::vector<HardwareWarning>& warnings);
+void QueryGPUs(std::vector<GPUInfo>& out, bool includeSensors, std::vector<HardwareWarning>& warnings);
+void QueryNPUs(std::vector<NPUInfo>& out, bool includeSensors, std::vector<HardwareWarning>& warnings);
+void QueryStorage(std::vector<StorageDeviceInfo>& out, bool includeSensors, std::vector<HardwareWarning>& warnings);
+void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<HardwareWarning>& warnings);
 void QueryUSB(std::vector<USBControllerInfo>& controllers, std::vector<USBDeviceInfo>& devices,
-              bool includeHubs, std::vector<std::string>& warnings);
-void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::string>& warnings);
+              bool includeHubs, std::vector<HardwareWarning>& warnings);
+void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<HardwareWarning>& warnings);
 
 // Re-read the live values of an already captured snapshot: CPU/GPU/NPU/drive
 // temperatures and utilisation, free memory, carrier state and Wi-Fi signal.

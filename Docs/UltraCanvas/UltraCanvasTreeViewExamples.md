@@ -274,6 +274,10 @@ const TreeColumnStyle& GetColumnStyle() const;
 When `SetColumns()` is never called, a default Name / Type / Value set is installed
 with the ids `"name"` (tree column), `"type"` (128 px, orange accent) and `"value"`.
 
+`alignment` is the side of the column its title and its cells are on, whatever the
+direction of their text: the Arabic or Hebrew title of a `Right` column stands over
+the numbers under it, at the right.
+
 Global geometry and colours that are not per column live in `TreeColumnStyle`:
 
 ```cpp

@@ -11345,6 +11345,37 @@ else()
     message(STATUS "  TreeViewScrollButtonsTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== COLUMNS TREE ALIGNMENT TEST =====
+# A column's title and cells of UltraCanvasColumnsTreeView are on the side the
+# column is aligned to, also in Arabic and Hebrew. Read from the pixels, drawn
+# without a window; no display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ColumnsTreeAlignmentTest...")
+    add_executable(ColumnsTreeAlignmentTest ${CMAKE_CURRENT_SOURCE_DIR}/ColumnsTreeAlignmentTest.cpp)
+    target_include_directories(ColumnsTreeAlignmentTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_link_libraries(ColumnsTreeAlignmentTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_features(ColumnsTreeAlignmentTest PRIVATE cxx_std_20)
+    set_target_properties(ColumnsTreeAlignmentTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME ColumnsTreeAlignmentTest COMMAND ColumnsTreeAlignmentTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ColumnsTreeAlignmentTest")
+endif()
+
+# ===== HARDWARE INFO PANEL TEST =====
+# UltraCanvasHardwareInfoPanel follows a change of the language, with its
+# column widths and opened rows as they were. No window; no display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building HardwareInfoPanelTest...")
+    add_executable(HardwareInfoPanelTest ${CMAKE_CURRENT_SOURCE_DIR}/HardwareInfoPanelTest.cpp)
+    target_include_directories(HardwareInfoPanelTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_link_libraries(HardwareInfoPanelTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_definitions(HardwareInfoPanelTest PRIVATE
+        HARDWAREINFO_LOCALE_DIR="${CMAKE_SOURCE_DIR}/media/locale")
+    target_compile_features(HardwareInfoPanelTest PRIVATE cxx_std_20)
+    set_target_properties(HardwareInfoPanelTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME HardwareInfoPanelTest COMMAND HardwareInfoPanelTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: HardwareInfoPanelTest")
+endif()
+
 # ===== TREE VIEW REBUILD SCROLL TEST =====
 # UltraCanvasTreeView::BeginRebuild / EndRebuild (TreeRebuildScope): a tree
 # built again from its source keeps the scroll position and the selected row's
