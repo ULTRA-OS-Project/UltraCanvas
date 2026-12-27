@@ -671,7 +671,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
   ArtCreator, UltraVideo, AnchorPoint). While it listens, scripts of other
   applications can control the application once its user has allowed it
-  (`UltraCanvasScriptBridge.h`, §14; `SetScriptable(false)` keeps them out). See
+  (`UltraCanvasScriptBridge.h`, §13; `SetScriptable(false)` keeps them out). See
   `Docs/UltraCanvas/UltraCanvasSingleInstance.md`.
 
 - **UltraCanvasArchiveRun** (`UltraCanvasArchiveRun.h`) — "Extract and
@@ -2190,6 +2190,96 @@ engine; these classes hold the pixels being edited and hand them to it.
   extent; **TextAttributeFactory::CreateAllowBreaks(bool)** keeps a range on
   one line.
 
+**File-type plug-ins section** — per-format plug-ins under
+`UltraCanvas/Plugins/` (Charts, Diagrams, Text, Vector, SVG, Documents,
+Videos, Graphs). They are the framework's format support, reached through
+FileLoader (§3) and the elements, not modules of their own.
+
+**NetworkMonitor section** — system-wide network activity: the operating
+system's socket table with the process behind every connection — the view
+`ss -p` / `netstat -p` give, as a library. Sources under
+`UltraCanvas/{include,core}/NetworkMonitor/` and
+`UltraCanvas/OS/<Platform>/UltraCanvas<Platform>NetworkMonitor.cpp`; see
+`Docs/Modules/NetworkMonitor/README.md` and, for the research and the later
+phases, `Docs/Modules/NetworkMonitor/NetworkMonitorProposal.md`. Kept in the
+framework, not registered as a module of its own: it serves one
+application's view (UltraNetMonitor, `Apps/UltraNetMonitor`) rather than
+offering services that other applications build on.
+
+**Not part of UltraNet.** UltraNet is a client library and sees only its own
+process's traffic; NetworkMonitor observes other processes' sockets, which is
+an OS question, and has no dependency on UltraNet. It observes and records;
+it never blocks, filters or modifies traffic, and never terminates TLS.
+
+**Implementation status:** Phase 2 complete (platforms, persistence, names, events). Linux — netlink `sock_diag`
+with `tcp_info` byte counters, `/proc/net/*` as the fallback, the
+`/proc/<pid>/fd` walk for attribution; Windows — IP Helper
+(`GetExtendedTcpTable` / `GetExtendedUdpTable`, owner PID with the row);
+macOS — libproc, per process. All polling. Persistence: the activity store
+over UltraDatabase (flows, daily roll-up, retention, CSV export, DNS
+observations). Domain names: the name-source plug-in point with the local
+DNS proxy, reverse DNS (weak, labelled) and, on Windows elevated, the DNS
+client's ETW events with the asking PID. Connection events: the event-source
+plug-in point with the snapshot differ everywhere, `nf_conntrack` on Linux
+(root, tracker active) and the kernel network ETW provider on Windows
+(elevated), recorded beside the flows. File-transfer correlation is still to
+come. Where there is no backend the module reports `NotSupported`.
+
+- Types: `NetworkConnection`, `ProcessIdentity`, `NetworkConnectionState`,
+  `NetworkTransport`, `NetworkAddressFamily`, `NetworkMonitorCapabilities`,
+  `NetworkMonitorOptions`, `ProcessTrafficSummary`, `NetworkMonitorResult`,
+  `NameSource`, `DnsObservation`
+- `NetworkMonitor_GetCapabilities`, `NetworkMonitor_IsAvailable`
+- `NetworkMonitor_ListConnections`, `NetworkMonitor_SummarizeByProcess`
+- `NetworkMonitor_TransportName`, `NetworkMonitor_StateName`,
+  `NetworkMonitor_FormatEndpoint`, `NetworkMonitor_NameSourceName`,
+  `NetworkMonitor_NameIsObserved`, `NetworkMonitor_ExportSummaryCsv`,
+  `NetworkMonitor_ExportConnectionsCsv`, `NetworkMonitor_DecodeLoopback`,
+  `NetworkMonitor_LoopbackRoleName`; `LoopbackRole`
+- Names (`NetworkMonitorNames.h`): `INameSource`,
+  `NetworkMonitor_RegisterNameSource`, `NetworkMonitor_ListNameSources`,
+  `NetworkMonitor_StopNameSources`, `NetworkMonitor_WaitForNames`,
+  `NetworkMonitor_AddNameListener`, `NetworkMonitor_RemoveNameListener`,
+  `NetworkMonitor_ObserveName`, `NetworkMonitor_LookupName`,
+  `NetworkMonitor_ListNames`, `NetworkMonitor_ClearNames`,
+  `NetworkMonitor_CreateDnsProxySource`, `NetworkMonitor_CreateReverseDnsSource`,
+  `NetworkMonitor_CreateSystemDnsSource`, `NetworkMonitor_SystemResolver`;
+  types `DnsProxyOptions`, `ReverseDnsOptions`, `NameSourceStatus`,
+  `NameRecord`
+- Events (`NetworkMonitorEvents.h`): `IConnectionEventSource`,
+  `NetworkMonitor_RegisterEventSource`, `NetworkMonitor_ListEventSources`,
+  `NetworkMonitor_StopEventSources`, `NetworkMonitor_AddEventListener`,
+  `NetworkMonitor_RemoveEventListener`, `NetworkMonitor_RecentEvents`,
+  `NetworkMonitor_ClearRecentEvents`, `NetworkMonitor_ReportEvent`,
+  `NetworkMonitor_CreateSnapshotDiffEventSource`,
+  `NetworkMonitor_CreateSystemEventSource`, `NetworkMonitor_EventKindName`,
+  `NetworkMonitor_NowMs`; types `NetworkConnectionEvent`, `NetworkEventKind`,
+  `SnapshotDiffOptions`, `EventSourceStatus`
+- The activity store (`NetworkMonitorStore.h`, over UltraDatabase):
+  `NetworkMonitor_StoreAvailable`, `NetworkMonitor_Now`,
+  `NetworkMonitor_OpenStore`, `NetworkMonitor_CloseStore`,
+  `NetworkMonitor_RecordSnapshot`, `NetworkMonitor_QueryFlows`,
+  `NetworkMonitor_QueryDailyTotals`, `NetworkMonitor_RecordDnsObservation`,
+  `NetworkMonitor_QueryDnsObservations`, `NetworkMonitor_RecordConnectionEvent`,
+  `NetworkMonitor_QueryConnectionEvents`, `NetworkMonitor_ExportEventsCsv`,
+  `NetworkMonitor_RollUp`,
+  `NetworkMonitor_ApplyRetention`, `NetworkMonitor_Purge`,
+  `NetworkMonitor_StoreStats`, `NetworkMonitor_ExportFlowsCsv`; types
+  `NetworkMonitorStoreOptions`, `RecordedFlow`, `DailyProcessTotal`,
+  `RecordedDnsObservation`, `RecordedConnectionEvent`, `ActivityQuery`,
+  `NetworkMonitorStoreStats`
+- Internal: `INetworkMonitorBackend`, `CreateNativeNetworkMonitorBackend`
+  (`NetworkMonitorBackend.h`); `NetworkMonitorProcfs::{DecodeAddress,
+  StateFromCode, ParseTable}` (`NetworkMonitorProcfs.h`);
+  `NetworkMonitorDns::{Parse, ToObservation, BuildQuery, BuildResponse,
+  NormalizeName}` (`NetworkMonitorDns.h`); `NetworkMonitorConntrack::Parse`
+  (`NetworkMonitorConntrack.h`)
+
+Rules: every blocking call returns `NetworkMonitorResult`; `std::optional`
+for anything a backend may not report, so "0" and "not reported" are never
+confused; a backend counts and reports what it could not see rather than
+leaving it out; platform code only under `OS/<Platform>/`.
+
 ### **2. UltraAI**
 
 Provider-agnostic AI capabilities (LLM, embeddings, STT, TTS, vision,
@@ -2362,12 +2452,7 @@ Android, iOS and in the browser. Blocking, so called on a worker thread; the
 entries are not checked against the disk. UltraFiler's History view merges it
 with its own record.
 
-### **4. Plug-ins for File Types**
-
-Per-format plug-ins under `UltraCanvas/Plugins/` (Charts, Diagrams, Text,
-Vector, SVG, Documents, Videos, Graphs).
-
-### **5. UltraNet**
+### **4. UltraNet**
 
 The UltraNet module provides comprehensive functionality to equip programmers
 with all kinds of network communication services to cover all client and
@@ -2513,7 +2598,7 @@ for a client that follows redirects itself; UltraWeb uses it. Remaining gaps are
 build and run the `UltraNetApiStatus` probe tool for ground truth on a
 given machine. See `Docs/Modules/UltraNet/README.md`.
 
-### **6. UltraDatabase**
+### **5. UltraDatabase**
 
 Unified database access layer. Central registry of **named connections**
 that apps define once and reference everywhere; the backing engine is a
@@ -2614,7 +2699,7 @@ streaming cursors, per-statement scripts and cancelling. Still the Stage 2/3
 plan: the other drivers (Redis, DuckDB), async queries and pooling. Details in
 `Docs/Modules/UltraDatabase/README.md`.
 
-### **7. UltraWin**
+### **6. UltraWin**
 
 The UltraWin module runs Windows applications on Linux / ULTRA OS as single
 native windows — never a Windows desktop — with the user's own folders
@@ -2683,7 +2768,7 @@ component installer (winetricks wrapper) are implemented; the VM tier and
 compatibility routing are planned for Stages 2-3. See
 `Docs/Modules/UltraWin/README.md`.
 
-### **8. UltraCrypt**
+### **7. UltraCrypt**
 
 Cryptographic services — the single place where hashing, message
 authentication, authenticated encryption, digital signatures, key derivation
@@ -2797,7 +2882,7 @@ RFC 4648 Base16/32/64 companions — with published-vector unit tests
 fails closed with `BackendUnavailable`. First consumers: the UCD document
 envelope and UltraVault's encrypted-file backend.
 
-### **9. UltraVault**
+### **8. UltraVault**
 
 Credential and secret storage — the single system-level home for API keys,
 tokens and passphrases, so no application or module rolls its own
@@ -2843,7 +2928,7 @@ compatibility routing are planned for Stages 2-3. See
 
 ---
 
-### **10. VirtualFS**
+### **9. VirtualFS**
 
 Virtual file system — the single place where archive traversal, format
 detection, decompression, entry caching, password handling and RAM disc
@@ -2949,7 +3034,7 @@ storage-backed and reports itself as such. Regression tests:
 
 ---
 
-### **11. UltraCloud**
+### **10. UltraCloud**
 
 Cloud storage — the single home for cloud accounts, the default account, and
 "upload this and give me a share link", so no application talks to a cloud
@@ -2981,7 +3066,7 @@ see `Docs/Modules/UltraCloud/README.md`.
 
 ---
 
-### **12. UltraAndroid**
+### **11. UltraAndroid**
 
 The UltraAndroid module runs Android applications on Linux / ULTRA OS as
 single native windows — never an Android home screen — with the user's own
@@ -3050,7 +3135,7 @@ demo entry exist yet, and those land with Stage 1 rather than before it.
 
 ---
 
-### **13. UltraMessage**
+### **12. UltraMessage**
 
 The UltraMessage module is the message channel of the ULTRA OS stack: one
 API through which applications send structured messages to each other,
@@ -3084,7 +3169,7 @@ UltraMessage elements must comply with the following rules:
 
 Design: `Docs/Research/UltraMessageDesignProposal.md` (platform survey,
 data model, API, broker, adapters, security, delivery plan; §12 draws the
-boundary to UltraScript, §14 below).
+boundary to UltraScript, §13 below).
 
 **Proposed Functions (Phase 1 — channel and journal):**
 - `UltraMsg_Initialize`, `UltraMsg_Shutdown`, `UltraMsg_IsAvailable`,
@@ -3125,7 +3210,7 @@ boundary to UltraScript, §14 below).
 
 UltraMessage holds no language feature: the command surface is register,
 list, invoke and consent, plus the `app.command.echo` topic. UltraScript
-(§14) is a client of it and links it; UltraMessage never links UltraScript.
+(§13) is a client of it and links it; UltraMessage never links UltraScript.
 
 UltraMessage is intended to be the recommended way for UltraFiler,
 UltraViewer, UltraMail, UltraSocial and the ULTRA OS desktop to talk to one
@@ -3177,7 +3262,7 @@ Telegram adapters. See
 
 ---
 
-### **14. UltraScript**
+### **13. UltraScript**
 
 The UltraScript module is the scripting language of the ULTRA OS stack: the
 cross-platform answer to AppleScript for automating UltraCanvas applications
@@ -3200,7 +3285,7 @@ UltraScript elements must comply with the following rules:
   against the dictionary and type-checked
 - Crossing a process boundary — `tell application "X"` aimed at another
   application, cross-application recording, message triggers, schedules —
-  goes through **UltraMessage** (§13) and nothing else; UltraScript links
+  goes through **UltraMessage** (§12) and nothing else; UltraScript links
   UltraMessage, never the reverse, and answers its `script.*` verbs on an
   ordinary endpoint (specification §17)
 - Acting on another application requires the user's consent, held in
@@ -3256,90 +3341,7 @@ handlers and schedules. Tests:
 `Tests/UltraScriptExchangeTest.cpp`, `Tests/UltraScriptApplicationsTest.cpp`,
 `Tests/ArtCreatorScriptTest.cpp`.
 
-### **15. NetworkMonitor**
-
-System-wide network activity: the operating system's socket table with the
-process behind every connection — the view `ss -p` / `netstat -p` give, as a
-library. Sources under `UltraCanvas/{include,core}/NetworkMonitor/` and
-`UltraCanvas/OS/<Platform>/UltraCanvas<Platform>NetworkMonitor.cpp`; see
-`Docs/Modules/NetworkMonitor/README.md` and, for the research and the later
-phases, `Docs/Modules/NetworkMonitor/NetworkMonitorProposal.md`.
-
-**Not part of UltraNet.** UltraNet is a client library and sees only its own
-process's traffic; NetworkMonitor observes other processes' sockets, which is
-an OS question, and has no dependency on UltraNet. It observes and records;
-it never blocks, filters or modifies traffic, and never terminates TLS.
-
-**Implementation status:** Phase 2 complete (platforms, persistence, names, events). Linux — netlink `sock_diag`
-with `tcp_info` byte counters, `/proc/net/*` as the fallback, the
-`/proc/<pid>/fd` walk for attribution; Windows — IP Helper
-(`GetExtendedTcpTable` / `GetExtendedUdpTable`, owner PID with the row);
-macOS — libproc, per process. All polling. Persistence: the activity store
-over UltraDatabase (flows, daily roll-up, retention, CSV export, DNS
-observations). Domain names: the name-source plug-in point with the local
-DNS proxy, reverse DNS (weak, labelled) and, on Windows elevated, the DNS
-client's ETW events with the asking PID. Connection events: the event-source
-plug-in point with the snapshot differ everywhere, `nf_conntrack` on Linux
-(root, tracker active) and the kernel network ETW provider on Windows
-(elevated), recorded beside the flows. File-transfer correlation is still to
-come. Where there is no backend the module reports `NotSupported`.
-
-- Types: `NetworkConnection`, `ProcessIdentity`, `NetworkConnectionState`,
-  `NetworkTransport`, `NetworkAddressFamily`, `NetworkMonitorCapabilities`,
-  `NetworkMonitorOptions`, `ProcessTrafficSummary`, `NetworkMonitorResult`,
-  `NameSource`, `DnsObservation`
-- `NetworkMonitor_GetCapabilities`, `NetworkMonitor_IsAvailable`
-- `NetworkMonitor_ListConnections`, `NetworkMonitor_SummarizeByProcess`
-- `NetworkMonitor_TransportName`, `NetworkMonitor_StateName`,
-  `NetworkMonitor_FormatEndpoint`, `NetworkMonitor_NameSourceName`,
-  `NetworkMonitor_NameIsObserved`, `NetworkMonitor_ExportSummaryCsv`,
-  `NetworkMonitor_ExportConnectionsCsv`, `NetworkMonitor_DecodeLoopback`,
-  `NetworkMonitor_LoopbackRoleName`; `LoopbackRole`
-- Names (`NetworkMonitorNames.h`): `INameSource`,
-  `NetworkMonitor_RegisterNameSource`, `NetworkMonitor_ListNameSources`,
-  `NetworkMonitor_StopNameSources`, `NetworkMonitor_WaitForNames`,
-  `NetworkMonitor_AddNameListener`, `NetworkMonitor_RemoveNameListener`,
-  `NetworkMonitor_ObserveName`, `NetworkMonitor_LookupName`,
-  `NetworkMonitor_ListNames`, `NetworkMonitor_ClearNames`,
-  `NetworkMonitor_CreateDnsProxySource`, `NetworkMonitor_CreateReverseDnsSource`,
-  `NetworkMonitor_CreateSystemDnsSource`, `NetworkMonitor_SystemResolver`;
-  types `DnsProxyOptions`, `ReverseDnsOptions`, `NameSourceStatus`,
-  `NameRecord`
-- Events (`NetworkMonitorEvents.h`): `IConnectionEventSource`,
-  `NetworkMonitor_RegisterEventSource`, `NetworkMonitor_ListEventSources`,
-  `NetworkMonitor_StopEventSources`, `NetworkMonitor_AddEventListener`,
-  `NetworkMonitor_RemoveEventListener`, `NetworkMonitor_RecentEvents`,
-  `NetworkMonitor_ClearRecentEvents`, `NetworkMonitor_ReportEvent`,
-  `NetworkMonitor_CreateSnapshotDiffEventSource`,
-  `NetworkMonitor_CreateSystemEventSource`, `NetworkMonitor_EventKindName`,
-  `NetworkMonitor_NowMs`; types `NetworkConnectionEvent`, `NetworkEventKind`,
-  `SnapshotDiffOptions`, `EventSourceStatus`
-- The activity store (`NetworkMonitorStore.h`, over UltraDatabase):
-  `NetworkMonitor_StoreAvailable`, `NetworkMonitor_Now`,
-  `NetworkMonitor_OpenStore`, `NetworkMonitor_CloseStore`,
-  `NetworkMonitor_RecordSnapshot`, `NetworkMonitor_QueryFlows`,
-  `NetworkMonitor_QueryDailyTotals`, `NetworkMonitor_RecordDnsObservation`,
-  `NetworkMonitor_QueryDnsObservations`, `NetworkMonitor_RecordConnectionEvent`,
-  `NetworkMonitor_QueryConnectionEvents`, `NetworkMonitor_ExportEventsCsv`,
-  `NetworkMonitor_RollUp`,
-  `NetworkMonitor_ApplyRetention`, `NetworkMonitor_Purge`,
-  `NetworkMonitor_StoreStats`, `NetworkMonitor_ExportFlowsCsv`; types
-  `NetworkMonitorStoreOptions`, `RecordedFlow`, `DailyProcessTotal`,
-  `RecordedDnsObservation`, `RecordedConnectionEvent`, `ActivityQuery`,
-  `NetworkMonitorStoreStats`
-- Internal: `INetworkMonitorBackend`, `CreateNativeNetworkMonitorBackend`
-  (`NetworkMonitorBackend.h`); `NetworkMonitorProcfs::{DecodeAddress,
-  StateFromCode, ParseTable}` (`NetworkMonitorProcfs.h`);
-  `NetworkMonitorDns::{Parse, ToObservation, BuildQuery, BuildResponse,
-  NormalizeName}` (`NetworkMonitorDns.h`); `NetworkMonitorConntrack::Parse`
-  (`NetworkMonitorConntrack.h`)
-
-Rules: every blocking call returns `NetworkMonitorResult`; `std::optional`
-for anything a backend may not report, so "0" and "not reported" are never
-confused; a backend counts and reports what it could not see rather than
-leaving it out; platform code only under `OS/<Platform>/`.
-
-### **16. VideoFX**
+### **14. VideoFX**
 
 Video editing and conversion — probing media, pulling frames, and a timeline
 of segments that is trimmed, sped up, filtered, fitted to one size and rate,
@@ -3498,7 +3500,7 @@ are UTF-8; a failed or cancelled export leaves no partial file behind.
 
 ---
 
-### **17. WasmHost**
+### **15. WasmHost**
 
 Runs WebAssembly modules for UltraCanvas applications: compile (binary or
 WebAssembly text), link the host functions an application offers,
@@ -3548,7 +3550,7 @@ the browser engine: `Apps/UltraWeb/browser/test/wasmhost-browser-test.cpp`
 
 ---
 
-### **18. UltraIM**
+### **16. UltraIM**
 
 The instant-messaging framework: one UI-free API through which an
 application signs in to messengers, lists conversations, sends and receives
@@ -3673,7 +3675,7 @@ See `Docs/Modules/UltraIM/README.md`.
 
 ---
 
-### **19. UltraRTC**
+### **17. UltraRTC**
 
 Real-time communication: WebRTC peer connections, data channels, and audio
 and video calls behind one UltraCanvas-owned API, `UltraRtc_*` free
@@ -3729,7 +3731,7 @@ the machine it runs on (`Docs/Modules/UltraRTC/ApiStatus.md`). See
 
 ---
 
-### **20. UltraLocalisation**
+### **18. UltraLocalisation**
 
 The text of every application in the person's language. `Tr("Save")`
 gives the translation of the English text written at the site from three
@@ -3792,7 +3794,7 @@ each, and the catalogue files of the three layers. See
 
 ---
 
-### **21. UltraSite**
+### **19. UltraSite**
 
 The HTML + JavaScript output of a website: a list of routes in, a folder
 any static host serves out, written the way Docusaurus writes a site. Every
@@ -3836,7 +3838,7 @@ see `Docs/Modules/UltraSite/README.md` and
 
 ---
 
-### **22. AudioFX**
+### **20. AudioFX**
 
 Effects on decoded sound: a buffer of float samples (`AudioFXBuffer`, the
 channels interleaved), one function per effect that changes it in place, a

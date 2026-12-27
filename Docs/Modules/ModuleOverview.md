@@ -10,31 +10,34 @@ This page first lists the modules in short, then describes each in more
 detail. The authoritative registry, with each module's full public function
 surface and rules, is [`Masterfile_modules.md`](../../Masterfile_modules.md);
 most modules also have their own README under `Docs/Modules/<Module>/`.
+The registry numbers UltraCanvas §1; the *Registry* column gives each
+module's section there.
 
 ---
 
 ## Module short list
 
-| # | Module | In one line |
-|---|---|---|
-| 1 | [UltraAI](#1-ultraai) | AI for every application — chat, vision, speech, image/video/music generation, translation, code help and agents — on any provider, cloud or local. |
-| 2 | [FileLoader](#2-fileloader) | One way to load, save and convert files: paths and URLs, compression, file dialogs, format inventory and save settings. |
-| 3 | [UltraNet](#3-ultranet) | Networking for clients and servers: HTTP, WebSocket, FTP, TCP/UDP, TLS, DNS, OAuth2, proxies, plus protocol plug-ins. |
-| 4 | [UltraDatabase](#4-ultradatabase) | Named database connections over SQLite, PostgreSQL, MySQL/MariaDB, SQL Server and MongoDB, with parameter binding always. |
-| 5 | [UltraWin](#5-ultrawin) | Runs Windows applications on Linux / ULTRA OS as native windows (Wine, later a QEMU/KVM tier). |
-| 6 | [UltraCrypt](#6-ultracrypt) | All cryptography: hashing, MACs, authenticated encryption, signatures, key derivation, random numbers, X.509 / CMS, one-time passwords. |
-| 7 | [UltraVault](#7-ultravault) | The one system home for API keys, tokens and passphrases. |
-| 8 | [VirtualFS](#8-virtualfs) | Archives as folders (40+ formats, nested), compression codecs and RAM discs. |
-| 9 | [UltraCloud](#9-ultracloud) | Cloud storage accounts and "upload and give me a share link" — Nextcloud, WebDAV, Dropbox, OneDrive, Google Drive, FTP/SFTP. |
-| 10 | [UltraAndroid](#10-ultraandroid) | Runs Android applications on Linux / ULTRA OS as native windows. |
-| 11 | [UltraMessage](#11-ultramessage) | The message channel between applications (modelled on RISC OS Wimp messages), the notification feed and the desktop message centre. |
-| 12 | [UltraScript](#12-ultrascript) | The scripting language for automating applications — the cross-platform answer to AppleScript. |
-| 13 | [VideoFX](#13-videofx) | Video editing and conversion on FFmpeg: probe, frames, timeline, effects, transitions, overlays, export. |
-| 14 | [WasmHost](#14-wasmhost) | Runs WebAssembly modules in a sandbox with memory and time limits. |
-| 15 | [UltraIM](#15-ultraim) | Instant messaging framework: one API, every network a provider plug-in (ChatCube Direct, Matrix, Telegram, Signal, XMPP, ...). |
-| 16 | [UltraRTC](#16-ultrartc) | Real-time communication: WebRTC peers, data channels, audio and video calls. |
-| 17 | [UltraLocalisation](#17-ultralocalisation) | Every application's text in the person's language (`Tr("…")` over layered JSON catalogues). |
-| 18 | [UltraSite](#18-ultrasite) | Builds static websites and documentation sites (HTML + JavaScript) the way Docusaurus does. |
+| # | Module | In one line | Registry |
+|---|---|---|---|
+| 1 | [UltraAI](#1-ultraai) | AI for every application — chat, vision, speech, image/video/music generation, translation, code help and agents — on any provider, cloud or local. | §2 |
+| 2 | [FileLoader](#2-fileloader) | One way to load, save and convert files: paths and URLs, compression, file dialogs, format inventory and save settings. | §3 |
+| 3 | [UltraNet](#3-ultranet) | Networking for clients and servers: HTTP, WebSocket, FTP, TCP/UDP, TLS, DNS, OAuth2, proxies, plus protocol plug-ins. | §4 |
+| 4 | [UltraDatabase](#4-ultradatabase) | Named database connections over SQLite, PostgreSQL, MySQL/MariaDB, SQL Server and MongoDB, with parameter binding always. | §5 |
+| 5 | [UltraWin](#5-ultrawin) | Runs Windows applications on Linux / ULTRA OS as native windows (Wine, later a QEMU/KVM tier). | §6 |
+| 6 | [UltraCrypt](#6-ultracrypt) | All cryptography: hashing, MACs, authenticated encryption, signatures, key derivation, random numbers, X.509 / CMS, one-time passwords. | §7 |
+| 7 | [UltraVault](#7-ultravault) | The one system home for API keys, tokens and passphrases. | §8 |
+| 8 | [VirtualFS](#8-virtualfs) | Archives as folders (40+ formats, nested), compression codecs and RAM discs. | §9 |
+| 9 | [UltraCloud](#9-ultracloud) | Cloud storage accounts and "upload and give me a share link" — Nextcloud, WebDAV, Dropbox, OneDrive, Google Drive, FTP/SFTP. | §10 |
+| 10 | [UltraAndroid](#10-ultraandroid) | Runs Android applications on Linux / ULTRA OS as native windows. | §11 |
+| 11 | [UltraMessage](#11-ultramessage) | The message channel between applications (modelled on RISC OS Wimp messages), the notification feed and the desktop message centre. | §12 |
+| 12 | [UltraScript](#12-ultrascript) | The scripting language for automating applications — the cross-platform answer to AppleScript — in three syntaxes, with a recorder. | §13 |
+| 13 | [VideoFX](#13-videofx) | Video editing and conversion on FFmpeg: probe, frames, timeline, effects, transitions, overlays, export. | §14 |
+| 14 | [WasmHost](#14-wasmhost) | Runs WebAssembly modules in a sandbox with memory and time limits. | §15 |
+| 15 | [UltraIM](#15-ultraim) | Instant messaging framework: one API, every network a provider plug-in (ChatCube Direct, Matrix, Telegram, Signal, XMPP, ...). | §16 |
+| 16 | [UltraRTC](#16-ultrartc) | Real-time communication: WebRTC peers, data channels, audio and video calls. | §17 |
+| 17 | [UltraLocalisation](#17-ultralocalisation) | Every application's text in the person's language (`Tr("…")` over layered JSON catalogues). | §18 |
+| 18 | [UltraSite](#18-ultrasite) | Builds static websites and documentation sites (HTML + JavaScript) the way Docusaurus does. | §19 |
+| 19 | [AudioFX](#19-audiofx) | Effects on decoded sound: dynamics, filters, equalisers, noise reduction, reverb, time stretch, loudness measurement. | §20 |
 
 ---
 
@@ -325,23 +328,31 @@ recorded delivery, reply by return).
 
 **Purpose.** The scripting language of ULTRA OS — the cross-platform answer
 to AppleScript for automating UltraCanvas applications and repeating tasks
-across them.
+across them. A script can do what an application offers and nothing else:
+no way from the language to files, the network or native code.
 
-**Planned surface.**
-- Three syntax styles (Modern, Natural, Classic) with conversion between
-  them.
-- Every UltraCanvas element scriptable through `IUltraScriptable`, with an
-  SDEF-compatible dictionary generated from element metadata.
-- A recorder that turns user actions into script code, a parser and a
-  type-checked executor (step, breakpoints, variables).
-- A Script Editor application with a dictionary browser.
-- Cross-application `tell` blocks, recording and message handlers through
-  UltraMessage.
+**What it offers.**
+- Three syntax styles — Modern, Natural and Classic — with detection of
+  which one a script is in and a writer that turns a script into another.
+- Objects an application describes for scripts (`IUltraScriptable`,
+  `UltraScriptClassOf<T>`), typed properties and commands, and a dictionary
+  generated from them.
+- An executor with limits on time, depth, text and output, and a standard
+  library.
+- A recorder that writes a script of what a person does.
+- Other applications: `application("X")` / `tell application "X"` controls
+  another application — its windows, elements and menus — once its user
+  has allowed it, over UltraMessage.
 
-**Status.** Specified only on `main`; implementation work is under way on
-branches.
+**Status.** Scripting inside one application and of others from it is
+implemented; **ArtCreator** is the first application with it (*Script*
+menu). Not yet: the Script Editor that all applications share, recording
+across applications, message handlers and schedules.
 
-**Where.** specification `Docs/Research/UltraScriptSpecification.md`.
+**Where.** `UltraCanvas/{include,core}/UltraScript/` · docs
+`Docs/Modules/UltraScript/README.md`, specification
+`Docs/Research/UltraScriptSpecification.md`, ArtCreator's
+`Docs/ArtCreator/Scripting.md`.
 
 ### 13. VideoFX
 
@@ -474,18 +485,47 @@ zlib, UltraNet for the preview server.
 **Where.** `UltraSite/` · docs `Docs/Modules/UltraSite/README.md`. Used by
 UltraPress and the UltraStore web store.
 
+### 19. AudioFX
+
+**Purpose.** Effects on decoded sound: a buffer of float samples, one
+function per effect that changes it in place, a chain that runs several in a
+row, and the envelope a waveform display draws. UI-free, with no library to
+link — part of the shared core on every platform.
+
+**What it offers.**
+- Volume and dynamics: gain, normalise, compressor, limiter, loudness
+  normalisation (LUFS), gate, fades.
+- Filters (low / high / band pass, shelves), a parametric and a ten-band
+  graphic equaliser with the curve for the screen.
+- Noise reduction (learned or automatic profile), delay, reverb, tremolo,
+  flanger, vibrato, saturation, bit crush.
+- Time: speed, time stretch (pitch kept), reverse.
+- Measuring: loudness per ITU-R BS.1770 / EBU R 128, peak, waveform data.
+- A bridge to `UCAudio` and FileLoader for loading and saving.
+
+**Status.** Whole buffers in memory; live processing and streaming are not
+built yet.
+
+**Built on.** KissFFT, compiled in.
+
+**Where.** `UltraCanvas/{include,core}/AudioFX/` · docs
+`Docs/Modules/AudioFX/README.md`.
+
 ---
 
 ## Not in this list
+
+The registry describes the first three inside its UltraCanvas entry (§1).
 
 - **File-type plug-ins** (`UltraCanvas/Plugins/`: Charts, Diagrams, Text,
   Vector, SVG, Documents, Videos, Graphs, OCR, PDF, QR code, Vectorizer) —
   format support inside UltraCanvas, reached through FileLoader rather than
   used as modules of their own.
 - **NetworkMonitor** — shows the system's network connections and their
-  processes; it serves an application view rather than other applications.
+  processes; it serves one application's view (UltraNetMonitor) rather than
+  other applications.
 - **Components inside UltraCanvas** such as PixelFX (bitmap processing),
   IODeviceManager (scanners, cameras, printers), DataFormats (JSON, vector
   documents) — documented with the UltraCanvas framework.
-- **SmartHome** (`SmartHome/`) and **AudioFX** — documented under
-  `Docs/Modules/` but not yet entries in the module registry.
+- **SmartHome** (`SmartHome/`) — documented under `Docs/Modules/` but not
+  an entry in the module registry.
