@@ -71,8 +71,9 @@ namespace UltraCanvas {
         if (info.state == FileLockState::OpenElsewhere) {
             // Not a warning: on POSIX this is the everyday state of a file
             // something is reading, and it stops nothing.
-            return who.empty() ? Tr("Open in another program")
-                               : TrF("Open in {0}", who);
+            return who.empty() ? TrC("file state", "Open in another program")
+                               : LocalisationDetail::Substitute(
+                                         TrC("file state", "Open in {0}"), {who});
         }
 
         std::string text = who.empty() ? Tr("In use by another program")

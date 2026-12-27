@@ -598,6 +598,11 @@ inline std::string RenderRemoteErrorsMarkdown(const std::vector<RemoteLogSession
         return out;
     }
     const std::string since = FormatRemoteLogClock(sessions.front().startedMs);
+    if (failures == 0 && finished == 0) {
+        // The first one is still under way: neither worked nor failed.
+        out += Tr("No connections yet.") + "\n";
+        return out;
+    }
     if (failures == 0) {
         out += LocalisationDetail::Substitute(
                        TrN("No errors - {n} connection since {0} worked.",

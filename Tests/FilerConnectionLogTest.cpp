@@ -189,7 +189,10 @@ int main() {
               "an empty report says so");
         RemoteLogSession fine;
         fine.operation = "Open folder";
-        log.Finish(log.Begin(fine), false, "", "", "");
+        const auto first = log.Begin(fine);
+        Check(!Contains(RenderRemoteErrorsMarkdown(log.Snapshot()), "worked"),
+              "a first connection still under way is not counted as one that worked");
+        log.Finish(first, false, "", "", "");
         Check(Contains(RenderRemoteErrorsMarkdown(log.Snapshot()), "No errors"),
               "a log without failures says none failed");
 

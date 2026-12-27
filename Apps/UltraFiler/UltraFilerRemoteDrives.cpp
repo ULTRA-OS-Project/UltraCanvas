@@ -1106,7 +1106,7 @@ bool UltraFilerRemoteDrives::Upload(const std::string& remoteFolder,
     }
     std::error_code ec;
     if (fs::is_directory(UltraCanvas::PathFromUtf8(localFile), ec)) {
-        error = Tr("folders cannot be uploaded - drop the files inside it");
+        error = Tr("folders cannot be uploaded - drop the files inside them");
         return false;
     }
     if (!fs::is_regular_file(UltraCanvas::PathFromUtf8(localFile), ec) || ec) {
@@ -1198,8 +1198,8 @@ bool UltraFilerRemoteDrives::Download(const std::string& remoteFile,
             for (const FilerEntry& e : it->second.entries) {
                 if (e.path != remoteFile) continue;
                 if (e.isDirectory) {
-                    error = Tr("folders cannot be downloaded - open it and take "
-                            "the files inside");
+                    error = Tr("folders cannot be downloaded - open the folder and "
+                            "take the files inside");
                     return false;
                 }
                 break;
