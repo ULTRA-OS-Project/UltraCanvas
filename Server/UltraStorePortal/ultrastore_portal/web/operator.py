@@ -3,6 +3,7 @@ releases in review, the decision on each, the reports, the catalog and the
 audit log. Staff only: every operator reads them, and what one may change
 is the role's (accounts/roles.py).
 
+Version: 0.25.0 - the payees whose payouts wait, because where the money goes was changed
 Version: 0.11.0 - an order's recurring payment that is still to be ended; a refund sent twice is made once
 Version: 0.10.0 - the roles: a decision, a publish, a suspension, a report, money each ask for theirs
 Version: 0.9.0 - tax (the rates, a quarter's figures) and the payouts
@@ -17,6 +18,7 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 import datetime as dt
@@ -24,7 +26,7 @@ import secrets
 
 from django.utils import timezone
 
-from ..billing import payouts, providers, tax
+from ..billing import paid_to, payouts, providers, tax
 from ..billing import services as billing
 from ..billing.models import Order, Payout, VatRate
 from ..store import catalog, constants, services
@@ -222,7 +224,7 @@ def payouts_page(request):
         try:
             until = dt.date.fromisoformat(request.POST.get("until", ""))
             made = payouts.build(until, request.user)
-            messages.success(request, f"{len(made)} payout(s) made for what was due on {until}." if made else f"Nothing was due on {until}.")
+            messages.success(request, paid_to.said(made, until, Publisher))
             return redirect("operator:payouts")
         except (ValueError, payouts.PayoutError) as refused:
             messages.error(request, str(refused) if isinstance(refused, payouts.PayoutError) else "Give the day as YYYY-MM-DD.")
@@ -232,6 +234,8 @@ def payouts_page(request):
         found = found.filter(state=state)
     page = Paginator(found, 50).get_page(request.GET.get("page"))
     return render(request, "operator/payouts.html", {"page": page, "state": state, "states": Payout.STATES, "until": until,
+                                                     "waiting": [{"name": p.name, "payee": p, "url": reverse("operator:publisher", args=[p.slug])}
+                                                                 for p in paid_to.waiting(Publisher)],
                                                      "hold_days": settings.PAYOUT_HOLD_DAYS, "minimum": settings.PAYOUT_MINIMUM})
 
 

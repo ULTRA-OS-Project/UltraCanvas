@@ -112,12 +112,13 @@ def apply(request):
 def publisher_profile(request):
     form = PublisherProfileForm(request.POST or None, instance=request.publisher, owner=request.publisher_role == PublisherMember.OWNER)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        form.save(by=request.user)
         services.audit(request.user, "publisher.edit", "publisher", request.publisher.slug, fields=form.changed_data)
         services.republish(request.user)
         messages.success(request, "Saved.")
         return redirect("console:publisher")
-    return render(request, "console/publisher.html", {"form": form, "publisher": request.publisher, "terms_due": request.publisher.terms_due()})
+    return render(request, "console/publisher.html", {"form": form, "publisher": request.publisher, "terms_due": request.publisher.terms_due(),
+                                                       "details_hold_days": settings.PAYOUT_DETAILS_HOLD_DAYS})
 
 
 @publisher_required
@@ -143,7 +144,7 @@ def sales(request):
         "payments": payments[:500], "totals": list(totals.values()), "fee_percent": split.percent_text(split.fee_percent()),
         "taxed": tax.configured() or any(row["vat"] for row in totals.values()), "owed": payouts.owed(request.publisher),
         "payouts": Payout.objects.filter(publisher=request.publisher)[:60], "hold_days": settings.PAYOUT_HOLD_DAYS,
-        "payout_details": request.publisher.payout_details})
+        "payout_details": request.publisher.payout_details, "payouts_from": request.publisher.payouts_from})
 
 
 @publisher_required

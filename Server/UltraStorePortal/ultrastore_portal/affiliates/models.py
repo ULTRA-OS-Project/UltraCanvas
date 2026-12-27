@@ -29,7 +29,7 @@ from django.utils import timezone
 
 from ..billing.models import Order, Payment
 from ..store import constants
-from ..store.models import App, Publisher
+from ..store.models import App, PaidTo, Publisher
 
 HANDLE_VALIDATOR = RegexValidator(r"^[A-Za-z0-9._]{3,32}$", "3 to 32 letters, digits, dots or underscores.")
 
@@ -38,7 +38,7 @@ def _token() -> str:
     return secrets.token_urlsafe(18)
 
 
-class AffiliateProfile(models.Model):
+class AffiliateProfile(PaidTo):
     """A person as an affiliate: one profile per account, and per person."""
 
     APPLIED, ACTIVE, PAUSED, BLOCKED, BANNED, CLOSED = "applied", "active", "paused", "blocked", "banned", "closed"

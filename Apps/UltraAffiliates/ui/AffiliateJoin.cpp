@@ -330,6 +330,7 @@ void AffiliateWindow::BuildDetails() {
     const Profile& profile = *me_->profile;
     auto section = Ui::MakeSection("uaDetails", profile.handle, Tr("The store pays to what stands here when a payout is made."));
     section->SetTrailing(CreateBadge("uaDetailsState", 0, 0, StateLabel(profile.state), StateVariant(profile.state)));
+    AddPayoutWait(*section);
     form_ = std::make_unique<Ui::Form>("uaForm");
     AddDetails(*form_, profile, programme_->skrill || !profile.skrillEmail.empty());
     section->AddContent(form_->Element());

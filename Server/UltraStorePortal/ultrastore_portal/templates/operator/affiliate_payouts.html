@@ -12,6 +12,7 @@
     <button class="btn btn-primary">Make the payouts</button>
   </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
 </div></div>
+{% include "operator/_payouts_waiting.html" %}
 <div class="card"><div class="card-body">
   <nav class="nav nav-pills gap-1 mb-3" aria-label="Payouts by state">
     {% for value, label in states %}<a class="nav-link{% if state == value %} active{% endif %}" href="?state={{ value }}">{{ label }}</a>{% endfor %}

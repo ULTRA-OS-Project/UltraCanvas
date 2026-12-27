@@ -23,7 +23,8 @@ AffiliateClient.cpp) has what the pages under /affiliate/ have. Anyone:
 A signed-in person - `Authorization: Bearer <access token>` of a sign-in at
 the account that was granted the scope `affiliate`:
 
-    GET  /v1/affiliates/me                      {name, email, profile}: null before they applied
+    GET  /v1/affiliates/me                      {name, email, profile}: null before they applied; the profile's `payouts_from` is the
+                                                day payouts are made again after the payout details changed, or empty
     POST /v1/affiliates/me                      {handle, phone, website?, channels?, legal_name?, vat_id?, payout_details?,
                                                 skrill_email?, recruiter?, accept_terms} -> as GET: the application
     PUT  /v1/affiliates/me                      {website?, channels?, legal_name?, vat_id?, payout_details?, skrill_email?}
@@ -205,6 +206,7 @@ def profile_out(profile: AffiliateProfile) -> dict:
         "legal_name": profile.legal_name, "vat_id": profile.vat_id, "payout_details": profile.payout_details, "skrill_email": profile.skrill_email,
         "phone": profile.phone, "phone_verified": profile.phone_verified_at is not None, "identity_checked": profile.id_checked_at is not None,
         "created": day(profile.created), "active_since": day(profile.activated_at), "leaving": services.leaving(profile),
+        "payouts_from": day(profile.payouts_from),
         "superaffiliate": profile.superaffiliate.handle if profile.superaffiliate_id else "",
         "shop_link": links.link(profile), "join_link": links.join_link(profile), "clicks": clicks.count(),
         "clicks_by_product": [{"app": row["app__app_id"] or "", "product": row["app__name"] or "", "clicks": row["n"]}

@@ -136,6 +136,7 @@ Profile ProfileOf(const JSONValue& v) {
     p.phoneVerified = Yes(v, "phone_verified");
     p.identityChecked = Yes(v, "identity_checked");
     p.leaving = Yes(v, "leaving");
+    p.payoutsFrom = Text(v, "payouts_from");
     p.created = Text(v, "created");
     p.activeSince = Text(v, "active_since");
     p.superaffiliate = Text(v, "superaffiliate");

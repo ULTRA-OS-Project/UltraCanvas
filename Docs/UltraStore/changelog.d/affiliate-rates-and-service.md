@@ -10,10 +10,15 @@
 - **The affiliate programme has an application of its own**, UltraAffiliates,
   signed in with the UltraAccount. The portal answers it under
   `/v1/affiliates/` with the new scope `affiliate`.
-- **An affiliate is mailed when the place their commission is paid to
-  changes** - the bank details or the Skrill address, in the application or
-  on the page in the browser. The mail goes to the account's address, shows
-  the old and the new details with all but the last four digits hidden, and
-  says what to do if it was somebody else. The change is in the audit log.
+- **Whoever changes where their money goes is mailed, and payouts wait**: a
+  publisher's owner and an affiliate alike, for the bank details and the
+  Skrill address, wherever they were changed. The mail goes to the account's
+  own address, shows the old and the new details with all but the last four
+  digits hidden, and says what to do if it was somebody else. For seven days
+  (`ULTRASTORE_PORTAL_PAYOUT_DETAILS_HOLD_DAYS`) no payout is made to the new
+  details; one that was due in them is made up by the daily `money maintain`
+  and `affiliates maintain`. The operator's payout pages list who waits, and
+  a payout that was made without details is not marked paid before the days
+  are over. The change is in the audit log.
 - **Erasing an account takes the affiliate's Skrill address with it.** The
   bank details went already, the address stayed in the emptied profile.

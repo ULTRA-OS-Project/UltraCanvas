@@ -100,6 +100,7 @@ struct Profile {
     std::string website, channels, legalName, vatId, payoutDetails, skrillEmail, phone;
     bool phoneVerified = false, identityChecked = false;
     bool leaving = false;      // the account is being deleted: paid out once more, whatever the minimum
+    std::string payoutsFrom;   // after a change of where the money goes: the day payouts are made again; empty: they are made
     std::string created, activeSince, superaffiliate;
     std::string shopLink, joinLink;
     int clicks = 0;            // in the days a link counts

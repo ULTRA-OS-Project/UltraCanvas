@@ -122,6 +122,7 @@ private:
     void LoadCommissions();
     void AddChart(UltraCanvas::UltraCanvasContainer& pane, const Series& series);
     void BuildPayouts();
+    void AddPayoutWait(UltraCanvas::UltraCanvasCard& section);   // the day payouts are made again, after a change of where the money goes
     void SelectPayout(int row);
     void ShowStatement(const Statement& statement);
     void BuildRecruits();

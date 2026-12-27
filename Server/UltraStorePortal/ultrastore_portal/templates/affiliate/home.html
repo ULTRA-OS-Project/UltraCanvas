@@ -32,6 +32,7 @@
 </div></div>
 {% endif %}
 {% if profile.state == "active" or profile.state == "paused" %}
+{% if profile.payouts_from %}<div class="alert alert-info mb-0">Where your money goes was changed on {{ profile.paid_to_changed|date:"j F Y" }}. To protect you, no payout is made before {{ profile.payouts_from|date:"j F Y" }}. Was it not you? Choose a new password, put your details back and tell the store.</div>{% endif %}
 <div><div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3">
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Clicks, last {{ link_days }} days</span><b>{{ clicks }}</b></div></div></div>
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Your customers</span><b>{{ customers }}</b><span class="small text-secondary">{{ base_percent }} % of what they buy, more on ULTRA OS products</span></div></div></div>
@@ -152,6 +153,7 @@
 {% endif %}
 <div class="card form-wide"><div class="card-body">
   <h2>Your details</h2>
+  {% if details_hold_days %}<p class="small text-secondary">When you change where you are paid, you get a mail, and no payout is made for {{ details_hold_days }} days: the time to notice if it was somebody else.</p>{% endif %}
   <form method="post" action="{% url 'affiliate:edit' %}">{% csrf_token %}{% include "_form.html" with form=edit_form %}<button class="btn btn-primary">Save</button></form>
 </div></div>
 </div>

@@ -99,6 +99,7 @@ void AffiliateWindow::BuildOverview() {
 
     // ----- the money, a line for each currency it was earned in -----
     auto money = Ui::MakeSection("uaMoney", Tr("Your money"));
+    AddPayoutWait(*money);
     if (profile.sums.empty()) {
         money->AddContent(Ui::MakeWrapped("uaMoneyNone", Tr("Nothing earned yet: share a link to a product, and what it sells is listed here."), Ui::SizeBody(),
                                           LabelVariant::Muted));
@@ -276,9 +277,16 @@ void AffiliateWindow::LoadCommissions() {
 // ===========================================================================
 // The payouts
 // ===========================================================================
+void AffiliateWindow::AddPayoutWait(UltraCanvasCard& section) {
+    if (!me_ || !me_->profile || me_->profile->payoutsFrom.empty()) return;
+    section.AddContent(Ui::MakeWrapped("uaPayoutWait", TrF("Where your money goes was changed. To protect you, the store makes no payout before {0}.",
+                                                           DayText(me_->profile->payoutsFrom)), Ui::SizeBody()));
+}
+
 void AffiliateWindow::BuildPayouts() {
     UltraCanvasContainer& pane = NewPane(Tr("Payouts"));
     auto section = Ui::MakeSection("uaPayouts", Tr("What you were paid"));
+    AddPayoutWait(*section);
     auto table = std::make_shared<Ui::Table>("uaPayoutTable", std::vector<Ui::Column>{{Tr("Up to")}, {Tr("Amount"), true}, {Tr("State")}, {Tr("Reference")}}, 3, 8);
     table->SetVisible(false);
     table->onSelectionChanged = [this](const std::vector<int>& rows) {

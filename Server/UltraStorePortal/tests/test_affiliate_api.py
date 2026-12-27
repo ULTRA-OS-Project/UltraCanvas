@@ -5,6 +5,7 @@ statement - and that nobody reads anybody else's."""
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from decimal import Decimal
 from unittest import mock
@@ -135,6 +136,7 @@ class ApplyTests(ApiCase):
 
     def test_the_details_change_and_nothing_else_does(self):
         profile = self.ask(ME, self.anna.user, "put", {"payout_details": "IBAN DE00", "handle": "other", "state": "banned"})["profile"]
+        self.assertEqual(self.ask(ME, self.affiliate("bert").user)["profile"]["payouts_from"], "")
         self.assertEqual((profile["payout_details"], profile["handle"], profile["state"], profile["phone"]), ("IBAN DE00", "anna", "active", "+491701234567"))
         self.anna.refresh_from_db()
         self.assertEqual((self.anna.payout_details, self.anna.handle, self.anna.state), ("IBAN DE00", "anna", "active"))
@@ -163,6 +165,10 @@ class ApplyTests(ApiCase):
             self.assertRegex(sent.body, r"https?://\S+" + re.escape(link))
         entry = AuditEntry.objects.get(action="affiliate.paid_to")
         self.assertEqual((entry.target, entry.detail), ("anna", {"changed": ["bank details"]}))
+        first = timezone.localdate() + dt.timedelta(days=7)
+        self.assertIn("where the store pays your commissions (anna) was changed on", sent.body)
+        self.assertIn(f"{first.day} {first:%B %Y}", sent.body)
+        self.assertEqual(self.ask(ME, self.anna.user)["profile"]["payouts_from"], first.isoformat())   # for the application to say
 
     @override_settings(SKRILL_PAY_TO_EMAIL="store@example.org", SKRILL_API_PASSWORD="x" * 12)
     def test_a_skrill_address_that_is_added_is_mailed_too(self):
@@ -189,7 +195,7 @@ class ApplyTests(ApiCase):
         self.assertIn("now:    Mallory, ****5678", mail.outbox[-1].body)
 
     def test_the_change_stands_when_the_mail_cannot_go_out(self):
-        with mock.patch("ultrastore_portal.affiliates.services.send_mail", side_effect=OSError("no mail server")), self.assertLogs("ultrastore_portal", "ERROR"):
+        with mock.patch("ultrastore_portal.billing.paid_to.send_mail", side_effect=OSError("no mail server")), self.assertLogs("ultrastore_portal", "ERROR"):
             self.change(payout_details="Anna, 12345678")
         self.anna.refresh_from_db()
         self.assertEqual(self.anna.payout_details, "Anna, 12345678")

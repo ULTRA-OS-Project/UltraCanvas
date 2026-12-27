@@ -539,6 +539,32 @@ payout; `/console/payouts/<n>/` is its statement, payment by payment.
 document a payout is to the publisher (a self-billed credit note) - the
 statement says it is not one.
 
+**When the place the money goes to changes** (0.25.0, `billing/paid_to.py`,
+for publishers and affiliates alike). Whoever gets into somebody's account
+wants the money sent elsewhere, so a change of the payout details - or of an
+affiliate's Skrill address - does three things, wherever it was made, the
+admin site included:
+
+- **A mail** to the publisher's owners, or to the affiliate, at the address
+  of their *account*: nobody can change that one from inside the account,
+  as they could the publisher's support address. It shows what it was and
+  what it is, all but the last four digits hidden, and says what to do if it
+  was somebody else. A mail that cannot go out does not undo the change and
+  is in the log.
+- **No payout for `ULTRASTORE_PORTAL_PAYOUT_DETAILS_HOLD_DAYS`** (7; 0: no
+  waiting), the time to read it and put the details back - which waits
+  again. A payout made before keeps the details it was made with and is
+  paid; one that was made without any is not marked paid in these days, as
+  it would go to the new ones. Payouts are monthly, so a run that passes
+  somebody over writes its day down, *Waiting* on the operator's payout page
+  shows who and until when, and the daily `money maintain` or `affiliates
+  maintain` makes that payout up once the days are over.
+- **A line in the audit log**, `publisher.paid_to` or `affiliate.paid_to`,
+  with what changed but not the details.
+
+Spaces and line ends alone are no change, and what an affiliate gives when
+applying does not wait: nothing is earned yet.
+
 **Who sees what.** The operator sees the orders with the buyer's address;
 a publisher sees what its apps sold (`/console/sales/`: every payment and
 reversal with its split, the net and its share per currency), never who
@@ -596,7 +622,8 @@ ended here. An order that is still open is paid through the new one.
 3. `ULTRASTORE_PORTAL_PAYMENT_PROVIDER=stripe`, restart, and
    `ultrastore-portal money provider`: it asks Stripe and names what is
    missing or wrong.
-4. Once a day, from a systemd timer: `ultrastore-portal money maintain`.
+4. Once a day, from a systemd timer: `ultrastore-portal money maintain`. It
+   also makes up the payouts that waited for new payout details.
 
 A key with `_test_` in it is Stripe's test mode: no real money moves, and
 the JSON service answers `environment: sandbox`.
@@ -1135,14 +1162,13 @@ paid with the transfer's reference, which is refused empty. An affiliate's
 own page makes that one affiliate's payout for what is due today, for the
 one who is leaving.
 
-**When the place the money goes to changes** - the payout details or the
-Skrill address, from the page or the application - the affiliate is mailed
-at the account's address: what it was and what it is, all but the last four
-digits hidden, and the way to a new password. Nobody can change that address
-from inside the account, so the mail reaches the owner of one that was
-broken into. The audit log has `affiliate.paid_to` with what changed. Spaces
-and line ends alone are no change; a mail that cannot go out does not undo
-the change and is in the log.
+**When the affiliate changes where the money goes** - the payout details or
+the Skrill address, from the page or the application - they are mailed and
+their payouts wait, as a publisher's do (*When the place the money goes to
+changes*, under the payouts to publishers). It counts for the affiliate who
+is leaving and for the last payout of a ban as well; what the affiliate gave
+when applying does not wait. The affiliate's page and the application say
+until when.
 
 **A text message** is one POST to `ULTRASTORE_PORTAL_TEXT_GATEWAY_URL`
 (`to`, `text`; the bearer token `TEXT_GATEWAY_TOKEN`). Without it the store
@@ -1152,8 +1178,8 @@ number at the review.
 **The timers.** Daily, `ultrastore-portal affiliates maintain` lifts blocks
 whose time is over, approves what is due and sets its holdback aside,
 releases the holdbacks whose day has come, counts clicks older than the
-link's days by day before removing them, and writes every affiliate's risk
-score. Monthly, `affiliates payouts`.
+link's days by day before removing them, makes up the payouts that waited
+for new payout details, and writes every affiliate's risk score. Monthly, `affiliates payouts`.
 Without the first nothing is ever approved or released; without the second
 nothing is ever to pay. `affiliates owed` and `affiliates cost` say what no
 payout has taken and what is held back, and what the programme cost the
@@ -1173,7 +1199,7 @@ shares: the desktop's client may ask for the scope `affiliate`
 | | |
 |---|---|
 | `GET /v1/affiliates/programme` | anyone: what is earned (`base_percent`, `own_software_percent`, `own_hardware_percent` - empty where there is no such rate -, `super_percent`), the days, the holdback, the minimum, the terms, the colours of a code |
-| `GET`, `POST`, `PUT /v1/affiliates/me` | the person's profile with its sums, or `null`; applying; changing the details - a change of `payout_details` or `skrill_email` is mailed to the person |
+| `GET`, `POST`, `PUT /v1/affiliates/me` | the person's profile with its sums, or `null`; applying; changing the details - a change of `payout_details` or `skrill_email` is mailed to the person, and the profile's `payouts_from` is the day payouts are made again |
 | `POST /v1/affiliates/me/phone`, `.../phone/confirm` | a code by text, and `{code}` |
 | `POST /v1/affiliates/me/pause`, `.../resume`, `.../sanctions/<id>/statement` | a pause, its end, `{statement}` to a block or a ban |
 | `GET /v1/affiliates/me/numbers?days=`, `.../commissions?offset=&limit=`, `.../products?q=` | the numbers of a period, the commissions, what can be advertised with the person's link |
@@ -1904,6 +1930,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `AFFILIATES`, `AFFILIATE_BASE_PERCENT` (5), `AFFILIATE_OWN_PUBLISHERS` (`ultra-os-project`), `AFFILIATE_OWN_SOFTWARE_PERCENT` (30), `AFFILIATE_OWN_HARDWARE_PERCENT` (10), `AFFILIATE_SUPER_PERCENT` (10), `AFFILIATE_LINK_DAYS` (90), `AFFILIATE_APPROVAL_DAYS` (30), `AFFILIATE_WINBACK_MONTHS` (6), `AFFILIATE_WINBACK_DAYS` (14), `AFFILIATE_HOLDBACK_PERCENT` (5), `AFFILIATE_HOLDBACK_MONTHS` (6), `AFFILIATE_PAYOUT_MINIMUM` (25.00) | the affiliate programme on (`1`); the base commission in percent of the net price, out of the store's fee (so not above it); the project's own publishers, comma-separated (empty: none), and what every sale of their software and of their hardware earns in all (0 to 50); the superaffiliate's share of a commission; the days a link counts, for its product and for binding a new customer; the days a commission waits; the months without a payment after which a customer can be won back, and the days after a link in which they must buy; the share of an approved commission held back (0 to 50; 0 holds nothing), for how many months from the sale; the balance from which a currency is paid out, a smaller one being carried |
 | `TEXT_GATEWAY_URL`, `TEXT_GATEWAY_TOKEN` | where a text message is sent (an https address taking `to` and `text`) and its bearer token; unset, the operator confirms an affiliate's phone number |
 | `PAYOUT_HOLD_DAYS` (30), `PAYOUT_MINIMUM` (0.01) | the days a sale waits before its share can be paid out, and the least a payout is made for |
+| `PAYOUT_DETAILS_HOLD_DAYS` (7) | the days no payout is made to a publisher or an affiliate who changed where their money goes, 0 to 60; 0: payouts do not wait, the mail is sent all the same |
 | `STORE_FEE_PERCENT` (15) | the store's fee: the percentage of what a buyer pays that the store keeps, from 0 to under 100 with at most two decimals; the rest is the publisher's share. Written on each payment, so a change applies to later sales |
 | `RESTRICTED_SECRET`, `RESTRICTED_TTL` (600) | a buyer's download link: nginx's secret and its seconds |
 | `STORE_DOWNLOAD_PATH` | a path under the root where the UltraStore app is downloaded |
@@ -1958,6 +1985,8 @@ ultrastore_portal/
     split.py       the store's fee and the publisher's share of a payment, and of what a reversal gives back
     tax.py         VAT by the buyer's country, the rates, invoices and credit notes, a quarter's figures
     payouts.py     what a publisher is owed, the payouts, marking one paid
+    paid_to.py     where a publisher's or an affiliate's money goes was
+                   changed: the mail, the days payouts wait, making them up
     licence.py     the ULIC1 token
     providers/     who takes the money, behind one interface: base.py (Provider, Purchase, Report), stripe.py (Checkout, the
                    signed events, refunds, subscriptions), skrill.py (Quick Checkout's form and signature, the refund and

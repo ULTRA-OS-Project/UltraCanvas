@@ -32,6 +32,7 @@
 <div class="card"><div class="card-body">
   <h2>Payouts</h2>
   {% if owed %}<p>Not paid out yet: {% for row in owed %}<b>{{ row.amount }} {{ row.currency }}</b> from {{ row.payments }} payment{{ row.payments|pluralize }}{% if not forloop.last %}, {% endif %}{% endfor %}. A sale's share can be paid out {{ hold_days }} days after it was paid; anything given back comes off.</p>{% endif %}
+  {% if payouts_from %}<div class="alert alert-info">Where the money goes was changed on the <a href="{% url 'console:publisher' %}">publisher profile</a>. As a protection, no payout is made before {{ payouts_from|date:"j F Y" }}.</div>{% endif %}
   {% if not payout_details %}<div class="alert alert-warning">Where your share is paid is not set. The publisher's owner sets it on the <a href="{% url 'console:publisher' %}">publisher profile</a>.</div>{% endif %}
   {% if payouts %}
   <div class="table-responsive">

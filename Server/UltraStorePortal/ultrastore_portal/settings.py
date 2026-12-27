@@ -1,7 +1,8 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
 
-Version: 0.25.0 - what affiliates earn on the project's own products (AFFILIATE_OWN_...)
+Version: 0.25.0 - what affiliates earn on the project's own products (AFFILIATE_OWN_...);
+                  the days payouts wait after new payout details (PAYOUT_DETAILS_HOLD_DAYS)
 Version: 0.24.0 - the object storage behind the cloud storage: STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_REGION,
                   STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY
 Version: 0.23.0 - PAYMENT_PROVIDER=stripe and its settings
@@ -404,6 +405,12 @@ except InvalidOperation as error:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_PAYOUT_MINIMUM is an amount, such as 25.00") from error
 if PAYOUT_HOLD_DAYS < 0 or not PAYOUT_MINIMUM.is_finite() or PAYOUT_MINIMUM < Decimal("0.01"):
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_PAYOUT_HOLD_DAYS is zero or more, ULTRASTORE_PORTAL_PAYOUT_MINIMUM at least 0.01")
+# Whoever is paid - a publisher, an affiliate - and changes where the money
+# goes gets no payout for this many days (billing/paid_to.py): the time to
+# notice that it was somebody else. 0: payouts do not wait.
+PAYOUT_DETAILS_HOLD_DAYS = int(env("PAYOUT_DETAILS_HOLD_DAYS", "7"))
+if not 0 <= PAYOUT_DETAILS_HOLD_DAYS <= 60:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_PAYOUT_DETAILS_HOLD_DAYS is from 0 to 60")
 # Where a visitor without the native store gets it (the app page's link): a
 # path under the root as well.
 STORE_DOWNLOAD_URL = _under_root("STORE_DOWNLOAD_PATH")

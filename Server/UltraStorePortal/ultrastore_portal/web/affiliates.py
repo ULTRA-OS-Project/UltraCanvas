@@ -39,6 +39,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q, Sum
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
@@ -47,7 +48,7 @@ from ..affiliates import documents, services, stats, texts
 from ..affiliates import links as links_of
 from ..affiliates.forms import ApplyForm, ProfileEditForm
 from ..affiliates.models import RISK_FLAG, AffiliatePayout, AffiliateProfile, AffiliateReport, Binding, Boost, Click, Commission, Sanction
-from ..billing import tax
+from ..billing import paid_to, tax
 from ..store import constants
 from ..store.models import App, PublisherMember
 from .utils import operator_required, publisher_required, too_many
@@ -221,7 +222,7 @@ def home(request):
     return render(request, "affiliate/home.html", {
         "profile": profile, "sums": services.sums(profile), "numbers": stats.dashboard(profile, days),
         "lines": profile.commissions.select_related("order__app", "share_of__affiliate", "holdback", "payout")[:100],
-        "payouts": profile.payouts.all()[:30], "minimum": settings.AFFILIATE_PAYOUT_MINIMUM, "leaving": services.leaving(profile),
+        "payouts": profile.payouts.all()[:30], "minimum": settings.AFFILIATE_PAYOUT_MINIMUM, "leaving": services.leaving(profile), "details_hold_days": settings.PAYOUT_DETAILS_HOLD_DAYS,
         "holdback_percent": format(settings.AFFILIATE_HOLDBACK_PERCENT.normalize(), "f"), "holdback_months": settings.AFFILIATE_HOLDBACK_MONTHS,
         "clicks": Click.objects.filter(affiliate=profile, at__gte=since).count(),
         "by_app": (Click.objects.filter(affiliate=profile, at__gte=since).values("app__name", "app__app_id").annotate(clicks=Count("id")).order_by("-clicks")[:20]),
@@ -532,7 +533,7 @@ def operator_payouts(request):
         try:
             until = dt.date.fromisoformat(request.POST.get("until", ""))
             made = services.build(until, request.user)
-            messages.success(request, f"{len(made)} payout(s) made for what was due on {until}." if made else f"Nothing was due on {until}.")
+            messages.success(request, paid_to.said(made, until, AffiliateProfile))
             return redirect("operator:affiliate_payouts")
         except (ValueError, services.AffiliateError) as refused:
             messages.error(request, str(refused) if isinstance(refused, services.AffiliateError) else "Give the day as YYYY-MM-DD.")
@@ -543,7 +544,8 @@ def operator_payouts(request):
     page = Paginator(found, 50).get_page(request.GET.get("page"))
     return render(request, "operator/affiliate_payouts.html", {
         "page": page, "state": state, "states": AffiliatePayout.STATES, "until": until, "minimum": settings.AFFILIATE_PAYOUT_MINIMUM,
-        "approval_days": settings.AFFILIATE_APPROVAL_DAYS})
+        "approval_days": settings.AFFILIATE_APPROVAL_DAYS,
+        "waiting": [{"name": p.handle, "payee": p, "url": reverse("operator:affiliate", args=[p.pk])} for p in paid_to.waiting(AffiliateProfile)]})
 
 
 @operator_required(to="money.manage")
@@ -604,6 +606,9 @@ def operator_affiliate(request, pk: int):
                 return redirect("operator:affiliate", pk)
             elif action == "payout":
                 made = services.build(timezone.localdate(), request.user, profile)
+                profile.refresh_from_db()
+                if not made and profile.payout_waits and profile.payouts_from:
+                    raise services.AffiliateError(paid_to.why(profile) + ". The daily maintenance makes the payout then")
                 messages.success(request, f"{len(made)} payout(s) made: pay each and mark it paid." if made
                                  else f"Nothing to pay: a balance under {settings.AFFILIATE_PAYOUT_MINIMUM} is carried.")
                 return redirect("operator:affiliate", pk)

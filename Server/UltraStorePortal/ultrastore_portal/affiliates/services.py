@@ -62,7 +62,8 @@ so it works for a buyer who is signed in:
   sale; what is taken back in that time comes out of it first.
 - **Paid monthly**, per currency, from AFFILIATE_PAYOUT_MINIMUM (25.00); a
   balance under it is carried, and paid whatever it is when the account is
-  being left.
+  being left. For PAYOUT_DETAILS_HOLD_DAYS (7) after the affiliate changed
+  where the money goes, none is made (0.25.0, billing/paid_to.py).
 
 - **A ban is settled** (0.13.0): what was pending is forfeited, and what
   was approved and owed is paid out or forfeited as the operator decides,
@@ -75,7 +76,8 @@ so it works for a buyer who is signed in:
 Not built: fixed boosts for hardware; codes; sales made outside the portal.
 
 Version: 0.25.0 - own rates for the project's own products (own_percent); a
-                  commission leaves the delivery charge out
+                  commission leaves the delivery charge out; no payout to
+                  payout details that are new (billing/paid_to.py)
 Version: 0.14.0 - Skrill pays a payout whichever provider the store sells through
 Version: 0.13.0 - the rest of phase 3: settle_ban, the document with the
                   payout, pay_through_skrill, reports, the risk score in
@@ -91,31 +93,24 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import hmac
-import logging
 import secrets
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 from django.db import transaction
-from django.core.mail import send_mail
 from django.db.models import Q
-from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
-from ..billing import split
+from ..billing import paid_to, split
 from ..billing.providers import skrill
 from ..billing.models import Payment
-from ..identity import hosts
-from ..identity.recovery import mask_email
 from ..store import constants
 from ..store.models import App, PublisherMember
 from ..store.services import audit
 from . import documents, stats, texts
 from .models import (AffiliatePayout, AffiliateProfile, AffiliateReport, Attribution, Binding, Boost, Click, ClickDay, Commission, Holdback,
                      OrderVisit, Sanction)
-
-log = logging.getLogger(__name__)
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -166,51 +161,11 @@ def apply(user, *, handle: str, phone: str, website: str = "", channels: str = "
     return profile
 
 
-# Where an affiliate is paid: the field, and what the mail and the audit log call it.
-PAID_TO = {"payout_details": "bank details", "skrill_email": "Skrill address"}
-
-
-@transaction.atomic
 def save_details(profile: AffiliateProfile, names: list[str]) -> AffiliateProfile:
-    """What the affiliate changed about themselves, and nothing else of the
-    row. A change of where the money goes is mailed to the account's address,
-    which whoever got into the account cannot change, and is in the audit log."""
-    before = AffiliateProfile.objects.select_for_update().get(pk=profile.pk)
-    profile.save(update_fields=names)
-    # Line ends and spaces differ between the page and the application, and pay nobody else.
-    changed = [name for name in PAID_TO if name in names and "".join(getattr(before, name).split()) != "".join(getattr(profile, name).split())]
-    if changed:
-        audit(profile.user, "affiliate.paid_to", "affiliate", profile.handle, changed=[PAID_TO[name] for name in changed])
-        rows = [{"what": PAID_TO[name], "old": _masked(name, getattr(before, name)), "new": _masked(name, getattr(profile, name))} for name in changed]
-        transaction.on_commit(lambda: _tell_paid_to_changed(profile, rows))
-    return profile
-
-
-def _masked(name: str, value: str) -> str:
-    """Enough to recognise an account by, not enough to use it: the last
-    four digits, and the name beside them as it is."""
-    if not value.strip():
-        return "none"
-    if name == "skrill_email":
-        return mask_email(value)
-    value, left = ", ".join(line.strip() for line in value.splitlines() if line.strip()), 4
-    out = []
-    for char in reversed(value):
-        out.append("*" if char.isdigit() and left <= 0 else char)
-        left -= char.isdigit()
-    return "".join(reversed(out))
-
-
-def _tell_paid_to_changed(profile: AffiliateProfile, rows: list[dict]) -> None:
-    """The change is made by now: a mail that cannot go out does not undo it,
-    and the audit log has it."""
-    body = render_to_string("mail/affiliate_paid_to.txt", {
-        "user": profile.user, "handle": profile.handle, "rows": rows, "when": timezone.now(), "reset": hosts.account_url("password_reset"),
-        "affiliate": settings.BASE_URL + reverse("affiliate:home", urlconf=settings.ROOT_URLCONF)})
-    try:
-        send_mail(f"UltraStore: your {' and '.join(row['what'] for row in rows)} for payouts changed", body, None, [profile.user.email])
-    except Exception:   # noqa: BLE001 - the mail server, whatever it says
-        log.exception("The mail about changed payout details could not be sent to account %s", profile.user_id)
+    """What the affiliate changed about themselves; where the money goes, with
+    the mail and the wait that come with it (billing/paid_to.py)."""
+    return paid_to.save(profile, names, by=profile.user, kind="affiliate", target=profile.handle, people=[profile.user],
+                        whose=f"your commissions ({profile.handle})", page=settings.BASE_URL + reverse("affiliate:home", urlconf=settings.ROOT_URLCONF))
 
 
 def _hash(code: str) -> str:
@@ -341,6 +296,8 @@ def settle_ban(profile: AffiliateProfile, operator, *, keep_approved: bool = Tru
         for (_, currency), due in sorted(_due(today, profile).items()):
             if due["amount"] <= 0:
                 continue
+            if profile.payouts_from:
+                raise AffiliateError(paid_to.why(profile) + ". Settle the ban then, or have what was approved forfeited")
             payout = AffiliatePayout.objects.create(affiliate=profile, currency=currency, until=today, amount=due["amount"], regardless=True,
                                                     details=profile.payout_details, skrill_email=profile.skrill_email,
                                                     created_by=operator if getattr(operator, "pk", None) else None)
@@ -433,7 +390,7 @@ def account_erased(user) -> None:
     if not banned:   # a banned person stays known by what the check said, so a second profile is refused
         profile.id_name, profile.id_birth_date, profile.id_country, profile.id_document, profile.id_expires = "", None, "", "", None
     profile.handle = f"erased.{profile.pk}"
-    profile.superaffiliate = None
+    profile.superaffiliate = profile.payout_waits = None
     profile.state = AffiliateProfile.BANNED if banned else AffiliateProfile.CLOSED
     profile.save()
 
@@ -807,7 +764,7 @@ def tidy_clicks(today: dt.date | None = None) -> int:
 
 def maintain(today: dt.date | None = None) -> dict:
     return {"blocks_ended": end_blocks(today), "approved": approve_due(today), "released": release_due(today), "clicks_counted": tidy_clicks(today),
-            "scored": stats.score_all(today)}
+            "made_up": len(make_up()), "scored": stats.score_all(today)}
 
 
 # The balance is made of three things no payout has taken yet:
@@ -904,7 +861,8 @@ def build(until: dt.date | None = None, actor=None, profile: AffiliateProfile | 
     """The payouts for everything due on `until`, per affiliate and
     currency. A balance under AFFILIATE_PAYOUT_MINIMUM makes none and is
     carried - unless the affiliate's account is being left, when whatever is
-    owed is paid. A blocked or banned affiliate's money waits. Safe to run
+    owed is paid. A blocked or banned affiliate's money waits; so does that
+    of one who has just changed where it goes, for make_up(). Safe to run
     again: what a payout took is taken."""
     until = until or default_until()
     if until > timezone.localdate():
@@ -920,6 +878,9 @@ def build(until: dt.date | None = None, actor=None, profile: AffiliateProfile | 
             if amount <= 0 or not leaving(owner):
                 continue   # carried: it counts the next time
             regardless = True
+        if owner.payouts_from:
+            paid_to.leave_out(owner, until)
+            continue
         payout = AffiliatePayout.objects.create(affiliate=owner, currency=currency, until=until, amount=amount, regardless=regardless,
                                                 details=owner.payout_details, skrill_email=owner.skrill_email,
                                                 created_by=actor if getattr(actor, "pk", None) else None)
@@ -932,6 +893,12 @@ def build(until: dt.date | None = None, actor=None, profile: AffiliateProfile | 
     return made
 
 
+def make_up() -> list[AffiliatePayout]:
+    """The payouts build() left out because the details were new, and no
+    longer are."""
+    return paid_to.make_up(AffiliateProfile, lambda profile: build(profile.payout_waits, None, profile))
+
+
 @transaction.atomic
 def mark_paid(payout: AffiliatePayout, operator, reference: str, note: str = "") -> AffiliatePayout:
     """The operator has paid it: written down with the transfer's
@@ -941,6 +908,8 @@ def mark_paid(payout: AffiliatePayout, operator, reference: str, note: str = "")
         raise AffiliateError("This payout is marked paid already")
     if payout.affiliate.state in HELD and not payout.regardless:
         raise AffiliateError("A blocked or banned affiliate's money is held; the record says what is paid")
+    if not payout.details and not payout.skrill_email and payout.affiliate.payouts_from:   # it would go to what the profile says now
+        raise AffiliateError(paid_to.why(payout.affiliate))
     reference = (reference or "").strip()
     if not reference:
         raise AffiliateError("Give the transfer's reference: it is what proves the payout was paid")
