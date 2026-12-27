@@ -23,7 +23,7 @@
   "Try a sharper picture, or one that shows the whole code with the white edge around it.": "Kokeile terävämpää kuvaa tai kuvaa, jossa näkyy koko koodi ja sen ympärillä oleva valkoinen reuna.",
   "Web address": "Verkko-osoite",
   "with the camera or from a picture": "kameralla tai kuvasta",
-  "You see the link before it opens in your browser. Your pictures stay on this device.": "Näet linkin ennen kuin se avautuu selaimessa. Kuvasi pysyvät tällä laitteella.",
+  "You see the link before it opens in your browser. Your pictures stay on this device.": "Näet linkin, ennen kuin se avautuu selaimessa. Kuvasi pysyvät tällä laitteella.",
   "{0} is not a picture this device can read.": "{0} ei ole kuva, jota tämä laite osaa lukea.",
   "{n} QR code found": {
     "one": "Löytyi {n} QR-koodi",
