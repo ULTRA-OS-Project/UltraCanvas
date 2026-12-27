@@ -116,8 +116,6 @@ per doc rather than per file, so a merge that brings another doc's
 rewritten block from main stays valid. The entries are a multiset (a
 message a doc repeats is listed as often), which a hand merge loses first.
 """
-# Version: 1.11.2 - the UltraRTC module docs are checked (CHECKED_MODULE_DOCS): the README's first
-#                 example called three functions of the reader's without declaring them
 # Version: 1.11.1 - the AudioFX module doc is checked (CHECKED_MODULE_DOCS)
 # Version: 1.11.0 - a listed free function may be the global namespace's (the
 #                 modules whose functions carry a prefix, not a namespace:
@@ -1780,9 +1778,13 @@ SIGNATURE_PREFIX = "# signature "
 # UltraCrypt's listed twelve functions and constructors as the headers do
 # not have them - a comparison with one size where there are two, a hasher
 # with options it does not take.
-CHECKED_MODULE_DOCS = ["AudioFX", "FileLoader", "UltraCrypt", "UltraLocalisation", "UltraMessage", "UltraNet", "UltraRTC",
-                       "UltraSite"]
+CHECKED_MODULE_DOCS = ["AudioFX", "FileLoader", "UltraCrypt", "UltraLocalisation", "UltraMessage", "UltraNet", "UltraSite"]
 
+# Checked as well (since 2026-12-27; its README's first example called three
+# functions of the reader's without declaring them). On a line of its own:
+# two pull requests that each add a module to the list above meet on its one
+# line. The docs are sorted before they are checked.
+CHECKED_MODULE_DOCS.append("UltraRTC")
 
 def component_docs():
     """Every doc --all checks: Docs/UltraCanvas/*.md but the changelog, and
