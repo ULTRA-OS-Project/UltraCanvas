@@ -1,3 +1,59 @@
+#### 2026-12-27 *0.1.83*
+- **Several devices: your earlier chats come along.** A device you link
+  asks *Copy your chats to this device?* - everything, the last 30 days, or
+  not now. One of your other devices then sends them over a direct link
+  between the two; nothing of it passes the relay. The newest messages come
+  first, chat by chat, and stand where they belong, above what the device
+  received since. ChatCube has to be running on both devices while it
+  copies; after a break it goes on by itself, from another of your devices
+  when the first is not there, and says so when none is (*Open ChatCube on
+  another of your devices to bring your earlier messages here*). Start,
+  widen or stop it later under Settings > Networks > Devices, in this
+  device's *Manage* menu. Previews of pictures come with the messages; a
+  file, picture, video or voice message itself is fetched from the other
+  device when you open it, and ChatCube says when it is on a device that
+  is not running. A device that was switched off for longer than the relay
+  keeps messages (30 days) asks your other devices for what it missed, by
+  itself. A device you logged out is sent nothing. Between two devices that
+  are not on one network this needs ChatCube relay 1.15.
+- **Several devices: getting ready for the history to come along.** Every
+  message now has a place in its chat - the order it arrived in - kept in
+  ChatCube's record, so that older messages brought from another of your
+  devices will stand where they belong instead of at the end. Nothing looks
+  different yet: chats, their last line and the search show the same order
+  as before. The record is brought up to date when ChatCube first opens it
+  (a moment for a long history). ChatCube relay 1.15 lets two of your
+  devices set up a direct link through it when they are not on one network,
+  which is the way the history will go.
+
+#### 2026-12-27 *0.1.82*
+- **ChatCube no longer waits for its own network before it shows anything.**
+  When the relay could not be reached, the window stayed on *Could not
+  connect*, and Matrix, Telegram and the other messengers were not even
+  signed in. Now they sign in as soon as your ID is open, and your chats
+  show: at once when the relay refuses or another messenger is there, after
+  five seconds at the latest when nothing answers. A password or a code
+  still comes first, before anything is shown.
+- While ChatCube's own network is not connected, a notice over the chats
+  says why, with *Try again*; it also tries again by itself, after 15
+  seconds and then less and less often. Your ChatCube chats can be read
+  meanwhile, and what you write goes once it is connected.
+
+#### 2026-12-27 *0.1.81*
+- **Translate a message on your own device.** Turned on in *Settings >
+  Handling > Translation* (it is off at first), a message's menu has
+  *Translate*: the translation appears under the message's own words, marked
+  as an automatic one. No words leave the device - no server, no AI chat
+  model.
+  - German, English, French, Portuguese, Russian and Spanish, each into each.
+  - A language is downloaded once, and only after ChatCube has asked, with its
+    size (about 65 MB, Russian 76 MB) and where it comes from. A download can be
+    cancelled and goes on where it stopped; the Settings page removes a
+    language again.
+  - ChatCube finds out which language a message is in. Where that is not
+    clear, the menu asks; where it was wrong, *It is written in* corrects it.
+  - Not on iPhone and iPad yet.
+
 #### 2026-12-26 *0.1.80*
 - **Earlier messages come when you scroll up.** A chat opened with its
   newest 200 messages, and what was before them could only be found by

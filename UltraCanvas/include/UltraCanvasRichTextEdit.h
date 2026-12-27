@@ -1376,6 +1376,7 @@ private:
     size_t SpellCaretByte(const std::vector<int>& blockStarts) const;
     // Hands the word the caret has just completed to the spell checker, and
     // makes the correction it comes back with.
+    bool IsProse(int blockIndex, size_t fromByte, size_t toByte) const;
     void RequestAutoCorrection();
     void ApplyAutoCorrection(const SpellAutoCorrection& correction);
     // What a right-click at the lower left corner of `subject` - a word, the

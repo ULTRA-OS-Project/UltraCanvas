@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 901 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 902 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -527,6 +527,7 @@ Every callback of every element - 901 in all - A-Z by name. A callback is a publ
 | `onPositionChanged` | [`UltraCanvasToolbar`](Elements/UltraCanvasToolbar.md) | `std::function<void(ToolbarPosition)> onPositionChanged` |
 | `onPrepareSpellCheck` | [`UltraCanvasRichTextEdit`](Elements/UltraCanvasRichTextEdit.md) | `std::function<void(SpellCheckOptions&, const std::string&)> onPrepareSpellCheck` |
 | `onPrepareSpellCheck` | [`UltraCanvasTextArea`](Elements/UltraCanvasTextArea.md) | `std::function<void(SpellCheckOptions&, const std::string&)> onPrepareSpellCheck` |
+| `onPrepareSpellCheck` | [`UltraCanvasTextInput`](Elements/UltraCanvasTextInput.md) | `std::function<void(SpellCheckOptions&, const std::string&)> onPrepareSpellCheck` |
 | `onPress` | [`UltraCanvasButton`](Elements/UltraCanvasButton.md) | `std::function<void()> onPress` |
 | `onPress` | [`UltraCanvasSlider`](Elements/UltraCanvasSlider.md) | `std::function<void(const UCEvent&)> onPress` |
 | `onPrint` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void(const std::vector<FilerEntry>&)> onPrint` |

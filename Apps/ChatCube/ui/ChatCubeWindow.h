@@ -34,7 +34,14 @@
 //                      Connecting…
 //                relay-chatcube.ultraos.eu
 //                     status / error
-//            [ Try again ]  [ Settings ]       (when it failed)
+//            [ Try again ]  [ Settings ]       (when the ID could not be opened)
+//
+// ChatCube's relay out of reach keeps nobody from the chats, nor from the
+// other messengers: those sign in as soon as the ID is open (its password
+// and code, when it has them, were right), and the page gives way to the
+// chat view when the relay did not answer, one of them connected, or a few
+// seconds went by. Over the chats a notice then says why ChatCube is not
+// connected, with Try again; it is tried again by itself, too.
 //
 // An ID behind a password or an authenticator code (UltraIM's sign-in
 // protection) is asked for them at every start, one after the other, on the
@@ -129,6 +136,9 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.69 - the earlier chats on a device that was linked: AskForHistory, OnHistoryChanged, FetchFailure
+// Version: 0.3.68 - ChatCube's own network that cannot connect keeps nobody from the chats and the other
+//                   messengers (OnOwnOpened, OnOwnFailed), with a notice that says why and tries again
 // Version: 0.3.63 - earlier messages come when the reader scrolls up to the oldest ones shown (LoadEarlierMessages)
 // Version: 0.3.62 - the people to tick are a PeoplePicker (PeopleToPick says who): the new group's, and Add
 //                   members' - its own window (ChatCubeAddMembersWindow), the group's network's people not in it
@@ -292,6 +302,7 @@
 #include "ChatCubeSettings.h"
 #include "ChatCubeSettingsWindow.h"
 #include "ChatCubeSheet.h"
+#include "ChatCubeTranslation.h"
 #include "ChatCubeUserWindow.h"
 #include "ChatCubeMessageWindow.h"
 #include "ChatCubePeoplePicker.h"
@@ -392,8 +403,8 @@ private:
     // The messengers this build reaches and is not signed in to, a row each
     // (New chat, Messengers): a tap opens its sign-in.
     void UpdateMessengerList();
-    // The banner over the compact chats: ChatCube's connection while it is
-    // not up; the status line's last word below the conversation otherwise.
+    // The notice over the chats: why ChatCube could not connect, with Try
+    // again; on a phone also what its connection does while it is not up.
     void UpdateBanner();
     // The search over the open conversation: always there side by side; in
     // the compact layout only once the header's magnifier opened it.
@@ -426,7 +437,29 @@ private:
     bool NetworkAvailable(const std::string& providerId) const;
 
     // ---- actions -------------------------------------------------------------
+    // To ChatCube's own network: makes the ID, unlocks it, connects - and
+    // connects again (Try again, ScheduleOwnRetry), behind the chats when
+    // they are shown. One at a time.
     void SignIn();
+    // The ID is open and its relay is asked: the other messengers start, and
+    // the chats show in a few seconds at the latest.
+    void OnOwnOpened();
+    // Connected, by a sign-in or by the provider itself: the lists are read
+    // when it was not before.
+    void OnOwnConnected();
+    // The ID is open and its network not reached: the chats and the other
+    // messengers are there without it, under a notice that says `why`.
+    void OnOwnFailed(const std::string& why);
+    void ScheduleOwnRetry();            // SignIn again: soon, then less and less often
+    void StopOwnTimers();
+    void ShowChatsMeanwhile();          // the chat view, with ChatCube not connected
+    void ShowMyId();
+    void ForgetTypedSecrets();          // the passwords and the code, once used
+    // The other messengers' stored sessions, resumed - once, at the start.
+    // Telegram's own: it waits a moment for the relay's keys.
+    void StartOtherNetworks();
+    void ResumeTelegram();
+    bool CanResume(const std::string& providerId) const;   // signed in before, and not now
     // The sign-in page's fields for what it does now: create an ID (name,
     // e-mail, phone, how to sign in), or sign in (the password or the code
     // the provider asks for).
@@ -452,6 +485,12 @@ private:
     // on every device.
     // `note`: something to tell the owner with it ("" nothing).
     void OnDevicesChanged(const std::string& newDeviceId, const std::string& note);
+    // The chats from before this device was linked: the owner is asked once,
+    // after linking, whether one of the other devices is to send them here
+    // (AskForHistory) - and told where that stands (OnHistoryChanged; of a
+    // chat: it got earlier messages).
+    void AskForHistory();
+    void OnHistoryChanged(const std::string& conversationId);
     // The ChatCube ID is on this device no more: the first page again.
     void OnAccountGone(const std::string& why);
     void ShowSignUpStep(int step);     // a new ID's step: 0 the name, 1 the rest
@@ -896,6 +935,10 @@ private:
     // A message's picture on this computer ("" none: not a picture, or not
     // here yet); onto the clipboard as a PNG; a copy of it opened in UltraPaint.
     std::string PictureFile(const UltraIMMessage& m) const;
+    // Why a file could not be fetched, as the status line says it. A file
+    // of an earlier message is on another of the owner's devices: said so
+    // that the owner can do something about it.
+    std::string FetchFailure(const std::string& provider, const std::string& name, const UltraIMResult& r) const;
     void CopyPicture(const UltraIMMessage& m);
     void EditPicture(const UltraIMMessage& m);
     // The copy opened in UltraPaint, watched: saved there, it is offered in
@@ -920,6 +963,13 @@ private:
     // A message whole, in a window of its own: one cut short in its bubble
     // ("Show the whole message"), or one written in Markdown.
     void ShowWholeMessage(const UltraIMMessage& m);
+    // A message translated on this device (Settings > Handling >
+    // Translation, off until turned on). Its menu's items for that - how many
+    // they are; what Translate does: finds out the language, or asks it when
+    // that is not clear, and asks before it downloads one.
+    int  AddTranslationItems(UltraCanvas::UltraCanvasMenu& menu, const UltraIMMessage& message);
+    std::vector<UltraCanvas::MenuItemData> LanguageItems(const UltraIMMessage& message);
+    void TranslateMessage(const UltraIMMessage& message, const std::string& source);
     // A message's words as they were written - Markdown, marks and all -
     // into a .md file where the user says.
     void SaveAsMarkdown(const UltraIMMessage& m);
@@ -1168,6 +1218,10 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasQRCode>    linkQr_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     linkHint_;
     bool               linkingDevice_ = false;
+    bool               askHistory_ = false;         // linked just now: the earlier chats are offered
+    std::string        historyStatus_;              // what the status line said of them last
+    bool               historyRunning_ = false;     // seen on their way: "copied" is said when they are here
+    bool               historyWaited_ = false;      // ... or waited for, with nothing asked: that line goes again
     UltraIMDeviceLink  deviceLink_;        // where the pairing stands
     // Making an ID: 0 - the name (Next); 1 - recovery, network and protection
     // (Create my ChatCube ID, Back).
@@ -1177,6 +1231,15 @@ private:
     std::string recoveryId_;           // "" until the link is on its way
     uint64_t    recoveryTimer_ = 0;    // asks the relay whether it was opened (0: none)
     bool        recoveryAsking_ = false;
+    // ChatCube's own network, and the start of the others.
+    bool        signingIn_ = false;    // a SignIn not answered yet
+    bool        ownOpen_ = false;      // the ID is open: unlocked, its chats readable
+    bool        ownOnline_ = false;    // connected, and its lists read
+    std::string ownProblem_;           // why it could not connect ("" nothing to say)
+    bool        othersStarted_ = false;
+    int         ownRetryMs_ = 0;       // the wait before the last retry (0 none yet)
+    uint64_t    ownRetryTimer_ = 0;
+    uint64_t    connectWaitTimer_ = 0; // ends the wait on the Connecting page
     // The Connecting page.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> connectingPage_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     connectingTitle_;
@@ -1203,7 +1266,10 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasProfilePicture> barPicture_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> chatSearch_;
     bool chatSearchOpen_ = false;
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     banner_;
+    // Over the chats while ChatCube is not connected (UpdateBanner).
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> banner_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     bannerText_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerRetry_;
     // Compact, over Me, New chat and Messengers: the way back and the page's name.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> pageHeader_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    pageBack_;
@@ -1489,6 +1555,8 @@ private:
     std::shared_ptr<bool>      alive_ = std::make_shared<bool>(true);
     std::unique_ptr<SendQueue> sendQueue_ = std::make_unique<SendQueue>();
     std::unique_ptr<SendQueue> previewQueue_ = std::make_unique<SendQueue>();   // previews of videos received
+    std::unique_ptr<Translation> translation_;      // null in a build without the translator
+    std::string                translatedInto_;     // the language what is shown was translated into
     std::set<std::string>      previewAsked_;
     std::map<std::string, UltraIMAttachment> previewsMade_;   // client id -> what was learned of its video
     struct VideoFetch {

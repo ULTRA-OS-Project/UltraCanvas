@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailComposeWindow.cpp
+// Version: 0.17.0 - the subject line is spell checked too
 // Version: 0.16.0 - spell checking: the Spelling button, suggestions on a right
 //                   click; AllowClose asks whether to keep an unsent message
 // Version: 0.15.0 - the formatted body is a white page in either look (Theme::StyleMessagePaper);
@@ -30,7 +31,7 @@
 //                  a body that takes the remaining height, an attachment row
 //                  shown only while there are attachments, and a bottom
 //                  toolbar (Send primary, Attach…, Cancel on the right).
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailComposeWindow.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
@@ -403,6 +404,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     spelling_ = std::make_shared<ComposeSpelling>();
     spelling_->SetFormatted(formatted_);
     spelling_->Attach(body_, rich_, spellBtn, parent_);
+    spelling_->CheckSubject(subject_);
     ShowMode();
 
     // Attachment chips under the body, or in a column at its right

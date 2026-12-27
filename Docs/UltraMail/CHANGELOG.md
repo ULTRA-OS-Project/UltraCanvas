@@ -1,3 +1,13 @@
+#### 2026-12-27 *0.10.114*
+- **A space in the wrong place is corrected as you write.** "mor eintelligent"
+  becomes "more intelligent", "t he" "the" and "ofthe" "of the", with *Correct
+  Spelling as You Type* on; Ctrl+Z takes it back. The suggestions of a marked
+  word (F7, right-click) offer both words put right.
+- **The subject line is spell checked as well.** With *Check Spelling* on,
+  misspelled words in the subject are marked, corrected as you type if that is
+  switched on, and put right by F7 or a right-click. The subject you are
+  answering ("Re: ...", "Fwd: ...") is left alone, like the quoted text.
+
 #### 2026-12-24 *0.10.113*
 - **The filter panel's date fields show the whole date.** With the message
   list at its narrowest the end of a date was cut off. The two fields have the

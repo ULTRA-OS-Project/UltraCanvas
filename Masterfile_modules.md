@@ -1299,6 +1299,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   zoom and pan over a dark lightbox; this is the general one.
   See `Docs/UltraCanvas/UltraCanvasMediaViewerWindow.md`.
 
+- **UCAudioStreamDecoder** (`UltraCanvasAudio.h`) — MP3 decoded while it
+  comes in, for audio with no end (an internet radio): `Open(read, rate,
+  channels)`, `ReadFrames(out, frames)`; its samples go to
+  `UltraCanvasAudioPlayer::PushSinkFrames`. See
+  `Docs/UltraCanvas/UltraCanvasAudio.md`, *Decoding a stream*.
 - **UltraCanvasAudioFileInfo** (`UltraCanvasAudioFileInfo.h`) — a sound
   file's facts and tags from its headers, without a decoder: format, codec,
   length, sample rate, channels, bit depth, bit rate, encoder; title, artist,
@@ -1932,6 +1937,12 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     `QueueAutoCorrection` for the elements, `RejectAutoCorrection` when one is
     undone. The key that opens the suggestions of a misspelled word, F7:
     `SetSuggestionShortcut` (`SpellSuggestionShortcut`), `IsSuggestionShortcut`.
+  - A space in the wrong place - "mor eintelligent", "t he", "ofthe" - is
+    corrected with it (`SpellAutoCorrectOptions::correctSpaces`) and offered in
+    the menu. The rules are internal (`SpellCheckSpacing.h`,
+    `core/SpellCheckSpacing.cpp`) and weigh by the 3000 most common words of 27
+    languages (`core/SpellCheckCommonWords.cpp`, written by
+    `scripts/generate_common_words.py`).
   - The user's own replacement list ("mfg" → "Mit freundlichen Grüßen"), applied
     by the same mechanism in every application: `SetReplacement` /
     `RemoveReplacement` / `GetReplacements` (`SpellReplacement`), kept in
@@ -1941,7 +1952,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - Menus: `BuildSpellCheckMenu` (a lambda-provided submenu that shows live
     state), `BuildSpellCheckMenuItems`, `BuildLanguageMenuItems` (radio group,
     with an optional handler so the application decides what picking a
-    dictionary does), `BuildSuggestionMenuItems` (right-click list),
+    dictionary does), `BuildCorrectionMenuItems` (right-click list, which
+    may replace the word together with its neighbour), `BuildSuggestionMenuItems`
+    (for the word alone),
     `BuildSpellingMenuItems` (`SpellingMenuTarget`: the Spelling menu of one
     element, which the spreadsheet and the rich text edit return as theirs).
   - `namespace SpellCheckText` — UTF-8 tokenizer and byte/codepoint mapping;
@@ -1966,7 +1979,10 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   targets, autolinks, inline HTML, math and YAML front matter, with the
   application half in `Apps/Texter/UltraCanvasTextEditorSpellCheck.cpp`).
   UltraOffice checks its documents and spreadsheets the same way
-  (`Apps/UltraOffice/UltraOfficeSpelling.h`).
+  (`Apps/UltraOffice/UltraOfficeSpelling.h`). A one-line field has the text
+  area's two switches, `UltraCanvasTextInput::SetSpellCheckEnabled` and
+  `SetAutoCorrectEnabled` (UltraMail's subject line); a password never reaches
+  the checker.
   See `Docs/UltraCanvas/UltraCanvasSpellChecker.md`.
 
 **Raster editing section** — the editable-bitmap layer under UltraPaint
@@ -2211,7 +2227,15 @@ the price; `Docs/Modules/UltraAI/Batches.md`. Speech on this computer
 `InstallMoonshineVoice`, `ReviewedMoonshineVoices` /
 `IsReviewedMoonshineVoice`, `DefaultMoonshineVoice`) serves
 `ITextToSpeech` through Moonshine Voice in-process, with Kokoro voices and
-the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. The local runtime
+the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. Offline
+translation with small models (`UltraAIMarianTranslator.h`, opt-in
+`ULTRAAI_ADAPTER_MARIAN`, provider `marian`: `CreateMarianTranslator`,
+`ListMarianModels`, `GuessMarianLanguage`, `HasWordsToTranslate`) between
+German, English, French, Portuguese, Russian and Spanish, its languages
+fetched and removed with `UltraAIMarianModels.h` (`MarianLanguages`,
+`HasMarianLanguage`, `InstallMarianLanguage`, `RemoveMarianLanguage`);
+ChatCube's *Translate* is built on it;
+`Docs/Modules/UltraAI/OfflineTranslation.md`. The local runtime
 (`UltraAILocalRuntime.h`, `UltraAI/runtime/`: `LocalRuntime::Instance()`,
 `ListModels` / `ListEngines` / `Recommend` / `Fit`, `InstallModel` /
 `InstallEngine` / `Cancel` / `RemoveModel`, `AddModelFile` /
@@ -3820,3 +3844,54 @@ zlib. Sources under `UltraSite/{include,core,resources}`, target
 `UltraSite`, header `<UltraSite/UltraSite.h>`, `namespace UltraSite`;
 see `Docs/Modules/UltraSite/README.md` and
 `Docs/Research/UltraSiteStaticSitesProposal.md`.
+
+
+---
+
+### **22. AudioFX**
+
+Effects on decoded sound: a buffer of float samples (`AudioFXBuffer`, the
+channels interleaved), one function per effect that changes it in place, a
+chain that runs several in a row, and the envelope a waveform display draws.
+Whole buffers in memory; no live processing and no streaming yet. UI-free,
+KissFFT compiled in and no library to link: the archive `uc-audiofx` under the home `AudioFX`,
+absorbed into the shared core, so an application that links UltraCanvas has
+it on every platform. Sources under `UltraCanvas/{include,core}/AudioFX`,
+header `<AudioFX/AudioFX.h>`; see `Docs/Modules/AudioFX/README.md`, which
+also lists what is planned and has no code.
+
+- Every function returns an `AudioFXResult` (`operator bool`, a code and an
+  English message for a log); a refused call leaves the buffer as it was
+- A sample that is not a number counts as silence
+- Files are not the module's business: `UltraCanvasAudioFXBridge.h` in the
+  core connects it to `UCAudio` and FileLoader
+
+**Available Functions:**
+- Volume and dynamics: `AudioFX_Gain`, `AudioFX_Normalize`,
+  `AudioFX_Compress` (`AudioFXCompressorParams`, presets `Vocal`, `Music`),
+  `AudioFX_Limit` (`AudioFXLimiterParams`; looks ahead, nothing above the
+  ceiling), `AudioFX_NormalizeLoudness` (to a loudness in LUFS, no true
+  peak above a limit), `AudioFX_Gate` (`AudioFXGateParams`; turns the pauses
+  down, opens ahead of a sound), `AudioFX_FadeIn`, `AudioFX_FadeOut`
+- Filters: `AudioFX_LowPass`, `AudioFX_HighPass`, `AudioFX_BandPass`,
+  `AudioFX_LowShelf`, `AudioFX_HighShelf`
+- Equalisers: `AudioFX_Equalize` (any number of `AudioFXEqualizerBand`: peak,
+  shelves, passes, notch), `AudioFX_GetEqualizerCurve` (what they do, for the
+  curve on the screen), `AudioFX_GraphicEqualizer` (ten bands,
+  `AudioFXGraphicBandsHz`, each at the gain it says)
+- Clean-up: `AudioFX_ReduceNoise` (`AudioFXNoiseReductionParams`; steady
+  noise), with an `AudioFXNoiseProfile` from `AudioFX_LearnNoise` or by itself
+- Delay and reverb: `AudioFX_Delay` (`AudioFXDelayParams`),
+  `AudioFX_Reverb` (`AudioFXReverbParams`, presets `Room`, `Hall`), each
+  with a tail on request
+- Modulation: `AudioFX_Tremolo`, `AudioFX_Flanger`, `AudioFX_Vibrato`
+- Distortion: `AudioFX_Saturation`, `AudioFX_BitCrush`
+- Time: `AudioFX_ChangeSpeed` (tempo and pitch together, band-limited),
+  `AudioFX_ChangeTempo` (time stretch: the pitch stays), `AudioFX_Reverse`
+- Measuring: `AudioFX_MeasureLoudness` (`AudioFXLoudness`: LUFS, range, true
+  peak, as ITU-R BS.1770 and EBU R 128 say), `AudioFX_GetPeak`, `AudioFX_GetWaveform`
+  (`AudioFXWaveformData`, taken by `UltraCanvasWaveformElement::SetFromAudioFX`)
+- Chain: `AudioFXEffectChain` (`AddEffect`, `Clear`, `GetEffectCount`,
+  `Process`; all or nothing)
+- Bridge (`UltraCanvasAudioFXBridge.h`): `AudioFX_Load`, `AudioFX_Save`,
+  `AudioFX_FromAudio`, `AudioFX_ToAudio`
