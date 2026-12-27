@@ -145,7 +145,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "İptal edildi; ödeme hizmeti aksini belirtmedikçe hiçbir ücret alınmadı",
   "Cancelling…": "İptal ediliyor…",
   "cannot place {0}": "{0} yerleştirilemiyor",
-  "Cannot read {0}": "{0} okunamıyor",
   "cannot replace {0}: {1}": "{0} değiştirilemiyor: {1}",
   "Cannot write {0}": "{0} yazılamıyor",
   "cannot write {0}": "{0} yazılamıyor",

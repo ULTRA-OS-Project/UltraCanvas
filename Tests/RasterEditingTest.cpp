@@ -6,6 +6,7 @@
 // keying (Colour to Alpha), text layers (UltraCanvasRasterText.h), the paint
 // surface's view through a resize, and the PNG and .ucraster round trips (the
 // last three only with libvips).
+// Version: 1.11.0 - TestExportIsACopy: ExportToFile leaves the document its file and its unsaved changes
 // Version: 1.10.0 - TestTextLineEndingInSpace: a line of a set spacing that ends in a space is drawn
 //                   as without it, and the editor with the caret at its end draws the layer's pixels
 // Version: 1.9.0 - TestFontListFollowsTheFonts: the text bar's Font list takes a font that
@@ -21,7 +22,7 @@
 //                  text until their pixels change, and survive a project
 // Version: 1.2.0 - TestLinesCurvesArrows: polylines in one pass, curves, arrows
 // Version: 1.1.0 - TestListeners: several observers of one document
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRasterLayer.h"
@@ -681,6 +682,78 @@ static void TestExportIsStaged() {
     CHECK(strays() == 0);
 
     std::filesystem::remove_all(UltraCanvas::PathFromUtf8(dir));
+}
+
+// ExportToFile writes a copy: the document stays with the file it has, its
+// unsaved changes stay unsaved, and the next save goes to its own file - in
+// every kind of file, flat or layered. SaveToFile takes the file over.
+static void TestExportIsACopy() {
+    const std::filesystem::path dir =
+            std::filesystem::temp_directory_path() / "ultracanvas-raster-export-copy";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const std::string own = PathToUtf8(dir / "own.ucd");
+    const RasterPixel blue(20, 40, 200, 255), red(220, 30, 30, 255);
+    std::string err;
+
+    UCRasterDocument doc(16, 12, blue);
+    const int top = doc.AddLayer("top", RasterPixel(0, 0, 0, 0));
+    CHECK(doc.SaveToFile(own, err));
+    CHECK(doc.GetFilePath() == own && !doc.IsModified());
+
+    int told = 0;
+    UCRasterDocument::Listener listener;
+    listener.stateChanged = [&told]() { ++told; };
+    const auto id = doc.AddListener(std::move(listener));
+
+    // Exported unchanged, then with a change that is not saved yet.
+    for (const bool changed : { false, true }) {
+        if (changed) {
+            doc.GetLayer(top)->FillRect(Rect2Di(0, 0, 16, 12), red);
+            doc.InvalidateComposite();
+            doc.SetModified(true);
+        }
+        told = 0;
+        for (const char* name : { "copy.png", "copy.ucraster", "copy.ucd" }) {
+            const std::string copy = PathToUtf8(dir / name);
+            CHECK(doc.ExportToFile(copy, err));
+            CHECK(doc.GetFilePath() == own);
+            CHECK(doc.IsModified() == changed);
+            UCRasterDocument back;
+            CHECK(back.LoadFromFile(copy, err));
+            const auto flat = back.Flatten();
+            CHECK(flat && flat->GetWidth() == 16 && flat->GetPixel(5, 5) == (changed ? red : blue));
+            CHECK(back.GetLayerCount() == (UCRasterDocument::IsProjectFile(copy) ? 2 : 1));
+        }
+        CHECK(told == 0);   // nothing about the document changed
+    }
+
+    // A picture never saved is still without a file after an export.
+    UCRasterDocument fresh(4, 4, blue);
+    fresh.SetModified(true);
+    CHECK(fresh.ExportToFile(PathToUtf8(dir / "fresh.png"), err));
+    CHECK(fresh.GetFilePath().empty() && fresh.IsModified());
+
+    // The next save writes the document's own file, not the copy.
+    const auto copySize = std::filesystem::file_size(dir / "copy.png");
+    CHECK(doc.SaveToFile(doc.GetFilePath(), err));
+    CHECK(!doc.IsModified() && std::filesystem::file_size(dir / "copy.png") == copySize);
+    UCRasterDocument saved;
+    CHECK(saved.LoadFromFile(own, err));
+    CHECK(saved.GetLayerCount() == 2 && saved.Flatten()->GetPixel(5, 5) == red);
+
+    // And a save elsewhere does take the file over.
+    const std::string png = PathToUtf8(dir / "taken.png");
+    CHECK(doc.SaveToFile(png, err) && doc.GetFilePath() == png);
+
+    // An export that fails says why and changes nothing either.
+    doc.SetModified(true);
+    err.clear();
+    CHECK(!doc.ExportToFile(PathToUtf8(dir / "nowhere" / "copy.png"), err) && !err.empty());
+    CHECK(doc.GetFilePath() == png && doc.IsModified());
+
+    doc.RemoveListener(id);
+    std::filesystem::remove_all(dir);
 }
 
 // PixelFX::Colour::ColourToAlpha - turning a colour into transparency, the
@@ -1710,6 +1783,7 @@ int main() {
     TestPixelFXAndFiles();
     TestSaveOverTheOpenFile();
     TestExportIsStaged();
+    TestExportIsACopy();
     TestColourToAlpha();
 #endif
     std::printf("RasterEditingTest: %d checks, %d failures\n", checks, failures);

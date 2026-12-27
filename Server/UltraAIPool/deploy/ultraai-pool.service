@@ -1,0 +1,23 @@
+[Unit]
+Description=Ultra AI Pool (donated computers and AI APIs answer universities and schools)
+After=network.target
+
+[Service]
+Type=simple
+User=ultraai-pool
+Group=ultraai-pool
+WorkingDirectory=/opt/ultraai-pool
+EnvironmentFile=/etc/ultraai-pool.env
+ExecStart=/opt/ultraai-pool/.venv/bin/ultraai-pool
+Restart=on-failure
+RestartSec=3
+StateDirectory=ultraai-pool
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/ultraai-pool
+
+[Install]
+WantedBy=multi-user.target

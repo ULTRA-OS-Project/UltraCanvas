@@ -29,6 +29,12 @@ the networks are linked into the app, and Telegram and Signal are left out.
 How to build it, install it, and what is not there yet:
 [`ios/README.md`](ios/README.md).
 
+On a Mac ChatCube is in the `UltraCanvas` folder of the DMG, and it is
+packaged for the Mac App Store as well (arm64), in the App Sandbox: macOS's
+own open and save panels, the system's login item, no Signal and no *Edit in
+UltraPaint*. The package, the secrets and the upload:
+[`macos/README.md`](macos/README.md).
+
 On a phone - an iPhone, an Android phone, or a window made narrower than 640
 pixels - ChatCube has a phone layout: *Chats*, *Me*, *New chat* and
 *Messengers* are pages with a back arrow, the chat's search is behind a
@@ -75,12 +81,19 @@ instead.
    further one. Without a password, later starts sign in by themselves.
    While ChatCube connects - at every start with an ID on the computer, and
    after *Create* or *Unlock* - a **Connecting** page of its own shows the
-   relay it is reaching; when that fails, it says why and offers *Try
-   again* and *Settings* (to change the relay). **No relay?** Empty the
-   field in *Settings > Networks > Relay* before your ID is made: ChatCube
-   then works on your local network alone - the ChatCubes there find each other (mDNS) and
-   talk directly. *Also find people on this network* does that next to a
-   relay.
+   relay it is reaching. **The relay cannot be reached?** That keeps you
+   from nothing else: your chats open all the same, and the other messengers
+   sign in as soon as your ID is open - after the password and the code,
+   when it asks for them. Over the chats a notice says why ChatCube is not
+   connected, with *Try again*; it also tries again by itself, after 15
+   seconds and then less and less often, every five minutes in the end. You
+   can read your ChatCube chats meanwhile, and what you write goes once it
+   is connected. (Only when the ID itself cannot be opened does the
+   Connecting page stay, says why and offers *Try again* and *Settings*.)
+   **No relay?** Empty the field in *Settings > Networks > Relay* before
+   your ID is made: ChatCube then works on your local network alone - the
+   ChatCubes there find each other (mDNS) and talk directly. *Also find
+   people on this network* does that next to a relay.
 2. **Edit profile** - the person button beside your ID, or your picture at
    its left (the ChatCube logo until you set one) - changes your
    picture, name, e-mail address and phone number, and how signing in is
@@ -450,6 +463,9 @@ instead.
    messages. While that line is scrolled out of sight, the date of the
    messages at the top floats at the top centre of the chat instead, over
    them, until the next day's line comes up and pushes it out.
+   A chat opens with its newest messages. **Scrolling up** brings the
+   earlier ones, a page at a time and before you reach the top, back to the
+   chat's first message; you stay where you are reading while they come.
 
    Hovering over a message shows the most used of these as small icons
    standing on its top right corner, over its edge but not its words (under
@@ -472,6 +488,19 @@ instead.
    of a message's words selected with the mouse is copied at once, as
    before. *Settings > Handling > Copy messages* has a switch for each of
    the two places: off, that Copy copies the one message at once.
+
+   **Translate** in a message's menu shows it in your language, under its own
+   words. It is off until you turn it on in *Settings > Handling >
+   Translation*. The message is translated on your device - by small
+   translation models, no AI chat model and no server - so its words are not
+   sent anywhere. What is downloaded is a language, once, and only after
+   ChatCube has asked: about 65 MB, Russian 76 MB. There are German, English,
+   French, Portuguese, Russian and Spanish. ChatCube finds out which language
+   a message is in; where that is not clear (a lone "Hallo"), or another one
+   is right, choose it in the menu. A message already in your language has no
+   *Translate*. A machine makes mistakes, most of all with slang:
+   [what it does well and what not](../../Docs/Modules/UltraAI/OfflineTranslation.md#what-it-does-well-and-what-not).
+   Not on iPhone and iPad yet.
 
    A message written in **Markdown** - pasted from a document, a note or an
    assistant's answer - shows formatted: headings, **bold**, *italic* and
@@ -727,7 +756,9 @@ instead.
    (one whose size the network does not say counts as large). *Handling >
    Copy messages*: whether Copy chooses several messages before it copies -
    one switch for the Copy icon over a message, one for *Copy text* in its
-   menu (both on by default).
+   menu (both on by default). *Handling > Translation*: whether a message's
+   menu offers *Translate* (off by default), the language to translate into,
+   and the languages on this device, each to download or remove.
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are
@@ -907,6 +938,7 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeMessageWindow.*` | a message whole, in a window of its own: formatted when it is Markdown, Copy, Save as Markdown |
 | `ui/ChatCubeScreenShare.*` | the screen shared in a call: an area captured about ten times a second on its own thread and sent |
 | `ui/ChatCubeMarkdown.*` | a message written in Markdown read into its words and their styles (the bubbles draw them) |
+| `ui/ChatCubeTranslation.*` | messages translated on this device with UltraAI's offline translator: the languages fetched and removed, what is shown under a message |
 | `ui/ChatCubeForwardWindow.*` | Forward: the network, then the chats to send the chosen messages to, and the words to go with them |
 | `ui/ChatCubeProfileWindow.*` | Edit profile: the name, e-mail and phone, and how signing in is protected (the UltraAuthenticator QR code) |
 | `ui/ChatCubeControls.*` | the elements in ChatCube's look, shared by both windows |

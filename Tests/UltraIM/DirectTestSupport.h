@@ -3,6 +3,8 @@
 // provider to wait for, a relay of their own on this computer
 // (Server/ChatCubeRelay, started with the python3 it finds), people signed in
 // at it. One test program includes it once.
+// Version: 0.2.1 - OutboxLink, MailsTo: a line the relay is still writing is no mail yet; OutboxLinkTo: a mail's
+//                  link by what it leads to
 // Version: 0.2.3 - MailsTo: how many e-mails the relay has sent to an address
 // Version: 0.2.2 - the test relay lets one client begin more pairings than the 30 an hour of a real one
 // Version: 0.2.1 - OutboxLink, OpenLink, SendLinkForm: the links the relay e-mails, from DirectProviderTests.cpp
@@ -370,6 +372,8 @@ inline std::string OutboxLink(const fs::path& outbox, const std::string& to, int
         std::string line, last;
         int found = 0;
         while (std::getline(in, line)) {
+            // (A line the relay is still writing is no mail yet: its link would be cut short.)
+            if (in.eof()) break;
             if (line.find("\"channel\": \"email\"") == std::string::npos) continue;
             if (line.find("\"to\": \"" + to + "\"") == std::string::npos) continue;
             ++found;
@@ -388,11 +392,39 @@ inline std::string OutboxLink(const fs::path& outbox, const std::string& to, int
 }
 
 // How many e-mails the relay has sent to `to` so far.
+// The link of the first mail to `to`, after its first `after` mails, that
+// leads to `page` ("/logout-device"): found by what it is, not by where it
+// stands - a mail asked for the moment it is sent may not be the next one
+// read. "" when none came in time.
+inline std::string OutboxLinkTo(const fs::path& outbox, const std::string& to, const std::string& page, int after,
+                                int seconds = 15) {
+    for (int waited = 0; waited < seconds * 10; ++waited) {
+        std::ifstream in(outbox);
+        std::string line;
+        int found = 0;
+        while (std::getline(in, line)) {
+            if (in.eof()) break;        // (a line still being written)
+            if (line.find("\"channel\": \"email\"") == std::string::npos) continue;
+            if (line.find("\"to\": \"" + to + "\"") == std::string::npos) continue;
+            if (++found <= after) continue;
+            const size_t at = line.find(page + "?token=");
+            const size_t start = at == std::string::npos ? at : line.rfind("http", at);
+            if (start == std::string::npos) continue;
+            size_t end = at;
+            while (end < line.size() && line[end] != '\\' && line[end] != '"' && line[end] != ' ') ++end;
+            return line.substr(start, end - start);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    return std::string();
+}
+
 inline int MailsTo(const fs::path& outbox, const std::string& to) {
     std::ifstream in(outbox);
     std::string line;
     int found = 0;
     while (std::getline(in, line)) {
+        if (in.eof()) break;        // (a line still being written)
         if (line.find("\"channel\": \"email\"") != std::string::npos &&
             line.find("\"to\": \"" + to + "\"") != std::string::npos)
             ++found;

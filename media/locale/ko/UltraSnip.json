@@ -130,7 +130,6 @@
   "Window: the window you click": "창: 클릭한 창",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "둘 다 끄면 캡처는 창에만 표시되며, 나머지는 다른 이름으로 저장과 복사로 처리합니다. 다른 이름으로 저장은 여기 설정과 관계없이 항상 모든 형식과 모든 폴더를 제공합니다.",
   "Write every picture to the folder below": "모든 이미지를 아래 폴더에 저장",
-  "{0} fps": "{0} fps",
   "{0} recorded": "{0} 녹화됨",
   "{0} × {1} px": "{0} × {1} px"
 }

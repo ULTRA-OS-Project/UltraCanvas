@@ -144,7 +144,6 @@
   "Fit to window (Ctrl+0)": "Anpassa till fönster (Ctrl+0)",
   "Flow": "Flöde",
   "From Layer Alpha": "Från lagrets alfa",
-  "Gamma": "Gamma",
   "Gamma...": "Gamma...",
   "Gaussian Blur...": "Gaussisk oskärpa...",
   "Grow by (pixels):": "Utöka med (pixlar):",
@@ -373,7 +372,6 @@
   "Top right": "Uppe till höger",
   "Transparency %": "Transparens %",
   "Type a password.": "Skriv ett lösenord.",
-  "Type the password.": "Skriv lösenordet.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Skriver en ny text: Escape, Ctrl+Enter eller ett klick utanför avslutar; Ctrl+Z ångrar inskrivning",
   "UltraFeedback could not be started.": "UltraFeedback kunde inte startas.",
   "UltraPaint - Fatal Error": "UltraPaint - Allvarligt fel",
@@ -385,14 +383,11 @@
   "Unknown exception occurred": "Ett okänt undantag inträffade",
   "Unsharp Mask...": "Oskarp mask...",
   "Untitled {0}": "Namnlös {0}",
-  "Vector drawing": "Vektorritning",
   "Vector drawing, {0} at its natural size": "Vektorritning, {0} i naturlig storlek",
   "Width:": "Bredd:",
   "Window size:": "Fönsterstorlek:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Med det statiska verktygsfältet förblir knappen markerad medan något verktyg i dess grupp används, och fältet visar vilket.",
   "Without a selection the whole layer moves": "Utan markering flyttas hela lagret",
-  "Zoom in (+)": "Zooma in (+)",
-  "Zoom out (-)": "Zooma ut (-)",
   "{0}  [locked]": "{0}  [låst]",
   "{0} and one more file": "{0} och en fil till",
   "{0} and {n} more file": {
@@ -401,9 +396,5 @@
   },
   "{0} could not be applied": "{0} kunde inte tillämpas",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} lager",
-    "other": "{n} lager"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

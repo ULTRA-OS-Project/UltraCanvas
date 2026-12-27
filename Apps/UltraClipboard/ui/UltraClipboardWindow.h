@@ -41,6 +41,16 @@
 // stays while the pointer is on that row or on the preview itself, where
 // the wheel zooms; it follows the wheel scrolling the list; Escape or
 // moving elsewhere closes it.
+//
+// The tray icon (Settings, "Show an icon in the notification area"; on by
+// default): shown while the program runs, so a window closed after a copy
+// or one started in the background is a click away. A click on it opens the
+// window (on macOS the click opens its menu, whose first entry does); its
+// menu has Open UltraClipboard, Recording (a check mark, as the switch) and
+// Quit UltraClipboard. The tooltip says when recording is paused.
+// Version: 0.2.7 - an icon in the notification area (UltraCanvasTrayIcon) while the program
+//                  runs: a click opens the window, its menu has Open, Recording and Quit;
+//                  Settings turns it off (UltraClipboard's settings.json, "trayIcon")
 // Version: 0.2.6 - CopyFromList: after a Copy from the list the window stays, minimizes or
 //                  closes, as ClipboardHistoryPolicy::afterCopy says
 // Version: 0.2.5 - a PowerPoint deck (.pptx ...) previews its slides (PageUp / PageDown)
@@ -60,6 +70,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasClipboardHistory.h"   // ClipboardPreviewStyle
 #include "UltraCanvasTimer.h"
+#include "UltraCanvasTrayIcon.h"
 #include "UltraCanvasWindow.h"
 
 #include <cstdint>
@@ -168,6 +179,10 @@ private:
     void OpenSettings();
     void ConfirmClear();
     void SetRecording(bool on);
+    // The tray icon (see the top of this file): shown or taken away as the
+    // setting says, and its menu and tooltip kept in step with recording.
+    void ApplyTrayIcon();
+    void UpdateTrayIcon();
     void Message(const std::string& text);
 
     // The hover preview (see the top of this file).
@@ -225,6 +240,8 @@ private:
     int undoTicks_ = 0;
     bool copiedShowing_ = false;
     bool updatingRecording_ = false;
+    UltraCanvas::UltraCanvasTrayIcon tray_;
+    int trayRecording_ = -1;         // what the tray's menu says: -1 not built, 0 paused, 1 recording
     int64_t pendingEdit_ = 0;
     struct ExtractedText {
         std::string text;

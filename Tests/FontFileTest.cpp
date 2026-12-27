@@ -13,6 +13,8 @@
 #include "UltraCanvasFontFile.h"
 #include "UltraCanvasFilerWidget.h"
 #include "UltraCanvasSupportedFormats.h"
+#include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -476,6 +478,54 @@ void TestFontFace() {
 
 // A face with no Latin coverage still enumerates, and one with no glyph names
 // still answers. Both are system fonts, so both skip where absent.
+// A range has two names: the English one code compares, and a label in the
+// person's language. The block table writes each name twice (the second at a
+// TrC site, where the extractor finds the key), so the two are held to each
+// other here; and a catalogue's entry is what the label shows.
+void TestRangeLabels() {
+    std::cout << "\nRange labels\n";
+    UltraLocalisation::Reset();
+    bool same = true;
+    int named = 0;
+    for (uint32_t cp = 0; cp < 0x20000; cp += 8) {
+        const std::string name = UnicodeBlockName(cp);
+        if (!name.empty()) ++named;
+        if (name != UnicodeBlockLabel(cp)) { same = false; std::cout << "    differs at " << cp << ": " << name << "\n"; }
+    }
+    Check(named > 0 && same, "untranslated, every block's label is its English name");
+    Check(UnicodeBlockName(0x0416) == "Cyrillic" && UnicodeBlockName(0x0870).empty(),
+          "a codepoint names its block, and none outside the table");
+
+    const fs::path regular = BundledFont("Ubuntu-R.ttf");
+    if (!fs::exists(regular)) {
+        std::cout << "  [SKIP] " << regular.string() << " not present\n";
+        return;
+    }
+    const fs::path root = fs::temp_directory_path() / ("font-file-test-locale-" + std::to_string(static_cast<long long>(std::rand())));
+    std::error_code ec;
+    fs::create_directories(root / "de", ec);
+    {
+        std::ofstream out(root / "de" / "Standard.json", std::ios::binary);
+        out << "{ \"@language\": \"de\", \"Unicode block|Cyrillic\": \"Kyrillisch\", "
+               "\"Glyphs {0}-{1}\": \"Glyphen {0}-{1}\" }";
+    }
+    UltraLocalisation::SetFolders(PathToUtf8(root), "");
+    UltraLocalisation::Load("en", "Test");
+    UltraLocalisation::SetLanguage("de");
+    UltraCanvasFontFace face;
+    Check(face.Open(regular.string()), "the face opens with German loaded");
+    bool cyrillic = false, latin = false;
+    for (const FontCoverageRange& r : face.Ranges()) {
+        if (r.name == "Cyrillic") cyrillic = (r.label == "Kyrillisch");
+        if (r.name == "Basic Latin") latin = (r.label == "Basic Latin");
+    }
+    Check(cyrillic, "a range keeps its English name and takes the catalogue's label");
+    Check(latin, "a block the catalogue lacks is labelled in English");
+    Check(UnicodeBlockLabel(0x0416) == "Kyrillisch", "and a codepoint's block reads the same");
+    UltraLocalisation::Reset();
+    fs::remove_all(root, ec);
+}
+
 void TestFontFaceSymbolFont() {
     std::cout << "\nHeld-open face: symbol and bitmap fonts\n";
     const fs::path dingbats = "/usr/share/fonts/X11/Type1/D050000L.pfb";
@@ -573,6 +623,7 @@ int main() {
     TestCharacterLookup();
     TestLegacyBitmapCharmap();
     TestFontFace();
+    TestRangeLabels();
     TestFontFaceSymbolFont();
     TestClassification();
     std::cout << "\n" << (g_failures ? "FAILED" : "PASSED") << " ("

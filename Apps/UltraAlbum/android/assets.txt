@@ -9,5 +9,6 @@
 media/fonts
 media/icons
 media/appicon/UltraAlbum.png
-# Every language's texts (Tr): UltraAlbum's catalogue and the standard set.
-media/locale
+# Every language's texts (Tr): UltraAlbum's catalogue and the standard set,
+# not the other applications' (scripts/locale_bundle.py).
+locale UltraAlbum

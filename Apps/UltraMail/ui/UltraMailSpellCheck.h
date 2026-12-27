@@ -11,7 +11,9 @@
 // here are too: a change made in one compose window reaches the others.
 //
 // The text a reply quotes is neither checked nor corrected: it is someone
-// else's, and often in another language than the answer.
+// else's, and often in another language than the answer. Nor is the subject it
+// answers, "Re:" and "Fwd:" included.
+// Version: 0.3.0 - the subject line is checked and corrected too (CheckSubject)
 // Version: 0.2.0 - Correct Spelling as You Type, Replacement List
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -21,6 +23,7 @@
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasRichTextEdit.h"
 #include "UltraCanvasTextArea.h"
+#include "UltraCanvasTextInput.h"
 
 #include <cstddef>
 #include <functional>
@@ -59,6 +62,9 @@ public:
                 const std::shared_ptr<UltraCanvas::UltraCanvasRichTextEdit>& formatted,
                 const std::shared_ptr<UltraCanvas::UltraCanvasButton>& button,
                 UltraCanvas::UltraCanvasWindowBase* window);
+    // The window's subject line, checked along with the message. Call it after
+    // the subject the message opens with has been set.
+    void CheckSubject(const std::shared_ptr<UltraCanvas::UltraCanvasTextInput>& subject);
     // Which of the two holds the message: only that one is checked.
     void SetFormatted(bool formatted);
 
@@ -72,9 +78,13 @@ public:
     // The byte ranges [start, end) of `text` that are quoted: the lines that
     // start with '>'.
     static std::vector<std::pair<std::size_t, std::size_t>> QuotedLines(const std::string& text);
+    // The part of the subject line `text` that is not the writer's: of a
+    // message that opened with the subject `opened`, a "Re: ..." or "Fwd: ...",
+    // that whole subject where it still stands, else the short word and colon.
+    static std::vector<std::pair<std::size_t, std::size_t>> AnsweredSubject(const std::string& text, const std::string& opened);
 
 private:
-    void Apply();                    // the settings onto the two editors
+    void Apply();                    // the settings onto the two editors and the subject
     void Recheck();                  // the message again, against the dictionary in use
     void UpdateButton();
     void ShowSpellingMenu();
@@ -86,6 +96,7 @@ private:
 
     std::weak_ptr<UltraCanvas::UltraCanvasTextArea>     plain_;
     std::weak_ptr<UltraCanvas::UltraCanvasRichTextEdit> rich_;
+    std::weak_ptr<UltraCanvas::UltraCanvasTextInput>    subject_;
     std::weak_ptr<UltraCanvas::UltraCanvasButton>       button_;
     UltraCanvas::UltraCanvasWindowBase* window_ = nullptr;
     bool formatted_ = false;

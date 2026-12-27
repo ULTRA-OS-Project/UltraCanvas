@@ -430,6 +430,24 @@ int main() {
         TEST("It is not corrected a second time", stays("so teh and teh "));
         service.ClearRejectedAutoCorrections();
 
+        // The space in the wrong place: two words, and one.
+        start("");
+        keys.Type("a mor eintelligent ");
+        TEST("A letter behind the space goes back in front of it", becomes("a more intelligent "));
+        TEST("With the caret behind the word", area->GetCursorPosition().columnIndex == 19);
+        keys.Type("way to do t he job, one ofthe ");
+        TEST("One word in two, and two in one", becomes("a more intelligent way to do the job, one of the "));
+        start("");
+        keys.Type("a mor eintelligent ");
+        becomes("a more intelligent ");
+        keys.Press(UCKeys::Z, "", false, true);
+        const std::string takenBack = area->GetText();
+        TEST("One undo gives the letter back", takenBack.find("eintelligent ") != std::string::npos);
+        keys.Type("a mor eintelligent ");
+        TEST("And both are left alone from then on", stays(takenBack + "a mor eintelligent ") ||
+                                                       stays(takenBack + "a more eintelligent "));
+        service.ClearRejectedAutoCorrections();
+
         // Undone and redone, the correction holds.
         start("");
         keys.Type("so teh ");
@@ -579,6 +597,18 @@ int main() {
         TEST("Which it corrects", !forMistaek.empty() && lastLine == "A later " + forMistaek.front() + ".");
         TEST("With the caret still in the first line",
              area->GetCursorPosition().lineIndex == 0 && area->GetCursorPosition().columnIndex == 27);
+
+        // Two words, where the space between them is in the wrong place.
+        start("Some mor eintelligent words");
+        PumpUntil(window, area, [&area]() { return area->GetSpellErrors().size() == 2; });
+        area->SetCursorPosition({0, 22});
+        keys.Press(UCKeys::F7);
+        menu = OpenMenuOf(window);
+        TEST("F7 offers both words put right", menu && menu->GetItem(0) && menu->GetItem(0)->label == "more intelligent");
+        keys.Press(UCKeys::Return);
+        TEST("And Enter takes them", area->GetText() == "Some more intelligent words");
+        keys.Press(UCKeys::Z, "", false, true);
+        TEST("As one step", area->GetText() == "Some mor eintelligent words");
 
         // The context-menu key, at the caret.
         ready();

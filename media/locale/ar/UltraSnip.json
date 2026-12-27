@@ -130,7 +130,6 @@
   "Window: the window you click": "نافذة: النافذة التي تنقرها",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "عند إيقاف الخيارين لا تظهر اللقطة إلا في النافذة، حيث يتولى «حفظ باسم» و«نسخ» الباقي. يعرض «حفظ باسم» دائمًا كل الأنواع وأي مجلد، أيًّا كان المضبوط هنا.",
   "Write every picture to the folder below": "كتابة كل صورة في المجلد أدناه",
-  "{0} fps": "{0} fps",
   "{0} recorded": "تم تسجيل {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

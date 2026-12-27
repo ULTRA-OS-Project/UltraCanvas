@@ -143,7 +143,6 @@
   "Fit to window (Ctrl+0)": "พอดีหน้าต่าง (Ctrl+0)",
   "Flow": "การไหล",
   "From Layer Alpha": "จากอัลฟาของเลเยอร์",
-  "Gamma": "แกมมา",
   "Gamma...": "แกมมา...",
   "Gaussian Blur...": "เบลอแบบเกาส์เซียน...",
   "Grow by (pixels):": "ขยายเพิ่ม (พิกเซล):",
@@ -371,7 +370,6 @@
   "Top right": "บนขวา",
   "Transparency %": "ความโปร่งใส %",
   "Type a password.": "พิมพ์รหัสผ่าน",
-  "Type the password.": "พิมพ์รหัสผ่าน",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "กำลังพิมพ์ข้อความใหม่: Escape, Ctrl+Enter หรือคลิกด้านนอกเพื่อเสร็จสิ้น Ctrl+Z ย้อนการพิมพ์",
   "UltraFeedback could not be started.": "ไม่สามารถเริ่ม UltraFeedback ได้",
   "UltraPaint - Fatal Error": "UltraPaint - ข้อผิดพลาดร้ายแรง",
@@ -383,14 +381,11 @@
   "Unknown exception occurred": "เกิดข้อยกเว้นที่ไม่รู้จัก",
   "Unsharp Mask...": "อันชาร์ปมาสก์...",
   "Untitled {0}": "ไม่มีชื่อ {0}",
-  "Vector drawing": "ภาพวาดเวกเตอร์",
   "Vector drawing, {0} at its natural size": "ภาพวาดเวกเตอร์ {0} ที่ขนาดจริง",
   "Width:": "ความกว้าง:",
   "Window size:": "ขนาดหน้าต่าง:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "เมื่อใช้แถบเครื่องมือแบบคงที่ ปุ่มจะยังคงไฮไลต์ขณะที่ใช้เครื่องมือใดๆ ในกลุ่ม และแถบจะระบุว่าเป็นเครื่องมือใด",
   "Without a selection the whole layer moves": "หากไม่มีส่วนที่เลือก ทั้งเลเยอร์จะย้าย",
-  "Zoom in (+)": "ขยาย (+)",
-  "Zoom out (-)": "ย่อ (-)",
   "{0}  [locked]": "{0}  [ล็อก]",
   "{0} and one more file": "{0} และอีก 1 ไฟล์",
   "{0} and {n} more file": {
@@ -398,8 +393,5 @@
   },
   "{0} could not be applied": "ใช้ {0} ไม่ได้",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "other": "{n} เลเยอร์"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

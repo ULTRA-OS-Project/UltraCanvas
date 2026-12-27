@@ -161,7 +161,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "أُلغي؛ لم يُخصم أي مبلغ ما لم تُفِد خدمة الدفع بغير ذلك",
   "Cancelling…": "جارٍ الإلغاء…",
   "cannot place {0}": "تعذّر وضع {0}",
-  "Cannot read {0}": "تعذّرت قراءة {0}",
   "cannot replace {0}: {1}": "تعذّر استبدال {0}: {1}",
   "Cannot write {0}": "تعذّرت الكتابة إلى {0}",
   "cannot write {0}": "تعذّرت كتابة {0}",

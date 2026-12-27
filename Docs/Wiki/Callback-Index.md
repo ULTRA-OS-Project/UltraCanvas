@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 900 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 902 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -403,6 +403,7 @@ Every callback of every element - 900 in all - A-Z by name. A callback is a publ
 | `onMarkdownImageClick` | [`UltraCanvasTextArea`](Elements/UltraCanvasTextArea.md) | `MarkdownImageClickCallback onMarkdownImageClick` |
 | `onMarkdownLinkClick` | [`UltraCanvasTextArea`](Elements/UltraCanvasTextArea.md) | `MarkdownLinkClickCallback onMarkdownLinkClick` |
 | `onMarkerActivated` | [`UltraCanvasVideoTimeline`](Elements/UltraCanvasVideoTimeline.md) | `std::function<void(const TimelineMarker& marker)> onMarkerActivated` |
+| `onMarkerClicked` | [`UltraCanvasMapView`](Elements/UltraCanvasMapView.md) | `std::function<void(size_t)> onMarkerClicked` |
 | `onMatrixCellClick` | [`UltraCanvasAdjacencyDiagram`](Elements/UltraCanvasAdjacencyDiagram.md) | `std::function<void(const std::string& rowRoomId, const std::string& colRoomId, const AdjacencyLink* link)> onMatrixCellClick` |
 | `onMemberClick` | [`UltraCanvasClassDiagram`](Elements/UltraCanvasClassDiagram.md) | `std::function<void(const std::string&, UMLMemberKind, size_t)> onMemberClick` |
 | `onMenuClosed` | [`UltraCanvasMenu`](Elements/UltraCanvasMenu.md) | `std::function<void()> onMenuClosed` |
@@ -526,6 +527,7 @@ Every callback of every element - 900 in all - A-Z by name. A callback is a publ
 | `onPositionChanged` | [`UltraCanvasToolbar`](Elements/UltraCanvasToolbar.md) | `std::function<void(ToolbarPosition)> onPositionChanged` |
 | `onPrepareSpellCheck` | [`UltraCanvasRichTextEdit`](Elements/UltraCanvasRichTextEdit.md) | `std::function<void(SpellCheckOptions&, const std::string&)> onPrepareSpellCheck` |
 | `onPrepareSpellCheck` | [`UltraCanvasTextArea`](Elements/UltraCanvasTextArea.md) | `std::function<void(SpellCheckOptions&, const std::string&)> onPrepareSpellCheck` |
+| `onPrepareSpellCheck` | [`UltraCanvasTextInput`](Elements/UltraCanvasTextInput.md) | `std::function<void(SpellCheckOptions&, const std::string&)> onPrepareSpellCheck` |
 | `onPress` | [`UltraCanvasButton`](Elements/UltraCanvasButton.md) | `std::function<void()> onPress` |
 | `onPress` | [`UltraCanvasSlider`](Elements/UltraCanvasSlider.md) | `std::function<void(const UCEvent&)> onPress` |
 | `onPrint` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void(const std::vector<FilerEntry>&)> onPrint` |

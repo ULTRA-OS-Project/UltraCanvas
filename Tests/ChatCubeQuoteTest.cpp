@@ -8,6 +8,10 @@
 //     goes before it;
 //   - older history put before what is shown (Prepend) is in order, holds no
 //     message twice and keeps the rows after it, each day with one date line;
+//   - of a page fetched before the oldest message shown (OldestMessageId),
+//     what is older than the messages shown (OlderOf): all of it, up to that
+//     message when the page ends with it; nothing when it holds what is
+//     shown, or when the list has changed since it was asked for;
 //   - what stands for a message in a quote (MessageGist): its words, else
 //     what it is; on one line, cut between letters (OneLine).
 // And the words of the messages chosen as they go on the clipboard
@@ -21,6 +25,7 @@
 // while the line of the day in sight is scrolled out, and pushed out by the
 // next day's.
 // Opens no window.
+// Version: 1.4.0 - the page before the messages shown (OldestMessageId, OlderOf)
 // Version: 1.3.0 - the floating date
 // Version: 1.2.0 - CopiedText: what several messages chosen are copied as
 // Version: 1.1.0 - the chat list: one chat put in its place by Upsert, against a whole sort
@@ -114,6 +119,49 @@ static void OlderHistory() {
     model.SetMessages({Message(8, 1)});
     model.Prepend({Message(7, 0)});
     TEST("each day has its date line", Rows(model) == "| m7 | m8");
+}
+
+// The ids of some messages, in their order.
+static std::string Ids(const std::vector<UltraIMMessage>& messages) {
+    std::string out;
+    for (const UltraIMMessage& m : messages) out += (out.empty() ? "" : " ") + m.messageId;
+    return out;
+}
+
+static void EarlierPages() {
+    MessageListModel model;
+    std::vector<UltraIMMessage> older;
+    TEST("no message shown: nothing to ask a page before", model.OldestMessageId().empty());
+    TEST("... and no page is taken", !model.OlderOf({Message(1)}, "", older) && older.empty());
+
+    model.SetMessages({Message(4), Message(5), Message(6)});
+    TEST("the page before is asked by the oldest message shown", model.OldestMessageId() == "m4");
+    TEST("a page of older messages is taken whole",
+         model.OlderOf({Message(1), Message(2), Message(3)}, "m4", older) && Ids(older) == "m1 m2 m3");
+    TEST("one that ends with the message it was asked before, up to that",
+         model.OlderOf({Message(2), Message(3), Message(4)}, "m4", older) && Ids(older) == "m2 m3");
+    TEST("an empty page holds nothing older", model.OlderOf({}, "m4", older) && older.empty());
+    // A network that does not page answers with its newest messages, whatever was asked.
+    TEST("a page of what is shown already holds nothing older",
+         model.OlderOf({Message(4), Message(5), Message(6)}, "m4", older) && older.empty());
+    TEST("... nor one that runs into the messages shown past the oldest",
+         model.OlderOf({Message(3), Message(5), Message(6)}, "m4", older) && older.empty());
+    // Shown by its client id (our own message, not yet named by its network).
+    UltraIMMessage ours = Message(3);
+    ours.messageId.clear();
+    model.SetMessages({ours, Message(4)});
+    TEST("the oldest message with an id of its network is the one asked by", model.OldestMessageId() == "m4");
+    TEST("a message shown under its client id is not older",
+         model.OlderOf({Message(2), Message(3), Message(4)}, "m4", older) && older.empty());
+
+    // The list changed while the page was on its way: a jump put older messages there.
+    model.SetMessages({Message(4), Message(5)});
+    model.Prepend({Message(2), Message(3)});
+    TEST("a page asked before another message than the oldest now is not taken",
+         !model.OlderOf({Message(1), Message(2), Message(3)}, "m4", older) && older.empty());
+    TEST("asked again from there, it is", model.OlderOf({Message(0), Message(1)}, "m2", older) && Ids(older) == "m0 m1");
+    model.Prepend(older);
+    TEST("and put before, the chat is whole and in order", Rows(model) == "| m0 m1 m2 m3 m4 m5");
 }
 
 static void FloatingDates() {
@@ -353,6 +401,7 @@ int main() {
     QuotedMessages();
     Colours();
     OlderHistory();
+    EarlierPages();
     FloatingDates();
     Gists();
     ChatList();

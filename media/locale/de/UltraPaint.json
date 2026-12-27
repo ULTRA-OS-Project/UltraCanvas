@@ -133,7 +133,6 @@
   "Fit to window (Ctrl+0)": "An Fenster anpassen (Ctrl+0)",
   "Flow": "Fluss",
   "From Layer Alpha": "Aus Ebenen-Alpha",
-  "Gamma": "Gamma",
   "Gamma...": "Gamma...",
   "Gaussian Blur...": "Gaußscher Weichzeichner...",
   "Grow by (pixels):": "Vergrößern um (Pixel):",
@@ -352,7 +351,6 @@
   "Top right": "Oben rechts",
   "Transparency %": "Transparenz %",
   "Type a password.": "Geben Sie ein Passwort ein.",
-  "Type the password.": "Geben Sie das Passwort ein.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Neuer Text wird eingegeben: Escape, Ctrl+Enter oder ein Klick außerhalb beendet; Ctrl+Z nimmt Eingaben zurück",
   "UltraFeedback could not be started.": "UltraFeedback konnte nicht gestartet werden.",
   "UltraPaint - Fatal Error": "UltraPaint - Schwerwiegender Fehler",
@@ -364,14 +362,11 @@
   "Unknown exception occurred": "Unbekannte Ausnahme aufgetreten",
   "Unsharp Mask...": "Unscharf maskieren...",
   "Untitled {0}": "Unbenannt {0}",
-  "Vector drawing": "Vektorzeichnung",
   "Vector drawing, {0} at its natural size": "Vektorzeichnung, {0} in natürlicher Größe",
   "Width:": "Breite:",
   "Window size:": "Fenstergröße:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Bei der statischen Werkzeugleiste bleibt die Schaltfläche hervorgehoben, solange ein beliebiges Werkzeug ihrer Gruppe benutzt wird, und die Leiste markiert, welches.",
   "Without a selection the whole layer moves": "Ohne Auswahl wird die ganze Ebene verschoben",
-  "Zoom in (+)": "Vergrößern (+)",
-  "Zoom out (-)": "Verkleinern (-)",
   "{0}  [locked]": "{0}  [gesperrt]",
   "{0} and one more file": "{0} und eine weitere Datei",
   "{0} and {n} more file": {
@@ -381,10 +376,6 @@
   "{0} could not be applied": "{0} konnte nicht angewendet werden",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} Ebene",
-    "other": "{n} Ebenen"
-  },
   "1 adjustment": {
     "one": "{n} Anpassung",
     "other": "{n} Anpassungen"

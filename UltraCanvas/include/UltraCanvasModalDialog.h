@@ -741,7 +741,9 @@ namespace UltraCanvas {
         // Native dialogs are BLOCKING - callbacks are invoked immediately before return.
         // UltraCanvasFileLoader's file dialogs (open, open multiple, save,
         // select folder) follow the same setting: native when it is on, the
-        // UltraCanvasFileDialog below when it is off.
+        // UltraCanvasFileDialog below when it is off - and native in the
+        // macOS App Sandbox either way (RunsInMacAppSandbox), where only the
+        // system's panels reach the person's files.
         static void SetUseNativeDialogs(bool useNative);
         static bool GetUseNativeDialogs();
 

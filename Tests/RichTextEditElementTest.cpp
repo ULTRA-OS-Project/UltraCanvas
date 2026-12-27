@@ -3982,7 +3982,8 @@ int main() {
         service.Initialize();
         service.SetBackend(std::make_unique<MistakesBackend>(std::map<std::string, std::vector<std::string>>{
             {"teh", {"the", "tech"}}, {"dont", {"don't"}}, {"sentance", {"sentence", "sentience"}},
-            {"thiss", {"this", "hiss"}}, {"mistaek", {"mistake"}}}));
+            {"thiss", {"this", "hiss"}}, {"mistaek", {"mistake"}}, {"mor", {"mot", "more"}}, {"eintelligent", {}},
+            {"ofthe", {"often", "of the"}}, {"recei", {}}, {"ve", {"be"}}, {"moreintelligent", {}}}));
         service.SetLanguage("en-US");
 
         auto writer = std::make_shared<UltraCanvasRichTextEdit>("SpellWriter", 0, 0, 780, 560);
@@ -4091,6 +4092,48 @@ int main() {
         type("teh ");
         TEST("An editor may be left out", stays(0, "teh "));
         writer->SetAutoCorrectEnabled(true);
+
+        // The space in the wrong place: two words are corrected together.
+        const auto look = [&words](int block) {
+            std::string all;
+            for (const RichTextRun& run : words.GetBlock(block).runs) all += (run.bold ? "*" : "") + run.text + "|";
+            return all;
+        };
+        start("");
+        type("a mor eintelligent ");
+        TEST("A letter behind the space goes back in front of it", becomes(0, "a more intelligent "));
+        TEST("With the caret behind the word", words.GetCaret() == RichDocPosition(0, 19));
+        type("one ofthe ways to recei ve ");
+        TEST("Two words in one, and one in two", becomes(0, "a more intelligent one of the ways to receive "));
+        start("");
+        type("a mor eintelligent ");
+        becomes(0, "a more intelligent ");
+        press(UCKeys::Z, "", false, true);
+        const std::string takenBack = words.BlockText(0);
+        TEST("One undo gives the letter back", takenBack.find("eintelligent ") != std::string::npos);
+        type("it ");
+        TEST("And both words are left alone", stays(0, takenBack + "it "));
+        service.ClearRejectedAutoCorrections();
+        start("");
+        type("a mor ");
+        words.ToggleBold();
+        type("eintelligent");
+        words.ToggleBold();
+        type(" ");
+        TEST("Of two words each keeps its formatting", becomes(0, "a more intelligent ") && look(0) == "a more |*intelligent| |");
+        start("Say `code` x\n");
+        words.SetCaret({0, 10});
+        TEST("The menu needs no typing",
+             (writer->SetMarkdown("Some mor eintelligent words\n"),
+              settle([&]() { return writer->GetSpellErrors().size() == 2; })) &&
+                 (words.SetCaret({0, 21}), press(UCKeys::F7), firstItem() == "more intelligent"));
+        press(UCKeys::Enter);
+        TEST("And takes both words", becomes(0, "Some more intelligent words"));
+        start("Say `mor` \n");
+        words.SetCaret({0, static_cast<int>(words.BlockText(0).size())});
+        const std::string withCode = words.BlockText(0);
+        type(withCode.back() == ' ' ? "eintelligent " : " eintelligent ");
+        TEST("Not with code for a neighbour", stays(0, withCode.back() == ' ' ? withCode + "eintelligent " : withCode + " eintelligent "));
 
         // With changes tracked, the word goes and its replacement comes - text
         // typed before the tracking began stays in the block, struck out.

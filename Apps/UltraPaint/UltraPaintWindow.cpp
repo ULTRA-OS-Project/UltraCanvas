@@ -3,6 +3,8 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.12.0 - Export writes a copy: the image keeps its own file and its unsaved changes, so Save
+//                   goes on writing there; a layered image's export is proposed as .png
 // Version: 2.11.0 - Export asks for its settings in FileLoader's window, with the preview, in place of
 //                   an export window of its own; Save as does after the system's save window
 // Version: 2.10.0 - Save as and Export give the picture to the dialog's Settings, which show a preview of
@@ -95,7 +97,7 @@
 //                  buttons in the palette and the toolbar; every menu entry has an
 //                  icon from the 16 px menu set (media/icons/ultrapaint/16)
 // Version: 1.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraPaintWindow.h"
@@ -206,6 +208,14 @@ namespace {
         if (std::find(layered.begin(), layered.end(), LowerExtOf(name)) != layered.end()) return name;
         const char* ext = UltraCanvasFileLoader::CanSaveImage("png") ? ".png" : ".ucd";
         return PathToUtf8(PathFromUtf8(name).replace_extension(ext));
+    }
+
+    // The name Export proposes: a bitmap type always, so a layered "work.ucd"
+    // is exported as "work.png" (not "work.ucd.png").
+    std::string ExportName(const std::string& path) {
+        const std::string name = path.empty() ? std::string("untitled.png") : FileNameOf(path);
+        if (UltraCanvasFileLoader::CanSaveImage(name)) return name;
+        return PathToUtf8(PathFromUtf8(name).replace_extension(".png"));
     }
 
     // Files the editor will take from a drop: everything the image pipeline
@@ -3448,19 +3458,20 @@ void UltraPaintWindow::CmdExport() {
     opts.SetTitle(Tr("Export image"));
     UltraCanvasFileLoader::AddImageSaveTypes(opts);   // every bitmap type this build writes
     opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
-        .SetDefaultFileName(document->GetFilePath().empty() ? "untitled.png" : FileNameOf(document->GetFilePath()))
+        .SetDefaultFileName(ExportName(document->GetFilePath()))
         .SetImageSize(document->GetWidth(), document->GetHeight())
         .SetPicturePixels(PixelsOf(document))
         .SetParentWindow(window.get());
     UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path,
                                                        const FileSaveImageSize& size) {
         if (r != DialogResult::OK || path.empty() || !document) return;
-        // Written with the format's save settings, as the dialog left them,
-        // at the size chosen in them.
+        // A copy, written with the format's save settings, as the dialog left
+        // them, at the size chosen in them: the image stays with its own
+        // file, and what is unsaved there stays unsaved.
         UCImageSave::ImageExportOptions options;
         const bool known = UltraCanvasFileLoader::GetImageExportOptions(path, size, options);
         std::string error;
-        if (!document->SaveToFile(path, error, known ? &options : nullptr))
+        if (!document->ExportToFile(path, error, known ? &options : nullptr))
             UltraCanvasDialogManager::ShowError(TrF("Could not export {0}", path) + "\n" + ShortError(error), Tr("Export"), nullptr, window.get());
         else if (statusHint) statusHint->SetText(TrF("Exported {0}", FileNameOf(path)));
     });

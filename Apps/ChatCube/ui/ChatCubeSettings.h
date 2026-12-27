@@ -7,8 +7,9 @@
 // Everything but the look applies at once; the look is read when ChatCube
 // starts, since every element of the window takes its colours as it is built.
 //
-// Version: 0.13.0 - cloudFiles, cloudDeleteAfterDays, cloudTold: files over 64 MB through the ULTRA OS Cloud
+// Version: 0.14.0 - cloudFiles, cloudDeleteAfterDays, cloudTold: files over 64 MB through the ULTRA OS Cloud
 //                   (Networks > Cloud storage)
+// Version: 0.13.0 - translateMessages, translateInto: Translate in a message's menu (Handling > Translation)
 // Version: 0.12.0 - copyChoosesFromBar, copyChoosesFromMenu: Copy on a message chooses messages, more of them
 //                   by a click, before it copies - from the bar over a message, from its menu (Handling >
 //                   Copy messages)
@@ -105,6 +106,10 @@ struct Settings {
     // in its menu.
     bool      copyChoosesFromBar = true;
     bool      copyChoosesFromMenu = true;
+    // Translate in a message's menu, off until the owner turns it on, and
+    // the language it translates into ("de"; "" for the one ChatCube speaks).
+    bool        translateMessages = false;
+    std::string translateInto;
     // Networks
     bool      showNearby = true;                    // "On this network" in the sidebar
     // The relay ChatCube Direct signs in through, finds people and keeps

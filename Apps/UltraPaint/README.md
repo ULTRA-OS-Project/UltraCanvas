@@ -340,6 +340,9 @@ settings of a picture type - its quality, compression, transparency, the size
 to write it at - with a preview of the file, in the framework's own window:
 after the system's save window, which has no such settings. Cancel there
 writes nothing. The settings are kept per format, and *Save* uses them.
+*Export* writes a copy: the image stays with the file it has, its layers and
+its unsaved changes included, and the next *Save* goes there. *Save As* goes
+on with the new file.
 Layered work is kept in one of the two **layered images** FileLoader lists:
 
 - **`.ucd`, an UltraCanvas layered image** - the UCD 2.2 container

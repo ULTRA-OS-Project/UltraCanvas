@@ -1,8 +1,9 @@
 // core/UltraCanvasMapView.cpp
 // See the header.
+// Version: 1.2.0 - markers
 // Version: 1.0.1 - builds without UltraNet (WebAssembly): no tiles fetched, the maps grey
 // Version: 1.0.0 - from ChatCube's location window, made a framework element
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMapView.h"
@@ -10,6 +11,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasRenderContext.h"
+#include "UltraCanvasTooltipManager.h"
 #ifdef ULTRACANVAS_HAS_NET
 #include "UltraNet/UltraNetHttp.h"
 #endif
@@ -143,6 +145,16 @@ void ForEachTile(double left, double top, double width, double height, int zoom,
     }
 }
 
+// Where a place lies in a view whose left edge is at world pixel `left`:
+// the world repeats across the date line, and a map wider than the world
+// shows a place more than once. Visits every x from -margin to width + margin.
+template <typename Visit>
+void ForEachCopy(double worldX, double left, double width, double margin, int zoom, Visit visit) {
+    const double world = WebMercator::kTileSize * std::pow(2.0, zoom);
+    const double first = worldX - left - world * std::floor((worldX - left + margin) / world);
+    for (double x = first; x <= width + margin; x += world) visit(x);
+}
+
 int ClampZoom(int zoom) {
     return std::clamp(zoom, WebMercator::kMinZoom, WebMercator::kMaxZoom);
 }
@@ -227,8 +239,24 @@ void DrawMapPin(IRenderContext* ctx, const Point2Dd& at) {
     ctx->FillCircle(at, 3.5);
 }
 
+void DrawMapMarker(IRenderContext* ctx, const Point2Dd& at, const MapMarker& marker) {
+    const double r = marker.radius;
+    ctx->SetFillPaint(marker.color);
+    ctx->SetStrokePaint(Color(255, 255, 255, 255));     // a ring, so that two that touch stay two
+    ctx->SetStrokeWidth(1.5);
+    if (marker.shape == MapMarkerShape::Diamond) {
+        const double d = r * 1.25;                      // the circle's area, about
+        const std::vector<Point2Dd> corners = {{at.x, at.y - d}, {at.x + d, at.y}, {at.x, at.y + d}, {at.x - d, at.y}};
+        ctx->FillLinePath(corners);
+        ctx->DrawLinePath(corners, true);
+    } else {
+        ctx->FillCircle(at, r);
+        ctx->DrawCircle(at, r);
+    }
+}
+
 void DrawMap(IRenderContext* ctx, const Rect2Dd& rect, const GeoPoint& centre, int zoom, const GeoPoint* pin,
-             bool attribution) {
+             bool attribution, const std::vector<MapMarker>* markers) {
     if (!ctx || rect.width <= 0 || rect.height <= 0) return;
     zoom = ClampZoom(zoom);
     TileStore& store = Store();
@@ -247,6 +275,13 @@ void DrawMap(IRenderContext* ctx, const Rect2Dd& rect, const GeoPoint& centre, i
             store.Request(zoom, x, y);
         }
     });
+    if (markers) {
+        for (const MapMarker& m : *markers) {
+            const Point2Dd p = WebMercator::ToWorld(m.at, zoom);
+            ForEachCopy(p.x, left, rect.width, m.radius * 2.0, zoom,
+                        [&](double x) { DrawMapMarker(ctx, Point2Dd(rect.x + x, rect.y + p.y - top), m); });
+        }
+    }
     if (pin) {
         const Point2Dd p = WebMercator::ToWorld(*pin, zoom);
         DrawMapPin(ctx, Point2Dd(rect.x + p.x - left, rect.y + p.y - top));
@@ -341,6 +376,7 @@ UltraCanvasMapView::UltraCanvasMapView(const std::string& identifier, float x, f
 
 UltraCanvasMapView::~UltraCanvasMapView() {
     MapTiles::RemoveListener(listener_);
+    if (hovered_ >= 0) UltraCanvasTooltipManager::HideTooltip();
 }
 
 void UltraCanvasMapView::CentreOn(const GeoPoint& point, int zoom) {
@@ -369,10 +405,41 @@ void UltraCanvasMapView::ClearPin() {
     RequestRedraw();
 }
 
+void UltraCanvasMapView::SetMarkers(std::vector<MapMarker> markers) {
+    HoverMarker(-1, Point2Di(0, 0));
+    markers_ = std::move(markers);
+    RequestRedraw();
+}
+
+int UltraCanvasMapView::MarkerAt(const Point2Di& point) const {
+    const double left = centre_.x - GetWidth() / 2.0, top = centre_.y - GetHeight() / 2.0;
+    for (size_t i = markers_.size(); i-- > 0;) {
+        const MapMarker& m = markers_[i];
+        const Point2Dd p = WebMercator::ToWorld(m.at, zoom_);
+        const double reach = std::max(9.0, m.radius + 3.0);
+        bool on = false;
+        ForEachCopy(p.x, left, GetWidth(), reach, zoom_,
+                    [&](double x) { on = on || std::hypot(point.x - x, point.y - (p.y - top)) <= reach; });
+        if (on) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+void UltraCanvasMapView::HoverMarker(int index, const Point2Di& inWindow) {
+    if (index == hovered_) return;
+    hovered_ = index;
+    const std::string text = index >= 0 ? markers_[static_cast<size_t>(index)].tooltip : std::string();
+    if (text.empty() || !GetWindow()) {
+        UltraCanvasTooltipManager::HideTooltip();
+        return;
+    }
+    UltraCanvasTooltipManager::UpdateAndShowTooltip(GetWindow(), text, inWindow);
+}
+
 void UltraCanvasMapView::Render(IRenderContext* ctx, const Rect2Df&) {
     const float w = GetWidth(), h = GetHeight();
     if (w <= 0 || h <= 0) return;
-    DrawMap(ctx, Rect2Dd(0, 0, w, h), GetCentre(), zoom_, hasPin_ ? &pin_ : nullptr, true);
+    DrawMap(ctx, Rect2Dd(0, 0, w, h), GetCentre(), zoom_, hasPin_ ? &pin_ : nullptr, true, &markers_);
 }
 
 bool UltraCanvasMapView::OnEvent(const UCEvent& event) {
@@ -384,7 +451,11 @@ bool UltraCanvasMapView::OnEvent(const UCEvent& event) {
             pressAt_ = lastAt_ = event.pointer;
             return true;
         case UCEventType::MouseMove:
-            if (!pressed_) return false;
+            if (!pressed_) {
+                if (!markers_.empty()) HoverMarker(MarkerAt(event.pointer), event.pointerWindow);
+                return false;
+            }
+            HoverMarker(-1, event.pointerWindow);
             if (std::abs(event.pointer.x - pressAt_.x) + std::abs(event.pointer.y - pressAt_.y) > 4) dragged_ = true;
             if (dragged_) {
                 centre_.x -= event.pointer.x - lastAt_.x;
@@ -398,7 +469,14 @@ bool UltraCanvasMapView::OnEvent(const UCEvent& event) {
         case UCEventType::MouseUp: {
             if (!pressed_ || event.button != UCMouseButton::Left) return false;
             pressed_ = false;
-            if (dragged_ || !pinOnClick_) return true;
+            if (dragged_) return true;
+            if (onMarkerClicked) {
+                if (const int index = MarkerAt(event.pointer); index >= 0) {
+                    onMarkerClicked(static_cast<size_t>(index));
+                    return true;
+                }
+            }
+            if (!pinOnClick_) return true;
             const Point2Dd world(centre_.x - GetWidth() / 2.0 + event.pointer.x,
                                  centre_.y - GetHeight() / 2.0 + event.pointer.y);
             const GeoPoint at = WebMercator::FromWorld(world, zoom_);
@@ -406,8 +484,12 @@ bool UltraCanvasMapView::OnEvent(const UCEvent& event) {
             if (onPinMoved) onPinMoved(at);
             return true;
         }
+        case UCEventType::MouseLeave:
+            HoverMarker(-1, event.pointerWindow);
+            return false;
         case UCEventType::MouseWheel:
             if (event.wheelDelta == 0) return false;
+            HoverMarker(-1, event.pointerWindow);
             Zoom(event.wheelDelta > 0 ? 1 : -1);
             return true;
         default:

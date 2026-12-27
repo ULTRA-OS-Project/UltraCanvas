@@ -408,6 +408,19 @@ each:
 | A base set | `media/locale/de/base/Video.json` - under `base/`, so no application name can collide with one |
 | An application's set | `media/locale/de/UltraMail.json` - the name given to `Initialize("UltraMail")` |
 | A library's own set, if it has one | `media/locale/de/UltraCanvasCharts.json`, registered with `AddSet` |
+
+**What a package carries.** A suite that installs many applications side by
+side ships `media/locale/` whole, once. A package that carries one
+application - an iOS or Android app, a UltraStore package - carries only the
+files that application reads: the standard set, its own set, the base sets
+its catalogue names in `"@bases"`, and the sets it adds with `AddSet`
+(listed in `ADDED_SETS`). `scripts/locale_bundle.py` is that rule, in one
+place; build files use it through `ultracanvas_bundle_locale()`
+(`cmake/UltraCanvasLocale.cmake`), an Android `assets.txt` through the line
+`locale <App>`, and `scripts/package-store-app.sh` directly. A new `AddSet`
+in an application's `main.cpp` goes into `ADDED_SETS` too:
+`scripts/tests/test_locale_bundle.py` fails otherwise, and when a build file
+copies the whole folder into a bundle.
 | A regional variant | `media/locale/de-AT/Standard.json` - holds only what differs from `de` |
 | A translator's draft on their own machine | `~/.config/UltraCanvas/locale/de/UltraMail.json` |
 
@@ -684,7 +697,10 @@ run in CI:
   used yet (which stays).
 - **`check_locale_catalogues.py`** (CI, `source-checks.yml`): the `en`
   catalogues are in sync with the sources; every other language's file
-  parses, has no key the source lacks (stale - and where the key has only
+  parses, holds no key twice (a parser keeps the later entry silently;
+  `locale_gaps.py dedupe` repairs it, `merge_main.py` does so after a merge,
+  and on `main` the check only notes it while `locale-dedupe.yml` commits
+  the repair), has no key the source lacks (stale - and where the key has only
   moved into the standard set or a base set, because another program came
   to use the text, the finding says so: remove the entry, or give the
   application's text its own `TrC` entry), repeats no entry of a set

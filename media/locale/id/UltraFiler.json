@@ -18,6 +18,7 @@
   "\"{0}\" is still being fetched from the drive": "\"{0}\" masih diambil dari drive",
   "\"{0}\" removed from the list - the folder is unchanged": "\"{0}\" dihapus dari daftar - folder tidak berubah",
   "\"{0}\" was not copied: {1}": "\"{0}\" tidak disalin: {1}",
+  "(does not exist yet)": "(belum ada)",
   "(stopped at {0})": "(berhenti di {0})",
   "5 s clip": "Klip 5 dtk",
   "A download is still running — quit anyway?": "Sebuah unduhan masih berjalan — tetap keluar?",
@@ -54,6 +55,10 @@
   "An upload is still running — quit anyway?": "Sebuah unggahan masih berjalan — tetap keluar?",
   "An upload is still waiting — quit anyway?": "Sebuah unggahan masih menunggu — tetap keluar?",
   "Any other file, when this system has a program registered for that kind of file:": "File lainnya, jika sistem ini memiliki program yang terdaftar untuk jenis file tersebut:",
+  "Application data": "Data aplikasi",
+  "Application data (local)": "Data aplikasi (lokal)",
+  "Application data (roaming)": "Data aplikasi (roaming)",
+  "Application launchers": "Peluncur aplikasi",
   "Applied to {n} item.": {
     "other": "Diterapkan ke {n} item."
   },
@@ -61,6 +66,7 @@
   "Apply to all {n} remaining conflict": {
     "other": "Terapkan ke semua {n} konflik yang tersisa"
   },
+  "Apps": "Aplikasi",
   "Archives": "Arsip",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Arsip - cara Kompres mengemas TAR: level dan thread setiap kompresor, format header, apa yang disimpan dari setiap file, dan nama yang disisihkan.",
   "As the system says": "Sesuai sistem",
@@ -109,15 +115,22 @@
   "Compression level - higher packs smaller, and slower:": "Tingkat kompresi - makin tinggi makin kecil, dan makin lambat:",
   "Computer - show all drives": "Komputer - tampilkan semua drive",
   "Computer: drives and main folders": "Komputer: drive dan folder utama",
+  "Configuration": "Konfigurasi",
   "Configure drive": "Konfigurasi drive",
+  "Connecting to {0} and reading {1}": "Menghubungkan ke {0} dan membaca {1}",
+  "Connection log": "Log koneksi",
   "Connection log - every step of the connections to the drives": "Log koneksi - setiap langkah koneksi ke drive",
   "Connection log - remote drives": "Log koneksi - drive jarak jauh",
   "Connection log...": "Log koneksi...",
   "Copy dialog style": "Gaya dialog salin",
   "Copy the tab on show to the clipboard - the error report or the whole message log": "Salin tab yang ditampilkan ke papan klip - laporan kesalahan atau seluruh log pesan",
   "Copying files by drag & drop": "Menyalin file dengan seret & lepas",
+  "Core dumps (systemd)": "Dump memori (systemd)",
   "Could not launch {0}: {1}": "Tidak dapat menjalankan {0}: {1}",
   "Could not open a window for {0}": "Tidak dapat membuka jendela untuk {0}",
+  "Crash dumps": "Dump kerusakan",
+  "Crash dumps (Windows)": "Dump kerusakan (Windows)",
+  "Crash reports": "Laporan kerusakan",
   "Creating folder on the drive": "Membuat folder di drive",
   "Creating folder {0} on the drive": "Membuat folder {0} di drive",
   "CSV files": "File CSV",
@@ -146,6 +159,9 @@
   "Drive \"{0}\" saved": "Drive \"{0}\" disimpan",
   "Drive background colour": "Warna latar drive",
   "Drive background colour:": "Warna latar drive:",
+  "drive space|Free": "Kosong",
+  "drive space|Used": "Terpakai",
+  "drive space|used": "terisi",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Lepas di folder - apa yang terjadi saat file diseret ke folder di tampilan file:",
   "e.g. *.bak": "mis. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "mis. *.cpp; *.h  (kosong: semua file)",
@@ -164,12 +180,14 @@
   "Ending the programs using {0}...": "Menghentikan program yang menggunakan {0}...",
   "Enter location": "Masukkan lokasi",
   "Enter location…": "Masukkan lokasi…",
+  "Error reports": "Laporan kesalahan",
   "Error: {0}": "Kesalahan: {0}",
   "Errors": "Kesalahan",
   "Even as administrator, no program was found that locks a file on {0}. The system itself or a virus scanner may be reading it for a moment - try again.": "Bahkan sebagai administrator, tidak ditemukan program yang mengunci file di {0}. Sistem itu sendiri atau pemindai virus mungkin sedang membacanya sebentar - coba lagi.",
   "Every change applies straight away and is saved; there is nothing to confirm.": "Setiap perubahan langsung diterapkan dan disimpan; tidak ada yang perlu dikonfirmasi.",
   "every core": "semua inti",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Setiap pertanyaan menawarkan jawabannya sebagai tombol - Pindahkan atau Salin, Simpan keduanya / Ganti / Lewati, Pindahkan ke Tempat Sampah atau Hapus permanen - dengan jawaban yang aman diberi warna; Return memilihnya, Escape menghentikan. Kotak centang \"Terapkan ke semua\" di samping tombol menjawab entri tersisa dari operasi yang sama sekaligus.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "setiap langkah dan kode kesalahan ada di log koneksi (tombol jaringan di kiri bawah)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Setiap langkah koneksi, beserta kode kesalahannya, ada di log koneksi - tombol jaringan bundar di sudut kiri bawah tampilan folder.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Setiap teks yang ditampilkan UltraFiler, dalam satu kisi bersama set asalnya: set miliknya sendiri, set dasar Komputer, dan set standar. Perubahan disimpan ke folder pengaturan dan terlihat saat UltraFiler dijalankan berikutnya.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Setiap ubin dalam satu baris setinggi keterangan terpanjangnya, jadi makin banyak baris per nama berarti makin sedikit ubin di layar. Tampilan Detail, Daftar, dan Bilah ukuran tetap satu baris per file.",
@@ -194,6 +212,7 @@
   "Files app": "App File",
   "Files in use": "File yang sedang digunakan",
   "Filter / Search": "Filter / Cari",
+  "filtered by \"{0}\"": "difilter dengan \"{0}\"",
   "Find files in this folder and its sub folders that contain:": "Cari file di folder ini dan subfoldernya yang berisi:",
   "Find text": "Cari teks",
   "Find text searches local folders only.": "Cari teks hanya mencari di folder lokal.",
@@ -214,6 +233,7 @@
   "Folder tree: ": "Pohon folder: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Tampilan folder adalah jenis tampilan dan urutan sortir yang terakhir dipakai untuk melihat setiap folder. Jika dibersihkan, setiap folder kembali terbuka dengan tampilan saat ini.",
   "Folder views cleared - every folder opens with the current view again.": "Tampilan folder dibersihkan - setiap folder kembali terbuka dengan tampilan saat ini.",
+  "folder|Home": "Beranda",
   "Force remove": "Paksa lepaskan",
   "Forget every connection logged so far": "Lupakan setiap koneksi yang tercatat sejauh ini",
   "Forget passwords after:": "Lupakan kata sandi setelah:",
@@ -307,11 +327,15 @@
   "name for the new environment": "nama untuk lingkungan baru",
   "Names the file display never lists:": "Nama yang tidak pernah dicantumkan tampilan file:",
   "Needs administrator rights to close": "Perlu hak administrator untuk ditutup",
+  "Network configuration (hosts)": "Konfigurasi jaringan (hosts)",
   "New environment:": "Lingkungan baru:",
+  "New folder": "Folder baru",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Folder baru (Ctrl+F) — panah menampilkan jenis lainnya",
   "New RAM disc": "Disk RAM baru",
   "New tab": "Tab baru",
   "No command line program was found on this system - choose one above.": "Tidak ditemukan program baris perintah di sistem ini - pilih salah satu di atas.",
+  "No match for \"{0}\" in {1}.": "Tidak ada yang cocok dengan \"{0}\" di {1}.",
+  "No match for \"{0}\".": "Tidak ada yang cocok dengan \"{0}\".",
   "No preview of {0}": "Tidak ada pratinjau {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Tidak ada pratinjau untuk {0} - file terlalu besar untuk diambil hanya untuk dilihat; salin ke komputer ini untuk membukanya",
   "No preview of {0}: {1}": "Tidak ada pratinjau {0}: {1}",
@@ -364,6 +388,9 @@
   "Print: \"{0}\" was not printed: {1}": "Cetak: \"{0}\" tidak dicetak: {1}",
   "Print: cannot read \"{0}\".": "Cetak: tidak dapat membaca \"{0}\".",
   "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Cetak: tidak ada yang dapat dicetak yang dipilih - teks, gambar, gambar vektor, PDF, dokumen, dan presentasi dapat dicetak.",
+  "Program data": "Data program",
+  "Programs": "Program",
+  "Programs (x86)": "Program (x86)",
   "Programs running as administrator, other users' programs and the system's services are not listed: look as administrator to find them.": "Program yang berjalan sebagai administrator, program pengguna lain, dan layanan sistem tidak dicantumkan: cari sebagai administrator untuk menemukannya.",
   "Progress window - shown once the operation has been running for:": "Jendela kemajuan - ditampilkan setelah operasi berjalan selama:",
   "Projects": "Proyek",
@@ -382,6 +409,7 @@
   "Reading ...": "Membaca ...",
   "Reading the folder ...": "Membaca folder ...",
   "Reading the folder tree ...": "Membaca pohon folder ...",
+  "Reading {0} from {1}": "Membaca {0} dari {1}",
   "receiving folder data...": "menerima data folder...",
   "Refresh drives": "Segarkan drive",
   "Relative to the preview's width": "Relatif terhadap lebar pratinjau",
@@ -406,6 +434,7 @@
   "Save export": "Simpan ekspor",
   "Saved application: {0}": "Aplikasi tersimpan: {0}",
   "Saved to {0}": "Disimpan ke {0}",
+  "saving as \"{0}\"": "disimpan sebagai \"{0}\"",
   "Scan sub folder": "Pindai subfolder",
   "Search every sub folder of this folder (Enter)": "Cari di setiap subfolder dari folder ini (Enter)",
   "Search for \"{0}\"{1} stopped": "Pencarian \"{0}\"{1} dihentikan",
@@ -436,6 +465,7 @@
   "Show the file extension in the name": "Tampilkan ekstensi file di nama",
   "Show the first pictures inside a folder on its icon": "Tampilkan gambar pertama di dalam folder pada ikonnya",
   "Show the heart (as before)": "Tampilkan hati (seperti sebelumnya)",
+  "Show this folder in the folder display": "Tampilkan folder ini di tampilan folder",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Menampilkannya juga menampilkan folder Beranda secara utuh, apa pun yang diatur di Tampilan > Folder Beranda - sakelar ini berarti \"tampilkan semuanya\".",
   "Simple modern - flat tabs, with a blue line under the open one": "Modern sederhana - tab datar, dengan garis biru di bawah tab yang terbuka",
   "Size bars": "Bilah ukuran",
@@ -446,8 +476,12 @@
   "Small icons": "Ikon kecil",
   "Solid background - the whole box, picture and name": "Latar belakang solid - seluruh kotak, gambar dan nama",
   "Split view: two folder displays side by side": "Tampilan terpisah: dua tampilan folder berdampingan",
+  "Start menu": "Menu Start",
   "Start the registered program": "Jalankan program terdaftar",
   "started from the drive": "dijalankan dari drive",
+  "Startup": "Startup",
+  "Startup (autostart)": "Startup (autostart)",
+  "Startup (launch agents)": "Startup (LaunchAgents)",
   "Sti_Trace.log is the trace file the Windows Still Image service writes into the profile whenever a program talks to a scanner or camera. It carries no hidden attribute, so Display > Files cannot reach it - this is where it goes.": "Sti_Trace.log adalah file jejak yang ditulis layanan Windows Still Image ke profil setiap kali program berkomunikasi dengan pemindai atau kamera. File ini tidak memiliki atribut tersembunyi, jadi Tampilan > File tidak dapat menjangkaunya - di sinilah tempatnya.",
   "Still image": "Gambar diam",
   "Stop the sub-folder scan": "Hentikan pemindaian subfolder",
@@ -456,6 +490,7 @@
   "Store with each file:": "Simpan bersama setiap file:",
   "Summary - the file's icon and size, then both paths": "Ringkasan - ikon dan ukuran file, lalu kedua path",
   "Summary shows where the files come from and where they go as two paths, and offers Move and Copy as two buttons. Cards shows the file and the folder with an arrow between them, with one button for what was asked and the other choice set apart.": "Ringkasan menampilkan asal dan tujuan file sebagai dua path, dan menawarkan Pindah dan Salin sebagai dua tombol. Kartu menampilkan file dan folder dengan panah di antaranya, dengan satu tombol untuk yang diminta dan pilihan lain dipisahkan.",
+  "System configuration": "Konfigurasi sistem",
   "System default in use: {0}": "Default sistem digunakan: {0}",
   "Tab style": "Gaya tab",
   "Take {0} away from the programs still using it?": "Lepaskan {0} dari program yang masih menggunakannya?",
@@ -505,11 +540,14 @@
   "To Treeview": "Ke Tampilan pohon",
   "Translate UltraFiler...": "Terjemahkan UltraFiler...",
   "Treeview": "Tampilan pohon",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Aktifkan {0} (menu konteks > {1}) atau\n{2} untuk mencarinya juga.",
   "UltraFiler - Settings": "UltraFiler - Pengaturan",
+  "UltraFiler settings": "Pengaturan UltraFiler",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler sederhana - ikon folder dan lembar yang digambar",
   "UltraViewer could not be started: {0}": "UltraViewer tidak dapat dijalankan: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer menampilkan gambar, file audio, atau video dalam ukuran penuh, dengan sisa foldernya hanya sejauh satu tekanan tombol. Jika UltraViewer tidak terpasang, atau opsi ini dimatikan, file seperti itu ditangani seperti file lainnya, sesuai pilihan di bawahnya.",
   "Unlock the phone and allow file transfer": "Buka kunci ponsel dan izinkan transfer file",
+  "updating: {0}": "memperbarui: {0}",
   "Upload failed": "Unggahan gagal",
   "Upload: the name is already taken": "Unggah: nama sudah dipakai",
   "Uploaded: a folder": "Diunggah: sebuah folder",
@@ -519,7 +557,9 @@
   "Use colour": "Gunakan warna",
   "Use letters, digits, '.', '_' and '-' only.": "Gunakan hanya huruf, digit, '.', '_' dan '-'.",
   "Use system default": "Gunakan default sistem",
+  "User fonts": "Font pengguna",
   "Waiting after it: ": "Menunggu setelahnya: ",
+  "Waiting for {0}": "Menunggu {0}",
   "Waiting: ": "Menunggu: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "Yang ada di layar sedang dibaca ulang dan masuk kembali ke cache saat selesai - tekan Segarkan untuk melihat hasil akhirnya.",
   "What the \"+\" at the end of the tab strip opens:": "Apa yang dibuka \"+\" di ujung strip tab:",
@@ -549,14 +589,26 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Mode panjang Zstandard: kecocokan hingga 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (default)",
   "{0} - not supported by this build": "{0} - tidak didukung oleh build ini",
+  "{0} - this list keeps its own order": "{0} - daftar ini mempertahankan urutannya sendiri",
   "{0} can be pulled out now": "{0} sekarang dapat dicabut",
   "{0} could not be started: {1}": "{0} tidak dapat dijalankan: {1}",
+  "{0} free of {1}": "{0} kosong / {1}",
+  "{0} free of {1} in total": "{0} kosong dari total {1}",
   "{0} is free now.": "{0} sekarang bebas.",
   "{0} is still in use": "{0} masih digunakan",
   "{0} is still in use and cannot be removed yet.": "{0} masih digunakan dan belum dapat dilepaskan.",
   "{0} items": "{0} item",
+  "{0} of {1}": "{0} dari {1}",
+  "{0} of {1} selected": "{0} dari {1} dipilih",
+  "{0} received": "{0} diterima",
+  "{0} sent": "{0} terkirim",
   "{0} was not removed": "{0} tidak dilepaskan",
+  "{0}% used": "{0}% terpakai",
+  "{0}, modified {1}": "{0}, diubah {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (kapasitas {2})",
+  "{n} connection": {
+    "other": "{n} koneksi"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "other": "{n} unduhan masih berjalan atau menunggu — tetap keluar?"
   },
@@ -565,6 +617,15 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "{n} unduhan masih menunggu — tetap keluar?"
+  },
+  "{n} drive": {
+    "other": "{n} drive"
+  },
+  "{n} failed": {
+    "other": "{n} gagal"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "other": "{n} kegagalan belum dilihat - klik untuk melihat kode kesalahan."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} file berisi \"{0}\"{1} - {2}"
@@ -581,6 +642,9 @@
   "{n} folder scanned": {
     "other": "{n} folder dipindai"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "other": "{n} folder tersembunyi tidak dicari ({0})"
+  },
   "{n} icon": {
     "other": "{n} ikon"
   },
@@ -590,11 +654,20 @@
   "{n} item cut - paste them where they should go": {
     "other": "{n} item dipotong - tempelkan di tempat tujuannya"
   },
+  "{n} item not downloaded:": {
+    "other": "{n} item tidak diunduh:"
+  },
   "{n} item not uploaded:": {
     "other": "{n} item tidak diunggah:"
   },
   "{n} item that does not print was skipped.": {
     "other": "{n} item yang tidak dapat dicetak dilewati."
+  },
+  "{n} more queued": {
+    "other": "{n} lagi dalam antrean"
+  },
+  "{n} request ahead": {
+    "other": "{n} permintaan di depan"
   },
   "{n} result": {
     "other": "{n} hasil"

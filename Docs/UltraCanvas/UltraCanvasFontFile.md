@@ -154,7 +154,7 @@ coverage once, then rasterize from the face that is already open.
 UltraCanvas::UltraCanvasFontFace face;
 if (face.Open(path)) {
     for (const auto& range : face.Ranges())
-        std::cout << range.name << "  " << range.count << " glyphs\n";
+        std::cout << range.label << "  " << range.count << " glyphs\n";
 
     const size_t entry = face.FindCodepoint(U'A');
     if (entry < face.Glyphs().size()) {
@@ -187,6 +187,14 @@ it or not. The ranges are a **partition**: contiguous, non-empty, and together
 exactly the coverage. Runs the block table does not name are labelled by their
 codepoints (`U+2FF0-U+2FFB`), and an index-ordered face gets even slices
 (`Glyphs 256-511`) since that is the only structure it has.
+
+A range carries two names. `name` is the English one, for code: it is what a
+test or a saved setting compares (`"Basic Latin"`). `label` is the same for a
+person, in their language - `Kyrillisch` for `Cyrillic` where the language is
+German - and is what a picker shows. The block names are entries of the
+standard catalogue (`Unicode block|Cyrillic`), translated in every language;
+`UnicodeBlockName(codepoint)` and `UnicodeBlockLabel(codepoint)` give the two
+for any codepoint, empty outside the blocks the table names.
 
 ### Cell rendering
 

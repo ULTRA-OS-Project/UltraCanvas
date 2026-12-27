@@ -71,6 +71,14 @@ UltraIMResult r = UltraIM_SendText("direct", conversationId, text, options);
 if (!r) { /* mark the row Failed */ }
 ```
 
+`UltraIM_FetchConversations` asks every connected provider and merges what
+they answer. One with the `PeerToPeer` capability keeps its chats on the
+device: it is asked from the moment it signs in, also while it cannot
+connect (`Connecting`, `Reconnecting`, `Error`), so an application can show
+those chats, and `UltraIM_FetchMessages` their history, with no server in
+reach. An application with several networks need not wait for one of them:
+each signs in, fails and comes back by itself.
+
 A group after it is made (the `ManageGroups` capability):
 `UltraIM_RenameGroup(provider, conversation, title, cb)`,
 `UltraIM_AddGroupMembers(provider, conversation, {ids}, cb)` - both answer
@@ -517,6 +525,27 @@ as the main device, when it learns so: the application is back at its first
 page. A `DevicesChange` event with an `errorText` carries something to tell
 the owner (a spare key the other device did not take).
 
+**The earlier chats on a device that was linked.** A linked device has what
+was written since it was linked. `UltraIM_RequestHistory(provider, scope,
+cb)` asks another of the account's devices for what was written before:
+`UltraIMHistoryScope::Everything`, `Recent` (the last 30 days - and
+`Everything` later brings the rest), or `Nothing` to call it off, keeping
+what came. It goes on by itself, also after a restart, until it is all
+there. `UltraIM_GetHistoryState(provider)` says where it stands
+(`UltraIMHistoryState`: whether there is a device to ask at all
+(`supported`), what was asked for, `finished`, `waiting` - no device is
+there to give it right now, which an application says, since the owner can
+do something about it - and how many chats and messages came). A
+`HistoryChange` event comes when that changes (`conversationId` empty) and
+when a chat got earlier messages (`conversationId` names it): they stand
+where they belong, above what was there, and `FetchMessages` pages through
+them. A message that came this way has its preview and not its file:
+`UltraIM_DownloadAttachment` fetches the file from another of the account's
+devices, and answers `NotConnected` when none of them can be reached and
+`NotFound` when those that can do not have it. A device that was away for
+longer than its service keeps a message fetches what it missed the same
+way, by itself (`UltraIMHistoryState::catchingUp`).
+
 **Online, and when last.** A contact and a 1:1 conversation carry the other
 person's `presence` and `lastSeenMs`, when they were last online in
 milliseconds since the Unix epoch; a `PresenceChange` event brings both. It
@@ -905,7 +934,41 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     the key's hash is the ID, writes a `main` entry that names this device's
     own key, keeps the ID's key as a main device does and begins its session
     anew as one: the same device to everybody, now the main one.
-  - Not yet between devices: the owner's picture, the earlier history.
+  - *The earlier history* (`DirectOwnHistory.cpp`, `DirectHistory.h`): a
+    device asks another of its owner's for the chats it has and then, chat
+    by chat, for pages of messages before a place (`{"type":
+    "history-request"}`, answered by `{"type": "history"}`), newest first.
+    Both are sealed like every body between two devices, and go over the
+    direct link between the two alone (`SendOverLinkOnly`) - the relay never
+    holds the history. `LinkWithOwnDevice` builds that link: on the local
+    network, or through a relay that passes a device's signals to its own
+    ID's other devices (1.15, `own_signals`). Where it stands is in the
+    record's settings (`history/...`), so it goes on after a restart; it
+    turns to the next device when one is not there, and a device the owner
+    had logged out is neither given the history nor asked for it. An answer
+    is taken only for the question that was asked, and one that does not
+    get on is taken for the end. `RequestHistory`, `GetHistoryState`, the
+    `HistoryChange` event.
+  - *A file of an earlier message* (`DirectOwnFiles.cpp`): the history
+    brings a message's preview, not its file. `DownloadAttachment` asks
+    another of the owner's devices for it (`{"type": "file-request"}`: the
+    message, and which parts), which answers part by part (`{"type":
+    "file-part"}`, 32 KB each, eight to a question) or that it does not have
+    it. The parts are kept and put together as those from a file's sender
+    are (`TryAssemble`: the size and the hash the message names). Over the
+    direct link only; one file at a time; a device that has it not, gives
+    something else or answers nothing is passed by for the next. A *large
+    file* (over 64 MiB) does not come this way: it went through a storage,
+    and a device that has it keeps no key to what is stored there. Asked
+    for it, the provider answers `CapabilityMissing` at once - the file is
+    opened on the device that has it.
+  - *Catching up*: the relay says how long a message waits for a device
+    that is away (`keeps_seconds`, relay 1.15). A device that signs in
+    after a longer absence (`last_online` in its record) asks the others
+    for every chat's messages since then - a second round of the history's
+    questions (`catchup/...` in the settings), begun by itself
+    (`NoteOnline`, `BeginCatchUp`).
+  - Not yet between devices: the owner's picture.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is
@@ -916,6 +979,14 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   `direct.json` beside it. The folder and its files are the user's alone
   (0700, 0600). Not encrypted: the pictures and files that arrived, in
   `media` and `pictures`.
+  A message has a **place** in its conversation (`messages.ord`, schema 9):
+  the order messages arrived in, as a number that never goes back and is
+  the message's own time where that is later. The pages of a chat, its last
+  line and the search go by it. It is what lets older messages from another
+  of the owner's devices stand where they belong (`Store::HistoryPage`,
+  `ImportHistory`; `DirectHistory.h` is the form they travel in): such a
+  message keeps the place it had on the device it came from. A record from
+  before gets its places when it is opened (`FillPlaces`).
 - **Deleting** (`DeleteMessage`, `GetDeleteChoices`): anyone deletes any
   message for themselves. For everyone, its sender deletes a text until
   the other person has read it, a picture, video or file at any time, and
@@ -1135,13 +1206,20 @@ a relay without prekeys.
 a device (not another ID, not a device, not the relay), a device taken out
 stays out, a list is only ever continued; and against the relay: begun at
 sign-in, read on another computer, a list begun with no relay, two
-beginnings, a relay that lacks entries, a relay that made a device up. Part
-`back` has somebody write who still takes a device that is back for logged
-out - words, a change, a file, to a group, over a link, from the owner's own
-other device - and to one that really is out, which gets none of it. Part
-`late` has them write by a list of devices that has moved on, in the same
-ways, and to a device that is not on it any more: a device linked before the
-message left has it once, and nothing from before it was linked.
+beginnings, a relay that lacks entries, a relay that made a device up; then
+several devices of one ID end to end - linking, what the owner's devices tell
+each other, calls and groups from any of them, a device taken out, and the
+history, its files and what a device missed, brought from another device. Part
+`back` has somebody write who still takes a device that is back for logged out
+- words, a change, a file, to a group, over a link, from the owner's own other
+device - and to one that really is out, which gets none of it. Part `late` has
+them write by a list of devices that has moved on, in the same ways, and to a
+device that is not on it any more: a device linked before the message left has
+it once, and nothing from before it was linked. It runs for longer than a test
+may on a build machine, so ctest runs it in four goes (`DirectDeviceTests`,
+`DirectDeviceLinkTests`, `DirectDeviceHistoryTests`, `DirectDeviceFileTests`:
+the program's `go:devices`, `go:links`, `go:history`, `go:files`); with no
+argument it runs everything, with a part's name that part alone.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local
