@@ -7,6 +7,7 @@
 // (ui/UltraWebDownloadsPanel): states, sizes, the buttons each row offers
 // and what they do - and all of it in German, from the shipped catalogues.
 // The http part needs POSIX sockets and is skipped on Windows.
+// Version: 1.5.0 - the panel's texts are readable in every look
 // Version: 1.4.0 - the list, the panel and a refusal in German
 // Version: 1.3.0 - a stalled download ends
 // Version: 1.2.0 - speed, time left, long names
@@ -20,11 +21,14 @@
 #include "ui/UltraWebDownloadsPanel.h"
 
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasTheme.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraNet/UltraNetCore.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdio>
 #include <deque>
@@ -401,6 +405,42 @@ void TestHttp(const std::filesystem::path& dir) {
 
 } // namespace
 
+// WCAG's contrast of two opaque colours: 4.5 and up is readable text.
+double Contrast(const Color& a, const Color& b) {
+    auto luminance = [](const Color& c) {
+        auto channel = [](int v) {
+            const double s = v / 255.0;
+            return s <= 0.03928 ? s / 12.92 : std::pow((s + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+    };
+    const double x = luminance(a), y = luminance(b);
+    return (std::max(x, y) + 0.05) / (std::min(x, y) + 0.05);
+}
+
+// What a row says reads in the light and the dark looks, and follows a look
+// changed while the panel stands.
+void TestLooks() {
+    std::printf("the panel's colours in each look\n");
+    DownloadList list;
+    UltraWebDownloadsPanel panel(list, Post);
+    list.onChanged = [&](int id, bool progressOnly) { panel.Update(id, progressOnly); };
+    const int running = list.Add("http://x/a.iso", "a.iso", "/d/a.iso");
+    const int failed = list.Add("http://x/b.iso", "b.iso", "/d/b.iso");
+    list.Finish(failed, false, "why");
+    Pump([] { std::lock_guard<std::mutex> guard(g_lock); return g_tasks.empty(); }, 2);
+    for (const UltraCanvasTheme& look : { UltraCanvasTheme::Dark(), UltraCanvasTheme::DarkHighContrast(),
+                                          UltraCanvasTheme::LightHighContrast(), UltraCanvasTheme::Light() }) {
+        UltraCanvasTheme::SetCurrent(look);
+        for (const int id : { running, failed }) {
+            const auto* row = panel.RowFor(id);
+            const double contrast = row ? Contrast(row->state->GetStyle().textColor, look.roles.ground) : 0.0;
+            Check(contrast >= 4.5, look.name + (id == running ? ", a running one: " : ", a failed one: ") +
+                                       std::to_string(contrast) + " to 1");
+        }
+    }
+}
+
 // The same list and panel in German, as the shipped catalogues have it.
 void TestInGerman(const std::filesystem::path& dir) {
     std::printf("in German\n");
@@ -453,6 +493,7 @@ int main() {
     TestList();
     TestSpeedAndNames();
     TestPanel();
+    TestLooks();
     TestInGerman(dir);
 #ifndef _WIN32
     TestHttp(dir);

@@ -1,5 +1,6 @@
 // Apps/UltraWeb/ui/UltraWebDownloadsPanel.cpp
 // The downloads panel (UltraWebDownloadsPanel.h).
+// Version: 0.3.1 - states, note and frame in the theme's colours: readable in the dark look
 // Version: 0.3.0 - texts in the user's language (Tr), buttons as wide as theirs
 // Version: 0.2.0 - long names cut with "…" (the whole name as the tooltip)
 // Version: 0.1.0
@@ -8,6 +9,7 @@
 
 #include "UltraWebDownloadsPanel.h"
 
+#include "UltraCanvasThemeFollow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 using namespace UltraCanvas;
@@ -54,7 +56,7 @@ UltraWebDownloadsPanel::UltraWebDownloadsPanel(DownloadList& list, std::function
     root_->layoutItem.SetFlexGrow(0);
     root_->layoutItem.SetFlexShrink(0);
     root_->SetPadding(4);
-    root_->SetBorders(1, Color(200, 200, 200));
+    UltraCanvasThemeFollow::Frame(root_, 1.0f, &ThemeRoles::line);
     ContainerStyle plain;
     plain.autoShowScrollbars = false;
     root_->SetContainerStyle(plain);
@@ -87,7 +89,7 @@ UltraWebDownloadsPanel::UltraWebDownloadsPanel(DownloadList& list, std::function
     root_->AddChild(rows_);
 
     empty_ = CreateLabel("uwDownloadsEmpty", Tr("Nothing downloaded yet."));
-    empty_->SetTextColor(Color(110, 110, 110));
+    UltraCanvasThemeFollow::Ink(empty_, &ThemeRoles::inkMuted);
     Rebuild();
 }
 
@@ -152,8 +154,8 @@ UltraWebDownloadsPanel::Row UltraWebDownloadsPanel::MakeRow(const DownloadEntry&
     row.box->AddChild(row.name);
 
     row.state = CreateLabel(id + "State", DownloadList::Describe(entry));
-    if (entry.state == DownloadEntry::State::Failed) row.state->SetTextColor(Color(176, 32, 32));
-    else row.state->SetTextColor(Color(90, 90, 90));
+    UltraCanvasThemeFollow::Ink(row.state, entry.state == DownloadEntry::State::Failed ? &ThemeRoles::danger
+                                                                                      : &ThemeRoles::inkMuted);
     row.state->layoutItem.SetFlexGrow(1);
     row.state->layoutItem.SetFlexShrink(1);
     row.box->AddChild(row.state);

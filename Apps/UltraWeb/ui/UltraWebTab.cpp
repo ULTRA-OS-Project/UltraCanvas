@@ -1,6 +1,7 @@
 // Apps/UltraWeb/ui/UltraWebTab.cpp
 // One browser tab (UltraWebTab.h): what used to be the whole window's page
 // or app, now one per tab.
+// Version: 0.5.1 - the error title and the permission bar follow the dark look
 // Version: 0.5.0 - titles, statuses and errors in the user's language (Tr)
 // Version: 0.4.0 - apps' calls: WebSockets and UltraRTC services, the device
 //                  permission bar (kept per origin, PermissionStore)
@@ -21,6 +22,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "WasmHost/UltraCanvasWasmHost.h"
@@ -80,7 +82,10 @@ UltraWebTab::UltraWebTab(const std::string& id, Host host)
     bar_->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Center);
     bar_->layout.SetFlexGap(8);
     bar_->SetPadding(8);
-    bar_->SetBackgroundColor(Color(255, 244, 206));
+    // A soft yellow the theme's ink reads on: dark amber under the dark looks' white.
+    UltraCanvasThemeFollow::Style(bar_, "fill", [](UltraCanvasContainer& bar, const UltraCanvasTheme& theme) {
+        bar.SetBackgroundColor(theme.dark ? Color(72, 58, 16) : Color(255, 244, 206));
+    });
     bar_->SetContainerStyle(pagePlain);
     barText_ = CreateLabel(id + "PermissionText", "");
     barText_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -108,7 +113,7 @@ UltraWebTab::UltraWebTab(const std::string& id, Host host)
 
     errorTitle_ = CreateLabel(id + "ErrorTitle", "");
     errorTitle_->SetFontSize(16);
-    errorTitle_->SetTextColor(Color(176, 32, 32));
+    UltraCanvasThemeFollow::Ink(errorTitle_, &ThemeRoles::danger);
     errorDetail_ = CreateLabel(id + "ErrorDetail", "");
     errorDetail_->SetWrap(TextWrap::WrapWord);
 
