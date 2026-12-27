@@ -68,6 +68,7 @@ UltraFilerConnectionLogWindow::UltraFilerConnectionLogWindow() : UltraCanvasWind
     tabs = std::make_shared<UltraCanvasTabbedContainer>("ConnectionLogTabs");
     tabs->SetTabHeight(28);
     tabs->SetTabMinWidth(110);
+    tabs->SetTabMaxWidth(320);   // two tabs only: room for "Message log" in any language
     tabs->SetCloseMode(TabCloseMode::NoClose);
     tabs->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                     .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
