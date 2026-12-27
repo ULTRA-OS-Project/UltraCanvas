@@ -1122,18 +1122,21 @@ then several devices of one ID end to end - linking, what the owner's
 devices tell each other, calls and groups from any of them, a device taken
 out, and the history, its files and what a device missed, brought from
 another device. It runs for longer than a test may on a build machine, so
-ctest runs it in five goes (`DirectDeviceTests`, `DirectDeviceLinkTests`,
-`DirectDeviceHistoryTests`, `DirectDeviceFileTests`,
-`DirectDeviceTwinTests`: the program's `go:devices`, `go:links`,
-`go:history`, `go:files`, `go:twin` - the last a computer that has the ID
-and is none of its devices, linked and recovered); with no argument it runs
-everything, with a part's name that part alone.
+ctest runs it in four goes (`DirectDeviceTests`, `DirectDeviceLinkTests`,
+`DirectDeviceHistoryTests`, `DirectDeviceFileTests`: the program's
+`go:devices`, `go:links`, `go:history`, `go:files`); with no argument it
+runs everything, with a part's name that part alone.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local
 connection - and two that find each
 other over mDNS alone, which skips without a responder unless
 `ULTRAIM_TEST_MDNS_REQUIRED` is set (CI starts Avahi).
+
+A fifth go of `DirectDeviceTests` is about a computer that has the ID and is
+none of its devices, because another one began the ID's list
+(`DirectDeviceTwinTests`, `go:twin`): it is linked, and the ID is recovered
+on it, and its chats and what was written on it meanwhile stay and go out.
 
 ## Provider: Matrix
 
