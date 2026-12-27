@@ -67,6 +67,7 @@
     "Date",
     "Default",
     "Delete",
+    "Delete (Del)",
     "Deleted: {0}",
     "Descending",
     "Desktop",
@@ -2220,7 +2221,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.",
   "Delay & reverb": "Delay & reverb",
   "Delay ms": "Delay ms",
-  "Delete (Del)": "Delete (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Delete - Nothing selected. Click a node or link first, then Delete.",
   "Delete the selected item permanently?": "Delete the selected item permanently?",
   "Delete {n} clip on {0}, gap": {

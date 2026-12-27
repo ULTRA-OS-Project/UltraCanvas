@@ -3,11 +3,12 @@
 // the error report's headings, tables and code blocks out, and being real
 // text areas they scroll, select and copy without any of that written here.
 // Built the way UltraCanvasMetadataDialog is.
+// Version: 1.1.2 - the Errors tab's count and the summary line in the user's language
 // Version: 1.1.1 - Close is the theme's Primary button, not ButtonStyles::PrimaryStyle's fixed blue
 // Version: 1.1.0 - the colours are the theme's (UltraFilerLook.h)
 // Version: 1.0.1 - the interface strings go through Tr (UltraLocalisation)
 // Version: 1.0.0
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraFilerConnectionLogWindow.h"
@@ -141,13 +142,13 @@ void UltraFilerConnectionLogWindow::Update(const std::vector<RemoteLogSession>& 
         if (s.failed) ++failures;
         if (s.Running()) ++running;
     }
-    tabs->SetTabTitle(ErrorsTab, failures > 0 ? "Errors (" + std::to_string(failures) + ")"
-                                              : "Errors");
-    std::string summary = std::to_string(sessions.size()) +
-                          (sessions.size() == 1 ? " connection" : " connections");
-    if (failures > 0)
-        summary += ", " + std::to_string(failures) + " failed";
-    if (running > 0) summary += ", " + std::to_string(running) + " running";
+    tabs->SetTabTitle(ErrorsTab, failures > 0 ? TrF("Errors ({0})", failures) : Tr("Errors"));
+    std::string summary = TrN("{n} connection", "{n} connections",
+                              static_cast<long long>(sessions.size()));
+    if (failures > 0) summary += ", " + TrN("{n} failed", "{n} failed",
+                                            static_cast<long long>(failures));
+    if (running > 0) summary += ", " + TrN("{n} running", "{n} running",
+                                           static_cast<long long>(running));
     summaryLabel->SetText(summary);
 
     RenderActiveTab();

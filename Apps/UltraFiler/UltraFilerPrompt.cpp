@@ -6,15 +6,17 @@
 // the active tab is showing.
 // On iOS an app cannot start another program: there is no prompt to
 // find, and Launch says so.
+// Version: 1.1.1 - the messages go through Tr (UltraLocalisation)
 // Version: 1.1.0 - iOS: no prompt; Launch reports that an iOS app starts no
 //                  other program (the macOS branches are macOS only)
 // Version: 1.0.0
-// Last Modified: 2026-12-09
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraFilerPrompt.h"
 
 #include "UltraCanvasUtils.h"   // Utf8ToWide, LaunchDetachedProcess
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -77,6 +79,18 @@ namespace {
         return !path.empty() && fs::is_directory(UltraCanvas::PathFromUtf8(path), ec) && !ec;
     }
 
+#ifndef ULTRACANVAS_IOS
+    // Where the program is chosen, by the names the settings window shows:
+    // "Settings > Extras > Open prompt".
+    std::string SettingsPagePath() {
+        return Tr("Settings") + " > " + Tr("Extras") + " > " + Tr("Open prompt");
+    }
+
+    std::string CheckPathHint() {
+        return TrF("Check the path in {0}.", SettingsPagePath());
+    }
+#endif
+
 } // namespace
 
 // ===== PLATFORM DEFAULT =====
@@ -124,7 +138,7 @@ bool Launch(const std::string& application, const std::string& workingDirectory,
     // no Terminal), whatever the settings name.
     (void)application;
     (void)workingDirectory;
-    outError = "An iOS app cannot start a command line program.";
+    outError = Tr("An iOS app cannot start a command line program.");
     return false;
 #else
 
@@ -132,8 +146,8 @@ bool Launch(const std::string& application, const std::string& workingDirectory,
     const bool configured = !app.empty();
     if (app.empty()) app = DetectSystemPrompt();
     if (app.empty()) {
-        outError = "No command line program was found on this system.\n"
-                   "Set one in Settings > Extras > Open prompt.";
+        outError = Tr("No command line program was found on this system.") + "\n" +
+                   TrF("Set one in {0}.", SettingsPagePath());
         return false;
     }
 
@@ -153,8 +167,8 @@ bool Launch(const std::string& application, const std::string& workingDirectory,
     info.nShow       = SW_SHOWNORMAL;
     if (ShellExecuteExW(&info)) return true;
 
-    outError = "Could not start \"" + app + "\".";
-    if (configured) outError += "\nCheck the path in Settings > Extras > Open prompt.";
+    outError = TrF("Could not start \"{0}\".", app);
+    if (configured) outError += "\n" + CheckPathHint();
     return false;
 #else
     std::vector<std::string> argv;
@@ -163,8 +177,8 @@ bool Launch(const std::string& application, const std::string& workingDirectory,
         // `open -a <bundle> <folder>` hands the folder to the application,
         // which is how Terminal.app is told where to start.
         if (!DirectoryExists(app)) {
-            outError = "The application \"" + app + "\" was not found.";
-            if (configured) outError += "\nCheck the path in Settings > Extras > Open prompt.";
+            outError = TrF("The application \"{0}\" was not found.", app);
+            if (configured) outError += "\n" + CheckPathHint();
             return false;
         }
         argv = {"open", "-a", app};
@@ -173,8 +187,8 @@ bool Launch(const std::string& application, const std::string& workingDirectory,
     }
 #endif
     if (!IsExecutable(app)) {
-        outError = "The application \"" + app + "\" was not found or is not executable.";
-        if (configured) outError += "\nCheck the path in Settings > Extras > Open prompt.";
+        outError = TrF("The application \"{0}\" was not found or is not executable.", app);
+        if (configured) outError += "\n" + CheckPathHint();
         return false;
     }
     argv = {app};
@@ -187,12 +201,12 @@ bool Launch(const std::string& application, const std::string& workingDirectory,
 
 ApplicationFilter GetApplicationFilter() {
 #if defined(_WIN32) || defined(_WIN64)
-    return {"Applications", {"exe", "com", "bat", "cmd"}};
+    return {Tr("Applications"), {"exe", "com", "bat", "cmd"}};
 #elif defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
-    return {"Applications", {"app"}};
+    return {Tr("Applications"), {"app"}};
 #else
     // Linux executables carry no extension - everything has to stay visible.
-    return {"Applications", {"*"}};
+    return {Tr("Applications"), {"*"}};
 #endif
 }
 

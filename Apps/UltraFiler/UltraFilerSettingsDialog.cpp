@@ -46,6 +46,7 @@
 // where the same spot serves every page that has one. The backdrop behind
 // transparent images is no longer a page here: the media viewer's own colour
 // strip under the picture chooses it, and the choice is saved from there.
+// Version: 1.24.3 - an empty cache's "nothing" goes through Tr
 // Version: 1.24.2 - Handling > Opening files says what happens to a drawing program's own document,
 //                  and scrolls when its notes do not fit the window
 // Version: 1.24.1 - the thumbnail cache's sizes as the person's formats write them (FormatFileSize)
@@ -69,7 +70,7 @@
 //                   preview forgets Unlock's passwords (0: never)
 // Version: 1.16.1 - the colour popup's picker is the framework's ColorPickerStyle::Light
 // Version: 1.16.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraFilerSettingsDialog.h"
@@ -2388,7 +2389,7 @@ namespace {
 
     // A size in the unit a person reads it in. 0 is "nothing", not "0 bytes".
     std::string FormatBytes(uint64_t bytes) {
-        if (bytes == 0) return "nothing";
+        if (bytes == 0) return TrC("cache size", "nothing");
         // "1,4 MB", "96 MB" (not "96,0 MB") as the person's formats write it.
         return UltraLocalisation::FormatFileSize(bytes);
     }

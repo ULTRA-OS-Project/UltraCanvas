@@ -422,7 +422,9 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
     reply, or a cloud service's HTTP status), the likely cause, the last
     steps and the diagnostics chain; its *Message log* tab lists every step
     of every connection the way an FTP client does
-    (`12:03:04  Response: 227 Entering Passive Mode (...)`). *Copy* takes
+    (`12:03:04  Response: 227 Entering Passive Mode (...)`). Both are in
+    the user's language; what a server or service sent, the commands and
+    libcurl's words stay as they came. *Copy* takes
     the tab on show for a mail to whoever runs the server; passwords never
     appear (`PASS ********`). A folder that could not be listed keeps its
     error on the status line. The log is in memory only (the last 200
@@ -715,7 +717,9 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   order mark, so Excel opens non-ASCII names correctly. The semicolon is
   what a spreadsheet set up for a decimal comma expects (German Excel opens
   the file with a double-click); one set up for `,` asks for the separator
-  in its import dialog.
+  in its import dialog. All of these texts are in the user's language - the
+  column names, *Type*'s words, the counts, the proposed file names - while
+  the dates keep the form shown here in every language.
 - **Extras > Open prompt** (in the file context menu's Extras submenu):
   starts the operating system's command line program
   in the folder of the active tab, detached from UltraFiler (closing the file

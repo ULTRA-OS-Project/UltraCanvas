@@ -393,6 +393,8 @@ endif()
 
 add_executable(FileLockTest ${FILE_LOCK_SOURCES})
 target_include_directories(FileLockTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+# FileLockText goes through Tr; UltraLocalisation is UI-free.
+target_link_libraries(FileLockTest PRIVATE UltraLocalisation)
 target_compile_features(FileLockTest PRIVATE cxx_std_20)
 if(ULTRACANVAS_HAS_NATIVE_FILE_LOCK)
     target_compile_definitions(FileLockTest PRIVATE ULTRACANVAS_HAS_NATIVE_FILE_LOCK)
@@ -7459,6 +7461,11 @@ target_include_directories(FilerConnectionLogTest PRIVATE
     ${ULTRACANVAS_ROOT}/Apps/UltraFiler
 )
 target_compile_features(FilerConnectionLogTest PRIVATE cxx_std_20)
+# The log's own words go through Tr; UltraLocalisation is UI-free. The test
+# reads the shipped catalogues, for the log in every language.
+target_link_libraries(FilerConnectionLogTest PRIVATE UltraLocalisation)
+target_compile_definitions(FilerConnectionLogTest PRIVATE
+    ULTRACANVAS_LOCALE_DIR="${ULTRACANVAS_ROOT}/media/locale")
 set_target_properties(FilerConnectionLogTest PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )

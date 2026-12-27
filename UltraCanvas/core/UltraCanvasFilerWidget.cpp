@@ -51,6 +51,8 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.75.4 - the hover strip's tips and what a Compress entry stores with each file
+//                  (DescribeCompressParameters) go through Tr
 // Version: 1.75.3 - the info bar's counts ("12 items", "3 items selected"), what an empty display
 //                  says, the hidden-items notice and what a delete reports are in the user's language
 // Version: 1.75.2 - RenderFileThumbnail: a text page is the page alone, without the box's empty sides
@@ -255,7 +257,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -9308,7 +9310,7 @@ namespace UltraCanvas {
                     AdvancePendingDelete();
                     continue;
                 }
-                std::string reason = ec ? ec.message() : std::string("unknown error");
+                std::string reason = ec ? ec.message() : Tr("unknown error");
                 if (inUse) reason = InUseReason(holders);
                 if (pd->skipFailedForAll) {
                     pd->skipped.push_back({e.path, failedPath.empty()
@@ -11425,15 +11427,19 @@ namespace UltraCanvas {
 
     std::string UltraCanvasFilerWidget::DescribeCompressParameters(
             const std::string& extension, const FilerTarSettings& tar) {
+        // What is stored with each file: "Each file: own modification time,
+        // own permissions; links as links".
+        auto stored = [](const std::string& what, bool linksAsLinks) {
+            return TrF("Each file: {0}", what) + "; " +
+                   (linksAsLinks ? Tr("links as links") : Tr("links as the files they point to"));
+        };
         // ZIP and 7-Zip pack at libarchive's defaults.
         if (extension == "zip")
-            return "zip -r -6 <files>   (Deflate, level 6)\n"
-                   "Each file: own modification time, own permissions; "
-                   "links as the files they point to";
+            return "zip -r -6 <files>   (" + TrF("{0}, level {1}", "Deflate", 6) + ")\n" +
+                   stored(Tr("own modification time") + ", " + Tr("own permissions"), false);
         if (extension == "7z")
-            return "7z a -m0=LZMA -mx=6 <files>   (LZMA, level 6)\n"
-                   "Each file: own modification time; "
-                   "links as the files they point to";
+            return "7z a -m0=LZMA -mx=6 <files>   (" + TrF("{0}, level {1}", "LZMA", 6) + ")\n" +
+                   stored(Tr("own modification time"), false);
         if (!IsTarExtension(extension)) return std::string();
 
         std::string command = "tar";
@@ -11462,12 +11468,12 @@ namespace UltraCanvas {
         else
             command += " -cf - <files> | " + compressor;
 
-        std::string kept = "Each file: ";
-        kept += tar.keepTimestamps ? "own modification time" : "the packing time";
-        kept += tar.keepPermissions ? ", own permissions" : ", permissions 0644 (folders 0755)";
-        kept += tar.keepOwner ? ", owner and group" : ", no owner";
-        kept += tar.storeSymlinks ? "; links as links" : "; links as the files they point to";
-        return command + "\n" + kept;
+        const std::string kept =
+                (tar.keepTimestamps ? Tr("own modification time") : Tr("the packing time")) + ", " +
+                (tar.keepPermissions ? Tr("own permissions")
+                                     : TrF("permissions {0} (folders {1})", "0644", "0755")) + ", " +
+                (tar.keepOwner ? Tr("owner and group") : Tr("no owner"));
+        return command + "\n" + stored(kept, tar.storeSymlinks);
     }
 
     void UltraCanvasFilerWidget::CompressSelection(const std::string& extension) {
@@ -18241,22 +18247,22 @@ namespace UltraCanvas {
         if (iconAction >= 0) {
             // Say what each button does to the file and give its keyboard
             // shortcut, so the strip also teaches the keys.
-            static const char* kIconMenuTips[] = {
-                "Copy to clipboard (Ctrl+C)",
-                "Cut to clipboard (Ctrl+X)",
-                "Rename (F2)",
-                "Delete (Del)",
+            const std::string kIconMenuTips[] = {
+                Tr("Copy to clipboard (Ctrl+C)"),
+                Tr("Cut to clipboard (Ctrl+X)"),
+                Tr("Rename (F2)"),
+                Tr("Delete (Del)"),
             };
             target = TooltipTarget::IconButton;
             entry  = iconEntry;
             action = iconAction;
             text   = kIconMenuTips[iconAction];
             if (!IconMenuActionEnabled(static_cast<IconMenuAction>(iconAction))) {
-                static const char* kIconMenuOffTips[] = {
-                    "",
-                    "Cut is not available on a drive - copy, then delete",
-                    "Rename is not available on this drive",
-                    "Delete is not available on this drive",
+                const std::string kIconMenuOffTips[] = {
+                    std::string(),
+                    Tr("Cut is not available on a drive - copy, then delete"),
+                    Tr("Rename is not available on this drive"),
+                    Tr("Delete is not available on this drive"),
                 };
                 text = kIconMenuOffTips[iconAction];
             }
