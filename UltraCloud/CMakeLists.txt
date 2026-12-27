@@ -48,14 +48,14 @@ if(NOT WIN32)
     target_link_libraries(UltraCloud PUBLIC ${CMAKE_DL_LIBS})   # provider plug-ins (dlopen)
 endif()
 
+# The signature on a request to Cloudflare R2 (UltraCloudAwsSignature.cpp).
+target_link_libraries(UltraCloud PUBLIC UltraCrypt)
+
 # Secrets live in UltraVault (VaultSecretStore); there is no file store of
 # UltraCloud's own any more, so the module needs the vault. The definition
 # stays for consumers that still test for it.
 target_compile_definitions(UltraCloud PUBLIC ULTRACLOUD_USE_ULTRAVAULT=1)
 target_link_libraries(UltraCloud PUBLIC UltraVault)
-
-# The signature on a request to Cloudflare R2 (UltraCloudAwsSignature.cpp).
-target_link_libraries(UltraCloud PUBLIC UltraCrypt)
 
 # UltraNet (HTTP, URL and Base64 helpers) through its home - the shared core
 # that absorbed it, or the archive under a static core ("MODULE HOMES" in

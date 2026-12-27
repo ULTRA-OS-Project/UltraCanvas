@@ -58,11 +58,11 @@ What already existed and stays where it is:
 |---|---|---|---|---|
 | Nextcloud / ownCloud | WebDAV PUT under `/remote.php/dav/files/<user>/` | OCS Share API (`shareType=3`), with password, expiry, label | app password (Basic) | `https://cloud.example.com/s/<token>` |
 | WebDAV server | WebDAV PUT; DELETE and MOVE, so it is a drive too | `publicBaseUrl` + path, when the DAV root is also served as a web folder | Basic | `https://files.example.org/pub/<path>` |
+| Cloudflare R2 | `PutObject` up to 100 MiB, a multipart upload in parts of 64 MiB above; always in the Standard class | `publicBaseUrl` + path when the bucket has a public address; otherwise, or when an expiry is asked for, a signed address that ends after 7 days at the latest (`ShareLink::expiresAt`) | Access Key ID + Secret Access Key of an R2 API token, AWS Signature Version 4 | `https://files.example.org/<path>`, or `https://<account ID>.r2.cloudflarestorage.com/<bucket>/<path>?X-Amz-…` |
 | Dropbox | `files/upload` up to 150 MB, an upload session (`upload_session/start` → `append_v2` → `finish`) in 8 MiB chunks above | `sharing/create_shared_link_with_settings` (password + expiry on paid plans); an existing link is reused | OAuth2 + PKCE, offline access | `https://www.dropbox.com/scl/fi/…` |
 | OneDrive | Graph `PUT …:/content` up to 4 MB, an upload session in 10 MiB chunks above | Graph `createLink` (anonymous view; password + expiry on personal accounts) | OAuth2 + PKCE, `offline_access` | `https://1drv.ms/…` |
 | Google Drive | multipart `files.create` (or a media update when the name exists) up to 5 MB, a resumable upload in 8 MiB chunks above | `permissions.create` (anyone with the link) + the file's `webViewLink`; no password / expiry | OAuth2 + PKCE, `access_type=offline` | `https://drive.google.com/file/d/<id>/view` |
 | ULTRA OS Cloud | a link of the store portal's for this one file, then `PUT` to the object storage behind it, up to just under 5 GB | — (not built yet) | the account's own sign-in, OAuth2 + PKCE | not possible yet |
-| Cloudflare R2 | `PutObject` up to 100 MiB, a multipart upload in parts of 64 MiB above; always in the Standard class | `publicBaseUrl` + path when the bucket has a public address; otherwise, or when an expiry is asked for, a signed address that ends after 7 days at the latest (`ShareLink::expiresAt`) | Access Key ID + Secret Access Key of an R2 API token, AWS Signature Version 4 | `https://files.example.org/<path>`, or `https://<account ID>.r2.cloudflarestorage.com/<bucket>/<path>?X-Amz-…` |
 | FTP / FTPS / SFTP | `UltraNet_FtpUpload`, missing folders created on the way | — (no FTP request mints a link) | user + password (`CURLOPT_USERNAME` / `CURLOPT_PASSWORD`); on `sftp://` a private key too (`Credentials::privateKeyFile`, the password as its passphrase); implicit TLS on `ftps://`, explicit on `ftpes://` | not possible from an app |
 | iCloud Drive | — | Finder / share sheet only | — | not possible from an app |
 | Demo (in memory) | in process | in process | — | `https://demo.ultra-os.local/s/<n>` |
@@ -198,41 +198,11 @@ files.content.read files.content.write sharing.read sharing.write`
 offline_access`; Google `https://www.googleapis.com/auth/drive`
 (`access_type=offline`, `prompt=consent`).
 
-### The ULTRA OS Cloud
-
-The storage every ULTRA OS account has (`UltraOsProvider`, id `ultraos`):
-some of it free, more by the month or the year. The store portal keeps the
-folders, the names and the limit; the files lie in an object storage behind
-it (Cloudflare R2), and the service is described in
-`Server/UltraStorePortal/README.md`, *Cloud storage*.
-
-- **Signing in** opens the account's own page (`https://account.ultraos.eu`)
-  as the public client `ultraaccount`, which is built in: there is no secret
-  and no sign-in service in between. The scope `cloud_storage` is what lets
-  the token ask for files.
-- **An upload** asks the portal for room, sends the file straight from the
-  disk to the link it gets, and tells the portal that it is there; only then
-  it is a file. One that does not get through is cancelled, so that its room
-  is free again at once.
-- **The account's token goes to the portal alone**, never to the object
-  storage: its links are signed for one file and a few minutes. A link that
-  does not begin with `https://` is not followed.
-- **Not encrypted by the provider.** An application that promises that only
-  the person can read a file encrypts it before `Upload`.
-- `ULTRACLOUD_ULTRAOS_ACCOUNT_URL` and `ULTRACLOUD_ULTRAOS_STORE_URL` name
-  another installation, both the same address when its account has no host of
-  its own. Without a storage connected there, adding the account says so.
-
-To try it without an account anywhere, run the portal with the storage
-stand-in behind it (`Server/UltraStorePortal/tests/s3_stand_in.py`); the last
-test of `Tests/UltraCloud/test_ultraos.cpp` runs against it when
-`ULTRACLOUD_TEST_ULTRAOS_URL` and `ULTRACLOUD_TEST_ULTRAOS_TOKEN` are set.
-
 ### Cloudflare R2
 
 One bucket of the person's own Cloudflare account as a drive (`R2Provider`,
 id `r2`), over [R2's S3 API](https://developers.cloudflare.com/r2/api/s3/api/).
-It is another thing than the ULTRA OS Cloud above, which also keeps its files
+It is another thing than the ULTRA OS Cloud below, which also keeps its files
 on R2, but on ULTRA OS's account and behind the store portal.
 
 **Setting it up.** In the Cloudflare dashboard, under *R2 Object Storage*:
@@ -292,6 +262,36 @@ The last test of `Tests/UltraCloud/test_r2.cpp` runs against a real bucket
 when `ULTRACLOUD_TEST_R2_URL`, `ULTRACLOUD_TEST_R2_KEY_ID` and
 `ULTRACLOUD_TEST_R2_SECRET` are set. It works in a folder of its own,
 `uctest-<time>`, and removes it.
+
+### The ULTRA OS Cloud
+
+The storage every ULTRA OS account has (`UltraOsProvider`, id `ultraos`):
+some of it free, more by the month or the year. The store portal keeps the
+folders, the names and the limit; the files lie in an object storage behind
+it (Cloudflare R2), and the service is described in
+`Server/UltraStorePortal/README.md`, *Cloud storage*.
+
+- **Signing in** opens the account's own page (`https://account.ultraos.eu`)
+  as the public client `ultraaccount`, which is built in: there is no secret
+  and no sign-in service in between. The scope `cloud_storage` is what lets
+  the token ask for files.
+- **An upload** asks the portal for room, sends the file straight from the
+  disk to the link it gets, and tells the portal that it is there; only then
+  it is a file. One that does not get through is cancelled, so that its room
+  is free again at once.
+- **The account's token goes to the portal alone**, never to the object
+  storage: its links are signed for one file and a few minutes. A link that
+  does not begin with `https://` is not followed.
+- **Not encrypted by the provider.** An application that promises that only
+  the person can read a file encrypts it before `Upload`.
+- `ULTRACLOUD_ULTRAOS_ACCOUNT_URL` and `ULTRACLOUD_ULTRAOS_STORE_URL` name
+  another installation, both the same address when its account has no host of
+  its own. Without a storage connected there, adding the account says so.
+
+To try it without an account anywhere, run the portal with the storage
+stand-in behind it (`Server/UltraStorePortal/tests/s3_stand_in.py`); the last
+test of `Tests/UltraCloud/test_ultraos.cpp` runs against it when
+`ULTRACLOUD_TEST_ULTRAOS_URL` and `ULTRACLOUD_TEST_ULTRAOS_TOKEN` are set.
 
 ### Provider plug-ins
 
