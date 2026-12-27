@@ -19,6 +19,8 @@
 //   | Handling       |                                                    |
 //   |   Transfer images                                                   |
 //   |   Video previews                                                    |
+//   |   Copy messages                                                     |
+//   |   Translation  |                                                    |
 //   | Networks       |                                                    |
 //   |   Accounts     |                                                    |
 //   |   Local network|                                                    |
@@ -35,6 +37,8 @@
 //
 // Version: 0.10.0 - Networks > Devices: the earlier chats copied from another device - the hooks historyState
 //                   and requestHistory, RefreshHistory, HistoryText
+// Version: 0.9.1 - Handling > Translation: Translate offered or not, into which language, and the languages
+//                   on this device
 // Version: 0.9.0 - Networks > Devices: a logout confirmed by an authenticator's code - the hooks startLogOutCode,
 //                  finishLogOutCode, removeLogOutCode; logOutDevice and askBackIn take the code
 // Version: 0.1.9 - Networks > Devices: a device's own menu - rename, remove, sign out, log out, let back in,
@@ -48,7 +52,7 @@
 // Version: 0.1.2 - General > Startup: manually, or when the computer starts
 // Version: 0.1.1 - the look applies at once too
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -67,6 +71,8 @@ class UltraCanvasWindowBase;
 }
 
 namespace ChatCube {
+
+class Translation;
 
 class ChatCubeSettingsWindow {
 public:
@@ -166,6 +172,8 @@ public:
         std::function<void(const std::string& typed, std::function<void(const std::string& error)> done)>
             giveSpareKey, becomeMainDevice;
         std::function<void(std::function<void(const std::string& error)> done)> deleteSpareKey;
+        // Handling > Translation; null: this build has none, and no page.
+        Translation* translation = nullptr;
     };
 
     ChatCubeSettingsWindow(Settings& settings, std::string version, std::string dataFolder, Hooks hooks);
@@ -189,6 +197,8 @@ public:
     void RefreshDevices();
     // A device being linked from here came a step further.
     void DeviceLinkChanged(const UltraIMDeviceLink& link);
+    // A language came, went or is on its way (Handling > Translation).
+    void RefreshLanguages();
 
     struct State;
 

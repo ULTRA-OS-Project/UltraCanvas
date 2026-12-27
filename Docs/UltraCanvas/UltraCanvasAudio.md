@@ -13,6 +13,7 @@ Cross-platform audio **playback** and **recording** for UltraCanvas.
   - [Resource](#resource)
   - [File facts and tags — `UltraCanvasAudioFileInfo.h`](#file-facts-and-tags--ultracanvasaudiofileinfoh)
   - [Adding a codec](#adding-a-codec)
+  - [Effects](#effects)
   - [Playback (non-visual)](#playback-non-visual)
   - [Recording (non-visual)](#recording-non-visual)
   - [Devices & permission](#devices--permission)
@@ -190,6 +191,13 @@ RegisterMediaCodec(codec);
 See [UltraCanvasMediaCodecRegistry.md](UltraCanvasMediaCodecRegistry.md) for the
 rest — encode callbacks, content probes for an ambiguous extension, and the
 upgrade rules when two registrations claim the same format.
+
+### Effects
+
+What changes a decoded sound - volume, filters, echo, reverb, speed and more -
+is the AudioFX module: `UltraCanvasAudioFXBridge.h` turns a `UCAudio` into a
+buffer its effects work on (`AudioFX_FromAudio`) and back (`AudioFX_ToAudio`).
+See `Docs/Modules/AudioFX/README.md`.
 
 ### Playback (non-visual)
 
