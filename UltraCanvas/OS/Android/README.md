@@ -596,7 +596,10 @@ Limits to know:
   microphone's timestamps come from different clocks on many devices, so they
   cannot be compared directly. Sync is therefore as good as the two streams'
   start latencies are equal, which is typically within a frame.
-- Like everything here, none of it has run on a device yet.
+- Playback, thumbnails and recording have not run on a device yet. The camera
+  has on the emulator: CI's `emulator-qrreader` job is refused it, is then
+  allowed it, and gets the virtual camera's preview, upright and filling
+  QRreader's page (Android 14, seen 2026-12-27).
 
 ## Diagnostics: seeing anything at all
 
