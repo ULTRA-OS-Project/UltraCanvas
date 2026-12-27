@@ -964,7 +964,10 @@ jobs:
           # The script keeps what the runner image has, installs what is
           # missing, and compiles nothing where Homebrew has no bottle (an
           # Intel Mac): see its header.
-          scripts/ci-macos-tools.sh cmake pkg-config ccache autoconf autoconf-archive automake libtool nasm
+          # gzip is GNU's: scripts/vcpkg_seed_gnu_sources.py makes pixman's,
+          # freetype's and fontconfig's source archives from git mirrors with
+          # it, and Apple's program writes a file with another checksum.
+          scripts/ci-macos-tools.sh cmake pkg-config ccache autoconf autoconf-archive automake libtool nasm gzip
           # libcurl: use Apple's system libcurl (SecureTransport-family
           # backend) — already present on every macOS install, so we add
           # no extra dependency for UltraNet on this platform.
@@ -1019,7 +1022,9 @@ jobs:
       # of the libraries the binary cache restores too, which the build never
       # fetches - without building anything. Best effort: an outage now must
       # not fail a build that may download nothing; only a complete fetch is
-      # saved, so a failed one is tried again by the next run.
+      # saved, so a failed one is tried again by the next run - the script
+      # reads vcpkg's log for that, since vcpkg calls a fetch with a source
+      # missing a success.
       - name: Download the bundled libraries' sources (macOS)
         if: runner.os == 'macOS' && steps.vcpkg-assets.outputs.cache-hit != 'true'
         id: vcpkg-fetch

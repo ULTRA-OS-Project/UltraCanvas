@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Put the GNU source archives a vcpkg manifest needs into vcpkg's download
-cache, fetched from other GNU mirrors, before vcpkg runs.
+"""Put the source archives of GNU and gitlab.freedesktop.org that a vcpkg
+manifest needs where vcpkg looks for them first, fetched from other mirrors,
+before vcpkg runs.
 
 Why: vcpkg's GNU ports (gperf, libiconv, gettext, ...) download only from
 ftpmirror.gnu.org and ftp.gnu.org. When both time out - as they did twice in
@@ -10,6 +11,14 @@ file. vcpkg takes an archive already in its downloads folder when the file's
 SHA512 is the one the port names, so fetching it beforehand from any mirror
 is enough, and the hash keeps it honest.
 
+pixman, freetype and fontconfig have one address only, gitlab.freedesktop.org,
+which refuses build machines from time to time: with 429 (pixman on pull
+request #1622, freetype on #1691), or with a page in the archive's place
+(pixman on #1691, which cost that run its macOS build). No other site has the
+same archive file, but the archive is `git archive` of a tag through GNU gzip,
+so the tag taken from a git mirror gives the same file, byte for byte - and
+the port's SHA512 decides whether it did.
+
 What it does:
   1. the ports the manifest needs: its dependencies (with the features asked
      for) and theirs, recursively, from the vcpkg checkout's ports/ and any
@@ -17,19 +26,31 @@ What it does:
      the set is never too small;
   2. in each port's portfile.cmake, every vcpkg_download_distfile whose URLS
      name a GNU host, with its FILENAME and SHA512 (${VERSION} and the like
-     filled in from the port's vcpkg.json);
-  3. for each archive missing from the downloads folder, or there with
-     another hash: the port's own URLs, then the same path on other GNU
-     mirrors, until one gives the right SHA512.
+     filled in from the port's vcpkg.json), and every vcpkg_from_gitlab whose
+     repository GIT_MIRRORS below lists;
+  3. for each archive missing there, or there with another hash: a GNU one
+     from the port's own URLs, then the same path on other GNU mirrors; a
+     GitLab one made from the tag on each git mirror; until one gives the
+     right SHA512. GitLab itself is not asked here: vcpkg does that for what
+     is still missing.
+
+Making an archive needs git and GNU gzip. The gzip macOS comes with is another
+program, which compresses the same tar to another file: `brew install gzip`.
 
 A failure here is never fatal: vcpkg then tries itself, as before.
 
 Usage:
-  vcpkg_seed_gnu_sources.py --vcpkg-root DIR --manifest DIR --downloads DIR
+  vcpkg_seed_gnu_sources.py --vcpkg-root DIR --manifest DIR
+                            (--downloads DIR | --asset-cache DIR)
                             [--feature NAME]... [--overlay DIR]... [--mirror URL]...
                             [--dry-run]
-  --mirror  another GNU tree to try first (its URL ends in /gnu/), e.g. a
-            mirror near the runner
+  --downloads    vcpkg's downloads folder: each archive under its file name
+  --asset-cache  the folder of a file:// asset cache (X_VCPKG_ASSET_SOURCES):
+                 each archive under its SHA512, as vcpkg keeps them. For a run
+                 that fills such a cache: what vcpkg finds in its downloads
+                 folder it does not add to the asset cache.
+  --mirror       another GNU tree to try first (its URL ends in /gnu/), e.g. a
+                 mirror near the runner
 """
 
 import argparse
@@ -37,8 +58,11 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 import urllib.request
+from functools import partial
 from pathlib import Path
 
 # The same tree on other hosts, tried after the port's own URLs: the GNU
@@ -54,6 +78,28 @@ MIRRORS = [
 ]
 GNU_PATH = re.compile(r"https?://(?:ftpmirror\.gnu\.org|ftp\.gnu\.org/pub|ftp\.gnu\.org)/gnu/(.+)$")
 DISTFILE = re.compile(r"vcpkg_download_distfile\s*\((.*?)\)", re.S)
+
+# Git mirrors of the repositories vcpkg_from_gitlab ports name, the projects'
+# own first. A mirror needs no trust: what its tag gives is used only when it
+# is, byte for byte, the archive the port's SHA512 stands for.
+GIT_MIRRORS = {
+    "gitlab.freedesktop.org/freetype/freetype": [
+        "https://github.com/freetype/freetype",
+    ],
+    "gitlab.freedesktop.org/fontconfig/fontconfig": [
+        "https://github.com/fontconfig/fontconfig",
+        "https://github.com/NoMercy-CI-Mirrors/fontconfig",
+    ],
+    "gitlab.freedesktop.org/pixman/pixman": [
+        "https://github.com/X11Libre/mirror.fdo.pixman",
+        "https://github.com/sailfishos-mirror/pixman",
+        "https://github.com/NoMercy-CI-Mirrors/pixman",
+    ],
+}
+FROM_GITLAB = re.compile(r"vcpkg_from_gitlab\s*\((.*?)\)", re.S)
+STRING_REPLACE = re.compile(r'string\s*\(\s*REPLACE\s+"([^"]*)"\s+"([^"]*)"\s+(\w+)\s+"([^"]*)"\s*\)')
+# Where GNU gzip may be: on PATH, or in Homebrew's own folder of the formula.
+GZIPS = ["gzip", "/opt/homebrew/opt/gzip/bin/gzip", "/usr/local/opt/gzip/bin/gzip"]
 TIMEOUT = 60
 
 
@@ -115,10 +161,10 @@ def closure(manifest, features, ports_roots):
     return wanted
 
 
-def substitute(text, spec):
+def substitute(text, spec, more=None):
     version = str(spec.get("version") or spec.get("version-semver") or spec.get("version-date")
                   or spec.get("version-string") or "")
-    values = {"VERSION": version, "PORT": spec.get("name", "")}
+    values = {"VERSION": version, "PORT": spec.get("name", ""), **(more or {})}
     return re.sub(r"\$\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text)
 
 
@@ -139,6 +185,66 @@ def gnu_archives(directory):
             continue
         found.append((filename.group(1), sha512.group(1).lower(), urls, paths[0]))
     return found
+
+
+def gitlab_archives(directory):
+    """(file name, sha512, git ref, folder in the archive, git mirrors) of every
+    archive the port takes from a GitLab whose repository has mirrors."""
+    spec = read_json(directory / "vcpkg.json") or {}
+    try:
+        portfile = (directory / "portfile.cmake").read_text(encoding="utf-8")
+    except OSError:
+        return []
+    variables = {}  # freetype's tag: the version with its dots replaced
+    for old, new, name, value in STRING_REPLACE.findall(portfile):
+        variables[name] = substitute(value, spec, variables).replace(old, new)
+    found = []
+    for block in FROM_GITLAB.findall(portfile):
+        block = substitute(block, spec, variables)
+        values = {}
+        for key in ("GITLAB_URL", "REPO", "REF", "SHA512"):
+            match = re.search(rf'\b{key}\s+"?([^\s")]+)"?', block)
+            values[key] = match.group(1) if match else ""
+        host = re.sub(r"^https?://", "", values["GITLAB_URL"]).rstrip("/")
+        repo, ref, sha512 = values["REPO"], values["REF"], values["SHA512"].lower()
+        mirrors = GIT_MIRRORS.get(f"{host}/{repo}")
+        if not mirrors or not ref or "${" in ref or not re.fullmatch(r"[0-9a-f]{128}", sha512):
+            continue
+        # The names vcpkg_from_gitlab.cmake gives the file and GitLab the folder.
+        filename = f"{repo.replace('/', '-')}-{ref.replace('/', '_-')}.tar.gz"
+        folder = f"{repo.rsplit('/', 1)[-1]}-{ref.replace('/', '-')}/"
+        wanted = ref if re.fullmatch(r"[0-9a-f]{40}", ref) else f"refs/tags/{ref}"
+        found.append((filename, sha512, wanted, folder, mirrors))
+    return found
+
+
+def gnu_gzip():
+    """GNU gzip's command, or None: another program's file has another hash."""
+    for command in GZIPS:
+        try:
+            said = subprocess.run([command, "--version"], capture_output=True, text=True, timeout=TIMEOUT)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if re.match(r"gzip \d", said.stdout):
+            return command
+    return None
+
+
+def git_archive(url, ref, folder, gzip, target):
+    """Write to target the .tar.gz GitLab makes of ref, from the mirror at url."""
+    # Never a question for a login: a mirror that has gone is the next one's turn.
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="true",
+               GIT_HTTP_LOW_SPEED_LIMIT="1000", GIT_HTTP_LOW_SPEED_TIME="30")
+    with tempfile.TemporaryDirectory(prefix="vcpkg-seed-") as repo:
+        git = ["git", "-C", repo, "-c", "credential.helper=", "-c", "tar.umask=0002"]
+        for step in (["init", "-q", "--bare"], ["fetch", "-q", "--depth", "1", "--no-tags", url, ref]):
+            subprocess.run(git + step, env=env, check=True, timeout=2 * TIMEOUT, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        tar = Path(repo) / "archive.tar"
+        subprocess.run(git + ["archive", "--format=tar", f"--prefix={folder}", "-o", str(tar), "FETCH_HEAD^{commit}"],
+                       env=env, check=True, timeout=TIMEOUT, stderr=subprocess.DEVNULL)
+        with open(tar, "rb") as source, open(target, "wb") as out:
+            subprocess.run([gzip, "-n"], stdin=source, stdout=out, check=True, timeout=TIMEOUT)
 
 
 def sha512_of(path):
@@ -163,7 +269,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--vcpkg-root", required=True)
     parser.add_argument("--manifest", required=True, help="the folder holding vcpkg.json")
-    parser.add_argument("--downloads", required=True)
+    where = parser.add_mutually_exclusive_group(required=True)
+    where.add_argument("--downloads", help="vcpkg's downloads folder")
+    where.add_argument("--asset-cache", help="the folder of a file:// asset cache")
     parser.add_argument("--feature", action="append", default=[])
     parser.add_argument("--overlay", action="append", default=[], help="an overlay ports folder")
     parser.add_argument("--mirror", action="append", default=[], help="a GNU tree ending in /gnu/, tried first")
@@ -175,45 +283,54 @@ def main():
         log(f"no vcpkg.json in {args.manifest}; nothing to seed")
         return 0
     ports_roots = list(args.overlay) + [str(Path(args.vcpkg_root) / "ports")]
-    downloads = Path(args.downloads)
-    downloads.mkdir(parents=True, exist_ok=True)
+    place = Path(args.asset_cache or args.downloads)
+    place.mkdir(parents=True, exist_ok=True)
 
+    # file name: (port, sha512, [(where it comes from, what writes it to a path)])
     archives = {}
+    gzip = gnu_gzip()
+    first = [m if m.endswith("/") else m + "/" for m in args.mirror]
     for name in sorted(closure(manifest, args.feature, ports_roots)):
         directory = port_dir(name, ports_roots)
-        if directory:
-            for archive in gnu_archives(directory):
-                archives[archive[0]] = (name,) + archive
+        if not directory:
+            continue
+        for filename, sha512, urls, gnu_path in gnu_archives(directory):
+            candidates = [m + gnu_path for m in first] + urls + [m + gnu_path for m in MIRRORS]
+            archives[filename] = (name, sha512, [(url, partial(fetch, url)) for url in candidates])
+        for filename, sha512, ref, folder, mirrors in gitlab_archives(directory):
+            if not gzip:
+                log(f"{filename} ({name}): needs GNU gzip to make (brew install gzip); vcpkg will try itself")
+                continue
+            archives[filename] = (name, sha512, [
+                (f"{url} {ref}", partial(git_archive, url, ref, folder, gzip)) for url in mirrors])
     if not archives:
-        log("the manifest needs no GNU archive")
+        log("the manifest needs no archive this script has mirrors for")
         return 0
 
-    for filename, (port, _, sha512, urls, gnu_path) in sorted(archives.items()):
-        target = downloads / filename
+    for filename, (port, sha512, sources) in sorted(archives.items()):
+        target = place / (sha512 if args.asset_cache else filename)
         if target.is_file() and sha512_of(target) == sha512:
             log(f"{filename} ({port}): already there")
             continue
-        first = [m if m.endswith("/") else m + "/" for m in args.mirror]
-        candidates = [m + gnu_path for m in first] + urls + [m + gnu_path for m in MIRRORS]
         if args.dry_run:
-            log(f"{filename} ({port}): would fetch from {len(candidates)} places, first {candidates[0]}")
+            log(f"{filename} ({port}): would fetch from {len(sources)} places, first {sources[0][0]}")
             continue
-        partial = downloads / (filename + ".seed-part")
-        for url in candidates:
+        unchecked = place / (target.name + ".seed-part")
+        for source, write in sources:
             try:
-                fetch(url, partial)
-                if sha512_of(partial) != sha512:
-                    log(f"{filename}: {url} gave another file; next mirror")
+                write(unchecked)
+                if sha512_of(unchecked) != sha512:
+                    log(f"{filename}: {source} gave another file; next mirror")
                     continue
-                os.replace(partial, target)
-                log(f"{filename} ({port}): from {url}")
+                os.replace(unchecked, target)
+                log(f"{filename} ({port}): from {source}")
                 break
             except Exception as error:  # a mirror down, slow or refusing: the next one
-                log(f"{filename}: {url} failed ({error.__class__.__name__}); next mirror")
+                log(f"{filename}: {source} failed ({error.__class__.__name__}); next mirror")
         else:
             log(f"{filename} ({port}): no mirror had it; vcpkg will try itself")
-        if partial.exists():
-            partial.unlink()
+        if unchecked.exists():
+            unchecked.unlink()
     return 0
 
 
