@@ -18,6 +18,7 @@
   "\"{0}\" is still being fetched from the drive": "“{0}” vẫn đang được tải từ ổ đĩa",
   "\"{0}\" removed from the list - the folder is unchanged": "Đã xóa “{0}” khỏi danh sách - thư mục vẫn giữ nguyên",
   "\"{0}\" was not copied: {1}": "\"{0}\" chưa được sao chép: {1}",
+  "(does not exist yet)": "(chưa tồn tại)",
   "(stopped at {0})": "(dừng ở {0})",
   "5 s clip": "Đoạn 5 giây",
   "A download is still running — quit anyway?": "Một lượt tải xuống vẫn đang chạy — vẫn thoát?",
@@ -54,6 +55,10 @@
   "An upload is still running — quit anyway?": "Một lượt tải lên vẫn đang chạy — vẫn thoát?",
   "An upload is still waiting — quit anyway?": "Một lượt tải lên vẫn đang chờ — vẫn thoát?",
   "Any other file, when this system has a program registered for that kind of file:": "Mọi tệp khác, khi hệ thống này có chương trình được đăng ký cho loại tệp đó:",
+  "Application data": "Dữ liệu ứng dụng",
+  "Application data (local)": "Dữ liệu ứng dụng (cục bộ)",
+  "Application data (roaming)": "Dữ liệu ứng dụng (chuyển vùng)",
+  "Application launchers": "Trình khởi chạy ứng dụng",
   "Applied to {n} item.": {
     "other": "Đã áp dụng cho {n} mục."
   },
@@ -61,6 +66,7 @@
   "Apply to all {n} remaining conflict": {
     "other": "Áp dụng cho tất cả {n} xung đột còn lại"
   },
+  "Apps": "Ứng dụng",
   "Archives": "Tệp nén",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Tệp nén - cách Nén đóng gói TAR: mức nén và số luồng của từng trình nén, định dạng tiêu đề, những gì được lưu của mỗi tệp và các tên bị loại ra.",
   "As the system says": "Theo hệ thống",
@@ -109,15 +115,22 @@
   "Compression level - higher packs smaller, and slower:": "Mức nén - càng cao càng nhỏ, và càng chậm:",
   "Computer - show all drives": "Máy tính - hiện tất cả ổ đĩa",
   "Computer: drives and main folders": "Máy tính: ổ đĩa và các thư mục cơ bản",
+  "Configuration": "Cấu hình",
   "Configure drive": "Cấu hình ổ đĩa",
+  "Connecting to {0} and reading {1}": "Đang kết nối với {0} và đọc {1}",
+  "Connection log": "Nhật ký kết nối",
   "Connection log - every step of the connections to the drives": "Nhật ký kết nối - mọi bước kết nối đến các ổ đĩa",
   "Connection log - remote drives": "Nhật ký kết nối - ổ đĩa từ xa",
   "Connection log...": "Nhật ký kết nối...",
   "Copy dialog style": "Kiểu hộp thoại sao chép",
   "Copy the tab on show to the clipboard - the error report or the whole message log": "Sao chép tab đang hiển thị vào bảng tạm - báo cáo lỗi hoặc toàn bộ nhật ký thông báo",
   "Copying files by drag & drop": "Sao chép tệp bằng kéo và thả",
+  "Core dumps (systemd)": "Tệp dump bộ nhớ (systemd)",
   "Could not launch {0}: {1}": "Không thể khởi chạy {0}: {1}",
   "Could not open a window for {0}": "Không thể mở cửa sổ cho {0}",
+  "Crash dumps": "Tệp dump sự cố",
+  "Crash dumps (Windows)": "Tệp dump sự cố (Windows)",
+  "Crash reports": "Báo cáo sự cố",
   "Creating folder on the drive": "Đang tạo thư mục trên ổ đĩa",
   "Creating folder {0} on the drive": "Đang tạo thư mục {0} trên ổ đĩa",
   "CSV files": "Tệp CSV",
@@ -146,6 +159,9 @@
   "Drive \"{0}\" saved": "Đã lưu ổ đĩa “{0}”",
   "Drive background colour": "Màu nền ổ đĩa",
   "Drive background colour:": "Màu nền ổ đĩa:",
+  "drive space|Free": "Còn trống",
+  "drive space|Used": "Đã dùng",
+  "drive space|used": "dùng",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Thả vào thư mục - tác dụng khi kéo tệp vào một thư mục trong vùng hiển thị tệp:",
   "e.g. *.bak": "vd. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "vd. *.cpp; *.h  (để trống: tất cả các tệp)",
@@ -164,12 +180,14 @@
   "Ending the programs using {0}...": "Đang kết thúc các chương trình đang dùng {0}...",
   "Enter location": "Nhập vị trí",
   "Enter location…": "Nhập vị trí…",
+  "Error reports": "Báo cáo lỗi",
   "Error: {0}": "Lỗi: {0}",
   "Errors": "Lỗi",
   "Even as administrator, no program was found that locks a file on {0}. The system itself or a virus scanner may be reading it for a moment - try again.": "Ngay cả với quyền quản trị viên cũng không tìm thấy chương trình nào khóa tệp trên {0}. Có thể chính hệ thống hoặc trình quét vi-rút đang đọc ổ trong chốc lát - hãy thử lại.",
   "Every change applies straight away and is saved; there is nothing to confirm.": "Mọi thay đổi được áp dụng ngay và được lưu; không cần xác nhận gì.",
   "every core": "mọi lõi",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Mỗi câu hỏi đưa ra các câu trả lời dưới dạng nút - Di chuyển hoặc Sao chép, Giữ cả hai / Thay thế / Bỏ qua, Chuyển vào Thùng rác hoặc Xóa vĩnh viễn - với câu trả lời an toàn được tô màu; Return chọn nó, Escape dừng lại. Hộp kiểm “Áp dụng cho tất cả” bên cạnh các nút trả lời luôn một lúc các mục còn lại của cùng thao tác.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "mọi bước và mã lỗi đều có trong nhật ký kết nối (nút mạng ở góc dưới bên trái)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Mọi bước của kết nối, cùng mã lỗi, đều có trong nhật ký kết nối - nút mạng tròn ở góc dưới bên trái của vùng hiển thị thư mục.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Mọi văn bản UltraFiler hiển thị, trong một lưới cùng với các bộ mà chúng đến từ: bộ riêng của nó, bộ cơ sở Máy tính và bộ chuẩn. Thay đổi được lưu vào thư mục cài đặt và có hiệu lực vào lần khởi động UltraFiler tiếp theo.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Mọi ô trong một hàng cao bằng chú thích dài nhất của hàng, nên càng nhiều dòng cho mỗi tên thì càng ít ô trên màn hình. Các dạng xem Chi tiết, Danh sách và Thanh kích thước giữ một dòng cho mỗi tệp.",
@@ -194,6 +212,7 @@
   "Files app": "Ứng dụng Tệp",
   "Files in use": "Tệp đang được sử dụng",
   "Filter / Search": "Lọc / Tìm kiếm",
+  "filtered by \"{0}\"": "lọc theo “{0}”",
   "Find files in this folder and its sub folders that contain:": "Tìm các tệp trong thư mục này và các thư mục con có chứa:",
   "Find text": "Tìm văn bản",
   "Find text searches local folders only.": "Tìm văn bản chỉ tìm trong các thư mục cục bộ.",
@@ -214,6 +233,7 @@
   "Folder tree: ": "Cây thư mục: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Dạng xem thư mục là kiểu xem và thứ tự sắp xếp mà mỗi thư mục được xem lần gần nhất. Khi xóa, mọi thư mục sẽ mở lại với dạng xem hiện tại.",
   "Folder views cleared - every folder opens with the current view again.": "Đã xóa dạng xem thư mục - mọi thư mục sẽ mở lại với dạng xem hiện tại.",
+  "folder|Home": "Thư mục chính",
   "Force remove": "Buộc gỡ",
   "Forget every connection logged so far": "Quên mọi kết nối đã ghi nhật ký đến nay",
   "Forget passwords after:": "Quên mật khẩu sau:",
@@ -307,11 +327,15 @@
   "name for the new environment": "tên cho môi trường mới",
   "Names the file display never lists:": "Các tên mà vùng hiển thị tệp không bao giờ liệt kê:",
   "Needs administrator rights to close": "Cần quyền quản trị viên để đóng",
+  "Network configuration (hosts)": "Cấu hình mạng (hosts)",
   "New environment:": "Môi trường mới:",
+  "New folder": "Thư mục mới",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Thư mục mới (Ctrl+F) — mũi tên liệt kê thêm các loại khác",
   "New RAM disc": "Đĩa RAM mới",
   "New tab": "Tab mới",
   "No command line program was found on this system - choose one above.": "Không tìm thấy chương trình dòng lệnh nào trên hệ thống này - hãy chọn một chương trình ở trên.",
+  "No match for \"{0}\" in {1}.": "Không có kết quả khớp với “{0}” trong {1}.",
+  "No match for \"{0}\".": "Không có kết quả khớp với “{0}”.",
   "No preview of {0}": "Không có bản xem trước của {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Không có bản xem trước của {0} - tệp quá lớn để tải về chỉ để xem; hãy sao chép nó vào máy tính này để mở",
   "No preview of {0}: {1}": "Không có bản xem trước của {0}: {1}",
@@ -364,6 +388,9 @@
   "Print: \"{0}\" was not printed: {1}": "In: không in được “{0}”: {1}",
   "Print: cannot read \"{0}\".": "In: không thể đọc “{0}”.",
   "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "In: chưa chọn mục nào in được - có thể in văn bản, hình ảnh, bản vẽ, PDF, tài liệu và bản trình chiếu.",
+  "Program data": "Dữ liệu chương trình",
+  "Programs": "Chương trình",
+  "Programs (x86)": "Chương trình (x86)",
   "Programs running as administrator, other users' programs and the system's services are not listed: look as administrator to find them.": "Các chương trình chạy với quyền quản trị viên, chương trình của người dùng khác và dịch vụ của hệ thống không được liệt kê: hãy tìm với quyền quản trị viên để thấy chúng.",
   "Progress window - shown once the operation has been running for:": "Cửa sổ tiến trình - hiện khi thao tác đã chạy được:",
   "Projects": "Dự án",
@@ -382,6 +409,7 @@
   "Reading ...": "Đang đọc ...",
   "Reading the folder ...": "Đang đọc thư mục ...",
   "Reading the folder tree ...": "Đang đọc cây thư mục ...",
+  "Reading {0} from {1}": "Đang đọc {0} từ {1}",
   "receiving folder data...": "đang nhận dữ liệu thư mục...",
   "Refresh drives": "Làm mới ổ đĩa",
   "Relative to the preview's width": "Tương đối theo chiều rộng bản xem trước",
@@ -406,6 +434,7 @@
   "Save export": "Lưu bản xuất",
   "Saved application: {0}": "Ứng dụng đã lưu: {0}",
   "Saved to {0}": "Đã lưu vào {0}",
+  "saving as \"{0}\"": "lưu thành “{0}”",
   "Scan sub folder": "Quét thư mục con",
   "Search every sub folder of this folder (Enter)": "Tìm trong mọi thư mục con của thư mục này (Enter)",
   "Search for \"{0}\"{1} stopped": "Đã dừng tìm kiếm “{0}”{1}",
@@ -436,6 +465,7 @@
   "Show the file extension in the name": "Hiện phần mở rộng tệp trong tên",
   "Show the first pictures inside a folder on its icon": "Hiện các ảnh đầu tiên bên trong thư mục trên biểu tượng của nó",
   "Show the heart (as before)": "Hiện trái tim (như trước)",
+  "Show this folder in the folder display": "Hiện thư mục này trong vùng hiển thị thư mục",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Hiện chúng cũng sẽ hiện toàn bộ Thư mục chính, bất kể Hiển thị > Thư mục chính được đặt thế nào - công tắc này có nghĩa là “hiện cho tôi mọi thứ”.",
   "Simple modern - flat tabs, with a blue line under the open one": "Hiện đại đơn giản - tab phẳng, có một đường xanh lam bên dưới tab đang mở",
   "Size bars": "Thanh kích thước",
@@ -446,8 +476,12 @@
   "Small icons": "Biểu tượng nhỏ",
   "Solid background - the whole box, picture and name": "Nền đặc - toàn bộ ô, ảnh và tên",
   "Split view: two folder displays side by side": "Chia đôi màn hình: hai vùng hiển thị thư mục cạnh nhau",
+  "Start menu": "Menu Start",
   "Start the registered program": "Khởi động chương trình đã đăng ký",
   "started from the drive": "được khởi động từ ổ đĩa",
+  "Startup": "Khởi động",
+  "Startup (autostart)": "Khởi động (autostart)",
+  "Startup (launch agents)": "Khởi động (LaunchAgents)",
   "Sti_Trace.log is the trace file the Windows Still Image service writes into the profile whenever a program talks to a scanner or camera. It carries no hidden attribute, so Display > Files cannot reach it - this is where it goes.": "Sti_Trace.log là tệp theo dõi mà dịch vụ Windows Still Image ghi vào hồ sơ người dùng mỗi khi một chương trình giao tiếp với máy quét hoặc máy ảnh. Tệp này không có đặc tính ẩn, nên Hiển thị > Tệp không thể với tới - đây là nơi dành cho nó.",
   "Still image": "Ảnh tĩnh",
   "Stop the sub-folder scan": "Dừng quét thư mục con",
@@ -456,6 +490,7 @@
   "Store with each file:": "Lưu cùng mỗi tệp:",
   "Summary - the file's icon and size, then both paths": "Tóm tắt - biểu tượng và kích thước của tệp, rồi cả hai đường dẫn",
   "Summary shows where the files come from and where they go as two paths, and offers Move and Copy as two buttons. Cards shows the file and the folder with an arrow between them, with one button for what was asked and the other choice set apart.": "Tóm tắt hiện nơi tệp đến và nơi tệp đi dưới dạng hai đường dẫn, và đưa ra Di chuyển và Sao chép thành hai nút. Thẻ hiện tệp và thư mục với một mũi tên ở giữa, có một nút cho điều được yêu cầu và lựa chọn kia được tách riêng.",
+  "System configuration": "Cấu hình hệ thống",
   "System default in use: {0}": "Đang dùng mặc định của hệ thống: {0}",
   "Tab style": "Kiểu tab",
   "Take {0} away from the programs still using it?": "Buộc gỡ {0} dù vẫn còn chương trình đang dùng?",
@@ -505,11 +540,14 @@
   "To Treeview": "Vào Dạng xem cây",
   "Translate UltraFiler...": "Dịch UltraFiler...",
   "Treeview": "Dạng xem cây",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Bật {0} (menu ngữ cảnh > {1}) hoặc\n{2} để tìm cả trong đó.",
   "UltraFiler - Settings": "UltraFiler - Cài đặt",
+  "UltraFiler settings": "Cài đặt UltraFiler",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler đơn giản - biểu tượng thư mục và trang giấy được vẽ",
   "UltraViewer could not be started: {0}": "Không thể khởi động UltraViewer: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer hiển thị ảnh, tệp âm thanh hoặc video ở kích thước đầy đủ, với phần còn lại của thư mục chỉ cách một lần nhấn phím. Khi UltraViewer chưa được cài, hoặc tùy chọn này bị tắt, tệp như vậy được xử lý như mọi tệp khác, theo lựa chọn bên dưới.",
   "Unlock the phone and allow file transfer": "Hãy mở khóa điện thoại và cho phép truyền tệp",
+  "updating: {0}": "đang cập nhật: {0}",
   "Upload failed": "Tải lên thất bại",
   "Upload: the name is already taken": "Tải lên: tên đã được sử dụng",
   "Uploaded: a folder": "Tệp tải lên: một thư mục",
@@ -519,7 +557,9 @@
   "Use colour": "Dùng màu",
   "Use letters, digits, '.', '_' and '-' only.": "Chỉ dùng chữ cái, chữ số, '.', '_' và '-'.",
   "Use system default": "Dùng mặc định của hệ thống",
+  "User fonts": "Phông chữ của người dùng",
   "Waiting after it: ": "Đang chờ sau nó: ",
+  "Waiting for {0}": "Đang chờ {0}",
   "Waiting: ": "Đang chờ: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "Nội dung trên màn hình đang được đọc lại và đưa trở lại bộ nhớ đệm khi hoàn tất - nhấn Làm mới để xem kết quả cuối cùng.",
   "What the \"+\" at the end of the tab strip opens:": "Nút “+” ở cuối dải tab mở gì:",
@@ -549,14 +589,26 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Chế độ dài Zstandard: so khớp trong phạm vi 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (mặc định)",
   "{0} - not supported by this build": "{0} - bản dựng này không hỗ trợ",
+  "{0} - this list keeps its own order": "{0} - danh sách này giữ thứ tự riêng",
   "{0} can be pulled out now": "Giờ có thể rút {0} ra",
   "{0} could not be started: {1}": "Không thể khởi động {0}: {1}",
+  "{0} free of {1}": "trống {0} / {1}",
+  "{0} free of {1} in total": "còn trống {0} trên tổng số {1}",
   "{0} is free now.": "{0} đã trống.",
   "{0} is still in use": "{0} vẫn đang được sử dụng",
   "{0} is still in use and cannot be removed yet.": "{0} vẫn đang được sử dụng nên chưa thể gỡ.",
   "{0} items": "{0} mục",
+  "{0} of {1}": "{0} trên {1}",
+  "{0} of {1} selected": "Đã chọn {0}/{1}",
+  "{0} received": "đã nhận {0}",
+  "{0} sent": "đã gửi {0}",
   "{0} was not removed": "Chưa gỡ {0}",
+  "{0}% used": "đã dùng {0}%",
+  "{0}, modified {1}": "{0}, sửa đổi {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (sức chứa {2})",
+  "{n} connection": {
+    "other": "{n} kết nối"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "other": "{n} lượt tải xuống vẫn đang chạy hoặc đang chờ — vẫn thoát?"
   },
@@ -565,6 +617,15 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "{n} lượt tải xuống vẫn đang chờ — vẫn thoát?"
+  },
+  "{n} drive": {
+    "other": "{n} ổ đĩa"
+  },
+  "{n} failed": {
+    "other": "{n} thất bại"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "other": "{n} lỗi chưa được xem - nhấp để xem mã lỗi."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} tệp chứa “{0}”{1} - {2}"
@@ -581,6 +642,9 @@
   "{n} folder scanned": {
     "other": "Đã quét {n} thư mục"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "other": "{n} thư mục ẩn không được tìm kiếm ({0})"
+  },
   "{n} icon": {
     "other": "{n} biểu tượng"
   },
@@ -590,11 +654,20 @@
   "{n} item cut - paste them where they should go": {
     "other": "Đã cắt {n} mục - hãy dán vào nơi cần đặt"
   },
+  "{n} item not downloaded:": {
+    "other": "{n} mục chưa được tải xuống:"
+  },
   "{n} item not uploaded:": {
     "other": "{n} mục chưa được tải lên:"
   },
   "{n} item that does not print was skipped.": {
     "other": "Đã bỏ qua {n} mục không in được."
+  },
+  "{n} more queued": {
+    "other": "còn {n} mục trong hàng đợi"
+  },
+  "{n} request ahead": {
+    "other": "{n} yêu cầu phía trước"
   },
   "{n} result": {
     "other": "{n} kết quả"

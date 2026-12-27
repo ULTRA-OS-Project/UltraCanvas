@@ -18,6 +18,7 @@
   "\"{0}\" is still being fetched from the drive": "“{0}”仍在从驱动器获取中",
   "\"{0}\" removed from the list - the folder is unchanged": "已从列表中移除“{0}” - 文件夹本身保持不变",
   "\"{0}\" was not copied: {1}": "“{0}”未复制：{1}",
+  "(does not exist yet)": "（尚不存在）",
   "(stopped at {0})": "（在 {0} 个时停止）",
   "5 s clip": "5 秒片段",
   "A download is still running — quit anyway?": "一个下载仍在进行。仍要退出吗？",
@@ -54,6 +55,10 @@
   "An upload is still running — quit anyway?": "一个上传仍在进行。仍要退出吗？",
   "An upload is still waiting — quit anyway?": "一个上传仍在等待。仍要退出吗？",
   "Any other file, when this system has a program registered for that kind of file:": "其他文件，当此系统为该类文件注册了程序时：",
+  "Application data": "应用程序数据",
+  "Application data (local)": "应用程序数据（本地）",
+  "Application data (roaming)": "应用程序数据（漫游）",
+  "Application launchers": "应用程序启动器",
   "Applied to {n} item.": {
     "other": "已应用于 {n} 个项目。"
   },
@@ -61,6 +66,7 @@
   "Apply to all {n} remaining conflict": {
     "other": "应用于剩余全部 {n} 个冲突"
   },
+  "Apps": "应用",
   "Archives": "归档",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "归档——“压缩”打包 TAR 的方式：每个压缩程序的级别和线程数、头格式、每个文件存储的信息以及排除的名称。",
   "As the system says": "跟随系统",
@@ -109,15 +115,22 @@
   "Compression level - higher packs smaller, and slower:": "压缩级别 - 越高压缩得越小，但越慢：",
   "Computer - show all drives": "计算机 - 显示所有驱动器",
   "Computer: drives and main folders": "计算机：驱动器和主要文件夹",
+  "Configuration": "配置",
   "Configure drive": "配置驱动器",
+  "Connecting to {0} and reading {1}": "正在连接 {0} 并读取 {1}",
+  "Connection log": "连接日志",
   "Connection log - every step of the connections to the drives": "连接日志 - 连接到驱动器的每一步",
   "Connection log - remote drives": "连接日志 - 远程驱动器",
   "Connection log...": "连接日志…",
   "Copy dialog style": "复制对话框样式",
   "Copy the tab on show to the clipboard - the error report or the whole message log": "将当前显示的标签页（错误报告或整个消息日志）复制到剪贴板",
   "Copying files by drag & drop": "通过拖放复制文件",
+  "Core dumps (systemd)": "核心转储（systemd）",
   "Could not launch {0}: {1}": "无法启动 {0}：{1}",
   "Could not open a window for {0}": "无法为 {0} 打开窗口",
+  "Crash dumps": "崩溃转储",
+  "Crash dumps (Windows)": "崩溃转储（Windows）",
+  "Crash reports": "崩溃报告",
   "Creating folder on the drive": "正在驱动器上创建文件夹",
   "Creating folder {0} on the drive": "正在驱动器上创建文件夹 {0}",
   "CSV files": "CSV 文件",
@@ -146,6 +159,9 @@
   "Drive \"{0}\" saved": "已保存驱动器“{0}”",
   "Drive background colour": "驱动器背景色",
   "Drive background colour:": "驱动器背景色：",
+  "drive space|Free": "可用",
+  "drive space|Used": "已用",
+  "drive space|used": "已用",
   "Drop on folder - what dragging files onto a folder of the file display does:": "放到文件夹上——将文件拖放到文件列表中的文件夹上时的操作：",
   "e.g. *.bak": "例如 *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "例如 *.cpp; *.h  （留空：所有文件）",
@@ -164,12 +180,14 @@
   "Ending the programs using {0}...": "正在结束使用 {0} 的程序...",
   "Enter location": "输入位置",
   "Enter location…": "输入位置…",
+  "Error reports": "错误报告",
   "Error: {0}": "错误：{0}",
   "Errors": "错误",
   "Even as administrator, no program was found that locks a file on {0}. The system itself or a virus scanner may be reading it for a moment - try again.": "即使以管理员身份查找，也未发现锁定 {0} 上文件的程序。可能是系统本身或病毒扫描程序正在短暂读取它 - 请重试。",
   "Every change applies straight away and is saved; there is nothing to confirm.": "每项更改都会立即应用并保存；无需确认。",
   "every core": "所有核心",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "每个询问都以按钮提供答案——“移动”或“复制”、“保留两者”/“替换”/“跳过”、“移到回收站”或“永久删除”——安全的答案带有颜色；按 Return 选择它，按 Escape 停止。按钮旁边的“全部应用”复选框会一次性回答同一操作的其余条目。",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "每个步骤和错误代码都在连接日志中（左下角的网络按钮）",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "连接的每一步及其错误代码都记录在连接日志中——即文件夹显示区左下角的圆形网络按钮。",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "UltraFiler 显示的所有文本，连同其来源文本集（它自己的文本集、Computer 基础文本集和标准文本集），都在一个表格中。更改会保存到设置文件夹中，并在下次启动 UltraFiler 时生效。",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "一行中的每个图块都与其最长的标题一样高，因此每个名称的行数越多，屏幕上的图块就越少。“详细信息”、“列表”和“大小条”视图中每个文件保持一行。",
@@ -194,6 +212,7 @@
   "Files app": "“文件”App",
   "Files in use": "正在使用的文件",
   "Filter / Search": "筛选 / 搜索",
+  "filtered by \"{0}\"": "按“{0}”筛选",
   "Find files in this folder and its sub folders that contain:": "在此文件夹及其子文件夹中查找包含以下内容的文件：",
   "Find text": "查找文本",
   "Find text searches local folders only.": "“查找文本”仅搜索本地文件夹。",
@@ -214,6 +233,7 @@
   "Folder tree: ": "文件夹树： ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "文件夹视图是指每个文件夹上次查看时所用的视图类型和排序方式。清除后，每个文件夹都会重新以当前视图打开。",
   "Folder views cleared - every folder opens with the current view again.": "文件夹视图已清除——每个文件夹都会重新以当前视图打开。",
+  "folder|Home": "主文件夹",
   "Force remove": "强制移除",
   "Forget every connection logged so far": "清除迄今记录的所有连接",
   "Forget passwords after:": "在此时间后忘记密码：",
@@ -307,11 +327,15 @@
   "name for the new environment": "新环境的名称",
   "Names the file display never lists:": "文件列表从不列出的名称：",
   "Needs administrator rights to close": "需要管理员权限才能关闭",
+  "Network configuration (hosts)": "网络配置（hosts）",
   "New environment:": "新环境：",
+  "New folder": "新建文件夹",
   "New folder (Ctrl+F) — the arrow lists more kinds": "新建文件夹 (Ctrl+F) — 箭头会列出更多类型",
   "New RAM disc": "新建 RAM 盘",
   "New tab": "新标签页",
   "No command line program was found on this system - choose one above.": "在此系统上未找到命令行程序——请在上方选择一个。",
+  "No match for \"{0}\" in {1}.": "在 {1}中没有与“{0}”匹配的项目。",
+  "No match for \"{0}\".": "没有与“{0}”匹配的项目。",
   "No preview of {0}": "无 {0} 的预览",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "无法预览 {0}——它太大，不适合仅为查看而获取；请将其复制到此计算机后再打开",
   "No preview of {0}: {1}": "无 {0} 的预览：{1}",
@@ -364,6 +388,9 @@
   "Print: \"{0}\" was not printed: {1}": "打印：“{0}”未打印：{1}",
   "Print: cannot read \"{0}\".": "打印：无法读取“{0}”。",
   "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "打印：未选择可打印的项目——可以打印文本、图片、绘图、PDF、文档和演示文稿。",
+  "Program data": "程序数据",
+  "Programs": "程序",
+  "Programs (x86)": "程序（x86）",
   "Programs running as administrator, other users' programs and the system's services are not listed: look as administrator to find them.": "以管理员身份运行的程序、其他用户的程序和系统服务未列出：请以管理员身份查找它们。",
   "Progress window - shown once the operation has been running for:": "进度窗口 - 在操作运行以下时间后显示：",
   "Projects": "项目",
@@ -382,6 +409,7 @@
   "Reading ...": "正在读取…",
   "Reading the folder ...": "正在读取文件夹…",
   "Reading the folder tree ...": "正在读取文件夹树…",
+  "Reading {0} from {1}": "正在从 {1} 读取 {0}",
   "receiving folder data...": "正在接收文件夹数据…",
   "Refresh drives": "刷新驱动器",
   "Relative to the preview's width": "相对于预览宽度",
@@ -406,6 +434,7 @@
   "Save export": "保存导出内容",
   "Saved application: {0}": "已保存的应用程序：{0}",
   "Saved to {0}": "已保存到 {0}",
+  "saving as \"{0}\"": "另存为“{0}”",
   "Scan sub folder": "扫描子文件夹",
   "Search every sub folder of this folder (Enter)": "搜索此文件夹的所有子文件夹 (Enter)",
   "Search for \"{0}\"{1} stopped": "已停止搜索“{0}”{1}",
@@ -436,6 +465,7 @@
   "Show the file extension in the name": "在名称中显示文件扩展名",
   "Show the first pictures inside a folder on its icon": "在文件夹图标上显示其中的前几张图片",
   "Show the heart (as before)": "显示心形（与之前相同）",
+  "Show this folder in the folder display": "在文件夹显示中显示此文件夹",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "显示它们也会完整显示主文件夹，无论“显示 > 主文件夹”如何设置——此开关的意思是“把所有内容都显示给我”。",
   "Simple modern - flat tabs, with a blue line under the open one": "简约现代 - 扁平标签页，打开的标签页下方有一条蓝线",
   "Size bars": "大小条",
@@ -446,8 +476,12 @@
   "Small icons": "小图标",
   "Solid background - the whole box, picture and name": "纯色背景：整个框，包括图片和名称",
   "Split view: two folder displays side by side": "拆分视图：两个文件夹显示区并排",
+  "Start menu": "“开始”菜单",
   "Start the registered program": "启动已注册的程序",
   "started from the drive": "从该驱动器启动",
+  "Startup": "启动",
+  "Startup (autostart)": "启动（autostart）",
+  "Startup (launch agents)": "启动（LaunchAgents）",
   "Sti_Trace.log is the trace file the Windows Still Image service writes into the profile whenever a program talks to a scanner or camera. It carries no hidden attribute, so Display > Files cannot reach it - this is where it goes.": "Sti_Trace.log 是每当程序与扫描仪或相机通信时，Windows Still Image 服务写入配置文件的跟踪文件。它没有隐藏属性，因此“显示 > 文件”无法处理它——它应该放在这里。",
   "Still image": "静态图像",
   "Stop the sub-folder scan": "停止子文件夹扫描",
@@ -456,6 +490,7 @@
   "Store with each file:": "为每个文件存储：",
   "Summary - the file's icon and size, then both paths": "摘要：文件的图标和大小，然后是两个路径",
   "Summary shows where the files come from and where they go as two paths, and offers Move and Copy as two buttons. Cards shows the file and the folder with an arrow between them, with one button for what was asked and the other choice set apart.": "摘要将文件的来源和去向显示为两个路径，并以两个按钮提供“移动”和“复制”。卡片将文件和文件夹以箭头相连显示，其中一个按钮对应所要求的操作，另一个选项单独分开。",
+  "System configuration": "系统配置",
   "System default in use: {0}": "正在使用系统默认值：{0}",
   "Tab style": "标签页样式",
   "Take {0} away from the programs still using it?": "要强制将 {0} 从仍在使用它的程序中移除吗？",
@@ -505,11 +540,14 @@
   "To Treeview": "到树视图",
   "Translate UltraFiler...": "翻译 UltraFiler…",
   "Treeview": "树视图",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "要同时搜索它们，请打开“{0}”（上下文菜单 > {1}）或\n{2}。",
   "UltraFiler - Settings": "UltraFiler - 设置",
+  "UltraFiler settings": "UltraFiler 设置",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler 简单 - 绘制的文件夹和纸张图标",
   "UltraViewer could not be started: {0}": "无法启动 UltraViewer：{0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer 以全尺寸显示图片、音频文件或视频，按一个键即可切换到其所在文件夹中的其他文件。如果未安装 UltraViewer 或关闭了此选项，此类文件会像其他文件一样，按照其下方的选择进行处理。",
   "Unlock the phone and allow file transfer": "请解锁手机并允许文件传输",
+  "updating: {0}": "正在更新：{0}",
   "Upload failed": "上传失败",
   "Upload: the name is already taken": "上传：名称已被占用",
   "Uploaded: a folder": "上传的文件：一个文件夹",
@@ -519,7 +557,9 @@
   "Use colour": "使用此颜色",
   "Use letters, digits, '.', '_' and '-' only.": "仅限使用字母、数字、“.”、“_”和“-”。",
   "Use system default": "使用系统默认值",
+  "User fonts": "用户字体",
   "Waiting after it: ": "在其后等待： ",
+  "Waiting for {0}": "正在等待 {0}",
   "Waiting: ": "等待中： ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "屏幕上的内容正在重新读取，并在读取完成后重新放入缓存——按“刷新”查看最终结果。",
   "What the \"+\" at the end of the tab strip opens:": "标签栏末尾的“+”打开的内容：",
@@ -549,14 +589,26 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard 长距离模式：在 128 MB 范围内匹配 (zstd --long=27)",
   "{0} (default)": "{0}（默认）",
   "{0} - not supported by this build": "{0} - 此版本不支持",
+  "{0} - this list keeps its own order": "{0} - 此列表保持自己的顺序",
   "{0} can be pulled out now": "现在可以拔出 {0}",
   "{0} could not be started: {1}": "无法启动 {0}：{1}",
+  "{0} free of {1}": "{0} 可用，共 {1}",
+  "{0} free of {1} in total": "共 {1}，可用 {0}",
   "{0} is free now.": "{0} 现已可用。",
   "{0} is still in use": "{0} 仍在使用中",
   "{0} is still in use and cannot be removed yet.": "{0} 仍在使用中，暂时无法移除。",
   "{0} items": "{0} 个项目",
+  "{0} of {1}": "{0} / {1}",
+  "{0} of {1} selected": "已选择 {0} 项，共 {1} 项",
+  "{0} received": "已接收 {0}",
+  "{0} sent": "已发送 {0}",
   "{0} was not removed": "{0} 未被移除",
+  "{0}% used": "已用 {0}%",
+  "{0}, modified {1}": "{0}，修改时间 {1}",
   "{0}, {1} (room for {2})": "{0}，{1}（可容纳 {2}）",
+  "{n} connection": {
+    "other": "{n} 个连接"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "other": "{n} 个下载仍在进行或等待。仍要退出吗？"
   },
@@ -565,6 +617,15 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "{n} 个下载仍在等待。仍要退出吗？"
+  },
+  "{n} drive": {
+    "other": "{n} 个驱动器"
+  },
+  "{n} failed": {
+    "other": "{n} 个失败"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "other": "{n} 个失败尚未查看 - 单击可查看错误代码。"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} 个文件包含“{0}”{1} - {2}"
@@ -581,6 +642,9 @@
   "{n} folder scanned": {
     "other": "已扫描 {n} 个文件夹"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "other": "{n} 个隐藏文件夹未搜索（{0}）"
+  },
   "{n} icon": {
     "other": "{n} 个图标"
   },
@@ -590,11 +654,20 @@
   "{n} item cut - paste them where they should go": {
     "other": "已剪切 {n} 个项目 - 请将其粘贴到目标位置"
   },
+  "{n} item not downloaded:": {
+    "other": "{n} 个项目未下载："
+  },
   "{n} item not uploaded:": {
     "other": "{n} 个项目未上传："
   },
   "{n} item that does not print was skipped.": {
     "other": "已跳过 {n} 个无法打印的项目。"
+  },
+  "{n} more queued": {
+    "other": "还有 {n} 个在排队"
+  },
+  "{n} request ahead": {
+    "other": "前面有 {n} 个请求"
   },
   "{n} result": {
     "other": "{n} 个结果"
