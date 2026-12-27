@@ -7,6 +7,7 @@
 // and leaves screen geometry to the projection, so it can be unit tested
 // without a window.
 //
+// Version: 1.7.0 - numbers in the person's regional format
 // Version: 1.6.0 - Samples(): the observed values, for the axis distribution layer
 // Version: 1.5.0 - rangePadding
 // Version: 1.4.0 - one nice-number rounding for auto ranges and tick steps;
