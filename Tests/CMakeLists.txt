@@ -606,7 +606,9 @@ add_executable(PortableDevicesTest
 )
 target_include_directories(PortableDevicesTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
 target_compile_features(PortableDevicesTest PRIVATE cxx_std_20)
-target_link_libraries(PortableDevicesTest PRIVATE Threads::Threads)
+# What a build without a backend answers goes through Tr; UltraLocalisation is
+# UI-free.
+target_link_libraries(PortableDevicesTest PRIVATE Threads::Threads UltraLocalisation)
 set_target_properties(PortableDevicesTest PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
