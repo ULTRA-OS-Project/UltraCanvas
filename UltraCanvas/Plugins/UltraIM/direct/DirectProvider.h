@@ -412,9 +412,6 @@ public:
     // and as if the relay passed no signalling between them (false).
     bool AskLinkWithOwnDevice(const std::string& deviceId);
     void SetRelayPassesOwnSignals(bool passes) { relayPassesOwnSignals_ = passes; }
-    // As if the relay kept no authenticator for logging a device out (false);
-    // and as if this device had not heard yet what confirms a logout.
-    void SetRelayKeepsLogoutCode(bool keeps) { logoutCodeOffered_ = keeps; }
     // The newest device of the owner's is not on this device's list any
     // more, as when it was linked a moment ago and the news has not come
     // (tests). False when the list holds the main device alone.
@@ -425,6 +422,9 @@ public:
         std::lock_guard<std::mutex> lock(historyMutex_);
         historyAnswerFilter_ = std::move(filter);
     }
+    // As if the relay kept no authenticator for logging a device out (false);
+    // and as if this device had not heard yet what confirms a logout.
+    void SetRelayKeepsLogoutCode(bool keeps) { logoutCodeOffered_ = keeps; }
     // Whether this ChatCube seals nothing for a device just now (its owner had it logged out).
     bool SkipsDevice(const std::string& userId, const std::string& deviceId) const {
         return IsSkipped(userId, deviceId);
