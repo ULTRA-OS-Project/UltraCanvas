@@ -598,8 +598,9 @@ Limits to know:
   start latencies are equal, which is typically within a frame.
 - Playback, thumbnails and recording have not run on a device yet. The camera
   has on the emulator: CI's `emulator-qrreader` job is refused it, is then
-  allowed it, and gets the virtual camera's preview, upright and filling
-  QRreader's page (Android 14, seen 2026-12-27).
+  allowed it, gets the virtual camera's preview, upright and filling
+  QRreader's page, reads the poster on the wall of its room, and opens and
+  closes the camera six times more (Android 14, seen 2026-12-27).
 
 ## Diagnostics: seeing anything at all
 
