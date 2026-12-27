@@ -8148,6 +8148,27 @@ else()
     message(STATUS "  TextAreaMarkdownSelectionTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== TEXTAREA RESIZE WRAP TEST =====
+# A text area that changes its width breaks its lines anew: after a resize it
+# looks, pixel for pixel, like an area made at that size. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaResizeWrapTest...")
+    add_executable(TextAreaResizeWrapTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaResizeWrapTest.cpp
+    )
+    target_include_directories(TextAreaResizeWrapTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaResizeWrapTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaResizeWrapTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaResizeWrapTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaResizeWrapTest COMMAND TextAreaResizeWrapTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaResizeWrapTest")
+else()
+    message(STATUS "  TextAreaResizeWrapTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TEXTAREA MARKDOWN LIST TOGGLE TEST =====
 # ToggleMarkdownLineFormat on the selected lines of a text area, and the first
 # of two rows selected upwards showing its bullet. Skips without DISPLAY.

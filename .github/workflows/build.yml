@@ -3129,7 +3129,7 @@ jobs:
             TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest
             TextAreaMarkdownCaretLineTest TextAreaMarkdownCheckboxTest
             TextAreaMarkdownInlineFormatTest TextAreaMarkdownListToggleTest
-            TextAreaMarkdownSelectionTest TextAreaMarkerTest
+            TextAreaMarkdownSelectionTest TextAreaMarkerTest TextAreaResizeWrapTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
             TextInputSpellCheckTest
             TextAreaSyntaxStateTest TextAreaUndoStepsTest
