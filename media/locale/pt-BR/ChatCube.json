@@ -140,7 +140,7 @@
   "Could not delete the chat: {0}": "Não foi possível excluir o chat: {0}",
   "Could not delete the message: {0}": "Não foi possível excluir a mensagem: {0}",
   "Could not fetch the voice message: {0}": "Não foi possível buscar a mensagem de voz: {0}",
-  "Could not fetch {0}: files over 64 MB are not copied from another of your devices. Open it there.": "Não foi possível obter {0}: arquivos com mais de 64 MB não são copiados de outro dos seus dispositivos. Abra-o lá.",
+  "Could not fetch {0}: it is only on another of your devices. Open it there.": "Não foi possível obter {0}: está apenas em outro dos seus dispositivos. Abra-o lá.",
   "Could not fetch {0}: {1}": "Não foi possível buscar {0}: {1}",
   "Could not join {0}: {1}": "Não foi possível entrar em {0}: {1}",
   "Could not leave {0}: {1}": "Não foi possível sair de {0}: {1}",

@@ -1,7 +1,8 @@
 // Plugins/UltraIM/direct/DirectCloudFiles.cpp
 // ChatCube Direct - files too large for the relay, by way of an online storage
+// Version: 0.2.0 - the key is kept with the message; WhereIs
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectCloudFiles.h"
@@ -325,8 +326,8 @@ void CloudFiles::Send(StoredCloudFile file) {
 void CloudFiles::SendMessageOf(StoredCloudFile file) {
     const UltraIMResult left = hooks_.onStored ? hooks_.onStored(file) : UltraIMResult::Ok();
     // What only the message needed goes from here with it.
-    file.key.clear();
     file.draft.clear();
+    if (!left) file.key.clear();
     file.state = left ? CloudFileState::Sent : CloudFileState::ToRemove;
     store_.UpdateCloudFile(file, CloudFileState::ToSend);
     if (!left && hooks_.onNotStored) hooks_.onNotStored(file, left);
@@ -360,13 +361,23 @@ bool CloudFiles::Knows(const std::string& sender, const std::string& fileId) {
 bool CloudFiles::Fetch(const std::string& sender, const std::string& fileId) {
     StoredCloudFile file;
     if (!store_.GetCloudFile(sender, fileId, file)) return false;
-    if (file.state == CloudFileState::ThereForUs) {
+    // (Sent, and asked for: it was fetched, but the program ended before the
+    // message had it.)
+    const CloudFileState was = file.state;
+    if (was == CloudFileState::ThereForUs || was == CloudFileState::Sent) {
+        if (file.key.empty()) return false;
         file.state = CloudFileState::ToFetch;
-        store_.UpdateCloudFile(file, CloudFileState::ThereForUs);
+        store_.UpdateCloudFile(file, was);
     }
     ForgetTries(file);      // asked for by a person: now, not after a pause
     WakeUp();
     return true;
+}
+
+bool CloudFiles::WhereIs(const std::string& sender, const std::string& fileId, StoredCloudFile& out) {
+    return store_.GetCloudFile(sender, fileId, out) && !out.key.empty() && !out.share.empty() &&
+           (out.state == CloudFileState::Sent || out.state == CloudFileState::ThereForUs ||
+            out.state == CloudFileState::ToFetch);
 }
 
 void CloudFiles::Take(StoredCloudFile file) {
@@ -417,17 +428,15 @@ void CloudFiles::Take(StoredCloudFile file) {
                                            "What the storage has is not the file as it was sent"));
     }
     ForgetTries(file);
-    // The owner's own, sent from another device: it can be deleted for
-    // everyone from this one too, so its name in the storage is kept.
-    const bool own = message.isOwn;
+    // Where it is stays in the record: another of the owner's devices may
+    // want it, and one of the owner's own files can be deleted for everyone
+    // from this device too.
     StoredCloudFile done = file;
-    done.key.clear();
     done.state = CloudFileState::Sent;
     if (!store_.UpdateCloudFile(done, CloudFileState::ToFetch)) {
         RemoveOne(path);        // deleted at the last moment
         return;
     }
-    if (!own) store_.RemoveCloudFile(file.sender, file.fileId);
     if (hooks_.onFetched) hooks_.onFetched(file, path);
 }
 

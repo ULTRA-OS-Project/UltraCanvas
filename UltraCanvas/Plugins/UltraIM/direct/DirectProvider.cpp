@@ -71,7 +71,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -3160,7 +3160,7 @@ void DirectProvider::HandleFileBody(const Envelope& envelope, const JSONValue& b
     UltraIMMessage other;
     if (store_.FindMessageByFile(envelope.from, fileId, other)) {
         // This very message may have come from another of the owner's devices
-        // before (DirectOwnHistory.cpp), which does not say where a large
+        // before (DirectOwnHistory.cpp), which did not know yet where its
         // file is stored: this does.
         if (stored && other.clientMessageId == envelope.id && other.attachment.fileSizeBytes == size &&
             !other.attachment.isDownloaded) {
@@ -3392,7 +3392,7 @@ void DirectProvider::DownloadAttachment(const std::string& conversationId, const
     if (cloudFiles_.Fetch(message.senderId, message.attachment.remoteUrl)) return;
     // Too large to come in parts, and it is not known here where it is
     // stored: its message was brought from another of the owner's devices,
-    // and one that has the file has no key to it any more.
+    // which did not say (a ChatCube that kept no key to what it had).
     if (message.attachment.fileSizeBytes > kMaxFileBytes) {
         const UltraIMResult why =
             UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,

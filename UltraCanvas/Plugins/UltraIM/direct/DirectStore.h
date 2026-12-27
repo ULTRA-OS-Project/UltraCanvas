@@ -1,11 +1,13 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
-// Version: 0.7.0 - schema 10: by which state of its recipient's list of devices a copy was written
+// Version: 0.7.1 - HistoryRecord::cloud: where a message's large file is stored, for another of the owner's
+//                  devices; the key to it stays for as long as its message does, and no longer
+// Version: 0.7.0 - schema 11: by which state of its recipient's list of devices a copy was written
 //                  (OutboxEntry::listSeq), and what that list had more of when it left (NoteLeft, LateCopies)
 // Version: 0.6.1 - OutboxEntry::withheld: a copy held back until the relay has said whether its device is still
 //                  logged out (WithheldUsers, AskedWithheld, Withheld, ReleaseWithheld, DropWithheld)
-// Version: 0.6.0 - the files that go through a storage (cloud_files, schema 9)
+// Version: 0.6.0 - the files that go through a storage (cloud_files, schema 10)
 // Version: 0.5.1 - FirstMissingPart: which part of a file is asked for next
 // Version: 0.5.0 - a message's place in its conversation (schema 9): the order messages arrived in, kept as a
 //                  number, so that older messages brought from another of the owner's devices stand where they
@@ -30,7 +32,7 @@
 // Version: 0.1.2 - Search; the messages with a link in them noted by id (the links table)
 // Version: 0.1.1 - a message's attachment kept with it; the parts of a file on its way in
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -136,7 +138,7 @@ struct StoredMessageKey {
 enum class CloudFileState {
     ToStore = 0,        // ours: to be sealed and stored
     ToSend = 1,         // it is stored: its message is to leave
-    Sent = 2,           // the message left
+    Sent = 2,           // done: the message left - or it was fetched, and is here
     ToRemove = 3,       // deleted for everyone: it is to go from the storage too
     ThereForUs = 4,     // theirs, or sent by the owner from another device: fetched when asked for
     ToFetch = 5         // asked for
@@ -150,7 +152,7 @@ struct StoredCloudFile {
     CloudFileState state = CloudFileState::ToStore;
     std::string    store;               // UltraIMStoredFile
     std::string    share;
-    std::string    key;                 // base64
+    std::string    key;                 // base64; kept for as long as the message is here
     int64_t        sealedBytes = 0;     // 0: not sealed yet
     std::string    draft;               // ToStore: the message's body, but for where the file is
     int64_t        createdMs = 0;
@@ -167,6 +169,7 @@ struct HistoryRecord {
     bool        readReported = true;    // somebody else's: its reading was reported to them
     int64_t     editedMs = 0;           // when its last edit was made (0: none)
     std::string fileHash;               // its file's SHA-256, as its sender gave it
+    StoredCloudFile cloud;              // where its large file is stored, and the key (share empty: not known)
 };
 
 // The settings needed before the vault - and with it the database - is open:

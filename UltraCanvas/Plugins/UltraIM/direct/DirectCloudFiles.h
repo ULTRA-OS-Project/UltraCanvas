@@ -25,8 +25,14 @@
 // the record (StoredCloudFile), so a transfer goes on after a restart. What
 // a network that does not answer stops is tried again, later each time; a
 // storage that says no is not asked again.
+//
+// A file's key stays in the record - which is encrypted, and lies beside the
+// file itself - for as long as its message does, so that a device of the
+// owner's which gets the message with the history (DirectOwnHistory.cpp) can
+// fetch the file too. With the message the key goes.
+// Version: 0.2.0 - the key is kept with the message; WhereIs
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -85,8 +91,12 @@ public:
     // sent (ThereForUs). False: it is known already.
     bool Add(const StoredCloudFile& file);
     bool Knows(const std::string& sender, const std::string& fileId);
-    // The owner wants it now. False: there is no such file.
+    // The owner wants it now. False: there is no such file, or it is not
+    // known any more how to open it.
     bool Fetch(const std::string& sender, const std::string& fileId);
+    // Where a file is stored, with its key, for another of the owner's
+    // devices. False: not known, not stored yet, or on its way out.
+    bool WhereIs(const std::string& sender, const std::string& fileId, StoredCloudFile& out);
     // Its message is gone from this device - and, with `everywhere`, from
     // everybody's: then the file goes from the storage.
     void MessageGone(const std::string& sender, const std::string& fileId, bool everywhere);

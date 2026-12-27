@@ -194,7 +194,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -7313,11 +7313,11 @@ void ChatCubeWindow::OpenAttachment(const UltraIMMessage& m) {
 std::string ChatCubeWindow::FetchFailure(const std::string& provider, const std::string& name, int64_t bytes,
                                          const UltraIMResult& r) const {
     // A large file comes from an online storage, not from one of the owner's
-    // devices: what the storage says is why it does not come.
+    // devices: what the storage says is why it does not come - unless this
+    // device was not told where it is.
     if (provider == providerId_ && bytes > kDirectFileBytes) {
         if (r.code == UltraIMResultCode::CapabilityMissing)
-            return TrF("Could not fetch {0}: files over 64 MB are not copied from another of your devices. Open it "
-                       "there.", name);
+            return TrF("Could not fetch {0}: it is only on another of your devices. Open it there.", name);
         return TrF("Could not fetch {0}: {1}", name, r.message);
     }
     if (provider == providerId_ && r.code == UltraIMResultCode::NotConnected)

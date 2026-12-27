@@ -14,6 +14,3 @@
 - **A transfer that breaks off goes on by itself**, also after ChatCube was
   closed: a download where it was, an upload from its beginning. On a phone
   large files can be fetched, not sent yet.
-- **A large file of an earlier message** that was copied from another of your
-  devices is opened there: files over 64 MB are not copied between your
-  devices, and ChatCube says so when you open one.

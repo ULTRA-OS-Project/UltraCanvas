@@ -5,8 +5,9 @@
 // everybody else gets to see of it. The storage is a folder here
 // (FakeFileStore.h); the real one is in Tests/UltraCloud/test_ultraos.cpp.
 // Parts, by name on the command line: units, relay, broken, deleted, group.
+// Version: 0.2.0 - the key stays with the message, and goes with it
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -17,6 +18,7 @@
 #include "FakeFileStore.h"
 
 #include <algorithm>
+#include <atomic>
 #include <memory>
 
 using UltraCanvas::JSONValue;
@@ -167,6 +169,97 @@ void TestWhatAMessageSaysOfAFile() {
 }
 
 #if !defined(_WIN32)
+
+// The key to a file stays with its message, for another of the owner's
+// devices - and goes with it.
+void TestTheKeyStaysWithTheMessage() {
+    const fs::path base = TempDir("large-key");
+    const auto storage = std::make_shared<FakeStorage>(base / "storage");
+    UltraIM_SetFileStore(storage);
+    Store store;
+    std::string error;
+    CHECK(store.Open(":memory:", "direct", error));
+    const std::vector<uint8_t> film = WritePattern(base / "film.bin", static_cast<size_t>(22 * kMiB), 8);
+    CloudFiles files(store);
+    std::atomic<int> fetched{0}, left{0};
+    CloudFiles::Hooks hooks;
+    hooks.onStored = [&](const StoredCloudFile&) { ++left; return UltraIMResult::Ok(); };
+    hooks.placeFor = [&](const StoredCloudFile& file) { return Utf8(base / ("got-" + file.fileId)); };
+    hooks.onFetched = [&](const StoredCloudFile&, const std::string&) { ++fetched; };
+    files.Start(Utf8(base / "cloud"), std::move(hooks), 20);
+    const auto add = [&](const char* id, bool own, const StoredCloudFile& from, CloudFileState state,
+                         const char* chat = "chat") {
+        UltraIMMessage m;
+        m.conversationId = chat;
+        m.clientMessageId = id;
+        m.senderId = own ? "me" : "bob";
+        m.isOwn = own;
+        m.type = UltraIMMessageType::File;
+        m.attachment.remoteUrl = std::string("file-") + id;
+        m.attachment.fileSizeBytes = static_cast<int64_t>(film.size());
+        m.attachment.localPath = own ? Utf8(base / "film.bin") : std::string();
+        CHECK(store.AddMessage(m));
+        StoredCloudFile file = from;
+        file.sender = m.senderId;
+        file.fileId = m.attachment.remoteUrl;
+        file.conversationId = m.conversationId;
+        file.clientId = m.clientMessageId;
+        file.state = state;
+        CHECK(files.Add(file));
+    };
+    // Sent: where it is, is known once its message left, and not before.
+    StoredCloudFile where, now;
+    storage->hold = true;
+    add("1", true, StoredCloudFile(), CloudFileState::ToStore);
+    CHECK(WaitUntil([&]() { return storage->held.load(); }));
+    CHECK(!files.WhereIs("me", "file-1", where));
+    storage->hold = false;
+    CHECK(WaitUntil([&]() { return files.WhereIs("me", "file-1", where); }) && left == 1);
+    CHECK(where.state == CloudFileState::Sent && where.draft.empty() &&
+          FromBase64(where.key).size() == kFileKeyBytes && where.share == "word-for-file-1");
+    // Another device's row of it: known before it is fetched, and after.
+    add("2", false, where, CloudFileState::ThereForUs);
+    CHECK(files.WhereIs("bob", "file-2", now) && now.key == where.key && now.share == where.share);
+    CHECK(files.Fetch("bob", "file-2") && WaitUntil([&]() { return fetched == 1; }));
+    CHECK(ReadBytes(Utf8(base / "got-file-2")) == film);
+    CHECK(files.WhereIs("bob", "file-2", now) && now.state == CloudFileState::Sent && now.key == where.key);
+    // Asked for again - it was here, and its message never heard of it.
+    CHECK(files.Fetch("bob", "file-2") && WaitUntil([&]() { return fetched == 2; }));
+    // A record from before the key was kept: not known how to open it, and nobody waits for it.
+    StoredCloudFile old = where;
+    old.key.clear();
+    add("3", false, old, CloudFileState::Sent);
+    CHECK(!files.WhereIs("bob", "file-3", now) && !files.Fetch("bob", "file-3"));
+    // The whole chat deleted while its file is being fetched: neither the key stays nor the file - whether what
+    // comes in the end is the file, or is not.
+    for (const bool comes : {true, false}) {
+        const std::string id = comes ? "4" : "5";
+        StoredCloudFile file = where;
+        if (!comes) file.key = Base64(std::vector<uint8_t>(kFileKeyBytes, 1));
+        add(id.c_str(), false, file, CloudFileState::ThereForUs, "other chat");
+        storage->hold = true;
+        CHECK(files.Fetch("bob", "file-" + id) && WaitUntil([&]() { return storage->held.load(); }));
+        store.RemoveConversation("other chat");
+        storage->hold = false;
+        CHECK(WaitUntil([&]() { return !store.GetCloudFile("bob", "file-" + id, now); }, 5));
+        Nap(100);
+        CHECK(!fs::exists(base / ("got-file-" + id)) && fetched == 2);
+    }
+    CHECK(files.WhereIs("bob", "file-2", now));     // (another chat's stay)
+    // Its message deleted here: nothing of it stays. For everyone: the key goes at once, the rest with the file.
+    files.MessageGone("bob", "file-2", false);
+    CHECK(!store.GetCloudFile("bob", "file-2", now));
+    storage->signedIn = false;
+    files.MessageGone("me", "file-1", true);
+    CHECK(!files.WhereIs("me", "file-1", now));
+    CHECK(store.GetCloudFile("me", "file-1", now) && now.state == CloudFileState::ToRemove && now.key.empty());
+    storage->signedIn = true;
+    CHECK(WaitUntil([&]() { return !store.GetCloudFile("me", "file-1", now) && storage->Files().empty(); }));
+    files.Stop();
+    UltraIM_SetFileStore(nullptr);
+    std::error_code ec;
+    fs::remove_all(base, ec);
+}
 
 ProviderTimings Fast() {
     ProviderTimings t = Quick();
@@ -586,6 +679,9 @@ int main(int argc, char** argv) {
         TestAFileIsSealedAndOpened();
         TestWhatIsNotTheFileDoesNotOpen();
         TestWhatAMessageSaysOfAFile();
+#if !defined(_WIN32)
+        TestTheKeyStaysWithTheMessage();
+#endif
     }
 #if defined(_WIN32)
     std::printf("DirectLargeFileTests: end-to-end part skipped on Windows\n");

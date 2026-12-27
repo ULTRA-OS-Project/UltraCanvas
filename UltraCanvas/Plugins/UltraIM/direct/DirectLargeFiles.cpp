@@ -2,8 +2,9 @@
 // ChatCube Direct - DirectProvider's part in files that go through an online
 // storage (DirectCloudFiles.h): whether one may go, the message that carries
 // it, and the one that arrives
+// Version: 0.1.1 - a file whose message went while it was fetched does not stay on the disk
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -52,7 +53,11 @@ void DirectProvider::StartCloudFiles() {
     };
     hooks.onFetched = [this](const StoredCloudFile& file, const std::string& path) {
         UltraIMMessage message;
-        if (!store_.FindMessage(file.conversationId, file.clientId, message)) return;
+        if (!store_.FindMessage(file.conversationId, file.clientId, message)) {
+            std::error_code ec;     // deleted at the last moment
+            fs::remove(UltraCanvas::PathFromUtf8(path), ec);
+            return;
+        }
         EmitTransfer(file, message.attachment.fileSizeBytes, message.attachment.fileSizeBytes, false);
         FileArrived(message, path);
     };

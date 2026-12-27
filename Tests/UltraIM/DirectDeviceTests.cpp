@@ -5,6 +5,7 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.15.2 - a large file of an earlier message is fetched from its storage (part "largefiles")
 // Version: 0.15.1 - part "links": he who comes back may begin the link himself
 // Version: 0.15.0 - a message written by a list of devices that has moved on (part "late", and the notes about it
 //                  in the store); one for a main device that was replaced (part "spare")
@@ -45,13 +46,14 @@
 // Version: 0.2.0 - everything is a device's: the ID's key alone signs nobody in; a device the relay made up -
 //                  in a list, or shown to a stranger as the main device - gets no copy
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
 #include "FakeFileStore.h"
 
 #include "DirectDevices.h"
+#include "DirectFileSeal.h"
 #include "DirectHistory.h"
 #include "DirectLinking.h"
 #include "DirectLinks.h"
@@ -1573,6 +1575,48 @@ void TestAMessageForTheWay() {
         return !HistoryRecordFromJson(changed, kChat, kOwner, none, nothing);
     };
     CHECK(!refused([](UltraCanvas::JSONValue&) {}));
+
+    // Where a large file is stored comes with its message - and one that says nonsense costs the word, not the message.
+    CHECK(HistoryRecordFromJson(json, kChat, kOwner, back, preview) && back.cloud.share.empty());
+    HistoryRecord large = record;
+    large.message.attachment.fileSizeBytes = 70 * kMiB;
+    large.cloud.store = "folder";
+    large.cloud.share = "word";
+    large.cloud.key = Base64(std::vector<uint8_t>(kFileKeyBytes, 4));
+    large.cloud.sealedBytes = SealedFileSize(70 * kMiB);
+    CHECK(HistoryRecordFromJson(HistoryRecordToJson(large, ""), kChat, kOwner, back, preview) &&
+          back.cloud.store == "folder" && back.cloud.share == "word" && back.cloud.key == large.cloud.key &&
+          back.cloud.sealedBytes == large.cloud.sealedBytes);
+    large.cloud.sealedBytes += 1;
+    CHECK(HistoryRecordFromJson(HistoryRecordToJson(large, ""), kChat, kOwner, back, preview) &&
+          back.cloud.share.empty() && back.message.clientMessageId == "id-1");
+    large.cloud.sealedBytes -= 1;
+
+    // Into the record with its message, also when that was here before - and with nobody else's.
+    {
+        Store store;
+        CHECK(OpenWithChat(store));
+        HistoryRecord without = large;
+        without.cloud = StoredCloudFile();
+        StoredCloudFile kept;
+        CHECK(store.ImportHistory(kChat, {without}) == 1 && !store.GetCloudFile(kChat, "file-1", kept));
+        HistoryRecord other = large;            // the same message, said to be of another file
+        other.message.attachment.remoteUrl = "file-2";
+        other.cloud.share = "elsewhere";
+        CHECK(store.ImportHistory(kChat, {other}) == 0 && !store.GetCloudFile(kChat, "file-2", kept));
+        CHECK(store.ImportHistory(kChat, {large}) == 0 && store.GetCloudFile(kChat, "file-1", kept));
+        CHECK(kept.state == CloudFileState::ThereForUs && kept.conversationId == kChat && kept.clientId == "id-1" &&
+              kept.store == "folder" && kept.share == "word" && kept.key == large.cloud.key &&
+              kept.sealedBytes == large.cloud.sealedBytes);
+        // What is known here is not changed by another device's word.
+        HistoryRecord changed = large;
+        changed.cloud.share = "another";
+        CHECK(store.ImportHistory(kChat, {changed}) == 0 && store.GetCloudFile(kChat, "file-1", kept) && kept.share == "word");
+        // With the chat it goes - and a deleted message brings none back.
+        CHECK(store.RemoveConversation(kChat) && !store.GetCloudFile(kChat, "file-1", kept));
+        CHECK(store.ImportHistory(kChat, {large}) == 0 && !store.GetCloudFile(kChat, "file-1", kept));
+    }
+
     CHECK(refused([](UltraCanvas::JSONValue& j) { j.Set("id", UltraCanvas::JSONValue("")); }));
     CHECK(refused([](UltraCanvas::JSONValue& j) { j.Set("id", UltraCanvas::JSONValue(std::string(200, 'i'))); }));
     CHECK(refused([](UltraCanvas::JSONValue& j) { j.Set("from", UltraCanvas::JSONValue("")); }));
@@ -5796,50 +5840,73 @@ void TestAFileFromAnotherDevice(const std::string& relayUrl, const fs::path& bas
     for (Person* p : {&alice, &bob, &phone, &tablet, &stolen}) p->provider->Shutdown();
 }
 
-// A file too large for the relay, of an earlier message: the history does not
-// say where it is stored - a device that has the file keeps no key to it - and
-// it does not come from the other device in thousands of parts. It is opened
-// where it is, and that is said at once. A message whose own copy arrives
-// after the history brought it says where its file is.
+// The history without the word where a large file is stored: as a ChatCube
+// gives it that kept no key to a file it had.
+void SaysNotWhereFilesAre(JSONValue& answer) {
+    if (answer["type"].GetString() != "history" || answer["what"].GetString() != "messages") return;
+    JSONValue list = JSONValue::MakeArray();
+    for (const JSONValue& item : answer["messages"].GetElements()) {
+        JSONValue message = item, file = JSONValue::MakeObject();
+        for (const char* name : {"id", "name", "mime", "size", "w", "h", "ms", "sha", "preview"}) {
+            if (item["file"].Contains(name)) file.Set(name, item["file"][name]);
+        }
+        if (item.Contains("file")) message.Set("file", file);
+        list.Append(message);
+    }
+    answer.Set("messages", list);
+}
+
+// A file too large for the relay, of an earlier message: the history says
+// where it is stored, and it is fetched from there - with the other devices
+// switched off, and from one that itself only fetched it. Where that is not
+// said, it does not come from the other device in thousands of parts: it is
+// opened where it is, and that is said at once.
 void TestALargeFileOfAnEarlierMessage(const std::string& relayUrl, const fs::path& base) {
     std::printf("  a file too large for the relay, of an earlier message\n");
     const auto storage = std::make_shared<FakeStorage>(base / "storage-earlier");
     UltraIM_SetFileStore(storage);
-    Person alice, bob, phone;
+    Person alice, bob, phone, tablet;
     CHECK(alice.Join("EarlierAlice", relayUrl, base, LinkTimings()) && bob.Join("EarlierBob", relayUrl, base, Quick()));
     CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
     const std::vector<uint8_t> film = WritePattern(base / "earlier.mp4", static_cast<size_t>(65 * kMiB), 5);
-    const auto send = [&](const char* text) {
+    const auto send = [&](Person& from, const std::string& to, const char* text) {
         UltraIMSendOptions o;
         o.clientMessageId = UltraIM_NewClientMessageId();
-        CHECK(alice.provider->SendVideo(bob.id, UltraCanvas::PathToUtf8(base / "earlier.mp4"), text, o));
+        CHECK(WaitUntil([&]() {
+            return static_cast<bool>(from.provider->SendVideo(to, UltraCanvas::PathToUtf8(base / "earlier.mp4"), text, o));
+        }));
         return o.clientMessageId;
     };
-    const std::string sent = send("before the phone");
+    // One of hers, and two of his: she looked at one of them.
+    const std::string hers = send(alice, bob.id, "hers");
+    const std::string seen = send(bob, alice.id, "his, seen");
+    const std::string unseen = send(bob, alice.id, "his, not seen");
     UltraIMMessage taken;
-    CHECK(WaitUntil([&]() { return Find(bob, alice.id, "before the phone", taken); }));
-    // A second one is on its way to the storage while the phone is linked and gets the history.
+    CHECK(WaitUntil([&]() { return Find(bob, alice.id, "hers", taken) && Find(alice, bob.id, "his, seen", taken) &&
+                                   Find(alice, bob.id, "his, not seen", taken); }, 60));
+    UltraIMResult r;
+    UltraIMAttachment a;
+    CHECK(Fetch(alice, bob.id, seen, r, a) && r && ReadBytes(a.localPath) == film);
+    // Another one is on its way to the storage while the phone is linked and gets the history.
     storage->hold = true;
-    const std::string underWay = send("under way");
+    const std::string underWay = send(alice, bob.id, "under way");
     CHECK(WaitUntil([&]() { return storage->held.load(); }));
 
+    // First from a ChatCube that does not say where the files are.
+    alice.provider->SetHistoryAnswerFilter(SaysNotWhereFilesAre);
     CHECK(LinkByCode(alice, phone, "EarlierPhone", base, relayUrl));
     phone.provider->SetTimings(FileTimings());
     CHECK(WaitUntil([&]() { return IsContactAt(phone, bob.id) && DevicesOfOwner(phone).size() == 2; }));
     CHECK(AskHistory(phone, UltraIMHistoryScope::Everything) && HistoryIsHere(phone));
-    CHECK(ById(phone, bob.id, sent, taken) && taken.isOwn && !taken.attachment.isDownloaded &&
+    CHECK(ById(phone, bob.id, hers, taken) && taken.isOwn && !taken.attachment.isDownloaded &&
           taken.attachment.fileSizeBytes == static_cast<int64_t>(film.size()));
-    CHECK(ById(phone, bob.id, underWay, taken) && !taken.attachment.isDownloaded);
-
     phone.events.Clear();
-    UltraIMResult r;
-    UltraIMAttachment a;
-    CHECK(Fetch(phone, bob.id, sent, r, a, 2) && !r && r.code == UltraIMResultCode::CapabilityMissing);
-    CHECK(Fetch(phone, bob.id, underWay, r, a, 2) && !r && r.code == UltraIMResultCode::CapabilityMissing);
-    CHECK(storage->fetches == 0);
-    // Nor does any of it come from the other device.
+    const int before = storage->fetches;
+    for (const std::string& id : {hers, seen, unseen, underWay})
+        CHECK(Fetch(phone, bob.id, id, r, a, 2) && !r && r.code == UltraIMResultCode::CapabilityMissing);
     Nap(1500);
-    CHECK(!phone.events.Any([](const UltraIMEvent& e) { return e.type == UltraIMEventType::TransferProgress; }));
+    CHECK(storage->fetches == before &&
+          !phone.events.Any([](const UltraIMEvent& e) { return e.type == UltraIMEventType::TransferProgress; }));
 
     // Stored now: its message leaves, for the phone too - which has it, and learns where the file is.
     storage->hold = false;
@@ -5850,8 +5917,52 @@ void TestALargeFileOfAnEarlierMessage(const std::string& relayUrl, const fs::pat
         for (const UltraIMMessage& m : all) times += m.clientMessageId == underWay ? 1 : 0;
     });
     CHECK(times == 1);
-    for (Person* p : {&alice, &bob, &phone}) p->provider->Shutdown();
+
+    // The history once more, from a ChatCube that says it: the messages were here, now their files can be had -
+    // with the other device switched off.
+    alice.provider->SetHistoryAnswerFilter(nullptr);
+    CHECK(AskHistory(phone, UltraIMHistoryScope::Nothing) && AskHistory(phone, UltraIMHistoryScope::Everything) &&
+          HistoryIsHere(phone));
+    alice.provider->SignOut();
+    CHECK(Fetch(phone, bob.id, hers, r, a) && r && ReadBytes(a.localPath) == film);
+    CHECK(Fetch(phone, bob.id, seen, r, a) && r && ReadBytes(a.localPath) == film);
+    CHECK(alice.Back());
+
+    // A third device gets the history: whoever gives it, all of the files can be had.
+    CHECK(LinkByCode(alice, tablet, "EarlierTablet", base, relayUrl));
+    tablet.provider->SetTimings(FileTimings());
+    CHECK(WaitUntil([&]() { return IsContactAt(tablet, bob.id) && DevicesOfOwner(tablet).size() == 3 &&
+                                   DevicesOfOwner(phone).size() == 3; }));
+    alice.provider->SignOut();      // (the phone is left, which fetched what it has)
+    CHECK(AskHistory(tablet, UltraIMHistoryScope::Everything) && HistoryIsHere(tablet));
+    for (const std::string& id : {hers, unseen}) CHECK(Fetch(tablet, bob.id, id, r, a) && r && ReadBytes(a.localPath) == film);
+    CHECK(alice.Back());
+
+    // Deleted for everyone on the tablet, which only fetched it: gone from the storage, and from every device.
+    const size_t files = storage->Files().size();
+    CHECK(ById(alice, bob.id, hers, taken));
+    const std::string hersFile = taken.attachment.remoteUrl;
+    CHECK(ById(alice, bob.id, seen, taken));
+    const std::string seenFile = taken.attachment.remoteUrl;
+    CHECK(tablet.provider->DeleteMessage(bob.id, hers, UltraIMDeleteScope::ForEveryone));
+    CHECK(WaitUntil([&]() { return storage->Files().size() == files - 1; }));
+    CHECK(WaitUntil([&]() { return !ById(alice, bob.id, hers, taken) && !ById(phone, bob.id, hers, taken) &&
+                                   !ById(bob, alice.id, hers, taken); }));
+    // One that is in the storage no more: said as the storage says it, and nobody waits.
+    for (const fs::path& file : storage->Files()) fs::remove(file);
+    CHECK(Fetch(tablet, bob.id, seen, r, a, 20) && !r && r.code == UltraIMResultCode::NotFound);
+    for (Person* p : {&alice, &bob, &phone, &tablet}) p->provider->Shutdown();
     UltraIM_SetFileStore(nullptr);
+    // What each of them has in its record now: no key to what was deleted, and the key to what was not.
+    for (const std::string& name : {"EarlierAlice", "EarlierBob", "EarlierPhone", "EarlierTablet"}) {
+        const fs::path home = base / name / name;
+        Store store;
+        std::string error;
+        CHECK(store.Open(UltraCanvas::PathToUtf8(home / "direct.sqlite3"), name, error, KeyOfStore(home, name)));
+        StoredCloudFile kept;
+        CHECK(!store.GetCloudFile(alice.id, hersFile, kept));
+        CHECK(store.GetCloudFile(bob.id, seenFile, kept) && FromBase64(kept.key).size() == kFileKeyBytes);
+    }
 }
 
 // And a device the owner had logged out is asked for no file.

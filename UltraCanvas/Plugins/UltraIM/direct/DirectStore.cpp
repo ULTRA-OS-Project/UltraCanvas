@@ -1,9 +1,11 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
-// Version: 0.7.0 - schema 10: outbox.list_seq, outbox.list_upto (NoteLeft, LateCopies); a chat that is deleted
+// Version: 0.7.1 - ImportHistory: where a message's large file is stored; UpdateCloudFile: none is kept without its
+//                  message
+// Version: 0.7.0 - schema 11: outbox.list_seq, outbox.list_upto (NoteLeft, LateCopies); a chat that is deleted
 //                  takes along what was kept of it for each of the person's devices (RemoveConversation)
 // Version: 0.6.1 - copies held back for a device that is logged out as far as is known (WithheldUsers ...)
-// Version: 0.6.0 - schema 9: cloud_files
+// Version: 0.6.0 - schema 10: cloud_files
 // Version: 0.5.1 - FirstMissingPart
 // Version: 0.5.0 - a message's place in its conversation (schema 9, FillPlaces); HistoryPage, ImportHistory
 // Version: 0.4.4 - MarkReadElsewhere, NewestIncomingMs; a message that was read elsewhere before it got here is
@@ -21,7 +23,7 @@
 // Version: 0.1.2 - RemoveMessage, IsReadReported, NoteDeleted / IsDeleted; schema 4: the deleted table
 // Version: 0.1.1 - Search; schema 3: the links table (message ids only) and messages by type
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectStore.h"
@@ -1044,6 +1046,16 @@ std::vector<StoredCloudFile> Store::CloudFiles(CloudFileState state) {
 
 bool Store::UpdateCloudFile(const StoredCloudFile& f, CloudFileState from) {
     std::lock_guard<std::mutex> lock(mutex_);
+    // At rest it is there for its message, key and all. When that went with
+    // its chat while the file was on its way, it goes now.
+    if (f.state == CloudFileState::Sent || f.state == CloudFileState::ThereForUs) {
+        const UltraDbResult gone = UltraDb_Exec(
+            connection_,
+            "DELETE FROM cloud_files WHERE sender=? AND file_id=? AND state=? AND NOT EXISTS(SELECT 1 FROM messages "
+            "WHERE messages.conv=cloud_files.conv AND messages.client_id=cloud_files.client_id)",
+            {f.sender, f.fileId, static_cast<int>(from)});
+        if (gone && gone.affectedRows > 0) return false;
+    }
     UltraDbResult r = UltraDb_Exec(
         connection_,
         "UPDATE cloud_files SET state=?, store=?, share=?, key=?, sealed_bytes=?, draft=? "
@@ -1320,6 +1332,18 @@ int Store::ImportHistory(const std::string& conversationId, const std::vector<Hi
              m.text, m.replyTo.messageId, static_cast<int>(m.deliveryStatus), m.isOwn ? 1 : 0, read ? 1 : 0,
              notice ? NoticeToJson(m) : AttachmentToJson(m.attachment), m.attachment.remoteUrl, m.isEdited ? 1 : 0,
              record->editedMs, record->fileHash, record->place});
+        // Where its large file is stored comes with it - also for a message
+        // that was here without (from a ChatCube that did not say).
+        if (r && !record->cloud.share.empty()) {
+            const StoredCloudFile& f = record->cloud;
+            UltraDb_ExecInTx(
+                tx,
+                "INSERT OR IGNORE INTO cloud_files(sender, file_id, conv, client_id, state, store, share, key, "
+                "sealed_bytes, draft, created) SELECT sender, file_id, conv, client_id, ?, ?, ?, ?, ?, '', ? "
+                "FROM messages WHERE conv=? AND client_id=? AND sender=? AND file_id=?",
+                {static_cast<int>(CloudFileState::ThereForUs), f.store, f.share, f.key, f.sealedBytes, f.createdMs,
+                 conversationId, m.clientMessageId, m.senderId, m.attachment.remoteUrl});
+        }
         if (!r || r.affectedRows == 0) continue;
         ++added;
         if (notice) continue;

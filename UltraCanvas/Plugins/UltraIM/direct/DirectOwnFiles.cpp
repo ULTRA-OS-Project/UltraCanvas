@@ -22,11 +22,11 @@
 // is given nothing, and asked for nothing.
 //
 // A file too large for parts (kMaxFileInPartsBytes) does not come this way:
-// it went through a storage (DirectCloudFiles.h), and a device that has it
-// keeps no key to what is stored there. It is opened where it is.
+// it went through a storage (DirectCloudFiles.h), and the history says where
+// it is there and how to open it.
 // Version: 0.1.1 - not a file that went through a storage
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"

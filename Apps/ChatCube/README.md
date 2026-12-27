@@ -784,6 +784,9 @@ another size. Without one ChatCube sends up to 64 MB, as before.
   key goes to the chat in the encrypted message and nowhere else: the storage
   has bytes under a name of chance, and neither it nor ULTRA OS can open them
   or see the file's name.
+- **Your other devices can fetch it too**, also one you link later and copy
+  your chats to: ChatCube keeps the key with the message, in its encrypted
+  record, until the message is deleted. No other device has to be switched on.
 - **Whoever receives it needs no account.** They see the message at once and
   the file is fetched when they open it. A download that breaks off goes on
   where it was; an upload that breaks off is sent again from its beginning, by

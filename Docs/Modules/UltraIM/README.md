@@ -958,10 +958,11 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     are (`TryAssemble`: the size and the hash the message names). Over the
     direct link only; one file at a time; a device that has it not, gives
     something else or answers nothing is passed by for the next. A *large
-    file* (over 64 MiB) does not come this way: it went through a storage,
-    and a device that has it keeps no key to what is stored there. Asked
-    for it, the provider answers `CapabilityMissing` at once - the file is
-    opened on the device that has it.
+    file* (over 64 MiB) does not come this way: its message says where it is
+    stored (`cloud`, as in the message itself), and it is fetched from there
+    (*Large files*, below) - with the other device switched off, too. From a
+    ChatCube that does not say so, the provider answers `CapabilityMissing`
+    at once: the file is opened on the device that has it.
   - *Catching up*: the relay says how long a message waits for a device
     that is away (`keeps_seconds`, relay 1.15). A device that signs in
     after a longer absence (`last_online` in its record) asks the others
@@ -1157,7 +1158,10 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   threads of their own, tell their progress as `TransferProgress`, go on after a
   restart (`cloud_files` in the store) and are tried again, later each time,
   after a failure of the network. Deleting the message for everyone deletes
-  the file in the storage.
+  the file in the storage. The key stays in the record, which is encrypted,
+  for as long as the message does: another of the owner's devices that gets
+  the message with the history fetches the file with it. It goes with the
+  message, whoever deletes that, and with the chat.
 - **Not yet:** group calls, several devices per identity, groups without a
   relay, a file asked for later rather than pushed.
 
