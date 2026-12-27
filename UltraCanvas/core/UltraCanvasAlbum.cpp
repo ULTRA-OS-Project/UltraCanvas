@@ -1416,17 +1416,17 @@ namespace UltraCanvas {
         lastPaintedOffset = offset;
         // The nearest first, and those the scroll is heading for before those
         // it came from.
-        std::vector<std::pair<int, const TileLayout*>> near;
+        std::vector<std::pair<int, const TileLayout*>> around;
         for (const auto& tile : tiles) {
             const int start = (across ? tile.rect.x : tile.rect.y) - offset;
             const int end = start + (across ? tile.rect.width : tile.rect.height);
             const bool inView = end >= 0 && start <= view;   // asked for as it was drawn
             if (inView || end < -view || start > 2 * view || tile.itemIndex >= items.size()) continue;
             const bool before = end < 0;
-            near.emplace_back((before ? -end : start - view) + (before == scrolledBack ? 0 : view), &tile);
+            around.emplace_back((before ? -end : start - view) + (before == scrolledBack ? 0 : view), &tile);
         }
-        std::stable_sort(near.begin(), near.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-        for (const auto& [distance, tile] : near) {
+        std::stable_sort(around.begin(), around.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (const auto& [distance, tile] : around) {
             const AlbumItem& item = items[tile->itemIndex];
             if (onThumbnailNeeded && item.thumbnailPath.empty()) {
                 onThumbnailNeeded(tile->itemIndex);
