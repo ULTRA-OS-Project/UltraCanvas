@@ -132,6 +132,9 @@ for f in "$repo"/Apps/UltraAlbum/*.cpp "$repo"/Apps/UltraAlbum/*/*.cpp; do
     check "$f" -I "$repo/Apps/UltraAlbum" '-DULTRAALBUM_VERSION="0.0.0"'
 done
 
+# MobilePC runs on Android only: no other build compiles its control pad.
+check "$repo/Apps/MobilePC/MobilePCControlPad.cpp" -I "$repo/Apps/MobilePC" '-DMOBILEPC_VERSION="0.0.0"'
+
 # The Android UltraNet build reuses these Linux sources verbatim (their
 # #ifdef __linux__ guards are satisfied by bionic) - keep them compiling
 # under __ANDROID__ too.
