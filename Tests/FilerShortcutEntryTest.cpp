@@ -137,7 +137,7 @@ int main() {
             {"a.ttc", "TrueType Font Collection"}, {"a.ttf", "TrueType Font"},
             {"a.dwt", "AutoCAD Template"}, {"a.svgz", "Compressed SVG Vector"},
             {"a.odg", "OpenDocument Drawing"}, {"a.zip", "ZIP Archive"}};
-    for (const auto& [name, type] : types) WriteTextFile(desktop / name, "x");
+    for (const auto& [name, type] : types) WriteTextFile(desktop / PathFromUtf8(name), "x");
 
     WriteTextFile(desktop / "notes.lnk", "not a shell link at all\n");
     WriteTextFile(desktop / "notes.desktop", "no group header, just text\n");
