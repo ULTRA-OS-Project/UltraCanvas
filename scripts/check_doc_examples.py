@@ -116,7 +116,7 @@ per doc rather than per file, so a merge that brings another doc's
 rewritten block from main stays valid. The entries are a multiset (a
 message a doc repeats is listed as often), which a hand merge loses first.
 """
-# Version: 1.11.2 - `extern "C"` is a definition at file scope, not a statement;
+# Version: 1.11.3 - `extern "C"` is a definition at file scope, not a statement;
 #                 the UltraIM module doc is checked (CHECKED_MODULE_DOCS)
 # Version: 1.11.1 - the AudioFX module doc is checked (CHECKED_MODULE_DOCS)
 # Version: 1.11.0 - a listed free function may be the global namespace's (the
