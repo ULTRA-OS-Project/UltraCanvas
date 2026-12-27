@@ -49,6 +49,7 @@
   "(no applications)": "(καμία εφαρμογή)",
   "(no character map: listed by glyph index)": "(χωρίς πίνακα χαρακτήρων: κατά δείκτη γλύφου)",
   "(no dictionaries installed)": "(δεν υπάρχουν εγκατεστημένα λεξικά)",
+  "(no folder)": "(κανένας φάκελος)",
   "(no subject)": "(χωρίς θέμα)",
   "(no suggestions)": "(καμία πρόταση)",
   "(no text)": "(χωρίς κείμενο)",
@@ -1057,6 +1058,7 @@
   "Delete anyway": "Διαγραφή παρ' όλα αυτά",
   "Delete anyway removes the protection first.": "Η «Διαγραφή παρ' όλα αυτά» αφαιρεί πρώτα την προστασία.",
   "Delete as administrator": "Διαγραφή ως διαχειριστής",
+  "Delete cancelled": "Η διαγραφή ακυρώθηκε",
   "Delete columns": "Διαγραφή στηλών",
   "Delete comment": "Διαγραφή σχολίου",
   "Delete finished": "Η διαγραφή ολοκληρώθηκε",
@@ -1088,6 +1090,7 @@
     "one": "Διαγράφηκαν {0} από {n} στοιχείο.",
     "other": "Διαγράφηκαν {0} από {n} στοιχεία."
   },
+  "Deleted: {0}": "Διαγράφηκε: {0}",
   "Deleting": "Διαγραφή",
   "Deleting \"{0}\"": "Διαγραφή του «{0}»",
   "Deleting as Administrator": "Διαγραφή ως διαχειριστής",
@@ -1287,6 +1290,7 @@
     "other": "Ο φάκελος «{0}» περιέχει {n} στοιχεία"
   },
   "Folder \"{0}\" is empty.": "Ο φάκελος «{0}» είναι κενός.",
+  "Folder is empty!": "Ο φάκελος είναι κενός!",
   "folder name|Extracted": "Αποσυμπιεσμένα",
   "folder name|New folder": "Νέος φάκελος",
   "Folder Not Found": "Ο φάκελος δεν βρέθηκε",
@@ -1483,6 +1487,7 @@
   "Loader": "Αποκωδικοποιητής",
   "Loading": "Γίνεται φόρτωση",
   "loading": "φόρτωση",
+  "Loading folder...": "Φόρτωση φακέλου...",
   "Loading {0}…": "Φόρτωση {0}…",
   "Location": "Θέση",
   "Location: {0}": "Θέση: {0}",
@@ -1638,10 +1643,13 @@
   "no broker reachable on {0}": "δεν υπάρχει προσβάσιμος μεσολαβητής στο {0}",
   "No cloud account yet — add one to attach links.": "Δεν υπάρχει ακόμη λογαριασμός cloud – προσθέστε έναν για να επισυνάπτετε συνδέσμους.",
   "No drafting provider: configure UltraAI in the host application.": "Δεν υπάρχει πάροχος προχείρων: ρυθμίστε το UltraAI στην κεντρική εφαρμογή.",
+  "No entries": "Καμία καταχώριση",
   "No file chosen": "Δεν επιλέχθηκε αρχείο",
+  "No files of the chosen type": "Κανένα αρχείο του επιλεγμένου τύπου",
   "No font loaded": "Δεν έχει φορτωθεί γραμματοσειρά",
   "No lines": "Χωρίς γραμμές",
   "No loudspeaker is set as the default output.": "Κανένα ηχείο δεν έχει οριστεί ως προεπιλεγμένη έξοδος.",
+  "No matches for \"{0}\"": "Καμία αντιστοιχία για «{0}»",
   "No media": "Δεν υπάρχουν πολυμέσα",
   "No proxy": "Χωρίς διακομιστή μεσολάβησης",
   "No proxy for": "Χωρίς διακομιστή μεσολάβησης για",
@@ -1925,6 +1933,7 @@
   "Sets...": "Σύνολα...",
   "Settings": "Ρυθμίσεις",
   "Settings for this type": "Ρυθμίσεις για αυτόν τον τύπο",
+  "Settings for what is hidden here": "Ρυθμίσεις για ό,τι είναι κρυφό εδώ",
   "Settings: .{0} files have none to choose": "Ρυθμίσεις: τα αρχεία .{0} δεν έχουν ρυθμίσεις για επιλογή",
   "Settings: the name has no type to choose settings for": "Ρυθμίσεις: το όνομα δεν έχει τύπο για τον οποίο να επιλεγούν ρυθμίσεις",
   "several folders": "διάφοροι φάκελοι",
@@ -2386,6 +2395,7 @@
   "{0} Video": "Βίντεο {0}",
   "{0} × {1} table": "Πίνακας {0} × {1}",
   "{0} — show all drives": "{0} — εμφάνιση όλων των μονάδων",
+  "{0}% compressed": "συμπίεση {0}%",
   "{0}, key from a password (Argon2id)": "{0}, κλειδί από κωδικό πρόσβασης (Argon2id)",
   "{0}, key from SuperVault remote authorization": "{0}, κλειδί από απομακρυσμένη εξουσιοδότηση SuperVault",
   "{0}-bit": "{0} bit",
@@ -2398,6 +2408,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: τιμή κελιού όχι μεταξύ {1} και {2}",
   "{0}: cell value not equal to {1}": "{0}: τιμή κελιού διαφορετική από {1}",
   "{0} Total": "Σύνολο {0}",
+  "{0} total": "{0} συνολικά",
   "{0}: moved from {1} into the application in every language": "{0}: μεταφέρθηκε από το {1} στην εφαρμογή σε όλες τις γλώσσες",
   "{0}: moved into {1} in every language": "{0}: μεταφέρθηκε στο {1} σε όλες τις γλώσσες",
   "{0}: nothing of the application's to move into {1}": "{0}: η εφαρμογή δεν έχει δικό της κείμενο για μεταφορά στο {1}",
@@ -2481,9 +2492,17 @@
     "one": "Δεν ήταν δυνατή η διαγραφή {n} στοιχείου ακόμη και με άδεια διαχειριστή.",
     "other": "Δεν ήταν δυνατή η διαγραφή {n} στοιχείων ακόμη και με άδεια διαχειριστή."
   },
+  "{n} item is hidden here": {
+    "one": "{n} στοιχείο είναι κρυφό εδώ",
+    "other": "{n} στοιχεία είναι κρυφά εδώ"
+  },
   "{n} item moved to \"{0}\"": {
     "one": "Μετακινήθηκε {n} στοιχείο στον φάκελο «{0}»",
     "other": "Μετακινήθηκαν {n} στοιχεία στον φάκελο «{0}»"
+  },
+  "{n} item selected": {
+    "one": "{n} στοιχείο επιλεγμένο",
+    "other": "{n} στοιχεία επιλεγμένα"
   },
   "{n} layer": {
     "one": "{n} επίπεδο",

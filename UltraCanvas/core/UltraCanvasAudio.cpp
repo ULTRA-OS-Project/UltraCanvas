@@ -90,6 +90,12 @@ std::shared_ptr<UCAudio> UCAudio::LoadFromMemory(const uint8_t* data, size_t siz
     return audio ? audio : std::make_shared<UCAudio>();
 }
 
+std::unique_ptr<UCAudioStreamDecoder> UCAudioStreamDecoder::Open(ReadBytes read, int sampleRate, int channels) {
+    auto* backend = GetAudioBackend();
+    if (!backend || !read || sampleRate <= 0 || channels <= 0) return nullptr;
+    return backend->OpenStreamDecoder(std::move(read), sampleRate, channels);
+}
+
 std::shared_ptr<UCAudio> UCAudio::FromRawPCM(const void* samples, size_t bytes,
                                              const AudioBufferInfo& info) {
     auto audio = std::make_shared<UCAudio>();

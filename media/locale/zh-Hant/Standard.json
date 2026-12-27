@@ -49,6 +49,7 @@
   "(no applications)": "（沒有應用程式）",
   "(no character map: listed by glyph index)": "（無字元對應表：依字符索引列出）",
   "(no dictionaries installed)": "（未安裝字典）",
+  "(no folder)": "（沒有資料夾）",
   "(no subject)": "（無主旨）",
   "(no suggestions)": "（沒有建議）",
   "(no text)": "（無文字）",
@@ -1046,6 +1047,7 @@
   "Delete anyway": "仍要刪除",
   "Delete anyway removes the protection first.": "「仍要刪除」會先移除保護。",
   "Delete as administrator": "以管理員身分刪除",
+  "Delete cancelled": "已取消刪除",
   "Delete columns": "刪除欄",
   "Delete comment": "刪除註解",
   "Delete finished": "刪除完成",
@@ -1075,6 +1077,7 @@
   "Deleted {0} of {n} item.": {
     "other": "已刪除 {n} 個項目中的 {0} 個。"
   },
+  "Deleted: {0}": "已刪除：{0}",
   "Deleting": "正在刪除",
   "Deleting \"{0}\"": "正在刪除「{0}」",
   "Deleting as Administrator": "正在以系統管理員身分刪除",
@@ -1272,6 +1275,7 @@
     "other": "資料夾「{0}」包含 {n} 個項目"
   },
   "Folder \"{0}\" is empty.": "資料夾「{0}」是空的。",
+  "Folder is empty!": "資料夾是空的！",
   "folder name|Extracted": "已解壓縮",
   "folder name|New folder": "新增資料夾",
   "Folder Not Found": "找不到資料夾",
@@ -1467,6 +1471,7 @@
   "Loader": "載入器",
   "Loading": "載入中",
   "loading": "載入中",
+  "Loading folder...": "正在載入資料夾...",
   "Loading {0}…": "正在載入 {0}…",
   "Location": "位置",
   "Location: {0}": "位置：{0}",
@@ -1614,10 +1619,13 @@
   "no broker reachable on {0}": "無法連線到 {0} 上的代理程式",
   "No cloud account yet — add one to attach links.": "尚無雲端帳號——請新增一個帳號以附加連結。",
   "No drafting provider: configure UltraAI in the host application.": "沒有草擬服務：請在主應用程式中設定 UltraAI。",
+  "No entries": "沒有項目",
   "No file chosen": "未選擇檔案",
+  "No files of the chosen type": "沒有所選類型的檔案",
   "No font loaded": "未載入字型",
   "No lines": "無線條",
   "No loudspeaker is set as the default output.": "沒有喇叭被設為預設輸出。",
+  "No matches for \"{0}\"": "沒有符合「{0}」的項目",
   "No media": "沒有媒體",
   "No proxy": "不使用 Proxy",
   "No proxy for": "不使用 Proxy 的主機",
@@ -1900,6 +1908,7 @@
   "Sets...": "文字集...",
   "Settings": "設定",
   "Settings for this type": "此類型的設定",
+  "Settings for what is hidden here": "此處隱藏內容的設定",
   "Settings: .{0} files have none to choose": "設定：.{0} 檔案沒有可選的設定",
   "Settings: the name has no type to choose settings for": "設定：名稱沒有可供選擇設定的類型",
   "several folders": "多個資料夾",
@@ -2357,6 +2366,7 @@
   "{0} Video": "{0} 影片",
   "{0} × {1} table": "{0} × {1} 表格",
   "{0} — show all drives": "{0} — 顯示所有磁碟機",
+  "{0}% compressed": "已壓縮 {0}%",
   "{0}, key from a password (Argon2id)": "{0}，金鑰由密碼衍生（Argon2id）",
   "{0}, key from SuperVault remote authorization": "{0}，金鑰來自 SuperVault 遠端授權",
   "{0}-bit": "{0} 位元",
@@ -2369,6 +2379,7 @@
   "{0}: cell value not between {1} and {2}": "{0}：儲存格值不介於 {1} 與 {2} 之間",
   "{0}: cell value not equal to {1}": "{0}：儲存格值不等於 {1}",
   "{0} Total": "{0} 合計",
+  "{0} total": "共 {0}",
   "{0}: moved from {1} into the application in every language": "{0}：已在所有語言中從 {1} 移至應用程式",
   "{0}: moved into {1} in every language": "{0}：已在所有語言中移至 {1}",
   "{0}: nothing of the application's to move into {1}": "{0}：應用程式沒有可移至 {1} 的內容",
@@ -2434,8 +2445,14 @@
   "{n} item could not be deleted even with administrator permission.": {
     "other": "即使使用管理員權限，仍無法刪除 {n} 個項目。"
   },
+  "{n} item is hidden here": {
+    "other": "此處隱藏了 {n} 個項目"
+  },
   "{n} item moved to \"{0}\"": {
     "other": "已將 {n} 個項目移動到「{0}」"
+  },
+  "{n} item selected": {
+    "other": "已選取 {n} 個項目"
   },
   "{n} layer": {
     "other": "{n} 個圖層"

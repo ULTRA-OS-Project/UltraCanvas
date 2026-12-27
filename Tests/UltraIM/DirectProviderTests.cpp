@@ -2,6 +2,8 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
+// Version: 0.2.4 - TestRelayOutOfReach: started with no relay to reach, the chats are there, the local network
+//                  stays through every try again, and what was written goes once the relay is back
 // Version: 0.2.3 - TestCallOtherDevices: one account on two ChatCubes - the other stops ringing
 // Version: 0.2.2 - TestVideoCallWithoutVideo: a video call to a ChatCube without video goes on as a voice call
 // Version: 0.2.1 - TestScreenShare: a voice call carries a shared screen, sharper than a camera, and stops
@@ -1917,6 +1919,79 @@ void TestLastSeen(const std::string& relayUrl, const fs::path& base, const Provi
     gina.provider->Shutdown();
     std::printf("  last online: told once gone, hidden and shown again, told after being away\n");
 }
+// Iris starts while the relay is out of reach: she is told so, and has her
+// chats all the same. She is on the local network, where Jan is, and trying
+// the relay again leaves her there. What she writes to Kim, who is not, goes
+// once the relay answers.
+void TestRelayOutOfReach(const std::string& relayUrl, const fs::path& base, ProviderTimings timings) {
+    timings.lanDiscoveryMs = 0;             // addresses only here
+    Person iris, jan, kim;
+    CHECK(iris.Join("iris", relayUrl, base, timings));
+    CHECK(jan.Join("jan", relayUrl, base, timings));
+    CHECK(kim.Join("kim", relayUrl, base, timings));
+    for (Person* friendOfIris : {&jan, &kim}) {
+        UltraIMConversation chat;
+        CHECK(WaitConversation([&](UltraIMConversationCallback cb) {
+            iris.provider->AddContact(friendOfIris->id, cb);
+        }, chat));
+        CHECK(friendOfIris->events.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::ConversationUpdate && e.conversationId == iris.id && e.conversation.isRequest;
+        }));
+        UltraIMResult accepted;
+        CHECK(WaitResult([&](UltraIMResultCallback cb) { friendOfIris->provider->AcceptRequest(iris.id, cb); }, accepted) &&
+              accepted);
+    }
+    CHECK(Say(iris, kim.id, "before the relay was gone"));
+    CHECK(kim.events.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "before the relay was gone"); }));
+
+    // Both start again, she with an address where no relay is.
+    iris.provider->SignOut();
+    jan.provider->SignOut();
+    iris.events.Clear();
+    iris.login.localNetwork = jan.login.localNetwork = true;
+    CHECK(jan.Back());
+    iris.login.server = "http://127.0.0.1:" + std::to_string(FreePort(45000 + static_cast<int>(::getpid() % 5000)));
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { iris.provider->SignIn(iris.login, cb); }, r));
+    CHECK(!r && r.code == UltraIMResultCode::NetworkError && !r.message.empty());
+    CHECK(iris.provider->GetConnectionState() == UltraIMConnectionState::Error);
+    CHECK(iris.provider->GetLocalUserId() == iris.id);
+
+    size_t chats = 0;
+    iris.provider->FetchConversations([&](const UltraIMResult& f, const std::vector<UltraIMConversation>& all) {
+        CHECK(f);
+        for (const auto& c : all) chats += c.conversationId == jan.id || c.conversationId == kim.id ? 1 : 0;
+    });
+    CHECK(chats == 2);
+    bool read = false;
+    iris.provider->FetchMessages(kim.id, "", 20, [&](const UltraIMResult&, const std::vector<UltraIMMessage>& all) {
+        for (const auto& m : all) read = read || m.text == "before the relay was gone";
+    });
+    CHECK(read);
+
+    // The local network, through one more try.
+    const int port = iris.provider->GetLanPort();
+    CHECK(port > 0);
+    jan.provider->AddLanAddress("127.0.0.1", port);
+    CHECK(WaitUntil([&]() { return iris.provider->IsOnLan(jan.id) && jan.provider->IsOnLan(iris.id); }));
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { iris.provider->SignIn(iris.login, cb); }, r) && !r);
+    CHECK(iris.provider->GetLanPort() == port);
+    CHECK(iris.provider->IsOnLan(jan.id) && jan.provider->IsOnLan(iris.id));
+
+    // Written now, sent when the relay is back - at another address here,
+    // so by another client than the one that has it under way.
+    CHECK(Say(iris, kim.id, "written without a relay"));
+    iris.login.server = relayUrl;
+    CHECK(iris.Back());
+    CHECK(iris.provider->GetConnectionState() == UltraIMConnectionState::Connected);
+    CHECK(iris.provider->GetLanPort() == port && iris.provider->IsOnLan(jan.id));
+    CHECK(kim.events.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "written without a relay"); }));
+
+    iris.provider->Shutdown();
+    jan.provider->Shutdown();
+    kim.provider->Shutdown();
+}
+
 #endif
 
 void TestEndToEnd() {
@@ -2159,6 +2234,7 @@ void TestEndToEnd() {
     TestProfilePicture(*alice, aliceEvents, *bob, bobEvents, aliceId, bobId, relay.url, base, fast);
     TestProfilePictureDelivery(relay.url, base, fast);
     TestLastSeen(relay.url, base, fast);
+    TestRelayOutOfReach(relay.url, base, fast);
 
     if (UltraRtc_GetCapabilities().audio && UltraRtc_GetCapabilities().video) {
         TestVideoCall(*alice, aliceEvents, *bob, bobEvents, bobId);

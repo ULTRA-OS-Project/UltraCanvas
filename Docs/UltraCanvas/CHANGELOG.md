@@ -1,3 +1,94 @@
+#### 2026-12-27 *0.9.783*
+- **A donut's centre number no longer disappears with a long caption**: a
+  caption too wide for the hole took the number with it, so a word that is
+  longer in another language left the ring empty. The caption alone is left out
+  now (`UltraCanvasPieChartElement::SetCenterKPI`).
+- **What the file display says is in the user's language**: the info bar's
+  counts ("12 items", "5 files, 7 folders", "3 items selected", "4 MB total"),
+  "Loading folder...", an empty display ("Folder is empty!", "No entries", "No
+  matches for ..."), "3 items are hidden here" and what a delete reports
+  (`FilerDeleteResult::message`) of `UltraCanvasFilerWidget` were English in
+  every language. The texts are the framework's, so every application with a
+  file display has them.
+
+#### 2026-12-27 *0.9.782*
+- **`UCAudioStreamDecoder` decodes MP3 as it comes in.** `UCAudio` needs the
+  whole file; the new class (`UltraCanvasAudio.h`) pulls the bytes of a stream
+  that never ends through a function and gives float samples for
+  `UltraCanvasAudioPlayer`'s sink, which is what an internet radio needs.
+- **UltraNet: a proxy's answer is no longer taken for the server's.** For an
+  `https://` address behind a web proxy, `UltraNetHttpRequest::onHeaders` fired
+  for the "200" with which the proxy opens the tunnel and then not for the
+  server's own answer: a caller saw no content type, no length and never the
+  server's error, and the proxy's headers stood among the response's.
+- **A child drawn in a container's padding answers the pointer.** A container
+  that does not clip its children (`style.clipChildren = false`, as
+  `UltraCanvasCard`) draws one placed over its padding, but
+  `FindElementAtPoint` only looked inside the content box: the pointer over it
+  found the container, so neither the child's cursor nor its tooltip was shown -
+  the size grip in the corner of an UltraDesktop widget card kept the arrow.
+  What is drawn there is now found there; a container that clips is as before.
+- **The diagonal resize pointers on Linux.** `UCMouseCursor::SizeNWSE` and
+  `SizeNESW` take the theme's `nwse-resize` and `nesw-resize` (or the older
+  names a theme has instead), and the X cursor font's corners where it has
+  none. Both were one and the same upright shape, `XC_sizing`.
+
+#### 2026-12-27 *0.9.781*
+- **UltraIM: `UltraIM_FetchConversations` lists the chats of a `PeerToPeer`
+  network while it cannot connect.** Its chats are on the device, so an
+  application can show them with the relay out of reach; before, only a
+  connected network was asked.
+- **ChatCube Direct: a message written while the relay was out of reach is
+  sent once it is back.** Signing in again replaced the relay client and
+  cancelled what it had under way, and a message cancelled like that stayed
+  marked as being sent until the next start. The same relay is now tried
+  again with the same client, and one that is replaced leaves no marks
+  behind. The local network and its connections stay up through every try.
+
+#### 2026-12-27 *0.9.780*
+- **Demo app: Tools > Spell checker and auto-correction.** The page types
+  example mistakes into a field key by key - swapped letters, a space too early,
+  inside a word or missing, and a pair of the replacement list - so you see each
+  one corrected. A plain and a formatted text are there to try the marks and the
+  suggestions, with the switches, the dictionary and the replacement list above.
+  - Examples in English, German, French and Spanish, following the dictionary.
+  - What you add to the dictionary or the replacement list there stays in the
+    demo. Not on the browser's demo, which has no dictionaries.
+- **Demo app: the page shown comes back after a theme switch.** It stayed empty
+  until another page was picked.
+- **Fixed: a field that got the keyboard kept one or two sides of its border
+  grey.** An element the layout places at a fraction of a pixel is drawn at a
+  whole one, and what it asked to have drawn again could begin after its drawn
+  edge or end before it. `InvalidateRect` now asks for every pixel the element is
+  drawn on, in windows and in popups; so do moving and resizing.
+- **The spell checker puts a space right that is in the wrong place.** With
+  *Correct Spelling as You Type* on, "mor eintelligent" becomes "more
+  intelligent", "t he" "the" and "ofthe" "of the", in every element that corrects
+  as you type; one undo takes it back. The menu of a misspelled word (right-click
+  or F7) offers it first, also with correcting off.
+  - Decided by how common the words are, so "Walloons and" stays: lists of the
+    3000 most common words of 27 languages (`SpellCheckCommonWords.cpp`, from
+    FineWeb-2, ODC-BY). In other languages only two halves that both are no words
+    are put right.
+  - New: `SpellAutoCorrectOptions::correctSpaces` (on),
+    `BuildCorrectionMenuItems()`, whose callback is told what to replace - the
+    word, or it and its neighbour - and `SpellError::wordBefore` / `wordAfter`.
+    An `error` handed out by `QueueAutoCorrection` may cover two words.
+- **A field given a new text corrects its first words too.** Where the text
+  before had been mostly unknown words, taken for another language, a word typed
+  before the new text was checked was left as it was. It now waits for that check.
+- **One-line input fields can check spelling.** `UltraCanvasTextInput` has the
+  text area's two switches: `SetSpellCheckEnabled(true)` marks misspelled words
+  and offers what was meant on a right-click and on F7, and
+  `SetAutoCorrectEnabled()` says whether they are corrected as they are typed,
+  where the user has that on. `TextInputBuilder` has `SpellCheck()` and
+  `AutoCorrect()`. Off by default.
+  - Passwords never reach the checker; email, URL, number and date fields,
+    formatted, read-only and disabled ones are left alone.
+  - New: `onPrepareSpellCheck`, `GetSpellErrors()`, `ApplySpellSuggestion()`,
+    `OpenSpellSuggestions()`, `RunSpellCheck()`, and a `ShowEditMenu()` with
+    entries of the element's own above Cut, Copy and Paste.
+
 #### 2026-12-27 *0.9.779*
 - **AudioFX has a limiter and two equalisers.** `AudioFX_Limit` turns the volume
   down shortly before a peak, so that no sample is above the ceiling and none is

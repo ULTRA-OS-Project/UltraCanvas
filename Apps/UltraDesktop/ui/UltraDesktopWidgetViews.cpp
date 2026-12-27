@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
 // The weather's shared pieces. See the header.
+// Version: 0.10.0 - PlaceSearchLanguage
 // Version: 0.9.0 - a price of less than one with four figures
 // Version: 0.8.1 - as many decimals beside a graph's lines as tell them apart
 // Version: 0.8.0 - a picture of the Earth, with the space around a globe black (EarthImage)
@@ -322,6 +323,13 @@ void UsageGraph::Render(IRenderContext* ctx, const Rect2Df& /*dirtyRect*/) {
         ctx->DrawLinePath(line, false);
     }
     ctx->PopState();
+}
+
+std::string PlaceSearchLanguage() {
+    std::string language = UltraLocalisation::CurrentLanguage();
+    const size_t cut = language.find_first_of("-_");
+    if (cut != std::string::npos) language.resize(cut);
+    return language.empty() ? "en" : language;
 }
 
 void StyleWidgetInput(UltraCanvasTextInput& input) {

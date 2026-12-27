@@ -49,6 +49,7 @@
   "(no applications)": "(sem aplicações)",
   "(no character map: listed by glyph index)": "(sem mapa de caracteres: listados por índice de glifo)",
   "(no dictionaries installed)": "(nenhum dicionário instalado)",
+  "(no folder)": "(nenhuma pasta)",
   "(no subject)": "(sem assunto)",
   "(no suggestions)": "(sem sugestões)",
   "(no text)": "(sem texto)",
@@ -1057,6 +1058,7 @@
   "Delete anyway": "Eliminar mesmo assim",
   "Delete anyway removes the protection first.": "\"Eliminar mesmo assim\" remove primeiro a proteção.",
   "Delete as administrator": "Eliminar como administrador",
+  "Delete cancelled": "Eliminação cancelada",
   "Delete columns": "Eliminar colunas",
   "Delete comment": "Eliminar comentário",
   "Delete finished": "Eliminação concluída",
@@ -1088,6 +1090,7 @@
     "one": "Itens eliminados: {0} de {n}.",
     "other": "Itens eliminados: {0} de {n}."
   },
+  "Deleted: {0}": "Eliminado: {0}",
   "Deleting": "A eliminar",
   "Deleting \"{0}\"": "A eliminar \"{0}\"",
   "Deleting as Administrator": "A eliminar como administrador",
@@ -1287,6 +1290,7 @@
     "other": "A pasta \"{0}\" contém {n} itens"
   },
   "Folder \"{0}\" is empty.": "A pasta \"{0}\" está vazia.",
+  "Folder is empty!": "A pasta está vazia!",
   "folder name|Extracted": "Extraído",
   "folder name|New folder": "Nova pasta",
   "Folder Not Found": "Pasta não encontrada",
@@ -1483,6 +1487,7 @@
   "Loader": "Carregador",
   "Loading": "A carregar",
   "loading": "a carregar",
+  "Loading folder...": "A carregar a pasta…",
   "Loading {0}…": "A abrir {0}…",
   "Location": "Localização",
   "Location: {0}": "Localização: {0}",
@@ -1638,10 +1643,13 @@
   "no broker reachable on {0}": "nenhum broker acessível em {0}",
   "No cloud account yet — add one to attach links.": "Ainda não há nenhuma conta na nuvem — adicione uma para anexar ligações.",
   "No drafting provider: configure UltraAI in the host application.": "Nenhum fornecedor de rascunhos: configure o UltraAI na aplicação anfitriã.",
+  "No entries": "Sem itens",
   "No file chosen": "Nenhum ficheiro escolhido",
+  "No files of the chosen type": "Nenhum ficheiro do tipo escolhido",
   "No font loaded": "Nenhum tipo de letra carregado",
   "No lines": "Sem linhas",
   "No loudspeaker is set as the default output.": "Nenhum altifalante está definido como saída predefinida.",
+  "No matches for \"{0}\"": "Sem correspondências para \"{0}\"",
   "No media": "Sem conteúdo",
   "No proxy": "Sem proxy",
   "No proxy for": "Sem proxy para",
@@ -1925,6 +1933,7 @@
   "Sets...": "Conjuntos…",
   "Settings": "Definições",
   "Settings for this type": "Definições para este tipo",
+  "Settings for what is hidden here": "Definições do que está oculto aqui",
   "Settings: .{0} files have none to choose": "Definições: os ficheiros .{0} não têm nenhuma para escolher",
   "Settings: the name has no type to choose settings for": "Definições: o nome não tem um tipo para o qual escolher definições",
   "several folders": "várias pastas",
@@ -2386,6 +2395,7 @@
   "{0} Video": "Vídeo {0}",
   "{0} × {1} table": "Tabela {0} × {1}",
   "{0} — show all drives": "{0} — mostrar todas as unidades",
+  "{0}% compressed": "{0}% comprimido",
   "{0}, key from a password (Argon2id)": "{0}, chave derivada de uma palavra-passe (Argon2id)",
   "{0}, key from SuperVault remote authorization": "{0}, chave da autorização remota do SuperVault",
   "{0}-bit": "{0} bits",
@@ -2398,6 +2408,7 @@
   "{0}: cell value not between {1} and {2}": "{0}: valor da célula fora do intervalo entre {1} e {2}",
   "{0}: cell value not equal to {1}": "{0}: valor da célula diferente de {1}",
   "{0} Total": "Total de {0}",
+  "{0} total": "{0} no total",
   "{0}: moved from {1} into the application in every language": "{0}: movido de {1} para a aplicação em todos os idiomas",
   "{0}: moved into {1} in every language": "{0}: movido para {1} em todos os idiomas",
   "{0}: nothing of the application's to move into {1}": "{0}: nada próprio da aplicação para mover para {1}",
@@ -2483,9 +2494,17 @@
     "one": "Não foi possível eliminar {n} item, nem mesmo com permissões de administrador.",
     "other": "Não foi possível eliminar {n} itens, nem mesmo com permissões de administrador."
   },
+  "{n} item is hidden here": {
+    "one": "{n} item está oculto aqui",
+    "other": "{n} itens estão ocultos aqui"
+  },
   "{n} item moved to \"{0}\"": {
     "one": "{n} item movido para \"{0}\"",
     "other": "{n} itens movidos para \"{0}\""
+  },
+  "{n} item selected": {
+    "one": "{n} item selecionado",
+    "other": "{n} itens selecionados"
   },
   "{n} layer": {
     "one": "{n} camada",
