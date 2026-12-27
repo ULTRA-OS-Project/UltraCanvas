@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Put the GNU source archives a vcpkg manifest needs into vcpkg's download
-cache, fetched from other GNU mirrors, before vcpkg runs.
+cache, fetched from other GNU mirrors, before vcpkg runs - and the
+gitlab.freedesktop.org archives that have a mirror on GitHub.
 
 Why: vcpkg's GNU ports (gperf, libiconv, gettext, ...) download only from
 ftpmirror.gnu.org and ftp.gnu.org. When both time out - as they did twice in
 one morning for gperf, failing the Android arm64 sysroot after half an hour -
 the whole build fails although dozens of other GNU mirrors serve the same
-file. vcpkg takes an archive already in its downloads folder when the file's
+file. gitlab.freedesktop.org answers 429 (too many requests) for a while
+once CI has asked it often - FreeType failed the Android arm64 sysroot of
+pull request #1688 so - and FreeType's maintainers publish the same
+repository on GitHub, whose archive of a tag is the same file. vcpkg takes an archive already in its downloads folder when the file's
 SHA512 is the one the port names, so fetching it beforehand from any mirror
 is enough, and the hash keeps it honest.
 
@@ -18,9 +22,12 @@ What it does:
   2. in each port's portfile.cmake, every vcpkg_download_distfile whose URLS
      name a GNU host, with its FILENAME and SHA512 (${VERSION} and the like
      filled in from the port's vcpkg.json);
-  3. for each archive missing from the downloads folder, or there with
-     another hash: the port's own URLs, then the same path on other GNU
-     mirrors, until one gives the right SHA512.
+  3. every vcpkg_from_gitlab on gitlab.freedesktop.org whose repository is
+     in GITLAB_MIRRORS, with the file name vcpkg_from_gitlab gives it;
+  4. for each archive missing from the downloads folder, or there with
+     another hash: the GitHub mirror first for a GitLab archive, then the
+     port's own URLs, then the same path on other GNU mirrors, until one
+     gives the right SHA512.
 
 A failure here is never fatal: vcpkg then tries itself, as before.
 
@@ -52,6 +59,16 @@ MIRRORS = [
     "https://mirror.us-midwest-1.nexcess.net/gnu/",
     "https://mirrors.dotsrc.org/gnu/",
 ]
+# gitlab.freedesktop.org repositories whose owners publish them on GitHub
+# too, by the GitHub name. The archive of a tag there is byte for byte the
+# GitLab one (checked for FreeType VER-2-14-3: the SHA512 vcpkg's port names);
+# the hash check still decides, so a mirror that differs is never used.
+GITLAB_HOST = "gitlab.freedesktop.org"
+GITLAB_MIRRORS = {
+    "freetype/freetype": "freetype/freetype",
+}
+GITLAB = re.compile(r"vcpkg_from_gitlab\s*\((.*?)\)", re.S)
+STRING_REPLACE = re.compile(r'string\s*\(\s*REPLACE\s+"([^"]*)"\s+"([^"]*)"\s+(\w+)\s+"\$\{VERSION\}"\s*\)')
 GNU_PATH = re.compile(r"https?://(?:ftpmirror\.gnu\.org|ftp\.gnu\.org/pub|ftp\.gnu\.org)/gnu/(.+)$")
 DISTFILE = re.compile(r"vcpkg_download_distfile\s*\((.*?)\)", re.S)
 TIMEOUT = 60
@@ -115,10 +132,14 @@ def closure(manifest, features, ports_roots):
     return wanted
 
 
-def substitute(text, spec):
+def substitute(text, spec, portfile=""):
     version = str(spec.get("version") or spec.get("version-semver") or spec.get("version-date")
                   or spec.get("version-string") or "")
     values = {"VERSION": version, "PORT": spec.get("name", "")}
+    # A variable the portfile makes from the version, such as FreeType's
+    # string(REPLACE "." "-" VERSION_HYPHEN "${VERSION}").
+    for old, new, name in STRING_REPLACE.findall(portfile):
+        values[name] = version.replace(old, new)
     return re.sub(r"\$\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text)
 
 
@@ -138,6 +159,37 @@ def gnu_archives(directory):
         if not paths or not filename or not sha512 or "${" in filename.group(1) or "${" in paths[0]:
             continue
         found.append((filename.group(1), sha512.group(1).lower(), urls, paths[0]))
+    return found
+
+
+def gitlab_archives(directory):
+    """(file name, SHA512, [GitHub URL, GitLab URL]) for each vcpkg_from_gitlab
+    on gitlab.freedesktop.org with a mirror in GITLAB_MIRRORS."""
+    spec = read_json(directory / "vcpkg.json") or {}
+    try:
+        portfile = (directory / "portfile.cmake").read_text(encoding="utf-8")
+    except OSError:
+        return []
+    found = []
+    for block in GITLAB.findall(portfile):
+        block = substitute(block, spec, portfile)
+        host = re.search(r"GITLAB_URL\s+\"?https?://([^/\s\"]+)", block)
+        repo = re.search(r"REPO\s+\"?([\w.-]+/[\w.-]+)\"?", block)
+        ref = re.search(r"REF\s+\"?([^\s\")]+)\"?", block)
+        sha512 = re.search(r"SHA512\s+([0-9a-fA-F]{128})", block)
+        if not (host and repo and ref and sha512) or host.group(1) != GITLAB_HOST:
+            continue
+        mirror = GITLAB_MIRRORS.get(repo.group(1))
+        if not mirror or "${" in ref.group(1) or "FILE_DISAMBIGUATOR" in block:
+            continue
+        name = repo.group(1).split("/")[-1]
+        tag = ref.group(1)
+        # vcpkg_from_gitlab's own file name: the repository with "-" for "/",
+        # the ref with "_-" for "/".
+        filename = f"{repo.group(1).replace('/', '-')}-{tag.replace('/', '_-')}.tar.gz"
+        urls = [f"https://github.com/{mirror}/archive/{tag}.tar.gz",
+                f"https://{GITLAB_HOST}/{repo.group(1)}/-/archive/{tag}/{name}-{tag}.tar.gz"]
+        found.append((filename, sha512.group(1).lower(), urls))
     return found
 
 
@@ -184,8 +236,10 @@ def main():
         if directory:
             for archive in gnu_archives(directory):
                 archives[archive[0]] = (name,) + archive
+            for filename, sha512, urls in gitlab_archives(directory):
+                archives[filename] = (name, filename, sha512, urls, None)
     if not archives:
-        log("the manifest needs no GNU archive")
+        log("the manifest needs no GNU archive and no mirrored GitLab one")
         return 0
 
     for filename, (port, _, sha512, urls, gnu_path) in sorted(archives.items()):
@@ -193,8 +247,11 @@ def main():
         if target.is_file() and sha512_of(target) == sha512:
             log(f"{filename} ({port}): already there")
             continue
-        first = [m if m.endswith("/") else m + "/" for m in args.mirror]
-        candidates = [m + gnu_path for m in first] + urls + [m + gnu_path for m in MIRRORS]
+        if gnu_path is None:
+            candidates = list(urls)  # a GitLab archive: its GitHub mirror, then GitLab
+        else:
+            first = [m if m.endswith("/") else m + "/" for m in args.mirror]
+            candidates = [m + gnu_path for m in first] + urls + [m + gnu_path for m in MIRRORS]
         if args.dry_run:
             log(f"{filename} ({port}): would fetch from {len(candidates)} places, first {candidates[0]}")
             continue
