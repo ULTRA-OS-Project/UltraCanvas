@@ -1,5 +1,6 @@
 // Apps/UltraStore/core/Purchase.cpp
 // Buying through the payment service (Purchase.h).
+// Version: 0.5.0 - promote on the checkout
 // Version: 0.4.0 - the affiliate links: ParseAffiliateLink, RecordAffiliateLink, ref and via on the checkout
 // Version: 0.3.0 - subscriptions, revoked licences, SyncLicences
 // Version: 0.2.1 - the messages and the update terms through Tr
@@ -185,7 +186,7 @@ std::string BuyerCountry(const std::string& setting, const std::string& accountC
 }
 
 Result<Order> StartCheckout(const std::string& paymentUrl, const std::string& appId, const std::string& code, const HttpCall& http,
-                            const std::string& country, const std::string& ref, const std::string& via) {
+                            const std::string& country, const std::string& ref, const std::string& via, const std::string& promote) {
     using R = Result<Order>;
     if (paymentUrl.empty()) return R::Failure(ErrorCode::NotAvailable, Tr("The catalog names no payment service"));
     UltraCanvas::JSONValue body = UltraCanvas::JSONValue::MakeObject();
@@ -194,6 +195,7 @@ Result<Order> StartCheckout(const std::string& paymentUrl, const std::string& ap
     if (!country.empty()) body.Set("country", country);
     if (!ref.empty()) body.Set("ref", ref);
     if (!via.empty()) body.Set("via", via);
+    if (!promote.empty()) body.Set("promote", promote);
     const auto answer = Answer(http("POST", TrimSlash(paymentUrl) + "/v1/checkout", UltraCanvas::JSON::Serialize(body)), TrC("payment step", "checkout"));
     if (!answer) return R::Failure(answer.error.code, answer.error.message, answer.error.detail);
     Order order = OrderOf(answer.Value());

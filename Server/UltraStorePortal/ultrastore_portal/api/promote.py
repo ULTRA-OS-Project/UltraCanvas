@@ -1,8 +1,9 @@
 """UltraAds as a JSON service, for a store's client (the native store, the
 web store) that draws its own pages:
 
-    POST /v1/promote/decide          {placement, count?, results?, context: {q, category, listing, os, country}, seen: [campaign ids], direct?}
+    POST /v1/promote/decide          {placement, count?, results?, context: {q, category, listing, os, country}, seen: [campaign ids], skip: [app ids], direct?}
                                      -> {ads: [{token, kind, id, name, label, payer: {id, name}, why: [...], why_url}]}
+                                     `skip`: what a short list on the page shows already
                                      kind "app": the listing `id`, drawn as the client draws it. With "direct": true
                                      also kind "direct": its card is in `card` - {headline, text, domain, picture:
                                      {url, width, height}, open_url} - and a click opens `open_url`, which counts it
@@ -16,6 +17,7 @@ request to decide that carries an Authorization header is refused, so that
 no client sends its session along by habit, and nothing here reads a
 session or a cookie. The answer depends on the page alone.
 
+Version: 0.26.0 - skip: the apps a short list shows already
 Version: 0.8.0 - direct ads, for a client that says it draws them
 Version: 0.5.0
 """
@@ -74,9 +76,10 @@ def decide(request):
     count = body.get("count") if isinstance(body.get("count"), int) else None
     results = body.get("results") if isinstance(body.get("results"), int) else None
     seen = tuple(pk for pk in (body.get("seen") if isinstance(body.get("seen"), list) else []) if isinstance(pk, int))
+    skip = tuple(_text(app) for app in (body.get("skip") if isinstance(body.get("skip"), list) else [])[:100])
     ads = chooser.decide(_text(body["placement"], 40), q=_text(context.get("q")), category=_text(context.get("category"), 32),
                          listing=_text(context.get("listing")), os=_text(context.get("os"), 16).lower(),
-                         country=_text(context.get("country"), 2), seen=seen, count=count, results=results,
+                         country=_text(context.get("country"), 2), seen=seen, skip=skip, count=count, results=results,
                          direct=body.get("direct") is True)
     return answer({"ads": [{
         "token": ad.token, **_what(ad.campaign), **({"card": _card(ad)} if ad.direct else {}), "campaign": ad.campaign.pk, "label": "Sponsored",

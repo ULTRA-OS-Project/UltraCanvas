@@ -537,6 +537,9 @@ class ApiTests(PromoteCase):
         self.assertEqual((ad["id"], ad["kind"], ad["label"], ad["payer"]), ("org.acme.editor", "app", "Sponsored", {"id": "acme", "name": "Acme"}))
         self.assertIn("photo", ad["why"][0])
         self.assertEqual(self.decide(placement="store-search", context={"q": "photo"}, seen=[campaign.pk]).json(), {"ads": []})
+        # A short list shows the app already: not again above it.
+        self.assertEqual(self.decide(placement="store-search", context={"q": "photo"}, results=2, skip=["org.acme.editor", 3]).json(), {"ads": []})
+        self.assertEqual(len(self.decide(placement="store-search", context={"q": "photo"}, results=2, skip="org.acme.editor").json()["ads"]), 1)
         self.assertEqual(self.decide(placement="nowhere").json(), {"ads": []})
         self.assertEqual(self.decide().status_code, 400)
         # Asked without saying who asks: a session sent along is refused.
