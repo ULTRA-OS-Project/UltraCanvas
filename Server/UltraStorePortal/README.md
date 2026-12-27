@@ -1135,6 +1135,15 @@ paid with the transfer's reference, which is refused empty. An affiliate's
 own page makes that one affiliate's payout for what is due today, for the
 one who is leaving.
 
+**When the place the money goes to changes** - the payout details or the
+Skrill address, from the page or the application - the affiliate is mailed
+at the account's address: what it was and what it is, all but the last four
+digits hidden, and the way to a new password. Nobody can change that address
+from inside the account, so the mail reaches the owner of one that was
+broken into. The audit log has `affiliate.paid_to` with what changed. Spaces
+and line ends alone are no change; a mail that cannot go out does not undo
+the change and is in the log.
+
 **A text message** is one POST to `ULTRASTORE_PORTAL_TEXT_GATEWAY_URL`
 (`to`, `text`; the bearer token `TEXT_GATEWAY_TOKEN`). Without it the store
 cannot send one: the affiliate's page says so, and the operator confirms the
@@ -1164,7 +1173,7 @@ shares: the desktop's client may ask for the scope `affiliate`
 | | |
 |---|---|
 | `GET /v1/affiliates/programme` | anyone: what is earned (`base_percent`, `own_software_percent`, `own_hardware_percent` - empty where there is no such rate -, `super_percent`), the days, the holdback, the minimum, the terms, the colours of a code |
-| `GET`, `POST`, `PUT /v1/affiliates/me` | the person's profile with its sums, or `null`; applying; changing the details |
+| `GET`, `POST`, `PUT /v1/affiliates/me` | the person's profile with its sums, or `null`; applying; changing the details - a change of `payout_details` or `skrill_email` is mailed to the person |
 | `POST /v1/affiliates/me/phone`, `.../phone/confirm` | a code by text, and `{code}` |
 | `POST /v1/affiliates/me/pause`, `.../resume`, `.../sanctions/<id>/statement` | a pause, its end, `{statement}` to a block or a ban |
 | `GET /v1/affiliates/me/numbers?days=`, `.../commissions?offset=&limit=`, `.../products?q=` | the numbers of a period, the commissions, what can be advertised with the person's link |

@@ -91,23 +91,31 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import hmac
+import logging
 import secrets
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 from django.db import transaction
+from django.core.mail import send_mail
 from django.db.models import Q
+from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 
 from ..billing import split
 from ..billing.providers import skrill
 from ..billing.models import Payment
+from ..identity import hosts
+from ..identity.recovery import mask_email
 from ..store import constants
 from ..store.models import App, PublisherMember
 from ..store.services import audit
 from . import documents, stats, texts
 from .models import (AffiliatePayout, AffiliateProfile, AffiliateReport, Attribution, Binding, Boost, Click, ClickDay, Commission, Holdback,
                      OrderVisit, Sanction)
+
+log = logging.getLogger(__name__)
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -156,6 +164,53 @@ def apply(user, *, handle: str, phone: str, website: str = "", channels: str = "
         payout_details=payout_details, skrill_email=(skrill_email or "").strip(), terms_accepted_at=timezone.now(), superaffiliate=superaffiliate)
     audit(user, "affiliate.apply", "affiliate", profile.handle, recruited_by=superaffiliate.handle if superaffiliate else "")
     return profile
+
+
+# Where an affiliate is paid: the field, and what the mail and the audit log call it.
+PAID_TO = {"payout_details": "bank details", "skrill_email": "Skrill address"}
+
+
+@transaction.atomic
+def save_details(profile: AffiliateProfile, names: list[str]) -> AffiliateProfile:
+    """What the affiliate changed about themselves, and nothing else of the
+    row. A change of where the money goes is mailed to the account's address,
+    which whoever got into the account cannot change, and is in the audit log."""
+    before = AffiliateProfile.objects.select_for_update().get(pk=profile.pk)
+    profile.save(update_fields=names)
+    # Line ends and spaces differ between the page and the application, and pay nobody else.
+    changed = [name for name in PAID_TO if name in names and "".join(getattr(before, name).split()) != "".join(getattr(profile, name).split())]
+    if changed:
+        audit(profile.user, "affiliate.paid_to", "affiliate", profile.handle, changed=[PAID_TO[name] for name in changed])
+        rows = [{"what": PAID_TO[name], "old": _masked(name, getattr(before, name)), "new": _masked(name, getattr(profile, name))} for name in changed]
+        transaction.on_commit(lambda: _tell_paid_to_changed(profile, rows))
+    return profile
+
+
+def _masked(name: str, value: str) -> str:
+    """Enough to recognise an account by, not enough to use it: the last
+    four digits, and the name beside them as it is."""
+    if not value.strip():
+        return "none"
+    if name == "skrill_email":
+        return mask_email(value)
+    value, left = ", ".join(line.strip() for line in value.splitlines() if line.strip()), 4
+    out = []
+    for char in reversed(value):
+        out.append("*" if char.isdigit() and left <= 0 else char)
+        left -= char.isdigit()
+    return "".join(reversed(out))
+
+
+def _tell_paid_to_changed(profile: AffiliateProfile, rows: list[dict]) -> None:
+    """The change is made by now: a mail that cannot go out does not undo it,
+    and the audit log has it."""
+    body = render_to_string("mail/affiliate_paid_to.txt", {
+        "user": profile.user, "handle": profile.handle, "rows": rows, "when": timezone.now(), "reset": hosts.account_url("password_reset"),
+        "affiliate": settings.BASE_URL + reverse("affiliate:home", urlconf=settings.ROOT_URLCONF)})
+    try:
+        send_mail(f"UltraStore: your {' and '.join(row['what'] for row in rows)} for payouts changed", body, None, [profile.user.email])
+    except Exception:   # noqa: BLE001 - the mail server, whatever it says
+        log.exception("The mail about changed payout details could not be sent to account %s", profile.user_id)
 
 
 def _hash(code: str) -> str:
@@ -373,7 +428,7 @@ def account_erased(user) -> None:
     AffiliateProfile.objects.filter(superaffiliate=profile).update(superaffiliate=None)
     Click.objects.filter(affiliate=profile).delete()
     banned = profile.state == AffiliateProfile.BANNED
-    for name in ("website", "channels", "legal_name", "vat_id", "payout_details", "phone", "phone_code_hash"):
+    for name in ("website", "channels", "legal_name", "vat_id", "payout_details", "skrill_email", "phone", "phone_code_hash"):
         setattr(profile, name, "")
     if not banned:   # a banned person stays known by what the check said, so a second profile is refused
         profile.id_name, profile.id_birth_date, profile.id_country, profile.id_document, profile.id_expires = "", None, "", "", None

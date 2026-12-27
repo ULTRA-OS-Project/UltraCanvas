@@ -10,3 +10,10 @@
 - **The affiliate programme has an application of its own**, UltraAffiliates,
   signed in with the UltraAccount. The portal answers it under
   `/v1/affiliates/` with the new scope `affiliate`.
+- **An affiliate is mailed when the place their commission is paid to
+  changes** - the bank details or the Skrill address, in the application or
+  on the page in the browser. The mail goes to the account's address, shows
+  the old and the new details with all but the last four digits hidden, and
+  says what to do if it was somebody else. The change is in the audit log.
+- **Erasing an account takes the affiliate's Skrill address with it.** The
+  bank details went already, the address stayed in the emptied profile.

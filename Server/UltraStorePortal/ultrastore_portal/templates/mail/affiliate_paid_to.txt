@@ -1,0 +1,21 @@
+{% autoescape off %}Hello {{ user.display_name }},
+
+where the store pays your commissions ({{ handle }}) was changed on
+{{ when|date:"j F Y, H:i" }} UTC:
+{% for row in rows %}
+{{ row.what|capfirst }}
+  before: {{ row.old }}
+  now:    {{ row.new }}
+{% endfor %}
+If this was you, there is nothing to do. The next payout goes there; one that
+is already made out keeps the details it was made with.
+
+If this was not you, somebody else is in your account. At once:
+
+1. Choose a new password. It signs everybody out, everywhere:
+   {{ reset }}
+2. Put your own details back:
+   {{ affiliate }}
+3. Tell the store's operator, so that no payout goes to the wrong place.
+
+UltraStore{% endautoescape %}

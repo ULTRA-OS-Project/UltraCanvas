@@ -100,7 +100,9 @@ Then the profile is active and the links count.
   with what they earned for the person.
 - **Your details** - where the links are shared and where the money goes, a
   pause (while it lasts the links win nothing), and what the store put on
-  the record about a block or a ban, with the person's answer to it.
+  the record about a block or a ban, with the person's answer to it. When
+  the bank details or the Skrill address change, the store mails the person,
+  so somebody else in the account cannot move the money unseen.
 
 ## In the code
 

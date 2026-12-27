@@ -562,11 +562,12 @@ class AccountTests(AffiliateCase):
         closure.reactivate(User.objects.get(pk=self.anna.user_id))
         self.anna.refresh_from_db()
         self.assertEqual(self.anna.state, "active")
+        AffiliateProfile.objects.filter(pk=self.anna.pk).update(skrill_email="anna@example.org")
         closure.request_deletion(self.anna.user)
         closure.erase(User.objects.get(pk=self.anna.user_id))
         self.anna.refresh_from_db()
         rita.refresh_from_db()
-        self.assertEqual((self.anna.state, self.anna.handle, self.anna.phone, self.anna.id_name, self.anna.payout_details, rita.superaffiliate),
+        self.assertEqual((self.anna.state, self.anna.handle, self.anna.phone, self.anna.id_name, self.anna.payout_details + self.anna.skrill_email, rita.superaffiliate),
                          ("closed", f"erased.{self.anna.pk}", "", "", "", None))
         # The name is free again, and the person is nobody the store knows.
         self.assertIsNotNone(self.affiliate("anna"))

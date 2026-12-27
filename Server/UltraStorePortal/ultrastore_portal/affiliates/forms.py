@@ -59,3 +59,9 @@ class ProfileEditForm(PaidByForm):
         model = AffiliateProfile
         fields = ["website", "channels", "legal_name", "vat_id", "payout_details", "skrill_email"]
         widgets = {"channels": forms.Textarea(attrs={"rows": 3}), "payout_details": forms.Textarea(attrs={"rows": 3})}
+
+    def save(self, commit: bool = True) -> AffiliateProfile:
+        """The page and the application both save here, so neither can change
+        where the money goes without the person being told."""
+        profile = super().save(commit=False)
+        return services.save_details(profile, list(self.fields)) if commit else profile

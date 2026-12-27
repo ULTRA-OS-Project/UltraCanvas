@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import re
 from decimal import Decimal
+from unittest import mock
 
+from django.core import mail
 from django.core.cache import cache
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -19,6 +21,7 @@ from ultrastore_portal.affiliates import services, texts
 from ultrastore_portal.affiliates.models import AffiliateProfile, Click, Commission, Holdback
 from ultrastore_portal.identity import provider
 from ultrastore_portal.identity.models import Client, Grant
+from ultrastore_portal.store.models import AuditEntry
 
 from .test_affiliates import AffiliateCase
 from .test_portal import PASSWORD
@@ -138,6 +141,58 @@ class ApplyTests(ApiCase):
         self.assertIn("website", self.ask(ME, self.anna.user, "put", {"website": "nothing"}, status=400)["fields"])
         self.anna.refresh_from_db()
         self.assertEqual(self.anna.website, "")
+
+    def change(self, **body):
+        """The details changed from the application, and the mails it sent."""
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.ask(ME, self.anna.user, "put", body)
+        return mail.outbox
+
+    def test_a_change_of_where_the_money_goes_is_mailed(self):
+        AffiliateProfile.objects.filter(pk=self.anna.pk).update(payout_details="Anna O'Neill\nDE89 3704 0044 0532 0130 00")
+        self.anna.user.name = "Anna & Co"
+        self.anna.user.save()
+        sent, = self.change(payout_details="Mallory\nGB29 NWBK 6016 1331 9268 19", website="https://anna.example")
+        self.assertEqual((sent.to, sent.subject), ([self.anna.user.email], "UltraStore: your bank details for payouts changed"))
+        self.assertIn("Hello Anna & Co,", sent.body)
+        self.assertIn("before: Anna O'Neill, DE** **** **** **** **30 00", sent.body)
+        self.assertIn("now:    Mallory, GB** NWBK **** **** **68 19", sent.body)
+        self.assertNotIn("3704", sent.body)
+        for link in ("/account/password/reset/", "/affiliate/"):
+            self.assertRegex(sent.body, r"https?://\S+" + re.escape(link))
+        entry = AuditEntry.objects.get(action="affiliate.paid_to")
+        self.assertEqual((entry.target, entry.detail), ("anna", {"changed": ["bank details"]}))
+
+    @override_settings(SKRILL_PAY_TO_EMAIL="store@example.org", SKRILL_API_PASSWORD="x" * 12)
+    def test_a_skrill_address_that_is_added_is_mailed_too(self):
+        sent, = self.change(skrill_email="mallory@example.net")   # it would be paid before the bank account
+        self.assertEqual(sent.subject, "UltraStore: your Skrill address for payouts changed")
+        self.assertIn("before: none", sent.body)
+        self.assertIn("now:    ma***@example.net", sent.body)
+        sent, = self.change(skrill_email="", payout_details="IBAN DE00")
+        self.assertEqual(sent.subject, "UltraStore: your bank details and Skrill address for payouts changed")
+
+    def test_what_does_not_move_the_money_is_not_mailed(self):
+        AffiliateProfile.objects.filter(pk=self.anna.pk).update(payout_details="Anna\nDE89 3704 0044 0532 0130 00")
+        self.assertEqual(self.change(website="https://anna.example", legal_name="Anna Example"), [])
+        self.assertEqual(self.change(payout_details="Anna\r\nDE89370400440532013000"), [])   # as a browser sends it, without the spaces
+        self.ask(ME, self.anna.user, "put", {"payout_details": "Mallory", "website": "nothing"}, status=400)
+        self.assertEqual((mail.outbox, AuditEntry.objects.filter(action="affiliate.paid_to").count()), ([], 0))
+        self.anna.refresh_from_db()
+        self.assertEqual(self.anna.website, "https://anna.example")
+
+    def test_the_page_in_the_browser_mails_it_as_well(self):
+        self.sign_in(self.anna.user.email)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post("/affiliate/edit/", {"payout_details": "Mallory, 12345678"})
+        self.assertIn("now:    Mallory, ****5678", mail.outbox[-1].body)
+
+    def test_the_change_stands_when_the_mail_cannot_go_out(self):
+        with mock.patch("ultrastore_portal.affiliates.services.send_mail", side_effect=OSError("no mail server")), self.assertLogs("ultrastore_portal", "ERROR"):
+            self.change(payout_details="Anna, 12345678")
+        self.anna.refresh_from_db()
+        self.assertEqual(self.anna.payout_details, "Anna, 12345678")
 
     def test_a_pause_and_its_end(self):
         self.assertEqual(self.ask(ME + "/pause", self.anna.user, "post")["profile"]["state"], "paused")
