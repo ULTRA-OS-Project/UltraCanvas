@@ -72,8 +72,8 @@ high. The button is larger than the others so that it can be read: the
 whole width of a vertical bar (48 px), an item's height on a horizontal one
 (62 x 38), the bar's thickness in the panel layout's header (78 x 48). The
 emblem alone stays beside them as `ultraos-logo-dark.png` /
-`ultraos-logo-light.png` (384 x 200; UOS-Settings shows the light one over
-its page tree).
+`ultraos-logo-light.png` (384 x 200). UOS-Settings shows the lettered logo
+over its page tree too, the one for the look in force.
 
 ## Data flow
 

@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopTasksWindow.cpp
 // The Task Manager window. See the header.
+// Version: 0.4.2 - a row is as high as its buttons need: they were cut at the bottom;
+//                  the window no narrower than the row's columns and buttons
 // Version: 0.4.1 - Open(over): the Task Manager opens on the desktop's monitor
 // Version: 0.4.0 - the colours from the theme in force (the header, the rows, the
 //                  badges, the state), again when it changes while the window is open
@@ -47,6 +49,10 @@ namespace {
 
 constexpr int kWindowWidth = 900;
 constexpr int kWindowHeight = 600;
+// The columns, the buttons in the longest language and a readable name: any
+// narrower and the last button leaves the row.
+constexpr int kMinWindowWidth = 800;
+constexpr int kMinWindowHeight = 360;
 constexpr unsigned kTimerMs = 500;
 constexpr int kListTicks = 4;        // the window list every 2 s
 constexpr int kSensorTicks = 6;      // the sensors every 3 s
@@ -60,6 +66,12 @@ constexpr int kDisplayColumn = 66;
 constexpr int kButtonWidth = 70;
 constexpr int kKillWidth = 82;
 constexpr int kActionsColumn = kButtonWidth * 2 + kKillWidth + kColumnGap * 2;
+// A row holds its buttons whole: what is higher than the room between its
+// padding and its border is cut off, not shown over them.
+constexpr int kButtonHeight = 26;
+constexpr int kRowPadding = 4;       // above and below
+constexpr int kRowBorder = 1;
+constexpr int kRowHeight = kButtonHeight + 2 * (kRowPadding + kRowBorder);
 constexpr unsigned kShowSettleMs = 350;   // a restored window has its place by then
 
 // The window's colours are the theme's: the header on the raised surface,
@@ -110,8 +122,8 @@ void UltraDesktopTasksWindow::Open(UltraCanvasWindowBase* over) {
     config.title = Tr("Task Manager");
     config.width = kWindowWidth;
     config.height = kWindowHeight;
-    config.minWidth = 520;
-    config.minHeight = 360;
+    config.minWidth = kMinWindowWidth;
+    config.minHeight = kMinWindowHeight;
     window_ = CreateWindow(config);
     if (!window_) return;
     // On the desktop's monitor, not where the platform puts a new window
@@ -334,15 +346,15 @@ void UltraDesktopTasksWindow::RebuildWindowList() {
     int shown = 0;
     for (const DesktopWindowInfo& w : windows) {
         if (!Listed(w)) continue;
-        auto row = CreateContainer("tmRow" + std::to_string(w.id), 0, 0, 0, 34);
+        auto row = CreateContainer("tmRow" + std::to_string(w.id), 0, 0, 0, kRowHeight);
         row->layout.SetFlexRow().SetFlexGap(kColumnGap).SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(34));
+        row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kRowHeight));
         row->layoutItem.SetFlexShrink(0.0f);
         // The well with a hairline, so a row stands out from the ground in
         // either look; the window in front on the soft accent.
         row->SetBackgroundColor(w.active ? Roles().accentSoft : Roles().well);
-        row->SetBorders(1, w.active ? Roles().accent : Roles().line, 6);
-        row->SetPadding(4, 8);
+        row->SetBorders(kRowBorder, w.active ? Roles().accent : Roles().line, 6);
+        row->SetPadding(kRowPadding, 8);
 
         const std::string key = std::to_string(w.id);
 
@@ -414,15 +426,15 @@ void UltraDesktopTasksWindow::RebuildWindowList() {
         }
 
         const uint64_t id = w.id;
-        auto show = CreateButton("tmShow" + key, 0, 0, kButtonWidth, 26, Tr("Show"));
+        auto show = CreateButton("tmShow" + key, 0, 0, kButtonWidth, kButtonHeight, Tr("Show"));
         show->SetTooltip(Tr("Bring the window to the front - onto a display if it is off every one"));
         show->onClick = [id]() { ShowAndBringOnScreen(id); };
         row->AddChild(show);
-        auto close = CreateButton("tmClose" + key, 0, 0, kButtonWidth, 26, Tr("Close"));
+        auto close = CreateButton("tmClose" + key, 0, 0, kButtonWidth, kButtonHeight, Tr("Close"));
         close->SetTooltip(Tr("Bring the window to the front and ask the program to close it - it may ask to save first"));
         close->onClick = [id]() { UltraCanvasDesktopShell::CloseWindow(id); };
         row->AddChild(close);
-        auto kill = CreateButton("tmKill" + key, 0, 0, kKillWidth, 26, Tr("Kill task"));
+        auto kill = CreateButton("tmKill" + key, 0, 0, kKillWidth, kButtonHeight, Tr("Kill task"));
         kill->SetTooltip(Tr("End the program at once, without asking it - unsaved work is lost"));
         const std::string title = w.title.empty() ? w.appClass : w.title;
         kill->onClick = [this, id, title]() { KillTask(id, title); };

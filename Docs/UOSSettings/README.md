@@ -12,9 +12,9 @@ The window is laid out like UltraFiler's settings - a tree of pages on the
 left, the selected page on the right and Close at the foot - and built on the
 same framework kit, `UltraCanvasSettingsPageKit`
 ([doc](../UltraCanvas/UltraCanvasSettingsPageKit.md)), as a main window with
-the ULTRA OS logo above its tree. There is no Apply - every change is
-written at once and is picked up the next time an application opens the
-setting.
+the ULTRA OS logo - the emblem with its lettering, as on the taskbar - above
+its tree. There is no Apply - every change is written at once and is picked
+up the next time an application opens the setting.
 
 ## Pages
 
