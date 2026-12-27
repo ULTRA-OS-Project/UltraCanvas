@@ -100,7 +100,7 @@ int WaitingList::Yours() const {
 Result<WaitingList> ParseWaiting(const std::string& json) {
     const auto v = ParseObject(json);
     if (!v || !v->Get("groups").IsArray())
-        return Result<WaitingList>::Failure(ErrorCode::ParseError, Tr("The portal's answer could not be read"));
+        return Result<WaitingList>::Failure(ErrorCode::ParseError, Tr("The portal could not say what waits"));
     WaitingList out;
     out.url = v->Get("url").GetString();
     for (const JSONValue& g : v->Get("groups").GetElements()) {
@@ -191,7 +191,7 @@ Result<PortalSession> PortalClient::SignIn(const std::string& email, const std::
         session.name = v->Get("operator").Get("name").GetString();
         session.role = v->Get("operator").Get("role").GetString();
     }
-    if (session.token.empty()) return R::Failure(ErrorCode::ParseError, Tr("The portal's answer could not be read"));
+    if (session.token.empty()) return R::Failure(ErrorCode::ParseError, Tr("The sign-in was refused"));
     return R::Succeed(std::move(session));
 }
 
@@ -204,7 +204,7 @@ Result<void> PortalClient::SignOut() const {
 
 Result<WaitingList> PortalClient::Waiting() const {
     using R = Result<WaitingList>;
-    if (url_.empty() || token_.empty()) return R::Failure(ErrorCode::NotAvailable, Tr("Nobody is signed in"), "signed_out");
+    if (url_.empty() || token_.empty()) return R::Failure(ErrorCode::NotAvailable, Tr("The session at the portal is over"), "signed_out");
     const HttpReply reply = connect_(token_)("GET", url_ + "/v1/operators/waiting", {});
     if (reply.status == 401) return R::Failure(ErrorCode::NotAvailable, Tr("The session at the portal is over"), "signed_out");
     if (reply.status == 404) return R::Failure(ErrorCode::NotFound, Tr("This portal is older than 0.26 and cannot say what waits"), "HTTP 404");

@@ -214,7 +214,7 @@ void AdminWindow::SignInAtPortal() {
         const std::string mail = emailIn->GetText(), secret = passwordIn->GetText();
         const std::string url = PortalAddress(addressIn->GetText());
         if (url.empty()) { errorOut->SetText(Tr("The portal's address starts with https://")); return; }
-        if (mail.empty() || secret.empty()) { errorOut->SetText(Tr("Enter the email and the password.")); return; }
+        if (mail.empty() || secret.empty()) { (mail.empty() ? emailIn : passwordIn)->SetFocus(true); return; }
         errorOut->SetText("");
         goButton->SetDisabled(true);
         const PortalClient client(url);
@@ -293,7 +293,6 @@ void AdminWindow::BuildWaitingBanner() {
     words->AddChild(waitingBannerText_);
     waitingBanner_->AddChild(words);
     waitingBannerHide_ = Theme::Button("uaW.banner.hide", Tr("Hide"), 80);
-    waitingBannerHide_->SetTooltip(Tr("The page Waiting stays in the list on the left"));
     waitingBannerHide_->onClick = [this]() {
         portal_.offer = false;
         portal_.Save(PortalFile());
@@ -333,8 +332,7 @@ void AdminWindow::RefreshWaiting() {
 
     waitingBody_->ClearChildren();
     std::string state;
-    if (!signedIn) state = waitingError_.empty() ? Tr("Sign in with your operator account at the UltraStore portal to see what waits.")
-                                                 : waitingError_ + ". " + Tr("Sign in again to see what waits.");
+    if (!signedIn) state = waitingError_.empty() ? Tr("Use your operator account at the UltraStore portal. This program then warns when something waits for you there.") : waitingError_;
     else if (!waiting_) state = waitingError_.empty() ? Tr("Asking the portal") : waitingError_;
     else {
         state = TrF("{0} at {1}, checked at {2}", portal_.name, portal_.url, waitingCheckedAt_);
@@ -367,7 +365,7 @@ void AdminWindow::RefreshWaiting() {
             auto title = Theme::Text(id + ".title", GroupLabel(g) + "  ·  " + std::to_string(g.count), 14.0f, FontWeight::Bold);
             title->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
             head->AddChild(title);
-            auto all = Theme::Button(id + ".all", Tr("Open the list"), 120, g.yours ? Theme::ButtonKind::Primary : Theme::ButtonKind::Secondary);
+            auto all = Theme::Button(id + ".all", Tr("Open"), 80, g.yours ? Theme::ButtonKind::Primary : Theme::ButtonKind::Secondary);
             all->onClick = [this, url = g.url]() { OpenPortalPage(url); };
             head->AddChild(all);
             surface->AddChild(head);
@@ -413,7 +411,7 @@ void AdminWindow::RefreshWaitingBanner() {
     bool warns = false, signIn = false;
     if (signedIn && yours > 0) {
         warns = true;
-        title = TrN("{n} waits for you", "{n} wait for you", yours);
+        title = TrF("Waiting for you: {0}", yours);
         int days = 0;
         for (const WaitingGroup& g : waiting_->groups) {
             if (!g.yours || g.count == 0) continue;
@@ -426,16 +424,16 @@ void AdminWindow::RefreshWaitingBanner() {
         title = NoticeText(waiting_->notices.front());
     } else if (signedIn && !waiting_ && !waitingError_.empty()) {
         warns = true;
-        title = Tr("What waits for you is not known");
-        text = waitingError_;
+        title = Tr("The portal could not say what waits");
+        if (waitingError_ != title) text = waitingError_;
     } else if (!signedIn && !waitingError_.empty()) {
         warns = signIn = true;
         title = waitingError_;
-        text = Tr("Sign in again to see what waits.");
+        text = Tr("Use your operator account at the UltraStore portal. This program then warns when something waits for you there.");
     } else if (!signedIn && portal_.offer) {
         signIn = true;
         title = Tr("This program can warn you when ads, apps or products wait");
-        text = Tr("Sign in with your operator account at the UltraStore portal to see what waits.");
+        text = Tr("Use your operator account at the UltraStore portal. This program then warns when something waits for you there.");
     }
     waitingBannerTitle_->SetText(title);
     waitingBannerText_->SetText(text);
@@ -492,7 +490,7 @@ void AdminWindow::TellOnDesktop(const std::vector<WaitingItem>& fresh) {
     n.appId = kAppId;
     n.appName = "UltraStoreAdmin";
     n.category = "x-ultraos.store-waiting";
-    n.summary = TrN("{n} new entry waits in the store", "{n} new entries wait in the store", static_cast<long long>(fresh.size()));
+    n.summary = TrF("Waiting for you: {0}", waiting_ ? waiting_->Yours() : static_cast<int>(fresh.size()));   // the new ones by name below
     for (size_t i = 0; i < std::min<size_t>(fresh.size(), 3); ++i)
         n.body += (i ? "\n" : "") + fresh[i].title + (fresh[i].by.empty() ? "" : " - " + fresh[i].by);
     n.icon = NormalizePath(GetResourcesDir() + "media/appicon/UltraStoreAdmin.png");
