@@ -750,6 +750,7 @@
   "Your mail passwords cannot be unlocked on this build.": "此构建无法解锁您的邮件密码。",
   "Your password": "您的密码",
   "{0} (\"{1}\")": "{0}（“{1}”）",
+  "{0} (link works until {1})": "{0}（链接有效期至 {1}）",
   "{0} ({1})": "{0}（{1}）",
   "{0} - {1}": "{0}——{1}",
   "{0} to {1}": "{0} 至 {1}",

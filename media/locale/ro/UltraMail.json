@@ -772,6 +772,7 @@
   "Your mail passwords cannot be unlocked on this build.": "Parolele dvs. de e-mail nu pot fi deblocate în această versiune.",
   "Your password": "Parola dvs.",
   "{0} (\"{1}\")": "{0} („{1}”)",
+  "{0} (link works until {1})": "{0} (linkul funcționează până la {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} to {1}": "{0} – {1}",

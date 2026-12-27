@@ -761,6 +761,7 @@
   "Your mail passwords cannot be unlocked on this build.": "Vos mots de passe de messagerie ne peuvent pas être déverrouillés avec cette version.",
   "Your password": "Votre mot de passe",
   "{0} (\"{1}\")": "{0} (« {1} »)",
+  "{0} (link works until {1})": "{0} (lien valable jusqu'au {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} to {1}": "Du {0} au {1}",

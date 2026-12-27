@@ -761,6 +761,7 @@
   "Your mail passwords cannot be unlocked on this build.": "Las contraseñas de su correo no se pueden desbloquear en esta compilación.",
   "Your password": "Su contraseña",
   "{0} (\"{1}\")": "{0} («{1}»)",
+  "{0} (link works until {1})": "{0} (el enlace funciona hasta el {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} to {1}": "{0} a {1}",

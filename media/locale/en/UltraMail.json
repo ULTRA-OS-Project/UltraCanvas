@@ -851,6 +851,7 @@
   "Your mail passwords cannot be unlocked on this build.": "Your mail passwords cannot be unlocked on this build.",
   "Your password": "Your password",
   "{0} (\"{1}\")": "{0} (\"{1}\")",
+  "{0} (link works until {1})": "{0} (link works until {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} to {1}": "{0} to {1}",

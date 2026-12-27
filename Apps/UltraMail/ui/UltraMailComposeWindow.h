@@ -18,6 +18,7 @@
 // dialog - hold it weakly and find nothing to change.
 // A window closed with something written in it asks first whether to keep the
 // message in the Drafts folder (AllowClose, onSaveDraft).
+// Version: 0.13.0 - InsertLink says until when a link works
 // Version: 0.12.0 - spell checking (UltraMailSpellCheck) and its button;
 //                   AllowClose: "Save this email into the Draft folder?"
 // Version: 0.11.0 - the Security row: Off | S/MIME | OpenPGP, Sign, Encrypt
@@ -58,6 +59,7 @@
 
 #include <UltraCloud/UltraCloudService.h>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -93,8 +95,10 @@ public:
 
     // Add a local file to the draft's attachments (shown in the strip).
     bool AttachFile(const std::string& path);
-    // Put a share link into the body: "<name>: <url>" on its own line.
-    void InsertLink(const std::string& name, const std::string& url);
+    // Put a share link into the body: "<name>: <url>" on its own line, or
+    // "<name> (link works until <date and time>): <url>" for one that ends at
+    // `expiresAt` (seconds since 1970; 0: no end is known).
+    void InsertLink(const std::string& name, const std::string& url, int64_t expiresAt = 0);
     // Open the cloud link picker (what the "Cloud link…" button does).
     void OpenCloudLinkPicker() { ChooseCloudLink(); }
 

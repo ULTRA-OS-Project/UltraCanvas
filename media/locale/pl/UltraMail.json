@@ -773,6 +773,7 @@
   "Your mail passwords cannot be unlocked on this build.": "Hasła pocztowe nie mogą zostać odblokowane w tej wersji.",
   "Your password": "Twoje hasło",
   "{0} (\"{1}\")": "{0} („{1}”)",
+  "{0} (link works until {1})": "{0} (link działa do {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} to {1}": "{0} – {1}",

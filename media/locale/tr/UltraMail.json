@@ -761,6 +761,7 @@
   "Your mail passwords cannot be unlocked on this build.": "Posta parolalarınızın kilidi bu derlemede açılamıyor.",
   "Your password": "Parolanız",
   "{0} (\"{1}\")": "{0} (“{1}”)",
+  "{0} (link works until {1})": "{0} (bağlantı {1} tarihine kadar çalışır)",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} to {1}": "{0} – {1}",

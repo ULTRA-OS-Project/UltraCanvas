@@ -772,6 +772,7 @@
   "Your mail passwords cannot be unlocked on this build.": "Hesla k poště nelze v tomto sestavení odemknout.",
   "Your password": "Vaše heslo",
   "{0} (\"{1}\")": "{0} („{1}“)",
+  "{0} (link works until {1})": "{0} (odkaz funguje do {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} to {1}": "{0} až {1}",
