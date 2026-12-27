@@ -314,6 +314,7 @@ if(TARGET UltraCanvas AND TARGET UltraNet)
     target_include_directories(UltraWebDownloadsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_uw_dir})
     target_compile_features(UltraWebDownloadsTest PRIVATE cxx_std_20)
     target_link_libraries(UltraWebDownloadsTest PRIVATE UltraNet UltraCanvas)
+    target_compile_definitions(UltraWebDownloadsTest PRIVATE UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media")
     set_target_properties(UltraWebDownloadsTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )

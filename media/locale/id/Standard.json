@@ -419,6 +419,8 @@
   "Chart {0}": "Bagan {0}",
   "Charts": "Bagan",
   "Choose a type": "Pilih jenis",
+  "Choose file": "Pilih file",
+  "Choose files": "Pilih file",
   "Chroma subsampling": "Subsampling kroma",
   "Column {0}": "Kolom {0}",
   "Columns": "Kolom",
@@ -1623,6 +1625,7 @@
   "No cloud account yet — add one to attach links.": "Belum ada akun cloud — tambahkan akun untuk melampirkan tautan.",
   "No drafting provider: configure UltraAI in the host application.": "Tidak ada penyedia draf: konfigurasikan UltraAI di aplikasi host.",
   "No file chosen": "Tidak ada file yang dipilih",
+  "No files chosen": "Tidak ada file yang dipilih",
   "No font loaded": "Tidak ada font yang dimuat",
   "No lines": "Tanpa garis",
   "No loudspeaker is set as the default output.": "Tidak ada pengeras suara yang diatur sebagai output bawaan.",
@@ -1698,6 +1701,7 @@
   "Overrides": "Penimpaan",
   "Overwrite": "Timpa",
   "Page information": "Informasi halaman",
+  "Page not shown": "Halaman tidak ditampilkan",
   "Page setup": "Pengaturan halaman",
   "page {0} / {1}": "halaman {0} / {1}",
   "Pages": "Halaman",
@@ -2471,6 +2475,7 @@
   },
   "… (preview truncated)": "… (pratinjau dipotong)",
   "This message has no further text.": "Pesan ini tidak memiliki teks lain.",
+  "This page could not be shown": "Halaman ini tidak dapat ditampilkan",
   "{0} cannot be opened from here.": "{0} tidak dapat dibuka dari sini.",
   "{n} message": {
     "other": "{n} pesan"

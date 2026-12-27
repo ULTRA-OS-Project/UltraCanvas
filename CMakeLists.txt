@@ -3075,6 +3075,7 @@ if (BUILD_TESTS)
     add_executable(HTMLFormsTest Tests/HTMLFormsTest.cpp)
     target_include_directories(HTMLFormsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
     target_link_libraries(HTMLFormsTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_definitions(HTMLFormsTest PRIVATE UC_MEDIA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/media")
     target_compile_features(HTMLFormsTest PRIVATE cxx_std_20)
     set_target_properties(HTMLFormsTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin

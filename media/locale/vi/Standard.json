@@ -419,6 +419,8 @@
   "Chart {0}": "Biểu đồ {0}",
   "Charts": "Biểu đồ",
   "Choose a type": "Chọn một loại",
+  "Choose file": "Chọn tệp",
+  "Choose files": "Chọn các tệp",
   "Chroma subsampling": "Lấy mẫu con sắc độ",
   "Column {0}": "Cột {0}",
   "Columns": "Cột",
@@ -1623,6 +1625,7 @@
   "No cloud account yet — add one to attach links.": "Chưa có tài khoản đám mây — hãy thêm một tài khoản để đính kèm liên kết.",
   "No drafting provider: configure UltraAI in the host application.": "Không có nhà cung cấp soạn nháp: hãy cấu hình UltraAI trong ứng dụng chủ.",
   "No file chosen": "Chưa chọn tệp nào",
+  "No files chosen": "Chưa chọn tệp nào",
   "No font loaded": "Chưa tải phông chữ nào",
   "No lines": "Không có đường",
   "No loudspeaker is set as the default output.": "Chưa có loa nào được đặt làm đầu ra mặc định.",
@@ -1698,6 +1701,7 @@
   "Overrides": "Ghi đè",
   "Overwrite": "Ghi đè",
   "Page information": "Thông tin trang",
+  "Page not shown": "Trang không được hiển thị",
   "Page setup": "Thiết lập trang",
   "page {0} / {1}": "trang {0} / {1}",
   "Pages": "Trang",
@@ -2471,6 +2475,7 @@
   },
   "… (preview truncated)": "… (bản xem trước đã bị cắt bớt)",
   "This message has no further text.": "Tin nhắn này không có thêm nội dung.",
+  "This page could not be shown": "Không thể hiển thị trang này",
   "{0} cannot be opened from here.": "Không thể mở {0} từ đây.",
   "{n} message": {
     "other": "{n} tin nhắn"

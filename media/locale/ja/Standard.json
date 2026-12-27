@@ -419,6 +419,8 @@
   "Chart {0}": "グラフ {0}",
   "Charts": "グラフ",
   "Choose a type": "種類を選択",
+  "Choose file": "ファイルを選択",
+  "Choose files": "ファイルを選択",
   "Chroma subsampling": "クロマ サブサンプリング",
   "Column {0}": "列 {0}",
   "Columns": "列",
@@ -1623,6 +1625,7 @@
   "No cloud account yet — add one to attach links.": "クラウドアカウントがまだありません — リンクを添付するにはアカウントを追加してください。",
   "No drafting provider: configure UltraAI in the host application.": "下書きの提供元がありません: ホストアプリケーションで UltraAI を設定してください。",
   "No file chosen": "ファイルが選択されていません",
+  "No files chosen": "ファイルが選択されていません",
   "No font loaded": "フォントが読み込まれていません",
   "No lines": "線なし",
   "No loudspeaker is set as the default output.": "既定の出力に設定されたスピーカーがありません。",
@@ -1698,6 +1701,7 @@
   "Overrides": "上書き",
   "Overwrite": "上書き",
   "Page information": "ページの情報",
+  "Page not shown": "ページは表示されていません",
   "Page setup": "ページ設定",
   "page {0} / {1}": "ページ {0} / {1}",
   "Pages": "ページ",
@@ -2471,6 +2475,7 @@
   },
   "… (preview truncated)": "… (プレビューは省略されています)",
   "This message has no further text.": "このメッセージにはこれ以上のテキストはありません。",
+  "This page could not be shown": "このページを表示できませんでした",
   "{0} cannot be opened from here.": "{0} はここから開けません。",
   "{n} message": {
     "other": "{n} 件のメッセージ"

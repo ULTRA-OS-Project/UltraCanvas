@@ -1,18 +1,20 @@
 // Apps/UltraWeb/host/UltraWebPages.cpp
 // The page services and the app-or-page decision (UltraWebPages.h).
+// Version: 0.10.0 - errors in the user's language (Tr)
 // Version: 0.9.0 - cookies (UltraWebCookies.h), redirects followed hop by hop
 // Version: 0.8.3 - ToPageUrl turns '\' into '/' only on Windows
 // Version: 0.5.0 - downloads: Content-Disposition and the size limit reported
 // Version: 0.4.1 - AcceptExtensions for file uploads
 // Version: 0.4.0 - forms: POST through UltraNet
 // Version: 0.3.0
-// Last Modified: 2026-10-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebPages.h"
 #include "UltraWebCookies.h"
 
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraNet/UltraNetHttp.h"
 #include "UltraNet/UltraNetMime.h"
 #include "UltraNet/UltraNetUrl.h"
@@ -80,7 +82,7 @@ HTML::FetchResult ReadFile(const std::string& url) {
     }
     std::FILE* file = OpenFileUtf8(path, "rb");
     if (!file) {
-        result.error = "Cannot open " + path + ".";
+        result.error = TrF("Could not open {0}", path);
         return result;
     }
     uint8_t chunk[65536];
@@ -93,7 +95,7 @@ HTML::FetchResult ReadFile(const std::string& url) {
     if (static_cast<int64_t>(result.body.size()) > kMaxPageBytes) {
         result.body.clear();
         result.tooLarge = true;
-        result.error = path + " is larger than " + std::to_string(kMaxPageBytes / (1024 * 1024)) + " MB.";
+        result.error = TrF("{0} is larger than {1}.", path, UltraLocalisation::FormatFileSize(kMaxPageBytes));
         return result;
     }
     result.ok = true;
@@ -167,14 +169,14 @@ struct Exchange : std::enable_shared_from_this<Exchange> {
         if (!UltraNet_ResolveUrl(url, location, next) ||
             (!StartsWithLower(next, "http://") && !StartsWithLower(next, "https://"))) {
             UltraNetResponse refused;
-            refused.transferError = "it redirected to " + location + ", which UltraWeb does not follow";
+            refused.transferError = TrF("it redirected to {0}, which UltraWeb does not follow", location);
             refused.statusCode = status;
             onDone(refused, url);
             return;
         }
         if (++redirects > kMaxRedirects) {
             UltraNetResponse refused;
-            refused.transferError = "more than " + std::to_string(kMaxRedirects) + " redirects";
+            refused.transferError = TrF("more than {0} redirects", kMaxRedirects);
             refused.statusCode = status;
             onDone(refused, url);
             return;
@@ -196,15 +198,15 @@ HTML::FetchResult PageAnswer(const UltraNetResponse& response, const std::string
     result.contentType = response.contentType;
     result.contentDisposition = response.headers.Get("Content-Disposition");
     if (response.statusCode == 0) {
-        result.error = "Could not load " + url +
-                       (response.statusMessage.empty() ? std::string(" (no answer).") : ": " + response.statusMessage);
+        result.error = TrF("Could not load {0}: {1}", url,
+                           response.statusMessage.empty() ? Tr("no answer") : response.statusMessage);
     } else if (response.exceededReceiveLimit) {
         // A file to download, perhaps: the loader decides, and the
         // window fetches it again, streaming, to disk.
         result.tooLarge = true;
-        result.error = url + " is larger than " + std::to_string(kMaxPageBytes / (1024 * 1024)) + " MB.";
+        result.error = TrF("{0} is larger than {1}.", url, UltraLocalisation::FormatFileSize(kMaxPageBytes));
     } else if (!response.IsComplete()) {
-        result.error = "Could not load " + url + ": " + response.transferError;
+        result.error = TrF("Could not load {0}: {1}", url, response.transferError);
     } else {
         result.ok = true;
         result.body = response.body;
@@ -229,7 +231,7 @@ HTML::PageLoaderServices MakePageServices(std::function<void(std::function<void(
         }
         if (!StartsWithLower(url, "http://") && !StartsWithLower(url, "https://")) {
             HTML::FetchResult refused;
-            refused.error = "UltraWeb does not open " + url.substr(0, url.find(':')) + ": addresses.";
+            refused.error = TrF("UltraWeb does not open {0} addresses.", url.substr(0, url.find(':')) + ":");
             answer(std::move(refused));
             return;
         }
@@ -254,7 +256,7 @@ HTML::PageLoaderServices MakePageServices(std::function<void(std::function<void(
                                     std::function<void(HTML::FetchResult)> done) {
         if (!StartsWithLower(url, "http://") && !StartsWithLower(url, "https://")) {
             HTML::FetchResult refused;
-            refused.error = "UltraWeb sends forms only to http and https addresses.";
+            refused.error = Tr("UltraWeb sends forms only to http and https addresses.");
             post([done, refused]() { done(refused); });
             return;
         }
@@ -272,12 +274,12 @@ HTML::PageLoaderServices MakePageServices(std::function<void(std::function<void(
             result.finalUrl = finalUrl;
             result.contentType = response.contentType;
             if (response.statusCode == 0) {
-                result.error = "Could not send the form to " + url +
-                               (response.statusMessage.empty() ? std::string(" (no answer).") : ": " + response.statusMessage);
+                result.error = TrF("Could not send the form to {0}: {1}", url,
+                                   response.statusMessage.empty() ? Tr("no answer") : response.statusMessage);
             } else if (response.exceededReceiveLimit) {
-                result.error = url + " answered with more than " + std::to_string(kMaxPageBytes / (1024 * 1024)) + " MB.";
+                result.error = TrF("{0} answered with more than {1}.", url, UltraLocalisation::FormatFileSize(kMaxPageBytes));
             } else if (!response.IsComplete()) {
-                result.error = "Could not send the form to " + url + ": " + response.transferError;
+                result.error = TrF("Could not send the form to {0}: {1}", url, response.transferError);
             } else {
                 result.ok = true;
                 result.body = response.body;

@@ -1,6 +1,7 @@
 // core/UltraCanvasWebView.cpp
 // A web page as an element: PageLoader + ElementBuilder + history.
 // See include/UltraCanvasWebView.h.
+// Version: 1.7.0 - the error page in the user's language (Tr)
 // Version: 1.6.0 - SetOpensWebLinks: http(s) links to onExternalLink when off;
 //                  ScrollBy; Clear
 // Version: 1.5.0 - <video> and <audio> in the framework's video player, kept
@@ -12,12 +13,13 @@
 //                  SubmitForm (GET as a navigation, POST through LoadPost); what
 //                  was typed survives a rebuild
 // Version: 1.0.0
-// Last Modified: 2026-10-30
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWebView.h"
 #include "UltraCanvasApplication.h"
 #include "HTMLReader/HTMLParser.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -245,7 +247,7 @@ void UltraCanvasWebView::OnPage(HTML::LoadedPage loaded, int restoreScrollY) {
         return;
     }
     if (loaded.kind == HTML::PageKind::Error || !loaded.document) {
-        ShowErrorPage(loaded.url, loaded.error.empty() ? "The page could not be shown." : loaded.error);
+        ShowErrorPage(loaded.url, loaded.error.empty() ? Tr("This page could not be shown") : loaded.error);
         return;
     }
     page = std::make_shared<HTML::LoadedPage>(std::move(loaded));
@@ -265,9 +267,9 @@ void UltraCanvasWebView::OnPage(HTML::LoadedPage loaded, int restoreScrollY) {
 
 void UltraCanvasWebView::ShowErrorPage(const std::string& url, const std::string& message) {
     const std::string html =
-        "<!DOCTYPE html><html><head><title>Page not shown</title></head>"
+        "<!DOCTYPE html><html><head><title>" + HTML::EscapeText(Tr("Page not shown")) + "</title></head>"
         "<body style='margin:40px;font-family:sans-serif;color:#333'>"
-        "<h1 style='font-size:22px'>This page could not be shown</h1>"
+        "<h1 style='font-size:22px'>" + HTML::EscapeText(Tr("This page could not be shown")) + "</h1>"
         "<p style='color:#666'>" + HTML::EscapeText(url) + "</p>"
         "<p>" + HTML::EscapeText(message) + "</p></body></html>";
     auto error = std::make_shared<HTML::LoadedPage>();

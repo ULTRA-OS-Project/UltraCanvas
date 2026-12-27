@@ -419,6 +419,8 @@
   "Chart {0}": "차트 {0}",
   "Charts": "차트",
   "Choose a type": "종류 선택",
+  "Choose file": "파일 선택",
+  "Choose files": "파일 선택",
   "Chroma subsampling": "크로마 서브샘플링",
   "Column {0}": "{0} 열",
   "Columns": "열",
@@ -1623,6 +1625,7 @@
   "No cloud account yet — add one to attach links.": "아직 클라우드 계정이 없습니다 — 링크를 첨부하려면 계정을 추가하십시오.",
   "No drafting provider: configure UltraAI in the host application.": "초안 작성 공급자가 없습니다: 호스트 애플리케이션에서 UltraAI를 구성하십시오.",
   "No file chosen": "선택한 파일 없음",
+  "No files chosen": "선택한 파일 없음",
   "No font loaded": "불러온 글꼴 없음",
   "No lines": "선 없음",
   "No loudspeaker is set as the default output.": "기본 출력으로 설정된 스피커가 없습니다.",
@@ -1698,6 +1701,7 @@
   "Overrides": "재정의",
   "Overwrite": "덮어쓰기",
   "Page information": "페이지 정보",
+  "Page not shown": "페이지가 표시되지 않음",
   "Page setup": "페이지 설정",
   "page {0} / {1}": "페이지 {0} / {1}",
   "Pages": "페이지",
@@ -2471,6 +2475,7 @@
   },
   "… (preview truncated)": "… (미리 보기가 잘렸습니다)",
   "This message has no further text.": "이 메시지에는 더 이상 텍스트가 없습니다.",
+  "This page could not be shown": "이 페이지를 표시할 수 없습니다",
   "{0} cannot be opened from here.": "{0}을(를) 여기에서 열 수 없습니다.",
   "{n} message": {
     "other": "메시지 {n}개"

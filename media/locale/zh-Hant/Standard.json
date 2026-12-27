@@ -419,6 +419,8 @@
   "Chart {0}": "圖表 {0}",
   "Charts": "圖表",
   "Choose a type": "選擇類型",
+  "Choose file": "選擇檔案",
+  "Choose files": "選擇檔案",
   "Chroma subsampling": "色度子取樣",
   "Column {0}": "第 {0} 欄",
   "Columns": "欄",
@@ -1623,6 +1625,7 @@
   "No cloud account yet — add one to attach links.": "尚無雲端帳號——請新增一個帳號以附加連結。",
   "No drafting provider: configure UltraAI in the host application.": "沒有草擬服務：請在主應用程式中設定 UltraAI。",
   "No file chosen": "未選擇檔案",
+  "No files chosen": "未選擇檔案",
   "No font loaded": "未載入字型",
   "No lines": "無線條",
   "No loudspeaker is set as the default output.": "沒有喇叭被設為預設輸出。",
@@ -1698,6 +1701,7 @@
   "Overrides": "覆寫",
   "Overwrite": "覆寫",
   "Page information": "網頁資訊",
+  "Page not shown": "頁面未顯示",
   "Page setup": "版面設定",
   "page {0} / {1}": "頁面 {0} / {1}",
   "Pages": "頁面",
@@ -2471,6 +2475,7 @@
   },
   "… (preview truncated)": "…（預覽已截斷）",
   "This message has no further text.": "此訊息沒有更多文字。",
+  "This page could not be shown": "無法顯示此頁面",
   "{0} cannot be opened from here.": "無法從此處開啟 {0}。",
   "{n} message": {
     "other": "{n} 則訊息"

@@ -419,6 +419,8 @@
   "Chart {0}": "แผนภูมิ {0}",
   "Charts": "แผนภูมิ",
   "Choose a type": "เลือกชนิด",
+  "Choose file": "เลือกไฟล์",
+  "Choose files": "เลือกไฟล์",
   "Chroma subsampling": "การสุ่มตัวอย่างย่อยของโครมา",
   "Column {0}": "คอลัมน์ {0}",
   "Columns": "คอลัมน์",
@@ -1623,6 +1625,7 @@
   "No cloud account yet — add one to attach links.": "ยังไม่มีบัญชีคลาวด์ — เพิ่มบัญชีเพื่อแนบลิงก์",
   "No drafting provider: configure UltraAI in the host application.": "ไม่มีผู้ให้บริการร่าง: กำหนดค่า UltraAI ในแอปพลิเคชันโฮสต์",
   "No file chosen": "ไม่ได้เลือกไฟล์",
+  "No files chosen": "ไม่ได้เลือกไฟล์",
   "No font loaded": "ไม่ได้โหลดฟอนต์",
   "No lines": "ไม่มีเส้น",
   "No loudspeaker is set as the default output.": "ไม่มีลำโพงที่ตั้งเป็นเอาต์พุตเริ่มต้น",
@@ -1698,6 +1701,7 @@
   "Overrides": "การแทนที่",
   "Overwrite": "เขียนทับ",
   "Page information": "ข้อมูลหน้า",
+  "Page not shown": "ไม่ได้แสดงหน้า",
   "Page setup": "ตั้งค่าหน้ากระดาษ",
   "page {0} / {1}": "หน้า {0} / {1}",
   "Pages": "หน้า",
@@ -2471,6 +2475,7 @@
   },
   "… (preview truncated)": "… (ตัวอย่างถูกตัดทอน)",
   "This message has no further text.": "ข้อความนี้ไม่มีข้อความเพิ่มเติม",
+  "This page could not be shown": "ไม่สามารถแสดงหน้านี้",
   "{0} cannot be opened from here.": "ไม่สามารถเปิด {0} จากที่นี่ได้",
   "{n} message": {
     "other": "{n} ข้อความ"
