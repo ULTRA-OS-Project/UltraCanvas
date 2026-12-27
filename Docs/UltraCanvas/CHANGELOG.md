@@ -1,3 +1,16 @@
+#### 2026-12-27 *0.9.783*
+- **A donut's centre number no longer disappears with a long caption**: a
+  caption too wide for the hole took the number with it, so a word that is
+  longer in another language left the ring empty. The caption alone is left out
+  now (`UltraCanvasPieChartElement::SetCenterKPI`).
+- **What the file display says is in the user's language**: the info bar's
+  counts ("12 items", "5 files, 7 folders", "3 items selected", "4 MB total"),
+  "Loading folder...", an empty display ("Folder is empty!", "No entries", "No
+  matches for ..."), "3 items are hidden here" and what a delete reports
+  (`FilerDeleteResult::message`) of `UltraCanvasFilerWidget` were English in
+  every language. The texts are the framework's, so every application with a
+  file display has them.
+
 #### 2026-12-27 *0.9.782*
 - **`UCAudioStreamDecoder` decodes MP3 as it comes in.** `UCAudio` needs the
   whole file; the new class (`UltraCanvasAudio.h`) pulls the bytes of a stream
