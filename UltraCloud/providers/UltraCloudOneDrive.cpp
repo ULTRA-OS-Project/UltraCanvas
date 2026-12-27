@@ -1,11 +1,12 @@
 // UltraCloud/providers/UltraCloudOneDrive.cpp
+// Version: 0.8.0 - a link ends when Graph says (an organisation's default)
 // Version: 0.7.0 - GetUsage
 // Version: 0.6.0 - a transfer keeps the file's dates: fileSystemInfo sent with an
 //                  upload, read back after a download
 // Version: 0.5.0 - a download is written to disk as it arrives (DownloadToFile),
 //                  an upload sent from the file as it goes (bodyFilePath)
 // Version: 0.4.0 - each further page of a listing is logged
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudOneDrive.h>
 #include <UltraCloud/UltraCloudLog.h>
@@ -292,7 +293,7 @@ Result OneDriveProvider::CreateShareLink(const Account&, const Credentials& cred
     out = ShareLink{};
     out.url = url;
     out.id = v["id"].GetString();
-    out.expiresAt = options.expiresAt;
+    out.expiresAt = LinkEnd(v["expirationDateTime"], options.expiresAt);
     return Result::Ok();
 }
 

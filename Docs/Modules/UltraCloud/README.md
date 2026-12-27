@@ -67,6 +67,21 @@ What already existed and stays where it is:
 | iCloud Drive | — | Finder / share sheet only | — | not possible from an app |
 | Demo (in memory) | in process | in process | — | `https://demo.ultra-os.local/s/<n>` |
 
+**When a link ends.** `ShareLink::expiresAt` is the end the service gives the
+link, not the one that was asked for: a Nextcloud administrator, a Dropbox
+team or an organisation on OneDrive can have every link end, or end sooner,
+without the application having asked. 0 means that no end is known. An
+application that hands the link on says it - UltraMail writes the date in
+front of the address.
+
+| Provider | Read from |
+|---|---|
+| Nextcloud / ownCloud | `expiration` in the OCS answer: a date and time without a zone, in that of the person's account, read as this computer's |
+| Dropbox | `expires` of the link, also of one made earlier that is given out again |
+| OneDrive | `expirationDateTime` of the permission; the year 1 is "never" |
+| Cloudflare R2 | the signature's own end |
+| WebDAV, FTP, Google Drive | - (their links do not end) |
+
 ## How full an account is
 
 `CloudService::GetUsage(accountId, usage)` asks the service how much the

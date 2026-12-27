@@ -131,4 +131,29 @@ TEST(onedrive_share_link) {
     REQUIRE(body.find("\"expirationDateTime\":\"2027-01-15T") != std::string::npos);
     REQUIRE_EQ(link.url, std::string("https://1drv.ms/u/s!abc"));
     REQUIRE_EQ(link.id, std::string("perm1"));
+    REQUIRE_EQ(link.expiresAt, int64_t{1'800'000'000});   // no word of it: as asked
+}
+
+// An organisation can let links end by itself; the permission in the answer
+// says when. The year 1 is Graph's way to say never.
+TEST(onedrive_link_ends_when_graph_says) {
+    std::string expires = "2027-01-15T08:00:00Z";
+    HttpFn fake = [&](const UltraNetHttpRequest&, UltraNetResponse& resp) {
+        Answer(resp, 201, R"({"id":"perm1","expirationDateTime":")" + expires +
+                          R"(","link":{"webUrl":"https://1drv.ms/u/s!abc","type":"view"}})");
+        return Ok();
+    };
+    OneDriveProvider od(fake);
+    Account a; Credentials c; c.token = "tok";
+    ShareLinkOptions opts; opts.expiresAt = 1'900'000'000;
+    ShareLink link;
+    REQUIRE(od.CreateShareLink(a, c, "/q3.pdf", {}, link));       // nobody asked for an end
+    REQUIRE_EQ(link.expiresAt, int64_t{1'800'000'000});
+    REQUIRE(od.CreateShareLink(a, c, "/q3.pdf", opts, link));
+    REQUIRE_EQ(link.expiresAt, int64_t{1'800'000'000});
+    expires = "0001-01-01T00:00:00Z";
+    REQUIRE(od.CreateShareLink(a, c, "/q3.pdf", {}, link));
+    REQUIRE_EQ(link.expiresAt, int64_t{0});
+    REQUIRE(od.CreateShareLink(a, c, "/q3.pdf", opts, link));     // an older link, given out again
+    REQUIRE_EQ(link.expiresAt, int64_t{0});
 }

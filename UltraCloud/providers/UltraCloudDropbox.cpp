@@ -1,11 +1,12 @@
 // UltraCloud/providers/UltraCloudDropbox.cpp
+// Version: 0.8.0 - a link ends when Dropbox says (a team's default, a link made earlier)
 // Version: 0.7.0 - GetUsage
 // Version: 0.6.0 - a transfer keeps the file's date: client_modified on an upload,
 //                  Dropbox-API-Result's on a download
 // Version: 0.5.0 - a download is written to disk as it arrives (DownloadToFile),
 //                  an upload sent from the file as it goes (bodyFilePath)
 // Version: 0.4.0 - each further page of a listing is logged
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudDropbox.h>
 #include <UltraCloud/UltraCloudLog.h>
@@ -292,6 +293,7 @@ Result DropboxProvider::CreateShareLink(const Account&, const Credentials& crede
             out = ShareLink{};
             out.url = links[0]["url"].GetString();
             out.id = links[0]["id"].GetString();
+            out.expiresAt = LinkEnd(links[0]["expires"], 0);   // its own, not the one asked for now
             return Result::Ok();
         }
         return r;
@@ -302,7 +304,7 @@ Result DropboxProvider::CreateShareLink(const Account&, const Credentials& crede
     out = ShareLink{};
     out.url = v["url"].GetString();
     out.id = v["id"].GetString();
-    out.expiresAt = options.expiresAt;
+    out.expiresAt = LinkEnd(v["expires"], options.expiresAt);
     return Result::Ok();
 }
 

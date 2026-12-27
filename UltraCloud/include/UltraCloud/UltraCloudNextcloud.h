@@ -20,7 +20,8 @@ std::string NextcloudDavUrl(const std::string& serverUrl, const std::string& use
 std::string NextcloudShareApiUrl(const std::string& serverUrl);
 // The x-www-form-urlencoded body of a "create public link" request.
 std::string BuildOcsShareForm(const std::string& path, const ShareLinkOptions& options);
-// Read the link out of an OCS JSON answer; false with `error` set otherwise.
+// Read the link, and when it ends, out of an OCS JSON answer; false with
+// `error` set otherwise.
 bool ParseOcsShareResponse(const std::string& json, ShareLink& out, std::string& error);
 // "YYYY-MM-DD" (UTC) for an epoch second.
 std::string FormatExpireDate(int64_t epoch);

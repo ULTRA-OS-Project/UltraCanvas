@@ -2,10 +2,11 @@
 // Small helpers shared by the module's own sources (not public API): JSON in
 // and out, RFC 3339 dates, query-string building, and what an upload tells
 // CloudService about itself (UploadReport).
+// Version: 0.6.0 - LinkEnd: when a share link ends, as the service says
 // Version: 0.5.0 - LocalFileDates / GiveFileDates, ParseRfc3339 / ParseHttpDate:
 //                  a transfer keeps the file's dates
 // Version: 0.4.0 - UploadReport
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -125,6 +126,14 @@ inline int64_t ParseRfc3339(const std::string& text) {
             t -= (text[at] == '+' ? 1 : -1) * static_cast<int64_t>(oh * 3600 + om * 60);
     }
     return t;
+}
+
+// When a new share link ends (ShareLink::expiresAt). `said` is the date in the
+// service's answer: it is the one that counts, since the service can set an end
+// nobody asked for, or an earlier one. A year before 1970 (Graph's 0001) is
+// "never". Without such a date, what was `asked` for.
+inline int64_t LinkEnd(const JSONValue& said, int64_t asked) {
+    return said.IsString() ? ParseRfc3339(said.GetString()) : asked;
 }
 
 // "Wed, 03 Sep 2026 10:00:00 GMT" (RFC 1123, HTTP's Last-Modified); 0 when not.

@@ -2,12 +2,13 @@
 // Core data types of the UltraCloud module: results, accounts, credentials,
 // remote entries and share links. Provider-independent; every provider and
 // every app-facing call speaks in these.
+// Version: 0.8.1 - ShareLink::expiresAt is what the service says
 // Version: 0.8.0 - StorageUsage::moreUrl
 // Version: 0.7.0 - StorageUsage, ResultCode::StorageFull
 // Version: 0.6.0 - ProviderCapabilities::partialUploadsRemain
 // Version: 0.5.1 - Credentials::privateKeyFile (SFTP with a key)
 // Version: 0.5.0 - ResultCode::Cancelled
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -126,7 +127,8 @@ struct ShareLinkOptions {
 struct ShareLink {
     std::string url;
     std::string id;           // provider's share id (for revoking later)
-    int64_t     expiresAt = 0;
+    int64_t     expiresAt = 0;   // when it stops working, seconds since 1970, as the service
+                                 // says - also when nobody asked for an end; 0: not known to end
 };
 
 // What a provider can do; the UI greys out what it cannot.
