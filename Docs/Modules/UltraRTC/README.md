@@ -91,6 +91,11 @@ UltraRtc_ClosePeer(peer);
 UltraRtc_Shutdown();
 ```
 
+<!-- doc-check: void Signal(const char* kind, UltraRtcSdpType type, const std::string& sdp); void Signal(const char* kind, const std::string& candidate, const std::string& mid); std::string Decode(const std::vector<uint8_t>& bytes); void Show(const std::string& text); UltraRtcHandle remoteChannel; -->
+`Signal` stands for the application's own signalling channel - whatever
+carries the offer, the answer and the candidates to the other side - and
+`Decode` and `Show` for what it does with a message.
+
 With `autoNegotiation = false` call `UltraRtc_SetLocalDescription(peer)`
 yourself once the channels are added and after each remote offer.
 

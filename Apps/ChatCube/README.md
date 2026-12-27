@@ -943,13 +943,13 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeControls.*` | the elements in ChatCube's look, shared by both windows |
 | `ui/ChatCubeViews.*` | list models and delegates: conversation rows, chat bubbles, date separators |
 | `ui/ChatCubeSettings.*` | the preferences the Settings window sets, in `settings.json` |
-| `ui/ChatCubeAlerts.*` | a new message announced: the chime, the desktop notification over UltraMessage and a click on it |
+| `ui/ChatCubeAlerts.*` | a new message, someone calling and a missed call announced: the desktop notification over UltraMessage, a click on it, Accept and Decline on a call's |
 | `ui/ChatCubeSettingsWindow.*` | the Settings window: the tree of pages, each page, Restore defaults |
 | `ui/ChatCubeFeatures.*` | the feature icons around the message field and where each one is (the field, behind the +, off) |
 | `ui/ChatCubeEmoji.*` | the smiley button's sets and picker: the emoji grids, the sticker grid, the list of sets by example |
 | `ui/ChatCubeLocationWindow.*` | Insert a location: Nominatim search, the map with its pin (UltraCanvasMapView), My position (UltraCanvasGeolocation); the location text and its parsing for the map cards |
 | `ui/ChatCubeTheme.*` | the look: the light and the dark theme, avatars, icons, the colours the views paint with |
-| `ui/ChatCubeSounds.*` | the ring, the calling tone, a call ended, a message in and out (the chime of `ChatCubeAlerts`, which announces someone calling too, with Accept and Decline): each event's own sound made as a WAV, the choice per event, the thread that plays them |
+| `ui/ChatCubeSounds.*` | the ring, the calling tone, a call ended, a message in and out: each event's own sound made as a WAV, the choice per event, the thread that plays them |
 | `ui/ChatCubeCallDevices.*` | the microphones, speakers and cameras there are, the ones chosen handed to the calls, the microphone's echo test and the camera's picture |
 | `linked/ChatCubeLinkedProviders.*` | Android and iOS: the providers linked into the app, registered with UltraIM at start |
 | `android/`, `ios/` | the Android library's packaging, and the iOS app's notes |

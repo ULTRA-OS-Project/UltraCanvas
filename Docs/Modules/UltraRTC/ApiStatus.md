@@ -142,6 +142,16 @@ ULTRARTC_PROBE("DataChannels", UltraRtc_GetDataChannelLabel) {
 }
 ```
 
+<!-- doc-check: namespace ultrartc_apistatus { struct Outcome {}; Outcome Working(std::string detail); struct Side { UltraRtcHandle channel; }; struct Pair { Side a, b; }; Pair& DataPair(); }
+using namespace ultrartc_apistatus;
+#define ULTRARTC_PROBE(areaName, symbol) if (true)
+#define REQUIRE_ENGINE() do {} while (0)
+#define REQUIRE_AUDIO() do {} while (0)
+#define REQUIRE_VIDEO() do {} while (0)
+#define REQUIRE_PAIR(pair) do { (void)(pair); } while (0)
+#define PROBE_EXPECT(condition) do { (void)(condition); } while (0)
+#define PROBE_EXPECT_MSG(condition, message) do { (void)(condition); } while (0)
+-->
 Rules that keep the report trustworthy:
 
 * A failed `PROBE_EXPECT` means the API misbehaved: `BROKEN`, never
