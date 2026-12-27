@@ -19,7 +19,7 @@ module's section there.
 
 | # | Module | In one line | Registry |
 |---|---|---|---|
-| 1 | [UltraAI](#1-ultraai) | AI for every application — chat, vision, speech, image/video/music generation, translation, code help and agents — on any provider, cloud or local. | §2 |
+| 1 | [UltraAI](#1-ultraai) | AI for every application — chat, vision, speech, image/video/music generation, translation, code help and agents — on any provider, cloud or local; plus the Ultra AI Pool, where people lend their computer's AI to universities and schools. | §2 |
 | 2 | [FileLoader](#2-fileloader) | One way to load, save and convert files: paths and URLs, compression, file dialogs, format inventory and save settings. | §3 |
 | 3 | [UltraNet](#3-ultranet) | Networking for clients and servers: HTTP, WebSocket, FTP, TCP/UDP, TLS, DNS, OAuth2, proxies, plus protocol plug-ins. | §4 |
 | 4 | [UltraDatabase](#4-ultradatabase) | Named database connections over SQLite, PostgreSQL, MySQL/MariaDB, SQL Server and MongoDB, with parameter binding always. | §5 |
@@ -73,12 +73,42 @@ cloud and local models without rebuilding an application.
 - Translation is served through any text model; a programmable mock adapter
   ships with every interface, so applications and tests run offline.
 
-**Built on.** UltraNet for HTTP/SSE, UltraVault for API keys. The model
-catalogue comes from `Server/UltraAIModelServer`, managed with the UltraAI
-ServerAdmin application.
+**Ultra AI Pool.** Universities and schools that cannot pay for AI ask
+questions; computers and AI services that people lend answer them, free of
+charge. Nothing is bought, earned or owed: an administrator approves donors
+and institutions, and each institution has a daily allowance of tokens.
+- **Giving** — in UltraAI, *Settings > Ultra AI Pool > Share this computer*:
+  join a pool, then tick what may answer — installed local models, an Ollama
+  or LM Studio on the computer or its network, or an AI service whose terms
+  allow it, with a daily token limit. By default the computer shares only
+  while nobody is using it and while it is plugged in.
+- **Capacity and map** — the connected computers and services, tokens a
+  second, answers today, a world map of the offers and the institutions,
+  and the last 24 hours.
+- **Safe by design** — the computer connects outward, so no port is opened;
+  an API key never leaves the donor's computer; a question is plain text with
+  nothing about who asked (e-mail addresses and phone numbers are removed;
+  names are not).
+- **The library** (`UltraAIPool.h`, target `UltraAI_Pool`): `PoolClient`
+  (capacity, join, the donor's own entry, leave) and `PoolShare`, the worker
+  that answers questions on its own thread.
+- **Asking** — with an institution's access key, a pool is an ordinary
+  OpenAI-compatible chat endpoint; students use its `/chat` page.
+- **The server** is `Server/UltraAIPool` (FastAPI on SQLite): it takes
+  offers, checks each with a test question, and hands each question to the
+  fastest free computer without letting a large university keep a small one
+  waiting.
+- **Limits** — text chat only; sharing runs while UltraAI is open (no
+  background service); an NPU is reported but not used yet.
 
-**Where.** `UltraAI/` · docs `Docs/Modules/UltraAI/` (`README.md`,
-`Agents.md`, `Batches.md`, `LocalRuntime.md`, `Adapters.md`).
+**Built on.** UltraNet for HTTP/SSE, UltraVault for API keys and the pool
+token. The model catalogue comes from `Server/UltraAIModelServer`, managed
+with the UltraAI ServerAdmin application.
+
+**Where.** `UltraAI/`, the pool in `UltraAI/pool/` and `Server/UltraAIPool/` ·
+docs `Docs/Modules/UltraAI/` (`README.md`, `Agents.md`, `Batches.md`,
+`LocalRuntime.md`, `Adapters.md`, `Pool.md`), the pool server's
+`Server/UltraAIPool/README.md`.
 
 ### 2. FileLoader
 
