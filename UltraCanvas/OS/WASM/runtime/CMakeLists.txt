@@ -86,12 +86,13 @@ target_link_options(ultracanvas-runtime PRIVATE
 # The UI-free modules an app may call whole as well, not only what the
 # library's own code pulls from their archives: the translation catalogues
 # (UltraLocalisation::Load, an app that fetches its catalogues) and
-# UltraCrypt with libsodium (the store's signature check). And the Vector
+# UltraCrypt with libsodium (the store's signature check), and the AudioFX
+# effects, which the library itself never calls. And the Vector
 # plugin, when the build has it: the drawing formats (SVG, PDF, EPS, EMF,
 # ...) for an app that registers them (RegisterVectorFormatsPlugin), which
 # is also what reads SVG icons in a build without libvips. A module missing
 # here fails an app's load with the symbol named.
-foreach(_ucr_module uc-localisation uc-crypt UltraCanvasVectorPlugin)
+foreach(_ucr_module uc-localisation uc-crypt uc-audiofx UltraCanvasVectorPlugin)
     if(TARGET ${_ucr_module})
         target_link_options(ultracanvas-runtime PRIVATE
             "SHELL:-Wl,--whole-archive $<TARGET_FILE:${_ucr_module}> -Wl,--no-whole-archive")

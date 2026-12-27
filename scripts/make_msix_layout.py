@@ -454,6 +454,10 @@ APP_RESOURCES = {
 PLUGIN_FAMILY_OWNER = {"UltraIM": "ChatCube"}
 
 APP_FILES = ["cacert.pem", "UltraCanvas-Package.ini"]
+
+# The notices of the bundled libraries and fonts, which go with every copy: a
+# dist/ without them is not packaged.
+NOTICES = "THIRD_PARTY_LICENSES.md"
 APP_MODULE_FOLDERS = ["lib", "etc"]
 
 COMPANION_LIST = os.path.join(REPO_ROOT, "scripts", "companion_programs.txt")
@@ -505,6 +509,9 @@ def copy_app(dist: str, layout: str, exe: str, companions: List[str]) -> int:
     for name in APP_FILES:
         if os.path.isfile(os.path.join(dist, name)):
             shutil.copy2(os.path.join(dist, name), os.path.join(layout, name))
+    if not os.path.isfile(os.path.join(dist, NOTICES)):
+        fail(f"{dist}/ has no {NOTICES}, which every package carries - run package-win.sh again")
+    shutil.copy2(os.path.join(dist, NOTICES), os.path.join(layout, NOTICES))
     resources = APP_RESOURCES.get(exe, [])
     for name in resources:
         source = os.path.join(dist, "Resources", name)

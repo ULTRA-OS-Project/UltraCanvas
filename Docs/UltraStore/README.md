@@ -1041,6 +1041,10 @@ shapes:
 | `--runtime` | `org.ultraos.runtime` at the framework's version: the core library and its closure, the plug-in families every app may load with theirs, the run-time modules, the media - at the top of the archive (`lib/`, `bin/Plugins/`, `share/media/` on Linux; the DLLs, `Plugins/`, `Resources/media` on Windows), as the component's folder | a component of kind `runtime` |
 | `<App> --on-runtime` | the app without what that runtime carries: the executable, its launcher, UltraFeedback beside it, the libraries and plug-in families the runtime does not have, the app's own data | `--depends org.ultraos.runtime@<framework version>`; needs a store that starts an app on its runtime layer |
 
+Every package carries `THIRD_PARTY_LICENSES.md`, the notices of the libraries
+and fonts inside: in `<App>/`, at the top of the runtime, and in the
+`Contents/Resources/` of a macOS bundle.
+
 An app on the runtime is a few megabytes where the app on its own is a
 hundred, and every app built on one framework version shares one runtime.
 A store from before the runtime layer starts the entry with nothing added,

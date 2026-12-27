@@ -8,6 +8,7 @@
 #   UltraCanvas-Linux-<ver>-<arch>/            <- arch: x86_64 or arm64
 #     UltraCanvasDemo  Texter  UltraFiler ...   <- wrapper scripts
 #     add-to-menu.sh                            <- the apps in the desktop's menu (scripts/)
+#     THIRD_PARTY_LICENSES.md                   <- the notices of what the package carries
 #     bin/                                                 <- real ELF executables
 #     lib/                                                 <- libUltraCanvas.so + all deps
 #         ImageMagick-<ver>/                               <- ImageMagick coder modules
@@ -419,6 +420,9 @@ cp -r "$PROJECTDIR/media" "$PKG/share/media"
 cp -r "$PROJECTDIR/Docs"  "$PKG/share/Docs"
 mkdir -p "$PKG/share/DemoApp"
 cp "$PROJECTDIR"/Apps/DemoApp/*.cpp "$PKG/share/DemoApp/" 2>/dev/null || true
+# The third-party notices, at the top where a person sees them: the licences
+# of the bundled code and fonts ask for them beside every copy.
+cp "$PROJECTDIR/THIRD_PARTY_LICENSES.md" "$PKG/THIRD_PARTY_LICENSES.md"
 
 # No UltraFIBU data files in the package: UltraFIBU is not distributed for
 # the moment. When it returns, copy Apps/UltraFIBU/data to
