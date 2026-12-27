@@ -137,6 +137,7 @@ private:
     void RefreshWaiting();
     void RefreshWaitingBanner();
     void TellOnDesktop(const std::vector<WaitingItem>& fresh);
+    void PresentWaiting();   // the window in front, on that page: a notification was clicked
     // Shared with the threads that ask: they reach the application through
     // it and find `app` null once the window is gone.
     struct PortalLink {

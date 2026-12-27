@@ -143,7 +143,8 @@ every five minutes:
   says so; it does not warn.
 - **A desktop notification** (UltraMessage) tells of what came since the
   program started, each entry once; one that was changed and sent again is
-  told again. A click brings the page forward.
+  told again. A click brings the page forward; on Windows it also starts the
+  program when it has been closed since.
 
 The portal's session lasts twelve hours. When it is over the banner says so
 and offers the sign-in, also after a restart: a program that has stopped

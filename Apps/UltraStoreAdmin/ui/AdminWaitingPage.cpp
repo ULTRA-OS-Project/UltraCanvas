@@ -15,6 +15,7 @@
 #include "AdminTheme.h"
 
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasNotificationActivation.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -34,6 +35,7 @@ namespace UltraStoreAdmin::Ui {
 namespace {
 
 constexpr const char* kWaiting = "waiting";
+constexpr const char* kAppId = "org.ultraos.ultrastoreadmin";   // the notifications' identity; also in scripts/make_msix_layout.py
 constexpr unsigned int kAskEveryMs = 5 * 60 * 1000;
 constexpr size_t kRowsShown = 20;      // of a group; its page at the portal has them all
 
@@ -106,6 +108,15 @@ void AdminWindow::StartPortal() {
     portal_ = PortalSettings::Load(PortalFile());
     // Signed in once and not signed out: the session ended, and that is said, not left silent.
     if (portal_.token.empty() && !portal_.name.empty()) waitingError_ = Tr("The session at the portal is over");
+    // A click on a notification after the broker's host has gone (Windows, the
+    // Action Center) comes here; elsewhere this does nothing.
+    RegisterNotificationActivator(kAppId, [this, link = portalLink_](const NotificationActivation&) {
+        {
+            std::lock_guard<std::mutex> open(link->mutex);
+            if (!link->app) return;
+        }
+        PresentWaiting();
+    });
     portalTimer_ = app_.StartTimer(kAskEveryMs, true, [this](TimerId) { AskPortal(); });
     RefreshWaiting();
     AskPortal();
@@ -452,10 +463,15 @@ void AdminWindow::RefreshWaitingBanner() {
 // ===========================================================================
 // Told on the desktop
 // ===========================================================================
+void AdminWindow::PresentWaiting() {
+    if (window_->IsMinimized()) window_->Restore();
+    window_->RaiseAndFocus();
+    EnsureDraftSaved([this]() { ShowPage(kWaiting); });
+}
+
 void AdminWindow::TellOnDesktop(const std::vector<WaitingItem>& fresh) {
 #ifdef ULTRASTOREADMIN_HAVE_ULTRAMESSAGE
     if (busFailed_) return;
-    constexpr const char* kAppId = "org.ultraos.ultrastoreadmin";
     if (endpoint_ == 0 || !UltraMsg_IsConnected(static_cast<UltraMsgHandle>(endpoint_))) {
         endpoint_ = 0;
         UltraMsgConnectOptions options;
@@ -480,9 +496,7 @@ void AdminWindow::TellOnDesktop(const std::vector<WaitingItem>& fresh) {
                     std::lock_guard<std::mutex> open(link->mutex);
                     if (!link->app) return;
                 }
-                if (window_->IsMinimized()) window_->Restore();
-                window_->RaiseAndFocus();
-                EnsureDraftSaved([this]() { ShowPage(kWaiting); });
+                PresentWaiting();
             });
         }, subscribe);
     }
