@@ -6,7 +6,8 @@
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
 // Version: 0.9.1 - the steps of a logout wait for the other person's ChatCube to have heard of the change
-//                  (SkipsDevice), not for a moment to pass
+//                  (SkipsDevice), not for a moment to pass; and a link with somebody who is back may be
+//                  begun by either of the two (MayLinkTo)
 // Version: 0.9.0 - a logout confirmed by an authenticator's code, and the main device back with it (part "code")
 // Version: 0.8.0 - a group's entry signed by a device (units), and a linked device that makes a group and
 //                  changes who is in it (part "groups")
@@ -3352,12 +3353,19 @@ void TestALinkIsBetweenTwoDevices(const std::string& relayUrl, const fs::path& b
     // (What is written while he is away goes to the relay, for when he is back.)
     CHECK(Say(alice, bob.id, "while he is away"));
     Nap(300);
+    CHECK(WaitUntil([&]() { return !alice.provider->MayLinkTo(toDesk); }));        // left alone, for a minute
     const int beforeBack = alice.provider->CountLinkAttemptsTo(toDesk);
     CHECK(bob.Back());
     CHECK(WaitUntil([&]() { return Has(bob, alice.id, "while he is away"); }, 30));
     CHECK(alice.provider->CountLinkAttemptsTo(toDesk) == beforeBack);
+    // Her ChatCube has heard that he is back: his desk may be tried again, and no minute has passed.
+    CHECK(WaitUntil([&]() { return alice.provider->MayLinkTo(toDesk); }));
     CHECK(Say(alice, bob.id, "now that he is back"));
-    CHECK(WaitUntil([&]() { return alice.provider->CountLinkAttemptsTo(toDesk) > beforeBack; }, 4));
+    // (Whichever of the two begins it: his desk has something for her as well - that her message came -
+    // and a link that one of them began is answered by the other, not begun a second time.)
+    CHECK(WaitUntil([&]() {
+        return alice.provider->CountLinkAttemptsTo(toDesk) > beforeBack || alice.provider->IsLinkOpenTo(toDesk);
+    }, 30));
     CHECK(WaitUntil([&]() { return Has(bob, alice.id, "now that he is back"); }, 30));
 
     // Nothing of what the phone sent waits any more: each copy was confirmed

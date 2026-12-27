@@ -1649,6 +1649,8 @@ bool DirectProvider::MayTryLink(const std::string& address, int64_t nowMs) {
     return it == linkFailedMs_.end() || nowMs - it->second >= timings_.linkRetryMs;
 }
 
+bool DirectProvider::MayLinkTo(const std::string& address) { return MayTryLink(address, NowMs()); }
+
 void DirectProvider::CloseLinksOf(const std::string& userId) {
     for (const ListedDevice& device : DevicesOf(userId).devices) links_.Close(DeviceAddress(userId, device.id));
 }
