@@ -1494,6 +1494,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   zoom and pan over a dark lightbox; this is the general one.
   See `Docs/UltraCanvas/UltraCanvasMediaViewerWindow.md`.
 
+- **UCAudioStreamDecoder** (`UltraCanvasAudio.h`) — MP3 decoded while it
+  comes in, for audio with no end (an internet radio): `Open(read, rate,
+  channels)`, `ReadFrames(out, frames)`; its samples go to
+  `UltraCanvasAudioPlayer::PushSinkFrames`. See
+  `Docs/UltraCanvas/UltraCanvasAudio.md`, *Decoding a stream*.
 - **UltraCanvasAudioFileInfo** (`UltraCanvasAudioFileInfo.h`) — a sound
   file's facts and tags from its headers, without a decoder: format, codec,
   length, sample rate, channels, bit depth, bit rate, encoder; title, artist,
@@ -15019,7 +15024,7 @@ FILE: Docs/UltraCanvas/UltraCanvasAudio.md
 
 # UltraCanvas Audio
 
-<!-- doc-check: namespace MyApp { std::shared_ptr<UCAudio> DecodeApe(const std::string& path); } std::shared_ptr<UCAudio> audio; std::string path; -->
+<!-- doc-check: namespace MyApp { std::shared_ptr<UCAudio> DecodeApe(const std::string& path); } std::shared_ptr<UCAudio> audio; std::string path; size_t NextBytes(uint8_t* out, size_t wanted); void PushAll(const float* samples, size_t frames); -->
 
 Cross-platform audio **playback** and **recording** for UltraCanvas.
 
@@ -15270,6 +15275,31 @@ ring), `Seek` returns false, `GetDuration()` is 0 and `GetPosition()` is the
 seconds played. Frames pushed beyond `bufferMs` are dropped and counted, never
 partially written, so latency cannot creep up; an underrun plays silence and
 fires `onSinkUnderrun` once per episode, on the audio thread.
+
+#### Decoding a stream (internet radio)
+
+`UCAudioStreamDecoder` (`UltraCanvasAudio.h`) decodes MP3 while it is still
+coming in, for audio without an end or a length. It pulls the bytes through a
+function and gives interleaved float at the rate and channel count asked for,
+ready for the sink:
+
+```cpp
+// On a worker thread; NextBytes waits for the network and returns 0 at the end.
+auto decoder = UCAudioStreamDecoder::Open(
+        [&](uint8_t* out, size_t wanted) { return NextBytes(out, wanted); }, 48000, 2);
+if (!decoder) return;                     // no MP3
+std::vector<float> samples(1024 * 2);
+while (size_t frames = decoder->ReadFrames(samples.data(), 1024)) {
+    PushAll(samples.data(), frames);      // PushSinkFrames until all are taken
+}
+```
+
+`Open` returns null when the stream is no MP3, ends at once, or the build has
+no audio. `Open` and `ReadFrames` wait as long as the function does, so the
+function must return 0 when the listening ends. The decoder holds about 16 KB
+of the stream before the first sample, which is a second of a 128 kbit/s
+station. UltraDesktop's radio (`Apps/UltraDesktop/ui/UltraDesktopRadio.cpp`) is
+the full example, with the buffering, gaps and titles.
 
 ### Recording (non-visual)
 
@@ -132113,9 +132143,9 @@ place and the words ("Berlin: Overcast"). Click it for the **weather panel**:
   next to the clock, and **Widget board** to open the board.
 
 Right-click the item for the same choices. To bring the item back once it is
-hidden, right-click the wallpaper and tick **Weather beside the clock**, or
-open the weather card's place on the widget board. Until you choose a place,
-the item shows a question mark and the panel asks you to choose one.
+hidden, right-click the wallpaper and tick **Weather beside the clock**. Until
+you choose a place, the item shows a question mark and the panel asks you to
+choose one.
 
 The weather comes from [Open-Meteo](https://open-meteo.com), which needs no
 account or key. It is fetched every 30 minutes; when the network is down, the
@@ -132124,19 +132154,41 @@ last reading stays and the desktop tries again two minutes later.
 **The widget board** is a page of cards over the wallpaper. Open it with the
 widgets button (four tiles) in the desktop organiser, beside the Sticker
 board's pinboard, or with **Widget board** in the wallpaper's menu; the same
-button, **Close** or Escape close it. The cards:
+button, the cross in the board's bar or Escape close it.
+
+The first time you open it, the board is already filled for your screen: a
+clock, the weather, the news, CO₂ in the air, the memory, the air quality,
+exchange rates, the Earth over Asia and Australia, five shares and ULTRA OS News
+- and on a large screen stock indexes, commodities and the system monitor too.
+The news are from a feed in your language, one from your country where there is
+one, and the exchange rates start from your region's currency. Change what you
+like; a board you have used before stays as you made it.
+
+The four buttons in the board's bar are pictures; rest the pointer on one for
+its name. The round green **+** is **Add widget**, then come **Refresh**,
+**Arrange** and **Close**. The cards:
 
 - **Weather** - the place's weather now and the week ahead, as on the panel.
-  **Place** chooses another.
-- **News** - the latest headlines of a news feed, the BBC's world news at
-  first, under the logo and the name of the website they come from. Click a
-  headline to read the article in your browser.
+  - The **map pin** opens a field for another place: type a town's name and press
+    **Enter**; where several places have that name, choose yours from the list.
+    This is the desktop's place, the one the bar and the air quality show too.
+  - The round **+** adds another place, on a weather card of its own. Its map pin
+    changes only that card, so you can have home, work and a holiday side by side.
+- **News** - the latest headlines of a news feed, under the logo and the name of
+  the website they come from. Click a headline to read the article in your
+  browser.
+  - **Add widget ▸ News** lists the feeds you can choose from: over 850, from
+    every country. Your own country and language are at the top. Under **By
+    country or region** choose the part of the world, then the country; **By
+    language** lists what there is in one language, whichever country it is from.
   - The three icons at the bottom choose how the headlines are shown: **short**,
     two lines at most; **whole**, on as many lines as they need; or **whole with
-    the text under them**. Each card keeps its own.
-  - **Add feed** puts another news card beside this one. Paste the address of any
-    RSS or Atom feed into it and press **Apply**.
-  - The pencil changes the address of the card you are on.
+    the text under them**, as a new card does. Each card keeps its own.
+  - The round **+** opens the same list and puts the feed you choose on a card of
+    its own beside this one.
+  - The pencil opens it to show another feed on the card you are on.
+  - **Other address...** at the end of the list is for a feed that is not on it:
+    paste the address of any RSS or Atom feed and press **Apply**.
 - **Stocks** - each share or index with its price and the day's change, green
   when it rose and red when it fell. **Symbols** takes the symbols as Yahoo
   Finance writes them, separated by commas or spaces: `AAPL, SAP.DE, ^GSPC`.
@@ -132244,7 +132296,35 @@ button, **Close** or Escape close it. The cards:
   Point at the graph to read a year or a day. The figures come from the US
   weather and ocean agency NOAA, new each day; those from the ice were put
   together for climate research by Meinshausen and others (2017).
-- **Clock** - an analog clock with today's date written out.
+- **Radio** - internet radio. The list shows the stations of your country, the
+  most listened to first; click one and it plays. Its name is at the top of the
+  card, and under it the song or the programme, where the station sends it.
+  - The round button stops the station and starts it again. The slider at the
+    bottom is for the radio alone; the volume of the computer stays as it is.
+  - The **magnifier** looks for a station by a part of its name, all over the
+    world. You can also paste the address of a stream there, and it plays.
+  - The **globe** lists the stations of another country, or the ones in a
+    language.
+  - The radio goes on playing when you close the board. It stops when you
+    press the button or remove the card. It does not start by itself when you
+    turn the computer on.
+  - Make the card taller to see more stations: up to a hundred, with a scrollbar.
+
+  The stations come from [Radio Browser](https://www.radio-browser.info), a free
+  directory its users keep up to date. Only stations that send MP3 are listed.
+  The directory is told which station is played - its order by popularity is
+  made from that - without an account or your name. Most stations use about
+  60 MB of data an hour.
+- **Clock** - the time, with today's date written out. The palette on the card
+  chooses its design; the list stays open, so you can look at one after the other:
+  - **Classic** - a dial with twelve figures and a second hand;
+  - **Station clock** - a white dial with bold strokes and a red second hand;
+  - **Minimal** - four marks and two hands, with a dot on the rim for the seconds;
+  - **Roman numerals** - a cream dial in a brass ring;
+  - **Digital** - the hour and the minute on two flaps, the seconds as a bar under
+    them, with 12 or 24 hours as your region writes them;
+  - **Rings** - the hour, the minute and the second as three rings that fill up,
+    with the time in the middle.
 - **System monitor** - how busy the processor is, how much of the memory is
   in use and how full the disk with your home folder is, as three rings that
   turn orange above 70 % and red above 90 %; under them the processor's load
@@ -132270,8 +132350,8 @@ button, **Close** or Escape close it. The cards:
   in µg/m³; the UV index; and the pollen in the air now, each kind with how
   much there is. With °C the index is the European one (0 to 100 and more,
   lower is better), with °F the US one (0 to 500). Pollen is forecast for
-  Europe only; elsewhere the card says so. **Place** chooses another place,
-  the same as the weather's. The figures come from Open-Meteo's air quality
+  Europe only; elsewhere the card says so. The **map pin** chooses another
+  place, the same as the weather's. The figures come from Open-Meteo's air quality
   service (Copernicus CAMS data), with no key.
 
 **Add widget** adds a card of any kind, the wastebasket on a card takes it away,
@@ -132279,17 +132359,17 @@ button, **Close** or Escape close it. The cards:
 memory need no refreshing). **Add widget ▸ Widget
 settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
-again, and where share prices come from. You can have several news or
-stocks cards, each with its own feed or symbols, and several index,
-commodities, exchange rates and Earth cards. The board and its cards are
+again, and where share prices come from. You can have several weather, news or
+stocks cards, each with its own place, feed or symbols, and several index,
+commodities, exchange rates, Earth and clock cards. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
-**Moving and sizing the cards.** The cards start in rows, as many to a row as
-the screen is wide. Drag a card by its title - or anywhere on it that is not
+**Moving and sizing the cards.** Drag a card by its title - or anywhere on it that is not
 a button, a headline or a field - to put it where you want it; from then on
 every card stays where it is, and a card you add goes to the first free
-spot. Drag the grip in a card's bottom-right corner to make it wider,
-narrower, taller or shorter: what it shows is laid out again for the new
+spot - below the others where the board is full, and the board scrolls to it.
+Drag the grip in a card's bottom-right corner, where the pointer becomes a
+diagonal arrow, to make it wider, narrower, taller or shorter: what it shows is laid out again for the new
 width, and a card you gave a height scrolls what does not fit - a taller news
 card lists up to 30 headlines, a taller weather card the whole week, a taller
 clock is larger. A double click on the grip gives the card its standard size
@@ -132297,8 +132377,8 @@ back. A card follows the mouse as you drag it, and when you let go it settles
 on a grid of 16 pixels - the gap between the cards in rows - so cards line up
 with each other and keep even gaps; a card twice as wide as the standard one
 is as wide as two side by side. Hold **Shift** as you let go to leave a card
-exactly where you dropped it, or at exactly the size you dragged. **Arrange** in the board's bar puts the cards back in rows, at the
-sizes you gave them. Places and sizes are kept with the board.
+exactly where you dropped it, or at exactly the size you dragged. **Arrange** in the board's bar puts the cards in rows, as many to a row as
+the screen is wide, at the sizes they have. Places and sizes are kept with the board.
 
 ## 5. Settings
 
@@ -133404,12 +133484,16 @@ UOS-Settings is followed within a second.
   `https://store.ultraos.eu/news/v1/posts`, each with its category and
   day, pinned ones first, a pinned post's cover small beside its title -
   written by the team on the store portal's operator pages or in ULTRA OS
-  News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather, a
+  News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather (a map
+  pin opens a search for the place on the card; the round plus adds a weather
+  card for a place of its own, `DesktopWidget::ownPlace`, beside it), a
   news feed (RSS or Atom; the headlines open in the browser; under the logo of
   its website, found the way UltraMail finds a sender's, `UltraNetSiteIcon.h`,
   and kept two weeks in the cache folder `site-icons`; the headlines short, whole
   or whole with their text, chosen with three icons beside the card's buttons;
-  **Add feed** puts another news card beside it), stocks (price
+  the feed chosen on a menu of over 850, of every country, by country or by
+  language, `UltraDesktopNewsSources.h`, or by its address; the round plus puts another
+  news card beside it), stocks (price
   and the day's change from Yahoo Finance's chart API, delayed), stock
   indexes (S&P 500, DAX, Nikkei 225, ...: the level and the day's change as
   *Values*, or with the last month's closes under each as *Graphs*, on the
@@ -133443,7 +133527,15 @@ UOS-Settings is followed within a second.
   the air (NOAA's worldwide daily figure, its change over one and ten years
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
   cores up to 1958, measured in the air after it, the newest years from NOAA's
-  daily file - or of the last ten years with and without the seasons), a clock, a
+  daily file - or of the last ten years with and without the seasons), an
+  internet radio (the stations of a country or a language, or found by name, in
+  the Radio Browser directory - radio-browser.info, open, no key - the most
+  listened to first; a click plays one, with the title of what is on under its
+  name; an MP3 stream, a stream's address typed in too; it goes on playing while
+  the board is hidden, stops with its card, and never starts by itself,
+  `UltraDesktopRadio.h`), a clock
+  (six designs on the palette's menu, `ClockDesigns`: the gauge's analog clock,
+  and five `ClockFace` draws), a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
   rates between the desktop's last two device readings; read every three seconds on a
@@ -133454,14 +133546,19 @@ UOS-Settings is followed within a second.
   `MemoryInfo::usage` of the same reading) and air quality at the
   weather's place (Open-Meteo's air quality API: the European or, with
   imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
-  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; on each card a
+  **Add widget** (a round green plus), **Refresh**, **Arrange** and **Close** in its
+  bar, pictures with their words in the tooltip; on each card a
   wastebasket that removes it and, where there is something to choose, a button
-  for it. A card is dragged by its surface (a press no
+  for it. A board nobody has opened (`firstBoard`) is laid out for the screen when
+  it first is: ten cards in columns, each at the foot of the shortest, the news
+  down to the bottom edge, and stock indexes, commodities and the system monitor
+  where there is room (`LayOutFirstBoard`), with the news feed of the reader's
+  language and country (`FirstNewsSource`) and the region's currency. A card is dragged by its surface (a press no
   button, headline or field takes bubbles to the board, which moves the
   card after four pixels) and sized at a grip in its bottom-right corner;
   the first drag gives every card a place of its own (`position: absolute`
   in the board's padding box), a card added after that gets the first free
-  spot, and **Arrange** puts them back in the flex rows. A card follows the
+  spot at its kind's `UsualHeight` and is scrolled to, and **Arrange** puts them back in the flex rows. A card follows the
   pointer and settles on a 16 px grid, the board's gap, on the release
   (Shift held then: where it was let go); the standard card is
   336 px, 21 steps, so the rows already sit on it. A card given a
@@ -133716,8 +133813,9 @@ search gave it and its coordinates; none until one is chosen), `units`
 `metric` or `imperial`, how often each reading is fetched again
 (`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
 whether the board was open; `board` lists its cards in order, each `kind`
-one of `weather`, `news` (with its `feed`, and `display` `short`, the default,
-`full` or `summary`), `stocks` (with its `symbols`, as
+one of `weather` (the desktop's place, or with `ownPlace` true its own `placeName`,
+`latitude` and `longitude`), `news` (with its `feed`, and `display` `summary`, the
+default, `short` or `full`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 `display` `values`, the default, or `graphs`), `commodities` (the same two),
 `currencies` (exchange rates: the `base` currency and the `amount` of it that is
@@ -133726,12 +133824,18 @@ converted, the others in `symbols`, all by their three-letter codes, and the sam
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
 (with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
-`clock`, `system` (the system monitor), `memory`
+`radio` (the `station` last played, by its stream's address, with its `stationName`
+and `stationId` in the directory; which stations are listed, by `country`, `language`
+or `search`; and the `volume`, 0 to 1),
+`clock` (`display` `classic`, the default, `station`, `minimal`, `roman`, `digital`
+or `rings`), `system` (the system monitor), `memory`
 (what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air
 quality at the weather's place). A card dragged to a place of its own has `x` and `y` (pixels from
 the board's top left; without them it follows the others in rows), and one
 sized at its corner `width` and `height` (without them the standard 336 px
-wide, as tall as what it shows). Without `board` the board starts with a clock, the weather, the BBC's world news and five stocks.
+wide, as tall as what it shows). Without `board`, or with `firstBoard` true, it is a board nobody has opened yet:
+the first opening lays it out for the screen, chooses its news feed and
+currencies, and takes `firstBoard` away.
 `stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
 is asked from first, the other standing in when it fails - Finnhub only with
 a key. The key is not in this file: it is kept in an encrypted
@@ -133948,6 +134052,58 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/news-feeds-by-country.md
+==============================================================================
+
+- **News feeds of every country.** *Add widget ▸ News*, the plus and the pencil on
+  a news card now open a list of over 850 news feeds instead of an empty address
+  field. Your own country and language are at its top; below them are all
+  countries, by part of the world, and the feeds by language, over ninety of
+  them. *Other address...* at the end of the list takes any other RSS or Atom
+  feed, as before.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/widget-board-first-page.md
+==============================================================================
+
+- **The widget board starts full.** A board opened for the first time is laid
+  out in columns for the screen it is on: a clock, the weather, the news, CO₂ in
+  the air, the memory, the air quality, exchange rates, the Earth over Asia and
+  Australia, five shares and ULTRA OS News; stock indexes, commodities and the
+  system monitor join them where there is room. A full-HD screen shows all ten
+  without scrolling. A board that has been used stays as it is.
+- **Its news are in your language.** The feed on a new board is one of the
+  reader's language, from their country where there is one (tagesschau in
+  Germany, ORF in Austria), in place of the BBC's for everybody.
+- **The board's buttons are pictures:** a round green plus to add a widget, then
+  refresh, arrange and close, each with its words in the tooltip.
+- **More than one place for the weather.** The weather card has a map pin to
+  choose the place, searched for on the card itself, and a round plus that adds a
+  card for another place beside it. The air quality card has the map pin too.
+- **Five more clocks.** The palette on the clock card offers a station clock, a
+  minimal one, Roman numerals, a digital one and rings beside the classic dial.
+- **News cards show the headlines with their text at first,** and *Add feed* is a
+  round plus.
+- **The corner that sizes a card shows the diagonal pointer,** everywhere a press
+  sizes the card.
+- **The board stays where it was scrolled to** when a card's contents change, and
+  a field being typed in keeps the keys: both were lost each time a reading
+  arrived. A card added to a board with places of its own gets the height its
+  contents need, in line with the column it is put in, and is scrolled to.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/widget-board-radio.md
+==============================================================================
+
+- **Internet radio on the widget board.** *Add widget ▸ Radio* lists the stations
+  of your country, the most listened to first; click one and it plays, with the
+  song or the programme under its name. The globe lists another country's
+  stations or the ones in a language, the magnifier finds one by its name all over
+  the world or plays the address of a stream. The card has its own volume, and
+  the radio goes on playing when the board is closed. The stations come from
+  Radio Browser, a free directory; the ones that send MP3 are listed.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
