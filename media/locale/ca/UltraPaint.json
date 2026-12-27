@@ -144,7 +144,6 @@
   "Fit to window (Ctrl+0)": "Ajusta a la finestra (Ctrl+0)",
   "Flow": "Flux",
   "From Layer Alpha": "Des de l'alfa de la capa",
-  "Gamma": "Gamma",
   "Gamma...": "Gamma...",
   "Gaussian Blur...": "Difuminat gaussià...",
   "Grow by (pixels):": "Fes créixer en (píxels):",
@@ -373,7 +372,6 @@
   "Top right": "A dalt a la dreta",
   "Transparency %": "Transparència %",
   "Type a password.": "Escriviu una contrasenya.",
-  "Type the password.": "Escriviu la contrasenya.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Escrivint un text nou: Escape, Ctrl+Enter o un clic a fora acaba; Ctrl+Z desfà l'escriptura",
   "UltraFeedback could not be started.": "No s'ha pogut iniciar l'UltraFeedback.",
   "UltraPaint - Fatal Error": "UltraPaint - Error greu",
@@ -385,14 +383,11 @@
   "Unknown exception occurred": "S'ha produït una excepció desconeguda",
   "Unsharp Mask...": "Màscara de desenfocament...",
   "Untitled {0}": "Sense títol {0}",
-  "Vector drawing": "Dibuix vectorial",
   "Vector drawing, {0} at its natural size": "Dibuix vectorial, {0} a la mida natural",
   "Width:": "Amplada:",
   "Window size:": "Mida de la finestra:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Amb la barra d'eines estàtica, el botó continua ressaltat mentre s'utilitza qualsevol eina del grup, i la barra indica quina.",
   "Without a selection the whole layer moves": "Sense selecció, es mou tota la capa",
-  "Zoom in (+)": "Amplia (+)",
-  "Zoom out (-)": "Redueix (-)",
   "{0}  [locked]": "{0}  [bloquejada]",
   "{0} and one more file": "{0} i 1 fitxer més",
   "{0} and {n} more file": {
@@ -401,9 +396,5 @@
   },
   "{0} could not be applied": "No s'ha pogut aplicar {0}",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} capa",
-    "other": "{n} capes"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

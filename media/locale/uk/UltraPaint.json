@@ -146,7 +146,6 @@
   "Fit to window (Ctrl+0)": "Умістити у вікно (Ctrl+0)",
   "Flow": "Потік",
   "From Layer Alpha": "З альфа-каналу шару",
-  "Gamma": "Гамма",
   "Gamma...": "Гамма...",
   "Gaussian Blur...": "Розмиття за Гаусом...",
   "Grow by (pixels):": "Розширити на (пікс.):",
@@ -377,7 +376,6 @@
   "Top right": "Угорі праворуч",
   "Transparency %": "Прозорість, %",
   "Type a password.": "Введіть пароль.",
-  "Type the password.": "Введіть пароль.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Введення нового тексту: Escape, Ctrl+Enter або клацання поза ним завершують; Ctrl+Z скасовує введення",
   "UltraFeedback could not be started.": "Не вдалося запустити UltraFeedback.",
   "UltraPaint - Fatal Error": "UltraPaint - Критична помилка",
@@ -389,14 +387,11 @@
   "Unknown exception occurred": "Стався невідомий виняток",
   "Unsharp Mask...": "Нерізка маска...",
   "Untitled {0}": "Без назви {0}",
-  "Vector drawing": "Векторний малюнок",
   "Vector drawing, {0} at its natural size": "Векторний малюнок, {0} у вихідному розмірі",
   "Width:": "Ширина:",
   "Window size:": "Розмір вікна:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Зі статичною панеллю кнопка лишається підсвіченою, поки використовується будь-який інструмент її групи, а панель позначає, який саме.",
   "Without a selection the whole layer moves": "Без виділення переміщується весь шар",
-  "Zoom in (+)": "Збільшити (+)",
-  "Zoom out (-)": "Зменшити (-)",
   "{0}  [locked]": "{0}  [заблоковано]",
   "{0} and one more file": "{0} і ще 1 файл",
   "{0} and {n} more file": {
@@ -407,11 +402,5 @@
   },
   "{0} could not be applied": "Не вдалося застосувати {0}",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} шар",
-    "few": "{n} шари",
-    "many": "{n} шарів",
-    "other": "{n} шару"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

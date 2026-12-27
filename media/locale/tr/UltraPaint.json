@@ -144,7 +144,6 @@
   "Fit to window (Ctrl+0)": "Pencereye sığdır (Ctrl+0)",
   "Flow": "Akış",
   "From Layer Alpha": "Katman alfasından",
-  "Gamma": "Gama",
   "Gamma...": "Gama...",
   "Gaussian Blur...": "Gauss bulanıklığı...",
   "Grow by (pixels):": "Büyütme miktarı (piksel):",
@@ -373,7 +372,6 @@
   "Top right": "Sağ üst",
   "Transparency %": "Saydamlık %",
   "Type a password.": "Bir parola yazın.",
-  "Type the password.": "Parolayı yazın.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Yeni metin yazılıyor: Escape, Ctrl+Enter veya dışarıya tıklama bitirir; Ctrl+Z yazılanı geri alır",
   "UltraFeedback could not be started.": "UltraFeedback başlatılamadı.",
   "UltraPaint - Fatal Error": "UltraPaint - Ölümcül hata",
@@ -385,14 +383,11 @@
   "Unknown exception occurred": "Bilinmeyen bir istisna oluştu",
   "Unsharp Mask...": "Keskinlik maskesi...",
   "Untitled {0}": "Adsız {0}",
-  "Vector drawing": "Vektör çizimi",
   "Vector drawing, {0} at its natural size": "Vektör çizimi, doğal boyutunda {0}",
   "Width:": "Genişlik:",
   "Window size:": "Pencere boyutu:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Sabit araç çubuğunda, grubundaki herhangi bir araç kullanılırken düğme vurgulu kalır ve çubuk hangisi olduğunu işaretler.",
   "Without a selection the whole layer moves": "Seçim yoksa tüm katman taşınır",
-  "Zoom in (+)": "Yakınlaştır (+)",
-  "Zoom out (-)": "Uzaklaştır (-)",
   "{0}  [locked]": "{0}  [kilitli]",
   "{0} and one more file": "{0} ve 1 dosya daha",
   "{0} and {n} more file": {
@@ -401,9 +396,5 @@
   },
   "{0} could not be applied": "{0} uygulanamadı",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} katman",
-    "other": "{n} katman"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

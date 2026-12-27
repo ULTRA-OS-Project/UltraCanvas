@@ -1,6 +1,7 @@
 // Plugins/UltraIM/direct/DirectShared.h
 // ChatCube Direct - the small helpers the provider's source files share
 // (DirectProvider.cpp, DirectPeople.cpp, DirectGroups.cpp, DirectKeys.cpp)
+// Version: 0.3.0 - a file's parts and ids for more than one source file: kFilePartBytes, FilePartCount, IsFileId
 // Version: 0.1.5 - OlderRelayForGroups: what a linked device answers with a relay before 1.14 (in MainDeviceOnly's place)
 // Version: 0.1.4 - ReadMarkWithin: how far a read mark from another device may reach
 // Version: 0.1.3 - kOwnDevicesSetting
@@ -15,8 +16,10 @@
 
 #include "UltraIM/UltraIMTypes.h"
 
+#include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -78,6 +81,23 @@ inline UltraIMResult OlderRelayForGroups() {
     return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
                                 "This relay takes a group's changes from your main device only - it needs "
                                 "ChatCube relay 1.14.0 or later");
+}
+
+// A file travels in parts of this many raw bytes: base64 and sealed, one is
+// under the relay's 64 KiB - and how many parts a file of a size has.
+constexpr size_t kFilePartBytes = 32 * 1024;
+inline int FilePartCount(int64_t size) {
+    return size <= 0 ? 0
+                     : static_cast<int>((size + static_cast<int64_t>(kFilePartBytes) - 1) /
+                                        static_cast<int64_t>(kFilePartBytes));
+}
+
+// The id a sender gives a file: what UltraIM_NewClientMessageId makes, and
+// nothing that could be a path - it names the file on this device.
+inline bool IsFileId(const std::string& id) {
+    if (id.empty() || id.size() > 64) return false;
+    return std::all_of(id.begin(), id.end(),
+                       [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '-'; });
 }
 
 // A user id typed or pasted by a person: spaces and case do not matter.

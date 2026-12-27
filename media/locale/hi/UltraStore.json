@@ -145,7 +145,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "रद्द किया गया; कोई शुल्क नहीं लिया गया, जब तक भुगतान सेवा कुछ और न बताए",
   "Cancelling…": "रद्द किया जा रहा है…",
   "cannot place {0}": "{0} को रखा नहीं जा सका",
-  "Cannot read {0}": "{0} पढ़ा नहीं जा सका",
   "cannot replace {0}: {1}": "{0} को बदला नहीं जा सका: {1}",
   "Cannot write {0}": "{0} नहीं लिखा जा सकता",
   "cannot write {0}": "{0} लिखा नहीं जा सका",

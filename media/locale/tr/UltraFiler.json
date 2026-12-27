@@ -18,6 +18,7 @@
   "\"{0}\" is still being fetched from the drive": "“{0}” hâlâ sürücüden getiriliyor",
   "\"{0}\" removed from the list - the folder is unchanged": "“{0}” listeden kaldırıldı - klasörün kendisi değişmedi",
   "\"{0}\" was not copied: {1}": "\"{0}\" kopyalanmadı: {1}",
+  "(does not exist yet)": "(henüz yok)",
   "(stopped at {0})": "({0} sonuçta durduruldu)",
   "5 s clip": "5 sn klip",
   "A download is still running — quit anyway?": "Bir indirme işlemi hâlâ sürüyor — yine de çıkılsın mı?",
@@ -54,6 +55,10 @@
   "An upload is still running — quit anyway?": "Bir yükleme işlemi hâlâ sürüyor — yine de çıkılsın mı?",
   "An upload is still waiting — quit anyway?": "Bir yükleme işlemi hâlâ bekliyor — yine de çıkılsın mı?",
   "Any other file, when this system has a program registered for that kind of file:": "Bu sistemde o tür dosya için kayıtlı bir program bulunduğunda diğer tüm dosyalar:",
+  "Application data": "Uygulama verileri",
+  "Application data (local)": "Uygulama verileri (yerel)",
+  "Application data (roaming)": "Uygulama verileri (gezici)",
+  "Application launchers": "Uygulama başlatıcıları",
   "Applied to {n} item.": {
     "one": "{n} öğeye uygulandı.",
     "other": "{n} öğeye uygulandı."
@@ -63,6 +68,7 @@
     "one": "Kalan {n} çakışmaya uygula",
     "other": "Kalan {n} çakışmanın tümüne uygula"
   },
+  "Apps": "Uygulamalar",
   "Archives": "Arşivler",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Arşivler - Sıkıştır'ın bir TAR'ı nasıl paketlediği: her sıkıştırıcının düzeyi ve iş parçacıkları, üstbilgi biçimi, her dosyadan neyin saklandığı ve dışarıda bırakılan adlar.",
   "As the system says": "Sistemin dediği gibi",
@@ -113,15 +119,22 @@
   "Compression level - higher packs smaller, and slower:": "Sıkıştırma düzeyi - yüksek olan daha küçük ve daha yavaş paketler:",
   "Computer - show all drives": "Bilgisayar - tüm sürücüleri göster",
   "Computer: drives and main folders": "Bilgisayar: sürücüler ve ana klasörler",
+  "Configuration": "Yapılandırma",
   "Configure drive": "Sürücüyü yapılandır",
+  "Connecting to {0} and reading {1}": "{0} ile bağlantı kuruluyor ve {1} okunuyor",
+  "Connection log": "Bağlantı günlüğü",
   "Connection log - every step of the connections to the drives": "Bağlantı günlüğü - sürücülere yapılan bağlantıların her adımı",
   "Connection log - remote drives": "Bağlantı günlüğü - uzak sürücüler",
   "Connection log...": "Bağlantı günlüğü...",
   "Copy dialog style": "Kopyalama iletişim kutusu stili",
   "Copy the tab on show to the clipboard - the error report or the whole message log": "Gösterilen sekmeyi panoya kopyala - hata raporu veya tüm ileti günlüğü",
   "Copying files by drag & drop": "Dosyaları sürükle ve bırak ile kopyalama",
+  "Core dumps (systemd)": "Bellek dökümleri (systemd)",
   "Could not launch {0}: {1}": "{0} başlatılamadı: {1}",
   "Could not open a window for {0}": "{0} için pencere açılamadı",
+  "Crash dumps": "Çökme dökümleri",
+  "Crash dumps (Windows)": "Çökme dökümleri (Windows)",
+  "Crash reports": "Çökme raporları",
   "Creating folder on the drive": "Sürücüde klasör oluşturuluyor",
   "Creating folder {0} on the drive": "Sürücüde {0} klasörü oluşturuluyor",
   "CSV files": "CSV dosyaları",
@@ -150,6 +163,9 @@
   "Drive \"{0}\" saved": "“{0}” sürücüsü kaydedildi",
   "Drive background colour": "Sürücü arka plan rengi",
   "Drive background colour:": "Sürücü arka plan rengi:",
+  "drive space|Free": "Boş",
+  "drive space|Used": "Dolu",
+  "drive space|used": "dolu",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Klasöre bırakma - dosyaları dosya panelindeki bir klasörün üzerine sürüklemenin yaptığı:",
   "e.g. *.bak": "ör. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "ör. *.cpp; *.h  (boş: tüm dosyalar)",
@@ -168,12 +184,14 @@
   "Ending the programs using {0}...": "{0} sürücüsünü kullanan programlar sonlandırılıyor...",
   "Enter location": "Konum gir",
   "Enter location…": "Konum gir…",
+  "Error reports": "Hata raporları",
   "Error: {0}": "Hata: {0}",
   "Errors": "Hatalar",
   "Even as administrator, no program was found that locks a file on {0}. The system itself or a virus scanner may be reading it for a moment - try again.": "Yönetici olarak da {0} sürücüsündeki bir dosyayı kilitleyen program bulunamadı. Sistemin kendisi veya bir virüs tarayıcısı sürücüyü kısa bir süre okuyor olabilir - yeniden deneyin.",
   "Every change applies straight away and is saved; there is nothing to confirm.": "Her değişiklik hemen uygulanır ve kaydedilir; onaylanacak bir şey yoktur.",
   "every core": "tüm çekirdekler",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Her soru yanıtlarını düğmeler olarak sunar - Taşı veya Kopyala, İkisini de koru / Değiştir / Atla, Çöp Kutusuna Taşı veya Kalıcı olarak sil - güvenli yanıt renklidir; Return onu seçer, Escape durdurur. Düğmelerin yanındaki “Tümüne uygula” onay kutusu aynı işlemin kalan girdilerini tek seferde yanıtlar.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "her adım ve hata kodları bağlantı günlüğünde (sol alttaki ağ düğmesi)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Bağlantının her adımı, hata kodlarıyla birlikte bağlantı günlüğündedir - klasör panelinin sol alt köşesindeki yuvarlak ağ düğmesi.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "UltraFiler'ın gösterdiği her metin, geldiği kümelerle birlikte tek bir tabloda: kendi kümesi, Computer temel kümesi ve standart küme. Bir değişiklik ayarlar klasörüne kaydedilir ve UltraFiler bir sonraki başlatıldığında görünür.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Bir satırdaki her kutucuk, en uzun etiketi kadar yüksektir; bu nedenle ad başına daha fazla satır, ekranda daha az kutucuk demektir. Ayrıntılar, Liste ve Boyut çubukları görünümleri dosya başına tek satır tutar.",
@@ -198,6 +216,7 @@
   "Files app": "Dosyalar uygulaması",
   "Files in use": "Kullanımdaki dosyalar",
   "Filter / Search": "Filtre / Arama",
+  "filtered by \"{0}\"": "filtre: “{0}”",
   "Find files in this folder and its sub folders that contain:": "Bu klasörde ve alt klasörlerinde şunu içeren dosyaları bul:",
   "Find text": "Metin bul",
   "Find text searches local folders only.": "“Metin bul” yalnızca yerel klasörlerde arar.",
@@ -218,6 +237,7 @@
   "Folder tree: ": "Klasör ağacı: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Klasör görünümleri, her klasöre en son bakıldığı görünüm türü ve sıralama düzenidir. Temizlendiğinde her klasör yeniden geçerli görünümle açılır.",
   "Folder views cleared - every folder opens with the current view again.": "Klasör görünümleri temizlendi - her klasör yeniden geçerli görünümle açılır.",
+  "folder|Home": "Kişisel klasör",
   "Force remove": "Zorla çıkar",
   "Forget every connection logged so far": "Şimdiye kadar kaydedilen tüm bağlantıları unut",
   "Forget passwords after:": "Parolaları şu süreden sonra unut:",
@@ -311,11 +331,15 @@
   "name for the new environment": "yeni ortamın adı",
   "Names the file display never lists:": "Dosya panelinin asla listelemediği adlar:",
   "Needs administrator rights to close": "Kapatmak için yönetici hakları gerekir",
+  "Network configuration (hosts)": "Ağ yapılandırması (hosts)",
   "New environment:": "Yeni ortam:",
+  "New folder": "Yeni klasör",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Yeni klasör (Ctrl+F) — ok daha fazla türü listeler",
   "New RAM disc": "Yeni RAM diski",
   "New tab": "Yeni sekme",
   "No command line program was found on this system - choose one above.": "Bu sistemde komut satırı programı bulunamadı - yukarıdan bir tane seçin.",
+  "No match for \"{0}\" in {1}.": "“{0}” için eşleşme yok ({1}).",
+  "No match for \"{0}\".": "“{0}” için eşleşme yok.",
   "No preview of {0}": "{0} için önizleme yok",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "{0} için önizleme yok - yalnızca bakmak için getirilemeyecek kadar büyük; açmak için bu bilgisayara kopyalayın",
   "No preview of {0}: {1}": "{0} için önizleme yok: {1}",
@@ -368,6 +392,9 @@
   "Print: \"{0}\" was not printed: {1}": "Yazdır: “{0}” yazdırılmadı: {1}",
   "Print: cannot read \"{0}\".": "Yazdır: “{0}” okunamıyor.",
   "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Yazdır: yazdırılabilir bir şey seçilmedi - metinler, resimler, çizimler, PDF'ler, belgeler ve sunular yazdırılabilir.",
+  "Program data": "Program verileri",
+  "Programs": "Programlar",
+  "Programs (x86)": "Programlar (x86)",
   "Programs running as administrator, other users' programs and the system's services are not listed: look as administrator to find them.": "Yönetici olarak çalışan programlar, diğer kullanıcıların programları ve sistem hizmetleri listelenmez: bunları bulmak için yönetici olarak arayın.",
   "Progress window - shown once the operation has been running for:": "İlerleme penceresi - işlem şu süre boyunca çalıştıktan sonra gösterilir:",
   "Projects": "Projeler",
@@ -386,6 +413,7 @@
   "Reading ...": "Okunuyor ...",
   "Reading the folder ...": "Klasör okunuyor ...",
   "Reading the folder tree ...": "Klasör ağacı okunuyor ...",
+  "Reading {0} from {1}": "{1} üzerinden {0} okunuyor",
   "receiving folder data...": "klasör verileri alınıyor...",
   "Refresh drives": "Sürücüleri yenile",
   "Relative to the preview's width": "Önizlemenin genişliğine göre",
@@ -410,6 +438,7 @@
   "Save export": "Dışa aktarımı kaydet",
   "Saved application: {0}": "Kaydedilen uygulama: {0}",
   "Saved to {0}": "{0} konumuna kaydedildi",
+  "saving as \"{0}\"": "“{0}” olarak kaydediliyor",
   "Scan sub folder": "Alt klasörleri tara",
   "Search every sub folder of this folder (Enter)": "Bu klasörün tüm alt klasörlerinde ara (Enter)",
   "Search for \"{0}\"{1} stopped": "Arama durduruldu: “{0}”{1}",
@@ -441,6 +470,7 @@
   "Show the file extension in the name": "Dosya uzantısını adda göster",
   "Show the first pictures inside a folder on its icon": "Bir klasörün içindeki ilk resimleri simgesinde göster",
   "Show the heart (as before)": "Kalbi göster (eskisi gibi)",
+  "Show this folder in the folder display": "Bu klasörü klasör görünümünde göster",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Bunları göstermek, Görünüm > Kişisel klasör ne derse desin Kişisel klasörü de eksiksiz gösterir - bu anahtar “bana her şeyi göster” anlamına gelir.",
   "Simple modern - flat tabs, with a blue line under the open one": "Basit modern - düz sekmeler, açık olanın altında mavi bir çizgi",
   "Size bars": "Boyut çubukları",
@@ -451,8 +481,12 @@
   "Small icons": "Küçük simgeler",
   "Solid background - the whole box, picture and name": "Düz arka plan: tüm kutu, resim ve ad",
   "Split view: two folder displays side by side": "Bölünmüş görünüm: yan yana iki klasör paneli",
+  "Start menu": "Başlat menüsü",
   "Start the registered program": "Kayıtlı programı başlat",
   "started from the drive": "sürücüden başlatıldı",
+  "Startup": "Başlangıç",
+  "Startup (autostart)": "Başlangıç (autostart)",
+  "Startup (launch agents)": "Başlangıç (LaunchAgents)",
   "Sti_Trace.log is the trace file the Windows Still Image service writes into the profile whenever a program talks to a scanner or camera. It carries no hidden attribute, so Display > Files cannot reach it - this is where it goes.": "Sti_Trace.log, bir program bir tarayıcı veya kamerayla her konuştuğunda Windows Still Image hizmetinin profile yazdığı izleme dosyasıdır. Gizli özniteliği yoktur, bu nedenle Görünüm > Dosyalar ona ulaşamaz - yeri burasıdır.",
   "Still image": "Durağan görüntü",
   "Stop the sub-folder scan": "Alt klasör taramasını durdur",
@@ -461,6 +495,7 @@
   "Store with each file:": "Her dosyayla birlikte sakla:",
   "Summary - the file's icon and size, then both paths": "Özet: dosyanın simgesi ve boyutu, ardından iki yol",
   "Summary shows where the files come from and where they go as two paths, and offers Move and Copy as two buttons. Cards shows the file and the folder with an arrow between them, with one button for what was asked and the other choice set apart.": "Özet, dosyaların nereden geldiğini ve nereye gittiğini iki yol olarak gösterir ve Taşı ile Kopyala’yı iki düğme olarak sunar. Kartlar, dosyayı ve klasörü aralarında bir okla gösterir; istenene tek düğme, diğer seçeneğe ayrı bir düğme düşer.",
+  "System configuration": "Sistem yapılandırması",
   "System default in use: {0}": "Kullanılan sistem varsayılanı: {0}",
   "Tab style": "Sekme stili",
   "Take {0} away from the programs still using it?": "{0} sürücüsü, onu hâlâ kullanan programlardan alınsın mı?",
@@ -510,11 +545,14 @@
   "To Treeview": "Ağaç görünümüne",
   "Translate UltraFiler...": "UltraFiler'ı çevir...",
   "Treeview": "Ağaç görünümü",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Bunlarda da aramak için {0} (bağlam menüsü > {1}) veya\n{2} seçeneğini açın.",
   "UltraFiler - Settings": "UltraFiler - Ayarlar",
+  "UltraFiler settings": "UltraFiler ayarları",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler basit - çizilmiş klasör ve sayfa simgeleri",
   "UltraViewer could not be started: {0}": "UltraViewer başlatılamadı: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer resmi, ses dosyasını veya videoyu tam boyutta gösterir; klasörün geri kalanı bir tuş uzaklıktadır. UltraViewer yüklü değilse veya bu seçenek kapalıysa, böyle bir dosya altındaki seçime göre diğer dosyalar gibi işlenir.",
   "Unlock the phone and allow file transfer": "Telefonun kilidini açın ve dosya aktarımına izin verin",
+  "updating: {0}": "güncelleniyor: {0}",
   "Upload failed": "Yükleme başarısız oldu",
   "Upload: the name is already taken": "Karşıya yükleme: ad zaten kullanılıyor",
   "Uploaded: a folder": "Yüklenen: bir klasör",
@@ -524,7 +562,9 @@
   "Use colour": "Rengi kullan",
   "Use letters, digits, '.', '_' and '-' only.": "Yalnızca harf, rakam, '.', '_' ve '-' kullanın.",
   "Use system default": "Sistem varsayılanını kullan",
+  "User fonts": "Kullanıcının yazı tipleri",
   "Waiting after it: ": "Ondan sonra bekleyenler: ",
+  "Waiting for {0}": "{0} bekleniyor",
   "Waiting: ": "Bekleyenler: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "Ekrandakiler yeniden okunuyor ve geldikçe önbelleğe geri dönüyor - nerede durulduğunu görmek için Yenile'ye basın.",
   "What the \"+\" at the end of the tab strip opens:": "Sekme çubuğunun sonundaki “+” düğmesinin ne açacağı:",
@@ -554,14 +594,27 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard uzun modu: 128 MB boyunca eşleşmeler (zstd --long=27)",
   "{0} (default)": "{0} (varsayılan)",
   "{0} - not supported by this build": "{0} - bu derleme tarafından desteklenmiyor",
+  "{0} - this list keeps its own order": "{0} - bu liste kendi sırasını korur",
   "{0} can be pulled out now": "{0} artık çıkarılabilir",
   "{0} could not be started: {1}": "{0} başlatılamadı: {1}",
+  "{0} free of {1}": "{0} boş / {1}",
+  "{0} free of {1} in total": "toplam {1} alanın {0} kadarı boş",
   "{0} is free now.": "{0} artık boş.",
   "{0} is still in use": "{0} hâlâ kullanımda",
   "{0} is still in use and cannot be removed yet.": "{0} hâlâ kullanımda ve henüz çıkarılamaz.",
   "{0} items": "{0} öğe",
+  "{0} of {1}": "{0} / {1}",
+  "{0} of {1} selected": "{0}/{1} seçildi",
+  "{0} received": "{0} alındı",
+  "{0} sent": "{0} gönderildi",
   "{0} was not removed": "{0} çıkarılmadı",
+  "{0}% used": "%{0} dolu",
+  "{0}, modified {1}": "{0}, değiştirilme {1}",
   "{0}, {1} (room for {2})": "{0}, {1} ({2} yer var)",
+  "{n} connection": {
+    "one": "{n} bağlantı",
+    "other": "{n} bağlantı"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} indirme işlemi hâlâ sürüyor veya bekliyor — yine de çıkılsın mı?",
     "other": "{n} indirme işlemi hâlâ sürüyor veya bekliyor — yine de çıkılsın mı?"
@@ -573,6 +626,18 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} indirme işlemi hâlâ bekliyor — yine de çıkılsın mı?",
     "other": "{n} indirme işlemi hâlâ bekliyor — yine de çıkılsın mı?"
+  },
+  "{n} drive": {
+    "one": "{n} sürücü",
+    "other": "{n} sürücü"
+  },
+  "{n} failed": {
+    "one": "{n} başarısız",
+    "other": "{n} başarısız"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} hataya henüz bakılmadı - hata kodları için tıklayın.",
+    "other": "{n} hataya henüz bakılmadı - hata kodları için tıklayın."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} dosya “{0}” metnini içeriyor{1} - {2}",
@@ -594,6 +659,10 @@
     "one": "{n} klasör tarandı",
     "other": "{n} klasör tarandı"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "{n} gizli klasörde arama yapılmadı ({0})",
+    "other": "{n} gizli klasörde arama yapılmadı ({0})"
+  },
   "{n} icon": {
     "one": "{n} simge",
     "other": "{n} simge"
@@ -606,6 +675,10 @@
     "one": "{n} öğe kesildi - gitmesi gereken yere yapıştırın",
     "other": "{n} öğe kesildi - gitmeleri gereken yere yapıştırın"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} öğe indirilmedi:",
+    "other": "{n} öğe indirilmedi:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} öğe yüklenmedi:",
     "other": "{n} öğe yüklenmedi:"
@@ -613,6 +686,14 @@
   "{n} item that does not print was skipped.": {
     "one": "Yazdırılamayan {n} öğe atlandı.",
     "other": "Yazdırılamayan {n} öğe atlandı."
+  },
+  "{n} more queued": {
+    "one": "sırada {n} tane daha",
+    "other": "sırada {n} tane daha"
+  },
+  "{n} request ahead": {
+    "one": "önünde {n} istek",
+    "other": "önünde {n} istek"
   },
   "{n} result": {
     "one": "{n} sonuç",

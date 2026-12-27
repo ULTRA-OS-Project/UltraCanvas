@@ -1,5 +1,8 @@
 // Apps/DemoApp/UltraCanvasDemo.cpp
 // Comprehensive demonstration program implementation
+// Version: 1.0.39 - Tools > Spell checker and auto-correction (UltraCanvasSpellCheckerExamples.cpp); the page shown comes
+//                   back after a theme switch
+// Version: 1.0.38 - Modules: Audio FX, File Loader and Pixel FX say what their pages show, not their names again
 // Version: 1.0.37 - the source and documentation windows open over the demo's window, on its
 //                   monitor
 // Version: 1.0.36 - Text Document Support: "Word Documents (.docx, .doc, .odt)" (was "ODT Documents"), and
@@ -37,7 +40,7 @@
 // Version: 1.0.8 - Browser build: the window fills the viewport; the audio, video and STL pages
 //                 stay out, and a category left without pages gets no tree node
 // Version: 1.0.7 - Run(showInfoWindow): no About window when the command line opens a page
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-26
 // V1.0.6: the header title wraps a long page description instead of cutting it off
 // V1.0.5: event.targetWindow read via weak_ptr lock()
 // V1.0.4: mainContainer scrollbars disabled (it is a pure layout wrapper and must
@@ -555,7 +558,8 @@ namespace UltraCanvas {
             pageRebuildPending = true;
             app->PostToUIThread([this]() {
                 pageRebuildPending = false;
-                if (!currentSelectedId.empty()) DisplayDemoItem(currentSelectedId);
+                // A copy: clearing the area empties currentSelectedId.
+                if (!currentSelectedId.empty()) DisplayDemoItem(std::string(currentSelectedId));
             });
         };
         displayContainer = displayArea;
@@ -2300,16 +2304,30 @@ namespace UltraCanvas {
                              "DemoApp/UltraCanvasTextRenderingExamples.cpp",
                              "Docs/UltraCanvas/UltraCanvasTextRenderingExamples.md");
 
+        // Not in the browser: it hands no dictionaries to a program.
+#ifndef __EMSCRIPTEN__
+        toolsBuilder.AddItem("spellchecker", Tr("Spell checker and auto-correction"),
+                             Tr("Misspelled words are marked, and corrected as you type. A space in the wrong place is put right too."),
+                             ImplementationStatus::FullyImplemented,
+                             [this]() { return CreateSpellCheckerExamples(); },
+                             "DemoApp/UltraCanvasSpellCheckerExamples.cpp",
+                             "Docs/UltraCanvas/UltraCanvasSpellChecker.md");
+#endif
+
         auto modulesBuilder = DemoCategoryBuilder(this, DemoCategory::Modules);
         // Not in the browser: no audio backend (ULTRACANVAS_ENABLE_AUDIO is off).
 #ifndef __EMSCRIPTEN__
-        modulesBuilder.AddItem("audiofx", Tr("Audio FX"), Tr("Audio FX"),
+        modulesBuilder.AddItem("audiofx", Tr("Audio FX"),
+                               Tr("AudioFX - volume and dynamics, filters and EQ, delay and reverb, time and pitch applied to a sound, "
+                               "played against the original"),
                                ImplementationStatus::FullyImplemented,
                                [this]() { return CreateAudioFXExamples(); },
                                "DemoApp/UltraCanvasAudioFXExamples.cpp",
                                "Docs/Modules/AudioFX/README.md");
 #endif
-        modulesBuilder.AddItem("fileloader", Tr("File Loader"), Tr("File Loader"),
+        modulesBuilder.AddItem("fileloader", Tr("File Loader"),
+                               Tr("FileLoader - every format a program opens and saves, by kind, with its details; "
+                               "a file opened and saved through the same dialogs every application uses"),
                                ImplementationStatus::FullyImplemented,
                                [this]() { return CreateFileLoaderExamples(); },
                                "DemoApp/UltraCanvasFileLoaderExamples.cpp",
@@ -2354,13 +2372,17 @@ namespace UltraCanvas {
                                [this]() { return CreateModuleDocScreen("Docs/Modules/IODeviceManager"); });
 #endif
 #ifdef HAS_LIBVIPS
-        modulesBuilder.AddItem("pixelfx", Tr("Pixel FX"), Tr("Pixel FX"),
+        modulesBuilder.AddItem("pixelfx", Tr("Pixel FX"),
+                               Tr("PixelFX - colour adjustments, blur and sharpen, edge detection, morphology and blend modes "
+                               "applied to a picture"),
                                ImplementationStatus::FullyImplemented,
                                [this]() { return CreatePixelFXExamples(); },
                                "DemoApp/UltraCanvasPixelFXExamples.cpp",
                                "Docs/Modules/PixelFX/README.md");
 #else
-        modulesBuilder.AddItem("pixelfx", Tr("Pixel FX"), Tr("Pixel FX"),
+        modulesBuilder.AddItem("pixelfx", Tr("Pixel FX"),
+                               Tr("PixelFX - colour adjustments, blur and sharpen, edge detection, morphology and blend modes "
+                               "applied to a picture"),
                                ImplementationStatus::PartiallyImplemented,
                                [this]() { return CreateModuleDocScreen("Docs/Modules/PixelFX"); });
 #endif

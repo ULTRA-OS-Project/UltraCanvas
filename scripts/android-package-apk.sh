@@ -41,7 +41,9 @@
 #            template in UltraCanvas/OS/Android/packaging/
 #   --assets a file listing what goes into assets/, one path a line relative
 #            to the repository ('#' starts a comment); defaults to the demo's
-#            set below, with its sources
+#            set below, with its sources. A line "locale <App> [<Set>...]"
+#            stands for the translation catalogues those sets read, from
+#            media/locale (scripts/locale_bundle.py), never the whole folder
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -149,6 +151,19 @@ if [ -n "$assets_list" ]; then
         path="${path%%#*}"
         path="$(echo "$path" | xargs)"           # trimmed
         [ -n "$path" ] || continue
+        case "$path" in
+            "locale "*)
+                # shellcheck disable=SC2086 # the sets, one word each
+                set -- ${path#locale }
+                app="$1"; shift
+                sets=()
+                for s in "$@"; do sets+=(--set "$s"); done
+                python3 "$repo/scripts/locale_bundle.py" --app "$app" ${sets[@]+"${sets[@]}"} \
+                    --out "$assets/media/locale"
+                continue ;;
+            media/locale|media/locale/*)
+                die "$assets_list lists $path: name the application with 'locale <App>' instead (scripts/locale_bundle.py)" ;;
+        esac
         [ -e "$repo/$path" ] || die "$assets_list lists $path, which is not in the repository"
         mkdir -p "$assets/$(dirname "$path")"
         cp -R "$repo/$path" "$assets/$path"

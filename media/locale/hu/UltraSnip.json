@@ -130,7 +130,6 @@
   "Window: the window you click": "Ablak: a kattintott ablak",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Ha mindkettő ki van kapcsolva, a kivágás csak az ablakban jelenik meg, ahol a többit a Mentés másként és a Másolás végzi. A Mentés másként mindig minden típust és bármely mappát felkínál, függetlenül az itteni beállításoktól.",
   "Write every picture to the folder below": "Minden kép mentése az alábbi mappába",
-  "{0} fps": "{0} fps",
   "{0} recorded": "Rögzítve: {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

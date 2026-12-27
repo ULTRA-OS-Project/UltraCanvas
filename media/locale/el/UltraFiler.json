@@ -18,6 +18,7 @@
   "\"{0}\" is still being fetched from the drive": "Το «{0}» ανακτάται ακόμη από τη μονάδα δίσκου",
   "\"{0}\" removed from the list - the folder is unchanged": "Το «{0}» αφαιρέθηκε από τη λίστα - ο φάκελος δεν άλλαξε",
   "\"{0}\" was not copied: {1}": "Το «{0}» δεν αντιγράφηκε: {1}",
+  "(does not exist yet)": "(δεν υπάρχει ακόμη)",
   "(stopped at {0})": "(διακόπηκε στα {0})",
   "5 s clip": "Απόσπασμα 5 s",
   "A download is still running — quit anyway?": "Μια λήψη εκτελείται ακόμη — έξοδος ούτως ή άλλως;",
@@ -54,6 +55,10 @@
   "An upload is still running — quit anyway?": "Μια μεταφόρτωση εκτελείται ακόμη — έξοδος ούτως ή άλλως;",
   "An upload is still waiting — quit anyway?": "Μια μεταφόρτωση περιμένει ακόμη — έξοδος ούτως ή άλλως;",
   "Any other file, when this system has a program registered for that kind of file:": "Οποιοδήποτε άλλο αρχείο, όταν αυτό το σύστημα έχει καταχωρημένο πρόγραμμα για αυτό το είδος αρχείου:",
+  "Application data": "Δεδομένα εφαρμογών",
+  "Application data (local)": "Δεδομένα εφαρμογών (τοπικά)",
+  "Application data (roaming)": "Δεδομένα εφαρμογών (περιαγωγή)",
+  "Application launchers": "Εκκινητές εφαρμογών",
   "Applied to {n} item.": {
     "one": "Εφαρμόστηκε σε {n} στοιχείο.",
     "other": "Εφαρμόστηκε σε {n} στοιχεία."
@@ -63,6 +68,7 @@
     "one": "Εφαρμογή στην {n} υπόλοιπη διένεξη",
     "other": "Εφαρμογή και στις {n} υπόλοιπες διενέξεις"
   },
+  "Apps": "Εφαρμογές",
   "Archives": "Αρχεία συμπίεσης",
   "Archives - how Compress packs a TAR: each compressor's level and threads, the header format, what is stored of each file, and the names left out.": "Αρχεία συμπίεσης - πώς πακετάρει η Συμπίεση ένα TAR: το επίπεδο και τα νήματα κάθε συμπιεστή, η μορφή κεφαλίδας, τι αποθηκεύεται από κάθε αρχείο και τα ονόματα που παραλείπονται.",
   "As the system says": "Όπως ορίζει το σύστημα",
@@ -113,15 +119,22 @@
   "Compression level - higher packs smaller, and slower:": "Επίπεδο συμπίεσης - υψηλότερο σημαίνει μικρότερο μέγεθος και πιο αργή συμπίεση:",
   "Computer - show all drives": "Υπολογιστής - εμφάνιση όλων των μονάδων δίσκου",
   "Computer: drives and main folders": "Υπολογιστής: μονάδες δίσκου και κύριοι φάκελοι",
+  "Configuration": "Διαμόρφωση",
   "Configure drive": "Ρύθμιση μονάδας δίσκου",
+  "Connecting to {0} and reading {1}": "Σύνδεση με {0} και ανάγνωση {1}",
+  "Connection log": "Αρχείο καταγραφής συνδέσεων",
   "Connection log - every step of the connections to the drives": "Αρχείο καταγραφής συνδέσεων - κάθε βήμα των συνδέσεων με τις μονάδες δίσκου",
   "Connection log - remote drives": "Αρχείο καταγραφής συνδέσεων - απομακρυσμένες μονάδες δίσκου",
   "Connection log...": "Αρχείο καταγραφής συνδέσεων...",
   "Copy dialog style": "Στυλ διαλόγου αντιγραφής",
   "Copy the tab on show to the clipboard - the error report or the whole message log": "Αντιγραφή της εμφανιζόμενης καρτέλας στο πρόχειρο - της αναφοράς σφαλμάτων ή ολόκληρου του αρχείου καταγραφής μηνυμάτων",
   "Copying files by drag & drop": "Αντιγραφή αρχείων με μεταφορά και απόθεση",
+  "Core dumps (systemd)": "Αρχεία core dump (systemd)",
   "Could not launch {0}: {1}": "Δεν ήταν δυνατή η εκκίνηση του {0}: {1}",
   "Could not open a window for {0}": "Δεν ήταν δυνατό το άνοιγμα παραθύρου για το {0}",
+  "Crash dumps": "Αρχεία dump κατάρρευσης",
+  "Crash dumps (Windows)": "Αρχεία dump κατάρρευσης (Windows)",
+  "Crash reports": "Αναφορές κατάρρευσης",
   "Creating folder on the drive": "Δημιουργία φακέλου στη μονάδα δίσκου",
   "Creating folder {0} on the drive": "Δημιουργία φακέλου {0} στη μονάδα δίσκου",
   "CSV files": "Αρχεία CSV",
@@ -150,6 +163,9 @@
   "Drive \"{0}\" saved": "Η μονάδα δίσκου «{0}» αποθηκεύτηκε",
   "Drive background colour": "Χρώμα φόντου μονάδων δίσκου",
   "Drive background colour:": "Χρώμα φόντου μονάδων δίσκου:",
+  "drive space|Free": "Ελεύθερα",
+  "drive space|Used": "Σε χρήση",
+  "drive space|used": "χρήση",
   "Drop on folder - what dragging files onto a folder of the file display does:": "Απόθεση σε φάκελο - τι κάνει η μεταφορά αρχείων πάνω σε έναν φάκελο του πλαισίου αρχείων:",
   "e.g. *.bak": "π.χ. *.bak",
   "e.g. *.cpp; *.h  (empty: all files)": "π.χ. *.cpp; *.h  (κενό: όλα τα αρχεία)",
@@ -168,12 +184,14 @@
   "Ending the programs using {0}...": "Τερματίζονται τα προγράμματα που χρησιμοποιούν τη μονάδα {0}...",
   "Enter location": "Εισαγωγή τοποθεσίας",
   "Enter location…": "Εισαγωγή τοποθεσίας…",
+  "Error reports": "Αναφορές σφαλμάτων",
   "Error: {0}": "Σφάλμα: {0}",
   "Errors": "Σφάλματα",
   "Even as administrator, no program was found that locks a file on {0}. The system itself or a virus scanner may be reading it for a moment - try again.": "Ακόμη και ως διαχειριστής, δεν βρέθηκε πρόγραμμα που να κλειδώνει κάποιο αρχείο στη μονάδα {0}. Το ίδιο το σύστημα ή ένα πρόγραμμα προστασίας από ιούς μπορεί να τη διαβάζει για λίγο - δοκιμάστε ξανά.",
   "Every change applies straight away and is saved; there is nothing to confirm.": "Κάθε αλλαγή εφαρμόζεται αμέσως και αποθηκεύεται· δεν υπάρχει τίποτα για επιβεβαίωση.",
   "every core": "όλοι οι πυρήνες",
   "Every question offers its answers as buttons - Move or Copy, Keep both / Replace / Skip, Move to the Trash or Delete permanently - with the safe answer coloured; Return takes it, Escape stops. An \"Apply to all\" checkbox beside the buttons answers the remaining entries of the same operation at once.": "Κάθε ερώτηση προσφέρει τις απαντήσεις της ως κουμπιά - Μετακίνηση ή Αντιγραφή, Διατήρηση και των δύο / Αντικατάσταση / Παράλειψη, Μετακίνηση στα Απορρίμματα ή Οριστική διαγραφή - με την ασφαλή απάντηση χρωματισμένη· το Return την επιλέγει, το Escape σταματά. Ένα πλαίσιο ελέγχου «Εφαρμογή σε όλα» δίπλα στα κουμπιά απαντά μονομιάς στις υπόλοιπες καταχωρίσεις της ίδιας λειτουργίας.",
+  "every step and the error codes are in the connection log (the network button at the bottom left)": "κάθε βήμα και οι κωδικοί σφάλματος βρίσκονται στο αρχείο καταγραφής συνδέσεων (το κουμπί δικτύου κάτω αριστερά)",
   "Every step of the connection, with the error codes, is in the connection log - the round network button in the bottom-left corner of the folder display.": "Κάθε βήμα της σύνδεσης, με τους κωδικούς σφάλματος, βρίσκεται στο αρχείο καταγραφής συνδέσεων - το στρογγυλό κουμπί δικτύου στην κάτω αριστερή γωνία του πλαισίου φακέλων.",
   "Every text UltraFiler shows, in one grid with the sets it comes from: its own set, the Computer base set and the standard set. A change is saved into the settings folder and shows the next time UltraFiler starts.": "Κάθε κείμενο που δείχνει το UltraFiler, σε ένα πλέγμα με τα σύνολα από τα οποία προέρχεται: το δικό του σύνολο, το βασικό σύνολο Computer και το τυπικό σύνολο. Μια αλλαγή αποθηκεύεται στον φάκελο ρυθμίσεων και εμφανίζεται την επόμενη φορά που θα ξεκινήσει το UltraFiler.",
   "Every tile of a row is as tall as its longest caption, so more rows per name means fewer tiles on the screen. The Details, List and Size bars views keep one line per file.": "Κάθε πλακίδιο μιας σειράς είναι τόσο ψηλό όσο η μακρύτερη λεζάντα της, οπότε περισσότερες γραμμές ανά όνομα σημαίνουν λιγότερα πλακίδια στην οθόνη. Οι προβολές Λεπτομέρειες, Λίστα και Ράβδοι μεγέθους διατηρούν μία γραμμή ανά αρχείο.",
@@ -198,6 +216,7 @@
   "Files app": "Εφαρμογή Αρχεία",
   "Files in use": "Αρχεία σε χρήση",
   "Filter / Search": "Φίλτρο / Αναζήτηση",
+  "filtered by \"{0}\"": "φιλτράρισμα με «{0}»",
   "Find files in this folder and its sub folders that contain:": "Εύρεση αρχείων σε αυτόν τον φάκελο και στους υποφακέλους του που περιέχουν:",
   "Find text": "Εύρεση κειμένου",
   "Find text searches local folders only.": "Η «Εύρεση κειμένου» αναζητά μόνο σε τοπικούς φακέλους.",
@@ -218,6 +237,7 @@
   "Folder tree: ": "Δέντρο φακέλων: ",
   "Folder views are the view type and sort order each folder was last looked at with. Cleared, every folder opens with the current view again.": "Οι προβολές φακέλων είναι ο τύπος προβολής και η σειρά ταξινόμησης με τα οποία προβλήθηκε τελευταία φορά κάθε φάκελος. Μετά την εκκαθάριση, κάθε φάκελος ανοίγει ξανά με την τρέχουσα προβολή.",
   "Folder views cleared - every folder opens with the current view again.": "Οι προβολές φακέλων εκκαθαρίστηκαν - κάθε φάκελος ανοίγει ξανά με την τρέχουσα προβολή.",
+  "folder|Home": "Προσωπικός φάκελος",
   "Force remove": "Αναγκαστική αφαίρεση",
   "Forget every connection logged so far": "Απαλοιφή όλων των συνδέσεων που έχουν καταγραφεί μέχρι τώρα",
   "Forget passwords after:": "Απαλοιφή κωδικών πρόσβασης μετά από:",
@@ -311,11 +331,15 @@
   "name for the new environment": "όνομα για το νέο περιβάλλον",
   "Names the file display never lists:": "Ονόματα που το πλαίσιο αρχείων δεν εμφανίζει ποτέ:",
   "Needs administrator rights to close": "Χρειάζεται δικαιώματα διαχειριστή για να κλείσει",
+  "Network configuration (hosts)": "Διαμόρφωση δικτύου (hosts)",
   "New environment:": "Νέο περιβάλλον:",
+  "New folder": "Νέος φάκελος",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Νέος φάκελος (Ctrl+F) — το βέλος εμφανίζει περισσότερα είδη",
   "New RAM disc": "Νέος δίσκος RAM",
   "New tab": "Νέα καρτέλα",
   "No command line program was found on this system - choose one above.": "Δεν βρέθηκε πρόγραμμα γραμμής εντολών σε αυτό το σύστημα - επιλέξτε ένα παραπάνω.",
+  "No match for \"{0}\" in {1}.": "Καμία αντιστοιχία για «{0}» ({1}).",
+  "No match for \"{0}\".": "Καμία αντιστοιχία για «{0}».",
   "No preview of {0}": "Δεν υπάρχει προεπισκόπηση του {0}",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Δεν υπάρχει προεπισκόπηση του {0} - είναι πολύ μεγάλο για να ληφθεί μόνο για μια ματιά· αντιγράψτε το σε αυτόν τον υπολογιστή για να το ανοίξετε",
   "No preview of {0}: {1}": "Δεν υπάρχει προεπισκόπηση του {0}: {1}",
@@ -368,6 +392,9 @@
   "Print: \"{0}\" was not printed: {1}": "Εκτύπωση: το «{0}» δεν εκτυπώθηκε: {1}",
   "Print: cannot read \"{0}\".": "Εκτύπωση: δεν είναι δυνατή η ανάγνωση του «{0}».",
   "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Εκτύπωση: δεν επιλέχθηκε τίποτα εκτυπώσιμο - εκτυπώνονται κείμενα, εικόνες, σχέδια, PDF, έγγραφα και παρουσιάσεις.",
+  "Program data": "Δεδομένα προγραμμάτων",
+  "Programs": "Προγράμματα",
+  "Programs (x86)": "Προγράμματα (x86)",
   "Programs running as administrator, other users' programs and the system's services are not listed: look as administrator to find them.": "Τα προγράμματα που εκτελούνται ως διαχειριστής, τα προγράμματα άλλων χρηστών και οι υπηρεσίες του συστήματος δεν εμφανίζονται: κάντε αναζήτηση ως διαχειριστής για να τα βρείτε.",
   "Progress window - shown once the operation has been running for:": "Παράθυρο προόδου - εμφανίζεται όταν η λειτουργία εκτελείται ήδη για:",
   "Projects": "Έργα",
@@ -386,6 +413,7 @@
   "Reading ...": "Ανάγνωση ...",
   "Reading the folder ...": "Ανάγνωση του φακέλου ...",
   "Reading the folder tree ...": "Ανάγνωση του δέντρου φακέλων ...",
+  "Reading {0} from {1}": "Ανάγνωση {0} από {1}",
   "receiving folder data...": "λήψη δεδομένων φακέλου...",
   "Refresh drives": "Ανανέωση μονάδων δίσκου",
   "Relative to the preview's width": "Σχετικό με το πλάτος της προεπισκόπησης",
@@ -410,6 +438,7 @@
   "Save export": "Αποθήκευση εξαγωγής",
   "Saved application: {0}": "Αποθηκευμένη εφαρμογή: {0}",
   "Saved to {0}": "Αποθηκεύτηκε στο {0}",
+  "saving as \"{0}\"": "αποθήκευση ως «{0}»",
   "Scan sub folder": "Σάρωση υποφακέλων",
   "Search every sub folder of this folder (Enter)": "Αναζήτηση σε κάθε υποφάκελο αυτού του φακέλου (Enter)",
   "Search for \"{0}\"{1} stopped": "Η αναζήτηση για «{0}»{1} διακόπηκε",
@@ -441,6 +470,7 @@
   "Show the file extension in the name": "Εμφάνιση της επέκτασης αρχείου στο όνομα",
   "Show the first pictures inside a folder on its icon": "Εμφάνιση των πρώτων εικόνων ενός φακέλου στο εικονίδιό του",
   "Show the heart (as before)": "Εμφάνιση της καρδιάς (όπως πριν)",
+  "Show this folder in the folder display": "Προβολή αυτού του φακέλου στην εμφάνιση φακέλων",
   "Showing them also shows the Home folder whole, whatever Display > Home folder says - the switch means \"show me everything\".": "Η εμφάνισή τους δείχνει επίσης ολόκληρο τον Προσωπικό φάκελο, ό,τι κι αν λέει το Προβολή > Προσωπικός φάκελος - ο διακόπτης σημαίνει «δείξε μου τα πάντα».",
   "Simple modern - flat tabs, with a blue line under the open one": "Απλό μοντέρνο - επίπεδες καρτέλες, με μια μπλε γραμμή κάτω από την ανοιχτή",
   "Size bars": "Ράβδοι μεγέθους",
@@ -451,8 +481,12 @@
   "Small icons": "Μικρά εικονίδια",
   "Solid background - the whole box, picture and name": "Συμπαγές φόντο - ολόκληρο το πλαίσιο, εικόνα και όνομα",
   "Split view: two folder displays side by side": "Διαιρεμένη προβολή: δύο πλαίσια φακέλων το ένα δίπλα στο άλλο",
+  "Start menu": "Μενού Έναρξη",
   "Start the registered program": "Εκκίνηση του καταχωρημένου προγράμματος",
   "started from the drive": "εκκινήθηκε από τη μονάδα δίσκου",
+  "Startup": "Εκκίνηση",
+  "Startup (autostart)": "Εκκίνηση (autostart)",
+  "Startup (launch agents)": "Εκκίνηση (LaunchAgents)",
   "Sti_Trace.log is the trace file the Windows Still Image service writes into the profile whenever a program talks to a scanner or camera. It carries no hidden attribute, so Display > Files cannot reach it - this is where it goes.": "Το Sti_Trace.log είναι το αρχείο ιχνηλάτησης που γράφει η υπηρεσία Windows Still Image στο προφίλ κάθε φορά που ένα πρόγραμμα επικοινωνεί με σαρωτή ή κάμερα. Δεν έχει το χαρακτηριστικό «κρυφό», οπότε το Προβολή > Αρχεία δεν μπορεί να το φτάσει - εδώ είναι η θέση του.",
   "Still image": "Στατική εικόνα",
   "Stop the sub-folder scan": "Διακοπή σάρωσης υποφακέλων",
@@ -461,6 +495,7 @@
   "Store with each file:": "Αποθήκευση με κάθε αρχείο:",
   "Summary - the file's icon and size, then both paths": "Σύνοψη - το εικονίδιο και το μέγεθος του αρχείου και μετά οι δύο διαδρομές",
   "Summary shows where the files come from and where they go as two paths, and offers Move and Copy as two buttons. Cards shows the file and the folder with an arrow between them, with one button for what was asked and the other choice set apart.": "Η Σύνοψη δείχνει από πού προέρχονται και πού πηγαίνουν τα αρχεία ως δύο διαδρομές και προσφέρει τα Μετακίνηση και Αντιγραφή ως δύο κουμπιά. Οι Κάρτες δείχνουν το αρχείο και τον φάκελο με ένα βέλος ανάμεσά τους, με ένα κουμπί για ό,τι ζητήθηκε και την άλλη επιλογή χωριστά.",
+  "System configuration": "Διαμόρφωση συστήματος",
   "System default in use: {0}": "Χρησιμοποιείται η προεπιλογή του συστήματος: {0}",
   "Tab style": "Στυλ καρτελών",
   "Take {0} away from the programs still using it?": "Να αφαιρεθεί η μονάδα {0} από τα προγράμματα που τη χρησιμοποιούν ακόμη;",
@@ -510,11 +545,14 @@
   "To Treeview": "Στην Προβολή δέντρου",
   "Translate UltraFiler...": "Μετάφραση του UltraFiler...",
   "Treeview": "Προβολή δέντρου",
+  "Turn on {0} (context menu > {1}) or\n{2} to search them too.": "Για αναζήτηση και εκεί ενεργοποιήστε {0} (μενού περιβάλλοντος > {1}) ή\n{2}.",
   "UltraFiler - Settings": "UltraFiler - Ρυθμίσεις",
+  "UltraFiler settings": "Ρυθμίσεις UltraFiler",
   "UltraFiler simple - the drawn folder and sheet icons": "UltraFiler απλό - τα σχεδιασμένα εικονίδια φακέλου και φύλλου",
   "UltraViewer could not be started: {0}": "Δεν ήταν δυνατή η εκκίνηση του UltraViewer: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "Το UltraViewer δείχνει την εικόνα, το αρχείο ήχου ή το βίντεο σε πλήρες μέγεθος, με τον υπόλοιπο φάκελο ένα πάτημα πλήκτρου μακριά. Όταν το UltraViewer δεν είναι εγκατεστημένο ή αυτή η επιλογή είναι απενεργοποιημένη, ένα τέτοιο αρχείο αντιμετωπίζεται όπως κάθε άλλο, με την επιλογή που ακολουθεί.",
   "Unlock the phone and allow file transfer": "Ξεκλειδώστε το τηλέφωνο και επιτρέψτε τη μεταφορά αρχείων",
+  "updating: {0}": "ενημέρωση: {0}",
   "Upload failed": "Η μεταφόρτωση απέτυχε",
   "Upload: the name is already taken": "Μεταφόρτωση: το όνομα χρησιμοποιείται ήδη",
   "Uploaded: a folder": "Μεταφορτωμένο: ένας φάκελος",
@@ -524,7 +562,9 @@
   "Use colour": "Χρήση χρώματος",
   "Use letters, digits, '.', '_' and '-' only.": "Χρησιμοποιήστε μόνο γράμματα, ψηφία, «.», «_» και «-».",
   "Use system default": "Χρήση προεπιλογής συστήματος",
+  "User fonts": "Γραμματοσειρές χρήστη",
   "Waiting after it: ": "Σε αναμονή μετά από αυτή: ",
+  "Waiting for {0}": "Αναμονή για {0}",
   "Waiting: ": "Σε αναμονή: ",
   "What is on screen is being read again and goes back into the cache as it lands - press Refresh to see where it settles.": "Ό,τι υπάρχει στην οθόνη διαβάζεται ξανά και επιστρέφει στην κρυφή μνήμη καθώς φτάνει - πατήστε Ανανέωση για να δείτε πού σταθεροποιείται.",
   "What the \"+\" at the end of the tab strip opens:": "Τι ανοίγει το «+» στο τέλος της γραμμής καρτελών:",
@@ -554,14 +594,27 @@
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Λειτουργία long του Zstandard: αντιστοιχίσεις σε εύρος 128 MB (zstd --long=27)",
   "{0} (default)": "{0} (προεπιλογή)",
   "{0} - not supported by this build": "{0} - δεν υποστηρίζεται από αυτή την έκδοση",
+  "{0} - this list keeps its own order": "{0} - αυτή η λίστα διατηρεί τη δική της σειρά",
   "{0} can be pulled out now": "Η μονάδα {0} μπορεί να αφαιρεθεί τώρα",
   "{0} could not be started: {1}": "Δεν ήταν δυνατή η εκκίνηση του {0}: {1}",
+  "{0} free of {1}": "{0} ελεύθερα / {1}",
+  "{0} free of {1} in total": "{0} ελεύθερα από {1} συνολικά",
   "{0} is free now.": "Το {0} είναι τώρα ελεύθερο.",
   "{0} is still in use": "Η μονάδα {0} χρησιμοποιείται ακόμη",
   "{0} is still in use and cannot be removed yet.": "Η μονάδα {0} χρησιμοποιείται ακόμη και δεν μπορεί να αφαιρεθεί ακόμα.",
   "{0} items": "{0} στοιχεία",
+  "{0} of {1}": "{0} από {1}",
+  "{0} of {1} selected": "Επιλεγμένα: {0} από {1}",
+  "{0} received": "ελήφθησαν {0}",
+  "{0} sent": "στάλθηκαν {0}",
   "{0} was not removed": "Η μονάδα {0} δεν αφαιρέθηκε",
+  "{0}% used": "{0}% σε χρήση",
+  "{0}, modified {1}": "{0}, τροποποίηση {1}",
   "{0}, {1} (room for {2})": "{0}, {1} (χώρος για {2})",
+  "{n} connection": {
+    "one": "{n} σύνδεση",
+    "other": "{n} συνδέσεις"
+  },
   "{n} download is still running or waiting — quit anyway?": {
     "one": "{n} λήψη εκτελείται ή περιμένει ακόμη — έξοδος ούτως ή άλλως;",
     "other": "{n} λήψεις εκτελούνται ή περιμένουν ακόμη — έξοδος ούτως ή άλλως;"
@@ -573,6 +626,18 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} λήψη περιμένει ακόμη — έξοδος ούτως ή άλλως;",
     "other": "{n} λήψεις περιμένουν ακόμη — έξοδος ούτως ή άλλως;"
+  },
+  "{n} drive": {
+    "one": "{n} μονάδα δίσκου",
+    "other": "{n} μονάδες δίσκου"
+  },
+  "{n} failed": {
+    "one": "{n} απέτυχε",
+    "other": "{n} απέτυχαν"
+  },
+  "{n} failure not looked at yet - click for the error codes.": {
+    "one": "{n} αποτυχία που δεν έχετε δει - κάντε κλικ για τους κωδικούς σφάλματος.",
+    "other": "{n} αποτυχίες που δεν έχετε δει - κάντε κλικ για τους κωδικούς σφάλματος."
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} αρχείο περιέχει «{0}»{1} - {2}",
@@ -594,6 +659,10 @@
     "one": "{n} φάκελος σαρώθηκε",
     "other": "{n} φάκελοι σαρώθηκαν"
   },
+  "{n} hidden folder was not searched ({0})": {
+    "one": "Δεν έγινε αναζήτηση σε {n} κρυφό φάκελο ({0})",
+    "other": "Δεν έγινε αναζήτηση σε {n} κρυφούς φακέλους ({0})"
+  },
   "{n} icon": {
     "one": "{n} εικονίδιο",
     "other": "{n} εικονίδια"
@@ -606,6 +675,10 @@
     "one": "{n} στοιχείο αποκόπηκε - επικολλήστε το εκεί όπου πρέπει να πάει",
     "other": "{n} στοιχεία αποκόπηκαν - επικολλήστε τα εκεί όπου πρέπει να πάνε"
   },
+  "{n} item not downloaded:": {
+    "one": "{n} στοιχείο δεν λήφθηκε:",
+    "other": "{n} στοιχεία δεν λήφθηκαν:"
+  },
   "{n} item not uploaded:": {
     "one": "{n} στοιχείο δεν μεταφορτώθηκε:",
     "other": "{n} στοιχεία δεν μεταφορτώθηκαν:"
@@ -613,6 +686,14 @@
   "{n} item that does not print was skipped.": {
     "one": "Παραλείφθηκε {n} στοιχείο που δεν εκτυπώνεται.",
     "other": "Παραλείφθηκαν {n} στοιχεία που δεν εκτυπώνονται."
+  },
+  "{n} more queued": {
+    "one": "{n} ακόμη στην ουρά",
+    "other": "{n} ακόμη στην ουρά"
+  },
+  "{n} request ahead": {
+    "one": "{n} αίτημα πριν",
+    "other": "{n} αιτήματα πριν"
   },
   "{n} result": {
     "one": "{n} αποτέλεσμα",

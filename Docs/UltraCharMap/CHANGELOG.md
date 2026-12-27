@@ -1,3 +1,8 @@
+#### 2026-12-26 *0.1.3*
+- **The range picker and a character's Unicode block read in your
+  language.** "Basic Latin", "Cyrillic", "Arrows" and the other 72 block
+  names were English everywhere; they are translated in all 30 languages.
+
 #### 2026-12-16 *0.1.2*
 - The glyph grid no longer takes the keyboard focus itself on a click:
   `UltraCanvasFontViewer` now does that, so the app's workaround is gone.

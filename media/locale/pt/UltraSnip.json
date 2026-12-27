@@ -130,7 +130,6 @@
   "Window: the window you click": "Janela: a janela em que clica",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Com ambas desativadas, uma captura só aparece na janela, onde Guardar como e Copiar fazem o resto. Guardar como oferece sempre todos os tipos e qualquer pasta, independentemente do que estiver definido aqui.",
   "Write every picture to the folder below": "Escrever cada imagem na pasta abaixo",
-  "{0} fps": "{0} fps",
   "{0} recorded": "{0} gravado",
   "{0} × {1} px": "{0} × {1} px"
 }

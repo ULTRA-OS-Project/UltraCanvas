@@ -141,7 +141,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "キャンセルしました。決済サービスから別途連絡がない限り、料金は請求されていません",
   "Cancelling…": "キャンセル中…",
   "cannot place {0}": "{0} を配置できません",
-  "Cannot read {0}": "{0} を読み込めません",
   "cannot replace {0}: {1}": "{0} を置き換えられません: {1}",
   "Cannot write {0}": "{0} に書き込めません",
   "cannot write {0}": "{0} に書き込めません",

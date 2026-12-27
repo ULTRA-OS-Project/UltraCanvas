@@ -12,6 +12,7 @@ translations back:
     python3 scripts/locale_gaps.py export work/            # work/<lang>.json per language
     python3 scripts/locale_gaps.py check work/ hu de       # is work/hu.json well-formed?
     python3 scripts/locale_gaps.py merge work/ hu de       # into media/locale/hu, de
+    python3 scripts/locale_gaps.py dedupe                  # a key held twice: keep the later entry
 
 A work list is one JSON object per language:
 
@@ -31,9 +32,19 @@ language's plural rule needs, each with {n}; a menu text that ends in "..."
 still does; of a key written "context|Text" only the text is translated; no
 value is empty or padded with blanks.
 
+`dedupe` repairs what check_locale_catalogues.py reports as a duplicate key:
+two branches that each add the same text to a catalogue can merge into a file
+that holds it twice. The program reads the later entry, so that one stays;
+where the two differ, both are printed for whoever wants to choose.
+
 A regional variant (pt-BR) holds only what differs from its parent (pt): it
 lacks an entry only where the parent lacks it too, and gets no work list of
 its own unless --variants asks for one.
+
+`check` and `merge` refuse a language whose catalogue holds a key twice,
+naming both entries: writing the file would keep the later one and drop the
+other without a word - in German, "Zeilensprung" under the English
+"Interlaced". Remove one of the two, then merge again.
 
 Who translates: scripts/translate_catalogue.py drafts through UltraAI where a
 provider is configured. Without one, give each language's work list to a
@@ -54,6 +65,26 @@ from check_locale_catalogues import CATEGORIES, LOCALE, PLACEHOLDER, ROOT, base_
 
 def load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def keys_held_twice(path: Path) -> list:
+    """(key, earlier value, later value) for each key a JSON object in the
+    file holds twice, a plural entry's forms included. A parser keeps the
+    later entry and says nothing, so a catalogue written back from its parsed
+    form loses the earlier one."""
+    found = []
+
+    def pairs(items):
+        seen = {}
+        for key, value in items:
+            if key in seen:
+                found.append((key, seen[key], value))
+            seen[key] = value
+        return seen
+
+    if path.exists():
+        json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=pairs)
+    return found
 
 
 def set_names(locale: Path) -> list:
@@ -177,7 +208,16 @@ def check_work(locale: Path, folder: Path, lang: str, replace: bool) -> tuple:
             problems.append("%s: is not an object of key: translation" % name)
             continue
         source = entries_of(load(locale / "en" / (name + ".json")))
-        have = entries_of(load(locale / lang / (name + ".json")))
+        target = locale / lang / (name + ".json")
+        have = entries_of(load(target))
+        # Writing a catalogue that holds a key twice keeps the later entry
+        # and drops the earlier one unseen: let a person choose first.
+        for key, earlier, later in keys_held_twice(target):
+            problems.append("%s: %r is in %s/%s.json twice, %s - merging would keep only the later one; "
+                            "remove one of the two, then merge again"
+                            % (name, key, lang, name, "with the same text" if earlier == later
+                               else "as %s and as %s" % (json.dumps(earlier, ensure_ascii=False),
+                                                         json.dumps(later, ensure_ascii=False))))
         for key, value in entries.items():
             if key not in source:
                 problems.append("%s: %r is not a key of the English set (changed, or removed since the export)" % (name, key))
@@ -304,6 +344,33 @@ def cmd_merge(args) -> int:
     return 1 if failed else 0
 
 
+def cmd_dedupe(args) -> int:
+    """Rewrite every catalogue that holds a key twice, keeping the later
+    entry - the one the program already read - and say where the two
+    differed, since that is a choice somebody may want to look at."""
+    from check_locale_catalogues import duplicate_keys
+    rewritten = 0
+    for path in sorted(args.locale.rglob("*.json")):
+        text = path.read_text(encoding="utf-8")
+        try:
+            twice = duplicate_keys(text)
+        except ValueError:
+            continue    # check_locale_catalogues.py reports a file that does not parse
+        if not twice:
+            continue
+        for key, earlier, later in twice:
+            print("%s: %r %s" % (path.relative_to(args.locale).as_posix(), key,
+                                 "twice with the same text" if earlier == later
+                                 else "kept %s, dropped %s" % (json.dumps(later, ensure_ascii=False),
+                                                               json.dumps(earlier, ensure_ascii=False))))
+        # as the file is, less the earlier entries: a parsed object keeps a
+        # key's first place and its last value
+        path.write_text(json.dumps(json.loads(text), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        rewritten += 1
+    print("locale_gaps: %d catalogue(s) rewritten" % rewritten)
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
@@ -331,6 +398,9 @@ def main(argv=None) -> int:
         p.add_argument("lang", nargs="+")
         p.add_argument("--replace", action="store_true", help="also overwrite entries the catalogue has")
         p.set_defaults(run=run)
+
+    p = sub.add_parser("dedupe", help="remove the earlier of two entries with one key, in every catalogue")
+    p.set_defaults(run=cmd_dedupe)
 
     args = parser.parse_args(argv)
     return args.run(args)

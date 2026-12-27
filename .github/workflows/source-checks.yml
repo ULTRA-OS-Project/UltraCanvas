@@ -139,6 +139,10 @@ jobs:
         run: python3 -m unittest discover -s scripts/tests -v
       # On a pull request also: a text the branch adds to any set comes
       # translated in every language (--base, against the merge base).
+      # On main, a key a catalogue holds twice is a note, not a failure
+      # (--duplicates note): each of two pull requests can be clean and their
+      # merge still hold the same new text twice, which locale-dedupe.yml
+      # repairs in a commit of its own - a pull request is failed for it.
       - name: Locale catalogues (check_locale_catalogues.py)
         if: *ran
         run: |
@@ -146,7 +150,7 @@ jobs:
             git fetch --no-tags origin "${{ github.base_ref }}"
             python3 scripts/check_locale_catalogues.py --strict --base FETCH_HEAD
           else
-            python3 scripts/check_locale_catalogues.py --strict
+            python3 scripts/check_locale_catalogues.py --strict --duplicates note
           fi
 
       # --- was locale-numbers.yml -------------------------------------------
@@ -206,6 +210,9 @@ jobs:
       - name: Element catalogue - every element is in it (check_element_catalogue.py)
         if: *ran
         run: python3 scripts/check_element_catalogue.py --strict
+      - name: Showcase catalogue - current with the DemoApp's pages (generate_showcase_catalogue.py)
+        if: *ran
+        run: python3 scripts/generate_showcase_catalogue.py --check
 
       # --- was notification-activators.yml ----------------------------------
       - name: Notification activators (check_notification_activators.py)

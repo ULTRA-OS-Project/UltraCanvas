@@ -148,7 +148,6 @@
   "Fit to window (Ctrl+0)": "ملاءمة النافذة (Ctrl+0)",
   "Flow": "التدفق",
   "From Layer Alpha": "من شفافية الطبقة",
-  "Gamma": "جاما",
   "Gamma...": "جاما...",
   "Gaussian Blur...": "تمويه غاوسي...",
   "Grow by (pixels):": "التوسيع بمقدار (بكسل):",
@@ -381,7 +380,6 @@
   "Top right": "أعلى اليمين",
   "Transparency %": "الشفافية %",
   "Type a password.": "اكتب كلمة مرور.",
-  "Type the password.": "اكتب كلمة المرور.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "كتابة نص جديد: Escape أو Ctrl+Enter أو النقر في الخارج يُنهي؛ Ctrl+Z يتراجع عن الكتابة",
   "UltraFeedback could not be started.": "تعذّر تشغيل UltraFeedback.",
   "UltraPaint - Fatal Error": "UltraPaint - خطأ فادح",
@@ -393,14 +391,11 @@
   "Unknown exception occurred": "حدث استثناء غير معروف",
   "Unsharp Mask...": "قناع غير حاد...",
   "Untitled {0}": "بلا عنوان {0}",
-  "Vector drawing": "رسم متجه",
   "Vector drawing, {0} at its natural size": "رسم متجه، {0} بحجمه الطبيعي",
   "Width:": "العرض:",
   "Window size:": "حجم النافذة:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "مع شريط الأدوات الثابت يبقى الزر مميزًا أثناء استخدام أي أداة من مجموعته، ويشير الشريط إلى الأداة المستخدمة.",
   "Without a selection the whole layer moves": "بدون تحديد تتحرك الطبقة بأكملها",
-  "Zoom in (+)": "تكبير (+)",
-  "Zoom out (-)": "تصغير (-)",
   "{0}  [locked]": "{0}  [مقفلة]",
   "{0} and one more file": "{0} وملف آخر",
   "{0} and {n} more file": {
@@ -413,13 +408,5 @@
   },
   "{0} could not be applied": "تعذّر تطبيق {0}",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px، {2}",
-  "{n} layer": {
-    "zero": "{n} طبقة",
-    "one": "{n} طبقة",
-    "two": "{n} طبقة",
-    "few": "{n} طبقات",
-    "many": "{n} طبقة",
-    "other": "{n} طبقة"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px، {2}"
 }

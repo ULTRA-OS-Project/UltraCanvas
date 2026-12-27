@@ -130,7 +130,6 @@
   "Window: the window you click": "Finestra: la finestra on feu clic",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Amb totes dues desactivades, una captura només es mostra a la finestra, on Anomena i desa i Copia fan la resta. Anomena i desa sempre ofereix tots els tipus i qualsevol carpeta, independentment del que es defineixi aquí.",
   "Write every picture to the folder below": "Escriu cada imatge a la carpeta de sota",
-  "{0} fps": "{0} fps",
   "{0} recorded": "{0} enregistrat",
   "{0} × {1} px": "{0} × {1} px"
 }

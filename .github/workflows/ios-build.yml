@@ -406,6 +406,9 @@ jobs:
               exit 1
             fi
             echo "$name: iPhone and iPad (UIDeviceFamily 1 2)"
+            # Its own translations only, never every application's
+            # (scripts/locale_bundle.py, cmake/UltraCanvasLocale.cmake).
+            python3 scripts/locale_bundle.py --app "$name" --check "$app/share/media/locale"
           done
 
       # The device app as it was built, for whoever signs it themselves

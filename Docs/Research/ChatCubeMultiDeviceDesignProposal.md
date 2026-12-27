@@ -820,6 +820,174 @@ Step 2e, as built, and where it differs from §7 and §11.2:
   and set up a new one. And an authenticator kept only on the device that
   is stolen is lost with it; the set-up says to keep it elsewhere.
 
+Phase 3 comes in steps too - commits on one branch, each verified and pushed
+with no pull request open, and one pull request when the phase is complete
+(rule 11 of `AGENTS.md`):
+
+| Step | | |
+|---|---|---|
+| 3a | The record: a message's place in its conversation, so that older messages stand where they belong; a conversation's messages in pages, and the form they travel in | done |
+| 3b | Two devices of one owner link directly through the relay too, not only on a local network (relay 1.15: it passes their signalling) | done |
+| 3c | The history between devices: `history-request` / `history`, over a direct link only, pulled by the device that wants it, in pages, going on where it stopped (§10) | done |
+| 3d | At linking: *Copy my chats to this device?* - everything, the last 30 days, or nothing; its progress; and saying when no device is there to give it | done |
+| 3e | Files on demand: a file of an older message is fetched from another of the owner's devices when it is opened | done |
+| 3f | Catching up after a long absence | done |
+
+Step 3a, as built:
+
+- **A message has a place** (`messages.ord`, schema 9). Until now the order
+  of a conversation was the order of the rows, which is right while every
+  message is added as it arrives and wrong once older ones come from
+  another device. The place follows the arrivals - it never goes back, so a
+  message that comes late still stands last, as before - and is the
+  message's own time wherever that is later. A message brought from another
+  device keeps the place it had there: the history is shown in the order
+  the device it came from showed it in, and a message from in between
+  stands in between. The pages of a chat, its last line and the search go
+  by place. A record from before gets its places when it is first opened.
+- **Sender time alone would not do**: somebody whose clock runs ahead would
+  have every answer to them sorted above what it answers.
+- **A page** is a conversation's messages before a place, newest first, and
+  never ends between two messages of one place. What was deleted on the
+  device that gets it stays deleted; what is unread on the device that has
+  it arrives unread, and is reported read from wherever it is read.
+- **What travels** (`DirectHistory.h`) is the message as the record keeps
+  it and its small preview picture - not its file (3e), and not where the
+  file is on the other device. Whether a message is the owner's own is read
+  from who sent it, not from what the other device says beside it.
+- **What it does not prove:** who wrote a message. The history is the word
+  of one of the owner's own devices - which holds the chats, and could show
+  them any text. A device taken out of the ID is asked for nothing more.
+
+Step 3b, as built (the relay's half):
+
+- **Relay 1.15** passes a signal that a device sends to its own ID on to
+  that ID's other devices - not back to the sender, and to nobody else. The
+  signalling is signed by the device and names the device it is for, as
+  between two people (2b). Before, two devices of one owner could only link
+  on a local network, which carries its own signalling.
+- The history itself never goes through the relay - only the few messages
+  that set the link up.
+- **A device links with another of its owner's** when it has something for
+  it that goes no other way (`LinkWithOwnDevice`): over the local network,
+  or through a relay that says it passes such signals (`own_signals` in
+  the sign-in answer; an older relay does not, and the history then goes on
+  the local network only). The owner's devices have no "is online" for
+  each other, so an attempt that reached nobody is given up at once (the
+  relay says `undeliverable`) and tried again after a minute. A device that
+  hears from one of the owner's that is not on its list yet - linked a
+  moment ago - reads the list first, and then answers.
+
+Step 3c, as built:
+
+- **The device that wants the history asks for it**, a page at a time, and
+  the other answers - two sealed bodies between two devices of one owner:
+
+  | | |
+  |---|---|
+  | `history-request {id, what: "chats", from}` | the chats that device has, a hundred at a time, newest first. Somebody the owner has not let in is no chat yet |
+  | `history-request {id, what: "messages", chat, before, since, limit}` | a page of that chat before a place, newest first, and nothing from before `since` |
+  | `history {id, what, chats \| chat + messages, next}` | the answer; `next` says where the next page begins, 0 that this was the last |
+
+  Asked for, nothing is sent faster than it is taken, and what stops - a
+  device turned off, a link gone - goes on with the next question. Where it
+  stands is in the record (which chats, and before which place each goes
+  on), so it survives a restart, and a round can be called off and asked
+  for again.
+- **Over the direct link, or not at all.** Both bodies are sealed in the
+  session of the two devices like everything between them, and handed to
+  the link alone - never to the relay's queue, which never held the history.
+  With no link there is nothing to do but wait, and the application is told
+  so (`UltraIMHistoryState::waiting`).
+- **From which device:** any other of the owner's, in the order of the
+  list - so the main one first - and the next when that one is not there.
+  Asked for by the owner, a link is tried at once, whatever a try of a
+  moment ago came to.
+  When it turns to another device in the middle of a chat, that chat is
+  asked for again from its newest message: two devices need not have given
+  a message the same place, and what is here already is not taken twice.
+- **A page** is at most a hundred messages and what one envelope holds
+  (about 40 KB with the previews; a preview is at most 24 KB), never cut
+  between two messages of one place.
+- **The last 30 days, and then the rest:** `since` is a place, so asking for
+  everything later goes on, in each chat, before where the first round
+  stopped.
+- **A device its owner had logged out** (§11.2) is given nothing and asked
+  for nothing; let back in, it gets the rest.
+- **An answer is taken only for what was asked** - that device, that
+  question, that chat. A device that answers the same place again, or a
+  list that does not get on, is taken to have reached its end: a faulty
+  device cannot keep another asking for ever. A message names who sent it
+  as an ID and its file as a sender makes file ids, or it is not taken -
+  the preview's file is named by both.
+- **What it does not change:** any device on the list is the owner's, and
+  is given the history when it asks. A linked device in the wrong hands,
+  not logged out yet, can so read what was written before it was linked -
+  as it reads everything written since. The emergency logout ends both.
+- UltraIM: `UltraIM_RequestHistory(provider, scope, cb)`,
+  `UltraIM_GetHistoryState(provider)` and a `HistoryChange` event
+  (plug-in interface 23).
+
+Step 3d, as built:
+
+- **The device that was linked asks**, once it is signed in: *Copy your
+  chats to this device?* - *Everything*, *The last 30 days*, *Not now*. The
+  status line says where the copying stands (*chat 3 of 12*), that it is
+  done, and - when no other device is running - *Open ChatCube on another
+  of your devices to bring your earlier messages here*.
+- **Later**, under Settings > Networks > Devices, this device's *Manage*
+  menu copies everything, the last 30 days, the rest after the last 30
+  days, or stops; the page says where it stands while it is going.
+- A chat that is open shows the earlier messages it gets.
+- Asked on the new device, not on the one that gives: that one is not
+  asked whether it wants to (see "what it does not change" above).
+
+Step 3e, as built:
+
+- **A message comes with its preview, its file is fetched when it is asked
+  for** (`DownloadAttachment`; in ChatCube: a click on the file, the
+  picture, the video or the voice message):
+
+  | | |
+  |---|---|
+  | `file-request {id, chat, message, from, count}` | the parts of that message's file from part `from` on, eight at most (256 KB) |
+  | `file-part {id, seq, data}` | one part - as many answers as parts were asked for |
+  | `file-part {id, none: true}` | that device does not have the file (any more), or not as the message says it is |
+
+  The parts are the ones a file is sent in (32 KB), kept where the parts
+  of a file from its sender are kept, and the file is put together and
+  checked the same way: its size, and its hash where the message names one.
+  A device cannot hand over another file than the one the message is about;
+  one that tries is not asked again.
+- **Over the direct link**, as the history, from the first device that has
+  the file: one that says it has it not, or answers nothing three times
+  over, is passed by for the next. A link is tried with every device of
+  the owner's side by side - the reader is waiting - and again every two
+  seconds, not after the minute a link that did not open is otherwise left
+  alone.
+- **Said, when it does not come:** *it is on another of your devices - open
+  ChatCube there* when none can be reached, *none of your devices that are
+  running ChatCube has it* when those that can do not have it. Of a message
+  younger than ten minutes nothing is said: its file may be on its way from
+  its sender still.
+- With no other device nothing changes: a file comes from its sender, or
+  not at all.
+
+Step 3f, as built:
+
+- **The relay says how long it keeps a message** for a device that is
+  away (`keeps_seconds` in the sign-in answer of relay 1.15; 30 days).
+- **A device that was away for longer** - less a day - **asks the owner's
+  other devices for what it missed**, by itself, at sign-in: every chat
+  from its newest message down to an hour before the device was last
+  connected (which it writes down every few minutes, and when it signs
+  out). It is the history's own questions and answers, as a round of its
+  own beside the one the owner asked for; a message that is here already is
+  not taken twice.
+- Nothing is said while it goes; when no other device is there to ask, the
+  same line as for the history says so.
+- A device that was away for less asks nobody: what it missed waited for it.
+
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside
 `DirectSessionTests` - two and three devices of one ID against a contact
 with two, over the relay, a link and the local network; a device linked

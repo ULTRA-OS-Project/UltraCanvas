@@ -145,7 +145,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "Abgebrochen; es wurde nichts berechnet, sofern der Zahlungsdienst nichts anderes meldet",
   "Cancelling…": "Wird abgebrochen …",
   "cannot place {0}": "{0} kann nicht abgelegt werden",
-  "Cannot read {0}": "{0} kann nicht gelesen werden",
   "cannot replace {0}: {1}": "{0} kann nicht ersetzt werden: {1}",
   "Cannot write {0}": "{0} kann nicht geschrieben werden",
   "cannot write {0}": "{0} kann nicht geschrieben werden",

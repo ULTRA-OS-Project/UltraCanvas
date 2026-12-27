@@ -145,7 +145,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "Annulleret; intet blev trukket, medmindre betalingstjenesten siger andet",
   "Cancelling…": "Annullerer…",
   "cannot place {0}": "kan ikke placere {0}",
-  "Cannot read {0}": "Kan ikke læse {0}",
   "cannot replace {0}: {1}": "kan ikke erstatte {0}: {1}",
   "Cannot write {0}": "Kan ikke skrive {0}",
   "cannot write {0}": "kan ikke skrive {0}",
