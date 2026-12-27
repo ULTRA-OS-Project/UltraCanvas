@@ -32,7 +32,7 @@
 //                  or solid on its own (a dashed side took the previous colour and
 //                  passed its dash on to the sides after it)
 // Version: 1.0.11 - A non-invertible matrix is refused instead of killing the context
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

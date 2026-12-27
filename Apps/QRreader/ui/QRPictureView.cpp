@@ -49,6 +49,7 @@ void QRPictureView::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
         Point2Dd at;
         int number;
     };
+    constexpr double kBadge = 13.0;
     std::vector<Badge> badges;   // over every outline: codes can lie close together
     for (const QRPictureMark& mark : marks_) {
         if (mark.corners.size() < 3) continue;
@@ -76,13 +77,20 @@ void QRPictureView::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
         ctx->DrawLinePath(corners, /*closePath=*/true);
 
         if (mark.number <= 0) continue;
-        const Point2Dd at = *std::min_element(corners.begin(), corners.end(), [](const Point2Dd& a, const Point2Dd& c) {
+        Point2Dd at = *std::min_element(corners.begin(), corners.end(), [](const Point2Dd& a, const Point2Dd& c) {
             return a.x + a.y < c.x + c.y;
         });
+        // Whole also at the edge of the view, and leaving it with its code
+        double right = at.x, bottom = at.y;
+        for (const Point2Dd& c : corners) {
+            right = std::max(right, c.x);
+            bottom = std::max(bottom, c.y);
+        }
+        at.x = std::max(at.x, std::min(kBadge + 2.0, right));
+        at.y = std::max(at.y, std::min(kBadge + 2.0, bottom));
         badges.push_back({at, mark.number});
     }
     for (const auto& [at, number] : badges) {
-        constexpr double kBadge = 13.0;
         ctx->SetFillPaint(Colors::White);
         ctx->FillCircle(at, kBadge + 2.0);
         ctx->SetFillPaint(roles.accent);

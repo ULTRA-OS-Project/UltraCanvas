@@ -13,7 +13,7 @@
   "Showing 1 of {0} files.": "{0} 個のファイルのうち 1 個を表示しています。",
   "There is no picture to paste. Copy one first.": "貼り付ける画像がありません。先に画像をコピーしてください。",
   "Try a sharper picture, or one that shows the whole code with the white edge around it.": "もっと鮮明な画像か、周囲の白い余白も含めてコード全体が写っている画像でお試しください。",
-  "Web address": "ウェブアドレス",
+  "Web address": "Web アドレス",
   "You see the link before it opens in your browser. Your pictures stay on this computer.": "リンクはブラウザーで開く前に確認できます。画像はこのコンピューターの外に送られません。",
   "{0} is not a picture this computer can read.": "{0} はこのコンピューターで読み込める画像ではありません。",
   "{n} QR code found": {
