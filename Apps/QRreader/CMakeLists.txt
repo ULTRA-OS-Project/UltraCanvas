@@ -89,12 +89,14 @@ if(IOS)
     # What only this app's Info.plist says: why it wants the camera, and that
     # it opens pictures - so the Files app, Mail and others offer it for one.
     # They hand it a copy (scene:openURLContexts: in UltraCanvasiOSMain.mm).
+    # The blanks in the JSON are needed: CMake quotes a word for the shell when
+    # it has one, and unquoted the shell expands the braces.
     add_custom_command(TARGET QRreader POST_BUILD
         COMMAND plutil -replace NSCameraUsageDescription -string
             "The camera shows the QR code you want to read. Nothing is recorded."
             "$<TARGET_BUNDLE_DIR:QRreader>/Info.plist"
         COMMAND plutil -replace CFBundleDocumentTypes -json
-            "[{\"CFBundleTypeName\":\"Picture\",\"CFBundleTypeRole\":\"Viewer\",\"LSHandlerRank\":\"Alternate\",\"LSItemContentTypes\":[\"public.image\"]}]"
+            "[{\"CFBundleTypeName\": \"Picture\", \"CFBundleTypeRole\": \"Viewer\", \"LSHandlerRank\": \"Alternate\", \"LSItemContentTypes\": [\"public.image\"]}]"
             "$<TARGET_BUNDLE_DIR:QRreader>/Info.plist"
         COMMAND plutil -replace LSSupportsOpeningDocumentsInPlace -bool NO
             "$<TARGET_BUNDLE_DIR:QRreader>/Info.plist"

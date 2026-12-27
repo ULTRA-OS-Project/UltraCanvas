@@ -216,7 +216,13 @@ alive || fail "QRreader died with the camera open"
 
 if [ "${CAMERA_READS:-0}" = 1 ]; then
     seen="$(count "$read_lines")"
-    adb emu automation play Walk_to_image_room || true
+    # The walk is a recording that comes with the emulator; the console wants
+    # its path, and says KO with exit status 0.
+    walk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}/emulator/resources/macros/Walk_to_image_room"
+    [ -f "$walk" ] || fail "the emulator has no $walk: $(ls "$(dirname "$walk")" 2>&1 | tr '\n' ' ')"
+    answer="$(adb emu automation play "$walk" | tr -d '\r')"
+    say "the walk: $answer"
+    grep -q '^OK' <<<"$answer" || fail "the emulator does not play $walk"
     for _ in 1 2 3 4 5 6; do shot walk 4; done
     wait_more "$read_lines" "$seen" 60
     [ "${line#*QRreader: read }" = "$link" ] || fail "the camera read: ${line#*QRreader: read }"
