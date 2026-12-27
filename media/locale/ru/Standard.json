@@ -2290,7 +2290,7 @@
   "The server did not accept the sign-in - check the user name and the password.": "Сервер не принял данные для входа — проверьте имя пользователя и пароль.",
   "the server did not answer in time": "сервер не ответил вовремя",
   "the server does not say how much is used": "сервер не сообщает, сколько места занято",
-  "the server points to an address without encryption, which is not followed": "сервер перенаправляет на адрес без шифрования, такой переход не выполняется",
+  "the server points to an address without encryption, which is not followed": "сервер перенаправляет на адрес без шифрования, а такие переходы не выполняются",
   "the server said \"{0}\"": "ответ сервера: «{0}»",
   "the server URL starts with {0}://, which is not FTP: it has to start with ftp://, ftps://, ftpes:// or sftp://": "URL сервера начинается с {0}://, а это не FTP: он должен начинаться с ftp://, ftps://, ftpes:// или sftp://",
   "the server's certificate has expired": "срок действия сертификата сервера истёк",
