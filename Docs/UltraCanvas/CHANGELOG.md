@@ -1,3 +1,25 @@
+#### 2026-12-27 *0.9.782*
+- **`UCAudioStreamDecoder` decodes MP3 as it comes in.** `UCAudio` needs the
+  whole file; the new class (`UltraCanvasAudio.h`) pulls the bytes of a stream
+  that never ends through a function and gives float samples for
+  `UltraCanvasAudioPlayer`'s sink, which is what an internet radio needs.
+- **UltraNet: a proxy's answer is no longer taken for the server's.** For an
+  `https://` address behind a web proxy, `UltraNetHttpRequest::onHeaders` fired
+  for the "200" with which the proxy opens the tunnel and then not for the
+  server's own answer: a caller saw no content type, no length and never the
+  server's error, and the proxy's headers stood among the response's.
+- **A child drawn in a container's padding answers the pointer.** A container
+  that does not clip its children (`style.clipChildren = false`, as
+  `UltraCanvasCard`) draws one placed over its padding, but
+  `FindElementAtPoint` only looked inside the content box: the pointer over it
+  found the container, so neither the child's cursor nor its tooltip was shown -
+  the size grip in the corner of an UltraDesktop widget card kept the arrow.
+  What is drawn there is now found there; a container that clips is as before.
+- **The diagonal resize pointers on Linux.** `UCMouseCursor::SizeNWSE` and
+  `SizeNESW` take the theme's `nwse-resize` and `nesw-resize` (or the older
+  names a theme has instead), and the X cursor font's corners where it has
+  none. Both were one and the same upright shape, `XC_sizing`.
+
 #### 2026-12-27 *0.9.781*
 - **UltraIM: `UltraIM_FetchConversations` lists the chats of a `PeerToPeer`
   network while it cannot connect.** Its chats are on the device, so an
