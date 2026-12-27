@@ -1836,60 +1836,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     `onSnapshotChanged`, and the `CreateHardwareInfoPanel` factory.
   See `Docs/UltraCanvas/UltraCanvasHardwareInfo.md`.
 
-- **IODeviceManager** (`IODeviceManager/UltraCanvasIODeviceManager.h`) —
-  discovers and operates peripherals: scanners, cameras and printers today,
-  audio/storage/GPIO planned. The counterpart to **UltraCanvasHardwareInfo**,
-  which only *describes* the host: this module opens sessions and does work.
-  Headers in `include/IODeviceManager/`, platform-neutral implementation in
-  `core/IODeviceManager/`, backends as flat files under `OS/<Platform>/`.
-  - `IODeviceManager::GetInstance()` — `Initialize` / `Shutdown`,
-    `EnumerateDevices(category)` / `EnumerateAllDevices`, `RegisterDevice`,
-    `UnregisterDevice`, `GetDevices` / `GetDeviceInfos` / `GetDeviceById` /
-    `GetDevice(category, index)` / `GetDeviceCount`,
-    `SetDeviceChangeCallback` for hot-plug.
-  - Its user interface is the **DeviceExplorer** application
-    (`Apps/DeviceExplorer`, `Docs/DeviceExplorer/README.md`): the registered
-    devices as a tree grouped by category, connection or backend, with the
-    selected device's `IODeviceInfo` on the right. Read-only; its
-    `DeviceExplorerModel` (snapshot, grouping, property sections) has no UI
-    dependency and is what `--list` and `Tests/DeviceExplorerModelTest` use.
-  - `IODevice` — the base every category derives from (`ScannerDevice`,
-    `CameraDevice`, `PrinterDevice`): identity, `Connect` / `Disconnect` /
-    `IsConnected` / `GetState`, `GetLastDeviceError`. Lifecycle is non-virtual
-    public, virtual protected: backends implement `DoConnect` / `DoDisconnect`
-    and the base owns the state machine, the error slot and the locking.
-  - Backends attach as **enumerators**, one per (category, backend) pair, not
-    as one manager method per category — a category is routinely served by two
-    backends on one platform (V4L2 webcams *and* gphoto2 DSLRs are both
-    cameras), and a method-per-category forces them to collide at link time.
-    `EnumerateDevices` merges every enumerator's results, keeps the existing
-    object for a device that is still present so an open session survives a
-    rescan, and contains a throwing backend instead of losing the others.
-  - `IODeviceResult` — `Ok` / `Error(code, msg)`, `explicit operator bool`,
-    typed `IODeviceResultCode`, plus `backendCode` carrying the backend's own
-    status verbatim for the log. Same shape as `UltraNetResult`/`UltraDbResult`.
-  - Printer backends separate the **renderer** (who turns the page into
-    printer bytes: `Native`, `GutenPrint`, `IPP`) from the **transport** (how
-    those bytes reach the device: a CUPS raw job, or `StartDocPrinter` with
-    datatype `RAW`), which is what lets GutenPrint be selectable on Windows as
-    well as Linux and macOS. GutenPrint is **run, not linked** — it is
-    GPL-2.0-or-later and this framework is MIT — so the renderer pipes a
-    rasterised page through GutenPrint's own `rastertogutenprint` program and
-    sends back what it gets, the same way UltraWin runs QEMU and Wine.
-  - **Driverless network devices** need no driver and no platform code, so
-    each is one file in `core/IODeviceManager/` serving Linux, macOS and
-    Windows: **eSCL** scanners (`...ScannerESCL.cpp`) and **IPP** printers -
-    IPP Everywhere, AirPrint, Mopria (`...PrinterIPP.cpp`). Both are found
-    over DNS-SD through UltraNet's mDNS plugin, or named in
-    `ULTRACANVAS_ESCL_SCANNERS` / `ULTRACANVAS_IPP_PRINTERS`. The IPP renderer
-    sends a document the printer renders as it is and draws text and images
-    as PWG raster otherwise; the encoding (`...PrinterIPPProtocol.h`) and the
-    page format (`...PrinterPwgRaster.h`) are pure and unit-tested. Both
-    backends take a device's display name out of its DNS-SD service name
-    through `...DnsSd.h`, and trust a device's self-signed HTTPS certificate
-    on first use - its public key remembered, every later connection pinned
-    to it - through `...TlsTrust.h`.
-  See `Docs/Modules/IODeviceManager/Architecture.md`.
+- **IODeviceManager** — scanners, cameras and printers: a module of its own,
+  §22.
 
 - **UltraCanvasSpellChecker** (`UltraCanvasSpellChecker.h`) — cross-platform
   spell checking. A singleton service owning one backend, the user dictionary,
@@ -3885,3 +3833,187 @@ also lists what is planned and has no code.
   `Process`; all or nothing)
 - Bridge (`UltraCanvasAudioFXBridge.h`): `AudioFX_Load`, `AudioFX_Save`,
   `AudioFX_FromAudio`, `AudioFX_ToAudio`
+
+---
+
+### **21. PixelFX**
+
+Bitmap processing and analysis: the framework's one engine for operating on
+pictures - arithmetic, colour spaces, conversion between formats and bit
+depths, filtering and convolution, morphology, the frequency domain,
+geometry, drawing, colour keying, statistics - plus loading, saving
+and reading a picture's metadata. `PFXImage` (a `vips::VImage`) is the image
+every operation takes and returns; the operations are free functions in
+namespaces by subject. Sources `UltraCanvas/PixelFX/` and
+`UltraCanvas/include/PixelFX/` (`<PixelFX/PixelFX.h>`, `namespace PixelFX`),
+compiled into the shared core wherever libvips is found
+(`ULTRACANVAS_HAS_VIPS`). See `Docs/Modules/PixelFX/README.md`.
+
+**A wrapped engine.** libvips (demand-driven, multi-threaded, streaming:
+pictures larger than memory are processed in tiles). Errors are reported as
+`PixelFXException`.
+
+**Available Functions (by namespace):**
+- `FileIO` — load and save in every picture type FileLoader reads and writes
+  (`GetSupportedLoadFormats` / `GetSupportedSaveFormats` are FileLoader's
+  lists), `LoadPdf` (a page of a protected PDF through poppler-glib),
+  `ReleaseCachedFiles` (lets libvips' operation cache close the files it
+  keeps open - before writing over a file read earlier)
+- `Arithmetic` — pixel arithmetic, trigonometry, statistics (`Stats`),
+  complex numbers, `Blend` / `Composite` (`BlendMode`)
+- `Colour` — colour-space conversion (RGB, sRGB, HSV, Lab, CMYK, XYZ, ...),
+  `ColourToAlpha` (a colour turned into transparency with tolerance, soft
+  edge, strength and fringe removal)
+- `Conversion` — `Cast*`, `Scale`, `Copy`, `Crop`, `SmartCrop`, `Embed`,
+  `ExtractArea`, `Insert`, `Join` / `Arrayjoin`, `Zoom`, `Subsample`,
+  `FromMemory` / `CopyMemory`
+- `Convolution` — convolution, blur, sharpen, edge detection, custom kernels
+- `Resample` — `Resize` / `ResizeTo`, `Thumbnail` / `ThumbnailFile`,
+  `Shrink` / `Reduce`, `Rotate` / `Rot` / `Autorot`, `Flip*`, `Affine`,
+  `Similarity`, `Quadratic`, `Mapim`, `Deskew` / `FindAngle`
+- `Morphology` — `Erode`, `Dilate`, `Open`, `Close`, `Rank`, `Median`,
+  `Countlines`, structuring elements (`CreateDisk`, `CreateCross`, ...)
+- `Fourier` — `Fft` / `Invfft`, `Freqmult`, `Spectrum`, `Phase`
+- `Draw` — `Point`, `Line`, `Rect`, `Circle`, `Mask`, `Insert`, `Smudge`,
+  `FloodFill*` (`FloodMatch`), `MagicWandMask`
+- `Generate` — `Solid`, `Black` / `White` / `Grey`, gradients, noise
+  (`Gaussnoise`, `Perlin`, `Worley`), `Text`, frequency masks (`Mask*`),
+  test patterns (`Eye`, `Zone`, `Sines`)
+- `Header` — `HasMetadata`, `ReadMetadata` (`MetadataEntry`),
+  `MetadataToText` (EXIF, IPTC, XMP, ICC and geometry, tidied for a person)
+
+PixelFX is the recommended way for UltraPaint, UltraViewer and any
+UltraCanvas-based application to process a whole picture; the editable
+raster layer (*Raster editing section*, §1) applies PixelFX operations to
+layers and selections.
+
+---
+
+### **22. IODeviceManager**
+
+The peripherals an application operates: it discovers scanners, cameras and
+printers (audio, storage and GPIO planned), opens a session with one and
+does work with it - scanning a page, capturing a frame, printing a document.
+The counterpart to **UltraCanvasHardwareInfo** (§1), which only *describes*
+the host. Header `<IODeviceManager/UltraCanvasIODeviceManager.h>`, headers in
+`UltraCanvas/include/IODeviceManager/`, platform-neutral implementation in
+`UltraCanvas/core/IODeviceManager/`, backends as flat files under
+`UltraCanvas/OS/<Platform>/`; part of the shared core. See
+`Docs/Modules/IODeviceManager/README.md`.
+
+**Implementation status:** printers on Linux (CUPS), macOS and Windows and
+driverless network printers (IPP) everywhere; scanners on Linux (SANE) and
+driverless network scanners (eSCL) everywhere; webcams on Linux. The other
+categories and platform backends are planned -
+`Docs/Modules/IODeviceManager/Gaps.md` says which.
+
+**Available Functions:**
+- `IODeviceManager::GetInstance()` — `Initialize` / `Shutdown`,
+  `EnumerateDevices(category)` / `EnumerateAllDevices`, `RegisterDevice`,
+  `UnregisterDevice`, `GetDevices` / `GetDeviceInfos` / `GetDeviceById` /
+  `GetDevice(category, index)` / `GetDeviceCount`,
+  `SetDeviceChangeCallback` for hot-plug.
+- Its user interface is the **DeviceExplorer** application
+  (`Apps/DeviceExplorer`, `Docs/DeviceExplorer/README.md`): the registered
+  devices as a tree grouped by category, connection or backend, with the
+  selected device's `IODeviceInfo` on the right. Read-only; its
+  `DeviceExplorerModel` (snapshot, grouping, property sections) has no UI
+  dependency and is what `--list` and `Tests/DeviceExplorerModelTest` use.
+- `IODevice` — the base every category derives from (`ScannerDevice`,
+  `CameraDevice`, `PrinterDevice`): identity, `Connect` / `Disconnect` /
+  `IsConnected` / `GetState`, `GetLastDeviceError`. Lifecycle is non-virtual
+  public, virtual protected: backends implement `DoConnect` / `DoDisconnect`
+  and the base owns the state machine, the error slot and the locking.
+- Backends attach as **enumerators**, one per (category, backend) pair, not
+  as one manager method per category — a category is routinely served by two
+  backends on one platform (V4L2 webcams *and* gphoto2 DSLRs are both
+  cameras), and a method-per-category forces them to collide at link time.
+  `EnumerateDevices` merges every enumerator's results, keeps the existing
+  object for a device that is still present so an open session survives a
+  rescan, and contains a throwing backend instead of losing the others.
+- `IODeviceResult` — `Ok` / `Error(code, msg)`, `explicit operator bool`,
+  typed `IODeviceResultCode`, plus `backendCode` carrying the backend's own
+  status verbatim for the log. Same shape as `UltraNetResult`/`UltraDbResult`.
+- Printer backends separate the **renderer** (who turns the page into
+  printer bytes: `Native`, `GutenPrint`, `IPP`) from the **transport** (how
+  those bytes reach the device: a CUPS raw job, or `StartDocPrinter` with
+  datatype `RAW`), which is what lets GutenPrint be selectable on Windows as
+  well as Linux and macOS. GutenPrint is **run, not linked** — it is
+  GPL-2.0-or-later and this framework is MIT — so the renderer pipes a
+  rasterised page through GutenPrint's own `rastertogutenprint` program and
+  sends back what it gets, the same way UltraWin runs QEMU and Wine.
+- **Driverless network devices** need no driver and no platform code, so
+  each is one file in `core/IODeviceManager/` serving Linux, macOS and
+  Windows: **eSCL** scanners (`...ScannerESCL.cpp`) and **IPP** printers -
+  IPP Everywhere, AirPrint, Mopria (`...PrinterIPP.cpp`). Both are found
+  over DNS-SD through UltraNet's mDNS plugin, or named in
+  `ULTRACANVAS_ESCL_SCANNERS` / `ULTRACANVAS_IPP_PRINTERS`. The IPP renderer
+  sends a document the printer renders as it is and draws text and images
+  as PWG raster otherwise; the encoding (`...PrinterIPPProtocol.h`) and the
+  page format (`...PrinterPwgRaster.h`) are pure and unit-tested. Both
+  backends take a device's display name out of its DNS-SD service name
+  through `...DnsSd.h`, and trust a device's self-signed HTTPS certificate
+  on first use - its public key remembered, every later connection pinned
+  to it - through `...TlsTrust.h`.
+See `Docs/Modules/IODeviceManager/Architecture.md`.
+
+---
+
+### **23. SmartHome**
+
+The smart home: one API (`SmartHomeAPI`) through which an application finds,
+pairs and controls lights, switches, thermostats, locks, blinds and sensors,
+whatever radio or bus they are on, with rooms, scenes, automations and
+presence. Every protocol is a backend behind `ISmartHomeProtocol` - Matter,
+Thread, Zigbee (ASH / EZSP), Z-Wave (Serial API) and KNX, each written
+in-tree with no third-party stack, plus a simulated home for demos and
+tests. Sources under `SmartHome/{include,core,protocols,ui}`, targets
+`SmartHome` (engine and facade) and `SmartHomeUI` (the widgets), header
+`<UltraCanvasSmartHome.h>`; option `BUILD_SMARTHOME` (ON by default), one
+option per protocol backend. See `Docs/Modules/Smarthome/README.md` and
+`SmartHome/STATUS.md`.
+
+Two layers: `SmartHomeAPI` (public, `include/`) is the facade applications
+call; `SmartHomeManager` (`core/`) is the engine behind it - the device
+registry, the command queue and the protocol threads.
+
+**Available Functions (`SmartHomeAPI`):**
+- Lifecycle: `Instance`, `Initialize`, `Shutdown`, `IsInitialized`
+- Protocols: `GetAvailableProtocols` / `GetEnabledProtocols`,
+  `EnableProtocol` / `DisableProtocol`, `IsProtocolAvailable`,
+  `GetProtocolAdapters` / `SelectProtocolAdapter`, `RegisterProtocol`,
+  `RegisterProtocolFactory`, `ImportProtocolSetup`, `GetNetworks`,
+  `GetRadioLinks` / `RefreshRadioLinks`
+- Discovery and pairing: `StartDiscovery` / `StopDiscovery`,
+  `GetDiscoveredDevices`, `StartPairing` / `StopPairing`,
+  `ProvidePairingInput`, `CommissionDevice`, `RemoveDevice`,
+  `ReplaceFailedDevice`, `RenameDevice`
+- Devices: `GetDevices` / `GetDevicesByCategory` / `GetDevicesByProtocol` /
+  `GetDevice`, `SendCommand`, typed state (`Get/SetLightState`,
+  `Get/SetSwitchState`, `GetThermostatState` and `SetThermostat*`,
+  `Get/SetLockState`, `Get/SetBlindPosition`), `GetSensorReading` /
+  `GetSensorHistory`, `GetBatteryLevel`, `GetPowerUsage` / `GetEnergyUsage`,
+  device parameters, bindings and controllers
+- Rooms, scenes and automations: `CreateRoom` / `UpdateRoom` / `DeleteRoom` /
+  `AssignDeviceToRoom`; `CreateScene` / `ActivateScene` / ...;
+  `CreateAutomation` / `EnableAutomation` / `RunAutomation` / ...
+- Presence: `GetPresence`, `IsAnyoneHome`, `SetPersonPresence` /
+  `SetPersonLocation`, home location and radius, sun times, the presence
+  hook (`StartPresenceHook`, `NewPresenceToken`)
+- Store: `OpenStore` / `CloseStore` / `ExportStore` - `smarthome.db` on
+  UltraDatabase (SQLite): settings, rooms, scenes, automations, the event log
+  (`GetEventLog`)
+- Events: `AddListener` / `RemoveListener` and the `SetOn*` callbacks
+  (device discovered, state changed, pairing progress, sensor read,
+  automation triggered, errors)
+
+**Widgets (`SmartHomeUI`):** the dashboard panel (`SmartHomePanel`: device
+grid, rooms, list, scenes, automations and the network as a topology graph),
+device cards, per-device controls, dialogs, editors and advanced widgets -
+all built from UltraCanvas elements. The SmartHome Center application
+(`Apps/SmartHomeCenter`) is the module in a window of its own.
+
+**Implementation status:** partly implemented. The engine, the facade, the
+store, the automation engine, rooms, the simulated home and the widgets are
+built and tested; the radio backends build but have not yet been tested on
+hardware. Details in `SmartHome/STATUS.md`.

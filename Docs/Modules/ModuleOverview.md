@@ -38,6 +38,9 @@ module's section there.
 | 17 | [UltraLocalisation](#17-ultralocalisation) | Every application's text in the person's language (`Tr("…")` over layered JSON catalogues). | §18 |
 | 18 | [UltraSite](#18-ultrasite) | Builds static websites and documentation sites (HTML + JavaScript) the way Docusaurus does. | §19 |
 | 19 | [AudioFX](#19-audiofx) | Effects on decoded sound: dynamics, filters, equalisers, noise reduction, reverb, time stretch, loudness measurement. | §20 |
+| 20 | [PixelFX](#20-pixelfx) | Bitmap processing on libvips: colour, filters, geometry, morphology, FFT, drawing, metadata — pictures larger than memory included. | §21 |
+| 21 | [IODeviceManager](#21-iodevicemanager) | One API for the devices an application operates: scanners, cameras and printers, local and on the network. | §22 |
+| 22 | [SmartHome](#22-smarthome) | The smart home: Matter, Thread, Zigbee, Z-Wave and KNX devices, rooms, scenes, automations, presence and the dashboard widgets. | §23 |
 
 ---
 
@@ -511,11 +514,94 @@ built yet.
 **Where.** `UltraCanvas/{include,core}/AudioFX/` · docs
 `Docs/Modules/AudioFX/README.md`.
 
+### 20. PixelFX
+
+**Purpose.** The framework's engine for processing and analysing pictures —
+used by any application that works on a whole bitmap (UltraPaint,
+UltraViewer, ...).
+
+**What it offers.**
+- `PFXImage`, the image every operation takes and returns, and operations
+  as free functions grouped by subject: `Arithmetic` (maths, statistics,
+  blending), `Colour` (colour spaces, histograms, colour to transparency),
+  `Conversion` (cast, crop, smart crop, embed, join, zoom), `Convolution`
+  (blur, sharpen, edges, custom kernels), `Resample` (resize, thumbnails,
+  rotate, flip, affine, deskew), `Morphology`, `Fourier` (FFT), `Draw`
+  (shapes, flood fill, magic wand), `Generate` (gradients, noise, text, test
+  patterns).
+- `FileIO` — loading and saving every picture type FileLoader handles, PDF
+  pages included.
+- `Header` — the metadata a file carries (EXIF, IPTC, XMP, ICC), tidied
+  for a person.
+
+**Built on.** libvips: demand-driven, multi-threaded and streaming, so
+pictures larger than memory are processed in tiles. Compiled into the
+UltraCanvas core wherever libvips is found.
+
+**Where.** `UltraCanvas/PixelFX/`, `UltraCanvas/include/PixelFX/` · docs
+`Docs/Modules/PixelFX/README.md`.
+
+### 21. IODeviceManager
+
+**Purpose.** The peripherals an application *operates*: it discovers
+devices, opens a session with one and does work with it — scanning a page,
+capturing a frame, printing a document. (UltraCanvasHardwareInfo only
+*describes* the computer.)
+
+**What it offers.**
+- One API per kind of device — `ScannerDevice`, `CameraDevice`,
+  `PrinterDevice` on a common `IODevice` base — whichever backend found it.
+- Several backends per category, merged into one list; hot-plug where the
+  platform reports it.
+- Driverless network devices on every platform: IPP printers (IPP
+  Everywhere, AirPrint, Mopria) and eSCL scanners, found over DNS-SD, with
+  the device's certificate trusted on first use.
+- Printing through the platform (CUPS, the Windows spooler) or through
+  GutenPrint, which is run as a separate program rather than linked.
+- The DeviceExplorer application shows every device the module finds.
+
+**Status.** Printers on Linux, macOS and Windows plus network printers
+everywhere; scanners on Linux plus network scanners everywhere; webcams on
+Linux. Other categories (audio, storage, GPIO) and platform backends are
+planned.
+
+**Where.** `UltraCanvas/{include,core}/IODeviceManager/`, backends under
+`UltraCanvas/OS/<Platform>/` · docs `Docs/Modules/IODeviceManager/`
+(`README.md`, `Architecture.md`, `Gaps.md`).
+
+### 22. SmartHome
+
+**Purpose.** The smart home in one API: an application finds, pairs and
+controls lights, switches, thermostats, locks, blinds and sensors, whatever
+radio or bus they use.
+
+**What it offers.**
+- `SmartHomeAPI`, the facade: protocols, discovery and pairing, devices
+  and their typed state, sensor readings and history, energy use.
+- Rooms, scenes, automations, and presence (who is home, home location,
+  sun times).
+- A store (`smarthome.db` on UltraDatabase / SQLite) with settings, rooms,
+  scenes, automations and the event log.
+- Protocol backends written in-tree, with no third-party stack: **Matter**,
+  **Thread**, **Zigbee**, **Z-Wave** and **KNX**, plus a simulated home for
+  demos and tests.
+- `SmartHomeUI`: the dashboard panel (devices, rooms, scenes, automations,
+  a network map), device cards, controls, dialogs and editors, built from
+  UltraCanvas elements. The SmartHome Center application is the module in a
+  window of its own.
+
+**Status.** Partly implemented: the engine, facade, store, automations,
+rooms, simulated home and widgets are built and tested; the radio backends
+build but have not yet been tested on hardware.
+
+**Where.** `SmartHome/` · docs `Docs/Modules/Smarthome/README.md`,
+`SmartHome/STATUS.md`.
+
 ---
 
 ## Not in this list
 
-The registry describes the first three inside its UltraCanvas entry (§1).
+The registry describes these inside its UltraCanvas entry (§1).
 
 - **File-type plug-ins** (`UltraCanvas/Plugins/`: Charts, Diagrams, Text,
   Vector, SVG, Documents, Videos, Graphs, OCR, PDF, QR code, Vectorizer) —
@@ -524,8 +610,6 @@ The registry describes the first three inside its UltraCanvas entry (§1).
 - **NetworkMonitor** — shows the system's network connections and their
   processes; it serves one application's view (UltraNetMonitor) rather than
   other applications.
-- **Components inside UltraCanvas** such as PixelFX (bitmap processing),
-  IODeviceManager (scanners, cameras, printers), DataFormats (JSON, vector
-  documents) — documented with the UltraCanvas framework.
-- **SmartHome** (`SmartHome/`) — documented under `Docs/Modules/` but not
-  an entry in the module registry.
+- **Other framework components** such as DataFormats (JSON, vector
+  documents), HTMLReader and the raster editing layer — documented with the
+  UltraCanvas framework.
