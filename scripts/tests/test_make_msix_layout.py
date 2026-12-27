@@ -78,6 +78,7 @@ def make_dist(root):
     write(os.path.join(dist, "Resources", "Docs", "README.md"))
     write(os.path.join(dist, "cacert.pem"), b"-----BEGIN CERTIFICATE-----")
     write(os.path.join(dist, "uc-diagnose.bat"))
+    write(os.path.join(dist, "THIRD_PARTY_LICENSES.md"))
     return dist
 
 
@@ -102,9 +103,23 @@ class CopyApp(unittest.TestCase):
                 "lib/vips-modules-8.16/vips-heif.dll", "libheif.dll",
                 "etc/ImageMagick-7/policy.xml",
                 "Resources/media/fonts/Sans.ttf", "Resources/media/docs/Logo_Texter.png",
-                "cacert.pem",
+                "cacert.pem", "THIRD_PARTY_LICENSES.md",
             })
             self.assertEqual(count, 4)
+
+    def test_a_dist_without_the_notices_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            dist = make_dist(root)
+            os.remove(os.path.join(dist, "THIRD_PARTY_LICENSES.md"))
+            with self.assertRaises(SystemExit):
+                layout.copy_app(dist, os.path.join(root, "layout"), "Texter", [])
+
+    def test_the_whole_dist_keeps_the_notices(self):
+        with tempfile.TemporaryDirectory() as root:
+            dist = make_dist(root)
+            target = os.path.join(root, "layout")
+            layout.copy_dist(dist, target)
+            self.assertIn("THIRD_PARTY_LICENSES.md", files(target))
 
     def test_the_companions_go_beside_it(self):
         with tempfile.TemporaryDirectory() as root:

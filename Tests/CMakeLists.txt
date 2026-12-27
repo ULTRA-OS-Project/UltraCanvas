@@ -2050,6 +2050,37 @@ else()
     message(STATUS "  Skipping ChatCubeQuoteTest (ChatCube not in this build)")
 endif()
 
+# ===== CHATCUBE TRANSLATION TEST =====
+# Messages translated on this device (Apps/ChatCube/ui/ChatCubeTranslation.cpp):
+# no language is fetched unasked; a message waits for one that is, and is
+# given up when the download fails or is cancelled; broken models are an error;
+# what of a message is translated. The download address is one where nobody
+# listens; with ULTRAAI_TEST_MARIAN_MODELS set to a folder with models, a
+# message is translated too. Opens no window.
+if(TARGET ChatCube AND TARGET UltraAI_AdapterMarian)
+    message(STATUS "  Building ChatCubeTranslationTest...")
+    set(_cc_ui ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+    add_executable(ChatCubeTranslationTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeTranslationTest.cpp
+        ${_cc_ui}/ChatCubeTranslation.cpp
+        ${_cc_ui}/ChatCubeMarkdown.cpp
+        ${_cc_ui}/ChatCubeLinks.cpp
+    )
+    target_include_directories(ChatCubeTranslationTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_cc_ui})
+    target_compile_definitions(ChatCubeTranslationTest PRIVATE CHATCUBE_HAS_TRANSLATION=1)
+    target_compile_features(ChatCubeTranslationTest PRIVATE cxx_std_20)
+    target_link_libraries(ChatCubeTranslationTest PRIVATE UltraAI_AdapterMarian UltraCanvas UltraIM)
+    set_target_properties(ChatCubeTranslationTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ChatCubeTranslationTest COMMAND ChatCubeTranslationTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    unset(_cc_ui)
+    message(STATUS "    Test registered: ChatCubeTranslationTest")
+else()
+    message(STATUS "  Skipping ChatCubeTranslationTest (ChatCube or UltraAI's translator not in this build)")
+endif()
+
 # ===== OPEN URL TEST =====
 # OpenURL hands an address to xdg-open as its own argument, never through a
 # shell: a stand-in xdg-open on PATH writes down what it got. An address with
@@ -10453,6 +10484,27 @@ if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
     message(STATUS "    Test registered: MediaViewerDetailsFactsTest")
 else()
     message(STATUS "  MediaViewerDetailsFactsTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
+# ===== AUDIOFX BRIDGE TEST =====
+# UltraCanvasAudioFXBridge: UCAudio to an AudioFX buffer and back in every
+# sample type, a WAV written and read under a Thai-and-emoji name, and the
+# envelope handed to the waveform element. (The effects themselves are
+# AudioFXTests, in the top-level CMakeLists.txt.)
+if(TARGET UltraCanvas)
+    message(STATUS "  Building AudioFXBridgeTest...")
+    add_executable(AudioFXBridgeTest ${CMAKE_CURRENT_SOURCE_DIR}/AudioFXBridgeTest.cpp)
+    target_include_directories(AudioFXBridgeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(AudioFXBridgeTest PRIVATE cxx_std_20)
+    target_link_libraries(AudioFXBridgeTest PRIVATE UltraCanvas)
+    set_target_properties(AudioFXBridgeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AudioFXBridgeTest COMMAND AudioFXBridgeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: AudioFXBridgeTest")
+else()
+    message(STATUS "  AudioFXBridgeTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== AUDIO FILE INFO TEST =====

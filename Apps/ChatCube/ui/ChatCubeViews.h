@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.36 - MessageBubbleDelegate::translationOf: a message's translation under its words
 // Version: 0.2.35 - MessageListModel::OldestMessageId, OlderOf: the page before the messages shown
 // Version: 0.2.34 - MessageListView::DateAtTop: the date of the messages at the top floats there while its own
 //                   line is scrolled out; MessageListModel::DateRowOf
@@ -69,6 +70,7 @@
 #include "ChatCubeLinks.h"
 #include "ChatCubeMarkdown.h"
 #include "ChatCubeSettings.h"
+#include "ChatCubeTranslation.h"
 
 #include "UltraCanvasListDelegate.h"
 #include "UltraCanvasListModel.h"
@@ -367,6 +369,12 @@ public:
     bool WholeMessageAt(const UltraCanvas::IListModel* model, int row, const UltraCanvas::Point2Di& posInCell) const;
     bool IsCut(const UltraCanvas::IListModel* model, int row) const;
 
+    // A message's translation, shown under its words, a line between them;
+    // null for none (Translation::Of). One as tall as a message is cut the
+    // same way: IsTranslationCut says so of the row as last painted.
+    std::function<const MessageTranslation*(const UltraIMMessage& message)> translationOf;
+    bool IsTranslationCut(const std::string& clientId) const { return translationsCut_.count(clientId) > 0; }
+
 private:
     // A message's words as last painted (TextIndexAt, LinkAt).
     struct PaintedText {
@@ -442,6 +450,7 @@ private:
     bool markdown_ = true;                               // SetMarkdown
     std::map<std::string, Formatted> formatted_;         // client id -> its words read as Markdown
     std::map<std::string, UltraCanvas::Rect2Di> whole_;  // client id -> its "Show the whole message" line
+    std::set<std::string> translationsCut_;              // client ids: IsTranslationCut
 };
 
 // What the hover action bar over a message offers.
