@@ -1,6 +1,8 @@
 """What every page knows: the store's categories and the signed-in person's
 publisher, and what an operator's role may change."""
 
+from functools import lru_cache
+
 from django.conf import settings
 from django.utils.functional import SimpleLazyObject
 
@@ -31,7 +33,7 @@ def portal(request):
         # a page shows the controls of nothing else (accounts/roles.py).
         "may": SimpleLazyObject(lambda: {name.replace(".", "_"): True for name in PERMISSIONS.get(getattr(request.user, "role", ""), ())}),
         # The direct ads the operator has still to look at (operator/base.html).
-        "ads_waiting": SimpleLazyObject(lambda: direct.waiting().count() if settings.PROMOTE else 0),
+        "ads_waiting": lru_cache(lambda: direct.waiting().count() if settings.PROMOTE else 0),   # asked for once, and only by a page that shows it
         "shops": shops_constants.SHOPS,
         "basket_count": SimpleLazyObject(lambda: shops_services.basket_count(request)),
     }

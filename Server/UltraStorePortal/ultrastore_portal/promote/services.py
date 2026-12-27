@@ -611,8 +611,11 @@ def library(days: int = 365) -> list[dict]:
 def lists_of(direct) -> str:
     """The lists a direct ad is shown in, in words."""
     from .decide import list_names
-    chosen = [name for area in direct.shops for key, name in list_names(area).items() if key in (direct.lists.get(area) or [])]
-    return "The front pages and the lists of its shops" + (f": {', '.join(chosen)}" if chosen else "")
+    out = "The front pages and the lists of its shops"
+    for area in direct.shops:
+        if chosen := [name for key, name in list_names(area).items() if key in (direct.lists.get(area) or [])]:
+            out += f"; {AREA_NAMES[area]}: only {', '.join(chosen)}"
+    return out
 
 
 def csv_cell(value) -> str:

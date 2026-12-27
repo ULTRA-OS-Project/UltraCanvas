@@ -1,5 +1,5 @@
 {% extends "console/base.html" %}
-{% load portal_ui portal_take_part %}
+{% load portal_take_part %}
 {% block title %}{% if ad %}Change the ad{% else %}Advertise with UltraAds{% endif %} - {{ brand }}{% endblock %}
 {% block content %}
 <div class="page-head"><h1>{% if ad %}Change the ad{% else %}Advertise with UltraAds{% endif %}</h1>{% if ad %}<a class="btn btn-outline-secondary ms-auto" href="{% url 'promote:campaign' campaign.pk %}">Back</a>{% else %}<a class="btn btn-outline-secondary ms-auto" href="{% url 'promote:places' %}">Places and prices</a>{% endif %}</div>

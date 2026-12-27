@@ -52,7 +52,7 @@ from django.views.decorators.http import require_POST
 from ..billing import services as billing
 from ..billing import providers
 from ..billing.providers import dummy
-from ..promote import decide, services
+from ..promote import decide, direct, services
 from ..promote.models import AREA_NAMES, AREAS, Campaign, Click, Keyword, LedgerEntry, Placement, PolicyVersion, TopUp, areas_of
 from ..store import constants as store_constants
 from ..store.models import App, Publisher, Report
@@ -229,7 +229,7 @@ def campaign(request, pk: int):
     balance = services.balance_of(request.publisher)
     word, sentence = services.standing(subject, balance.amount)
     bids = {bid.placement_id: bid.max_click for bid in subject.bids.all()}
-    places = [{"place": place, "bid": bids.get(place.pk)} for place in subject.placements.all()]
+    places = [{"place": place, "bid": bids.get(place.pk)} for place in sorted(subject.placements.all(), key=lambda p: list(AREA_NAMES).index(p.area))]
     words = list(subject.keywords.all())
     return render(request, "promote/campaign.html", {
         "campaign": subject, "app": subject.app, "ad": subject.direct if subject.is_direct else None, "word": word, "sentence": sentence, "report": services.report([subject]),
@@ -462,7 +462,8 @@ def _ad(token: str):
 def why(request, token: str):
     data, campaign, placement = _ad(token)
     return render(request, "promote/why.html", {
-        "campaign": campaign, "app": campaign.app, "ad": campaign.direct if campaign.is_direct else None, "placement": placement, "token": token, "reasons": decide.explain(placement, data.get("w") or {})})
+        "campaign": campaign, "app": campaign.app, "ad": campaign.direct if campaign.is_direct else None, "inside": campaign.is_direct and campaign.direct.may_open and direct.inside(campaign.direct),
+        "placement": placement, "token": token, "reasons": decide.explain(placement, data.get("w") or {})})
 
 
 def report_ad(request, token: str):

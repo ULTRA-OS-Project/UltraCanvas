@@ -3,7 +3,7 @@
 {% block title %}Music and podcasts - UltraStore{% endblock %}
 {% block shop %}
 {% include "shops/_hero.html" with label="Featured release" action="Listen" empty_title="No music yet" empty_text="Artists release albums, podcasters their episodes; listeners buy or play them here." %}
-{% include "shops/_row.html" with title="New releases" items=albums %}
+{% include "shops/_row.html" with title="New releases" items=albums invite=True %}
 {% if charts %}
 <section>
   <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Charts</h2><span class="text-secondary">by plays</span></div>

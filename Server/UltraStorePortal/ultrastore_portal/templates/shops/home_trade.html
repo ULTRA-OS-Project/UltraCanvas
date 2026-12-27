@@ -4,7 +4,7 @@
 {% block shop %}
 {% include "shops/_hero.html" with label="Featured offer" action="See the offer" empty_title="Trade opens with the first offer" empty_text="Offers with quantity tiers, minimum orders and lead times; buyers ask for quotes." %}
 {% include "shops/_genres.html" with title="Categories" %}
-{% include "shops/_row.html" with title="Latest offers" items=latest %}
+{% include "shops/_row.html" with title="Latest offers" items=latest invite=True %}
 {% include "_ad_row.html" with row_shop=shop row_page="home" %}
 {% include "shops/_sellers.html" with title="Verified suppliers" unit="offer" sellers=verified %}
 {% include "shops/_row.html" with title="Samples available" items=samples note="order a sample first" %}

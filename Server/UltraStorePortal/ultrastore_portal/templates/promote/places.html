@@ -35,6 +35,7 @@
 <section id="balance">
   <h2>How you pay</h2>
   <p>You fill a balance before anything is shown, and each click is taken from it. When it is empty, your ads stop by themselves; when you fill it, they go on. Only clicks count, and clicks that look like nobody's are not charged.</p>
+  {% if not topups.0 %}<p class="mb-0 text-secondary">{{ topups.1 }}</p>{% endif %}
 </section>
 
 <section>

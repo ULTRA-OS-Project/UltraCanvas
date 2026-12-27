@@ -137,6 +137,7 @@ a.card.app-card:hover { border-color: #BFDBFE; box-shadow: 0 10px 30px rgba(37, 
 /* A picture's <picture> (web/pictures.py) is no box of its own: the <img>
    in it is laid out as the element it replaced was. */
 picture.pic { display: contents; }
+picture.pic > source { display: none; }   /* no box of its own: in a flex row each took a gap beside the picture */
 /* The <img> carries the picture's width and height so the page does not
    shift while it loads; where a rule sets only the width (the hero, the
    gallery, a shop's card), the height follows the shape. :where() keeps
@@ -209,7 +210,8 @@ footer { border-top: 1px solid var(--bs-border-color); padding: 1.75rem 0; color
 .ad { display: flex; flex-direction: column; gap: .35rem; }
 .ad .app-card, .ad .direct-card, .ad .part { flex: 1; }
 .ad-row { background: var(--us-soft); border-radius: 1.75rem; padding: 1.5rem; }
-.ad-mark { display: flex; align-items: center; gap: .6rem; font-size: .75rem; line-height: 1; }
+.ad-mark { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; font-size: .75rem; line-height: 1; }
+.ad-mark > * { white-space: nowrap; }
 .ad-mark .mark { background: #0f172a; color: #fff; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: .28rem .5rem; border-radius: .35rem; }
 .ad-mark a { color: #475569; text-decoration: underline; }
 .ad-kind, .open-place { color: #475569; padding: .28rem 0; }
@@ -266,6 +268,9 @@ a.direct-card:hover { border-color: #94a3b8; box-shadow: 0 10px 30px rgba(15, 23
 @media (max-width: 800px) {
   .ad-row { margin-inline: -.75rem; padding: 1.125rem .75rem; border-radius: 0; }
   .part-panel { padding: 1.25rem; }
+  .part-strip .part-words { flex-basis: 200px; }
+  .part-head { gap: .625rem; }
+  .part:not(.part-panel) .part-icon { width: 44px; height: 44px; border-radius: .75rem; }
 }
 
 /* The form of a direct ad: the shops as rows, each with what it costs and,
@@ -284,6 +289,7 @@ a.direct-card:hover { border-color: #94a3b8; box-shadow: 0 10px 30px rgba(15, 23
 .steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--us-ink); color: #fff; font-size: .8125rem; font-weight: 700; }
 .steps b, .steps span { display: block; }
 .steps span { color: var(--bs-secondary-color); font-size: .875rem; }
+.queue { --bs-list-group-active-bg: #DBEAFE; --bs-list-group-active-border-color: #BFDBFE; --bs-list-group-active-color: var(--us-ink); }
 .stays { position: sticky; top: 88px; }
 .found { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: .75rem 1.5rem; }
 .found li { display: grid; grid-template-columns: auto 1fr; gap: .625rem; }

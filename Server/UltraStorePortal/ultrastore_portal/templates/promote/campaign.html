@@ -26,7 +26,7 @@
   <div class="col-md-5"><div class="ad"><div class="ad-mark"><span class="mark">Sponsored</span><span class="ad-kind">Direct ad</span></div>{% direct_card ad %}</div></div>
   <div class="col-md-7"><h2>The ad</h2>
     <dl class="facts"><dt>Leads to</dt><dd>{{ ad.link }}</dd><dt>Shops</dt><dd>{{ ad.shop_names|join:", " }}</dd><dt>Shown in</dt><dd>{{ lists }}</dd></dl>
-    <p class="small text-secondary mb-0">A new picture, text or address, and one more shop, wait for the store again; the ad is not shown meanwhile. The budget and the days change at once.</p></div>
+    <p class="small text-secondary mt-3 mb-0">A new picture, text or address, and one more shop, wait for the store again; the ad is not shown meanwhile. The budget and the days change at once.</p></div>
 </div></div></div>
 {% endif %}
 {% if suggestions %}<div class="alert alert-info"><b>What the numbers suggest</b><ul class="mb-0">{% for line in suggestions %}<li>{{ line }}</li>{% endfor %}</ul></div>{% endif %}

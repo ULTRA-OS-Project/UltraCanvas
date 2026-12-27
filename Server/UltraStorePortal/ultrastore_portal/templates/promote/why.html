@@ -5,7 +5,7 @@
 <div class="narrow">
   <h1>Why you saw this advertisement</h1>
   <p class="text-secondary"><b>{{ campaign.publisher.name }}</b> paid for {% if app %}<a href="{{ app.get_absolute_url }}">{{ app.name }}</a>{% else %}an advertisement of its own{% if ad.may_open %}, "{{ ad.headline }}",{% endif %}{% endif %} to be shown here: {{ placement.area_name }}, {{ placement.name|lower }}.</p>
-  {% if ad %}<p>It is a direct ad: it leads {% if ad.may_open %}to {{ ad.domain }}, {% endif %}out of the store. Somebody here looked at it before it was shown; what happens on that website is its owner's.</p>{% endif %}
+  {% if ad %}<p>It is a direct ad: {% if inside %}it leads to a page in one of our shops.{% elif ad.may_open %}it leads to {{ ad.domain }}, out of the store; what happens there is that website's.{% else %}it is not shown any more.{% endif %} Somebody here looked at it before it was shown.</p>{% endif %}
   <ul>{% for reason in reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
   <p><b>Nothing about you was used.</b> The store chooses an advertisement from what is on the page - a search, a category, the app beside it - and from nothing else: not what you looked at before, not what you bought, not your account. Nobody who looks at the same page is shown it for another reason.</p>
   <p class="text-secondary">Editor's picks, the lists and the order of a search's results are never for sale. What is paid for is marked <i>Sponsored</i>, always.</p>

@@ -1,12 +1,12 @@
 {% extends "operator/base.html" %}
-{% load portal_ui portal_take_part %}
+{% load portal_take_part %}
 {% block title %}Ads to confirm - Operator{% endblock %}
 {% block content %}
 <div class="page-head"><h1>Ads to confirm</h1><span class="text-secondary">Direct ads only. A listing's own ad needs no second look.</span></div>
 {% if not ad %}<div class="empty">Nothing waits. A direct ad appears here as soon as somebody sends one.</div>{% else %}
 <div class="row g-4">
   <div class="col-xl-3">
-    {% if queue %}<div class="list-group" aria-label="Waiting">{% for item in queue %}<a class="list-group-item list-group-item-action{% if item.pk == ad.pk %} active{% endif %}" href="{% url 'operator:ad' item.campaign_id %}"{% if item.pk == ad.pk %} aria-current="true"{% endif %}><b class="d-block">{{ item.headline }}</b><span class="small">{{ item.campaign.publisher.name }}, sent {{ item.sent_at|date:"j M Y, H:i" }}</span></a>{% endfor %}</div>
+    {% if queue %}<div class="list-group queue" role="group" aria-label="Waiting">{% for item in queue %}<a class="list-group-item list-group-item-action{% if item.pk == ad.pk %} active{% endif %}" href="{% url 'operator:ad' item.campaign_id %}"{% if item.pk == ad.pk %} aria-current="true"{% endif %}><b class="d-block">{{ item.headline }}</b><span class="small">{{ item.campaign.publisher.name }}, sent {{ item.sent_at|date:"j M Y, H:i" }}</span></a>{% endfor %}</div>
     {% else %}<p class="text-secondary">Nothing waits.</p>{% endif %}
   </div>
   <div class="col-xl-9"><div class="panels">

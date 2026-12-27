@@ -205,7 +205,7 @@ def places(request):
             by_area[place.area].setdefault(place.page, place)
     return render(request, "promote/places.html", {
         "rows": [{"name": name, **{page: by_area[area].get(page) for page in ("home", "category", "search", "detail")}, "open": bool(by_area[area])} for area, name in AREAS],
-        "currency": settings.PROMOTE_CURRENCY, "policy": PolicyVersion.current(), "offer": publish_offer("store")})
+        "currency": settings.PROMOTE_CURRENCY, "topups": services.topups_open(), "policy": PolicyVersion.current(), "offer": publish_offer("store")})
 
 
 @promote_on
@@ -267,5 +267,5 @@ def _after(ad: DirectAd) -> str:
     """What happens now, said to the operator who decided."""
     if ad.state == DirectAd.CONFIRMED:
         word, sentence = services.standing(ad.campaign, services.balance_of(ad.campaign.publisher).amount)
-        return "It appears by itself." if word == "running" else f"It waits: {sentence}"
+        return "It appears by itself." if word == "running" else f"It is not shown yet: {sentence}"
     return "The advertiser reads your message" + (", and sends it again." if ad.state == DirectAd.CHANGE else "; nothing was charged.")

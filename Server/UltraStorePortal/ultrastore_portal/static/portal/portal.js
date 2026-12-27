@@ -311,7 +311,7 @@
     });
   }
 
-  // "Not this one again" on an advertisement: remembered in this browser
+  // "Hide this ad" on an advertisement: remembered in this browser
   // and nowhere else. The store is not told, so it cannot know who hid what;
   // it is this page that leaves the card out.
   function setUpAds() {
