@@ -45,6 +45,13 @@ class MakeKey(unittest.TestCase):
         self.assertEqual(read.returncode, 0, read.stderr)
         self.assertEqual(read.stdout.count("BEGIN PRIVATE KEY"), 1)
         self.assertEqual(read.stdout.count("BEGIN CERTIFICATE"), 1)
+        # The two public files are that certificate's, and nothing secret.
+        certificate = (folder / "certificate.pem").read_text()
+        self.assertIn(certificate.strip(), read.stdout)
+        self.assertNotIn("PRIVATE", certificate)
+        fingerprint = (folder / "fingerprint.txt").read_text().strip()
+        self.assertRegex(fingerprint, r"^([0-9A-F]{2}:){31}[0-9A-F]{2}$")
+        self.assertIn(fingerprint, run.stdout)
 
     def test_an_existing_folder_is_left_alone(self):
         folder = self.tmp / "key"
@@ -72,6 +79,19 @@ class Workflows(unittest.TestCase):
             name = use.split(":")[0]
             self.assertEqual(use, f"{name}: ${{{{ github.ref == 'refs/heads/main' "
                                   f"&& secrets.{name} || '' }}}}")
+
+    def test_the_release_attaches_what_the_run_uploads(self):
+        """Each APK the publish job downloads is an artifact a building job
+        uploads for arm64-v8a, and the packaging README names it."""
+        publish = ANDROID.split("  publish-apks:\n")[1].split("\n  # The demo, run")[0]
+        apps = re.findall(r"name: (\w+)-arm64-v8a$", publish, re.M)
+        self.assertEqual(sorted(apps), ["ChatCube", "MobilePC", "UltraAlbum"])
+        readme = (ROOT / "UltraCanvas/OS/Android/packaging/README.md").read_text(encoding="utf-8")
+        for app in apps:
+            self.assertIn(f"          name: {app}-${{{{ matrix.abi }}}}\n", ANDROID)
+            manifest = (ROOT / f"Apps/{app}/android/AndroidManifest.xml").read_text(encoding="utf-8")
+            package = re.search(r'package="([^"]+)"', manifest).group(1)
+            self.assertIn(f"| `{app}-Android-arm64.apk` | {app} | `{package}` |", readme)
 
     def test_the_release_starts_a_run_with_inputs_it_has(self):
         call = re.search(r"gh workflow run android-build\.yml.*\\\n(.*)", BUILD)

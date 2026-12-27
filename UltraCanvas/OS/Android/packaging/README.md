@@ -176,7 +176,8 @@ data. So every APK built from `main` is signed with one key, the project's.
 | `ANDROID_KEYSTORE_PASSWORD` | the password of that file |
 
 `scripts/android-make-signing-key.sh` makes the key and says how to store the
-two. It is run once, by whoever keeps the key, on their own computer; it needs
+two; beside them it writes the certificate and its fingerprint, which are
+public. It is run once, by whoever keeps the key, on their own computer; it needs
 only `openssl` (Git Bash has it on Windows). **Keep a copy of the folder it
 writes:** GitHub does not give a secret back, and without the key no installed
 app can be updated again.
@@ -195,12 +196,66 @@ APK it signed would install over the real app.
 ### On the GitHub release
 
 When `build.yml` has made a version's release it starts `android-build.yml`
-with `release` ticked. That run builds UltraAlbum from the same commit and
-attaches it as `UltraAlbum-Android-arm64.apk`, some twenty minutes after the
-release appears. For a release that has none, use *Run workflow* on the
-Android build: branch `main`, `release` ticked, `sha` the full id of the
-version's commit ("Changelog: x.y.z"). A commit from before the project had a
-key is refused: its packaging script would sign with a key of its own.
+with `release` ticked. That run builds the phone's applications from the same
+commit and attaches them, some twenty minutes after the release appears:
+
+| File | App | Package name |
+|---|---|---|
+| `UltraAlbum-Android-arm64.apk` | UltraAlbum | `org.ultraos.ultraalbum` |
+| `ChatCube-Android-arm64.apk` | ChatCube | `org.ultraos.chatcube` |
+| `MobilePC-Android-arm64.apk` | MobilePC | `org.ultraos.mobilepc` |
+
+`https://github.com/ULTRA-OS-Project/UltraCanvas/releases/latest/download/<file>`
+is always the newest release's. For a release that has none, use
+*Run workflow* on the Android build: branch `main`, `release` ticked, `sha`
+the full id of the version's commit ("Changelog: x.y.z"). A commit from before
+the project had a key is refused: its packaging script would sign with a key
+of its own.
+
+### Registering an app with Google
+
+Google ties an app's package name and signing key to a verified developer
+([developer verification](https://developer.android.com/developer-verification/guides)).
+As its pages stood on 2026-12-27:
+
+- **Since 2026-09-30**, in Brazil, Indonesia, Singapore and Thailand, it is
+  enforced for apps from seven app stores (Google Play, Samsung's, Xiaomi's
+  and others). An APK downloaded from a website is
+  [not covered yet](https://developer.android.com/developer-verification/guides/faq).
+- **In 2027** it is to cover every app on Android phones with Google's
+  services, worldwide; no day is given. An unregistered app then installs only
+  through `adb` or after a one-time setup in the phone's developer options
+  that includes a day's wait.
+
+Two kinds of account at the
+[Android Developer Console](https://android.google.com/developerconsole):
+
+| | Full | Limited |
+|---|---|---|
+| Reach | any number of phones | 50 phones, each approved by its owner |
+| Cost | $25 | free |
+| A person needs | photo ID, proof of address | a Google account with 2-step verification and a payments profile |
+| An organisation needs | also a D-U-N-S number (free, up to 28 days), a website verified in Google Search Console, its registration papers | - |
+
+A download from a public release needs the full one. A limited account can
+become a full one later, not the other way round.
+
+Then, for each package name in the table above:
+
+1. In the console, *Packages*, register the package name.
+2. *Add key*: the SHA-256 fingerprint of the signing key, in the
+   `fingerprint.txt` that `scripts/android-make-signing-key.sh` wrote. Google's
+   own example has it in small letters without colons; try that form if the
+   console refuses the other.
+3. If Google knows the name already, it asks for proof: an APK signed with the
+   key, holding a text it shows. Save that text as
+   `adi-registration.properties` beside the app's `AndroidManifest.xml`
+   (`Apps/<App>/android/`) and merge it. The packaging script puts it into the
+   APK's `assets/`, where Google looks for it; upload the APK of the next
+   build of `main`. The text is not secret: every APK carries it.
+
+Register before an app is widely installed: while no key of a name is on 50
+phones, the first one registered gets the name.
 
 ### Compared with the desktop
 

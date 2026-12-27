@@ -58,11 +58,11 @@ name: Android build
 # (UltraCanvas/OS/Android/packaging/README.md, *Signing*).
 #
 # A release: build.yml starts this workflow with `release` once it has made
-# a version's GitHub release. That run builds UltraAlbum for arm64-v8a alone,
-# from the version's commit, and the publish-apk job attaches it to the
-# release as UltraAlbum-Android-arm64.apk. By hand (Run workflow on main,
-# `release` ticked, `sha` the version's commit) it does the same for a
-# release that has none.
+# a version's GitHub release. That run builds UltraAlbum, MobilePC and
+# ChatCube for arm64-v8a alone, from the version's commit, and the
+# publish-apks job attaches each to the release as <App>-Android-arm64.apk.
+# By hand (Run workflow on main, `release` ticked, `sha` the version's
+# commit) it does the same for a release that has none.
 #
 # Also once a week on main, to keep that cache warm for everyone. A cache a
 # pull request saves can be read by that pull request alone; only main's are
@@ -152,7 +152,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: "Build UltraAlbum and attach it to the GitHub release of the commit's version - main only"
+        description: "Build UltraAlbum, MobilePC and ChatCube and attach them to the GitHub release of the commit's version - main only"
         type: boolean
         default: false
       sha:
@@ -480,7 +480,6 @@ jobs:
       # MobilePC: UltraDesktop, UltraFiler, Texter, UltraViewer, UltraPaint and ArtCreator in one
       # app library on the desktop mode, against the same sysroot.
       - name: Build the MobilePC app library
-        if: ${{ !inputs.release }}
         run: |
           sysroot="$RUNNER_TEMP/android-sysroot/$TRIPLET"
           export PKG_CONFIG_LIBDIR="$sysroot/lib/pkgconfig:$sysroot/share/pkgconfig"
@@ -488,7 +487,6 @@ jobs:
 
       # As the demo's: the activity's entry point and every native method.
       - name: Check the MobilePC library's entry points
-        if: ${{ !inputs.release }}
         run: |
           lib="$(find build-android -name libMobilePC.so -print -quit)"
           if [ -z "$lib" ]; then
@@ -510,7 +508,6 @@ jobs:
       # Its own manifest, assets and icon, and its own version (line 1 of
       # Docs/MobilePC/CHANGELOG.md).
       - name: Package the MobilePC APK
-        if: ${{ !inputs.release }}
         env:
           ANDROID_KEYSTORE: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE || '' }}
           ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
@@ -526,7 +523,6 @@ jobs:
             --version-name "$version"
 
       - name: Upload the MobilePC APK
-        if: ${{ !inputs.release }}
         uses: actions/upload-artifact@v6
         with:
           name: MobilePC-${{ matrix.abi }}
@@ -597,57 +593,6 @@ jobs:
             build-android/CMakeFiles/CMakeConfigureLog.yaml
           if-no-files-found: ignore
 
-  # UltraAlbum on the version's GitHub release, where anyone can download it
-  # without signing in and nothing expires. The name carries no version, so
-  # https://github.com/<repo>/releases/latest/download/UltraAlbum-Android-arm64.apk
-  # is always the newest release's.
-  publish-apk:
-    name: Attach UltraAlbum to the release
-    needs: android
-    if: inputs.release && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout the version's changelog
-        uses: actions/checkout@v5
-        with:
-          ref: ${{ inputs.sha || github.sha }}
-          sparse-checkout: Docs/UltraCanvas/CHANGELOG.md
-          sparse-checkout-cone-mode: false
-
-      - name: Download the UltraAlbum APK
-        uses: actions/download-artifact@v6
-        with:
-          name: UltraAlbum-arm64-v8a
-          path: apk
-
-      # A commit from before the packaging script knew the key signs with the
-      # run's own, which no later version could be installed over.
-      - name: Check who signed it
-        run: |
-          set -eu
-          apksigner="$(ls -d "${ANDROID_SDK_ROOT:-$ANDROID_HOME}"/build-tools/*/apksigner | sort -V | tail -1)"
-          "$apksigner" verify --print-certs apk/UltraAlbum-arm64-v8a.apk | tee signer.txt
-          grep -q 'certificate SHA-256 digest' signer.txt || { echo "::error::no signer found in the APK"; exit 1; }
-          if grep -q 'CN=Android Debug' signer.txt; then
-            echo "::error::the APK is signed with a key made for the run, not the project's: not attached"
-            exit 1
-          fi
-
-      - name: Attach it
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -eu
-          version=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+\.[0-9]+\.[0-9]+)\*.*/\1/p' Docs/UltraCanvas/CHANGELOG.md)
-          [ -n "$version" ] || { echo "::error::no version on the first line of Docs/UltraCanvas/CHANGELOG.md"; exit 1; }
-          mv apk/UltraAlbum-arm64-v8a.apk apk/UltraAlbum-Android-arm64.apk
-          gh release upload "v$version" apk/UltraAlbum-Android-arm64.apk --repo "$REPO" --clobber
-          echo "https://github.com/$REPO/releases/tag/v$version" | tee -a "$GITHUB_STEP_SUMMARY"
-
   # ChatCube for Android: as the demo above, with the sysroot's chatcube
   # feature and ChatCube's library, manifest and assets.
   chatcube:
@@ -657,20 +602,43 @@ jobs:
     # emulator-chatcube job runs; any other pull request none (see the
     # android job's matrix). A label other than ci:emulator added later
     # leaves the earlier results as they are, as the android job does.
-    if: (github.event_name != 'pull_request' && !inputs.release) || (contains(github.event.pull_request.labels.*.name, 'ci:emulator') && (github.event.action != 'labeled' || github.event.label.name == 'ci:emulator'))
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ci:emulator') && (github.event.action != 'labeled' || github.event.label.name == 'ci:emulator'))
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"abi":"x86_64","triplet":"x64-android"}]' || '[{"abi":"arm64-v8a","triplet":"arm64-android"},{"abi":"x86_64","triplet":"x64-android"}]') }}
+        include: ${{ fromJSON(inputs.release && '[{"abi":"arm64-v8a","triplet":"arm64-android"}]' || github.event_name == 'pull_request' && '[{"abi":"x86_64","triplet":"x64-android"}]' || '[{"abi":"arm64-v8a","triplet":"arm64-android"},{"abi":"x86_64","triplet":"x64-android"}]') }}
     env:
       ABI: ${{ matrix.abi }}
       TRIPLET: ${{ matrix.triplet }}
       VCPKG_CACHE: ${{ github.workspace }}/.vcpkg/binary-cache
       VCPKG_DOWNLOADS: ${{ github.workspace }}/.vcpkg/downloads
     steps:
+      # As in the android job.
+      - name: Check the commit and the release asked for
+        if: inputs.release || inputs.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE: ${{ inputs.release }}
+          SHA: ${{ inputs.sha || github.sha }}
+          HAVE_KEY: ${{ secrets.ANDROID_KEYSTORE != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          set -eu
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full commit id, not '$SHA'"; exit 1; }
+          status=$(gh api "repos/$REPO/compare/main...$SHA" --jq .status)
+          case "$status" in
+            identical|behind) ;;
+            *) echo "::error::$SHA is not on main ($status)"; exit 1 ;;
+          esac
+          [ "$RELEASE" = true ] || exit 0
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::a release is built from main, not $GITHUB_REF"; exit 1; }
+          [ "$HAVE_KEY" = true ] || { echo "::error::ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD are not set - UltraCanvas/OS/Android/packaging/README.md, Signing"; exit 1; }
+
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha || github.sha }}
 
       - name: Restore the apt package cache
         uses: actions/cache/restore@v5
@@ -853,6 +821,77 @@ jobs:
             build-android/CMakeFiles/CMakeError.log
             build-android/CMakeFiles/CMakeConfigureLog.yaml
           if-no-files-found: ignore
+
+  # The phone's applications on the version's GitHub release, where anyone can
+  # download them without signing in and nothing expires. The names carry no
+  # version, so https://github.com/<repo>/releases/latest/download/<App>-Android-arm64.apk
+  # is always the newest release's. Each job's applications are attached when
+  # that job succeeded: a ChatCube that does not build keeps neither
+  # UltraAlbum nor MobilePC off the release, and its own job is red.
+  publish-apks:
+    name: Attach the APKs to the release
+    needs: [android, chatcube]
+    if: ${{ !cancelled() && inputs.release && github.ref == 'refs/heads/main' && (needs.android.result == 'success' || needs.chatcube.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the version's changelog
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          sparse-checkout: Docs/UltraCanvas/CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
+      - name: Download UltraAlbum
+        if: needs.android.result == 'success'
+        uses: actions/download-artifact@v6
+        with:
+          name: UltraAlbum-arm64-v8a
+          path: apk
+
+      - name: Download MobilePC
+        if: needs.android.result == 'success'
+        uses: actions/download-artifact@v6
+        with:
+          name: MobilePC-arm64-v8a
+          path: apk
+
+      - name: Download ChatCube
+        if: needs.chatcube.result == 'success'
+        uses: actions/download-artifact@v6
+        with:
+          name: ChatCube-arm64-v8a
+          path: apk
+
+      # A commit from before the packaging script knew the key signs with the
+      # run's own, which no later version could be installed over.
+      - name: Check who signed them
+        run: |
+          set -eu
+          apksigner="$(printf '%s\n' "${ANDROID_SDK_ROOT:-$ANDROID_HOME}"/build-tools/*/apksigner | sort -V | tail -1)"
+          for apk in apk/*.apk; do
+            echo "$apk"
+            "$apksigner" verify --print-certs "$apk" | tee signer.txt
+            grep -q 'certificate SHA-256 digest' signer.txt || { echo "::error::no signer found in $apk"; exit 1; }
+            if grep -q 'CN=Android Debug' signer.txt; then
+              echo "::error::$apk is signed with a key made for the run, not the project's: nothing attached"
+              exit 1
+            fi
+          done
+
+      - name: Attach them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          version=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+\.[0-9]+\.[0-9]+)\*.*/\1/p' Docs/UltraCanvas/CHANGELOG.md)
+          [ -n "$version" ] || { echo "::error::no version on the first line of Docs/UltraCanvas/CHANGELOG.md"; exit 1; }
+          for apk in apk/*-arm64-v8a.apk; do mv "$apk" "${apk%-arm64-v8a.apk}-Android-arm64.apk"; done
+          gh release upload "v$version" apk/*-Android-arm64.apk --repo "$REPO" --clobber
+          echo "https://github.com/$REPO/releases/tag/v$version" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The demo, run: the x86_64 APK installed on an API 30 emulator on the
   # runner's KVM, started, and required to present a first frame with content

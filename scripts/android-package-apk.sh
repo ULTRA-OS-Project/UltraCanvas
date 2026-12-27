@@ -46,6 +46,9 @@
 #            set below, with its sources. A line "locale <App> [<Set>...]"
 #            stands for the translation catalogues those sets read, from
 #            media/locale (scripts/locale_bundle.py), never the whole folder
+#
+# An adi-registration.properties beside the manifest goes into assets/ as it
+# is: what Google asks for to register the app (packaging/README.md).
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -183,6 +186,14 @@ for path in media/fonts media/icons media/appicon media/images media/vector \
     cp -R "$repo/$path" "$assets/$path"
 done
 cp "$repo"/Apps/DemoApp/*.cpp "$repo"/Apps/DemoApp/*.h "$assets/DemoApp/"
+fi
+# Google's proof that this app's name and signing key belong together, when the
+# app has one beside its manifest (packaging/README.md, *Registering an app
+# with Google*).
+registration="$(dirname "$manifest")/adi-registration.properties"
+if [ -f "$registration" ]; then
+    cp "$registration" "$assets/"
+    echo "  + adi-registration.properties"
 fi
 echo "  assets $(du -sh "$assets" | cut -f1)"
 

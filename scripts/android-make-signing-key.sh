@@ -4,11 +4,15 @@
 # app signed with the same key, so there is one key for good: a lost one means
 # every phone has to uninstall before it can update.
 #
-# Writes two files into a new folder:
+# Writes four files into a new folder. Two are secret:
 #   ANDROID_KEYSTORE.txt           the key and its certificate (PKCS#12, base64)
 #   ANDROID_KEYSTORE_PASSWORD.txt  its password, made at random
 # and says how to store each as the repository secret of the same name, which
 # is where .github/workflows/android-build.yml reads them. Neither is printed.
+# Two are public, and what Google asks for to register an app
+# (UltraCanvas/OS/Android/packaging/README.md):
+#   certificate.pem                the certificate, which every APK carries
+#   fingerprint.txt                its SHA-256 fingerprint
 #
 # Needs only openssl: on Linux and macOS, and in Git Bash on Windows.
 #
@@ -41,15 +45,17 @@ openssl pkcs12 -export -name ultracanvas -inkey "$work/key.pem" -in "$work/cert.
 mkdir "$folder"
 openssl base64 -A -in "$work/key.p12" -out "$folder/ANDROID_KEYSTORE.txt"
 cp "$work/password" "$folder/ANDROID_KEYSTORE_PASSWORD.txt"
+cp "$work/cert.pem" "$folder/certificate.pem"
+openssl x509 -in "$work/cert.pem" -noout -fingerprint -sha256 | sed 's/.*=//' > "$folder/fingerprint.txt"
 
 repo="ULTRA-OS-Project/UltraCanvas"
 cat <<EOF
 The key is in $folder
-$(openssl x509 -in "$work/cert.pem" -noout -fingerprint -sha256)
+SHA-256 fingerprint: $(cat "$folder/fingerprint.txt")
 
 1. Keep a copy of the folder somewhere safe and private. A lost key cannot be
    made again.
-2. Store both files as repository secrets, with GitHub's command line tool:
+2. Store the two ANDROID_KEYSTORE files as repository secrets, with GitHub's command line tool:
 
    gh secret set ANDROID_KEYSTORE --repo $repo < "$folder/ANDROID_KEYSTORE.txt"
    gh secret set ANDROID_KEYSTORE_PASSWORD --repo $repo < "$folder/ANDROID_KEYSTORE_PASSWORD.txt"

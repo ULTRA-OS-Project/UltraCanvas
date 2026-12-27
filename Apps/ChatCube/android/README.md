@@ -62,7 +62,9 @@ adb install ChatCube-x86_64.apk
 
 `arm64-v8a` in place of `x86_64` for a phone. CI does all of this on
 `main` and uploads `ChatCube-arm64-v8a` and `ChatCube-x86_64`
-(debug-signed APKs); a pull request labelled `ci:emulator` builds
+(signed with the project's key, so they install over each other); each GitHub
+release carries the phone's as `ChatCube-Android-arm64.apk`
+(`UltraCanvas/OS/Android/packaging/README.md`, *Signing*). A pull request labelled `ci:emulator` builds
 `ChatCube-x86_64` and runs it on the emulator.
 
 ## Tried on the emulator
