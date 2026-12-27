@@ -2163,6 +2163,35 @@ else()
     message(STATUS "  Skipping ChatCubeTranslationTest (ChatCube or UltraAI's translator not in this build)")
 endif()
 
+# ===== CHATCUBE SOUNDS TEST =====
+# ChatCube's sounds and devices without a sound card
+# (Apps/ChatCube/ui/ChatCubeSounds.cpp, ChatCubeCallDevices.cpp): each event's
+# own sound is a WAV that is heard and neither clipped nor clicking, the ring
+# and the calling tone end in their pause; a choice survives the settings
+# file; a chosen device is found by id, then by name; the calls get the
+# devices chosen; playing with no sound card returns at once. Opens no window.
+if(TARGET ChatCube AND TARGET UltraRTC)
+    message(STATUS "  Building ChatCubeSoundsTest...")
+    set(_cc_ui ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+    add_executable(ChatCubeSoundsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeSoundsTest.cpp
+        ${_cc_ui}/ChatCubeSounds.cpp
+        ${_cc_ui}/ChatCubeCallDevices.cpp
+    )
+    target_include_directories(ChatCubeSoundsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_cc_ui})
+    target_compile_features(ChatCubeSoundsTest PRIVATE cxx_std_20)
+    target_link_libraries(ChatCubeSoundsTest PRIVATE UltraCanvas UltraRTC)
+    set_target_properties(ChatCubeSoundsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ChatCubeSoundsTest COMMAND ChatCubeSoundsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    unset(_cc_ui)
+    message(STATUS "    Test registered: ChatCubeSoundsTest")
+else()
+    message(STATUS "  Skipping ChatCubeSoundsTest (ChatCube or UltraRTC not in this build)")
+endif()
+
 # ===== OPEN URL TEST =====
 # OpenURL hands an address to xdg-open as its own argument, never through a
 # shell: a stand-in xdg-open on PATH writes down what it got. An address with

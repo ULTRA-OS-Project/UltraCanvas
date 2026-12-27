@@ -7,6 +7,9 @@
 // Everything but the look applies at once; the look is read when ChatCube
 // starts, since every element of the window takes its colours as it is built.
 //
+// Version: 0.14.0 - devices, sounds, callToFront, callNotify: the microphone, speaker and camera of a call, the
+//                   sound of each event, and what an incoming call does (Calls and sounds); the chime's
+//                   switch is AlertSound() / SetAlertSound()
 // Version: 0.13.0 - translateMessages, translateInto: Translate in a message's menu (Handling > Translation)
 // Version: 0.12.0 - copyChoosesFromBar, copyChoosesFromMenu: Copy on a message chooses messages, more of them
 //                   by a click, before it copies - from the bar over a message, from its menu (Handling >
@@ -30,11 +33,13 @@
 // Version: 0.3.0 - the relay server is a setting (Networks > Relay), ULTRA OS's own relay by default
 // Version: 0.2.0 - the look is system, light or dark; system follows the desktop
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "ChatCubeCallDevices.h"
 #include "ChatCubeFeatures.h"
+#include "ChatCubeSounds.h"
 
 #include <set>
 #include <string>
@@ -92,9 +97,23 @@ struct Settings {
     bool      showTyping = true;                    // show "typing…" when they do
     bool      showMarkdown = true;                  // words written in Markdown shown formatted
     // A message that comes while ChatCube is not in front, or in another chat
-    bool      alertSound = true;                    // a short chime
+    // (the sound: sounds, below - AlertSound() says whether there is one)
     bool      alertDesktop = true;                  // a notification on the desktop (not in front only)
     bool      alertTaskbar = true;                  // the button flashes; the count on it and in the title
+    // Calls and sounds
+    CallDevices  devices;                           // the microphone, speaker and camera chosen
+    SoundChoices sounds;                            // what plays when someone calls, a message comes, ...
+    bool      callToFront = true;                   // someone calls: ChatCube comes to the front
+    bool      callNotify = true;                    // ... and a notification on the desktop says who
+    // A message that comes is heard (the switch on Messages > New messages:
+    // off is "no sound" for SoundEvent::MessageIn, on ChatCube's own again).
+    bool AlertSound() const { return sounds.Get(SoundEvent::MessageIn).kind != SoundChoice::Kind::Silent; }
+    void SetAlertSound(bool on) {
+        if (on == AlertSound()) return;
+        SoundChoice choice;
+        if (!on) choice.kind = SoundChoice::Kind::Silent;
+        sounds.Set(SoundEvent::MessageIn, choice);
+    }
     // Handling
     PictureTransfer pictureTransfer = PictureTransfer::Optimize;   // a picture on its way out
     VideoPreviews   videoPreviews = VideoPreviews::UpTo10MB;       // a video in, without a preview picture

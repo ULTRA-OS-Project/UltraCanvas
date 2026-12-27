@@ -4,6 +4,8 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
+# Version: 0.1.21 - ChatCubeSounds.cpp (the ring, the calling tone and the other sounds) and
+#                   ChatCubeCallDevices.cpp (the microphone, speaker and camera chosen and tried)
 # Version: 0.1.20 - ChatCubeTranslation.cpp (messages translated on this device) and UltraAI's offline translator
 # Version: 0.1.19 - ChatCubePeoplePicker.cpp (people to tick) and ChatCubeAddMembersWindow.cpp (Add members)
 # Version: 0.1.18 - ChatCubeScreenShare.cpp (the screen shared in a call)
@@ -43,9 +45,11 @@ set(CHATCUBE_SOURCES
     main.cpp
     ui/ChatCubeAddMembersWindow.cpp
     ui/ChatCubeAlerts.cpp
+    ui/ChatCubeCallDevices.cpp
     ui/ChatCubeSettings.cpp
     ui/ChatCubeSettingsWindow.cpp
     ui/ChatCubeSheet.cpp
+    ui/ChatCubeSounds.cpp
     ui/ChatCubeFeatures.cpp
     ui/ChatCubeEmoji.cpp
     ui/ChatCubeLocationWindow.cpp

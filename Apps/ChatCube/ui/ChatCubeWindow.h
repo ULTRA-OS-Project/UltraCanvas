@@ -136,6 +136,10 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.70 - sounds_ (ChatCubeSounds): the ring, the calling tone, a call ended, a message in and out;
+//                   AnnounceCall: someone calls - the ring, the window to the front, a notification with
+//                   Accept and Decline (QuietCall takes them away); ApplyCallSettings: the devices and sounds
+//                   of Settings > Calls and sounds
 // Version: 0.3.69 - the earlier chats on a device that was linked: AskForHistory, OnHistoryChanged, FetchFailure
 // Version: 0.3.68 - ChatCube's own network that cannot connect keeps nobody from the chats and the other
 //                   messengers (OnOwnOpened, OnOwnFailed), with a notice that says why and tries again
@@ -290,12 +294,13 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "ChatCubeAddMembersWindow.h"
 #include "ChatCubeAlerts.h"
+#include "ChatCubeSounds.h"
 #include "ChatCubeForwardWindow.h"
 #include "ChatCubeGroupWindow.h"
 #include "ChatCubeProfileWindow.h"
@@ -1179,6 +1184,16 @@ private:
     void SetCallFullWindow(bool on);
     void OnCallEvent(const UltraIMEvent& event);
     void UpdateCallBar();
+    // Someone calls: the ring, and - as Settings > Calls and sounds >
+    // Incoming calls says - the window to the front and a notification with
+    // Accept and Decline while ChatCube is not in front.
+    void AnnounceCall(const UltraIMEvent& event);
+    // The ring and the calling tone end, the call's notification goes.
+    void QuietCall();
+    // In front of the other windows (out of the taskbar first), for a call.
+    void ShowWindowForCall();
+    // The devices and sounds of Settings > Calls and sounds, handed on.
+    void ApplyCallSettings();
     std::string ContactName(const std::string& contactId) const;
 
     // ---- UltraIM -------------------------------------------------------------
@@ -1588,7 +1603,9 @@ private:
     std::unique_ptr<ChatCubeAddMembersWindow>          addMembersWindow_;
     std::unique_ptr<ChatCubeUserWindow>                userWindow_;     // who a chat is with
     std::unique_ptr<ChatCubeMessageWindow>             messageWindow_;  // a message whole
-    std::unique_ptr<MessageAlerts>                     alerts_;          // the chime and the notifications
+    std::unique_ptr<MessageAlerts>                     alerts_;          // the notifications
+    std::unique_ptr<Sounds>                            sounds_;          // the ring, the chime and the rest
+    std::string                                        callNotice_;      // the call's notification, "" none shown
     std::set<std::string>                              alerted_;         // messages told of already
     int                                                unreadShown_ = -1; // the count in the title and on the button
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     status_;
