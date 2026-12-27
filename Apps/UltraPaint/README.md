@@ -14,7 +14,7 @@ editor is [`Docs/UltraPaint/FeatureGapAnalysis.md`](../../Docs/UltraPaint/Featur
 
 ```
  menu bar:  File  Edit  Image  Layer  Select  Adjust  Filter  View  Help
- toolbar:   new open save | undo redo | new layer export | the active tool's commands      | zoom- zoom+ fit 100%
+ toolbar:   new open save | undo redo | new layer export | the active tool's commands
  ┌────┬──────────────────────────────────────┬──────────────────┐
  │    │ [photo.jpg ×] [Untitled 2 •×] [+]    │ Colour           │
  │tool│                                      │                  │
@@ -22,7 +22,7 @@ editor is [`Docs/UltraPaint/FeatureGapAnalysis.md`](../../Docs/UltraPaint/Featur
  │ette│   (zoom, pan, grid, marching ants)   │ Tool Options     │
  │    │                                      │ Layers           │
  └────┴──────────────────────────────────────┴──────────────────┘
- status: pointer x,y | zoom | size, layers | hint
+ status: pointer x,y | size, layers | hint                 zoom- 100 % zoom+ | fit 1:1
 ```
 
 ### Images in tabs
@@ -146,8 +146,7 @@ in `UltraPaintWindow.cpp`; the fold-out is the framework's
 ### The toolbar follows the tool
 
 After *Export* the toolbar shows the commands that go with the tool in use, so
-they are one click away instead of in a menu. The zoom buttons sit at the right
-end, in the same place whatever the tool:
+they are one click away instead of in a menu:
 
 | Tool | Its commands on the toolbar |
 |---|---|
@@ -160,7 +159,7 @@ end, in the same place whatever the tool:
 | Clone Stamp, Smudge | Gaussian Blur, Sharpen, Despeckle |
 | Dodge, Burn | Brightness / Contrast, Levels, Curves (the [Adjust panel](#the-adjust-panel), at that section) |
 | Text | Edit Text, Rasterize Layer |
-| Zoom, Pan | none of their own: the zoom buttons are always there |
+| Zoom, Pan | none of their own: the [zoom buttons](#zoom) are always in the status bar |
 
 A command that has nothing to work on is greyed: Crop, Deselect, Feather, Grow
 and Shrink without a selection, the text ones without a text layer, all of them
@@ -168,8 +167,14 @@ on the start page. The **mirror buttons** mirror the selected pixels in place
 when something is selected (*Flip Selection Horizontally / Vertically*, one undo
 step), and the whole image otherwise; *Image > Flip* always turns the whole
 image. In a window too narrow for them all, the last ones go into the menu of
-the arrow before the zoom buttons, which always stay. The lists are `ToolActionIds()` in
-`UltraPaintWindow.cpp`.
+the arrow at its end. The lists are `ToolActionIds()` in `UltraPaintWindow.cpp`.
+
+### Zoom
+
+The zoom sits at the right end of the status bar: zoom out, the zoom in
+percent, zoom in; then the whole image in the window (`Ctrl+0`) and 1:1, one
+image pixel per screen pixel (`Ctrl+1`). A click there leaves the keys with the
+canvas, so Space+drag pans at once. The buttons are greyed on the start page.
 
 `[` and `]` change the brush size; `X` swaps the colours, `Shift+D` resets
 them; the wheel zooms about the pointer, `Ctrl+0` fits, `Ctrl+1` is 100 %.

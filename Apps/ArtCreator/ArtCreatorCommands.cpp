@@ -7,6 +7,7 @@
 // whose shortcut a key press is; and the menus and toolbars read each
 // command's state - Undo with its step, what needs a selection, the active
 // tool - from the command itself (RefreshCommandStates).
+// Version: 1.7.0 - the zoom buttons are in the status bar: the toolbar's Zoom group is offered, off by default
 // Version: 1.6.0 - Script: Record Script, Stop Recording; a recording is told of every command
 // Version: 1.5.1 - Undo / Redo walk the drawing's undo list: page changes are undone with the edits
 // Version: 1.5.0 - the Script menu: Script Editor, Run Script
@@ -18,7 +19,7 @@
 // Version: 1.1.0 - the menus are saved with ArtCreator's and merged with a newer version's
 //                  (a command it adds appears); the toolbar's commands have their own 24 px icons
 // Version: 1.0.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -557,15 +558,16 @@ ToolbarLayout ArtCreatorWindow::DefaultToolbarLayout() {
         Group("file", Tr("File"), { "file.new", "file.open", "file.save", "file.save-as", "file.export" },
               { "file.save-as", "file.export" }),
         Group("history", Tr("History"), { "edit.undo", "edit.redo" }),
-        Group("zoom", Tr("Zoom"), { "view.zoom-out", "view.zoom-in", "view.fit-page", "view.fit-width", "view.actual",
-                                "view.fit-drawing", "view.fit-selection" },
-              { "view.fit-drawing", "view.fit-selection" }),
         Group("arrange", Tr("Arrange"), { "arrange.group", "arrange.ungroup", "arrange.to-front", "arrange.to-back",
                                       "arrange.forward", "arrange.backward" },
               { "arrange.forward", "arrange.backward" }),
         Group("mirror", Tr("Mirror"), { "arrange.mirror-h", "arrange.mirror-v" }),
         Group("quality", Tr("Quality"), { "view.quality" }),
-        // Offered, off until the user turns them on.
+        // Offered, off until the user turns them on. The zoom buttons are in
+        // the status bar.
+        Group("zoom", Tr("Zoom"), { "view.zoom-out", "view.zoom-in", "view.fit-page", "view.fit-width", "view.actual",
+                                "view.fit-drawing", "view.fit-selection" },
+              { "view.fit-drawing", "view.fit-selection" }, false),
         Group("edit", Tr("Edit"), { "edit.cut", "edit.copy", "edit.paste", "edit.duplicate", "edit.delete" }, {}, false),
         Group("align", Tr("Align"), { "align.left", "align.hcentre", "align.right", "align.top", "align.vcentre",
                                   "align.bottom", "align.page" }, {}, false),
@@ -678,8 +680,12 @@ void ArtCreatorWindow::ApplyMenuLayout() {
 void ArtCreatorWindow::ApplyToolbarLayout() {
     if (!toolbar || !toolbarLayout) return;
     MaterializeToolbar(*toolbar, *toolbarLayout, commands);
-    // Flat buttons with rounded corners, as the panels' icon bars.
-    for (const auto& item : toolbar->GetItems()) {
+    StyleBarButtons(*toolbar);
+}
+
+// Flat buttons with rounded corners, as the panels' icon bars.
+void ArtCreatorWindow::StyleBarButtons(UltraCanvasToolbar& bar) {
+    for (const auto& item : bar.GetItems()) {
         if (auto b = std::dynamic_pointer_cast<UltraCanvasButton>(item)) {
             const UltraCanvasTheme& look = UltraCanvasTheme::Current();
             ButtonStyle flat = b->GetStyle();

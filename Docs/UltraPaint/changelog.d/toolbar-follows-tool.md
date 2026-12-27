@@ -5,8 +5,9 @@
   layer commands, and the painting, fill, retouching, shading and text tools
   theirs. What has nothing to work on is greyed, and in a narrow window the last
   ones move into the menu of an arrow.
-- **The zoom buttons sit at the toolbar's right end,** in the same place whatever
-  the tool, and they stay there in a narrow window.
+- **The zoom buttons moved from the toolbar to the right end of the status bar,**
+  with the zoom in percent between them. A click there leaves the keys with the
+  canvas, so Space+drag pans at once instead of pressing the button again.
 - **A selection can be mirrored in place.** The toolbar's mirror buttons turn
   the selected pixels, and the selection with them, when something is selected,
   and the whole image otherwise. One undo step takes it back.

@@ -4,7 +4,7 @@
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
 // Version: 2.16.0 - the magnification glass has the pointer's whole pixel at its centre (AimMagnifier)
-// Version: 2.15.0 - the zoom buttons sit at the toolbar's right end, on a bar of their own (zoomBar)
+// Version: 2.15.0 - the zoom buttons sit at the status bar's right end, the zoom between them (zoomBar)
 // Version: 2.14.0 - the main toolbar ends with the active tool's commands (ToolActionIds): Crop to Selection,
 //                   mirror, Feather and more beside a selection tool; mirroring there turns the selected
 //                   pixels over; what does not fit is in the bar's overflow menu
@@ -171,7 +171,9 @@ namespace {
     constexpr int   kToolIcon      = 28;
     constexpr int   kRightWidth    = 300;
     constexpr int   kRightInner    = 268;   // what is visible next to the scrollbar, less its gap
-    constexpr int   kStatusHeight  = 24;
+    constexpr int   kStatusHeight  = 28;   // room for the zoom buttons
+    constexpr float kZoomLabelWidth = 66.0f;   // "12800 %"
+    const Size2Df   kZoomButtonSize(28.0f, 24.0f);
     constexpr float kRowH          = 24.0f;
 
     // The right panel is the framework's SectionCard look, as UltraMail's
@@ -756,22 +758,13 @@ void UltraPaintWindow::BuildMenuBar() {
 }
 
 void UltraPaintWindow::BuildToolbar() {
-    // Two bars that read as one: the commands on the left, which give way
-    // when the window is narrow, and the zoom buttons at the right end, which
-    // stay - on the same bar they would be the first to go into the menu.
-    const auto makeBar = [](const std::string& id) {
-        auto bar = std::make_shared<UltraCanvasToolbar>(id, 0, 0, 0, kToolbarHeight);
-        ToolbarAppearance app = bar->GetAppearance();
-        app.showIconLabels = false;
-        app.style = ToolbarStyle::Flat;
-        app.hoverBackgroundColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
-        bar->SetAppearance(app);
-        return bar;
-    };
-    toolbar = makeBar("up-toolbar");
-    toolbar->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    zoomBar = makeBar("up-zoombar");
-    zoomBar->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    toolbar = std::make_shared<UltraCanvasToolbar>("up-toolbar", 0, 0, 0, kToolbarHeight);
+    toolbar->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    ToolbarAppearance app = toolbar->GetAppearance();
+    app.showIconLabels = false;
+    app.style = ToolbarStyle::Flat;
+    app.hoverBackgroundColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
+    toolbar->SetAppearance(app);
     toolbar->AddButton("up-tb-new", "", TexterIconPath("add-document.svg"), [this]() { CmdNew(); })->SetTooltip(Tr("New image (Ctrl+N)"));
     toolbar->AddButton("up-tb-open", "", TexterIconPath("folder-open.svg"), [this]() { CmdOpen(); })->SetTooltip(Tr("Open (Ctrl+O)"));
     toolbar->AddButton("up-tb-save", "", TexterIconPath("save.svg"), [this]() { CmdSave(); })->SetTooltip(Tr("Save (Ctrl+S)"));
@@ -787,28 +780,15 @@ void UltraPaintWindow::BuildToolbar() {
     // window too narrow for all of them lists the rest behind a chevron.
     toolbar->SetOverflowMode(ToolbarOverflowMode::Menu);
     if (auto more = toolbar->GetOverflowButton()) more->SetTooltip(Tr("More"));
-    zoomBar->AddSeparator("up-tb-s3");
-    zoomBar->AddButton("up-tb-zoomout", "", TexterIconPath("zoom-out.svg"), [this]() { if (surface) surface->ZoomOut(); })->SetTooltip(Tr("Zoom out (-)"));
-    zoomBar->AddButton("up-tb-zoomin", "", TexterIconPath("zoom-in.svg"), [this]() { if (surface) surface->ZoomIn(); })->SetTooltip(Tr("Zoom in (+)"));
-    zoomBar->AddButton("up-tb-fit", "", IconPath("zoom-fit.svg"), [this]() { if (surface) surface->ZoomToFit(); })->SetTooltip(Tr("Fit to window (Ctrl+0)"));
-    zoomBar->AddButton("up-tb-100", "", IconPath("zoom-100.svg"), [this]() { if (surface) surface->ZoomToActual(); })->SetTooltip(Tr("Actual pixels (Ctrl+1)"));
-    for (const auto& bar : { toolbar, zoomBar })
-        RoundBarButtons(*bar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
-
-    auto row = std::make_shared<UltraCanvasContainer>("up-toolbar-row", 0, 0, 0, 0);
-    row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
-    row->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    row->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    row->AddChild(toolbar);
-    row->AddChild(zoomBar);
-    window->AddChild(row);
+    RoundBarButtons(*toolbar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
+    window->AddChild(toolbar);
     BuildToolActions();
 }
 
 namespace {
     // The commands that go with a tool, in the order the main toolbar shows
     // them; "|" is a separator. Zoom and Pan have none of their own: the
-    // zoom buttons are always on the bar.
+    // zoom buttons are always in the status bar.
     std::vector<std::string> ToolActionIds(PaintToolId tool) {
         using T = PaintToolId;
         switch (tool) {
@@ -1264,13 +1244,17 @@ void UltraPaintWindow::ApplyLook() {
     if (statusBar) statusBar->SetBackgroundColor(LookColor(Color(228, 228, 232, 255), &ThemeRoles::raised));
 
     // the main toolbar: the theme over it, then its flat look
-    for (const auto& bar : { toolbar, zoomBar }) {
-        if (!bar) continue;
-        bar->ApplyTheme(theme);
-        ToolbarAppearance app = bar->GetAppearance();
+    if (toolbar) {
+        toolbar->ApplyTheme(theme);
+        ToolbarAppearance app = toolbar->GetAppearance();
         app.hoverBackgroundColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
-        bar->SetAppearance(app);
-        RoundBarButtons(*bar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
+        toolbar->SetAppearance(app);
+        RoundBarButtons(*toolbar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
+    }
+    // the zoom buttons in the status bar
+    if (zoomBar) {
+        zoomBar->ApplyTheme(theme);
+        StyleZoomBar();
     }
     // the tool palette and its slots
     if (palette) {
@@ -1326,7 +1310,6 @@ void UltraPaintWindow::BuildStatusBar() {
         return l;
     };
     statusPos  = mk("up-st-pos", 130, false);
-    statusZoom = mk("up-st-zoom", 80, false);
     statusSize = mk("up-st-size", 160, false);
     // "{0} x {1} px, {n} layers" runs longer in some languages: 160 at least,
     // as wide as the text when it needs more
@@ -1337,7 +1320,44 @@ void UltraPaintWindow::BuildStatusBar() {
         statusSize->boxConstraints = limits;
     }
     statusHint = mk("up-st-hint", 0, true);
+
+    // The zoom, at the right end: out, how much, in; the whole image, 100 %.
+    zoomBar = std::make_shared<UltraCanvasToolbar>("up-zoombar", 0, 0, 0, kStatusHeight);
+    zoomBar->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    zoomBar->SetPadding(0);
+    ToolbarAppearance app = zoomBar->GetAppearance();
+    app.showIconLabels = false;
+    app.style = ToolbarStyle::Flat;
+    app.iconSize = ToolbarIconSize::Small;
+    app.itemSpacing = 2;
+    zoomBar->SetAppearance(app);
+    const auto add = [this](const char* id, const char* icon, const std::string& tooltip, std::function<void()> run) {
+        auto b = zoomBar->AddButton(id, "", MenuIconPath(icon), std::move(run));
+        b->SetElementSize(kZoomButtonSize);   // a toolbar's own 32 px do not fit here
+        b->SetAcceptsFocus(false);            // the keys stay the canvas's: Space + drag pans
+        b->SetTooltip(tooltip);
+    };
+    add("up-zoom-out", "zoom-out.svg", Tr("Zoom out (-)"), [this]() { if (surface) surface->ZoomOut(); });
+    statusZoom = zoomBar->AddLabel("up-st-zoom", "");
+    statusZoom->SetFontSize(11);
+    statusZoom->SetAlignment(TextAlignment::Center);
+    statusZoom->size.width = CSSLayout::Dimension::Px(kZoomLabelWidth);   // the buttons stay where they are
+    add("up-zoom-in", "zoom-in.svg", Tr("Zoom in (+)"), [this]() { if (surface) surface->ZoomIn(); });
+    zoomBar->AddSeparator("up-zoom-sep");
+    add("up-zoom-fit", "zoom-fit.svg", Tr("Fit to window (Ctrl+0)"), [this]() { if (surface) surface->ZoomToFit(); });
+    add("up-zoom-100", "zoom-100.svg", Tr("Actual pixels (Ctrl+1)"), [this]() { if (surface) surface->ZoomToActual(); });
+    StyleZoomBar();
+    statusBar->AddChild(zoomBar);
     window->AddChild(statusBar);
+}
+
+void UltraPaintWindow::StyleZoomBar() {
+    if (!zoomBar) return;
+    ToolbarAppearance app = zoomBar->GetAppearance();
+    app.backgroundColor = Colors::Transparent;   // the status bar's own shows
+    app.hoverBackgroundColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
+    zoomBar->SetAppearance(app);
+    RoundBarButtons(*zoomBar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
 }
 
 void UltraPaintWindow::InstallShortcuts() {
@@ -1648,6 +1668,10 @@ void UltraPaintWindow::ShowStartPage(bool show) {
     startPage->SetVisible(show);
     if (tabStrip) tabStrip->SetVisible(strip);
     if (tabPages) tabPages->SetVisible(!show);
+    // There is nothing to zoom on the start page.
+    if (zoomBar)
+        for (const auto& item : zoomBar->GetItems())
+            if (auto b = std::dynamic_pointer_cast<UltraCanvasButton>(item)) b->SetDisabled(show);
     if (show) {
         // The canvas that goes out of sight gives the keyboard back.
         if (window) window->ClearFocus();
