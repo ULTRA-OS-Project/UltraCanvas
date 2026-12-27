@@ -76,7 +76,8 @@ def waiting():
 @transaction.atomic
 def decide(review: CampaignReview, actor, action: str, message: str = "", version: str = "") -> CampaignReview:
     """The operator's decision; `version` is the card that was on their page."""
-    review = CampaignReview.objects.select_for_update().select_related("campaign__publisher", "campaign__app__product").get(pk=review.pk)
+    # The row alone: a campaign need not have an app, and PostgreSQL locks nothing across such a join.
+    review = CampaignReview.objects.select_for_update().get(pk=review.pk)
     message = message.strip()
     if review.state != CampaignReview.WAITING:
         raise Refused(f"This one is decided: {review.get_state_display().lower()}.")
