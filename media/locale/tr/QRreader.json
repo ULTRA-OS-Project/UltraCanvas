@@ -1,0 +1,23 @@
+{
+  "@language": "tr",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "QR kodu içeren bir resmi buraya bırakın",
+  "Let go to read the code": "Kodu okumak için bırakın",
+  "Looking for a QR code…": "QR kodu aranıyor…",
+  "No QR code found": "QR kodu bulunamadı",
+  "Open link": "Bağlantıyı aç",
+  "Open picture": "Resim aç",
+  "or open a file, or paste a picture you copied": "veya bir dosya açın ya da kopyaladığınız bir resmi yapıştırın",
+  "Pasted picture": "Yapıştırılan resim",
+  "Phone number": "Telefon numarası",
+  "Showing 1 of {0} files.": "{0} dosyadan 1 tanesi gösteriliyor.",
+  "There is no picture to paste. Copy one first.": "Yapıştırılacak resim yok. Önce bir resim kopyalayın.",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "Daha net bir resim ya da kodun tamamını çevresindeki beyaz kenarla birlikte gösteren bir resim deneyin.",
+  "Web address": "Web adresi",
+  "You see the link before it opens in your browser. Your pictures stay on this computer.": "Bağlantıyı, tarayıcınızda açılmadan önce görürsünüz. Resimleriniz bu bilgisayarda kalır.",
+  "{0} is not a picture this computer can read.": "{0}, bu bilgisayarın okuyabildiği bir resim değil.",
+  "{n} QR code found": {
+    "one": "{n} QR kodu bulundu",
+    "other": "{n} QR kodu bulundu"
+  }
+}

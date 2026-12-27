@@ -1,0 +1,27 @@
+{
+  "@language": "ar",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "أفلِت صورة رمز QR هنا",
+  "Let go to read the code": "أفلِتها لقراءة الرمز",
+  "Looking for a QR code…": "جارٍ البحث عن رمز QR…",
+  "No QR code found": "لم يُعثر على رمز QR",
+  "Open link": "فتح الرابط",
+  "Open picture": "فتح صورة",
+  "or open a file, or paste a picture you copied": "أو افتح ملفًا، أو الصق صورة نسختها",
+  "Pasted picture": "صورة ملصقة",
+  "Phone number": "رقم الهاتف",
+  "Showing 1 of {0} files.": "يُعرض 1 من {0} من الملفات.",
+  "There is no picture to paste. Copy one first.": "لا توجد صورة للصقها. انسخ صورة أولًا.",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "جرّب صورة أوضح، أو صورة يظهر فيها الرمز كاملًا مع الحافة البيضاء حوله.",
+  "Web address": "عنوان ويب",
+  "You see the link before it opens in your browser. Your pictures stay on this computer.": "ترى الرابط قبل أن يُفتح في متصفحك. تبقى صورك على هذا الكمبيوتر.",
+  "{0} is not a picture this computer can read.": "ليس {0} صورة يستطيع هذا الكمبيوتر قراءتها.",
+  "{n} QR code found": {
+    "zero": "لم يُعثر على رموز QR ({n})",
+    "one": "عُثر على رمز QR واحد ({n})",
+    "two": "عُثر على رمزَي QR ({n})",
+    "few": "عُثر على {n} رموز QR",
+    "many": "عُثر على {n} رمز QR",
+    "other": "عُثر على {n} رمز QR"
+  }
+}

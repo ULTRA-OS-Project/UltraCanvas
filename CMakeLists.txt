@@ -391,6 +391,7 @@ if(EMSCRIPTEN)
     set(BUILD_ULTRAALBUM OFF CACHE BOOL "Build the UltraAlbum application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
+    set(BUILD_QRREADER OFF CACHE BOOL "Build the QRreader application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -535,6 +536,7 @@ if(IOS)
     set(BUILD_ULTRAALBUM OFF CACHE BOOL "Build the UltraAlbum application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
+    set(BUILD_QRREADER OFF CACHE BOOL "Build the QRreader application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -1046,6 +1048,14 @@ endif()
 option(BUILD_ULTRACHARMAP "Build the UltraCharMap application" ON)
 if(BUILD_ULTRACHARMAP)
     add_subdirectory(Apps/UltraCharMap)
+endif()
+
+# ===== QRREADER =====
+# The QR codes of a picture - a file, a dropped or a pasted one - read, and
+# the link in them shown and opened. Needs the QR decoder (zbar).
+option(BUILD_QRREADER "Build the QRreader application" ON)
+if(BUILD_QRREADER)
+    add_subdirectory(Apps/QRreader)
 endif()
 
 # ===== ULTRASNIP =====
@@ -3327,6 +3337,18 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # What QRreader makes of a code's content: which site a link really goes
+    # to, what may be opened at all, and what stays text. Headless.
+    if(TARGET QRreaderCore)
+        add_executable(QRreaderTests Tests/QRreaderTests.cpp)
+        target_link_libraries(QRreaderTests PRIVATE QRreaderCore)
+        set_target_properties(QRreaderTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME QRreaderTests COMMAND QRreaderTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Authenticator vault: confidentiality on disk, wrong-password refusal,
     # tamper detection over the whole container, and durability of each
     # mutation. Links only UltraCrypt, so it runs headless.
@@ -3677,7 +3699,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin FontFinder UltraCharMap UltraNewsAdmin UltraFeedback UltraFeedbackAdmin
+            UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraFeedback UltraFeedbackAdmin
             UltraAccount UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})

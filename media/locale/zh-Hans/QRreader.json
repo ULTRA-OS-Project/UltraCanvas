@@ -1,0 +1,22 @@
+{
+  "@language": "zh-Hans",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "将二维码图片拖放到此处",
+  "Let go to read the code": "松开即可读取二维码",
+  "Looking for a QR code…": "正在查找二维码…",
+  "No QR code found": "未找到二维码",
+  "Open link": "打开链接",
+  "Open picture": "打开图片",
+  "or open a file, or paste a picture you copied": "或打开文件，或粘贴您复制的图片",
+  "Pasted picture": "粘贴的图片",
+  "Phone number": "电话号码",
+  "Showing 1 of {0} files.": "正在显示 {0} 个文件中的 1 个。",
+  "There is no picture to paste. Copy one first.": "没有可粘贴的图片。请先复制一张图片。",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "请尝试更清晰的图片，或能看到完整二维码及其四周白边的图片。",
+  "Web address": "网址",
+  "You see the link before it opens in your browser. Your pictures stay on this computer.": "链接在浏览器中打开之前会先显示给您。您的图片会留在这台计算机上。",
+  "{0} is not a picture this computer can read.": "{0} 不是这台计算机能读取的图片。",
+  "{n} QR code found": {
+    "other": "找到 {n} 个二维码"
+  }
+}

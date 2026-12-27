@@ -1,0 +1,24 @@
+{
+  "@language": "ro",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "Plasați aici o imagine cu un cod QR",
+  "Let go to read the code": "Eliberați pentru a citi codul",
+  "Looking for a QR code…": "Se caută un cod QR…",
+  "No QR code found": "Nu s-a găsit niciun cod QR",
+  "Open link": "Deschide linkul",
+  "Open picture": "Deschidere imagine",
+  "or open a file, or paste a picture you copied": "sau deschideți un fișier ori lipiți o imagine copiată",
+  "Pasted picture": "Imagine lipită",
+  "Phone number": "Număr de telefon",
+  "Showing 1 of {0} files.": "Se afișează 1 din {0} fișiere.",
+  "There is no picture to paste. Copy one first.": "Nu există nicio imagine de lipit. Copiați mai întâi una.",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "Încercați o imagine mai clară sau una care arată întregul cod, cu marginea albă din jurul lui.",
+  "Web address": "Adresă web",
+  "You see the link before it opens in your browser. Your pictures stay on this computer.": "Vedeți linkul înainte ca acesta să se deschidă în browser. Imaginile dvs. rămân pe acest computer.",
+  "{0} is not a picture this computer can read.": "{0} nu este o imagine pe care acest computer o poate citi.",
+  "{n} QR code found": {
+    "one": "{n} cod QR găsit",
+    "few": "{n} coduri QR găsite",
+    "other": "{n} de coduri QR găsite"
+  }
+}

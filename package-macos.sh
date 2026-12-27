@@ -2416,6 +2416,16 @@ package_if_built "UltraCharMap" build_app_bundle \
     "public.app-category.utilities" \
     ""
 
+# Package QRreader: the QR code in a picture read, and its link opened (built
+# only with zbar)
+package_if_built "QRreader" build_app_bundle \
+    "QRreader" \
+    "QRreader" \
+    "com.cloverleaf.QRreader" \
+    "media/appicon/QRreader.png" \
+    "public.app-category.utilities" \
+    ""
+
 # Document types for UltraVideo (the video editor): its own projects as the
 # editor, and the media it edits under "Open With" without claiming them.
 ULTRAVIDEO_DOC_TYPES='    <key>CFBundleDocumentTypes</key>

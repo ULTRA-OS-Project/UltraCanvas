@@ -1,0 +1,23 @@
+{
+  "@language": "sv",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "Släpp en bild av en QR-kod här",
+  "Let go to read the code": "Släpp för att läsa koden",
+  "Looking for a QR code…": "Letar efter en QR-kod…",
+  "No QR code found": "Ingen QR-kod hittades",
+  "Open link": "Öppna länk",
+  "Open picture": "Öppna bild",
+  "or open a file, or paste a picture you copied": "eller öppna en fil, eller klistra in en bild som du har kopierat",
+  "Pasted picture": "Inklistrad bild",
+  "Phone number": "Telefonnummer",
+  "Showing 1 of {0} files.": "Visar 1 av {0} filer.",
+  "There is no picture to paste. Copy one first.": "Det finns ingen bild att klistra in. Kopiera en först.",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "Prova en skarpare bild, eller en som visar hela koden med den vita kanten runt om.",
+  "Web address": "Webbadress",
+  "You see the link before it opens in your browser. Your pictures stay on this computer.": "Du ser länken innan den öppnas i webbläsaren. Dina bilder stannar på den här datorn.",
+  "{0} is not a picture this computer can read.": "{0} är inte en bild som den här datorn kan läsa.",
+  "{n} QR code found": {
+    "one": "{n} QR-kod hittades",
+    "other": "{n} QR-koder hittades"
+  }
+}

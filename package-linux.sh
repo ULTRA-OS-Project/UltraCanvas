@@ -63,6 +63,8 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # installs them for the user; built only with UltraCrypt (libsodium) and UltraNet.
 # UltraCharMap is the character map: every character of any font, inserted
 # into a text or copied.
+# QRreader reads the QR code in a picture and opens its link; built only with
+# the QR decoder (zbar).
 # UltraAccount is the ULTRA OS account: sign-up, email and phone, subscription.
 # UltraWeb carries its WebAssembly engine (wasmtime) linked in statically.
 # UltraCanvasStart, the setup application, is in the bundle like every app;
@@ -74,7 +76,7 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 APPS=(UltraCanvasDemo Texter UltraFiler UltraMail UltraAIApp UltraViewer UltraPaint ArtCreator
       UltraNetMonitor DeviceExplorer ultramsg UOS-Settings UOS-Localisation
       UltraAuthenticator UltraAccount UltraPassword UltraClipboard UltraNotifications UltraToDo UltraAlbum UltraWeb UltraCanvasStart UltraPress
-      SmartHomeCenter UltraDBAdmin FontFinder UltraCharMap)
+      SmartHomeCenter UltraDBAdmin FontFinder UltraCharMap QRreader)
 
 # AnchorPoint is peer-to-peer file sharing: the window, and `anchorpoint-cli`,
 # the same transfers from a terminal. Both output to bin/.

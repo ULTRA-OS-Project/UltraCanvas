@@ -1,0 +1,16 @@
+#### 2026-12-27 *0.1.0*
+- **QRreader, the QR code reader of ULTRA OS.** It reads the QR code in a
+  picture - a poster you photographed, a screenshot, a code somebody sent
+  you - and opens the link in it.
+- **A start page that needs no explaining**: a QR code in a scanner's frame,
+  on the place to drop a picture. *Open picture* and *Paste* do the same
+  without dragging, and a picture can be dropped or pasted at any time later.
+- **The picture is shown with its codes outlined**, and beside it what each
+  one says. Several codes in a picture are numbered.
+- **You see where a link goes before it opens.** Nothing opens by itself; the
+  site a link really leads to stands on top, also where the link is written
+  to look like another one. Only web, mail and phone addresses can be opened;
+  any other text can be read and copied.
+- **Codes are found in difficult pictures**: at an angle, in uneven light, in
+  a pale print, light on dark, small in a large photo.
+- In all 30 languages, in the light and the dark look.

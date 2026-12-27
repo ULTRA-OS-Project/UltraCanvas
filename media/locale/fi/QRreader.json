@@ -1,0 +1,23 @@
+{
+  "@language": "fi",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "Pudota QR-koodin kuva tähän",
+  "Let go to read the code": "Vapauta, niin koodi luetaan",
+  "Looking for a QR code…": "Etsitään QR-koodia…",
+  "No QR code found": "QR-koodia ei löytynyt",
+  "Open link": "Avaa linkki",
+  "Open picture": "Avaa kuva",
+  "or open a file, or paste a picture you copied": "tai avaa tiedosto tai liitä kopioimasi kuva",
+  "Pasted picture": "Liitetty kuva",
+  "Phone number": "Puhelinnumero",
+  "Showing 1 of {0} files.": "Näytetään 1/{0} tiedostosta.",
+  "There is no picture to paste. Copy one first.": "Liitettävää kuvaa ei ole. Kopioi kuva ensin.",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "Kokeile terävämpää kuvaa tai kuvaa, jossa näkyy koko koodi ja sen ympärillä oleva valkoinen reuna.",
+  "Web address": "Verkko-osoite",
+  "You see the link before it opens in your browser. Your pictures stay on this computer.": "Näet linkin ennen kuin se avautuu selaimessa. Kuvasi pysyvät tällä tietokoneella.",
+  "{0} is not a picture this computer can read.": "{0} ei ole kuva, jota tämä tietokone osaa lukea.",
+  "{n} QR code found": {
+    "one": "Löytyi {n} QR-koodi",
+    "other": "Löytyi {n} QR-koodia"
+  }
+}

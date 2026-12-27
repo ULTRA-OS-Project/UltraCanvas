@@ -1,0 +1,24 @@
+{
+  "@language": "cs",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "Přetáhněte sem obrázek s QR kódem",
+  "Let go to read the code": "Uvolněním kód přečtete",
+  "Looking for a QR code…": "Hledá se QR kód…",
+  "No QR code found": "Nebyl nalezen žádný QR kód",
+  "Open link": "Otevřít odkaz",
+  "Open picture": "Otevřít obrázek",
+  "or open a file, or paste a picture you copied": "nebo otevřete soubor či vložte zkopírovaný obrázek",
+  "Pasted picture": "Vložený obrázek",
+  "Phone number": "Telefonní číslo",
+  "Showing 1 of {0} files.": "Zobrazuje se 1 z {0} souborů.",
+  "There is no picture to paste. Copy one first.": "Není co vložit, ve schránce není obrázek. Nejprve nějaký zkopírujte.",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "Zkuste ostřejší obrázek nebo takový, na kterém je vidět celý kód i s bílým okrajem kolem něj.",
+  "Web address": "Webová adresa",
+  "You see the link before it opens in your browser. Your pictures stay on this computer.": "Odkaz uvidíte dříve, než se otevře v prohlížeči. Vaše obrázky zůstávají v tomto počítači.",
+  "{0} is not a picture this computer can read.": "{0} není obrázek, který tento počítač dokáže přečíst.",
+  "{n} QR code found": {
+    "one": "Nalezen {n} QR kód",
+    "few": "Nalezeny {n} QR kódy",
+    "other": "Nalezeno {n} QR kódů"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "@language": "zh-Hant",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "將 QR 碼圖片拖放到此處",
+  "Let go to read the code": "放開即可讀取 QR 碼",
+  "Looking for a QR code…": "正在尋找 QR 碼…",
+  "No QR code found": "找不到 QR 碼",
+  "Open link": "開啟連結",
+  "Open picture": "開啟圖片",
+  "or open a file, or paste a picture you copied": "或開啟檔案，或貼上您複製的圖片",
+  "Pasted picture": "貼上的圖片",
+  "Phone number": "電話號碼",
+  "Showing 1 of {0} files.": "正在顯示 {0} 個檔案中的 1 個。",
+  "There is no picture to paste. Copy one first.": "沒有可貼上的圖片。請先複製一張圖片。",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "請嘗試更清晰的圖片，或能看到完整 QR 碼及其四周白邊的圖片。",
+  "Web address": "網址",
+  "You see the link before it opens in your browser. Your pictures stay on this computer.": "連結在瀏覽器中開啟之前會先顯示給您。您的圖片會留在這台電腦上。",
+  "{0} is not a picture this computer can read.": "{0} 不是這台電腦可讀取的圖片。",
+  "{n} QR code found": {
+    "other": "找到 {n} 個 QR 碼"
+  }
+}

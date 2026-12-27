@@ -1,5 +1,7 @@
 // libspecific/Cairo/RenderContextCairo.cpp
 // Cairo support implementation for UltraCanvas Framework
+// Version: 1.0.22 - a rounded border in one dash pattern all round goes round its corners; they were
+//                   left open between the four dashed sides (every drop zone)
 // Version: 1.0.21 - DrawPartOfPixmap measures the pixmap unrounded and draws the part of a source
 //                   rectangle on it: at a fractional device scale the whole picture read one pixel
 //                   past GetWidth() and nothing was drawn (the profile picture cropper stayed black)
@@ -1720,6 +1722,32 @@ namespace UltraCanvas {
             SetFillRule(FillRule::EvenOdd);
             SetFillPaint(borderTopColor);
             Fill();
+            PopState();
+            return;
+        }
+
+        // One dash pattern all round a rounded box: a single stroke that goes
+        // round the corners too, which sides stroked one by one leave open.
+        auto sameDashed = [&](double w, const Color& c, const UCDashPattern& d) {
+            return w == tw && d.dashes == borderTopPattern.dashes && d.offset == borderTopPattern.offset &&
+                   c.r == borderTopColor.r && c.g == borderTopColor.g && c.b == borderTopColor.b &&
+                   c.a == borderTopColor.a;
+        };
+        if (tw > 0 && hasInner && !borderTopPattern.dashes.empty() &&
+            topLeftRadius + topRightRadius + bottomRightRadius + bottomLeftRadius > 0 &&
+            sameDashed(rw, borderRightColor, borderRightPattern) &&
+            sameDashed(bw, borderBottomColor, borderBottomPattern) &&
+            sameDashed(lw, borderLeftColor, borderLeftPattern)) {
+            const double half = tw / 2.0;
+            ClearPath();
+            roundedPath(x + half, y + half, width - tw, height - tw, std::max(0.0, topLeftRadius - half),
+                        std::max(0.0, topRightRadius - half), std::max(0.0, bottomRightRadius - half),
+                        std::max(0.0, bottomLeftRadius - half));
+            SetStrokeWidth(tw);
+            SetStrokePaint(borderTopColor);
+            SetLineDash(borderTopPattern);
+            Stroke();
+            SetLineDash(UCDashPattern());
             PopState();
             return;
         }

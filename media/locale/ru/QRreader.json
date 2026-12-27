@@ -1,0 +1,24 @@
+{
+  "@language": "ru",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "Перетащите сюда изображение с QR-кодом",
+  "Let go to read the code": "Отпустите, чтобы прочитать код",
+  "Looking for a QR code…": "Поиск QR-кода…",
+  "No QR code found": "QR-код не найден",
+  "Open link": "Открыть ссылку",
+  "Open picture": "Открыть изображение",
+  "or open a file, or paste a picture you copied": "или откройте файл либо вставьте скопированное изображение",
+  "Pasted picture": "Вставленное изображение",
+  "Phone number": "Номер телефона",
+  "Showing 1 of {0} files.": "Показан 1 файл из {0}.",
+  "There is no picture to paste. Copy one first.": "Нет изображения для вставки. Сначала скопируйте его.",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "Попробуйте более чёткое изображение или такое, на котором код виден целиком вместе с белой каймой вокруг него.",
+  "Web address": "Веб-адрес",
+  "You see the link before it opens in your browser. Your pictures stay on this computer.": "Вы видите ссылку до того, как она откроется в браузере. Ваши изображения остаются на этом компьютере.",
+  "{0} is not a picture this computer can read.": "«{0}» — не изображение, которое может прочитать этот компьютер.",
+  "{n} QR code found": {
+    "one": "Найден {n} QR-код",
+    "few": "Найдено {n} QR-кода",
+    "many": "Найдено {n} QR-кодов"
+  }
+}

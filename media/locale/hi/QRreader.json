@@ -1,0 +1,23 @@
+{
+  "@language": "hi",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "QR कोड का चित्र यहाँ छोड़ें",
+  "Let go to read the code": "कोड पढ़ने के लिए छोड़ दें",
+  "Looking for a QR code…": "QR कोड खोजा जा रहा है…",
+  "No QR code found": "कोई QR कोड नहीं मिला",
+  "Open link": "लिंक खोलें",
+  "Open picture": "चित्र खोलें",
+  "or open a file, or paste a picture you copied": "या कोई फ़ाइल खोलें, या कॉपी किया हुआ चित्र चिपकाएँ",
+  "Pasted picture": "चिपकाया गया चित्र",
+  "Phone number": "फ़ोन नंबर",
+  "Showing 1 of {0} files.": "{0} में से 1 फ़ाइल दिखाई जा रही है।",
+  "There is no picture to paste. Copy one first.": "चिपकाने के लिए कोई चित्र नहीं है। पहले एक चित्र कॉपी करें।",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "अधिक साफ़ चित्र आज़माएँ, या ऐसा चित्र जिसमें पूरा कोड उसके चारों ओर के सफ़ेद किनारे के साथ दिखे।",
+  "Web address": "वेब पता",
+  "You see the link before it opens in your browser. Your pictures stay on this computer.": "लिंक आपके ब्राउज़र में खुलने से पहले आपको दिखता है। आपके चित्र इसी कंप्यूटर पर रहते हैं।",
+  "{0} is not a picture this computer can read.": "{0} ऐसा चित्र नहीं है जिसे यह कंप्यूटर पढ़ सके।",
+  "{n} QR code found": {
+    "one": "{n} QR कोड मिला",
+    "other": "{n} QR कोड मिले"
+  }
+}

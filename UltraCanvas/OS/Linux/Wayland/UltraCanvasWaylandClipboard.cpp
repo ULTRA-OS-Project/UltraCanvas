@@ -132,6 +132,10 @@ namespace UltraCanvas {
             }
             if (self->dragWindow && !files.empty()) {
                 self->DeliverDragEvent(static_cast<int>(UCEventType::Drop), true, files);
+            } else if (self->dragWindow && self->dragOfferHasFiles) {
+                // No file on this computer (a picture's web address): the
+                // window that was told of the drag hears that it is over.
+                self->DeliverDragEvent(static_cast<int>(UCEventType::DragLeave), false, {});
             }
             if (self->dragOffer) {
                 wl_data_offer_destroy(self->dragOffer->offer);

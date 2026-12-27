@@ -1,0 +1,24 @@
+{
+  "@language": "uk",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "Перетягніть сюди зображення з QR-кодом",
+  "Let go to read the code": "Відпустіть, щоб прочитати код",
+  "Looking for a QR code…": "Пошук QR-коду…",
+  "No QR code found": "QR-код не знайдено",
+  "Open link": "Відкрити посилання",
+  "Open picture": "Відкрити зображення",
+  "or open a file, or paste a picture you copied": "або відкрийте файл чи вставте скопійоване зображення",
+  "Pasted picture": "Вставлене зображення",
+  "Phone number": "Номер телефону",
+  "Showing 1 of {0} files.": "Показано 1 файл із {0}.",
+  "There is no picture to paste. Copy one first.": "Немає зображення для вставлення. Спочатку скопіюйте його.",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "Спробуйте чіткіше зображення або таке, на якому код видно повністю разом із білою облямівкою навколо нього.",
+  "Web address": "Вебадреса",
+  "You see the link before it opens in your browser. Your pictures stay on this computer.": "Ви бачите посилання до того, як воно відкриється в браузері. Ваші зображення залишаються на цьому комп'ютері.",
+  "{0} is not a picture this computer can read.": "«{0}» — не зображення, яке може прочитати цей комп'ютер.",
+  "{n} QR code found": {
+    "one": "Знайдено {n} QR-код",
+    "few": "Знайдено {n} QR-коди",
+    "many": "Знайдено {n} QR-кодів"
+  }
+}

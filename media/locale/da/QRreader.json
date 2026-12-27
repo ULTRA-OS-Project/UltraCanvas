@@ -1,0 +1,23 @@
+{
+  "@language": "da",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "Slip et billede af en QR-kode her",
+  "Let go to read the code": "Slip for at læse koden",
+  "Looking for a QR code…": "Leder efter en QR-kode…",
+  "No QR code found": "Ingen QR-kode fundet",
+  "Open link": "Åbn link",
+  "Open picture": "Åbn billede",
+  "or open a file, or paste a picture you copied": "eller åbn en fil, eller indsæt et billede, du har kopieret",
+  "Pasted picture": "Indsat billede",
+  "Phone number": "Telefonnummer",
+  "Showing 1 of {0} files.": "Viser 1 af {0} filer.",
+  "There is no picture to paste. Copy one first.": "Der er intet billede at indsætte. Kopiér først et.",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "Prøv et skarpere billede, eller et, der viser hele koden med den hvide kant omkring.",
+  "Web address": "Webadresse",
+  "You see the link before it opens in your browser. Your pictures stay on this computer.": "Du ser linket, før det åbnes i din browser. Dine billeder bliver på denne computer.",
+  "{0} is not a picture this computer can read.": "{0} er ikke et billede, som denne computer kan læse.",
+  "{n} QR code found": {
+    "one": "{n} QR-kode fundet",
+    "other": "{n} QR-koder fundet"
+  }
+}
