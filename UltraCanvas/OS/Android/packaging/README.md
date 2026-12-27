@@ -97,9 +97,9 @@ scripts/android-package-apk.sh --abi x86_64 \
    library is left to the device, one the NDK ships (`libc++_shared.so`) is
    copied in, and anything else stops the packaging. Without
    `libc++_shared.so` the activity cannot even load the app.
-5. `zipalign` puts the library on a page boundary, and `apksigner` signs with
-   a key made for the run: a debug APK for a test install, not one for a
-   store. The script then verifies the signature and prints what a device
+5. `zipalign` puts the library on a page boundary, and `apksigner` signs: with
+   the project's key where the environment has it, otherwise with one made for
+   the run (*Signing*, below). The script then verifies the signature and prints what a device
    reads from the package.
 
 The assets are the set the demo's WebAssembly page preloads (about 53 MB):
@@ -165,6 +165,44 @@ Keep `assets/` small: everything there is copied into the app's private storage
 on first launch, so it costs install size **and** disk.
 
 ## Signing
+
+Android installs an update only over an app signed with the same key; over any
+other it refuses, and the user has to uninstall first, which deletes the app's
+data. So every APK built from `main` is signed with one key, the project's.
+
+| Repository secret | What |
+|---|---|
+| `ANDROID_KEYSTORE` | the key and its certificate: a PKCS#12 file with that one key, base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | the password of that file |
+
+`scripts/android-make-signing-key.sh` makes the key and says how to store the
+two. It is run once, by whoever keeps the key, on their own computer; it needs
+only `openssl` (Git Bash has it on Windows). **Keep a copy of the folder it
+writes:** GitHub does not give a secret back, and without the key no installed
+app can be updated again.
+
+Who signs with what:
+
+| Build | Key |
+|---|---|
+| `main` (a push, the weekly run, a release) | the project's |
+| a pull request, a branch, your own computer | one made for that run: a test install |
+| `main` while the secrets are not set | one made for that run, and releases carry no APK |
+
+A pull request never gets the key: its code has not been accepted yet, and an
+APK it signed would install over the real app.
+
+### On the GitHub release
+
+When `build.yml` has made a version's release it starts `android-build.yml`
+with `release` ticked. That run builds UltraAlbum from the same commit and
+attaches it as `UltraAlbum-Android-arm64.apk`, some twenty minutes after the
+release appears. For a release that has none, use *Run workflow* on the
+Android build: branch `main`, `release` ticked, `sha` the full id of the
+version's commit ("Changelog: x.y.z"). A commit from before the project had a
+key is refused: its packaging script would sign with a key of its own.
+
+### Compared with the desktop
 
 `apksigner` replaces the desktop `SignUltraDemo.ps1` / `package-*.sh`
 machinery. Note that `package-linux.sh`'s "exclude host-provided libraries"

@@ -51,6 +51,19 @@ name: Android build
 # the Chats, Me and New chat pages, a group, and its composer above the soft
 # keyboard (scripts/android-emulator-chatcube.sh), a screenshot of each.
 #
+# Signing: a build of main signs its APKs with the project's own key, kept in
+# the secrets ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD, so a new build
+# installs over the old one. A pull request's build, a branch's, and main's
+# while the secrets are not set, sign with a key made for the run
+# (UltraCanvas/OS/Android/packaging/README.md, *Signing*).
+#
+# A release: build.yml starts this workflow with `release` once it has made
+# a version's GitHub release. That run builds UltraAlbum for arm64-v8a alone,
+# from the version's commit, and the publish-apk job attaches it to the
+# release as UltraAlbum-Android-arm64.apk. By hand (Run workflow on main,
+# `release` ticked, `sha` the version's commit) it does the same for a
+# release that has none.
+#
 # Also once a week on main, to keep that cache warm for everyone. A cache a
 # pull request saves can be read by that pull request alone; only main's are
 # shared. Main otherwise builds this only when the Android build itself
@@ -137,6 +150,15 @@ on:
       - 'CMakeLists.txt'
       - 'UltraCanvas/CMakeLists.txt'
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Build UltraAlbum and attach it to the GitHub release of the commit's version - main only"
+        type: boolean
+        default: false
+      sha:
+        description: "Commit to build, on main (empty = branch head)"
+        type: string
+        default: ""
   # Mondays 03:17 UTC: off the hour, when GitHub's scheduler is least
   # crowded. A schedule always runs on the default branch.
   schedule:
@@ -148,9 +170,11 @@ on:
 # skipped, must not cancel the pull request's build in progress. So does a
 # run started by hand (Run workflow - the Android-only build, as build.yml's
 # one-row inputs are for the desktop rows): in the branch's group a push to
-# its pull request cancelled it.
+# its pull request cancelled it. And a release's run has a group for its
+# commit: a group keeps one waiting run, so of three releases made close
+# together the second would have been dropped.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ github.event.action == 'labeled' && github.event.label.name != 'ci:emulator' && '-other-label' || '' }}${{ github.event_name == 'workflow_dispatch' && '-dispatch' || '' }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ github.event.action == 'labeled' && github.event.label.name != 'ci:emulator' && '-other-label' || '' }}${{ inputs.release && format('-release-{0}', inputs.sha || github.sha) || (github.event_name == 'workflow_dispatch' && '-dispatch' || '') }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -171,9 +195,10 @@ jobs:
       # that touched the paths above). The list is chosen whole: a row
       # dropped with `exclude` comes back as a job of its own from its
       # `include` entry (build.yml's gate says how). A pull request labelled
-      # `ci:emulator` builds both, as main does, for the emulator jobs.
+      # `ci:emulator` builds both, as main does, for the emulator jobs. A
+      # release's run builds what it attaches, arm64-v8a alone.
       matrix:
-        include: ${{ fromJSON((github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:emulator')) && '[{"abi":"arm64-v8a","triplet":"arm64-android"}]' || '[{"abi":"arm64-v8a","triplet":"arm64-android"},{"abi":"x86_64","triplet":"x64-android"}]') }}
+        include: ${{ fromJSON((inputs.release || github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:emulator')) && '[{"abi":"arm64-v8a","triplet":"arm64-android"}]' || '[{"abi":"arm64-v8a","triplet":"arm64-android"},{"abi":"x86_64","triplet":"x64-android"}]') }}
     env:
       ABI: ${{ matrix.abi }}
       TRIPLET: ${{ matrix.triplet }}
@@ -182,7 +207,32 @@ jobs:
       # honours VCPKG_DOWNLOADS over its own downloads/ folder).
       VCPKG_DOWNLOADS: ${{ github.workspace }}/.vcpkg/downloads
     steps:
+      # Before anything of that commit runs: main's builds hold the signing
+      # key, so a commit named by hand must be one main has. And a release's
+      # run ends here, not after the build, when it could not attach the APK.
+      - name: Check the commit and the release asked for
+        if: inputs.release || inputs.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE: ${{ inputs.release }}
+          SHA: ${{ inputs.sha || github.sha }}
+          HAVE_KEY: ${{ secrets.ANDROID_KEYSTORE != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          set -eu
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full commit id, not '$SHA'"; exit 1; }
+          status=$(gh api "repos/$REPO/compare/main...$SHA" --jq .status)
+          case "$status" in
+            identical|behind) ;;
+            *) echo "::error::$SHA is not on main ($status)"; exit 1 ;;
+          esac
+          [ "$RELEASE" = true ] || exit 0
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::a release is built from main, not $GITHUB_REF"; exit 1; }
+          [ "$HAVE_KEY" = true ] || { echo "::error::ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD are not set - UltraCanvas/OS/Android/packaging/README.md, Signing"; exit 1; }
+
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha || github.sha }}
 
       # The packages and package lists of the last run on main, as build.yml's
       # Linux rows keep them (scripts/ci-apt.sh cache-in): fetched only when
@@ -369,6 +419,7 @@ jobs:
       # missing from the sysroot's link lists shows, which the static core
       # cannot show.
       - name: Build the demo app library
+        if: ${{ !inputs.release }}
         run: |
           sysroot="$RUNNER_TEMP/android-sysroot/$TRIPLET"
           export PKG_CONFIG_LIBDIR="$sysroot/lib/pkgconfig:$sysroot/share/pkgconfig"
@@ -381,6 +432,7 @@ jobs:
       # the library's dynamic symbol table - one missing is an app that shows
       # nothing, or one that crashes on its first keystroke.
       - name: Check the demo library's entry points
+        if: ${{ !inputs.release }}
         run: |
           lib="$(find build-android -name libUltraCanvasDemo.so -print -quit)"
           if [ -z "$lib" ]; then
@@ -406,6 +458,10 @@ jobs:
       # signature. The script verifies the signature and prints what a device
       # reads from the package (name, SDK levels, native code).
       - name: Package the demo APK
+        if: ${{ !inputs.release }}
+        env:
+          ANDROID_KEYSTORE: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
           scripts/android-package-apk.sh --abi "$ABI" \
             --lib build-android/lib/libUltraCanvasDemo.so \
@@ -413,6 +469,7 @@ jobs:
             --ndk "$ANDROID_NDK_LATEST_HOME"
 
       - name: Upload the demo APK
+        if: ${{ !inputs.release }}
         uses: actions/upload-artifact@v6
         with:
           name: UltraCanvasDemo-${{ matrix.abi }}
@@ -423,6 +480,7 @@ jobs:
       # MobilePC: UltraDesktop, UltraFiler, Texter, UltraViewer, UltraPaint and ArtCreator in one
       # app library on the desktop mode, against the same sysroot.
       - name: Build the MobilePC app library
+        if: ${{ !inputs.release }}
         run: |
           sysroot="$RUNNER_TEMP/android-sysroot/$TRIPLET"
           export PKG_CONFIG_LIBDIR="$sysroot/lib/pkgconfig:$sysroot/share/pkgconfig"
@@ -430,6 +488,7 @@ jobs:
 
       # As the demo's: the activity's entry point and every native method.
       - name: Check the MobilePC library's entry points
+        if: ${{ !inputs.release }}
         run: |
           lib="$(find build-android -name libMobilePC.so -print -quit)"
           if [ -z "$lib" ]; then
@@ -451,6 +510,10 @@ jobs:
       # Its own manifest, assets and icon, and its own version (line 1 of
       # Docs/MobilePC/CHANGELOG.md).
       - name: Package the MobilePC APK
+        if: ${{ !inputs.release }}
+        env:
+          ANDROID_KEYSTORE: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
           version="$(sed -n '1s/^#### [0-9-]* \*\([0-9.]*\)\*.*/\1/p' Docs/MobilePC/CHANGELOG.md)"
           scripts/android-package-apk.sh --abi "$ABI" \
@@ -463,6 +526,7 @@ jobs:
             --version-name "$version"
 
       - name: Upload the MobilePC APK
+        if: ${{ !inputs.release }}
         uses: actions/upload-artifact@v6
         with:
           name: MobilePC-${{ matrix.abi }}
@@ -500,6 +564,9 @@ jobs:
       # Its own manifest, assets and icon, and its own version (line 1 of
       # Docs/UltraAlbum/CHANGELOG.md).
       - name: Package the UltraAlbum APK
+        env:
+          ANDROID_KEYSTORE: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
           version="$(sed -n '1s/^#### [0-9-]* \*\([0-9.]*\)\*.*/\1/p' Docs/UltraAlbum/CHANGELOG.md)"
           scripts/android-package-apk.sh --abi "$ABI" \
@@ -530,6 +597,57 @@ jobs:
             build-android/CMakeFiles/CMakeConfigureLog.yaml
           if-no-files-found: ignore
 
+  # UltraAlbum on the version's GitHub release, where anyone can download it
+  # without signing in and nothing expires. The name carries no version, so
+  # https://github.com/<repo>/releases/latest/download/UltraAlbum-Android-arm64.apk
+  # is always the newest release's.
+  publish-apk:
+    name: Attach UltraAlbum to the release
+    needs: android
+    if: inputs.release && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the version's changelog
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          sparse-checkout: Docs/UltraCanvas/CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
+      - name: Download the UltraAlbum APK
+        uses: actions/download-artifact@v6
+        with:
+          name: UltraAlbum-arm64-v8a
+          path: apk
+
+      # A commit from before the packaging script knew the key signs with the
+      # run's own, which no later version could be installed over.
+      - name: Check who signed it
+        run: |
+          set -eu
+          apksigner="$(ls -d "${ANDROID_SDK_ROOT:-$ANDROID_HOME}"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$apksigner" verify --print-certs apk/UltraAlbum-arm64-v8a.apk | tee signer.txt
+          grep -q 'certificate SHA-256 digest' signer.txt || { echo "::error::no signer found in the APK"; exit 1; }
+          if grep -q 'CN=Android Debug' signer.txt; then
+            echo "::error::the APK is signed with a key made for the run, not the project's: not attached"
+            exit 1
+          fi
+
+      - name: Attach it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          version=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+\.[0-9]+\.[0-9]+)\*.*/\1/p' Docs/UltraCanvas/CHANGELOG.md)
+          [ -n "$version" ] || { echo "::error::no version on the first line of Docs/UltraCanvas/CHANGELOG.md"; exit 1; }
+          mv apk/UltraAlbum-arm64-v8a.apk apk/UltraAlbum-Android-arm64.apk
+          gh release upload "v$version" apk/UltraAlbum-Android-arm64.apk --repo "$REPO" --clobber
+          echo "https://github.com/$REPO/releases/tag/v$version" | tee -a "$GITHUB_STEP_SUMMARY"
+
   # ChatCube for Android: as the demo above, with the sysroot's chatcube
   # feature and ChatCube's library, manifest and assets.
   chatcube:
@@ -539,7 +657,7 @@ jobs:
     # emulator-chatcube job runs; any other pull request none (see the
     # android job's matrix). A label other than ci:emulator added later
     # leaves the earlier results as they are, as the android job does.
-    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ci:emulator') && (github.event.action != 'labeled' || github.event.label.name == 'ci:emulator'))
+    if: (github.event_name != 'pull_request' && !inputs.release) || (contains(github.event.pull_request.labels.*.name, 'ci:emulator') && (github.event.action != 'labeled' || github.event.label.name == 'ci:emulator'))
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
@@ -703,6 +821,9 @@ jobs:
           exit "$missing"
 
       - name: Package the ChatCube APK
+        env:
+          ANDROID_KEYSTORE: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
           version="$(head -1 Docs/ChatCube/CHANGELOG.md | grep -o '\*[0-9][0-9.]*\*' | tr -d '*')"
           scripts/android-package-apk.sh --abi "$ABI" \
@@ -752,7 +873,7 @@ jobs:
     needs: android
     # It runs the x86_64 APK, which main builds, and a pull request labelled
     # ci:emulator (see the android job).
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')
+    if: (github.event_name != 'pull_request' && !inputs.release) || contains(github.event.pull_request.labels.*.name, 'ci:emulator')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -819,7 +940,7 @@ jobs:
     # It runs the x86_64 APK, which main builds, and a pull request labelled
     # ci:emulator. Not after a run whose android job was skipped (a label
     # other than ci:emulator added): there is no APK to download.
-    if: ${{ !cancelled() && needs.android.result != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
+    if: ${{ !cancelled() && needs.android.result != 'skipped' && !inputs.release && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -863,7 +984,7 @@ jobs:
   emulator-ultraalbum:
     name: android emulator (UltraAlbum, Android 14)
     needs: android
-    if: ${{ !cancelled() && needs.android.result != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
+    if: ${{ !cancelled() && needs.android.result != 'skipped' && !inputs.release && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -915,7 +1036,7 @@ jobs:
   emulator-chatcube:
     name: android emulator (ChatCube, 420 dpi)
     needs: chatcube
-    if: ${{ !cancelled() && needs.chatcube.result != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
+    if: ${{ !cancelled() && needs.chatcube.result != 'skipped' && !inputs.release && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

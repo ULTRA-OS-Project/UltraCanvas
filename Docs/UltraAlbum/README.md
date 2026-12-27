@@ -13,6 +13,23 @@ nothing leaves the phone.
 - [Building](#building)
 - [Not there yet](#not-there-yet)
 
+## Installing it
+
+For a phone with Android 9 or later, 64-bit ARM (nearly every phone):
+
+1. On the phone, open
+   [the newest release's UltraAlbum](https://github.com/ULTRA-OS-Project/UltraCanvas/releases/latest/download/UltraAlbum-Android-arm64.apk).
+   A release gets it about twenty minutes after it appears; until then the
+   link finds nothing, and the
+   [list of releases](https://github.com/ULTRA-OS-Project/UltraCanvas/releases)
+   has the one before.
+2. Open the downloaded file. The first time, Android asks to allow the
+   browser to install apps.
+
+A newer one installs over it and keeps your settings. Only a test build from
+before the releases carried it has to be uninstalled first; your photos stay
+where they are.
+
 ## Using it
 
 | | |
