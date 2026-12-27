@@ -5,6 +5,8 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.13.1 - whether a spare copy says a word is asked of its values: "device", "salt" and "user" are words
+//                   of the list too, and one run in 430 that drew one failed
 // Version: 0.13.0 - a computer that holds the ID and is none of its devices is linked, or the ID recovered on it
 //                   (part "twin", a go of its own): its chats, its password and what was written on it stay,
 //                   and the ID comes back there with recovery off
@@ -905,6 +907,26 @@ void TestAPassphraseIsSixWordsOfTheList() {
     CHECK(!ReadSpareWords(Joined(five) + " abacuss", read, problem) && problem.find("\"abacuss\"") != std::string::npos);
 }
 
+// Whether one of the words is a value in it, however deep. (Not whether it is
+// a name: "device", "salt" and "user" are words of the list and names of a
+// copy's fields, whatever was drawn.)
+bool SaysAWord(const JSONValue& json, const std::vector<std::string>& words) {
+    if (json.IsString()) return std::find(words.begin(), words.end(), json.GetString()) != words.end();
+    if (json.IsObject()) {
+        for (const auto& member : json.GetMembers())
+            if (SaysAWord(member.second, words)) return true;
+    }
+    for (size_t i = 0; json.IsArray() && i < json.GetSize(); ++i)
+        if (SaysAWord(json.At(i), words)) return true;
+    return false;
+}
+
+bool CopySaysAWord(const std::string& copy, const std::vector<std::string>& words) {
+    UltraCanvas::JSONParseResult parsed;
+    const JSONValue json = UltraCanvas::JSON::Parse(copy, &parsed);
+    return !parsed.success || SaysAWord(json, words) || copy.find(SparePassphrase(words)) != std::string::npos;
+}
+
 // The ID's key under the passphrase: opened by it, on the device it was made
 // for, and by nothing else.
 void TestASpareKeyOpensWithItsWordsOnItsDevice() {
@@ -921,7 +943,17 @@ void TestASpareKeyOpensWithItsWordsOnItsDevice() {
     CHECK(ReadSpareKeyNote(copy, note) && note.userId == alice.id.userId && note.deviceId == phoneId &&
           note.madeMs == 1234);
     CHECK(copy.find(Base64(alice.id.signPublic)) == std::string::npos);
-    for (const std::string& word : words) CHECK(copy.find("\"" + word + "\"") == std::string::npos);
+    CHECK(!CopySaysAWord(copy, words));
+    const std::vector<std::string> alsoNames = {"device", "salt", "user", "zoom", "abacus", "device"};
+    std::string named;
+    CHECK(SealSpareKey(alice.id, phoneId, alsoNames, 1234, named, error) && !CopySaysAWord(named, alsoNames));
+    {   // (It is seen when it does, inside the "kdf" too.)
+        UltraCanvas::JSONParseResult parsed;
+        JSONValue telling = UltraCanvas::JSON::Parse(named, &parsed), kdf = telling["kdf"];
+        kdf.Set("hint", JSONValue(alsoNames[3]));
+        telling.Set("kdf", kdf);
+        CHECK(CopySaysAWord(UltraCanvas::JSON::Serialize(telling), alsoNames));
+    }
     // Two copies of one key under one passphrase are not the same bytes (a new salt each).
     std::string again;
     CHECK(SealSpareKey(alice.id, phoneId, words, 1234, again, error) && again != copy);
