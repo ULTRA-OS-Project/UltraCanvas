@@ -20,3 +20,28 @@
   its `DragEnter` and `DragOver` and then heard nothing, so a drop highlight
   stayed lit until the next drag. It gets a `DragLeave` now, on X11 and on
   Wayland.
+- **QRreader is an Android and an iOS app as well** (`libQRreader.so`,
+  `QRreader.app`; `BUILD_QRREADER`). `android-build.yml` and `ios-build.yml`
+  build and package it and run it on an emulator and on a simulator, where it
+  must read a poster. zbar is in both sysroots now, from the macOS overlay
+  port, so the framework's QR code reader works on Android and iOS.
+- **`UltraCanvasApplicationBase::SetOpenFilesHandler`**: the files another
+  app opens with this one or shares with it (`UltraCanvasApplication.h`).
+  Android's `ACTION_VIEW`, `ACTION_SEND` and `ACTION_SEND_MULTIPLE` and iOS's
+  "Open in" arrive as paths of copies, at the start and while the application
+  runs. An app names its file types in its manifest or `Info.plist`.
+- **`OpenAppSettings`** (`UltraCanvasUtils.h`): the app's own page in a
+  phone's settings, for a permission that was refused.
+- **iOS: opening a picture offers the photo library.** A file dialog whose
+  filters name JPEG asks *Photo library* or *Files*; the library is the
+  system's picker, which needs no permission and gives HEIC photos as JPEG.
+  Until now only the Files app could be reached, where a phone's photos are
+  not.
+- **iOS: the camera's picture is upright** however the phone is held, in the
+  preview and in a recording.
+- **`UltraCanvasVideoRecorderElement` as a viewfinder**:
+  `VideoRecorderStyle::previewFit` (the camera filling the element) and
+  `cornerRadius`; without a record button, elapsed time and camera list there
+  is no bar. "Starting camera…" and "Camera off" are translated and centred.
+- **`RequestCameraPermission` answers on the UI thread** on every platform; on
+  macOS and iOS the callback ran on a thread of the system's.

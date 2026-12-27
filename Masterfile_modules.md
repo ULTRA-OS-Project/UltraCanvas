@@ -1274,8 +1274,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `QRCodeUtils` around it: `GenerateQRCode`, `ExportToSVG`, and the reading
   (zbar; `IsDecoderAvailable`) - `ScanQRCodeImage` for pixels and camera
   frames, `ScanQRCodeFile` for a file, `ScanQRCodePicture` for a still picture
-  a person chose, read thoroughly. QRreader (`Apps/QRreader`) is the
-  application built on the last one.
+  a person chose, read thoroughly. On Android and iOS as well. QRreader
+  (`Apps/QRreader`) is the application built on it: pictures through the last
+  one, and on a phone the camera's frames through the first.
   See `Docs/UltraCanvas/UltraCanvasQRCodeExamples.md`.
 
 - **UltraCanvasMediaViewerWindow** (`UltraCanvasMediaViewerWindow.h`) — one

@@ -323,9 +323,11 @@ screenshot, a code somebody sent - and opens the link in it.
   says, a link with the site it really goes to.
 - Nothing opens by itself, and only web, mail and phone addresses open at
   all. The pictures stay on the computer.
+- On Android and iOS it reads through the camera as well, and takes pictures
+  other apps share with it.
 
 **Built on:** the framework's QR code reader (`QRCodeUtils::ScanQRCodePicture`,
-zbar).
+zbar); the camera support on a phone.
 **Version:** 0.1.0 (2026-12-27).
 
 ## Web and publishing

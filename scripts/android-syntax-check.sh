@@ -131,6 +131,10 @@ check "$repo/UltraCanvas/core/UltraCanvasPhotoLibrary.cpp"
 for f in "$repo"/Apps/UltraAlbum/*.cpp "$repo"/Apps/UltraAlbum/*/*.cpp; do
     check "$f" -I "$repo/Apps/UltraAlbum" '-DULTRAALBUM_VERSION="0.0.0"'
 done
+# QRreader, likewise.
+for f in "$repo"/Apps/QRreader/*.cpp "$repo"/Apps/QRreader/*/*.cpp; do
+    check "$f" -I "$repo/Apps/QRreader" -I "$repo/Apps/QRreader/ui" '-DQRREADER_VERSION="0.0.0"'
+done
 
 # The Android UltraNet build reuses these Linux sources verbatim (their
 # #ifdef __linux__ guards are satisfied by bionic) - keep them compiling

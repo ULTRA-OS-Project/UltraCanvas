@@ -1,5 +1,6 @@
 // OS/Android/UltraCanvasAndroidApplication.cpp
 // Android platform implementation for UltraCanvas Framework.
+// Version: 1.8.0 - OpenAppSettingsAndroid; the files another app hands over (nativeOnOpenFiles)
 // Version: 1.7.1 - a tap on the field that has the caret asks for the soft keyboard again: one put
 //                 away with the back button stayed away (ShowKeyboardForTapOnCaret)
 // Version: 1.7.0 - OpenURLAndroid: an address opened by UltraCanvasActivity.openUrl (ACTION_VIEW)
@@ -15,7 +16,7 @@
 // Version: 1.1.0 - RegisterPlatformBundledFonts: the bundled fonts' registration, shared with a tool
 // Version: 1.0.1 - InitializeNative marks the application initialized, so Run() runs
 // Version: 1.0.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -377,6 +378,23 @@ namespace UltraCanvas {
         env->CallVoidMethod(activity, mid, jurl);
         AndroidJni::ClearException(env, "openUrl");
         env->DeleteLocalRef(jurl);
+    }
+
+    // OpenAppSettings' Android half: UltraCanvasActivity.openAppSettings.
+    bool OpenAppSettingsAndroid() {
+        JNIEnv* env = AndroidJni::GetEnv();
+        jobject activity = AndroidJni::GetActivity();
+        if (!env || !activity) return false;
+        jclass activityClass = env->GetObjectClass(activity);
+        jmethodID mid = env->GetMethodID(activityClass, "openAppSettings", "()Z");
+        env->DeleteLocalRef(activityClass);
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();   // NoSuchMethodError: a plain NativeActivity
+            return false;
+        }
+        const jboolean opened = env->CallBooleanMethod(activity, mid);
+        if (AndroidJni::ClearException(env, "openAppSettings")) return false;
+        return opened == JNI_TRUE;
     }
 
     void UltraCanvasAndroidApplication::SetKeyboardHeightFromJava(int px) {
@@ -1435,3 +1453,12 @@ namespace UltraCanvas {
     }
 
 } // namespace UltraCanvas
+
+// UltraCanvasActivity: the files another app opened with this one or shared
+// with it, copied into the cache; their paths, one a line. Runs on a Java
+// thread, at a start before android_main has made the application.
+extern "C" JNIEXPORT void JNICALL
+Java_org_ultraos_ultracanvas_UltraCanvasActivity_nativeOnOpenFiles(JNIEnv* env, jclass, jstring paths) {
+    UltraCanvas::UltraCanvasApplicationBase::DeliverOpenFiles(
+            UltraCanvas::AndroidJni::SplitLines(UltraCanvas::AndroidJni::ToStdString(env, paths)));
+}

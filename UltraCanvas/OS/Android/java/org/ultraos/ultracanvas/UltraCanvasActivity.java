@@ -22,6 +22,9 @@
 // methods and every dialog falls back to its "cancelled" stub, so an app that
 // never opens a native dialog needs no Java at all.
 //
+// Version: 1.7.0 - files another app opens with this one or shares with it (ACTION_VIEW, ACTION_SEND):
+//                  copied into the cache and reported (nativeOnOpenFiles); openAppSettings; a
+//                  picked document without an extension gets its type's
 // Version: 1.6.0 - getPhotoLibrary: the phone's gallery (PhotoLibrary.java), for UltraCanvasPhotoLibrary
 // Version: 1.5.0 - openUrl: an address in the app the system has for it (ACTION_VIEW), for
 //                  UltraCanvas::OpenURL
@@ -495,14 +498,17 @@ public class UltraCanvasActivity extends NativeActivity {
         }
     }
 
-    private String copyToCache(Uri uri) {
+    // Synchronized: the files another app hands over are copied on a thread
+    // of their own (takeFilesOf), and a name is chosen by looking which are
+    // there.
+    private synchronized String copyToCache(Uri uri) {
         InputStream in = null;
         OutputStream out = null;
         try {
             File dir = new File(getCacheDir(), "ultracanvas-picked");
             if (!dir.isDirectory() && !dir.mkdirs()) return null;
 
-            File target = new File(dir, uniqueName(dir, displayNameOf(uri)));
+            File target = new File(dir, uniqueName(dir, withExtension(displayNameOf(uri), uri)));
             in = getContentResolver().openInputStream(uri);
             if (in == null) return null;
             out = new FileOutputStream(target);
@@ -574,6 +580,22 @@ public class UltraCanvasActivity extends NativeActivity {
                    .replace('\n', '_').replace('\r', '_');
     }
 
+    /**
+     * A provider may call a picture "1000000033": the extension its type has
+     * goes behind a name without one, as the native side tells formats by it.
+     */
+    private String withExtension(String name, Uri uri) {
+        if (name.lastIndexOf('.') > 0) return name;
+        try {
+            String type = getContentResolver().getType(uri);
+            String extension = type == null ? null
+                    : android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(type);
+            return extension == null ? name : name + "." + extension;
+        } catch (Throwable t) {
+            return name;
+        }
+    }
+
     /** "notes.txt" -> "notes-2.txt" when the cache already holds that name. */
     private String uniqueName(File dir, String name) {
         if (!new File(dir, name).exists()) return name;
@@ -629,6 +651,89 @@ public class UltraCanvasActivity extends NativeActivity {
                 }
             }
         });
+    }
+
+    /**
+     * This app's page in Android's settings, where its permissions are
+     * (UltraCanvas::OpenAppSettings). Any thread.
+     */
+    public boolean openAppSettings() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                     Uri.fromParts("package", getPackageName(), null)));
+            return true;
+        } catch (RuntimeException e) {
+            android.util.Log.w("UltraCanvas", "openAppSettings: " + e);
+            return false;
+        }
+    }
+
+    // ===== FILES FROM ANOTHER APP =====
+    //
+    // An app whose manifest has an intent filter for them (ACTION_VIEW,
+    // ACTION_SEND, ACTION_SEND_MULTIPLE with a data type) is offered in the
+    // "Open with" and share sheets. The content:// addresses it is started
+    // with mean nothing to the native side, and the right to read them ends
+    // with this activity: each is copied into the cache, as a picked document
+    // is, and the copies' paths go to
+    // UltraCanvasApplicationBase::DeliverOpenFiles.
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        takeFilesOf(intent);
+    }
+
+    @SuppressWarnings("deprecation")   // getParcelableExtra without a class: up to API 32 the only one
+    private void takeFilesOf(Intent intent) {
+        if (intent == null) return;
+        // Brought back from the list of recent apps with the intent of its
+        // first start: those files were seen to then.
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        final ArrayList<Uri> files = new ArrayList<Uri>();
+        try {
+            String action = intent.getAction();
+            if (Intent.ACTION_VIEW.equals(action)) {
+                files.add(intent.getData());
+            } else if (Intent.ACTION_SEND.equals(action)) {
+                files.add((Uri) intent.getParcelableExtra(Intent.EXTRA_STREAM));
+            } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+                ArrayList<Uri> several = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (several != null) files.addAll(several);
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.w("UltraCanvas", "the files of " + intent.getAction() + ": " + e);
+        }
+        // Another app's content only. A file:// path would be opened with
+        // this app's rights, which the app that names it does not have.
+        for (int i = files.size() - 1; i >= 0; i--) {
+            Uri file = files.get(i);
+            if (file == null || !"content".equals(file.getScheme())) files.remove(i);
+        }
+        if (files.isEmpty()) return;
+        // Off the UI thread: the provider may have to fetch a photo first.
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                StringBuilder paths = new StringBuilder();
+                for (Uri file : files) {
+                    String path = copyToCache(file);
+                    if (path == null) {
+                        android.util.Log.w("UltraCanvas", "cannot read " + file);
+                        continue;
+                    }
+                    if (paths.length() > 0) paths.append('\n');
+                    paths.append(path);
+                }
+                if (paths.length() == 0) return;
+                try {
+                    nativeOnOpenFiles(paths.toString());
+                } catch (UnsatisfiedLinkError e) {
+                    // A library without the entry point: nothing to tell.
+                }
+            }
+        }, "UltraCanvasOpenFiles").start();
     }
 
     /**
@@ -768,6 +873,8 @@ public class UltraCanvasActivity extends NativeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         loadLibraryForJni();
         super.onCreate(savedInstanceState);   // starts android_main
+        // Not again when Android builds the activity a second time
+        if (savedInstanceState == null) takeFilesOf(getIntent());
         hideSystemBars();
         watchKeyboardHeight();
         reportDisplayRotation();
@@ -1364,6 +1471,9 @@ public class UltraCanvasActivity extends NativeActivity {
     private static native void nativeOnPermissionResult(int requestId, boolean granted);
     private static native void nativeOnDisplayRotationChanged(int degrees);
     private static native void nativeOnKeyboardHeight(int heightPx);
+
+    // Implemented in UltraCanvasAndroidApplication.cpp: paths, one a line.
+    private static native void nativeOnOpenFiles(String paths);
 
     // Implemented in UltraCanvasAndroidJni.cpp: returns its argument.
     private static native int nativeBridgeEcho(int value);

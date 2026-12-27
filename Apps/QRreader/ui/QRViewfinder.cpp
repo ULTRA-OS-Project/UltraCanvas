@@ -1,16 +1,19 @@
 // Apps/QRreader/ui/QRViewfinder.cpp
 // See QRViewfinder.h.
+// Version: 0.2.0 - onTap
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "QRViewfinder.h"
 
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasEvent.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasTheme.h"
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 using namespace UltraCanvas;
 
@@ -58,6 +61,22 @@ void QRViewfinder::SetSweeping(bool sweeping) {
 void QRViewfinder::SweepOnce() {
     SetSweeping(true);
     once_ = true;
+}
+
+bool QRViewfinder::OnEvent(const UCEvent& event) {
+    if (onTap && event.button == UCMouseButton::Left) {
+        if (event.type == UCEventType::MouseDown) {
+            pressed_ = true;
+            return true;
+        }
+        if (event.type == UCEventType::MouseUp) {
+            const bool tapped = std::exchange(pressed_, false);
+            if (tapped) onTap();
+            return tapped;
+        }
+    }
+    if (event.type == UCEventType::MouseLeave) pressed_ = false;   // and a finger that began to scroll
+    return UltraCanvasContainer::OnEvent(event);
 }
 
 void QRViewfinder::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {

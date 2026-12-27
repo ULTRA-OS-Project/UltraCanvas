@@ -331,6 +331,25 @@ or with no browser installed, nothing opens and the reason is in logcat
 (`UltraCanvas` tag). An address that starts with `-` or holds a control
 character is refused before it gets that far, as on every platform.
 
+### Opening the app's settings: `OpenAppSettings`
+
+After a second refusal Android shows no permission prompt any more.
+`OpenAppSettings` (`UltraCanvasUtils.h`) opens the app's own page in the
+phone's settings, where the permission can be given
+(`ACTION_APPLICATION_DETAILS_SETTINGS`). No answer comes: the person returns
+to the app.
+
+### Files from other apps: `SetOpenFilesHandler`
+
+An app whose manifest has intent filters for `ACTION_VIEW`, `ACTION_SEND` or
+`ACTION_SEND_MULTIPLE` is offered by other apps' *Open with* and *Share*.
+The activity copies what the intent names into the app cache, off the UI
+thread, as it does for a picked document, and the application gets the paths
+through `UltraCanvasApplicationBase::SetOpenFilesHandler` - those it was
+started with once it has a handler, later ones as they come (`onNewIntent`:
+the activity must be `singleTask` or `singleTop`).
+`Apps/QRreader/android/AndroidManifest.xml` is an example.
+
 ## Touch input
 
 Every finger is delivered as `TouchStart` / `TouchMove` / `TouchEnd`, carrying

@@ -1,5 +1,7 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.30.0 - SetOpenFilesHandler / DeliverOpenFiles: files another app hands over wait for the
+//                  application and its handler
 // Version: 1.29.0 - the end of a finger's scroll goes to the element first (EndScrollByTouch), then flings it
 // Version: 1.28.4 - a second finger landing ends the first one's press without a click: a pinch that
 //                  began on a button pressed it (EndTouchPressForGesture)
@@ -77,7 +79,7 @@
 //                  the bundled fonts when the scan takes long (AdoptSystemFontsWithin);
 //                  Initialize() times each of its steps (GetStartupTimings)
 // Version: 1.5.2 - modal fixes: close transient children with parent, ignore unmapped modals, raise modal on outside click
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
@@ -119,6 +121,7 @@
 #include "../libspecific/Cairo/RenderContextCairo.h"   // the text caches, after the font set changed
 #endif
 #include <condition_variable>
+#include <iterator>
 #include <mutex>
 #include <thread>
 
@@ -231,6 +234,39 @@ namespace UltraCanvas {
                              "non-std exception" << std::endl;
             }
         }
+    }
+
+    // ===== FILES FROM ANOTHER APP =====
+    namespace {
+        // Not a member: Android's activity has the first files before
+        // android_main() has made the application.
+        std::mutex g_openFilesMutex;
+        std::vector<std::string> g_openFiles;
+    }
+
+    void UltraCanvasApplicationBase::SetOpenFilesHandler(OpenFilesHandler handler) {
+        openFilesHandler_ = std::move(handler);
+        if (openFilesHandler_) PostToUIThread([this]() { HandOverOpenFiles(); });
+    }
+
+    void UltraCanvasApplicationBase::DeliverOpenFiles(std::vector<std::string> paths) {
+        if (paths.empty()) return;
+        {
+            std::lock_guard<std::mutex> lock(g_openFilesMutex);
+            g_openFiles.insert(g_openFiles.end(), std::make_move_iterator(paths.begin()),
+                               std::make_move_iterator(paths.end()));
+        }
+        if (auto* app = GetCurrent()) app->PostToUIThread([app]() { app->HandOverOpenFiles(); });
+    }
+
+    void UltraCanvasApplicationBase::HandOverOpenFiles() {
+        if (!openFilesHandler_) return;
+        std::vector<std::string> paths;
+        {
+            std::lock_guard<std::mutex> lock(g_openFilesMutex);
+            paths.swap(g_openFiles);
+        }
+        if (!paths.empty()) openFilesHandler_(paths);
     }
 
     // ===== FILE-DESCRIPTOR WATCHES =====

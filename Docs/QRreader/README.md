@@ -1,12 +1,14 @@
 # QRreader
 
 QRreader reads the QR code in a picture and opens the link in it: a poster
-you photographed, a screenshot, a code somebody sent you in a mail. It shows
-you where the link goes first.
+you photographed, a screenshot, a code somebody sent you in a mail. On a
+phone it reads the code through the camera, too. It shows you where the link
+goes first.
 
 ## Contents
 
 - [Using it](#using-it)
+- [On a phone](#on-a-phone)
 - [What is shown about a code](#what-is-shown-about-a-code)
 - [What can be opened](#what-can-be-opened)
 - [Pictures it can read](#pictures-it-can-read)
@@ -38,6 +40,31 @@ the browser and paste it.
 Of several files dropped together, the first one that is a picture is shown.
 
 The pictures are read on this computer and sent nowhere.
+
+## On a phone
+
+QRreader for Android and iOS opens with the same QR code in its frame, and
+the buttons a phone needs:
+
+| Way | How |
+|---|---|
+| *Scan with the camera* - or tap the QR code | hold the camera over the code. The frame in which it is found becomes the picture, and the camera is off again |
+| *Open picture* | a photo or a screenshot. On an iPhone it asks where from: the photo library, or Files |
+| *Paste* | a picture you copied |
+| From another app | on Android *Share* or *Open with* in the gallery, on an iPhone *Open in* from Files or Mail |
+
+The picture and its cards stand one below the other, and side by side when
+the phone is held sideways. *Scan code* on that page opens the camera for the
+next code; Android's back key, like the arrow at the top, goes to the start
+page.
+
+The phone asks whether QRreader may use the camera when you first scan. If
+you said no, QRreader says so and *Open settings* takes you to where it can
+be allowed; pictures can be opened without it.
+
+The camera's picture is looked at on the phone and not kept. The Android app
+has no permission to use the network at all: the link is opened by your
+browser.
 
 ## What is shown about a code
 
@@ -94,6 +121,7 @@ On macOS, Cmd instead of Ctrl.
 ```
 QRreader                 the window, on the start page
 QRreader <picture>       the window, on that picture and its codes
+QRreader --phone         the phone's pages, in a window of a phone's shape
 QRreader --version
 ```
 
@@ -105,3 +133,9 @@ not found. What a code's content is and what of it can be opened is the
 `QRreaderCore` library, tested headless by `Tests/QRreaderTests.cpp`
 (`ctest -R QRreaderTests`); the reading itself is
 `QRCodeUtils::ScanQRCodePicture`, tested by `Tests/QRCodeScanImageTests.cpp`.
+Both forms of the window are driven by `Tests/QRreaderWindowTest.cpp`, which
+needs a display (`ctest -R QRreaderWindowTest`; with
+`QRREADER_TEST_SHOTS=<folder>` it leaves pictures of the pages).
+
+The phone apps are built from the same sources:
+`Apps/QRreader/android/README.md` and `Apps/QRreader/ios/README.md`.

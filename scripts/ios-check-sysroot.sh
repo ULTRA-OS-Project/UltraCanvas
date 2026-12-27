@@ -91,7 +91,7 @@ done
 # The modules UltraCanvas/CMakeLists.txt asks pkg-config for, as the manifest
 # lists them (the Android set); with the net feature, what UltraNet finds
 # (OpenSSL and curl through find_package, c-ares through pkg-config).
-modules="cairo pango pangocairo fontconfig freetype2 harfbuzz glib-2.0 gobject-2.0 tinyxml2 vips vips-cpp librsvg-2.0"
+modules="cairo pango pangocairo fontconfig freetype2 harfbuzz glib-2.0 gobject-2.0 tinyxml2 vips vips-cpp librsvg-2.0 zbar"
 [ "$with_net" -eq 1 ] && modules="$modules openssl libssl libcrypto libcurl libcares"
 [ "$with_chatcube" -eq 1 ] && modules="$modules sqlite3 libsodium opus"
 for pc in $modules; do

@@ -1,5 +1,6 @@
 // Apps/QRreader/ui/QRreaderWindow.cpp
 // See QRreaderWindow.h.
+// Version: 0.2.0 - the phone's form
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "QRreaderWindow.h"
@@ -13,6 +14,7 @@
 #include "UltraCanvasCard.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasDebug.h"
 #include "UltraCanvasEvent.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasImage.h"
@@ -20,6 +22,8 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasUtils.h"
+#include "UltraCanvasVideoDevices.h"
+#include "UltraCanvasVideoRecorderElement.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -37,13 +41,27 @@ namespace QRreader {
 namespace {
 
 constexpr float kControlHeight = 32.0f;
+constexpr float kPhoneControlHeight = 44.0f;     // what a finger hits
 constexpr float kMainButtonHeight = 40.0f;
+constexpr float kScanButtonHeight = 54.0f;
 constexpr float kFrame = 236.0f;         // the scanner's frame on the start page
 constexpr float kTile = 172.0f;          // the white tile in it
 constexpr float kTilePadding = 16.0f;    // the white edge a code needs around it
 constexpr float kPanelWidth = 320.0f;
 constexpr float kGap = 14.0f;
+constexpr float kPhoneGap = 24.0f;       // between the symbol and the words
+constexpr float kPhoneWords = 360.0f;    // the words and buttons are no wider than this
+constexpr int kPhoneMargin = 12;
+constexpr float kFrameRadius = 18.0f;
+constexpr unsigned int kLookEveryMs = 120;
 constexpr int kEnlargedBelow = 800;      // a picture smaller than this is shown pixel by pixel
+
+// Whether there is a settings page to send a person to, who refused the camera
+#if defined(__ANDROID__) || defined(ULTRACANVAS_IOS)
+constexpr bool kHasAppSettings = true;
+#else
+constexpr bool kHasAppSettings = false;
+#endif
 
 // What the start page's code says. Capitals make it the smallest there is
 // (21 by 21), whose large squares read as "QR code" at a glance; and it is
@@ -147,6 +165,19 @@ PictureReader::Codes InReadingOrder(PictureReader::Codes codes) {
     return codes;
 }
 
+// A camera's frame as a picture of its own.
+std::shared_ptr<UCImage> PictureOf(const UCVideoFrame& frame) {
+    const int width = frame.GetWidth(), height = frame.GetHeight();
+    if (frame.GetInfo().pixelFormat != VideoPixelFormat::RGBA32)
+        return UCImage::FromBgra(frame.GetData(), width, height, frame.GetStride(), /*opaque=*/true);
+    const std::size_t row = static_cast<std::size_t>(width) * 4;
+    if (static_cast<std::size_t>(frame.GetStride()) == row) return UCImage::FromRgba(frame.GetData(), width, height);
+    std::vector<std::uint8_t> packed(row * static_cast<std::size_t>(height));
+    for (int y = 0; y < height; ++y)
+        std::copy_n(frame.GetData() + static_cast<std::size_t>(y) * frame.GetStride(), row, packed.data() + y * row);
+    return UCImage::FromRgba(packed.data(), width, height);
+}
+
 std::string KindName(QRContentKind kind) {
     switch (kind) {
         case QRContentKind::Link:         return Tr("Web address");
@@ -159,9 +190,13 @@ std::string KindName(QRContentKind kind) {
 
 } // namespace
 
-QRreaderWindow::QRreaderWindow(UltraCanvasApplication& app) : app_(app) {}
+QRreaderWindow::QRreaderWindow(UltraCanvasApplication& app, QRreaderForm form)
+    : app_(app), phone_(form == QRreaderForm::Phone), controlHeight_(phone_ ? kPhoneControlHeight : kControlHeight) {}
 
 QRreaderWindow::~QRreaderWindow() {
+    *alive_ = false;
+    app_.SetOpenFilesHandler(nullptr);
+    if (camera_) CloseCamera();
     if (themeHandler_) UltraCanvasTheme::RemoveChangeHandler(themeHandler_);
 }
 
@@ -172,22 +207,28 @@ QRreaderWindow::~QRreaderWindow() {
 bool QRreaderWindow::Create() {
     WindowConfig config;
     config.title = std::string("QRreader ") + QRREADER_VERSION;
-    config.width = 880;
-    config.height = 640;
-    config.minWidth = 620;
-    config.minHeight = 540;
+    // A phone gives its own size; the numbers are for `--phone`
+    config.width = phone_ ? 400 : 880;
+    config.height = phone_ ? 800 : 640;
+    config.minWidth = phone_ ? 320 : 620;
+    config.minHeight = phone_ ? 320 : 540;
     config.backgroundColor = Roles().ground;
     window_ = CreateWindow(config);
     if (!window_) return false;
 
     UltraCanvasWindow* window = window_.get();
     window->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    window->SetPadding(16, 18, 14, 18);
-    startPage_ = BuildStartPage();
+    if (phone_) window->SetPadding(kPhoneMargin);
+    else window->SetPadding(16, 18, 14, 18);
+    startPage_ = phone_ ? BuildPhoneStartPage() : BuildStartPage();
     window->AddChild(startPage_);
+    if (phone_) {
+        cameraPage_ = BuildCameraPage();
+        window->AddChild(cameraPage_);
+    }
     readPage_ = BuildReadPage();
     window->AddChild(readPage_);
-    ShowPage(false);
+    ShowPage(Page::Start);
 
     ApplyLook();
     themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { ApplyLook(); });
@@ -198,10 +239,58 @@ bool QRreaderWindow::Create() {
                                {UCEventType::DragEnter, UCEventType::DragOver, UCEventType::DragLeave,
                                 UCEventType::Drop, UCEventType::KeyDown});
     window->onWindowClosing = [this]() {
+        // Android's back key: from the other pages to the start page
+        if (phone_ && page_ != Page::Start) {
+            ShowPage(Page::Start);
+            return false;
+        }
         app_.RequestExit();
         return true;
     };
+    if (phone_) {
+        window->onWindowResize = [this](int width, int height) { ArrangeForSize(width, height); };
+        ArrangeForSize(window->GetWidth(), window->GetHeight());
+        // The camera is another app's as soon as this one is not in front,
+        // and its own again after. It never asks here: a person who has just
+        // refused would be asked again at once.
+        window->onWindowBlur = [this]() { CloseCamera(); };
+        window->onWindowFocus = [this]() {
+            if (page_ == Page::Camera && UltraCanvasVideoDevices::GetCameraPermission() == CameraPermission::Granted)
+                OpenCamera();
+        };
+    }
+    app_.SetOpenFilesHandler([this](const std::vector<std::string>& paths) { OpenFiles(paths); });
     return true;
+}
+
+void QRreaderWindow::ArrangeForSize(int width, int height) {
+    // Upright, one below the other; held sideways, side by side
+    const bool wide = width > height;
+    const float room = static_cast<float>(width) - 2 * kPhoneMargin;
+    if (wide) dropZone_->layout.SetFlexRow();
+    else dropZone_->layout.SetFlexColumn();
+    // The symbol is as large as the words and buttons leave it
+    const float frame = std::clamp(wide ? static_cast<float>(height) - 90.0f : static_cast<float>(height) * 0.36f, 132.0f,
+                                   kFrame);
+    const float tile = std::round(frame * kTile / kFrame);
+    const float padding = std::round(frame * kTilePadding / kFrame);
+    codeFrame_->SetElementSize(CSSLayout::Dimension::Px(frame), CSSLayout::Dimension::Px(frame));
+    codeTile_->SetElementSize(CSSLayout::Dimension::Px(tile), CSSLayout::Dimension::Px(tile));
+    codeTile_->SetPadding(padding);
+    code_->SetElementSize(CSSLayout::Dimension::Px(tile - 2 * padding), CSSLayout::Dimension::Px(tile - 2 * padding));
+    startWords_->size.width = CSSLayout::Dimension::Px(std::min(kPhoneWords, wide ? room - frame - kPhoneGap : room));
+
+    if (wide) {
+        readBody_->layout.SetFlexRow();
+        panel_->size.width = CSSLayout::Dimension::Px(std::min(kPanelWidth, room / 2));
+        panel_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetFlexBasis(CSSLayout::Dimension::Auto());
+    } else {
+        readBody_->layout.SetFlexColumn();
+        panel_->size.width = CSSLayout::Dimension::Auto();
+        panel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    }
+    window_->InvalidateLayout();
+    window_->RequestRedraw();
 }
 
 void QRreaderWindow::Show() {
@@ -209,6 +298,59 @@ void QRreaderWindow::Show() {
     window_->Show();
     // Once, to say what the page is for
     codeFrame_->SweepOnce();
+}
+
+// The QR code in the scanner's frame: what the app is for, before any word is
+// read.
+std::shared_ptr<QRViewfinder> QRreaderWindow::BuildSymbol() {
+    auto frame = std::make_shared<QRViewfinder>("qr.frame");
+    frame->SetElementSize(CSSLayout::Dimension::Px(kFrame), CSSLayout::Dimension::Px(kFrame));
+    frame->layoutItem.SetFlexShrink(0);
+    frame->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Center)
+        .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
+    // White whatever the theme: a code is dark on light, and this one can be
+    // read with a phone.
+    codeTile_ = CreateContainer("qr.tile", 0, 0, kTile, kTile);
+    codeTile_->layoutItem.SetFlexShrink(0);
+    codeTile_->SetBackgroundColor(Colors::White);
+    codeTile_->SetBorderRadius(16);
+    codeTile_->SetPadding(kTilePadding);
+    code_ = std::make_shared<UltraCanvasQRCode>("qr.symbol", 0, 0, static_cast<int>(kTile - 2 * kTilePadding),
+                                                static_cast<int>(kTile - 2 * kTilePadding));
+    code_->SetErrorCorrection(QRErrorCorrection::Low);
+    code_->SetQuietZoneModules(0);
+    code_->SetFinderStyle(QRFinderStyle::Rounded);
+    code_->SetForegroundColor(Color(24, 26, 34));
+    code_->SetContent(kStartCode);
+    codeTile_->AddChild(code_);
+    frame->AddChild(codeTile_);
+    return frame;
+}
+
+std::shared_ptr<UltraCanvasLabel> QRreaderWindow::BuildHeadline(const std::string& text) {
+    auto headline = Words("qr.headline", text, ThemeTextRole::Title, LabelVariant::Heading);
+    headline->SetFontSize(FontSizeOf(ThemeTextRole::Title) * 1.2f);
+    headline->SetFontWeight(FontWeight::Bold);
+    headline->SetAlignment(TextAlignment::Center);
+    return headline;
+}
+
+std::shared_ptr<UltraCanvasLabel> QRreaderWindow::BuildStartNote() {
+    auto note = Words("qr.start.note", "", ThemeTextRole::Body);
+    note->SetAlignment(TextAlignment::Center);
+    note->SetMargin(8, 0, 0, 0);
+    // It keeps its line while it says nothing, so nothing moves when it does
+    CSSLayout::BoxConstraints line = note->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+    line.minHeight = CSSLayout::Dimension::Px(FontSizeOf(ThemeTextRole::Body) * 1.6f);
+    note->boxConstraints = line;
+    return note;
+}
+
+std::shared_ptr<UltraCanvasLabel> QRreaderWindow::BuildPromise() {
+    auto promise = Words("qr.promise", Tr("You see the link before it opens in your browser. Your pictures stay on this device."),
+                         ThemeTextRole::Caption, LabelVariant::Muted);
+    promise->SetAlignment(TextAlignment::Center);
+    return promise;
 }
 
 std::shared_ptr<UltraCanvasContainer> QRreaderWindow::BuildStartPage() {
@@ -223,33 +365,10 @@ std::shared_ptr<UltraCanvasContainer> QRreaderWindow::BuildStartPage() {
     dropZone_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
     dropZone_->SetPadding(20, 32, 20, 32);
 
-    codeFrame_ = std::make_shared<QRViewfinder>("qr.frame");
-    codeFrame_->SetElementSize(CSSLayout::Dimension::Px(kFrame), CSSLayout::Dimension::Px(kFrame));
-    codeFrame_->layoutItem.SetFlexShrink(0);
-    codeFrame_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Center)
-        .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
-    // White whatever the theme: a code is dark on light, and this one can be
-    // read with a phone.
-    auto tile = CreateContainer("qr.tile", 0, 0, kTile, kTile);
-    tile->layoutItem.SetFlexShrink(0);
-    tile->SetBackgroundColor(Colors::White);
-    tile->SetBorderRadius(16);
-    tile->SetPadding(kTilePadding);
-    auto code = std::make_shared<UltraCanvasQRCode>("qr.symbol", 0, 0, static_cast<int>(kTile - 2 * kTilePadding),
-                                                    static_cast<int>(kTile - 2 * kTilePadding));
-    code->SetErrorCorrection(QRErrorCorrection::Low);
-    code->SetQuietZoneModules(0);
-    code->SetFinderStyle(QRFinderStyle::Rounded);
-    code->SetForegroundColor(Color(24, 26, 34));
-    code->SetContent(kStartCode);
-    tile->AddChild(code);
-    codeFrame_->AddChild(tile);
+    codeFrame_ = BuildSymbol();
     dropZone_->AddChild(codeFrame_);
 
-    headline_ = Words("qr.headline", Tr("Drop a picture of a QR code here"), ThemeTextRole::Title, LabelVariant::Heading);
-    headline_->SetFontSize(FontSizeOf(ThemeTextRole::Title) * 1.2f);
-    headline_->SetFontWeight(FontWeight::Bold);
-    headline_->SetAlignment(TextAlignment::Center);
+    headline_ = BuildHeadline(Tr("Drop a picture of a QR code here"));
     headline_->SetMargin(18, 0, 0, 0);
     dropZone_->AddChild(headline_);
 
@@ -268,20 +387,110 @@ std::shared_ptr<UltraCanvasContainer> QRreaderWindow::BuildStartPage() {
     buttons->AddChild(paste);
     dropZone_->AddChild(buttons);
 
-    startNote_ = Words("qr.start.note", "", ThemeTextRole::Body);
-    startNote_->SetAlignment(TextAlignment::Center);
-    startNote_->SetMargin(8, 0, 0, 0);
-    // It keeps its line while it says nothing, so nothing moves when it does
-    CSSLayout::BoxConstraints line = startNote_->boxConstraints.value_or(CSSLayout::BoxConstraints{});
-    line.minHeight = CSSLayout::Dimension::Px(FontSizeOf(ThemeTextRole::Body) * 1.6f);
-    startNote_->boxConstraints = line;
+    startNote_ = BuildStartNote();
     dropZone_->AddChild(startNote_);
     page->AddChild(dropZone_);
+    page->AddChild(BuildPromise());
+    return page;
+}
 
-    auto promise = Words("qr.promise", Tr("You see the link before it opens in your browser. Your pictures stay on this computer."),
-                         ThemeTextRole::Caption, LabelVariant::Muted);
-    promise->SetAlignment(TextAlignment::Center);
-    page->AddChild(promise);
+std::shared_ptr<UltraCanvasContainer> QRreaderWindow::BuildPhoneStartPage() {
+    auto page = Column("qr.start", kGap);
+    page->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+
+    dropZone_ = CreateContainer("qr.drop", 0, 0, 0, 0);
+    dropZone_->size.width = CSSLayout::Dimension::Auto();
+    dropZone_->size.height = CSSLayout::Dimension::Auto();
+    dropZone_->layout.SetFlexColumn().SetFlexGap(kPhoneGap).SetFlexAlignItems(CSSLayout::AlignItems::Center)
+        .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
+    dropZone_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+
+    codeFrame_ = BuildSymbol();
+    // It looks like something to tap, so it is
+    codeFrame_->onTap = [this]() { Scan(); };
+    dropZone_->AddChild(codeFrame_);
+
+    startWords_ = Column("qr.start.words", 6);
+    headline_ = BuildHeadline(Tr("Scan a QR code"));
+    startWords_->AddChild(headline_);
+    auto more = Words("qr.more", Tr("with the camera or from a picture"), ThemeTextRole::Body, LabelVariant::Muted);
+    more->SetAlignment(TextAlignment::Center);
+    startWords_->AddChild(more);
+
+    scanButton_ = Button("qr.start.scan", Tr("Scan with the camera"), true, kScanButtonHeight, "media/icons/qr-scan.svg");
+    scanButton_->SetIconSize(22, 22);
+    scanButton_->SetFontSize(FontSizeOf(ThemeTextRole::Heading));
+    scanButton_->SetMargin(16, 0, 4, 0);
+    scanButton_->onClick = [this]() { Scan(); };
+    startWords_->AddChild(scanButton_);
+    auto others = Row("qr.start.buttons", controlHeight_, 10);
+    openButton_ = Button("qr.start.open", Tr("Open picture"), false, controlHeight_, "media/icons/folder-open.svg");
+    openButton_->onClick = [this]() { ChooseFile(); };
+    auto paste = Button("qr.start.paste", Tr("Paste"), false, controlHeight_, "media/icons/paste.svg");
+    paste->onClick = [this]() { Paste(); };
+    // As wide as their words need, and the rest of the row shared out
+    for (const auto& button : {openButton_, paste}) {
+        button->layoutItem.SetFlexGrow(1);
+        others->AddChild(button);
+    }
+    startWords_->AddChild(others);
+    startNote_ = BuildStartNote();
+    startWords_->AddChild(startNote_);
+    dropZone_->AddChild(startWords_);
+    page->AddChild(dropZone_);
+    page->AddChild(BuildPromise());
+    return page;
+}
+
+std::shared_ptr<UltraCanvasContainer> QRreaderWindow::BuildCameraPage() {
+    auto page = Column("qr.camera", kGap);
+    page->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+
+    auto bar = Row("qr.camera.bar", controlHeight_, 10);
+    auto back = Button("qr.camera.back", Tr("Back"), false, controlHeight_, "media/icons/angle-left.svg");
+    back->onClick = [this]() { ShowPage(Page::Start); };
+    bar->AddChild(back);
+    auto title = CreateLabel("qr.camera.title", 0, 0, 0, controlHeight_, Tr("Scan a QR code"));
+    title->SetFontSize(FontSizeOf(ThemeTextRole::Body));
+    title->SetFollowTheme(true);
+    title->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    bar->AddChild(title);
+    page->AddChild(bar);
+
+    cameraFrame_ = std::make_shared<QRViewfinder>("qr.camera.frame");
+    cameraFrame_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    cameraFrame_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    camera_ = CreateVideoRecorder("qr.camera.view", 0, 0, 0, 0);
+    camera_->size.width = CSSLayout::Dimension::Auto();
+    camera_->size.height = CSSLayout::Dimension::Auto();
+    camera_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    VideoCaptureConfig capture;
+    capture.captureAudio = false;      // a code has no sound
+    capture.width = 1280;
+    capture.height = 720;
+    camera_->SetConfig(capture);
+    VideoRecorderStyle look = camera_->GetStyle();
+    // What it sees and nothing else: no picture is kept
+    look.showRecordButton = look.showElapsedTime = look.showCameraSelect = false;
+    look.previewFit = ImageFitMode::Cover;
+    look.cornerRadius = kFrameRadius;
+    camera_->SetStyle(look);
+    // May come from the camera's own thread
+    camera_->onError = [this, alive = std::weak_ptr<bool>(alive_)](const std::string& message) {
+        debugOutput << "QRreader: camera: " << message << std::endl;
+        app_.PostToUIThread([this, alive]() {
+            if (alive.lock() && page_ == Page::Camera) ShowCameraProblem(Tr("The camera could not be opened."), false);
+        });
+    };
+    cameraFrame_->AddChild(camera_);
+    page->AddChild(cameraFrame_);
+
+    cameraNote_ = Words("qr.camera.note", "", ThemeTextRole::Body, LabelVariant::Muted);
+    cameraNote_->SetAlignment(TextAlignment::Center);
+    page->AddChild(cameraNote_);
+    settingsButton_ = Button("qr.camera.settings", Tr("Open settings"), true, controlHeight_);
+    settingsButton_->onClick = []() { OpenAppSettings(); };
+    page->AddChild(settingsButton_);
     return page;
 }
 
@@ -289,27 +498,34 @@ std::shared_ptr<UltraCanvasContainer> QRreaderWindow::BuildReadPage() {
     auto page = Column("qr.read", kGap);
     page->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
 
-    auto bar = Row("qr.read.bar", kControlHeight, 10);
-    auto back = Button("qr.back", Tr("Back"), false, kControlHeight, "media/icons/angle-left.svg");
-    back->onClick = [this]() { ShowPage(false); };
+    auto bar = Row("qr.read.bar", controlHeight_, 10);
+    auto back = Button("qr.back", Tr("Back"), false, controlHeight_, "media/icons/angle-left.svg");
+    back->onClick = [this]() { ShowPage(Page::Start); };
     bar->AddChild(back);
-    pictureName_ = CreateLabel("qr.name", 0, 0, 0, kControlHeight, "");
+    pictureName_ = CreateLabel("qr.name", 0, 0, 0, controlHeight_, "");
     pictureName_->SetFontSize(FontSizeOf(ThemeTextRole::Body));
     pictureName_->SetFollowTheme(true);
     pictureName_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
     bar->AddChild(pictureName_);
-    auto paste = Button("qr.read.paste", Tr("Paste"), false, kControlHeight, "media/icons/paste.svg");
-    paste->onClick = [this]() { Paste(); };
-    bar->AddChild(paste);
-    auto open = Button("qr.read.open", Tr("Open picture"), false, kControlHeight, "media/icons/folder-open.svg");
-    open->onClick = [this]() { ChooseFile(); };
-    bar->AddChild(open);
+    if (phone_) {
+        // One button fits: the next code is most likely another one to scan
+        auto scan = Button("qr.read.scan", Tr("Scan code"), false, controlHeight_, "media/icons/qr-scan.svg");
+        scan->onClick = [this]() { Scan(); };
+        bar->AddChild(scan);
+    } else {
+        auto paste = Button("qr.read.paste", Tr("Paste"), false, controlHeight_, "media/icons/paste.svg");
+        paste->onClick = [this]() { Paste(); };
+        bar->AddChild(paste);
+        auto open = Button("qr.read.open", Tr("Open picture"), false, controlHeight_, "media/icons/folder-open.svg");
+        open->onClick = [this]() { ChooseFile(); };
+        bar->AddChild(open);
+    }
     page->AddChild(bar);
 
-    auto body = CreateContainer("qr.read.body", 0, 0, 0, 0);
-    body->size.width = CSSLayout::Dimension::Auto();
-    body->layout.SetFlexRow().SetFlexGap(kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    body->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    readBody_ = CreateContainer("qr.read.body", 0, 0, 0, 0);
+    readBody_->size.width = CSSLayout::Dimension::Auto();
+    readBody_->layout.SetFlexRow().SetFlexGap(kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    readBody_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
 
     pictureFrame_ = std::make_shared<QRViewfinder>("qr.picture.frame");
     pictureFrame_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -318,27 +534,27 @@ std::shared_ptr<UltraCanvasContainer> QRreaderWindow::BuildReadPage() {
     pictureView_ = std::make_shared<QRPictureView>("qr.picture");
     pictureView_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
     pictureFrame_->AddChild(pictureView_);
-    body->AddChild(pictureFrame_);
+    readBody_->AddChild(pictureFrame_);
 
-    auto panel = CreateContainer("qr.panel", 0, 0, kPanelWidth, 0);
-    panel->size.height = CSSLayout::Dimension::Auto();
-    panel->layout.SetFlexColumn().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    panel->layoutItem.SetFlexShrink(0);
+    panel_ = CreateContainer("qr.panel", 0, 0, kPanelWidth, 0);
+    panel_->size.height = CSSLayout::Dimension::Auto();
+    panel_->layout.SetFlexColumn().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    panel_->layoutItem.SetFlexShrink(0);
     found_ = Words("qr.found", "", ThemeTextRole::Heading, LabelVariant::Heading);
     found_->SetFontWeight(FontWeight::Bold);
-    panel->AddChild(found_);
+    panel_->AddChild(found_);
     advice_ = Words("qr.advice", Tr("Try a sharper picture, or one that shows the whole code with the white edge around it."),
                     ThemeTextRole::Body, LabelVariant::Muted);
-    panel->AddChild(advice_);
+    panel_->AddChild(advice_);
     cards_ = CreateScrollableContainer("qr.cards", 0, 0, 0, 0);
     cards_->size.width = CSSLayout::Dimension::Auto();
     cards_->layout.SetFlexColumn().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     cards_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    panel->AddChild(cards_);
+    panel_->AddChild(cards_);
     readNote_ = Words("qr.read.note", "", ThemeTextRole::Body, LabelVariant::Muted);
-    panel->AddChild(readNote_);
-    body->AddChild(panel);
-    page->AddChild(body);
+    panel_->AddChild(readNote_);
+    readBody_->AddChild(panel_);
+    page->AddChild(readBody_);
     return page;
 }
 
@@ -367,30 +583,43 @@ std::shared_ptr<UltraCanvasCard> QRreaderWindow::BuildCard(const QRContent& cont
 
     auto copy = card->AddActionButton(id + ".copy", Tr("Copy"), [this, content]() { CopyContent(content); });
     copy->SetFollowTheme(true);
+    // A thumb finds them anywhere across the card
+    const auto forThumb = [this](UltraCanvasButton& button) {
+        if (!phone_) return;
+        button.size.height = CSSLayout::Dimension::Px(controlHeight_);
+        button.layoutItem.SetFlexGrow(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    };
+    forThumb(*copy);
     if (content.CanOpen()) {
         auto open = card->AddActionButton(id + ".open",
                                           content.kind == QRContentKind::Link ? Tr("Open link") : Tr("Open"),
                                           [this, content]() { OpenContent(content); });
         open->SetThemeVariant(ButtonVariant::Primary);
         open->SetFollowTheme(true);
+        forThumb(*open);
     }
     return card;
 }
 
-void QRreaderWindow::ShowPage(bool reading) {
-    reading_ = reading;
-    if (!reading) {
+void QRreaderWindow::ShowPage(Page page) {
+    page_ = page;
+    if (page != Page::Picture) {
         // Any answer still to come is for a picture nobody looks at
         ++pictureSerial_;
         pictureFrame_->SetSweeping(false);
     }
-    startPage_->SetVisible(!reading);
-    readPage_->SetVisible(reading);
+    startPage_->SetVisible(page == Page::Start);
+    if (cameraPage_) {
+        cameraPage_->SetVisible(page == Page::Camera);
+        if (page != Page::Camera) CloseCamera();
+    }
+    readPage_->SetVisible(page == Page::Picture);
     Say("", false);
-    if (reading) codeFrame_->SetSweeping(false);
-    else openButton_->SetFocus(true);
+    if (page != Page::Start) codeFrame_->SetSweeping(false);
+    else if (!phone_) openButton_->SetFocus(true);   // Return opens; a phone has no keys, and would show the ring
     window_->InvalidateLayout();
     window_->RequestRedraw();
+    if (phone_) LogTestPlaces();
 }
 
 // ===========================================================================
@@ -418,7 +647,8 @@ void QRreaderWindow::OpenFiles(const std::vector<std::string>& paths) {
         if (paths.size() > 1) Say(TrF("Showing 1 of {0} files.", paths.size()), false);
         return;
     }
-    Say(TrF("{0} is not a picture this computer can read.", FileName(paths.front())), true);
+    if (page_ == Page::Camera) ShowPage(Page::Start);   // another app's file, which came while scanning
+    Say(TrF("{0} is not a picture this device can read.", FileName(paths.front())), true);
 }
 
 void QRreaderWindow::Paste() {
@@ -445,23 +675,28 @@ void QRreaderWindow::Paste() {
 
 void QRreaderWindow::ShowPicture(const PictureSource& source, const std::shared_ptr<UCImage>& picture,
                                  const std::string& name) {
-    ShowPage(true);
+    const bool enlarged = std::max(picture->GetWidth(), picture->GetHeight()) < kEnlargedBelow;
+    PutOnReadPage(picture, name, enlarged && !IsDrawing(source.path));
+
+    found_->SetText(Tr("Looking for a QR code…"));
+    pictureFrame_->SetSweeping(true);
+    const std::uint64_t serial = pictureSerial_;
+    reader_.Read(source, [this, serial](PictureReader::Codes codes) {
+        if (serial == pictureSerial_) ShowCodes(codes);
+    });
+}
+
+void QRreaderWindow::PutOnReadPage(const std::shared_ptr<UCImage>& picture, const std::string& name, bool sharpPixels) {
+    ShowPage(Page::Picture);
+    ++pictureSerial_;
     pictureName_->SetText(name);
     // White behind a picture one can see through, as the paper a code is
     // printed on
     onWhite_ = picture->HasTransparency();
     ApplyLook();
-    const bool enlarged = std::max(picture->GetWidth(), picture->GetHeight()) < kEnlargedBelow;
-    pictureView_->ShowPicture(picture, enlarged && !IsDrawing(source.path));
-
-    found_->SetText(Tr("Looking for a QR code…"));
+    pictureView_->ShowPicture(picture, sharpPixels);
     advice_->SetVisible(false);
     cards_->ClearChildren();
-    pictureFrame_->SetSweeping(true);
-    const std::uint64_t serial = ++pictureSerial_;
-    reader_.Read(source, [this, serial](PictureReader::Codes codes) {
-        if (serial == pictureSerial_) ShowCodes(codes);
-    });
 }
 
 void QRreaderWindow::ShowCodes(const PictureReader::Codes& codes) {
@@ -490,7 +725,7 @@ void QRreaderWindow::ShowCodes(const PictureReader::Codes& codes) {
     for (std::size_t i = 0; i < contents.size(); ++i)
         cards_->AddChild(BuildCard(contents[i], several ? static_cast<int>(i) + 1 : 0));
     // One code: Return opens it - or copies it, when there is nothing to open
-    if (contents.size() == 1) {
+    if (contents.size() == 1 && !phone_) {
         if (auto* card = dynamic_cast<UltraCanvasCard*>(cards_->FindChildById("qr.card0"))) {
             const auto actions = card->GetActions();
             if (auto* open = actions->FindChildById("qr.card0.open")) open->SetFocus(true);
@@ -499,6 +734,91 @@ void QRreaderWindow::ShowCodes(const PictureReader::Codes& codes) {
     }
     window_->InvalidateLayout();
     window_->RequestRedraw();
+    if (phone_) {
+        for (const QRContent& content : contents) debugOutput << "QRreader: read " << content.text << std::endl;
+        if (contents.empty()) debugOutput << "QRreader: read nothing" << std::endl;
+        LogTestPlaces();
+    }
+}
+
+// ===========================================================================
+// The camera
+// ===========================================================================
+
+void QRreaderWindow::Scan() {
+    cameraNote_->SetText("");
+    settingsButton_->SetVisible(false);
+    ShowPage(Page::Camera);
+    if (UltraCanvasVideoDevices::GetCameraPermission() == CameraPermission::Granted) {
+        OpenCamera();
+        return;
+    }
+    UltraCanvasVideoDevices::RequestCameraPermission([this, alive = std::weak_ptr<bool>(alive_)](bool granted) {
+        if (!alive.lock() || page_ != Page::Camera) return;
+        if (granted) OpenCamera();
+        else ShowCameraProblem(Tr("QRreader may not use the camera. You can allow it in the settings."), kHasAppSettings);
+    });
+}
+
+void QRreaderWindow::OpenCamera() {
+    if (scanTimer_ != InvalidTimerId) return;
+    cameraProblem_ = false;
+    cameraNote_->SetText(Tr("Hold the camera over a QR code"));
+    settingsButton_->SetVisible(false);
+    lookedAt_.reset();
+    looking_ = false;
+    if (!camera_->OpenCamera()) {
+        ShowCameraProblem(Tr("The camera could not be opened."), false);
+        return;
+    }
+    cameraFrame_->SetSweeping(true);
+    scanTimer_ = app_.StartTimer(kLookEveryMs, /*periodic=*/true, [this](TimerId) { LookAtFrame(); });
+    ApplyLook();
+}
+
+void QRreaderWindow::CloseCamera() {
+    if (scanTimer_ != InvalidTimerId) {
+        app_.StopTimer(scanTimer_);
+        scanTimer_ = InvalidTimerId;
+    }
+    lookedAt_.reset();
+    cameraFrame_->SetSweeping(false);
+    camera_->CloseCamera();
+}
+
+void QRreaderWindow::LookAtFrame() {
+    if (looking_) return;
+    const UCVideoFramePtr frame = camera_->GetRecorder()->GetPreviewFrame();
+    if (!frame || !frame->IsValid() || frame == lookedAt_) return;
+    if (!lookedAt_) debugOutput << "QRreader: camera " << frame->GetWidth() << "x" << frame->GetHeight() << std::endl;
+    lookedAt_ = frame;
+    looking_ = true;
+    const std::uint64_t serial = pictureSerial_;
+    reader_.Read(frame, [this, frame, serial](PictureReader::Codes codes) {
+        looking_ = false;
+        // The page was left, or the camera closed, while the frame was read
+        if (serial != pictureSerial_ || scanTimer_ == InvalidTimerId) return;
+        const bool says = std::any_of(codes.begin(), codes.end(),
+                                      [](const QRScanResult& code) { return !ReadQRContent(code.data).text.empty(); });
+        if (says) ShowFrame(*frame, codes);
+    });
+}
+
+void QRreaderWindow::ShowFrame(const UCVideoFrame& frame, const PictureReader::Codes& codes) {
+    const auto picture = PictureOf(frame);
+    if (!picture) return;
+    PutOnReadPage(picture, Tr("From the camera"), false);
+    ShowCodes(codes);
+}
+
+void QRreaderWindow::ShowCameraProblem(const std::string& text, bool settingsHelp) {
+    CloseCamera();
+    cameraProblem_ = true;
+    cameraNote_->SetText(text);
+    settingsButton_->SetVisible(settingsHelp);
+    ApplyLook();
+    window_->InvalidateLayout();
+    debugOutput << "QRreader: no camera" << std::endl;
 }
 
 // ===========================================================================
@@ -527,8 +847,8 @@ bool QRreaderWindow::OnWindowEvent(const UCEvent& event) {
                 ChooseFile();
                 return true;
             }
-            if (event.virtualKey == UCKeys::Escape && reading_) {
-                ShowPage(false);
+            if (event.virtualKey == UCKeys::Escape && page_ != Page::Start) {
+                ShowPage(Page::Start);
                 return true;
             }
             return false;
@@ -538,7 +858,7 @@ bool QRreaderWindow::OnWindowEvent(const UCEvent& event) {
 }
 
 void QRreaderWindow::SetTargeted(bool targeted) {
-    if (targeted_ == targeted) return;
+    if (targeted_ == targeted || phone_) return;
     targeted_ = targeted;
     codeFrame_->SetTargeted(targeted);
     codeFrame_->SetSweeping(targeted);
@@ -569,17 +889,44 @@ void QRreaderWindow::ApplyLook() {
     if (!window_) return;
     const ThemeRoles& roles = Roles();
     window_->SetBackgroundColor(roles.ground);
-    dropZone_->SetBackgroundColor(targeted_ ? roles.accentSoft : roles.panel);
-    dropZone_->SetBorders(2.0f, targeted_ ? roles.accent : roles.lineStrong, 18.0f, UCDashPattern({7.0, 6.0}));
+    if (phone_) {
+        cameraNote_->SetTextColor(cameraProblem_ ? roles.danger : roles.inkMuted);
+    } else {
+        // A dashed edge says "drop it here", which a phone has no use for
+        dropZone_->SetBackgroundColor(targeted_ ? roles.accentSoft : roles.panel);
+        dropZone_->SetBorders(2.0f, targeted_ ? roles.accent : roles.lineStrong, 18.0f, UCDashPattern({7.0, 6.0}));
+    }
     codeFrame_->SetBackgroundColor(targeted_ ? roles.panel : roles.accentSoft);
     codeFrame_->SetBorderRadius(28);
     const Color frame = targeted_ ? roles.accentSoft : roles.panel;
     pictureFrame_->SetBackgroundColor(frame);
-    pictureFrame_->SetBorderRadius(18);
+    pictureFrame_->SetBorderRadius(kFrameRadius);
     pictureView_->SetCanvasColor(onWhite_ ? Colors::White : frame);
     for (UltraCanvasLabel* note : {startNote_.get(), readNote_.get()})
         note->SetTextColor(noteIsProblem_ ? roles.danger : roles.inkMuted);
     window_->RequestRedraw();
+}
+
+void QRreaderWindow::LogTestPlaces() const {
+#if defined(__ANDROID__)
+    // Once the page is laid out
+    app_.StartTimer(500, false, [this, alive = std::weak_ptr<bool>(alive_)](TimerId) {
+        if (!alive.lock()) return;
+        static const char* const kPages[] = {"start", "camera", "picture"};
+        debugOutput << "QRreader: page " << kPages[static_cast<int>(page_)] << std::endl;
+        const auto place = [](const char* id, UltraCanvasUIElement* element) {
+            if (!element || !element->IsVisible()) return;
+            const Rect2Df b = element->GetBoundsInWindow();
+            debugOutput << "QRreader: " << id << " at " << static_cast<int>(b.x) << "," << static_cast<int>(b.y) << " "
+                        << static_cast<int>(b.width) << "x" << static_cast<int>(b.height) << std::endl;
+        };
+        if (page_ == Page::Start) place("qr-scan", scanButton_.get());
+        if (page_ == Page::Picture) {
+            if (auto* card = dynamic_cast<UltraCanvasCard*>(cards_->FindChildById("qr.card0")))
+                place("qr-open", card->GetActions()->FindChildById("qr.card0.open"));
+        }
+    });
+#endif
 }
 
 } // namespace QRreader

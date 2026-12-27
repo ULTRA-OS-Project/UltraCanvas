@@ -13,4 +13,10 @@
   any other text can be read and copied.
 - **Codes are found in difficult pictures**: at an angle, in uneven light, in
   a pale print, light on dark, small in a large photo.
+- **For Android and iOS, too.** On a phone the start page scans: *Scan with the
+  camera* shows the camera, and the first frame with a code in it is the
+  picture. A picture can be opened - on an iPhone from the photo library or
+  from Files - and pasted, and a gallery or a file manager can hand one over
+  with *Share* or *Open with*. The camera is asked for when it is first used;
+  nothing leaves the phone.
 - In all 30 languages, in the light and the dark look.

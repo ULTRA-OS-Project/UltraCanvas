@@ -1,9 +1,11 @@
 // include/UltraCanvasVideoRecorderElement.h
 // Composite UI control wrapping UltraCanvasVideoRecorder: camera preview + REC controls
+// Version: 0.3.0 - VideoRecorderStyle::previewFit (the camera filling the element) and cornerRadius; no bar
+//                  when nothing in it is shown
 // Version: 0.2.0 - VideoRecorderStyle::FromTheme, ApplyTheme: the recorder takes the theme's danger; a SetStyle
 //                  by hand stops the following
 // Version: 0.1.1
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-27
 // V0.1.1: Expose onError so hosts can surface camera/pipeline failures (a silent
 //   backend error otherwise leaves a stale status message on screen).
 // Author: UltraCanvas Framework
@@ -42,6 +44,18 @@ struct VideoRecorderStyle {
     // and the hit test, not just the paint.
     bool  showRecordButton = true;
     int   targetFps = 30;
+
+    // How the camera's picture sits in the element: Contain shows all of it,
+    // with the stage at its sides; Cover fills the element and cuts off what
+    // does not fit - a phone's viewfinder. The frames of GetPreviewFrame are
+    // whole either way.
+    ImageFitMode previewFit = ImageFitMode::Contain;
+    // The element's rounded corners.
+    float cornerRadius = 0.0f;
+
+    // The bar at the bottom is there for what is in it: with the record
+    // button, the elapsed time and the camera list all off, there is none.
+    bool  HasControlBar() const { return showRecordButton || showElapsedTime || showCameraSelect; }
 
     // A recorder is a dark stage with a translucent bar whatever the
     // window: the theme gives it danger for the record button; the stage
@@ -145,7 +159,7 @@ private:
     void DrawControlBar(IRenderContext* ctx);
     void OpenCameraPicker();
     static std::string FormatTime(double seconds);
-    static Rect2Di FitContain(const Rect2Di& dst, int srcW, int srcH);
+    static Rect2Di FitPreview(const Rect2Di& dst, int srcW, int srcH, ImageFitMode fit);
 };
 
 // ===== FACTORIES =====

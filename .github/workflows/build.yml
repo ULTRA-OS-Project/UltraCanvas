@@ -3123,7 +3123,7 @@ jobs:
             ImageFileWatchDisplayTest LabelNaturalTextWidthTest
             LabelSelectionTest MediaViewerLoadingTest MediaViewerPathMenuTest MediaViewerPhoneLayoutTest MediaViewerSwipeTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
-            PopupOwnWindowTest RichTextEditElementTest SessionLockTest
+            PopupOwnWindowTest QRreaderWindowTest RichTextEditElementTest SessionLockTest
             TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
             TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest

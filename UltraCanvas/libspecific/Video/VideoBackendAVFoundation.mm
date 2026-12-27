@@ -16,8 +16,10 @@
 //   Capture  : AVCaptureSession with an AVCaptureVideoDataOutput (live preview)
 //              and an AVCaptureMovieFileOutput (records video + audio to file).
 //
-// Version: 0.2.0
-// Last Modified: 2026-12-01
+// Version: 0.3.0
+// Last Modified: 2026-12-27
+// V0.3.0: iOS: the camera's picture is upright however the phone is held, in the preview
+//   and in a recording (the capture connections follow the interface's orientation).
 // V0.2.0: iOS. A player with sound holds the app's audio session (Playback)
 //   from its first Play() until its teardown.
 // V0.1.3: Native fast poster-frame grab. AVFBackend now implements GrabThumbnail
@@ -41,6 +43,9 @@
 #import <CoreVideo/CoreVideo.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreGraphics/CoreGraphics.h>
+#if defined(ULTRACANVAS_IOS)
+#import <UIKit/UIKit.h>   // the interface's orientation
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -402,6 +407,7 @@ public:
         };
 
         [session commitConfiguration];
+        FollowInterfaceOrientation();
         [session startRunning];
         opened = true;
         return true;
@@ -409,6 +415,7 @@ public:
 
     void Close() override {
         recording = false;
+        if (orientationTimer) { dispatch_source_cancel(orientationTimer); orientationTimer = nil; }
         if (session) { [session stopRunning]; }
         session = nil; dataOutput = nil; movieOutput = nil;
         frameDelegate = nil; recordDelegate = nil;
@@ -443,7 +450,55 @@ public:
 private:
     void Fail(const std::string& msg) { if (onError) onError(msg); }
 
+    // A phone's camera gives its frames as the sensor lies in it: upright
+    // with the home indicator on the right, and on their side when the phone
+    // is held as phones are. The connections turn them to the way the
+    // interface is shown, looked at twice a second while the camera is open -
+    // iOS has no one event for every turn (from landscape to the other
+    // landscape no size changes). Nothing to do on a Mac.
+    void FollowInterfaceOrientation() {
+#if defined(ULTRACANVAS_IOS)
+        TurnUpright();
+        orientationTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+        dispatch_source_set_timer(orientationTimer, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2),
+                                  NSEC_PER_SEC / 2, NSEC_PER_SEC / 20);
+        // Cancelled in Close, on this same thread: never called after it
+        dispatch_source_set_event_handler(orientationTimer, ^{ TurnUpright(); });
+        dispatch_resume(orientationTimer);
+#endif
+    }
+
+#if defined(ULTRACANVAS_IOS)
+    // Main thread, as UIKit asks for.
+    void TurnUpright() {
+        UIInterfaceOrientation shownAs = UIInterfaceOrientationUnknown;
+        for (UIScene* scene in [UIApplication sharedApplication].connectedScenes) {
+            if ([scene isKindOfClass:[UIWindowScene class]]) {
+                shownAs = ((UIWindowScene*)scene).interfaceOrientation;
+                break;   // the application has one (Info.plist.in)
+            }
+        }
+        AVCaptureVideoOrientation orientation = AVCaptureVideoOrientationPortrait;
+        switch (shownAs) {
+            case UIInterfaceOrientationPortraitUpsideDown: orientation = AVCaptureVideoOrientationPortraitUpsideDown; break;
+            case UIInterfaceOrientationLandscapeLeft:      orientation = AVCaptureVideoOrientationLandscapeLeft; break;
+            case UIInterfaceOrientationLandscapeRight:     orientation = AVCaptureVideoOrientationLandscapeRight; break;
+            default:                                       break;
+        }
+        Turn([dataOutput connectionWithMediaType:AVMediaTypeVideo], orientation);
+        // A file keeps the way up it was begun with
+        if (!recording) Turn([movieOutput connectionWithMediaType:AVMediaTypeVideo], orientation);
+    }
+
+    static void Turn(AVCaptureConnection* connection, AVCaptureVideoOrientation orientation) {
+        if (connection.isVideoOrientationSupported && connection.videoOrientation != orientation) {
+            connection.videoOrientation = orientation;
+        }
+    }
+#endif
+
     VideoCaptureParams params;
+    dispatch_source_t orientationTimer = nil;
     AVCaptureSession* session = nil;
     AVCaptureVideoDataOutput* dataOutput = nil;
     AVCaptureMovieFileOutput* movieOutput = nil;

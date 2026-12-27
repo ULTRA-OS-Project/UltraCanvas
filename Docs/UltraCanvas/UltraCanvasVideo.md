@@ -315,6 +315,23 @@ rec->OpenCamera();
 rec->ShowSaveDialog();   // pick a path, then records to it
 ```
 
+As a viewfinder - a camera to look through, with nothing to record - the
+recorder element fills its place and shows no bar: `previewFit` says how the
+camera's picture sits in it (`ImageFitMode::Contain`, all of it, or `Cover`,
+cut off at the sides), `cornerRadius` rounds it, and with the record button,
+the elapsed time and the camera list off there is no control bar
+(`HasControlBar()`). `GetRecorder()->GetPreviewFrame` still gives whole
+frames. QRreader's camera page is this (`Apps/QRreader`).
+
+```cpp
+auto finder = CreateVideoRecorder("finder", 0, 0, 360, 480);
+VideoRecorderStyle look = finder->GetStyle();
+look.previewFit = ImageFitMode::Cover;
+look.cornerRadius = 12.0f;
+look.showRecordButton = look.showElapsedTime = look.showCameraSelect = false;
+finder->SetStyle(look);
+```
+
 `UltraCanvasVideoTile` (`UltraCanvasVideoTile.h`) — a picture fed frame by
 frame from **any thread**: a call's video (UltraRTC, ChatCube), a self view,
 frames a program decodes itself. `PushFrame` copies the pixels (RGBA or BGRA,
@@ -343,6 +360,19 @@ tile->PushFrame(rgba.data(), 640, 360, 640 * 4, VideoTilePixelFormat::BGRA32);
 
 `ListCameras()`, `GetDefaultCamera()`, `GetCameraPermission()`,
 `RequestCameraPermission()`, `GetBackendName()`, `IsAvailable()`.
+
+`RequestCameraPermission` asks the person where the system does (Android, iOS,
+macOS). Its answer comes on the UI thread and never before the call returns.
+Once it was refused the system does not ask again: offer `OpenAppSettings()`
+(`UltraCanvasUtils.h`), which opens the app's page in a phone's settings and
+does nothing on a desktop.
+
+```cpp
+UltraCanvasVideoDevices::RequestCameraPermission([finder](bool granted) {
+    if (granted) finder->OpenCamera();
+    else OpenAppSettings();
+});
+```
 
 ## Following the theme
 

@@ -1,5 +1,7 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
+// Version: 1.23.0 - SetOpenFilesHandler / DeliverOpenFiles: the files another app opens with this one or
+//                  shares with it (Android, iOS)
 // Version: 1.22.1 - EndTouchPressForGesture: a second finger ends the first one's press, no click;
 //                  IsTouchHeld: a finger's hold that an element took is still down
 // Version: 1.22.0 - ShowEditMenuNative: the platform's own Cut / Copy / Paste menu for a text element
@@ -32,7 +34,7 @@
 // Version: 1.8.0 - keys aimed at a blocked window go to the modal
 // Version: 1.7.0 - a theme change reaches every window
 // Version: 1.6.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -261,6 +263,9 @@ namespace UltraCanvas {
         std::vector<std::function<void()>> postedTasks_;
         std::mutex                         postedTasksMutex_;
 
+        std::function<void(const std::vector<std::string>&)> openFilesHandler_;
+        void HandOverOpenFiles();
+
         // File-descriptor watches (see FdWatchType). Registered via AddFdWatch();
         // the platform event loop folds these fds into its native wait primitive
         // (Linux: the select() in CollectAndProcessNativeEvents) and calls
@@ -465,6 +470,23 @@ namespace UltraCanvas {
         // runs after the loop wakes (WakeUpEventLoop is signalled here too).
         // A null `task` is silently ignored.
         void PostToUIThread(std::function<void()> task);
+
+        // ===== FILES FROM ANOTHER APP =====
+        // A phone starts an application with no command line: a file reaches
+        // it when another app opens it with this one or shares it with it
+        // (Android's ACTION_VIEW and ACTION_SEND, iOS's "Open in"), at the
+        // start as well as while it runs. The handler is given the files on
+        // the UI thread: UTF-8 paths of copies in the application's own
+        // storage, which it may read at any time. Files that arrive before
+        // there is a handler wait for it. Which kinds of file an application
+        // is offered for is in its package - the intent filters of its
+        // AndroidManifest.xml, CFBundleDocumentTypes in its Info.plist. On a
+        // desktop the files are on the command line, and nothing calls this.
+        using OpenFilesHandler = std::function<void(const std::vector<std::string>& paths)>;
+        void SetOpenFilesHandler(OpenFilesHandler handler);
+        // For the platform's half: the files that have arrived. Any thread,
+        // also before the application is there.
+        static void DeliverOpenFiles(std::vector<std::string> paths);
 
         void RegisterWindow(const std::shared_ptr<UltraCanvasWindowBase>& window);
         bool IsWindowRegistered(UltraCanvasWindowBase* window);

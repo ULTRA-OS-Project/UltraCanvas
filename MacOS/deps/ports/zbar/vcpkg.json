@@ -1,7 +1,7 @@
 {
   "name": "zbar",
   "version": "0.23.93",
-  "port-version": 2,
+  "port-version": 3,
   "description": "ZBar bar code reader library (QR codes, EAN, Code 128, ...): the library alone, no camera or GUI tools.",
   "homepage": "https://github.com/mchehab/zbar",
   "license": "LGPL-2.1-only",
@@ -10,6 +10,11 @@
       "$comment": "gettext m4 files and autopoint for autoreconf; built with --disable-nls, so no runtime dependency.",
       "name": "gettext",
       "host": true
+    },
+    {
+      "$comment": "Named so that it is there when configure looks: the header of the sysroot's GNU libiconv renames iconv(). macOS uses the system's.",
+      "name": "libiconv",
+      "platform": "android | ios"
     },
     {
       "name": "vcpkg-make",

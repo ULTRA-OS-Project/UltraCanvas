@@ -536,7 +536,9 @@ if(IOS)
     set(BUILD_ULTRAALBUM OFF CACHE BOOL "Build the UltraAlbum application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
-    set(BUILD_QRREADER OFF CACHE BOOL "Build the QRreader application")
+    # QRreader is one too (QRreader.app, Apps/QRreader/ios/README.md): the
+    # camera, the photo library and what other apps hand it.
+    set(BUILD_QRREADER ON CACHE BOOL "Build the QRreader application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -1051,8 +1053,9 @@ if(BUILD_ULTRACHARMAP)
 endif()
 
 # ===== QRREADER =====
-# The QR codes of a picture - a file, a dropped or a pasted one - read, and
-# the link in them shown and opened. Needs the QR decoder (zbar).
+# The QR codes of a picture - a file, a dropped or a pasted one, on a phone
+# the camera's - read, and the link in them shown and opened. Needs the QR
+# decoder (zbar).
 option(BUILD_QRREADER "Build the QRreader application" ON)
 if(BUILD_QRREADER)
     add_subdirectory(Apps/QRreader)
@@ -3346,6 +3349,21 @@ if (BUILD_TESTS)
             RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
         )
         add_test(NAME QRreaderTests COMMAND QRreaderTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+    # QRreader's window in both its forms: a desktop's start page, a phone's
+    # upright, sideways and on a small screen, a picture another app hands
+    # over, the back key. Opens a real window, so it runs under Xvfb and skips
+    # itself without a DISPLAY.
+    if(TARGET QRreaderUi)
+        add_executable(QRreaderWindowTest Tests/QRreaderWindowTest.cpp)
+        target_link_libraries(QRreaderWindowTest PRIVATE QRreaderUi)
+        target_compile_definitions(QRreaderWindowTest PRIVATE
+            QRREADER_TEST_POSTER="${CMAKE_CURRENT_SOURCE_DIR}/Tests/QRreader/poster.jpg")
+        set_target_properties(QRreaderWindowTest PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME QRreaderWindowTest COMMAND QRreaderWindowTest
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 

@@ -3200,6 +3200,7 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
             "-framework CoreText"
             "-framework Security"
             "-framework UniformTypeIdentifiers"
+            "-framework PhotosUI"
             "-framework AVFoundation"
             ${FONTCONFIG_LIBRARIES}
     )
