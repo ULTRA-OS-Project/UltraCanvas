@@ -1,5 +1,6 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.23 - UltraIM_RequestHistory, _GetHistoryState: the history from another device of the account
 // Version: 0.1.22 - UltraIM_FetchConversations has the chats of a network without a server for them (PeerToPeer)
 //                   while it is not connected, too: they are on this device
 // Version: 0.1.21 - a logout confirmed by an authenticator's code: UltraIM_LogOutDevice and _AskBackIn pass the
@@ -1623,6 +1624,17 @@ void UltraIM_RemoveLogOutCode(const std::string& providerId, UltraIMResultCallba
     ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
         p.RemoveLogOutCode(std::move(cb));
     });
+}
+
+void UltraIM_RequestHistory(const std::string& providerId, UltraIMHistoryScope scope, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.RequestHistory(scope, std::move(cb));
+    });
+}
+
+UltraIMHistoryState UltraIM_GetHistoryState(const std::string& providerId) {
+    ProviderPtr provider = FindProvider(providerId);
+    return provider ? provider->GetHistoryState() : UltraIMHistoryState();
 }
 
 void UltraIM_MakeSpareKey(const std::string& providerId, const std::string& deviceId,
