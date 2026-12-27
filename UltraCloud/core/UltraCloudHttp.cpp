@@ -1,4 +1,5 @@
 // UltraCloud/core/UltraCloudHttp.cpp
+// Version: 0.9.1 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.9.0 - an upload the account has no room for is StorageFull
 // Version: 0.8.0 - DownloadToFile hands back the answer's headers (`answered`)
 // Version: 0.7.0 - DownloadToFile continues a partial copy (SetThreadDownloadContinues)
@@ -7,7 +8,7 @@
 //                  not a network failure
 // Version: 0.4.0 - a throttled request is sent again after the wait the
 //                  service asks for (RateLimitPolicy)
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudHttp.h>
 #include <UltraCloud/UltraCloudLog.h>

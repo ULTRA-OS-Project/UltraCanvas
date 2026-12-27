@@ -281,6 +281,14 @@ Step:      The service is limiting requests: it asks to wait 30 s
 A failure's `Result` says the same things without the log
 (`HttpProviderBase::FromHttp`):
 
+- **Two languages.** `message` is English, for a log, a bug report and a
+  comparison in a test; `ShownMessage()` is what a window shows: the same
+  text in the person's language (`localMessage`), or `message` where a
+  provider gave no translation. What the server itself said is in both, word
+  for word. A provider builds the pair with `TrBoth` (UltraLocalisation) and
+  hands it to `Result::Error`; a plain string is the same in both.
+  `UltraCloudUI`'s `DescribeResult(r)` is the whole sentence to put before it.
+
 - `message` keeps the service's reason, read from each service's error body
   (`ServerErrorReason`: Dropbox's `error_summary`, Graph's `error.code` and
   `message`, Google's `errors[].reason`, OAuth's `error` /

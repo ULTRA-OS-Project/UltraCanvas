@@ -1,4 +1,6 @@
 // Apps/UltraFiler/UltraFilerRemoteDrives.cpp
+// Version: 1.17.3 - the reason in a refusal's brackets is in the user's language; the error report
+//                   keeps the English one
 // Version: 1.17.2 - every refusal, the log's operations and its error classes are in the user's
 //                  language; a failed sign-in's too, the service's own words beside it
 // Version: 1.17.1 - a full cloud storage (ResultCode::StorageFull) is named in the log

@@ -28,6 +28,17 @@ std::string open = TrC("button", "Open");                         // the "button
 std::string files = TrN("{n} file", "{n} files", count);          // "3 Dateien": the language's plural rule
 std::string mails = TrNC("mail", "{n} message", "{n} messages", count);   // the "mail|{n} message" entry: a plural with a context
 std::string progress = TrF("Deleted {0} of {1}", done, count);    // "1 von 3 gelöscht"
+LocalisedText why = TrBoth("cannot read {0}", path);              // why.english for the log, why.local for the window
+```
+
+`TrBoth` is for a library that reports a failure to both a person and a log.
+A log, a bug report and a test compare the English text; the window shows the
+person's. It gives a `LocalisedText` with the two, and takes one as an
+argument, so a reason put into a sentence stays in its own language in each:
+
+```cpp
+LocalisedText full = TrBoth("the storage is full ({0})", "HTTP 507");
+LocalisedText text = TrBoth("{0} - the server said \"{1}\"", full, reply);   // a plain string is the same in both
 ```
 
 ## Contents

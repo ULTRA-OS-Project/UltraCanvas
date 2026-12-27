@@ -1,6 +1,7 @@
 // UltraCloud/providers/UltraCloudUltraOs.cpp
+// Version: 0.1.1 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudUltraOs.h>
 #include <UltraCloud/UltraCloudLog.h>

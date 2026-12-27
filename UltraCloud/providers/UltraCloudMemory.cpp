@@ -1,8 +1,9 @@
 // UltraCloud/providers/UltraCloudMemory.cpp
+// Version: 0.3.1 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.3.0 - GetUsage, SetLimit
 // Version: 0.2.0 - a transfer keeps the file's dates, as a real drive's does
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudMemory.h>
 #include <UltraCloud/UltraCloudWebDav.h>   // NormalizePath

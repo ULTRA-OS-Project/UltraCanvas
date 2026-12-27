@@ -5,9 +5,10 @@
 // (or a media update when the name already exists in the folder); a share
 // link is an "anyone with the link" reader permission plus the file's
 // webViewLink. Signs in with OAuth2 + PKCE, offline access.
+// Version: 0.3.1 - what a request was doing is a LocalisedText
 // Version: 0.3.0 - GetUsage
 // Version: 0.2.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

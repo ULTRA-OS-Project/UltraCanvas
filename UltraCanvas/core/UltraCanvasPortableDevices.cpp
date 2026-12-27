@@ -3,9 +3,10 @@
 // the one backend every call goes through, the monitor, and the fallback for
 // platforms without a backend. Every operating system call lives in
 // OS/<Platform>/.
+// Version: 1.1.1 - the messages go through Tr (UltraLocalisation)
 // Version: 1.1.0 - GetSpace
 // Version: 1.0.0
-// Last Modified: 2026-11-01
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPortableDevices.h"

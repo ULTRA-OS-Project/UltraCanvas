@@ -51,6 +51,8 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.75.5 - a type that is no format's name is described whole and translated ("C++ Source",
+//                   "Text File", "Installer"); the reason a deletion in an archive failed too
 // Version: 1.75.4 - the hover strip's tips and what a Compress entry stores with each file
 //                  (DescribeCompressParameters) go through Tr
 // Version: 1.75.3 - the info bar's counts ("12 items", "3 items selected"), what an empty display
