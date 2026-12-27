@@ -207,7 +207,7 @@ class MergeCatalogue(unittest.TestCase):
 
 
 def run(*args, cwd):
-    subprocess.run(args, cwd=cwd, check=True, capture_output=True)
+    return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True)
 
 
 class Duplicates(unittest.TestCase):
@@ -227,6 +227,60 @@ class Duplicates(unittest.TestCase):
         self.assertEqual(merge.without_duplicates(clean), (clean, []))
         conflicted = '{\n<<<<<<< ours\n  "Save": "a",\n=======\n  "Save": "b",\n>>>>>>> theirs\n}\n'
         self.assertEqual(merge.without_duplicates(conflicted), (conflicted, []))
+
+
+def migration(*after, more=""):
+    names = "".join(f'        ("{app}", "{name}"),\n' for app, name in after)
+    return f"from django.db import migrations\n\n\nclass Migration(migrations.Migration):\n    dependencies = [\n{names}    ]\n{more}"
+
+
+class PackageVersion(unittest.TestCase):
+    TOML = '[project]\nname = "p"\nversion = "{}"\ndescription = "one"\nother = 1\n'
+
+    def test_ours_stays_above_mains(self):
+        base, ours = self.TOML.format("0.24.0"), self.TOML.format("0.27.0").replace("other = 1", "other = 2")
+        self.assertEqual(merge.merge_package(base, ours, self.TOML.format("0.26.0")), (ours, 0))
+
+    def test_the_same_or_a_lower_one_is_a_persons_to_raise(self):
+        base = self.TOML.format("0.24.0")
+        for ours, theirs in (("0.25.0", "0.25.0"), ("0.25.0", "0.26.0"), ("0.9.0", "0.10.0"), ("0.25.0", "0.24.0")):
+            self.assertIsNone(merge.merge_package(base, self.TOML.format(ours), self.TOML.format(theirs)))
+        self.assertIsNone(merge.merge_package("a", "b", "c"))
+
+
+class Migrations(unittest.TestCase):
+    MAINS = {"0001_first": migration(), "0002_second": migration(("shops", "0001_first")),
+             "0003_theirs": migration(("shops", "0002_second")), "0004_theirs_too": migration(("shops", "0003_theirs"), ("billing", "0009_x"))}
+
+    def test_ours_go_behind_mains_newest(self):
+        changed, problem = merge.renumber("shops", self.MAINS, {
+            "0003_ours": migration(("billing", "0002_second"), ("shops", "0002_second")), "0004_ours_too": migration(("shops", "0003_ours"))})
+        self.assertIsNone(problem)
+        self.assertEqual(changed, {
+            "0003_ours": ("0005_ours", migration(("billing", "0002_second"), ("shops", "0004_theirs_too"))),
+            "0004_ours_too": ("0006_ours_too", migration(("shops", "0005_ours")))})
+
+    def test_what_follows_main_already_stays(self):
+        self.assertEqual(merge.renumber("shops", self.MAINS, {"0005_ours": migration(("shops", "0004_theirs_too"))}), ({}, None))
+
+    def test_a_name_that_becomes_the_next_ones(self):
+        mains = {"0001_first": migration(), "0002_theirs": migration(("shops", "0001_first"))}
+        changed, _ = merge.renumber("shops", mains, {"0002_auto": migration(("shops", "0001_first")), "0003_auto": migration(("shops", "0002_auto"))})
+        self.assertEqual(changed, {"0002_auto": ("0003_auto", migration(("shops", "0002_theirs"))), "0003_auto": ("0004_auto", migration(("shops", "0003_auto")))})
+
+    def test_what_a_person_has_to_do(self):
+        split = {**self.MAINS, "0004_other": migration(("shops", "0003_theirs"))}
+        ours = {"0003_ours": migration(("shops", "0002_second"))}
+        for mains, mine in ((split, ours), (self.MAINS, {"0001_ours": migration()}),
+                            (self.MAINS, {"0003_ours": migration(("shops", "0002_second"), more='    replaces = [("shops", "0002_second")]\n')})):
+            changed, problem = merge.renumber("shops", mains, mine)
+            self.assertEqual(changed, {})
+            self.assertTrue(problem)
+
+    def test_which_files_are_migrations(self):
+        self.assertEqual(merge.migrations_in(["Server/P/shops/migrations/0003_a.py", "Server/P/shops/migrations/__init__.py", "Server/P/shops/0003_a.py",
+                                              "shops/migrations/0001_b.py", "Server/P/shops/migrations/0003_a.md"]),
+                         {"Server/P/shops/migrations": ("shops", {"0003_a"}), "shops/migrations": ("shops", {"0001_b"})})
 
 
 class WholeRun(unittest.TestCase):
@@ -368,6 +422,51 @@ class WholeRun(unittest.TestCase):
         german = json.loads(self.read("media/locale/de/App.json"))
         self.assertEqual(list(german), ["@language", "Apple", "Bread", "Cheese", "Egg"])
         self.assertIn("long Last();", self.read("include/Thing.h"))
+
+    def both_add_migrations(self):
+        """main and work add a third migration to shops; work a fourth, and
+        one in billing, a test and a document that name the third."""
+        self.write("P/shops/migrations/0002_second.py", migration())
+        self.write("P/billing/migrations/0001_first.py", migration())
+        self.commit("work: the second of shops")
+        run("git", "checkout", "-q", "main", cwd=self.repo)
+        run("git", "merge", "-q", "--ff-only", "work", cwd=self.repo)
+        self.write("P/shops/migrations/0003_theirs.py", migration(("shops", "0002_second")))
+        self.commit("main: a third")
+        run("git", "checkout", "-q", "work", cwd=self.repo)
+        self.write("P/shops/migrations/0003_ours.py", migration(("shops", "0002_second")))
+        self.write("P/shops/migrations/0004_ours_too.py", migration(("shops", "0003_ours")))
+        self.write("P/billing/migrations/0002_with.py", migration(("billing", "0001_first"), ("shops", "0003_ours")))
+        self.write("P/tests/test_it.py", 'loader.get_migration("shops", "0003_ours")\n')
+        self.write("P/README.md", "See shops/migrations/0003_ours.py, not 0003_theirs or 0003_ours_not.\n")
+        self.commit("work: a third and a fourth")
+
+    def renumbered(self):
+        self.assertEqual(sorted(p.name for p in Path(self.repo, "P/shops/migrations").glob("*.py")),
+                         ["0002_second.py", "0003_theirs.py", "0004_ours.py", "0005_ours_too.py"])
+        self.assertEqual(self.read("P/shops/migrations/0004_ours.py"), migration(("shops", "0003_theirs")))
+        self.assertEqual(self.read("P/shops/migrations/0005_ours_too.py"), migration(("shops", "0004_ours")))
+        self.assertEqual(self.read("P/billing/migrations/0002_with.py"), migration(("billing", "0001_first"), ("shops", "0004_ours")))
+        self.assertEqual(self.read("P/tests/test_it.py"), 'loader.get_migration("shops", "0004_ours")\n')
+        self.assertEqual(self.read("P/README.md"), "See shops/migrations/0004_ours.py, not 0003_theirs or 0003_ours_not.\n")
+
+    def test_migrations_of_both_sides_are_put_in_one_line(self):
+        self.both_add_migrations()
+        code, out = self.merge_main("-m", "Merge main")
+        self.assertEqual(code, 0, out)
+        self.assertIn("this branch's 0003_ours is now 0004_ours", out)
+        self.renumbered()
+        self.assertEqual(run("git", "status", "--porcelain", cwd=self.repo).stdout, "")
+
+    def test_a_merge_committed_without_this_is_put_right_later(self):
+        self.both_add_migrations()
+        run("git", "merge", "-q", "--no-edit", "main", cwd=self.repo)
+        code, out = self.merge_main()
+        self.assertEqual(code, 0, out)
+        self.assertIn("migrations to renumber: staged", out)
+        self.renumbered()
+        self.commit("renumbered")
+        self.assertNotIn("renumber", self.merge_main()[1])   # and once is enough
 
     def test_nothing_to_merge(self):
         code, out = self.merge_main()
