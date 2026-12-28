@@ -1650,7 +1650,7 @@ namespace {
         bool builtIn = false;
     };
 
-    // What hangs on each display device ("\\\\.\\DISPLAY2"): the name the
+    // What hangs on each display device ("\\.\DISPLAY2"): the name the
     // monitor gives in its EDID, as the display settings show it. Empty where
     // the session has no display configuration (Remote Desktop); a laptop's
     // panel is listed, mostly without a name.

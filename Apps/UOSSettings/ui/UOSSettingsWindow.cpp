@@ -1472,7 +1472,8 @@ void UOSSettingsWindow::BuildDesktopPage() {
         screensBox_->AddChild(MakeText("uos-dt-screens-hint",
                 Tr("Click a screen: its layout, its taskbar and its toolbar are chosen below."),
                 kTextWidth, TextFontSize(), MutedTextColor()));
-        screenName_ = MakeLabel("uos-dt-screen-name", "");
+        // Wrapped: a main screen that is a laptop's own has a long title.
+        screenName_ = MakeText("uos-dt-screen-name", "");
         screenName_->SetFontWeight(FontWeight::Bold);
         screenName_->SetMargin(6, 0, 0, 0);
         screensBox_->AddChild(screenName_);
