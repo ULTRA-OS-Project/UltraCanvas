@@ -45,7 +45,7 @@ and hands it to `UltraCanvasApplication::SetOpenFilesHandler`.
 `scripts/android-emulator-qrreader.sh APK OUT_DIR` uses the app on the device
 `adb` has: the start page, the poster of `Tests/QRreader` opened from the
 gallery and shared, its link handed to the system, Android's camera prompt
-refused and allowed. It leaves a screenshot of each step. CI's
+refused and allowed, the camera's zoom. It leaves a screenshot of each step. CI's
 `emulator-qrreader` job runs it on `main` and on a pull request labelled
 `ci:emulator`, and keeps the screenshots as `android-emulator-qrreader`.
 
@@ -57,4 +57,3 @@ It taps where QRreader says its buttons are
 
 - A HEIC picture does not open: the Android libvips is built without HEIF.
   The camera of QRreader is not affected.
-- The camera has no light switch and no zoom yet.

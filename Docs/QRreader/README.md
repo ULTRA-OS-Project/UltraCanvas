@@ -53,6 +53,13 @@ the buttons a phone needs:
 | *Paste* | a picture you copied |
 | From another app | on Android *Share* or *Open with* in the gallery, on an iPhone *Open in* from Files or Mail |
 
+Under the camera's picture are, where the phone's camera has them:
+
+- **the zoom**, *1×*, *2×* and *4×*, for a code far away or a very small one.
+  Two fingers moved apart on the picture zoom to anywhere between, up to 8×;
+- **the light**, a flashlight button, for a code in the dark. It goes out when
+  the code is found or the page is left.
+
 The picture and its cards stand one below the other, and side by side when
 the phone is held sideways. *Scan code* on that page opens the camera for the
 next code; Android's back key, like the arrow at the top, goes to the start

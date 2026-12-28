@@ -1,7 +1,9 @@
 // core/UltraCanvasVideoRecorder.cpp
 // Non-visual video capture engine; wraps a backend capture session
-// Version: 0.1.1
-// Last Modified: 2026-07-22
+// Version: 0.2.0
+// Last Modified: 2026-12-28
+// V0.2.0: the light and the zoom of the open camera; a session reopened for a
+//   recording keeps them.
 // V0.1.1: Start() reopens the capture session when the chosen output path differs
 //   from the one the session was built with, so recording a file after a path-less
 //   preview no longer reuses a stale pipeline (0-byte output / hang on Stop()).
@@ -9,6 +11,8 @@
 
 #include "UltraCanvasVideoRecorder.h"
 #include "../libspecific/Video/IVideoBackend.h"
+#include <algorithm>
+#include <cmath>
 #include <mutex>
 
 namespace UltraCanvas {
@@ -39,6 +43,9 @@ struct UltraCanvasVideoRecorder::Impl {
     mutable std::mutex frameMutex;
     UCVideoFramePtr previewFrame;
 
+    bool torchOn = false;
+    double zoom = 1.0;
+
     UltraCanvasVideoRecorder* owner = nullptr;
 
     void SetState(VideoRecordingState s) {
@@ -55,7 +62,7 @@ struct UltraCanvasVideoRecorder::Impl {
 
     bool Open() {
         Close();
-        auto* backend = GetVideoBackend();
+        auto* backend = GetCameraBackend();
         if (!backend) { Fail("No video backend available"); return false; }
 
         SetState(VideoRecordingState::Preparing);
@@ -92,11 +99,28 @@ struct UltraCanvasVideoRecorder::Impl {
 
     void Close() {
         if (session) { session->Close(); session.reset(); }
+        torchOn = false;
+        zoom = 1.0;
         {
             std::lock_guard<std::mutex> lk(frameMutex);
             previewFrame.reset();
         }
         state = VideoRecordingState::Idle;
+    }
+
+    bool SetTorch(bool on) {
+        if (!session || !session->HasTorch() || !session->SetTorch(on)) return false;
+        torchOn = on;
+        return true;
+    }
+
+    bool SetZoom(double factor) {
+        if (!session || !std::isfinite(factor)) return false;
+        const double wanted = std::clamp(factor, 1.0, std::max(1.0, session->GetMaxZoom()));
+        if (wanted == zoom) return true;
+        if (!session->SetZoom(wanted)) return false;
+        zoom = wanted;
+        return true;
     }
 };
 
@@ -127,7 +151,14 @@ bool UltraCanvasVideoRecorder::Start() {
     // would silently record nothing (0-byte output).
     bool needReopen = !IsOpen() ||
                       impl->session->GetParams().outputPath != impl->config.outputPath;
-    if (needReopen && !impl->Open()) return false;
+    if (needReopen) {
+        // The same camera, as far as the person can tell
+        const bool torchOn = impl->torchOn;
+        const double zoom = impl->zoom;
+        if (!impl->Open()) return false;
+        if (torchOn) impl->SetTorch(true);
+        impl->SetZoom(zoom);
+    }
     return impl->session->Start();
 }
 bool UltraCanvasVideoRecorder::Pause() {
@@ -151,6 +182,15 @@ UCVideoFramePtr UltraCanvasVideoRecorder::GetPreviewFrame() const {
     std::lock_guard<std::mutex> lk(impl->frameMutex);
     return impl->previewFrame;
 }
+
+bool UltraCanvasVideoRecorder::HasTorch() const { return impl->session && impl->session->HasTorch(); }
+bool UltraCanvasVideoRecorder::SetTorch(bool on) { return impl->SetTorch(on); }
+bool UltraCanvasVideoRecorder::IsTorchOn() const { return impl->torchOn; }
+double UltraCanvasVideoRecorder::GetMaxZoom() const {
+    return impl->session ? std::max(1.0, impl->session->GetMaxZoom()) : 1.0;
+}
+bool UltraCanvasVideoRecorder::SetZoom(double factor) { return impl->SetZoom(factor); }
+double UltraCanvasVideoRecorder::GetZoom() const { return impl->zoom; }
 
 VideoRecordingState UltraCanvasVideoRecorder::GetState() const { return impl->state; }
 double UltraCanvasVideoRecorder::GetElapsed() const {

@@ -19,4 +19,7 @@
   from Files - and pasted, and a gallery or a file manager can hand one over
   with *Share* or *Open with*. The camera is asked for when it is first used;
   nothing leaves the phone.
+- **The camera's zoom and light on a phone**, for a code far away or in the
+  dark: *1×*, *2×*, *4×* or two fingers on the picture, and a flashlight
+  button. Each is there where the phone's camera has it.
 - In all 30 languages, in the light and the dark look.

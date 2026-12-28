@@ -1,5 +1,6 @@
 // Apps/QRreader/ui/QRreaderWindow.cpp
 // See QRreaderWindow.h.
+// Version: 0.3.0 - the camera's light and zoom
 // Version: 0.2.0 - the phone's form
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -20,6 +21,7 @@
 #include "UltraCanvasImage.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasSegmentedControl.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasVideoDevices.h"
@@ -27,6 +29,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <utility>
 
@@ -56,6 +59,10 @@ constexpr float kPhoneWords = 360.0f;    // the words and buttons are no wider t
 constexpr int kPhoneMargin = 12;
 constexpr float kFrameRadius = 18.0f;
 constexpr unsigned int kLookEveryMs = 120;
+constexpr float kCameraSideWidth = 232.0f;   // what stands beside the camera's picture, held sideways
+constexpr float kZoomStepWidth = 56.0f;
+constexpr std::array<double, 3> kZoomSteps = {1.0, 2.0, 4.0};
+constexpr double kMostZoom = 8.0;        // with two fingers; beyond it a phone only enlarges its pixels
 constexpr int kEnlargedBelow = 800;      // a picture smaller than this is shown pixel by pixel
 
 // Whether there is a settings page to send a person to, who refused the camera
@@ -192,6 +199,18 @@ std::shared_ptr<UCImage> PictureOf(const UCVideoFrame& frame) {
     return UCImage::FromRgba(packed.data(), width, height);
 }
 
+// The step a zoom is at, or has gone beyond.
+int ZoomStepOf(double zoom) {
+    int step = 0;
+    while (step + 1 < static_cast<int>(kZoomSteps.size()) && zoom > kZoomSteps[static_cast<std::size_t>(step) + 1] - 0.05) ++step;
+    return step;
+}
+
+// "2×", "2.6×"
+std::string ZoomText(double zoom) {
+    return UltraLocalisation::FormatNumber(std::round(zoom * 10.0) / 10.0, -1, false) + "\u00D7";
+}
+
 std::string KindName(QRContentKind kind) {
     switch (kind) {
         case QRContentKind::Link:         return Tr("Web address");
@@ -303,10 +322,14 @@ void QRreaderWindow::ArrangeForSize(int width, int height) {
         readBody_->layout.SetFlexRow();
         panel_->size.width = CSSLayout::Dimension::Px(std::min(kPanelWidth, room / 2));
         panel_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetFlexBasis(CSSLayout::Dimension::Auto());
+        cameraBody_->layout.SetFlexRow();
+        cameraSide_->size.width = CSSLayout::Dimension::Px(kCameraSideWidth);
     } else {
         readBody_->layout.SetFlexColumn();
         panel_->size.width = CSSLayout::Dimension::Auto();
         panel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+        cameraBody_->layout.SetFlexColumn();
+        cameraSide_->size.width = CSSLayout::Dimension::Auto();
     }
     window_->InvalidateLayout();
     window_->RequestRedraw();
@@ -478,6 +501,11 @@ std::shared_ptr<UltraCanvasContainer> QRreaderWindow::BuildCameraPage() {
     bar->AddChild(title);
     page->AddChild(bar);
 
+    cameraBody_ = CreateContainer("qr.camera.body", 0, 0, 0, 0);
+    cameraBody_->size.width = CSSLayout::Dimension::Auto();
+    cameraBody_->layout.SetFlexColumn().SetFlexGap(kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    cameraBody_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+
     cameraFrame_ = std::make_shared<QRViewfinder>("qr.camera.frame");
     cameraFrame_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     cameraFrame_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
@@ -495,6 +523,7 @@ std::shared_ptr<UltraCanvasContainer> QRreaderWindow::BuildCameraPage() {
     look.showRecordButton = look.showElapsedTime = look.showCameraSelect = false;
     look.previewFit = ImageFitMode::Cover;
     look.cornerRadius = kFrameRadius;
+    look.pinchZoomLimit = kMostZoom;
     camera_->SetStyle(look);
     // May come from the camera's own thread
     camera_->onError = [this, alive = std::weak_ptr<bool>(alive_)](const std::string& message) {
@@ -503,15 +532,47 @@ std::shared_ptr<UltraCanvasContainer> QRreaderWindow::BuildCameraPage() {
             if (alive.lock() && page_ == Page::Camera) ShowCameraProblem(Tr("The camera could not be opened."), false);
         });
     };
+    camera_->onZoomChanged = [this](double factor) {
+        zoom_ = factor;
+        ShowZoom();
+    };
     cameraFrame_->AddChild(camera_);
-    page->AddChild(cameraFrame_);
+    cameraBody_->AddChild(cameraFrame_);
 
+    cameraSide_ = Column("qr.camera.side", kGap);
+    cameraSide_->layout.SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
     cameraNote_ = Words("qr.camera.note", "", ThemeTextRole::Body, LabelVariant::Muted);
     cameraNote_->SetAlignment(TextAlignment::Center);
-    page->AddChild(cameraNote_);
+    cameraSide_->AddChild(cameraNote_);
+
+    // Where the thumb is
+    cameraTools_ = Row("qr.camera.tools", controlHeight_, kGap);
+    cameraTools_->layout.SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
+    zoomSteps_ = CreateSegmentedControl("qr.camera.zoom", 0, 0, 0, controlHeight_);
+    zoomSteps_->SetFollowTheme(true);
+    zoomSteps_->SetAccessibleName(Tr("Zoom"));
+    zoomSteps_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    // A tap on the step that is shown comes back to it from between two
+    zoomSteps_->onSegmentClick = [this](int step) { SetZoom(kZoomSteps[static_cast<std::size_t>(step)]); };
+    zoomSteps_->onSegmentSelected = [this](int step) {
+        if (step != ZoomStepOf(zoom_)) SetZoom(kZoomSteps[static_cast<std::size_t>(step)]);
+    };
+    cameraTools_->AddChild(zoomSteps_);
+    lightButton_ = Button("qr.camera.light", "", false, controlHeight_, "media/icons/flashlight.svg");
+    lightButton_->SetPadding(0);
+    lightButton_->size.width = CSSLayout::Dimension::Px(controlHeight_);
+    lightButton_->SetIconSize(22, 22);
+    lightButton_->SetAccessibleName(Tr("Flashlight"));
+    lightButton_->SetCanToggled(true);
+    lightButton_->SetToggleOnRelease(true);
+    lightButton_->onToggle = [this](bool on) { SetLight(on); };
+    cameraTools_->AddChild(lightButton_);
+    cameraSide_->AddChild(cameraTools_);
     settingsButton_ = Button("qr.camera.settings", Tr("Open settings"), true, controlHeight_);
     settingsButton_->onClick = []() { OpenAppSettings(); };
-    page->AddChild(settingsButton_);
+    cameraSide_->AddChild(settingsButton_);
+    cameraBody_->AddChild(cameraSide_);
+    page->AddChild(cameraBody_);
     return page;
 }
 
@@ -774,6 +835,8 @@ void QRreaderWindow::ShowCodes(const PictureReader::Codes& codes) {
 void QRreaderWindow::Scan() {
     cameraNote_->SetText("");
     settingsButton_->SetVisible(false);
+    zoom_ = 1.0;
+    light_ = false;
     ShowPage(Page::Camera);
     if (UltraCanvasVideoDevices::GetCameraPermission() == CameraPermission::Granted) {
         OpenCamera();
@@ -799,7 +862,55 @@ void QRreaderWindow::OpenCamera() {
     }
     cameraFrame_->SetSweeping(true);
     scanTimer_ = app_.StartTimer(kLookEveryMs, /*periodic=*/true, [this](TimerId) { LookAtFrame(); });
+    OfferCameraTools();
     ApplyLook();
+    LogTestPlaces();
+}
+
+void QRreaderWindow::OfferCameraTools() {
+    const auto recorder = camera_->GetRecorder();
+    const double most = std::min(recorder->GetMaxZoom(), kMostZoom);
+    const bool light = recorder->HasTorch();
+    debugOutput << "QRreader: zoom to " << most << (light ? ", a light" : ", no light") << std::endl;
+    zoomSteps_->ClearSegments();
+    const int steps = most > 1.0 ? ZoomStepOf(most) + 1 : 0;
+    for (int step = 0; step < steps; ++step) zoomSteps_->AddSegment(ZoomText(kZoomSteps[static_cast<std::size_t>(step)]));
+    zoomSteps_->size.width = CSSLayout::Dimension::Px(kZoomStepWidth * static_cast<float>(steps));
+    zoomSteps_->SetVisible(steps > 1);
+    lightButton_->SetVisible(light);
+    cameraTools_->SetVisible(steps > 1 || light);
+    if (zoom_ > 1.0) recorder->SetZoom(zoom_);
+    ShowZoom();
+    if (light_) recorder->SetTorch(true);
+    SetLight(recorder->IsTorchOn());
+    window_->InvalidateLayout();
+}
+
+void QRreaderWindow::SetZoom(double factor) {
+    const auto recorder = camera_->GetRecorder();
+    recorder->SetZoom(factor);
+    zoom_ = recorder->GetZoom();
+    debugOutput << "QRreader: zoom " << zoom_ << std::endl;
+    ShowZoom();
+}
+
+void QRreaderWindow::ShowZoom() {
+    // The step at hand says how far beyond it two fingers went: 1x, 2.6x, 4x
+    const int at = ZoomStepOf(zoom_);
+    for (int step = 0; step < zoomSteps_->GetSegmentCount(); ++step)
+        zoomSteps_->SetSegmentText(step, ZoomText(step == at ? zoom_ : kZoomSteps[static_cast<std::size_t>(step)]));
+    zoomSteps_->SetSelectedIndex(at);
+}
+
+void QRreaderWindow::SetLight(bool on) {
+    const auto recorder = camera_->GetRecorder();
+    if (on != recorder->IsTorchOn()) {
+        recorder->SetTorch(on);
+        debugOutput << "QRreader: light " << (recorder->IsTorchOn() ? "on" : "off") << std::endl;
+    }
+    light_ = recorder->IsTorchOn();
+    lightButton_->SetPressed(light_);
+    lightButton_->SetThemeVariant(light_ ? ButtonVariant::Primary : ButtonVariant::Standard);
 }
 
 void QRreaderWindow::CloseCamera() {
@@ -810,6 +921,7 @@ void QRreaderWindow::CloseCamera() {
     lookedAt_.reset();
     cameraFrame_->SetSweeping(false);
     camera_->CloseCamera();
+    cameraTools_->SetVisible(false);
 }
 
 void QRreaderWindow::LookAtFrame() {
@@ -940,13 +1052,24 @@ void QRreaderWindow::LogTestPlaces() const {
         if (!alive.lock()) return;
         static const char* const kPages[] = {"start", "camera", "picture"};
         debugOutput << "QRreader: page " << kPages[static_cast<int>(page_)] << std::endl;
-        const auto place = [](const char* id, UltraCanvasUIElement* element) {
+        const auto place = [](const std::string& id, UltraCanvasUIElement* element, int part = 0, int parts = 1) {
             if (!element || !element->IsVisible()) return;
             const Rect2Df b = element->GetBoundsInWindow();
-            debugOutput << "QRreader: " << id << " at " << static_cast<int>(b.x) << "," << static_cast<int>(b.y) << " "
-                        << static_cast<int>(b.width) << "x" << static_cast<int>(b.height) << std::endl;
+            const float width = b.width / static_cast<float>(parts);
+            debugOutput << "QRreader: " << id << " at " << static_cast<int>(b.x + width * static_cast<float>(part)) << ","
+                        << static_cast<int>(b.y) << " " << static_cast<int>(width) << "x" << static_cast<int>(b.height)
+                        << std::endl;
         };
         if (page_ == Page::Start) place("qr-scan", scanButton_.get());
+        if (page_ == Page::Camera) {
+            place("qr-camera", camera_.get());
+            if (cameraTools_->IsVisible()) {
+                const int steps = zoomSteps_->GetSegmentCount();
+                for (int step = 0; step < steps; ++step)
+                    place("qr-zoom" + std::to_string(step), zoomSteps_.get(), step, steps);
+                place("qr-light", lightButton_.get());
+            }
+        }
         if (page_ == Page::Picture) {
             if (auto* card = dynamic_cast<UltraCanvasCard*>(cards_->FindChildById("qr.card0")))
                 place("qr-open", card->GetActions()->FindChildById("qr.card0.open"));

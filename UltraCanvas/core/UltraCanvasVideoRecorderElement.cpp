@@ -1,9 +1,10 @@
 // core/UltraCanvasVideoRecorderElement.cpp
 // Composite UI control wrapping UltraCanvasVideoRecorder: camera preview + REC controls
+// Version: 0.3.0 - two fingers on the preview zoom the camera (HandlePinch)
 // Version: 0.2.0 - the preview can fill the element (previewFit) with rounded corners; "Starting camera…"
 //                  and "Camera off" in the person's language, centred; no bar with nothing in it
 // Version: 0.1.5
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // V0.1.5: the camera list opens anchored to the camera selector: above it when there
 //   is no room below (a recorder at the foot of a window), never over it.
 // V0.1.4: CloseCamera() now clears the last preview frame so the surface shows
@@ -443,6 +444,27 @@ void UltraCanvasVideoRecorderElement::OpenCameraPicker() {
     cameraPopupMenu = menu;
 }
 
+bool UltraCanvasVideoRecorderElement::HandlePinch(const UCEvent& event) {
+    const double most = std::min(recorder->GetMaxZoom(), style.pinchZoomLimit);
+    if (most <= 1.0 || event.scale <= 0.0f) return false;
+    if (!pinching) {
+        // The fingers may have begun elsewhere and moved over the preview:
+        // the pinch counts from here.
+        pinching = true;
+        pinchBaseScale = event.scale;
+        pinchBaseZoom = recorder->GetZoom();
+        return true;
+    }
+    const double before = recorder->GetZoom();
+    const double wanted = std::clamp(pinchBaseZoom * event.scale / pinchBaseScale, 1.0, most);
+    // Each step is a message to the camera: none for what nobody can see, but
+    // always the two ends, where the fingers may stop just short
+    const bool atEnd = wanted == 1.0 || wanted == most;
+    if (wanted == before || (!atEnd && std::abs(wanted - before) < 0.01 * before)) return true;
+    if (recorder->SetZoom(wanted) && onZoomChanged) onZoomChanged(recorder->GetZoom());
+    return true;
+}
+
 bool UltraCanvasVideoRecorderElement::OnEvent(const UCEvent& event) {
     if (!IsVisible() || IsDisabled()) return false;
     Point2Di p = event.pointer;
@@ -462,6 +484,14 @@ bool UltraCanvasVideoRecorderElement::OnEvent(const UCEvent& event) {
             }
             return false;
         }
+        case UCEventType::TouchStart:
+        case UCEventType::TouchEnd:
+            // A finger landing or leaving starts the application's
+            // measurement again at 1.0: what follows is a new pinch.
+            pinching = false;
+            return false;
+        case UCEventType::PinchZoom:
+            return HandlePinch(event);
         default:
             return false;
     }

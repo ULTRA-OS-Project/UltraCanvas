@@ -16,8 +16,9 @@
 //   Capture  : AVCaptureSession with an AVCaptureVideoDataOutput (live preview)
 //              and an AVCaptureMovieFileOutput (records video + audio to file).
 //
-// Version: 0.3.0
-// Last Modified: 2026-12-27
+// Version: 0.4.0
+// Last Modified: 2026-12-28
+// V0.4.0: the open camera's light, and on iOS its zoom (SetTorch, SetZoom).
 // V0.3.0: iOS: the camera's picture is upright however the phone is held, in the preview
 //   and in a recording (the capture connections follow the interface's orientation).
 // V0.2.0: iOS. A player with sound holds the app's audio session (Playback)
@@ -368,6 +369,7 @@ public:
         AVCaptureDeviceInput* camIn = [AVCaptureDeviceInput deviceInputWithDevice:cam error:&err];
         if (!camIn || ![session canAddInput:camIn]) { Fail("Cannot add camera input"); return false; }
         [session addInput:camIn];
+        camera = cam;
 
         // ----- Mic input (optional) -----
         if (params.captureAudio) {
@@ -410,11 +412,14 @@ public:
         FollowInterfaceOrientation();
         [session startRunning];
         opened = true;
+        SetZoom(1.0);   // the device may still have the last session's
         return true;
     }
 
     void Close() override {
         recording = false;
+        if (torchOn) SetTorch(false);
+        camera = nil;
         if (orientationTimer) { dispatch_source_cancel(orientationTimer); orientationTimer = nil; }
         if (session) { [session stopRunning]; }
         session = nil; dataOutput = nil; movieOutput = nil;
@@ -446,6 +451,28 @@ public:
         return recording ? (CFAbsoluteTimeGetCurrent() - startTime) : 0.0;
     }
     const VideoCaptureParams& GetParams() const override { return params; }
+
+    bool HasTorch() const override {
+        return camera.hasTorch && [camera isTorchModeSupported:AVCaptureTorchModeOn];
+    }
+    bool SetTorch(bool on) override {
+        if (!HasTorch()) return !on;
+        if (![camera lockForConfiguration:nil]) return false;
+        camera.torchMode = on ? AVCaptureTorchModeOn : AVCaptureTorchModeOff;
+        [camera unlockForConfiguration];
+        torchOn = on;
+        return true;
+    }
+#if defined(ULTRACANVAS_IOS)
+    // A Mac's camera has no zoom of its own to set
+    double GetMaxZoom() const override { return camera ? std::max(1.0, (double)camera.maxAvailableVideoZoomFactor) : 1.0; }
+    bool SetZoom(double factor) override {
+        if (![camera lockForConfiguration:nil]) return false;
+        camera.videoZoomFactor = std::clamp(factor, 1.0, GetMaxZoom());
+        [camera unlockForConfiguration];
+        return true;
+    }
+#endif
 
 private:
     void Fail(const std::string& msg) { if (onError) onError(msg); }
@@ -500,6 +527,8 @@ private:
     VideoCaptureParams params;
     dispatch_source_t orientationTimer = nil;
     AVCaptureSession* session = nil;
+    AVCaptureDevice* camera = nil;
+    bool torchOn = false;
     AVCaptureVideoDataOutput* dataOutput = nil;
     AVCaptureMovieFileOutput* movieOutput = nil;
     UCAVFrameDelegate* frameDelegate = nil;

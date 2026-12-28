@@ -575,6 +575,11 @@ cross-compiled sysroot.
   containers and codecs fail `Start()` with a message: the platform muxer
   writes MP4 and WebM, but Android has no Vorbis encoder and only newer
   releases an Opus one.
+- **Light and zoom.** `SetTorch` and `SetZoom` set the flash mode and the zoom
+  of the running session's request, for the preview and a recording. From
+  Android 11 on the zoom is the camera's ratio, which also takes a phone from
+  one lens to the next; before, the middle of the one sensor. Zooming out to
+  an ultra-wide lens (below 1.0) is not offered.
 - **Permissions.** The camera needs `android.permission.CAMERA` in the manifest
   (see `packaging/AndroidManifest.xml`) and at runtime:
   `UltraCanvasVideoDevices::RequestCameraPermission` shows the system prompt

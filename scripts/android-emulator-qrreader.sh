@@ -8,6 +8,8 @@
 #      runs; "Open link" hands the link to the system;
 #   4. "Scan with the camera": Android's own prompt, "Don't allow", which
 #      QRreader says it needs; then allowed, and the camera's pictures arrive;
+#      its zoom, where it has one, doubles what is seen, and its light, where
+#      it has one, is asked of the camera;
 #   5. the camera opened and closed several times.
 # With CAMERA_READS=1 the emulator must have the poster in the room its
 # camera looks into (-camera-back virtualscene -virtualscene-poster
@@ -221,6 +223,72 @@ prompt permission_allow_foreground_only_button
 wait_more 'QRreader: camera [0-9]+x[0-9]+' 0 60
 shot camera 4
 alive || fail "QRreader died with the camera open"
+
+# Its zoom and its light, where it has them.
+place_of() { applog | grep -E "QRreader: $1 at" | tail -1; }
+wait_more 'QRreader: zoom to ' 0 10
+offer="${line#*QRreader: }"
+if [ "$offer" != "zoom to 1, no light" ]; then wait_more 'QRreader: qr-(zoom0|light) at' 0 10; fi
+if [ -n "$(place_of qr-zoom1)" ]; then
+    adb exec-out screencap > "$out/near-1.raw"
+    tap_place "$(place_of qr-zoom1)"
+    wait_more 'QRreader: zoom 2$' 0 10
+    shot zoom 3
+    adb exec-out screencap > "$out/near-2.raw"
+    adb shell dumpsys media.camera > "$out/camera-zoomed.txt" || true
+    # What is seen in the middle of the preview, twice as large? The raw
+    # screenshots: width, height, format and colour space, then RGBA.
+    python3 -I - "$out/near-1.raw" "$out/near-2.raw" "$scale" "$top" "$(place_of qr-camera)" <<'PY' ||
+import re, struct, sys
+def screen(path):
+    data = open(path, "rb").read()
+    width, height = struct.unpack_from("<II", data)
+    start = len(data) - width * height * 4
+    if start not in (12, 16):
+        sys.exit(f"{path}: not a raw screenshot ({len(data)} bytes, {width}x{height})")
+    def light(x, y):   # of a few pixels around, 0..255
+        total = 0
+        for dy in (-3, 0, 3):
+            for dx in (-3, 0, 3):
+                at = start + ((int(y) + dy) * width + int(x) + dx) * 4
+                total += data[at] + data[at + 1] + data[at + 2]
+        return total / 27
+    return light
+once, twice = screen(sys.argv[1]), screen(sys.argv[2])
+scale, top = float(sys.argv[3]), int(sys.argv[4])
+x, y, w, h = (int(n) * scale for n in re.search(r"at (\d+),(\d+) (\d+)x(\d+)", sys.argv[5]).groups())
+middle_x, middle_y = x + w / 2, y + h / 2 + top
+# Clear of the frame's corners
+points = [(w * (i / 40 - 0.35), h * (j / 40 - 0.35)) for i in range(29) for j in range(29)]
+def differs(factor):
+    return sum(abs(twice(middle_x + a, middle_y + b) - once(middle_x + a * factor, middle_y + b * factor))
+               for a, b in points) / len(points)
+enlarged, unchanged = differs(0.5), differs(1.0)
+print(f"android-emulator-qrreader: at 2x the picture differs by {enlarged:.1f} from the one at 1x enlarged, "
+      f"by {unchanged:.1f} from the one at 1x")
+if unchanged < 3:
+    sys.exit("the zoom changed nothing that is seen")
+if enlarged > 0.6 * unchanged:
+    sys.exit("what is seen is not the middle enlarged")
+PY
+        fail "the camera does not zoom"
+    rm -f "$out/near-1.raw" "$out/near-2.raw"
+    zooms="$(count 'QRreader: zoom 1$')"
+    tap_place "$(place_of qr-zoom0)"
+    wait_more 'QRreader: zoom 1$' "$zooms" 10
+else
+    say "this camera has no zoom to try"
+fi
+if [ -n "$(place_of qr-light)" ]; then
+    tap_place "$(place_of qr-light)"
+    wait_more 'QRreader: light on' 0 10
+    shot light 2
+    adb shell dumpsys media.camera > "$out/camera-lit.txt" || true
+    tap_place "$(place_of qr-light)"
+    wait_more 'QRreader: light off' 0 10
+else
+    say "this camera has no light to try"
+fi
 
 if [ "${CAMERA_READS:-0}" = 1 ]; then
     seen="$(count "$read_lines")"

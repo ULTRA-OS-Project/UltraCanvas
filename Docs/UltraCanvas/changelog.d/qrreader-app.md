@@ -46,5 +46,13 @@
   `VideoRecorderStyle::previewFit` (the camera filling the element) and
   `cornerRadius`; without a record button, elapsed time and camera list there
   is no bar. "Starting camera…" and "Camera off" are translated and centred.
+- **The camera's light and zoom**: `UltraCanvasVideoRecorder::HasTorch`,
+  `SetTorch`, `GetMaxZoom`, `SetZoom`, for the preview and a recording, on
+  Android and iOS (the light also on a Mac whose camera has one).
+  `UltraCanvasVideoRecorderElement` zooms with two fingers on the preview
+  (`onZoomChanged`, `VideoRecorderStyle::pinchZoomLimit`), in every
+  application with a camera. New icon `media/icons/flashlight.svg`.
+- **`SetCameraBackend`** (`IVideoBackend.h`): a test gives the application a
+  camera of its own.
 - **`RequestCameraPermission` answers on the UI thread** on every platform; on
   macOS and iOS the callback ran on a thread of the system's.

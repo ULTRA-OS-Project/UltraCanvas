@@ -30,6 +30,5 @@ and its codes stand side by side.
 - iOS's question for the camera gives its reason in English only
   (`NSCameraUsageDescription`; the other languages need `InfoPlist.strings`
   in the bundle).
-- The camera has no light switch and no zoom yet.
-- The camera is compiled but has not been seen working: a simulator has none,
-  and CI has no iPhone.
+- The camera, its light and its zoom are compiled but have not been seen
+  working: a simulator has none, and CI has no iPhone.

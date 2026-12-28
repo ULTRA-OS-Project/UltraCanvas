@@ -9,9 +9,11 @@
     "Opening {0}",
     "Paste",
     "Pictures",
-    "Text"
+    "Text",
+    "Zoom"
   ],
   "Drop a picture of a QR code here": "Drop a picture of a QR code here",
+  "Flashlight": "Flashlight",
   "From the camera": "From the camera",
   "Hold the camera over a QR code": "Hold the camera over a QR code",
   "Let go to read the code": "Let go to read the code",

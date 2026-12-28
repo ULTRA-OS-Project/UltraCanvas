@@ -1,11 +1,13 @@
 // include/UltraCanvasVideoRecorderElement.h
 // Composite UI control wrapping UltraCanvasVideoRecorder: camera preview + REC controls
+// Version: 0.4.0 - two fingers on the preview zoom a camera that can (VideoRecorderStyle::pinchZoomLimit,
+//                  onZoomChanged)
 // Version: 0.3.0 - VideoRecorderStyle::previewFit (the camera filling the element) and cornerRadius; no bar
 //                  when nothing in it is shown
 // Version: 0.2.0 - VideoRecorderStyle::FromTheme, ApplyTheme: the recorder takes the theme's danger; a SetStyle
 //                  by hand stops the following
 // Version: 0.1.1
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // V0.1.1: Expose onError so hosts can surface camera/pipeline failures (a silent
 //   backend error otherwise leaves a stale status message on screen).
 // Author: UltraCanvas Framework
@@ -52,6 +54,11 @@ struct VideoRecorderStyle {
     ImageFitMode previewFit = ImageFitMode::Contain;
     // The element's rounded corners.
     float cornerRadius = 0.0f;
+
+    // Two fingers moved apart on the preview zoom the camera, where it can
+    // (UltraCanvasVideoRecorder::GetMaxZoom), as far as this: beyond some ten
+    // times a phone's camera only enlarges its pixels. 1.0: they do nothing.
+    double pinchZoomLimit = 10.0;
 
     // The bar at the bottom is there for what is in it: with the record
     // button, the elapsed time and the camera list all off, there is none.
@@ -122,6 +129,9 @@ public:
     std::function<void(const std::string& filePath)> onSaved;
     std::function<void(CameraPermission)> onPermissionChanged;
     std::function<void(const std::string& message)> onError;
+    // The person zoomed with two fingers, to this factor; SetZoom of the
+    // recorder does not call it.
+    std::function<void(double factor)> onZoomChanged;
 
     // ===== UIElement OVERRIDES =====
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
@@ -139,6 +149,10 @@ private:
     TimerId frameTimerId = InvalidTimerId;
     bool pulseOn = false;
     bool previewLive = true;   // false: hold the first grabbed frame as a still
+    // A pinch in progress: the event's scale and the zoom it began from
+    bool pinching = false;
+    double pinchBaseScale = 1.0;
+    double pinchBaseZoom = 1.0;
 
     Rect2Di videoRect;
     Rect2Di controlBarRect;
@@ -158,6 +172,7 @@ private:
     void DrawVideoSurface(IRenderContext* ctx);
     void DrawControlBar(IRenderContext* ctx);
     void OpenCameraPicker();
+    bool HandlePinch(const UCEvent& event);
     static std::string FormatTime(double seconds);
     static Rect2Di FitPreview(const Rect2Di& dst, int srcW, int srcH, ImageFitMode fit);
 };

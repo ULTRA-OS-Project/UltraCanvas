@@ -261,6 +261,29 @@ Preview frames: `GetPreviewFrame()`.
 Callbacks: `onRecordingStateChanged`, `onPreviewFrame`, `onSaved`,
 `onMaxDurationReached`, `onError`, `onPermissionChanged`.
 
+**Light and zoom.** A phone's camera has a light beside it and can zoom; the
+open camera says what it has, and both are in the preview and in a recording:
+
+| Call | |
+|---|---|
+| `HasTorch()` | whether there is a light; false while no camera is open |
+| `SetTorch(on)`, `IsTorchOn()` | on or off |
+| `GetMaxZoom()` | how far it zooms; 1.0: not at all |
+| `SetZoom(factor)`, `GetZoom()` | 1.0 is all the lens sees; a factor is brought into 1.0 .. `GetMaxZoom()` |
+
+They are Android's and iOS's (the light also a Mac's, where its camera has
+one); on Windows and Linux a camera has neither light nor zoom here. Each
+`Open` starts with the light off and at 1.0, and `Close` puts the light out.
+Call them on the UI thread.
+
+```cpp
+auto camera = std::make_shared<UltraCanvasVideoRecorder>();
+if (camera->Open()) {
+    if (camera->HasTorch()) camera->SetTorch(true);
+    if (camera->GetMaxZoom() >= 2.0) camera->SetZoom(2.0);
+}
+```
+
 ### UI elements
 
 `UltraCanvasVideoPlayerElement` — video surface with an auto-hiding overlay
@@ -330,6 +353,19 @@ look.previewFit = ImageFitMode::Cover;
 look.cornerRadius = 12.0f;
 look.showRecordButton = look.showElapsedTime = look.showCameraSelect = false;
 finder->SetStyle(look);
+```
+
+Two fingers moved apart on the preview zoom a camera that can, up to
+`VideoRecorderStyle::pinchZoomLimit` (10.0; at 1.0 they do nothing), and
+`onZoomChanged` says how far, for a control that shows the factor. Buttons for
+the light and the zoom are the application's, on `GetRecorder()`:
+
+```cpp
+auto finder = CreateVideoRecorder("finder", 0, 0, 360, 480);
+auto factor = CreateLabel("factor", 0, 490, 100, 24, "1.0");
+finder->onZoomChanged = [label = factor.get()](double zoom) {
+    label->SetText(UltraLocalisation::FormatNumber(zoom, 1));
+};
 ```
 
 `UltraCanvasVideoTile` (`UltraCanvasVideoTile.h`) — a picture fed frame by
