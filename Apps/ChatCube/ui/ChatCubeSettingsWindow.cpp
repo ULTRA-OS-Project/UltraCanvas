@@ -23,6 +23,8 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.19.1 - Calls and sounds > Devices says when a call going on could not open a device chosen, and
+//                   what it uses instead (ShowDeviceNote); the tests find a device by its name once its id changed
 // Version: 0.19.0 - Calls and sounds: Devices (the microphone, the speaker, where the ring plays, the camera),
 //                   Test (five seconds of the microphone played back, the speaker, the camera's picture),
 //                   Incoming calls (to the front, a notification) and Sounds (each event's: ChatCube's, none,
@@ -278,6 +280,7 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     // Calls and sounds > Devices: the devices as read last (FillCallDevices)
     std::shared_ptr<UltraCanvasDropdown> microphoneDrop, speakerDrop, ringerDrop, cameraDrop;
     std::vector<DeviceEntry>             microphones, speakers, cameras;
+    std::shared_ptr<UltraCanvasLabel>    deviceStatus;      // what a call could not open (ShowDeviceNote)
     // Calls and sounds > Test. The picture's tile outlives the preview that
     // pushes into it: the preview is declared after it, so it goes first.
     std::shared_ptr<UltraCanvasButton>   micTestButton, cameraTestButton;
@@ -1389,6 +1392,23 @@ bool FillDeviceDrop(const std::shared_ptr<UltraCanvasDropdown>& drop, const std:
     return renamed;
 }
 
+// Under the four choices: what a call going on could not open of them, and
+// what it uses instead ("": nothing to say).
+void ShowDeviceNote(State* d, const std::string& note) {
+    if (!d->deviceStatus) return;
+    d->deviceStatus->SetText(note);
+    if (d->window) {
+        d->window->InvalidateLayout();
+        d->window->RequestRedraw();
+    }
+}
+
+// The devices as chosen now, applied and saved, and what came of it.
+void ApplyCallDeviceChoice(State* d) {
+    ApplyAndSave(d);
+    ShowDeviceNote(d, d->hooks->deviceNote ? d->hooks->deviceNote() : std::string());
+}
+
 // The devices read again, and the four dropdowns with them.
 void FillCallDevices(State* d) {
     if (!d->microphoneDrop) return;
@@ -1401,8 +1421,8 @@ void FillCallDevices(State* d) {
     renamed = FillDeviceDrop(d->ringerDrop, d->speakers, chosen.ringer) || renamed;
     renamed = FillDeviceDrop(d->cameraDrop, d->cameras, chosen.camera) || renamed;
     // A device the system gave another id since: the calls get the new one.
-    if (renamed) ApplyAndSave(d);
-    if (d->window) d->window->RequestRedraw();
+    if (renamed) ApplyCallDeviceChoice(d);
+    else ShowDeviceNote(d, std::string());
 }
 
 std::shared_ptr<UltraCanvasContainer> BuildCallDevicesPage(State* d) {
@@ -1421,7 +1441,7 @@ std::shared_ptr<UltraCanvasContainer> BuildCallDevicesPage(State* d) {
             if (!choice.id.empty() && choice.name.empty() && (d->settings->devices.*which).id == choice.id)
                 choice.name = (d->settings->devices.*which).name;
             d->settings->devices.*which = choice;
-            ApplyAndSave(d);
+            ApplyCallDeviceChoice(d);
         };
         parts.body->AddChild(MakeFieldRow(std::string("cc-set-device-row-") + key, name, drop));
     };
@@ -1432,6 +1452,8 @@ std::shared_ptr<UltraCanvasContainer> BuildCallDevicesPage(State* d) {
     auto row = MakeButtonRow("cc-set-device-buttons");
     row->AddChild(MakeButton("cc-set-device-refresh", Tr("Look for devices again"), 200, [d]() { FillCallDevices(d); }));
     parts.body->AddChild(row);
+    d->deviceStatus = MakeText("cc-set-device-status", "", kTextWidth, kTextFontSize, &Look::inkMuted);
+    parts.body->AddChild(d->deviceStatus);
     d->resets[kPageCallDevices] = [d]() {
         d->settings->devices = CallDevices();
         FillCallDevices(d);
@@ -1524,7 +1546,7 @@ void ToggleMicrophoneTest(State* d) {
     MicrophoneTest::Progress first;
     first.phase = MicrophoneTest::Phase::Recording;
     ShowMicrophoneTest(d, first);
-    d->microphoneTest->Start(d->settings->devices.microphone.id, d->settings->devices.speaker.id);
+    d->microphoneTest->Start(d->settings->devices.microphone, d->settings->devices.speaker);
 }
 
 void ToggleCamera(State* d) {
@@ -1544,7 +1566,7 @@ void ToggleCamera(State* d) {
     // the preview runs (StopDeviceTests, and the order they are destroyed in).
     UltraCanvasVideoTile* tile = d->cameraTile.get();
     std::string error;
-    const bool started = d->cameraPreview->Start(d->settings->devices.camera.id,
+    const bool started = d->cameraPreview->Start(d->settings->devices.camera,
         [tile](const uint8_t* rgba, int width, int height) { tile->PushFrame(rgba, width, height); }, error);
     if (!started) {
         d->cameraTestStatus->SetText(error.empty() ? Tr("The camera could not be opened.")
@@ -1606,7 +1628,8 @@ std::shared_ptr<UltraCanvasContainer> BuildCallTestPage(State* d) {
         speakerRow->SetMargin(8, 0, 0, 0);
         speakerRow->AddChild(MakeButton("cc-set-test-speaker", Tr("Test the speaker"), 200, [d]() {
             // The ring, once, on the device the other side's voice comes from.
-            d->hooks->sounds->Preview(SoundEvent::Ring, SoundChoice(), d->settings->devices.speaker.id);
+            const DeviceChoice& speaker = d->settings->devices.speaker;
+            d->hooks->sounds->Preview(SoundEvent::Ring, SoundChoice(), speaker.id, speaker.name);
         }));
         parts.body->AddChild(speakerRow);
     }
@@ -3276,7 +3299,8 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
         d->syncing = true;
         it->second();
         d->syncing = false;
-        ApplyAndSave(d);
+        if (d->shownPage == kPageCallDevices) ApplyCallDeviceChoice(d);     // a call may be using them
+        else ApplyAndSave(d);
         if (d->window) d->window->RequestRedraw();
     });
     d->restoreButton->SetVisible(false);

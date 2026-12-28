@@ -2,8 +2,9 @@
 // UltraRTC - the microphone and speaker of a call (internal). The engine
 // talks to devices only through this, so the device code - the framework's
 // own audio backend - stays in one file.
+// Version: 0.2.0 - FindMicrophone, FindSpeaker: the id a device has now, by its name
 // Version: 0.1.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -39,5 +40,9 @@ using PcmCallback = std::function<void(const int16_t* samples, size_t count)>;
 // audio backend).
 std::unique_ptr<MicrophoneCapture> OpenMicrophone(const std::string& deviceId, PcmCallback onPcm, std::string& error);
 std::unique_ptr<SpeakerPlayback>   OpenSpeaker(const std::string& deviceId, std::string& error);
+
+// The id of the device listed with this name now, "" when there is none.
+std::string FindMicrophone(const std::string& name);
+std::string FindSpeaker(const std::string& name);
 
 } // namespace UltraRtcInternal

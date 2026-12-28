@@ -776,6 +776,8 @@
   "The authenticator is not asked for any more. Whoever has one of your devices and can read your e-mail can then log the others out.": "Der bedes ikke længere om godkendelsesappen. Den, der har en af dine enheder og kan læse din e-mail, kan så logge de andre ud.",
   "The call from {0} was answered on another device": "Opkaldet fra {0} blev besvaret på en anden enhed",
   "The call from {0} was declined on another device": "Opkaldet fra {0} blev afvist på en anden enhed",
+  "The call goes on with the one before.": "Opkaldet fortsætter med den forrige enhed.",
+  "The call uses the system's choice instead.": "Opkaldet bruger systemstandarden i stedet.",
   "The camera could not be opened.": "Kameraet kunne ikke åbnes.",
   "The camera could not be opened: {0}": "Kameraet kunne ikke åbnes: {0}",
   "The camera: a short video message": "Kameraet: en kort videobesked",

@@ -3,13 +3,15 @@
 // UltraCanvasVideoRecorder's live preview (GStreamer, Media Foundation,
 // AVFoundation, Android), with nothing recorded. Compiled into the core
 // library, where that class lives.
+// Version: 0.2.0 - FindCamera: the id a camera has now, by its name
 // Version: 0.1.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraRTCVideoDevices.h"
 
 #include "UltraCanvasVideo.h"
+#include "UltraCanvasVideoDevices.h"
 #include "UltraCanvasVideoRecorder.h"
 
 namespace UltraRtcInternal {
@@ -58,6 +60,13 @@ std::unique_ptr<CameraCapture> OpenCamera(const std::string& deviceId, int width
     auto camera = std::make_unique<RecorderCamera>();
     if (!camera->Open(deviceId, width, height, fps, std::move(onFrame), error)) return nullptr;
     return camera;
+}
+
+std::string FindCamera(const std::string& name) {
+    if (name.empty()) return std::string();
+    for (const UltraCanvas::VideoDeviceInfo& camera : UltraCanvas::UltraCanvasVideoDevices::ListCameras())
+        if (camera.name == name) return camera.id;
+    return std::string();
 }
 
 } // namespace UltraRtcInternal
