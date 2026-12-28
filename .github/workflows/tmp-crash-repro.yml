@@ -65,7 +65,7 @@ jobs:
           $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
           $dbg = ($cdb | Where-Object { $_.FullName -match "\\$arch\\" } | Select-Object -First 1).FullName
           $env:ULTRACANVAS_NO_ERROR_DIALOG = '1'
-          foreach ($case in 'new busy 60','dll busy 60','old busy 20','new loading 60','dll loading 60','old loading 20','dll fault 30','dll heap 30','new heap 30','new stack 60','dll stack 60') {
+          foreach ($case in 'new loading 90','dll loading 90','old loading 10','new busy 50','dll busy 50','old busy 10','dll fault 30','dll heap 30','new heap 30','new stack 60','dll stack 60') {
             $ver, $how, $secs = $case -split ' '
             $exe = "$PWD\$ver.exe"; if ($how -eq 'loading') { $exe = "$PWD\${ver}_loading.exe" }
             $hung = 0; $noDump = 0; $noReport = 0; $total = 0; $slow = 0
@@ -102,4 +102,4 @@ jobs:
         shell: pwsh
         run: |
           .\new.exe | Tee-Object t.txt | Select-String -Pattern '^[a-z]|FAIL|checks'
-          Write-Host "RESULT test exit $LASTEXITCODE: $(Get-Content t.txt | Select-Object -Last 1)"
+          Write-Host "RESULT test exit ${LASTEXITCODE}, $(Get-Content t.txt | Select-Object -Last 1)"

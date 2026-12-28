@@ -506,22 +506,24 @@ namespace UltraCanvas {
         constexpr DWORD kDumpWriterWaitMs = 60000;
         wchar_t gProgramPath[MAX_PATH * 2] = L"";   // empty = the crashed process writes it itself
 
-        bool WriteDumpInSecondProcess(EXCEPTION_POINTERS* info) {
-            if (!gProgramPath[0]) return false;
+        enum class SecondProcess { Wrote, Failed, NotStarted };
+
+        SecondProcess WriteDumpInSecondProcess(EXCEPTION_POINTERS* info) {
+            if (!gProgramPath[0]) return SecondProcess::NotStarted;
             static wchar_t command[MAX_PATH * 5];
             const int n = std::swprintf(command, MAX_PATH * 5, L"\"%ls\" %ls%lu %lu %llx \"%ls\"", gProgramPath,
                                         kWriteDumpArgument, static_cast<unsigned long>(GetCurrentProcessId()),
                                         static_cast<unsigned long>(GetCurrentThreadId()),
                                         static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(info)),
                                         gCrashDumpPath);
-            if (n <= 0) return false;
+            if (n <= 0) return SecondProcess::NotStarted;
             static STARTUPINFOW startup;
             static PROCESS_INFORMATION writer;
             startup = {};
             startup.cb = sizeof(startup);
             if (!CreateProcessW(gProgramPath, command, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr,
                                 &startup, &writer))
-                return false;
+                return SecondProcess::NotStarted;
             // It suspends this thread too, so the time runs only while it is
             // not dumping.
             const bool ended = WaitForSingleObject(writer.hProcess, kDumpWriterWaitMs) == WAIT_OBJECT_0;
@@ -530,7 +532,7 @@ namespace UltraCanvas {
             GetExitCodeProcess(writer.hProcess, &exitCode);
             CloseHandle(writer.hThread);
             CloseHandle(writer.hProcess);
-            return ended && exitCode == 0;
+            return ended && exitCode == 0 ? SecondProcess::Wrote : SecondProcess::Failed;
         }
 
         // Writes the minidump for `info` into gCrashDumpDir and leaves its
@@ -557,10 +559,18 @@ namespace UltraCanvas {
                                     static_cast<unsigned long>(GetCurrentProcessId()));
             if (n <= 0) { gCrashDumpPath[0] = L'\0'; return false; }
 
-            if (WriteDumpInSecondProcess(info)) return true;
+            const SecondProcess second = WriteDumpInSecondProcess(info);
+            if (second == SecondProcess::Wrote) return true;
+            if (second == SecondProcess::Failed) {
+                // Not from this process then: what stopped the other one, a
+                // thread in the middle of loading a library, hangs this one.
+                DeleteFileW(gCrashDumpPath);
+                gCrashDumpPath[0] = L'\0';
+                return false;
+            }
 
-            // No second process (a job that allows none, a system out of
-            // memory): from this one, which works unless another thread is
+            // No second process at all (a job that allows none, a system out
+            // of memory): from this one, which works unless another thread is
             // stopped at the wrong moment.
             HANDLE file = CreateFileW(gCrashDumpPath, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
                                       CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -1725,7 +1735,18 @@ namespace UltraCanvas {
             exception.ThreadId = thread;
             exception.ExceptionPointers = reinterpret_cast<EXCEPTION_POINTERS*>(static_cast<std::uintptr_t>(info));
             exception.ClientPointers = TRUE;   // an address in the crashed process
-            const BOOL ok = write(process, pid, file, kCrashDumpType, info ? &exception : nullptr, nullptr, nullptr);
+            // It fails when the program's list of libraries is just being
+            // changed. Between two tries the program's threads run on.
+            constexpr int kTries = 20;
+            BOOL ok = FALSE;
+            for (int i = 0; i < kTries && !ok; ++i) {
+                if (i > 0) {
+                    Sleep(25);
+                    SetFilePointer(file, 0, nullptr, FILE_BEGIN);
+                    SetEndOfFile(file);
+                }
+                ok = write(process, pid, file, kCrashDumpType, info ? &exception : nullptr, nullptr, nullptr);
+            }
             CloseHandle(file);
             return ok != FALSE;
         }
