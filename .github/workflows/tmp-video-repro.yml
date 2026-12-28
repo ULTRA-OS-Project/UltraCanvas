@@ -1,0 +1,46 @@
+# Temporary: the video player's crash on closing, on a Mac. Removed before
+# the pull request.
+name: tmp video repro
+on:
+  push:
+    branches: ['claude/crash-fixes-*']
+    paths: ['.github/workflows/tmp-video-repro.yml', 'tmp-repro/**']
+jobs:
+  repro:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: Build old and new
+        run: |
+          git fetch -q origin main
+          mkdir -p old && git archive origin/main UltraCanvas/core UltraCanvas/include UltraCanvas/libspecific | tar -x -C old
+          for v in old new; do
+            r=$([ $v = old ] && echo old || echo .)
+            for san in none address; do
+              f=$([ $san = none ] || echo -fsanitize=address)
+              c++ -std=c++20 -O1 -g $f -fobjc-arc -DULTRACANVAS_ENABLE_VIDEO=1 -I$r/UltraCanvas/include -I$r/UltraCanvas/core \
+                -x c++ tmp-repro/close.cpp $r/UltraCanvas/core/UltraCanvasVideoPlayer.cpp $r/UltraCanvas/libspecific/Video/VideoBackendNull.cpp \
+                -x objective-c++ $r/UltraCanvas/libspecific/Video/VideoBackendAVFoundation.mm \
+                -framework Foundation -framework AVFoundation -framework CoreVideo -framework CoreMedia -framework CoreGraphics \
+                -o close_${v}_${san}
+            done
+          done
+      - name: Close playing movies
+        run: |
+          movie=$(ls media/videos/*.mp4 | head -1)
+          for v in old new; do for san in none address; do
+            crashed=0
+            for i in 1 2 3 4; do
+              ./close_${v}_${san} "$movie" 12 > out.txt 2>&1; rc=$?
+              [ $rc = 0 ] || crashed=$((crashed+1))
+              echo "$v $san run $i: exit $rc: $(grep -m1 -E 'closed|cannot|ERROR' out.txt)"
+              if [ $rc != 0 ] && [ $crashed = 1 ]; then head -45 out.txt; fi
+            done
+            echo "RESULT $v $san: crashed $crashed of 4"
+          done; done
