@@ -217,7 +217,7 @@ and is the base of phase 4.
 | Risk | Where | What to do |
 |---|---|---|
 | Global shortcuts on labwc: UltraDesktop's `Super+V` and Super tap use the GlobalShortcuts portal on Wayland, which the wlroots portal backend does not implement | Phase 1 | Settled: labwc's key bindings call `UltraDesktop --command <name>` |
-| The Wayland status is stated two ways: `WaylandDesktopShellProposal.md` marks phase 2 done, `UltraCanvasDesktopShell.md` says the window list and shortcuts are "not available on Wayland yet" | Phase 1 | Test on a real session, then correct the document that is wrong; X11 is the fallback |
+| The Wayland status was stated two ways | Phase 1 - settled | Tested in the session on Debian 13: the window list, the virtual desktops and the reserved edges work; `UltraCanvasDesktopShell.md` was the outdated one and is corrected |
 | Debian stable's labwc may predate the window-capture and workspace protocols UltraDesktop uses | Phase 1 | Settled for the workspaces: 0.8.3 has `ext-workspace-v1`. Pictures of covered windows (`ext-image-copy-capture-v1` for a window) it lacks, and 0.9.3 does too: the taskbar's previews wait for a labwc that has them |
 | CPU rendering on a Raspberry Pi at high resolutions | Phase 3 | Measure before the application list grows |
 | 16K-page kernels (Pi 5, Apple Silicon) | Phases 3, 5 | One test pass covers both |
