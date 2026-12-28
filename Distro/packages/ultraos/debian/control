@@ -68,6 +68,7 @@ Depends:
  ultraos-session (= ${source:Version}),
  greetd,
  nwg-hello,
+ python3:any,
  ${misc:Depends},
 Description: ULTRA OS - the sign-in screen
  Runs greetd with the nwg-hello greeter in the colours of ULTRA OS. greetd
