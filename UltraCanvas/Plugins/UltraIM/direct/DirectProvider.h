@@ -24,7 +24,8 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
-// Version: 0.19.1 - identitySettled_: the worker leaves the identity alone while a sign-in is writing it
+// Version: 0.19.1 - identitySettled_: the worker leaves the identity alone while a sign-in is writing it;
+//                   OwnDisplayName, SetOwnDisplayName
 // Version: 0.19.0 - an ID that is on this device, and does not let it in, is recovered or linked here: mainElsewhere_,
 //                   TakesAnIdentity
 // Version: 0.18.2 - a message that left by an older list of its recipient's devices also goes to those that were
@@ -1172,7 +1173,12 @@ private:
     };
     std::map<std::string, DeviceListState> peerDevices_;
     std::map<std::string, DevicesAsk>      devicesAsks_;
+    // The owner's name: read by every thread that writes or shows a message,
+    // changed by the one that saves the profile. Only through these two.
+    mutable std::mutex displayNameMutex_;       // nothing else is locked under it
     std::string     displayName_;
+    std::string OwnDisplayName() const;
+    void SetOwnDisplayName(const std::string& name);
     // The account (accountMutex_): what was read from the vault, the
     // password it was opened with ("" : the device key), the authenticator's
     // secret (empty: no code asked) and one being set up.
