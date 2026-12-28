@@ -221,17 +221,22 @@ stands for all UltraFiler windows.
 ### Right bar
 
 - **Clock**, at the top of the bar, white on black (black on white in the
-  light theme): by default the
-  framework's gauge element in its analog clock mode
-  ([UltraCanvasGaugeDiagramElement](../UltraCanvas/UltraCanvasGaugeExamples.md)),
-  which ticks on its own, over the date ("30 Oct"); the tooltip has the
-  whole date and time. A right click chooses how it shows: *Analog clock
-  with the date*, *Analog clock*, *Digital clock with the date*, *Digital
-  clock* (21:50) or *Digital clock with seconds* (21:50:52), kept as
-  `clockStyle` in the settings. A click opens the clock panel beside the
-  bar: the time large as an analog face and in figures (the gauge's digital
-  clock), today in words, and the month on the calendar view with today
-  marked.
+  light theme): the framework's gauge element in its clock mode
+  ([UltraCanvasGaugeDiagramElement](../UltraCanvas/UltraCanvasGaugeExamples.md#clock-designs)),
+  which keeps time on its own, by default the classic dial over the date
+  ("30 Oct"); the tooltip has the whole date and time. A click opens the
+  clock panel beside the bar: the time large, in the bar's design and in
+  figures (the gauge's digital clock), today in words, the month on the
+  calendar view with today marked, and **Clock settings...**.
+- **Clock settings** (`UltraDesktopClockSettings`), which a right click on the
+  clock opens: on the left the clock as the bar shows it, larger, on the bar's
+  ground; on the right the gauge's eleven designs as small clocks that run
+  (`UltraCanvasGalleryPicker`), **Seconds** on or off (the Roman dial has
+  none), **Hours** as the regional format writes them, 24 or 12, the **Name of
+  the day** (off, *Mo*, *Monday*) and the **Date** (off, *28 Dec*, *28/12*,
+  *28/12/2026*), each choice written as it reads today. A change shows on every
+  screen's bar at once; **Restore defaults** is the dial over the date. Kept as
+  `clock` in the settings.
 - **Weather**, under the clock: the picture for the weather now
   (`media/icons/weather/*.svg`, from the WMO code Open-Meteo answers) over
   the temperature; the tooltip names the place and the weather. A click
@@ -799,8 +804,8 @@ UOS-Settings is followed within a second.
   name; an MP3 stream, a stream's address typed in too; it goes on playing while
   the board is hidden, stops with its card, and never starts by itself,
   `UltraDesktopRadio.h`), a clock
-  (six designs on the palette's menu, `ClockDesigns`: the gauge's analog clock,
-  and five `ClockFace` draws), a
+  (the gauge element's eleven designs on the palette's menu, with or without
+  the seconds), a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
   rates between the desktop's last two device readings; read every three seconds on a
@@ -941,9 +946,9 @@ and panels are the ones described above - only where they sit differs.
 | `dock` | **Top strip and dock.** A strip along the top, as thick as a horizontal taskbar: the ULTRA OS settings, the desktop organiser, the info panel (anchored to the right, folding into its chevron when the strip is too short) and the clock. The Applications button, the running applications and the pins are a dock with rounded corners floating 12 px above the screen's foot, with 48 px buttons and 32 px icons; it is as long as what it holds and stays centred (`PlaceDock`), and when it would be wider than the screen the running band takes what is left and scrolls. Window pictures open above the dock, the bars' panels under the icon that opens them. |
 | `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
 
-In `dock` and `panel` the clock is a box with the time over the date: the
-`digital*` styles as they are, the `analog*` ones as their digital
-counterparts (the face needs an upright bar's box). **Taskbar position** is
+In `dock` and `panel`, and on a toolbar along the top or the bottom, the clock
+lies: a dial has the name of the day and the date beside it, figures have them
+in one line under the time (`ClockPlace`). **Taskbar position** is
 there in `bars` only; `dock` keeps `taskbarEdge` for the return, and `panel`
 reads *right* from it. `RoomOfBars` says how much room each layout's bars
 take - the strip and the dock's band (top 52, bottom 88), the panel's 264 px -
@@ -1009,7 +1014,7 @@ earlier versions kept under `~/.config` is moved on the first start):
   "ramDiscPath": "ultrafiler",
   "filerProgram": "UltraFiler",
   "virtualDesktops": 3,
-  "clockStyle": "analog-date",
+  "clock": { "design": "classic", "seconds": true, "hours": "region", "date": "short", "weekday": "none" },
   "theme": "dark",
   "dropFilesOn": "board",
   "batteryPercent": true,
@@ -1070,9 +1075,13 @@ Windows the shortcut's path or `store:<AppUserModelID>`.
 desktop icons' places in the work area by name, and forgets one whose entry
 has gone. `theme` records what the bars show, `dark` or `light` - the look
 itself is Appearance.conf's, and `lookMigrated` says the desktop's earlier
-choice was handed to it; `clockStyle` one of
-`analog-date` (the default), `analog`, `digital-date`, `digital` and
-`digital-seconds`.
+choice was handed to it; `clock` is the toolbar's clock: its `design`
+(`classic`, `station`, `minimal`, `roman`, `pilot`, `bauhaus`, `daynight`,
+`rings`, `digital`, `segments` or `figures`), whether it shows the `seconds`,
+its `hours` (`region`, `24` or `12`), the `date` (`none`, `short`, `numbers`
+or `year`) and the `weekday` (`none`, `short` or `long`). A file from before
+it has `clockStyle` instead (`analog-date`, `analog`, `digital-date`,
+`digital` or `digital-seconds`), which is taken over.
 `widgets` is the weather and the widget board: the place (its name as the
 search gave it and its coordinates; none until one is chosen), `units`
 `metric` or `imperial`, how often each reading is fetched again
@@ -1092,8 +1101,8 @@ converted, the others in `symbols`, all by their three-letter codes, and the sam
 `radio` (the `station` last played, by its stream's address, with its `stationName`
 and `stationId` in the directory; which stations are listed, by `country`, `language`
 or `search`; and the `volume`, 0 to 1),
-`clock` (`display` `classic`, the default, `station`, `minimal`, `roman`, `digital`
-or `rings`), `system` (the system monitor), `memory`
+`clock` (`display` one of the designs of the toolbar's clock, `classic` by
+default, and `seconds`), `system` (the system monitor), `memory`
 (what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air
 quality at the weather's place). A card dragged to a place of its own has `x` and `y` (pixels from
 the board's top left; without them it follows the others in rows), and one

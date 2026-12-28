@@ -346,12 +346,26 @@ The board, its look, how cards are shown and the preview size are kept.
 
 The clock at the top of the right bar shows the time on a small analog face
 and the date under it; rest the pointer on it for the whole date and time.
-Right-click it to show it as an analog or a digital clock, with or without
-the date.
+
 Click it for the clock panel: the time large, on a face and in figures,
 today written out, and this month's calendar with today marked. You can page
 through other months; nothing is chosen there. Escape, or a click anywhere
 else, closes it.
+
+**Right-click the clock** to set it up (**Clock settings...** in the clock
+panel opens the same window). On the left you see the clock as it will be on
+the bar, only larger; every change shows on the bar at once:
+
+- **Design** - eleven clocks to choose from, each running: a classic dial, a
+  station clock, a minimal one, Roman numerals, a pilot's watch, a Bauhaus
+  dial, a sky with the sun by day and the moon by night, three rings, two
+  flaps, a clock radio's red digits, and plain figures.
+- **Seconds** - on or off. The dial with the Roman numerals never shows them.
+- **Hours** - as your region writes the time, or always 24 or 12 hours.
+- **Name of the day** - off, short (*Mo*) or in full (*Monday*).
+- **Date** - off, *28 Dec*, *28/12* or *28/12/2026*, as your region writes it.
+
+**Restore defaults** brings back the classic dial with the date under it.
 
 ### 4.9 The loudspeaker
 
@@ -701,10 +715,18 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   - **Station clock** - a white dial with bold strokes and a red second hand;
   - **Minimal** - four marks and two hands, with a dot on the rim for the seconds;
   - **Roman numerals** - a cream dial in a brass ring;
+  - **Pilot's watch** - a black dial with glowing numbers and an orange second hand;
+  - **Bauhaus** - a red disc for the hour, a blue bar for the minute, a yellow
+    triangle for the second;
+  - **Day and night** - the sky at that hour, with the sun or the moon crossing it;
+  - **Rings** - the hour, the minute and the second as three rings that fill up,
+    with the time in the middle;
   - **Digital** - the hour and the minute on two flaps, the seconds as a bar under
     them, with 12 or 24 hours as your region writes them;
-  - **Rings** - the hour, the minute and the second as three rings that fill up,
-    with the time in the middle.
+  - **Clock radio** - red digits on black;
+  - **Plain figures** - the time as large as it fits, and nothing else.
+
+  **Show the seconds**, at the end of the list, turns them off.
 - **System monitor** - how busy the processor is, how much of the memory is
   in use and how full the disk with your home folder is, as three rings that
   turn orange above 70 % and red above 90 %; under them the processor's load
@@ -951,7 +973,7 @@ at sign-in.
 | Any window, Linux | Super+L | locks the screen (on Windows Win+L is Windows' own) |
 | Any window | Super+Shift+S (Win+Shift+S) | UltraSnip snips an area (on Windows only instead of Explorer; Win+Shift+S is Windows' own beside it) |
 | Any window | Alt+Tab / Alt+Shift+Tab | the overview of the open windows: Tab on, Shift+Tab or the arrows back, let go of Alt to switch, Escape to cancel (on Linux; on Windows only instead of Explorer) |
-| Clock | click / right-click | the clock panel / analog or digital, with or without the date |
+| Clock | click / right-click | the clock panel / the clock's settings: design, seconds, name of the day, date |
 | Wallpaper | right-click / drop files | wallpaper, theme, taskbar position, drop files, notes, display settings, desktop settings / onto the Sticker board's Unsorted category, or onto the desktop |
 | Desktop icon | click / Ctrl+click / Shift+click / double-click / drag / right-click | select / add or remove / add / open / move, or onto another program's window to give it the files / Open, Show in the file manager, Delete, Select all, Arrange icons |
 | Wallpaper, with desktop icons | drag / Ctrl+drag | select the icons in the box / add them |
