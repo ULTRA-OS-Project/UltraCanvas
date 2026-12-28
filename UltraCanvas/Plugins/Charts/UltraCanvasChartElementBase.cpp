@@ -20,6 +20,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasChartElementBase.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasTheme.h"
 #include <algorithm>
@@ -498,15 +499,11 @@ namespace UltraCanvas {
     namespace {
         // `value` with at most `maxDecimals` decimals, trailing zeros dropped.
         std::string TrimmedNumber(double value, int maxDecimals) {
-            char text[64];
-            std::snprintf(text, sizeof text, "%.*f", maxDecimals, value);   // locale-ok: a label the person reads
-            std::string s = text;
-            const size_t mark = s.find_first_of(".,");
-            if (mark != std::string::npos) {
-                while (!s.empty() && s.back() == '0') s.pop_back();
-                if (!s.empty() && (s.back() == '.' || s.back() == ',')) s.pop_back();
-            }
-            if (s == "-0") s = "0";
+            std::string s = ChartNumber(value, maxDecimals);
+            const std::string mark = UltraLocalisation::DecimalSeparator();
+            if (maxDecimals <= 0 || s.find(mark) == std::string::npos) return s;
+            while (s.back() == '0') s.pop_back();
+            if (s.ends_with(mark)) s.resize(s.size() - mark.size());
             return s;
         }
     }
@@ -572,12 +569,7 @@ namespace UltraCanvas {
     }
 
     std::string ChartAxisTicks::Format(double value) const {
-        char text[64];
-        std::snprintf(text, sizeof text, "%.*f", decimals, value / unitDivisor);   // locale-ok: a label the person reads
-        std::string s = text;
-        // A value that rounds to zero is zero, not "-0".
-        if (!s.empty() && s[0] == '-' && s.find_first_not_of("-0.,") == std::string::npos) s.erase(0, 1);
-        return s + unitSuffix;
+        return ChartNumber(value / unitDivisor, decimals) + unitSuffix;
     }
 
     void UltraCanvasChartElementBase::DrawSelectionIndicators(IRenderContext* ctx) {

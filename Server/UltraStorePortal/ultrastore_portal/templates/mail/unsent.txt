@@ -1,0 +1,17 @@
+{% autoescape off %}Hello {{ seller.name }},
+
+{% if parcels|length == 1 %}one parcel is not marked as sent. Its buyer has paid and waits:{% else %}{{ parcels|length }} parcels are not marked as sent. Their buyers have paid and wait:{% endif %}
+
+{% for parcel in parcels|slice:":40" %}{{ parcel.order.quantity }} x {{ parcel.order.app_name }} - paid on {{ parcel.order.paid_at|date:"j F Y" }}, {{ parcel.waited }} day{{ parcel.waited|pluralize }} ago
+  order {{ parcel.order.public_id }}
+{% endfor %}{% if parcels|length > 40 %}... and more, all of them on the page.
+{% endif %}
+Sent already? Then mark it, please: the buyer gets a mail, and your share can
+be paid out. What is not marked as sent is not paid out.
+
+{{ page }}
+
+You cannot send it? Tell the buyer, and the store's operator, who gives the
+money back. You get this mail again in {{ again }} days if something still waits.
+
+UltraStore{% endautoescape %}

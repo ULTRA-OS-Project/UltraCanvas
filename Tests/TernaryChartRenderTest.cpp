@@ -24,6 +24,7 @@
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasTernaryChart.h"
 #include "UltraCanvasRenderContext.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cairo/cairo.h>
 
@@ -481,6 +482,8 @@ void TestDensity() {
 } // namespace
 
 int main() {
+    // English numbers, whatever machine the test runs on.
+    UltraCanvas::UltraLocalisation::OverrideSystemFormats(UltraCanvas::UltraLocalisation::LanguageFormats("en"));
     std::cout << "====================================\n";
     std::cout << "  Ternary Chart Render Test\n";
     std::cout << "====================================\n";

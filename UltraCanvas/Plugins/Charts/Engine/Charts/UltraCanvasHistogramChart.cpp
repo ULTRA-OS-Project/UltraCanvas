@@ -7,6 +7,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasHistogramChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasImage.h"
 #include <cairo/cairo.h>
 #include <algorithm>
@@ -33,25 +34,8 @@ const Color kDefaultColors[4] = {Color(222, 52, 52, 255), Color(46, 168, 72, 255
 // The levels at each end of the scale that SetClipEndPeaks leaves out of the count axis.
 constexpr int kEndLevels = 4;
 
-// 1234567 -> "1,234,567": a read-out, not a file.
-std::string Grouped(uint64_t n) {
-    std::string digits = std::to_string(n);
-    std::string out;
-    const size_t lead = digits.size() % 3;
-    for (size_t i = 0; i < digits.size(); ++i) {
-        // i >= lead: before the leading group i - lead would wrap round
-        // (unsigned) and put a comma wherever the huge number divided by
-        // three - 10000 came out as "1,0,000".
-        if (i != 0 && i >= lead && (i - lead) % 3 == 0) out += ',';
-        out += digits[i];
-    }
-    return out;
-}
-
 std::string ShareText(double share) {
-    char buffer[32];
-    std::snprintf(buffer, sizeof(buffer), "%.2f%%", share * 100.0);   // locale-ok: display text
-    return buffer;
+    return ChartNumber(share * 100.0, 2) + "%";
 }
 
 } // namespace
@@ -177,7 +161,7 @@ std::string UltraCanvasHistogramChart::DescribeLevel(int level) const {
     const double total = static_cast<double>(histogram.pixelCount);
     for (HistogramChannel c : ShownChannels()) {
         const uint64_t n = histogram.CountAt(c, level);
-        text << "\n" << ChannelName(c) << ": " << Grouped(n) << " pixels";
+        text << "\n" << ChannelName(c) << ": " << UltraLocalisation::FormatInteger(static_cast<long long>(n)) << " pixels";
         if (total > 0.0) text << " (" << ShareText(static_cast<double>(n) / total) << ")";
     }
     return text.str();

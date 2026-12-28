@@ -7,6 +7,7 @@
 // data - every section asking the account service (Account.h) on a thread
 // and drawing what it answers. The header's pill is "Sign in" until the
 // store is signed in, then the person's initials and name.
+// Version: 0.3.0 - the account's parcels on its page (StoreParcels.cpp), the number of news beside the name
 // Version: 0.2.0 - Sign in with the ULTRA OS account: the header's pill is always there and signs in through the
 //                  browser at the UltraStore portal's account (UltraAccountCore), the session shared with the
 //                  other ULTRA OS applications; its sign-in and account pages. The pages of the earlier account
@@ -138,6 +139,11 @@ bool StoreWindow::PillProfile(AccountProfile& p) const {
     return false;
 }
 
+std::string StoreWindow::PillText(const AccountProfile& p) const {
+    const int unread = account_.SignedIn() ? (me_ ? me_->unreadNotices : 0) : ParcelNews();
+    return (headerLevel_ >= 3 ? p.Initials() : p.Initials() + "  " + p.Name()) + (unread > 0 ? " · " + std::to_string(unread) : std::string());
+}
+
 void StoreWindow::UpdateAccountPill() {
     if (!accountButton_) return;
     AccountProfile p;
@@ -147,8 +153,7 @@ void StoreWindow::UpdateAccountPill() {
                                                        : Tr("Sign in to your UltraStore account, or create one"));
         Theme::Style(accountButton_, Theme::ButtonKind::Secondary);
     } else {
-        const int unread = account_.SignedIn() && me_ ? me_->unreadNotices : 0;
-        accountButton_->SetText(p.Initials() + "  " + p.Name() + (unread > 0 ? " · " + std::to_string(unread) : std::string()));
+        accountButton_->SetText(PillText(p));
         accountButton_->SetTooltip(TrF("Your account: {0}", p.email));
         Theme::Style(accountButton_, Theme::ButtonKind::Soft);
     }
@@ -169,8 +174,11 @@ void StoreWindow::OpenAccount() {
         LoadUltraAccount();
         UpdateAccountPill();
         if (ultraSignedIn_) {
+            OpenParcels();
             RebuildAccount();
             ShowPage(kAccount);
+            ParcelsShown();
+            RefreshParcels(true);
         } else {
             ShowSignIn("signin");
         }
@@ -194,6 +202,7 @@ bool StoreWindow::UltraAccountInUse() const {
 
 void StoreWindow::LoadUltraAccount() {
     const ::UltraAccount::Session session = ::UltraAccount::Session::Load();
+    if (session.email != ultraEmail_ || !session.SignedIn()) ForgetParcels();   // another person's, or nobody's
     ultraSignedIn_ = session.SignedIn();
     ultraUrl_ = session.url;
     ultraEmail_ = session.email;
@@ -217,8 +226,12 @@ void StoreWindow::StartUltraSignIn(bool create) {
     // The thread reaches the window only through the application's queue,
     // and the window joins it before it goes.
     std::weak_ptr<int> token = alive_;
-    ultraThread_ = std::thread([this, token, run, create]() {
-        const ::UltraAccount::Client client;
+    // Signing in once more is at the account the person has, which may be
+    // another than the built-in one.
+    const ::UltraAccount::Session current = ::UltraAccount::Session::Load();
+    const std::string account = current.SignedIn() && !current.url.empty() ? current.url : std::string(::UltraAccount::kDefaultServiceUrl);
+    ultraThread_ = std::thread([this, token, run, create, account]() {
+        const ::UltraAccount::Client client(account);
         const auto open = [this, token, run](const std::string& url) {
             app_.PostToUIThread([this, token, run, url]() {
                 if (token.expired() || run != ultraRun_) return;
@@ -253,9 +266,11 @@ void StoreWindow::StartUltraSignIn(bool create) {
                 ultraEmail_ = signedIn.Value().email;
                 ultraName_ = signedIn.Value().displayName;
             }
+            ForgetParcels();   // asked for anew, with what this sign-in may see
             UpdateAccountPill();
             RebuildAccount();
             ShowPage(kAccount);
+            RefreshParcels(true);
             SetStatus(kept ? TrF("Signed in as {0}", ultraEmail_) : Tr("Signed in, but the session could not be kept on this machine"), !kept);
             if (window_) window_->Show();   // back to the front, from the browser
         });
@@ -294,7 +309,7 @@ void StoreWindow::OpenUltraAccountPage() {
     }).detach();
 }
 
-std::string StoreWindow::CheckoutToken(const std::string& paymentUrl) const {
+std::string StoreWindow::CheckoutToken(const std::string& paymentUrl) {
     if (!::UltraAccount::Session::Load().SignedIn()) return {};
     const auto current = ::UltraAccount::CurrentSession();
     if (!current || !PaymentServiceIsTheAccounts(paymentUrl, current.Value().url)) return {};
@@ -360,6 +375,8 @@ void StoreWindow::BuildUltraAccount() {
     out->onClick = [this]() { SignOutUltraAccount(); };
     accountRail_->AddChild(out);
 
+    BuildParcels();
+
     auto card = Theme::Surface("usA.ultra", Theme::kGap);
     card->AddChild(Theme::Heading("usA.ultra.title", Tr("Your UltraAccount")));
     card->AddChild(FieldRow("usA.ultra.nameRow", Tr("Name"), Theme::Text("usA.ultra.name", p.Name(), 13.0f)));
@@ -384,7 +401,7 @@ void StoreWindow::StartUltraSignIn(bool) {}
 void StoreWindow::CancelUltraSignIn() {}
 void StoreWindow::SignOutUltraAccount() {}
 void StoreWindow::OpenUltraAccountPage() {}
-std::string StoreWindow::CheckoutToken(const std::string&) const { return {}; }
+std::string StoreWindow::CheckoutToken(const std::string&) { return {}; }
 void StoreWindow::BuildUltraSignIn(const std::shared_ptr<UltraCanvasContainer>&) {}
 void StoreWindow::BuildUltraAccount() {}
 

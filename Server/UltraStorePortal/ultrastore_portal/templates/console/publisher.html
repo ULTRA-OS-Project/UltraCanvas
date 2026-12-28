@@ -8,6 +8,7 @@
     <dt>Store page</dt><dd><a href="{{ publisher.get_absolute_url }}">{{ base_url }}{{ publisher.get_absolute_url }}</a></dd>
     <dt>Terms accepted</dt><dd>{% if publisher.terms_version %}Version {{ publisher.terms_version }}, {{ publisher.terms_accepted_at|date:"j F Y" }}{% else %}None in force{% endif %}</dd>
   </dl>
+  {% if form.payout_details %}{% if publisher.payouts_from %}<div class="alert alert-info">Where your money goes was changed on {{ publisher.paid_to_changed|date:"j F Y" }}. To protect you, no payout is made before {{ publisher.payouts_from|date:"j F Y" }}. Was it not you? Choose a new password, put your details back and tell the store.</div>{% endif %}{% if details_hold_days %}<p class="small text-secondary">When you change where you are paid, you get a mail, and no payout is made for {{ details_hold_days }} days: the time to notice if it was somebody else.</p>{% endif %}{% endif %}
   <form method="post">
     {% csrf_token %}{% include "_form.html" %}
     <button class="btn btn-primary">Save</button>

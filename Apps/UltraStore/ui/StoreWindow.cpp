@@ -245,6 +245,7 @@ StoreWindow::StoreWindow(UltraCanvasApplication& app, WindowOptions options)
 StoreWindow::~StoreWindow() {
     alive_.reset();          // a task posted from a thread finds nobody home and returns
     cancelRunning_ = true;
+    if (parcelTimer_ != InvalidTimerId) app_.StopTimer(parcelTimer_);
     if (engine_) engine_->Downloads().Cancel();
     StopAds();
     StopUltraSignIn();
@@ -494,7 +495,7 @@ void StoreWindow::ApplyHeaderLevel(int level) {
         logoButton_->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(iconOnly ? 48.0f : 164.0f)), CSSLayout::Dimension::Px(Theme::Px(48.0f)));
     }
     if (AccountProfile p; accountButton_ && PillProfile(p)) {
-        accountButton_->SetText(headerLevel_ >= 3 ? p.Initials() : p.Initials() + "  " + p.Name());
+        accountButton_->SetText(PillText(p));
         accountButton_->SetElementSize(CSSLayout::Dimension::Px(headerLevel_ >= 3 ? height + Theme::Px(8.0f) : Theme::Px(104.0f)), CSSLayout::Dimension::Px(height));
     }
     if (settingsButton_) {
@@ -1153,6 +1154,7 @@ void StoreWindow::SetCatalog(std::shared_ptr<const Catalog> catalog, const std::
     catalog_ = std::move(catalog);
     catalogNote_ = note;
     UpdateAccountPill();
+    StartParcels();
     // A paid app's package is fetched through the URL the payment service
     // signs for the buyer: the signer runs on the job thread with the
     // registry's licence of the app.

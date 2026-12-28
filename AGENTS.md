@@ -970,6 +970,7 @@ the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 | `Docs/UltraAIServerAdmin/CHANGELOG.md` | UltraAI ServerAdmin — the model server's admin tool |
 | `Docs/UltraAuthenticator/CHANGELOG.md` | UltraAuthenticator |
 | `Docs/UltraAccount/CHANGELOG.md` | UltraAccount — the ULTRA OS account: sign-up, email and phone, subscription |
+| `Docs/UltraAffiliates/CHANGELOG.md` | UltraAffiliates — the store's affiliate programme: links and QR codes, the numbers, the payouts |
 | `Docs/UltraFeedback/CHANGELOG.md` | UltraFeedback — error reports, feature wishes, proposals and programming inquiries, with a public board |
 | `Docs/UltraFeedbackAdmin/CHANGELOG.md` | UltraFeedback Admin — the team's triage, answers, merges and product list |
 | `Docs/UltraNewsAdmin/CHANGELOG.md` | ULTRA OS News Admin — the team writes, schedules and publishes the posts of ULTRA OS News |
@@ -1593,8 +1594,16 @@ For assistants:
    or a test naming the old number has to follow), the later `Last Modified`
    date; the English catalogues rebuilt by `extract_ui_strings.py`, each
    translated one merged key by key in their order; main's copy of a
-   generated file. What is left is listed and exits 1: two changes to the
-   same lines of code, which a person decides - then the script is run again
+   generated file; the version in a `pyproject.toml` when the branch's is above
+   main's. **Django migrations that both sides added to one application** (the
+   UltraStore portal's `<app>/migrations/0003_*.py`) do not conflict in git at
+   all - two files, two names - and Django then runs neither: the script puts
+   this branch's after main's newest, with a new number, a new `dependencies`
+   entry and every mention of the old name, and leaves main's alone, because a
+   server may have run them. Where the merge was made without the script, or
+   by one from before this rule, run it once more: it finds nothing to merge
+   and renumbers. Do not write a merge migration for it. What is left is
+   listed and exits 1: two changes to the same lines of code, which a person decides - then the script is run again
    and finishes what waited on them. It commits only with `-m` (rule 6: the
    subject is yours) and never pushes: build and run the checks first, as
    after any merge. `check_pr_overlap.py` reports these conflicts as *by
