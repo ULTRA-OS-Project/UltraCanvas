@@ -321,15 +321,22 @@ namespace UltraCanvas {
         const uint32_t firstPixel = copyW > 0 && copyH > 0
                 ? reinterpret_cast<const uint32_t*>(srcData)[0] & 0x00FFFFFFu : 0;
         bool uniform = true;
+        if (logFrame) {
+            for (int y = 0; y < copyH && uniform; ++y) {
+                const auto* srcRow = reinterpret_cast<const uint32_t*>(srcData + y * srcStride);
+                for (int x = 0; x < copyW && uniform; ++x) uniform = (srcRow[x] & 0x00FFFFFFu) == firstPixel;
+            }
+        }
 
+        // Every frame of a scroll goes through here: nothing else in the
+        // inner loop, so that it is compiled to vector instructions.
         for (int y = 0; y < copyH; ++y) {
             const auto* srcRow = reinterpret_cast<const uint32_t*>(srcData + y * srcStride);
-            uint32_t* dstRow = dstBase + y * buffer.stride;   // stride is in pixels
+            uint32_t* __restrict dstRow = dstBase + y * buffer.stride;   // stride is in pixels
             for (int x = 0; x < copyW; ++x) {
                 // Cairo xRGB words (B,G,R,X bytes on little-endian) -> the
                 // buffer's RGBX byte order: swap the R and B channels.
                 const uint32_t px = srcRow[x];
-                if (logFrame && uniform && (px & 0x00FFFFFFu) != firstPixel) uniform = false;
                 dstRow[x] = (px & 0xFF00FF00u)
                           | ((px & 0x00FF0000u) >> 16)
                           | ((px & 0x000000FFu) << 16);

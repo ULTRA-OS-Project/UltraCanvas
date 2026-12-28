@@ -41,6 +41,8 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.25.0 - ToggleToDoBoard in place of OpenToDo
+// Version: 0.24.0 - BuildClock(place), OpenClockSettings, SetClock: the toolbar's clock and its window
 // Version: 0.23.1 - the network rates over the time between two readings (pendingAt_, lastActivityAt_)
 // Version: 0.23.0 - the live Earth as the background (liveWallpaper_), how a background fits the screen
 // Version: 0.20.0 - OpenTrafficPanel, ApplyTrafficIcons removed with the upload and download icons;
@@ -105,6 +107,7 @@
 #include "UltraDesktopIdleWatch.h"
 #include "UltraDesktopAppOrder.h"
 #include "UltraDesktopSettings.h"
+#include "UltraDesktopToolbarClock.h"
 #include "UltraDesktopTraffic.h"
 
 #include "UltraCanvasDesktopShell.h"
@@ -137,7 +140,6 @@ namespace UltraCanvas {
     class UltraCanvasMenu;
     struct MenuItemData;
     class UltraCanvasButton;
-    class UltraCanvasGaugeDiagramElement;
     class UltraCanvasLabel;
 }
 
@@ -146,6 +148,7 @@ namespace UltraDesktop {
 class UltraDesktopAppStarter;
 class UltraDesktopClipboardPanel;
 class UltraDesktopClockPanel;
+class UltraDesktopClockSettings;
 class UltraDesktopVolumePanel;
 class UltraDesktopTrayPanel;
 class UltraDesktopWifiPanel;
@@ -195,7 +198,7 @@ public:
     // The ULTRA OS settings button: starts UOS-Settings, the system's settings
     // application, where the desktop has its page (taskbar edge, wallpaper,
     // RAM disc, file manager, virtual desktops).
-    // `page`: the UOS-Settings page to open on ("desktop/info-bar").
+    // `page`: the UOS-Settings page to open on ("desktop/toolbar").
     void OpenSystemSettings(const std::string& page = std::string());
     void OpenAppStarter();
     // An application was started from the Apps window or a taskbar pin:
@@ -212,8 +215,10 @@ public:
     // --video); the plain whole-screen capture (TakeScreenshot) when the
     // program is not installed
     void OpenSnip(const std::vector<std::string>& arguments);
-    // UltraToDo, from the tool group's button.
-    void OpenToDo();
+    // UltraToDo, from the tool group's button: a board over the work area as
+    // the Sticker board and the widgets are, but UltraToDo's own window
+    // (UltraToDo --board), which alone keeps the tasks and their reminders.
+    void ToggleToDoBoard(bool visible);
     // DesktopSettings::toolAppsOnTaskbar, from the desktop's menu: saved,
     // and the running list re-read.
     void SetToolAppsOnTaskbar(bool shown);
@@ -420,16 +425,16 @@ private:
     std::vector<UltraCanvas::MenuItemData> LiveEarthItems();
     void TickLiveWallpaper();
     void OpenDisplaySettings();
-    // The clock at the top of the right bar, white on black: the gauge
-    // element's analog clock or the digital time, with or without the date
-    // (right-click to choose), the whole date and time in the tooltip.
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildClock();
-    // The strip's and the panel layout's clock: the time over the date in a box.
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildFlatClock(bool inPanel);
-    // The clock's right-click menu: its display types.
-    void ShowClockMenu(int windowX, int windowY);
+    // The toolbar's clock, white on black (UltraDesktopToolbarClock, as
+    // DesktopSettings::clock says), the whole date and time in the tooltip; a
+    // left click opens the clock panel, a right click the clock's settings.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildClock(ClockPlace place);
+    ClockPlace ClockPlaceHere() const;
+    ClockColors BarClockColors() const;
     void UpdateClock();
-    void UpdateClockHere();
+    void OpenClockSettings();
+    // Saves it and shows it on every screen's bar.
+    void SetClock(const ClockSettings& clock);
     // The weather beside the clock: its picture over the temperature on the
     // right bar, side by side on the strip and in the panel's head.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildWeatherItem(bool flat);
@@ -446,6 +451,17 @@ private:
     void SetToolPressed(const std::string& id, bool pressed);
     // The boards other than `shown` (its toggle's id) hidden, their toggles up.
     void PutAwayOtherBoards(const std::string& shown);
+    // The work area of the screen the board of UltraToDo is on, as its
+    // command line takes it; "" while the bars have no size.
+    std::string ToDoBoardPlace();
+    // Starts UltraToDo with `arguments`: a running copy takes them. An alert
+    // when it cannot be started and `tell`.
+    bool AskToDo(const std::vector<std::string>& arguments, bool tell);
+    // The toggle and the other boards, as UltraToDo's board is among the
+    // windows (RefreshWindows); and the board again where the bars leave
+    // room, from the timer.
+    void FollowToDoBoard(const std::vector<UltraCanvas::DesktopWindowInfo>& windows);
+    void PlaceToDoBoard();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildWorkArea();
     // The installed applications, read once and again every five minutes:
     // the pins, the running apps' entries and the clipboard panel's targets.
@@ -560,7 +576,7 @@ private:
     // The battery's icon, badge (unless switched off) and tooltip.
     void ApplyBattery(const UltraCanvas::DesktopDeviceActivity& now);
     // The battery's right-click menu: the percentage badge on or off, the
-    // battery panel and "Battery warnings..." (UOS-Settings' Desktop page). SetBatteryPercentShown saves the choice and shows
+    // battery panel and "Battery warnings..." (UOS-Settings' Power page). SetBatteryPercentShown saves the choice and shows
     // it at once (DesktopSettings::batteryPercent).
     void ShowBatteryMenu(int windowX, int windowY);
     // A right click on the info panel: "Hide this icon" over a service's
@@ -741,6 +757,7 @@ private:
 #endif
 
     std::shared_ptr<UltraDesktopClockPanel> clockPanel_;
+    std::unique_ptr<UltraDesktopClockSettings> clockSettings_;
     // The widgets: one hub of data for the bar's weather, the weather panel
     // and the board.
     std::unique_ptr<UltraDesktopWidgetHub> widgetHub_;
@@ -751,6 +768,17 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> widgetWindow_;
     UltraCanvas::Rect2Di widgetRect_;   // where PlaceWidgetBoard last put it
     std::weak_ptr<DeskScreen> widgetScreen_;   // the screen it was opened on; the main one until then
+    // UltraToDo's board: whether it is open, on which virtual desktop (-1:
+    // every one), and while it is being opened or hidden, what was asked and
+    // for how many rounds of the timer that is waited for.
+    bool todoShown_ = false;
+    uint64_t todoWindow_ = 0;     // its id among the windows
+    int todoDesktop_ = -1;
+    bool todoWanted_ = false;
+    int todoWaitTicks_ = 0;
+    std::string todoPlace_;       // where it was last told to lie ...
+    std::string todoNextPlace_;   // ... and where it goes once the bars stay so
+    std::weak_ptr<DeskScreen> todoScreen_;   // the screen it was opened on; the main one until then
     std::shared_ptr<UltraDesktopVolumePanel> volumePanel_;
     TrafficSample traffic_;   // the network's rates between the last two device polls
     std::shared_ptr<UltraDesktopWifiPanel> wifiPanel_;
@@ -830,13 +858,8 @@ private:
         float dockLeft = -1.0f;
         float dockRunningWidth = -1.0f;
         int dockPinnedCount = 0;
-        // The clock: the analog face or the digital time, and the date under
-        // it (as DesktopSettings::clockStyle says), refreshed when the time
-        // shown changes.
-        std::shared_ptr<UltraCanvas::UltraCanvasGaugeDiagramElement> clock;
-        std::shared_ptr<UltraCanvas::UltraCanvasLabel> clockTime;
-        std::shared_ptr<UltraCanvas::UltraCanvasLabel> clockDate;
-        std::string clockStamp;
+        // The clock with the day and the date, as DesktopSettings::clock says.
+        std::unique_ptr<UltraDesktopToolbarClock> clock;
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> weatherItem;
         std::shared_ptr<UltraCanvas::UltraCanvasImageElement> weatherIcon;
         std::shared_ptr<UltraCanvas::UltraCanvasLabel> weatherTemperature;

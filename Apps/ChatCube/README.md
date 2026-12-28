@@ -666,7 +666,8 @@ instead.
    ring; the one that answers or declines stops the others.
    **Share screen** in the bar - once the call is answered - shows the other
    person your screen: a menu asks what, **The whole screen** (with several
-   monitors, each by its number and size) or **A window or an area…**, which
+   monitors, each by its picture - a laptop, a monitor on its stand - its
+   number, name and size) or **A window or an area…**, which
    hides ChatCube and opens the screenshot's picker (click a window, drag an
    area, Enter for the whole screen, Escape to give up). About ten pictures
    a second go out, at up to 1920 × 1080 and sharper than a camera's, so

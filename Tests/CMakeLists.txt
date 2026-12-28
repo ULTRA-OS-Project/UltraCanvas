@@ -8651,7 +8651,8 @@ endif()
 # manager's frame and GetContentScreenOrigin the content's, a position read and
 # set again leaves the window where it is, a move reaches onWindowMove and
 # GetConfig(), a resize alone does not. With or without a window manager.
-# Skips without DISPLAY.
+# On two monitors of different scales (Xvfb's screen split in two) a window
+# has its size in the pixels of the one it is placed on. Skips without DISPLAY.
 if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
     message(STATUS "  Building WindowPositionX11Test...")
     add_executable(WindowPositionX11Test
@@ -8659,7 +8660,7 @@ if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN 
     )
     target_include_directories(WindowPositionX11Test PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
     target_compile_features(WindowPositionX11Test PRIVATE cxx_std_20)
-    target_link_libraries(WindowPositionX11Test PRIVATE UltraCanvas)
+    target_link_libraries(WindowPositionX11Test PRIVATE UltraCanvas X11 Xrandr)
     set_target_properties(WindowPositionX11Test PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
@@ -8891,6 +8892,55 @@ if(TARGET UltraCanvas)
     add_test(NAME ImageFromPixelsTest COMMAND ImageFromPixelsTest
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: ImageFromPixelsTest")
+endif()
+
+message(STATUS "")
+
+# ===== SCREEN PICTURE TEST =====
+# A screen as every chooser shows it (core/UltraCanvasScreenPicture.cpp):
+# monitor, laptop or tablet, its name, its size in words, the picture. No
+# display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ScreenPictureTest...")
+    add_executable(ScreenPictureTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ScreenPictureTest.cpp
+    )
+    target_include_directories(ScreenPictureTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ScreenPictureTest PRIVATE cxx_std_20)
+    target_link_libraries(ScreenPictureTest PRIVATE UltraCanvas)
+    set_target_properties(ScreenPictureTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ScreenPictureTest COMMAND ScreenPictureTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ScreenPictureTest")
+endif()
+
+message(STATUS "")
+
+# ===== UOS-SETTINGS PICTURES TEST =====
+# The drawings UOS-Settings' choices are made by (Apps/UOSSettings/ui/
+# UOSSettingsPictures.cpp): readable, of one size, no two of a setting alike;
+# and UltraDesktop's shipped wallpapers by their names. No display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UOSSettingsPicturesTest...")
+    add_executable(UOSSettingsPicturesTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UOSSettingsPicturesTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UOSSettings/ui/UOSSettingsPictures.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+    )
+    target_include_directories(UOSSettingsPicturesTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UOSSettings/ui
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UOSSettingsPicturesTest PRIVATE cxx_std_20)
+    target_link_libraries(UOSSettingsPicturesTest PRIVATE UltraCanvas)
+    set_target_properties(UOSSettingsPicturesTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UOSSettingsPicturesTest COMMAND UOSSettingsPicturesTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UOSSettingsPicturesTest")
 endif()
 
 message(STATUS "")
@@ -9601,6 +9651,53 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: BusyIndicatorRenderTest")
 else()
     message(STATUS "  BusyIndicatorRenderTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== GAUGE CLOCK DESIGNS TEST =====
+# The gauge element's clock designs drawn offscreen at a time that stands
+# still: their ids, 12 and 24 hours, the seconds on and off.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building GaugeClockDesignsTest...")
+    add_executable(GaugeClockDesignsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/GaugeClockDesignsTest.cpp
+    )
+    target_include_directories(GaugeClockDesignsTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(GaugeClockDesignsTest PRIVATE cxx_std_20)
+    target_link_libraries(GaugeClockDesignsTest PRIVATE UltraCanvas)
+    set_target_properties(GaugeClockDesignsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME GaugeClockDesignsTest COMMAND GaugeClockDesignsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: GaugeClockDesignsTest")
+else()
+    message(STATUS "  GaugeClockDesignsTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ULTRADESKTOP CLOCK TEST =====
+# The toolbar's clock: its settings (and an older file's clockStyle), the date
+# without its year in seventeen regions, its parts on each kind of bar.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraDesktopClockTest...")
+    add_executable(UltraDesktopClockTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopClockTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopToolbarClock.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+    )
+    target_include_directories(UltraDesktopClockTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopClockTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopClockTest PRIVATE UltraCanvas)
+    set_target_properties(UltraDesktopClockTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopClockTest COMMAND UltraDesktopClockTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopClockTest")
+else()
+    message(STATUS "  UltraDesktopClockTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== WAVE SEPARATOR RENDER TEST =====

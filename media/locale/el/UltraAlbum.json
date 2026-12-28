@@ -19,6 +19,7 @@
   "Choose more": "Επιλογή περισσότερων",
   "Choose photos": "Επιλογή φωτογραφιών",
   "Days": "Ημέρες",
+  "Favourite": "Αγαπημένο",
   "No access to your photos": "Δεν υπάρχει πρόσβαση στις φωτογραφίες σας",
   "No photos here": "Δεν υπάρχουν φωτογραφίες εδώ",
   "No photos yet": "Δεν υπάρχουν ακόμη φωτογραφίες",
@@ -27,10 +28,16 @@
   "Reading your photos": "Ανάγνωση των φωτογραφιών σας",
   "See your photos here": "Δείτε εδώ τις φωτογραφίες σας",
   "Select": "Επιλογή",
+  "Select at most 1 photo at a time.": {
+    "one": "Επιλέξτε έως {n} φωτογραφία τη φορά.",
+    "other": "Επιλέξτε έως {n} φωτογραφίες τη φορά."
+  },
+  "That did not work for the selected photos.": "Δεν ήταν δυνατό για τις επιλεγμένες φωτογραφίες.",
   "The photos and videos you take appear here.": "Οι φωτογραφίες και τα βίντεο που τραβάτε εμφανίζονται εδώ.",
   "This photo cannot be opened. Its file may be gone.": "Δεν είναι δυνατό το άνοιγμα αυτής της φωτογραφίας. Το αρχείο της ίσως δεν υπάρχει πια.",
   "UltraAlbum cannot read the photos of this device yet.": "Το UltraAlbum δεν μπορεί ακόμη να διαβάσει τις φωτογραφίες αυτής της συσκευής.",
   "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "Το UltraAlbum δεν επιτρέπεται να διαβάσει τις φωτογραφίες και τα βίντεο σε αυτή τη συσκευή, οπότε δεν υπάρχει τίποτα για εμφάνιση.",
   "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "Το UltraAlbum εμφανίζει τις φωτογραφίες και τα βίντεο αυτής της συσκευής. Παραμένουν σε αυτήν: τίποτα δεν μεταφορτώνεται.",
+  "Unfavourite": "Όχι αγαπημένο",
   "You have not chosen any photos for UltraAlbum.": "Δεν έχετε επιλέξει φωτογραφίες για το UltraAlbum."
 }

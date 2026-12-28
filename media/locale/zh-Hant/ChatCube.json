@@ -620,8 +620,6 @@
   "scan the code with Signal on your phone": "請用手機上的 Signal 掃描 QR 碼",
   "scan the QR code with your phone's Telegram app": "請用手機上的 Telegram App 掃描 QR 碼",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "請用手機上的 Telegram App 掃描：設定、裝置、連結桌面裝置。不需要驗證碼；如果您的帳號設有兩步驟驗證密碼，之後會在這裡要求輸入。",
-  "Screen {0} ({1})": "螢幕 {0}（{1}）",
-  "Screen {0} ({1}, the main one)": "螢幕 {0}（{1}，主螢幕）",
   "Screenshot": "螢幕擷圖",
   "Search a place or an address": "搜尋地點或地址",
   "Search in this chat": "在此聊天中搜尋",

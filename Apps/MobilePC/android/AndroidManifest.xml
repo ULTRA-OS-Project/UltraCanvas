@@ -43,7 +43,7 @@
             android:name="org.ultraos.ultracanvas.UltraCanvasActivity"
             android:label="MobilePC"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode|fontScale"
             android:exported="true">
 
             <!-- libMobilePC.so, the MobilePC target (Apps/MobilePC/CMakeLists.txt). -->

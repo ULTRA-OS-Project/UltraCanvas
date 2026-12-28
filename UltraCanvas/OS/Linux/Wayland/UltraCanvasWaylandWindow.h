@@ -171,6 +171,7 @@ namespace UltraCanvas {
         ext_session_lock_surface_v1* lockSurface = nullptr;   // a SessionLock window
         std::vector<wl_output*> enteredOutputs;
         bool configured = false;        // the first configure has been acked
+        bool toplevelForgotten = false; // hidden: title, application id and the rest have to be said again
         bool pendingResize = false;     // a configure's size waits for the base
         int pendingWidth = 0, pendingHeight = 0;
         bool presentWanted = false;     // a frame waited for a free buffer
@@ -222,6 +223,7 @@ namespace UltraCanvas {
 
         bool CreateNativeCairoSurface();
         void DestroyNativeCairoSurface();
+        void DescribeToplevel();        // title, application id, size limits, frame, type
         void ApplyDecoration();
         void ApplySizeLimits();
         void ApplyType();

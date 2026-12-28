@@ -629,8 +629,6 @@
   "scan the code with Signal on your phone": "отсканируйте код в Signal на телефоне",
   "scan the QR code with your phone's Telegram app": "отсканируйте QR-код приложением Telegram на телефоне",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "Отсканируйте это приложением Telegram на телефоне: Настройки, Устройства, Подключить устройство. Код не нужен; облачный пароль, если он есть у вашей учётной записи, будет запрошен здесь после этого.",
-  "Screen {0} ({1})": "Экран {0} ({1})",
-  "Screen {0} ({1}, the main one)": "Экран {0} ({1}, основной)",
   "Screenshot": "Снимок экрана",
   "Search a place or an address": "Поиск места или адреса",
   "Search in this chat": "Поиск в этом чате",

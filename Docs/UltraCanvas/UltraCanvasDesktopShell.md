@@ -90,7 +90,7 @@ never to "every desktop".
 | Call | Meaning |
 |---|---|
 | `GetScreenSize(w, h)` | The default screen's size in pixels; on Windows the primary monitor's, the one at 0,0 that a desktop window covers; on macOS the main display's - the one with the menu bar - in points (see `ListScreens`). |
-| `ListScreens()` | Every monitor as a `DesktopScreenInfo` — `x`, `y`, `width`, `height` in physical pixels, `primary`, `number` - the system's own number for the monitor where it gives one (Windows: n of `\\.\DISPLAYn`, as its display settings number them; 0 on X11), `name` - what the system calls it (X11: the RandR monitor, `HDMI-1`; Windows: `DISPLAY2`; Wayland: the output's; empty where it gives none), to keep a setting per monitor by; two infos that differ only in it compare equal - and `scale`, the capture's pixels per unit of the rectangle (1 where it is in pixels already; a display's backing scale on macOS, 2 on a Retina display: the rectangle times `scale` is the monitor as `CaptureScreenImage` and `CaptureScreenArea` count it) — the primary first, the rest left to right. On Windows `EnumDisplayMonitors`, the primary at 0,0 and a monitor left of or above it at negative coordinates; on X11 RandR's monitors in root-window coordinates, and while nobody chose a primary the one at the origin. On macOS the active displays (Quartz Display Services; of displays that mirror one another one is listed), in **points** - what a window is placed and sized in there, so a rectangle from here goes to `SetWindowPosition` as it is on every platform: the main display (the one with the menu bar) is the primary at 0,0, y runs down, a display left of or above it lies at negative coordinates, and `number` is 0. A capture there counts a display's own pixels, `scale` times as many. Where the platform tells no monitors apart, the one screen `GetScreenSize` reports; a monitor that spans others (a server's automatic whole-screen monitor listed beside ones set with `xrandr --setmonitor`) is left out. A desktop puts its own window on the primary monitor through `WindowConfig::desktopArea` and covers the others with windows of `WindowType::Desktop` placed the same way — UltraDesktop puts its wallpaper there, so a monitor is not left black. |
+| `ListScreens()` | Every monitor as a `DesktopScreenInfo` — `x`, `y`, `width`, `height` in physical pixels, `primary`, `number` - the system's own number for the monitor where it gives one (Windows: n of `\\.\DISPLAYn`, as its display settings number them; 0 on X11), `name` - what the system calls it (X11: the RandR monitor, `HDMI-1`; Windows: `DISPLAY2`; Wayland: the output's; empty where it gives none), to keep a setting per monitor by; two infos that differ only in it compare equal -, `model` - what the monitor calls itself (`DELL U2720Q`), the name to show a person who has to tell two apart: from the EDID on X11 (the RandR output's property) and Windows (`QueryDisplayConfig`), the compositor's model on Wayland, the display's name in System Settings on macOS; empty where the monitor does not say (a laptop's panel seldom does, a virtual machine's or a remote session's screen never), the same for two monitors of one model, and not compared either -, `builtIn` - whether it is the computer's own panel, which `UltraCanvasHardwareInfo::GetComputerModelName` names - and `scale`, the capture's pixels per unit of the rectangle (1 where it is in pixels already; a display's backing scale on macOS, 2 on a Retina display: the rectangle times `scale` is the monitor as `CaptureScreenImage` and `CaptureScreenArea` count it), `pixelWidth` and `pixelHeight` - the resolution in the monitor's own pixels, also where the rectangle is smaller because the system enlarges everything (macOS' points, a Wayland output with a scale) - and `widthMillimetres` and `heightMillimetres`, how large the monitor is (see [How large a monitor is](#how-large-a-monitor-is)) — the primary first, the rest left to right. On Windows `EnumDisplayMonitors`, the primary at 0,0 and a monitor left of or above it at negative coordinates; on X11 RandR's monitors in root-window coordinates, and while nobody chose a primary the one at the origin. On macOS the active displays (Quartz Display Services; of displays that mirror one another one is listed), in **points** - what a window is placed and sized in there, so a rectangle from here goes to `SetWindowPosition` as it is on every platform: the main display (the one with the menu bar) is the primary at 0,0, y runs down, a display left of or above it lies at negative coordinates, and `number` is 0. A capture there counts a display's own pixels, `scale` times as many. Where the platform tells no monitors apart, the one screen `GetScreenSize` reports; a monitor that spans others (a server's automatic whole-screen monitor listed beside ones set with `xrandr --setmonitor`) is left out. A desktop puts its own window on the primary monitor through `WindowConfig::desktopArea` and covers the others with windows of `WindowType::Desktop` placed the same way — UltraDesktop puts its wallpaper there, so a monitor is not left black. |
 | `GetPointerPosition(x, y)` | Where the mouse pointer is, in the units of `ListScreens` - to open a window on the monitor the person is working on (UltraSnip's bar). X11: `XQueryPointer` on the root window; Windows: `GetCursorPos`; macOS: the location of an event made for the purpose (`CGEventCreate`), in points, without a permission. False with 0,0 on Wayland, which tells a client the pointer only over its own surfaces, and where the window system cannot answer (Windows' secure desktop). |
 | `ReserveScreenEdges(windowId, left, right, top, bottom)` | Reserve strips along the screen's edges for a window — a desktop's bars, a dock — so maximised and tiled windows stop short of them (`_NET_WM_STRUT_PARTIAL` and `_NET_WM_STRUT` on X11; the work area shrinks accordingly). Physical pixels, 0 for an edge that reserves nothing, each strip the full length of its edge; call again to change, four zeros to release. `windowId` is the window's native handle. On X11 a strut is measured from the root window's edge whatever monitor the window is on, so a window that covers one monitor of several reserves an edge only where its monitor lies on that edge of the root (a strip from the root's edge across another monitor would push that monitor's windows aside) and its strips run the window's own extent, not the root's: a desktop on the right monitor reserves its right bar along its own height and nothing on the left. On Windows the edges are those of the monitor the window is on, so a bar on every monitor can reserve its own; each edge is an appbar of its own while Explorer's taskbar runs (placed beside Explorer's bars, and released when the window closes), and the work area itself (`SPI_SETWORKAREA`) when nothing else keeps it — UltraDesktop as the shell; call it from the window's own thread. Asking again for the same strips changes nothing. |
 | `KeepMinimizedWindowsHidden()` | For a desktop that is the session's shell: on Windows without Explorer's taskbar, minimized windows kept out of sight as Explorer keeps them, instead of parked as small title bars along the bottom of the screen (Windows' behaviour when no shell says otherwise). Switches `ARW_HIDE` on for the session whenever something turned it off - an Explorer started and ended during the session puts it back as it ends - and moves a minimized window parked meanwhile off the screen, still minimized. Cheap enough every few seconds; UltraDesktop calls it every two. False beside Explorer's taskbar and on other systems. |
@@ -119,6 +119,40 @@ for (const DesktopScreenInfo& screen : UltraCanvasDesktopShell::ListScreens()) {
     }
 }
 ```
+
+#### How large a monitor is
+
+A monitor does not report a DPI but its size in millimetres, and
+`DesktopScreenInfo` calculates from it: `DiagonalInches()` is the size it is
+sold by, `Dpi()` its real pixels per inch.
+
+```cpp
+for (const DesktopScreenInfo& screen : UltraCanvasDesktopShell::ListScreens()) {
+    if (screen.widthMillimetres <= 0) continue;   // the monitor does not say
+    // DELL U2720Q: 597 x 336 mm, 27.0 inches, 163 DPI
+    std::printf("%s: %d x %d mm, %.1f inches, %.0f DPI\n", screen.model.c_str(), screen.widthMillimetres,
+                screen.heightMillimetres, screen.DiagonalInches(), screen.Dpi());
+}
+```
+
+| Platform | Where the millimetres come from |
+|---|---|
+| Windows | the monitor's EDID, which Windows keeps in the device's registry key |
+| X11 | the EDID (the RandR output's property), else RandR's own millimetres (Xwayland's are the compositor's) |
+| Wayland | the compositor (`wl_output`) |
+| macOS | Quartz Display Services (`CGDisplayScreenSize`) |
+
+- **Unknown is 0**, for the millimetres and for both functions: a projector has
+  no size, a remote session's screen none either, and a size that cannot be
+  the monitor's is not passed on - an aspect ratio sent in its place (160 x 90,
+  1600 x 900 mm: televisions do that), or one the platform made up from 72
+  (macOS) or 96 DPI (an X server without a monitor's data).
+- The size is turned with the picture: a monitor that stands upright is higher
+  than wide.
+- `Dpi()` is that of the resolution shown. It is **not** the DPI windows are
+  scaled by (96, 120 or 144 on Windows, for 100, 125 or 150 %), which is the
+  person's choice: to size a control use logical pixels, as everywhere; the real
+  one is for a ruler, a preview in print size, or to tell two monitors apart.
 
 ### Devices
 
