@@ -23,6 +23,9 @@ jobs:
           msystem: ${{ matrix.msystem }}
           update: false
           install: ${{ matrix.pre }}-cc
+      - name: The old code
+        shell: bash
+        run: git show origin/main:UltraCanvas/OS/MSWindows/UltraCanvasWindowsDiagnostics.cpp > UltraCanvas/OS/MSWindows/old.cpp
       - name: Build
         shell: msys2 {0}
         run: |
@@ -32,7 +35,6 @@ jobs:
           L="-lole32 -lshell32 -luuid"
           c++ $I -static -o new.exe Tests/CrashReporterTest.cpp $D $L
           c++ $I -static -o new_loading.exe tmp-repro/loading.cpp $D $L
-          git show origin/main:$D > UltraCanvas/OS/MSWindows/old.cpp
           c++ $I -static -o old.exe Tests/CrashReporterTest.cpp UltraCanvas/OS/MSWindows/old.cpp $L
           c++ $I -static -o old_loading.exe tmp-repro/loading.cpp UltraCanvas/OS/MSWindows/old.cpp $L
       - name: The test itself, with the new code
