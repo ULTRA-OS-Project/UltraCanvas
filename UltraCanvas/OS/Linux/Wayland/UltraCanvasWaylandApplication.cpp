@@ -82,6 +82,8 @@ namespace UltraCanvas {
             if (auto* o = Output(data, output)) {
                 o->x = x;
                 o->y = y;
+                o->make = make ? make : "";
+                o->model = model ? model : "";
                 if (o->description.empty()) {
                     o->description = std::string(make ? make : "") + " " + (model ? model : "");
                 }

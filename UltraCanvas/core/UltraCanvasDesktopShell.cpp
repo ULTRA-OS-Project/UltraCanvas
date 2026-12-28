@@ -6,6 +6,8 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
+// Version: 1.20.0 - MonitorModelFromEdid, MonitorModelFromMakeAndModel, IsBuiltInConnection: what
+//                  the backends name a monitor by
 // Version: 1.19.1 - the network's totals count each byte once (a VPN's went through its network card)
 // Version: 1.19.0 - a notice's kind ("kind": "own" / "total-of-others" in its file)
 // Version: 1.18.0 - UltraCanvasLauncherCounts: the fallback where programs publish no numbers
@@ -35,7 +37,7 @@
 // Version: 1.4.0 - Microsoft Store applications launch (appUserModelId), ListScreens
 // Version: 1.3.0 - DesktopReplacement::Instead, the tray host's thread, EndSession
 // Version: 1.2.0 - the platform's own application list; shortcut entries launch
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
@@ -1579,6 +1581,58 @@ namespace DesktopShellBackend {
             ++g_embeddedChanges;
         }
         g_embeddedChanged.notify_all();
+    }
+
+    // ===== WHAT A MONITOR IS CALLED =====
+
+    std::string MonitorModelFromEdid(const unsigned char* edid, size_t size) {
+        // The base block: 128 bytes behind a fixed header, whose last part is
+        // four descriptors of 18 bytes at 54. One that starts with three
+        // zeros is no video mode but says in its fourth byte what it is.
+        constexpr size_t kBlock = 128, kFirstDescriptor = 54, kDescriptor = 18, kText = 5;
+        constexpr unsigned char kHeader[8] = {0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00};
+        constexpr unsigned char kMonitorName = 0xFC;
+        if (!edid || size < kBlock || std::memcmp(edid, kHeader, sizeof(kHeader)) != 0) return "";
+        for (int i = 0; i < 4; ++i) {
+            const unsigned char* descriptor = edid + kFirstDescriptor + static_cast<size_t>(i) * kDescriptor;
+            if (descriptor[0] != 0 || descriptor[1] != 0 || descriptor[2] != 0 || descriptor[3] != kMonitorName) continue;
+            // Up to 13 characters, a line feed after a shorter one, then spaces.
+            std::string name;
+            for (size_t at = kText; at < kDescriptor && descriptor[at] != '\n' && descriptor[at] != 0; ++at) {
+                if (descriptor[at] >= 0x20 && descriptor[at] < 0x7F) name += static_cast<char>(descriptor[at]);
+            }
+            const size_t first = name.find_first_not_of(' ');
+            if (first == std::string::npos) continue;
+            return name.substr(first, name.find_last_not_of(' ') - first + 1);
+        }
+        return "";
+    }
+
+    std::string MonitorModelFromMakeAndModel(const std::string& make, const std::string& model) {
+        const auto known = [](const std::string& text) {
+            std::string lower;
+            for (const char c : text) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            return !lower.empty() && lower != "unknown" && lower != "(null)";
+        };
+        // "0x40F5": the product code, where the monitor gave no name.
+        if (known(model) && model.rfind("0x", 0) != 0) return model;
+        return known(make) ? make : std::string();
+    }
+
+    bool IsBuiltInConnection(const std::string& connection) {
+        for (const std::string kind : {"edp", "lvds", "dsi"}) {
+            if (connection.size() < kind.size()) continue;
+            bool same = true;
+            for (size_t i = 0; i < kind.size() && same; ++i) {
+                same = std::tolower(static_cast<unsigned char>(connection[i])) == kind[i];
+            }
+            // "eDP-1", "eDP1", "LVDS" - not a word that only begins like one.
+            if (same && (connection.size() == kind.size() ||
+                         !std::isalpha(static_cast<unsigned char>(connection[kind.size()])))) {
+                return true;
+            }
+        }
+        return false;
     }
 
 } // namespace DesktopShellBackend

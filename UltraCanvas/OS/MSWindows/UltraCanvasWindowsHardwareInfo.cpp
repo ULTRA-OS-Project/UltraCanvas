@@ -4,6 +4,7 @@
 // table (GetSystemFirmwareTable), the processor topology API, storage IOCTLs,
 // IP Helper, WLAN, SetupAPI and the Bluetooth API. Anything a header may be too
 // old to declare is guarded with __has_include and degrades to a warning.
+// Version: 0.5.0 - the product family (SystemFamily)
 // Version: 0.4.0 - ReadNetworkTraffic: every adapter's totals, and which of them are hardware
 // Version: 0.3.1 - Network: the bytes each adapter received and sent (they were always 0), read
 //                  again by RefreshSensors with its link
@@ -16,7 +17,7 @@
 //                  case aside (none was found, every adapter read as not joined); joined
 //                  from the enumeration's state when the details are refused
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 // The storage temperature IOCTL and the processor-group topology API are gated
@@ -300,6 +301,7 @@ void QuerySystem(SystemInfo& out, std::vector<std::string>& warnings) {
     const wchar_t* biosKey = L"HARDWARE\\DESCRIPTION\\System\\BIOS";
     out.manufacturer = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"SystemManufacturer");
     out.productName  = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"SystemProductName");
+    out.productFamily = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"SystemFamily");
     out.boardVendor  = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"BaseBoardManufacturer");
     out.boardName    = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"BaseBoardProduct");
     out.biosVendor   = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"BIOSVendor");

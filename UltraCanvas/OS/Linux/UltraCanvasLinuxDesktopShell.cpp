@@ -24,6 +24,8 @@
 // The monitor keeps a second connection with PropertyChangeMask on the root
 // window and sleeps in poll() on it and on a wake pipe, so Stop() returns
 // promptly and nothing spins.
+// Version: 1.8.0 - ListScreens says what a monitor is called (its EDID, a property of the RandR
+//                  output) and whether it is the computer's own panel
 // Version: 1.7.1 - ListScreens gives each monitor its RandR name
 // Version: 1.7.0 - GetPointerPosition (XQueryPointer on the root window)
 // Version: 1.6.3 - CaptureWindowImage: the window's rectangle of the screen
@@ -518,6 +520,28 @@ bool GetPointerPosition(int& x, int& y) {
     return X11::QueryPointerPosition(x, y);
 }
 
+namespace {
+    // The name in the EDID the monitor on `output` sent; "" where the driver
+    // hands none on (a virtual machine, Xwayland). Caller holds g_queryMutex.
+    std::string MonitorModelOf(Display* d, RROutput output) {
+        const Atom property = XInternAtom(d, RR_PROPERTY_RANDR_EDID, True);
+        if (property == 0) return "";   // nobody has made the name yet: no output has one
+        Atom type = 0;
+        int format = 0;
+        unsigned long items = 0, after = 0;
+        unsigned char* data = nullptr;
+        std::string model;
+        // The base block holds the name: 128 bytes, 32 of the request's units.
+        if (XRRGetOutputProperty(d, output, property, 0, 32, False, False, AnyPropertyType, &type, &format, &items,
+                                 &after, &data) == Success &&
+            data && format == 8) {
+            model = MonitorModelFromEdid(data, items);
+        }
+        if (data) XFree(data);
+        return model;
+    }
+}
+
 // RandR's monitors - what the window code reads for each monitor's DPI.
 std::vector<DesktopScreenInfo> ListScreens() {
     std::vector<DesktopScreenInfo> screens;
@@ -539,6 +563,10 @@ std::vector<DesktopScreenInfo> ListScreens() {
                 screen.name = name;   // "HDMI-1"
                 XFree(name);
             }
+        }
+        screen.builtIn = IsBuiltInConnection(screen.name);
+        for (int output = 0; output < monitors[i].noutput && screen.model.empty(); ++output) {
+            screen.model = MonitorModelOf(d, monitors[i].outputs[output]);
         }
         if (screen.width > 0 && screen.height > 0) screens.push_back(screen);
     }

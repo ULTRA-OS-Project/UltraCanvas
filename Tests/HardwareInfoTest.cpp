@@ -7,12 +7,13 @@
 // Headless — the module has no UI dependency; the panel that renders it is
 // tested through the demo app.
 //
+// Version: 1.4.0 - the computer's model as its owner knows it
 // Version: 1.3.0 - what went over the network as a whole: a VPN's bytes counted once
 // Version: 1.2.1 - the bytes the network adapters received and sent, read again by a refresh
 // Version: 1.2.0 - what the memory is used for: the division, the report, the JSON, a live reading
 // Version: 1.1.0 - the CPU utilisation between two readings of the time counters
 // Version: 1.0.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfo.h"
@@ -440,6 +441,25 @@ static void TestNetworkTraffic() {
 #endif
 }
 
+static void TestComputerModelName() {
+    std::printf("The computer's model\n");
+    const auto nameOf = [](const std::string& maker, const std::string& product, const std::string& family) {
+        SystemInfo system;
+        system.manufacturer = maker;
+        system.productName = product;
+        system.productFamily = family;
+        return UltraCanvasHardwareInfo::GetComputerModelName(system);
+    };
+    CHECK(nameOf("Dell Inc.", "XPS 13 9310", "XPS") == "XPS 13 9310", "is the product's name");
+    CHECK(nameOf("LENOVO", "20XW004AGE", "ThinkPad X1 Carbon Gen 9") == "ThinkPad X1 Carbon Gen 9",
+          "the family's where the product is a type number");
+    CHECK(nameOf("LENOVO", "20XW004AGE", " ") == "20XW004AGE", "and the number where no family is given");
+    CHECK(nameOf("ASUS", "System Product Name", "To be filled by O.E.M.").empty(),
+          "a board's placeholder is no name");
+    CHECK(nameOf("Apple Inc.", "Mac14,2", "").empty(), "nor is Apple's identifier");
+    CHECK(nameOf("", "", "").empty(), "nor nothing");
+}
+
 int main() {
     std::printf("=== UltraCanvasHardwareInfo tests ===\n");
     TestFormatters();
@@ -448,6 +468,7 @@ int main() {
     TestCacheHelpers();
     TestMicroarchitectureLevel();
     TestReportShape();
+    TestComputerModelName();
     TestLiveCapture();
     TestMaskingAppliesToCapture();
     TestCPUUtilization();

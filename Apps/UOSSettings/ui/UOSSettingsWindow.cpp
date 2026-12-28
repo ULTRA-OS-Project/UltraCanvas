@@ -1,6 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.36.0 - Desktop: a screen is called by the monitor's name ("DELL U2720Q"), a laptop's own
+//                  by the laptop's, in the picture of the screens and over the chosen one's settings
 // Version: 0.35.1 - Desktop: no wallpaper size to choose while a round Earth is shown, always whole
 // Version: 0.35.0 - Desktop: how the wallpaper fits the screen, and the live Earth in its place -
 //                  which picture, how often a new one, in high resolution or not
@@ -70,7 +72,7 @@
 // Version: 0.3.0 - Desktop: the Windows desktop, beside Explorer, or instead of it
 // Version: 0.2.0 - Desktop: UltraDesktop in place of the Windows desktop
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UOSSettingsWindow.h"
@@ -95,6 +97,7 @@
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasFileDialogSettings.h"
+#include "UltraCanvasHardwareInfo.h"   // the laptop's model
 #include "UltraCanvasSettingsFolder.h"
 #include "UltraCanvasUtils.h"   // NormalizePath
 #include "UltraCanvasConfig.h"  // GetResourcesDir
@@ -104,6 +107,7 @@
 #include "UltraCanvasPathUtf8.h"   // PathToUtf8
 #include "UltraCanvasProxySettingsDialog.h"   // the shared Proxy page
 #include "UltraCanvasSegmentedControl.h"
+#include "UltraCanvasTextWrapping.h"   // Ellipsize
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasWindow.h"
 
@@ -248,11 +252,49 @@ namespace {
         button.SetBorder(kChosenBorder, button.IsPressed() ? roles.accent : roles.line);
     }
 
+    // What a person calls a screen: `shown` in its picture, `full` in words
+    // beside its number.
+    struct ScreenTitle {
+        std::string shown;
+        std::string full;
+    };
+
+    // The monitor's own name, the one on its case: "DELL U2720Q". A laptop's
+    // panel has none, so it goes by the laptop's: "XPS 13 9310", "Built-in
+    // screen of XPS 13 9310". Where the monitor does not say, the name of
+    // its connection ("HDMI-1", "DISPLAY2") is all there is.
+    ScreenTitle TitleOfScreen(const DesktopScreenInfo& screen) {
+        if (screen.builtIn) {
+            static const std::string computer =
+                    UltraCanvasHardwareInfo::GetComputerModelName(UltraCanvasHardwareInfo::GetSystem());
+            if (!computer.empty()) return {computer, TrF("Built-in screen of {0}", computer)};
+            // macOS has a name for the panel: "Built-in Retina Display".
+            const std::string panel = screen.model.empty() ? Tr("Built-in screen") : screen.model;
+            return {panel, panel};
+        }
+        const std::string& name = screen.model.empty() ? screen.name : screen.model;
+        return {name, name};
+    }
+
+    std::string EscapedForSvg(const std::string& text) {
+        std::string escaped;
+        for (const char c : text) {
+            switch (c) {
+                case '&': escaped += "&amp;"; break;
+                case '<': escaped += "&lt;"; break;
+                case '>': escaped += "&gt;"; break;
+                default:  escaped += c; break;
+            }
+        }
+        return escaped;
+    }
+
     // One screen in the picture of the screens: a wallpaper, the bars the
-    // desktop has there, and the screen's number. Schematic, as the layouts'
-    // pictures: the bars are a little thicker than to scale, dark in either
-    // look, as they are on those.
-    std::string ScreenPicture(int width, int height, const UltraDesktop::ScreenBars& bars, int number) {
+    // desktop has there, the screen's number and what it is called.
+    // Schematic, as the layouts' pictures: the bars are a little thicker than
+    // to scale, dark in either look, as they are on those.
+    std::string ScreenPicture(int width, int height, const UltraDesktop::ScreenBars& bars, int number,
+                              const std::string& name) {
         using Edge = UltraDesktop::TaskbarEdge;
         const int thick = std::clamp(height / 13, 4, 10);
         std::string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + std::to_string(width) + "\" height=\"" +
@@ -307,12 +349,31 @@ namespace {
                 if (bars.toolbar && UltraDesktop::IsVerticalEdge(bars.toolbarEdge) != lying) lay(bars.toolbarEdge, thick, false);
             }
         }
+        const auto write = [&svg, middle = (left + right) / 2](const std::string& text, int baseline, int size, bool bold) {
+            svg += "<text x=\"" + std::to_string(middle) + "\" y=\"" + std::to_string(baseline) +
+                   "\" font-family=\"sans-serif\" font-weight=\"" + (bold ? "bold" : "normal") + "\" font-size=\"" +
+                   std::to_string(size) + "\" fill=\"#ffffff\" text-anchor=\"middle\">" + EscapedForSvg(text) + "</text>";
+        };
         const int size = std::max(10, height / 3);
-        svg += "<text x=\"" + std::to_string((left + right) / 2) + "\" y=\"" +
-               std::to_string((top + bottom) / 2 + size * 36 / 100) + "\" font-family=\"sans-serif\" font-weight=\"bold\" "
-               "font-size=\"" + std::to_string(size) + "\" fill=\"#ffffff\" text-anchor=\"middle\">" +
-               std::to_string(number) + "</text></svg>";
-        return svg;
+        // The name under the number, cut to the room between the bars; none
+        // on a screen drawn too small to read it on.
+        constexpr int kNameSize = 12;
+        std::string caption;
+        if (height >= 5 * kNameSize) {
+            if (auto ctx = CreateRenderContext(Size2Di(4, 4), nullptr)) {
+                FontStyle font;
+                font.fontFamily = "sans-serif";
+                font.fontSize = static_cast<double>(kNameSize);
+                ctx->SetFontStyle(font);
+                caption = TextWrapping::Ellipsize([&ctx](const std::string& text) {
+                    return static_cast<int>(std::ceil(ctx->GetTextDimensions(text, Size2Di(0, 0)).width));
+                }, name, right - left - 12);
+            }
+        }
+        const int middle = (top + bottom) / 2 - (caption.empty() ? 0 : kNameSize * 3 / 4);
+        write(std::to_string(number), middle + size * 36 / 100, size, true);
+        if (!caption.empty()) write(caption, middle + size / 2 + kNameSize + 2, kNameSize, false);
+        return svg + "</svg>";
     }
 
     // Segment order of every Global | Individual switch.
@@ -1795,7 +1856,10 @@ void UOSSettingsWindow::RefreshScreens(const UltraDesktop::DesktopSettings& sett
         }
     }
     const bool same = std::equal(found.begin(), found.end(), screenTiles_.begin(), screenTiles_.end(),
-                                 [](const ScreenTile& a, const ScreenTile& b) { return a.key == b.key && a.area == b.area; });
+                                 [](const ScreenTile& a, const ScreenTile& b) {
+                                     // Another monitor on the same connection is another screen to name.
+                                     return a.key == b.key && a.area == b.area && a.area.model == b.area.model;
+                                 });
     if (!same || screenTiles_.empty()) {
         for (const ScreenTile& tile : screenTiles_) {
             if (tile.button) screensPicture_->RemoveChild(tile.button);
@@ -1853,17 +1917,26 @@ void UOSSettingsWindow::ShowScreenBars(const UltraDesktop::DesktopSettings& sett
     refreshing_ = true;   // showing what is chosen must not write the file
     for (size_t i = 0; i < screenTiles_.size(); ++i) {
         const ScreenTile& tile = screenTiles_[i];
-        // "Screen 2 - HDMI-1, 1280 × 1024"
+        // Two monitors of one model: which connection each hangs on.
+        ScreenTitle title = TitleOfScreen(tile.area);
+        const auto alike = std::count_if(screenTiles_.begin(), screenTiles_.end(), [&title](const ScreenTile& other) {
+            return TitleOfScreen(other.area).full == title.full;
+        });
+        if (alike > 1 && !tile.area.name.empty() && tile.area.name != title.full) {
+            title.shown += " (" + tile.area.name + ")";
+            title.full += " (" + tile.area.name + ")";
+        }
+        // "Screen 2 - DELL U2720Q, 3840 × 2160"
         std::string name = tile.key.empty() ? TrF("Screen {0} (main screen)", std::to_string(i + 1))
                                             : TrF("Screen {0}", std::to_string(i + 1));
         name += " - ";
-        if (!tile.area.name.empty()) name += tile.area.name + ", ";
+        if (!title.full.empty()) name += title.full + ", ";
         name += std::to_string(tile.area.width) + " × " + std::to_string(tile.area.height);
         if (tile.key == screen_ && screenName_) screenName_->SetText(name);
         if (!tile.button) continue;
         const std::string svg = ScreenPicture(tile.button->GetWidth() - 2 * kScreenFrame,
                                               tile.button->GetHeight() - 2 * kScreenFrame, settings.BarsOn(tile.key),
-                                              static_cast<int>(i) + 1);
+                                              static_cast<int>(i) + 1, title.shown);
         tile.button->SetIcon(UCImage::LoadFromMemory(reinterpret_cast<const uint8_t*>(svg.data()), svg.size()));
         tile.button->SetTooltip(name);
         tile.button->SetPressed(tile.key == screen_);

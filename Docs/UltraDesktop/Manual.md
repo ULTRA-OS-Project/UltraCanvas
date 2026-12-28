@@ -768,7 +768,7 @@ settings**.
 
 | Setting | What it does |
 |---|---|
-| **Screens** | With more than one screen: a picture of them all, each with its bars. Click one, and **Layout**, **Taskbar** and **Toolbar** below are that screen's own. |
+| **Screens** | With more than one screen: a picture of them all, each with its bars, its number and the monitor's own name (a laptop's screen shows the laptop's). Click one, and **Layout**, **Taskbar** and **Toolbar** below are that screen's own. |
 | **Layout** | Three pictures: **Taskbar and toolbar**, **Top strip and dock**, **One panel with labels**. Click one and the desktop changes at once (section 3). |
 | **Taskbar** | The **Left**, **Right**, **Top** or **Bottom** edge, or **Not shown**. The dock is always at the bottom, the panel on the left or the right. |
 | **Toolbar** | The same for the bar with the clock, the desktops, the tools and the info icons. The strip above the dock is always at the top; the panel is one with the taskbar. |

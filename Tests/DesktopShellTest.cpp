@@ -72,6 +72,8 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.16.0 - what a monitor is called: from its EDID, from a compositor's make and model, on
+//                  a RandR output; a panel inside the computer by its connection
 // Version: 1.15.1 - Windows: the bytes the network received and sent are read
 // Version: 1.15.0 - a notice says whether its count is the publisher's own or a total of
 //                  other programs' counts (DesktopNoticeKind), and it comes back as published
@@ -107,10 +109,11 @@
 // Version: 1.5.0 - ListScreens, Microsoft Store applications, the Win key's tap
 // Version: 1.4.0 - instead of Explorer, the shell guard, the tray host
 // Version: 1.3.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShell.h"
+#include "UltraCanvasDesktopShellBackend.h"   // MonitorModelFromEdid
 #include "UltraCanvasHardwareInfo.h"
 #include "UltraCanvasSystemPower.h"
 
@@ -202,6 +205,25 @@ void Check(bool condition, const std::string& what) {
     ++g_checks;
     std::printf("  %s  %s\n", condition ? "PASS" : "FAIL", what.c_str());
     if (!condition) ++g_failures;
+}
+
+// The EDID a monitor of that name sends: the base block's header, and among
+// its descriptors the name's behind one that holds other text. "" leaves the
+// name's out.
+std::vector<unsigned char> EdidNamed(const std::string& name) {
+    std::vector<unsigned char> edid(128, 0);
+    for (int i = 1; i <= 6; ++i) edid[static_cast<size_t>(i)] = 0xFF;
+    const auto describe = [&edid](size_t at, unsigned char kind, const std::string& text) {
+        edid[at + 3] = kind;
+        for (size_t i = 0; i < 13; ++i) {
+            edid[at + 5 + i] = i < text.size() ? static_cast<unsigned char>(text[i]) : i == text.size() ? '\n' : ' ';
+        }
+    };
+    edid[54] = 0x02;                    // the first is a video mode, whose
+    edid[57] = 0xFC;                    // bytes may look like a name's kind
+    describe(72, 0xFF, "SERIAL-0815");
+    if (!name.empty()) describe(90, 0xFC, name);
+    return edid;
 }
 
 void SetEnv(const char* name, const std::string& value) {
@@ -2042,6 +2064,35 @@ int main(int argc, char** argv) {
         std::printf("  (native monitor: %s)\n", monitor.IsNative() ? "yes" : "no");
     }
 
+    // ===== WHAT A MONITOR IS CALLED =====
+    {
+        using namespace DesktopShellBackend;
+        const std::vector<unsigned char> dell = EdidNamed("DELL U2720Q");
+        Check(MonitorModelFromEdid(dell.data(), dell.size()) == "DELL U2720Q", "a monitor's name is read from its EDID");
+        const std::vector<unsigned char> full = EdidNamed("ABCDEFGHIJKLM");
+        Check(MonitorModelFromEdid(full.data(), full.size()) == "ABCDEFGHIJKLM",
+              "one that fills all 13 characters, which no line feed ends, too");
+        const std::vector<unsigned char> unnamed = EdidNamed("");
+        Check(MonitorModelFromEdid(unnamed.data(), unnamed.size()).empty(), "an EDID without a name has none");
+        Check(MonitorModelFromEdid(dell.data(), 100).empty() && MonitorModelFromEdid(nullptr, 0).empty(),
+              "nor has one cut short, or none");
+        std::vector<unsigned char> noHeader = dell;
+        noHeader[0] = 0x55;
+        Check(MonitorModelFromEdid(noHeader.data(), noHeader.size()).empty(), "nor bytes that are no EDID");
+
+        Check(MonitorModelFromMakeAndModel("Dell Inc.", "DELL U2720Q") == "DELL U2720Q", "a compositor's model is the name");
+        Check(MonitorModelFromMakeAndModel("Samsung", "0x40F5") == "Samsung", "the make where the model is a number");
+        Check(MonitorModelFromMakeAndModel("Unknown", "Unknown").empty() && MonitorModelFromMakeAndModel("", "").empty(),
+              "and nothing where the compositor knows nothing");
+
+        Check(IsBuiltInConnection("eDP-1") && IsBuiltInConnection("eDP1") && IsBuiltInConnection("LVDS-1") &&
+                  IsBuiltInConnection("DSI-1"),
+              "a laptop's own panel is known by its connection");
+        Check(!IsBuiltInConnection("DP-1") && !IsBuiltInConnection("HDMI-1") && !IsBuiltInConnection("DISPLAY1") &&
+                  !IsBuiltInConnection(""),
+              "a monitor on a cable is not one");
+    }
+
     // ===== NO DISPLAY: EVERY QUERY ANSWERS, NONE CRASHES =====
     {
         const auto windows = UltraCanvasDesktopShell::ListWindows();
@@ -2234,6 +2285,14 @@ int main(int argc, char** argv) {
                 right.outputs = output ? &output : nullptr;
                 XRRSetMonitor(display, root, &left);
                 XRRSetMonitor(display, root, &right);
+                // The monitor on the output says what it is, as a driver
+                // hands its EDID on.
+                const std::vector<unsigned char> edid = EdidNamed("UC TEST 27");
+                const Atom edidName = XInternAtom(display, RR_PROPERTY_RANDR_EDID, False);
+                if (output) {
+                    XRRChangeOutputProperty(display, output, edidName, XA_INTEGER, 8, PropModeReplace, edid.data(),
+                                            static_cast<int>(edid.size()));
+                }
                 XSync(display, False);
 
                 const auto two = UltraCanvasDesktopShell::ListScreens();
@@ -2241,6 +2300,10 @@ int main(int argc, char** argv) {
                           two[0].height == rightHeight && !two[1].primary && two[1].x == 0 && two[1].width == leftWidth,
                       "two monitors are listed, the primary (right) first, the whole-screen one left out: " +
                           std::to_string(two.size()) + " screens");
+                Check(!output || (two.size() == 2 && two[0].model == "UC TEST 27" && two[0].name == "UltraCanvasTestRight" &&
+                                  two[1].model.empty()),
+                      "the right one by its own name, the left one, which says nothing, without");
+                if (output) XRRDeleteOutputProperty(display, output, edidName);
 
                 const Window onRight = XCreateSimpleWindow(display, root, leftWidth, 0,
                                                            static_cast<unsigned>(rightWidth),

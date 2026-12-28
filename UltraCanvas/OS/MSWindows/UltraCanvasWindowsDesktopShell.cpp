@@ -56,6 +56,8 @@
 //     (UltraCanvasWindowsTrayHost.cpp).
 //   - The end of the session: ExitWindowsEx; the lock: LockWorkStation.
 //   - The loudspeaker: the default render endpoint's IAudioEndpointVolume.
+// Version: 1.17.0 - ListScreens says what a monitor is called ("DELL U2720Q") and whether it is the
+//                  computer's own panel: the display configuration (QueryDisplayConfig)
 // Version: 1.16.0 - ReserveScreenEdges reserves on the monitor the window is on, not always on the
 //                  primary; ListScreens gives each monitor its device's name ("DISPLAY2")
 // Version: 1.15.2 - every reason a call fails with goes through Tr / TrF
@@ -98,7 +100,7 @@
 // Version: 1.2.0 - DesktopReplacement::Instead, EndSession, LaunchShortcut;
 //                  our own Shell_TrayWnd is not Explorer's taskbar
 // Version: 1.1.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 // IVirtualDesktopManager, DWMWA_CLOAKED and the cloaking events are declared
@@ -1643,6 +1645,64 @@ bool GetScreenSize(int& width, int& height) {
 }
 
 namespace {
+    struct MonitorIdentity {
+        std::string model;
+        bool builtIn = false;
+    };
+
+    // What hangs on each display device ("\\\\.\\DISPLAY2"): the name the
+    // monitor gives in its EDID, as the display settings show it. Empty where
+    // the session has no display configuration (Remote Desktop); a laptop's
+    // panel is listed, mostly without a name.
+    std::map<std::wstring, MonitorIdentity> MonitorIdentities() {
+        std::map<std::wstring, MonitorIdentity> identities;
+        std::vector<DISPLAYCONFIG_PATH_INFO> paths;
+        std::vector<DISPLAYCONFIG_MODE_INFO> modes;
+        UINT32 pathCount = 0, modeCount = 0;
+        LONG result = ERROR_INSUFFICIENT_BUFFER;
+        // A monitor plugged in between the two calls needs a larger buffer.
+        for (int attempt = 0; attempt < 3 && result == ERROR_INSUFFICIENT_BUFFER; ++attempt) {
+            if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS) return identities;
+            paths.resize(pathCount);
+            modes.resize(modeCount);
+            result = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount, modes.data(), nullptr);
+        }
+        if (result != ERROR_SUCCESS) return identities;
+        paths.resize(pathCount);
+        for (const DISPLAYCONFIG_PATH_INFO& path : paths) {
+            DISPLAYCONFIG_SOURCE_DEVICE_NAME source = {};
+            source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+            source.header.size = sizeof(source);
+            source.header.adapterId = path.sourceInfo.adapterId;
+            source.header.id = path.sourceInfo.id;
+            DISPLAYCONFIG_TARGET_DEVICE_NAME target = {};
+            target.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+            target.header.size = sizeof(target);
+            target.header.adapterId = path.targetInfo.adapterId;
+            target.header.id = path.targetInfo.id;
+            if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS ||
+                DisplayConfigGetDeviceInfo(&target.header) != ERROR_SUCCESS) {
+                continue;
+            }
+            MonitorIdentity identity;
+            identity.model = Narrow(target.monitorFriendlyDeviceName);
+            switch (target.outputTechnology) {
+                case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL:
+                case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS:
+                case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED:
+                case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED:
+                    identity.builtIn = true;
+                    break;
+                default:
+                    break;
+            }
+            // Two monitors that show the same picture share a device: the
+            // first one names it.
+            identities.emplace(source.viewGdiDeviceName, identity);
+        }
+        return identities;
+    }
+
     BOOL CALLBACK CollectMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM param) {
         MONITORINFOEXW info = {};
         info.cbSize = sizeof(info);
@@ -1683,6 +1743,13 @@ bool GetPointerPosition(int& x, int& y) {
 std::vector<DesktopScreenInfo> ListScreens() {
     std::vector<DesktopScreenInfo> screens;
     EnumDisplayMonitors(nullptr, nullptr, CollectMonitor, reinterpret_cast<LPARAM>(&screens));
+    const std::map<std::wstring, MonitorIdentity> identities = MonitorIdentities();
+    for (DesktopScreenInfo& screen : screens) {
+        const auto identity = identities.find(L"\\\\.\\" + Widen(screen.name));
+        if (identity == identities.end()) continue;
+        screen.model = identity->second.model;
+        screen.builtIn = identity->second.builtIn;
+    }
     return screens;
 }
 

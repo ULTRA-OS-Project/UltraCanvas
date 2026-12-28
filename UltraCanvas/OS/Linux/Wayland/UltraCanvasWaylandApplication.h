@@ -70,6 +70,8 @@ namespace UltraCanvas {
         int scale = 1;
         std::string name;        // "DP-1"; "" from a compositor older than wl_output v4
         std::string description;
+        std::string make;        // "Dell Inc."; "Unknown" from some compositors
+        std::string model;       // "DELL U2720Q", or a number ("0x40F5")
         bool done = false;       // the first wl_output.done has arrived
         int Width() const { return scale > 0 ? pixelWidth / scale : pixelWidth; }
         int Height() const { return scale > 0 ? pixelHeight / scale : pixelHeight; }

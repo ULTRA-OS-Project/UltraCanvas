@@ -45,6 +45,8 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.27.0 - DesktopScreenInfo::model and builtIn: what the monitor is called on its case
+//                  ("DELL U2720Q"), and whether it is the computer's own panel
 // Version: 1.26.0 - DesktopScreenInfo::name: the monitor's name where the system gives one, for what
 //                  is kept per monitor
 // Version: 1.25.0 - DesktopNoticeKind: a notice says whether its count is the publisher's own or a
@@ -170,6 +172,20 @@ namespace UltraCanvas {
         // Windows; empty where the platform names none. Not compared by ==,
         // which asks whether two entries are the same place on the screen.
         std::string name;
+        // What the monitor calls itself ("DELL U2720Q", "LG HDR 4K") - the
+        // name on its case and in its own menu, for a person who has to tell
+        // two apart; `name` is the socket it hangs on. From its EDID on X11
+        // and Windows, the compositor's word on Wayland, the display's name
+        // in System Settings on macOS. Empty where the monitor does not say:
+        // a laptop's panel seldom does (`builtIn`, and
+        // UltraCanvasHardwareInfo::GetComputerModelName, name that one), nor
+        // does a virtual machine's or a remote session's screen. Two of the
+        // same model carry the same one. Not compared by ==.
+        std::string model;
+        // The computer's own panel - a laptop's, a tablet's, an all-in-one's -
+        // where the platform tells; false for a monitor on a cable. Not
+        // compared by ==.
+        bool builtIn = false;
         // Capture pixels per unit of this rectangle: 1 where it is in
         // pixels already (X11, Wayland, Windows), the display's backing
         // scale on macOS - 2 on a Retina display. x * scale, y * scale,
