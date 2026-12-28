@@ -348,7 +348,9 @@ Memory queries only — the fast ones):
   (150 MB more)" and are chosen only by the user. The chosen accelerator
   is a setting the user can override (Auto / CPU / Vulkan / CUDA / ROCm).
 - **Model fit**: a model is *recommended* when its files fit in 70 % of the
-  GPU's dedicated memory (full offload), *runs on the CPU* when they fit in
+  memory the GPU can use (full offload; a card's own memory, and for a GPU
+  inside the processor the system memory it may borrow), *runs on the CPU*
+  when they fit in
   70 % of total RAM, and *too large* otherwise. The number of GPU layers is
   derived the same way (`-ngl` all, partial, or 0); llama.cpp also accepts
   an automatic setting.

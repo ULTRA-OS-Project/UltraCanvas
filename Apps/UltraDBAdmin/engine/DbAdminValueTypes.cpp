@@ -1,12 +1,20 @@
 // Apps/UltraDBAdmin/engine/DbAdminValueTypes.cpp
+// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
+// Version: 0.3.0 - SQL Server: bit, uniqueidentifier, datetime2, binary types; GETDATE(), NEWID()
 // Version: 0.2.0 - MySQL / MariaDB: UTC_TIMESTAMP(), UUID()
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminValueTypes.h"
 
+#include <UltraLocalisation/UltraLocalisation.h>
+
 #include <cctype>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+
 namespace {
 
 std::string Lower(std::string text) {
@@ -69,16 +77,17 @@ ValueKind KindOfColumn(const UltraDbColumnSchema& column) {
             default:                   return ValueKind::Any;
         }
     }
-    if (type == "bool" || type == "boolean") return ValueKind::Boolean;
-    if (Has(type, "blob") || type == "bytea") return ValueKind::Blob;
-    if (type == "uuid") return ValueKind::Uuid;
+    if (type == "bool" || type == "boolean" || type == "bit") return ValueKind::Boolean;
+    if (Has(type, "blob") || type == "bytea" || Has(type, "binary") || type == "image") return ValueKind::Blob;
+    if (type == "uuid" || type == "uniqueidentifier") return ValueKind::Uuid;
     if (StartsWith(type, "json")) return ValueKind::Json;
-    if (StartsWith(type, "timestamp") || type == "datetime") return ValueKind::Timestamp;
+    if (StartsWith(type, "timestamp") || StartsWith(type, "datetime") || type == "smalldatetime")
+        return ValueKind::Timestamp;
     if (type == "date") return ValueKind::Date;
     if (StartsWith(type, "time")) return ValueKind::Time;
     if (Has(type, "int") || type == "serial" || type == "bigserial" || type == "smallserial") return ValueKind::Integer;
     if (StartsWith(type, "numeric") || StartsWith(type, "decimal") || Has(type, "real") || Has(type, "double") ||
-        Has(type, "float") || type == "money")
+        Has(type, "float") || Has(type, "money"))
         return ValueKind::Decimal;
     if (Has(type, "char") || Has(type, "text") || Has(type, "clob") || type == "citext" || type == "name")
         return ValueKind::Text;
@@ -87,13 +96,13 @@ ValueKind KindOfColumn(const UltraDbColumnSchema& column) {
 
 std::string KindHint(ValueKind kind) {
     switch (kind) {
-        case ValueKind::Boolean:   return "true or false";
-        case ValueKind::Integer:   return "a whole number";
-        case ValueKind::Decimal:   return "a number, with a dot: 12.5";
+        case ValueKind::Boolean:   return Tr("true or false");
+        case ValueKind::Integer:   return Tr("a whole number");
+        case ValueKind::Decimal:   return Tr("a number, with a dot: 12.5");
         case ValueKind::Date:      return "YYYY-MM-DD";
         case ValueKind::Time:      return "HH:MM:SS";
         case ValueKind::Timestamp: return "YYYY-MM-DD HH:MM:SS";
-        case ValueKind::Uuid:      return "8-4-4-4-12 hex digits";
+        case ValueKind::Uuid:      return Tr("8-4-4-4-12 hex digits");
         case ValueKind::Json:      return "JSON";
         default:                   return std::string();
     }
@@ -106,24 +115,24 @@ bool CheckValue(ValueKind kind, const std::string& column, const std::string& te
             const std::string v = Lower(text);
             if (v == "true" || v == "false" || v == "1" || v == "0" || v == "t" || v == "f" || v == "yes" || v == "no")
                 return true;
-            error = column + " takes true or false, not \"" + text + "\".";
+            error = TrF("{0} takes true or false, not \"{1}\".", column, text);
             return false;
         }
         case ValueKind::Integer:
             if (IsInteger(text)) return true;
-            error = column + " takes a whole number, not \"" + text + "\".";
+            error = TrF("{0} takes a whole number, not \"{1}\".", column, text);
             return false;
         case ValueKind::Decimal:
             if (IsDecimal(text)) return true;
-            error = column + " takes a number written with a dot (12.5), not \"" + text + "\".";
+            error = TrF("{0} takes a number written with a dot (12.5), not \"{1}\".", column, text);
             return false;
         case ValueKind::Date:
             if (IsDate(text)) return true;
-            error = column + " takes a date as YYYY-MM-DD (2026-01-31), not \"" + text + "\".";
+            error = TrF("{0} takes a date as YYYY-MM-DD (2026-01-31), not \"{1}\".", column, text);
             return false;
         case ValueKind::Time:
             if (StartsAsTime(text, 0)) return true;
-            error = column + " takes a time as HH:MM:SS, not \"" + text + "\".";
+            error = TrF("{0} takes a time as HH:MM:SS, not \"{1}\".", column, text);
             return false;
         case ValueKind::Timestamp:
             // A date alone is midnight; else a date, a space or T, a time.
@@ -131,7 +140,7 @@ bool CheckValue(ValueKind kind, const std::string& column, const std::string& te
                 (text.size() >= 16 && IsDate(text.substr(0, 10)) && (text[10] == ' ' || text[10] == 'T') &&
                  StartsAsTime(text, 11)))
                 return true;
-            error = column + " takes a date and time as YYYY-MM-DD HH:MM:SS, not \"" + text + "\".";
+            error = TrF("{0} takes a date and time as YYYY-MM-DD HH:MM:SS, not \"{1}\".", column, text);
             return false;
         case ValueKind::Uuid: {
             std::string hex;
@@ -140,7 +149,7 @@ bool CheckValue(ValueKind kind, const std::string& column, const std::string& te
             bool ok = hex.size() == 32;
             for (const char c : hex) ok = ok && std::isxdigit(static_cast<unsigned char>(c));
             if (ok) return true;
-            error = column + " takes a UUID (32 hex digits), not \"" + text + "\".";
+            error = TrF("{0} takes a UUID (32 hex digits), not \"{1}\".", column, text);
             return false;
         }
         default:
@@ -153,25 +162,40 @@ std::vector<ValueFunction> ValueFunctions(SqlEngine engine, ValueKind kind) {
     const bool mysql = engine == SqlEngine::MySql;
     std::vector<ValueFunction> out;
     const bool any = kind == ValueKind::Any || kind == ValueKind::Text;
+    // A label names the function in the person's language, the SQL itself as it is written.
+    auto add = [&out](std::string label, const char* sql) { out.push_back({std::move(label), sql}); };
+    if (engine == SqlEngine::SqlServer) {   // T-SQL's own: no CURRENT_DATE, no TRUE
+        if (kind == ValueKind::Timestamp || any) {
+            add(TrF("Now ({0})", "SYSDATETIME()"), "SYSDATETIME()");
+            add(TrF("Now, in UTC ({0})", "SYSUTCDATETIME()"), "SYSUTCDATETIME()");
+        }
+        if (kind == ValueKind::Date || any)
+            add(TrF("Today ({0})", "CAST(SYSDATETIME() AS date)"), "CAST(SYSDATETIME() AS date)");
+        if (kind == ValueKind::Time || any)
+            add(TrF("This time ({0})", "CAST(SYSDATETIME() AS time)"), "CAST(SYSDATETIME() AS time)");
+        if (kind == ValueKind::Uuid || any) add(TrF("A new UUID ({0})", "NEWID()"), "NEWID()");
+        if (any) add(TrF("The user ({0})", "SUSER_SNAME()"), "SUSER_SNAME()");
+        return out;
+    }
     if (kind == ValueKind::Timestamp || any) {
-        out.push_back({"Now (CURRENT_TIMESTAMP)", "CURRENT_TIMESTAMP"});
-        if (sqlite) out.push_back({"Now, local time", "datetime('now', 'localtime')"});
-        else if (mysql) out.push_back({"Now, in UTC (UTC_TIMESTAMP())", "UTC_TIMESTAMP()"});
-        else out.push_back({"Now, as the transaction began (now())", "now()"});
+        add(TrF("Now ({0})", "CURRENT_TIMESTAMP"), "CURRENT_TIMESTAMP");
+        if (sqlite) add(Tr("Now, local time"), "datetime('now', 'localtime')");
+        else if (mysql) add(TrF("Now, in UTC ({0})", "UTC_TIMESTAMP()"), "UTC_TIMESTAMP()");
+        else add(TrF("Now, as the transaction began ({0})", "now()"), "now()");
     }
-    if (kind == ValueKind::Date || any) out.push_back({"Today (CURRENT_DATE)", "CURRENT_DATE"});
-    if (kind == ValueKind::Time || any) out.push_back({"This time (CURRENT_TIME)", "CURRENT_TIME"});
+    if (kind == ValueKind::Date || any) add(TrF("Today ({0})", "CURRENT_DATE"), "CURRENT_DATE");
+    if (kind == ValueKind::Time || any) add(TrF("This time ({0})", "CURRENT_TIME"), "CURRENT_TIME");
     if (kind == ValueKind::Uuid || (any && !sqlite)) {
-        if (mysql) out.push_back({"A new UUID (UUID())", "UUID()"});
-        else if (!sqlite) out.push_back({"A new UUID (gen_random_uuid())", "gen_random_uuid()"});
+        if (mysql) add(TrF("A new UUID ({0})", "UUID()"), "UUID()");
+        else if (!sqlite) add(TrF("A new UUID ({0})", "gen_random_uuid()"), "gen_random_uuid()");
     }
-    if (any && sqlite) out.push_back({"A random id (32 hex digits)", "lower(hex(randomblob(16)))"});
-    if (any && !sqlite) out.push_back({"The user (CURRENT_USER)", "CURRENT_USER"});
+    if (any && sqlite) add(Tr("A random id (32 hex digits)"), "lower(hex(randomblob(16)))");
+    if (any && !sqlite) add(TrF("The user ({0})", "CURRENT_USER"), "CURRENT_USER");
     return out;
 }
 
 bool IsValueFunction(const std::string& sql) {
-    for (const SqlEngine engine : {SqlEngine::Sqlite, SqlEngine::Postgres, SqlEngine::MySql})
+    for (const SqlEngine engine : {SqlEngine::Sqlite, SqlEngine::Postgres, SqlEngine::MySql, SqlEngine::SqlServer})
         for (const ValueKind kind : {ValueKind::Any, ValueKind::Timestamp, ValueKind::Date, ValueKind::Time, ValueKind::Uuid})
             for (const auto& function : ValueFunctions(engine, kind))
                 if (function.sql == sql) return true;

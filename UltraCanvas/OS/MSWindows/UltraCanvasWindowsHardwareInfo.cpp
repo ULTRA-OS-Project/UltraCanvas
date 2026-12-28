@@ -4,6 +4,12 @@
 // table (GetSystemFirmwareTable), the processor topology API, storage IOCTLs,
 // IP Helper, WLAN, SetupAPI and the Bluetooth API. Anything a header may be too
 // old to declare is guarded with __has_include and degrades to a warning.
+// Version: 0.5.1 - the chassis types "All in one" and "Hand held", which were left empty
+// Version: 0.5.0 - the product family (SystemFamily)
+// Version: 0.4.0 - ReadNetworkTraffic: every adapter's totals, and which of them are hardware
+// Version: 0.3.1 - Network: the bytes each adapter received and sent (they were always 0), read
+//                  again by RefreshSensors with its link
+// Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, from GetPerformanceInfo
 // Version: 0.2.0 - ReadCPUTimes: GetSystemTimes (the kernel time includes the idle time)
 // Version: 0.1.2 - USB: a device property is read only as far as SetupAPI filled
 //                  it (a string filling the buffer has no terminator), long ones
@@ -12,7 +18,7 @@
 //                  case aside (none was found, every adapter read as not joined); joined
 //                  from the enumeration's state when the details are refused
 // Version: 0.1.0
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 // The storage temperature IOCTL and the processor-group topology API are gated
@@ -56,6 +62,7 @@
 #include <windows.h>
 #include <objbase.h>
 #include <winioctl.h>
+#include <psapi.h>
 #include <iphlpapi.h>
 #if __has_include(<ipifcons.h>)
     #include <ipifcons.h>
@@ -251,6 +258,8 @@ std::string SmbiosChassisType(uint8_t code) {
         case 0x08: return "Portable";
         case 0x09: return "Laptop";
         case 0x0A: return "Notebook";
+        case 0x0B: return "Hand held";
+        case 0x0D: return "All in one";
         case 0x0E: return "Sub notebook";
         case 0x11: return "Main server chassis";
         case 0x1E: return "Tablet";
@@ -295,6 +304,7 @@ void QuerySystem(SystemInfo& out, std::vector<std::string>& warnings) {
     const wchar_t* biosKey = L"HARDWARE\\DESCRIPTION\\System\\BIOS";
     out.manufacturer = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"SystemManufacturer");
     out.productName  = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"SystemProductName");
+    out.productFamily = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"SystemFamily");
     out.boardVendor  = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"BaseBoardManufacturer");
     out.boardName    = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"BaseBoardProduct");
     out.biosVendor   = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"BIOSVendor");
@@ -594,23 +604,50 @@ void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<std::string>& warni
 
 // ===== MEMORY =====
 
-void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
+namespace {
+
+// The totals and what the memory is used for. False, with `out` untouched,
+// when Windows does not answer.
+bool ReadMemoryCounters(MemoryInfo& out) {
     MEMORYSTATUSEX status{};
     status.dwLength = sizeof(status);
-    if (::GlobalMemoryStatusEx(&status)) {
-        out.totalBytes = status.ullTotalPhys;
-        out.availableBytes = status.ullAvailPhys;
-        out.usedBytes = status.ullTotalPhys - status.ullAvailPhys;
-        // Windows reports a commit limit rather than a swap file size; the
-        // difference from physical memory is what the page file adds.
-        if (status.ullTotalPageFile > status.ullTotalPhys) {
-            out.swapTotalBytes = status.ullTotalPageFile - status.ullTotalPhys;
-            const uint64_t availablePageFile =
-                status.ullAvailPageFile > status.ullAvailPhys
-                    ? status.ullAvailPageFile - status.ullAvailPhys : 0;
-            out.swapFreeBytes = std::min(out.swapTotalBytes, availablePageFile);
-        }
+    if (!::GlobalMemoryStatusEx(&status)) return false;
+    out.totalBytes = status.ullTotalPhys;
+    out.availableBytes = status.ullAvailPhys;
+    out.usedBytes = status.ullTotalPhys - status.ullAvailPhys;
+    // Windows reports a commit limit rather than a swap file size; the
+    // difference from physical memory is what the page file adds.
+    if (status.ullTotalPageFile > status.ullTotalPhys) {
+        out.swapTotalBytes = status.ullTotalPageFile - status.ullTotalPhys;
+        const uint64_t availablePageFile =
+            status.ullAvailPageFile > status.ullAvailPhys
+                ? status.ullAvailPageFile - status.ullAvailPhys : 0;
+        out.swapFreeBytes = std::min(out.swapTotalBytes, availablePageFile);
     }
+
+    out.usage.reset();
+    // psapi.h names the copy in kernel32 (K32GetPerformanceInfo) for the
+    // Windows version set above: no link to psapi.lib.
+    PERFORMANCE_INFORMATION counters{};
+    counters.cb = sizeof(counters);
+    if (::GetPerformanceInfo(&counters, sizeof(counters))) {
+        // Available memory is the standby list - files kept in case they are
+        // wanted again - and the pages nothing uses; SystemCache is the size
+        // of the first. Of what is in use, the kernel's two pools are the
+        // system's and the rest the processes'.
+        const uint64_t page = counters.PageSize;
+        const uint64_t kernel = std::min(static_cast<uint64_t>(counters.KernelTotal) * page, out.usedBytes);
+        const uint64_t cache = std::min(static_cast<uint64_t>(counters.SystemCache) * page, out.availableBytes);
+        out.usage = UltraCanvasHardwareInfo::DivideMemory(out.totalBytes, out.usedBytes - kernel, cache,
+                                                          out.availableBytes - cache);
+    }
+    return true;
+}
+
+} // namespace
+
+void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
+    ReadMemoryCounters(out);
     SYSTEM_INFO systemInfo{};
     ::GetSystemInfo(&systemInfo);
     out.pageSizeBytes = systemInfo.dwPageSize;
@@ -1046,6 +1083,13 @@ std::map<std::string, WiFiInfo> ReadWiFiConnections(std::vector<std::string>& wa
 }
 #endif // ULTRACANVAS_HAS_WLANAPI
 
+// The adapter's running totals. GetAdaptersAddresses does not tell them;
+// MIB_IF_ROW2 counts in 64 bits (the older MIB_IFROW starts over every 4 GB).
+void TakeTrafficCounters(NetworkInterfaceInfo& info, const MIB_IF_ROW2& row) {
+    info.bytesReceived = row.InOctets;
+    info.bytesSent = row.OutOctets;
+}
+
 } // namespace
 
 void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::string>& warnings) {
@@ -1088,6 +1132,10 @@ void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::strin
             const std::string friendlyName = WideToUtf8(adapter->FriendlyName);
             if (!friendlyName.empty()) info.name = friendlyName;
         }
+
+        MIB_IF_ROW2 row{};
+        row.InterfaceLuid = adapter->Luid;
+        if (::GetIfEntry2(&row) == NO_ERROR) TakeTrafficCounters(info, row);
 
         switch (adapter->IfType) {
             case IF_TYPE_ETHERNET_CSMACD: info.type = NetworkLinkType::Ethernet; break;
@@ -1329,6 +1377,27 @@ bool ReadCPUTimes(uint64_t& busy, uint64_t& total) {
     return total > 0;
 }
 
+void ReadNetworkTraffic(std::vector<NetworkAdapterTraffic>& out) {
+    // Every interface, not GetAdaptersAddresses' list: a network card bound to
+    // a Hyper-V switch or a team has no address and is missing there, while
+    // the virtual adapter that has the address is no hardware.
+    MIB_IF_TABLE2* rows = nullptr;
+    if (::GetIfTable2(&rows) != NO_ERROR || !rows) return;
+    for (ULONG index = 0; index < rows->NumEntries; ++index) {
+        const MIB_IF_ROW2& row = rows->Table[index];
+        // A filter (a firewall's, the packet scheduler's) is listed as an
+        // interface of its own with its adapter's bytes.
+        if (row.Type == IF_TYPE_SOFTWARE_LOOPBACK || row.InterfaceAndOperStatusFlags.FilterInterface) continue;
+        NetworkAdapterTraffic adapter;
+        adapter.name = WideToUtf8(row.Alias);
+        adapter.hardware = row.InterfaceAndOperStatusFlags.HardwareInterface;
+        adapter.bytesReceived = row.InOctets;
+        adapter.bytesSent = row.OutOctets;
+        out.push_back(std::move(adapter));
+    }
+    ::FreeMibTable(rows);
+}
+
 void RefreshSensors(HardwareSnapshot& snapshot) {
     if (snapshot.Has(HardwareQuery::CPU)) {
         double maxMHz = 0.0, currentMHz = 0.0;
@@ -1336,14 +1405,7 @@ void RefreshSensors(HardwareSnapshot& snapshot) {
             snapshot.cpu.currentClockMHz = currentMHz;
     }
 
-    if (snapshot.Has(HardwareQuery::Memory)) {
-        MEMORYSTATUSEX status{};
-        status.dwLength = sizeof(status);
-        if (::GlobalMemoryStatusEx(&status)) {
-            snapshot.memory.availableBytes = status.ullAvailPhys;
-            snapshot.memory.usedBytes = status.ullTotalPhys - status.ullAvailPhys;
-        }
-    }
+    if (snapshot.Has(HardwareQuery::Memory)) ReadMemoryCounters(snapshot.memory);
 
     for (auto& device : snapshot.storage) {
         const size_t digits = device.devicePath.find_last_not_of("0123456789");
@@ -1357,6 +1419,23 @@ void RefreshSensors(HardwareSnapshot& snapshot) {
         double celsius = 0.0;
         if (ReadDriveTemperature(drive, celsius)) device.temperatureC = celsius;
         ::CloseHandle(drive);
+    }
+
+    MIB_IF_TABLE2* rows = nullptr;
+    if (!snapshot.network.empty() && ::GetIfTable2(&rows) == NO_ERROR && rows) {
+        for (ULONG index = 0; index < rows->NumEntries; ++index) {
+            // The alias is the friendly name QueryNetwork calls the adapter by.
+            const MIB_IF_ROW2& row = rows->Table[index];
+            const std::string alias = WideToUtf8(row.Alias);
+            if (alias.empty()) continue;
+            for (auto& adapter : snapshot.network) {
+                if (adapter.name != alias) continue;
+                adapter.up = row.OperStatus == IfOperStatusUp;
+                adapter.connected = adapter.up;
+                TakeTrafficCounters(adapter, row);
+            }
+        }
+        ::FreeMibTable(rows);
     }
 
 #ifdef ULTRACANVAS_HAS_WLANAPI

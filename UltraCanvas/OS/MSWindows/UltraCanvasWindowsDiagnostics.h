@@ -1,5 +1,7 @@
 // OS/MSWindows/UltraCanvasWindowsDiagnostics.h
 // Startup and crash diagnostics for Windows builds.
+// Version: 1.3.0 - the crash reporter also reports abort(), std::terminate(), a corrupted heap
+//                  and a stack overflow of the interface's thread
 // Version: 1.2.1 - the dump folder's rule is UltraCanvasCrashDumpFolder() (comment)
 // Version: 1.2.0 - ArmWindowsExitWatchdog / DisarmWindowsExitWatchdog
 // Version: 1.1.0 - the crash report names functions from the COFF symbol table too
@@ -80,7 +82,14 @@ namespace UltraCanvas {
     // initialisation; harmless (and free) when the debug sink is off.
     void LogWindowsStartupBanner(const std::string& appName);
 
-    // Installs an unhandled-exception filter. On a crash it writes a minidump
+    // Installs an unhandled-exception filter, and beside it handlers for the
+    // ends that never reach one: abort() (SIGABRT) and what ends in it -
+    // std::terminate(), a failed assert(), a GLib fatal error - and a corrupted
+    // heap (a vectored handler). An abort's report gives the text of the C++
+    // exception nothing caught, when that was the reason. The calling thread
+    // keeps 128 KB of stack back, so that a stack overflow on it can be
+    // reported; call this on the thread the interface runs on. Calling it
+    // again is fine. On a crash it writes a minidump
     // (every thread's stack, the module list, the memory the stacks refer to)
     // to %LOCALAPPDATA%\UltraCanvas\CrashDumps\<app>-<date>-<time>-<pid>.dmp,
     // appends one line to the ULTRACANVAS_DEBUG_LOG file naming the exception
@@ -89,8 +98,8 @@ namespace UltraCanvas {
     // table or, nearer, in the COFF symbol table of its file - which names an
     // application's .exe and code with internal linkage too), then - on x64 -
     // the call stack, one module+offset and function per caller, and shows a
-    // message box with the same text and the dump's
-    // path. The log write goes straight to the file with the Win32 API -- no
+    // message box with the same text, the memory the program and the system had
+    // in use, and the dump's path. The log write goes straight to the file with the Win32 API -- no
     // allocation, no C++ stream, no lock -- because the process is already in
     // an undefined state and the normal sink may be mid-write; the dump writer
     // is resolved here, while the process is healthy, for the same reason.

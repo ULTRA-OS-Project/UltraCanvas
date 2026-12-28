@@ -32,7 +32,7 @@ Adjust and Filter menus is one PixelFX call chain:
 | Foreground / background colour with wheel, sliders, hex, eyedropper | `UltraCanvasColorPicker` |
 | Palette strip | `UltraCanvasColorSwatchBar` |
 | Curves dialog with histogram | `UltraCanvasCurvesDialog` / `UltraCanvasCurveEditor` / `ToneCurveSet` |
-| Export with per-format options | `UltraCanvasImageExportDialog` |
+| Export with per-format options and a preview | `UltraCanvasFileLoader::SaveFileDialog` (its save settings) |
 | Menus with shortcuts and icons, toolbars (horizontal and vertical), sliders, spinners, dropdowns, checkboxes, text input, labels, scrollable panels, modal / native dialogs, clipboard (text, files, images as encoded bytes), timers, event filters | `UltraCanvasMenu`, `UltraCanvasToolbar`, `UltraCanvasSlider`, `UltraCanvasSpinner`, `UltraCanvasDropdown`, `UltraCanvasCheckbox`, `UltraCanvasTextInput`, `UltraCanvasContainer`, `UltraCanvasDialogManager`, `UltraCanvasClipboard`, `UltraCanvasApplication::StartTimer`, `InstallEventFilter` |
 | Read-only zoom / pan of an image | `UltraCanvasZoomPanImage`, `UltraCanvasMediaSurface` — view only, no editing hooks |
 

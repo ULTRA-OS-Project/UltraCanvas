@@ -124,6 +124,13 @@ the canvas does not flash every group's bar; 0 folds it out at once.
 `OpenFoldOut` and `CloseFoldOut` do it from code - a group of one, or a slot
 in no window, has nothing to fold out.
 
+The bar is a raised surface of the current `UltraCanvasTheme`, as a menu is
+(`roles.raised`, a faint hairline of the ink - the strong line in a
+high-contrast look - and a deeper shadow under a dark look), taken each time
+it folds out and again when the look changes while it is out. Its buttons
+take the slot's style, so a host that styles its slots for a dark look - the
+icons in the light ink - gets a dark bar under them.
+
 `CreateToolGroupButton(identifier, x, y, w, h, items)` creates one outside a
 toolbar.
 

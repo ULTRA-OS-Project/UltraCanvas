@@ -1,7 +1,8 @@
 // core/UltraRTC/UltraRTCVideoCodec.cpp
 // UltraRTC - the VP8 codec for call video, on FFmpeg
+// Version: 0.1.1 - Vp8Encoder::Close
 // Version: 0.1.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraRTCVideoCodec.h"
@@ -80,6 +81,10 @@ Vp8Encoder::~Vp8Encoder() = default;
 
 bool Vp8Encoder::IsOpen() const {
     return impl_ != nullptr;
+}
+
+void Vp8Encoder::Close() {
+    impl_.reset();
 }
 
 bool Vp8Encoder::Open(int width, int height, int fps, int bitrateKbps) {
@@ -225,6 +230,7 @@ Vp8Encoder::Vp8Encoder() = default;
 Vp8Encoder::~Vp8Encoder() = default;
 bool Vp8Encoder::Open(int, int, int, int) { return false; }
 bool Vp8Encoder::IsOpen() const { return false; }
+void Vp8Encoder::Close() {}
 bool Vp8Encoder::Encode(const uint8_t*, int, int, int, bool, int64_t, bool, std::vector<uint8_t>& outFrame,
                         bool& outKey) {
     outFrame.clear();

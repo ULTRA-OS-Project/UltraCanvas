@@ -697,8 +697,9 @@ void TestEmptyMessage(const fs::path& dir) {
     {
         Canvas canvas(400, 200);
         chart->Render(canvas.ctx.get(), Rect2Df(0, 0, 400, 200));
-        // Icon 54 + gap 10 + text 40 = 104 tall, from y 48: the badge spans
-        // 48..102 round x 200, the icon 61..89 inside it.
+        // Icon 54 + gap 10 + two lines of the theme's text (43 at the bundled
+        // Ubuntu 12) = 107 tall, from y 46: the badge spans 46..100 round
+        // x 200, the icon 59..87 inside it.
         Check(Near(canvas.At(178, 52), Color(225, 235, 250), 6), "the badge is drawn above the message");
         Check(Near(canvas.At(200, 75), Color(20, 90, 200), 20), "the icon on it in the colour set");
         draw(chart, withIcon);

@@ -1,7 +1,8 @@
 // include/UltraCanvasImage.h
 // Base interface for cross-platform image handling in UltraCanvas
+// Version: 1.1.1 - ImageExportOptions::preserveTransparency off writes what was see-through white
 // Version: 1.1.0
-// Last Modified: 2026-05-11
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASIMAGE_H
@@ -283,6 +284,9 @@ namespace UltraCanvas {
             int targetHeight = 0;
             bool maintainAspectRatio = true;
             bool preserveMetadata = true;
+            // Off: what was see-through is written white (the picture
+            // flattened onto white). A JPEG has no transparency and is
+            // written that way whatever this says.
             bool preserveTransparency = true;
 
             UCImageSaveFormat format = UCImageSaveFormat::PNG;

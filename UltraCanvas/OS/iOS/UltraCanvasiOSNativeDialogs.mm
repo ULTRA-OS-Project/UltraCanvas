@@ -9,7 +9,9 @@
 // copied into the app's sandbox (asCopy), so the caller gets plain paths it
 // can read, as Android's SAF copies do. Saving is SaveContent through the
 // picker's export mode (the path-returning SaveFile stays a stub, below), and
-// SelectFolder opens a folder with security-scoped access.
+// SelectFolder opens a folder with security-scoped access, and hands the
+// picked URL to FolderAccess, which can keep it past this launch.
+// Version: 1.3.0 - SelectFolder notes the picked folder for FolderAccess::Remember
 // Version: 1.2.0 - SaveContent (export) and SelectFolder through the document picker
 // Version: 1.1.0 - OpenFile and OpenMultipleFiles through the document picker
 // Version: 1.0.0
@@ -354,6 +356,8 @@ namespace UltraCanvas {
                 debugOutput << "UltraCanvas iOS: SelectFolder: no access to the folder picked"
                             << std::endl;
             }
+            // FolderAccess::Remember keeps it past this launch from this URL.
+            NoteiOSPickedFolder((__bridge void*)url);
             return PathOf(url);
         }
     }

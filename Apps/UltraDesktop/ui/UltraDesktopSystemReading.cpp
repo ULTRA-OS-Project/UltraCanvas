@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopSystemReading.cpp
-// The system monitor's readings. See the header.
+// The system monitor's and the memory widget's readings. See the header.
+// Version: 0.2.0 - what the memory is used for
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -27,6 +28,16 @@ std::optional<double> DiskUsedPercent(const SystemReading& reading) {
     if (reading.diskTotal == 0) return std::nullopt;
     const uint64_t used = reading.diskTotal - std::min(reading.diskFree, reading.diskTotal);
     return 100.0 * static_cast<double>(used) / static_cast<double>(reading.diskTotal);
+}
+
+std::optional<MemoryShares> SharesOfMemory(const SystemReading& reading) {
+    if (reading.memoryTotal == 0 || !reading.memoryUsage) return std::nullopt;
+    auto share = [&reading](uint64_t bytes) {
+        return std::clamp(100.0 * static_cast<double>(bytes) / static_cast<double>(reading.memoryTotal), 0.0, 100.0);
+    };
+    const MemoryUsage& usage = *reading.memoryUsage;
+    return MemoryShares{share(usage.applicationBytes), share(usage.systemBytes), share(usage.cacheBytes),
+                        share(usage.freeBytes)};
 }
 
 struct SystemSampler::State {
@@ -58,6 +69,10 @@ SystemReading SystemSampler::Read() {
     if (reading.memoryUsed == 0 && reading.memoryTotal >= s.snapshot.memory.availableBytes &&
         s.snapshot.memory.availableBytes > 0) {
         reading.memoryUsed = reading.memoryTotal - s.snapshot.memory.availableBytes;
+    }
+    reading.memoryUsage = s.snapshot.memory.usage;
+    if (reading.memoryUsage) {
+        reading.memoryUsed = reading.memoryUsage->applicationBytes + reading.memoryUsage->systemBytes;
     }
     if (!s.home.empty()) {
         std::error_code error;

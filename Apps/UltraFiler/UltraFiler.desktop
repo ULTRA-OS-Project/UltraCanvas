@@ -1,0 +1,30 @@
+[Desktop Entry]
+# The freedesktop shortcut for UltraFiler. It puts the file manager in the
+# application menu and registers it as a program that opens folders: the
+# category FileManager and the type inode/directory are what a desktop (and
+# UltraCanvas' own "Open folder", UltraCanvasLinuxFileAssociations.cpp) goes
+# by. The folders arrive as arguments (%F), each opened in a tab.
+#
+# It does not make UltraFiler the default for folders where the desktop has
+# another file manager: that is the user's choice, in the desktop's settings
+# or with `xdg-mime default UltraFiler.desktop inode/directory`.
+#
+# `Icon=UltraFiler` is resolved through the icon themes; the install rules
+# put media/appicon/UltraFiler.png and .svg into share/icons/hicolor.
+#
+# Installed to share/applications by the project's install rules; run
+# `update-desktop-database` afterwards for the entry to be picked up.
+Type=Application
+Version=1.5
+Name=UltraFiler
+GenericName=File Manager
+Comment=Browse, preview and organise files, drives and cloud storage
+Exec=UltraFiler %F
+TryExec=UltraFiler
+Icon=UltraFiler
+Terminal=false
+StartupNotify=true
+StartupWMClass=UltraFiler
+Categories=System;FileTools;FileManager;
+Keywords=files;folder;folders;directory;explorer;browser;drive;usb;ftp;cloud;
+MimeType=inode/directory;

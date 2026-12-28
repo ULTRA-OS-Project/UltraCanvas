@@ -1,5 +1,11 @@
 // include/UltraCanvasToolbar.cpp
 // Implementation of comprehensive toolbar component
+// Version: 1.15.1 - 2026-12-27 - an item (or its badge) removed while it is in the overflow menu leaves
+//                  the menu's list too: the next layout read it after it was gone
+// Version: 1.15.0 - 2026-12-15 - SetItemBadgeGrowInward: the bar's item badges grow inward
+// Version: 1.14.0 - 2026-12-13 - an item reorder whose release went to another window ends at
+//                  the next move with no button held, or the next press: the item no longer
+//                  follows the pointer, and the bar's clicks are no longer swallowed
 // Version: 1.13.0 - 2026-12-05 - ApplyTheme puts the theme over each button's face, pressed fill
 //                  and border before the appearance: they kept the theme the button was built under
 // Version: 1.10.1 - a re-styling (SetAppearance, ApplyTheme, SetOrientation) keeps each button's
@@ -20,7 +26,7 @@
 //                  coordinates, with the mouse captured, and stays where it
 //                  is dropped (its CSS position moves, not just its bounds)
 // Version: 1.6.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToolbar.h"
@@ -225,6 +231,7 @@ namespace UltraCanvas {
         ClearItemBadge(identifier);
 
         if (widget) {
+            ForgetOverflowItem(widget.get());
             RemoveChild(widget);
         }
 
@@ -250,6 +257,7 @@ namespace UltraCanvas {
             }
         }
 
+        ForgetOverflowItem(widget.get());
         RemoveChild(widget);
         InvalidateLayout();
     }
@@ -353,6 +361,14 @@ namespace UltraCanvas {
         badgeOffsetY = offsetY;
     }
 
+    void UltraCanvasToolbar::SetItemBadgeGrowInward(bool on) {
+        if (badgeGrowInward == on) return;
+        badgeGrowInward = on;
+        for (auto& entry : badgeMap) entry.second->SetGrowInward(on);
+        InvalidateLayout();
+        RequestRedraw();
+    }
+
     std::shared_ptr<UltraCanvasBadge> UltraCanvasToolbar::EnsureItemBadge(const std::string& id) {
         auto found = badgeMap.find(id);
         if (found != badgeMap.end()) return found->second;
@@ -366,6 +382,7 @@ namespace UltraCanvas {
         // button's count is a click on the button. A host that gives the
         // badge an onClick of its own makes it interactive again.
         badge->SetInteractive(false);
+        badge->SetGrowInward(badgeGrowInward);
         badgeMap[id] = badge;
         badgeSet.insert(badge.get());
         AddChild(badge);
@@ -419,6 +436,7 @@ namespace UltraCanvas {
         auto badge = found->second;
         badgeMap.erase(found);
         badgeSet.erase(badge.get());
+        ForgetOverflowItem(badge.get());
         RemoveChild(badge);
         InvalidateLayout();
         RequestRedraw();
@@ -793,6 +811,20 @@ namespace UltraCanvas {
         for (auto* badge : overflowBadges) badge->layout.Show();
         overflowItems.clear();
         overflowBadges.clear();
+    }
+
+    void UltraCanvasToolbar::ForgetOverflowItem(UltraCanvasUIElement* element) {
+        // The two lists hold plain pointers, and the next layout shows every
+        // element in them again: one that leaves the bar must leave them, and
+        // leaves shown, as it was before the bar took it off.
+        const auto forget = [element](auto& list) {
+            auto found = std::find(list.begin(), list.end(), element);
+            if (found == list.end()) return;
+            element->layout.Show();
+            list.erase(found);
+        };
+        forget(overflowItems);
+        forget(overflowBadges);
     }
 
     void UltraCanvasToolbar::KeepOverflowButtonLast() {
@@ -1292,7 +1324,12 @@ namespace UltraCanvas {
         switch (event.type) {
             case UCEventType::MouseDown: {
                 if (event.button != UCMouseButton::Left) return false;
-                if (reorderActive) return true;
+                // A press while a drag is under way: the release that ended
+                // the last one went to another window (a button that brought
+                // an application up over the pointer). That drag is over -
+                // swallowing this press kept every click on the bar from
+                // its buttons.
+                if (reorderActive) EndStaleReorder();
                 if (!GetLocalBounds().Contains(local)) { reorderCandidate = -1; return false; }
                 auto item = ItemAtLocal(local);
                 // Spacers and separators take no events and are not dragged.
@@ -1311,6 +1348,13 @@ namespace UltraCanvas {
             }
             case UCEventType::MouseMove: {
                 if (reorderCandidate < 0) return false;
+                // No button held (where the platform says): the press ended
+                // in another window. Taken for a drag, it had the item
+                // follow the pointer the next time it came over the bar.
+                if (event.heldButtons >= 0 && (event.heldButtons & static_cast<int>(UCMouseButton::Left)) == 0) {
+                    EndStaleReorder();
+                    return false;
+                }
                 if (!reorderActive) {
                     const int dx = event.pointerWindow.x - reorderStart.x;
                     const int dy = event.pointerWindow.y - reorderStart.y;
@@ -1358,6 +1402,20 @@ namespace UltraCanvas {
             default:
                 return false;
         }
+    }
+
+    void UltraCanvasToolbar::EndStaleReorder() {
+        const bool wasDragging = reorderActive;
+        const int from = reorderCandidate;
+        const int to = reorderIndex;
+        reorderCandidate = -1;
+        reorderIndex = -1;
+        reorderActive = false;
+        if (!wasDragging) return;
+        // The item stays where the drag took it, as on a release.
+        if (auto* app = UltraCanvasApplication::GetInstance()) app->ReleaseMouse();
+        if (from >= 0 && to >= 0 && from != to && onItemReordered) onItemReordered(from, to);
+        RequestRedraw();
     }
 
     bool UltraCanvasToolbar::PressOnItem(const UCEvent& event) {

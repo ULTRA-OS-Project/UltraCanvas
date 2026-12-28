@@ -1,4 +1,6 @@
 // Apps/UltraMail/ui/UltraMailPreferences.cpp
+// Version: 0.21.0 - spell_auto_correct
+// Version: 0.20.0 - spell_check, spell_language, spell_auto_language (the compose window)
 // Version: 0.19.0 - warn_stranger_replies
 // Version: 0.18.0 - warn_counterfeits, warn_seo_offers
 // Version: 0.17.0 - strip_* (Settings > Display > Email warnings)
@@ -146,6 +148,10 @@ bool Preferences::Load(const std::string& path) {
         if (key == "send_notification")
             sendNotification = Trim(value) == "status-bar" ? SendNotification::StatusBar
                                                            : SendNotification::Popup;
+        if (key == "spell_check")         spellCheck        = ParseBool(value);
+        if (key == "spell_language")      spellLanguage     = Trim(value);
+        if (key == "spell_auto_language") spellAutoLanguage = ParseBool(value);
+        if (key == "spell_auto_correct")  spellAutoCorrect  = ParseBool(value);
         if (key == "link_display")
             linkDisplay = Trim(value) == "tooltip" ? LinkDisplay::Tooltip
                                                    : LinkDisplay::StatusBar;
@@ -249,6 +255,10 @@ bool Preferences::Save(const std::string& path) const {
     auto flag = [&file](const char* key, bool on) {
         file << key << " = " << (on ? "true" : "false") << "\n";
     };
+    flag("spell_check", spellCheck);
+    file << "spell_language = " << spellLanguage << "\n";
+    flag("spell_auto_language", spellAutoLanguage);
+    flag("spell_auto_correct", spellAutoCorrect);
     flag("warn_phishing",       scamWarnings.phishing);
     flag("warn_romance",        scamWarnings.romance);
     flag("warn_advance_fee",    scamWarnings.advanceFee);

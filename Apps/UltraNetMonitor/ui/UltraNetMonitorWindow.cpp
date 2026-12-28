@@ -1,4 +1,5 @@
 // Apps/UltraNetMonitor/ui/UltraNetMonitorWindow.cpp
+// Version: 0.19.0 - a Theme button in the toolbar: System, Light or Dark for UltraNetMonitor alone
 // Version: 0.18.1 - the look follows the theme: the split pane's divider is the theme's ground
 //                   (no fixed light grey), the tables, the columns and the bars styled here
 //                   follow the theme again on a change (SetFollowTheme after their SetStyle);
@@ -8,6 +9,7 @@
 
 #include "UltraNetMonitorPaths.h"
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasFileLoader.h"
@@ -380,6 +382,13 @@ std::shared_ptr<UltraCanvasContainer> UltraNetMonitorWindow::BuildToolbar() {
     infoButton_->SetTooltip("What this build can see: the backend, the name and event sources, and what each could not do");
     infoButton_->SetOnClick([this]() { ShowInfo(); });
     bar->AddChild(infoButton_);
+
+    // No settings window here: the program's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto lookButton = MakeToolbarButton("nmTheme", AppLookCaption());
+    lookButton->SetTooltip(AppLookNote());
+    lookButton->SetOnClick([this]() { ShowAppLookDialog(window_.get()); });
+    bar->AddChild(lookButton);
     return bar;
 }
 

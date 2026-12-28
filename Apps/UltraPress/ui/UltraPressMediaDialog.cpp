@@ -1,9 +1,10 @@
 // Apps/UltraPress/ui/UltraPressMediaDialog.cpp
 // See UltraPressMediaDialog.h.
+// Version: 0.9.0 - every text of the dialog goes through Tr (UltraLocalisation)
 // Version: 0.8.0 - the theme's colours, light or dark
 // Version: 0.7.1 - a picture's pixels in the row; Remove unused
 // Version: 0.6.0
-// Last Modified: 2026-10-15
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressMediaDialog.h"
 #include "UltraPressTheme.h"
@@ -16,6 +17,7 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasSpacer.h"
 #include "UltraCanvasTheme.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include "UltraPressMedia.h"
 
@@ -77,7 +79,7 @@ void Refill(const std::shared_ptr<State>& st) {
     if (st->selected >= static_cast<int>(st->files.size())) st->selected = -1;
     st->list->ClearChildren();
     if (st->files.empty()) {
-        auto empty = CreateLabel("MediaEmpty", "No files yet. Add file\xE2\x80\xA6 copies a picture or a download into the site's media folder.");
+        auto empty = CreateLabel("MediaEmpty", Tr("No files yet. Add file\xE2\x80\xA6 copies a picture or a download into the site's media folder."));
         empty->SetFont(kFont, 14);
         FollowTheme(empty, LabelVariant::Muted);
         empty->SetWrap(TextWrap::WrapWord);
@@ -117,7 +119,7 @@ void Refill(const std::shared_ptr<State>& st) {
         }
         // The row's text is a button, so the row is picked by a click on
         // its text - the one element here that has a click.
-        const std::string uses = file.usedBy == 0 ? "unused" : "used " + std::to_string(file.usedBy) + "\xC3\x97";
+        const std::string uses = file.usedBy == 0 ? Tr("unused") : TrF("used {0}\xC3\x97", file.usedBy);
         const std::string pixels = file.width > 0 ? std::to_string(file.width) + " \xC3\x97 " + std::to_string(file.height) + ", " : "";
         auto button = CreateButton("MediaPick" + std::to_string(i), 0, 0, 0, 56,
                                    file.path + "\n" + file.kind + ", " + pixels + HumanSize(file.size) + ", " + uses);
@@ -146,10 +148,13 @@ void Refill(const std::shared_ptr<State>& st) {
     if (any) {
         const MediaFile& file = st->files[static_cast<size_t>(st->selected)];
         Note(st->status, false);
-        st->status->SetText(file.usedBy > 0 ? file.path + " is used " + std::to_string(file.usedBy) + " time(s); a used file cannot be removed"
+        st->status->SetText(file.usedBy > 0 ? LocalisationDetail::Substitute(
+                                                 TrN("{0} is used {n} time; a used file cannot be removed",
+                                                     "{0} is used {n} times; a used file cannot be removed", file.usedBy),
+                                                 {file.path})
                                            : file.path);
     } else {
-        st->status->SetText(std::to_string(st->files.size()) + " file(s) in media/");
+        st->status->SetText(TrN("{n} file in media/", "{n} files in media/", static_cast<long long>(st->files.size())));
     }
 }
 
@@ -159,7 +164,7 @@ void ShowMediaLibrary(UltraCanvasWindowBase* parent, const std::string& siteDire
                       std::function<void(const std::string& mediaPath)> onPicked, std::function<void()> onChanged,
                       const std::string& preselect) {
     DialogConfig config;
-    config.title = pick ? "Choose a picture" : "Media library";
+    config.title = pick ? Tr("Choose a picture") : Tr("Media library");
     config.width = 640;
     config.height = 560;
     config.dialogType = DialogType::Custom;
@@ -178,7 +183,7 @@ void ShowMediaLibrary(UltraCanvasWindowBase* parent, const std::string& siteDire
     dialog->SetPadding(16);
     dialog->SetFollowTheme(true);   // the panel surface, the footer's buttons
 
-    auto heading = CreateLabel("MediaHeading", "The site's media folder: pictures for the blocks, files for the downloads.");
+    auto heading = CreateLabel("MediaHeading", Tr("The site's media folder: pictures for the blocks, files for the downloads."));
     heading->SetFont(kFont, 13);
     FollowTheme(heading, LabelVariant::Muted);
     heading->SetWrap(TextWrap::WrapWord);
@@ -203,26 +208,26 @@ void ShowMediaLibrary(UltraCanvasWindowBase* parent, const std::string& siteDire
     buttons->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     buttons->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(36));
     buttons->layoutItem.SetFlexShrink(0);
-    auto addBtn = PlainButton("MediaAdd", "Add file\xE2\x80\xA6", 110, false);
-    st->removeBtn = PlainButton("MediaRemove", "Remove", 90, false);
-    st->pruneBtn = PlainButton("MediaPrune", "Remove unused", 150, false);
+    auto addBtn = PlainButton("MediaAdd", Tr("Add file\xE2\x80\xA6"), 110, false);
+    st->removeBtn = PlainButton("MediaRemove", Tr("Remove"), 90, false);
+    st->pruneBtn = PlainButton("MediaPrune", Tr("Remove unused"), 150, false);
     buttons->AddChild(addBtn);
     buttons->AddChild(st->removeBtn);
     buttons->AddChild(st->pruneBtn);
     buttons->AddStretchSpacer(1);
-    auto closeBtn = PlainButton("MediaClose", pick ? "Cancel" : "Close", 90, false);
+    auto closeBtn = PlainButton("MediaClose", pick ? Tr("Cancel") : Tr("Close"), 90, false);
     buttons->AddChild(closeBtn);
     if (pick) {
-        st->chooseBtn = PlainButton("MediaChoose", "Choose", 110, true);
+        st->chooseBtn = PlainButton("MediaChoose", Tr("Choose"), 110, true);
         buttons->AddChild(st->chooseBtn);
     }
     dialog->AddChild(buttons);
 
     addBtn->onClick = [st, parent]() {
         FileDialogOptions opts;
-        opts.SetTitle("Add to the media folder")
-            .AddFilter("Pictures", std::vector<std::string>{"png", "jpg", "jpeg", "gif", "webp", "svg", "avif"})
-            .AddFilter("All files", std::vector<std::string>{"*"})
+        opts.SetTitle(Tr("Add to the media folder"))
+            .AddFilter(Tr("Pictures"), std::vector<std::string>{"png", "jpg", "jpeg", "gif", "webp", "svg", "avif"})
+            .AddFilter(Tr("All files"), std::vector<std::string>{"*"})
             .SetRegisterAsRecent(false)
             .SetParentWindow(parent);
         UltraCanvasFileLoader::OpenFileDialog(opts, [st](DialogResult result, const std::string& path) {
@@ -259,7 +264,8 @@ void ShowMediaLibrary(UltraCanvasWindowBase* parent, const std::string& siteDire
         st->selected = -1;
         Refill(st);
         Note(st->status, !errors.empty());
-        st->status->SetText(std::to_string(removed.size()) + " unused file(s) removed" + (errors.empty() ? "" : "; " + errors.front()));
+        st->status->SetText(TrN("{n} unused file removed", "{n} unused files removed", static_cast<long long>(removed.size())) +
+                            (errors.empty() ? "" : "; " + errors.front()));
         if (!removed.empty() && st->onChanged) st->onChanged();
     };
     closeBtn->onClick = [st]() { st->dlg->CloseDialog(DialogResult::Cancel); };

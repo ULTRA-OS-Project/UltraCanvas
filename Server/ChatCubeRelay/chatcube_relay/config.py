@@ -22,6 +22,20 @@ class Settings:
     max_envelope_bytes: int = 64 * 1024
     max_batch: int = 256                 # copies in one POST /v1/messages
     max_group_members: int = 64
+    # The devices one ID may link beside its main one (devices.py): every
+    # message is sealed once for each device, so not without bound.
+    max_devices: int = 5
+    # Linking a device (README: "Linking a device"): how long a pairing is
+    # open, how many one network address may open in an hour - as recovery
+    # starts, many people can share one - and how many a signed-in ID may
+    # try to join (a pairing code is short).
+    # The emergency logout (README: "Logging a device out"): how long the link
+    # e-mailed for one works, and how many an ID may ask for in an hour.
+    logout_link_ttl_seconds: int = 30 * 60
+    logouts_per_hour: int = 5
+    link_ttl_seconds: int = 600
+    link_starts_per_client: int = 30
+    link_joins_per_hour: int = 30
     # A public group, found and joined by anyone: bigger, but each message is
     # still sealed for every member (one copy each), so not without bound -
     # never more than max_batch, the copies one request carries.
@@ -29,6 +43,10 @@ class Settings:
     # Messages one member may post into one public group in a minute (a
     # file's parts not counted): spam stays small.
     public_posts_per_minute: int = 30
+    # To someone who has not accepted the sender yet: so many messages in a
+    # day, and so many such people a day. A request, not a flood.
+    messages_before_accepted: int = 30
+    strangers_per_day: int = 50
     queue_ttl_seconds: int = 30 * 24 * 3600
     stun_urls: list[str] = field(default_factory=list)
     turn_urls: list[str] = field(default_factory=list)
@@ -53,9 +71,16 @@ class Settings:
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from: str = ""                  # "ChatCube <no-reply@example.org>"
-    # SMS: "twilio", "webhook" (a POST of {"to", "text"} to a URL, with a
-    # Bearer token when one is set), or "" for none.
+    # SMS: "budgetsms", "twilio", "webhook" (a POST of {"to", "text"} to a
+    # URL, with a Bearer token when one is set), or "" for none.
     sms: str = ""
+    # The BudgetSMS account (its control panel shows all three), and the
+    # sender the SMS comes from: up to 11 letters and digits, or a number of
+    # up to 16 digits.
+    budgetsms_username: str = ""
+    budgetsms_userid: str = ""
+    budgetsms_handle: str = ""
+    budgetsms_from: str = "ChatCube"
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
     twilio_from: str = ""                # the sending number, "+1555..."
@@ -90,26 +115,35 @@ class Settings:
         s.turn_secret = os.environ.get("CHATCUBE_RELAY_TURN_SECRET", "")
         s.max_public_group_members = min(
             int(os.environ.get("CHATCUBE_RELAY_MAX_PUBLIC_GROUP_MEMBERS", s.max_public_group_members)), s.max_batch)
+        s.max_devices = min(int(os.environ.get("CHATCUBE_RELAY_MAX_DEVICES", s.max_devices)), 63)
+        s.link_starts_per_client = int(os.environ.get("CHATCUBE_RELAY_LINK_STARTS_PER_CLIENT",
+                                                      s.link_starts_per_client))
         s.public_posts_per_minute = int(os.environ.get("CHATCUBE_RELAY_PUBLIC_POSTS_PER_MINUTE",
                                                        s.public_posts_per_minute))
+        s.messages_before_accepted = int(os.environ.get("CHATCUBE_RELAY_MESSAGES_BEFORE_ACCEPTED",
+                                                        s.messages_before_accepted))
+        s.strangers_per_day = int(os.environ.get("CHATCUBE_RELAY_STRANGERS_PER_DAY", s.strangers_per_day))
         s.telegram_api_id = int(os.environ.get("CHATCUBE_RELAY_TELEGRAM_API_ID", "0") or 0)
         s.telegram_api_hash = os.environ.get("CHATCUBE_RELAY_TELEGRAM_API_HASH", "").strip()
-        env = lambda name, default="": os.environ.get("CHATCUBE_RELAY_" + name, default).strip()
-        s.recovery_key = env("RECOVERY_KEY")
-        s.smtp_host = env("SMTP_HOST")
-        s.smtp_port = int(env("SMTP_PORT", str(s.smtp_port)) or s.smtp_port)
-        s.smtp_security = env("SMTP_SECURITY", s.smtp_security).lower()
-        s.smtp_user = env("SMTP_USER")
+        s.recovery_key = os.environ.get("CHATCUBE_RELAY_RECOVERY_KEY")
+        s.smtp_host = os.environ.get("CHATCUBE_RELAY_SMTP_HOST")
+        s.smtp_port = int(os.environ.get("CHATCUBE_RELAY_SMTP_PORT", str(s.smtp_port)) or s.smtp_port)
+        s.smtp_security = os.environ.get("CHATCUBE_RELAY_SMTP_SECURITY", s.smtp_security).lower()
+        s.smtp_user = os.environ.get("CHATCUBE_RELAY_SMTP_USER")
         s.smtp_password = os.environ.get("CHATCUBE_RELAY_SMTP_PASSWORD", "")
-        s.smtp_from = env("SMTP_FROM")
-        s.sms = env("SMS").lower()
-        s.twilio_account_sid = env("TWILIO_ACCOUNT_SID")
-        s.twilio_auth_token = env("TWILIO_AUTH_TOKEN")
-        s.twilio_from = env("TWILIO_FROM")
-        s.sms_webhook_url = env("SMS_WEBHOOK_URL")
-        s.sms_webhook_token = env("SMS_WEBHOOK_TOKEN")
-        s.outbox = env("OUTBOX")
-        s.public_url = env("PUBLIC_URL").rstrip("/")
-        s.recovery_starts_per_client = int(env("RECOVERY_STARTS_PER_CLIENT", str(s.recovery_starts_per_client))
+        s.smtp_from = os.environ.get("CHATCUBE_RELAY_SMTP_FROM")
+        s.sms = os.environ.get("CHATCUBE_RELAY_SMS", s.sms).strip().lower()
+        s.budgetsms_username = os.environ.get("CHATCUBE_RELAY_BUDGETSMS_USERNAME", "").strip()
+        s.budgetsms_userid = os.environ.get("CHATCUBE_RELAY_BUDGETSMS_USERID", "").strip()
+        s.budgetsms_handle = os.environ.get("CHATCUBE_RELAY_BUDGETSMS_HANDLE", "").strip()
+        s.budgetsms_from = os.environ.get("CHATCUBE_RELAY_BUDGETSMS_FROM", "").strip() or s.budgetsms_from
+        s.twilio_account_sid = os.environ.get("CHATCUBE_RELAY_TWILIO_ACCOUNT_SID")
+        s.twilio_auth_token = os.environ.get("CHATCUBE_RELAY_TWILIO_AUTH_TOKEN")
+        s.twilio_from = os.environ.get("CHATCUBE_RELAY_TWILIO_FROM")
+        s.sms_webhook_url = os.environ.get("CHATCUBE_RELAY_SMS_WEBHOOK_URL")
+        s.sms_webhook_token = os.environ.get("CHATCUBE_RELAY_SMS_WEBHOOK_TOKEN")
+        s.outbox = os.environ.get("CHATCUBE_RELAY_OUTBOX")
+        s.public_url = os.environ.get("CHATCUBE_RELAY_PUBLIC_URL", s.public_url).rstrip("/")
+        s.recovery_starts_per_client = int(os.environ.get("CHATCUBE_RELAY_RECOVERY_STARTS_PER_CLIENT", str(s.recovery_starts_per_client))
                                            or s.recovery_starts_per_client)
         return s

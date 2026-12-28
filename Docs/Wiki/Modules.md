@@ -24,7 +24,7 @@ Read it before adding cross-module code.
 | **VirtualFS** | archives, format detection, decompression, entry caching, passwords, RAM discs | [README](../Modules/VirtualFS/README.md) |
 | **UltraCloud** | cloud accounts and "upload this and give me a share link", providers as plug-ins | [README](../Modules/UltraCloud/README.md) |
 | **VideoFX** | video probing, frames, timelines of trimmed / filtered / joined segments, encoding (on FFmpeg) | [README](../Modules/VideoFX/README.md) |
-| **AudioFX** | audio processing | [README](../Modules/AudioFX/README.md) |
+| **AudioFX** | effects on decoded sound (dynamics, filters, equalisers, noise reduction, echo, reverb, modulation, speed, time stretch), loudness measurement, effect chains, waveform envelopes | [README](../Modules/AudioFX/README.md) |
 | **PixelFX** | bitmap processing and analysis | [README](../Modules/PixelFX/README.md) |
 | **OCR** | text recognition in images and document pages | [README](../Modules/OCR/README.md) |
 | **Vectorizer** | raster images to vector drawings | [README](../Modules/Vectorizer/README.md) |
@@ -35,7 +35,7 @@ Read it before adding cross-module code.
 | **UltraRTC** | WebRTC peer connections, data channels, audio and video calls | [API status](../Modules/UltraRTC/ApiStatus.md) |
 | **UltraLocalisation** | `Tr()` and the translation catalogues | [README](../Modules/UltraLocalisation/README.md) |
 | **UltraSite** | static websites generated from routes | [README](../Modules/UltraSite/README.md) |
-| **UltraScript** | the scripting language for automating UltraCanvas applications | [`Masterfile_modules.md`](../../Masterfile_modules.md) |
+| **UltraScript** | the scripting language for automating UltraCanvas applications (ArtCreator first) | [README](../Modules/UltraScript/README.md) |
 | **NetworkMonitor** | the system's socket table with the owning process | [docs](../Modules/NetworkMonitor/) |
 | **IODeviceManager** | printers, cameras, scanners | [Architecture](../Modules/IODeviceManager/Architecture.md) |
 | **WasmHost** | running WebAssembly modules (WASI) inside an application | [`Masterfile_modules.md`](../../Masterfile_modules.md) |

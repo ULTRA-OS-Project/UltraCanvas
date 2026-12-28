@@ -12,6 +12,9 @@
 // links that open in the browser (the pages' prose), a console (command
 // output and generated files), a key/value row, a link label and a status
 // badge for the key/value cards (step 1, step 4).
+// Version: 0.4.0 - a dark look: each colour is read through a function (CardBackground(), TextSecondary() ...)
+//                  - the design's constant under a light look, the theme's role under a dark one - and every
+//                  element styled here is styled again when the look changes (UltraCanvasThemeFollow)
 // Version: 0.3.4 - the dark console's placeholder and caret are light (kConsoleHint):
 //                  the text area's defaults were near-invisible on its ground
 // Version: 0.3.3 - MakeChoiceSwitch (a missing row's switch: install it or not)
@@ -36,8 +39,12 @@
 #include "UltraCanvasSwitch.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTheme.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraCanvasUtils.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -46,7 +53,8 @@ namespace UltraCanvasStart {
 namespace Theme {
 
 // ---------------------------------------------------------------------------
-// Colour (UltraMail's)
+// Colour (UltraMail's): the light look's values. Nothing styles an element
+// from these directly - see "The look in force" below.
 // ---------------------------------------------------------------------------
 inline const UltraCanvas::Color kPageBackground {245, 246, 248};
 inline const UltraCanvas::Color kCardBackground {255, 255, 255};
@@ -83,6 +91,77 @@ inline const UltraCanvas::Color kConsoleText    {226, 229, 234};
 inline const UltraCanvas::Color kConsoleHint    {156, 163, 175};   // a placeholder on kConsoleBack
 
 // ---------------------------------------------------------------------------
+// The look in force
+// ---------------------------------------------------------------------------
+// The light look is the design's constants above, as they are. The dark look
+// is the framework theme's roles (UltraCanvasTheme.h), so the surfaces here
+// and the elements that style themselves (checkboxes, switches, the Theme
+// dialog) are one dark look. Which of the two is the desktop's, or the look
+// chosen for this program alone (the Theme button). Each colour is a function
+// read when an element is styled, and handed over uncalled where an element
+// is to keep it (a Tone): UltraCanvasThemeFollow calls it again when the look
+// changes, so the open window turns dark or light at once.
+using Tone = UltraCanvas::UltraCanvasThemeFollow::Tone;
+
+inline const UltraCanvas::ThemeRoles& Roles() { return UltraCanvas::UltraCanvasTheme::Current().roles; }
+inline bool Dark() { return UltraCanvas::UltraCanvasTheme::Current().dark; }
+// The design's constant under a light look, the theme's role under a dark one.
+inline UltraCanvas::Color Look(const UltraCanvas::Color& light, UltraCanvas::Color UltraCanvas::ThemeRoles::* dark) {
+    return Dark() ? Roles().*dark : light;
+}
+// The design's constant under a light look, a colour of its hue made for a dark panel under a dark one.
+inline UltraCanvas::Color Look(const UltraCanvas::Color& light, const UltraCanvas::Color& dark) {
+    return Dark() ? dark : light;
+}
+// A colour moved toward white (by > 0) or black (by < 0).
+inline UltraCanvas::Color Shade(const UltraCanvas::Color& c, int by) {
+    auto step = [by](uint8_t v) { return static_cast<uint8_t>(std::max(0, std::min(255, static_cast<int>(v) + by))); };
+    return UltraCanvas::Color(step(c.r), step(c.g), step(c.b), c.a);
+}
+
+inline UltraCanvas::Color PageBackground() { return Look(kPageBackground, &UltraCanvas::ThemeRoles::ground); }
+inline UltraCanvas::Color CardBackground() { return Look(kCardBackground, &UltraCanvas::ThemeRoles::panel); }
+inline UltraCanvas::Color CardBorder()     { return Look(kCardBorder,     &UltraCanvas::ThemeRoles::line); }
+inline UltraCanvas::Color Divider()        { return Look(kDivider,        &UltraCanvas::ThemeRoles::line); }
+inline UltraCanvas::Color Sidebar()        { return Look(kSidebar,        &UltraCanvas::ThemeRoles::well); }
+inline UltraCanvas::Color TextPrimary()    { return Look(kTextPrimary,    &UltraCanvas::ThemeRoles::ink); }
+inline UltraCanvas::Color TextSecondary()  { return Look(kTextSecondary,  &UltraCanvas::ThemeRoles::inkMuted); }
+inline UltraCanvas::Color TextMuted()      { return Look(kTextMuted,      &UltraCanvas::ThemeRoles::inkFaint); }
+inline UltraCanvas::Color Accent()         { return Look(kAccent,         &UltraCanvas::ThemeRoles::accent); }
+inline UltraCanvas::Color AccentHover()    { return Look(kAccentHover,    &UltraCanvas::ThemeRoles::accentHover); }
+inline UltraCanvas::Color AccentPressed()  { return Dark() ? Shade(Roles().accentHover, 20) : kAccentPressed; }
+inline UltraCanvas::Color OnAccent()       { return Look(UltraCanvas::Colors::White, &UltraCanvas::ThemeRoles::onAccent); }
+inline UltraCanvas::Color RowHover()       { return Look(kRowHover,       &UltraCanvas::ThemeRoles::hover); }
+inline UltraCanvas::Color RowSelected()    { return Look(kRowSelected,    &UltraCanvas::ThemeRoles::pressed); }
+// A secondary button at rest and its border: the card's white and hairline,
+// or the dark look's raised surface and control border.
+inline UltraCanvas::Color ButtonFace()     { return Look(kCardBackground, &UltraCanvas::ThemeRoles::raised); }
+inline UltraCanvas::Color ButtonBorder()   { return Look(kCardBorder,     &UltraCanvas::ThemeRoles::lineStrong); }
+// The accent as text (a link): the theme's accent where it reads on a dark
+// panel - a dark desktop accent does not - a light blue otherwise.
+inline UltraCanvas::Color AccentText() {
+    if (!Dark()) return kAccent;
+    const UltraCanvas::ThemeRoles& r = Roles();
+    return UltraCanvas::UltraCanvasTheme::Contrast(r.accent, r.panel) >= 4.5 ? r.accent
+                                                                              : UltraCanvas::Color(100, 180, 255);
+}
+inline UltraCanvas::Color WarnText()       { return Look(kWarnText,       UltraCanvas::Color(251, 146,  60)); }
+inline UltraCanvas::Color AlertText()      { return Look(kAlertText,      &UltraCanvas::ThemeRoles::danger); }
+inline UltraCanvas::Color CodeText()       { return Look(kCodeText,       UltraCanvas::Color(147, 197, 253)); }
+inline UltraCanvas::Color CodeTint()       { return Look(kCodeTint,       &UltraCanvas::ThemeRoles::accentSoft); }
+inline UltraCanvas::Color ConsoleBack()    { return Look(kConsoleBack,    &UltraCanvas::ThemeRoles::well); }
+inline UltraCanvas::Color ConsoleText()    { return Look(kConsoleText,    &UltraCanvas::ThemeRoles::ink); }
+inline UltraCanvas::Color ConsoleHint()    { return Look(kConsoleHint,    &UltraCanvas::ThemeRoles::inkFaint); }
+
+// The three an element keeps (UltraCanvasThemeFollow): set now, and again
+// when the look changes.
+template <class E> void Fill(const std::shared_ptr<E>& e, Tone tone) { UltraCanvas::UltraCanvasThemeFollow::Fill(e, tone); }
+template <class E> void Ink(const std::shared_ptr<E>& e, Tone tone) { UltraCanvas::UltraCanvasThemeFollow::Ink(e, tone); }
+template <class E> void Frame(const std::shared_ptr<E>& e, float width, Tone tone, float radius = 0.0f) {
+    UltraCanvas::UltraCanvasThemeFollow::Frame(e, width, tone, radius);
+}
+
+// ---------------------------------------------------------------------------
 // Type (UltraMail's scale)
 // ---------------------------------------------------------------------------
 constexpr float kSizeTitle     = 14.0f;   // the application name in the header
@@ -111,16 +190,19 @@ constexpr int   kScrollbarWidth = 6;      // a thin, fully rounded bar in every 
 // ---------------------------------------------------------------------------
 inline UltraCanvas::ButtonStyle PrimaryButton() {
     UltraCanvas::ButtonStyle s;
-    s.normalColor      = kAccent;
-    s.hoverColor       = kAccentHover;
-    s.pressedColor     = kAccentPressed;
-    s.disabledColor    = UltraCanvas::Color(191, 205, 235, 255);
-    s.normalTextColor  = UltraCanvas::Colors::White;
-    s.hoverTextColor   = UltraCanvas::Colors::White;
-    s.pressedTextColor = UltraCanvas::Colors::White;
-    s.disabledTextColor= UltraCanvas::Colors::White;
+    s.normalColor      = Accent();
+    s.hoverColor       = AccentHover();
+    s.pressedColor     = AccentPressed();
+    // Not to be pressed: the design's pale tint under white, or the accent
+    // most of the way to the dark panel under the theme's faint ink.
+    s.disabledColor    = Dark() ? Accent().Blend(Roles().panel, 0.6f) : UltraCanvas::Color(191, 205, 235, 255);
+    s.normalTextColor  = OnAccent();
+    s.hoverTextColor   = OnAccent();
+    s.pressedTextColor = OnAccent();
+    s.disabledTextColor= Dark() ? Roles().inkFaint : OnAccent();
     s.borderWidth      = 0.0f;
-    s.borderColor      = kAccent;
+    s.borderColor      = Accent();
+    if (Dark()) s.focusedColor = Roles().focus;
     s.cornerRadius     = kControlRadius;
     s.fontSize         = kSizeBody;
     return s;
@@ -128,26 +210,30 @@ inline UltraCanvas::ButtonStyle PrimaryButton() {
 
 inline UltraCanvas::ButtonStyle SecondaryButton() {
     UltraCanvas::ButtonStyle s;
-    s.normalColor      = kCardBackground;
-    s.hoverColor       = kRowHover;
-    s.pressedColor     = kRowSelected;
-    s.disabledColor    = kPageBackground;
-    s.normalTextColor  = kTextPrimary;
-    s.hoverTextColor   = kTextPrimary;
-    s.pressedTextColor = kTextPrimary;
-    s.disabledTextColor= kTextMuted;
+    s.normalColor      = ButtonFace();
+    s.hoverColor       = RowHover();
+    s.pressedColor     = RowSelected();
+    s.disabledColor    = Look(kPageBackground, &UltraCanvas::ThemeRoles::panel);
+    s.normalTextColor  = TextPrimary();
+    s.hoverTextColor   = TextPrimary();
+    s.pressedTextColor = TextPrimary();
+    s.disabledTextColor= TextMuted();
     s.borderWidth      = 1.0f;
-    s.borderColor      = kCardBorder;
+    s.borderColor      = ButtonBorder();
+    if (Dark()) s.focusedColor = Roles().focus;
     s.cornerRadius     = kControlRadius;
     s.fontSize         = kSizeBody;
     return s;
 }
 
+// The style on a button, and again from the look in force when it changes.
 inline void StylePrimary(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& b) {
-    if (b) b->SetStyle(PrimaryButton());
+    UltraCanvas::UltraCanvasThemeFollow::Style(b, "style",
+        [](UltraCanvas::UltraCanvasButton& x, const UltraCanvas::UltraCanvasTheme&) { x.SetStyle(PrimaryButton()); });
 }
 inline void StyleSecondary(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& b) {
-    if (b) b->SetStyle(SecondaryButton());
+    UltraCanvas::UltraCanvasThemeFollow::Style(b, "style",
+        [](UltraCanvas::UltraCanvasButton& x, const UltraCanvas::UltraCanvasTheme&) { x.SetStyle(SecondaryButton()); });
 }
 
 // A button sizes to its label, with `minWidth` as a floor (UltraMail's rule).
@@ -182,10 +268,27 @@ inline UltraCanvas::TextInputStyle InputStyle() {
     s.paddingLeft      = 6;
     s.paddingRight     = 6;
     s.fontStyle.fontSize = kSizeBody;
+    if (Dark()) {
+        // The theme's field (its well, border, ink, selection and disabled
+        // colours) in this design's shape and font.
+        const UltraCanvas::FontStyle font = s.fontStyle;
+        s = UltraCanvas::TextInputStyle::FromTheme(UltraCanvas::UltraCanvasTheme::Current(), s);
+        s.fontStyle = font;
+    }
     return s;
 }
 inline void StyleInput(const std::shared_ptr<UltraCanvas::UltraCanvasTextInput>& in) {
-    if (in) in->SetStyle(InputStyle());
+    UltraCanvas::UltraCanvasThemeFollow::Style(in, "style",
+        [](UltraCanvas::UltraCanvasTextInput& x, const UltraCanvas::UltraCanvasTheme&) {
+            // A field in a window measures its text when its style is set and
+            // leaves its font on the window's render context, where a Markdown
+            // view laid out again after the change of look measures its list
+            // numbers: the lists moved 3 px. The context is put back.
+            UltraCanvas::IRenderContext* ctx = x.GetRenderContext();
+            if (ctx) ctx->PushState();
+            x.SetStyle(InputStyle());
+            if (ctx) ctx->PopState();
+        });
 }
 
 // ---------------------------------------------------------------------------
@@ -193,24 +296,24 @@ inline void StyleInput(const std::shared_ptr<UltraCanvas::UltraCanvasTextInput>&
 // ---------------------------------------------------------------------------
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel>
 MakeText(const std::string& id, const std::string& text, float size = kSizeBody,
-         const UltraCanvas::Color& color = kTextPrimary,
+         Tone color = TextPrimary,
          UltraCanvas::FontWeight weight = UltraCanvas::FontWeight::Normal) {
     auto label = UltraCanvas::CreateLabel(id, text);
     label->SetFontSize(size);
     label->SetFontWeight(weight);
-    label->SetTextColor(color);
+    Ink(label, color);
     return label;
 }
 
 // A fixed-height, stretch-width line of text for a flex column.
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel>
 MakeLine(const std::string& id, const std::string& text, float height = kRowHeight,
-         float size = kSizeBody, const UltraCanvas::Color& color = kTextPrimary,
+         float size = kSizeBody, Tone color = TextPrimary,
          UltraCanvas::FontWeight weight = UltraCanvas::FontWeight::Normal) {
     auto label = UltraCanvas::CreateLabel(id, 0, 0, 0, height, text);
     label->SetFontSize(size);
     label->SetFontWeight(weight);
-    label->SetTextColor(color);
+    Ink(label, color);
     label->layoutItem.SetFlexShrink(0).SetAlignSelf(UltraCanvas::CSSLayout::AlignSelf::Stretch);
     return label;
 }
@@ -218,13 +321,13 @@ MakeLine(const std::string& id, const std::string& text, float height = kRowHeig
 // A page heading: the question or the subject of the page.
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel>
 MakeHeading(const std::string& id, const std::string& text) {
-    return MakeLine(id, text, 26, kSizeHeading + 1.0f, kTextPrimary, UltraCanvas::FontWeight::Bold);
+    return MakeLine(id, text, 26, kSizeHeading + 1.0f, TextPrimary, UltraCanvas::FontWeight::Bold);
 }
 
 // A hint under a heading, in the secondary grey, wrapping over two lines.
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel>
 MakeHint(const std::string& id, const std::string& text, float height = 30) {
-    auto label = MakeLine(id, text, height, kSizeBody, kTextSecondary);
+    auto label = MakeLine(id, text, height, kSizeBody, TextSecondary);
     label->SetWrap(UltraCanvas::TextWrap::WrapWord);
     label->SetAlignment(UltraCanvas::TextAlignment::Left, UltraCanvas::VerticalAlignment::Top);
     return label;
@@ -250,7 +353,7 @@ inline std::string EscapeMarkup(const std::string& text) {
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel>
 MakeLink(const std::string& id, const std::string& text, const std::string& url,
          float height = kRowHeight) {
-    auto label = MakeLine(id, "", height, kSizeBody, kAccent);
+    auto label = MakeLine(id, "", height, kSizeBody, AccentText);
     label->SetTextIsMarkup(true);
     label->SetText("<u>" + EscapeMarkup(text) + "</u>");
     UltraCanvas::LabelTextLink link;
@@ -269,27 +372,32 @@ MakeLink(const std::string& id, const std::string& text, const std::string& url,
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel>
 MakeCodeLine(const std::string& id, const std::string& text,
              const std::vector<std::string>& code, float height = kRowHeight) {
-    std::string markup;
-    size_t pos = 0;
-    for (const auto& piece : code) {
-        const size_t at = text.find(piece, pos);
-        if (at == std::string::npos) continue;
-        markup += EscapeMarkup(text.substr(pos, at - pos));
-        markup += "<span font_family=\"monospace\" foreground=\"#1E40AF\" background=\"#EEF2FF\">" +
-                  EscapeMarkup(piece) + "</span>";
-        pos = at + piece.size();
-    }
-    markup += EscapeMarkup(text.substr(pos));
     auto label = MakeLine(id, "", height);
     label->SetTextIsMarkup(true);
-    label->SetText(markup);
+    // The chip's colours are part of the markup: written again when the look changes.
+    UltraCanvas::UltraCanvasThemeFollow::Style(label, "code",
+        [text, code](UltraCanvas::UltraCanvasLabel& line, const UltraCanvas::UltraCanvasTheme&) {
+            std::string markup;
+            size_t pos = 0;
+            for (const auto& piece : code) {
+                const size_t at = text.find(piece, pos);
+                if (at == std::string::npos) continue;
+                markup += EscapeMarkup(text.substr(pos, at - pos));
+                markup += "<span font_family=\"monospace\" foreground=\"" + CodeText().ToHexString() +
+                          "\" background=\"" + CodeTint().ToHexString() + "\">" +
+                          EscapeMarkup(piece) + "</span>";
+                pos = at + piece.size();
+            }
+            markup += EscapeMarkup(text.substr(pos));
+            line.SetText(markup);
+        });
     return label;
 }
 
 // A 1px horizontal rule for flex columns.
 inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeDivider(const std::string& id) {
     auto rule = UltraCanvas::CreateContainer(id, 0, 0, 0, 1);
-    rule->SetBackgroundColor(kDivider);
+    Fill(rule, Divider);
     rule->layoutItem.SetFlexShrink(0).SetAlignSelf(UltraCanvas::CSSLayout::AlignSelf::Stretch);
     return rule;
 }
@@ -306,15 +414,15 @@ MakeCard(const std::string& id, const std::string& title = "") {
                 .SetFlexGap(kInnerGap)
                 .SetFlexAlignItems(UltraCanvas::CSSLayout::AlignItems::Stretch);
     card->SetPadding(kGap, kGap + 4.0f);
-    card->SetBackgroundColor(kCardBackground);
-    card->SetBorders(1.0f, kCardBorder, kCardRadius);
+    Fill(card, CardBackground);
+    Frame(card, 1.0f, CardBorder, kCardRadius);
     card->SetElementSize(UltraCanvas::CSSLayout::Dimension::Auto(), UltraCanvas::CSSLayout::Dimension::Auto());
     card->layoutItem.SetFlexShrink(0).SetAlignSelf(UltraCanvas::CSSLayout::AlignSelf::Stretch);
     UltraCanvas::ContainerStyle plain;
     plain.autoShowScrollbars = false;
     card->SetContainerStyle(plain);
     if (!title.empty()) {
-        card->AddChild(MakeLine(id + ".title", title, 22, kSizeHeading, kTextPrimary,
+        card->AddChild(MakeLine(id + ".title", title, 22, kSizeHeading, TextPrimary,
                                 UltraCanvas::FontWeight::Bold));
         card->AddChild(MakeDivider(id + ".rule"));
     }
@@ -349,7 +457,7 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasContainer>
 MakeKeyRow(const std::string& id, const std::string& key) {
     auto row = MakeRow(id, kRowHeight);
     row->layout.SetFlexGap(kInnerGap);
-    auto label = MakeText(id + ".key", key, kSizeBody, kTextSecondary);
+    auto label = MakeText(id + ".key", key, kSizeBody, TextSecondary);
     label->SetElementSize(UltraCanvas::Size2Df(kKeyWidth, kRowHeight));
     label->layoutItem.SetFlexShrink(0);
     row->AddChild(label);
@@ -359,7 +467,7 @@ MakeKeyRow(const std::string& id, const std::string& key) {
 // A value of a key/value row: selectable, so a path can be copied.
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel>
 MakeValue(const std::string& id, const std::string& text,
-          const UltraCanvas::Color& color = kTextPrimary) {
+          Tone color = TextPrimary) {
     auto label = MakeText(id, text, kSizeBody, color);
     label->SetElementSize(UltraCanvas::Size2Df(0, kRowHeight));
     label->SetSelectable(true);
@@ -408,31 +516,40 @@ MakeMarkdownView(const std::string& id, float height) {
     view->SetShowLineNumbers(false);
     view->SetHighlightCurrentLine(false);
     view->SetFontSize(kSizeProse);
-    // The text area paints the element's background (UltraCanvasUIElement),
-    // not style.backgroundColor, which nothing reads.
-    view->SetBackgroundColor(kCardBackground);
     auto& style = view->GetStyle();
-    style.borderColor     = UltraCanvas::Colors::Transparent;
-    style.fontColor       = kTextPrimary;
     style.textPadding     = 4.0f;
     style.scrollbarWidth  = kScrollbarWidth;
     style.scrollbarCornerRadius = kScrollbarWidth / 2.0f;
     style.scrollbarThumbInset = 0;
-    auto& md = view->GetMarkdownStyleMutable();
-    md.headerColors = { kTextPrimary, kTextPrimary, kTextPrimary, kTextPrimary, kTextPrimary, kTextPrimary };
-    md.headerSizeMultipliers = { 1.4f, 1.25f, 1.15f, 1.05f, 1.0f, 1.0f };
-    md.codeTextColor = kCodeText;
-    md.codeBackgroundColor = kCodeTint;
-    md.codeBlockBackgroundColor = kSidebar;
-    md.codeBlockBorderColor = kCardBorder;
-    md.codeBlockTextColor = kTextPrimary;
-    md.linkColor = kAccent;
-    md.linkHoverColor = kAccentHover;
-    // The links here are archive names and addresses full of hyphens and
-    // underscores, which an underline runs through; the accent colour and
-    // the hand cursor mark them.
-    md.linkUnderline = false;
-    md.bulletColor = kTextSecondary;
+    // The colours, now and again when the look changes: the text area's own
+    // light or dark preset (its scrollbar, selection and the Markdown parts
+    // this page does not use) with this design's over it.
+    UltraCanvas::UltraCanvasThemeFollow::Style(view, "look",
+        [](UltraCanvas::UltraCanvasTextArea& v, const UltraCanvas::UltraCanvasTheme& theme) {
+            v.ApplyTheme(theme);
+            // The text area paints the element's background (UltraCanvasUIElement),
+            // not style.backgroundColor, which nothing reads.
+            v.SetBackgroundColor(CardBackground());
+            auto& look = v.GetStyle();
+            look.borderColor = UltraCanvas::Colors::Transparent;
+            look.fontColor   = TextPrimary();
+            UltraCanvas::MarkdownHybridStyle md = v.GetMarkdownStyle();
+            md.headerColors = { TextPrimary(), TextPrimary(), TextPrimary(), TextPrimary(), TextPrimary(), TextPrimary() };
+            md.headerSizeMultipliers = { 1.4f, 1.25f, 1.15f, 1.05f, 1.0f, 1.0f };
+            md.codeTextColor = CodeText();
+            md.codeBackgroundColor = CodeTint();
+            md.codeBlockBackgroundColor = Sidebar();
+            md.codeBlockBorderColor = CardBorder();
+            md.codeBlockTextColor = TextPrimary();
+            md.linkColor = AccentText();
+            md.linkHoverColor = AccentHover();
+            // The links here are archive names and addresses full of hyphens and
+            // underscores, which an underline runs through; the accent colour and
+            // the hand cursor mark them.
+            md.linkUnderline = false;
+            md.bulletColor = TextSecondary();
+            v.SetMarkdownStyle(md);
+        });
     view->onMarkdownLinkClick = [](const std::string& url) { UltraCanvas::OpenURL(url); };
     view->SetElementSize(UltraCanvas::CSSLayout::Dimension::Auto(), UltraCanvas::CSSLayout::Dimension::Px(height));
     view->layoutItem.SetAlignSelf(UltraCanvas::CSSLayout::AlignSelf::Stretch);
@@ -450,15 +567,23 @@ MakeConsole(const std::string& id, float height, bool dark = true) {
     view->SetHighlightCurrentLine(false);
     view->SetFontFamily("monospace");
     view->SetFontSize(kSizeBody);
-    view->SetBackgroundColor(dark ? kConsoleBack : kSidebar);   // the element's, see MakeMarkdownView
+    // The colours, now and again when the look changes (see MakeMarkdownView).
+    // Under a dark look both kinds are the theme's inset surface.
+    UltraCanvas::UltraCanvasThemeFollow::Style(view, "look",
+        [dark](UltraCanvas::UltraCanvasTextArea& v, const UltraCanvas::UltraCanvasTheme& theme) {
+            v.ApplyTheme(theme);
+            v.SetBackgroundColor(dark ? ConsoleBack() : Sidebar());   // the element's, see MakeMarkdownView
+            auto& look = v.GetStyle();
+            look.borderColor = dark ? UltraCanvas::Colors::Transparent : CardBorder();
+            look.fontColor   = dark ? ConsoleText() : TextPrimary();
+            // The hint ("The package manager's output appears here.") and the caret:
+            // the text area's defaults are for a light ground and all but vanish on
+            // the dark one.
+            look.placeholderColor = dark ? ConsoleHint() : TextMuted();
+            look.cursorColor      = dark ? ConsoleText() : TextPrimary();
+            v.RequestRedraw();
+        });
     auto& style = view->GetStyle();
-    style.borderColor     = dark ? UltraCanvas::Colors::Transparent : kCardBorder;
-    style.fontColor       = dark ? kConsoleText : kTextPrimary;
-    // The hint ("The package manager's output appears here.") and the caret:
-    // the text area's defaults are for a light ground and all but vanish on
-    // the dark one.
-    style.placeholderColor = dark ? kConsoleHint : kTextMuted;
-    style.cursorColor      = dark ? kConsoleText : kTextPrimary;
     style.textPadding     = 6.0f;
     style.scrollbarWidth  = kScrollbarWidth;
     style.scrollbarCornerRadius = kScrollbarWidth / 2.0f;
@@ -483,20 +608,27 @@ inline void Grow(const ElementPtr& element, float grow = 1.0f) {
 // borders, body-size text - UltraMail's StyleSegmented with this theme's
 // values.
 inline void StyleSegmented(const std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl>& sc) {
-    if (!sc) return;
-    auto style = sc->GetStyle();
-    style.fontSize          = kSizeBody;
-    style.selectedColor     = kAccent;
-    style.selectedTextColor = UltraCanvas::Colors::White;
-    style.hoverColor        = kAccentSoft;
-    style.normalColor       = kCardBackground;
-    style.normalTextColor   = kTextPrimary;
-    style.hoverTextColor    = kTextPrimary;
-    style.borderColor       = kCardBorder;
-    style.separatorColor    = kCardBorder;
-    style.cornerRadius      = kControlRadius;
-    style.paddingVertical   = 3;
-    sc->SetStyle(style);
+    // Under a dark look the theme's own segments (ApplyTheme) in this design's
+    // shape; under a light one the design's colours over them, as before.
+    UltraCanvas::UltraCanvasThemeFollow::Style(sc, "style",
+        [](UltraCanvas::UltraCanvasSegmentedControl& control, const UltraCanvas::UltraCanvasTheme& theme) {
+            control.ApplyTheme(theme);
+            auto style = control.GetStyle();
+            style.fontSize          = kSizeBody;
+            if (!theme.dark) {
+                style.selectedColor     = kAccent;
+                style.selectedTextColor = UltraCanvas::Colors::White;
+                style.hoverColor        = kAccentSoft;
+                style.normalColor       = kCardBackground;
+                style.normalTextColor   = kTextPrimary;
+                style.hoverTextColor    = kTextPrimary;
+                style.borderColor       = kCardBorder;
+                style.separatorColor    = kCardBorder;
+            }
+            style.cornerRadius      = kControlRadius;
+            style.paddingVertical   = 3;
+            control.SetStyle(style);
+        });
 }
 
 // A single-choice segmented control with `labels`, `selected` chosen,
@@ -524,9 +656,15 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasSwitch>
 MakeIndicatorSwitch(const std::string& id, bool on) {
     auto indicator = UltraCanvas::UltraCanvasSwitch::Create(id, 0, 0, "", on);
     indicator->SetTrackSize(28, 14);
-    auto& style = indicator->GetVisualStyle();
-    style.trackDisabledColor = on ? style.trackOnColor : style.trackOffColor;
-    style.thumbDisabledColor = style.thumbColor;
+    // From the theme's own switch, so again when the look changes.
+    UltraCanvas::UltraCanvasThemeFollow::Style(indicator, "look",
+        [on](UltraCanvas::UltraCanvasSwitch& s, const UltraCanvas::UltraCanvasTheme& theme) {
+            s.ApplyTheme(theme);
+            auto& style = s.GetVisualStyle();
+            style.trackDisabledColor = on ? style.trackOnColor : style.trackOffColor;
+            style.thumbDisabledColor = style.thumbColor;
+            s.RequestRedraw();
+        });
     indicator->SetDisabled(true);
     indicator->layoutItem.SetFlexShrink(0);
     return indicator;

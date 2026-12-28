@@ -1,5 +1,19 @@
 // include/UltraCanvasSpreadsheet.h
 // Main spreadsheet UI component with multi-sheet support
+// Version: 1.23.0 - a misspelled word is corrected once it has been entered (SetAutoCorrectEnabled, with
+//                  UltraCanvasSpellChecker's SpellAutoCorrectOptions); F7 opens the corrections of a
+//                  misspelled word (OpenSpellSuggestions), the context-menu key and Shift+F10 the cell
+//                  menu (OpenContextMenuAtActiveCell)
+// Version: 1.22.0 - SetRowsHidden; SUBTOTAL is calculated again when rows are hidden, shown or filtered
+// Version: 1.21.0 - text runs over the empty cells beside it (GetCellTextOverflow, CellPaintOptions);
+//                  what is typed in the formula bar shows in the cell; cut cells are pale until pasted;
+//                  Delete, the keypad's Delete and Backspace clear the values and keep the formats
+//                  (ClearSelectionContents); custom number formats (ShowNumberFormatDialog), red negatives
+//                  (SetSelectionNegativeRed), text made numbers (ConvertSelectionTextToNumbers); help
+//                  while a formula is typed (SetFormulaHelpEnabled) and the range a new SUM is given
+//                  (ProposeFunctionRange); menus of the column and row headers
+//                  (ShowHeaderMenuAt), rows and columns inserted and deleted from them; the
+//                  spelling of text cells (SetSpellCheckEnabled)
 // Version: 1.20.0 - pivot tables: InsertPivotTable, SetPivotTable, RemovePivotTable, RefreshPivotTables,
 //                  SetPivotTableSource, DrillDownPivotCell, the field list (ShowInsertPivotTableDialog,
 //                  ShowPivotTableDialog); a pivot's cells are read-only and follow its source's changes
@@ -34,7 +48,7 @@
 //                  a list rule's dropdown (ShowValidationListAt, Alt+Down); a typed value is an undo step
 // Version: 1.4.0 - LoadFromFile / LoadODS open a password-protected .ods with its password
 // Version: 1.3.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -57,6 +71,11 @@
 
 namespace UltraCanvas {
 class UltraCanvasTextInput;
+class UltraCanvasAutoComplete;
+struct AutoCompleteItem;
+struct SpellError;
+struct SpellAutoCorrection;
+struct MenuItemData;
 class UltraCanvasMenu;
 class UltraCanvasChartEngineElement;
 class UltraCanvasUIElement;
@@ -117,6 +136,9 @@ struct SpreadsheetUndoAction {
     std::vector<ConditionalFormat> conditionalFormatData;
     std::vector<std::pair<CellRange, DataValidation>> validationData;
     std::vector<CellRule> cellRuleData;
+    // CellValueChange by the spell checker: the word it corrected, which undo
+    // tells it to leave alone.
+    std::string correctedWord;
 };
 
 // A text measurer backed by a live render context: it selects each cell's own
@@ -208,12 +230,17 @@ private:
     CellAddress editingCell_;
     // The editor itself: created when an edit starts, moved onto the cell or
     // the formula bar depending on the mode, destroyed when the edit ends.
-    std::shared_ptr<UltraCanvasTextInput> cellEditor;
+    std::shared_ptr<UltraCanvasAutoComplete> cellEditor;   // it suggests function names
     void BuildCellEditor(const std::string& initialText, bool selectAll);
     // The editor's selection, as its onSelectionChanged last reported it
     // (typing does not report, so it is checked against the text before use).
     size_t editorSelStart_ = 0;
     size_t editorSelEnd_ = 0;
+
+    // A drag along the headers: 1 columns, 2 rows, from the one pressed.
+    int headerDrag_ = 0;
+    int headerDragFrom_ = 0;
+    void SelectHeaders(bool columns, int from, int to);
 
     // Point mode: while a formula is edited and its caret sits where a
     // reference may go ("=SUM(|"), a click on a cell types the cell's address
@@ -234,6 +261,56 @@ private:
                         size_t start, size_t end, const std::string& prefix = "");
     void DestroyCellEditor();
     void PositionCellEditor();
+    // The cell being edited, wider to the right as its text grows, and the
+    // width of that text at the last paint.
+    Rect2Di EditingCellBounds() const;
+    int editTextWidth_ = 0;
+    void MeasureEditText(IRenderContext* ctx);
+
+    // Help while a formula is typed (UltraCanvasSpreadsheetFormulaEntry.cpp).
+    bool formulaHelpEnabled_ = true;
+    std::string proposedArgument_;     // the range shown greyed behind "=SUM("
+    void UpdateFormulaHelp();
+    bool AcceptProposedArgument();     // Tab
+    std::vector<AutoCompleteItem> FormulaNameSuggestions() const;
+    bool ApplyFormulaName(const std::string& name);
+    std::string CompleteEnteredFormula(const std::string& entered) const;
+    bool InsertFunctionForSelection(const std::string& name);
+
+    // The texts of the visible rows that reach over other cells, as RenderCells
+    // laid them out: RenderSelection paints the active cell again, and with it
+    // what a neighbour's text shows there.
+    struct OverflowingText { int row = 0; int col = 0; int firstCol = 0; int lastCol = 0; Rect2Di bounds; };
+    std::vector<OverflowingText> overflowingTexts_;
+    bool IsCutCell(int row, int col) const;
+
+    // Spelling (UltraCanvasSpreadsheetSpellCheck.cpp): the errors by a cell's
+    // text, the texts sent to the checker, and where the marks were drawn.
+    struct SpellState;
+    std::shared_ptr<SpellState> spell_;
+    std::shared_ptr<UltraCanvasMenu> spellMenu_;
+    void QueueVisibleSpellChecks();
+    std::vector<std::pair<size_t, size_t>> MisspelledWords(int row, int col) const;
+    void NoteSpellMarks(int row, int col, std::vector<Rect2Df> marks);
+    void CheckEditorSpelling();
+    void UpdateEditorSpellMarks();
+    bool ShowEditorSpellMenu(const UCEvent& event);
+    bool OpenEditorSpellMenu(const SpellError& error, const Point2Di& windowPosition);
+    bool ReplaceEditorWord(const SpellError& error, const std::string& replacement);
+    // Words corrected as they are entered: at the character that ends one in
+    // the editor, whose text was `before`, and at the end of the entry.
+    bool autoCorrectEnabled_ = true;
+    void CorrectEditorTyping(const std::string& before);
+    void CorrectCellEntry(int row, int col, const std::string& entered);
+    void RequestAutoCorrection(int row, int col, const std::string& text, size_t caretByte);
+    void ApplyAutoCorrection(uint64_t sheetId, int row, int col, const SpellAutoCorrection& correction);
+    void NoteCorrectionUndone(const std::string& word, bool undone);
+    // The keyboard's right-click: true when the key was one and opened a menu.
+    bool HandleContextMenuKey(const UCEvent& event);
+    bool OpenEditorSuggestions();
+    // The cell's menu at a point of the grid (element-local) at its lower
+    // edge, its first entry highlighted. The menu does not cover the cell.
+    bool OpenCellMenuAt(int row, int col, const Point2Di& at);
     Rect2Df EditorRect() const;   // cell rect or formula-bar text rect
     
     ClipboardOperation clipboardOp_ = ClipboardOperation::NoOperation;
@@ -286,6 +363,7 @@ private:
     std::shared_ptr<UltraCanvasMenu> formatMenu_;
     bool formatMenuEnabled_ = true;
     // The sheet tab strip's menu (see ShowSheetTabMenuAt).
+    std::shared_ptr<UltraCanvasMenu> headerMenu_;
     std::shared_ptr<UltraCanvasMenu> sheetTabMenu_;
     bool sheetTabMenuEnabled_ = true;
     // The formula bar's function menu and its "fx" button.
@@ -455,6 +533,9 @@ public:
     void ClearCell(int row, int col);
     void ClearSelection();
     void ClearRange(const CellRange& range);
+    // What the Delete key does: every selected cell loses its value, formula
+    // and link and keeps its format. One undo step.
+    void ClearSelectionContents();
     
     // ===== SELECTION =====
     CellAddress GetActiveCell() const;
@@ -607,6 +688,18 @@ public:
     // plain Number format first, as in Excel and LibreOffice.
     void AdjustSelectionDecimalPlaces(int delta);
 
+    // Negative numbers of the selection in red, whatever its number format;
+    // and whether the active cell's are.
+    void SetSelectionNegativeRed(bool red);
+    bool GetActiveCellNegativeRed() const;
+    // The selection's number format as a code ("0.0 \"kg\"", "#,##0;[Red]-#,##0",
+    // see UltraCanvasSpreadsheetNumberFormat.h): the dialog, over the window,
+    // with a preview of the active cell's value.
+    void ShowNumberFormatDialog();
+    // Numbers kept as text in the selection - "1,234.50 €" from an older
+    // version or another program - become numbers. Returns how many did.
+    int ConvertSelectionTextToNumbers();
+
     CellFont GetActiveCellFont() const;
     Color GetActiveCellBackgroundColor() const;
     HorizontalAlignment GetActiveCellHAlign() const;
@@ -635,6 +728,79 @@ public:
     // one) and renames it; a name ValidateSheetName rejects is explained and
     // asked for again.
     void PromptRenameSheet(int index);
+
+    // The menu of the column headers (`columns`) or the row headers, for the
+    // columns or rows selected: format, width or height, insert, delete, clear,
+    // hide and show, cut, copy and paste. A right-click on a header opens it
+    // unless onCellContextMenu is set.
+    void ShowHeaderMenuAt(bool columns, int windowX, int windowY);
+    // Asks for the selected columns' width, or the rows' height, in pixels.
+    void PromptColumnWidth();
+    void PromptRowHeight();
+    // As many rows (columns) as are selected, before them or `after` them; and
+    // the selected ones away. A selection of whole columns inserts and deletes
+    // no rows, and the other way round. Each is one undo step.
+    void InsertSelectedRows(bool after = false);
+    void InsertSelectedColumns(bool after = false);
+    void DeleteSelectedRows();
+    void DeleteSelectedColumns();
+    // Hides the selected columns (rows), or shows the hidden ones among and
+    // directly beside them.
+    void SetSelectedColumnsHidden(bool hidden);
+    void SetSelectedRowsHidden(bool hidden);
+
+    // ===== SPELLING =====
+    // Misspelled words of the text cells in view - not of formulas or numbers
+    // - are underlined, and those of the text being typed, by the shared
+    // checker (UltraCanvasSpellChecker.h) in the language chosen there; a
+    // right-click on one offers corrections, adding it to the dictionary and
+    // ignoring it. Off by default. False when it cannot be turned on: no
+    // dictionary is installed. Defined in UltraCanvasSpreadsheetSpellCheck.cpp.
+    bool SetSpellCheckEnabled(bool enabled);
+    bool IsSpellCheckEnabled() const;
+    void RunSpellCheck();   // checks everything in view again
+    // SetSpellCheckEnabled as a menu or a toolbar button runs it: a message
+    // says why when it cannot be turned on.
+    void RequestSpellCheck(bool enabled);
+    // The misspelled words of a cell, as far as they have been checked.
+    std::vector<SpellError> GetCellSpellErrors(int row, int col) const;
+    // Puts `replacement` where `error` is in the cell's text: one undo step.
+    bool ApplySpellSuggestion(int row, int col, const SpellError& error, const std::string& replacement);
+    // Check spelling, the dictionaries, automatic detection and a recheck:
+    // the Spelling entry of the cell menu, for an application's own menu too.
+    std::vector<MenuItemData> BuildSpellingMenuItems();
+    // The corrections for the misspelled word at a point of the grid
+    // (element-local) in cell (row, col), or for the cell's first one.
+    std::vector<MenuItemData> BuildSpellSuggestionItems(int row, int col, const Point2Di& at);
+    // Opens the menu with the corrections of a misspelled word, the first one
+    // highlighted, so the arrow keys and Enter choose it: what the key set
+    // with UltraCanvasSpellChecker::SetSuggestionShortcut (F7) does. While a
+    // text is typed, the word is the one the caret is in or behind; otherwise
+    // the active cell's, else that of the last entry, else the last one before
+    // the active cell, else the first one after it, of the cells in view - the
+    // cell is selected. Asked again, the one before that. False when no word
+    // is marked.
+    bool OpenSpellSuggestions();
+    // The menu of the active cell - the editor's while a text is typed - with
+    // its first entry highlighted, as the context-menu key and Shift+F10 open it.
+    bool OpenContextMenuAtActiveCell();
+    // Whether a misspelled word entered here is corrected, once
+    // UltraCanvasSpellChecker::SetAutoCorrectOptions has switched that on (on
+    // by default): when the character after it is typed, the last one when the
+    // entry ends. A formula, and a cell with a validation rule, are left as
+    // entered. Each correction is an undo step, and a word whose correction
+    // was undone is not corrected again.
+    void SetAutoCorrectEnabled(bool enabled) { autoCorrectEnabled_ = enabled; }
+    bool IsAutoCorrectEnabled() const { return autoCorrectEnabled_; }
+    // Turned on or off from the grid's own menu, or automatic detection or
+    // correcting as you type switched there: for an application that
+    // remembers them.
+    std::function<void(bool)> onSpellCheckChange;
+    // The checker found the text to be in another language (automatic
+    // detection, off until the menu or SetLanguageDetectionOptions turns it
+    // on). Unset, the grid changes the dictionary to it.
+    std::function<void(const std::string&)> onSpellLanguageSuggested;
+
     // Deletes the sheet - after an OK/Cancel question when it holds any
     // cells. Never the last sheet.
     void RequestRemoveSheet(int index);
@@ -653,6 +819,21 @@ public:
     // the caret before the closing parenthesis), any other cell becomes
     // =NAME().
     void InsertFunction(const std::string& name);
+    // The function menu below the "fx" button (or the active cell, without a
+    // formula bar): for a toolbar button of the application.
+    void OpenFunctionMenu();
+    // The values beside (row, col) a new `functionName` would take - what
+    // InsertFunction("SUM") puts between the brackets: the run of numbers above
+    // the cell, or the one at its left when that is nearer. One blank cell is
+    // bridged; a heading or an earlier total ends the run. start is invalid
+    // when there is none, or the function takes no range.
+    CellRange ProposeFunctionRange(const std::string& functionName, int row, int col) const;
+    // Help while a formula is typed: the functions that start with what was
+    // typed (Tab picks), the arguments still missing greyed behind the text,
+    // the argument at the caret explained. On by default. A bracket left open
+    // is closed when the entry ends, with or without it.
+    bool IsFormulaHelpEnabled() const { return formulaHelpEnabled_; }
+    void SetFormulaHelpEnabled(bool enabled);
     
     // ===== MERGE CELLS =====
     bool MergeSelection();
@@ -694,6 +875,7 @@ public:
     void AutoFitRowHeight(int row);
     void AutoFitSelectedRows();
     void SetRowHidden(int row, bool hidden);
+    void SetRowsHidden(int first, int last, bool hidden);
     bool IsRowHidden(int row) const;
     void InsertRows(int count = 1);
     void InsertRowsAt(int row, int count = 1);
@@ -726,6 +908,34 @@ public:
     // shows it, its borders - as the grid draws it; printing draws its pages
     // with it (UltraCanvasSpreadsheetPrint.h).
     static void PaintCell(IRenderContext* ctx, const SpreadsheetSheet& sheet, int row, int col, const Rect2Di& bounds);
+
+    // What PaintCell draws of a cell, and how. The grid and the print pages
+    // draw the fills of a row first and its values over them, so that a text
+    // can run over the empty cells beside its own.
+    struct CellPaintOptions {
+        bool background = true;           // the fill and a data bar
+        bool content = true;              // the value, the borders, the comment corner
+        int overflowLeft = 0;             // pixels the text may reach beyond the cell
+        int overflowRight = 0;
+        bool faded = false;               // cut, not pasted yet: the value in a pale tone
+        std::optional<std::string> text;  // in place of the value: what is being typed
+        std::vector<std::pair<size_t, size_t>> misspelled;   // byte offset and length of words to underline
+        std::vector<Rect2Df>* misspelledAt = nullptr;        // takes where each of them was drawn
+    };
+    static void PaintCell(IRenderContext* ctx, const SpreadsheetSheet& sheet, int row, int col, const Rect2Di& bounds,
+                          const CellPaintOptions& options);
+
+    // How far a text too long for its cell reaches over the empty cells beside
+    // it: to the right, to the left when it is aligned right, both ways when
+    // centred. Nothing for a number, a wrapped or merged cell, a text of
+    // several lines, or a neighbour that holds something. `width` is the cell's.
+    struct CellTextOverflow {
+        int left = 0, right = 0;          // pixels beyond the cell
+        int firstCol = 0, lastCol = 0;    // the columns the text covers
+        bool Any() const { return left > 0 || right > 0; }
+    };
+    static CellTextOverflow GetCellTextOverflow(IRenderContext* ctx, const SpreadsheetSheet& sheet, int row, int col,
+                                                int width);
     bool HasClipboardData() const { return clipboardOp_ != ClipboardOperation::NoOperation; }
     void ClearClipboard();
     
@@ -874,11 +1084,13 @@ public:
     // button, or -1 when the selection has not been sorted that way.
     int  GetHeaderSortColumn() const;
     bool GetHeaderSortAscending() const { return headerSortAscending_; }
-    // A header sort of a block that holds formulas first asks, in an
-    // OK/Cancel warning, whether to go ahead: the formulas move with their
-    // rows but keep their references. On by default.
+    // A header sort of a block with formulas that read other rows (=E2+D3)
+    // first asks, in an OK/Cancel warning, whether to go ahead: formulas move
+    // with their rows, so those read other data after it. On by default.
     bool IsSortFormulaWarningEnabled() const { return sortFormulaWarningEnabled_; }
     void SetSortFormulaWarningEnabled(bool enabled) { sortFormulaWarningEnabled_ = enabled; }
+    // Over the selected block (its first row the headers), or all the sheet
+    // holds when a single row or cell is selected.
     void SetAutoFilter();
     void RemoveAutoFilter();
     void ApplyFilter(int column, const ColumnFilter& filter);
@@ -1125,6 +1337,7 @@ private:
     // A typed plain value into a cell of the active sheet: an undo step,
     // onCellChange, and the formulas that read it recalculated.
     void SetCellFromEntry(int row, int col, const std::string& text);
+    static bool PersonWritesDecimalComma();
     // After a commit: checks the entry against the cell's rule and, when it
     // breaks it, asks (onValidationFailed or the dialog) and acts on the answer.
     void CheckEnteredValue(int row, int col, const std::string& entered, SpreadsheetEditMode mode,
@@ -1139,6 +1352,9 @@ private:
     void RenderValidationListButton(IRenderContext* ctx);
     Point2Di CellToScreen(int row, int col) const;
     Rect2Df CellAreaRect() const;   // the scrolling cell area, below/right of the headers
+    // Where a range is drawn, ending just outside the cell area where it goes
+    // on beyond it: the last row's own place is further than a line can be drawn.
+    Rect2Df RangeOnScreen(const CellRange& range) const;
     CellAddress ScreenToCell(int x, int y) const;
     CellRange GetVisibleRange() const;
     bool IsCellVisible(int row, int col) const;

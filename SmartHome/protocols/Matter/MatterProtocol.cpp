@@ -1,1964 +1,1621 @@
 // MatterProtocol.cpp
-// Matter (CHIP) Protocol Implementation with connectedhomeip SDK
-// Version: 1.1.0
-// Last Modified: 2025-12-08
+// The Matter backend on the in-tree stack (protocols/Matter/stack).
+// Version: 2.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "MatterProtocol.h"
-#include "UltraCanvasTextUtils.h"   // ParseFloatClassic - locale-independent, non-throwing
+#include "MatterDevices.h"
+#include "MatterCertificate.h"
+#include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8 / GetEnvUtf8
+
+#include <algorithm>
 #include <charconv>
 #include <chrono>
-#include <sstream>
-#include <iomanip>
-#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
 #include <fstream>
-#include <random>
+#include <system_error>
 
-// ===== MATTER SDK INTEGRATION =====
-#include <atomic>
-#include <condition_variable>
-#include <functional>
-#include <mutex>
-#include <thread>
-
-#ifdef ULTRACANVAS_WITH_MATTER
-// connectedhomeip. The set mirrors what chip-tool's controller set-up pulls
-// in; ExamplePersistentStorage and the example credentials issuer are SDK
-// example code compiled into this target by SmartHome/CMakeLists.txt.
-#include <platform/CHIPDeviceLayer.h>
-#include <platform/PlatformManager.h>
-#include <controller/CHIPDeviceController.h>
-#include <controller/CHIPDeviceControllerFactory.h>
-#include <controller/CommissioningDelegate.h>
-#include <controller/DeviceDiscoveryDelegate.h>
-#include <controller/ExampleOperationalCredentialsIssuer.h>
-#include <controller/ExamplePersistentStorage.h>
-#include <controller/InvokeInteraction.h>
-#include <controller/SetUpCodePairer.h>
-#include <app/InteractionModelEngine.h>
-#include <app/ReadClient.h>
-#include <app/WriteClient.h>
-#include <app-common/zap-generated/cluster-objects.h>
-#include <app-common/zap-generated/ids/Clusters.h>
-#include <credentials/GroupDataProviderImpl.h>
-#include <credentials/PersistentStorageOpCertStore.h>
-#include <credentials/attestation_verifier/DefaultDeviceAttestationVerifier.h>
-#include <credentials/attestation_verifier/FileAttestationTrustStore.h>
-#include <credentials/attestation_verifier/TestPAAStore.h>
-#include <crypto/DefaultSessionKeystore.h>
-#include <crypto/PersistentStorageOperationalKeystore.h>
-#include <data-model-providers/codegen/Instance.h>
-#include <lib/core/CASEAuthTag.h>
-#include <lib/core/TLVReader.h>
-#include <lib/support/CHIPMem.h>
-#include <lib/core/ErrorStr.h>
-#include <lib/support/TestGroupData.h>
-#endif // ULTRACANVAS_WITH_MATTER
+#if !defined(_WIN32)
+#include <sys/stat.h>
+#endif
 
 namespace UltraCanvas {
 namespace SmartHome {
 
-// ===== MATTER DEVICE TYPE IDS =====
-namespace MatterDeviceTypes {
-    constexpr uint32_t OnOffLight = 0x0100;
-    constexpr uint32_t DimmableLight = 0x0101;
-    constexpr uint32_t ColorTemperatureLight = 0x010C;
-    constexpr uint32_t ExtendedColorLight = 0x010D;
-    constexpr uint32_t OnOffPlug = 0x010A;
-    constexpr uint32_t DimmablePlug = 0x010B;
-    constexpr uint32_t OnOffSwitch = 0x0103;
-    constexpr uint32_t DimmerSwitch = 0x0104;
-    constexpr uint32_t ColorDimmerSwitch = 0x0105;
-    constexpr uint32_t Thermostat = 0x0301;
-    constexpr uint32_t DoorLock = 0x000A;
-    constexpr uint32_t WindowCovering = 0x0202;
-    constexpr uint32_t Fan = 0x002B;
-    constexpr uint32_t TemperatureSensor = 0x0302;
-    constexpr uint32_t HumiditySensor = 0x0307;
-    constexpr uint32_t OccupancySensor = 0x0107;
-    constexpr uint32_t ContactSensor = 0x0015;
-    constexpr uint32_t LightSensor = 0x0106;
-    constexpr uint32_t SmokeDetector = 0x0076;
-    constexpr uint32_t Speaker = 0x0022;
-}
-
-// ===== MATTER CLUSTER IDS =====
-namespace MatterClusters {
-    constexpr uint32_t Identify = 0x0003;
-    constexpr uint32_t Groups = 0x0004;
-    constexpr uint32_t Scenes = 0x0005;
-    constexpr uint32_t OnOff = 0x0006;
-    constexpr uint32_t LevelControl = 0x0008;
-    constexpr uint32_t Descriptor = 0x001D;
-    constexpr uint32_t Binding = 0x001E;
-    constexpr uint32_t BasicInformation = 0x0028;
-    constexpr uint32_t OTAProvider = 0x0029;
-    constexpr uint32_t OTARequestor = 0x002A;
-    constexpr uint32_t GeneralCommissioning = 0x0030;
-    constexpr uint32_t NetworkCommissioning = 0x0031;
-    constexpr uint32_t OperationalCredentials = 0x003E;
-    constexpr uint32_t GroupKeyManagement = 0x003F;
-    constexpr uint32_t DoorLock = 0x0101;
-    constexpr uint32_t WindowCovering = 0x0102;
-    constexpr uint32_t Thermostat = 0x0201;
-    constexpr uint32_t FanControl = 0x0202;
-    constexpr uint32_t ColorControl = 0x0300;
-    constexpr uint32_t TemperatureMeasurement = 0x0402;
-    constexpr uint32_t RelativeHumidityMeasurement = 0x0405;
-    constexpr uint32_t OccupancySensing = 0x0406;
-}
-
-// ===== MATTER SDK WRAPPER CLASS =====
-//
-// Everything that touches connectedhomeip lives here, behind
-// ULTRACANVAS_WITH_MATTER. The shape follows chip-tool's own controller
-// set-up (examples/chip-tool/commands/common/CHIPCommand.cpp), which is the
-// one recipe the SDK keeps working: file-backed storage, persistent keystores,
-// the example credentials issuer generating this controller's operational
-// certificate chain, a DeviceCommissioner set up through the factory, the
-// default IPK installed for the fabric, and the test PAA store for device
-// attestation unless a directory of production PAAs is given.
-//
-// Threading: connectedhomeip runs on its own event loop and its objects may
-// only be touched from that thread. Every call that reaches the SDK is
-// therefore scheduled onto that thread with PlatformMgr().ScheduleWork, and
-// the synchronous methods below wait for the outcome on a condition variable.
-// They must not be called from the SDK's own callbacks.
-
-class MatterProtocol::MatterSDKWrapper
-#ifdef ULTRACANVAS_WITH_MATTER
-    : public chip::Controller::DevicePairingDelegate,
-      public chip::Controller::DeviceDiscoveryDelegate
-#endif
-{
-public:
-    MatterProtocol* protocol = nullptr;
-
-    // Where the fabric lives between runs, and where production PAA
-    // certificates would be looked for. Both set before Initialize().
-    std::string storageDirectory;
-    std::string paaTrustStorePath;
-
-    // What a synchronous caller waits on while the SDK thread does the work.
-    struct Outcome {
-        std::mutex m;
-        std::condition_variable cv;
-        bool done = false;
-        bool ok = false;
-        std::string value;
-
-        void Finish(bool success, std::string v = {}) {
-            std::lock_guard<std::mutex> lock(m);
-            if (done) return;   // first answer wins; late errors are noise
-            done = true;
-            ok = success;
-            value = std::move(v);
-            cv.notify_all();
-        }
-        bool Wait(uint32_t timeoutMs) {
-            std::unique_lock<std::mutex> lock(m);
-            cv.wait_for(lock, std::chrono::milliseconds(timeoutMs), [&] { return done; });
-            return done && ok;
-        }
-    };
-    static constexpr uint32_t kRequestTimeoutMs = 15000;
-    static constexpr uint16_t kTimedInvokeMs = 10000;
-
-#ifdef ULTRACANVAS_WITH_MATTER
-    // ----- what a commissioner is made of -----
-    ::PersistentStorage storage;                                      // file-backed (chip-tool's, global namespace)
-    chip::PersistentStorageOperationalKeystore operationalKeystore;
-    chip::Credentials::PersistentStorageOpCertStore opCertStore;
-    chip::Crypto::DefaultSessionKeystore sessionKeystore;
-    chip::Credentials::GroupDataProviderImpl groupDataProvider;
-    chip::Controller::ExampleOperationalCredentialsIssuer opCredsIssuer;
-    chip::Crypto::P256Keypair controllerKey;
-    uint8_t nocBuffer[chip::Credentials::kMaxCHIPCertLength];
-    uint8_t icacBuffer[chip::Credentials::kMaxCHIPCertLength];
-    uint8_t rcacBuffer[chip::Credentials::kMaxCHIPCertLength];
-    std::unique_ptr<chip::Credentials::FileAttestationTrustStore> paaStore;
-    std::unique_ptr<chip::Controller::DeviceCommissioner> commissioner;
-
-    chip::FabricId fabricId = 1;
-    chip::NodeId localNodeId = 112233;
-    std::atomic<uint64_t> nextNodeId{0x100};
-    bool stackUp = false;
-    bool eventLoopRunning = false;
-
-    // Commissioning in flight: node id handed to PairDevice, awaiting
-    // OnCommissioningComplete.
-    std::atomic<uint64_t> commissioningNodeId{0};
-
-    // Commissionable nodes seen since StartDiscovery.
-    struct DiscoveredNode {
-        std::string InstanceName;
-        std::string DeviceName;
-        uint16_t VendorId = 0;
-        uint16_t ProductId = 0;
-        uint16_t Discriminator = 0;
-        std::string Address;
-    };
-    std::vector<DiscoveredNode> discoveredNodes;
-    std::mutex discoveryMutex;
-
-    // ----- running on the SDK thread -----
-
-    static void Trampoline(intptr_t arg) {
-        auto* fn = reinterpret_cast<std::function<void()>*>(arg);
-        (*fn)();
-        delete fn;
-    }
-
-    bool RunOnChipThread(std::function<void()> fn) {
-        if (!eventLoopRunning) {
-            // Before the loop runs, the stack is ours to use directly.
-            fn();
-            return true;
-        }
-        auto* heap = new std::function<void()>(std::move(fn));
-        if (chip::DeviceLayer::PlatformMgr().ScheduleWork(&Trampoline,
-                                                          reinterpret_cast<intptr_t>(heap)) != CHIP_NO_ERROR) {
-            delete heap;
-            return false;
-        }
-        return true;
-    }
-
-    // Runs `fn` on the SDK thread and waits for it to return. Only for work
-    // that completes synchronously there; anything that ends in a callback
-    // uses an Outcome of its own.
-    bool RunOnChipThreadAndWait(std::function<void()> fn) {
-        auto outcome = std::make_shared<Outcome>();
-        if (!RunOnChipThread([fn = std::move(fn), outcome]() {
-                fn();
-                outcome->Finish(true);
-            })) {
-            return false;
-        }
-        return outcome->Wait(kRequestTimeoutMs);
-    }
-
-    static std::string ErrorText(CHIP_ERROR err) {
-        return err.AsString() ? std::string(err.AsString()) : std::to_string(err.AsInteger());
-    }
-
-    // ----- session to a commissioned node -----
-    //
-    // A CASE session is set up (or reused) by GetConnectedDevice, which
-    // answers through a pair of C callbacks. The context keeps those callback
-    // objects alive until one of them has fired.
-
-    using OnSession = std::function<void(chip::Messaging::ExchangeManager&, const chip::SessionHandle&)>;
-    using OnNoSession = std::function<void(CHIP_ERROR)>;
-
-    struct ConnectContext {
-        OnSession onSession;
-        OnNoSession onNoSession;
-        chip::Callback::Callback<chip::OnDeviceConnected> connected;
-        chip::Callback::Callback<chip::OnDeviceConnectionFailure> failed;
-
-        ConnectContext(OnSession s, OnNoSession f)
-            : onSession(std::move(s)), onNoSession(std::move(f)),
-              connected(&ConnectContext::OnConnected, this),
-              failed(&ConnectContext::OnFailed, this) {}
-
-        static void OnConnected(void* ctx, chip::Messaging::ExchangeManager& exchangeMgr,
-                                const chip::SessionHandle& session) {
-            auto* self = static_cast<ConnectContext*>(ctx);
-            self->onSession(exchangeMgr, session);
-            delete self;
-        }
-        static void OnFailed(void* ctx, const chip::ScopedNodeId&, CHIP_ERROR error) {
-            auto* self = static_cast<ConnectContext*>(ctx);
-            self->onNoSession(error);
-            delete self;
-        }
-    };
-
-    // Must be called on the SDK thread.
-    void WithSession(chip::NodeId nodeId, OnSession onSession, OnNoSession onNoSession) {
-        if (!commissioner) {
-            onNoSession(CHIP_ERROR_INCORRECT_STATE);
-            return;
-        }
-        auto* ctx = new ConnectContext(std::move(onSession), std::move(onNoSession));
-        CHIP_ERROR err = commissioner->GetConnectedDevice(nodeId, &ctx->connected, &ctx->failed);
-        if (err != CHIP_NO_ERROR) {
-            ctx->onNoSession(err);
-            delete ctx;
-        }
-    }
-
-    // ----- TLV to text -----
-    //
-    // Attribute values cross the facade as strings. This renders the
-    // primitive TLV types; structures and lists are named, not expanded.
-    static std::string TlvToString(chip::TLV::TLVReader& reader) {
-        using namespace chip::TLV;
-        switch (reader.GetType()) {
-            case kTLVType_Boolean: { bool v = false; (void)reader.Get(v); return v ? "true" : "false"; }
-            case kTLVType_SignedInteger: { int64_t v = 0; (void)reader.Get(v); return std::to_string(v); }
-            case kTLVType_UnsignedInteger: { uint64_t v = 0; (void)reader.Get(v); return std::to_string(v); }
-            case kTLVType_FloatingPointNumber: { double v = 0; (void)reader.Get(v); return std::to_string(v); }
-            case kTLVType_UTF8String: {
-                chip::CharSpan span;
-                if (reader.Get(span) != CHIP_NO_ERROR) return {};
-                return std::string(span.data(), span.size());
-            }
-            case kTLVType_ByteString: {
-                chip::ByteSpan span;
-                if (reader.Get(span) != CHIP_NO_ERROR) return {};
-                std::ostringstream hex;
-                hex << std::hex << std::setfill('0');
-                for (uint8_t b : span) hex << std::setw(2) << static_cast<int>(b);
-                return hex.str();
-            }
-            case kTLVType_Null: return "null";
-            case kTLVType_Structure: return "<structure>";
-            case kTLVType_Array: return "<array>";
-            case kTLVType_List: return "<list>";
-            default: return "<unknown>";
-        }
-    }
-
-    // ----- read / subscribe -----
-    //
-    // One ReadClient per request. It deletes itself from OnDone, which the
-    // SDK guarantees to call last, for reads and subscriptions alike.
-
-    class AttributeReader : public chip::app::ReadClient::Callback {
-    public:
-        std::function<void(bool, const std::string&)> onValue;
-        std::unique_ptr<chip::app::ReadClient> client;
-        bool subscription = false;
-        bool answered = false;
-
-        void OnAttributeData(const chip::app::ConcreteDataAttributePath&, chip::TLV::TLVReader* data,
-                             const chip::app::StatusIB& status) override {
-            answered = true;
-            if (status.IsSuccess() && data) {
-                chip::TLV::TLVReader copy;
-                copy.Init(*data);
-                onValue(true, TlvToString(copy));
-            } else {
-                onValue(false, "");
-            }
-        }
-        void OnError(CHIP_ERROR error) override {
-            answered = true;
-            onValue(false, ErrorText(error));
-        }
-        void OnDone(chip::app::ReadClient*) override {
-            if (!answered) onValue(false, "");
-            delete this;
-        }
-        void OnDeallocatePaths(chip::app::ReadPrepareParams&& params) override {
-            delete[] params.mpAttributePathParamsList;
-        }
-    };
-
-    // Must be called on the SDK thread, with a live session.
-    void StartRead(chip::Messaging::ExchangeManager& exchangeMgr, const chip::SessionHandle& session,
-                   chip::EndpointId endpoint, chip::ClusterId cluster, chip::AttributeId attribute,
-                   bool subscribe, uint16_t minInterval, uint16_t maxInterval,
-                   std::function<void(bool, const std::string&)> onValue) {
-        auto* reader = new AttributeReader();
-        reader->onValue = std::move(onValue);
-        reader->subscription = subscribe;
-        reader->client = std::make_unique<chip::app::ReadClient>(
-            chip::app::InteractionModelEngine::GetInstance(), &exchangeMgr, *reader,
-            subscribe ? chip::app::ReadClient::InteractionType::Subscribe
-                      : chip::app::ReadClient::InteractionType::Read);
-
-        chip::app::ReadPrepareParams params(session);
-        auto* path = new chip::app::AttributePathParams[1]{
-            chip::app::AttributePathParams(endpoint, cluster, attribute)};
-        params.mpAttributePathParamsList = path;
-        params.mAttributePathParamsListSize = 1;
-
-        CHIP_ERROR err;
-        if (subscribe) {
-            params.mMinIntervalFloorSeconds = minInterval;
-            params.mMaxIntervalCeilingSeconds = maxInterval;
-            params.mKeepSubscriptions = true;
-            err = reader->client->SendAutoResubscribeRequest(std::move(params));
-        } else {
-            err = reader->client->SendRequest(params);
-            delete[] path;   // a plain read does not take ownership
-        }
-        if (err != CHIP_NO_ERROR) {
-            reader->onValue(false, ErrorText(err));
-            delete reader;
-        }
-    }
-
-    // ----- write -----
-
-    class AttributeWriter : public chip::app::WriteClient::Callback {
-    public:
-        std::shared_ptr<Outcome> outcome;
-        std::unique_ptr<chip::app::WriteClient> client;
-
-        void OnResponse(const chip::app::WriteClient*, const chip::app::ConcreteDataAttributePath&,
-                        chip::app::StatusIB status) override {
-            outcome->Finish(status.IsSuccess(), status.IsSuccess() ? "" : "device rejected the write");
-        }
-        void OnError(const chip::app::WriteClient*, CHIP_ERROR error) override {
-            outcome->Finish(false, ErrorText(error));
-        }
-        void OnDone(chip::app::WriteClient*) override {
-            outcome->Finish(false, "no response");
-            delete this;
-        }
-    };
-
-    // The facade carries values as text and does not know the attribute's
-    // type. "true"/"false" go as booleans, integers as signed integers,
-    // numbers with a point as doubles, everything else as a string. The
-    // device checks the type against its schema and refuses a mismatch,
-    // which is reported as a failed write — it cannot silently take a wrong
-    // one.
-    //
-    // Read with from_chars and ParseFloatClassic rather than std::stoll /
-    // std::stod. Those two consult LC_NUMERIC — and the Linux backend calls
-    // setlocale(LC_ALL, "") for XIM — so on a comma-decimal desktop
-    // std::stod("1.5") stops at the point and yields 1, silently writing a
-    // different value than the caller asked for. They also throw on input the
-    // character guards below still let through - std::stoll("--"), or a
-    // number too large for int64_t - which would unwind out of the SDK's
-    // write path. Neither replacement throws: text that is not a number
-    // after all falls through to the string encoding, where the device's
-    // schema check reports it as a failed write. The float parse has to
-    // consume the whole string too, so "1e" goes as text rather than as the
-    // 1 that std::stod quietly made of it.
-    template <typename Encoder>
-    static CHIP_ERROR EncodeTextValue(Encoder&& encode, const std::string& text) {
-        if (text == "true" || text == "false") return encode(text == "true");
-        if (!text.empty() && text.find_first_not_of("-0123456789") == std::string::npos) {
-            int64_t whole = 0;
-            const char* const end = text.data() + text.size();
-            const auto parsed = std::from_chars(text.data(), end, whole);
-            if (parsed.ec == std::errc{} && parsed.ptr == end) return encode(whole);
-        }
-        if (!text.empty() && text.find_first_not_of("-0123456789.eE") == std::string::npos) {
-            double number = 0;
-            const char* const end = text.data() + text.size();
-            if (UltraCanvas::ParseFloatClassic(text.data(), end, number) == end) {
-                return encode(number);
-            }
-        }
-        return encode(chip::CharSpan(text.data(), text.size()));
-    }
-
-    // Must be called on the SDK thread, with a live session.
-    void StartWrite(chip::Messaging::ExchangeManager& exchangeMgr, const chip::SessionHandle& session,
-                    chip::EndpointId endpoint, chip::ClusterId cluster, chip::AttributeId attribute,
-                    const std::string& text, std::shared_ptr<Outcome> outcome) {
-        auto* writer = new AttributeWriter();
-        writer->outcome = outcome;
-        writer->client = std::make_unique<chip::app::WriteClient>(&exchangeMgr, writer, chip::NullOptional);
-
-        chip::app::AttributePathParams path(endpoint, cluster, attribute);
-        CHIP_ERROR err = EncodeTextValue(
-            [&](auto value) { return writer->client->EncodeAttribute(path, value); }, text);
-        if (err == CHIP_NO_ERROR) err = writer->client->SendWriteRequest(session);
-        if (err != CHIP_NO_ERROR) {
-            outcome->Finish(false, ErrorText(err));
-            delete writer;
-        }
-    }
-
-    // ----- invoke -----
-
-    // Must be called on the SDK thread, with a live session. The response
-    // type is whatever the request declares; only success or failure is
-    // reported back.
-    template <typename RequestT>
-    void StartInvoke(chip::Messaging::ExchangeManager& exchangeMgr, const chip::SessionHandle& session,
-                     chip::EndpointId endpoint, const RequestT& request, std::shared_ptr<Outcome> outcome) {
-        using ResponseT = typename RequestT::ResponseType;
-        // Some commands (door locks, for one) must be timed: the device is
-        // told a deadline first, so a delayed replay cannot act on it.
-        chip::Optional<uint16_t> timedInvokeTimeoutMs;
-        if (RequestT::MustUseTimedInvoke()) timedInvokeTimeoutMs.SetValue(kTimedInvokeMs);
-        CHIP_ERROR err = chip::Controller::InvokeCommandRequest(
-            &exchangeMgr, session, endpoint, request,
-            [outcome](const chip::app::ConcreteCommandPath&, const chip::app::StatusIB& status,
-                      const ResponseT&) {
-                outcome->Finish(status.IsSuccess(), status.IsSuccess() ? "" : "device returned an error status");
-            },
-            [outcome](CHIP_ERROR error) { outcome->Finish(false, ErrorText(error)); },
-            timedInvokeTimeoutMs);
-        if (err != CHIP_NO_ERROR) outcome->Finish(false, ErrorText(err));
-    }
-
-    // Connects, invokes, waits. Called from application threads.
-    template <typename RequestT>
-    bool Invoke(chip::NodeId nodeId, chip::EndpointId endpoint, const RequestT& request) {
-        auto outcome = std::make_shared<Outcome>();
-        const bool scheduled = RunOnChipThread([this, nodeId, endpoint, request, outcome]() {
-            WithSession(nodeId,
-                [this, endpoint, request, outcome](chip::Messaging::ExchangeManager& em,
-                                                   const chip::SessionHandle& s) {
-                    StartInvoke(em, s, endpoint, request, outcome);
-                },
-                [outcome](CHIP_ERROR error) { outcome->Finish(false, ErrorText(error)); });
-        });
-        if (!scheduled) return false;
-        const bool ok = outcome->Wait(kRequestTimeoutMs);
-        if (!ok && protocol) {
-            protocol->Log(1, "Matter command to node " + std::to_string(nodeId) + " failed: " +
-                              (outcome->value.empty() ? std::string("timed out") : outcome->value));
-        }
-        return ok;
-    }
-#endif
-
-    // ===== LIFECYCLE =====
-
-    bool Initialize(const std::string& storagePath) {
-#ifdef ULTRACANVAS_WITH_MATTER
-        storageDirectory = storagePath;
-
-        CHIP_ERROR err = chip::Platform::MemoryInit();
-        if (err != CHIP_NO_ERROR) return Fail("MemoryInit", err);
-        err = chip::DeviceLayer::PlatformMgr().InitChipStack();
-        if (err != CHIP_NO_ERROR) return Fail("InitChipStack", err);
-        stackUp = true;
-
-        // Storage: an ini file under storagePath, so the fabric and the
-        // controller's credentials survive a restart. chip-tool's own class.
-        err = storage.Init("ultracanvas", storagePath.empty() ? nullptr : storagePath.c_str());
-        if (err != CHIP_NO_ERROR) return Fail("storage Init", err);
-        err = operationalKeystore.Init(&storage);
-        if (err != CHIP_NO_ERROR) return Fail("operational keystore Init", err);
-        err = opCertStore.Init(&storage);
-        if (err != CHIP_NO_ERROR) return Fail("operational cert store Init", err);
-
-        groupDataProvider.SetStorageDelegate(&storage);
-        groupDataProvider.SetSessionKeystore(&sessionKeystore);
-        err = groupDataProvider.Init();
-        if (err != CHIP_NO_ERROR) return Fail("group data provider Init", err);
-
-        chip::Controller::FactoryInitParams factoryParams;
-        factoryParams.fabricIndependentStorage = &storage;
-        factoryParams.operationalKeystore = &operationalKeystore;
-        factoryParams.opCertStore = &opCertStore;
-        factoryParams.sessionKeystore = &sessionKeystore;
-        factoryParams.groupDataProvider = &groupDataProvider;
-        factoryParams.dataModelProvider = chip::app::CodegenDataModelProviderInstance(&storage);
-        factoryParams.enableServerInteractions = false;
-        err = chip::Controller::DeviceControllerFactory::GetInstance().Init(factoryParams);
-        if (err != CHIP_NO_ERROR) return Fail("DeviceControllerFactory Init", err);
-        return true;
-#else
-        (void)storagePath;
-        return true;
-#endif
-    }
-
-    bool InitializeController() {
-#ifdef ULTRACANVAS_WITH_MATTER
-        // This controller's own operational credentials: a root CA and NOC
-        // minted by the example issuer. That issuer is what chip-tool uses;
-        // it is not a production PKI, and STATUS.md says so.
-        CHIP_ERROR err = opCredsIssuer.Initialize(storage);
-        if (err != CHIP_NO_ERROR) return Fail("credentials issuer Initialize", err);
-        err = controllerKey.Initialize(chip::Crypto::ECPKeyTarget::ECDSA);
-        if (err != CHIP_NO_ERROR) return Fail("controller keypair Initialize", err);
-
-        chip::MutableByteSpan noc(nocBuffer), icac(icacBuffer), rcac(rcacBuffer);
-        err = opCredsIssuer.GenerateNOCChainAfterValidation(localNodeId, fabricId, chip::kUndefinedCATs,
-                                                             controllerKey.Pubkey(), rcac, icac, noc);
-        if (err != CHIP_NO_ERROR) return Fail("GenerateNOCChain", err);
-
-        // Device attestation: production PAAs from a directory when one is
-        // configured, otherwise the SDK's test PAAs, which accept test
-        // devices (chip-tool's default too).
-        const chip::Credentials::AttestationTrustStore* trustStore = nullptr;
-        if (!paaTrustStorePath.empty()) {
-            paaStore = std::make_unique<chip::Credentials::FileAttestationTrustStore>(paaTrustStorePath.c_str());
-            trustStore = paaStore.get();
-        } else {
-            trustStore = chip::Credentials::GetTestAttestationTrustStore();
-            if (protocol) protocol->Log(1, "Matter: using the SDK's test PAA store; production devices will not attest");
-        }
-
-        chip::Controller::SetupParams params;
-        params.operationalCredentialsDelegate = &opCredsIssuer;
-        params.operationalKeypair = &controllerKey;
-        params.controllerNOC = noc;
-        params.controllerICAC = icac;
-        params.controllerRCAC = rcac;
-        params.controllerVendorId = chip::VendorId::TestVendor1;
-        params.pairingDelegate = this;
-        params.permitMultiControllerFabrics = true;
-        params.deviceAttestationVerifier = chip::Credentials::GetDefaultDACVerifier(trustStore);
-
-        commissioner = std::make_unique<chip::Controller::DeviceCommissioner>();
-        err = chip::Controller::DeviceControllerFactory::GetInstance().SetupCommissioner(params, *commissioner);
-        if (err != CHIP_NO_ERROR) return Fail("SetupCommissioner", err);
-
-        // The fabric's IPK, without which no device can be commissioned.
-        const chip::FabricIndex fabricIndex = commissioner->GetFabricIndex();
-        uint8_t compressedFabricId[sizeof(uint64_t)];
-        chip::MutableByteSpan compressedSpan(compressedFabricId);
-        err = commissioner->GetCompressedFabricIdBytes(compressedSpan);
-        if (err != CHIP_NO_ERROR) return Fail("GetCompressedFabricIdBytes", err);
-        err = chip::GroupTesting::InitData(&groupDataProvider, fabricIndex, compressedSpan);
-        if (err != CHIP_NO_ERROR) return Fail("group data InitData", err);
-        err = chip::Credentials::SetSingleIpkEpochKey(&groupDataProvider, fabricIndex,
-                                                      chip::GroupTesting::DefaultIpkValue::GetDefaultIpk(),
-                                                      compressedSpan);
-        if (err != CHIP_NO_ERROR) return Fail("SetSingleIpkEpochKey", err);
-
-        commissioner->RegisterDeviceDiscoveryDelegate(this);
-        fabricId = commissioner->GetFabricId();
-        localNodeId = commissioner->GetNodeId();
-
-        // From here on the SDK owns its thread; everything else goes through
-        // RunOnChipThread.
-        err = chip::DeviceLayer::PlatformMgr().StartEventLoopTask();
-        if (err != CHIP_NO_ERROR) return Fail("StartEventLoopTask", err);
-        eventLoopRunning = true;
-        return true;
-#else
-        return true;
-#endif
-    }
-
-    void Shutdown() {
-#ifdef ULTRACANVAS_WITH_MATTER
-        if (eventLoopRunning) {
-            (void)chip::DeviceLayer::PlatformMgr().StopEventLoopTask();
-            eventLoopRunning = false;
-        }
-        if (commissioner) {
-            commissioner->Shutdown();
-            commissioner.reset();
-        }
-        chip::Controller::DeviceControllerFactory::GetInstance().Shutdown();
-        if (stackUp) {
-            chip::DeviceLayer::PlatformMgr().Shutdown();
-            stackUp = false;
-            chip::Platform::MemoryShutdown();
-        }
-#endif
-    }
-
-#ifdef ULTRACANVAS_WITH_MATTER
-    bool Fail(const char* what, CHIP_ERROR err) {
-        if (protocol) protocol->Log(0, std::string("Matter: ") + what + " failed: " + ErrorText(err));
-        return false;
-    }
-
-    // ----- DevicePairingDelegate -----
-
-    void OnStatusUpdate(chip::Controller::DevicePairingDelegate::Status status) override {
-        if (!protocol) return;
-        switch (status) {
-            case chip::Controller::DevicePairingDelegate::SecurePairingSuccess:
-                protocol->Log(3, "Matter: PASE session established"); break;
-            case chip::Controller::DevicePairingDelegate::SecurePairingFailed:
-                protocol->Log(1, "Matter: PASE session failed"); break;
-        }
-    }
-
-    void OnPairingComplete(CHIP_ERROR error) override {
-        if (error != CHIP_NO_ERROR && protocol) {
-            // Commissioning never started; OnCommissioningComplete will not fire.
-            protocol->OnCommissioningComplete(commissioningNodeId.exchange(0), false,
-                                              "pairing failed: " + ErrorText(error));
-        }
-    }
-
-    void OnCommissioningComplete(chip::NodeId nodeId, CHIP_ERROR error) override {
-        commissioningNodeId = 0;
-        if (protocol) {
-            protocol->OnCommissioningComplete(nodeId, error == CHIP_NO_ERROR,
-                                              error == CHIP_NO_ERROR ? "" : ErrorText(error));
-        }
-    }
-
-    // ----- DeviceDiscoveryDelegate -----
-
-    void OnDiscoveredDevice(const chip::Dnssd::CommissionNodeData& nodeData) override {
-        DiscoveredNode node;
-        node.InstanceName = nodeData.instanceName;
-        node.DeviceName = nodeData.deviceName;
-        node.VendorId = nodeData.vendorId;
-        node.ProductId = nodeData.productId;
-        node.Discriminator = nodeData.longDiscriminator;
-        if (nodeData.numIPs > 0) {
-            char buffer[chip::Inet::IPAddress::kMaxStringLength];
-            nodeData.ipAddress[0].ToString(buffer);
-            node.Address = buffer;
-        }
-        {
-            std::lock_guard<std::mutex> lock(discoveryMutex);
-            discoveredNodes.push_back(node);
-        }
-        if (protocol) {
-            protocol->Log(2, "Matter: commissionable node " + node.InstanceName + " (" +
-                              node.DeviceName + ", discriminator " + std::to_string(node.Discriminator) + ")");
-        }
-    }
-#endif
-
-    // ===== DISCOVERY =====
-
-    bool StartDiscovery() {
-#ifdef ULTRACANVAS_WITH_MATTER
-        {
-            std::lock_guard<std::mutex> lock(discoveryMutex);
-            discoveredNodes.clear();
-        }
-        bool ok = false;
-        RunOnChipThreadAndWait([this, &ok]() {
-            if (!commissioner) return;
-            ok = commissioner->DiscoverCommissionableNodes(chip::Dnssd::DiscoveryFilter()) == CHIP_NO_ERROR;
-        });
-        return ok;
-#else
-        return true;
-#endif
-    }
-
-    void StopDiscovery() {
-#ifdef ULTRACANVAS_WITH_MATTER
-        RunOnChipThreadAndWait([this]() {
-            if (commissioner) (void)commissioner->StopCommissionableDiscovery();
-        });
-#endif
-    }
-
-    // ===== COMMISSIONING =====
-
-    // Starts commissioning with a manual pairing code or a QR payload
-    // ("MT:..."); the SDK's SetUpCodePairer reads both. Completion arrives
-    // through OnCommissioningComplete, on the SDK thread.
-    bool CommissionWithSetupCode(const std::string& setupCode, uint32_t timeoutSeconds) {
-        (void)timeoutSeconds;
-#ifdef ULTRACANVAS_WITH_MATTER
-        if (commissioningNodeId != 0) {
-            if (protocol) protocol->Log(1, "Matter: a commissioning is already in progress");
-            return false;
-        }
-        const chip::NodeId nodeId = nextNodeId++;
-        commissioningNodeId = nodeId;
-        bool ok = false;
-        RunOnChipThreadAndWait([this, nodeId, setupCode, &ok]() {
-            if (!commissioner) return;
-            chip::Controller::CommissioningParameters params;
-            CHIP_ERROR err = commissioner->PairDevice(nodeId, setupCode.c_str(), params,
-                                                      chip::Controller::DiscoveryType::kAll);
-            ok = err == CHIP_NO_ERROR;
-            if (!ok) Fail("PairDevice", err);
-        });
-        if (!ok) commissioningNodeId = 0;
-        return ok;
-#else
-        // Stub: simulate commissioning
-        if (protocol) {
-            std::thread([this]() {
-                std::this_thread::sleep_for(std::chrono::seconds(3));
-                protocol->OnCommissioningComplete(0x1234567890ABCDEF, true, "");
-            }).detach();
-        }
-        return true;
-#endif
-    }
-
-    bool CommissionWithQRPayload(const std::string& qrPayload) {
-        return CommissionWithSetupCode(qrPayload, 120);
-    }
-
-    // ===== COMMAND SENDING =====
-
-    bool SendOnOffCommand(uint64_t nodeId, uint16_t endpoint, uint8_t command) {
-#ifdef ULTRACANVAS_WITH_MATTER
-        namespace OnOff = chip::app::Clusters::OnOff::Commands;
-        switch (command) {
-            case 0: return Invoke(nodeId, endpoint, OnOff::Off::Type{});
-            case 1: return Invoke(nodeId, endpoint, OnOff::On::Type{});
-            case 2: return Invoke(nodeId, endpoint, OnOff::Toggle::Type{});
-            default: return false;
-        }
-#else
-        (void)nodeId; (void)endpoint; (void)command;
-        return true;
-#endif
-    }
-
-    bool SendLevelCommand(uint64_t nodeId, uint16_t endpoint, uint8_t level, uint16_t transitionTime) {
-#ifdef ULTRACANVAS_WITH_MATTER
-        chip::app::Clusters::LevelControl::Commands::MoveToLevelWithOnOff::Type cmd;
-        cmd.level = level;
-        cmd.transitionTime.SetNonNull(transitionTime);
-        return Invoke(nodeId, endpoint, cmd);
-#else
-        (void)nodeId; (void)endpoint; (void)level; (void)transitionTime;
-        return true;
-#endif
-    }
-
-    bool SendColorCommand(uint64_t nodeId, uint16_t endpoint,
-                          uint16_t hue, uint8_t saturation, uint16_t transitionTime) {
-#ifdef ULTRACANVAS_WITH_MATTER
-        chip::app::Clusters::ColorControl::Commands::MoveToHueAndSaturation::Type cmd;
-        cmd.hue = static_cast<uint8_t>(hue);
-        cmd.saturation = saturation;
-        cmd.transitionTime = transitionTime;
-        return Invoke(nodeId, endpoint, cmd);
-#else
-        (void)nodeId; (void)endpoint; (void)hue; (void)saturation; (void)transitionTime;
-        return true;
-#endif
-    }
-
-    bool SendColorTempCommand(uint64_t nodeId, uint16_t endpoint,
-                              uint16_t colorTemp, uint16_t transitionTime) {
-#ifdef ULTRACANVAS_WITH_MATTER
-        chip::app::Clusters::ColorControl::Commands::MoveToColorTemperature::Type cmd;
-        cmd.colorTemperatureMireds = colorTemp;
-        cmd.transitionTime = transitionTime;
-        return Invoke(nodeId, endpoint, cmd);
-#else
-        (void)nodeId; (void)endpoint; (void)colorTemp; (void)transitionTime;
-        return true;
-#endif
-    }
-
-    bool SendDoorLockCommand(uint64_t nodeId, uint16_t endpoint, uint8_t command) {
-#ifdef ULTRACANVAS_WITH_MATTER
-        namespace DoorLock = chip::app::Clusters::DoorLock::Commands;
-        if (command == 0) return Invoke(nodeId, endpoint, DoorLock::LockDoor::Type{});
-        return Invoke(nodeId, endpoint, DoorLock::UnlockDoor::Type{});
-#else
-        (void)nodeId; (void)endpoint; (void)command;
-        return true;
-#endif
-    }
-
-    bool SendWindowCoveringCommand(uint64_t nodeId, uint16_t endpoint,
-                                   uint8_t command, uint8_t position = 0) {
-#ifdef ULTRACANVAS_WITH_MATTER
-        namespace WC = chip::app::Clusters::WindowCovering::Commands;
-        switch (command) {
-            case 0: return Invoke(nodeId, endpoint, WC::UpOrOpen::Type{});
-            case 1: return Invoke(nodeId, endpoint, WC::DownOrClose::Type{});
-            case 2: return Invoke(nodeId, endpoint, WC::StopMotion::Type{});
-            case 5: {
-                WC::GoToLiftPercentage::Type cmd;
-                cmd.liftPercent100thsValue = static_cast<uint16_t>(position * 100);
-                return Invoke(nodeId, endpoint, cmd);
-            }
-            default: return false;
-        }
-#else
-        (void)nodeId; (void)endpoint; (void)command; (void)position;
-        return true;
-#endif
-    }
-
-    // `temp` is whole degrees Celsius. The attribute is hundredths, so the
-    // conversion lives here and callers deal in degrees - which is also why
-    // the facade cannot express a half-degree setpoint today.
-    bool SendThermostatCommand(uint64_t nodeId, uint16_t endpoint, int16_t temp) {
-        // OccupiedHeatingSetpoint (0x0012), in hundredths of a degree.
-        return WriteAttribute(nodeId, endpoint, MatterClusters::Thermostat, 0x0012,
-                              std::to_string(static_cast<int>(temp) * 100));
-    }
-
-    // ===== ATTRIBUTE ACCESS =====
-
-    // Reads one attribute and reports its value as text. Blocks the caller
-    // until the device answers or the request times out.
-    void ReadAttribute(uint64_t nodeId, uint16_t endpoint, uint32_t clusterId,
-                       uint32_t attributeId,
-                       std::function<void(bool, const std::string&)> callback) {
-#ifdef ULTRACANVAS_WITH_MATTER
-        auto outcome = std::make_shared<Outcome>();
-        const bool scheduled = RunOnChipThread([this, nodeId, endpoint, clusterId, attributeId, outcome]() {
-            WithSession(nodeId,
-                [this, endpoint, clusterId, attributeId, outcome](chip::Messaging::ExchangeManager& em,
-                                                                  const chip::SessionHandle& s) {
-                    StartRead(em, s, endpoint, clusterId, attributeId, false, 0, 0,
-                              [outcome](bool ok, const std::string& value) { outcome->Finish(ok, value); });
-                },
-                [outcome](CHIP_ERROR error) { outcome->Finish(false, ErrorText(error)); });
-        });
-        const bool ok = scheduled && outcome->Wait(kRequestTimeoutMs);
-        if (callback) callback(ok, ok ? outcome->value : std::string());
-#else
-        (void)nodeId; (void)endpoint; (void)clusterId; (void)attributeId;
-        if (callback) callback(true, "0");
-#endif
-    }
-
-    bool WriteAttribute(uint64_t nodeId, uint16_t endpoint, uint32_t clusterId,
-                        uint32_t attributeId, const std::string& value) {
-#ifdef ULTRACANVAS_WITH_MATTER
-        auto outcome = std::make_shared<Outcome>();
-        const bool scheduled = RunOnChipThread([this, nodeId, endpoint, clusterId, attributeId, value, outcome]() {
-            WithSession(nodeId,
-                [this, endpoint, clusterId, attributeId, value, outcome](chip::Messaging::ExchangeManager& em,
-                                                                         const chip::SessionHandle& s) {
-                    StartWrite(em, s, endpoint, clusterId, attributeId, value, outcome);
-                },
-                [outcome](CHIP_ERROR error) { outcome->Finish(false, ErrorText(error)); });
-        });
-        return scheduled && outcome->Wait(kRequestTimeoutMs);
-#else
-        (void)nodeId; (void)endpoint; (void)clusterId; (void)attributeId; (void)value;
-        return true;
-#endif
-    }
-
-    // Subscribes and reports every change through `callback`, on the SDK
-    // thread. Returns once the subscription request is on its way; the
-    // first report confirms it took.
-    bool SubscribeAttribute(uint64_t nodeId, uint16_t endpoint, uint32_t clusterId,
-                            uint32_t attributeId, uint16_t minInterval, uint16_t maxInterval,
-                            std::function<void(const std::string&)> callback) {
-#ifdef ULTRACANVAS_WITH_MATTER
-        return RunOnChipThread([this, nodeId, endpoint, clusterId, attributeId, minInterval, maxInterval, callback]() {
-            WithSession(nodeId,
-                [this, endpoint, clusterId, attributeId, minInterval, maxInterval, callback](
-                    chip::Messaging::ExchangeManager& em, const chip::SessionHandle& s) {
-                    StartRead(em, s, endpoint, clusterId, attributeId, true, minInterval, maxInterval,
-                              [callback](bool ok, const std::string& value) {
-                                  if (ok && callback) callback(value);
-                              });
-                },
-                [this, nodeId](CHIP_ERROR error) {
-                    if (protocol) protocol->Log(1, "Matter: no session to node " + std::to_string(nodeId) +
-                                                     " for subscription: " + ErrorText(error));
-                });
-        });
-#else
-        (void)nodeId; (void)endpoint; (void)clusterId; (void)attributeId;
-        (void)minInterval; (void)maxInterval; (void)callback;
-        return true;
-#endif
-    }
-
-    // ===== GROUPS =====
-
-    bool AddDeviceToGroup(uint64_t nodeId, uint16_t endpoint, uint16_t groupId,
-                          const std::string& groupName) {
-#ifdef ULTRACANVAS_WITH_MATTER
-        chip::app::Clusters::Groups::Commands::AddGroup::Type cmd;
-        cmd.groupID = groupId;
-        cmd.groupName = chip::CharSpan(groupName.data(), groupName.size());
-        return Invoke(nodeId, endpoint, cmd);
-#else
-        (void)nodeId; (void)endpoint; (void)groupId; (void)groupName;
-        return true;
-#endif
-    }
-
-    bool RemoveDeviceFromGroup(uint64_t nodeId, uint16_t endpoint, uint16_t groupId) {
-#ifdef ULTRACANVAS_WITH_MATTER
-        chip::app::Clusters::Groups::Commands::RemoveGroup::Type cmd;
-        cmd.groupID = groupId;
-        return Invoke(nodeId, endpoint, cmd);
-#else
-        (void)nodeId; (void)endpoint; (void)groupId;
-        return true;
-#endif
-    }
-
-    // ===== BINDING =====
-
-    // Writes the source's Binding attribute with a single target. This
-    // replaces the whole list — Matter bindings are a list attribute — and
-    // the target must already grant the source access in its ACL, which is
-    // the commissioner's job and is not done here yet.
-    bool CreateBinding(uint64_t sourceNode, uint16_t sourceEndpoint,
-                       uint64_t targetNode, uint16_t targetEndpoint,
-                       uint32_t clusterId) {
-#ifdef ULTRACANVAS_WITH_MATTER
-        auto outcome = std::make_shared<Outcome>();
-        const bool scheduled = RunOnChipThread(
-            [this, sourceNode, sourceEndpoint, targetNode, targetEndpoint, clusterId, outcome]() {
-                WithSession(sourceNode,
-                    [this, sourceEndpoint, targetNode, targetEndpoint, clusterId, outcome](
-                        chip::Messaging::ExchangeManager& em, const chip::SessionHandle& s) {
-                        using namespace chip::app::Clusters::Binding;
-                        Structs::TargetStruct::Type target;
-                        target.node.SetValue(targetNode);
-                        target.endpoint.SetValue(targetEndpoint);
-                        target.cluster.SetValue(clusterId);
-                        target.fabricIndex = commissioner ? commissioner->GetFabricIndex() : chip::kUndefinedFabricIndex;
-                        Attributes::Binding::TypeInfo::Type list(&target, 1);
-
-                        auto* writer = new AttributeWriter();
-                        writer->outcome = outcome;
-                        writer->client = std::make_unique<chip::app::WriteClient>(&em, writer, chip::NullOptional);
-                        chip::app::AttributePathParams path(sourceEndpoint, Id, Attributes::Binding::Id);
-                        CHIP_ERROR err = writer->client->EncodeAttribute(path, list);
-                        if (err == CHIP_NO_ERROR) err = writer->client->SendWriteRequest(s);
-                        if (err != CHIP_NO_ERROR) {
-                            outcome->Finish(false, ErrorText(err));
-                            delete writer;
-                        }
-                    },
-                    [outcome](CHIP_ERROR error) { outcome->Finish(false, ErrorText(error)); });
-            });
-        return scheduled && outcome->Wait(kRequestTimeoutMs);
-#else
-        (void)sourceNode; (void)sourceEndpoint; (void)targetNode; (void)targetEndpoint; (void)clusterId;
-        return true;
-#endif
-    }
-
-    // ===== OTA =====
-
-    // Acting as an OTA provider means serving the OTA Software Update
-    // Provider cluster and an image over BDX. Neither exists here; saying so
-    // beats reporting an update that will never start.
-    bool InitiateOTAUpdate(uint64_t nodeId, const std::string& firmwarePath) {
-        (void)nodeId; (void)firmwarePath;
-        if (protocol) protocol->Log(1, "Matter: OTA provider role is not implemented");
-        return false;
-    }
-};
-
-// ===== CONSTRUCTOR/DESTRUCTOR =====
-
-MatterProtocol::MatterProtocol()
-    : SmartHomeProtocolBase(SmartHomeProtocolType::Matter, "Matter")
-    , sdkWrapper(std::make_unique<MatterSDKWrapper>()) {
-    
-    protocolVersion = "1.3";
-    
-    SetCapability(ProtocolCapability::Discovery);
-    SetCapability(ProtocolCapability::Pairing);
-    SetCapability(ProtocolCapability::Binding);
-    SetCapability(ProtocolCapability::Groups);
-    SetCapability(ProtocolCapability::OTA);
-    SetCapability(ProtocolCapability::Security);
-    SetCapability(ProtocolCapability::MultiFabric);
-}
-
-MatterProtocol::~MatterProtocol() {
-    if (IsInitialized()) {
-        Shutdown();
-    }
-}
-
-// ===== LIFECYCLE =====
-
-bool MatterProtocol::Initialize() {
-    if (IsInitialized()) return true;
-    
-    SetState(ProtocolState::Initializing);
-    Log(2, "Initializing Matter protocol...");
-    
-    sdkWrapper->protocol = this;
-    
-    if (!sdkWrapper->Initialize(storagePath)) {
-        ReportError(-100, "Failed to initialize Matter stack");
-        SetState(ProtocolState::Error);
-        return false;
-    }
-    
-    if (!sdkWrapper->InitializeController()) {
-        ReportError(-101, "Failed to initialize Matter controller");
-        SetState(ProtocolState::Error);
-        return false;
-    }
-    
-    running = true;
-    eventLoopThread = std::thread(&MatterProtocol::EventLoopThread, this);
-    
-    SetState(ProtocolState::Ready);
-    Log(2, "Matter protocol initialized successfully");
-    return true;
-}
-
-void MatterProtocol::Shutdown() {
-    if (!IsInitialized()) return;
-    
-    Log(2, "Shutting down Matter protocol...");
-    
-    running = false;
-    discovering = false;
-    pairing = false;
-    commissioningInProgress = false;
-    
-    if (discoveryThread.joinable()) discoveryThread.join();
-    if (commissioningThread.joinable()) commissioningThread.join();
-    if (eventLoopThread.joinable()) eventLoopThread.join();
-    
-    {
-        std::lock_guard<std::mutex> lock(matterMutex);
-        matterNodes.clear();
-        nodeIdToDeviceId.clear();
-        fabrics.clear();
-        groups.clear();
-        groupMembers.clear();
-        bindings.clear();
-        attributeSubscriptions.clear();
-    }
-    
-    sdkWrapper->Shutdown();
-    SetState(ProtocolState::Uninitialized);
-    Log(2, "Matter protocol shutdown complete");
-}
-
-// ===== HARDWARE =====
-
-bool MatterProtocol::IsHardwareAvailable() const {
-    return true;  // Matter works over IP networks
-}
-
-// ===== DEVICE REGISTRY VIEWS =====
-
-std::vector<SmartHomeDeviceInfo> MatterProtocol::GetPairedDevices() {
-    std::vector<SmartHomeDeviceInfo> devices;
-    std::lock_guard<std::mutex> lock(matterMutex);
-    devices.reserve(matterNodes.size());
-    for (const auto& [id, node] : matterNodes) {
-        devices.push_back(NodeToDeviceInfo(node));
-    }
-    return devices;
-}
-
-std::vector<std::shared_ptr<ISmartHomeDevice>> MatterProtocol::GetDevices() const {
-    // The object-level view is not built yet; the info-level one above is.
-    return {};
-}
-
-std::shared_ptr<ISmartHomeDevice> MatterProtocol::GetDevice(const std::string&) const {
-    return nullptr;
-}
-
-std::string MatterProtocol::GetHardwareInfo() const {
-    // Matter needs no radio of its own: it rides on IP, and Thread devices
-    // are reached through a border router. What there is to report is the
-    // controller's fabric and the SDK behind it.
-    std::string info = "Matter controller over IP";
-#ifdef ULTRACANVAS_WITH_MATTER
-    // The SDK has no version string of its own; its error formatter is the
-    // nearest thing that only the real library can answer.
-    info += ", connectedhomeip linked (" + std::string(chip::ErrorStr(CHIP_NO_ERROR)) + ")";
-#else
-    info += ", connectedhomeip not compiled in";
-#endif
-    return info;
-}
-
-bool MatterProtocol::PairDevice(const std::string& deviceId,
-                                const std::map<std::string, std::string>& params) {
-    // A Matter device is commissioned with its setup code — the 11- or
-    // 21-digit manual code or the QR payload ("MT:..."). Either key works;
-    // the device id is not known until commissioning assigns a node id.
-    (void)deviceId;
-    for (const char* key : {"code", "setupCode", "qr", "qrCode"}) {
-        if (auto it = params.find(key); it != params.end() && !it->second.empty()) {
-            return CommissionWithCode(it->second);
-        }
-    }
-    ReportError(-203, "PairDevice needs a setup code (\"code\") or QR payload (\"qr\")");
-    return false;
-}
-
-bool MatterProtocol::UnpairDevice(const std::string& deviceId) {
-    return RemoveDevice(deviceId);
-}
-
-bool MatterProtocol::GetDeviceState(const std::string& deviceId,
-                                    std::map<std::string, std::string>& state) {
-    MatterNode node;
-    {
-        std::lock_guard<std::mutex> lock(matterMutex);
-        auto it = matterNodes.find(deviceId);
-        if (it == matterNodes.end()) return false;
-        node = it->second;
-    }
-    state["online"] = node.IsOnline ? "true" : "false";
-    state["nodeId"] = std::to_string(node.NodeId);
-    state["fabricId"] = std::to_string(node.FabricId);
-    state["vendorId"] = std::to_string(node.VendorId);
-    state["productId"] = std::to_string(node.ProductId);
-    if (!node.VendorName.empty()) state["vendorName"] = node.VendorName;
-    if (!node.ProductName.empty()) state["productName"] = node.ProductName;
-    if (!node.SoftwareVersion.empty()) state["softwareVersion"] = node.SoftwareVersion;
-    state["endpoints"] = std::to_string(node.Endpoints.size());
-    return true;
-}
-
-std::vector<std::string> MatterProtocol::GetAvailableAdapters() const {
-    std::vector<std::string> adapters;
-#ifdef __linux__
-    std::ifstream netDev("/proc/net/dev");
-    std::string line;
-    while (std::getline(netDev, line)) {
-        if (line.find("eth") != std::string::npos || line.find("wlan") != std::string::npos) {
-            size_t pos = line.find(':');
-            if (pos != std::string::npos) {
-                std::string iface = line.substr(0, pos);
-                iface.erase(0, iface.find_first_not_of(" \t"));
-                adapters.push_back(iface);
-            }
-        }
-    }
-#endif
-    if (adapters.empty()) adapters.push_back("default");
-    return adapters;
-}
-
-bool MatterProtocol::SelectAdapter(const std::string& adapterId) {
-    selectedAdapter = adapterId;
-    return true;
-}
-
-// ===== NETWORK =====
-
-bool MatterProtocol::FormNetwork(const std::string& networkName) {
-    SmartHomeNetworkInfo info;
-    info.Protocol = SmartHomeProtocolType::Matter;
-    info.NetworkName = networkName;
-    info.Active = false;
-    SetNetworkInfo(info);
-    hasNetwork = true;
-    return true;
-}
-
-bool MatterProtocol::JoinNetwork(const std::string& networkId) { return true; }
-
-bool MatterProtocol::LeaveNetwork() {
-    hasNetwork = false;
-    ClearNetwork();
-    return true;
-}
-
-NetworkTopology MatterProtocol::GetTopology() const {
-    NetworkTopology topology;
-    topology.NetworkId = "matter_fabric";
-    
-    std::lock_guard<std::mutex> lock(matterMutex);
-    
-    // Matter has no mesh of its own to draw: the controller reaches every
-    // node over IP, so the picture is a star around it.
-    NetworkNode controllerNode;
-    controllerNode.NodeId = "matter_controller";
-    controllerNode.IsCoordinator = true;
-    controllerNode.IsBorderRouter = true;
-    controllerNode.IsRouter = true;
-    controllerNode.Depth = 0;
-    topology.Nodes.push_back(controllerNode);
-    
-    for (const auto& [deviceId, node] : matterNodes) {
-        NetworkNode netNode;
-        netNode.NodeId = deviceId;
-        netNode.DeviceId = deviceId;
-        netNode.ParentId = "matter_controller";
-        netNode.Depth = 1;
-        topology.Nodes.push_back(netNode);
-        ++topology.EndDeviceCount;
-    }
-    topology.MaxDepth = matterNodes.empty() ? 0 : 1;
-    
-    return topology;
-}
-
-// ===== DISCOVERY =====
-
-bool MatterProtocol::StartDiscovery(int timeoutSeconds) {
-    if (discovering) return false;
-    
-    Log(2, "Starting Matter device discovery via DNS-SD...");
-    discovering = true;
-    ClearDiscoveredDevices();
-    
-    if (!sdkWrapper->StartDiscovery()) {
-        discovering = false;
-        return false;
-    }
-    
-    std::thread([this, timeoutSeconds]() {
-        std::this_thread::sleep_for(std::chrono::seconds(timeoutSeconds));
-        StopDiscovery();
-    }).detach();
-    
-    return true;
-}
-
-void MatterProtocol::StopDiscovery() {
-    if (!discovering) return;
-    Log(2, "Stopping Matter device discovery");
-    sdkWrapper->StopDiscovery();
-    discovering = false;
-}
-
-// ===== PAIRING =====
-
-bool MatterProtocol::StartPairing(int timeoutSeconds) {
-    if (pairing || commissioningInProgress) return false;
-    Log(2, "Starting Matter pairing mode...");
-    pairing = true;
-    return true;
-}
-
-void MatterProtocol::StopPairing() {
-    Log(2, "Stopping Matter pairing mode");
-    pairing = false;
-    commissioningInProgress = false;
-}
-
-bool MatterProtocol::PermitJoin(int timeoutSeconds) {
-    return StartPairing(timeoutSeconds);
-}
-
-bool MatterProtocol::CommissionWithCode(const std::string& setupCode) {
-    if (!pairing) {
-        ReportError(-200, "Must start pairing mode first");
-        return false;
-    }
-    
-    Log(2, "Commissioning with setup code");
-    commissioningInProgress = true;
-    
-    bool result = sdkWrapper->CommissionWithSetupCode(setupCode, 120);
-    if (!result) commissioningInProgress = false;
-    return result;
-}
-
-bool MatterProtocol::CommissionWithQR(const std::string& qrPayload) {
-    if (!pairing) {
-        ReportError(-200, "Must start pairing mode first");
-        return false;
-    }
-    
-    Log(2, "Commissioning with QR code");
-    commissioningInProgress = true;
-    
-    bool result = sdkWrapper->CommissionWithQRPayload(qrPayload);
-    if (!result) commissioningInProgress = false;
-    return result;
-}
-
-bool MatterProtocol::CommissionWithParams(const MatterCommissioningParams& params) {
-    if (!params.SetupCode.empty()) return CommissionWithCode(params.SetupCode);
-    if (!params.QRCode.empty()) return CommissionWithQR(params.QRCode);
-    ReportError(-201, "No setup code or QR code provided");
-    return false;
-}
-
-void MatterProtocol::OnCommissioningComplete(uint64_t nodeId, bool success, const std::string& error) {
-    commissioningInProgress = false;
-    
-    if (success) {
-        Log(2, "Device commissioned successfully, NodeId: " + std::to_string(nodeId));
-        
-        MatterNode node;
-        node.NodeId = nodeId;
-        node.DeviceId = "matter_" + std::to_string(nodeId);
-        node.IsOnline = true;
-        node.DeviceTypes.push_back(MatterDeviceTypes::OnOffLight);  // Default
-        
-        {
-            std::lock_guard<std::mutex> lock(matterMutex);
-            matterNodes[node.DeviceId] = node;
-            nodeIdToDeviceId[nodeId] = node.DeviceId;
-        }
-        
-        SmartHomeDeviceInfo info = NodeToDeviceInfo(node);
-        AddPairedDevice(info);
-    } else {
-        ReportError(-202, "Commissioning failed: " + error);
-    }
-    
-    pairing = false;
-}
-
-void MatterProtocol::UpdateNodeAttribute(uint64_t nodeId, const std::string& attrName, 
-                                          const std::string& value) {
-    std::lock_guard<std::mutex> lock(matterMutex);
-    
-    auto it = nodeIdToDeviceId.find(nodeId);
-    if (it == nodeIdToDeviceId.end()) return;
-    
-    auto nodeIt = matterNodes.find(it->second);
-    if (nodeIt == matterNodes.end()) return;
-    
-    if (attrName == "vendorName") nodeIt->second.VendorName = value;
-    else if (attrName == "productName") nodeIt->second.ProductName = value;
-    
-    SmartHomeDeviceInfo info = NodeToDeviceInfo(nodeIt->second);
-    UpdatePairedDevice(info);
-}
-
-// ===== DEVICE OPERATIONS =====
-
-bool MatterProtocol::RemoveDevice(const std::string& deviceId) {
-    std::lock_guard<std::mutex> lock(matterMutex);
-    
-    auto it = matterNodes.find(deviceId);
-    if (it == matterNodes.end()) return false;
-    
-    nodeIdToDeviceId.erase(it->second.NodeId);
-    matterNodes.erase(it);
-    RemovePairedDevice(deviceId);
-    
-    Log(2, "Removed Matter device: " + deviceId);
-    return true;
-}
-
-bool MatterProtocol::InterviewDevice(const std::string& deviceId) {
-    Log(2, "Interviewing Matter device: " + deviceId);
-    return true;
-}
-
-// ===== COMMANDS =====
+namespace T = MatterTlv;
 
 namespace {
 
-// Reads an integer command parameter into `out`, leaving the caller's
-// default in place when the parameter is absent.
-//
-// std::stoi did this before, and threw on anything that was not a number -
-// std::invalid_argument for "on", std::out_of_range for a long run of
-// digits - with no catch anywhere in this file, so one mistyped parameter
-// unwound out of SendCommand and through whatever called it. Casting its
-// result straight into a uint8_t was the other half: level=999 reached the
-// device as 231 instead of being refused, and colorTemp=0 reached a
-// division by zero. from_chars neither throws nor consults the locale, and
-// the range is checked here, before the value is narrowed.
-bool ReadIntParam(const std::map<std::string, std::string>& params,
-                  const std::string& name, long minimum, long maximum,
-                  long& out, std::string& outError) {
+constexpr uint32_t kIdentifyCluster = 0x0003;
+constexpr uint32_t kPowerSourceCluster = 0x002F;
+constexpr uint32_t kBridgedBasicCluster = 0x0039;
+constexpr uint32_t kSmokeCoAlarmCluster = 0x005C;
+constexpr uint32_t kPowerMeasurementCluster = 0x0090;
+constexpr uint32_t kEnergyMeasurementCluster = 0x0091;
+constexpr uint32_t kNodeLabelAttribute = 0x0005;
+constexpr uint16_t kLockTimedMs = 10000;
+constexpr const char* kStateFileName = "matter-fabric.bin";
+
+uint64_t NowMillis() {
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                     std::chrono::system_clock::now().time_since_epoch())
+                                     .count());
+}
+
+std::string Hex(uint64_t value) {
+    char text[24];
+    std::snprintf(text, sizeof text, "%llX", static_cast<unsigned long long>(value));
+    return text;
+}
+
+std::string UnitId(uint64_t nodeId) { return "matter-" + Hex(nodeId); }
+std::string UnitId(uint64_t nodeId, uint16_t endpoint) {
+    return "matter-" + Hex(nodeId) + "-" + std::to_string(endpoint);
+}
+
+bool Contains(const std::vector<uint32_t>& list, uint32_t value) {
+    return std::find(list.begin(), list.end(), value) != list.end();
+}
+
+// A device type that says what an endpoint is part of, not what it does.
+bool IsUtilityType(uint32_t type) {
+    return type == MatterDeviceType::RootNode || type == MatterDeviceType::PowerSource ||
+           type == MatterDeviceType::Aggregator || type == MatterDeviceType::BridgedNode ||
+           type == 0x0012 /* OTA requestor */ || type == 0x0014 /* OTA provider */ ||
+           type == 0x0510 /* electrical sensor */ || type == 0x0011;
+}
+
+// Whole numbers only; neither throws nor reads the locale. A missing
+// parameter leaves `out` as it was.
+bool ReadIntParam(const std::map<std::string, std::string>& params, const std::string& name, long minimum,
+                  long maximum, long& out, std::string& error) {
     const auto it = params.find(name);
     if (it == params.end()) return true;
-
     const std::string& text = it->second;
     long value = 0;
     const char* const end = text.data() + text.size();
     const auto parsed = std::from_chars(text.data(), end, value);
     if (parsed.ec != std::errc{} || parsed.ptr != end) {
-        outError = "parameter \"" + name + "\" is not a whole number: \"" + text + "\"";
+        error = "parameter \"" + name + "\" is not a whole number: \"" + text + "\"";
         return false;
     }
     if (value < minimum || value > maximum) {
-        outError = "parameter \"" + name + "\" is out of range [" +
-                   std::to_string(minimum) + ", " + std::to_string(maximum) +
-                   "]: " + text;
+        error = "parameter \"" + name + "\" is out of range [" + std::to_string(minimum) + ", " +
+                std::to_string(maximum) + "]: " + text;
         return false;
     }
     out = value;
     return true;
 }
 
-} // namespace
-
-
-bool MatterProtocol::SendCommand(const std::string& deviceId,
-                                  const std::string& command,
-                                  const std::map<std::string, std::string>& params) {
-    uint64_t nodeId;
-    {
-        std::lock_guard<std::mutex> lock(matterMutex);
-        auto it = matterNodes.find(deviceId);
-        if (it == matterNodes.end()) {
-            ReportError(-300, "Device not found: " + deviceId);
+// A decimal with a point or a comma, whatever the C locale says.
+bool ReadDecimal(const std::string& source, double& out) {
+    std::string text = source;
+    std::replace(text.begin(), text.end(), ',', '.');
+    if (text.empty()) return false;
+    bool negative = false;
+    size_t i = 0;
+    if (text[0] == '-' || text[0] == '+') negative = text[0] == '-', i = 1;
+    double value = 0, scale = 0;
+    bool digits = false;
+    for (; i < text.size(); ++i) {
+        const char c = text[i];
+        if (c >= '0' && c <= '9') {
+            digits = true;
+            if (scale == 0) value = value * 10 + (c - '0');
+            else value += (c - '0') * scale, scale /= 10;
+        } else if (c == '.' && scale == 0) {
+            scale = 0.1;
+        } else {
             return false;
         }
-        nodeId = it->second.NodeId;
     }
-    
-    // Every numeric parameter below goes through ReadIntParam, so a bad one
-    // is reported and the command refused rather than throwing out of here
-    // or reaching the device as a truncated value.
-    std::string paramError;
+    if (!digits) return false;
+    out = negative ? -value : value;
+    return true;
+}
 
-    long endpointValue = 1;
-    if (!ReadIntParam(params, "endpoint", 0, 0xFFFF, endpointValue, paramError)) {
-        ReportError(-302, paramError);
+std::string Base64(const std::vector<uint8_t>& data) {
+    static const char* alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    for (size_t i = 0; i < data.size(); i += 3) {
+        uint32_t chunk = static_cast<uint32_t>(data[i]) << 16;
+        if (i + 1 < data.size()) chunk |= static_cast<uint32_t>(data[i + 1]) << 8;
+        if (i + 2 < data.size()) chunk |= data[i + 2];
+        out += alphabet[(chunk >> 18) & 63];
+        out += alphabet[(chunk >> 12) & 63];
+        out += i + 1 < data.size() ? alphabet[(chunk >> 6) & 63] : '=';
+        out += i + 2 < data.size() ? alphabet[chunk & 63] : '=';
+    }
+    return out;
+}
+
+// "host:port", "[v6]:port", or a bare host on Matter's port.
+bool ParseAddress(const std::string& text, MatterAddress& out) {
+    out = MatterAddress();
+    out.Port = 5540;
+    std::string port;
+    if (!text.empty() && text[0] == '[') {
+        const size_t close = text.find(']');
+        if (close == std::string::npos) return false;
+        out.Host = text.substr(1, close - 1);
+        if (close + 1 < text.size()) {
+            if (text[close + 1] != ':') return false;
+            port = text.substr(close + 2);
+        }
+    } else if (std::count(text.begin(), text.end(), ':') == 1) {
+        const size_t colon = text.find(':');
+        out.Host = text.substr(0, colon);
+        port = text.substr(colon + 1);
+    } else {
+        out.Host = text;   // an IPv4 address, or IPv6 without a port
+    }
+    if (!port.empty()) {
+        long value = 0;
+        std::string ignored;
+        if (!ReadIntParam({{"port", port}}, "port", 1, 65535, value, ignored)) return false;
+        out.Port = static_cast<uint16_t>(value);
+    }
+    return !out.Host.empty();
+}
+
+void RgbToHueSaturation(uint8_t r, uint8_t g, uint8_t b, double& hueDegrees, double& saturation) {
+    const double rf = r / 255.0, gf = g / 255.0, bf = b / 255.0;
+    const double maxV = std::max({rf, gf, bf}), minV = std::min({rf, gf, bf});
+    const double delta = maxV - minV;
+    hueDegrees = 0;
+    if (delta > 0) {
+        if (maxV == rf) hueDegrees = 60 * std::fmod((gf - bf) / delta, 6.0);
+        else if (maxV == gf) hueDegrees = 60 * ((bf - rf) / delta + 2);
+        else hueDegrees = 60 * ((rf - gf) / delta + 4);
+        if (hueDegrees < 0) hueDegrees += 360;
+    }
+    saturation = maxV > 0 ? delta / maxV : 0;   // 0..1
+}
+
+}  // namespace
+
+// ============================================================================
+// LIFECYCLE
+// ============================================================================
+
+MatterProtocol::MatterProtocol() : SmartHomeProtocolBase(SmartHomeProtocolType::Matter, "Matter") {
+    protocolVersion = "2.0.0";
+    SetCapability(ProtocolCapability::Discovery);
+    SetCapability(ProtocolCapability::Pairing);
+    SetCapability(ProtocolCapability::Commissioning);
+    SetCapability(ProtocolCapability::Groups);
+    SetCapability(ProtocolCapability::Binding);
+    SetCapability(ProtocolCapability::Security);
+    SetCapability(ProtocolCapability::Encryption);
+    SetCapability(ProtocolCapability::MultiFabric);
+    SetCapability(ProtocolCapability::LocalControl);
+}
+
+MatterProtocol::~MatterProtocol() { Shutdown(); }
+
+std::string MatterProtocol::DefaultStoragePath() const {
+    namespace fs = std::filesystem;
+    fs::path root;
+    const std::string home = GetEnvUtf8("HOME");
+#if defined(_WIN32)
+    if (const std::string local = GetEnvUtf8("LOCALAPPDATA"); !local.empty()) root = PathFromUtf8(local);
+#elif defined(__APPLE__)
+    if (!home.empty()) root = PathFromUtf8(home) / "Library" / "Application Support";
+#else
+    if (const std::string xdg = GetEnvUtf8("XDG_DATA_HOME"); !xdg.empty()) root = PathFromUtf8(xdg);
+    else if (!home.empty()) root = PathFromUtf8(home) / ".local" / "share";
+#endif
+    if (root.empty()) return std::string();
+    return PathToUtf8(root / "ULTRA" / "SmartHome" / kStateFileName);
+}
+
+void MatterProtocol::SetStoragePath(const std::string& path) {
+    std::lock_guard<std::mutex> lock(matterMutex);
+    storagePath = path;
+}
+
+bool MatterProtocol::LoadState(std::vector<uint8_t>& state, std::string& error) const {
+    namespace fs = std::filesystem;
+    state.clear();
+    std::string path;
+    {
+        std::lock_guard<std::mutex> lock(matterMutex);
+        path = storagePath;
+    }
+    if (path.empty()) return true;   // nowhere to keep it: a fabric for this run only
+    const fs::path file = PathFromUtf8(path);
+    std::error_code ec;
+    if (!fs::exists(file, ec)) return true;
+    std::ifstream in(file, std::ios::binary);
+    if (!in) {
+        error = "the saved Matter fabric cannot be opened: " + path;
         return false;
     }
-    const uint16_t endpoint = static_cast<uint16_t>(endpointValue);
-    
-    Log(3, "Sending command to " + deviceId + ": " + command);
-    
-    if (command == "turnOn" || command == "on") {
-        return sdkWrapper->SendOnOffCommand(nodeId, endpoint, 1);
-    }
-    else if (command == "turnOff" || command == "off") {
-        return sdkWrapper->SendOnOffCommand(nodeId, endpoint, 0);
-    }
-    else if (command == "toggle") {
-        return sdkWrapper->SendOnOffCommand(nodeId, endpoint, 2);
-    }
-    else if (command == "setLevel" || command == "setBrightness") {
-        long level = 254;            // Level Control runs 0..254; 255 is reserved
-        long transitionTime = 10;
-        long brightness = -1;        // percent, and it wins over `level` as before
-
-        if (!ReadIntParam(params, "level", 0, 254, level, paramError) ||
-            !ReadIntParam(params, "brightness", 0, 100, brightness, paramError) ||
-            !ReadIntParam(params, "transition", 0, 0xFFFF, transitionTime, paramError)) {
-            ReportError(-302, paramError);
-            return false;
-        }
-        if (brightness >= 0) level = (brightness * 254) / 100;
-
-        return sdkWrapper->SendLevelCommand(nodeId, endpoint,
-                                            static_cast<uint8_t>(level),
-                                            static_cast<uint16_t>(transitionTime));
-    }
-    else if (command == "setColor") {
-        long hue = 0;
-        long saturation = 254;
-        const uint16_t transitionTime = 10;
-        long hueDegrees = -1;
-
-        if (!ReadIntParam(params, "hue", 0, 360, hueDegrees, paramError) ||
-            !ReadIntParam(params, "saturation", 0, 254, saturation, paramError)) {
-            ReportError(-302, paramError);
-            return false;
-        }
-        if (hueDegrees >= 0) hue = (hueDegrees * 254) / 360;
-
-        return sdkWrapper->SendColorCommand(nodeId, endpoint, static_cast<uint16_t>(hue),
-                                            static_cast<uint8_t>(saturation), transitionTime);
-    }
-    else if (command == "setColorTemp") {
-        long colorTemp = 370;
-        const uint16_t transitionTime = 10;
-        // Kelvin reaches the device as mireds, 1000000 / K, so the accepted
-        // range is the one that lands in the uint16 mireds field. It also
-        // keeps K = 0 - a plain division by zero before - out of the
-        // conversion. `mireds` still wins when both are given.
-        long kelvin = 0;
-        long mireds = -1;
-
-        if (!ReadIntParam(params, "colorTemp", 16, 1000000, kelvin, paramError) ||
-            !ReadIntParam(params, "mireds", 1, 0xFFFF, mireds, paramError)) {
-            ReportError(-302, paramError);
-            return false;
-        }
-        if (kelvin > 0) colorTemp = 1000000 / kelvin;
-        if (mireds >= 0) colorTemp = mireds;
-
-        return sdkWrapper->SendColorTempCommand(nodeId, endpoint,
-                                                static_cast<uint16_t>(colorTemp),
-                                                transitionTime);
-    }
-    else if (command == "lock") {
-        return sdkWrapper->SendDoorLockCommand(nodeId, endpoint, 0);
-    }
-    else if (command == "unlock") {
-        return sdkWrapper->SendDoorLockCommand(nodeId, endpoint, 1);
-    }
-    else if (command == "open") {
-        return sdkWrapper->SendWindowCoveringCommand(nodeId, endpoint, 0);
-    }
-    else if (command == "close") {
-        return sdkWrapper->SendWindowCoveringCommand(nodeId, endpoint, 1);
-    }
-    else if (command == "stop") {
-        return sdkWrapper->SendWindowCoveringCommand(nodeId, endpoint, 2);
-    }
-    else if (command == "setPosition") {
-        long position = 50;          // percent open
-        if (!ReadIntParam(params, "position", 0, 100, position, paramError)) {
-            ReportError(-302, paramError);
-            return false;
-        }
-        return sdkWrapper->SendWindowCoveringCommand(nodeId, endpoint, 5,
-                                                     static_cast<uint8_t>(position));
-    }
-    else if (command == "setTargetTemp") {
-        // Whole degrees Celsius: SendThermostatCommand multiplies by 100 for
-        // OccupiedHeatingSetpoint, which the spec defines in hundredths and
-        // carries in an int16. So the range that survives the conversion is
-        // +/-327 degrees, not the int16 range of this parameter - 1000 would
-        // have become 100000 hundredths and overflowed the attribute.
-        long temp = 21;
-        if (!ReadIntParam(params, "temperature", -327, 327, temp, paramError)) {
-            ReportError(-302, paramError);
-            return false;
-        }
-        return sdkWrapper->SendThermostatCommand(nodeId, endpoint,
-                                                 static_cast<int16_t>(temp));
-    }
-    
-    Log(3, "Unknown command: " + command);
-    return false;
+    state.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    return true;
 }
 
-bool MatterProtocol::SendGroupCommand(uint16_t groupId, const std::string& command,
-                                       const std::map<std::string, std::string>& params) {
-    if (groups.find(groupId) == groups.end()) {
-        ReportError(-301, "Group not found: " + std::to_string(groupId));
+void MatterProtocol::SaveState(const std::vector<uint8_t>& state) {
+    namespace fs = std::filesystem;
+    std::string path;
+    {
+        std::lock_guard<std::mutex> lock(matterMutex);
+        path = storagePath;
+    }
+    if (path.empty()) return;
+    const fs::path file = PathFromUtf8(path);
+    std::error_code ec;
+    if (file.has_parent_path()) {
+        fs::create_directories(file.parent_path(), ec);
+#if !defined(_WIN32)
+        ::chmod(file.parent_path().c_str(), S_IRWXU);
+#endif
+    }
+    // The fabric's private keys are in it: written whole or not at all, and
+    // readable by its owner only.
+    fs::path temporary = file;
+    temporary += ".new";
+    {
+        std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+        if (!out) {
+            ReportError(-301, "the Matter fabric cannot be saved to " + path);
+            return;
+        }
+#if !defined(_WIN32)
+        ::chmod(temporary.c_str(), S_IRUSR | S_IWUSR);
+#endif
+        out.write(reinterpret_cast<const char*>(state.data()), static_cast<std::streamsize>(state.size()));
+        out.flush();
+        if (!out) {
+            ReportError(-301, "the Matter fabric cannot be saved to " + path);
+            return;
+        }
+    }
+    fs::rename(temporary, file, ec);
+    if (ec) ReportError(-301, "the Matter fabric cannot be saved to " + path + ": " + ec.message());
+}
+
+bool MatterProtocol::Initialize() {
+    if (controller && controller->IsRunning()) return true;
+    SetState(ProtocolState::Initializing);
+    {
+        std::lock_guard<std::mutex> lock(matterMutex);
+        if (storagePath.empty()) storagePath = DefaultStoragePath();
+    }
+    std::vector<uint8_t> state;
+    std::string error;
+    if (!LoadState(state, error)) {
+        lastError = error;
+        SetState(ProtocolState::Error);
+        ReportError(-302, error);
         return false;
     }
-    
-    auto members = GetGroupMembers(groupId);
-    bool allSuccess = true;
-    for (const auto& deviceId : members) {
-        if (!SendCommand(deviceId, command, params)) allSuccess = false;
+    controller = std::make_unique<MatterController>();
+    controller->SetAttributeCallback(
+        [this](uint64_t nodeId, const MatterAttributeReport& report) { OnAttribute(nodeId, report); });
+    controller->SetNodeCallback([this](uint64_t nodeId, bool online) { OnNodeOnline(nodeId, online); });
+    if (!controller->Start(state, [this](const MatterBytes& bytes) { SaveState(bytes); }, error)) {
+        controller.reset();
+        lastError = error;
+        SetState(ProtocolState::Error);
+        ReportError(-302, error);
+        return false;
     }
-    return allSuccess;
-}
+    running = true;
 
-// ===== GROUPS =====
+    SmartHomeNetworkInfo network;
+    network.NetworkId = Hex(controller->Fabric().FabricId);
+    network.NetworkName = "Matter fabric " + network.NetworkId;
+    network.Protocol = SmartHomeProtocolType::Matter;
+    network.Active = true;
+    SetNetworkInfo(network);
 
-bool MatterProtocol::CreateGroup(uint16_t groupId, const std::string& name) {
-    std::lock_guard<std::mutex> lock(matterMutex);
-    groups[groupId] = name;
-    groupMembers[groupId] = {};
+    RebuildUnits();
+    SetState(ProtocolState::Ready);
     return true;
 }
 
-bool MatterProtocol::DeleteGroup(uint16_t groupId) {
-    std::lock_guard<std::mutex> lock(matterMutex);
-    groups.erase(groupId);
-    groupMembers.erase(groupId);
-    return true;
-}
-
-bool MatterProtocol::AddToGroup(const std::string& deviceId, uint16_t groupId) {
-    uint64_t nodeId;
+void MatterProtocol::Shutdown() {
+    StopDiscovery();
+    running = false;
+    pairing = false;
+    if (controller) {
+        controller->Stop();
+        controller.reset();
+    }
     {
         std::lock_guard<std::mutex> lock(matterMutex);
-        if (groups.find(groupId) == groups.end()) return false;
-        auto it = matterNodes.find(deviceId);
-        if (it == matterNodes.end()) return false;
-        nodeId = it->second.NodeId;
-        
-        auto& members = groupMembers[groupId];
-        if (std::find(members.begin(), members.end(), deviceId) == members.end()) {
-            members.push_back(deviceId);
+        units.clear();
+        deviceObjects.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lock(deviceMutex);
+        pairedDevices.clear();
+    }
+    ClearNetwork();
+    if (state != ProtocolState::Uninitialized) SetState(ProtocolState::Uninitialized);
+}
+
+// ============================================================================
+// UNITS: the devices the home sees
+// ============================================================================
+
+void MatterProtocol::RebuildUnits() {
+    if (!controller) return;
+    std::map<std::string, Unit> fresh;
+    for (const MatterNodeRecord& node : controller->Nodes()) {
+        bool bridge = false;
+        for (const auto& ep : node.Endpoints) {
+            if (!Contains(ep.DeviceTypes, MatterDeviceType::BridgedNode)) continue;
+            bridge = true;
+            Unit unit;
+            unit.DeviceId = UnitId(node.NodeId, ep.Endpoint);
+            unit.NodeId = node.NodeId;
+            unit.Endpoint = ep.Endpoint;
+            unit.Bridged = true;
+            for (uint32_t type : ep.DeviceTypes)
+                if (type != MatterDeviceType::BridgedNode) unit.DeviceTypes.push_back(type);
+            unit.Clusters = ep.Clusters;
+            fresh[unit.DeviceId] = unit;
         }
-    }
-    return sdkWrapper->AddDeviceToGroup(nodeId, 1, groupId, groups[groupId]);
-}
-
-bool MatterProtocol::RemoveFromGroup(const std::string& deviceId, uint16_t groupId) {
-    uint64_t nodeId;
-    {
-        std::lock_guard<std::mutex> lock(matterMutex);
-        auto it = groupMembers.find(groupId);
-        if (it == groupMembers.end()) return false;
-        auto nodeIt = matterNodes.find(deviceId);
-        if (nodeIt == matterNodes.end()) return false;
-        nodeId = nodeIt->second.NodeId;
-        
-        auto& members = it->second;
-        members.erase(std::remove(members.begin(), members.end(), deviceId), members.end());
-    }
-    return sdkWrapper->RemoveDeviceFromGroup(nodeId, 1, groupId);
-}
-
-std::vector<uint16_t> MatterProtocol::GetGroups() const {
-    std::vector<uint16_t> result;
-    std::lock_guard<std::mutex> lock(matterMutex);
-    for (const auto& [id, name] : groups) result.push_back(id);
-    return result;
-}
-
-std::vector<std::string> MatterProtocol::GetGroupMembers(uint16_t groupId) const {
-    std::lock_guard<std::mutex> lock(matterMutex);
-    auto it = groupMembers.find(groupId);
-    return (it != groupMembers.end()) ? it->second : std::vector<std::string>{};
-}
-
-// ===== BINDING =====
-
-bool MatterProtocol::BindDevices(const std::string& sourceId, const std::string& targetId) {
-    uint64_t srcNodeId, dstNodeId;
-    {
-        std::lock_guard<std::mutex> lock(matterMutex);
-        auto srcIt = matterNodes.find(sourceId);
-        auto dstIt = matterNodes.find(targetId);
-        if (srcIt == matterNodes.end() || dstIt == matterNodes.end()) return false;
-        srcNodeId = srcIt->second.NodeId;
-        dstNodeId = dstIt->second.NodeId;
-        
-        auto& targets = bindings[sourceId];
-        if (std::find(targets.begin(), targets.end(), targetId) == targets.end()) {
-            targets.push_back(targetId);
+        if (bridge) continue;
+        Unit unit;
+        unit.DeviceId = UnitId(node.NodeId);
+        unit.NodeId = node.NodeId;
+        unit.Endpoint = 1;
+        const MatterEndpointInfo* chosen = nullptr;
+        for (const auto& ep : node.Endpoints) {
+            if (ep.Endpoint == 0) continue;
+            const bool useful = std::any_of(ep.DeviceTypes.begin(), ep.DeviceTypes.end(),
+                                            [](uint32_t type) { return !IsUtilityType(type); });
+            if (useful) {
+                chosen = &ep;
+                break;
+            }
         }
+        if (chosen) {
+            unit.Endpoint = chosen->Endpoint;
+            unit.DeviceTypes = chosen->DeviceTypes;
+            unit.Clusters = chosen->Clusters;
+        }
+        fresh[unit.DeviceId] = unit;
     }
-    return sdkWrapper->CreateBinding(srcNodeId, 1, dstNodeId, 1, MatterClusters::OnOff);
-}
 
-bool MatterProtocol::UnbindDevices(const std::string& sourceId, const std::string& targetId) {
-    std::lock_guard<std::mutex> lock(matterMutex);
-    auto it = bindings.find(sourceId);
-    if (it == bindings.end()) return false;
-    auto& targets = it->second;
-    targets.erase(std::remove(targets.begin(), targets.end(), targetId), targets.end());
-    return true;
-}
-
-std::vector<std::string> MatterProtocol::GetBindings(const std::string& deviceId) const {
-    std::lock_guard<std::mutex> lock(matterMutex);
-    auto it = bindings.find(deviceId);
-    return (it != bindings.end()) ? it->second : std::vector<std::string>{};
-}
-
-// ===== OTA =====
-
-bool MatterProtocol::StartOTAUpdate(const std::string& deviceId, const std::string& firmwarePath) {
-    uint64_t nodeId;
+    std::vector<std::string> gone;
+    std::vector<std::string> added;
+    std::vector<std::string> changed;
     {
         std::lock_guard<std::mutex> lock(matterMutex);
-        auto it = matterNodes.find(deviceId);
-        if (it == matterNodes.end()) return false;
-        nodeId = it->second.NodeId;
-        otaProgress[deviceId] = 0;
+        for (const auto& [id, unit] : units)
+            if (!fresh.count(id)) gone.push_back(id);
+        for (const auto& [id, unit] : fresh) {
+            auto it = units.find(id);
+            if (it == units.end()) added.push_back(id);
+            else if (it->second.DeviceTypes != unit.DeviceTypes || it->second.Clusters != unit.Clusters)
+                changed.push_back(id);
+        }
+        units = fresh;
+        for (const std::string& id : gone) deviceObjects.erase(id);
+        for (const std::string& id : changed) deviceObjects.erase(id);
     }
-    Log(2, "Starting OTA update for " + deviceId);
-    return sdkWrapper->InitiateOTAUpdate(nodeId, firmwarePath);
+    for (const std::string& id : gone) RemovePairedDevice(id);
+    for (const std::string& id : added) {
+        const SmartHomeDeviceInfo info = GetUnitInfo(id);
+        {
+            std::lock_guard<std::mutex> lock(matterMutex);
+            if (auto device = MakeMatterDevice(*this, id, info.Category)) deviceObjects[id] = device;
+        }
+        AddPairedDevice(info);
+    }
+    for (const std::string& id : changed) {
+        const SmartHomeDeviceInfo info = GetUnitInfo(id);
+        {
+            std::lock_guard<std::mutex> lock(matterMutex);
+            if (auto device = MakeMatterDevice(*this, id, info.Category)) deviceObjects[id] = device;
+        }
+        UpdatePairedDevice(info);
+    }
 }
 
-int MatterProtocol::GetOTAProgress(const std::string& deviceId) const {
+bool MatterProtocol::FindUnit(const std::string& deviceId, Unit& out) const {
     std::lock_guard<std::mutex> lock(matterMutex);
-    auto it = otaProgress.find(deviceId);
-    return (it != otaProgress.end()) ? it->second : -1;
-}
-
-bool MatterProtocol::CancelOTAUpdate(const std::string& deviceId) {
-    std::lock_guard<std::mutex> lock(matterMutex);
-    otaProgress.erase(deviceId);
+    auto it = units.find(deviceId);
+    if (it == units.end()) return false;
+    out = it->second;
     return true;
 }
 
-// ===== SECURITY =====
-
-SmartHomeSecurityLevel MatterProtocol::GetSecurityLevel() const {
-    return SmartHomeSecurityLevel::Certified;  // device attestation certificates
-}
-bool MatterProtocol::SetNetworkKey(const std::vector<uint8_t>& key) { return true; }
-
-// ===== CONFIGURATION =====
-
-bool MatterProtocol::LoadConfig(const std::string& path) { storagePath = path; return true; }
-bool MatterProtocol::SaveConfig(const std::string& path) { return true; }
-
-std::vector<SmartHomeDeviceCategory> MatterProtocol::GetSupportedDeviceCategories() const {
-    return {
-        SmartHomeDeviceCategory::Light, SmartHomeDeviceCategory::Switch,
-        SmartHomeDeviceCategory::Plug, SmartHomeDeviceCategory::Thermostat,
-        SmartHomeDeviceCategory::Lock, SmartHomeDeviceCategory::Blind,
-        SmartHomeDeviceCategory::Fan, SmartHomeDeviceCategory::Sensor,
-        SmartHomeDeviceCategory::Speaker
-    };
-}
-
-// ===== FABRIC MANAGEMENT =====
-
-bool MatterProtocol::AddFabric(const MatterFabric& fabric) {
-    std::lock_guard<std::mutex> lock(matterMutex);
-    for (const auto& f : fabrics) {
-        if (f.FabricId == fabric.FabricId) return false;
-    }
-    fabrics.push_back(fabric);
-    return true;
-}
-
-bool MatterProtocol::RemoveFabric(uint64_t fabricId) {
-    std::lock_guard<std::mutex> lock(matterMutex);
-    auto it = std::find_if(fabrics.begin(), fabrics.end(),
-        [fabricId](const MatterFabric& f) { return f.FabricId == fabricId; });
-    if (it != fabrics.end()) { fabrics.erase(it); return true; }
-    return false;
-}
-
-std::vector<MatterFabric> MatterProtocol::GetFabrics() const {
-    std::lock_guard<std::mutex> lock(matterMutex);
-    return fabrics;
-}
-
-// ===== COMMISSIONING WINDOW =====
-
-bool MatterProtocol::OpenCommissioningWindow(const std::string& deviceId, int timeoutSeconds) {
-    Log(2, "Opening commissioning window for " + deviceId);
-    return true;
-}
-
-bool MatterProtocol::CloseCommissioningWindow(const std::string& deviceId) {
-    Log(2, "Closing commissioning window for " + deviceId);
-    return true;
-}
-
-std::string MatterProtocol::GenerateSetupCode(const std::string& deviceId) const {
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_int_distribution<uint32_t> dist(0, 99999999);
-    std::stringstream ss;
-    ss << std::setw(11) << std::setfill('0') << dist(gen);
-    return ss.str();
-}
-
-std::string MatterProtocol::GenerateQRCode(const std::string& deviceId) const {
-    return "MT:Y.K90-SO040000000000";
-}
-
-// ===== ATTRIBUTE ACCESS =====
-
-bool MatterProtocol::ReadAttribute(const std::string& deviceId, uint16_t endpoint,
-                                    uint32_t clusterId, uint32_t attributeId,
-                                    std::string& outValue) {
-    uint64_t nodeId;
-    {
-        std::lock_guard<std::mutex> lock(matterMutex);
-        auto it = matterNodes.find(deviceId);
-        if (it == matterNodes.end()) return false;
-        nodeId = it->second.NodeId;
-    }
-    
-    bool success = false;
-    sdkWrapper->ReadAttribute(nodeId, endpoint, clusterId, attributeId,
-        [&success, &outValue](bool ok, const std::string& value) {
-            success = ok;
-            outValue = value;
-        });
-    return success;
-}
-
-bool MatterProtocol::WriteAttribute(const std::string& deviceId, uint16_t endpoint,
-                                     uint32_t clusterId, uint32_t attributeId,
-                                     const std::string& value) {
-    uint64_t nodeId;
-    {
-        std::lock_guard<std::mutex> lock(matterMutex);
-        auto it = matterNodes.find(deviceId);
-        if (it == matterNodes.end()) return false;
-        nodeId = it->second.NodeId;
-    }
-    return sdkWrapper->WriteAttribute(nodeId, endpoint, clusterId, attributeId, value);
-}
-
-bool MatterProtocol::SubscribeAttribute(const std::string& deviceId, uint16_t endpoint,
-                                         uint32_t clusterId, uint32_t attributeId,
-                                         OnAttributeChange callback) {
-    uint64_t nodeId;
-    {
-        std::lock_guard<std::mutex> lock(matterMutex);
-        auto it = matterNodes.find(deviceId);
-        if (it == matterNodes.end()) return false;
-        nodeId = it->second.NodeId;
-    }
-    
-    std::string key = deviceId + "_" + std::to_string(endpoint) + "_" +
-                      std::to_string(clusterId) + "_" + std::to_string(attributeId);
-    attributeSubscriptions[key] = callback;
-    
-    return sdkWrapper->SubscribeAttribute(nodeId, endpoint, clusterId, attributeId, 10, 60,
-        [callback, deviceId, endpoint, clusterId, attributeId](const std::string& value) {
-            if (callback) callback(deviceId, endpoint, clusterId, attributeId, value);
-        });
-}
-
-bool MatterProtocol::InvokeCommand(const std::string& deviceId, uint16_t endpoint,
-                                    uint32_t clusterId, uint32_t commandId,
-                                    const std::map<std::string, std::string>& fields) {
-    auto params = fields;
-    params["endpoint"] = std::to_string(endpoint);
-    return SendCommand(deviceId, std::to_string(commandId), params);
-}
-
-// ===== NODE ACCESS =====
-
-MatterNode MatterProtocol::GetMatterNode(const std::string& deviceId) const {
-    std::lock_guard<std::mutex> lock(matterMutex);
-    auto it = matterNodes.find(deviceId);
-    return (it != matterNodes.end()) ? it->second : MatterNode{};
-}
-
-std::vector<MatterNode> MatterProtocol::GetAllMatterNodes() const {
-    std::vector<MatterNode> result;
-    std::lock_guard<std::mutex> lock(matterMutex);
-    for (const auto& [id, node] : matterNodes) result.push_back(node);
-    return result;
-}
-
-// ===== THREAD INTEGRATION =====
-
-bool MatterProtocol::SetThreadDataset(const std::vector<uint8_t>& dataset) {
-    threadDataset = dataset;
-    SetCapability(ProtocolCapability::BorderRouter);
-    return true;
-}
-
-std::vector<uint8_t> MatterProtocol::GetThreadDataset() const { return threadDataset; }
-bool MatterProtocol::IsThreadBorderRouter() const { return HasCapability(ProtocolCapability::BorderRouter); }
-
-// ===== EVENT LOOP =====
-
-void MatterProtocol::EventLoopThread() {
-    Log(3, "Event loop thread started");
-    while (running) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
-    Log(3, "Event loop thread stopped");
-}
-
-// ===== HELPERS =====
-
-SmartHomeDeviceInfo MatterProtocol::NodeToDeviceInfo(const MatterNode& node) const {
-    SmartHomeDeviceInfo info;
-    info.DeviceId = node.DeviceId;
-    info.Name = node.ProductName.empty() ? ("Matter Device " + std::to_string(node.NodeId)) : node.ProductName;
-    info.Manufacturer = node.VendorName;
-    info.Model = node.ProductName;
-    info.FirmwareVersion = node.SoftwareVersion;
-    info.Protocol = SmartHomeProtocolType::Matter;
-    info.Category = DetermineDeviceCategory(node.DeviceTypes);
-    info.State = node.IsOnline ? SmartHomeDeviceState::Online : SmartHomeDeviceState::Offline;
-    return info;
-}
-
-SmartHomeDeviceCategory MatterProtocol::DetermineDeviceCategory(
-    const std::vector<uint32_t>& deviceTypes) const {
-    
+SmartHomeDeviceCategory MatterProtocol::DetermineDeviceCategory(const std::vector<uint32_t>& deviceTypes) const {
+    namespace D = MatterDeviceType;
     for (uint32_t type : deviceTypes) {
         switch (type) {
-            case MatterDeviceTypes::OnOffLight:
-            case MatterDeviceTypes::DimmableLight:
-            case MatterDeviceTypes::ColorTemperatureLight:
-            case MatterDeviceTypes::ExtendedColorLight:
-                return SmartHomeDeviceCategory::Light;
-            case MatterDeviceTypes::OnOffPlug:
-            case MatterDeviceTypes::DimmablePlug:
-                return SmartHomeDeviceCategory::Plug;
-            case MatterDeviceTypes::OnOffSwitch:
-            case MatterDeviceTypes::DimmerSwitch:
-            case MatterDeviceTypes::ColorDimmerSwitch:
-                return SmartHomeDeviceCategory::Switch;
-            case MatterDeviceTypes::Thermostat:
-                return SmartHomeDeviceCategory::Thermostat;
-            case MatterDeviceTypes::DoorLock:
-                return SmartHomeDeviceCategory::Lock;
-            case MatterDeviceTypes::WindowCovering:
-                return SmartHomeDeviceCategory::Blind;
-            case MatterDeviceTypes::Fan:
-                return SmartHomeDeviceCategory::Fan;
-            case MatterDeviceTypes::TemperatureSensor:
-            case MatterDeviceTypes::HumiditySensor:
-            case MatterDeviceTypes::OccupancySensor:
-            case MatterDeviceTypes::ContactSensor:
-            case MatterDeviceTypes::LightSensor:
-            case MatterDeviceTypes::SmokeDetector:
+            case D::OnOffLight:
+            case D::DimmableLight:
+            case D::ColorTemperatureLight:
+            case D::ExtendedColorLight: return SmartHomeDeviceCategory::Light;
+            case D::OnOffPlug:
+            case D::DimmablePlug: return SmartHomeDeviceCategory::Plug;
+            case D::OnOffLightSwitch:
+            case D::DimmerSwitch:
+            case D::ColorDimmerSwitch:
+            case D::GenericSwitch: return SmartHomeDeviceCategory::Switch;
+            case D::DoorLock: return SmartHomeDeviceCategory::Lock;
+            case D::WindowCovering: return SmartHomeDeviceCategory::Blind;
+            case D::Thermostat: return SmartHomeDeviceCategory::Thermostat;
+            case D::Fan: return SmartHomeDeviceCategory::Fan;
+            case D::TemperatureSensor:
+            case D::HumiditySensor:
+            case D::OccupancySensor:
+            case D::LightSensor:
+            case D::ContactSensor:
+            case D::WaterLeakDetector:
+            case D::SmokeCoAlarm:
+            case 0x0305:   // pressure sensor
+            case 0x002C:   // air quality sensor
                 return SmartHomeDeviceCategory::Sensor;
-            case MatterDeviceTypes::Speaker:
-                return SmartHomeDeviceCategory::Speaker;
+            case D::Speaker: return SmartHomeDeviceCategory::Speaker;
+            default: break;
         }
     }
     return SmartHomeDeviceCategory::Unknown;
 }
 
-// ===== FACTORY FUNCTION =====
+SmartHomeDeviceInfo MatterProtocol::UnitInfo(const Unit& unit, const MatterNodeRecord& node) const {
+    SmartHomeDeviceInfo info;
+    info.DeviceId = unit.DeviceId;
+    info.Protocol = SmartHomeProtocolType::Matter;
+    info.Category = DetermineDeviceCategory(unit.DeviceTypes);
+    if (info.Category == SmartHomeDeviceCategory::Unknown && Contains(unit.Clusters, MatterCluster::OnOff))
+        info.Category = SmartHomeDeviceCategory::Switch;
 
-std::shared_ptr<ISmartHomeProtocol> CreateMatterProtocol() {
-    return std::make_shared<MatterProtocol>();
+    T::Element value;
+    std::string label;
+    if (unit.Bridged) {
+        if (controller && controller->GetAttribute(unit.NodeId, unit.Endpoint, kBridgedBasicCluster,
+                                                   kNodeLabelAttribute, value) &&
+            value.ElementType == T::Type::Utf8)
+            label = value.Text();
+        if (label.empty() && controller &&
+            controller->GetAttribute(unit.NodeId, unit.Endpoint, kBridgedBasicCluster, 0x0003, value) &&
+            value.ElementType == T::Type::Utf8)
+            label = value.Text();
+        if (label.empty()) label = (node.ProductName.empty() ? "Matter bridge" : node.ProductName) + " " +
+                                   std::to_string(unit.Endpoint);
+        info.Manufacturer = node.VendorName;
+        if (controller && controller->GetAttribute(unit.NodeId, unit.Endpoint, kBridgedBasicCluster, 0x0001, value) &&
+            value.ElementType == T::Type::Utf8 && !value.Data.empty())
+            info.Manufacturer = value.Text();
+        if (controller && controller->GetAttribute(unit.NodeId, unit.Endpoint, kBridgedBasicCluster, 0x0003, value) &&
+            value.ElementType == T::Type::Utf8)
+            info.Model = value.Text();
+    } else {
+        if (controller && controller->GetAttribute(unit.NodeId, 0, MatterCluster::BasicInformation,
+                                                   kNodeLabelAttribute, value) &&
+            value.ElementType == T::Type::Utf8)
+            label = value.Text();
+        if (label.empty()) label = node.NodeLabel;
+        if (label.empty()) label = node.ProductName;
+        if (label.empty()) label = "Matter device " + Hex(node.NodeId);
+        info.Manufacturer = node.VendorName;
+        info.Model = node.ProductName;
+        info.FirmwareVersion = node.SoftwareVersion;
+        info.SerialNumber = node.SerialNumber;
+    }
+    if (info.Manufacturer.empty()) info.Manufacturer = "Matter";
+    info.Name = label;
+    info.Reachable = node.Online;
+    info.State = node.Online ? SmartHomeDeviceState::Online : SmartHomeDeviceState::Offline;
+    {
+        std::lock_guard<std::mutex> lock(matterMutex);
+        auto it = lastSeen.find(unit.NodeId);
+        info.LastSeen = it != lastSeen.end() ? it->second : 0;
+    }
+    // Certified only for a product the CSA certified; a test device or one
+    // whose maker is not on the CSA's lists is encrypted all the same.
+    info.Security = node.Attestation == MatterAttestationLevel::Certified ? SmartHomeSecurityLevel::Certified
+                                                                          : SmartHomeSecurityLevel::Encrypted;
+
+    auto tag = [&](const char* name) { info.Capabilities.push_back(name); };
+    if (Contains(unit.Clusters, MatterCluster::OnOff)) tag("switch");
+    if (Contains(unit.Clusters, MatterCluster::LevelControl) && info.Category != SmartHomeDeviceCategory::Blind)
+        tag("dimmer");
+    if (Contains(unit.Clusters, MatterCluster::ColorControl)) tag("colour");
+    if (Contains(unit.Clusters, MatterCluster::Thermostat)) tag("thermostat");
+    if (Contains(unit.Clusters, MatterCluster::DoorLock)) tag("lock");
+    if (Contains(unit.Clusters, MatterCluster::WindowCovering)) tag("position");
+    if (Contains(unit.Clusters, MatterCluster::TemperatureMeasurement)) tag("temperature");
+    if (Contains(unit.Clusters, MatterCluster::RelativeHumidityMeasurement)) tag("humidity");
+    if (Contains(unit.Clusters, MatterCluster::OccupancySensing)) tag("motion");
+    if (Contains(unit.Clusters, MatterCluster::BooleanState)) tag("contact");
+    if (Contains(unit.Clusters, MatterCluster::IlluminanceMeasurement)) tag("illuminance");
+    if (Contains(unit.Clusters, kPowerMeasurementCluster)) tag("power");
+    if (Contains(unit.Clusters, kEnergyMeasurementCluster)) tag("energy");
+    if (BatteryPercent(unit.DeviceId) >= 0) tag("battery");
+    // It has a Binding list: it can switch another device directly.
+    if (Contains(unit.Clusters, MatterCluster::Binding)) tag("binding");
+    // On other apps' fabrics too (Apple Home, Google Home, Alexa...).
+    tag("controllers");
+    return info;
 }
 
-} // namespace SmartHome
-} // namespace UltraCanvas
+SmartHomeDeviceInfo MatterProtocol::GetUnitInfo(const std::string& deviceId) const {
+    Unit unit;
+    MatterNodeRecord node;
+    if (!FindUnit(deviceId, unit) || !controller || !controller->GetNode(unit.NodeId, node)) {
+        SmartHomeDeviceInfo info;
+        info.DeviceId = deviceId;
+        info.Protocol = SmartHomeProtocolType::Matter;
+        info.State = SmartHomeDeviceState::Offline;
+        return info;
+    }
+    return UnitInfo(unit, node);
+}
+
+bool MatterProtocol::GetValue(const std::string& deviceId, uint32_t clusterId, uint32_t attributeId,
+                              T::Element& out) const {
+    Unit unit;
+    if (!controller || !FindUnit(deviceId, unit)) return false;
+    return controller->GetAttribute(unit.NodeId, unit.Endpoint, clusterId, attributeId, out) &&
+           out.ElementType != T::Type::Null;
+}
+
+bool MatterProtocol::HasCluster(const std::string& deviceId, uint32_t clusterId) const {
+    Unit unit;
+    return FindUnit(deviceId, unit) && Contains(unit.Clusters, clusterId);
+}
+
+int MatterProtocol::BatteryPercent(const std::string& deviceId) const {
+    Unit unit;
+    if (!controller || !FindUnit(deviceId, unit)) return -1;
+    // The device's own endpoint first; a node that is one device often
+    // describes its battery on another (the root, or an endpoint of its own).
+    std::vector<uint16_t> endpoints = {unit.Endpoint};
+    if (!unit.Bridged) {
+        MatterNodeRecord node;
+        if (controller->GetNode(unit.NodeId, node))
+            for (const auto& ep : node.Endpoints)
+                if (ep.Endpoint != unit.Endpoint && Contains(ep.Clusters, kPowerSourceCluster))
+                    endpoints.push_back(ep.Endpoint);
+    }
+    for (uint16_t ep : endpoints) {
+        T::Element value;
+        if (controller->GetAttribute(unit.NodeId, ep, kPowerSourceCluster, 0x000C, value) &&
+            value.ElementType == T::Type::Unsigned)
+            return static_cast<int>(std::min<uint64_t>(value.UInt, 200) / 2);   // half-percent steps
+    }
+    return -1;
+}
+
+bool MatterProtocol::SetUnitName(const std::string& deviceId, const std::string& name) {
+    Unit unit;
+    if (!controller || !FindUnit(deviceId, unit)) return false;
+    std::string error;
+    const std::string label = name.substr(0, 32);   // the attribute holds 32 bytes at most
+    const bool ok = unit.Bridged ? controller->Write(unit.NodeId, unit.Endpoint, kBridgedBasicCluster,
+                                                     kNodeLabelAttribute, T::Str(T::Anonymous, label), error)
+                                 : controller->Write(unit.NodeId, 0, MatterCluster::BasicInformation,
+                                                     kNodeLabelAttribute, T::Str(T::Anonymous, label), error);
+    if (!ok) lastError = error;
+    return ok;
+}
+
+bool MatterProtocol::Refresh(const std::string& deviceId) {
+    Unit unit;
+    if (!controller || !FindUnit(deviceId, unit)) return false;
+    MatterPath path;
+    path.Endpoint = unit.Endpoint;
+    std::vector<MatterAttributeReport> reports;
+    std::string error;
+    if (!controller->Read(unit.NodeId, {path}, reports, error)) {
+        lastError = error;
+        return false;
+    }
+    return true;
+}
+
+// ============================================================================
+// CONTROLLER EVENTS (its threads; no lock of ours is held when they come)
+// ============================================================================
+
+void MatterProtocol::OnAttribute(uint64_t nodeId, const MatterAttributeReport& report) {
+    std::vector<std::string> affected;
+    std::vector<std::pair<std::string, OnAttributeChange>> subscribers;
+    {
+        std::lock_guard<std::mutex> lock(matterMutex);
+        lastSeen[nodeId] = NowMillis();
+        for (const auto& [id, unit] : units) {
+            if (unit.NodeId != nodeId) continue;
+            if (unit.Endpoint == report.Path.Endpoint || report.Path.Endpoint == 0) affected.push_back(id);
+        }
+        for (const auto& [key, callback] : attributeSubscriptions) {
+            const auto& [deviceId, endpoint, cluster, attribute] = key;
+            auto it = units.find(deviceId);
+            if (it == units.end() || it->second.NodeId != nodeId) continue;
+            if (endpoint == report.Path.Endpoint && cluster == report.Path.Cluster &&
+                attribute == report.Path.Attribute)
+                subscribers.emplace_back(deviceId, callback);
+        }
+    }
+    if (report.Path.Cluster == MatterCluster::Descriptor) RebuildUnits();   // a bridge gained or lost a device
+    for (const std::string& id : affected) UpdatePairedDevice(GetUnitInfo(id));
+    if (subscribers.empty()) return;
+    const std::string text = report.Data.ElementType == T::Type::Utf8 ? report.Data.Text() : report.Data.ToString();
+    for (const auto& [deviceId, callback] : subscribers)
+        callback(deviceId, report.Path.Endpoint, report.Path.Cluster, report.Path.Attribute, text);
+}
+
+void MatterProtocol::OnNodeOnline(uint64_t nodeId, bool online) {
+    std::vector<std::string> affected;
+    {
+        std::lock_guard<std::mutex> lock(matterMutex);
+        if (online) lastSeen[nodeId] = NowMillis();
+        for (const auto& [id, unit] : units)
+            if (unit.NodeId == nodeId) affected.push_back(id);
+    }
+    for (const std::string& id : affected) UpdatePairedDevice(GetUnitInfo(id));
+}
+
+// ============================================================================
+// HARDWARE / NETWORK
+// ============================================================================
+
+bool MatterProtocol::IsHardwareAvailable() const {
+    // Matter rides on the home's IP network: a socket is all it needs.
+    return controller ? controller->IsRunning() : true;
+}
+
+std::vector<std::string> MatterProtocol::GetAvailableAdapters() const { return {"ip"}; }
+
+bool MatterProtocol::SelectAdapter(const std::string& adapterId) {
+    if (adapterId != "ip" && !adapterId.empty()) return false;
+    selectedAdapter = "ip";
+    return true;
+}
+
+std::string MatterProtocol::GetHardwareInfo() const {
+    if (!controller || !controller->IsRunning()) return "Matter controller (not started)";
+    return "Matter controller on UDP port " + std::to_string(controller->LocalPort()) + ", fabric " +
+           Hex(controller->Fabric().FabricId);
+}
+
+bool MatterProtocol::FormNetwork(const std::string&) {
+    // The controller's fabric is made the first time it starts.
+    return Initialize();
+}
+
+bool MatterProtocol::JoinNetwork(const std::string&) {
+    // Joining another controller's fabric means being commissioned by it as
+    // a device; this program is a controller, not a device.
+    return false;
+}
+
+bool MatterProtocol::LeaveNetwork() {
+    // Leaving would mean throwing away the fabric and losing every device
+    // on it: not something behind a call made by accident. Remove the
+    // devices one by one instead.
+    return false;
+}
+
+NetworkTopology MatterProtocol::GetTopology() const {
+    NetworkTopology topology;
+    if (!controller) return topology;
+    topology.NetworkId = Hex(controller->Fabric().FabricId);
+    NetworkNode self;
+    self.NodeId = Hex(controller->Fabric().NodeId);
+    self.IsCoordinator = true;
+    topology.Nodes.push_back(self);
+    std::lock_guard<std::mutex> lock(matterMutex);
+    for (const auto& [id, unit] : units) {
+        NetworkNode node;
+        node.NodeId = Hex(unit.NodeId);
+        node.DeviceId = id;
+        node.ParentId = self.NodeId;
+        node.Depth = 1;
+        topology.Nodes.push_back(node);
+        ++topology.EndDeviceCount;
+    }
+    topology.MaxDepth = topology.Nodes.size() > 1 ? 1 : 0;
+    return topology;
+}
+
+// ============================================================================
+// DISCOVERY AND PAIRING
+// ============================================================================
+
+bool MatterProtocol::StartDiscovery(int timeoutSeconds) {
+    if (!controller || discovering) return false;
+    if (discoveryThread.joinable()) discoveryThread.join();
+    ClearDiscoveredDevices();
+    discovering = true;
+    const int seconds = std::max(1, std::min(timeoutSeconds, 30));
+    discoveryThread = std::thread([this, seconds] {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+        while (discovering && running && std::chrono::steady_clock::now() < deadline) {
+            for (const auto& entry : controller->BrowseCommissionable(2000)) {
+                auto value = [&](const char* key) {
+                    auto it = entry.find(key);
+                    return it == entry.end() ? std::string() : it->second;
+                };
+                SmartHomeDeviceInfo info;
+                info.DeviceId = "matterc-" + value("instance");
+                info.Protocol = SmartHomeProtocolType::Matter;
+                info.State = SmartHomeDeviceState::Pairing;
+                info.Reachable = true;
+                info.Name = value("DN").empty() ? "Matter device (pairing code " + value("D") + ")" : value("DN");
+                info.Model = value("VP");
+                info.Manufacturer = "Matter";
+                info.LastSeen = NowMillis();
+                MatterAddress address;
+                address.Host = value("address");
+                long port = 5540;
+                std::string ignored;
+                ReadIntParam(entry, "port", 1, 65535, port, ignored);
+                address.Port = static_cast<uint16_t>(port);
+                {
+                    std::lock_guard<std::mutex> lock(matterMutex);
+                    discoveredAddresses[info.DeviceId] = address;
+                }
+                AddDiscoveredDevice(info);
+            }
+        }
+        discovering = false;
+    });
+    return true;
+}
+
+void MatterProtocol::StopDiscovery() {
+    discovering = false;
+    if (discoveryThread.joinable()) discoveryThread.join();
+}
+
+bool MatterProtocol::StartPairing(int) {
+    // Matter has no join mode: a device is added with its code. This marks
+    // the window in which the home forwards codes here.
+    if (!controller) return false;
+    pairing = true;
+    return true;
+}
+
+void MatterProtocol::StopPairing() { pairing = false; }
+
+bool MatterProtocol::PermitJoin(int timeoutSeconds) { return StartPairing(timeoutSeconds); }
+
+bool MatterProtocol::Commission(const MatterSetupPayload& payload, const MatterAddress* address) {
+    if (!controller) {
+        lastError = "the Matter backend is not started";
+        ReportError(-303, lastError);
+        return false;
+    }
+    MatterNodeRecord record;
+    std::string error;
+    const bool wasPairing = pairing;
+    SetState(ProtocolState::Pairing);
+    const bool ok = controller->Commission(payload, address, 120, record, error,
+                                           [this](const std::string& step) { Log(2, "Matter: " + step); });
+    SetState(ProtocolState::Ready);
+    pairing = wasPairing;
+    if (!ok) {
+        lastError = error;
+        ReportError(-304, "Matter commissioning failed: " + error);
+        return false;
+    }
+    if (record.Attestation != MatterAttestationLevel::Certified)
+        Log(1, std::string("Matter: device ") + Hex(record.NodeId) + " added, but it is not a certified product (" +
+                   MatterAttestation::LevelName(record.Attestation) + ")");
+    {
+        std::lock_guard<std::mutex> lock(matterMutex);
+        lastSeen[record.NodeId] = NowMillis();
+    }
+    RebuildUnits();
+    return true;
+}
+
+bool MatterProtocol::CommissionWithCode(const std::string& setupCode) {
+    MatterSetupPayload payload;
+    std::string error;
+    if (!ParseMatterSetupCode(setupCode, payload, error)) {
+        lastError = error;
+        ReportError(-305, error);
+        return false;
+    }
+    return Commission(payload, nullptr);
+}
+
+bool MatterProtocol::CommissionWithQR(const std::string& qrPayload) { return CommissionWithCode(qrPayload); }
+
+bool MatterProtocol::CommissionWithParams(const MatterCommissioningParams& params) {
+    if (!params.QRCode.empty()) return CommissionWithCode(params.QRCode);
+    if (!params.SetupCode.empty()) return CommissionWithCode(params.SetupCode);
+    MatterSetupPayload payload;
+    payload.Passcode = params.SetupPinCode;
+    payload.Discriminator = params.Discriminator & 0x0FFF;
+    payload.VendorId = params.VendorId;
+    payload.ProductId = params.ProductId;
+    if (!IsValidMatterPasscode(payload.Passcode)) {
+        lastError = "that setup PIN is not a valid Matter passcode";
+        ReportError(-305, lastError);
+        return false;
+    }
+    return Commission(payload, nullptr);
+}
+
+bool MatterProtocol::CommissionAt(const std::string& setupCode, const std::string& addressText) {
+    MatterSetupPayload payload;
+    std::string error;
+    if (!ParseMatterSetupCode(setupCode, payload, error)) {
+        lastError = error;
+        ReportError(-305, error);
+        return false;
+    }
+    MatterAddress address;
+    if (!ParseAddress(addressText, address)) {
+        lastError = "not an address: " + addressText;
+        ReportError(-305, lastError);
+        return false;
+    }
+    return Commission(payload, &address);
+}
+
+bool MatterProtocol::PairDevice(const std::string& deviceId, const std::map<std::string, std::string>& params) {
+    std::string code;
+    for (const char* key : {"code", "setupCode", "qr", "qrCode"}) {
+        auto it = params.find(key);
+        if (it != params.end() && !it->second.empty()) code = it->second;
+    }
+    if (code.empty()) {
+        lastError = "a Matter device is added with its setup code (\"code\")";
+        ReportError(-305, lastError);
+        return false;
+    }
+    auto address = params.find("address");
+    if (address != params.end() && !address->second.empty()) return CommissionAt(code, address->second);
+    MatterAddress known;
+    bool haveKnown = false;
+    {
+        std::lock_guard<std::mutex> lock(matterMutex);
+        auto it = discoveredAddresses.find(deviceId);
+        if (it != discoveredAddresses.end() && !it->second.Host.empty()) known = it->second, haveKnown = true;
+    }
+    MatterSetupPayload payload;
+    std::string error;
+    if (!ParseMatterSetupCode(code, payload, error)) {
+        lastError = error;
+        ReportError(-305, error);
+        return false;
+    }
+    return Commission(payload, haveKnown ? &known : nullptr);
+}
+
+std::string MatterProtocol::GetLastError() const { return lastError; }
+
+// ============================================================================
+// DEVICES
+// ============================================================================
+
+bool MatterProtocol::RemoveDevice(const std::string& deviceId) {
+    Unit unit;
+    if (!controller || !FindUnit(deviceId, unit)) return false;
+    // A device behind a bridge is the bridge's to remove; taking this
+    // fabric off the bridge removes every device on it, so only the bridge
+    // as a whole goes.
+    std::string error;
+    const bool removed = controller->RemoveNode(unit.NodeId, true, error);
+    if (!removed) {
+        lastError = error;
+        ReportError(-306, "the Matter device could not be told it was removed (" + error +
+                              "); it is forgotten here, and may need a factory reset before it can be added again");
+    }
+    {
+        std::lock_guard<std::mutex> lock(matterMutex);
+        lastSeen.erase(unit.NodeId);
+        for (auto it = openWindows.begin(); it != openWindows.end();) {
+            auto found = units.find(it->first);
+            if (found != units.end() && found->second.NodeId == unit.NodeId) it = openWindows.erase(it);
+            else ++it;
+        }
+    }
+    RebuildUnits();
+    return true;
+}
+
+bool MatterProtocol::UnpairDevice(const std::string& deviceId) { return RemoveDevice(deviceId); }
+
+bool MatterProtocol::InterviewDevice(const std::string& deviceId) {
+    if (!Refresh(deviceId)) return false;
+    RebuildUnits();
+    return true;
+}
+
+std::vector<std::shared_ptr<ISmartHomeDevice>> MatterProtocol::GetDevices() const {
+    std::lock_guard<std::mutex> lock(matterMutex);
+    std::vector<std::shared_ptr<ISmartHomeDevice>> out;
+    for (const auto& [id, device] : deviceObjects) out.push_back(device);
+    return out;
+}
+
+std::shared_ptr<ISmartHomeDevice> MatterProtocol::GetDevice(const std::string& deviceId) const {
+    std::lock_guard<std::mutex> lock(matterMutex);
+    auto it = deviceObjects.find(deviceId);
+    return it == deviceObjects.end() ? nullptr : it->second;
+}
+
+std::vector<SmartHomeDeviceInfo> MatterProtocol::GetPairedDevices() {
+    std::vector<std::string> ids;
+    {
+        std::lock_guard<std::mutex> lock(matterMutex);
+        for (const auto& [id, unit] : units) ids.push_back(id);
+    }
+    std::vector<SmartHomeDeviceInfo> out;
+    for (const std::string& id : ids) out.push_back(GetUnitInfo(id));
+    return out;
+}
+
+bool MatterProtocol::GetDeviceState(const std::string& deviceId, std::map<std::string, std::string>& out) {
+    Unit unit;
+    if (!FindUnit(deviceId, unit)) return false;
+    const SmartHomeDeviceInfo info = GetUnitInfo(deviceId);
+    out["online"] = info.Reachable ? "true" : "false";
+    T::Element v;
+    if (GetValue(deviceId, MatterCluster::OnOff, 0, v) && v.ElementType == T::Type::Boolean)
+        out["on"] = v.Boolean ? "true" : "false";
+    if (GetValue(deviceId, MatterCluster::LevelControl, 0, v) && v.ElementType == T::Type::Unsigned) {
+        out["level"] = std::to_string(v.UInt);
+        out["brightness"] = std::to_string(std::lround(v.UInt * 100.0 / 254.0));
+    }
+    if (GetValue(deviceId, MatterCluster::ColorControl, 0, v) && v.ElementType == T::Type::Unsigned)
+        out["hue"] = std::to_string(std::lround(v.UInt * 360.0 / 254.0));
+    if (GetValue(deviceId, MatterCluster::ColorControl, 1, v) && v.ElementType == T::Type::Unsigned)
+        out["saturation"] = std::to_string(v.UInt);
+    if (GetValue(deviceId, MatterCluster::ColorControl, 7, v) && v.ElementType == T::Type::Unsigned && v.UInt > 0) {
+        out["mireds"] = std::to_string(v.UInt);
+        out["colorTemp"] = std::to_string(1000000 / v.UInt);
+    }
+    if (GetValue(deviceId, MatterCluster::DoorLock, 0, v) && v.ElementType == T::Type::Unsigned)
+        out["locked"] = v.UInt == 1 ? "true" : "false";
+    if (GetValue(deviceId, MatterCluster::WindowCovering, 0x0E, v) && v.ElementType == T::Type::Unsigned)
+        out["position"] = std::to_string(100 - std::min<uint64_t>(v.UInt, 10000) / 100);
+    auto centi = [&](uint32_t cluster, uint32_t attribute, const char* name) {
+        if (!GetValue(deviceId, cluster, attribute, v)) return;
+        double number = 0;
+        if (v.ElementType == T::Type::Signed) number = static_cast<double>(v.Int);
+        else if (v.ElementType == T::Type::Unsigned) number = static_cast<double>(v.UInt);
+        else return;
+        char text[32];
+        std::snprintf(text, sizeof text, "%.2f", number / 100.0);
+        std::string s = text;
+        std::replace(s.begin(), s.end(), ',', '.');
+        out[name] = s;
+    };
+    centi(MatterCluster::Thermostat, 0x00, "temperature");
+    centi(MatterCluster::Thermostat, 0x12, "heatSetpoint");
+    centi(MatterCluster::Thermostat, 0x11, "coolSetpoint");
+    if (!out.count("temperature")) centi(MatterCluster::TemperatureMeasurement, 0, "temperature");
+    centi(MatterCluster::RelativeHumidityMeasurement, 0, "humidity");
+    if (GetValue(deviceId, MatterCluster::Thermostat, 0x1C, v) && v.ElementType == T::Type::Unsigned) {
+        static const char* modes[] = {"off", "auto", "", "cool", "heat", "heat", "", "fan", "dry", "sleep"};
+        if (v.UInt < 10 && *modes[v.UInt]) out["mode"] = modes[v.UInt];
+    }
+    if (GetValue(deviceId, MatterCluster::OccupancySensing, 0, v) && v.ElementType == T::Type::Unsigned)
+        out["motion"] = (v.UInt & 1) ? "true" : "false";
+    if (GetValue(deviceId, MatterCluster::BooleanState, 0, v) && v.ElementType == T::Type::Boolean)
+        out["state"] = v.Boolean ? "true" : "false";
+    if (GetValue(deviceId, MatterCluster::IlluminanceMeasurement, 0, v) && v.ElementType == T::Type::Unsigned)
+        out["illuminance"] = std::to_string(v.UInt == 0 ? 0 : std::lround(std::pow(10.0, (v.UInt - 1) / 10000.0)));
+    const int battery = BatteryPercent(deviceId);
+    if (battery >= 0) out["battery"] = std::to_string(battery);
+    return true;
+}
+
+// ============================================================================
+// COMMANDS
+// ============================================================================
+
+bool MatterProtocol::SendCommand(const std::string& deviceId, const std::string& command,
+                                 const std::map<std::string, std::string>& params) {
+    Unit unit;
+    if (!controller || !FindUnit(deviceId, unit)) {
+        lastError = "no such Matter device: " + deviceId;
+        ReportError(-300, lastError);
+        return false;
+    }
+    std::string error;
+    long endpointValue = unit.Endpoint;
+    if (!ReadIntParam(params, "endpoint", 0, 0xFFFE, endpointValue, error)) {
+        lastError = error;
+        ReportError(-307, error);
+        return false;
+    }
+    const uint16_t ep = static_cast<uint16_t>(endpointValue);
+    const uint64_t node = unit.NodeId;
+    auto invoke = [&](uint32_t cluster, uint32_t cmd, std::vector<T::Element> fields, uint16_t timedMs = 0) {
+        return controller->Invoke(node, ep, cluster, cmd, T::Struct(T::Anonymous, std::move(fields)), nullptr,
+                                  error, timedMs);
+    };
+    auto fail = [&](const std::string& message) {
+        lastError = message;
+        ReportError(-308, message);
+        return false;
+    };
+    long transition = -1;
+    if (!ReadIntParam(params, "transition", 0, 0xFFFE, transition, error)) return fail(error);
+    auto transitionField = [&](uint32_t tag, bool nullable) {
+        if (transition >= 0) return T::UInt(tag, static_cast<uint64_t>(transition));
+        return nullable ? T::Null(tag) : T::UInt(tag, 0);
+    };
+    auto setLevel = [&](long level) {
+        return invoke(MatterCluster::LevelControl, 0x04,
+                      {T::UInt(0, static_cast<uint64_t>(level)), transitionField(1, true), T::UInt(2, 0),
+                       T::UInt(3, 0)});
+    };
+    auto setHueSaturation = [&](double hueDegrees, long saturation) {
+        const long hue = std::lround(std::fmod(hueDegrees, 360.0) * 254.0 / 360.0);
+        return invoke(MatterCluster::ColorControl, 0x06,
+                      {T::UInt(0, static_cast<uint64_t>(hue)), T::UInt(1, static_cast<uint64_t>(saturation)),
+                       transitionField(2, false), T::UInt(3, 0), T::UInt(4, 0)});
+    };
+
+    bool ok = false;
+    if (command == "on" || command == "turnOn") {
+        ok = invoke(MatterCluster::OnOff, 0x01, {});
+    } else if (command == "off" || command == "turnOff") {
+        ok = invoke(MatterCluster::OnOff, 0x00, {});
+    } else if (command == "toggle") {
+        ok = invoke(MatterCluster::OnOff, 0x02, {});
+    } else if (command == "setLevel" || command == "setBrightness") {
+        long level = -1, brightness = -1;
+        if (!ReadIntParam(params, "level", 0, 255, level, error) ||
+            !ReadIntParam(params, "brightness", 0, 100, brightness, error))
+            return fail(error);
+        if (level < 0 && brightness >= 0) level = std::lround(brightness * 254.0 / 100.0);
+        if (level < 0) return fail("setBrightness needs \"level\" (0-254) or \"brightness\" (0-100)");
+        ok = setLevel(std::min(level, 254L));
+    } else if (command == "setColor") {
+        long hue = -1, saturation = -1, r = -1, g = -1, b = -1;
+        if (!ReadIntParam(params, "hue", 0, 360, hue, error) ||
+            !ReadIntParam(params, "saturation", 0, 254, saturation, error) ||
+            !ReadIntParam(params, "r", 0, 255, r, error) || !ReadIntParam(params, "g", 0, 255, g, error) ||
+            !ReadIntParam(params, "b", 0, 255, b, error))
+            return fail(error);
+        if (r >= 0 && g >= 0 && b >= 0) {
+            double h = 0, s = 0;
+            RgbToHueSaturation(static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b), h, s);
+            ok = setHueSaturation(h, std::lround(s * 254));
+        } else if (hue >= 0) {
+            ok = setHueSaturation(static_cast<double>(hue), saturation < 0 ? 254 : saturation);
+        } else {
+            return fail("setColor needs \"hue\" and \"saturation\", or \"r\", \"g\" and \"b\"");
+        }
+    } else if (command == "setColorTemp") {
+        long kelvin = -1, mireds = -1;
+        if (!ReadIntParam(params, "colorTemp", 1000, 20000, kelvin, error) ||
+            !ReadIntParam(params, "mireds", 1, 0xFEFF, mireds, error))
+            return fail(error);
+        if (mireds < 0 && kelvin > 0) mireds = std::lround(1000000.0 / kelvin);
+        if (mireds < 0) return fail("setColorTemp needs \"colorTemp\" (kelvin) or \"mireds\"");
+        ok = invoke(MatterCluster::ColorControl, 0x0A,
+                    {T::UInt(0, static_cast<uint64_t>(mireds)), transitionField(1, false), T::UInt(2, 0),
+                     T::UInt(3, 0)});
+    } else if (command == "setLight") {
+        auto on = params.find("on");
+        if (on != params.end() && on->second == "false") {
+            ok = invoke(MatterCluster::OnOff, 0x00, {});
+        } else {
+            long brightness = -1, r = -1, g = -1, b = -1;
+            if (!ReadIntParam(params, "brightness", 0, 255, brightness, error) ||
+                !ReadIntParam(params, "r", 0, 255, r, error) || !ReadIntParam(params, "g", 0, 255, g, error) ||
+                !ReadIntParam(params, "b", 0, 255, b, error))
+                return fail(error);
+            if (brightness >= 0 && Contains(unit.Clusters, MatterCluster::LevelControl))
+                ok = setLevel(std::max(1L, std::lround(brightness * 254.0 / 255.0)));
+            else
+                ok = invoke(MatterCluster::OnOff, 0x01, {});
+            if (ok && r >= 0 && g >= 0 && b >= 0 && Contains(unit.Clusters, MatterCluster::ColorControl)) {
+                double h = 0, s = 0;
+                RgbToHueSaturation(static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b), h,
+                                   s);
+                ok = setHueSaturation(h, std::lround(s * 254));
+            }
+        }
+    } else if (command == "lock" || command == "unlock") {
+        std::vector<T::Element> fields;
+        auto pin = params.find("pin");
+        if (pin != params.end() && !pin->second.empty())
+            fields.push_back(T::Octets(0, T::Bytes(pin->second.begin(), pin->second.end())));
+        // Door locks take these only as a timed interaction.
+        ok = invoke(MatterCluster::DoorLock, command == "lock" ? 0x00 : 0x01, std::move(fields), kLockTimedMs);
+    } else if (command == "open") {
+        ok = invoke(MatterCluster::WindowCovering, 0x00, {});
+    } else if (command == "close") {
+        ok = invoke(MatterCluster::WindowCovering, 0x01, {});
+    } else if (command == "stop") {
+        ok = invoke(MatterCluster::WindowCovering, 0x02, {});
+    } else if (command == "setPosition") {
+        long position = -1;   // percent open
+        if (!ReadIntParam(params, "position", 0, 100, position, error)) return fail(error);
+        if (position < 0) return fail("setPosition needs \"position\" (0-100, percent open)");
+        ok = invoke(MatterCluster::WindowCovering, 0x05, {T::UInt(0, static_cast<uint64_t>((100 - position) * 100))});
+    } else if (command == "setTargetTemp") {
+        auto it = params.find("temperature");
+        double celsius = 0;
+        if (it == params.end() || !ReadDecimal(it->second, celsius) || celsius < -27 || celsius > 327)
+            return fail("setTargetTemp needs \"temperature\" in degrees Celsius");
+        T::Element mode;
+        const bool cooling = GetValue(deviceId, MatterCluster::Thermostat, 0x1C, mode) &&
+                             mode.ElementType == T::Type::Unsigned && mode.UInt == 3;
+        ok = controller->Write(node, ep, MatterCluster::Thermostat, cooling ? 0x11 : 0x12,
+                               T::Int(T::Anonymous, std::lround(celsius * 100)), error);
+    } else if (command == "setMode") {
+        auto it = params.find("mode");
+        static const std::map<std::string, uint64_t> modes = {
+            {"off", 0}, {"auto", 1}, {"cool", 3}, {"heat", 4}, {"fan", 7}, {"dry", 8}};
+        if (it == params.end() || !modes.count(it->second))
+            return fail("setMode needs \"mode\": off, auto, cool, heat, fan or dry");
+        ok = controller->Write(node, ep, MatterCluster::Thermostat, 0x1C, T::UInt(T::Anonymous, modes.at(it->second)),
+                               error);
+    } else if (command == "identify") {
+        long seconds = 10;
+        if (!ReadIntParam(params, "seconds", 0, 0xFFFF, seconds, error)) return fail(error);
+        ok = invoke(kIdentifyCluster, 0x00, {T::UInt(0, static_cast<uint64_t>(seconds))});
+    } else if (command == "refresh") {
+        ok = Refresh(deviceId);
+        if (!ok) error = lastError;
+    } else {
+        return fail("the Matter backend has no command \"" + command + "\"");
+    }
+    if (!ok) return fail(command + ": " + error);
+    return true;
+}
+
+bool MatterProtocol::SendGroupCommand(uint16_t groupId, const std::string& command,
+                                      const std::map<std::string, std::string>& params) {
+    std::vector<std::string> members;
+    {
+        std::lock_guard<std::mutex> lock(matterMutex);
+        auto it = groupMembers.find(groupId);
+        if (it == groupMembers.end()) return false;
+        members = it->second;
+    }
+    bool all = !members.empty();
+    for (const std::string& id : members) all = SendCommand(id, command, params) && all;
+    return all;
+}
+
+// ============================================================================
+// GROUPS: kept by this controller, sent to each member in turn
+// ============================================================================
+
+bool MatterProtocol::CreateGroup(uint16_t groupId, const std::string& name) {
+    std::lock_guard<std::mutex> lock(matterMutex);
+    if (groups.count(groupId)) return false;
+    groups[groupId] = name;
+    groupMembers[groupId];
+    return true;
+}
+
+bool MatterProtocol::DeleteGroup(uint16_t groupId) {
+    std::lock_guard<std::mutex> lock(matterMutex);
+    groupMembers.erase(groupId);
+    return groups.erase(groupId) > 0;
+}
+
+bool MatterProtocol::AddToGroup(const std::string& deviceId, uint16_t groupId) {
+    std::lock_guard<std::mutex> lock(matterMutex);
+    if (!groups.count(groupId) || !units.count(deviceId)) return false;
+    auto& members = groupMembers[groupId];
+    if (std::find(members.begin(), members.end(), deviceId) == members.end()) members.push_back(deviceId);
+    return true;
+}
+
+bool MatterProtocol::RemoveFromGroup(const std::string& deviceId, uint16_t groupId) {
+    std::lock_guard<std::mutex> lock(matterMutex);
+    auto it = groupMembers.find(groupId);
+    if (it == groupMembers.end()) return false;
+    auto& members = it->second;
+    const auto before = members.size();
+    members.erase(std::remove(members.begin(), members.end(), deviceId), members.end());
+    return members.size() != before;
+}
+
+std::vector<uint16_t> MatterProtocol::GetGroups() const {
+    std::lock_guard<std::mutex> lock(matterMutex);
+    std::vector<uint16_t> out;
+    for (const auto& [id, name] : groups) out.push_back(id);
+    return out;
+}
+
+std::vector<std::string> MatterProtocol::GetGroupMembers(uint16_t groupId) const {
+    std::lock_guard<std::mutex> lock(matterMutex);
+    auto it = groupMembers.find(groupId);
+    return it == groupMembers.end() ? std::vector<std::string>() : it->second;
+}
+
+// ===== BINDING / OTA: not offered =====
+
+// ===== BINDING =====
+
+bool MatterProtocol::BindDevices(const std::string& sourceId, const std::string& targetId) {
+    Unit source, target;
+    if (!controller || !FindUnit(sourceId, source) || !FindUnit(targetId, target)) {
+        lastError = "both devices must be Matter devices of this home";
+        return false;
+    }
+    if (!Contains(source.Clusters, MatterCluster::Binding)) {
+        lastError = "that device cannot control others directly (it has no Binding cluster)";
+        return false;
+    }
+    // What the source sends (its client clusters) that the target serves.
+    static const uint32_t kBindable[] = {MatterCluster::OnOff,        MatterCluster::LevelControl,
+                                         MatterCluster::ColorControl, MatterCluster::WindowCovering,
+                                         MatterCluster::DoorLock,     MatterCluster::Thermostat,
+                                         0x0202 /* Fan Control */,    0x0062 /* Scenes Management */,
+                                         0x0005 /* Scenes */};
+    std::vector<uint32_t> sends;
+    T::Element clients;
+    if (controller->GetAttribute(source.NodeId, source.Endpoint, MatterCluster::Descriptor, 2, clients))
+        for (const auto& c : clients.Items)
+            if (c.ElementType == T::Type::Unsigned) sends.push_back(static_cast<uint32_t>(c.UInt));
+    if (sends.empty()) sends.push_back(MatterCluster::OnOff);   // not reported yet: a switch at least switches
+    std::vector<uint32_t> clusters;
+    for (uint32_t c : kBindable)
+        if (Contains(sends, c) && Contains(target.Clusters, c)) clusters.push_back(c);
+    if (clusters.empty()) {
+        lastError = "the target has nothing the source can control";
+        return false;
+    }
+    std::string error;
+    if (!controller->Bind(source.NodeId, source.Endpoint, target.NodeId, target.Endpoint, clusters, error)) {
+        lastError = error;
+        return false;
+    }
+    return true;
+}
+
+bool MatterProtocol::UnbindDevices(const std::string& sourceId, const std::string& targetId) {
+    Unit source, target;
+    if (!controller || !FindUnit(sourceId, source) || !FindUnit(targetId, target)) {
+        lastError = "both devices must be Matter devices of this home";
+        return false;
+    }
+    std::string error;
+    if (!controller->Unbind(source.NodeId, source.Endpoint, target.NodeId, target.Endpoint, error)) {
+        lastError = error;
+        return false;
+    }
+    return true;
+}
+
+std::vector<std::string> MatterProtocol::GetBindings(const std::string& deviceId) const {
+    Unit unit;
+    T::Element list;
+    if (!controller || !FindUnit(deviceId, unit) ||
+        !controller->GetAttribute(unit.NodeId, unit.Endpoint, MatterCluster::Binding, 0, list))
+        return {};
+    std::vector<std::string> out;
+    std::lock_guard<std::mutex> lock(matterMutex);
+    for (const MatterBindingTarget& b : MatterController::ParseBindings(list)) {
+        if (!b.HasNode) continue;   // a group binding names no device
+        std::string id;
+        for (const auto& [uid, u] : units)
+            if (u.NodeId == b.Node && (!b.HasEndpoint || !u.Bridged || u.Endpoint == b.Endpoint)) {
+                id = uid;
+                break;
+            }
+        if (!id.empty() && std::find(out.begin(), out.end(), id) == out.end()) out.push_back(id);
+    }
+    return out;
+}
+
+// ===== OTHER APPS ON A DEVICE =====
+
+std::vector<SmartHomeDeviceController> MatterProtocol::GetDeviceControllers(const std::string& deviceId) {
+    Unit unit;
+    MatterNodeRecord node;
+    if (!controller || !FindUnit(deviceId, unit) || !controller->GetNode(unit.NodeId, node)) return {};
+    std::vector<MatterFabricDescriptor> fabrics;
+    std::string error;
+    if (!controller->ReadFabrics(unit.NodeId, fabrics, error)) {
+        lastError = error;
+        return {};
+    }
+    std::vector<SmartHomeDeviceController> out;
+    for (const auto& f : fabrics) {
+        SmartHomeDeviceController c;
+        c.Index = f.FabricIndex;
+        c.Name = f.Label;
+        c.VendorId = f.VendorId;
+        c.FabricId = f.FabricId;
+        c.IsThisApp = f.FabricIndex == node.FabricIndex;
+        out.push_back(std::move(c));
+    }
+    return out;
+}
+
+bool MatterProtocol::RemoveDeviceController(const std::string& deviceId, int index) {
+    Unit unit;
+    if (!controller || !FindUnit(deviceId, unit)) {
+        lastError = "not a Matter device of this home";
+        return false;
+    }
+    if (index < 1 || index > 254) {
+        lastError = "no such fabric index";
+        return false;
+    }
+    std::string error;
+    if (!controller->RemoveFabricFromNode(unit.NodeId, static_cast<uint8_t>(index), error)) {
+        lastError = error;
+        return false;
+    }
+    return true;
+}
+
+bool MatterProtocol::StartOTAUpdate(const std::string&, const std::string&) { return false; }
+int MatterProtocol::GetOTAProgress(const std::string&) const { return -1; }
+bool MatterProtocol::CancelOTAUpdate(const std::string&) { return false; }
+
+// ===== SECURITY =====
+
+SmartHomeSecurityLevel MatterProtocol::GetSecurityLevel() const { return SmartHomeSecurityLevel::Certified; }
+
+bool MatterProtocol::SetNetworkKey(const std::vector<uint8_t>&) {
+    // Sessions are keyed per device by PASE and CASE; there is no network key.
+    return false;
+}
+
+// ===== CONFIGURATION =====
+
+bool MatterProtocol::LoadConfig(const std::string& path) {
+    if (controller) return false;   // the fabric in use stays the one in use
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    std::string file = path;
+    if (!path.empty() && fs::is_directory(PathFromUtf8(path), ec))
+        file = PathToUtf8(PathFromUtf8(path) / kStateFileName);
+    SetStoragePath(file);
+    return true;
+}
+
+bool MatterProtocol::SaveConfig(const std::string& path) {
+    // A copy of the fabric - keep it as safe as the original.
+    if (!controller || path.empty()) return false;
+    const MatterBytes state = controller->SerializeState();
+    const std::filesystem::path file = PathFromUtf8(path);
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    if (!out) return false;
+#if !defined(_WIN32)
+    ::chmod(file.c_str(), S_IRUSR | S_IWUSR);
+#endif
+    out.write(reinterpret_cast<const char*>(state.data()), static_cast<std::streamsize>(state.size()));
+    return static_cast<bool>(out);
+}
+
+std::vector<SmartHomeDeviceCategory> MatterProtocol::GetSupportedDeviceCategories() const {
+    return {SmartHomeDeviceCategory::Light,      SmartHomeDeviceCategory::Switch, SmartHomeDeviceCategory::Plug,
+            SmartHomeDeviceCategory::Thermostat, SmartHomeDeviceCategory::Lock,   SmartHomeDeviceCategory::Blind,
+            SmartHomeDeviceCategory::Sensor,     SmartHomeDeviceCategory::Fan};
+}
+
+// ============================================================================
+// MATTER-SPECIFIC
+// ============================================================================
+
+bool MatterProtocol::AddFabric(const MatterFabric&) {
+    // The controller keeps one fabric of its own; to join a device to
+    // another one, open a commissioning window on it.
+    return false;
+}
+
+bool MatterProtocol::RemoveFabric(uint64_t) { return false; }
+
+std::vector<MatterFabric> MatterProtocol::GetFabrics() const {
+    if (!controller) return {};
+    const MatterFabricKeys& keys = controller->Fabric();
+    MatterFabric fabric;
+    fabric.FabricId = keys.FabricId;
+    fabric.VendorId = keys.VendorId;
+    fabric.FabricLabel = "UltraCanvas";
+    fabric.IsActive = controller->IsRunning();
+    MatterCertificate root;
+    if (MatterCert::Decode(keys.RootCert, root)) {
+        fabric.CreatedAt = static_cast<uint64_t>(root.NotBefore) + 946684800ull;   // Matter epoch is 2000
+        const std::string body = Base64(MatterCert::ToX509(root));
+        std::string pem = "-----BEGIN CERTIFICATE-----\n";
+        for (size_t i = 0; i < body.size(); i += 64) pem += body.substr(i, 64) + "\n";
+        pem += "-----END CERTIFICATE-----\n";
+        fabric.RootCertificate = pem;
+    }
+    return {fabric};
+}
+
+bool MatterProtocol::OpenCommissioningWindow(const std::string& deviceId, int timeoutSeconds) {
+    Unit unit;
+    if (!controller || !FindUnit(deviceId, unit)) return false;
+    // The specification allows 3 to 15 minutes.
+    const uint16_t seconds = static_cast<uint16_t>(std::max(180, std::min(timeoutSeconds, 900)));
+    MatterSetupPayload code;
+    std::string error;
+    if (!controller->OpenCommissioningWindow(unit.NodeId, seconds, code, error)) {
+        lastError = error;
+        ReportError(-309, "the pairing window could not be opened: " + error);
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(matterMutex);
+    openWindows[deviceId] = {code, std::chrono::steady_clock::now() + std::chrono::seconds(seconds)};
+    return true;
+}
+
+bool MatterProtocol::CloseCommissioningWindow(const std::string& deviceId) {
+    Unit unit;
+    if (!controller || !FindUnit(deviceId, unit)) return false;
+    std::string error;
+    const bool ok = controller->CloseCommissioningWindow(unit.NodeId, error);
+    if (!ok) lastError = error;
+    std::lock_guard<std::mutex> lock(matterMutex);
+    openWindows.erase(deviceId);
+    return ok;
+}
+
+std::string MatterProtocol::GenerateSetupCode(const std::string& deviceId) const {
+    std::lock_guard<std::mutex> lock(matterMutex);
+    auto it = openWindows.find(deviceId);
+    if (it == openWindows.end() || std::chrono::steady_clock::now() >= it->second.Expires) return std::string();
+    return MakeMatterManualCode(it->second.Code);
+}
+
+std::string MatterProtocol::GenerateQRCode(const std::string& deviceId) const {
+    std::lock_guard<std::mutex> lock(matterMutex);
+    auto it = openWindows.find(deviceId);
+    if (it == openWindows.end() || std::chrono::steady_clock::now() >= it->second.Expires) return std::string();
+    return MakeMatterQrCode(it->second.Code);
+}
+
+T::Element MatterProtocol::ValueFromText(const std::string& text) const {
+    if (text == "true" || text == "false") return T::Boolean(T::Anonymous, text == "true");
+    if (text == "null") return T::Null(T::Anonymous);
+    if (text.size() >= 2 && text.front() == '"' && text.back() == '"')
+        return T::Str(T::Anonymous, text.substr(1, text.size() - 2));
+    if (!text.empty()) {
+        const char* end = text.data() + text.size();
+        if (text[0] == '-') {
+            int64_t value = 0;
+            const auto parsed = std::from_chars(text.data(), end, value);
+            if (parsed.ec == std::errc{} && parsed.ptr == end) return T::Int(T::Anonymous, value);
+        } else {
+            uint64_t value = 0;
+            const auto parsed = std::from_chars(text.data(), end, value);
+            if (parsed.ec == std::errc{} && parsed.ptr == end) return T::UInt(T::Anonymous, value);
+        }
+        double real = 0;
+        if (text.find('.') != std::string::npos && ReadDecimal(text, real)) return T::Float(T::Anonymous, static_cast<float>(real));
+    }
+    return T::Str(T::Anonymous, text);
+}
+
+bool MatterProtocol::ReadAttribute(const std::string& deviceId, uint16_t endpoint, uint32_t clusterId,
+                                   uint32_t attributeId, std::string& outValue) {
+    Unit unit;
+    if (!controller || !FindUnit(deviceId, unit)) return false;
+    MatterPath path;
+    path.Endpoint = endpoint;
+    path.Cluster = clusterId;
+    path.Attribute = attributeId;
+    std::vector<MatterAttributeReport> reports;
+    std::string error;
+    if (!controller->Read(unit.NodeId, {path}, reports, error)) {
+        lastError = error;
+        return false;
+    }
+    for (const auto& r : reports) {
+        if (r.Path.Endpoint != endpoint || r.Path.Cluster != clusterId || r.Path.Attribute != attributeId) continue;
+        if (r.StatusCode != 0) {
+            lastError = MatterInteraction::DescribeStatus(r.StatusCode);
+            return false;
+        }
+        outValue = r.Data.ElementType == T::Type::Utf8 ? r.Data.Text() : r.Data.ToString();
+        return true;
+    }
+    lastError = "the device did not report that attribute";
+    return false;
+}
+
+bool MatterProtocol::WriteAttribute(const std::string& deviceId, uint16_t endpoint, uint32_t clusterId,
+                                    uint32_t attributeId, const std::string& value) {
+    Unit unit;
+    if (!controller || !FindUnit(deviceId, unit)) return false;
+    std::string error;
+    if (!controller->Write(unit.NodeId, endpoint, clusterId, attributeId, ValueFromText(value), error)) {
+        lastError = error;
+        return false;
+    }
+    return true;
+}
+
+bool MatterProtocol::SubscribeAttribute(const std::string& deviceId, uint16_t endpoint, uint32_t clusterId,
+                                        uint32_t attributeId, OnAttributeChange callback) {
+    // The controller already holds a subscription to everything on each
+    // device; this only asks to hear about one attribute of it.
+    std::lock_guard<std::mutex> lock(matterMutex);
+    if (!units.count(deviceId) || !callback) return false;
+    attributeSubscriptions.emplace_back(std::make_tuple(deviceId, endpoint, clusterId, attributeId), callback);
+    return true;
+}
+
+bool MatterProtocol::InvokeCommand(const std::string& deviceId, uint16_t endpoint, uint32_t clusterId,
+                                   uint32_t commandId, const std::map<std::string, std::string>& fields) {
+    Unit unit;
+    if (!controller || !FindUnit(deviceId, unit)) return false;
+    // Field names are the command's context tags ("0", "1", ...), as in the
+    // specification's tables.
+    std::vector<T::Element> items;
+    for (const auto& [name, text] : fields) {
+        long tag = -1;
+        std::string error;
+        if (!ReadIntParam({{"tag", name}}, "tag", 0, 255, tag, error) || tag < 0) {
+            lastError = "command fields are named by their tag number (0, 1, ...): " + name;
+            return false;
+        }
+        items.push_back(T::Tagged(static_cast<uint32_t>(tag), ValueFromText(text)));
+    }
+    std::string error;
+    if (!controller->Invoke(unit.NodeId, endpoint, clusterId, commandId, T::Struct(T::Anonymous, items), nullptr,
+                            error)) {
+        lastError = error;
+        return false;
+    }
+    return true;
+}
+
+MatterNode MatterProtocol::GetMatterNode(const std::string& deviceId) const {
+    MatterNode out;
+    Unit unit;
+    MatterNodeRecord node;
+    if (!controller || !FindUnit(deviceId, unit) || !controller->GetNode(unit.NodeId, node)) return out;
+    out.NodeId = node.NodeId;
+    out.FabricId = controller->Fabric().FabricId;
+    out.DeviceId = deviceId;
+    out.VendorId = node.VendorId;
+    out.ProductId = node.ProductId;
+    out.VendorName = node.VendorName;
+    out.ProductName = node.ProductName;
+    out.SerialNumber = node.SerialNumber;
+    out.SoftwareVersion = node.SoftwareVersion;
+    for (const auto& ep : node.Endpoints) out.Endpoints.push_back(ep.Endpoint);
+    out.DeviceTypes = unit.DeviceTypes;
+    out.SupportsOTA = false;
+    out.IsOnline = node.Online;
+    return out;
+}
+
+std::vector<MatterNode> MatterProtocol::GetAllMatterNodes() const {
+    std::vector<std::string> ids;
+    {
+        std::lock_guard<std::mutex> lock(matterMutex);
+        for (const auto& [id, unit] : units) ids.push_back(id);
+    }
+    std::vector<MatterNode> out;
+    for (const std::string& id : ids) out.push_back(GetMatterNode(id));
+    return out;
+}
+
+bool MatterProtocol::SetThreadDataset(const std::vector<uint8_t>& dataset) {
+    // Kept for a later Thread commissioning step; devices already on the
+    // home's Thread network are reached through its border router.
+    std::lock_guard<std::mutex> lock(matterMutex);
+    threadDataset = dataset;
+    return true;
+}
+
+std::vector<uint8_t> MatterProtocol::GetThreadDataset() const {
+    std::lock_guard<std::mutex> lock(matterMutex);
+    return threadDataset;
+}
+
+bool MatterProtocol::IsThreadBorderRouter() const { return false; }
+
+std::shared_ptr<ISmartHomeProtocol> CreateMatterProtocol() { return std::make_shared<MatterProtocol>(); }
+
+}  // namespace SmartHome
+}  // namespace UltraCanvas

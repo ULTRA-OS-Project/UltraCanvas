@@ -1,5 +1,10 @@
 // include/Plugins/Charts/UltraCanvasChartElementBase.h
 // Base class for all chart elements with common functionality
+// Version: 1.9.0 - ThemeTextScale, ThemedTextSize: the title, the axis labels, the value labels and the margins
+//                  round the plot follow the theme's text size (they were fixed sizes of the bundled 12 pt)
+// Version: 1.8.0 - SetAxisColor, SetPlotBorderColor, SetValueLabelColor: the axes, their labels, the title,
+//                  the plot's outline and the value labels in a colour of the application's (a chart on a
+//                  dark surface)
 // Version: 1.7.0 - SetEntranceAnimation: a chart shown as it is, with no growing in (a page, a thumbnail)
 // Version: 1.6.0 - SetMinimumValueSpan: a floor under the value axis's span
 // Version: 1.5.0 - an optional icon over the empty-state message (SetEmptyIcon)
@@ -126,6 +131,9 @@ namespace UltraCanvas {
         bool showGrid = true;
         bool showAxes = true;
         Color gridColor = Color(220, 220, 220, 255);
+        // The axes, their labels and the title; the plot rectangle's outline
+        Color axisColor = Color(0, 0, 0, 255);
+        Color plotBorderColor = Color(180, 180, 180, 255);
 
         // What a chart with no data says, centred: a line and an optional
         // second, smaller one under it.
@@ -284,6 +292,20 @@ namespace UltraCanvas {
             RequestRedraw();
         }
 
+        // The axes, their labels and the chart's title (black by default):
+        // the ink of the surface the chart sits on, for a dark one.
+        void SetAxisColor(const Color& color) {
+            axisColor = color;
+            RequestRedraw();
+        }
+        const Color& GetAxisColor() const { return axisColor; }
+
+        // The outline of the plot rectangle (a mid grey by default).
+        void SetPlotBorderColor(const Color& color) {
+            plotBorderColor = color;
+            RequestRedraw();
+        }
+
         // The value axis spans at least `span` (in the data's units), centred
         // on the data: a room holding 20.6-20.7 °C reads as steady on a
         // 2-degree axis instead of as a sawtooth filling the plot. 0 (the
@@ -353,6 +375,12 @@ namespace UltraCanvas {
 
         void SetShowValueLabels(bool show) {
             showValueLabels = show;
+            RequestRedraw();
+        }
+
+        // The numbers drawn at the points or over the bars (black by default).
+        void SetValueLabelColor(const Color& color) {
+            valueLabelColor = color;
             RequestRedraw();
         }
 
@@ -489,12 +517,24 @@ namespace UltraCanvas {
             return true;
         }
 
+        // The chart's own text sizes - the title's 16, the axis labels' 10,
+        // valueLabelFontSize - and the room made for them round the plot are
+        // written for the bundled 12 pt interface font. ThemeTextScale() is
+        // the theme's Body over that: 1 at the default, 0.75 under a 9 pt
+        // desktop font, 1.5 at a text scale of 1.5. ThemedTextSize is a size
+        // at it, to the quarter point, so a chart's text keeps its
+        // proportion to the text of the window round it.
+        double ThemeTextScale() const;
+        float ThemedTextSize(double points) const;
+
         virtual ChartPlotArea CalculatePlotArea() {
-            // Default implementation with margins for axes and labels
-            int marginLeft = 60;
-            int marginRight = 20;
-            int marginTop = 40;
-            int marginBottom = 50;
+            // Default implementation with margins for axes and labels, as
+            // large as the labels they hold
+            const double scale = ThemeTextScale();
+            int marginLeft = static_cast<int>(60 * scale + 0.5);
+            int marginRight = static_cast<int>(20 * scale + 0.5);
+            int marginTop = static_cast<int>(40 * scale + 0.5);
+            int marginBottom = static_cast<int>(50 * scale + 0.5);
 
             return ChartPlotArea(
                     marginLeft,

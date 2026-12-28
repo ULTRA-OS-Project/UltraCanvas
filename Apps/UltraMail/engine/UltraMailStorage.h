@@ -1,6 +1,7 @@
 // Apps/UltraMail/engine/UltraMailStorage.h
 // The mail UltraMail keeps on the computer, encrypted at rest: the mailbox
-// index (mail.db), the address book (contacts.db), the outbox (outbox.db),
+// index (mail.db), the address book (contacts.db), the outbox (outbox.db), the
+// messages kept as drafts instead of sent (drafts.db),
 // the cloud accounts (cloud.db) and every downloaded message (mail/.../*.eml).
 //
 // One random 32-byte storage key, kept in UltraMail's vault

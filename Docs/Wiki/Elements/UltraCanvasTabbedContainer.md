@@ -15,11 +15,11 @@ Tabs
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasTabExamples](../../UltraCanvas/UltraCanvasTabExamples.md)
+- [UltraCanvasTabDesign](../../UltraCanvas/UltraCanvasTabDesign.md)
 - [UltraCanvasAdjacencyDiagramExamples](../../UltraCanvas/UltraCanvasAdjacencyDiagramExamples.md)
 - [UltraCanvasArcDiagramExamples](../../UltraCanvas/UltraCanvasArcDiagramExamples.md)
 - [UltraCanvasFlowChartExamples](../../UltraCanvas/UltraCanvasFlowChartExamples.md)
 - [UltraCanvasNodeDiagramExamples](../../UltraCanvas/UltraCanvasNodeDiagramExamples.md)
-- [UltraCanvasSankeyExamples](../../UltraCanvas/UltraCanvasSankeyExamples.md)
 
 ## Creating it
 
@@ -69,6 +69,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `SetAccessibleValueText` | `bool SetAccessibleValueText(const std::string& title) override` | Shows the tab of this title, as a click on it would. |
 | `SetTabHeight` | `void SetTabHeight(int th)` |  |
 | `SetTabMinWidth` | `void SetTabMinWidth(int w)` |  |
 | `SetTabMaxWidth` | `void SetTabMaxWidth(int w)` |  |
@@ -99,6 +100,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetPillCornerRadius` | `void SetPillCornerRadius(float radius)` | 0 keeps the full capsule; a positive radius makes a rounded chip. |
 | `SetActiveTabIndicatorColor` | `void SetActiveTabIndicatorColor(const Color& c)` |  |
 | `SetActiveTabIndicatorThickness` | `void SetActiveTabIndicatorThickness(int px)` |  |
+| `SetActiveTabIndicatorEdge` | `void SetActiveTabIndicatorEdge(TabIndicatorEdge edge)` |  |
 | `SetKeyboardFocusOnRequest` | `void SetKeyboardFocusOnRequest(bool on)` | A strip that takes the keyboard only when asked - FocusTabStrip(), as an application's F6 does going from pane to pane - and never from a click, so a click on a tab leaves the keyboard in the page. While it has it, Left and Right go from tab to tab and a focus ring is drawn round the open tab. Off by default: the … |
 | `SetFocusRingColor` | `void SetFocusRingColor(const Color& c)` |  |
 | `SetActiveTabBorderColor` | `void SetActiveTabBorderColor(const Color& c)` |  |
@@ -106,6 +108,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetHoveredTabBorderColor` | `void SetHoveredTabBorderColor(const Color& c)` |  |
 | `SetOverflowDropdownPosition` | `void SetOverflowDropdownPosition(OverflowDropdownPosition position)` |  |
 | `SetOverflowDropdownWidth` | `void SetOverflowDropdownWidth(int width)` |  |
+| `SetOverflowListOrder` | `void SetOverflowListOrder(OverflowListOrder order)` | The order of the tabs in the overflow list and its search popup. |
 | `SetDropdownSearchEnabled` | `void SetDropdownSearchEnabled(bool enabled)` |  |
 | `SetDropdownSearchThreshold` | `void SetDropdownSearchThreshold(int threshold)` |  |
 | `ClearDropdownSearch` | `void ClearDropdownSearch()` |  |
@@ -126,6 +129,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetTabShowMarker` | `void SetTabShowMarker(int index, bool show)` |  |
 | `SetTabMarkerColor` | `void SetTabMarkerColor(int index, const Color& color)` |  |
 | `SetModifiedMarkerColor` | `void SetModifiedMarkerColor(const Color& color)` |  |
+| `SetActiveTabMarkerColor` | `void SetActiveTabMarkerColor(const Color& color)` |  |
+| `SetActiveTabIconPlateColor` | `void SetActiveTabIconPlateColor(const Color& color)` |  |
 | `SetModifiedMarkerRadius` | `void SetModifiedMarkerRadius(int radius)` |  |
 | `ShowSearchAutoComplete` | `void ShowSearchAutoComplete()` |  |
 | `HideSearchAutoComplete` | `void HideSearchAutoComplete()` |  |
@@ -174,6 +179,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetPillBorderWidth` | `float GetPillBorderWidth() const` |  |
 | `GetPillCornerRadius` | `float GetPillCornerRadius() const` |  |
 | `GetActiveTabIndicatorColor` | `Color GetActiveTabIndicatorColor() const` |  |
+| `GetActiveTabIndicatorEdge` | `TabIndicatorEdge GetActiveTabIndicatorEdge() const` |  |
 | `IsKeyboardFocusOnRequest` | `bool IsKeyboardFocusOnRequest() const` |  |
 | `GetFocusRingColor` | `Color GetFocusRingColor() const` |  |
 | `GetActiveTabIndicatorThickness` | `int GetActiveTabIndicatorThickness() const` |  |
@@ -182,6 +188,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetHoveredTabBorderColor` | `Color GetHoveredTabBorderColor() const` |  |
 | `GetPillBounds` | `Rect2Di GetPillBounds(int index)` | The capsule drawn for a tab in TabStyle::Pill: its slot (GetTabBounds) inset by pillInsetX / pillInsetY. Empty for a tab that is not shown. |
 | `GetOverflowDropdownPosition` | `OverflowDropdownPosition GetOverflowDropdownPosition() const` |  |
+| `GetOverflowListOrder` | `OverflowListOrder GetOverflowListOrder() const` |  |
+| `GetOverflowListIndices` | `std::vector<int> GetOverflowListIndices() const` | The visible tabs' indices in the order the overflow list shows them. |
 | `IsDropdownSearchEnabled` | `bool IsDropdownSearchEnabled() const` |  |
 | `GetDropdownSearchThreshold` | `int GetDropdownSearchThreshold() const` |  |
 | `GetDropdownSearchText` | `std::string GetDropdownSearchText() const` |  |
@@ -198,6 +206,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `IsTabShowMarker` | `bool IsTabShowMarker(int index) const` |  |
 | `GetTabMarkerColor` | `Color GetTabMarkerColor(int index) const` |  |
 | `GetModifiedMarkerColor` | `Color GetModifiedMarkerColor() const` |  |
+| `GetActiveTabMarkerColor` | `Color GetActiveTabMarkerColor() const` |  |
+| `GetActiveTabIconPlateColor` | `Color GetActiveTabIconPlateColor() const` |  |
 | `GetModifiedMarkerRadius` | `int GetModifiedMarkerRadius() const` |  |
 | `GetTruncatedTabText` | `std::string GetTruncatedTabText(IRenderContext* ctx, const std::string& text, int maxWidth) const` |  |
 | `GetTabAreaBounds` | `Rect2Di GetTabAreaBounds()` |  |
@@ -331,6 +341,7 @@ Fields set directly (often the element's style or state struct).
 | `focusOnRequest` | `bool focusOnRequest = false` |  |
 | `focusRequested` | `bool focusRequested = false` |  |
 | `activeTabIndicatorThickness` | `int activeTabIndicatorThickness = 2` |  |
+| `activeTabIndicatorEdge` | `TabIndicatorEdge activeTabIndicatorEdge = TabIndicatorEdge::Page` |  |
 | `activeTabTextColor` | `Color activeTabTextColor = Colors::Black` |  |
 | `inactiveTabTextColor` | `Color inactiveTabTextColor = Color(80, 80, 80)` |  |
 | `disabledTabTextColor` | `Color disabledTabTextColor = Color(150, 150, 150)` |  |
@@ -344,11 +355,15 @@ Fields set directly (often the element's style or state struct).
 | `navButtonBackgroundColor` | `Color navButtonBackgroundColor = Color(220, 220, 220)` |  |
 | `navButtonIconColor` | `Color navButtonIconColor = Colors::Black` |  |
 | `modifiedMarkerColor` | `Color modifiedMarkerColor = Color(195, 30, 3)` | #C31E03 |
+| `activeTabMarkerColor` | `Color activeTabMarkerColor = Colors::Transparent` | The open tab's dot, when it needs a colour of its own (on a solid accent pill the red one is lost); transparent means modifiedMarkerColor. A colour set for the one tab wins over both. |
+| `activeTabIconPlateColor` | `Color activeTabIconPlateColor = Colors::Transparent` | The plate behind the open tab's icon, for a tab in a strong colour an icon would drown in (transparent = none). |
 | `modifiedMarkerRadius` | `int modifiedMarkerRadius = 4` |  |
 | `overflowDropdownPosition` | `OverflowDropdownPosition overflowDropdownPosition = OverflowDropdownPosition::Off` |  |
 | `showOverflowDropdown` | `bool showOverflowDropdown = false` |  |
 | `overflowDropdownVisible` | `bool overflowDropdownVisible = false` |  |
 | `overflowDropdownWidth` | `int overflowDropdownWidth = 24` |  |
+| `overflowListOrder` | `OverflowListOrder overflowListOrder = OverflowListOrder::TabOrder` |  |
+| `tabUseCounter` | `uint64_t tabUseCounter = 0` | hands out TabData::lastUsedSerial |
 | `overflowButton` | `std::shared_ptr<UltraCanvasButton> overflowButton = nullptr` |  |
 | `searchAutoComplete` | `std::shared_ptr<UltraCanvasAutoComplete> searchAutoComplete = nullptr` |  |
 | `overflowListMenu` | `std::shared_ptr<UltraCanvasMenu> overflowListMenu = nullptr` | The plain list the overflow button opens when the search popup is not used: one Radio entry per visible tab, the active one checked. |
@@ -413,6 +428,13 @@ Fields set directly (often the element's style or state struct).
 | `Pill` | Capsules floating in the bar: the open tab outlined, the others plain |
 | `Custom` | User-defined rendering |
 
+### enum `TabIndicatorEdge`
+
+| Value | Meaning |
+|---|---|
+| `Page` | On the edge the page is on: under the tab of a strip at the top (the default) |
+| `Outer` | On the edge away from the page: over the tab of a strip at the top |
+
 ### enum `TabCloseMode`
 
 | Value | Meaning |
@@ -428,6 +450,16 @@ Fields set directly (often the element's style or state struct).
 | `Off` | No dropdown shown |
 | `Left` | Dropdown at left side of tabs |
 | `Right` | Dropdown at right side of tabs |
+
+### enum `OverflowListOrder`
+
+The order of the tabs in the overflow button's list and in its search popup. The strip itself always keeps its own order.
+
+| Value | Meaning |
+|---|---|
+| `TabOrder` | As the tabs stand in the strip (the default) |
+| `RecentFirst` | The tab used last first, then back in time; a new tab counts as used |
+| `Alphabetical` | By title, letter case ignored |
 
 ### enum `NewTabButtonPosition`
 
@@ -470,6 +502,7 @@ The "+" is not a full-height block of the tab bar: it is a small shape centred i
 | `badgeBackgroundColor` | `Color badgeBackgroundColor = Color(220, 50, 50)` |  |
 | `content` | `std::shared_ptr<UltraCanvasUIElement> content = nullptr` |  |
 | `userData` | `void* userData = nullptr` |  |
+| `lastUsedSerial` | `uint64_t lastUsedSerial = 0` | When the tab was last opened or added, on the container's own counter (OverflowListOrder::RecentFirst sorts by it). |
 
 ### struct `TabTransferData`
 

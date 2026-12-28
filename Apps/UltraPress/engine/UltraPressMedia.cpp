@@ -1,13 +1,15 @@
 // Apps/UltraPress/engine/UltraPressMedia.cpp
 // See UltraPressMedia.h.
+// Version: 0.8.3 - the library's messages through Tr
 // Version: 0.8.2 - site paths through SitePathText: '\' kept in a name off Windows
 // Version: 0.7.1 - dimensions, prune, clean names
 // Version: 0.6.0
-// Last Modified: 2026-10-16
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressMedia.h"
 
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -20,6 +22,7 @@
 
 namespace fs = std::filesystem;
 using UltraCanvas::JSONValue;
+using UltraCanvas::TrF;
 
 namespace UltraPress {
 
@@ -229,12 +232,12 @@ std::vector<ValidationIssue> ValidateMedia(const Site& site, const std::string& 
     std::error_code ec;
     for (const MediaReference& reference : MediaReferences(site, registry)) {
         if (reference.file.rfind("media/", 0) != 0 && reference.file[0] != '/') {
-            issues.push_back({reference.where, reference.at, "names a file outside media/: '" + reference.file + "'"});
+            issues.push_back({reference.where, reference.at, TrF("names a file outside media/: '{0}'", reference.file)});
             continue;
         }
         const std::string relative = reference.file[0] == '/' ? reference.file.substr(1) : reference.file;
         if (!fs::is_regular_file(root / UltraCanvas::PathFromUtf8(relative), ec)) {
-            issues.push_back({reference.where, reference.at, "names a file the site does not have: '" + reference.file + "'"});
+            issues.push_back({reference.where, reference.at, TrF("names a file the site does not have: '{0}'", reference.file)});
         }
     }
     return issues;
@@ -245,7 +248,7 @@ bool ImportMedia(const std::string& siteDirectory, const std::string& sourcePath
     const fs::path source = UltraCanvas::PathFromUtf8(sourcePath);
     std::error_code ec;
     if (!fs::is_regular_file(source, ec)) {
-        error = sourcePath + ": not a file";
+        error = TrF("{0}: not a file", sourcePath);
         return false;
     }
     const fs::path media = root / "media";
@@ -261,7 +264,7 @@ bool ImportMedia(const std::string& siteDirectory, const std::string& sourcePath
     }
     fs::create_directories(media, ec);
     if (ec) {
-        error = "cannot create " + UltraCanvas::PathToUtf8(media) + ": " + ec.message();
+        error = TrF("cannot create {0}: {1}", UltraCanvas::PathToUtf8(media), ec.message());
         return false;
     }
     const std::string candidate = CleanMediaName(UltraCanvas::PathToUtf8(source.filename()), [&](const std::string& name) {
@@ -270,7 +273,7 @@ bool ImportMedia(const std::string& siteDirectory, const std::string& sourcePath
     const fs::path target = media / UltraCanvas::PathFromUtf8(candidate);
     fs::copy_file(source, target, fs::copy_options::none, ec);
     if (ec) {
-        error = "cannot copy " + sourcePath + ": " + ec.message();
+        error = TrF("cannot copy {0}: {1}", sourcePath, ec.message());
         return false;
     }
     mediaPath = "media/" + candidate;
@@ -280,7 +283,7 @@ bool ImportMedia(const std::string& siteDirectory, const std::string& sourcePath
 bool RemoveMedia(const std::string& siteDirectory, const std::string& mediaPath, std::string& error, const Site* site,
                  const BlockRegistry& registry) {
     if (mediaPath.rfind("media/", 0) != 0 || mediaPath.find("..") != std::string::npos) {
-        error = mediaPath + ": not a file of the library";
+        error = TrF("{0}: not a file of the library", mediaPath);
         return false;
     }
     if (site) {
@@ -289,18 +292,19 @@ bool RemoveMedia(const std::string& siteDirectory, const std::string& mediaPath,
             if (reference.file == mediaPath) where.push_back((reference.where.empty() ? "site" : reference.where) + " " + reference.at);
         }
         if (!where.empty()) {
-            error = mediaPath + " is used by " + where.front() + (where.size() > 1 ? " and " + std::to_string(where.size() - 1) + " more" : "");
+            error = where.size() > 1 ? TrF("{0} is used by {1} and {2} more", mediaPath, where.front(), where.size() - 1)
+                                     : TrF("{0} is used by {1}", mediaPath, where.front());
             return false;
         }
     }
     const fs::path file = UltraCanvas::PathFromUtf8(siteDirectory) / UltraCanvas::PathFromUtf8(mediaPath);
     std::error_code ec;
     if (!fs::is_regular_file(file, ec)) {
-        error = mediaPath + ": no such file";
+        error = TrF("{0}: no such file", mediaPath);
         return false;
     }
     if (!fs::remove(file, ec)) {
-        error = mediaPath + ": cannot remove: " + ec.message();
+        error = TrF("{0}: cannot remove: {1}", mediaPath, ec.message());
         return false;
     }
     // The folders left empty with it, up to media/ itself (kept).

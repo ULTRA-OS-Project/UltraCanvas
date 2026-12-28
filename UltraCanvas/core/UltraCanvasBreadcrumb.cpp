@@ -1,5 +1,7 @@
 // core/UltraCanvasBreadcrumb.cpp
 // Hierarchical breadcrumb navigation control implementation
+// Version: 1.10.0 - a right-click opens the item's contextMenuProvider menu (OpenContextMenu);
+//                  FolderPathMenu: Open folder and Copy path, for every folder path strip
 // Version: 1.9.0 - Pills / Arrow / Steps: the current item in the theme's accent, the text that reads on it
 // Version: 1.8.1 - the Computer node's name and tooltip go through Tr
 // Version: 1.8.0 - FolderBreadcrumbOptions::driveLabel names the drive node and the
@@ -7,10 +9,15 @@
 // Version: 1.7.0 - drop-downs open anchored to their crumb: above it when there is no
 //                  room below, never over it
 // Version: 1.6.1
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBreadcrumb.h"
+#include "UltraCanvasAlert.h"
+#include "UltraCanvasClipboard.h"
+#include "UltraCanvasConfig.h"
+#include "UltraCanvasFileAssociations.h"
+#include "UltraCanvasUtils.h"
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraCanvasVolumeMonitor.h"
@@ -1472,10 +1479,11 @@ namespace UltraCanvas {
                 return false;
 
             case UCEventType::MouseDown: {
-                if (event.button != UCMouseButton::Left) return false;
+                if (event.button != UCMouseButton::Left && event.button != UCMouseButton::Right) return false;
                 if (!Contains(event.pointer)) return false;
                 bool onDropdown = false;
                 int idx = HitTest(event.pointer, onDropdown);
+                if (event.button == UCMouseButton::Right) return OpenContextMenu(idx, event.pointerWindow);
                 if (idx < 0) return false;
                 pressedSlotIdx = idx;
                 pressedOnDropdown = onDropdown;
@@ -1675,6 +1683,31 @@ namespace UltraCanvas {
         if (onOverflowOpened) onOverflowOpened();
     }
 
+    bool UltraCanvasBreadcrumb::OpenContextMenu(int slotIdx, const Point2Di& windowPoint) {
+        int itemIdx = slotIdx >= 0 && slotIdx < (int)slots.size() ? slots[slotIdx].itemIndex : -1;
+        if (itemIdx < 0) itemIdx = ResolvedCurrentIndex();   // beside the items, or on the "..."
+        if (itemIdx < 0 || itemIdx >= (int)items.size()) return false;
+        auto win = GetWindow();
+        if (!win) return false;
+
+        // A copy: the provider is free to rebuild the path (and with it `items`).
+        const auto provider = items[itemIdx].contextMenuProvider;
+        if (!provider) return false;
+        const std::vector<MenuItemData> menuItems = provider();
+        if (menuItems.empty()) return false;
+
+        CloseDropdown();
+        activePopupMenu = std::make_shared<UltraCanvasMenu>(GetIdentifier() + "_context", 0, 0, 160, 0);
+        activePopupMenu->SetMenuType(MenuType::PopupMenu);
+        for (const auto& mi : menuItems) activePopupMenu->AddItem(mi);
+
+        PopupElementSettings settings;
+        settings.popupOwner = weak_from_this();
+        activeDropdownItem = kContextMenu;
+        activePopupMenu->OpenMenu(windowPoint, *win, settings);
+        return true;
+    }
+
     void UltraCanvasBreadcrumb::NotifyPathChanged() {
         // Every item mutation lands here, and an open dropdown belongs to the
         // item set we just replaced — its slot may not even exist any more.
@@ -1758,6 +1791,28 @@ namespace UltraCanvas {
         }
     }
 
+    std::vector<MenuItemData> FolderPathMenu(const std::string& folder, UltraCanvasBreadcrumb* crumb,
+                                             const std::string& selectedFile) {
+        const auto icon = [](const std::string& file) {
+            return NormalizePath(GetResourcesDir() + "media/icons/menu/" + file);
+        };
+        std::vector<MenuItemData> menu;
+        if (FileAssociations::CanOpenFolders()) {
+            menu.push_back(MenuItemData::Action(Tr("Open folder"), icon("folder.svg"), [folder, crumb, selectedFile]() {
+                std::string error;
+                const bool opened = selectedFile.empty()
+                        ? FileAssociations::OpenWithDefaultApplication({ folder }, error)
+                        : FileAssociations::ShowInFileManager(selectedFile, error);
+                if (!opened)
+                    UltraCanvasAlert::Error(TrF("The folder could not be opened: {0}", error), Tr("Open folder"),
+                                            nullptr, crumb ? crumb->GetWindow() : nullptr);
+            }));
+        }
+        menu.push_back(MenuItemData::Action(Tr("Copy path"), icon("copy-path.svg"),
+                                            [folder]() { SetClipboardText(folder); }));
+        return menu;
+    }
+
     void BuildFolderBreadcrumb(UltraCanvasBreadcrumb* crumb,
                                const std::string& folderPath,
                                std::function<void(const std::string&)> onNavigate,
@@ -1774,6 +1829,11 @@ namespace UltraCanvas {
         std::filesystem::path base = p.root_path();
         if (base.empty()) base = "/";
 
+        const auto menuFor = [&options](const std::string& folder) -> std::function<std::vector<MenuItemData>()> {
+            if (!options.folderMenu) return {};
+            return [folderMenu = options.folderMenu, folder]() { return folderMenu(folder); };
+        };
+
         // "Computer": jumps to the current drive root and drops down the full
         // list of drives / volumes so any of them can be selected.
         if (options.showComputerItem) {
@@ -1789,6 +1849,7 @@ namespace UltraCanvas {
                 if (onComputerClick) { onComputerClick(); return; }
                 if (onNavigate) onNavigate(rootTarget);
             };
+            if (!onComputerClick) computer.contextMenuProvider = menuFor(rootTarget);
             // Filled when the dropdown opens, like the sub-folder menus below:
             // enumerating the volumes touches the filesystem, and the strip is
             // rebuilt on every navigation.
@@ -1823,6 +1884,7 @@ namespace UltraCanvas {
             }
             BreadcrumbItem drive(driveLabel);
             drive.onClick = [onNavigate, target]() { if (onNavigate) onNavigate(target); };
+            drive.contextMenuProvider = menuFor(target);
             if (options.subFolderDropdowns) {
                 drive.hasDropdown = true;
                 drive.sortDropdownItems = true;
@@ -1844,6 +1906,7 @@ namespace UltraCanvas {
             BreadcrumbItem item(seg);
             std::string target = PathToUtf8(accum);
             item.onClick = [onNavigate, target]() { if (onNavigate) onNavigate(target); };
+            item.contextMenuProvider = menuFor(target);
             if (options.subFolderDropdowns) {
                 item.hasDropdown = true;
                 item.sortDropdownItems = true;

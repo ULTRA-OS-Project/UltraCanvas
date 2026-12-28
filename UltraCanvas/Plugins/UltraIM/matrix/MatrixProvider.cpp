@@ -1,5 +1,12 @@
 // Plugins/UltraIM/matrix/MatrixProvider.cpp
 // Matrix as an UltraIM provider
+// Version: 0.2.10 - when someone was last online: last_active_ago of an m.presence event
+// Version: 0.2.9 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
+// Version: 0.2.8 - reactions: the m.reaction events (m.annotation) on a message counted per key, in the sync,
+//                  the history paged back and encrypted rooms, a redaction of one taking it away; a
+//                  MessageUpdate when they change
+// Version: 0.2.7 - a message that was not sent says why (the server's errcode and words, HTTP status) in
+//                  the MessageDelivered event's errorText
 // Version: 0.2.6 - the pictures: m.room.avatar and the members' avatar_url fetched as thumbnails (the
 //                  authenticated media API, else the one before it), on conversations, contacts, messages
 // Version: 0.2.5 - TransferProgress for media going up to and coming down from the content repository
@@ -11,7 +18,7 @@
 // Version: 0.2.2 - a picture or a video sent goes with its preview picture (UltraIM_MakePreview)
 // Version: 0.2.1 - attachments: downloaded (plain and encrypted), SendImage / SendVideo / SendFile
 // Version: 0.2.0
-// Last Modified: 2026-10-29
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "MatrixProvider.h"
@@ -37,6 +44,8 @@ namespace {
 
 const char* const kClient = "/_matrix/client/v3";
 constexpr size_t kTimelineCap = 500;     // events kept per room in memory
+constexpr size_t kReactionsCap = 5000;   // m.reaction events kept per room in memory
+constexpr int64_t kSameMomentMs = 5000;  // two "last active" times this close are the same one
 
 int64_t NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -104,6 +113,16 @@ UltraIMResult HttpError(const MatrixResponse& r, UltraIMResultCode fallback) {
     else if (r.errcode == "M_NOT_FOUND" || r.status == 404) code = UltraIMResultCode::NotFound;
     else if (r.errcode == "M_LIMIT_EXCEEDED") code = UltraIMResultCode::RateLimited;
     return UltraIMResult::Error(code, r.error.empty() ? "The homeserver refused the request" : r.error);
+}
+
+// Why a send failed, for the person who asks: the HTTP status, the
+// server's errcode and its words ("HTTP 403 M_FORBIDDEN: ..."), or the
+// transfer's error when the request never completed.
+std::string WhyFailed(const MatrixResponse& r) {
+    std::string why = r.status ? "HTTP " + std::to_string(r.status) : std::string("No answer from the homeserver");
+    if (!r.errcode.empty()) why += " " + r.errcode;
+    if (!r.error.empty()) why += ": " + r.error;
+    return why;
 }
 
 } // namespace
@@ -386,8 +405,7 @@ bool MatrixProvider::LoadSession(std::string& url, std::string& userId, std::str
 }
 
 bool MatrixProvider::HasStoredSession() const {
-    std::string url, userId, deviceId, token;
-    return LoadSession(url, userId, deviceId, token);
+    return vaultReady_ && vault_.Holds("session");
 }
 
 std::string MatrixProvider::DiscoverBaseUrl(const std::string& server) {
@@ -550,6 +568,7 @@ void MatrixProvider::SignOut() {
         rooms_.clear();
         direct_.clear();
         presence_.clear();
+        lastSeen_.clear();
         nextBatch_.clear();
         txnToClient_.clear();
         pendingDecrypt_.clear();
@@ -638,7 +657,16 @@ void MatrixProvider::ApplySync(const JSONValue& body, bool initial) {
             if (event["type"].GetString() != "m.presence") continue;
             const std::string sender = event["sender"].GetString();
             const UltraIMPresence presence = PresenceFrom(event["content"]["presence"].GetString());
-            if (presence_[sender] != presence) presenceChanged.insert(sender);
+            // last_active_ago: how long before now, in ms. Only for one who is
+            // not online; told again when it moved by more than a moment (the
+            // same time comes out a little different in every event).
+            const int64_t ago = event["content"]["last_active_ago"].GetInteger(-1);
+            const int64_t lastSeen = presence == UltraIMPresence::Online || ago < 0 ? 0 : std::max<int64_t>(0, NowMs() - ago);
+            int64_t& seen = lastSeen_[sender];
+            if (presence_[sender] != presence || std::abs(seen - lastSeen) > kSameMomentMs) {
+                presenceChanged.insert(sender);
+                seen = lastSeen;
+            }
             presence_[sender] = presence;
         }
         for (const auto& member : body["rooms"]["join"].GetMembers())
@@ -662,6 +690,7 @@ void MatrixProvider::ApplySync(const JSONValue& body, bool initial) {
                 event.contactId = user;
                 event.conversationId = entry.first;
                 event.presence = presence_[user];
+                event.lastSeenMs = lastSeen_[user];
                 events.push_back(event);
             }
         }
@@ -812,6 +841,22 @@ bool MatrixProvider::MessageFrom(const Room& room, const JSONValue& event, Ultra
     // which is the client message id: the optimistic row and the echo meet.
     const std::string txn = event["unsigned"]["transaction_id"].GetString();
     out.clientMessageId = !txn.empty() ? txn : out.messageId;
+    out.reactions = ReactionsOn(room, out.messageId);
+    // A server that bundles the reactions (an older Synapse:
+    // unsigned.m.relations.m.annotation.chunk) says how many of each there
+    // are, also of the ones not seen here.
+    for (const auto& bundled : event["unsigned"]["m.relations"]["m.annotation"]["chunk"].GetElements()) {
+        if (bundled["type"].GetString() != "m.reaction") continue;
+        const std::string key = bundled["key"].GetString();
+        const int count = static_cast<int>(bundled["count"].GetInteger(0));
+        if (key.empty() || count <= 0) continue;
+        auto same = std::find_if(out.reactions.begin(), out.reactions.end(),
+                                 [&key](const auto& r) { return r.first == key; });
+        if (same == out.reactions.end()) out.reactions.emplace_back(key, count);
+        else same->second = std::max(same->second, count);
+    }
+    std::stable_sort(out.reactions.begin(), out.reactions.end(),
+                     [](const auto& a, const auto& b) { return a.second > b.second; });
 
     if (event["type"].GetString() == "m.room.encrypted") {
         // Not decrypted (yet): the caller says why in the text.
@@ -926,8 +971,33 @@ bool MatrixProvider::ApplyEvent(Room& room, const JSONValue& event, bool live, s
         }
         return true;
     }
+    if (type == "m.reaction") {
+        ApplyReaction(room, event, live, events);
+        return false;
+    }
     if (type == "m.room.redaction") {
         const std::string target = content["redacts"].GetString(event["redacts"].GetString());
+        // A reaction taken back: the message it was on counts again.
+        auto reaction = std::find_if(room.reactions.begin(), room.reactions.end(),
+                                     [&](const Room::Reaction& r) { return r.eventId == target; });
+        if (reaction != room.reactions.end()) {
+            const std::string on = reaction->target;
+            room.reactions.erase(reaction);
+            for (auto& m : room.timeline) {
+                if (m.messageId != on) continue;
+                m.reactions = ReactionsOn(room, on);
+                if (live) {
+                    UltraIMEvent e;
+                    e.type = UltraIMEventType::MessageUpdate;
+                    e.providerId = providerId_;
+                    e.conversationId = room.id;
+                    e.message = m;
+                    events.push_back(e);
+                }
+                break;
+            }
+            return false;
+        }
         auto it = std::find_if(room.timeline.begin(), room.timeline.end(),
                                [&](const UltraIMMessage& m) { return m.messageId == target; });
         if (it == room.timeline.end()) return false;
@@ -944,6 +1014,9 @@ bool MatrixProvider::ApplyEvent(Room& room, const JSONValue& event, bool live, s
         JSONValue clear;
         std::string placeholder;
         if (DecryptForTimeline(room, event, clear, placeholder)) return ApplyEvent(room, clear, live, events);
+        // A reaction not readable yet is no line of its own: it counts once
+        // its key arrives (RetryPending).
+        if (content["m.relates_to"]["rel_type"].GetString() == "m.annotation") return false;
         UltraIMMessage message;
         if (!MessageFrom(room, event, message)) return false;
         message.text = placeholder;
@@ -1005,6 +1078,46 @@ bool MatrixProvider::ApplyEvent(Room& room, const JSONValue& event, bool live, s
         if (!message.isOwn) room.typing.erase(message.senderId);
     }
     return true;
+}
+
+void MatrixProvider::ApplyReaction(Room& room, const JSONValue& event, bool live, std::vector<UltraIMEvent>& events) {
+    if (event["unsigned"].Contains("redacted_because")) return;
+    const JSONValue& relates = event["content"]["m.relates_to"];
+    const std::string eventId = event["event_id"].GetString();
+    const std::string target = relates["event_id"].GetString();
+    const std::string key = relates["key"].GetString();
+    if (relates["rel_type"].GetString() != "m.annotation" || eventId.empty() || target.empty() || key.empty()) return;
+    for (const auto& r : room.reactions) {
+        if (r.eventId == eventId) return;       // seen already (the sync and a page back)
+    }
+    room.reactions.push_back({eventId, target, key});
+    if (room.reactions.size() > kReactionsCap) room.reactions.erase(room.reactions.begin());
+    for (auto& m : room.timeline) {
+        if (m.messageId != target) continue;
+        m.reactions = ReactionsOn(room, target);
+        if (live) {
+            UltraIMEvent e;
+            e.type = UltraIMEventType::MessageUpdate;
+            e.providerId = providerId_;
+            e.conversationId = room.id;
+            e.message = m;
+            events.push_back(e);
+        }
+        break;
+    }
+}
+
+std::vector<std::pair<std::string, int>> MatrixProvider::ReactionsOn(const Room& room,
+                                                                     const std::string& eventId) const {
+    std::vector<std::pair<std::string, int>> out;
+    for (const auto& r : room.reactions) {
+        if (r.target != eventId) continue;
+        auto same = std::find_if(out.begin(), out.end(), [&r](const auto& e) { return e.first == r.key; });
+        if (same != out.end()) ++same->second;
+        else out.emplace_back(r.key, 1);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    return out;
 }
 
 void MatrixProvider::ApplyReceipts(Room& room, const JSONValue& content, std::vector<UltraIMEvent>& events) {
@@ -1091,6 +1204,8 @@ UltraIMConversation MatrixProvider::ConversationOf(const Room& room) const {
     if (!c.directContactId.empty()) {
         auto p = presence_.find(c.directContactId);
         if (p != presence_.end()) c.presence = p->second;
+        auto s = lastSeen_.find(c.directContactId);
+        if (s != lastSeen_.end()) c.lastSeenMs = s->second;
     }
     if (room.invited) {
         c.lastMessageSnippet = "Invitation from " + (room.inviter.empty() ? std::string("someone") : NameOf(room, room.inviter));
@@ -1137,6 +1252,8 @@ void MatrixProvider::FetchContacts(UltraIMContactsCallback onResult) {
             contact.avatarPath = MemberAvatar(entry.second, user);
             auto p = presence_.find(user);
             if (p != presence_.end()) contact.presence = p->second;
+            auto s = lastSeen_.find(user);
+            if (s != lastSeen_.end()) contact.lastSeenMs = s->second;
             out.push_back(contact);
         }
     }
@@ -1218,8 +1335,16 @@ void MatrixProvider::FetchMessages(const std::string& conversationId, const std:
                     const bool readable = encrypted && DecryptForTimeline(room, raw, clear, placeholder);
                     const JSONValue& event = readable ? clear : raw;
                     const std::string type = event["type"].GetString();
+                    if (type == "m.reaction") {
+                        // Newer than what it is on, so here before it: counted
+                        // when the message is read below.
+                        std::vector<UltraIMEvent> none;
+                        ApplyReaction(room, event, false, none);
+                        continue;
+                    }
                     if (type != "m.room.message" && type != "m.room.encrypted") continue;
                     if (event["content"]["m.relates_to"]["rel_type"].GetString() == "m.replace") continue;
+                    if (event["content"]["m.relates_to"]["rel_type"].GetString() == "m.annotation") continue;
                     UltraIMMessage m;
                     if (!MessageFrom(room, event, m)) continue;
                     if (encrypted && !readable) m.text = placeholder;
@@ -1591,8 +1716,10 @@ UltraIMResult MatrixProvider::SendText(const std::string& conversationId, const 
     // message to the server, and our echo comes back carrying it.
     const std::string path = std::string(kClient) + "/rooms/" + PathSegment(conversationId) +
                              "/send/m.room.message/" + PathSegment(clientId);
-    auto delivered = [this, conversationId, clientId](UltraIMDeliveryStatus status, const std::string& eventId) {
+    auto delivered = [this, conversationId, clientId](UltraIMDeliveryStatus status, const std::string& eventId,
+                                                      const std::string& why = std::string()) {
         UltraIMEvent event;
+        event.errorText = why;
         event.type = UltraIMEventType::MessageDelivered;
         event.providerId = providerId_;
         event.conversationId = conversationId;
@@ -1605,7 +1732,7 @@ UltraIMResult MatrixProvider::SendText(const std::string& conversationId, const 
     auto send = [http, path, body, delivered]() {
         http->Request("PUT", path, &body, 30000, [delivered](const MatrixResponse& r) {
             if (r.Ok()) delivered(UltraIMDeliveryStatus::Sent, r.body["event_id"].GetString());
-            else delivered(UltraIMDeliveryStatus::Failed, std::string());
+            else delivered(UltraIMDeliveryStatus::Failed, std::string(), WhyFailed(r));
         });
     };
     if (encrypted) {
@@ -1614,13 +1741,13 @@ UltraIMResult MatrixProvider::SendText(const std::string& conversationId, const 
             if (invited) {
                 MatrixResponse joined = http->Await("POST", std::string(kClient) + "/join/" + PathSegment(conversationId),
                                                     nullptr, 20000);
-                if (!joined.Ok()) return delivered(UltraIMDeliveryStatus::Failed, std::string());
+                if (!joined.Ok()) return delivered(UltraIMDeliveryStatus::Failed, std::string(), WhyFailed(joined));
             }
             std::string eventId, error;
             if (SendEncrypted(http, conversationId, clientId, "m.room.message", body, eventId, error))
                 delivered(UltraIMDeliveryStatus::Sent, eventId);
             else
-                delivered(UltraIMDeliveryStatus::Failed, std::string());
+                delivered(UltraIMDeliveryStatus::Failed, std::string(), error);
         });
         return UltraIMResult::Ok();
     }
@@ -1632,7 +1759,7 @@ UltraIMResult MatrixProvider::SendText(const std::string& conversationId, const 
     http->Request("POST", std::string(kClient) + "/join/" + PathSegment(conversationId), nullptr, 20000,
                   [send, delivered](const MatrixResponse& r) {
         if (r.Ok()) send();
-        else delivered(UltraIMDeliveryStatus::Failed, std::string());
+        else delivered(UltraIMDeliveryStatus::Failed, std::string(), WhyFailed(r));
     });
     return UltraIMResult::Ok();
 }

@@ -2,13 +2,14 @@
 // The persistent clipboard history: SQLite index (UltraDatabase), payloads as
 // encrypted files named by a keyed hash, image thumbnails, retention, the
 // recorder lease. See include/UltraCanvasClipboardHistory.h.
+// Version: 1.3.0 - the policy's afterCopy
 // Version: 1.2.1 - the key lives in the desktop's settings folder (UltraCanvasDesktopSettingsFolder):
 //                  Application Support on macOS, moved there from ~/.config once
 // Version: 1.2.0 - the policy's iconSide
 // Version: 1.1.2 - the folder is the framework's machine-local data root (UltraCanvasLocalDataFolderRoot)
 // Version: 1.1.1 - $XDG_DATA_HOME names the data folder on every platform, as for the applications
 // Version: 1.1.0 - the policy's previewStyle
-// Last Modified: 2026-10-14
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasClipboardHistory.h"
@@ -375,6 +376,8 @@ JSONValue PolicyToJson(const ClipboardHistoryPolicy& policy) {
     root.Set("imageThumbnails", policy.imageThumbnails);
     root.Set("previewStyle", policy.previewStyle == ClipboardPreviewStyle::Classic ? "classic" : "modern");
     root.Set("iconSide", policy.iconSide == ClipboardIconSide::Left ? "left" : "right");
+    root.Set("afterCopy", policy.afterCopy == ClipboardAfterCopy::Minimize ? "minimize"
+                          : policy.afterCopy == ClipboardAfterCopy::Close ? "close" : "keepOpen");
     JSONValue excluded = JSONValue::MakeArray();
     for (const std::string& name : policy.excludedApplications) excluded.Append(JSONValue(name));
     root.Set("excludedApplications", std::move(excluded));
@@ -394,6 +397,11 @@ ClipboardHistoryPolicy PolicyFromJson(const JSONValue& root) {
     policy.imageThumbnails = root.Get("imageThumbnails").GetBoolean(policy.imageThumbnails);
     if (root.Get("previewStyle").GetString("") == "classic") policy.previewStyle = ClipboardPreviewStyle::Classic;
     if (root.Get("iconSide").GetString("") == "left") policy.iconSide = ClipboardIconSide::Left;
+    if (const std::string afterCopy = root.Get("afterCopy").GetString(""); afterCopy == "minimize") {
+        policy.afterCopy = ClipboardAfterCopy::Minimize;
+    } else if (afterCopy == "close") {
+        policy.afterCopy = ClipboardAfterCopy::Close;
+    }
     const JSONValue& excluded = root.Get("excludedApplications");
     if (excluded.IsArray()) {
         policy.excludedApplications.clear();

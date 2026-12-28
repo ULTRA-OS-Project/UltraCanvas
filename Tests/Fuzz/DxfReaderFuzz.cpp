@@ -12,8 +12,9 @@
 // Built with the Vector plug-in from the main build, as a deterministic smoke
 // test (FuzzSmokeMain.cpp), and from the reader's sources alone as a
 // libFuzzer binary; see Tests/Fuzz/README.md.
+// Version: 1.0.1 - a block reference budget of 20,000 elements
 // Version: 1.0.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "../../UltraCanvas/Plugins/Vector/UltraCanvasCADConverters.h"
@@ -28,6 +29,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     const std::string input(reinterpret_cast<const char*>(data), size);
     ConversionOptions options;
     options.WarningCallback = [](const std::string&) {};
+    // Far below an application's 500,000: what block references may draw sets
+    // how long and how large one run can be, and the fuzzer's limits are ten
+    // seconds and two gigabytes under the sanitizers.
+    options.MaxBlockReferenceElements = 20000;
     (void)DXFConverter().ImportFromString(input, options);
     return 0;
 }

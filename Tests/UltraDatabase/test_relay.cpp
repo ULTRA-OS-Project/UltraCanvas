@@ -15,14 +15,22 @@
 //     too long stopped, saying why, and the connection usable after;
 //   - a sign-in of the program's own (SetSignIn): offered, and its tickets
 //     known beside the tokens;
-//   - on PostgreSQL, a query stopped through the relay while it runs.
+//   - on PostgreSQL, a query stopped through the relay while it runs;
+//   - a document store behind the relay - a store of the test's own, so it
+//     runs everywhere, and MongoDB where one is configured: every document
+//     verb and cursor across the wire, a batch's refused documents with
+//     their index, the relay's one database in the schemas, a read-only
+//     grant that refuses every write, a SQL connection refusing the verbs.
+// Version: 0.3.0 - a document store behind the relay (a store of the test's own; MongoDB)
 // Version: 0.2.0 - the time-out, the program's own sign-in
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_pg.h"
+#include "test_mssql.h"
 
 #include <UltraDatabase/UltraDatabase.h>
+#include <UltraDatabase/UltraDatabasePlugins.h>
 
 #include "../../UltraCanvas/core/UltraDatabase/UltraDatabaseRelayJson.h"
 
@@ -32,6 +40,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <limits>
+#include <map>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -428,6 +437,358 @@ TEST(relay_cancels_on_postgres) {
     REQUIRE(done && !slept.success);
     REQUIRE(std::chrono::steady_clock::now() - start < std::chrono::seconds(10));
     UltraDb_CloseConnection("relay-pg");
+    UltraDb_SetRelayConnector(nullptr);
+    g_relay = nullptr;
+}
+
+namespace {
+
+// A document store of the test's own, behind the relay: what it is sent, and
+// a few documents to answer with. A document holding "refuse" is refused.
+struct DocsSeen {
+    std::mutex m;
+    std::map<std::string, std::vector<std::string>> collections;
+    std::string lastFilter, lastUpdate, lastPipeline, lastCommand, lastProjection;
+    UltraDbDocUpdate lastMode = UltraDbDocUpdate::One;
+    bool lastUpsert = false;
+};
+DocsSeen g_docs;
+
+class TestDocCursor : public IUltraDbDocumentCursor {
+public:
+    explicit TestDocCursor(std::vector<std::string> documents) : documents_(std::move(documents)) {}
+    UltraDbResult Fetch(size_t maxDocuments, std::vector<std::string>& out, bool& exhausted) override {
+        out.clear();
+        while (at_ < documents_.size() && out.size() < maxDocuments) out.push_back(documents_[at_++]);
+        exhausted = at_ >= documents_.size();
+        return UltraDbResult::Ok();
+    }
+
+private:
+    std::vector<std::string> documents_;
+    size_t at_ = 0;
+};
+
+class TestDocConnection : public IUltraDbConnection, public IUltraDbDocumentStore {
+public:
+    std::string DriverName() const override { return "testdocs"; }
+    std::unique_ptr<IUltraDbStatement> Prepare(const std::string&, UltraDbResult& error) override {
+        error = UltraDbResult::Error(UltraDbResultCode::Unsupported, "no SQL here", "testdocs");
+        return nullptr;
+    }
+    UltraDbResult ExecuteDirect(const std::string&, const UltraDbParams&, UltraDbResultSet&) override {
+        return UltraDbResult::Error(UltraDbResultCode::Unsupported, "no SQL here", "testdocs");
+    }
+    IUltraDbDocumentStore* Documents() override { return this; }
+    UltraDbResult ListSchemas(std::vector<std::string>& out) override {
+        out = { "admin", "shop", "secret" };
+        return UltraDbResult::Ok();
+    }
+    UltraDbResult ListObjects(const std::string& schema, std::vector<UltraDbObjectSummary>& out) override {
+        out.clear();
+        std::lock_guard<std::mutex> lock(g_docs.m);
+        for (const auto& [name, unused] : g_docs.collections) {
+            UltraDbObjectSummary one;
+            one.schema = schema;
+            one.name = name;
+            out.push_back(one);
+        }
+        return UltraDbResult::Ok();
+    }
+
+    UltraDbResult Insert(const std::string& collection, const std::vector<std::string>& documents,
+                         UltraDbDocumentWrite& out) override {
+        out = UltraDbDocumentWrite{};
+        std::lock_guard<std::mutex> lock(g_docs.m);
+        for (const std::string& d : documents) {
+            if (d.find("refuse") != std::string::npos)
+                return UltraDbResult::Error(UltraDbResultCode::ConstraintViolation, "refused: " + d, "testdocs");
+            g_docs.collections[collection].push_back(d);
+            out.insertedIds.push_back("{\"$oid\": \"" + std::to_string(g_docs.collections[collection].size()) + "\"}");
+            ++out.modified;
+        }
+        return UltraDbResult::Ok();
+    }
+    UltraDbResult Find(const std::string& collection, const std::string& filter, const UltraDbFindOptions& options,
+                       std::vector<std::string>& out) override {
+        std::lock_guard<std::mutex> lock(g_docs.m);
+        g_docs.lastFilter = filter;
+        g_docs.lastProjection = options.projection;
+        out = g_docs.collections[collection];
+        if (options.skip > 0) out.erase(out.begin(), out.begin() + std::min<size_t>(out.size(), options.skip));
+        if (options.limit > 0 && out.size() > static_cast<size_t>(options.limit)) out.resize(options.limit);
+        return UltraDbResult::Ok();
+    }
+    std::unique_ptr<IUltraDbDocumentCursor> OpenCursor(const std::string& collection, const std::string& filter,
+                                                       const UltraDbFindOptions& options, UltraDbResult& error) override {
+        std::vector<std::string> documents;
+        error = Find(collection, filter, options, documents);
+        return std::make_unique<TestDocCursor>(std::move(documents));
+    }
+    UltraDbResult Count(const std::string& collection, const std::string& filter, int64_t& count) override {
+        std::lock_guard<std::mutex> lock(g_docs.m);
+        g_docs.lastFilter = filter;
+        count = static_cast<int64_t>(g_docs.collections[collection].size());
+        return UltraDbResult::Ok();
+    }
+    UltraDbResult Update(const std::string& collection, const std::string& filter, const std::string& update,
+                         UltraDbDocUpdate mode, bool upsert, UltraDbDocumentWrite& out) override {
+        std::lock_guard<std::mutex> lock(g_docs.m);
+        g_docs.lastFilter = filter;
+        g_docs.lastUpdate = update;
+        g_docs.lastMode = mode;
+        g_docs.lastUpsert = upsert;
+        out = UltraDbDocumentWrite{};
+        out.matched = static_cast<int64_t>(g_docs.collections[collection].size());
+        out.modified = 1;
+        if (upsert) out.upsertedId = "{\"$oid\": \"up\"}";
+        return UltraDbResult::Ok();
+    }
+    UltraDbResult Delete(const std::string& collection, const std::string& filter, bool many, int64_t& deleted) override {
+        std::lock_guard<std::mutex> lock(g_docs.m);
+        g_docs.lastFilter = filter;
+        auto& list = g_docs.collections[collection];
+        deleted = many ? static_cast<int64_t>(list.size()) : (list.empty() ? 0 : 1);
+        if (many) list.clear();
+        else if (!list.empty()) list.erase(list.begin());
+        return UltraDbResult::Ok();
+    }
+    UltraDbResult Aggregate(const std::string&, const std::string& pipeline, std::vector<std::string>& out) override {
+        std::lock_guard<std::mutex> lock(g_docs.m);
+        g_docs.lastPipeline = pipeline;
+        out = { "{\"total\": 3}" };
+        return UltraDbResult::Ok();
+    }
+    UltraDbResult Command(const std::string& command, std::string& reply) override {
+        std::lock_guard<std::mutex> lock(g_docs.m);
+        g_docs.lastCommand = command;
+        reply = "{\"ok\": 1}";
+        return UltraDbResult::Ok();
+    }
+    UltraDbResult ListCollections(std::vector<std::string>& out) override {
+        std::lock_guard<std::mutex> lock(g_docs.m);
+        out.clear();
+        for (const auto& [name, unused] : g_docs.collections) out.push_back(name);
+        return UltraDbResult::Ok();
+    }
+    UltraDbResult DropCollection(const std::string& collection) override {
+        std::lock_guard<std::mutex> lock(g_docs.m);
+        g_docs.collections.erase(collection);
+        return UltraDbResult::Ok();
+    }
+    UltraDbResult CreateIndex(const std::string&, const std::string& keys, bool unique, std::string& name) override {
+        name = std::string(unique ? "unique:" : "") + keys;
+        return UltraDbResult::Ok();
+    }
+};
+
+class TestDocDriver : public IUltraDbDriverPlugin {
+public:
+    std::string GetName() const override { return "relay test documents"; }
+    std::vector<std::string> GetDriverIds() const override { return { "testdocs" }; }
+    std::unique_ptr<IUltraDbConnection> Open(const UltraDbConnectionConfig&, UltraDbResult& error) override {
+        error = UltraDbResult::Ok();
+        return std::make_unique<TestDocConnection>();
+    }
+};
+
+} // namespace
+
+TEST(relay_carries_document_calls) {
+    static TestDocDriver driver;
+    UltraDatabase_RegisterDriver(&driver);
+    {
+        std::lock_guard<std::mutex> lock(g_docs.m);
+        g_docs.collections.clear();
+    }
+    InProcess relay;
+    const std::string file = TempFile("ultradb-relay-docs.db");
+    Offer(relay, file);                                   // "shop": SQLite, for the SQL connection's refusal
+    UltraDbConnectionConfig docs;
+    docs.driver = "testdocs";
+    docs.database = "shop";
+    relay.server.AddConnection("docs", docs);
+    UltraDbRelayUser cara;
+    cara.name = "cara";
+    cara.tokenSha256 = UltraDb_RelayTokenHash("cara-token");
+    cara.access["docs"] = UltraDbRelayAccess::Write;
+    cara.access["shop"] = UltraDbRelayAccess::Write;
+    relay.server.AddUser(cara);
+    UseRelay(relay);
+
+    REQUIRE(UltraDb_RegisterConnection(Through("relay-docs", "docs", "cara-token")).success);
+    REQUIRE(UltraDb_OpenConnection("relay-docs").success);
+
+    // Inserts: one, a template many times, a batch going on past one refused.
+    std::string id;
+    REQUIRE(UltraDb_DocInsert("relay-docs", "people", R"({"name": ?, "age": ?})", { "Ada \"the first\"", 36 }, &id).success);
+    REQUIRE_EQ(id, std::string("{\"$oid\": \"1\"}"));
+    UltraDbDocumentWrite written;
+    REQUIRE(UltraDb_DocInsertMany("relay-docs", "people", R"({"name": ?})", { { "Lin" }, { "Bo" } }, written).success);
+    REQUIRE(written.modified == 2 && written.insertedIds.size() == 2);
+    UltraDbResult r = UltraDb_DocInsertBatch("relay-docs", "people",
+                                             { R"({"n": 1})", R"({"refuse": true})", R"({"n": 3})" }, false, written);
+    REQUIRE(!r.success && r.code == UltraDbResultCode::ConstraintViolation);
+    REQUIRE(r.message.find("document 2") != std::string::npos);
+    REQUIRE(written.modified == 2 && written.errors.size() == 1);
+    REQUIRE(written.errors[0].index == 1 && written.errors[0].code == UltraDbResultCode::ConstraintViolation);
+    REQUIRE(written.errors[0].message.find("refused") != std::string::npos);
+
+    // Reads, the values bound on this side: the store sees them in place.
+    int64_t n = 0;
+    REQUIRE(UltraDb_DocCount("relay-docs", "people", R"({"age": {"$gte": ?}})", { 30 }, n).success && n == 5);
+    REQUIRE(g_docs.lastFilter.find("$numberLong") != std::string::npos);
+    UltraDbFindOptions options;
+    options.projection = R"({"name": 1})";
+    options.limit = 2;
+    options.skip = 1;
+    std::vector<std::string> found;
+    REQUIRE(UltraDb_DocFind("relay-docs", "people", R"({"name": ?})", { "Lin" }, options, found).success);
+    REQUIRE(found.size() == 2 && found[0] == R"({"name": "Lin"})");
+    REQUIRE(g_docs.lastFilter == R"({"name": "Lin"})" && g_docs.lastProjection == R"({"name": 1})");
+    REQUIRE(UltraDb_DocAggregate("relay-docs", "people", R"([{"$count": "total"}])", {}, found).success);
+    REQUIRE(found.size() == 1 && g_docs.lastPipeline == R"([{"$count": "total"}])");
+    std::string reply;
+    REQUIRE(UltraDb_DocCommand("relay-docs", R"({"ping": ?})", { 1 }, reply).success && reply == "{\"ok\": 1}");
+
+    // A cursor a page at a time.
+    const UltraDbHandle cursor = UltraDb_DocOpenCursor("relay-docs", "people", "{}", {}, {});
+    REQUIRE(cursor != UltraDbInvalidHandle);
+    size_t read = 0;
+    bool exhausted = false;
+    for (int page = 0; !exhausted && page < 10; ++page) {
+        REQUIRE(UltraDb_DocFetch(cursor, 2, found, exhausted).success);
+        REQUIRE(found.size() <= 2);
+        read += found.size();
+    }
+    REQUIRE(exhausted && read == 5);
+    REQUIRE(UltraDb_DocCloseCursor(cursor).success);
+
+    // Writes and the rest of the verbs.
+    REQUIRE(UltraDb_DocUpdate("relay-docs", "people", R"({"name": ?})", R"({"$set": {"seen": ?}})", { "Bo", true },
+                              UltraDbDocUpdate::Many, true, written).success);
+    REQUIRE(g_docs.lastMode == UltraDbDocUpdate::Many && g_docs.lastUpsert);
+    REQUIRE(g_docs.lastUpdate == R"({"$set": {"seen": true}})");
+    REQUIRE(written.matched == 5 && written.upsertedId == "{\"$oid\": \"up\"}");
+    int64_t deleted = 0;
+    REQUIRE(UltraDb_DocDelete("relay-docs", "people", "{}", {}, false, deleted).success && deleted == 1);
+    std::string index;
+    REQUIRE(UltraDb_DocCreateIndex("relay-docs", "people", R"({"name": 1})", true, index).success);
+    REQUIRE_EQ(index, std::string("unique:{\"name\": 1}"));
+    std::vector<std::string> collections;
+    REQUIRE(UltraDb_DocListCollections("relay-docs", collections).success && collections == std::vector<std::string>{ "people" });
+    REQUIRE(UltraDb_DocDropCollection("relay-docs", "people").success);
+    REQUIRE(UltraDb_DocListCollections("relay-docs", collections).success && collections.empty());
+
+    // The relay offers its database, not the server: the schemas are that one.
+    std::vector<std::string> schemas;
+    REQUIRE(UltraDb_ListSchemas("relay-docs", schemas).success && schemas == std::vector<std::string>{ "shop" });
+    std::vector<UltraDbObjectSummary> objects;
+    REQUIRE(UltraDb_ListObjects("relay-docs", "shop", objects).success);
+    REQUIRE(UltraDb_ListObjects("relay-docs", "secret", objects).code == UltraDbResultCode::NotFound);
+
+    // SQL on the document store, the document verbs on a SQL connection.
+    REQUIRE(!UltraDb_Exec("relay-docs", "SELECT 1").success);
+    REQUIRE(UltraDb_RegisterConnection(Through("relay-sql", "shop", "cara-token")).success);
+    REQUIRE(UltraDb_DocCount("relay-sql", "people", "{}", {}, n).code == UltraDbResultCode::Unsupported);
+    const uint64_t session = relay.server.OpenSession("raw");
+    REQUIRE(relay.server.Handle(session, R"({"id":1,"op":"hello","token":"cara-token"})").find("\"ok\":true") != std::string::npos);
+    std::string answer = relay.server.Handle(session, R"({"id":2,"op":"open","connection":"shop"})");
+    REQUIRE(answer.find("\"documents\"") == std::string::npos);
+    answer = relay.server.Handle(session, R"({"id":3,"op":"doccount","c":1,"collection":"people"})");
+    REQUIRE(answer.find("\"ok\":false") != std::string::npos && answer.find("Unsupported") != std::string::npos);
+    answer = relay.server.Handle(session, R"({"id":4,"op":"open","connection":"docs"})");
+    REQUIRE(answer.find("\"documents\":true") != std::string::npos);
+    relay.server.CloseSession(session);
+
+    // Every document call is in the audit log, with its user.
+    {
+        std::lock_guard<std::mutex> lock(relay.m);
+        bool sawFind = false;
+        for (const auto& entry : relay.audit)
+            if (entry.user == "cara" && entry.connection == "docs" && entry.sql.find("db.people.find(") == 0) sawFind = true;
+        REQUIRE(sawFind);
+    }
+    for (const char* name : { "relay-docs", "relay-sql" }) UltraDb_CloseConnection(name);
+    UltraDb_SetRelayConnector(nullptr);
+    g_relay = nullptr;
+    std::filesystem::remove(file);
+}
+
+TEST(relay_on_mongodb) {
+    if (!ultradb_test::OpenMongoTestConnection("relay-mongo-probe")) return;
+    UltraDb_CloseConnection("relay-mongo-probe");
+    InProcess relay;
+    UltraDbConnectionConfig mongo = ultradb_test::MongoTestConfig("");
+    relay.server.AddConnection("crm", mongo);
+    UltraDbRelayUser anna;
+    anna.name = "anna";
+    anna.tokenSha256 = UltraDb_RelayTokenHash("anna-token");
+    anna.access["crm"] = UltraDbRelayAccess::Write;
+    relay.server.AddUser(anna);
+    UltraDbRelayUser ben;
+    ben.name = "ben";
+    ben.tokenSha256 = UltraDb_RelayTokenHash("ben-token");
+    ben.access["crm"] = UltraDbRelayAccess::Read;
+    relay.server.AddUser(ben);
+    UseRelay(relay);
+
+    std::vector<UltraDbRelayConnection> offered;
+    REQUIRE(UltraDb_RelayConnections("inproc://relay", "anna-token", offered).success);
+    REQUIRE(offered.size() == 1 && offered[0].engine == "mongodb");
+
+    REQUIRE(UltraDb_RegisterConnection(Through("relay-mongo", "crm", "anna-token")).success);
+    REQUIRE(UltraDb_DocDropCollection("relay-mongo", "ut_relay").success);
+    std::string id;
+    REQUIRE(UltraDb_DocInsert("relay-mongo", "ut_relay", R"({"name": ?, "age": ?})", { "Ada", 36 }, &id).success);
+    REQUIRE(id.find("$oid") != std::string::npos);
+    UltraDbDocumentWrite written;
+    UltraDbResult r = UltraDb_DocInsertBatch("relay-mongo", "ut_relay",
+                                             { R"({"_id": 1, "name": "Lin"})", R"({"_id": 1, "name": "again"})",
+                                               R"({"_id": 2, "name": "Bo", "age": 51})" }, false, written);
+    REQUIRE(!r.success && written.modified == 2 && written.errors.size() == 1);
+    REQUIRE(written.errors[0].index == 1 && written.errors[0].duplicateKey);
+    int64_t n = 0;
+    REQUIRE(UltraDb_DocCount("relay-mongo", "ut_relay", R"({"age": {"$gte": ?}})", { 40 }, n).success && n == 1);
+    UltraDbFindOptions options;
+    options.sort = R"({"name": 1})";
+    std::vector<std::string> docs;
+    REQUIRE(UltraDb_DocFind("relay-mongo", "ut_relay", "{}", {}, options, docs).success && docs.size() == 3);
+    REQUIRE(docs[0].find("\"Ada\"") != std::string::npos);
+    REQUIRE(UltraDb_DocUpdate("relay-mongo", "ut_relay", R"({"_id": ?})", R"({"$set": {"age": ?}})", { 1, 29 },
+                              UltraDbDocUpdate::One, false, written).success);
+    REQUIRE(written.matched == 1 && written.modified == 1);
+    const UltraDbHandle cursor = UltraDb_DocOpenCursor("relay-mongo", "ut_relay", "{}", {}, {});
+    REQUIRE(cursor != UltraDbInvalidHandle);
+    bool exhausted = false;
+    size_t read = 0;
+    for (int page = 0; !exhausted && page < 10; ++page) {
+        REQUIRE(UltraDb_DocFetch(cursor, 2, docs, exhausted).success);
+        read += docs.size();
+    }
+    REQUIRE(exhausted && read == 3);
+    UltraDb_DocCloseCursor(cursor);
+    std::vector<std::string> schemas;
+    REQUIRE(UltraDb_ListSchemas("relay-mongo", schemas).success && schemas == std::vector<std::string>{ mongo.database });
+    std::vector<UltraDbObjectSummary> objects;
+    REQUIRE(UltraDb_ListObjects("relay-mongo", mongo.database, objects).success);
+    bool listed = false;
+    for (const auto& o : objects) listed = listed || o.name == "ut_relay";
+    REQUIRE(listed);
+    REQUIRE(UltraDb_ListObjects("relay-mongo", "admin", objects).code == UltraDbResultCode::NotFound);
+
+    // ben reads, and every write is refused before it is sent.
+    REQUIRE(UltraDb_RegisterConnection(Through("relay-mongo-ben", "crm", "ben-token")).success);
+    REQUIRE(UltraDb_DocCount("relay-mongo-ben", "ut_relay", "{}", {}, n).success && n == 3);
+    REQUIRE(!UltraDb_DocInsert("relay-mongo-ben", "ut_relay", R"({"x": 1})").success);
+    int64_t deleted = 0;
+    REQUIRE(!UltraDb_DocDelete("relay-mongo-ben", "ut_relay", "{}", {}, true, deleted).success);
+    REQUIRE(!UltraDb_DocDropCollection("relay-mongo-ben", "ut_relay").success);
+    REQUIRE(UltraDb_DocCount("relay-mongo", "ut_relay", "{}", {}, n).success && n == 3);
+
+    REQUIRE(UltraDb_DocDelete("relay-mongo", "ut_relay", "{}", {}, true, deleted).success && deleted == 3);
+    REQUIRE(UltraDb_DocDropCollection("relay-mongo", "ut_relay").success);
+    for (const char* name : { "relay-mongo", "relay-mongo-ben" }) UltraDb_CloseConnection(name);
     UltraDb_SetRelayConnector(nullptr);
     g_relay = nullptr;
 }

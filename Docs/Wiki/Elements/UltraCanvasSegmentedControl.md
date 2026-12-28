@@ -171,10 +171,12 @@ Methods: `HasIcon`, `HasText`
 | `fontFamily` | `std::string fontFamily` | Typography |
 | `fontSize` | `float fontSize = 12.0f` |  |
 | `fontWeight` | `FontWeight fontWeight = FontWeight::Normal` |  |
+| `minFontSize` | `float minFontSize = 0.0f` | Where the control is narrower than its captions need (a tool panel, a longer language), they are all drawn smaller to fit, down to this size, and only then shortened with an ellipsis. 0: never smaller. |
 | `enableAnimation` | `bool enableAnimation = false` | Animation |
 | `animationDuration` | `double animationDuration = 0.15f` |  |
 | `iconSize` | `int iconSize = 16` | Icons |
 | `iconAsMask` | `bool iconAsMask = false` | Draw each icon as a mask in its segment's text colour (white on the selected segment, grey when disabled), for one-colour line icons; false draws the icon's own colours. |
+| `iconAbove` | `bool iconAbove = false` | A segment's icon above its caption instead of beside it, the two centred across the segment (iconSpacing is then the gap between them, and the control as tall as both): a choice shown as a small picture with its name under it. A segment with only an icon or only a caption is drawn as ever. |
 
 Methods: `FromTheme`, `Default`, `Modern`, `Flat`, `Bar`
 

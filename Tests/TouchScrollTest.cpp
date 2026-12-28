@@ -16,18 +16,29 @@
 //   - a slider keeps a drag along it, and a drag across it scrolls;
 //   - a drag that starts on the scrollbar is the bar's;
 //   - a fast release flings the content on, a slow one does not, and a press
-//     while it runs stops it and clicks nothing.
+//     while it runs stops it and clicks nothing;
+//   - a list view's row whose owner keeps the press (onCellPressed: a link,
+//     text to select) still scrolls with a finger's drag, and its release
+//     lands far away, so a link under the finger is not opened; unless the
+//     owner claims the drag (claimsTouchDragInCell): then nothing scrolls
+//     and the moves are the owner's;
+//   - a second finger landing (a pinch) ends the first one's press without a
+//     click; a drag the element keeps is let go where the first finger was.
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.2.0 - a second finger landing
+// Version: 1.1.0 - a list view row whose owner keeps the press (onCellPressed, claimsTouchDragInCell)
 // Version: 1.0.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasListModel.h"
+#include "UltraCanvasListView.h"
 #include "UltraCanvasSlider.h"
 #include "UltraCanvasWindow.h"
 
@@ -103,6 +114,22 @@ struct Harness {
         Send(UCEventType::MouseUp, to, finger);
     }
 
+    // The first finger's release as a backend sends it when a second one lands
+    // (iOS with the second finger's place, as here).
+    void SecondFingerAt(Point2Di at) {
+        UCEvent e;
+        e.type = UCEventType::MouseUp;
+        e.button = UCMouseButton::Left;
+        e.fromTouch = true;
+        e.touchPointCount = 2;
+        e.targetWindow = window;
+        e.nativeWindowHandle = window->GetNativeHandle();
+        e.pointerWindow = at;
+        e.pointer = at;
+        e.pointerGlobal = at;
+        app.DispatchEvent(e);
+    }
+
     void Tap(Point2Di at) {
         Send(UCEventType::MouseDown, at);
         Send(UCEventType::MouseUp, at);
@@ -126,6 +153,18 @@ Point2Di Centre(const UltraCanvasUIElement& e) {
     const Rect2Df b = e.GetBoundsInWindow();
     return Point2Di(static_cast<int>(b.x + b.width / 2), static_cast<int>(b.y + b.height / 2));
 }
+
+// A drawing surface: every finger's drag on it is its own.
+class DrawingSurface : public UltraCanvasUIElement {
+public:
+    using UltraCanvasUIElement::UltraCanvasUIElement;
+    std::vector<Point2Di> releases;
+    bool ClaimsTouchDrag(const Point2Di&, int, int) const override { return true; }
+    bool OnEvent(const UCEvent& e) override {
+        if (e.type == UCEventType::MouseUp) releases.push_back(e.pointerWindow);
+        return e.type == UCEventType::MouseDown || e.type == UCEventType::MouseUp;
+    }
+};
 
 } // namespace
 
@@ -285,6 +324,109 @@ int main() {
         h.RunTimers(150);
         TEST("a press during a fling stops it", list->GetVerticalScrollPosition() == stoppedAt);
         TEST("... and clicks nothing", clicks == 0);
+    }
+
+    // ===== A list view row whose owner keeps the press =====
+    {
+        auto model = std::make_shared<UltraCanvasMultiColumnListModel>();
+        model->SetColumns({ ListColumnDef("Words", 280) });
+        std::vector<MultiColumnListItem> items;
+        for (int i = 0; i < 40; ++i) items.push_back(MultiColumnListItem({ "Row " + std::to_string(i) }));
+        model->SetItems(std::move(items));
+        auto table = std::make_shared<UltraCanvasListView>("table", 20, 340, 300, 220);
+        table->SetModel(model);
+        int pressed = 0, dragged = 0, released = 0, cellClicks = 0;
+        bool claim = false;
+        Point2Di releasedAt;
+        table->onCellPressed = [&pressed](int, int, const Point2Di&, const UCEvent&) { ++pressed; return true; };
+        table->onCellDragged = [&dragged](int, int, const Point2Di&) { ++dragged; };
+        table->onCellReleased = [&released, &releasedAt](int, int, const Point2Di& at, const UCEvent&) {
+            ++released;
+            releasedAt = at;
+        };
+        table->onCellClicked = [&cellClicks](int, int, const Point2Di&) { ++cellClicks; };
+        table->claimsTouchDragInCell = [&claim](int, int, const Point2Di&) { return claim; };
+        window->AddChild(table);
+        h.Frame();
+        const Rect2Df tb = table->GetBoundsInWindow();
+        const Rect2Di row2 = table->GetCellRect(2, 0);
+        const Point2Di onRow(static_cast<int>(tb.x) + row2.x + 40, static_cast<int>(tb.y) + row2.y + row2.height / 2);
+        const Rect2Di inCell(0, 0, row2.width, row2.height);
+
+        h.Tap(onRow);
+        TEST("a tap on a kept row is the owner's press and release", pressed == 1 && released == 1);
+        TEST("... released in the row", inCell.Contains(releasedAt));
+        TEST("... and not a click", cellClicks == 0);
+
+        h.Drag(onRow, Point2Di(onRow.x, onRow.y - 100), 10, 15, 120);
+        h.RunTimers(100);
+        TEST("a finger's drag from a kept row scrolls the list", table->GetVerticalScrollOffset() > 0);
+        TEST("... and its release lands far away (no link opens)",
+             released == 2 && (releasedAt.x < -100000 || releasedAt.y < -100000));
+        TEST("... and not a click", cellClicks == 0);
+
+        table->SetVerticalScrollOffset(0);
+        h.Frame();
+        claim = true;
+        dragged = 0;
+        h.Drag(onRow, Point2Di(onRow.x + 60, onRow.y - 30), 6, 15, 120);
+        h.RunTimers(100);
+        TEST("a drag the owner claims scrolls nothing", table->GetVerticalScrollOffset() == 0);
+        TEST("... its moves are the owner's", dragged > 0);
+        TEST("... and released where the finger was",
+             released == 3 && releasedAt.y < 0 && releasedAt.y > -60 && releasedAt.x > 60);
+    }
+
+    // ===== A second finger landing is a gesture, not a click =====
+    {
+        list->ScrollToVertical(0);
+        h.RunTimers(50);
+        h.Frame();
+        const Point2Di second(row1.x + 60, row1.y);   // on the same button
+
+        clicks = 0;
+        h.Send(UCEventType::MouseDown, row1);
+        const bool pressedFirst = rows[1]->IsPressed();
+        h.SecondFingerAt(row1);
+        TEST("a second finger landing clicks nothing", pressedFirst && clicks == 0);
+        TEST("... and leaves the button up", !rows[1]->IsPressed());
+        h.Send(UCEventType::MouseDown, row1);
+        h.SecondFingerAt(second);
+        TEST("... nor with the second finger's place", clicks == 0 && !rows[1]->IsPressed());
+
+        // Moved on first, the way the list at its top cannot follow.
+        h.Send(UCEventType::MouseDown, row1);
+        h.Send(UCEventType::MouseMove, Point2Di(row1.x + 14, row1.y));
+        h.SecondFingerAt(Point2Di(row1.x + 14, row1.y));
+        TEST("... nor after a drag nothing followed", clicks == 0 && !rows[1]->IsPressed());
+
+        h.Tap(row1);
+        TEST("the next tap clicks again", clicks == 1);
+
+        // The slider keeps the value the first finger gave it.
+        h.Send(UCEventType::MouseDown, onSlider);
+        h.Send(UCEventType::MouseMove, Point2Di(onSlider.x + 40, onSlider.y));
+        const float held = slider->GetValue();
+        h.SecondFingerAt(Point2Di(onSlider.x - 60, onSlider.y));
+        const float after = slider->GetValue();
+        h.Send(UCEventType::MouseMove, Point2Di(onSlider.x - 60, onSlider.y), /*finger=*/false);
+        TEST("a slider being dragged stays where it was", held == after && slider->GetValue() == held);
+
+        // What is drawn ends where the first finger was, moved or not.
+        auto surface = std::make_shared<DrawingSurface>("surface", 400, 340, 200, 150);
+        window->AddChild(surface);
+        h.Frame();
+        const Point2Di onSurface = Centre(*surface);
+        const Point2Di movedTo(onSurface.x + 30, onSurface.y + 10);
+        h.Send(UCEventType::MouseDown, onSurface);
+        h.SecondFingerAt(Point2Di(onSurface.x + 70, onSurface.y));
+        h.Send(UCEventType::MouseDown, onSurface);
+        h.Send(UCEventType::MouseMove, movedTo);
+        h.SecondFingerAt(Point2Di(onSurface.x + 70, onSurface.y));
+        TEST("a drawing surface is let go where the first finger was",
+             surface->releases.size() == 2 && surface->releases[0].x == onSurface.x &&
+             surface->releases[0].y == onSurface.y && surface->releases[1].x == movedTo.x &&
+             surface->releases[1].y == movedTo.y);
     }
 
     std::cerr << "========================================" << std::endl;

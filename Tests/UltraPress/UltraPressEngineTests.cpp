@@ -7,6 +7,8 @@
 // is loaded as a real site. The deploy sends a published folder through a
 // recording uploader and, where UltraCloud is built, through the hosts onto
 // the in-memory provider.
+// Version: 0.10.0 - an existing website: the folder's pages, where its links lead, a line of text changed in the
+//                   file's source and nowhere else, the charsets, undo, a file changed underneath
 // Version: 0.9.0 - the two outputs: HTML + JavaScript through UltraSite, WebAssembly's shadow; output and dark in the files
 // Version: 0.8.2 - a '\' in a file name off Windows: deployed, listed and named as itself
 // Version: 0.7.2 - the shadow's picture sizes
@@ -14,11 +16,12 @@
 // Version: 0.6.0 - the media library
 // Version: 0.5.0 - the deploy and the hosts
 // Version: 0.1.0
-// Last Modified: 2026-10-16
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressBlocks.h"
 #include "UltraPressDeploy.h"
 #include "UltraPressHtml.h"
+#include "UltraPressHtmlSite.h"
 #include "UltraPressImport.h"
 #include "UltraPressMedia.h"
 #include "UltraPressModel.h"
@@ -1151,6 +1154,244 @@ static void TestPicturesVersionsBlog() {
     fs::remove_all(dir, ec);
 }
 
+// ===== an existing website (UltraPressHtmlSite.h) ==============================
+
+static void WriteFile(const fs::path& file, const std::string& bytes) {
+    std::error_code ec;
+    fs::create_directories(file.parent_path(), ec);
+    std::ofstream out(file, std::ios::binary);
+    out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+}
+
+static std::string ReadFile(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+// The nodes a line shows, as the element builder hands them out: the text
+// nodes and <br>s under `block`, in order.
+static void LineParts(const UltraCanvas::HTML::Node& node, std::vector<UltraCanvas::HTML::SourceTextPart>& parts) {
+    for (const auto& child : node.children) {
+        if (child->IsText()) parts.push_back({child.get(), false});
+        else if (child->IsElement("br")) parts.push_back({child.get(), false});
+        else if (child->IsElement()) LineParts(*child, parts);
+    }
+}
+
+// The line of the page's first <tag>.
+static std::vector<UltraCanvas::HTML::SourceTextPart> LineOf(HtmlPage& page, const std::string& tag) {
+    std::vector<UltraCanvas::HTML::SourceTextPart> parts;
+    if (UltraCanvas::HTML::Node* block = page.Document().root->FindFirst(tag)) LineParts(*block, parts);
+    return parts;
+}
+
+static const char* const kBakeryIndex =
+    "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n"
+    "  <title>Miller &amp; Sons &ndash; Bakery</title>\n  <link rel=\"stylesheet\" href=\"css/style.css\">\n"
+    "  <script>var tracker = \"a < b && c > d\";</script>\n</head>\n<body>\n"
+    "  <nav>\n    <a href=\"index.html\">Home</a>\n    <a href=\"about.html\">About us</a>\n  </nav>\n"
+    "  <h1>Welcome to our bakery</h1>\n"
+    "  <p>\n    We bake <b>fresh bread</b> every morning &mdash; since 1921.\n"
+    "    Come and <a href=\"contact/\">visit us</a>.\n  </p>\n"
+    "  <!-- the hours -->\n  <address>Market Square 4<br>12345 Oldtown</address>\n</body>\n</html>\n";
+
+static void TestExistingWebsite() {
+    std::printf("An existing website: its pages, its links, its text edited in the source\n");
+    const fs::path dir = TempDir("website");
+    WriteFile(dir / "index.html", kBakeryIndex);
+    WriteFile(dir / "about.html", "<html><head><title></title></head><body><h1>About us</h1><p id=\"team\">The team</p></body></html>");
+    WriteFile(dir / "our team.html", "<html><body><p>Anna</p></body></html>");
+    WriteFile(dir / "contact" / "index.html", "<html><body><p>Contact</p></body></html>");
+    WriteFile(dir / "docs" / "guide.htm", "<html><body><p>Guide</p></body></html>");
+    WriteFile(dir / "docs" / "index.html", "<html><head><base href=\"/\"></head><body><p>Docs</p></body></html>");
+    WriteFile(dir / "css" / "style.css", "body { background: url(../img/logo.png); }\n@import \"more.css\";\n");
+    WriteFile(dir / "css" / "more.css", "p { color: red; }\n");
+    WriteFile(dir / "img" / "logo.png", "PNGDATA");
+    WriteFile(dir / "notes.txt", "not a page");
+    WriteFile(dir / ".git" / "hidden.html", "<p>not the site's</p>");
+    WriteFile(dir / "node_modules" / "pkg" / "readme.html", "<p>not the site's</p>");
+    const std::string root = UltraCanvas::PathToUtf8(dir);
+
+    // ----- the folder -----
+    HtmlSite site;
+    std::string error;
+    Check(site.Open(root, error), "the folder opens as a website: " + error);
+    const std::vector<std::string> expected = {"index.html", "about.html", "our team.html", "contact/index.html",
+                                               "docs/index.html", "docs/guide.htm"};
+    Check(site.Pages() == expected, "the pages folder by folder, an index page first; hidden folders and node_modules left out");
+    Check(site.FrontPage() == "index.html", "the front page is the folder's index page");
+    Check(site.Name() == UltraCanvas::PathToUtf8(dir.filename()), "the site is named after its folder");
+    Check(HtmlSite::HoldsPages(root) && !HtmlSite::HoldsPages(UltraCanvas::PathToUtf8(dir / "img")),
+          "a folder holds pages or it does not");
+    Check(HtmlSite::IsPageFile("a/B.HTM") && HtmlSite::IsPageFile("x.xhtml") && !HtmlSite::IsPageFile("x.css"),
+          "a page by its file name");
+    HtmlSite none;
+    Check(!none.Open(UltraCanvas::PathToUtf8(dir / "img"), error) && Contains(error, "no HTML page"),
+          "a folder without a page is refused, with why");
+
+    // ----- where a link leads -----
+    using Kind = HtmlLinkTarget::Kind;
+    auto leads = [&](const std::string& from, const std::string& href, Kind kind, const std::string& page,
+                     const std::string& fragment = std::string(), const std::string& base = std::string()) {
+        const HtmlLinkTarget target = site.ResolveLink(from, href, base);
+        Check(target.kind == kind && (kind == Kind::External || target.page == page) && target.fragment == fragment,
+              "from " + from + ", \"" + href + "\" leads to " + (page.empty() ? "the outside" : page) +
+                  (fragment.empty() ? "" : "#" + fragment) + " (got \"" + target.page + "\")");
+    };
+    leads("index.html", "about.html", Kind::Page, "about.html");
+    leads("index.html", "about.html#team", Kind::Page, "about.html", "team");
+    leads("index.html", "about.html?lang=en#team", Kind::Page, "about.html", "team");
+    leads("index.html", "./about.html", Kind::Page, "about.html");
+    leads("index.html", "about", Kind::Page, "about.html");                      // as hosts that hide .html serve it
+    leads("index.html", "our%20team.html", Kind::Page, "our team.html");
+    leads("index.html", "contact/", Kind::Page, "contact/index.html");           // a folder is its index page
+    leads("index.html", "contact", Kind::Page, "contact/index.html");
+    leads("index.html", "docs/guide.htm", Kind::Page, "docs/guide.htm");
+    leads("contact/index.html", "../about.html", Kind::Page, "about.html");
+    leads("contact/index.html", "/about.html", Kind::Page, "about.html");        // from the site's root
+    leads("contact/index.html", "../", Kind::Page, "index.html");
+    leads("contact/index.html", "/", Kind::Page, "index.html");
+    leads("docs/index.html", "about.html", Kind::Page, "about.html", "", "/");   // <base href="/">
+    leads("docs/index.html", "guide.htm", Kind::Page, "docs/guide.htm");
+    leads("index.html", "#top", Kind::SamePage, "index.html", "top");
+    leads("index.html", "index.html#hours", Kind::SamePage, "index.html", "hours");
+    leads("index.html", "img/logo.png", Kind::File, "img/logo.png");
+    leads("index.html", "gone.html", Kind::Missing, "gone.html");
+    leads("index.html", "../outside.html", Kind::Missing, "../outside.html");    // never out of the folder
+    leads("index.html", "https://example.org/shop", Kind::External, "");
+    leads("index.html", "//cdn.example.org/x.html", Kind::External, "");
+    leads("index.html", "mailto:anna@example.org", Kind::External, "");
+    leads("index.html", "javascript:void(0)", Kind::External, "");
+
+    // ----- what a page shows -----
+    auto text = [](const std::vector<uint8_t>& bytes) { return std::string(bytes.begin(), bytes.end()); };
+    Check(text(site.LoadResource("index.html", "img/logo.png")) == "PNGDATA", "a picture of the folder");
+    Check(text(site.LoadResource("contact/index.html", "../img/logo.png")) == "PNGDATA", "... from a page in a subfolder");
+    Check(site.LoadResource("index.html", "../../etc/passwd").empty(), "nothing from outside the folder");
+    Check(site.LoadResource("index.html", "gone.css").empty(), "a file that is not there is no bytes");
+    // A style sheet's own addresses are read against the sheet, wherever
+    // the page that links it lies.
+    const std::string sheet = text(site.LoadResource("contact/index.html", "../css/style.css"));
+    Check(Contains(sheet, "/img/logo.png") && !Contains(sheet, "../img"), "a sheet's url() is made a path from the root: " + sheet);
+    Check(Contains(sheet, "/css/more.css"), "... and its @import");
+    Check(text(site.LoadResource("contact/index.html", "/img/logo.png")) == "PNGDATA", "... which every page finds");
+    Check(text(site.LoadResource("index.html", "data:text/plain;base64,SGk=")) == "Hi", "a data: URL");
+    Check(site.LoadResource("index.html", "https://cdn.example.org/a.css").empty(), "the web is not asked unless told how");
+    int fetched = 0;
+    site.fetchRemote = [&fetched](const std::string& url) {
+        ++fetched;
+        const std::string css = url == "https://cdn.example.org/a.css" ? "h1 { background: url(pic/x.png) }" : "";
+        return std::vector<uint8_t>(css.begin(), css.end());
+    };
+    const std::string remote = text(site.LoadResource("index.html", "https://cdn.example.org/a.css"));
+    Check(Contains(remote, "https://cdn.example.org/pic/x.png"), "a sheet from the web has its url() made absolute: " + remote);
+    site.LoadResource("about.html", "//cdn.example.org/a.css");
+    site.LoadResource("index.html", "https://cdn.example.org/gone.css");
+    site.LoadResource("index.html", "https://cdn.example.org/gone.css");
+    Check(fetched == 2, "an address of the web is fetched once, one that failed too");
+
+    // ----- a line of text changed in the source -----
+    const fs::path indexFile = dir / "index.html";
+    HtmlPage page;
+    Check(page.Load(UltraCanvas::PathToUtf8(indexFile), error), "the page loads: " + error);
+    Check(page.CanEdit() && page.Charset() == "utf-8" && !page.IsModified(), "a UTF-8 page can be edited");
+    Check(page.Title() == "Miller & Sons \xE2\x80\x93 Bakery", "the title, entities read");
+    Check(page.Source() == kBakeryIndex, "the source is the file");
+    const std::string shown = page.TextOf(LineOf(page, "p")).Text();
+    Check(shown == "We bake fresh bread every morning \xE2\x80\x94 since 1921. Come and visit us.", "the line as a field shows it: " + shown);
+    Check(!page.ChangeText(LineOf(page, "p"), shown), "the same text changes nothing");
+    Check(page.ChangeText(LineOf(page, "p"), "We bake fresh rolls every morning \xE2\x80\x94 since 1921. Come & visit us."),
+          "the line is changed");
+    std::string expectedSource = kBakeryIndex;
+    auto swap = [&expectedSource](const std::string& from, const std::string& to) {
+        const size_t at = expectedSource.find(from);
+        if (at != std::string::npos) expectedSource.replace(at, from.size(), to);
+    };
+    swap("<b>fresh bread</b>", "<b>fresh rolls</b>");
+    swap("Come and <a", "Come &amp; <a");
+    Check(page.Source() == expectedSource, "only the words that differ are rewritten; markup, entities and indentation stay");
+    Check(page.IsModified() && page.CanUndo() && !page.CanRedo(), "the page is changed, and the change can be undone");
+    Check(ReadFile(indexFile) == kBakeryIndex, "the file is not touched before Save");
+    // A second line, with its <br>.
+    Check(page.TextOf(LineOf(page, "address")).Text() == "Market Square 4\n12345 Oldtown", "a <br> is a line of the field");
+    Check(page.ChangeText(LineOf(page, "address"), "Market Square 5\n12345 Oldtown\nGermany"), "a line is added");
+    swap("Market Square 4<br>12345 Oldtown", "Market Square 5<br>12345 Oldtown<br>Germany");
+    Check(page.Source() == expectedSource, "the new line break is written as the line's own <br>");
+    // The title.
+    Check(page.SetTitle("Miller & Sons \xE2\x80\x93 Bakers") && page.Title() == "Miller & Sons \xE2\x80\x93 Bakers", "the title is changed");
+    swap("&ndash; Bakery</title>", "&ndash; Bakers</title>");
+    Check(page.Source() == expectedSource, "... its entities kept");
+    // Undo and redo, step by step.
+    Check(page.Undo() && page.Title() == "Miller & Sons \xE2\x80\x93 Bakery", "undo takes the title back");
+    Check(page.Undo() && page.Undo() && page.Source() == kBakeryIndex && !page.IsModified() && !page.CanUndo(),
+          "undone to the end, the page is its file again");
+    Check(page.Redo() && page.Redo() && page.Redo() && !page.CanRedo() && page.Source() == expectedSource, "redo brings every step back");
+    // Save writes exactly that, and the script and the comment with it.
+    Check(page.Save(error) && ReadFile(indexFile) == expectedSource && !page.IsModified(), "Save writes the changed source: " + error);
+    Check(Contains(ReadFile(indexFile), "var tracker = \"a < b && c > d\";") && Contains(ReadFile(indexFile), "<!-- the hours -->"),
+          "the script and the comment are as they were");
+    HtmlPage again;
+    Check(again.Load(UltraCanvas::PathToUtf8(indexFile), error) &&
+              again.TextOf(LineOf(again, "address")).Text() == "Market Square 5\n12345 Oldtown\nGermany",
+          "read again, the page shows the change");
+
+    // A file changed by something else since it was read is not overwritten.
+    Check(page.ChangeText(LineOf(page, "h1"), "Welcome"), "another change");
+    WriteFile(indexFile, expectedSource + "<!-- uploaded by FTP -->\n");
+    Check(!page.Save(error) && Contains(error, "changed by another program"), "Save refuses a file changed underneath: " + error);
+    Check(Contains(ReadFile(indexFile), "uploaded by FTP"), "... and leaves it");
+
+    // An empty <title> takes its first text.
+    HtmlPage about;
+    Check(about.Load(UltraCanvas::PathToUtf8(dir / "about.html"), error) && about.SetTitle("About <us>"), "an empty title is filled");
+    Check(Contains(about.Source(), "<title>About &lt;us&gt;</title>") && about.Title() == "About <us>", "... escaped");
+
+    // ----- line ends, charsets -----
+    // A file with Windows line ends keeps every one of them.
+    const std::string crlf = "<html>\r\n<body>\r\n  <p>\r\n    First line\r\n    of text.\r\n  </p>\r\n</body>\r\n</html>\r\n";
+    HtmlPage windows;
+    windows.LoadBytes(std::vector<uint8_t>(crlf.begin(), crlf.end()));
+    Check(windows.TextOf(LineOf(windows, "p")).Text() == "First line of text.", "CRLF is white space: " + windows.TextOf(LineOf(windows, "p")).Text());
+    Check(windows.ChangeText(LineOf(windows, "p"), "First line of words."), "a CRLF page is edited");
+    Check(windows.Source() == "<html>\r\n<body>\r\n  <p>\r\n    First line\r\n    of words.\r\n  </p>\r\n</body>\r\n</html>\r\n",
+          "... and keeps its line ends");
+
+    // Windows-1252: the bytes that are there stay; what is typed goes in as
+    // ASCII, so it reads the same whatever the file is taken for.
+    const std::string latin = "<html><head><meta charset=\"windows-1252\"></head><body><p>Caf\xE9 \x80 5</p><h2>Men\xFC</h2></body></html>";
+    HtmlPage western;
+    western.LoadBytes(std::vector<uint8_t>(latin.begin(), latin.end()));
+    Check(western.CanEdit() && western.Charset() == "windows-1252", "a Windows-1252 page can be edited");
+    Check(western.TextOf(LineOf(western, "p")).Text() == "Caf\xC3\xA9 \xE2\x82\xAC 5", "its bytes are read as its charset");
+    Check(western.ChangeText(LineOf(western, "p"), "Caf\xC3\xA9 \xE2\x82\xAC 6 \xC3\xA0 la carte"), "... and edited");
+    const std::vector<uint8_t> westernBytes = western.Bytes();
+    Check(std::string(westernBytes.begin(), westernBytes.end()) ==
+              "<html><head><meta charset=\"windows-1252\"></head><body><p>Caf\xE9 \x80 6 &#224; la carte</p><h2>Men\xFC</h2></body></html>",
+          "the file's own bytes stay, new characters are numeric references");
+    // No charset named and not UTF-8: Western, as browsers take it.
+    const std::string undeclared = "<html><body><p>Stra\xDF" "e</p></body></html>";
+    HtmlPage legacy;
+    legacy.LoadBytes(std::vector<uint8_t>(undeclared.begin(), undeclared.end()));
+    Check(legacy.CanEdit() && legacy.TextOf(LineOf(legacy, "p")).Text() == "Stra\xC3\x9F" "e", "a page that names no charset and is not UTF-8 is Western");
+    Check(legacy.ChangeText(LineOf(legacy, "p"), "Stra\xC3\x9F" "en"), "... edited");
+    const std::vector<uint8_t> legacyBytes = legacy.Bytes();
+    Check(std::string(legacyBytes.begin(), legacyBytes.end()) == "<html><body><p>Stra\xDF" "en</p></body></html>", "... byte for byte");
+    // ASCII under another charset's name is safe to edit, in ASCII.
+    const std::string plain = "<html><head><meta charset=\"shift_jis\"></head><body><p>Hello</p></body></html>";
+    HtmlPage ascii;
+    ascii.LoadBytes(std::vector<uint8_t>(plain.begin(), plain.end()));
+    Check(ascii.CanEdit() && ascii.ChangeText(LineOf(ascii, "p"), "Hello \xE6\x97\xA5"), "a plain ASCII page under another charset's name is edited");
+    Check(Contains(ascii.Source(), "<p>Hello &#26085;</p>"), "... in ASCII: " + ascii.Source());
+    // Another charset's bytes are shown, not edited.
+    const std::string sjis = "<html><head><meta charset=\"shift_jis\"></head><body><p>\x93\xFA\x96\x7B</p></body></html>";
+    HtmlPage japanese;
+    japanese.LoadBytes(std::vector<uint8_t>(sjis.begin(), sjis.end()));
+    Check(!japanese.CanEdit() && Contains(japanese.WhyReadOnly(), "shift_jis"), "a Shift_JIS page is read-only, with why");
+    Check(!japanese.ChangeText(LineOf(japanese, "p"), "x") && !japanese.SetTitle("x") && !japanese.IsModified(), "... and nothing changes it");
+    const std::vector<uint8_t> japaneseBytes = japanese.Bytes();
+    Check(std::string(japaneseBytes.begin(), japaneseBytes.end()) == sjis, "... its bytes are its file's");
+}
+
 int main() {
     TestStarterRoundTrip();
     TestValidation();
@@ -1166,6 +1407,7 @@ int main() {
     TestBackslashInNames();
     TestTwoOutputs();
     TestPicturesVersionsBlog();
+    TestExistingWebsite();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

@@ -2,6 +2,8 @@
 // UCRichDocument serializers: Markdown (editable round-trip), HTML
 // (read-only rich view), plain text — plus media helpers shared by the
 // ODT/DOCX readers and writers.
+// Version: 1.14.0 - ToHTML: a table with lines of its own is as wide as it is laid out, its columns too, and its
+//                   header cells are as their words say (a browser centres them in bold)
 // Version: 1.13.0 - ToHTML writes a notBold run (a regular word in a heading) as font-weight:normal
 // Version: 1.12.1 - ToHTML writes a heading's text without a <b> of its own: <hN> is bold already
 // Version: 1.12.0 - ToHTML writes a paragraph's, heading's and list item's line spacing as CSS
@@ -2358,8 +2360,22 @@ std::string UCRichDocument::ToHTML(const RichDocumentHTMLOptions& options) const
             case RichBlockType::Table: {
                 // A document's own frames become CSS on the cells; otherwise
                 // the plain bordered table.
-                html << (block.tableBordersFromDocument
-                             ? "<table style=\"border-collapse:collapse\">\n" : "<table border=\"1\">\n");
+                // Its width, and its columns' shares of it, as laid out here.
+                std::string tableCss = block.tableBordersFromDocument ? "border-collapse:collapse" : "";
+                std::string columnsHtml;
+                if (block.tableBordersFromDocument && !block.tableAutoFit) {
+                    if (block.tableWidthPt > 0.0f) tableCss += ";width:" + FormatFloatClassic(block.tableWidthPt) + "pt";
+                    else tableCss += ";width:" + FormatFloatClassic(block.tableWidthPercent > 0.0f ? block.tableWidthPercent : 100.0f) + "%";
+                    float total = 0.0f;
+                    for (float width : block.tableColumnWidths) total += std::max(0.0f, width);
+                    if (total > 0.0f) {
+                        columnsHtml = "<colgroup>";
+                        for (float width : block.tableColumnWidths)
+                            columnsHtml += "<col style=\"width:" + FormatFloatClassic(std::max(0.0f, width) * 100.0f / total) + "%\">";
+                        columnsHtml += "</colgroup>\n";
+                    }
+                }
+                html << (block.tableBordersFromDocument ? "<table style=\"" + tableCss + "\">\n" : "<table border=\"1\">\n") << columnsHtml;
                 for (const auto& row : block.tableRows) {
                     const char* tag = row.header ? "th" : "td";
                     html << "<tr>";
@@ -2369,7 +2385,12 @@ std::string UCRichDocument::ToHTML(const RichDocumentHTMLOptions& options) const
                         if (cell.rowSpan > 1) html << " rowspan=\"" << cell.rowSpan << "\"";
                         std::string css;
                         if (const char* alignCss = AlignCss(cell.align)) css += std::string("text-align:") + alignCss + ";";
-                        if (block.tableBordersFromDocument) css += CellFrameCss(cell);
+                        if (block.tableBordersFromDocument) {
+                            // A header cell is as its words say, not as a browser sets one.
+                            if (row.header && css.empty()) css += "text-align:left;";
+                            if (row.header) css += "font-weight:normal;";
+                            css += CellFrameCss(cell);
+                        }
                         if (!css.empty()) html << " style=\"" << EscapeHtml(css) << "\"";
                         html << ">" << runsHtml(cell.runs) << "</" << tag << ">";
                     }

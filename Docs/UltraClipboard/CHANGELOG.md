@@ -1,3 +1,41 @@
+#### 2026-12-26 *0.1.23*
+- **An icon in the notification area.** While UltraClipboard runs, its icon is
+  in the system tray (Windows), the panel (Linux) or the menu bar (macOS): a
+  click opens the window, and its menu has *Open UltraClipboard*, *Recording*
+  (a check mark that pauses and resumes recording, as the switch does) and
+  *Quit UltraClipboard*; the tooltip says when recording is paused. A window
+  closed after a copy, or one started in the background with the desktop, is
+  now a click away instead of another start of the program. Settings, *Display
+  → Show an icon in the notification area*, turns it off; on by default.
+
+#### 2026-12-23 *0.1.22*
+- **Save image as shows what the file will look like**: a part of the picture,
+  enlarged 1 to 5 times, and about how large the file will be, in the dialog's
+  *Settings*.
+
+#### 2026-12-16 *0.1.21*
+- **Tidier entries.** The line under an entry's title no longer names the
+  program it was copied from. A picture is titled *Image* in your language
+  (it was the English *Image 1200 × 730*), and the line under it says
+  *Dimensions 1200 × 730 pixels* with its file size. Needs the framework's
+  clipboard rows of the same release.
+
+#### 2026-12-16 *0.1.20*
+- **The two texts that were English in every language are translated.**
+
+#### 2026-12-14 *0.1.19*
+- **Close or minimize the window after a copy.** Settings, *Display → After
+  copying an entry*: *Keep the window open* (as before, the default),
+  *Minimize the window* or *Close the window*. It applies to a copy from the
+  list - the Copy button, Enter, a double-click, *Copy* in the row menu - so
+  one click takes you back to the program you paste into. Closed, the program
+  stays in the background (on Linux the one that copied serves the paste),
+  and the next start shows the window at once; *Quit* in the *More* menu ends
+  it. Needs the framework's `ClipboardHistoryPolicy::afterCopy`.
+
+#### 2026-12-12 *0.1.18*
+- **A theme of its own: System, Light or Dark.** A Theme row under Display in the settings dialog. System follows the desktop, Light and Dark hold for UltraClipboard alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-03 *0.1.17*
 - **Report a problem** in the *More* menu opens UltraFeedback's error report
   with UltraClipboard and its version filled in.

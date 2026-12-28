@@ -4,18 +4,26 @@
 // config.ini - ~/.config/UltraCanvas/ArtCreator/config.ini on Linux). It
 // keeps the colour picker the way it was left: the design chosen in its list
 // and whether its channels are open. The picker changes them, so they are
-// saved as they change; there is no settings window. It also keeps the
+// saved as they change. It also keeps the
 // colour palettes under the picker (picker.palettes) and the palettes the
 // user made in the palette manager (picker.userpalettes), the look of the
 // rotation handle (handles.rotation) and whether the transform bar shows
 // the rotation centre on the page or from the middle of the selection
 // (transform.centre); the Selector's panel and the bar change those. And the
-// fonts chosen last in the text bar's font list (text.recentfonts).
+// fonts chosen last in the text bar's font list (text.recentfonts),
+// whether the page manager shows (view.pages), the syntax chosen in the
+// Script Editor (script.syntax), and how the tabs look (display.tabs.design),
+// which is chosen in the settings window (Edit > Settings).
 //
 // Every open window - in this process or another - keeps its own copy, read
 // when it opened, and changes the file through Update: the file is read
 // again, only the change is made to it, and it is written whole by a rename,
 // so a window never writes another's changes back to what they were.
+// Version: 1.10.0 - display.tabs.design: how the drawings' tabs look
+// Version: 1.9.0 - script.syntax: the syntax scripts are written in
+// Version: 1.8.0 - panels.folded: the right-hand cards folded to their title (colour, gradient,
+//                  layers, pages, icon)
+// Version: 1.7.0 - view.pages: whether the page manager shows
 // Version: 1.6.0 - look: View > Look (desktop / light / dark)
 // Version: 1.5.0 - text.recentfonts: the text bar's recent fonts
 // Version: 1.4.0 - Update: a change made to the file as it is now, not to the copy the
@@ -24,13 +32,15 @@
 // Version: 1.2.0 - picker.userpalettes: the palettes made with "Add palette"
 // Version: 1.1.0 - picker.palettes: the palette rows under the colour picker
 // Version: 1.0.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "UltraCanvasColorPicker.h"    // ColorPickerWheelStyle and its names
 #include "UltraCanvasVectorCanvas.h"   // VectorRotationHandleStyle
 #include "UltraCanvasSettingsFolder.h"
+#include "UltraCanvasTabDesign.h"
+#include "UltraScript/UltraScriptParser.h"
 
 #include <filesystem>
 #include <fstream>
@@ -66,16 +76,46 @@ public:
     // or how far it lies from the middle of the selection.
     bool centreRelative = false;
 
+    // ===== PAGES =====
+    // View > Page Manager: the Pages card in the right-hand panel.
+    bool showPageManager = true;
+
+    // ===== THE RIGHT-HAND CARDS =====
+    // The cards folded to their title bar, by name - "colour", "gradient",
+    // "layers", "pages", "icon" (panels.folded, comma separated).
+    std::vector<std::string> foldedPanels;
+    bool IsPanelFolded(const std::string& name) const {
+        for (const auto& n : foldedPanels) if (n == name) return true;
+        return false;
+    }
+    void SetPanelFolded(const std::string& name, bool folded) {
+        std::vector<std::string> kept;
+        for (const auto& n : foldedPanels) if (n != name) kept.push_back(n);
+        if (folded) kept.push_back(name);
+        foldedPanels = std::move(kept);
+    }
+
     // ===== LOOK =====
     // View > Look: as the desktop (light or dark as it says), or always
     // light, or always dark. The drawing's page stays white either way.
     enum class Look { Desktop, Light, Dark };
     Look look = Look::Desktop;
 
+    // ===== TABS =====
+    // Edit > Settings > Display > Tab style: how the tabs of the open
+    // drawings look, one of the framework's designs.
+    static constexpr TabDesign kDefaultTabDesign = TabDesign::FilledCapsule;
+    TabDesign tabDesign = kDefaultTabDesign;
+
     // ===== TEXT =====
     // The fonts chosen last in the text bar's font list, newest first, the
     // names separated by commas (which no family name has).
     std::vector<std::string> recentFonts;
+
+    // ===== SCRIPTS =====
+    // The syntax chosen in the Script Editor's list; a recorded script is
+    // written in it too.
+    UltraScriptSyntax scriptSyntax = UltraScriptSyntax::Modern;
 
     // ===== THE FILE =====
     // Empty when the environment names no home to keep settings in.
@@ -127,12 +167,25 @@ public:
             if (it->second == "relative") centreRelative = true;
             else if (it->second == "absolute") centreRelative = false;
         }
+        it = kv.find("view.pages");
+        if (it != kv.end()) {
+            if (it->second == "shown") showPageManager = true;
+            else if (it->second == "hidden") showPageManager = false;
+        }
+        it = kv.find("panels.folded");
+        if (it != kv.end()) foldedPanels = SplitNames(it->second);
         it = kv.find("look");
         if (it != kv.end()) {
             if (it->second == "desktop") look = Look::Desktop;
             else if (it->second == "light") look = Look::Light;
             else if (it->second == "dark") look = Look::Dark;
         }
+        it = kv.find("display.tabs.design");
+        if (it != kv.end()) tabDesign = TabDesignFromId(it->second, tabDesign);
+        it = kv.find("script.syntax");
+        if (it != kv.end())
+            for (const auto s : { UltraScriptSyntax::Modern, UltraScriptSyntax::Natural, UltraScriptSyntax::Classic })
+                if (it->second == UltraScriptSyntaxName(s)) scriptSyntax = s;
         it = kv.find("text.recentfonts");
         if (it != kv.end()) recentFonts = SplitNames(it->second);
         return true;
@@ -179,7 +232,11 @@ private:
         if (!userPalettes.empty()) file << "picker.userpalettes = " << userPalettes << "\n";
         file << "handles.rotation = " << (rotationHandle == VectorRotationHandleStyle::Stem ? "stem" : "dial") << "\n";
         file << "transform.centre = " << (centreRelative ? "relative" : "absolute") << "\n";
+        file << "view.pages = " << (showPageManager ? "shown" : "hidden") << "\n";
+        file << "panels.folded = " << JoinNames(foldedPanels) << "\n";
         file << "look = " << (look == Look::Light ? "light" : look == Look::Dark ? "dark" : "desktop") << "\n";
+        file << "display.tabs.design = " << TabDesignId(tabDesign) << "\n";
+        file << "script.syntax = " << UltraScriptSyntaxName(scriptSyntax) << "\n";
         if (!recentFonts.empty()) file << "text.recentfonts = " << JoinNames(recentFonts) << "\n";
         file.flush();
         return file.good();

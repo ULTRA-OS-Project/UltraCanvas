@@ -30,7 +30,8 @@ runs unchanged.
   is `libMobilePC.so`, packaged with
   `scripts/android-package-apk.sh --manifest Apps/MobilePC/android/AndroidManifest.xml --assets Apps/MobilePC/android/assets.txt --icon media/appicon/MobilePC.png`.
   CI builds it for `arm64-v8a` and `x86_64` (`android-build.yml`, artifact
-  `MobilePC-<abi>`) and runs it on an emulator with a simulated second display.
+  `MobilePC-<abi>`), attaches the phone's to each GitHub release as
+  `MobilePC-Android-arm64.apk`, and runs it on an emulator with a simulated second display.
 
 ## Contents
 
@@ -103,7 +104,7 @@ adb shell am start -n org.ultraos.mobilepc/org.ultraos.ultracanvas.UltraCanvasAc
 | Argument | Does |
 |---|---|
 | `--launch <id>` | starts that application once the desktop is up: `ultrafiler`, `texter`, `ultraviewer`, `ultrapaint`, `artcreator`; give it again for another |
-| `--open <id> <file>` | the same, with a file to open in it; a relative path is taken from the app's home (`$HOME`, where the APK's media are unpacked under `share/`). UltraPaint, UltraFiler and ArtCreator log whether they read it - `MobilePC: ultrapaint opened <file> (<w>x<h> px)`, `MobilePC: ultrafiler opened <folder> (<n> entries)`, `MobilePC: artcreator opened <file> (<n> objects)`, or `... did not open ...` |
+| `--open <id> <file>` | the same, with a file to open in it; a relative path is taken from the app's home (`$HOME`, where the APK's media are unpacked under `share/`). every application logs whether it read it - `MobilePC: ultrapaint opened <file> (<w>x<h> px)`, `MobilePC: ultrafiler opened <folder> (<n> entries)`, `MobilePC: artcreator opened <file> (<n> objects)`, `MobilePC: ultraviewer opened <file> (<w>x<h> px)` (once the viewer shows it, up to 30 s), `MobilePC: texter opened <file> (<n> lines)`, or `... did not open ...` |
 | `--debug` | the framework's diagnostics to logcat |
 
 ## Not yet

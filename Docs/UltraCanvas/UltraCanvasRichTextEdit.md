@@ -351,7 +351,7 @@ with it (one undo step), `EndList` makes them plain paragraphs again:
 RichListMarker lettered;
 lettered.ordered = true;
 lettered.numberFormat = RichNumberFormat::LowerLetter;   // a. b. c.
-editor->SetListMarker(lettered);
+editor->SetListMarker(lettered);                         // also UpperLetter A. B., LowerRoman i. ii., UpperRoman I. II.
 RichListMarker marker;
 bool mixed = false;
 const bool inList = editor->GetListMarker(marker, mixed);   // false: no list item
@@ -539,6 +539,7 @@ user means — "insert a row below *this* one":
 
 ```cpp
 editor->InsertTable(3, 4, /*headerRow=*/true);   // caret lands in the first cell
+editor->InsertTable(3, 4, *FindRichTableDesign("grid"));   // with lines of its own, as Word and Writer insert one
 
 editor->InsertRowAbove();      editor->InsertRowBelow();
 editor->InsertColumnLeft();    editor->InsertColumnRight();
@@ -639,6 +640,63 @@ if (editor->GetCellShading(fill)) {              // false: no table, or cells th
     // fill == "#FFC000"
 }
 ```
+
+#### A table's lines and designs
+
+Which cells a change is for is a `RichTableScope`: the selected `Cells` (or
+the caret's), their whole `Row`s or `Column`s, or the `Table`. Which of their
+lines, a `RichTableLines`: the four sides round the block and the lines inside
+it. A line between two cells is one line: drawn or taken away on both.
+
+```cpp
+const RichBorder red{1.5f, "#C00000", RichBorderStyle::Solid};
+editor->SetCellBorders(RichTableScope::Row, RichTableLines::Outside(), red);
+editor->SetCellBorders(RichTableScope::Table, RichTableLines::Inside(), RichBorder());   // width 0: taken away
+RichBorder dashed;
+dashed.style = RichBorderStyle::Dashed;
+editor->RestyleCellBorders(RichTableScope::Table, dashed, /*width*/ false, /*style*/ true, /*color*/ false);
+editor->SetCellShading(RichTableScope::Column, "#FFF2CC");
+
+RichCellBorderState state;
+if (editor->GetCellBorders(RichTableScope::Cells, state)) {
+    const bool framed = state.drawn.top && state.drawn.bottom && state.drawn.left && state.drawn.right;
+    const bool oneWidth = state.anyDrawn && !state.widthMixed;   // then state.line.widthPt
+    (void)framed; (void)oneWidth;
+}
+```
+
+A `RichTableDesign` is a look of the whole table - its lines, its header row
+and the fill of its rows. `RichTableDesigns()` lists the framework's ("grid",
+"none" for invisible lines, "frame", "rows", "header", "threelines", "bands",
+"blue"):
+
+```cpp
+if (const RichTableDesign* design = FindRichTableDesign("header")) editor->ApplyTableDesign(*design);
+```
+
+A table on the view's own grid gets lines of its own with the first of these
+calls: the grid it was drawn with, changed as asked. A row or a column added
+later takes the lines, the frame included, along. All of it in one box for a
+person: [UltraCanvasTableFormatBox](UltraCanvasTableFormatBox.md).
+
+#### Column widths
+
+**A line between two columns is dragged with the mouse**: over it the pointer
+is a left-right arrow; the columns follow while it is dragged, and letting go
+is one undo step. The column on one side grows by what the other loses. The
+right edge of the table changes the last column and the table's width; dragged
+back to the text's edge the table is as wide as the text again. A column
+keeps a least width, Escape takes a drag back, a line inside a merged cell is
+none, and a read-only view drags nothing. In code:
+
+```cpp
+editor->SetTableColumnWidths({100.0f, 200.0f, 150.0f});             // points; their proportions count
+editor->SetTableColumnWidths({100.0f, 100.0f}, /*tableWidthPt*/ 200.0f);   // a narrower table; 0: as wide as the text
+```
+
+`GetLaidOutColumnWidths(blockIndex)` says how wide the columns are drawn, and
+`GetColumnLineAt(point, blockIndex, line)` whether there is a line to drag at
+a point.
 
 #### Selecting a block of cells
 
@@ -1077,6 +1135,13 @@ editor->InsertInlineImageFromFile("/path/logo.png", "Logo");
 editor->InsertInlineImageFromMemory("icon.png", "image/png", bytes, "warning");
 ```
 
+The two `...FromFile` calls read the file through `LoadOfficePicture`
+(`UltraCanvasOfficeClipboard.h`): PNG, JPEG, GIF, BMP, TIFF, WebP, SVG, EMF
+and WMF are stored as they are; any other picture this build reads (HEIC,
+AVIF, TGA, QOI, a camera's raw ...) is stored as PNG, no larger than 4096
+pixels on its longer side; a file that is no picture is refused (`false`),
+whatever its name says.
+
 **A picture can sit in the text.** A run with `mediaIndex >= 0` *is* a picture -
 a logo mid-sentence, an icon in a heading - and its `text` is a single U+FFFC
 OBJECT REPLACEMENT CHARACTER. That placeholder gives the picture one character's
@@ -1233,6 +1298,8 @@ Color shown = AdaptDocumentColorToPage(Color(0, 0, 0), style.pageColor, style.te
 | Ctrl+A / C / X / V | Select all, copy, cut, paste |
 | Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z | Undo / redo |
 | Ctrl+B / I / U | Bold, italic, underline |
+| F7 | The suggestions of the misspelled word at or before the caret (see [Spell checking](#spell-checking)) |
+| Context-menu key, Shift+F10 | The context menu at the caret, its first entry highlighted |
 | Ctrl+click on a link | `onLinkClicked` (a plain click just places the caret, so links stay editable) |
 
 ## Autoformat as you type
@@ -1400,10 +1467,14 @@ Automation on Windows (Narrator, NVDA, JAWS) and NSAccessibility on macOS
 Press inside the selection and drag: the text moves to where the drop caret
 shows, and stays selected; hold Ctrl at the drop to copy it instead. One undo
 step takes the move back. A press inside the selection that does not move is
-an ordinary click. Image files dropped from another application are inserted
-where they are dropped, as pictures in the line; `onFilesDropped` lets a host
-take other files (or all of them). `enableDragAndDrop = false` turns dragging
-the selection off. The editing core's `MoveRange(range, target, copy)` does the
+an ordinary click. Picture files dropped from another application are
+inserted where they are dropped, as pictures in the line - every type
+`IsOfficePictureFile` names, read as `InsertInlineImageFromFile` reads them;
+`onFilesDropped` lets a host take other files (or all of them). A drop that
+holds no picture is not handled (the event returns `false` and the caret
+stays where it was), so it reaches the element's parents and the window's
+event filters: UltraOffice opens a dropped document in a tab that way.
+`enableDragAndDrop = false` turns dragging the selection off. The editing core's `MoveRange(range, target, copy)` does the
 move.
 
 ## Find and replace
@@ -1462,6 +1533,53 @@ editor->onContextMenu = [this](const UCEvent& event) {
 This is the same contract `UltraCanvasTextArea` offers, and UltraTexter uses it
 so a right-click in a `.docx` tab gives one menu rather than two.
 
+The spelling entries of such a menu, and a toolbar button for it, are ready made;
+UltraOffice's documents are built from them:
+
+```cpp
+std::vector<MenuItemData> items = editor->BuildSpellSuggestionItems(at);   // element-local; empty off a misspelled word
+items.push_back(MenuItemData::Submenu("Spelling", [editor = editor]() { return editor->BuildSpellingMenuItems(); }));
+
+editor->RequestSpellCheck(true);                // as a person's click: says so when there is no dictionary
+editor->onSpellCheckChange = [](bool on) {
+    // `on` for the settings, and what else the menu may have switched:
+    const UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+    const bool detects = service.GetLanguageDetectionOptions().enabled;
+    const bool corrects = service.GetAutoCorrectOptions().enabled;
+};
+```
+
+Another dictionary, a word added or ignored anywhere: the document is checked
+again by itself.
+
+**By keyboard.** F7 opens that menu - the host's as well - at the misspelled word
+the caret is in or behind, else at the last one before the caret, else at the
+first one after it, with the first suggestion highlighted: arrow keys, Enter,
+Escape. F7 again goes to the one before. `OpenSpellSuggestions()` does the same
+and returns false when no word is marked; the key is
+`UltraCanvasSpellChecker::SetSuggestionShortcut`.
+
+**Correcting as you type.** With the service's switch on (off by default), a
+misspelled word is replaced once it has been typed when there is no doubt what
+was meant ([which ones](UltraCanvasSpellChecker.md#correcting-words-as-they-are-typed)):
+
+```cpp
+UltraCanvasSpellChecker::Instance().SetAutoCorrectEnabled(true);
+editor->SetAutoCorrectEnabled(false);        // but not in this editor
+```
+
+The user's own [replacement list](UltraCanvasSpellChecker.md#the-replacement-list)
+(`mfg`: *Mit freundlichen Grüßen*) works under the same switch.
+The word keeps its formatting; code, formulas, fields and table cells are left
+as typed. Each correction is an undo step of its own, and a word whose
+correction was undone is not corrected again. The editing core's call is
+`CorrectWord(range, replacement, automatic)`, which keeps the caret, the
+selection and the format chosen for the next letter; undoing an automatic one
+runs `onAutoCorrectionUndone`.
+
+Text deleted while changes are tracked is not checked. The words of table cells
+are not checked either.
+
 ## Undo
 
 Undo is command-based, not snapshot-based: a step records the blocks an edit
@@ -1486,6 +1604,13 @@ the text. The element also keeps the styled blocks in a process-local buffer:
 a paste whose clipboard text still matches what was copied uses them, so
 copy/paste **inside the application loses nothing** (between two documents the
 pictures come along; notes, comments and bookmarks stay behind).
+
+Pictures paste as pictures in the line at the caret
+(`GetClipboardPictures`, `UltraCanvasOfficeClipboard.h`): picture files
+copied in a file manager - the files, not their paths - and an image with no
+text beside it (a screenshot, a picture copied in a browser or a drawing
+program). Text with a picture of it beside it (a spreadsheet's cells, a
+browser's selection) pastes as the text.
 
 A paste from another application uses its HTML when it offers some
 (`UCRichDocument::FromHTML`, which reads it through the HTMLReader's
@@ -1558,8 +1683,9 @@ out:
   `backgroundColor`, and its rows abut so the lines are continuous. A side with
   no border draws nothing when read-only, and a faint `style.tableGuideColor`
   guide when editable. Tables from Markdown or built in the editor keep the
-  `style.tableBorderColor` grid. Rows and columns inserted into a framed table
-  copy their neighbour's frame and fill.
+  `style.tableBorderColor` grid, its rows abutting too. Rows and columns
+  inserted into a framed table copy their neighbour's lines and fill; the
+  frame stays round the table.
 - **Border line styles:** each `RichBorder` has a `style` - `Solid`,
   `Dotted`, `Dashed` or `Double` - read from and written to ODT and DOCX
   (read from DOC). A double border is drawn as two thin lines together as

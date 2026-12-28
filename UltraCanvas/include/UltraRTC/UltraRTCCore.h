@@ -1,7 +1,9 @@
 // include/UltraRTC/UltraRTCCore.h
 // UltraRTC - the public real-time communication API (UltraRtc_* functions)
+// Version: 0.2.0 - UltraRtc_SetVideoConfig: a video track's size, frame rate and bit rate changed
+//                  during the call (a shared screen sent sharper than a camera)
 // Version: 0.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -111,6 +113,12 @@ UltraRtcResult UltraRtc_AddVideoTrack(UltraRtcHandle peer, const std::string& mi
 // Encodes and sends one picture (any size; scaled to the track's). Pictures
 // faster than the track's frame rate are dropped.
 UltraRtcResult UltraRtc_SendVideoFrame(UltraRtcHandle track, const UltraRtcVideoFrame& frame);
+// What the track sends from now on: the next picture is encoded at this
+// size, rate and bit rate, as a key frame - the receiver's pictures change
+// size with it, nothing else is negotiated. A camera already running keeps
+// the size it was opened at (its pictures are scaled); stop and start it to
+// capture at the new one. InvalidArgument for the sizes AddVideoTrack refuses.
+UltraRtcResult UltraRtc_SetVideoConfig(UltraRtcHandle track, const UltraRtcVideoConfig& config);
 // Decoded received pictures. Replaces any earlier callback; nullptr removes it.
 UltraRtcResult UltraRtc_SetVideoFrameCallback(UltraRtcHandle track, UltraRtcVideoFrameCallback onFrame);
 // Asks the other side for a key frame (a receiver that joins late).

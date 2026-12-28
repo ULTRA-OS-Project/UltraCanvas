@@ -6,17 +6,15 @@
 #   SmartHome    — the engine and the public facade (no UI dependency)
 #   SmartHomeUI  — the dashboard widgets, needs the UltraCanvas UI library
 #
-# The five protocol backends are each behind their own option, all OFF by
-# default. KNX is the one that builds today: it speaks KNXnet/IP straight over
-# sockets and needs no third party at all, so ULTRACANVAS_SMARTHOME_KNX=ON
-# works out of the box. The other four each need a vendor SDK that is not
-# vendored here, and CMake says which one is missing rather than letting the
-# compiler do it.
+# The five protocol backends are each behind their own option, all ON by
+# default: none needs a third party (see "Protocol backends" below).
 # Turning an option on defines ULTRACANVAS_SMARTHOME_<NAME>, which is what
 # core/SmartHomeProtocolRegistry.cpp keys off to register that backend's
 # factory. With all of them off the module still builds and runs — it simply
 # has no protocols until an application registers one of its own through
 # SmartHomeAPI::RegisterProtocol.
+# Version: 0.3.0 - every backend ON: Matter, Thread and Z-Wave in-tree too
+# Version: 0.2.0 - KNX and Zigbee ON by default: neither needs a third party
 # Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
@@ -27,56 +25,37 @@ set(SMARTHOME_SOURCES
     core/SmartHomeProtocolRegistry.cpp
     core/SmartHomeStore.cpp
     core/SmartHomeAutomationEngine.cpp
+    # Where a phone says who is home: a small HTTP listener (off until started).
+    core/SmartHomePresenceHook.cpp
     # The demo home: no radio, no third party, so it is always built and
     # always registered (SmartHomeProtocolType::Simulated).
     protocols/Simulated/SimulatedProtocol.cpp
+    # mDNS / DNS-SD querier shared by the backends that find things on the
+    # network (Thread's border routers, Matter's nodes).
+    protocols/Shared/SmartHomeMdns.cpp
 )
 
-# ── Protocol backends: all OFF, none of them can build yet ───────────────────
+# ── Protocol backends ────────────────────────────────────────────────────────
+#
+# Every backend needs no third party - Matter's controller stack and crypto
+# in protocols/Matter/stack/, Thread's border-router discovery over mDNS,
+# KNXnet/IP over sockets, the ASH / EZSP layers in protocols/Zigbee/ezsp/ and
+# the Serial API in protocols/ZWave/serialapi/ - so they are all ON: an
+# application then finds Matter devices and Thread border routers on the
+# network, a KNX gateway, or a Zigbee or Z-Wave stick on a serial port, and
+# without one reports "no adapter" rather than "not in this build".
 
-option(ULTRACANVAS_SMARTHOME_MATTER "Build the Matter backend (needs the connectedhomeip SDK)" OFF)
-option(ULTRACANVAS_SMARTHOME_THREAD "Build the Thread backend (needs a BUILT OpenThread, not just headers)" OFF)
-option(ULTRACANVAS_SMARTHOME_ZIGBEE "Build the Zigbee backend (NO transport implemented — see SmartHome/STATUS.md)" OFF)
-option(ULTRACANVAS_SMARTHOME_ZWAVE  "Build the Z-Wave backend" OFF)
-option(ULTRACANVAS_SMARTHOME_KNX    "Build the KNX backend (no third party; this one builds today)" OFF)
-
-# ── Crypto backend for the protocol SDKs ─────────────────────────────────────
-#
-# Matter and Thread both need public-key crypto: X.509 and ECDSA on P-256 for
-# Matter's device attestation, and the same primitives inside OpenThread's
-# commissioner. Neither asks UltraCrypt for it — connectedhomeip carries its own
-# DeviceAttestationCredsProvider — so the choice here is which backend those
-# SDKs are built against.
-#
-# mbedTLS, for three reasons:
-#   * It is what connectedhomeip and OpenThread default to, so both SDKs share
-#     one stack instead of each bringing its own.
-#   * ~1 MB static against OpenSSL's ~4-5 MB, which matters on the ARM and
-#     RISC-V boards ULTRA OS targets.
-#   * OpenSSL is only linked on Linux and Android today (Windows uses Schannel,
-#     macOS SecureTransport), so it would be a new dependency on two of the
-#     three desktop platforms. Docs/Modules/UltraCrypt/README.md §3 makes the
-#     same point: "there is no free ride".
-#
-# This does NOT touch UltraCrypt. libsodium remains the framework's crypto
-# backend for symmetric work; it has no P-256 and no X.509, so it was never a
-# candidate for this job and the 2026-08-10 ruling is unaffected.
-find_package(MbedTLS QUIET)
-if(NOT MbedTLS_FOUND)
-    find_path(MBEDTLS_INCLUDE_DIR mbedtls/version.h)
-    find_library(MBEDTLS_CRYPTO_LIBRARY NAMES mbedcrypto)
-    find_library(MBEDTLS_X509_LIBRARY NAMES mbedx509)
-    find_library(MBEDTLS_TLS_LIBRARY NAMES mbedtls)
-    if(MBEDTLS_INCLUDE_DIR AND MBEDTLS_CRYPTO_LIBRARY AND MBEDTLS_X509_LIBRARY)
-        set(MbedTLS_FOUND TRUE)
-    endif()
-endif()
+option(ULTRACANVAS_SMARTHOME_MATTER "Build the Matter backend (controller over IP; stack and crypto in-tree, no third party)" ON)
+option(ULTRACANVAS_SMARTHOME_THREAD "Build the Thread backend (border routers over mDNS; in-tree, no third party)" ON)
+option(ULTRACANVAS_SMARTHOME_ZIGBEE "Build the Zigbee backend (EZSP over a serial stick; ASH/EZSP in-tree, no third party)" ON)
+option(ULTRACANVAS_SMARTHOME_ZWAVE  "Build the Z-Wave backend (Serial API over a USB stick; in-tree, no third party)" ON)
+option(ULTRACANVAS_SMARTHOME_KNX    "Build the KNX backend (KNXnet/IP over sockets, no third party)" ON)
 
 # ── Which backends can actually be built ─────────────────────────────────────
 #
-# Each backend needs its vendor SDK present. None is vendored here, so an
-# option turned on without its SDK is a configure-time error naming what is
-# missing, rather than a wall of missing-header output from the compiler.
+# None needs a vendor SDK any more; the check stays so that a backend which
+# one day does can name what is missing at configure time, rather than with
+# a wall of missing-header output from the compiler.
 
 set(_sh_backends "")
 foreach(_sh_proto Matter Thread Zigbee ZWave KNX)
@@ -87,41 +66,10 @@ foreach(_sh_proto Matter Thread Zigbee ZWave KNX)
 
     set(_sh_missing "")
     if(_sh_proto STREQUAL "Matter")
-        # connectedhomeip does not install either. Its GN build is packaged
-        # by scripts/package-chip.sh into one archive plus a link list; the
-        # recipe is in Docs/Dependencies.md. Three directories are needed:
-        # the checkout (headers), its GN output (generated headers), and the
-        # package directory that script wrote.
-        set(CHIP_SOURCE_DIR "" CACHE PATH "connectedhomeip checkout")
-        set(CHIP_BUILD_DIR "" CACHE PATH "connectedhomeip GN output directory (out/host)")
-        set(CHIP_PACKAGE_DIR "" CACHE PATH "directory written by SmartHome/scripts/package-chip.sh")
-        if(NOT CHIP_SOURCE_DIR OR NOT EXISTS "${CHIP_SOURCE_DIR}/src/controller/CHIPDeviceController.h")
-            list(APPEND _sh_missing "CHIP_SOURCE_DIR (a connectedhomeip checkout)")
-        endif()
-        if(NOT CHIP_BUILD_DIR OR NOT EXISTS "${CHIP_BUILD_DIR}/gen/include/matter/tracing/build_config.h")
-            list(APPEND _sh_missing "CHIP_BUILD_DIR (a chip-tool GN build; generated headers)")
-        endif()
-        if(NOT CHIP_PACKAGE_DIR OR NOT EXISTS "${CHIP_PACKAGE_DIR}/link.txt")
-            list(APPEND _sh_missing "CHIP_PACKAGE_DIR (run SmartHome/scripts/package-chip.sh)")
-        endif()
-        # mbedTLS comes from inside that build too (chip_crypto="mbedtls").
-    elseif(_sh_proto STREQUAL "Thread")
-        # OpenThread does not install: `cmake --install` puts one binary in
-        # bin/ and nothing else. A host links against the build tree, the way
-        # OpenThread's own ot-cli does. So this wants two directories — the
-        # source checkout (public headers, and the POSIX platform header that
-        # lives under src/) and the build made from it with OT_PLATFORM=posix.
-        # The recipe that produced a working build is in Docs/Dependencies.md.
-        set(OPENTHREAD_SOURCE_DIR "" CACHE PATH "OpenThread source checkout")
-        set(OPENTHREAD_BUILD_DIR "" CACHE PATH "OpenThread build tree (OT_PLATFORM=posix)")
-        if(NOT OPENTHREAD_SOURCE_DIR OR NOT EXISTS "${OPENTHREAD_SOURCE_DIR}/include/openthread/instance.h")
-            list(APPEND _sh_missing "OPENTHREAD_SOURCE_DIR (an OpenThread checkout)")
-        endif()
-        if(NOT OPENTHREAD_BUILD_DIR OR NOT EXISTS "${OPENTHREAD_BUILD_DIR}/src/posix/platform/libopenthread-posix.a")
-            list(APPEND _sh_missing "OPENTHREAD_BUILD_DIR (an OpenThread build with OT_PLATFORM=posix)")
-        endif()
-        # mbedTLS comes from inside that build (OpenThread vendors it), so the
-        # system package is not needed here.
+        # The controller, PASE / CASE, the Interaction Model and the crypto
+        # (SHA-256, HKDF, PBKDF2, AES-CCM, P-256) are in protocols/Matter/stack.
+    # Thread finds the home's border routers over mDNS (protocols/Shared) and
+    # needs nothing else; its devices are Matter devices.
     elseif(_sh_proto STREQUAL "Zigbee")
         # EZSP only. The backend also carries TI Z-Stack (ZNP) branches, but
         # every one of them is `return false; // Not implemented`, so offering
@@ -131,28 +79,11 @@ foreach(_sh_proto Matter Thread Zigbee ZWave KNX)
         # The ASH framing and EZSP frame layers are in ezsp/ in this repository,
         # so this backend needs no vendor library. What it does need is a serial
         # NCP at run time.
-    elseif(_sh_proto STREQUAL "ZWave")
-        find_path(OPENZWAVE_INCLUDE_DIR openzwave/Manager.h)
-        if(NOT OPENZWAVE_INCLUDE_DIR)
-            list(APPEND _sh_missing "OpenZWave (libopenzwave1.6-dev)")
-        endif()
-        # OpenZWave is LGPL 2.1 and its packages ship BOTH libopenzwave.a and
-        # libopenzwave.so. A plain find_library or -lopenzwave can pick the
-        # archive, which would pull LGPL code into this binary statically and
-        # carry the relinking obligation with it. Ask for the shared object by
-        # name so that cannot happen quietly, and refuse the static one.
-        find_library(OPENZWAVE_SHARED_LIBRARY
-                     NAMES libopenzwave.so libopenzwave.dylib openzwave.dll)
-        if(NOT OPENZWAVE_SHARED_LIBRARY)
-            find_library(OPENZWAVE_ANY_LIBRARY NAMES openzwave)
-            if(OPENZWAVE_ANY_LIBRARY)
-                list(APPEND _sh_missing
-                     "a SHARED OpenZWave (found only ${OPENZWAVE_ANY_LIBRARY}; "
-                     "OpenZWave is LGPL 2.1 and this project links it dynamically)")
-            else()
-                list(APPEND _sh_missing "OpenZWave (libopenzwave1.6-dev)")
-            endif()
-        endif()
+    # Z-Wave speaks the controller's Serial API, which is in serialapi/ in this
+    # repository: like Zigbee it needs no vendor library, only a stick at run
+    # time (any 500- or 700-series controller: Aeotec Z-Stick, Zooz ZST10,
+    # UZB, Silicon Labs UZB-7). Its S0 / S2 security (security/) uses the AES,
+    # AES-CCM and random numbers of Matter's in-tree crypto, built with it.
     endif()
     # KNX speaks KNXnet/IP straight over sockets and needs nothing.
 
@@ -167,9 +98,54 @@ foreach(_sh_proto Matter Thread Zigbee ZWave KNX)
     list(APPEND SMARTHOME_SOURCES protocols/${_sh_proto}/${_sh_proto}Protocol.cpp)
     if(_sh_proto STREQUAL "Zigbee")
         list(APPEND SMARTHOME_SOURCES
+             protocols/Zigbee/ZigbeeProtocolState.cpp
+             protocols/Zigbee/ZigbeeDevices.cpp
+             protocols/Zigbee/ZigbeeInstallCode.cpp
              protocols/Zigbee/ezsp/AshCodec.cpp
              protocols/Zigbee/ezsp/EzspFrame.cpp
              protocols/Zigbee/ezsp/AshTransport.cpp)
+        # Install codes hash to link keys with AES-128 (Matter's in-tree crypto).
+        if(NOT "protocols/Matter/stack/MatterCrypto.cpp" IN_LIST SMARTHOME_SOURCES)
+            list(APPEND SMARTHOME_SOURCES protocols/Matter/stack/MatterCrypto.cpp)
+        endif()
+    endif()
+    if(_sh_proto STREQUAL "KNX")
+        list(APPEND SMARTHOME_SOURCES
+             protocols/KNX/KNXProtocolState.cpp
+             protocols/KNX/KNXModel.cpp
+             protocols/KNX/KNXImport.cpp
+             protocols/KNX/KNXDevices.cpp)
+    endif()
+    if(_sh_proto STREQUAL "Matter")
+        list(APPEND SMARTHOME_SOURCES
+             protocols/Matter/MatterDevices.cpp
+             protocols/Matter/stack/MatterCrypto.cpp
+             protocols/Matter/stack/MatterTlv.cpp
+             protocols/Matter/stack/MatterSetupPayload.cpp
+             protocols/Matter/stack/MatterSpake2p.cpp
+             protocols/Matter/stack/MatterMessage.cpp
+             protocols/Matter/stack/MatterExchange.cpp
+             protocols/Matter/stack/MatterCertificate.cpp
+             protocols/Matter/stack/MatterAttestation.cpp
+             protocols/Matter/stack/MatterTrustStoreData.cpp
+             protocols/Matter/stack/MatterFabric.cpp
+             protocols/Matter/stack/MatterSecureChannel.cpp
+             protocols/Matter/stack/MatterInteraction.cpp
+             protocols/Matter/stack/MatterController.cpp)
+    endif()
+    if(_sh_proto STREQUAL "ZWave")
+        list(APPEND SMARTHOME_SOURCES
+             protocols/ZWave/ZWaveDevices.cpp
+             protocols/ZWave/serialapi/ZWaveSerialFrame.cpp
+             protocols/ZWave/serialapi/ZWaveCommandClasses.cpp
+             protocols/ZWave/serialapi/ZWaveSerialPort.cpp
+             protocols/ZWave/serialapi/ZWaveSerialApi.cpp
+             protocols/ZWave/ZWaveProtocolSecurity.cpp
+             protocols/ZWave/security/ZWaveSecurity.cpp
+             protocols/ZWave/security/ZWaveSecurityCrypto.cpp)
+        if(NOT "protocols/Matter/stack/MatterCrypto.cpp" IN_LIST SMARTHOME_SOURCES)
+            list(APPEND SMARTHOME_SOURCES protocols/Matter/stack/MatterCrypto.cpp)
+        endif()
     endif()
     list(APPEND _sh_backends ${_sh_proto})
 endforeach()
@@ -183,7 +159,12 @@ target_include_directories(SmartHome PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../UltraCanvas/include)
 target_include_directories(SmartHome PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core
-                                             ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Simulated)
+                                             ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Simulated
+                                             ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Shared)
+if(WIN32)
+    # Sockets for KNX, the mDNS querier and the presence hook.
+    target_link_libraries(SmartHome PUBLIC ws2_32)
+endif()
 # The public headers reach UltraCanvasUIElement.h, whose render context
 # includes cairo. Those include paths (Homebrew's on macOS, vcpkg's on
 # Windows) are the UltraCanvas target's public interface, so the engine has
@@ -214,108 +195,32 @@ foreach(_sh_proto ${_sh_backends})
     string(TOUPPER ${_sh_proto} _sh_upper)
     target_compile_definitions(SmartHome PRIVATE ULTRACANVAS_SMARTHOME_${_sh_upper}=1)
     if(_sh_proto STREQUAL "Matter")
-        # Selects the real connectedhomeip code; without it the backend
-        # compiles into a shell, as with the other gating macros.
-        target_compile_definitions(SmartHome PRIVATE ULTRACANVAS_WITH_MATTER=1 CHIP_HAVE_CONFIG_H=1)
-        # The include set and project config are chip-tool's, because the
-        # packaged objects were compiled with them and the config headers
-        # shape the SDK's structures.
-        target_include_directories(SmartHome PRIVATE
-            ${CHIP_SOURCE_DIR}/examples/chip-tool/include
-            ${CHIP_SOURCE_DIR}/config/standalone
-            ${CHIP_SOURCE_DIR}/src
-            ${CHIP_SOURCE_DIR}/src/include
-            ${CHIP_SOURCE_DIR}/zzz_generated/app-common
-            ${CHIP_SOURCE_DIR}/src/tracing/perfetto/include
-            ${CHIP_SOURCE_DIR}/third_party/nlassert/repo/include
-            ${CHIP_SOURCE_DIR}/third_party/nlio/repo/include
-            ${CHIP_SOURCE_DIR}/third_party/nlfaultinjection/include
-            ${CHIP_SOURCE_DIR}/third_party/mbedtls/repo/include
-            ${CHIP_SOURCE_DIR}/third_party/inipp/repo/inipp
-            ${CHIP_SOURCE_DIR}/third_party/perfetto/repo/sdk
-            ${CHIP_BUILD_DIR}/gen/include)
-        # The SDK's Linux platform layer speaks D-Bus (BlueZ for Bluetooth
-        # commissioning, wpa_supplicant) through GLib, and its headers pull
-        # gio in; the same libraries end chip-tool's own link line.
-        find_package(PkgConfig REQUIRED)
-        pkg_check_modules(CHIP_GLIB REQUIRED gio-2.0 gobject-2.0 glib-2.0)
-        target_include_directories(SmartHome PRIVATE ${CHIP_GLIB_INCLUDE_DIRS})
-        target_link_libraries(SmartHome PUBLIC ${CHIP_GLIB_LIBRARIES})
-        # chip-tool's file-backed storage is example code, not library code.
-        target_sources(SmartHome PRIVATE ${CHIP_SOURCE_DIR}/src/controller/ExamplePersistentStorage.cpp)
-        set_source_files_properties(${CHIP_SOURCE_DIR}/src/controller/ExamplePersistentStorage.cpp
-            PROPERTIES COMPILE_OPTIONS "-w")
-        # The packaged link list, as one group: the SDK's archives refer to
-        # one another in both directions and a single pass would not do.
-        file(STRINGS "${CHIP_PACKAGE_DIR}/link.txt" _chip_link)
-        target_link_libraries(SmartHome PUBLIC -Wl,--start-group ${_chip_link} -Wl,--end-group)
-        message(STATUS "  [✓] Matter backend against connectedhomeip at ${CHIP_BUILD_DIR}")
-    endif()
-    if(_sh_proto STREQUAL "Thread")
-        # Selects the real OpenThread code; without it the backend compiles
-        # into a shell, as with the other two gating macros.
-        target_compile_definitions(SmartHome PRIVATE ULTRACANVAS_WITH_OPENTHREAD=1)
-        target_include_directories(SmartHome PRIVATE
-            ${OPENTHREAD_SOURCE_DIR}/include                     # public API
-            ${OPENTHREAD_SOURCE_DIR}/src/posix/platform/include  # openthread-system.h
-            ${OPENTHREAD_SOURCE_DIR}/src)                        # lib/spinel/coprocessor_type.h
-        # The archives, in the order OpenThread's own posix host binary links
-        # them. The repeats are deliberate: these are static archives with
-        # mutual references, and a single pass needs the second mention.
-        set(_ot_link_order
-            src/posix/platform/libopenthread-posix.a
-            src/core/libopenthread-ftd.a
-            src/posix/platform/libopenthread-posix.a
-            src/lib/hdlc/libopenthread-hdlc.a
-            src/lib/spinel/libopenthread-radio-spinel.a
-            src/lib/spinel/libopenthread-spinel-rcp.a
-            src/core/libopenthread-ftd.a
-            third_party/tcplp/libtcplp-ftd.a
-            src/core/libopenthread-ftd.a
-            third_party/tcplp/libtcplp-ftd.a
-            third_party/mbedtls/repo/library/libmbedtls.a
-            third_party/mbedtls/repo/library/libmbedx509.a
-            third_party/mbedtls/repo/library/libmbedcrypto.a
-            third_party/mbedtls/repo/3rdparty/everest/libeverest.a
-            third_party/mbedtls/repo/3rdparty/p256-m/libp256m.a
-            src/lib/platform/libopenthread-platform.a
-            src/lib/url/libopenthread-url.a)
-        set(_ot_libs "")
-        foreach(_ot_lib ${_ot_link_order})
-            if(NOT EXISTS "${OPENTHREAD_BUILD_DIR}/${_ot_lib}")
-                message(FATAL_ERROR "OpenThread build is missing ${_ot_lib}; "
-                        "build it with OT_PLATFORM=posix and the options in Docs/Dependencies.md")
-            endif()
-            list(APPEND _ot_libs "${OPENTHREAD_BUILD_DIR}/${_ot_lib}")
-        endforeach()
-        target_link_libraries(SmartHome PUBLIC ${_ot_libs} util rt)
-        message(STATUS "  [✓] Thread backend against OpenThread at ${OPENTHREAD_BUILD_DIR}")
+        target_include_directories(SmartHome PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Matter/stack)
+        if(WIN32)
+            # Random numbers for keys and nonces (BCryptGenRandom).
+            target_link_libraries(SmartHome PUBLIC bcrypt)
+        endif()
     endif()
     if(_sh_proto STREQUAL "ZWave")
-        # Selects the real OpenZWave code. Without it the backend compiles into
-        # a shell: the 162 OpenZWave calls sit behind this macro, the library is
-        # never referenced, and the link succeeds while doing nothing.
-        target_compile_definitions(SmartHome PRIVATE ULTRACANVAS_WITH_ZWAVE=1)
-        target_include_directories(SmartHome PRIVATE ${OPENZWAVE_INCLUDE_DIR}
-                                                     ${OPENZWAVE_INCLUDE_DIR}/openzwave)
-        # The shared object by absolute path: naming the target "openzwave" here
-        # would put -lopenzwave on the link line and let the linker choose the
-        # archive again.
-        target_link_libraries(SmartHome PUBLIC ${OPENZWAVE_SHARED_LIBRARY})
+        # MatterCrypto.h for the security layer's AES and random numbers.
+        target_include_directories(SmartHome PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Matter/stack)
+        if(WIN32)
+            # The serial port list comes from HARDWARE\\DEVICEMAP\\SERIALCOMM;
+            # keys and nonces from BCryptGenRandom.
+            target_link_libraries(SmartHome PUBLIC advapi32 bcrypt)
+        endif()
     endif()
     if(_sh_proto STREQUAL "Zigbee")
-        # Selects the EZSP half of the backend's #ifdef pairs.
+        # Selects the EZSP half of the backend's #ifdef pairs; MatterCrypto.h
+        # for the install-code hash.
         target_compile_definitions(SmartHome PRIVATE ULTRACANVAS_WITH_EZSP=1)
+        target_include_directories(SmartHome PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Matter/stack)
+        if(WIN32)
+            target_link_libraries(SmartHome PUBLIC bcrypt)   # MatterCrypto's random numbers
+        endif()
     endif()
     target_include_directories(SmartHome PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/protocols/${_sh_proto})
 endforeach()
-
-# Matter and Thread carry their PKI in their own SDKs, and both SDK builds
-# vendor the mbedTLS they were compiled against (OpenThread's third_party,
-# connectedhomeip's chip_crypto="mbedtls"). Those archives are on the link
-# lines above; the system mbedTLS package is deliberately NOT added on top —
-# two copies of one crypto library in a binary is a bug, not a belt and
-# braces. The find_package above stays for the configure summary only.
 
 find_package(Threads REQUIRED)
 target_link_libraries(SmartHome PUBLIC Threads::Threads)
@@ -370,8 +275,16 @@ if(ULTRACANVAS_BUILD_SMARTHOME_TESTS)
     add_executable(SmartHomeSimulatedTest tests/SimulatedTest.cpp)
     target_link_libraries(SmartHomeSimulatedTest PRIVATE SmartHome)
     target_include_directories(SmartHomeSimulatedTest PRIVATE
+                               ${CMAKE_CURRENT_SOURCE_DIR}/core
                                ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Simulated)
     add_test(NAME SmartHomeSimulated COMMAND SmartHomeSimulatedTest)
+
+    # Where a phone says who is home: the presence hook's requests, token
+    # and limits, a real connection on the loopback, and the facade.
+    add_executable(SmartHomePresenceHookTest tests/PresenceHookTest.cpp)
+    target_link_libraries(SmartHomePresenceHookTest PRIVATE SmartHome)
+    target_include_directories(SmartHomePresenceHookTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core)
+    add_test(NAME SmartHomePresenceHook COMMAND SmartHomePresenceHookTest)
 
     # The store and the automation engine, on a clock the test sets.
     add_executable(SmartHomeAutomationTest tests/AutomationTest.cpp)
@@ -412,34 +325,121 @@ if(ULTRACANVAS_BUILD_SMARTHOME_TESTS)
     add_executable(SmartHomeWidgetTest tests/WidgetTest.cpp)
     target_link_libraries(SmartHomeWidgetTest PRIVATE SmartHomeUI)
 
-    # Only meaningful when the backend is actually in the build; it is also the
-    # runtime half of the LGPL dynamic-link guarantee.
+    # The Z-Wave Serial API: frames, command classes and, where a pseudo
+    # terminal exists, a fake controller talked to end to end.
     if("ZWave" IN_LIST _sh_backends)
-        add_executable(SmartHomeZWaveLinkTest tests/ZWaveLinkTest.cpp)
-        target_link_libraries(SmartHomeZWaveLinkTest PRIVATE SmartHome)
-        target_include_directories(SmartHomeZWaveLinkTest PRIVATE
-                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ZWave)
-        add_test(NAME SmartHomeZWaveLink COMMAND SmartHomeZWaveLinkTest)
+        add_executable(SmartHomeZWaveSerialTest tests/ZWaveSerialTest.cpp)
+        target_link_libraries(SmartHomeZWaveSerialTest PRIVATE SmartHome)
+        target_include_directories(SmartHomeZWaveSerialTest PRIVATE
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ZWave
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ZWave/serialapi)
+        if(UNIX AND NOT APPLE)
+            target_link_libraries(SmartHomeZWaveSerialTest PRIVATE util)
+        endif()
+        add_test(NAME SmartHomeZWaveSerial COMMAND SmartHomeZWaveSerialTest)
+
+        # S0 and S2: the cryptography against RFC and zwave-js values, the
+        # security layer between two ends, and locks that join a fake
+        # controller - one with its PIN, one with S0, one with a wrong PIN.
+        add_executable(SmartHomeZWaveSecurityTest tests/ZWaveSecurityTest.cpp)
+        target_link_libraries(SmartHomeZWaveSecurityTest PRIVATE SmartHome)
+        target_include_directories(SmartHomeZWaveSecurityTest PRIVATE
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ZWave
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ZWave/serialapi
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ZWave/security)
+        if(UNIX AND NOT APPLE)
+            target_link_libraries(SmartHomeZWaveSecurityTest PRIVATE util)
+        endif()
+        add_test(NAME SmartHomeZWaveSecurity COMMAND SmartHomeZWaveSecurityTest)
+        set_tests_properties(SmartHomeZWaveSecurity PROPERTIES TIMEOUT 300)
     endif()
 
-    # Likewise for Thread: proves the OpenThread link is real (the version
-    # string in GetHardwareInfo can only come from libopenthread-ftd).
+    # The KNX backend against a simulated KNXnet/IP gateway on 127.0.0.1:
+    # ETS imports, the devices they make, the exact telegrams of each
+    # command, the tunnel's sequence numbers, resends and reconnects, and the
+    # kept table.
+    if("KNX" IN_LIST _sh_backends)
+        add_executable(SmartHomeKNXGatewayTest tests/KNXGatewayTest.cpp)
+        target_link_libraries(SmartHomeKNXGatewayTest PRIVATE SmartHome)
+        target_include_directories(SmartHomeKNXGatewayTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/protocols/KNX)
+        add_test(NAME SmartHomeKNXGateway COMMAND SmartHomeKNXGatewayTest)
+        set_tests_properties(SmartHomeKNXGateway PROPERTIES TIMEOUT 120)
+    endif()
+
+    # The Zigbee backend end to end against a fake EZSP stick on a pseudo
+    # terminal: joins, interviews, reporting, IAS enrolment, the device
+    # objects, commands and the saved device list.
+    if("Zigbee" IN_LIST _sh_backends)
+        add_executable(SmartHomeZigbeeNcpTest tests/ZigbeeNcpTest.cpp)
+        target_link_libraries(SmartHomeZigbeeNcpTest PRIVATE SmartHome)
+        target_include_directories(SmartHomeZigbeeNcpTest PRIVATE
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Zigbee
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Zigbee/ezsp)
+        if(UNIX AND NOT APPLE)
+            target_link_libraries(SmartHomeZigbeeNcpTest PRIVATE util)
+        endif()
+        add_test(NAME SmartHomeZigbeeNcp COMMAND SmartHomeZigbeeNcpTest)
+        set_tests_properties(SmartHomeZigbeeNcp PROPERTIES TIMEOUT 180)
+    endif()
+
+    # The mDNS querier: the codec, and a live browse where multicast works.
+    add_executable(SmartHomeMdnsTest tests/MdnsTest.cpp)
+    target_link_libraries(SmartHomeMdnsTest PRIVATE SmartHome)
+    target_include_directories(SmartHomeMdnsTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Shared)
+    add_test(NAME SmartHomeMdns COMMAND SmartHomeMdnsTest)
+
+    # Thread: reading a border router's announcement, and finding one.
     if("Thread" IN_LIST _sh_backends)
-        add_executable(SmartHomeThreadLinkTest tests/ThreadLinkTest.cpp)
-        target_link_libraries(SmartHomeThreadLinkTest PRIVATE SmartHome)
-        target_include_directories(SmartHomeThreadLinkTest PRIVATE
-                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Thread)
-        add_test(NAME SmartHomeThreadLink COMMAND SmartHomeThreadLinkTest)
+        add_executable(SmartHomeThreadBorderRouterTest tests/ThreadBorderRouterTest.cpp)
+        target_link_libraries(SmartHomeThreadBorderRouterTest PRIVATE SmartHome)
+        target_include_directories(SmartHomeThreadBorderRouterTest PRIVATE
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Thread
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Shared)
+        add_test(NAME SmartHomeThreadBorderRouter COMMAND SmartHomeThreadBorderRouterTest)
     endif()
 
-    # And Matter: proves the connectedhomeip link is real.
-    if("Matter" IN_LIST _sh_backends)
-        add_executable(SmartHomeMatterLinkTest tests/MatterLinkTest.cpp)
-        target_link_libraries(SmartHomeMatterLinkTest PRIVATE SmartHome)
-        target_include_directories(SmartHomeMatterLinkTest PRIVATE
-                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Matter)
-        add_test(NAME SmartHomeMatterLink COMMAND SmartHomeMatterLinkTest)
+    # Matter's in-tree crypto (SHA-256, HKDF, PBKDF2, AES-CCM, P-256 ECDSA and
+    # ECDH) against published vectors. It needs nothing but the C++ library,
+    # so it builds whether or not the Matter backend does.
+    add_executable(SmartHomeMatterCryptoTest tests/MatterCryptoTest.cpp
+                   protocols/Matter/stack/MatterCrypto.cpp)
+    target_include_directories(SmartHomeMatterCryptoTest PRIVATE
+                               ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Matter/stack)
+    if(WIN32)
+        target_link_libraries(SmartHomeMatterCryptoTest PRIVATE bcrypt)
     endif()
+    add_test(NAME SmartHomeMatterCrypto COMMAND SmartHomeMatterCryptoTest)
+
+    # The Matter stack's codecs and key exchange: TLV against the spec's
+    # examples, setup codes (manual and QR) and SPAKE2+ against values from
+    # another implementation.
+    add_executable(SmartHomeMatterStackTest tests/MatterStackTest.cpp
+                   protocols/Matter/stack/MatterTlv.cpp
+                   protocols/Matter/stack/MatterSetupPayload.cpp
+                   protocols/Matter/stack/MatterSpake2p.cpp
+                   protocols/Matter/stack/MatterCrypto.cpp)
+    target_include_directories(SmartHomeMatterStackTest PRIVATE
+                               ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Matter/stack)
+    if(WIN32)
+        target_link_libraries(SmartHomeMatterStackTest PRIVATE bcrypt)
+    endif()
+    add_test(NAME SmartHomeMatterStack COMMAND SmartHomeMatterStackTest)
+
+    # The whole Matter handshake against a simulated device on the loopback:
+    # commissioning (PASE, device attestation against the built-in trust
+    # store, CASE), subscriptions, commands, a second admin and removal. No
+    # matter.js, no mDNS.
+    if("Matter" IN_LIST _sh_backends)
+        add_executable(SmartHomeMatterHandshakeTest tests/MatterHandshakeTest.cpp
+                       tests/MatterDeviceSimulator.cpp)
+        target_link_libraries(SmartHomeMatterHandshakeTest PRIVATE SmartHome)
+        target_include_directories(SmartHomeMatterHandshakeTest PRIVATE
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Matter/stack
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Shared)
+        add_test(NAME SmartHomeMatterHandshake COMMAND SmartHomeMatterHandshakeTest)
+        set_tests_properties(SmartHomeMatterHandshake PROPERTIES TIMEOUT 300)
+    endif()
+
 
     add_test(NAME SmartHomeFacade COMMAND SmartHomeFacadeTest)
     add_test(NAME SmartHomeWidgets COMMAND SmartHomeWidgetTest)

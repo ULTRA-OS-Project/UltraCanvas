@@ -6,6 +6,10 @@
 // keying (Colour to Alpha), text layers (UltraCanvasRasterText.h), the paint
 // surface's view through a resize, and the PNG and .ucraster round trips (the
 // last three only with libvips).
+// Version: 1.13.0 - TestLoupeCrosshair: the loupe's diagonals meet the corners of the pixel at its
+//                   centre and leave that pixel as it is
+// Version: 1.12.0 - TestFlipSelection: the selected pixels mirrored in place, the selection with them
+// Version: 1.11.0 - TestExportIsACopy: ExportToFile leaves the document its file and its unsaved changes
 // Version: 1.10.0 - TestTextLineEndingInSpace: a line of a set spacing that ends in a space is drawn
 //                   as without it, and the editor with the caret at its end draws the layer's pixels
 // Version: 1.9.0 - TestFontListFollowsTheFonts: the text bar's Font list takes a font that
@@ -21,7 +25,7 @@
 //                  text until their pixels change, and survive a project
 // Version: 1.2.0 - TestLinesCurvesArrows: polylines in one pass, curves, arrows
 // Version: 1.1.0 - TestListeners: several observers of one document
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRasterLayer.h"
@@ -683,6 +687,78 @@ static void TestExportIsStaged() {
     std::filesystem::remove_all(UltraCanvas::PathFromUtf8(dir));
 }
 
+// ExportToFile writes a copy: the document stays with the file it has, its
+// unsaved changes stay unsaved, and the next save goes to its own file - in
+// every kind of file, flat or layered. SaveToFile takes the file over.
+static void TestExportIsACopy() {
+    const std::filesystem::path dir =
+            std::filesystem::temp_directory_path() / "ultracanvas-raster-export-copy";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const std::string own = PathToUtf8(dir / "own.ucd");
+    const RasterPixel blue(20, 40, 200, 255), red(220, 30, 30, 255);
+    std::string err;
+
+    UCRasterDocument doc(16, 12, blue);
+    const int top = doc.AddLayer("top", RasterPixel(0, 0, 0, 0));
+    CHECK(doc.SaveToFile(own, err));
+    CHECK(doc.GetFilePath() == own && !doc.IsModified());
+
+    int told = 0;
+    UCRasterDocument::Listener listener;
+    listener.stateChanged = [&told]() { ++told; };
+    const auto id = doc.AddListener(std::move(listener));
+
+    // Exported unchanged, then with a change that is not saved yet.
+    for (const bool changed : { false, true }) {
+        if (changed) {
+            doc.GetLayer(top)->FillRect(Rect2Di(0, 0, 16, 12), red);
+            doc.InvalidateComposite();
+            doc.SetModified(true);
+        }
+        told = 0;
+        for (const char* name : { "copy.png", "copy.ucraster", "copy.ucd" }) {
+            const std::string copy = PathToUtf8(dir / name);
+            CHECK(doc.ExportToFile(copy, err));
+            CHECK(doc.GetFilePath() == own);
+            CHECK(doc.IsModified() == changed);
+            UCRasterDocument back;
+            CHECK(back.LoadFromFile(copy, err));
+            const auto flat = back.Flatten();
+            CHECK(flat && flat->GetWidth() == 16 && flat->GetPixel(5, 5) == (changed ? red : blue));
+            CHECK(back.GetLayerCount() == (UCRasterDocument::IsProjectFile(copy) ? 2 : 1));
+        }
+        CHECK(told == 0);   // nothing about the document changed
+    }
+
+    // A picture never saved is still without a file after an export.
+    UCRasterDocument fresh(4, 4, blue);
+    fresh.SetModified(true);
+    CHECK(fresh.ExportToFile(PathToUtf8(dir / "fresh.png"), err));
+    CHECK(fresh.GetFilePath().empty() && fresh.IsModified());
+
+    // The next save writes the document's own file, not the copy.
+    const auto copySize = std::filesystem::file_size(dir / "copy.png");
+    CHECK(doc.SaveToFile(doc.GetFilePath(), err));
+    CHECK(!doc.IsModified() && std::filesystem::file_size(dir / "copy.png") == copySize);
+    UCRasterDocument saved;
+    CHECK(saved.LoadFromFile(own, err));
+    CHECK(saved.GetLayerCount() == 2 && saved.Flatten()->GetPixel(5, 5) == red);
+
+    // And a save elsewhere does take the file over.
+    const std::string png = PathToUtf8(dir / "taken.png");
+    CHECK(doc.SaveToFile(png, err) && doc.GetFilePath() == png);
+
+    // An export that fails says why and changes nothing either.
+    doc.SetModified(true);
+    err.clear();
+    CHECK(!doc.ExportToFile(PathToUtf8(dir / "nowhere" / "copy.png"), err) && !err.empty());
+    CHECK(doc.GetFilePath() == png && doc.IsModified());
+
+    doc.RemoveListener(id);
+    std::filesystem::remove_all(dir);
+}
+
 // PixelFX::Colour::ColourToAlpha - turning a colour into transparency, the
 // engine behind UltraPaint's Adjust > Colour to Alpha.
 static void TestColourToAlpha() {
@@ -1063,6 +1139,107 @@ static void RenderSurfaceAt(UltraCanvasPaintSurface& surface, float width, float
     std::unique_ptr<IRenderContext> ctx = CreateRenderContext(Size2Di(static_cast<int>(width), static_cast<int>(height)), nullptr);
     CHECK(ctx != nullptr);
     if (ctx) surface.Render(ctx.get(), Rect2Df(0, 0, width, height));
+}
+
+// A picture shown at 100 % is its own pixels. One-pixel stripes, black and
+// white, in a view with an odd number of pixels to spare either side: centred
+// there the picture used to lie half a pixel off, and - smoothed, as it is
+// below 200 % - every column came out the grey between its two neighbours. A
+// pasted screenshot's text was soft for it.
+static void TestSurfaceDrawsOnWholePixels() {
+    auto doc = std::make_shared<UCRasterDocument>(64, 64, RasterPixel(255, 255, 255, 255));
+    auto layer = doc->GetActiveLayer();
+    CHECK(layer != nullptr);
+    if (!layer) return;
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; x += 2) layer->SetPixel(x, y, RasterPixel(0, 0, 0, 255));
+    doc->NotifyChanged(Rect2Di(0, 0, 64, 64));
+
+    auto surface = CreatePaintSurface("sharp-test");
+    surface->SetDocument(doc);
+    // 201 - 64 = 137: an odd difference both ways
+    auto draw = [&surface](UCPixmap& shot) {
+        surface->SetBounds(Rect2Df(0, 0, 201, 201));
+        std::unique_ptr<IRenderContext> ctx = CreateRenderContext(Size2Di(201, 201), nullptr);
+        CHECK(ctx != nullptr);
+        if (!ctx) return false;
+        surface->Render(ctx.get(), Rect2Df(0, 0, 201, 201));
+        if (!shot.Init(201, 201)) return false;
+        ctx->FlushToSurface(shot.GetSurface(), Point2Dd(0, 0));
+        shot.MarkDirty();
+        return true;
+    };
+    UCPixmap shot;
+    CHECK(draw(shot));              // the first frame fits the picture
+    surface->ZoomToActual();
+    CHECK(draw(shot));
+    CHECK(surface->GetZoom() == 1.0);
+    const double ox = surface->GetTransform().originX, oy = surface->GetTransform().originY;
+    CHECK(ox == std::floor(ox) && oy == std::floor(oy));   // on a whole pixel
+    CHECK_NEAR(ox, (201 - 64) / 2.0, 1);                    // and still centred, to a pixel
+    int own = 0;
+    for (int x = 0; x < 64; ++x) {
+        const uint32_t p = shot.GetPixel(static_cast<int>(ox) + x, static_cast<int>(oy) + 30);
+        const int red = static_cast<int>((p >> 16) & 0xFF);
+        if ((x % 2 == 0) ? red < 30 : red > 225) ++own;
+    }
+    CHECK(own == 64);   // every column the picture's own black or white, none the grey between
+}
+
+// The loupe's crosshair points at one pixel of the picture: its diagonals run
+// up to that pixel's four corners, at whatever size it is shown, and change
+// none of it. One red pixel on white, drawn without the crosshair and with it.
+static void TestLoupeCrosshair() {
+    auto doc = std::make_shared<UCRasterDocument>(41, 41, RasterPixel(255, 255, 255, 255));
+    auto layer = doc->GetActiveLayer();
+    CHECK(layer != nullptr);
+    if (!layer) return;
+    layer->SetPixel(20, 20, RasterPixel(255, 0, 0, 255));
+    doc->NotifyChanged(Rect2Di(0, 0, 41, 41));
+
+    const int size = 176;   // UltraPaint's glass inside its frame
+    auto loupe = CreatePaintSurface("crosshair-loupe");
+    loupe->SetLoupeMode(true);
+    loupe->SetShowPixelGrid(false);
+    loupe->SetDocument(doc);
+    auto draw = [&loupe, size](bool crosshair, UCPixmap& shot) {
+        loupe->SetLoupeCrosshair(crosshair);
+        std::unique_ptr<IRenderContext> ctx = CreateRenderContext(Size2Di(size, size), nullptr);
+        CHECK(ctx != nullptr);
+        if (!ctx) return false;
+        loupe->Render(ctx.get(), Rect2Df(0, 0, size, size));
+        if (!shot.Init(size, size)) return false;
+        ctx->FlushToSurface(shot.GetSurface(), Point2Dd(0, 0));
+        shot.MarkDirty();
+        return true;
+    };
+    loupe->SetBounds(Rect2Df(0, 0, size, size));
+    // whole and broken zooms, small pixels and large ones
+    for (double zoom : { 2.0, 3.0, 3.45, 5.0, 5.75, 7.1, 20.0, 33.3 }) {
+        loupe->SetLoupeView(zoom, 20.5, 20.5);
+        UCPixmap plain, marked;
+        if (!draw(false, plain) || !draw(true, marked)) { CHECK(false); return; }
+        int left = size, top = size, right = -1, bottom = -1, covered = 0;
+        for (int y = 0; y < size; ++y) {
+            for (int x = 0; x < size; ++x) {
+                const uint32_t p = plain.GetPixel(x, y);
+                if (((p >> 16) & 0xFF) < 200 || ((p >> 8) & 0xFF) > 60) continue;   // not the red pixel
+                left = std::min(left, x); right = std::max(right, x);
+                top = std::min(top, y); bottom = std::max(bottom, y);
+                if (marked.GetPixel(x, y) != p) ++covered;
+            }
+        }
+        CHECK(right >= left && bottom >= top);
+        if (right < left) continue;
+        CHECK(covered == 0);                                       // nothing drawn over it
+        CHECK_NEAR((left + right + 1) / 2.0, size / 2.0, 1);       // and it is the one at the centre
+        CHECK_NEAR((top + bottom + 1) / 2.0, size / 2.0, 1);
+        // The screen's pixel just outside each corner is the line's.
+        CHECK(marked.GetPixel(left - 1, top - 1) != plain.GetPixel(left - 1, top - 1));
+        CHECK(marked.GetPixel(right + 1, top - 1) != plain.GetPixel(right + 1, top - 1));
+        CHECK(marked.GetPixel(left - 1, bottom + 1) != plain.GetPixel(left - 1, bottom + 1));
+        CHECK(marked.GetPixel(right + 1, bottom + 1) != plain.GetPixel(right + 1, bottom + 1));
+    }
 }
 
 // A resized view shows what it showed: the image point at its centre stays
@@ -1565,6 +1742,58 @@ static void TestProtectedUCD() {
 // Scale Image by method: Nearest copies pixels exactly (with or without
 // libvips); every PixelFX method lands on the size asked; sharpening raises
 // the contrast at an edge and leaves the transparency alone.
+// FlipSelection mirrors what is selected on the active layer inside the
+// selection's bounds, takes the selection along, and is one undo step; the
+// pixels outside, the other layers and a locked layer are left alone.
+static void TestFlipSelection() {
+    const RasterPixel white(255, 255, 255, 255), red(255, 0, 0, 255), blue(0, 0, 255, 255), clear(0, 0, 0, 0);
+    UCRasterDocument doc(12, 8, white);
+    doc.AddLayer("Top");
+    CHECK(!doc.FlipSelection(true));   // nothing selected
+    auto set = [&](int x, int y, const RasterPixel& p) {
+        doc.BeginEdit("Dot", 1, Rect2Di(x, y, 1, 1));
+        doc.GetLayer(1)->SetPixel(x, y, p);
+        doc.EndEdit();
+    };
+    set(2, 2, red);      // the selection's left column
+    set(3, 2, RasterPixel(10, 200, 30, 90));   // half transparent
+    set(9, 2, blue);     // outside
+    auto at = [&](int x, int y) { return doc.GetLayer(1)->GetPixel(x, y); };
+
+    // an L: the row y = 2 from x = 2 to 7, and the column x = 2 down to y = 5
+    std::vector<uint8_t> mask(12 * 8, 0);
+    for (int x = 2; x <= 7; ++x) mask[2 * 12 + x] = 255;
+    for (int y = 2; y <= 5; ++y) mask[static_cast<size_t>(y) * 12 + 2] = 255;
+    doc.GetSelection().SetMask(mask);
+    doc.CommitSelectionChange("L");
+
+    int selectionEvents = 0;
+    doc.onSelectionChanged = [&]() { ++selectionEvents; };
+    CHECK(doc.FlipSelection(true));
+    CHECK(at(7, 2) == red && at(2, 2) == clear);
+    CHECK(at(6, 2) == RasterPixel(10, 200, 30, 90) && at(3, 2) == clear);
+    CHECK(at(9, 2) == blue);
+    CHECK(doc.GetLayer(0)->GetPixel(2, 2) == white && doc.GetLayer(0)->GetPixel(7, 2) == white);
+    CHECK(doc.GetSelection().Coverage(7, 5) == 255 && doc.GetSelection().Coverage(2, 5) == 0);   // the L is mirrored
+    CHECK(selectionEvents == 1);
+    auto pm = doc.GetCompositePixmap();
+    CHECK(pm && (pm->GetPixel(7, 2) & 0x00FFFFFFu) == 0x00FF0000u && (pm->GetPixel(2, 2) & 0x00FFFFFFu) == 0x00FFFFFFu);
+
+    doc.Undo();          // one step: the pixels and the selection
+    CHECK(at(2, 2) == red && at(7, 2) == clear);
+    CHECK(doc.GetSelection().Coverage(2, 5) == 255 && doc.GetSelection().Coverage(7, 5) == 0);
+    doc.Redo();
+    CHECK(at(7, 2) == red && doc.GetSelection().Coverage(7, 5) == 255);
+    CHECK(doc.FlipSelection(true));   // twice is as before
+    CHECK(at(2, 2) == red && at(3, 2) == RasterPixel(10, 200, 30, 90) && doc.GetSelection().GetMask() == mask);
+
+    CHECK(doc.FlipSelection(false));  // top to bottom: bounds y = 2 .. 5
+    CHECK(at(2, 5) == red && at(2, 2) == clear && doc.GetSelection().Coverage(7, 5) == 255);
+
+    doc.SetLayerLocked(1, true);
+    CHECK(!doc.FlipSelection(false) && at(2, 5) == red);
+}
+
 static void TestScaleMethods() {
     {
         UCRasterDocument doc(2, 2, RasterPixel(0, 0, 0, 0));
@@ -1649,9 +1878,12 @@ int main() {
     TestRasterPaint();
     TestLinesCurvesArrows();
     TestDocument();
+    TestFlipSelection();
     TestScaleMethods();
     TestInstalledFontFamilies();
     TestTextLayers();
+    TestSurfaceDrawsOnWholePixels();
+    TestLoupeCrosshair();
     TestSurfaceFollowsResize();
     TestLayeredUCD();
     TestTextLetterSpacing();
@@ -1664,6 +1896,7 @@ int main() {
     TestPixelFXAndFiles();
     TestSaveOverTheOpenFile();
     TestExportIsStaged();
+    TestExportIsACopy();
     TestColourToAlpha();
 #endif
     std::printf("RasterEditingTest: %d checks, %d failures\n", checks, failures);

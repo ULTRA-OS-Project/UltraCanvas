@@ -1,3 +1,15 @@
+#### 2026-12-16 *0.1.3*
+- **UltraFeedback Admin speaks all 30 languages.** Its 153 texts had no
+  translation in any language. All are translated now, each language drafted
+  against its catalogues' own terms and read a second time by an
+  independent reader.
+- **The product row is captioned for what it is.** *About* took the shared
+  translation *About this program*; it has the form's own entry now, and
+  the text that explains the form's list names it the same way.
+
+#### 2026-12-12 *0.1.2*
+- **A theme of its own: System, Light or Dark.** A Theme button in the top bar opens the choice. System follows the desktop, Light and Dark hold for UltraFeedback Admin alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-05 *0.1.1*
 - **The feedback service is part of the UltraStore portal** (`Server/UltraStorePortal`, its README's *Feedback*): the same address and the same calls. The staff token is the portal's `ULTRASTORE_PORTAL_FEEDBACK_STAFF_TOKEN`, and the mail an answer and a forward go out by is the portal's (`ULTRASTORE_PORTAL_SMTP_URL`).
 - **The team signs in at the portal.** An operator's account is a portal account with a role (admin, support, reviewer, auditor); the window sends the email, the password and - for an account with two-factor sign-in - the code to the portal's `POST /v1/operators/signin`. The *Sign-in service* is the portal's root, `https://store.ultraos.eu` by default (it was the marketplace service's address; that service is removed). A setting that still names another address is changed in the sign-in dialog, with `--signin-service` or `ULTRAFEEDBACK_ADMIN_SIGNIN_URL`.

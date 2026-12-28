@@ -2,10 +2,12 @@
 // Implementation of the ten per-capability service dialogs. Each one
 // builds its own input form (headed by the shared provider picker) and
 // runs the selected — or default-routed — UltraAI provider on "Run".
+// Version: 0.2.1 - the service names (the dialogs' titles and headers) go through Tr
 // Version: 0.2.0
-// Last Modified: 2026-08-21
+// Last Modified: 2026-12-14
 
 #include "UltraAIDialogs.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include "UltraAI.h"
 #include "UltraCanvasDropdown.h"
@@ -129,7 +131,7 @@ bool ApplyCredential(const std::string& provider,
 // ===================================================================
 
 EmbeddingsDialog::EmbeddingsDialog()
-    : UltraAIServiceDialog("Embeddings",
+    : UltraAIServiceDialog(UltraCanvas::Tr("Embeddings"),
         "Compute vector embeddings for one or more texts (one per line). "
         "\"(default route)\" follows the routing policy across the "
         "registered providers.") {}
@@ -204,7 +206,7 @@ void EmbeddingsDialog::RunCapability() {
 // ===================================================================
 
 SpeechToTextDialog::SpeechToTextDialog()
-    : UltraAIServiceDialog("Speech to Text",
+    : UltraAIServiceDialog(UltraCanvas::Tr("Speech to Text"),
         "Transcribe audio. The mock adapter doesn't read real audio "
         "files — instead it consumes the byte count and returns a "
         "placeholder transcript.") {}
@@ -266,7 +268,7 @@ void SpeechToTextDialog::RunCapability() {
 // ===================================================================
 
 TextToSpeechDialog::TextToSpeechDialog()
-    : UltraAIServiceDialog("Text to Speech",
+    : UltraAIServiceDialog(UltraCanvas::Tr("Text to Speech"),
         "Synthesize speech from text. Voice ids come from the provider — "
         "the result lists the ones this provider offers.") {}
 
@@ -349,7 +351,7 @@ void TextToSpeechDialog::RunCapability() {
 // ===================================================================
 
 ImageGenDialog::ImageGenDialog()
-    : UltraAIServiceDialog("Image Generation",
+    : UltraAIServiceDialog(UltraCanvas::Tr("Image Generation"),
         "Model is a cloud model id or a local ComfyUI checkpoint. "
         "Runs happen off the UI thread, so the window stays usable.") {}
 
@@ -455,7 +457,7 @@ void ImageGenDialog::RunCapability() {
 // ===================================================================
 
 VisionDialog::VisionDialog()
-    : UltraAIServiceDialog("Vision Analysis",
+    : UltraAIServiceDialog(UltraCanvas::Tr("Vision Analysis"),
         "Run caption + tags + objects + OCR + VQA against a (placeholder) "
         "image. The mock fills exactly the fields you request.") {}
 
@@ -531,7 +533,7 @@ void VisionDialog::RunCapability() {
 // ===================================================================
 
 VideoGenDialog::VideoGenDialog()
-    : UltraAIServiceDialog("Video Generation",
+    : UltraAIServiceDialog(UltraCanvas::Tr("Video Generation"),
         "Model is a cloud model id or a local ComfyUI checkpoint. "
         "Runs happen off the UI thread, so the window stays usable.") {}
 
@@ -625,7 +627,7 @@ void VideoGenDialog::RunCapability() {
 // ===================================================================
 
 MusicGenDialog::MusicGenDialog()
-    : UltraAIServiceDialog("Music Generation",
+    : UltraAIServiceDialog(UltraCanvas::Tr("Music Generation"),
         "Generate a music track from a prompt. The mock returns "
         "placeholder MP3 bytes; song mode includes (optionally "
         "auto-generated) lyrics.") {}
@@ -695,7 +697,7 @@ void MusicGenDialog::RunCapability() {
 // ===================================================================
 
 CodeAssistDialog::CodeAssistDialog()
-    : UltraAIServiceDialog("Code Assist",
+    : UltraAIServiceDialog(UltraCanvas::Tr("Code Assist"),
         "Generate, explain, refactor or complete code. The mock returns "
         "shape-correct stubs so you can verify the wiring.") {}
 

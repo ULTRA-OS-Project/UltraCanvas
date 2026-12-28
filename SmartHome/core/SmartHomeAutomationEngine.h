@@ -16,9 +16,11 @@
 //   event. With forMinutes, only once it has matched that long.
 // - A time or sun trigger fires once a day, in the 90 seconds after its
 //   moment: a home that starts at noon does not run its 07:00 automation.
+// - A location trigger fires when the manager reports that someone arrived
+//   or left (PresenceChanged), not from Evaluate.
 // - More than three runs in ten seconds switches the automation off (it is
 //   triggering itself), through Host::disable, with a log line saying why.
-// Version: 0.1.0
+// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -50,6 +52,9 @@ public:
         std::function<void(const std::string& automationId)> ran;
         std::function<void(const SmartHomeEvent& event)> log;
         std::function<bool(double& latitude, double& longitude)> location;
+        // Whether `person` is home; with "" whether anyone is. nullopt when
+        // the home does not know the person (for "": knows nobody at all).
+        std::function<std::optional<bool>(const std::string& person)> presence;
     };
 
     explicit SmartHomeAutomationEngine(Host host);
@@ -57,6 +62,13 @@ public:
     // Fires what is due at `now` (seconds since the epoch), and the delayed
     // actions whose time has come.
     void Evaluate(const std::vector<SmartHomeAutomation>& automations, int64_t now);
+
+    // Someone arrived (atHome) or left: runs the location automations the
+    // change matches whose conditions hold. `homeBefore` and `homeAfter`
+    // count the people home either side of it (firstArrive and lastLeave
+    // read them). Returns how many ran.
+    int PresenceChanged(const std::vector<SmartHomeAutomation>& automations, const std::string& person,
+                        bool atHome, int homeBefore, int homeAfter, int64_t now);
 
     // Runs one automation's actions now; `reason` goes in the log line.
     // False when the loop guard stopped it.
@@ -81,6 +93,9 @@ public:
     // degree horizon. False in a polar day or night.
     static bool ComputeSunTimes(double latitude, double longitude, int64_t now,
                                 int64_t& sunrise, int64_t& sunset);
+    // The great-circle distance between two points, in metres (haversine,
+    // on a sphere of the Earth's mean radius).
+    static double DistanceMeters(double latitude1, double longitude1, double latitude2, double longitude2);
 
 private:
     struct Trigger {
@@ -90,6 +105,8 @@ private:
         int minuteOfDay = -1;      // time
         int offsetMinutes = 0;     // sunrise / sunset
         std::vector<int> days;     // 0 = Sunday; empty = every day
+        std::string event;         // location: arrive, leave, firstArrive, lastLeave; "" = either way
+        std::string person;        // location: whose; "" = anyone's
         bool valid = false;
     };
     struct State {
@@ -110,6 +127,8 @@ private:
     };
 
     Trigger ParseTrigger(const SmartHomeAutomation& automation) const;
+    // The automation's state, started afresh when its trigger was edited.
+    State& StateOf(const SmartHomeAutomation& automation);
     bool ConditionHolds(const std::string& condition, int64_t now, bool& understood) const;
     void Execute(const std::string& automationId, const std::vector<SmartHomeCommand>& actions,
                  size_t from, int64_t now);

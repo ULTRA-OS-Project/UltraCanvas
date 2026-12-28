@@ -1,0 +1,24 @@
+# The Ultra AI Pool (Server/UltraAIPool): its tests, on every change to it.
+# Pure Python, no system packages.
+name: Ultra AI Pool server
+
+on:
+  push:
+    branches: [main]
+    paths: ['Server/UltraAIPool/**', '.github/workflows/ultraai-pool.yml']
+  pull_request:
+    paths: ['Server/UltraAIPool/**', '.github/workflows/ultraai-pool.yml']
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: Server/UltraAIPool
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -e '.[test]'
+      - run: python -m pytest -q

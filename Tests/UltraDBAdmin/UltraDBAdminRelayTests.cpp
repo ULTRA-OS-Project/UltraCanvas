@@ -6,7 +6,7 @@
 // token where a password goes, the Browse pager, the completion catalog, the
 // SQL console's statements - against a SQLite file the relay serves and, where
 // the tests find one, PostgreSQL (its server status, a query stopped through
-// the relay). The health check, the handshake's key, a path or an origin
+// the relay) and MongoDB (the Documents tab's engine). The health check, the handshake's key, a path or an origin
 // that is not the relay's.
 // Where the relay is built with its OpenID Connect sign-in
 // (ULTRADBADMIN_RELAY_SIGNIN): the ID token's checks one by one (signature,
@@ -16,11 +16,13 @@
 // redirects, PKCE, the ticket in the fragment or the loopback query, the
 // ticket then saying hello to the relay; a replayed callback, a refused
 // sign-in, a stranger and a return elsewhere turned away.
+// Version: 0.4.0 - a MongoDB connection's settings read, refused on another driver; a MongoDB relay connection's spec
 // Version: 0.3.0 - the sign-in; statement_timeout read
 // Version: 0.2.0 - an SSH option refused, the audit log's address
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminCompletion.h"
 #include "DbAdminConnections.h"
+#include "DbAdminDocuments.h"
 #include "DbAdminTablePager.h"
 
 #include "../../Apps/UltraDBAdmin/relay/RelayConfig.h"
@@ -227,6 +229,15 @@ void TestConfig() {
     Check(!ParseRelayConfig("[connection crm]\nssh_host = bastion\n", config, error) &&
               error.find("SSH") != std::string::npos,
           "an SSH tunnel from the relay is refused, not ignored");
+    Check(ParseRelayConfig("[connection atlas]\ndriver = mongodb\nhost = cluster0.example.net\nsrv = true\n"
+                           "database = sample_mflix\nauth_source = admin\n",
+                           config, error) &&
+              config.connections[0].config.options["srv"] == "true" &&
+              config.connections[0].config.options["auth_source"] == "admin",
+          "a MongoDB connection's own settings read");
+    Check(!ParseRelayConfig("[connection crm]\ndriver = postgresql\nsrv = true\n", config, error) &&
+              error.find("MongoDB setting") != std::string::npos,
+          "a MongoDB setting on another driver is refused, not ignored");
     Check(WebSocketAccept("dGhlIHNhbXBsZSBub25jZQ==") == "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=",
           "the handshake's key, as RFC 6455 computes it");
     // Who the audit log names.
@@ -501,6 +512,98 @@ std::string Claims(const std::string& iss, const std::string& aud, int64_t exp, 
                    const std::string& extra = ",\"email\":\"Anna@Example.com\",\"email_verified\":true") {
     return "{\"iss\":\"" + iss + "\",\"sub\":\"sub-anna\",\"aud\":" + aud + ",\"exp\":" + std::to_string(exp) +
            ",\"iat\":" + std::to_string(exp - 300) + ",\"nonce\":\"" + nonce + "\"" + extra + "}";
+}
+
+// The Documents tab's engine on MongoDB through the relay: the spec a relay
+// offers it with, the relay's one database, a page, a count, a save, a
+// delete, an export and an import - over the WebSocket, as the browser does.
+void TestMongo(const std::string& folder) {
+    std::printf("\nMongoDB through the relay\n");
+    const std::string database = Env("ULTRADB_TEST_MONGO_DB");
+    if (database.empty()) {
+        std::printf("  [SKIP] no MongoDB configured (ULTRADB_TEST_MONGO_DB)\n");
+        Check(Env("ULTRADB_TEST_MONGO_REQUIRED").empty(), "a MongoDB server is configured");
+        return;
+    }
+    LiveRelay relay;
+    UltraDbConnectionConfig mongo;
+    mongo.driver = "mongodb";
+    mongo.database = database;
+    mongo.host = Env("ULTRADB_TEST_MONGO_HOST").empty() ? std::string("127.0.0.1") : Env("ULTRADB_TEST_MONGO_HOST");
+    mongo.port = Env("ULTRADB_TEST_MONGO_PORT").empty() ? 27017 : std::atoi(Env("ULTRADB_TEST_MONGO_PORT").c_str());
+    mongo.tls = UltraDbTls::Disable;
+    mongo.options["connect_timeout"] = "5";
+    relay.server.AddConnection("crm", mongo);
+    UltraDbRelayUser anna;
+    anna.name = "anna";
+    anna.tokenSha256 = UltraDb_RelayTokenHash(kToken);
+    anna.access["crm"] = UltraDbRelayAccess::Write;
+    relay.server.AddUser(anna);
+    ListenOptions options;
+    options.port = 0;
+    if (!relay.Start(options)) {
+        Check(false, "the relay listens");
+        return;
+    }
+    UltraDb_SetRelayConnector(&TestSocket::Connect);
+    std::vector<UltraDbRelayConnection> offered;
+    Check(UltraDb_RelayConnections(relay.url, kToken, offered).success && offered.size() == 1 &&
+              offered[0].engine == "mongodb",
+          "the relay offers its MongoDB connection as one");
+
+    ConnectionStore store;
+    store.OpenInMemory();
+    ConnectionSpec spec;
+    spec.name = "crm via relay";
+    spec.driver = "relay";
+    spec.host = relay.url;
+    spec.database = "crm";
+    spec.relayEngine = offered.empty() ? std::string() : offered[0].engine;
+    std::string error;
+    const std::string id = store.Put(spec, kToken, false, error);
+    spec = *store.Find(id);
+    Check(spec.IsRelay() && spec.IsMongo() && !spec.IsSqlite() && !spec.IsMysql(), "MongoDB, though through a relay");
+    Check(store.Register(spec).success, "registered");
+    const std::string c = RegisteredName(spec);
+    // The tree's databases: the relay's one, and every database's sessions are the spec's.
+    std::vector<std::string> schemas;
+    Check(UltraDb_ListSchemas(c, schemas).success && schemas == std::vector<std::string>{ database },
+          "the relay's one database in the tree");
+    std::string session;
+    Check(store.RegisterDatabase(spec, database, session).success && session == c &&
+              store.RegisterDatabaseReads(spec, database, session).success && session == BrowseName(spec),
+          "its database on the spec's own sessions, no other registered");
+
+    const std::string collection = "ut_relay_tab";
+    UltraDb_DocDropCollection(c, collection);
+    std::string message;
+    Check(SaveDocument(c, collection, "", R"({"_id": 1, "name": "Ada"})", message).success, "a new document saved");
+    for (int i = 2; i <= 60; ++i)
+        UltraDb_DocInsert(c, collection, R"({"_id": ?, "name": ?})", { i, "n" + std::to_string(i) });
+    DocumentQuery query;
+    query.sort = R"({"_id": 1})";
+    std::vector<std::string> page;
+    int64_t count = 0;
+    Check(FindDocuments(BrowseName(spec), collection, query, 1, page).success && page.size() == 10 &&
+              DocumentId(page[0]) == "51",
+          "the Documents tab's second page through the relay");
+    Check(CountDocuments(BrowseName(spec), collection, query, count).success && count == 60, "and its count");
+    Check(SaveDocument(c, collection, R"({"_id": 1, "name": "Ada"})", R"({"_id": 1, "name": "Ada L."})", message).success,
+          "a document edited and saved");
+    int64_t deleted = 0;
+    Check(DeleteDocument(c, collection, R"({"_id": 2})", deleted).success && deleted == 1, "a document deleted");
+    const std::string file = folder + "/relay-export.jsonl";
+    size_t written = 0;
+    Check(ExportDocuments(c, collection, query, file, DocumentFileFormat::JsonLines, written).success && written == 59,
+          "the collection exported through a cursor");
+    std::vector<std::string> documents = { R"({"_id": 1, "name": "again"})", R"({"_id": 2, "name": "back"})" };
+    DocumentImport imported;
+    Check(ImportDocuments(c, collection, documents, imported).success && imported.inserted == 1 &&
+              imported.duplicates == 1,
+          "an import going on past the _id the collection has");
+    UltraDb_DocDropCollection(c, collection);
+    for (const std::string& name : { c, ConsoleName(spec), BrowseName(spec) }) UltraDb_CloseConnection(name);
+    UltraDb_SetRelayConnector(nullptr);
 }
 
 void TestIdTokens() {
@@ -855,6 +958,7 @@ int main() {
     TestThroughTheRelay(folder);
     TestOrigins();
     TestPostgres();
+    TestMongo(folder);
 #if defined(ULTRADBADMIN_RELAY_SIGNIN)
     TestIdTokens();
     TestSignIn(folder);

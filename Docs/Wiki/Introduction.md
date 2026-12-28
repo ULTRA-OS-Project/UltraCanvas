@@ -35,7 +35,7 @@ same public API described in this wiki.
 | Linux | `OS/Linux/` - X11, and Wayland in `OS/Linux/Wayland/` |
 | Windows | `OS/MSWindows/` - Win32 |
 | macOS | `OS/MacOS/` - Cocoa |
-| BSD | `OS/BSD/` |
+| BSD | the Linux layer; no build of ours runs there, so it is untested |
 | WebAssembly | `OS/WASM/` - a browser canvas |
 | Android, iOS | `OS/Android/`, `OS/iOS/` |
 | ULTRA OS | the Linux layer, with its own desktop shell |

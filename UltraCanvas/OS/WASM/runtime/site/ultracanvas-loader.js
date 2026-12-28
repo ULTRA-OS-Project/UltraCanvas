@@ -8,6 +8,12 @@
 //           data-runtime-version="0.9.523"></script>
 //
 // data-app              the app, relative to the page
+// data-files            the app's file package, when it has one
+//                       (ultracanvas_wasm_app FILES): <name>.json lists the
+//                       files and <name>.data holds them, as Emscripten's
+//                       file_packager writes them with --separate-metadata.
+//                       They are written into the virtual file system
+//                       before the app starts
 // data-runtime          where the site keeps ultracanvas-runtime.{js,wasm,data};
 //                       left out, the page needs the UltraCanvas extension
 // data-runtime-version  the runtime version the app was built against. An
@@ -15,6 +21,12 @@
 //                       over for the site's copy (an app is bound to the
 //                       runtime it was built with); without the attribute
 //                       any installed version is taken
+// data-runtime-threads  "1" for an app built for the threaded runtime, the
+//                       one with libvips (ULTRACANVAS_WASM_THREADS): it runs
+//                       on that runtime alone, an extension's included, and
+//                       only in a cross-origin-isolated page - the site
+//                       sends Cross-Origin-Opener-Policy: same-origin and
+//                       Cross-Origin-Embedder-Policy: require-corp
 // data-status           the id of an element that shows progress (default
 //                       "ultracanvas-status")
 //
@@ -22,6 +34,8 @@
 // element tells a test what happened: data-ultracanvas-runtime-source
 // ("extension" or "site") and data-ultracanvas-state ("running" or "failed").
 //
+// Version: 0.3.0 - data-runtime-threads: an app for the threaded runtime (libvips)
+// Version: 0.2.0 - data-files: the app's file package
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 (function () {
@@ -44,31 +58,60 @@
         return;
     }
     const app = new URL(script.dataset.app, document.baseURI).href;
+    // Threads share the page's memory between workers, which a browser
+    // allows a cross-origin-isolated page alone.
+    const threads = script.dataset.runtimeThreads === "1";
+    if (threads && !self.crossOriginIsolated) {
+        fail("This app needs a cross-origin-isolated page: the site sends Cross-Origin-Opener-Policy: same-origin "
+             + "and Cross-Origin-Embedder-Policy: require-corp.");
+        return;
+    }
+    const kind = (threaded) => threaded ? "the threaded UltraCanvas runtime" : "the single-threaded UltraCanvas runtime";
     const wanted = script.dataset.runtimeVersion || "";
     const installedVersion = root.dataset.ultracanvasRuntimeVersion || "";
+    const installedThreads = root.dataset.ultracanvasRuntimeThreads === "1";
     const installed = root.dataset.ultracanvasRuntime && (!wanted || wanted === installedVersion)
-        ? root.dataset.ultracanvasRuntime : "";
+        && installedThreads === threads ? root.dataset.ultracanvasRuntime : "";
     const hosted = script.dataset.runtime ? new URL(script.dataset.runtime, document.baseURI).href : "";
     const base = installed || hosted;
     if (!base) {
-        fail(root.dataset.ultracanvasRuntime
-            ? "This app needs UltraCanvas " + wanted + "; the extension has " + installedVersion + "."
-            : "This page runs an UltraCanvas app, which needs the UltraCanvas browser extension. Install it and reload the page.");
+        fail(!root.dataset.ultracanvasRuntime
+            ? "This page runs an UltraCanvas app, which needs the UltraCanvas browser extension. Install it and reload the page."
+            : installedThreads !== threads
+            ? "This app needs " + kind(threads) + "; the extension has " + kind(installedThreads) + "."
+            : "This app needs UltraCanvas " + wanted + "; the extension has " + installedVersion + ".");
         return;
     }
     root.dataset.ultracanvasRuntimeSource = installed ? "extension" : "site";
     status("Loading " + app + " with the UltraCanvas runtime from the " + root.dataset.ultracanvasRuntimeSource);
 
-    // The app downloads while the runtime starts.
-    const appBytes = fetch(app).then((response) => {
-        if (!response.ok) throw new Error(app + " answered " + response.status);
-        return response.arrayBuffer();
+    // The app and its files download while the runtime starts.
+    const download = (url, as) => fetch(url).then((response) => {
+        if (!response.ok) throw new Error(url + " answered " + response.status);
+        return as === "json" ? response.json() : response.arrayBuffer();
     });
+    const appBytes = download(app);
+    const files = script.dataset.files ? new URL(script.dataset.files, document.baseURI).href : "";
+    const appFiles = files
+        ? Promise.all([download(files + ".json", "json"), download(files + ".data")])
+        : Promise.resolve(null);
+
+    // The package's files where the app reads them: { files: [{ filename,
+    // start, end }] } over the bytes of the .data.
+    const writeFiles = ([list, data]) => {
+        for (const file of list.files || []) {
+            const cut = file.filename.lastIndexOf("/");
+            if (cut > 0) Module.FS.mkdirTree(file.filename.slice(0, cut));
+            Module.FS.writeFile(file.filename, new Uint8Array(data, file.start, file.end - file.start));
+        }
+        return (list.files || []).length;
+    };
 
     window.Module = {
         locateFile: (path) => base + path,
         onUltraCanvasRuntimeReady: () => {
-            appBytes.then((buffer) => {
+            Promise.all([appBytes, appFiles]).then(([buffer, packaged]) => {
+                if (packaged) status("Wrote the app's " + writeFiles(packaged) + " files");
                 try { Module.FS.mkdir("/app"); } catch (e) { /* there already */ }
                 Module.FS.writeFile("/app/app.wasm", new Uint8Array(buffer));
                 const path = Module.stringToNewUTF8("/app/app.wasm");

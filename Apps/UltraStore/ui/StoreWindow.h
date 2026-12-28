@@ -25,7 +25,13 @@
 //    name, the facts, the actions, what this machine downloads, the
 //    screenshots, the description, what is new and the version history,
 //    what it installs, the information column with the links, more from
-//    the same publisher.
+//    the same publisher. A screenshot clicked opens it at full size.
+//  - Screenshot: one screenshot of the app page at the window's size, to
+//    zoom and pan, with the previous and the next one (the arrow keys).
+//
+// The way back: every page shown goes on a history, and the arrow at the
+// left of the header (Alt+Left, the mouse's back button, Escape on a
+// screenshot) shows the one before it.
 //  - Settings (StoreSettingsPage.cpp): channel, language, servers, the keys
 //    the user trusts beside the compiled-in ones, the machine the store
 //    detected, the catalog's state, the store folder.
@@ -42,8 +48,17 @@
 // Pause / Resume / Cancel. The worker posts to the UI thread
 // (UltraCanvasApplication::PostToUIThread) and never touches an element.
 //
+// Advertisements (StoreAds.cpp): the Sponsored tiles of Discover, of a
+// search's results, of a category's list and of an app page, asked of the
+// service the catalog names (Promote.h) without saying who asks.
+//
 // Pictures (icons, screenshots) come through AssetCache on a second thread
 // and are set on the cards when they arrive.
+// Version: 0.10.0 - advertisements (StoreAds.cpp)
+// Version: 0.9.0 - the way back (the header's arrow, the history of the pages shown); a screenshot at full size
+// Version: 0.8.0 - Sign in with the ULTRA OS account (the portal's, UltraAccountCore): the pill always there, the
+//                  browser sign-in on a thread, the account page for it
+// Version: 0.7.0 - the design's unit: RebuildShell when it changes, a fifth header level, the least and first window sizes at the unit
 // Version: 0.6.0 - the account: Sign in, the account page, the licences kept in step with it
 // Version: 0.5.0 - the shop design: the header, the Discover sections, the Categories filters, the app page
 // Version: 0.4.0 - the open order resumed, the update terms
@@ -59,6 +74,7 @@
 #include "CatalogClient.h"
 #include "PackageResolver.h"
 #include "PlatformInfo.h"
+#include "Promote.h"
 #include "Purchase.h"
 #include "Report.h"
 #include "StoreEngine.h"
@@ -75,6 +91,7 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasImageElement.h"
+#include "UltraCanvasImageViewer.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
@@ -82,6 +99,7 @@
 #include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -90,6 +108,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -129,9 +148,19 @@ public:
 private:
     // ===== shell (StoreWindow.cpp) =====
     void BuildShell();
+    // Every length of the shell is made for the unit it was built at
+    // (StoreTheme.h, Unit): when the theme's fonts change it - the desktop's
+    // font size, its text scale - FollowUnit posts RebuildShell, which builds
+    // the shell and the pages again at the new one and shows the page that
+    // was open. A form's typed, unsaved text does not survive it.
+    void FollowUnit();
+    void RebuildShell();
     void BuildHeader();
     // The header in less room: 0 everything with its text; 1 Refresh as its
-    // icon; 2 the wordmark as the app icon too; 3 Settings as its icon too.
+    // icon; 2 the wordmark as the app icon too; 3 Settings as its icon too;
+    // 4 the section pills as wide as their texts and the search field at a
+    // smaller least - the last room there is at a large text scale, where
+    // every length of the header has grown with the text.
     // After a frame that laid out, FitHeader measures what the header needs
     // at the level it is at (its buttons as wide as their texts, the search
     // field at its least) and moves a level when that does not fit, or back
@@ -146,6 +175,17 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildScrollPage(const std::string& id,
                                                                        std::shared_ptr<UltraCanvas::UltraCanvasContainer>& body);
     void ShowPage(const std::string& id);
+    // The history: what a page shown looked like, so Back shows it again.
+    struct NavState {
+        std::string page;
+        std::string details;   // the app of an app page or a screenshot
+        std::string before;    // the section the app page was opened from
+        int shot = -1;         // the screenshot shown
+        bool operator==(const NavState& o) const { return page == o.page && details == o.details && shot == o.shot; }
+    };
+    void GoBack();
+    void UpdateBackButton();
+    bool OnWindowEvent(const UltraCanvas::UCEvent& event);   // Alt+Left, the mouse's back button, the screenshot's keys
     void LayoutForSize(float width, float height);
     void SetStatus(const std::string& text, bool isError = false);
     void Alert(const std::string& message, bool isError = true);
@@ -192,13 +232,20 @@ private:
     // The cards of the apps into a wrapping grid, or the empty text.
     void FillGrid(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& grid, const std::vector<AppListing>& apps,
                   const std::string& idPrefix, const std::string& emptyText);
-    std::shared_ptr<UltraCanvas::UltraCanvasCard> MakeAppCard(const AppListing& l, const std::string& id);
+    // `touched`, when given, is asked before the card or its button does what it does; false: it does not (an advertisement's click).
+    std::shared_ptr<UltraCanvas::UltraCanvasCard> MakeAppCard(const AppListing& l, const std::string& id,
+                                                              const std::function<bool()>& touched = {});
     // A numbered row of "New and updated": the icon, the name, the version
     // line, the action.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeAppRow(const AppListing& l, const std::string& id, int number);
     // A compact row of "More from the publisher".
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeAppLink(const AppListing& l, const std::string& id);
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeHero(const AppListing& l);
+    // The hero's description: between the text and the screenshot when the
+    // window holds three columns, else under them.
+    void PlaceHeroAbout(float width);
+    std::weak_ptr<UltraCanvas::UltraCanvasContainer> heroAbout_;
+    int heroAboutOrder_ = 0;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeCategoryPills();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeWhyStrip();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeCodeRow();
@@ -212,6 +259,13 @@ private:
     // outcomes of the reports about the app are shown above it.
     void SendReportNow(const std::string& appId);
     void HideDetails();
+    // A screenshot of the app page at full size, the index into the app's
+    // screenshots; StepShot shows the previous (-1) or the next (+1).
+    void BuildShotPage();
+    void ShowShot(int index);
+    void StepShot(int delta);
+    void RebuildShot();
+    std::vector<std::string> ShotUrls() const;   // the app page's screenshots, resolved
     void RebuildDetails();
     std::string StateLine(const AppListing& l) const;
     // The facts under an app's name: the trial, the licence, the age, the
@@ -245,6 +299,7 @@ private:
         bool resume = false;   // Buy: the settings' open order, not a new one
         std::string country;   // Buy: where the buyer is (BuyerCountryNow), set when the job is queued
         std::string ref, via;  // Buy: the affiliate links followed (StoreSettings::ReferralFor, LastReferral), set when the job is queued
+        std::string promote;   // Buy: the advertisement for the app clicked last (StoreSettings::AdClickFor), as well
         AffiliateLink link;    // Referral: the ultrastore://r/ link to report to the payment service
     };
     struct JobResult {
@@ -285,6 +340,47 @@ private:
     bool HasJobFor(const std::string& appId) const;
     void StopJobThread();
 
+    // ===== advertisements (StoreAds.cpp) =====
+    // A page that has room for advertisements says so while it is built;
+    // they are asked for once the page is shown and stands still for a
+    // moment, so that no word is asked for on the way to the next, and the
+    // tiles go to the front of `grid` when the answer comes. `around` (a
+    // section of their own) shows itself with the first one. An answer is
+    // used again for some minutes, so a page built again keeps its tiles.
+    // `listed`: the apps a short list shows already, which are not shown
+    // again above it.
+    void OfferAdSlot(const std::string& page, AdQuestion question, const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& grid,
+                     const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& around = nullptr, std::set<std::string> listed = {});
+    void ClearAdSlots(const std::string& page);   // the page is about to be built again
+    void ServeAds();                         // soon: the slots of the page shown
+    void ServeAdsNow();
+    void StopAds();
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeAdTile(const Advertisement& ad, const std::string& id);   // null for one not to be shown here
+    void AdClicked(const Advertisement& ad);
+    void AdInstalled(const std::string& appId);
+    void HideAd(int64_t campaign);
+    void TellAds(std::vector<std::pair<std::string, AdEvent>> events);   // on a thread, nothing waits for it
+    struct AdSlot {
+        std::string page;
+        AdQuestion question;
+        std::set<std::string> listed;
+        std::weak_ptr<UltraCanvas::UltraCanvasContainer> grid, around;
+        std::vector<std::pair<int64_t, std::weak_ptr<UltraCanvas::UltraCanvasContainer>>> tiles;   // by campaign
+        bool filled = false;
+    };
+    struct AdAnswer {
+        std::vector<Advertisement> ads;
+        std::chrono::steady_clock::time_point at{};
+        bool asking = false;
+    };
+    void FillAdSlot(AdSlot& slot, const AdAnswer& answer);
+    std::vector<AdSlot> adSlots_;
+    std::map<std::string, AdAnswer> adAnswers_;   // by AdQuestion::Key
+    std::set<std::string> adsTold_;               // the tokens reported as shown
+    std::map<int64_t, int> adsShown_;             // how often this run showed a campaign
+    UltraCanvas::TimerId adTimer_ = UltraCanvas::InvalidTimerId;
+    int adTiles_ = 0;                             // for the tiles' names
+
     // ===== the account (StoreAccountPage.cpp) =====
     std::string AccountUrl() const;          // the setting, else the catalog's account_url
     AccountClient AccountClientNow() const;
@@ -301,6 +397,32 @@ private:
     void SignOutAccount(bool everywhere);
     void ForgetAccount(const std::string& why);   // the session is gone: the file removed, the pill reset
     void UpdateAccountPill();
+    // Who the pill names: the signed-in person of either account, or false.
+    bool PillProfile(AccountProfile& profile) const;
+
+    // ----- the ULTRA OS account (StoreAccountPage.cpp) -----
+    // The account every ULTRA OS application signs in with: the UltraStore
+    // portal's (Server/UltraStorePortal, *One sign-in for every service*),
+    // through UltraAccountCore. Signing in is the browser's - the password
+    // is typed into the account's own page - and the session is the
+    // machine's, shared with UltraAccount, UltraFeedback and the rest
+    // (UltraAccount::Session). It is the store's account unless the
+    // settings or the catalog name an account service of the earlier kind
+    // (AccountUrl), which then keeps the pages above.
+    bool UltraAccountInUse() const;          // built with the client, and no such service named
+    void LoadUltraAccount();                 // the shared session as it is on disk: no network
+    void StartUltraSignIn(bool create);      // the browser sign-in, on a thread
+    void CancelUltraSignIn();
+    void StopUltraSignIn();                  // ends and joins the thread
+    void SignOutUltraAccount();
+    void OpenUltraAccountPage();             // the account's own page, in the browser
+    void BuildUltraSignIn(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& form);
+    void BuildUltraAccount();                // the account page for it
+    // The account's access token for a checkout at `paymentUrl`, renewed if
+    // it has run out - or "" when nobody is signed in, or the payment
+    // service is not the account's own (PaymentServiceIsTheAccounts). Asks
+    // the account: a job thread's call.
+    std::string CheckoutToken(const std::string& paymentUrl) const;
     void SyncAccountLicences();              // the AccountSync job
     // One request on a thread, its value handled on the UI thread; a
     // failure goes to the status line, a "signed_out" answer forgets the session.
@@ -359,6 +481,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> root_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> header_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> backButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> logoButton_;
     std::map<std::string, std::shared_ptr<UltraCanvas::UltraCanvasButton>> navButtons_;   // page id -> pill
     std::shared_ptr<UltraCanvas::UltraCanvasBadge> updatesBadge_;
@@ -366,11 +489,18 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton> refreshButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> settingsButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> accountButton_;
-    static constexpr int kHeaderLevels = 4;
-    static constexpr float kSearchMinWidth = 120.0f;
+    static constexpr int kHeaderLevels = 5;
+    static constexpr float kSearchMinWidth = 120.0f;        // the design's pixels
+    static constexpr float kSearchTightMinWidth = 64.0f;    // at the last level
+    float SearchMinWidth() const;                           // the window's pixels, at the level in force
+    std::map<std::string, float> navWidths_;                // page id -> the pill's width, the design's pixels
     int headerLevel_ = 0;
-    float headerNeed_[kHeaderLevels] = {0, 0, 0, 0};   // measured per level, 0 not yet
+    float headerNeed_[kHeaderLevels] = {0, 0, 0, 0, 0};   // measured per level, 0 not yet
     bool headerLevelPosted_ = false;
+    float shellUnit_ = 0.0f;                // the unit the shell was built at
+    bool shellRebuildPosted_ = false;
+    std::string statusText_;                // the status line's, for a rebuilt shell
+    bool statusIsError_ = false;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> pageHost_;
     std::shared_ptr<UltraCanvas::UltraCanvasCollapsiblePanel> downloads_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> queueList_;
@@ -378,6 +508,10 @@ private:
     std::map<std::string, std::shared_ptr<UltraCanvas::UltraCanvasContainer>> pages_;
     std::string currentPage_ = "discover";
     std::string pageBeforeDetails_ = "discover";
+    std::vector<NavState> history_;          // the pages shown before this one, the last on top
+    NavState shown_;                         // the page shown now, as the history keeps it
+    bool goingBack_ = false;                 // ShowPage from GoBack: nothing goes on the history
+    static constexpr size_t kHistoryLength = 50;
 
     // Discover
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> discoverBody_;
@@ -408,6 +542,11 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> reportKind_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea> reportText_;
     bool reportOpen_ = false;
+    // Screenshot
+    std::shared_ptr<UltraCanvas::UltraCanvasZoomPanImage> shotImage_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> shotTitle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> shotPrev_, shotNext_;
+    int shotIndex_ = 0;
     // The account
     AccountSession account_;                 // this machine's session, from <root>/account.json
     std::optional<Me> me_;                   // as last fetched
@@ -429,6 +568,15 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea> apAbout_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> apCurrentPassword_, apNewPassword_, apTotpCode_, apDeletePassword_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> accountUrlInput_;
+    // The ULTRA OS account: the shared session as last read, and a browser
+    // sign-in under way.
+    struct UltraSignInRun { std::atomic<bool> cancelled{false}; };
+    bool ultraSignedIn_ = false;
+    std::string ultraUrl_, ultraEmail_, ultraName_;
+    std::shared_ptr<UltraSignInRun> ultraRun_;
+    std::thread ultraThread_;
+    std::string ultraSignInUrl_;             // the page the browser was sent to, to open again
+    bool ultraCreating_ = false;
     // Settings
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> channelDropdown_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> languageInput_;
@@ -456,8 +604,12 @@ private:
     std::map<std::string, std::string> picturePaths_;                                            // url -> file
     std::map<std::string, std::vector<std::weak_ptr<UltraCanvas::UltraCanvasUIElement>>> pictureWaiters_;
 
-    static constexpr int kMinWidth = 900;
+    static constexpr int kMinWidth = 900;    // the design's pixels
     static constexpr int kMinHeight = 560;
+    int minWidth_ = kMinWidth;               // the window's, set when it is made (the window keeps them)
+    int minHeight_ = kMinHeight;
+    int MinWidth() const;
+    int MinHeight() const;
 };
 
 } // namespace UltraStore::Ui

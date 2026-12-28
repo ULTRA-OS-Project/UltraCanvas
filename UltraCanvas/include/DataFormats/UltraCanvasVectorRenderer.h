@@ -1,5 +1,7 @@
 // UltraCanvasVectorRenderer.h
 // Vector Graphics Rendering for UltraCanvas
+// Version: 2.6.0 - a picture is drawn from pixels made for its size on the device (DrawPicture):
+//                  zoomed in, it was a copy the size of its box in the drawing's units, stretched
 // Version: 2.5.0 - MinStrokeOpacity: in artwork with fills a stroke thinner than MinStrokePixels
 //                  is drawn with the ink of its own width; line art keeps solid hairlines
 // Version: 2.4.0 - a Picture transparency (a picture's brightness as the level) drawn as a mask
@@ -7,7 +9,7 @@
 //                 drawn at device resolution and repeated - bitmap fills among them
 // Version: 2.2.0 - FillCurrentPath: the fill under the style's fill rule
 // Version: 2.1.1
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 //
 // REFACTORED: Removed IVectorRenderer, IVectorVisitor, SoftwareVectorRenderer,
@@ -18,9 +20,11 @@
 #include "DataFormats/UltraCanvasVectorStorage.h"
 #include "DataFormats/UltraCanvasVectorGeometry.h"
 #include "UltraCanvasRenderContext.h"
+#include <cstdint>
 #include <stack>
 #include <memory>
 #include <chrono>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -245,7 +249,29 @@ namespace UltraCanvas {
                 return std::hash<const void*>()(k.data) ^ (k.size * 0x9e3779b97f4a7c15ULL);
             }
         };
-        std::unordered_map<InlineImageKey, std::shared_ptr<UCImage>, InlineImageKeyHash> inlineImageCache;
+        // A picture's pixels as it was last drawn (DrawPicture): made for
+        // the size the picture had on the device, not for the size of its
+        // box in the drawing's units, and kept so that a frame drawing it
+        // again at that size decodes nothing.
+        struct PictureLevel {
+            std::shared_ptr<UCPixmap> pixmap;
+            int width = 0, height = 0;   // the pixels asked for
+            uint64_t lastDrawn = 0;      // pictureTick when it was last drawn
+        };
+        struct InlineImage {
+            std::shared_ptr<UCImage> image;   // null: the source did not decode
+            PictureLevel level;
+        };
+        std::unordered_map<InlineImageKey, InlineImage, InlineImageKeyHash> inlineImageCache;
+        // The same for a picture the drawing names by its file path.
+        std::unordered_map<std::string, PictureLevel> fileImageLevels;
+        uint64_t pictureTick = 0;
+        // Draws `picture` stretched over `box` from the smallest halving of
+        // its own pixels that still has one for every device pixel of the box.
+        void DrawPicture(UCImage& picture, PictureLevel& level, const Rect2Dd& box);
+        // Lets go of the pixels of the pictures drawn longest ago once those
+        // held pass a budget; `keep` is the one being drawn.
+        void TrimPictureLevels(const PictureLevel* keep);
         bool silhouetteMode = false;   // painting black into an offscreen raster
         void DrawElementBody(const VectorElement& element);
         void RenderWithEffects(const VectorElement& element);

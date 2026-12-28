@@ -1,17 +1,19 @@
 // core/UltraCanvasAppearanceSettings.cpp
 // Appearance.conf: the text and back, the choices over the host, the file.
+// Version: 1.3.0 - one application's own file: FileNameFor, FilePathFor, LoadFor, SaveFor
 // Version: 1.2.0 - Save(error): the system's reason when the file cannot be written
 // Version: 1.1.1 - Save: the replace is tried again while another program holds the file
 //                  (Windows), then written in place - a quick second choice no longer fails
 // Version: 1.1.0 - lighttext=firm|plain
 // Version: 1.0.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework
 #include "UltraCanvasAppearanceSettings.h"
 #include "UltraCanvasSettingsFolder.h"
 #include "UltraCanvasPathUtf8.h"
 
 #include <chrono>
+#include <cctype>
 #include <cerrno>
 #include <cstdio>
 #include <fstream>
@@ -86,7 +88,7 @@ namespace UltraCanvas {
         return out;
     }
 
-    bool AppearanceSettings::ApplyTo(HostAppearance& host) const {
+    bool AppearanceSettings::ApplyTo(HostAppearance& host, const std::string& mark) const {
         bool applied = false;
         if (look == "light" || look == "dark") { host.dark = look == "dark"; applied = true; }
         if (accent != "system") {
@@ -98,7 +100,7 @@ namespace UltraCanvas {
         if (scale != 1.0 && scale >= 0.5 && scale <= 4.0) { host.textScale *= scale; applied = true; }
         if (contrast == "high" || contrast == "normal") { host.highContrast = contrast == "high"; applied = true; }
         if (lightText == "plain") { host.firmLightText = false; applied = true; }
-        if (applied) host.source += "+settings";
+        if (applied) host.source += mark;
         return applied;
     }
 
@@ -108,17 +110,82 @@ namespace UltraCanvas {
         return folder / "Appearance.conf";
     }
 
+    namespace {
+        AppearanceSettings LoadFile(const std::filesystem::path& path) {
+            if (path.empty()) return {};
+            std::ifstream in(path, std::ios::binary);
+            if (!in) return {};   // no file yet: the host's look
+            std::ostringstream text;
+            text << in.rdbuf();
+            return AppearanceSettings::Parse(text.str());
+        }
+
+        bool SaveFile(const AppearanceSettings& settings, const std::filesystem::path& path, std::string* error);
+    }
+
     AppearanceSettings AppearanceSettings::Load() {
-        const std::filesystem::path path = FilePath();
-        if (path.empty()) return {};
-        std::ifstream in(path, std::ios::binary);
-        if (!in) return {};   // no file yet: the host's look
-        std::ostringstream text;
-        text << in.rdbuf();
-        return Parse(text.str());
+        return LoadFile(FilePath());
     }
 
     bool AppearanceSettings::Save(std::string* error) const {
+        return SaveFile(*this, FilePath(), error);
+    }
+
+    std::string AppearanceSettings::FileNameFor(const std::string& app) {
+        // A program that names itself by argv[0] gives a path: the file is
+        // named after the program, wherever it was started from - the part
+        // after the last separator, without Windows' ".exe".
+        std::string base = app;
+        if (const size_t slash = base.find_last_of("/\\"); slash != std::string::npos) base.erase(0, slash + 1);
+        if (base.size() > 4) {
+            std::string tail = base.substr(base.size() - 4);
+            for (char& c : tail) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (tail == ".exe") base.erase(base.size() - 4);
+        }
+        if (base.empty()) return {};
+        std::string name;
+        name.reserve(base.size());
+        for (const char c : base) {
+            const unsigned char u = static_cast<unsigned char>(c);
+            // Letters, digits, '-', '_' and '.' as they are, and every byte
+            // of a character outside ASCII (the name is UTF-8); the rest - a
+            // separator, a space, what Windows refuses in a name - is '_'.
+            const bool keep = u >= 0x80 || std::isalnum(u) || c == '-' || c == '_' || c == '.';
+            name += keep ? c : '_';
+        }
+        return "Appearance." + name + ".conf";
+    }
+
+    std::filesystem::path AppearanceSettings::FilePathFor(const std::string& app) {
+        const std::string name = FileNameFor(app);
+        const std::filesystem::path folder = UltraCanvasSettingsFolder();
+        if (name.empty() || folder.empty()) return {};
+        return folder / PathFromUtf8(name);
+    }
+
+    AppearanceSettings AppearanceSettings::LoadFor(const std::string& app) {
+        return LoadFile(FilePathFor(app));
+    }
+
+    bool AppearanceSettings::SaveFor(const std::string& app, std::string* error) const {
+        if (error) error->clear();
+        const std::filesystem::path path = FilePathFor(app);
+        if (path.empty()) {
+            if (error) *error = app.empty() ? "the application has no name" : "no settings folder";
+            return false;
+        }
+        if (IsSystem()) {
+            // Nothing of its own left: no file, as before the first choice.
+            std::error_code ec;
+            std::filesystem::remove(path, ec);
+            if (ec && error) *error = "cannot remove " + PathToUtf8(path.filename()) + ": " + ec.message();
+            return !ec;
+        }
+        return SaveFile(*this, path, error);
+    }
+
+    namespace {
+    bool SaveFile(const AppearanceSettings& settings, const std::filesystem::path& path, std::string* error) {
         // The system's words for why a step failed, for the person to read
         // ("Access is denied", "The process cannot access the file because
         // it is being used by another process").
@@ -128,12 +195,11 @@ namespace UltraCanvas {
         };
         auto lastErrno = [] { return std::error_code(errno, std::generic_category()); };
         if (error) error->clear();
-        const std::filesystem::path path = FilePath();
         if (path.empty()) return fail("no settings folder", {});
         std::error_code ec;
         std::filesystem::create_directories(path.parent_path(), ec);
         if (ec) return fail("cannot create the settings folder", ec);
-        const std::string text = Serialize();
+        const std::string text = settings.Serialize();
         std::filesystem::path temp = path;
         temp += ".tmp";
         {
@@ -176,5 +242,6 @@ namespace UltraCanvas {
         if (!out) return fail("cannot write it", lastErrno());
         return true;
     }
+    }   // namespace
 
 } // namespace UltraCanvas

@@ -3,6 +3,7 @@
 # formatting, the Browse pager, the SQL runner - without a window. Compiles
 # the engine sources directly, as Tests/UltraFIBU does, so it runs where the
 # UI library cannot be built. Enabled by ULTRACANVAS_BUILD_ULTRADBADMIN_TESTS.
+# Version: 0.7.0 - UltraLocalisation: the engine's messages go through Tr
 # Version: 0.6.0 - the relay's sign-in in UltraDBAdminRelayTests
 # Version: 0.5.0 - the relay program (its listener, UltraNet's WebSocket, the engine through it)
 # Version: 0.4.0 - the SSH tunnel program (UltraNet's SSH plug-in, a bastion, both servers)
@@ -20,6 +21,7 @@ set(_dbadmin_engine
     ${_dbadmin}/engine/DbAdminCompletion.cpp
     ${_dbadmin}/engine/DbAdminCompare.cpp
     ${_dbadmin}/engine/DbAdminConnections.cpp
+    ${_dbadmin}/engine/DbAdminDocuments.cpp
     ${_dbadmin}/engine/DbAdminDump.cpp
     ${_dbadmin}/engine/DbAdminEditBuffer.cpp
     ${_dbadmin}/engine/DbAdminExport.cpp
@@ -52,14 +54,15 @@ include(CTest)
 # search, the schema dump, snippets, the console's helpers, the row form's
 # types), and the schema suite (relations, routines, the server views):
 # three programs over the same sources.
-foreach(_suite UltraDBAdminEngineTests UltraDBAdminOperationsTests UltraDBAdminSchemaTests)
+foreach(_suite UltraDBAdminEngineTests UltraDBAdminOperationsTests UltraDBAdminSchemaTests
+               UltraDBAdminServersTests)
     add_executable(${_suite} ${_suite}.cpp ${_dbadmin_engine})
     target_compile_features(${_suite} PRIVATE cxx_std_20)
     target_include_directories(${_suite} PRIVATE
         ${_dbadmin}/engine
         ${CMAKE_SOURCE_DIR}/UltraCanvas/include
         ${CMAKE_SOURCE_DIR}/UltraCanvas/third_party/yyjson)
-    target_link_libraries(${_suite} PRIVATE UltraDatabase UltraVault Threads::Threads)
+    target_link_libraries(${_suite} PRIVATE UltraDatabase UltraVault UltraLocalisation Threads::Threads)
     set_target_properties(${_suite} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 endforeach()
 
@@ -68,6 +71,10 @@ add_test(NAME UltraDBAdminEngine COMMAND UltraDBAdminEngineTests
 add_test(NAME UltraDBAdminOperations COMMAND UltraDBAdminOperationsTests
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 add_test(NAME UltraDBAdminSchema COMMAND UltraDBAdminSchemaTests
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+# SQL Server and MongoDB: the dialect and the JSON helpers always, the live
+# parts against ULTRADB_TEST_MSSQL_* / ULTRADB_TEST_MONGO_* servers.
+add_test(NAME UltraDBAdminServers COMMAND UltraDBAdminServersTests
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 # Connections through a real SSH tunnel: the store, UltraDatabase's tunnel
@@ -81,7 +88,7 @@ if(TARGET UltraNet AND TARGET UltraNetSshPlugin)
         ${_dbadmin}/engine
         ${CMAKE_SOURCE_DIR}/UltraCanvas/include
         ${CMAKE_SOURCE_DIR}/UltraCanvas/third_party/yyjson)
-    target_link_libraries(UltraDBAdminTunnelTests PRIVATE UltraDatabase UltraVault UltraNet Threads::Threads)
+    target_link_libraries(UltraDBAdminTunnelTests PRIVATE UltraDatabase UltraVault UltraNet UltraLocalisation Threads::Threads)
     add_dependencies(UltraDBAdminTunnelTests UltraNetSshPlugin)
     target_compile_definitions(UltraDBAdminTunnelTests PRIVATE
         ULTRADBADMIN_TEST_SSH_PLUGIN_DIR="$<TARGET_FILE_DIR:UltraNetSshPlugin>")
@@ -105,7 +112,7 @@ if(TARGET UltraNet AND UNIX AND NOT EMSCRIPTEN)
         ${_dbadmin}/engine
         ${CMAKE_SOURCE_DIR}/UltraCanvas/include
         ${CMAKE_SOURCE_DIR}/UltraCanvas/third_party/yyjson)
-    target_link_libraries(UltraDBAdminRelayTests PRIVATE UltraDatabase UltraVault UltraNet Threads::Threads)
+    target_link_libraries(UltraDBAdminRelayTests PRIVATE UltraDatabase UltraVault UltraNet UltraLocalisation Threads::Threads)
     set_target_properties(UltraDBAdminRelayTests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     # The OpenID Connect sign-in, where the relay itself has it. The relay
     # checks signatures through UltraCrypt; the test makes its tokens with

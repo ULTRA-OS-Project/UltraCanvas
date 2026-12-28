@@ -40,6 +40,9 @@
 // A message is assembled from however many reads it takes, up to
 // options.maxMessageBytes (64 MB unless set): past it the connection ends
 // with close 1009 before the memory is spent. Reconnecting is the owner's.
+// Version: 0.5.1 - libcurl's handle trusts what the HTTP client trusts (ApplyCaTrust: the Android
+//                  system roots, the Windows store with best-effort revocation); a failed connect
+//                  says curl's specific reason
 // Version: 0.5.0 - UltraNet's own client where libcurl has no WebSockets (macOS through 15, some
 //                  distributions), and with ULTRANET_WEBSOCKET_CLIENT=own
 // Version: 0.4.2 - through the proxy setting, as a CONNECT tunnel (UltraNetCurlProxy.h)
@@ -55,6 +58,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetCurlProxy.h"
+#include "UltraNetHttpEasy.h"   // ApplyCaTrust
 #include "UltraNetWebSocketOwn.h"
 
 #include <curl/curl.h>
@@ -506,6 +510,10 @@ UltraNetHandle UltraNet_WebSocketConnect(
                      static_cast<long>(options.connectTimeoutMs));
     curl_easy_setopt(c->easy, CURLOPT_SSL_VERIFYPEER, options.verifyTls ? 1L : 0L);
     curl_easy_setopt(c->easy, CURLOPT_SSL_VERIFYHOST, options.verifyTls ? 2L : 0L);
+    // The same trust anchors as an https:// request: without them libcurl
+    // for Android has an empty store (every wss:// fails verification), and
+    // Schannel fails when a CRL cannot be fetched.
+    ultranet_internal::ApplyCaTrust(c->easy, UltraNet_GetConfig().caBundlePath);
     curl_easy_setopt(c->easy, CURLOPT_NOSIGNAL, 1L);
 #ifdef CURLWS_NOAUTOPONG
     // The receiver answers PINGs itself (one PONG each, every libcurl).
@@ -526,11 +534,20 @@ UltraNetHandle UltraNet_WebSocketConnect(
     c->slist = BuildSlist(headers);
     if (c->slist) curl_easy_setopt(c->easy, CURLOPT_HTTPHEADER, c->slist);
 
+    char curlError[CURL_ERROR_SIZE];
+    curlError[0] = '\0';
+    curl_easy_setopt(c->easy, CURLOPT_ERRORBUFFER, curlError);
     CURLcode rc = curl_easy_perform(c->easy);
+    curl_easy_setopt(c->easy, CURLOPT_ERRORBUFFER, static_cast<char*>(nullptr));
     if (rc != CURLE_OK) {
         const auto cbs = CallbacksSnapshot();
         c->state.store(UltraNetWebSocketState::Error, std::memory_order_release);
-        if (cbs.onError) cbs.onError(c->handle, curl_easy_strerror(rc));
+        // curl's specific reason when it left one, else the error class.
+        std::string why(curlError);
+        while (!why.empty() && (why.back() == '\n' || why.back() == '\r' || why.back() == ' '))
+            why.pop_back();
+        if (why.empty()) why = curl_easy_strerror(rc);
+        if (cbs.onError) cbs.onError(c->handle, why);
         return UltraNetInvalidHandle;
     }
     c->state.store(UltraNetWebSocketState::Open, std::memory_order_release);

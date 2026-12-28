@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.71*
+- **A theme of its own: System, Light or Dark.** A Theme button beside the title opens the choice. System follows the desktop, Light and Dark hold for UltraCleaner alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-11-29 *0.70*
 - **Sizes as you write them.** The free space, the recoverable sizes and the
   volumes' sizes follow the system's regional settings ("1,5 GB" in German)

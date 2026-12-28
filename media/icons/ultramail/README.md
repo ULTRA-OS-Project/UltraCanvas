@@ -16,7 +16,8 @@ a 16 px grid.
   - Actions: `send`, `attach`, `cloud`, `check` (save, confirm),
     `arrow-right` (continue), `trash`, `edit`, `code` (HTML source),
     `info`, `unlock`, `user-add`, `group-add`, `signature`, `globe`
-    (browser sign-in), `filter` (the message list's filter panel).
+    (browser sign-in), `filter` (the message list's filter panel),
+    `spellcheck` (the compose window's Spelling button).
 - **Dialog headers** (`Theme::MakeDialogHeader`, drawn tinted in the accent
   colour): `account-add`, `envelope`, `lock`, `globe`, `server`,
   `hourglass`, `signature`.

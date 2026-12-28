@@ -9,7 +9,7 @@ The two classes every element derives from, and the elements the catalogue names
 | Element | What it is for | Callbacks |
 |---|---|---|
 | [`UltraCanvasLabeledToggleBase`](../Elements/UltraCanvasLabeledToggleBase.md) |  | `onStateChanged`, `onChecked`, `onUnchecked`, `onIndeterminate` (+5 inherited) |
-| [`UltraCanvasMediaSurface`](../Elements/UltraCanvasMediaSurface.md) |  | `onNavigate`, `onViewChanged`, `onFilesDropped`, `onDecodeFailed` (+5 inherited) |
+| [`UltraCanvasMediaSurface`](../Elements/UltraCanvasMediaSurface.md) |  | `onNavigate`, `onViewChanged`, `onTap`, `onFilesDropped`, `onDecodeFailed` (+5 inherited) |
 | [`UltraCanvasUIElement`](../Elements/UltraCanvasUIElement.md) |  | `eventCallback`, `onPopupAboutToClose`, `onPopupClosed`, `onPopupOpened`, `SetEventCallback` |
 
 ---

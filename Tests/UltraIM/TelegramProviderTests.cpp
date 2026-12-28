@@ -14,6 +14,23 @@
 // the ones no longer used taken out of TDLib's database; a kind TDLib has
 // none of, or a proxy it refuses, takes Telegram off the network instead of
 // connecting directly, and fails a sign-in before anything is started.
+// Which libtdjson is loaded: the one ULTRAIM_TDJSON_PATH names, and no other.
+// Version: 0.1.19 - blocking people: on the list by name, the last first; unblocked, off it
+// Version: 0.1.18 - reporting in Telegram's steps (a reason, the messages, words); the report as made
+// Version: 0.1.17 - bans: Carol may not ban; Alice bans a member of the supergroup (out of it, on the
+//                   list of the banned), unbans them (off it); a basic group lists none
+// Version: 0.1.16 - when Bob was last online, on the presence, the chat and the contact
+// Version: 0.1.15 - the library ULTRAIM_TDJSON_PATH names wins over the bundled one, and is not replaced by it
+// Version: 0.1.14 - reacting: an emoji given, seen by both and marked as one's own, another in its place,
+//                   taken back; the choices; the paid star and one that is not offered refused; on a
+//                   message further back than those kept
+// Version: 0.1.13 - reactions: each emoji and its count, the paid star first, a custom emoji left out, and
+//                   taken back again
+// Version: 0.1.12 - UltraIMSendOptions::picture: the original goes as a file, a prepared picture as it is
+// Version: 0.1.11 - pictures as Telegram takes them: the JPEG the application makes of a camera's picture
+//                   with its size, a small PNG as it is, a strip and an animation as files, and a photo
+//                   Telegram refuses (at once, or after the message was made) sent as a file instead
+// Version: 0.1.10 - a profile picture whose first download fails is fetched all the same
 // Version: 0.1.9 - the proxy setting
 // Version: 0.1.8 - a supergroup: its members (a page of 200 out of more) and creator, and the count after one leaves
 // Version: 0.1.7 - a group after it is made: its members and creator, renamed, a member taken out (by its
@@ -25,7 +42,7 @@
 // Version: 0.1.2 - the code asked for another way
 // Version: 0.1.1 - the step timeout
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"
@@ -41,10 +58,13 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -265,6 +285,24 @@ std::string CreateSupergroup(int64_t owner, const std::string& title, const std:
     return std::to_string(TdInt(TdJsonLibrary::Instance().Execute(r)["id"]));
 }
 
+// Reactions on a message, as its readers leave them (the fake's own
+// request): each emoji with its count, "paid" for the paid star and
+// "custom" for a custom emoji. The fake's answer.
+TdObject SetReactions(const std::string& messageId, const std::vector<std::pair<std::string, int>>& reactions) {
+    TdObject r = TdObject::MakeObject();
+    r.Set("@type", TdObject("fakeSetReactions"));
+    r.Set("message_id", TdObject(static_cast<int64_t>(std::stoll(messageId))));
+    TdObject list = TdObject::MakeArray();
+    for (const auto& e : reactions) {
+        TdObject one = TdObject::MakeObject();
+        one.Set("emoji", TdObject(e.first));
+        one.Set("count", TdObject(static_cast<int64_t>(e.second)));
+        list.Append(one);
+    }
+    r.Set("reactions", list);
+    return TdJsonLibrary::Instance().Execute(r);
+}
+
 // A file to send: a few bytes under `base`.
 std::string WriteFile(const fs::path& base, const std::string& name) {
     const std::string path = UltraCanvas::PathToUtf8(base / UltraCanvas::PathFromUtf8(name));
@@ -292,6 +330,41 @@ bool WaitAttachment(const std::function<void(UltraIMAttachmentCallback)>& start,
     std::unique_lock<std::mutex> lock(mutex);
     cv.wait_for(lock, std::chrono::seconds(10), [&]() { return done; });
     return ok;
+}
+
+void NameTdJson(const std::string& path) {
+#if defined(_WIN32)
+    _wputenv_s(L"ULTRAIM_TDJSON_PATH", UltraCanvas::PathFromUtf8(path).c_str());   // path-string-ok: wide path
+#else
+    setenv("ULTRAIM_TDJSON_PATH", path.c_str(), 1);
+#endif
+}
+
+// Which libtdjson: the one ULTRAIM_TDJSON_PATH names, whatever is bundled.
+// Before anything else - a library, once loaded, stays - and the variable
+// stays on the stand-in: with a developer's own set to the real TDLib, the
+// tests that follow would be talking to Telegram.
+void TestLibraryNamed() {
+    TdJsonLibrary& library = TdJsonLibrary::Instance();
+    const fs::path fake = UltraCanvas::PathFromUtf8(ULTRAIM_TEST_FAKE_TDJSON);
+    // The bundled one: a library that loads, told apart by how it is written.
+    const std::string bundled = UltraCanvas::PathToUtf8(fake.parent_path() / "." / fake.filename());
+    CHECK(fs::exists(UltraCanvas::PathFromUtf8(bundled)));
+    CHECK(bundled != ULTRAIM_TEST_FAKE_TDJSON);
+
+    // One that is not there: said so, and the bundled one is left alone.
+    const std::string missing = UltraCanvas::PathToUtf8(fake.parent_path() / "no-such-tdjson");
+    NameTdJson(missing);
+    std::string error;
+    CHECK(!library.Load({bundled}, error));
+    CHECK(!library.IsLoaded());
+    CHECK(error.find("ULTRAIM_TDJSON_PATH") != std::string::npos);
+    CHECK(error.find(missing) != std::string::npos);
+    CHECK(error.find(bundled) == std::string::npos);
+
+    NameTdJson(ULTRAIM_TEST_FAKE_TDJSON);
+    CHECK(library.Load({bundled}, error));
+    CHECK(library.GetPath() == ULTRAIM_TEST_FAKE_TDJSON);
 }
 
 void TestTelegram() {
@@ -438,6 +511,15 @@ void TestTelegram() {
     UltraIMResult found;
     CHECK(!WaitConversation([&](UltraIMConversationCallback cb) { alice->AddContact("@nobody", cb); }, none, &found));
     CHECK(found.code == UltraIMResultCode::NotFound);
+    // Bob's profile picture is asked for as soon as Alice finds him - and
+    // that first download fails, as when a connection drops: it is tried
+    // again, and the picture is there further down all the same.
+    {
+        TdObject failNext = TdObject::MakeObject();
+        failNext.Set("@type", TdObject("fakeFailDownloads"));
+        failNext.Set("count", TdObject(static_cast<int64_t>(1)));
+        CHECK(TdType(TdJsonLibrary::Instance().Execute(failNext)) == "ok");
+    }
     CHECK(WaitConversation([&](UltraIMConversationCallback cb) { alice->AddContact("@bob", cb); }, dm));
     CHECK(!dm.isGroup && dm.directContactId == std::to_string(bobId) && dm.title == "Bob");
     CHECK(WaitConversation([&](UltraIMConversationCallback cb) { alice->AddContact("+1 (555) 000-2", cb); }, again));
@@ -503,6 +585,157 @@ void TestTelegram() {
     CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
         return e.type == UltraIMEventType::MessageUpdate && e.message.clientMessageId == "alice-1";
     }));
+    // Reactions, as a channel's readers leave them: each emoji with its
+    // count, the paid star first and then the most chosen, a custom emoji
+    // left out; and gone again when they are taken back.
+    {
+        const std::string star = "\xE2\xAD\x90", heart = "\xE2\x9D\xA4\xEF\xB8\x8F",
+                          thumbs = "\xF0\x9F\x91\x8D";
+        CHECK(TdType(SetReactions(got.message.messageId, {{thumbs, 3}, {"custom", 9}, {heart, 5}, {"paid", 2}})) == "ok");
+        const std::vector<std::pair<std::string, int>> expected = {{star, 2}, {heart, 5}, {thumbs, 3}};
+        CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == got.message.messageId &&
+                   e.message.reactions == expected && e.message.text == "hi bob!";
+        }));
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == sent.message.messageId &&
+                   e.message.reactions == expected;
+        }));
+        CHECK(TdType(SetReactions(got.message.messageId, {})) == "ok");
+        CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == got.message.messageId &&
+                   e.message.reactions.empty();
+        }));
+        CHECK(TdType(SetReactions("1", {{thumbs, 1}})) != "ok");     // no such message
+    }
+    // Reporting, in Telegram's steps: the chat as a whole first asks for a
+    // reason; Spam then wants the messages, and with one named is made;
+    // Other asks for words, which it needs.
+    {
+        CHECK(bob->CanReport());
+        const std::string there = got.conversationId, id = got.message.messageId;
+        const auto report = [&](const std::vector<std::string>& ids, const std::string& option, const std::string& text,
+                                UltraIMResult& r, UltraIMReportState& state) {
+            std::promise<std::pair<UltraIMResult, UltraIMReportState>> p;
+            auto f = p.get_future();
+            bob->Report(there, ids, option, text, [&p](const UltraIMResult& result, const UltraIMReportState& s) {
+                p.set_value({result, s});
+            });
+            CHECK(f.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+            auto answer = f.get();
+            r = answer.first;
+            state = answer.second;
+        };
+        UltraIMResult r;
+        UltraIMReportState state;
+        report({}, "", "", r, state);
+        CHECK(r.success && state.step == UltraIMReportStep::ChooseOption && state.title == "Report");
+        CHECK(state.options.size() == 2 && state.options[0].text == "Spam" && state.options[1].text == "Other");
+        const std::string spam = state.options.empty() ? "" : state.options[0].id;
+        const std::string other = state.options.size() < 2 ? "" : state.options[1].id;
+        report({}, spam, "", r, state);
+        CHECK(r.success && state.step == UltraIMReportStep::ChooseMessages);
+        report({id}, spam, "", r, state);
+        CHECK(r.success && state.step == UltraIMReportStep::Done);
+        TdObject last = TdObject::MakeObject();
+        last.Set("@type", TdObject("fakeLastReport"));
+        last = TdJsonLibrary::Instance().Execute(last);
+        CHECK(last["option_id"].GetString() == spam && last["message_ids"].GetElements().size() == 1 &&
+              std::to_string(TdInt(last["message_ids"].GetElements()[0])) == id);
+        report({}, other, "", r, state);
+        CHECK(r.success && state.step == UltraIMReportStep::AddText && !state.textOptional && !state.optionId.empty());
+        const std::string words = state.optionId;
+        report({}, words, "Pretends to be my bank", r, state);
+        CHECK(r.success && state.step == UltraIMReportStep::Done);
+        last = TdObject::MakeObject();
+        last.Set("@type", TdObject("fakeLastReport"));
+        last = TdJsonLibrary::Instance().Execute(last);
+        CHECK(last["text"].GetString() == "Pretends to be my bank" && last["message_ids"].GetElements().empty());
+        report({"not-a-message"}, spam, "", r, state);
+        CHECK(!r && r.code == UltraIMResultCode::InvalidArgument);
+    }
+    // Blocking people: Bob blocks Alice and Carol (on his list by name, the
+    // last first), not himself; unblocked, Alice is off it.
+    {
+        const auto blockedOf = [&](TelegramProvider* who, UltraIMResult& r) {
+            std::promise<std::pair<UltraIMResult, std::vector<UltraIMContact>>> p;
+            auto f = p.get_future();
+            who->FetchBlockedContacts([&p](const UltraIMResult& result, const std::vector<UltraIMContact>& l) {
+                p.set_value({result, l});
+            });
+            CHECK(f.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+            auto answer = f.get();
+            r = answer.first;
+            return answer.second;
+        };
+        const std::string a = std::to_string(aliceId);
+        UltraIMResult r;
+        CHECK(blockedOf(bob.get(), r).empty() && r.success);
+        CHECK(Await([&](UltraIMResultCallback cb) { bob->BlockContact(a, cb); }).success);
+        CHECK(Await([&](UltraIMResultCallback cb) { bob->BlockContact(carolId, cb); }).success);
+        std::vector<UltraIMContact> list = blockedOf(bob.get(), r);
+        CHECK(r.success && list.size() == 2);
+        CHECK(list.size() == 2 && list[0].contactId == carolId && list[0].displayName == "Carol Smith" &&
+              list[1].contactId == a);
+        UltraIMResult self = Await([&](UltraIMResultCallback cb) { bob->BlockContact(std::to_string(bobId), cb); });
+        CHECK(!self && self.code == UltraIMResultCode::InvalidArgument);
+        CHECK(Await([&](UltraIMResultCallback cb) { bob->UnblockContact(a, cb); }).success);
+        list = blockedOf(bob.get(), r);
+        CHECK(r.success && list.size() == 1 && !list.empty() && list[0].contactId == carolId);
+        CHECK(Await([&](UltraIMResultCallback cb) { bob->UnblockContact(carolId, cb); }).success);
+        CHECK(blockedOf(bob.get(), r).empty());
+    }
+    // Reacting: one's own emoji on a message, seen by both sides and marked
+    // as given on one's own only; one each, so another takes its place.
+    {
+        using Reactions = std::vector<std::pair<std::string, int>>;
+        const std::string thumbs = "\xF0\x9F\x91\x8D", fire = "\xF0\x9F\x94\xA5", star = "\xE2\xAD\x90",
+                          balloon = "\xF0\x9F\x8E\x88";
+        CHECK(UltraIM_HasCapability(bob->GetCapabilities(), UltraIMCapabilityFlags::Reactions));
+        const std::string there = got.conversationId, id = got.message.messageId;
+        const auto shows = [&id](Events& events, const Reactions& all, const std::vector<std::string>& own) {
+            return events.WaitFor([&](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == id &&
+                       e.message.reactions == all && e.message.ownReactions == own && e.message.text == "hi bob!";
+            });
+        };
+        const auto give = [&](const std::string& messageId, const std::string& emoji, bool chosen) {
+            return Await([&](UltraIMResultCallback done) {
+                bob->SetReaction(there, messageId, emoji, chosen, std::move(done));
+            });
+        };
+        CHECK(TdType(SetReactions(id, {{thumbs, 3}, {"paid", 2}})) == "ok");
+        CHECK(shows(bobEvents, {{star, 2}, {thumbs, 3}}, {}));
+        CHECK(give(id, thumbs, true));
+        CHECK(shows(bobEvents, {{star, 2}, {thumbs, 4}}, {thumbs}));
+        CHECK(shows(aliceEvents, {{star, 2}, {thumbs, 4}}, {}));        // hers to see, not her own
+        CHECK(give(id, fire, true));
+        CHECK(shows(bobEvents, {{star, 2}, {thumbs, 3}, {fire, 1}}, {fire}));
+        CHECK(give(id, fire, false));
+        CHECK(give(id, fire, false));                                     // gone already: nothing to do
+        CHECK(shows(aliceEvents, {{star, 2}, {thumbs, 3}}, {}));
+
+        // The star costs money and stays: never sent. What is not offered,
+        // and a message or a chat that is not there: refused, saying so.
+        UltraIMResult refused = give(id, star, true);
+        CHECK(refused.code == UltraIMResultCode::PermissionDenied && !refused.message.empty());
+        CHECK(!give(id, balloon, true));
+        CHECK(!give(id, "", true));
+        CHECK(!give("424242", thumbs, true));
+
+        // What can be given: each emoji once, the most used first, the
+        // custom one that takes Premium left out.
+        std::vector<std::string> offered;
+        CHECK(Await([&](UltraIMResultCallback done) {
+            bob->FetchReactionChoices(there, id, [&offered, done](const UltraIMResult& r, const std::vector<std::string>& emoji) {
+                offered = emoji;
+                done(r);
+            });
+        }));
+        CHECK(offered.size() == 24 && offered.front() == thumbs);
+        CHECK(std::set<std::string>(offered.begin(), offered.end()).size() == offered.size());
+        CHECK(TdType(SetReactions(id, {})) == "ok");
+    }
     UltraIMSendOptions o2;
     o2.clientMessageId = "alice-2";
     CHECK(alice->SendText(dm.conversationId, "oops", o2));
@@ -737,6 +970,23 @@ void TestTelegram() {
         CHECK(!result && result.code == UltraIMResultCode::NotFound);
     }
 
+    // Reacting to a message further back than the 300 a chat keeps: read
+    // again once the reaction is given, so it shows there as well.
+    {
+        const std::string fire = "\xF0\x9F\x94\xA5";
+        for (int i = 0; i < 310; ++i) alice->SendText(dm.conversationId, "more " + std::to_string(i), UltraIMSendOptions());
+        CHECK(bobEvents.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "more 309"); }));
+        CHECK(!bob->GetDeleteChoices(got.conversationId, got.message.messageId).forMe);      // not kept any more
+        const size_t before = CountOf(bobEvents, [](const UltraIMEvent&) { return true; });
+        CHECK(Await([&](UltraIMResultCallback done) {
+            bob->SetReaction(got.conversationId, got.message.messageId, fire, true, std::move(done));
+        }));
+        CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == got.message.messageId &&
+                   e.message.ownReactions == std::vector<std::string>{fire} && &e >= &bobEvents.list[before];
+        }));
+    }
+
     // The group after it is made: its members and creator (the basic group's
     // full info), renamed by Carol; Carol may not take Bob out, Alice (who
     // made it) takes Carol out and adds her back; Bob leaves. Then Bob
@@ -818,14 +1068,218 @@ void TestTelegram() {
                    std::find(e.conversation.memberIds.begin(), e.conversation.memberIds.end(), b) ==
                        e.conversation.memberIds.end();
         }));
+
+        // Bans: Carol (no administrator) may not; Alice bans the first of
+        // the crowd - out of the room, and on the list of the banned by
+        // name - and unbans them: off the list, not back in.
+        const std::string banned = std::to_string(crowd[2]);
+        UltraIMResult refused = Await([&](UltraIMResultCallback cb) { carol->BlockGroupMember(sg, banned, cb); });
+        CHECK(!refused && refused.code == UltraIMResultCode::PermissionDenied);
+        std::vector<UltraIMContact> list;
+        UltraIMResult listed;
+        const auto fetchBanned = [&](TelegramProvider* who, const std::string& id) {
+            std::promise<std::pair<UltraIMResult, std::vector<UltraIMContact>>> p;
+            auto f = p.get_future();
+            who->FetchBlockedMembers(id, [&p](const UltraIMResult& r, const std::vector<UltraIMContact>& l) {
+                p.set_value({r, l});
+            });
+            CHECK(f.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+            auto answer = f.get();
+            listed = answer.first;
+            list = answer.second;
+        };
+        fetchBanned(carol.get(), sg);
+        CHECK(!listed && listed.code == UltraIMResultCode::PermissionDenied);
+        CHECK(Await([&](UltraIMResultCallback cb) { alice->BlockGroupMember(sg, banned, cb); }).success);
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::ConversationUpdate && e.conversationId == sg &&
+                   e.conversation.memberCount == 206 &&
+                   std::find(e.conversation.memberIds.begin(), e.conversation.memberIds.end(), banned) ==
+                       e.conversation.memberIds.end();
+        }));
+        fetchBanned(alice.get(), sg);
+        CHECK(listed.success && list.size() == 1);
+        CHECK(!list.empty() && list[0].contactId == banned && list[0].displayName == "Member0");
+        UltraIMResult self = Await([&](UltraIMResultCallback cb) { alice->BlockGroupMember(sg, a, cb); });
+        CHECK(!self && self.code == UltraIMResultCode::InvalidArgument);
+        CHECK(Await([&](UltraIMResultCallback cb) { alice->UnblockGroupMember(sg, banned, cb); }).success);
+        fetchBanned(alice.get(), sg);
+        CHECK(listed.success && list.empty());
+        // A basic group keeps no list of the banned.
+        fetchBanned(alice.get(), group.conversationId);
+        CHECK(listed.success && list.empty());
     }
 
-    // Bob goes: Alice sees him offline.
+    // Pictures as Telegram takes them. The application's preview maker is
+    // what turns a picture into a JPEG of the size asked for; here it writes
+    // a few bytes and makes up the size from the file's name. Sent to Carol,
+    // in a chat of their own.
+    {
+        UltraIM_SetPreviewMaker([](const std::string& path, const std::string&, int maxSide, const std::string& out,
+                                   int& w, int& h) {
+            const std::string name = UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(path).filename());
+            if (name.find("unreadable") != std::string::npos) return false;
+            if (name.find("strip") != std::string::npos) {          // 40 to 1
+                w = maxSide;
+                h = std::max(1, maxSide / 40);
+            } else if (name.find("camera") != std::string::npos) {  // larger than asked for: scaled down
+                w = maxSide;
+                h = maxSide * 3 / 4;
+            } else {                                                // small: never enlarged
+                w = std::min(maxSide, 640);
+                h = w * 3 / 4;
+            }
+            std::FILE* f = UltraCanvas::OpenFileUtf8(out, "wb");
+            if (!f) return false;
+            std::fputs("a jpeg", f);
+            std::fclose(f);
+            return true;
+        });
+        auto refusePhotos = [](const char* how, int64_t count) {
+            TdObject r = TdObject::MakeObject();
+            r.Set("@type", TdObject("fakeRefusePhotos"));
+            r.Set("how", TdObject(std::string(how)));
+            r.Set("count", TdObject(count));
+            return TdType(TdJsonLibrary::Instance().Execute(r)) == "ok";
+        };
+        UltraIMConversation withCarol;
+        CHECK(WaitConversation([&](UltraIMConversationCallback cb) { alice->AddContact("+15550003", cb); }, withCarol));
+        const std::string toCarol = withCarol.conversationId;
+        auto send = [&](const std::string& file, const std::string& clientId, const std::string& caption) {
+            UltraIMSendOptions o;
+            o.clientMessageId = clientId;
+            return static_cast<bool>(alice->SendImage(toCarol, file, caption, o));
+        };
+        auto echoOf = [&](const std::string& clientId, UltraIMEvent& echo) {
+            return aliceEvents.WaitFor([&](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageReceive && e.message.clientMessageId == clientId;
+            }, &echo);
+        };
+        auto failed = [&](const std::string& clientId) {
+            std::lock_guard<std::mutex> lock(aliceEvents.mutex);
+            for (const auto& e : aliceEvents.list) {
+                if (e.type == UltraIMEventType::MessageDelivered && e.message.clientMessageId == clientId &&
+                    e.deliveryStatus == UltraIMDeliveryStatus::Failed)
+                    return true;
+            }
+            return false;
+        };
+        UltraIMEvent echo, atCarol;
+
+        // A camera's picture: the JPEG made of it goes, with its size.
+        const std::string camera = WriteFile(base, "camera.jpg");
+        CHECK(send(camera, "pic-camera", "from the camera"));
+        CHECK(echoOf("pic-camera", echo));
+        CHECK(echo.message.type == UltraIMMessageType::Image && echo.message.attachment.localPath != camera);
+        CHECK(UltraCanvas::PathFromUtf8(echo.message.attachment.localPath).extension() == ".jpg");
+        CHECK(carolEvents.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "from the camera"); }, &atCarol));
+        CHECK(atCarol.message.type == UltraIMMessageType::Image);
+        CHECK(atCarol.message.attachment.width == 2560 && atCarol.message.attachment.height == 1920);
+
+        // A small PNG: the picture itself, not a second compression of it.
+        const std::string smallPng = WriteFile(base, "small.png");
+        CHECK(send(smallPng, "pic-small", "small"));
+        CHECK(echoOf("pic-small", echo));
+        CHECK(echo.message.type == UltraIMMessageType::Image && echo.message.attachment.localPath == smallPng);
+        CHECK(carolEvents.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "small"); }, &atCarol));
+        CHECK(atCarol.message.attachment.width == 640 && atCarol.message.attachment.height == 480);
+
+        // One the maker cannot read: as it is, as without a maker.
+        const std::string unreadable = WriteFile(base, "unreadable.jpg");
+        CHECK(send(unreadable, "pic-unreadable", "as it is"));
+        CHECK(echoOf("pic-unreadable", echo));
+        CHECK(echo.message.type == UltraIMMessageType::Image && echo.message.attachment.localPath == unreadable);
+
+        // A strip (40 to 1) and an animation: files from the start.
+        for (const char* name : {"strip.png", "moving.gif"}) {
+            const std::string file = WriteFile(base, name);
+            const std::string id = std::string("pic-") + name;
+            CHECK(send(file, id, ""));
+            CHECK(echoOf(id, echo));
+            CHECK(echo.message.type == UltraIMMessageType::File && echo.message.attachment.localPath == file);
+            CHECK(carolEvents.WaitFor([&](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageReceive && e.message.type == UltraIMMessageType::File &&
+                       e.message.attachment.fileName == name;
+            }));
+        }
+
+        // Telegram refuses the photo - after the message was made (its
+        // server), or at once (TDLib's own check): the picture goes as a
+        // file under the same client id, and nothing is reported as failed.
+        int n = 0;
+        for (const char* how : {"update", "answer"}) {
+            const std::string name = "camera-" + std::to_string(++n) + ".jpg";
+            const std::string file = WriteFile(base, name);
+            const std::string id = "pic-refused-" + std::to_string(n);
+            CHECK(refusePhotos(how, 1));
+            CHECK(send(file, id, "refused as a photo"));
+            CHECK(echoOf(id, echo));
+            CHECK(echo.message.type == UltraIMMessageType::File && echo.message.attachment.localPath == file);
+            CHECK(echo.message.text == "refused as a photo");
+            CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageDelivered && e.message.clientMessageId == id &&
+                       e.deliveryStatus == UltraIMDeliveryStatus::Sent;
+            }));
+            CHECK(!failed(id));
+            CHECK(carolEvents.WaitFor([&](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageReceive && e.message.type == UltraIMMessageType::File &&
+                       e.message.attachment.fileName == name;
+            }));
+        }
+        CHECK(refusePhotos("", 0));
+
+        // What the application says about the picture (UltraIMSendOptions::
+        // picture). The original, byte for byte: a file, since Telegram
+        // compresses every photo again.
+        {
+            const std::string file = WriteFile(base, "camera-original.jpg");
+            UltraIMSendOptions o;
+            o.clientMessageId = "pic-original";
+            o.picture = UltraIMPictureHandling::Original;
+            CHECK(alice->SendImage(toCarol, file, "the original", o));
+            CHECK(echoOf("pic-original", echo));
+            CHECK(echo.message.type == UltraIMMessageType::File && echo.message.attachment.localPath == file);
+            CHECK(carolEvents.WaitFor([](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageReceive && e.message.type == UltraIMMessageType::File &&
+                       e.message.attachment.fileName == "camera-original.jpg";
+            }));
+        }
+        // One the application prepared itself: the photo it is, not made a
+        // second time (the maker would call this one "camera" and scale it).
+        {
+            const std::string file = WriteFile(base, "camera-prepared.jpg");
+            UltraIMSendOptions o;
+            o.clientMessageId = "pic-prepared";
+            o.picture = UltraIMPictureHandling::Prepared;
+            CHECK(alice->SendImage(toCarol, file, "prepared", o));
+            CHECK(echoOf("pic-prepared", echo));
+            CHECK(echo.message.type == UltraIMMessageType::Image && echo.message.attachment.localPath == file);
+            CHECK(carolEvents.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "prepared"); }, &atCarol));
+            CHECK(atCarol.message.type == UltraIMMessageType::Image);
+        }
+        UltraIM_SetPreviewMaker(UltraIMPreviewMaker());
+    }
+
+    // Bob goes: Alice sees him offline, and since when (was_online).
+    const auto lastSeenOfBob = [&]() {
+        std::pair<int64_t, int64_t> chatAndContact{-1, -1};
+        alice->FetchConversations([&](const UltraIMResult&, const std::vector<UltraIMConversation>& list) {
+            for (const auto& c : list) if (c.directContactId == std::to_string(bobId)) chatAndContact.first = c.lastSeenMs;
+        });
+        alice->FetchContacts([&](const UltraIMResult&, const std::vector<UltraIMContact>& list) {
+            for (const auto& c : list) if (c.contactId == std::to_string(bobId)) chatAndContact.second = c.lastSeenMs;
+        });
+        return chatAndContact;
+    };
+    CHECK(lastSeenOfBob() == std::make_pair(int64_t{0}, int64_t{0}));       // online: no time
     bob->Shutdown();
+    UltraIMEvent bobGone;
     CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
         return e.type == UltraIMEventType::PresenceChange && e.contactId == std::to_string(bobId) &&
                e.presence == UltraIMPresence::Offline;
-    }));
+    }, &bobGone));
+    CHECK(bobGone.lastSeenMs > 0 && bobGone.lastSeenMs % 1000 == 0);
+    CHECK(lastSeenOfBob() == std::make_pair(bobGone.lastSeenMs, bobGone.lastSeenMs));
 
     // The stored session: nothing asked, the chats come back.
     alice->Shutdown();
@@ -1007,6 +1461,7 @@ int main() {
     // Whatever proxy this machine is set to is not part of the tests.
     UltraNet_DisableProxy();
 #endif
+    TestLibraryNamed();
     TestTelegram();
 #ifdef ULTRACANVAS_HAS_NET
     TestProxy();

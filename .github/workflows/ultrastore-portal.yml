@@ -1,49 +1,55 @@
 # The UltraStore portal (Server/UltraStorePortal, the feedback board in it):
 # its tests on every change
 # to it, on SQLite (tests and development), on MySQL (production) and on
-# PostgreSQL, the latter two as service containers; and a check that the
-# models and the committed migrations agree.
+# PostgreSQL, the latter two in containers a step starts; and a check that
+# the models and the committed migrations agree.
 name: UltraStore portal
 
 on:
   push:
     branches: [main]
-    paths: ['Server/UltraStorePortal/**', '.github/workflows/ultrastore-portal.yml']
+    paths: ['Server/UltraStorePortal/**', '.github/workflows/ultrastore-portal.yml', 'scripts/ci-pull-image.sh']
   pull_request:
-    paths: ['Server/UltraStorePortal/**', '.github/workflows/ultrastore-portal.yml']
+    paths: ['Server/UltraStorePortal/**', '.github/workflows/ultrastore-portal.yml', 'scripts/ci-pull-image.sh']
 
 jobs:
   test:
     runs-on: ubuntu-22.04
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: ultrastore
-          MYSQL_DATABASE: ultrastore
-        ports: ['3306:3306']
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -pultrastore"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: ultrastore
-          POSTGRES_PASSWORD: ultrastore
-          POSTGRES_DB: ultrastore
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U ultrastore"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     defaults:
       run:
         working-directory: Server/UltraStorePortal
     steps:
       - uses: actions/checkout@v4
+
+      # MySQL and PostgreSQL, each in a container started here - not as the
+      # job's `services:`, which pull from Docker Hub alone before any step
+      # runs: when Docker Hub turns a hosted runner away (it limits by
+      # address; it did so to the build's SDK job on 2026-12-16) the job is
+      # over before it began. The images come from whichever registry
+      # answers (scripts/ci-pull-image.sh). Started first, so the servers
+      # set themselves up while Python and the portal are installed; the
+      # tests on them wait until both say they are ready.
+      - name: Start MySQL and PostgreSQL, from the first registry that answers
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          scripts/ci-pull-image.sh --as portal-ci-mysql \
+            public.ecr.aws/docker/library/mysql:8.0 mysql:8.0
+          scripts/ci-pull-image.sh --as portal-ci-postgres \
+            public.ecr.aws/docker/library/postgres:16 postgres:16
+          # Over TCP, as the tests reach it: the image's first start runs a
+          # server on its socket alone while it sets the database up.
+          docker run -d --name portal-mysql -p 127.0.0.1:3306:3306 \
+            -e MYSQL_ROOT_PASSWORD=ultrastore -e MYSQL_DATABASE=ultrastore \
+            --health-cmd "mysqladmin ping -h 127.0.0.1 -pultrastore" \
+            --health-interval 5s --health-timeout 5s --health-retries 20 \
+            portal-ci-mysql >/dev/null
+          docker run -d --name portal-postgres -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_USER=ultrastore -e POSTGRES_PASSWORD=ultrastore -e POSTGRES_DB=ultrastore \
+            --health-cmd "pg_isready -U ultrastore" \
+            --health-interval 5s --health-timeout 5s --health-retries 10 \
+            portal-ci-postgres >/dev/null
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -56,6 +62,23 @@ jobs:
           ULTRASTORE_PORTAL_DEBUG: '1'
       - name: Tests on SQLite
         run: python manage.py test
+      - name: MySQL and PostgreSQL are ready
+        run: |
+          set -euo pipefail
+          for server in portal-mysql portal-postgres; do
+            state=starting
+            for i in $(seq 90); do
+              state=$(docker inspect --format '{{.State.Health.Status}}' "$server")
+              [ "$state" = healthy ] && break
+              sleep 2
+            done
+            if [ "$state" != healthy ]; then
+              echo "::error::$server is not ready after three minutes (it reports '$state')"
+              docker logs --tail 40 "$server" || true
+              exit 1
+            fi
+            echo "$server is ready"
+          done
       - name: Tests on MySQL
         run: python manage.py test
         env:

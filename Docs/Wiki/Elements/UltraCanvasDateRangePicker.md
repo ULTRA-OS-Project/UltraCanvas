@@ -65,7 +65,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetRange` | `void SetRange(const UCDate& start, const UCDate& end, bool runCallbacks = false)` |  |
 | `Clear` | `void Clear(bool runCallbacks = false)` |  |
 | `SetDateFormat` | `void SetDateFormat(const std::string& fmt)` |  |
-| `SetFieldLabels` | `void SetFieldLabels(const std::string& startLbl, const std::string& endLbl)` |  |
+| `SetFieldLabels` | `void SetFieldLabels(const std::string& startLbl, const std::string& endLbl)` | The hints of the empty field(s). Until they are set they are "Check-in" and "Check-out" in the current language, again when that changes. |
 | `SetMinNights` | `void SetMinNights(int n)` | end &gt;= start + n (default 1) |
 | `SetMaxNights` | `void SetMaxNights(int n)` | &lt;= 0 means unlimited |
 | `SetFirstDayOfWeek` | `void SetFirstDayOfWeek(int dow)` |  |

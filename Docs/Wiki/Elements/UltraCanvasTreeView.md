@@ -184,7 +184,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SortNodeChildren` | `void SortNodeChildren(const std::string& nodeId, bool recursive = false, bool ascending = true)` | On-demand sort of a specified node's children (no-op if not found / null). |
 | `SortNodeChildren` | `void SortNodeChildren(TreeNode* node, bool recursive = false, bool ascending = true)` |  |
 | `SortAllNodes` | `void SortAllNodes(bool ascending = true)` | Convenience: sort the entire tree from the root, recursively. |
-| `ScrollTo` | `void ScrollTo(TreeNode* node)` | Scroll `node`'s row into view, by the shortest move that shows it whole. A row with no place on screen - under a collapsed parent, hidden by the application or by a filter - is left alone, since no scroll position shows it; ScrollToSelection() opens the parents of the selected row first and is what reveals one. |
+| `ScrollTo` | `void ScrollTo(TreeNode* node)` | Scroll `node`'s row into view, by the shortest move that shows it whole. A row with no place on screen - under a collapsed parent, hidden by the application or by a filter - is left alone, since no scroll position shows it; ScrollToSelection() opens the parents of the selected row first and is what reveals one. The … |
 | `ScrollBy` | `void ScrollBy(int deltaY)` |  |
 | `ScrollToTop` | `void ScrollToTop()` | Jump back to the first row (animated when the scrollbar has smooth scrolling on). |
 | `ScrollToSelection` | `void ScrollToSelection()` | Bring the first selected node into the middle of the view, expanding its collapsed ancestors first (animated when the scrollbar has smooth scrolling on). Does nothing without a selection. |
@@ -195,6 +195,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `AcceptsFocus` | `bool AcceptsFocus() const override` | The tree takes the keyboard focus - by Tab, or by a click on it - and while it holds it the arrow keys move the selection: Up / Down to the previous / next row, Left collapses or goes to the parent, Right expands or goes to the first child, Page Up / Page Down move a page of rows, Home / End go to the first / last … |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `Arrange` | `void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override` | TreeView is externally sized (explicit size or parent stretch); it has no intrinsic size, so the base block measure is sufficient. We only hook Arrange to recompute scrollbar geometry against the resolved finalBounds. |
+| `ForgetDestroyedWindow` | `void ForgetDestroyedWindow() override` |  |
 
 ## Overridable (protected)
 

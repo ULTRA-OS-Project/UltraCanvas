@@ -16,7 +16,9 @@
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
+#include <functional>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -50,19 +52,20 @@ BatchRequestItem Item(const std::string& id, const std::string& text) {
     return item;
 }
 
-// Answers "<text> done" after a pause, so a cancel can land mid-batch.
+// Answers "<text> done", after `onCall` (when set) has seen the call's
+// number - 1 for the first - so a test can act mid-batch.
 class SlowLLM : public ITextLLM {
 public:
     std::atomic<int> calls{0};
-    std::chrono::milliseconds delay{0};
+    std::function<void(int call)> onCall;
     ProviderCapabilities GetCapabilities() const override {
         ProviderCapabilities c;
         c.providerId = "slow";
         return c;
     }
     ChatResponse Chat(const ChatRequest& request) override {
-        ++calls;
-        std::this_thread::sleep_for(delay);
+        const int call = ++calls;
+        if (onCall) onCall(call);
         ChatResponse r;
         const std::string text = request.messages.empty() ? "" : request.messages[0].text;
         if (text == "fail") {
@@ -135,7 +138,17 @@ void TestSequentialBatch() {
     for (int i = 0; i < 7; ++i) items.push_back(Item("q" + std::to_string(i), "item" + std::to_string(i)));
     items.push_back(Item("bad", "fail"));
 
-    int progressCalls = 0;
+    // The first item waits for RunBatch to report the submitted job: items
+    // that answer at once could otherwise all be done before Submit returns,
+    // and a job finished on arrival is never polled.
+    std::atomic<int> progressCalls{0};
+    llm->onCall = [&](int call) {
+        if (call != 1) return;
+        const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (progressCalls.load() < 1 && std::chrono::steady_clock::now() < giveUp) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+    };
     BatchRunOptions opts;
     opts.onProgress = [&](const BatchJob& job) {
         ++progressCalls;
@@ -148,7 +161,7 @@ void TestSequentialBatch() {
     EXPECT_EQ(run.job.counts.failed, 1);
     EXPECT_EQ(run.job.counts.processing, 0);
     EXPECT_TRUE(!run.job.createdAt.empty() && !run.job.endedAt.empty());
-    EXPECT_TRUE(progressCalls >= 2);
+    EXPECT_TRUE(progressCalls.load() >= 2);
     EXPECT_EQ(run.results.size(), size_t(8));
     EXPECT_EQ(run.results[3].customId, "q3");
     EXPECT_EQ(run.results[3].response.text, "item3 done");
@@ -166,29 +179,65 @@ void TestSequentialBatch() {
     EXPECT_TRUE(refused.state == BatchState::Failed && !refused.error.IsOk());
 }
 
+// Passes every call to the batch it wraps, and notes when RunBatch has
+// cancelled it.
+class CancelSeen : public ITextBatch {
+public:
+    explicit CancelSeen(std::unique_ptr<ITextBatch> inner) : inner_(std::move(inner)) {}
+    std::atomic<bool> cancelled{false};
+    std::string ProviderId() const override { return inner_->ProviderId(); }
+    bool IsNative() const override { return inner_->IsNative(); }
+    BatchJob Submit(const std::vector<BatchRequestItem>& items) override {
+        return inner_->Submit(items);
+    }
+    BatchJob Get(const std::string& id) override { return inner_->Get(id); }
+    BatchJob Cancel(const std::string& id) override {
+        BatchJob job = inner_->Cancel(id);
+        cancelled = true;
+        return job;
+    }
+    std::vector<BatchItemResult> Results(const std::string& id, Error* outError) override {
+        return inner_->Results(id, outError);
+    }
+
+private:
+    std::unique_ptr<ITextBatch> inner_;
+};
+
 void TestSequentialCancel() {
+    // The cancel lands while the third item runs, and that item answers
+    // only once RunBatch has passed it on: three items answered and
+    // seventeen cancelled, however busy the computer is (a timer here
+    // raced the batch and lost under load).
     auto llm = std::make_shared<SlowLLM>();
-    llm->delay = std::chrono::milliseconds(60);
-    auto batch = CreateSequentialTextBatch(llm, 1);
+    CancelSeen batch(CreateSequentialTextBatch(llm, 1));
     std::vector<BatchRequestItem> items;
     for (int i = 0; i < 20; ++i) items.push_back(Item("c" + std::to_string(i), "x"));
 
     std::atomic<bool> cancel{false};
-    std::thread stopper([&]() {
-        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    llm->onCall = [&](int call) {
+        if (call != 3) return;
         cancel = true;
-    });
+        // A guard against a RunBatch that never cancels: the checks below
+        // then fail rather than the test hanging.
+        const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (!batch.cancelled && std::chrono::steady_clock::now() < giveUp) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+    };
     BatchRunOptions opts;
     opts.cancel = &cancel;
-    BatchRunResult run = RunBatch(*batch, items, opts);
-    stopper.join();
+    BatchRunResult run = RunBatch(batch, items, opts);
+    EXPECT_TRUE(batch.cancelled.load());
     EXPECT_TRUE(run.error.code == ErrorCode::Cancelled);
     EXPECT_TRUE(run.job.state == BatchState::Cancelled);
-    EXPECT_TRUE(run.job.counts.cancelled > 0);
-    EXPECT_EQ(run.job.counts.succeeded + run.job.counts.cancelled, 20);
+    EXPECT_EQ(run.job.counts.succeeded, 3);
+    EXPECT_EQ(run.job.counts.cancelled, 17);
     EXPECT_EQ(run.results.size(), size_t(20));
+    EXPECT_TRUE(run.results[2].status == BatchItemStatus::Succeeded);
+    EXPECT_TRUE(run.results[3].status == BatchItemStatus::Cancelled);
     EXPECT_TRUE(run.results.back().status == BatchItemStatus::Cancelled);
-    EXPECT_TRUE(llm->calls.load() < 20);
+    EXPECT_EQ(llm->calls.load(), 3);
 }
 
 void TestCreateTextBatchChoosesFallback() {

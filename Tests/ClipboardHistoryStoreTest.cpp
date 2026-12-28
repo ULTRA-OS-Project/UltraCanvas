@@ -348,11 +348,15 @@ int main(int, char** argv) {
     policy.maxEntries = 10;
     policy.previewStyle = ClipboardPreviewStyle::Classic;
     policy.iconSide = ClipboardIconSide::Left;
+    TEST("the window stays open after Copy by default", policy.afterCopy == ClipboardAfterCopy::KeepOpen);
+    policy.afterCopy = ClipboardAfterCopy::Close;
     history.SetPolicy(policy);
     TEST("the preview style is kept with the policy",
          history.GetPolicy().previewStyle == ClipboardPreviewStyle::Classic);
     TEST("the side of the row's icons is kept with the policy",
          history.GetPolicy().iconSide == ClipboardIconSide::Left);
+    TEST("what the window does after Copy is kept with the policy",
+         history.GetPolicy().afterCopy == ClipboardAfterCopy::Close);
     for (int i = 0; i < 15; ++i) history.Record(TextCopy("note " + std::to_string(i)));
     const auto stats = history.GetStats();
     TEST("at most ten unpinned entries are kept", stats.entries == 11 && stats.pinned == 1);
@@ -363,6 +367,9 @@ int main(int, char** argv) {
     std::cerr << "\n--- Two processes, one history ---" << std::endl;
     UltraCanvasClipboardHistory other;
     TEST("a second instance opens it", other.Open(PathToUtf8(dir), PathToUtf8(keyPath)));
+    TEST("and reads the policy from the database, Close after Copy included",
+         other.GetPolicy().afterCopy == ClipboardAfterCopy::Close &&
+                 other.GetPolicy().iconSide == ClipboardIconSide::Left);
     const uint64_t generation = other.GetGeneration();
     history.Record(TextCopy("from the first"));
     TEST("sees the generation rise", other.GetGeneration() > generation);

@@ -10,6 +10,9 @@
 // toolbar's right end the view group: normal, the slide sorter, the notes,
 // the fitted slide and the zoom.
 //
+// Version: 0.15.0 - Insert > Picture takes every picture type this build reads (LoadOfficePicture): a type a
+//                   deck does not keep (WebP, HEIC, TGA ...) is stored as PNG, a file that is no picture is
+//                   refused; pictures dropped on the slide and pasted are the slide editor's
 // Version: 0.14.0 - Insert table is a button opening a grid under it (UltraCanvasTableSizePicker): the pointer
 //                   lights the rows and columns, a click puts a table of that size in the middle of the slide;
 //                   the list of six fixed sizes is gone
@@ -57,6 +60,7 @@
 #include "UltraCanvasImage.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasOfficeClipboard.h"   // LoadOfficePicture
 #include "UltraCanvasPresentationOdp.h"
 #include "UltraCanvasPresentationPptx.h"
 #include "UltraCanvasPresentationPrint.h"
@@ -1385,15 +1389,16 @@ private:
         UltraCanvasWindowBase* window = window_;
         UltraCanvasFileLoader::OpenFileDialog(opts, [this, window](DialogResult result, const std::string& path) {
             if (result != DialogResult::OK || path.empty()) return;
-            FileBytesResult file = UltraCanvasFileLoader::LoadFile(path);
-            auto image = file.success ? UCImage::LoadFromMemory(file.bytes) : nullptr;
-            if (!image) {
+            // Any picture type this build reads, as a dropped or pasted one
+            // comes in: kept in its type where a deck carries it, stored as
+            // PNG where it does not (WebP, HEIC, AVIF ...).
+            OfficePicture picture;
+            if (!LoadOfficePicture(path, OfficePictureUse::Slide, picture)) {
                 UltraCanvasDialogManager::ShowError(Tr("The picture could not be read."), Tr("Insert picture"), nullptr, window);
                 return;
             }
-            const std::string ext = PathToUtf8(PathFromUtf8(path).extension());
-            Editor().InsertPicture(file.bytes, ext, image->GetWidth(), image->GetHeight(),
-                                   PathToUtf8(PathFromUtf8(path).stem()));
+            Editor().InsertPicture(picture.bytes, UCRichDocument::FileExtensionForMimeType(picture.mimeType),
+                                   picture.widthPx, picture.heightPx, picture.title);
             edit_->SetFocus(true);
         });
     }

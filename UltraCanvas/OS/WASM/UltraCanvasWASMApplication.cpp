@@ -1,5 +1,8 @@
 // OS/WASM/UltraCanvasWASMApplication.cpp
 // WebAssembly (Emscripten) platform application implementation
+// Version: 2.5.1 - the export previews still being made are waited for before the image library shuts down
+// Version: 2.5.0 - the browser window's resize reaches the windows: a maximized one fills the
+//                  viewport again, every one takes a changed pixel ratio (zoom)
 // Version: 2.4.0 - DetectHostAppearanceNative: prefers-color-scheme, prefers-contrast and
 //                  prefers-reduced-motion, their change events posting a refresh
 // Version: 2.3.0 - RegisterPlatformBundledFonts: the bundled fonts' registration, shared with a tool
@@ -7,7 +10,7 @@
 //   keyboard while the focused element draws compositions; its composition
 //   events become TextComposition events
 // Version: 2.1.0
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "../../include/UltraCanvasApplication.h"
@@ -16,6 +19,7 @@
 #include "UltraCanvasWASMClipboard.h"
 #include "../../include/UltraCanvasClipboard.h"
 #include "../../include/UltraCanvasImage.h"
+#include "../../include/UltraCanvasExportPreview.h"
 #include "../../include/UltraCanvasDebug.h"
 
 #include <fontconfig/fontconfig.h>
@@ -125,6 +129,7 @@ namespace UltraCanvas {
 
         emscripten_set_visibilitychange_callback(this, EM_TRUE, OnVisibilityChange);
         emscripten_set_beforeunload_callback(this, OnBeforeUnload);
+        emscripten_set_resize_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, this, EM_TRUE, OnViewportResize);
 
         // Paste bridge (no Emscripten HTML5 wrapper exists for clipboard
         // events). The canvas has focus while the app is used, and `paste`
@@ -263,6 +268,7 @@ namespace UltraCanvas {
         emscripten_set_keyup_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, EM_TRUE, nullptr);
         emscripten_set_visibilitychange_callback(nullptr, EM_TRUE, nullptr);
         emscripten_set_beforeunload_callback(nullptr, nullptr);
+        emscripten_set_resize_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, EM_TRUE, nullptr);
         imeSwitchingFocus = true;     // removing a focused textarea blurs it: not the window's doing
         EM_ASM({
             if (window.__ultracanvasOnPaste) {
@@ -330,6 +336,7 @@ namespace UltraCanvas {
 
         ShutdownClipboard();
         ShutdownNative();
+        UltraCanvasExportPreview::FinishBackgroundWork();
         UCImage::ShutdownImageSubsysterm();
 
         emscripten_cancel_main_loop();
@@ -440,6 +447,11 @@ namespace UltraCanvas {
     }
 
 // ===== PAGE LIFECYCLE =====
+
+    EM_BOOL UltraCanvasWASMApplication::OnViewportResize(int, const EmscriptenUiEvent*, void*) {
+        UltraCanvasWASMWindow::FollowViewport();
+        return EM_FALSE;   // the page's own resize handlers run too
+    }
 
     EM_BOOL UltraCanvasWASMApplication::OnVisibilityChange(int eventType,
                                                            const EmscriptenVisibilityChangeEvent* event,

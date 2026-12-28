@@ -1,5 +1,17 @@
 // Apps/ChatCube/ui/ChatCubeProfileWindow.cpp
 // The Edit profile window - see the header.
+// Version: 0.1.10 - an e-mail with the address's link, or an SMS with the phone number's code, that could not
+//                   be sent is said: under the field, in place of what to do with it (UpdateVerification), after
+//                   Save profile and after Send again
+// Version: 0.1.9 - opens over the main window, centred on it and on its monitor (its parent), not at a
+//                   place worked out by hand
+// Version: 0.1.8 - a narrow window (a phone): the cards, the fields and the texts as wide as it has room
+//                   for (FitWidths)
+// Version: 0.1.7 - ConnectionChanged; UpdateRecovery says the relay cannot be reached while it cannot
+// Version: 0.1.6 - SavePicture: the picture saved and sent as soon as it is chosen or removed
+// Version: 0.1.5 - PictureAfterFailedSave: a picture stored by a save that then failed (the relay out of
+//                  reach, or refusing the rest) is shown as saved and told to the main window, which kept
+//                  the logo beside the ID until the next start
 // Version: 0.1.4 - the profile picture: UltraCanvasProfilePictureEditor at the head of the card, kept under
 //                  32 KiB, sent with Save profile (UltraIMAccountProfile::pictureChanged)
 // Version: 0.1.3 - follows a change of the look while open (OnLook, SetInk); the scroll bar and the
@@ -8,10 +20,11 @@
 //                  by an e-mailed link, on once the address is confirmed
 // Version: 0.1.1 - confirming the e-mail and phone with the relay's codes; account recovery on or off
 // Version: 0.1.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeProfileWindow.h"
+#include "ChatCubeFit.h"
 #include "ChatCubeControls.h"
 
 #include "UltraCanvasButton.h"
@@ -170,13 +183,9 @@ void ChatCubeProfileWindow::Build(UltraCanvasWindowBase* host) {
     wc.resizable = true;
     wc.type = WindowType::Standard;
     wc.backgroundColor = L().ground;
-    if (host) {
-        wc.parentWindow = host;
-        int hx = 0, hy = 0;
-        host->GetWindowPosition(hx, hy);
-        wc.x = hx + std::max(0, (static_cast<int>(host->GetWidth()) - kWindowWidth) / 2);
-        wc.y = hy + 20;
-    }
+    // Over the main window, centred on it and on its monitor: Create does
+    // that for a window with a parent and no place of its own.
+    wc.parentWindow = host;
     window_ = CreateWindow(wc);
     if (!window_ || !window_->IsCreated()) {
         window_.reset();
@@ -188,6 +197,8 @@ void ChatCubeProfileWindow::Build(UltraCanvasWindowBase* host) {
         w.RequestRedraw();
     });
     window_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    // A phone, a window made narrow: everything as wide as there is room for.
+    window_->onWindowResize = [this](int width, int) { FitToWidth(width); };
     window_->onWindowClosed = [this]() {
         closed_ = true;
         if (qr_) qr_->SetContent(std::string());
@@ -206,6 +217,7 @@ void ChatCubeProfileWindow::Build(UltraCanvasWindowBase* host) {
     page->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     page->SetPadding(18, 20, 18, 20);
     window_->AddChild(page);
+    page_ = page;
 
     auto card = [](const std::string& id) {
         auto c = std::make_shared<UltraCanvasContainer>(id);
@@ -245,8 +257,7 @@ void ChatCubeProfileWindow::Build(UltraCanvasWindowBase* host) {
     picture_->onPictureChanged = [this](const std::string& path) {
         stagedPicture_ = path;
         pictureChanged_ = true;
-        SetProfileStatus(path.empty() ? Tr("Picture removed - Save profile tells your contacts.")
-                                      : Tr("New picture - Save profile sends it to your contacts."));
+        SavePicture();
     };
     picture_->onPictureError = [this](const std::string& error) {
         SetProfileStatus(TrF("The picture could not be used: {0}", error), true);
@@ -411,7 +422,30 @@ void ChatCubeProfileWindow::Build(UltraCanvasWindowBase* host) {
         }
         return false;
     };
+    FitToWidth(static_cast<int>(window_->GetWidth()));
     window_->Show();
+}
+
+void ChatCubeProfileWindow::FitToWidth(int width) {
+    if (!page_ || width <= 0) return;
+    // The cards are the field's width and their padding; the page's own padding around them.
+    constexpr int cardWidth = kFieldWidth + 40;
+    const int room = width - 40;
+    FitRule rule;
+    rule.column = static_cast<float>(kFieldWidth);
+    rule.wideFrom = static_cast<float>(kFieldWidth - 40);     // a field, a text across the card
+    rule.partFrom = static_cast<float>(kHalfField - 20);      // half a row: one of two fields
+    const int lack = std::max(0, cardWidth - room);
+    FitWidths(*page_, static_cast<float>(lack), rule, builtWidths_);
+    // A confirmation's words over its field and buttons when the row is too narrow for both.
+    for (VerifyRow& v : verify_) {
+        if (!v.row || !v.state) continue;
+        v.row->layout.SetFlexWrap(lack > 0 ? CSSLayout::FlexWrap::Wrap : CSSLayout::FlexWrap::NoWrap);
+        v.state->layoutItem.SetFlexBasis(lack > 0 ? CSSLayout::Dimension::Pct(100) : CSSLayout::Dimension::Auto());
+        v.row->InvalidateLayout();
+    }
+    page_->InvalidateLayout();
+    if (window_) window_->RequestRedraw();
 }
 
 void ChatCubeProfileWindow::Load() {
@@ -441,20 +475,53 @@ void ChatCubeProfileWindow::Load() {
     });
 }
 
-void ChatCubeProfileWindow::Refresh() {
-    UltraIM_FetchAccountProfile(providerId_, [this](const UltraIMResult& r, const UltraIMAccountProfile& p) {
+void ChatCubeProfileWindow::Refresh(std::function<void()> then) {
+    UltraIM_FetchAccountProfile(providerId_, [this, then](const UltraIMResult& r, const UltraIMAccountProfile& p) {
         if (!window_ || !r) return;
         profile_ = p;
         // After a save the network's own copy is shown; the staged one goes.
-        if (!pictureChanged_ && p.pictureSupported && p.picturePath != picture_->GetPicturePath()) {
-            const std::string staged = picture_->GetPicturePath();
-            picture_->SetPicturePath(p.picturePath);
-            std::error_code ec;
-            if (!staged.empty() && PathFromUtf8(staged).parent_path() == PictureStaging())
-                std::filesystem::remove(PathFromUtf8(staged), ec);
-        }
+        if (!pictureChanged_) ShowStoredPicture(p);
         UpdateVerification();
         UpdateRecovery();
+        if (then) then();
+    });
+}
+
+void ChatCubeProfileWindow::ConnectionChanged() {
+    if (window_ && !closed_) Refresh();
+}
+
+void ChatCubeProfileWindow::ShowStoredPicture(const UltraIMAccountProfile& stored) {
+    if (!stored.pictureSupported || stored.picturePath == picture_->GetPicturePath()) return;
+    const std::string staged = picture_->GetPicturePath();
+    picture_->SetPicturePath(stored.picturePath);
+    std::error_code ec;
+    if (!staged.empty() && PathFromUtf8(staged).parent_path() == PictureStaging())
+        std::filesystem::remove(PathFromUtf8(staged), ec);
+}
+
+void ChatCubeProfileWindow::PictureAfterFailedSave(const std::string& error, bool pictureAlone) {
+    // What the provider had before this save (Load, Refresh).
+    const std::string before = profile_.picturePath;
+    UltraIM_FetchAccountProfile(providerId_, [this, before, error, pictureAlone](const UltraIMResult& r,
+                                                                                 const UltraIMAccountProfile& p) {
+        if (!window_ || !r || p.picturePath == before) return;      // not taken: still to save
+        profile_ = p;
+        pictureChanged_ = false;
+        stagedPicture_.clear();
+        ShowStoredPicture(p);
+        // The picture alone (SavePicture): nothing of the person's is lost,
+        // the relay's words are a note. With Save profile, the fields were.
+        if (pictureAlone)
+            SetProfileStatus(p.picturePath.empty()
+                                 ? TrF("Your picture is removed, and your contacts are told. (Your relay said: {0})", error)
+                                 : TrF("Your picture is saved and goes to your contacts. (Your relay said: {0})", error));
+        else
+            SetProfileStatus(p.picturePath.empty()
+                                 ? TrF("Your picture is removed, and your contacts are told. The rest could not be saved: {0}", error)
+                                 : TrF("Your picture is saved and goes to your contacts. The rest could not be saved: {0}", error),
+                             true);
+        if (onProfileChanged) onProfileChanged(p);
     });
 }
 
@@ -467,17 +534,24 @@ void ChatCubeProfileWindow::UpdateVerification() {
         // Nothing to say without a value, or without a relay that confirms it.
         const bool confirms = email ? profile_.recoveryAvailable : profile_.phoneCodesAvailable;
         v.row->SetVisible(!value.empty() && confirms);
+        // Nothing went out: there is no link to open and no code to type, only
+        // another to ask for.
+        const bool notSent = !confirmed && (email ? profile_.emailLinkFailed : profile_.phoneCodeFailed);
         if (confirmed) {
             v.state->SetText(Tr("Confirmed"));
             SetInk(v.state, &Look::accent);
+        } else if (notSent) {
+            v.state->SetText(email ? Tr("Not confirmed yet - the e-mail with the link could not be sent:")
+                                   : Tr("Not confirmed yet - the SMS with the code could not be sent:"));
+            SetInk(v.state, &Look::danger);
         } else {
             v.state->SetText(email ? Tr("Not confirmed yet - open the link we e-mailed you, then:")
                                    : Tr("Not confirmed yet - type the code we sent by SMS:"));
             SetInk(v.state, &Look::inkMuted);
         }
-        v.code->SetVisible(!confirmed && !email);
+        v.code->SetVisible(!confirmed && !email && !notSent);
         v.confirm->SetText(email ? Tr("Check") : Tr("Confirm"));
-        v.confirm->SetVisible(!confirmed);
+        v.confirm->SetVisible(!confirmed && !notSent);
         v.again->SetVisible(!confirmed);
     }
     if (window_) window_->RequestRedraw();
@@ -492,8 +566,9 @@ void ChatCubeProfileWindow::Confirm(UltraIMContactChannel channel) {
             profile_ = p;
             UpdateVerification();
             UpdateRecovery();
-            SetProfileStatus(p.emailVerified ? Tr("Your e-mail address is confirmed.")
-                                             : Tr("Not yet - open the link in the e-mail we sent, or Send again."),
+            SetProfileStatus(p.emailVerified     ? Tr("Your e-mail address is confirmed.")
+                             : p.emailLinkFailed ? Tr("The e-mail could not be sent. Check the address, or try again later.")
+                                                 : Tr("Not yet - open the link in the e-mail we sent, or Send again."),
                              !p.emailVerified);
         });
         return;
@@ -516,16 +591,43 @@ void ChatCubeProfileWindow::Confirm(UltraIMContactChannel channel) {
 void ChatCubeProfileWindow::SendAgain(UltraIMContactChannel channel) {
     UltraIM_ResendContactCode(providerId_, channel, [this, channel](const UltraIMResult& r) {
         if (!window_) return;
-        if (!r) return SetProfileStatus(r.message, true);
-        SetProfileStatus(channel == UltraIMContactChannel::Email
-                             ? Tr("A new link is on its way to your e-mail - the one before no longer works.")
-                             : Tr("A new code is on its way by SMS."));
+        const bool email = channel == UltraIMContactChannel::Email;
+        if (r) {
+            const std::string sent = email ? Tr("A new link is on its way to your e-mail - the one before no longer works.")
+                                           : Tr("A new code is on its way by SMS.");
+            SetProfileStatus(sent);
+            // (The main window's status line may still say that none was sent.)
+            if (onSaved) onSaved(sent);
+        } else {
+            SetProfileStatus(r.message, true);
+        }
+        // The row under the field follows: a link to open or a code to type
+        // now, or none. What could not be sent is said in the reader's
+        // language; asking too often, or a relay out of reach, in its own
+        // words (above).
+        const bool refused = !r && r.code == UltraIMResultCode::InvalidArgument;
+        Refresh([this, refused, email]() {
+            if (!refused || !(email ? profile_.emailLinkFailed : profile_.phoneCodeFailed)) return;
+            SetProfileStatus(email ? Tr("The e-mail could not be sent. Check the address, or try again later.")
+                                   : Tr("The SMS could not be sent. Check the phone number, or try again later."), true);
+        });
     });
 }
 
 void ChatCubeProfileWindow::UpdateRecovery() {
     const bool confirmed = profile_.emailVerified;
-    if (!profile_.recoveryAvailable) {
+    // Nothing heard from the relay (connecting, or the connection lost): what
+    // it offers is not known - which is not the same as offering nothing.
+    // ConnectionChanged asks again once it is back.
+    UltraIMProviderInfo info;
+    const bool reachable = !UltraIM_GetProviderInfo(providerId_, info) ||
+                           info.connectionState == UltraIMConnectionState::Connected;
+    if (!profile_.recoveryAvailable && !reachable) {
+        recoveryText_->SetText(Tr("Your relay cannot be reached at the moment. Whether it offers recovery, and "
+                               "which of your addresses are confirmed, shows here as soon as it answers again."));
+        recoveryButton_->SetVisible(false);
+        recoveryStatus_->SetText(std::string());
+    } else if (!profile_.recoveryAvailable) {
         recoveryText_->SetText(Tr("Your relay does not offer recovery - it needs to be able to send e-mail. "
                                "Without it, a ChatCube ID lost with its computer cannot come back: keep "
                                "ChatCube's data folder in your backups."));
@@ -625,6 +727,39 @@ void ChatCubeProfileWindow::StartAuthenticator() {
     if (window_) window_->RequestRedraw();
 }
 
+void ChatCubeProfileWindow::SavePicture() {
+    // With what the account has now (Load, Refresh), so that choosing a
+    // picture does not save a name half typed. Not loaded yet (no name):
+    // the picture waits for Save profile, and says so.
+    UltraIMAccountProfile profile = profile_;
+    if (profile.displayName.empty()) {
+        SetProfileStatus(stagedPicture_.empty() ? Tr("Picture removed - Save profile tells your contacts.")
+                                                : Tr("New picture - Save profile sends it to your contacts."));
+        return;
+    }
+    profile.pictureChanged = true;
+    profile.picturePath = stagedPicture_;
+    SetProfileStatus(Tr("Saving your picture\xE2\x80\xA6"));
+    UltraIM_UpdateAccountProfile(providerId_, profile, [this, profile](const UltraIMResult& r) {
+        if (!window_) return;
+        if (!r) {
+            SetProfileStatus(r.message, true);
+            PictureAfterFailedSave(r.message, true);
+            return;
+        }
+        // (Another one chosen meanwhile is on its own way.)
+        if (stagedPicture_ == profile.picturePath) {
+            pictureChanged_ = false;
+            stagedPicture_.clear();
+        }
+        SetProfileStatus(profile.picturePath.empty()
+                             ? Tr("Your picture is removed. Your contacts see your initials again once they are online.")
+                             : Tr("Your picture is saved. Your contacts get it as soon as they are online."));
+        Refresh();
+        if (onProfileChanged) onProfileChanged(profile);
+    });
+}
+
 void ChatCubeProfileWindow::SaveProfile() {
     UltraIMAccountProfile profile;
     profile.displayName = Trim(name_->GetText());
@@ -645,6 +780,7 @@ void ChatCubeProfileWindow::SaveProfile() {
         saveProfile_->SetDisabled(false);
         if (!r) {
             SetProfileStatus(r.message, true);
+            if (profile.pictureChanged) PictureAfterFailedSave(r.message);
             return;
         }
         if (profile.pictureChanged) {
@@ -656,7 +792,20 @@ void ChatCubeProfileWindow::SaveProfile() {
         } else {
             SetProfileStatus(Tr("Saved. A changed e-mail address or phone number gets a code to confirm it."));
         }
-        Refresh();
+        Refresh([this]() {
+            // Not "gets a code", then: it is saved, and nothing was sent.
+            const bool noLink = profile_.recoveryAvailable && profile_.emailLinkFailed;
+            const bool noCode = profile_.phoneCodesAvailable && profile_.phoneCodeFailed;
+            if (noLink && noCode)
+                SetProfileStatus(Tr("Saved, but neither the e-mail with the link nor the SMS with the code could be "
+                                    "sent. Check the address and the number, or send them again later."), true);
+            else if (noLink)
+                SetProfileStatus(Tr("Saved, but the e-mail with the link for your address could not be sent. "
+                                    "Check the address, or send it again later."), true);
+            else if (noCode)
+                SetProfileStatus(Tr("Saved, but the SMS with the code for your phone number could not be sent. "
+                                    "Check the number, or send it again later."), true);
+        });
         if (onProfileChanged) onProfileChanged(profile);
         if (onSaved) onSaved(Tr("Your profile is saved."));
     });

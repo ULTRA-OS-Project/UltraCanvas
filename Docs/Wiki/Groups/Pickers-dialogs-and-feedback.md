@@ -17,7 +17,7 @@
 | [`UltraCanvasFileDragIcon`](../Elements/UltraCanvasFileDragIcon.md) | The icon of a file about to be saved, dragged onto a folder of the window to choose where it goes (the RISC OS save box's icon; the Save dialog has a big one left of its name and type, "Drag to Folder" under it) | `onDragStarted`, `onDropped`, `onDroppedOnFolder`, `onDragCancelled`, `onClick` (+5 inherited) |
 | [`UltraCanvasGaugeDiagramElement`](../Elements/UltraCanvasGaugeDiagramElement.md) | A gauge: speedometer, ring, battery, thermometer, LED/segmented bar — and `GaugeMode::LinearBar`, the progress bar for a status line, a row or a panel footer; a small ring marker of 12-40 px in a row (`CircularRing` … | `onGaugeValueChange` (+5 inherited) |
 | `UltraCanvasImageExportDialog` | Save a bitmap with per-format options - opened on the format's save settings (and the format the file name has), which Save stores back | - |
-| [`UltraCanvasMapView`](../Elements/UltraCanvasMapView.md) | A map of a place - OpenStreetMap's tiles, dragged, zoomed, a pin put by a click; `DrawMap` draws one into any rectangle (a card in a list's row) | `onPinMoved`, `onViewChanged` (+5 inherited) |
+| [`UltraCanvasMapView`](../Elements/UltraCanvasMapView.md) | A map of a place - OpenStreetMap's tiles, dragged, zoomed, a pin put by a click; `DrawMap` draws one into any rectangle (a card in a list's row) | `onMarkerClicked`, `onPinMoved`, `onViewChanged` (+5 inherited) |
 | `UltraCanvasMetadataDialog` | Show a file's metadata (Markdown or plain text) | - |
 | `UltraCanvasModelViewDialog` | Turn a 3D model into a bitmap, letting the user frame the view first | - |
 | `UltraCanvasNativeDialogs` | Native OS file, message and print dialog | - |
@@ -30,7 +30,7 @@
 | `UltraCanvasScreenAreaPicker` | Let the person choose an area of the screen - a rectangle dragged or a window clicked over the frozen, dimmed screen - for a screenshot or a recording; `UltraCanvasScreenAreaSelection` is its marquee | - |
 | [`UltraCanvasScreenAreaSelection`](../Elements/UltraCanvasScreenAreaSelection.md) | Let the person choose an area of the screen - a rectangle dragged or a window clicked over the frozen, dimmed screen - for a screenshot or a recording; `UltraCanvasScreenAreaSelection` is its marquee | `onSelected`, `onCancelled` (+5 inherited) |
 | `UltraCanvasSplashScreen` | Startup splash (logo, version, "GUI by" attribution, timeout) | - |
-| [`UltraCanvasStartPage`](../Elements/UltraCanvasStartPage.md) | The page an application shows with nothing open yet - title, why this page, the entries opened last as buttons, the open action, a section of the app's own fields for a new thing, a status line; `PreferredHeight()` … | `SetRecent`, `SetRecentTiles`, `SetRecentTiles`, `AddActionBeside`, `AddAction`, `AddButton` (+8 inherited) |
+| [`UltraCanvasStartPage`](../Elements/UltraCanvasStartPage.md) | The page an application shows with nothing open yet - title, why this page, the entries opened last as buttons, the open action, a section of the app's own fields for a new thing, a status line; `PreferredHeight()` … | `SetRecent`, `SetRecentTiles`, `SetRecentTiles`, `AddActionBeside`, `AddAction`, `AddButton`, `onHeightChanged` (+8 inherited) |
 | [`UltraCanvasTimeClockView`](../Elements/UltraCanvasTimeClockView.md) | Time, clock face | `onTimeChanged`, `onAccepted` (+5 inherited) |
 | [`UltraCanvasTimePicker`](../Elements/UltraCanvasTimePicker.md) | Time, clock face | `onTimeChanged`, `onPopupOpened`, `onPopupClosed` (+8 inherited) |
 

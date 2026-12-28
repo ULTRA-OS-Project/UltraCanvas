@@ -6,6 +6,7 @@
 // writes the site in its output (UltraPressSite.h) and uploads it onto the site's host (an UltraCloud
 // account, hosting/UltraPressHosting.h) on a worker thread.
 // Version: 0.9.1 - Publish writes the site's output (HTML + JavaScript or WebAssembly), chosen in the site's settings
+// Version: 0.10.0 - the look is chosen in the framework's Theme dialog (System, Light, Dark); onLookChosen is gone
 // Version: 0.9.0 - the look is the policy's theme; the toggle asks the program through onLookChosen
 // Version: 0.8.6 - SetDark writes no file: the look is saved with the window's size on close
 // Version: 0.8.3 - the address checked as typed (IsSiteAddress), said under the field
@@ -112,14 +113,13 @@ public:
 
     // The look: the light or the dark theme (UltraPressTheme.h) on the
     // window and its dialogs; the page keeps the site's colours. The theme
-    // is the application's policy's (ui/main.cpp: the settings' look over
-    // the desktop's); SetDark is the window taking the look the theme has,
-    // and the side column's toggle asks the program for the other one
-    // through onLookChosen, which writes the settings and re-applies the
-    // policy.
+    // is the application's policy's (ui/main.cpp: UltraPress's own look
+    // over the desktop's); SetDark is the window taking the look the theme
+    // has. The side column's Theme button opens the framework's choice
+    // (System, Light, Dark - UltraCanvasAppLookChoice.h), which sets the
+    // application's look; the policy's theme follows.
     void SetDark(bool dark);
     bool IsDark() const { return dark; }
-    std::function<void(bool dark)> onLookChosen;
 
     const Site& CurrentSite() const { return site; }
     const std::string& CurrentPage() const { return current; }

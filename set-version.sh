@@ -9,7 +9,7 @@
 # in every case the version on the first line, `#### YYYY-MM-DD *x.y.z*`.
 #
 # Almost nothing needs this script any more. The packaging scripts
-# (build-demoapp-appimage.sh, package-win.sh, package-macos.sh) parse the
+# (package-linux.sh, package-win.sh, package-macos.sh) parse the
 # changelog for artefact file names, and cmake/UltraCanvasVersion.cmake parses
 # the same line at configure time for project() versions and for the
 # ULTRACANVAS_VERSION / ULTRATEXTER_VERSION / ULTRAFILER_VERSION /

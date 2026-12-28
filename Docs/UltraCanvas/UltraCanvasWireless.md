@@ -57,7 +57,13 @@ std::thread([]() {
 ```
 
 Every call that changes something answers `false` with a sentence for the
-person in `error` ("Could not join HomeNet - is the password right?").
+person in `error` ("Could not join HomeNet - is the password right?"). The
+sentence is in the person's language (`Tr`, the standard catalogue
+`media/locale/<language>/Standard.json`), as are a status' `error` and a
+Bluetooth device's `kind` ("Headphones", "Keyboard"): show them as they
+are. Only what the system itself said - the part after the colon in
+"Could not connect: ..." (NetworkManager, BlueZ, Windows, macOS) - stays in
+the system's words.
 
 ## Wi-Fi
 
@@ -130,7 +136,12 @@ case and with `-` for `:`. `kind` is for a person: `"Headphones"`,
 open the platform's own page for the radio, for what this module leaves to it
 (Windows: `ms-settings:network-wifi` / `ms-settings:bluetooth`; macOS: System
 Settings' Wi-Fi and Bluetooth). Linux has none to open: the desktop's panels
-are the settings.
+are the settings. Nor has Windows while a desktop runs instead of Explorer
+and Windows has no host for its Microsoft Store applications (Windows 10; on
+Windows 11 UltraCanvasShellGuard starts one): Settings is such an application
+and would be started into a window that never shows, so `HasSystemSettings` is
+false there and `OpenSystemSettings` fails with the reason. See
+[UltraCanvasShellGuard](UltraCanvasDesktopShell.md#ultracanvasshellguard).
 
 ## Platforms
 

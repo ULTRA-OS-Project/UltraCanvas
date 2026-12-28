@@ -1,6 +1,10 @@
 // core/UltraCanvasTreeView.cpp
 // Hierarchical tree view with icons and text for each row
 // The history is in the header (include/UltraCanvasTreeView.h).
+// Version: 1.22.0 - ForgetDestroyedWindow reaches its scrollbar, which SetWindow reaches too
+// Version: 1.21.0 - ScrollTo measures the rows first: a row that came on show since the last
+//                  frame (its parent opened through TreeNode::Expand) is reached, not stopped
+//                  short of at the old end of the list
 // Version: 1.20.0 - a finger's drag scrolls the rows; one on the scrollbar is the bar's
 // Version: 1.19.0 - SetNodeVisible: shows / hides a node and measures the rows again
 // Version: 1.18.0 - the stock selection blue drawn as the theme's accent (UltraCanvasTheme::Accented)
@@ -710,6 +714,10 @@ namespace UltraCanvas {
         // Revealing a node positions the tree directly — it is normally the
         // answer to a keyboard move that has already happened.
         scrollAnim.Cancel();
+        // The rows may have changed since the last frame measured them - a
+        // parent opened through TreeNode::Expand() tells nobody - and a
+        // scroll range that is too short stops the view above the row.
+        UpdateScrollbars();
 
         int nodeY = GetNodeDisplayY(node);
         int viewHeight = GetRowsViewHeight();
@@ -2389,6 +2397,11 @@ namespace UltraCanvas {
         if (verticalScrollbar) {
             verticalScrollbar->SetWindow(win);
         }
+    }
+
+    void UltraCanvasTreeView::ForgetDestroyedWindow() {
+        UltraCanvasUIElement::ForgetDestroyedWindow();
+        if (verticalScrollbar) verticalScrollbar->ForgetDestroyedWindow();
     }
 
     void UltraCanvasTreeView::CreateScrollbar() {

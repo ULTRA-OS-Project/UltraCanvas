@@ -1,9 +1,11 @@
 // Apps/AnchorPoint/gui/AnchorPointApp.cpp
 // AnchorPoint - UltraCanvas GUI implementation (M2).
+// Version: 0.3.0 - a Theme button beside the title: System, Light or Dark for AnchorPoint alone
 // Version: 0.2.0
 // Author: AnchorPoint
 #include "AnchorPointApp.h"
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasPathUtf8.h"
 #include "../net/Protocol.h"
@@ -97,8 +99,15 @@ bool AnchorPointGui::Build() {
     const float w = 512.0f;
     float y = 20.0f;
 
-    auto title = CreateLabel("ap_title", pad, y, w, 34, "AnchorPoint");
+    auto title = CreateLabel("ap_title", pad, y, w - 112, 34, "AnchorPoint");
     window_->AddChild(title);
+
+    // No settings window here: the program's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto lookBtn = CreateButton("ap_theme", pad + w - 100, y, 100, 30, UltraCanvas::AppLookCaption());
+    lookBtn->SetTooltip(UltraCanvas::AppLookNote());
+    lookBtn->SetOnClick([this]() { UltraCanvas::ShowAppLookDialog(window_.get()); });
+    window_->AddChild(lookBtn);
     y += 40;
 
     auto subtitle = CreateLabel("ap_sub", pad, y, w, 22,

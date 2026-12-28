@@ -267,7 +267,8 @@ target_link_libraries(MyApp PRIVATE UltraCanvas::UltraCanvas)
 
 The package carries the whole element catalogue, FileLoader, JSON, and
 UltraDatabase and UltraNet when the installed build enabled them, plus
-`UltraCanvas::UltraCrypt` and `UltraCanvas::UltraVault` as separate targets.
+`UltraCanvas::UltraCrypt`, `UltraCanvas::UltraVault` and `UltraCanvas::AudioFX`
+as separate targets.
 The file-format plug-ins the build produced (CDR, XAR, EPS, the vector and
 3D-model converters, OCR, Vectorizer) are imported as
 `UltraCanvas::UltraCanvas<Name>Plugin` and listed in
@@ -464,6 +465,7 @@ the assistant to use it, and tell the assistant to do the same.
 | Encryption, sealed envelopes, secure buffers | UltraCrypt | `UltraCrypt` | `Docs/Modules/UltraCrypt/` |
 | Secrets and API keys | UltraVault | with UltraCrypt | `Docs/Modules/UltraVault/` |
 | Virtual filesystem, archives, compression | VirtualFS | `VirtualFS::VirtualFS` | `Docs/Modules/VirtualFS/` |
+| Effects on sound: limiter, gate, loudness, equalisers, filters, noise reduction, echo, reverb, speed, time stretch | AudioFX | in the core | `Docs/Modules/AudioFX/` |
 | Video probe, trim, effects, export | VideoFX | `VideoFX::VideoFX` | `Docs/Modules/VideoFX/` |
 | Notifications and the message centre | UltraMessage | `UltraMessage`, `UltraMessageCenter` | `Docs/Modules/UltraMessage/` |
 | JSON | UltraCanvasJSON (core) | core | `Docs/UltraCanvas/UltraCanvasJSON.md` |
@@ -561,7 +563,10 @@ How you drive the assistant matters as much as what it knows.
 
 `./package-linux.sh` builds a portable tree with every application and a
 shared `lib/` holding the dependent `.so` files, paid for once; `appimage/`
-builds a single-application AppImage.
+builds a single-application AppImage. In the unpacked tree, `./add-to-menu.sh`
+puts the applications into the desktop's menu and `./add-to-menu.sh --remove`
+takes them out. An application needs a desktop entry for that
+(`Apps/<App>/<App>.desktop`); the packager refuses one without.
 
 </details>
 
@@ -574,13 +579,22 @@ notarised bundle a release ships; it needs a Developer ID certificate in the
 keychain and the notarisation credentials the script names. CI runs it only on
 pushes to `main`; pull requests get the unsigned bundle. `--no-sign` signs ad
 hoc, so the bundles still carry a valid signature, and names the disk image
-`UCDemo-MacOS-<version>-<arch>-unsigned.dmg`. Once a browser has downloaded
+`UltraCanvas-MacOS-<version>-<arch>-unsigned.dmg`. Once a browser has downloaded
 such an image, macOS refuses its apps - on Apple silicon with *"… is damaged
 and can't be opened"*. Nothing is damaged: copy the `UltraCanvas` folder to
 Applications and run `xattr -dr com.apple.quarantine /Applications/UltraCanvas`,
 as the read-me inside the image says.
 `Docs/UltraCanvas/UltraCanvasMacBundle.md` explains the bundle layout, the
 `Info.plist`, icons, and how web locations and aliases are handled.
+
+**One application on its own, for a download page:**
+`./package-macos.sh --dmg --store-app <App>` (UltraMail, say) cuts the
+application out of the suite with a `Contents/Frameworks/` of its own and
+puts it in a disk image of its own beside the bundle,
+`dist-store-macos/<App>-MacOS-<version>-<arch>.dmg` (`-unsigned` with
+`--no-sign`); `<version>` is the application's own, from its changelog. Its
+user drags the one app to Applications. CI builds no application on its own:
+every one is in the suite's image.
 
 An app runs on the oldest macOS that *all* of its binaries allow, and that
 includes the libraries in the suite's shared `Frameworks/`: macOS refuses to
@@ -644,6 +658,32 @@ copy, because `windres` reads them from disk: the changelog fold on `main`
 runs `./set-version.sh` for the apps listed in it, and you run it yourself
 only after a hand-written top entry; the CMake configure warns when they are stale and
 `scripts/check_changelog.py` fails CI on it.
+
+**One application on its own, for a download page:**
+`scripts/package-store-app.sh <App> --installer` (UltraMail, say), run after
+`./package-win.sh` in the same shell (with NSIS, as for `--installer`), cuts
+the application out of `dist/` with exactly what it loads - its DLLs,
+plug-ins, the report window (UltraFeedback), the media - runs it from there,
+and builds `dist-store/<App>-Setup-Windows-<version>-<arch>.exe` from that
+folder (`Windows/Installer/UltraCanvasAppSetup.nsi`, through
+`scripts/build-windows-installer.sh --app <App>`), beside the store archive.
+`<version>` is the application's own, from its changelog. It installs for the
+current account into `%LOCALAPPDATA%\Programs\<Name>`, with one Start-menu
+entry and an *Apps & features* entry of its own, named and iconed after the
+app's desktop entry (`Apps/<App>/<App>.desktop`), and has nothing of the
+suite's desktop. Installed again over an earlier version, it runs that
+version's uninstaller first. Its uninstaller removes exactly its own files,
+and only the notification registrations of programs in its own folder. CI
+builds no application's installer on its own: every one is in the suite's
+package and installer.
+
+To offer one for download, `scripts/upload-sdk-website.sh --app <App>
+<folder> <version>` puts it on the UltraOS server, with a name that never
+changes for the newest version. Windows SmartScreen warns about an unsigned
+download, and about one signed with the self-signed certificate of
+`SignUltraDemo.ps1`: sign the installer first with a code-signing certificate
+from a public certificate authority (`signtool sign /fd SHA256 /tr <timestamp
+URL> /td SHA256 ...`).
 
 </details>
 

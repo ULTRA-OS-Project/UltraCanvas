@@ -13,10 +13,10 @@ Every file a user opens or saves: the dialogs, the readers and writers of every 
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasFileDialog](../../UltraCanvas/UltraCanvasFileDialog.md)
+- [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
 - [UltraCanvasOfficeEncryption](../../UltraCanvas/UltraCanvasOfficeEncryption.md)
 - [UltraCanvasPresentationPptx](../../UltraCanvas/UltraCanvasPresentationPptx.md)
 - [UltraCanvasSystemDialogs](../../UltraCanvas/UltraCanvasSystemDialogs.md)
-- [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
 - [UltraCanvasPresentationOdp](../../UltraCanvas/UltraCanvasPresentationOdp.md)
 
 ## Callbacks
@@ -28,7 +28,8 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `OpenFileDialog()` | `static void OpenFileDialog(const FileDialogOptions& opts, std::function<void(DialogResult, const std::string&)> onResult)` | Takes a callback. |
 | `OpenMultipleFilesDialog()` | `static void OpenMultipleFilesDialog(const FileDialogOptions& opts, std::function<void(DialogResult, const std::vector<std::string>&)> onResult)` | Takes a callback. |
 | `SaveFileDialog()` | `static void SaveFileDialog(const FileDialogOptions& opts, std::function<void(DialogResult, const std::string&)> onResult)` | Takes a callback. |
-| `SaveFileDialog()` | `static void SaveFileDialog(const FileDialogOptions& opts, std::function<void(DialogResult, const std::string&, const FileSaveImageSize& size)> onResult)` | The same, for a picture: `size` is the pixel size chosen for this save in the Settings of a bitmap type (the Size row, offered when opts carries the picture's size - SetImageSize), IsOriginal() when none was chosen, the type is not a bitmap format, or the dialog was the platform's. Write it with … |
+| `SaveFileDialog()` | `static void SaveFileDialog(const FileDialogOptions& opts, std::function<void(DialogResult, const std::string&, const FileSaveImageSize& size)> onResult)` | The platform's dialog and the browser's have no Settings button, so there a bitmap type's settings - with the preview, when opts has the picture (SetPicturePixels) - open after the name was given (AskSaveSettings). Cancel in them cancels the save: `onResult` gets Cancel, and the path that was chosen, for a caller that … |
+| `AskSaveSettings()` | `static void AskSaveSettings(const FileDialogOptions& opts, const std::string& path, std::function<void(DialogResult, const FileSaveImageSize& size)> onDone)` | That step alone, for a program that asks for the name its own way: the save settings of `path`'s type for the picture in `opts` (SetImageSize / SetDrawingSize, SetPicturePixels), over opts' parent window. `onDone` gets OK and the size chosen, or Cancel. OK at once, with the picture's own size, when there is nothing to … |
 | `SelectFolderDialog()` | `static void SelectFolderDialog(const FileDialogOptions& opts, std::function<void(DialogResult, const std::string&)> onResult)` | Takes a callback. |
 | `OpenImage()` | `static void OpenImage(const FileDialogOptions& opts, std::function<void(const FileLoadResult&, std::shared_ptr<UCImage>)> onResult)` | Takes a callback. |
 | `OpenAudio()` | `static void OpenAudio(const FileDialogOptions& opts, std::function<void(const FileLoadResult&, std::shared_ptr<UCAudio>)> onResult)` | Opens the native file dialog and decodes the chosen file into a UCAudio PCM buffer (WAV/MP3/FLAC/Vorbis, via the active audio backend). If the caller supplies no filters, a sensible set of audio filters is added. On cancel, onResult fires with dialogResult == Cancel and a null audio; on decode failure, loadError is … |
@@ -58,12 +59,14 @@ Everything that configures the element: appearance, behaviour and content.
 | `AddOfficeTemplateSaveTypes` | `static void AddOfficeTemplateSaveTypes(FileDialogOptions& opts, OfficeDocumentKind kind)` | The Save dialog's types for "Save as template": the template types of `kind` this build writes, each under its name - .ott and .dotx, .ots and .xltx, or .potx and .otp. |
 | `AddImageSaveTypes` | `static void AddImageSaveTypes(FileDialogOptions& opts)` | A Save dialog's file types for a picture: every bitmap type this build writes, each with its name, PNG first. An application's Save / Export of a picture offers these - plus its own project type, if it has one - never a list of its own. |
 | `AddVectorDocumentSaveTypes` | `static void AddVectorDocumentSaveTypes(FileDialogOptions& opts, const VectorStorage::VectorDocument& document, bool withBitmaps = true)` | The Save dialog's file types for a drawing: every vector writer this build has, then - `withBitmaps` - every bitmap type it writes, each with its name, and the drawing's size (SetDrawingSize), so a bitmap type's Settings offer any size. Hand SaveFileDialog's path and size to the SaveVectorDocument above. |
+| `AddConversionSaveTypes` | `static void AddConversionSaveTypes(FileDialogOptions& opts, const std::string& sourcePath)` | GetConversionExtensions as a Save dialog's file types, each under its name, the file's own type first. |
 | `SetImageTextRecognizer` | `static void SetImageTextRecognizer(ImageTextRecognizer recognizer)` | Installs (or, with nullptr, removes) the hook. |
 | `SetSpeechTranscriber` | `static void SetSpeechTranscriber(SpeechTranscriber transcriber)` |  |
 | `AddLoadTypes` | `static void AddLoadTypes(FileDialogOptions& opts, const std::string& label, std::initializer_list<MediaFormatCategory> categories)` | One Open filter, `label`, holding every extension this build reads in `categories` (aliases too), e.g. "Video, pictures and sound" for {Video, Bitmap, Audio}. Adds nothing when it reads none. |
 | `AddSaveTypes` | `static void AddSaveTypes(FileDialogOptions& opts, MediaFormatCategory category)` | One Save filter for each format of `category` this build writes, under its name. AddImageSaveTypes is this for Bitmap. Like every Save-type call here, it puts the type the proposed name (SetDefaultFileName, set first) ends in first: the dialog starts on the first type. |
 | `SetSaveSettings` | `static bool SetSaveSettings(const FileSaveSettings& settings)` | Remembers `settings` for the format they name (FileSaveSettings:: format, or any of its extensions): every value is normalized to what its setting can hold, and a key the format does not have is dropped. False when there is no such format or the file could not be written. |
 | `SetImageExportOptions` | `static bool SetImageExportOptions(const UCImageSave::ImageExportOptions& options)` | The other way: stores the options of `options.format` (its quality, compression, colour depth ... and transparency) as that format's save settings, as a dialog that edits ImageExportOptions does on Save (UltraCanvasImageExportDialog). The size is not stored. False for a format without settings, or when they could not … |
+| `SetReadImagesUpright` | `static void SetReadImagesUpright(bool upright)` | SetReadImagesUpright(false) reads pictures as they are stored, for a program that shows or applies the tag itself. It holds for the pictures read after it: UCImage keeps those it has already read. What a file says about itself is always as stored: PixelFX::PFXImage::FromFile (the media viewer's metadata, with its … |
 
 ## Queries
 
@@ -79,8 +82,15 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetVectorLoadExtensions` | `static std::vector<std::string> GetVectorLoadExtensions()` | Lowercase, undotted, sorted: ready for FileDialogOptions::AddFilter. |
 | `GetVectorSaveExtensions` | `static std::vector<std::string> GetVectorSaveExtensions()` |  |
 | `CanLoadVectorDocument` | `static bool CanLoadVectorDocument(const std::string& extensionOrPath)` | True when LoadVectorDocument reads this extension (or path; a path also lets a content-decided format such as a DWG .bak claim it). |
+| `GetVectorPagesLoadExtensions` | `static std::vector<std::string> GetVectorPagesLoadExtensions()` | GetVectorLoadExtensions() and the word-processing documents LoadVectorPages lays out, when this build reads them; sorted. |
+| `CanLoadVectorPages` | `static bool CanLoadVectorPages(const std::string& extensionOrPath)` |  |
+| `GetVectorPagesSaveExtensions` | `static std::vector<std::string> GetVectorPagesSaveExtensions()` | The vector formats SaveVectorPages keeps every page in, sorted. |
+| `CanSaveVectorPages` | `static bool CanSaveVectorPages(const std::string& extensionOrPath)` |  |
 | `GetVectorDocumentPixelSize` | `static Size2Di GetVectorDocumentPixelSize(const VectorStorage::VectorDocument& document)` | The pixel size a drawing's page starts at as a bitmap: the page (its view box, else its Size) at 96 DPI - the model is in points. |
 | `CanSaveImage` | `static bool CanSaveImage(const std::string& extensionOrPath)` | A bitmap format this build writes (GetSupportedFormats: canSave). |
+| `GetConversionExtensions` | `static std::vector<std::string> GetConversionExtensions(const std::string& sourcePath)` | Lowercase, undotted, the file's own type first. Goes by the name; only a .ucd (whose header says what it holds) and a file of a type this build does not know (is it text?) are looked into. |
+| `CanConvertFile` | `static bool CanConvertFile(const std::string& sourcePath, const std::string& targetExtensionOrPath)` | Whether ConvertFile writes `targetExtensionOrPath` from this file. |
+| `CanSaveWithPassword` | `static bool CanSaveWithPassword(const std::string& extensionOrPath)` | Whether a file of this type can be saved with a password by the calls here: .docx, .xlsx, .pptx and their kin, and .ucd. |
 | `GetImageTextRecognizer` | `static ImageTextRecognizer GetImageTextRecognizer()` | The recognizer installed now (empty when none): one installed after it can keep it as its fallback - UltraAI's (RegisterUltraAITextRecognition) hands a picture to Tesseract when no AI provider reads text. |
 | `GetSpeechTranscriber` | `static SpeechTranscriber GetSpeechTranscriber()` | ... and the speech transcriber installed now, for the same use: UltraAI's (RegisterUltraAISpeechTranscription) keeps it as its fallback when no UltraAI provider transcribes. |
 | `HasImageTextRecognizer` | `static bool HasImageTextRecognizer()` |  |
@@ -98,6 +108,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `HasStoredSaveSettings` | `static bool HasStoredSaveSettings(const std::string& extensionOrPath)` | Whether the user has set any of the format's settings. Until then a writer that has defaults of its own keeps them. |
 | `GetImageExportOptions` | `static bool GetImageExportOptions(const std::string& path, UCImageSave::ImageExportOptions& out)` | The image writer's options (UCImageRaster::Save, ExportVImage) for `path`: its format from the extension, and that format's save settings. False when the image writer does not write that extension; `out` is then untouched. UCRasterDocument::SaveToFile uses this when the user has stored settings for the format. |
 | `GetImageExportOptions` | `static bool GetImageExportOptions(const std::string& path, const FileSaveImageSize& size, UCImageSave::ImageExportOptions& out)` | ... written at `size` (targetWidth / targetHeight) unless it is the picture's own. |
+| `GetImageExportOptions` | `static bool GetImageExportOptions(const std::string& path, const FileSaveSettings& settings, UCImageSave::ImageExportOptions& out)` | ... from `settings` rather than the stored ones: what a dialog that is still open would write. |
+| `GetReadImagesUpright` | `static bool GetReadImagesUpright()` |  |
 
 ## Other methods
 
@@ -106,6 +118,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `LoadFile` | `static FileBytesResult LoadFile(const std::string& pathOrUrl, bool autoDecompress = true)` | Compressed content (gzip/zlib/Zstandard/LZ4 streams, detected by magic bytes, independent of file extension) is transparently decompressed via VirtualFS, so callers always receive the plain payload; result.decompressedFrom records the method. Pass autoDecompress = false to receive the raw bytes instead (e.g. when … |
 | `SaveFile` | `static bool SaveFile(const std::string& path, const std::vector<uint8_t>& bytes, std::string& error)` | Writes `bytes` to a local path as they are - the counterpart of LoadFile for content no format writer stands for (a database blob, a download kept as it came). Written beside the path and moved there when complete, so a failed write never leaves half a file in place of one that was there. The path is UTF-8. False, … |
 | `NotifyRecentFile` | `static void NotifyRecentFile(const std::string& filePath)` | Registers the path with the platform shell's recent-documents list (Windows SHAddToRecentDocs, macOS NSDocumentController, Linux GtkRecentManager). Implemented per platform in OS/&lt;platform&gt;/UltraCanvas*FileLoader.cpp. |
+| `ListSystemRecentFiles` | `static std::vector<SystemRecentFile> ListSystemRecentFiles(size_t maxItems = 0)` | Blocking: a folder of a few hundred shortcuts is read, or a file parsed, or Spotlight asked. Call it off the UI thread; it uses nothing of the window system and is safe on a worker. On Windows the first call reads every shortcut and a later one only those written since, so a program that shows the list keeps it … |
 | `SaveAudio` | `static bool SaveAudio(const UCAudio& audio, const std::string& path, std::string& outError)` | `audio` written to `path` in the format its extension names: every audio type this build encodes - WAV always, MP3 / FLAC / Ogg Vorbis / Opus with their encoders, and any a codec plugin registered (RegisterMediaCodec). A Save dialog offers exactly these with AddSaveTypes(opts, MediaFormatCategory::Audio). False, with … |
 | `ConvertAudioFile` | `static bool ConvertAudioFile(const std::string& sourcePath, const std::string& targetPath, std::string& outError)` | A recording saved in another audio format: `sourcePath` decoded and written to `targetPath` with SaveAudio. The same extension is the same format, so that file is copied as it is - never decoded and encoded again, which would only lose quality. An application's Save as / Export of a recording is this call. |
 | `LoadTextDocument` | `static std::shared_ptr<UCRichDocument> LoadTextDocument(const std::string& filePath, std::string& outError, const std::string& password = std::string())` | Dialog-free core of OpenTextDocument: parses filePath into a UCRichDocument. Returns null and fills outError on failure. `password` opens a password-protected .docx (UCWordDocumentIO::Load) or .pptx. |
@@ -115,11 +128,18 @@ Everything that configures the element: appearance, behaviour and content.
 | `DetectOfficeDocumentKind` | `static OfficeDocumentKind DetectOfficeDocumentKind(const std::string& filePath)` |  |
 | `LoadVectorDocument` | `static std::shared_ptr<VectorStorage::VectorDocument> LoadVectorDocument( const std::string& filePath, std::string& outError, std::vector<std::string>* notes = nullptr)` | `notes`, when given, receives what the reader or writer could not carry over ("CSS stylesheets are not supported", "blend flattened"). |
 | `SaveVectorDocument` | `static bool SaveVectorDocument(const VectorStorage::VectorDocument& document, const std::string& filePath, std::string& outError, std::vector<std::string>* notes = nullptr)` |  |
+| `LoadVectorPages` | `static std::vector<std::shared_ptr<VectorStorage::VectorDocument>> LoadVectorPages( const std::string& filePath, std::string& outError, std::vector<std::string>* notes = nullptr)` | For a drawing program that keeps pages (ArtCreator's page manager): every page of a file, each its own document on its own page format, in order. XAR reads a page per spread and PDF a page per page; a word-processing document (.odt, .docx, .doc and their templates) is laid out as it prints and each printed page read … |
+| `SaveVectorPages` | `static bool SaveVectorPages(const std::vector<const VectorStorage::VectorDocument*>& pages, const std::string& filePath, std::string& outError, std::vector<std::string>* notes = nullptr)` | Writes every page in a format that keeps pages (XAR, PDF: CanSaveVectorPages); a single page also in any other vector format, or a bitmap at its pixel size. More than one page in a format without pages is refused, with outError saying so: the caller saves the page it means with SaveVectorDocument. |
 | `SaveVectorDocument` | `static bool SaveVectorDocument(const VectorStorage::VectorDocument& document, const std::string& filePath, const FileSaveImageSize& size, std::string& outError, std::vector<std::string>* notes = nullptr)` | SaveVectorDocument writes a bitmap type too (CanSaveImage: PNG, JPEG, WebP, AVIF, HEIC, TIFF, GIF, QOI, ICO ... - whatever this build writes): the page is drawn at the size asked for - a drawing has no pixel size of its own, so it is sharp at any - and written with the format's save settings; a format without … |
+| `DrawingPixels` | `static FileSavePixelSource DrawingPixels(std::shared_ptr<const VectorStorage::VectorDocument> document)` | `document` as the save settings' preview wants it (FileDialogOptions:: SetPicturePixels, FileSavePicture::pixels): its page drawn at the size asked for, exactly as SaveVectorDocument draws it. |
+| `PicturePixels` | `static FileSavePixelSource PicturePixels(std::shared_ptr<UCImage> picture)` | The same for a picture: its pixels at its own size. |
+| `ConvertFile` | `static bool ConvertFile(const std::string& sourcePath, const std::string& targetPath, std::string& outError, const std::string& password = std::string())` | On the UI thread, but for a sound or a video, which may also be converted on a thread of its own (a long film takes minutes: use ConvertVideoFile, which reports its progress). |
+| `SaveSpreadsheet` | `static bool SaveSpreadsheet(UltraCanvasSpreadsheet& workbook, const std::string& filePath, std::string& outError, const std::string& password = std::string())` | A workbook as it is in `workbook` - its unsaved edits included - written as any type AddConversionSaveTypes offers a spreadsheet: what SaveToFile writes, and .pdf (the active sheet, cut into pages by its print settings). `password` protects an .xlsx or .xltx; any other type with one is refused. |
 | `ExtractText` | `static TextExtractionResult ExtractText(const std::string& filePath, const std::string& password = std::string())` | Reads the text (see above). `password` opens a password-protected .docx, .pptx, .xlsx or PDF. A file with no words in it gives an empty text and no error. |
 | `WhyNoTextExtraction` | `static std::string WhyNoTextExtraction(const std::string& filePath)` | Why CanExtractText is false, in a sentence for the user ("Speech to text is not available ..."); "" when it is true. |
 | `RegisterSaveFormat` | `static void RegisterSaveFormat(const FileSaveFormat& format)` | The formats: the bitmap formats the image writer takes options for are built in; a plugin or an application adds its own (or replaces a built-in one: same first extension) with RegisterSaveFormat. |
 | `ResetSaveSettings` | `static bool ResetSaveSettings(const std::string& extensionOrPath)` | Forgets what the user set for the format: back to its defaults. |
+| `OrientDecodedImage` | `static vips::VImage OrientDecodedImage(vips::VImage image, bool sequential = false)` | A picture just decoded by libvips, as this build reads pictures: turned upright by its EXIF orientation with the tag dropped, or as it is when SetReadImagesUpright(false) or the orientation is 1 or missing. Every reader of a picture file calls this on what it decoded; a turn is lazy, so a reader that wants only the … |
 
 ## Public fields
 
@@ -145,13 +165,14 @@ Fields set directly (often the element's style or state struct).
 | `hoverIconMenu` | `bool hoverIconMenu = false` | The framework dialog's listing shows the Filer's hover icon menu (FileDialogConfig::hoverIconMenu); off by default. |
 | `defaultExtension` | `std::string defaultExtension` | Save: the extension ("png", undotted) a name gets when it still has none after the chosen type's - under All files, or with no filters (ApplyDefaultExtension). Empty: such a name stays bare. Every dialog, framework or native, applies it. |
 | `registerAsRecent` | `bool registerAsRecent = true` | opt-out for NotifyRecentFile |
-| `saveSettingsButton` | `bool saveSettingsButton = true` | Save: the framework dialog's Settings button on the type row, which edits the chosen type's save settings (GetSaveSettings below; FileDialogConfig::saveSettingsButton). Turn it off when the file is written by a writer that does not read them. |
+| `saveSettingsButton` | `bool saveSettingsButton = true` | Save: the framework dialog's Settings button on the type row, which edits the chosen type's save settings (GetSaveSettings below; FileDialogConfig::saveSettingsButton). The platform's dialog has no such button: a picture's settings are asked for after it (SaveFileDialog). Turn it off when the file is written by a … |
 | `imageWidth` | `int imageWidth = 0` | Save: the size of the picture being saved, in pixels (0: not a picture, or not said). With it, the settings of a bitmap type offer to write it at another size, and the size chosen comes back through the SaveFileDialog that reports a FileSaveImageSize (FileDialogConfig::imageWidth / imageHeight). |
 | `imageHeight` | `int imageHeight = 0` |  |
 | `imageIsDrawing` | `bool imageIsDrawing = false` | ... and that picture is a drawing (SetDrawingSize): it has no pixel size of its own, so imageWidth x imageHeight is only the size it is drawn at unless another is chosen, and any size is drawn sharp. |
+| `picturePixels` | `FileSavePixelSource picturePixels` | ... and the picture itself (SetPicturePixels): with it, those settings show what the file will look like and how big it will be. |
 | `parentWindow` | `UltraCanvasWindowBase* parentWindow = nullptr` |  |
 
-Methods: `SetTitle`, `SetInitialDirectory`, `SetDefaultFileName`, `AddFilter`, `SetShowHidden`, `SetFilterToggles`, `SetConfirmOverwrite`, `SetHoverIconMenu`, `SetDefaultExtension`, `SetRegisterAsRecent`, `SetSaveSettingsButton`, `SetImageSize`, `SetDrawingSize`, `SetParentWindow`
+Methods: `SetTitle`, `SetInitialDirectory`, `SetDefaultFileName`, `AddFilter`, `SetShowHidden`, `SetFilterToggles`, `SetConfirmOverwrite`, `SetHoverIconMenu`, `SetDefaultExtension`, `SetRegisterAsRecent`, `SetSaveSettingsButton`, `SetImageSize`, `SetDrawingSize`, `SetPicturePixels`, `SetParentWindow`
 
 ### struct `FileLoadResult`
 
@@ -175,6 +196,16 @@ Byte-level load result for LoadFile (local path or URL). contentType / httpStatu
 | `contentType` | `std::string contentType` |  |
 | `httpStatus` | `int httpStatus = 0` |  |
 | `decompressedFrom` | `std::string decompressedFrom` | Compression method the content was transparently decompressed from ("GZIP"/"Deflate"/"Zstandard"/"LZ4"), empty if the file was not compressed or autoDecompress was disabled. |
+
+### struct `SystemRecentFile`
+
+One entry of the platform's own list of recently used files (ListSystemRecentFiles): where the file is, and when the list last heard of it being used.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `path` | `std::string path` | absolute, UTF-8, in the platform's own form |
+| `lastUsed` | `std::time_t lastUsed = 0` | seconds since the epoch |
+| `isDirectory` | `bool isDirectory = false` | a folder (Windows lists those opened in Explorer) |
 
 ### enum `OfficeDocumentKind`
 

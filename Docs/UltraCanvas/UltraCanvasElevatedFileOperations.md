@@ -76,9 +76,11 @@ page, for example, keeps the plain *Try again / Skip* choice.
 |---|---|
 | `RunHelperIfRequested(argc, argv, exitCode)` | Host side, first in `main()`. True: this process was the helper, the work is done, return `exitCode`. False: an ordinary start. Calling it at all installs the retry. |
 | `IsAvailable()` | A backend exists, the helper is installed, this process is not already elevated, and it may start an elevated process at all: on Windows, a copy running from an MSIX package only when the package declares the restricted capability `allowElevation` ([UltraCanvasWindowsMSIX](UltraCanvasWindowsMSIX.md)). |
-| `ProcessIsElevated()` | The process token's elevation state (Windows); false elsewhere. |
+| `ProcessIsElevated()` | Whether the process runs with administrator rights (Windows): its token is elevated and runs at high integrity or above - a token restricted from an elevated one (`runas /trustlevel`, SAFER's "normal user") keeps the elevation flag but is a plain user's at medium integrity, and counts as not elevated. False elsewhere. |
 | `IsPermissionFailure(ec)` | Is this `std::error_code` from a filesystem call the refusal administrator rights may resolve (`ERROR_ACCESS_DENIED` / `EACCES`)? |
 | `DeleteElevated(paths)` | Delete these entries (files, or folders with everything in them) through the helper. **Blocks** until the consent prompt is answered and the helper has exited — run it off the UI thread. One prompt for the whole list. |
+| `RegisterHelperTask(flag, task)` | Another module's work for the helper: `task(reportFile, arguments)` runs in the elevated copy when it is started with `flag`. Register from a static initialiser, so every copy of the program knows the task before `main()` runs. False for a malformed flag (it must start `--uc-elevated-`, without spaces or quotes), one already taken, or the delete helper's own. See [Other work as administrator](#other-work-as-administrator). |
+| `RunElevatedTask(flag, arguments)` | Runs the task registered under `flag` in an elevated copy - one consent prompt - and returns `ElevatedTaskResult { outcome, error, exitCode, report }`: the task's exit code and what it wrote into the report file. **Blocks**, like `DeleteElevated`. `Failed` for a flag nobody registered or arguments too long for one command line; `Unavailable` where `IsAvailable()` is false. |
 
 `DeleteElevated` returns an `ElevatedDeleteResult`:
 
@@ -124,15 +126,57 @@ The helper's argv comes from `GetCommandLineW`, not from the C runtime's narrow
 not apply, the narrow one mangles a path with characters outside the system
 code page.
 
+## Other work as administrator
+
+The helper is not only for deletes. A module with something else that needs
+administrator rights registers a task under a flag of its own, and the
+elevated copy runs it instead of the delete:
+
+<!-- doc-check: std::vector<std::string> mountPoints; -->
+
+```cpp
+namespace {
+int ListAsAdministrator(const std::string& reportFile, const std::vector<std::string>& arguments) {
+    // Runs in the elevated copy: do the work, write the answer into reportFile.
+    return arguments.empty() ? 2 : 0;   // the exit code RunElevatedTask hands back
+}
+[[maybe_unused]] const bool registered =
+    ElevatedFileOperations::RegisterHelperTask("--uc-elevated-example", &ListAsAdministrator);
+}
+
+// In the program that asks, on a worker thread:
+auto result = ElevatedFileOperations::RunElevatedTask("--uc-elevated-example", mountPoints);
+if (result.outcome == ElevatedFileOperations::ElevatedOutcome::Completed) { /* read result.report */ }
+```
+
+```
+<exe> <flag> <report file> <argument>...
+```
+
+The contract is the delete's: the command line is the only input (quoted with
+`QuoteCommandLineArgument`), the caller creates the report file in its temp
+folder and deletes it after reading, and the copy exits without a window.
+Only a registered flag is ever started elevated - an unknown one would open
+the whole application as administrator - and `RunHelperIfRequested` must
+still be called first in `main()`, since that is where the copy finds the
+task. `RunHelperIfRequested` answers a registered flag without a report file
+with exit code `2`.
+
+[UltraCanvasRemovableDrives](UltraCanvasRemovableDrives.md#looking-as-administrator)
+uses it to list the programs holding a drive (`--uc-elevated-drive-holders`)
+and to close one only an administrator may close
+(`--uc-elevated-close-holders`): UltraFiler's *Look as administrator* and
+*Close as administrator*.
+
 ## Backends
 
 | Platform | Backend |
 |---|---|
 | Windows | `ShellExecuteEx` with the `"runas"` verb + the process token's `TokenElevation`, in `OS/MSWindows/UltraCanvasWindowsElevatedFileOperations.cpp`. |
-| Linux, macOS, WebAssembly | None: `IsAvailable()` is false and `DeleteElevated` answers `Unavailable`. The platform-free half (the helper's delete, the encodings) lives in `core/UltraCanvasElevatedFileOperations.cpp` and is what `Tests/ElevatedFileOperationsTest.cpp` exercises everywhere. |
+| Linux, macOS, WebAssembly | None: `IsAvailable()` is false, and `DeleteElevated` and `RunElevatedTask` answer `Unavailable`. The platform-free half (the helper's delete, the encodings) lives in `core/UltraCanvasElevatedFileOperations.cpp` and is what `Tests/ElevatedFileOperationsTest.cpp` exercises everywhere. |
 
 A `pkexec` / authorization-services backend for the Unix desktops would slot in
-behind the same four `Native*` functions.
+behind the same `Native*` functions.
 
 The Windows backend turns the loader's hard-error boxes off on its worker
 thread around the launch (`SetThreadErrorMode`, as the file-associations

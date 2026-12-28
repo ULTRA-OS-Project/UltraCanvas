@@ -7,7 +7,11 @@
 // directory - answering with TDLib's JSON objects (td_api.tl names), so that
 // several providers in one process can talk to each other through it.
 // Files: a photo, a video, a document or a voice note sent (inputMessagePhoto /
-// Video / Document / VoiceNote with inputFileLocal) is kept as a file the sender has and the
+// Video / Document / VoiceNote, the inputFileLocal inside its inputPhoto /
+// inputVideo / inputDocument / inputVoiceNote, as TDLib 1.8.65 and later
+// read it - a file elsewhere is "400 InputFile is not specified", as TDLib
+// answers; its version is "fake", which the provider takes as the latest
+// layout) is kept as a file the sender has and the
 // others download (downloadFile: the file object back, and updateFile), as
 // is a profile photo (fakeAddAccount's photo), so avatars and attachments
 // work as with TDLib - paths only, no file is read or written.
@@ -17,7 +21,8 @@
 // in its place, as Telegram sends before the last expires). For trying an
 // application on it, FAKE_TDJSON_ACCOUNTS seeds accounts
 // ("phone:First:username:password;..."), and an account called "echobot"
-// answers every message with "echo: <text>". The code is always 12345.
+// answers every message with "echo: <text>" (the word "reactions" with
+// several people's reactions on it). The code is always 12345.
 // The number +1 555 9999 is never answered (a network that is down), for the
 // provider's step timeout.
 // The proxy: addProxy (the `proxy` object, as TDLib 1.8.69 takes it),
@@ -27,6 +32,45 @@
 // (a TDLib that does not take one). fakeProxyState (td_execute, a database
 // directory) says what is kept; a signed-in client is told the connection
 // state that follows (connecting to the proxy, ready, waiting for the network).
+// fakeFailDownloads (td_execute, count): that many downloadFile requests
+// from now are answered with an error and download nothing.
+// A photo (inputMessagePhoto) is refused as Telegram refuses one. By the
+// numbers handed over: a width and height that sum to more than 10000, or a
+// shape of more than 20 to 1, fail with PHOTO_INVALID_DIMENSIONS once the
+// message was made (updateMessageSendFailed). And when asked to -
+// fakeRefusePhotos (td_execute: how "answer" | "update" | "", count, -1 for
+// every one) or FAKE_TDJSON_REFUSE_PHOTOS=answer|update for an application:
+// "answer" fails sendMessage itself, as TDLib's own check of the file does
+// ("... is too big for a photo"); "update" fails it afterwards, as the
+// server does.
+// Reports: reportChat as Telegram leads one - no option yet: the reasons
+// (Spam, Other); Spam needs the messages, and with them is made; Other asks
+// for words (required). fakeLastReport (td_execute) gives the last one made:
+// its chat (in the reporter's view), option, message ids and text.
+// Reactions: fakeSetReactions (td_execute: message_id, reactions - each
+// {emoji, count}, an emoji of "paid" for Telegram's paid star, of "custom"
+// for a custom emoji) puts them on a message, kept in its interaction_info,
+// and tells every member (updateMessageInteractionInfo), as a channel's
+// readers reacting do. An account reacts itself with addMessageReaction and
+// removeMessageReaction: one reaction each, a new one in the place of the
+// last (as without Premium), is_chosen on its own, and refused as TDLib
+// refuses them - the paid star, and an emoji that is neither on the message
+// nor among those getMessageAvailableReactions lists.
+// Version: 0.1.15 - the main block list: setMessageSenderBlockList, getBlockedMessageSenders
+// Version: 0.1.14 - reportChat in Telegram's steps (a reason, a text, the messages); fakeLastReport
+// Version: 0.1.13 - bans: banChatMember (the creator's; a supergroup keeps the banned), getSupergroupMembers
+//                   with supergroupMembersFilterBanned, setChatMemberStatus left unbanning
+// Version: 0.1.12 - addMessageReaction, removeMessageReaction, getMessageAvailableReactions, getMessage
+// Version: 0.1.11 - reactions: fakeSetReactions, interaction_info and updateMessageInteractionInfo
+// Version: 0.1.10 - a media message's file and details read where TDLib 1.8.65 and later read them, inside
+//                   inputPhoto / inputVideo / inputDocument / inputVoiceNote; anywhere else the file is
+//                   missing ("400 InputFile is not specified", as TDLib 1.8.69 answered ChatCube)
+// Version: 0.1.9 - a photo refused as Telegram refuses one: by its numbers (a width and height that sum
+//                  to more than 10000, or more than 20 to 1), and when asked to - fakeRefusePhotos
+//                  (td_execute: how, count) or FAKE_TDJSON_REFUSE_PHOTOS - at once ("answer": TDLib's
+//                  own check) or after the message was made ("update": updateMessageSendFailed)
+// Version: 0.1.8 - fakeFailDownloads (td_execute, count): the next downloadFile requests fail, as a
+//                  connection that dropped
 // Version: 0.1.7 - the proxy requests and setNetworkType; fakeProxyState
 // Version: 0.1.6 - supergroups: fakeCreateSupergroup (td_execute), chatTypeSupergroup with TDLib's -100... ids,
 //                  getSupergroupMembers a page at a time, updateSupergroupFullInfo with the member count
@@ -38,7 +82,7 @@
 // Version: 0.1.2 - the code to the app first, by SMS on resendAuthenticationCode (as Telegram does)
 // Version: 0.1.1 - a phone number whose code never comes
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasJSON.h"
@@ -69,6 +113,15 @@ namespace {
 
 const char* const kCode = "12345";
 
+// The reactions a message takes, the most used first (as TDLib writes them:
+// the heart without the variation selector that makes it a coloured one).
+const std::vector<const char*> kAvailableReactions = {
+    "\xF0\x9F\x91\x8D", "\xE2\x9D\xA4", "\xF0\x9F\x94\xA5", "\xF0\x9F\xA5\xB0", "\xF0\x9F\x91\x8F",
+    "\xF0\x9F\x98\x81", "\xF0\x9F\xA4\x94", "\xF0\x9F\x98\xB1", "\xF0\x9F\x91\x8E", "\xF0\x9F\xA4\xAF",
+    "\xF0\x9F\xA4\xAC", "\xF0\x9F\x98\xA2", "\xF0\x9F\x8E\x89", "\xF0\x9F\xA4\xA9", "\xF0\x9F\xA4\xAE",
+    "\xF0\x9F\x92\xA9", "\xF0\x9F\x99\x8F", "\xF0\x9F\x91\x8C", "\xF0\x9F\x95\x8A", "\xF0\x9F\xA4\xA1",
+    "\xF0\x9F\x8E\x83", "\xF0\x9F\x8D\x8C", "\xE2\x9C\x8D", "\xE2\x9A\xA1"};
+
 struct Account {
     int64_t     id = 0;
     std::string phone;          // digits only
@@ -77,6 +130,7 @@ struct Account {
     std::string username;
     std::string password;       // "" = no two-step verification
     int32_t     photoFile = 0;  // the profile photo's file; 0 = none
+    std::vector<int64_t> blocked;   // the main block list (setMessageSenderBlockList), oldest first
 };
 
 // A file Telegram holds: its path on the sender's disk, which is where a
@@ -102,6 +156,10 @@ struct Message {
     int32_t     file = 0;       // the media's file
     int32_t     thumbnail = 0;  // a video's preview picture
     int64_t     duration = 0;   // a voice note's seconds
+    int64_t     width = 0;      // a photo's size as its sender gave it (0: the fake's own 800 x 600)
+    int64_t     height = 0;
+    std::vector<std::pair<std::string, int64_t>> reactions; // emoji ("paid", "custom") -> how many
+    std::map<int64_t, std::string> reacted;                 // account -> the one of them it gave
 };
 
 struct ChatRec {
@@ -110,6 +168,7 @@ struct ChatRec {
     bool        super = false;  // a supergroup (its chat id -100..., getSupergroupMembers), not a basic group
     std::string title;
     std::vector<int64_t> members;
+    std::vector<int64_t> banned;            // a supergroup's (banChatMember): kept out until unbanned
     std::vector<Message> messages;          // oldest first
     std::map<int64_t, int64_t> lastRead;    // member -> read up to
 };
@@ -163,6 +222,10 @@ struct Server {
     std::map<int, Client> clients;
     std::map<int32_t, FileRec> files;
     int32_t nextFile = 1;
+    int failDownloads = 0;      // downloadFile requests still to be refused (fakeFailDownloads)
+    JSONValue lastReport;       // the last report made (fakeLastReport)
+    std::string refusePhotos;   // "answer" / "update": how photos are refused (fakeRefusePhotos), "" not at all
+    int refusePhotosLeft = 0;   // how many more (-1: every one)
     int nextClient = 1;
     int64_t nextUser = 1000;
     int64_t nextMessage = 1;
@@ -259,6 +322,10 @@ JSONValue Formatted(const std::string& text) {
 }
 
 void Seed(Server& server) {
+    if (const char* refuse = std::getenv("FAKE_TDJSON_REFUSE_PHOTOS")) {
+        server.refusePhotos = refuse;
+        server.refusePhotosLeft = -1;
+    }
     const char* env = std::getenv("FAKE_TDJSON_ACCOUNTS");
     std::string list = env ? env : "";
     size_t at = 0;
@@ -394,6 +461,54 @@ ChatRec* ChatOf(int64_t viewer, int64_t chatId) {
     return &chat;
 }
 
+// A message's messageInteractionInfo: its reactions as TDLib 1.8.69 lists
+// them (messageReactions.reactions, each a messageReaction with its type).
+JSONValue InteractionInfo(const Message& m, int64_t viewer) {
+    const auto own = m.reacted.find(viewer);
+    JSONValue list = JSONValue::MakeArray();
+    for (const auto& r : m.reactions) {
+        JSONValue type;
+        if (r.first == "paid") {
+            type = Obj("reactionTypePaid");
+        } else if (r.first == "custom") {
+            type = Obj("reactionTypeCustomEmoji");
+            type.Set("custom_emoji_id", JSONValue(static_cast<int64_t>(5368324170671202286)));
+        } else {
+            type = Obj("reactionTypeEmoji");
+            type.Set("emoji", JSONValue(r.first));
+        }
+        JSONValue reaction = Obj("messageReaction");
+        reaction.Set("type", type);
+        reaction.Set("total_count", JSONValue(r.second));
+        reaction.Set("is_chosen", JSONValue(own != m.reacted.end() && own->second == r.first));
+        reaction.Set("recent_sender_ids", JSONValue::MakeArray());
+        list.Append(reaction);
+    }
+    JSONValue reactions = Obj("messageReactions");
+    reactions.Set("reactions", list);
+    reactions.Set("are_tags", JSONValue(false));
+    reactions.Set("paid_reactors", JSONValue::MakeArray());
+    reactions.Set("can_get_added_reactions", JSONValue(false));
+    JSONValue info = Obj("messageInteractionInfo");
+    info.Set("view_count", JSONValue(static_cast<int64_t>(0)));
+    info.Set("forward_count", JSONValue(static_cast<int64_t>(0)));
+    info.Set("reactions", reactions);
+    return info;
+}
+
+// A message's reactions changed: every member of its chat is told.
+void TellReactions(const ChatRec& chat, const Message& m) {
+    for (int64_t member : chat.members) {
+        for (Client* other : ClientsOf(member)) {
+            JSONValue u = Obj("updateMessageInteractionInfo");
+            u.Set("chat_id", JSONValue(ViewId(chat, member)));
+            u.Set("message_id", JSONValue(m.id));
+            if (!m.reactions.empty()) u.Set("interaction_info", InteractionInfo(m, member));
+            Push(*other, u);
+        }
+    }
+}
+
 JSONValue MessageObject(const ChatRec& chat, const Message& m, int64_t viewer, bool pending = false) {
     JSONValue o = Obj("message");
     o.Set("id", JSONValue(m.id));
@@ -422,8 +537,9 @@ JSONValue MessageObject(const ChatRec& chat, const Message& m, int64_t viewer, b
             JSONValue size = Obj("photoSize");
             size.Set("type", JSONValue(types[i]));
             size.Set("photo", FileObject(m.file, viewer));
-            size.Set("width", JSONValue(i == 0 ? 320 : 800));
-            size.Set("height", JSONValue(i == 0 ? 240 : 600));
+            const bool given = i == 1 && m.width > 0 && m.height > 0;
+            size.Set("width", JSONValue(given ? m.width : static_cast<int64_t>(i == 0 ? 320 : 800)));
+            size.Set("height", JSONValue(given ? m.height : static_cast<int64_t>(i == 0 ? 240 : 600)));
             size.Set("progressive_sizes", JSONValue::MakeArray());
             sizes.Append(size);
         }
@@ -482,6 +598,7 @@ JSONValue MessageObject(const ChatRec& chat, const Message& m, int64_t viewer, b
         content.Set("member_user_ids", ids);
     }
     o.Set("content", content);
+    if (!m.reactions.empty()) o.Set("interaction_info", InteractionInfo(m, viewer));
     return o;
 }
 
@@ -982,17 +1099,26 @@ void Handle(Client& c, const JSONValue& r) {
         const ChatRec& chat = it->second;
         const int64_t offset = std::max<int64_t>(0, r["offset"].GetInteger(0));
         const int64_t limit = std::min<int64_t>(200, std::max<int64_t>(1, r["limit"].GetInteger(200)));
+        // The banned instead, for an administrator (the creator here).
+        const std::string filter = r["filter"]["@type"].GetString();
+        const bool banned = filter == "supergroupMembersFilterBanned";
+        if (banned && c.user != chat.creator) return fail(400, "CHAT_ADMIN_REQUIRED");
+        if (!banned && filter != "supergroupMembersFilterRecent") return fail(400, "Not supported by the fake");
+        const std::vector<int64_t>& listed = banned ? chat.banned : chat.members;
         JSONValue answer = Obj("chatMembers");
-        answer.Set("total_count", JSONValue(static_cast<int64_t>(chat.members.size())));
+        answer.Set("total_count", JSONValue(static_cast<int64_t>(listed.size())));
         JSONValue page = JSONValue::MakeArray();
-        for (int64_t i = offset; i < static_cast<int64_t>(chat.members.size()) && i < offset + limit; ++i) {
-            const int64_t m = chat.members[static_cast<size_t>(i)];
+        for (int64_t i = offset; i < static_cast<int64_t>(listed.size()) && i < offset + limit; ++i) {
+            const int64_t m = listed[static_cast<size_t>(i)];
             KnowUser(c, m);
             JSONValue member = Obj("chatMember");
             JSONValue sender = Obj("messageSenderUser");
             sender.Set("user_id", JSONValue(m));
             member.Set("member_id", sender);
-            member.Set("status", Obj(m == chat.creator ? "chatMemberStatusCreator" : "chatMemberStatusMember"));
+            JSONValue status = Obj(banned ? "chatMemberStatusBanned"
+                                          : m == chat.creator ? "chatMemberStatusCreator" : "chatMemberStatusMember");
+            if (banned) status.Set("banned_until_date", JSONValue(static_cast<int64_t>(0)));
+            member.Set("status", status);
             page.Append(member);
         }
         answer.Set("members", page);
@@ -1035,12 +1161,121 @@ void Handle(Client& c, const JSONValue& r) {
         GroupInfoChanged(*chat);
         return;
     }
+    if (type == "setMessageSenderBlockList") {
+        // The main list, or none (null): unblocked. A user, not a chat.
+        if (r["sender_id"]["@type"].GetString() != "messageSenderUser") return fail(400, "Not supported by the fake");
+        const int64_t who = r["sender_id"]["user_id"].GetInteger(0);
+        if (!S().accounts.count(who)) return fail(400, "USER_ID_INVALID");
+        if (who == c.user) return fail(400, "Can't block self");
+        const std::string list = r["block_list"].IsNull() ? std::string() : r["block_list"]["@type"].GetString();
+        if (!list.empty() && list != "blockListMain") return fail(400, "Not supported by the fake");
+        std::vector<int64_t>& blocked = S().accounts[c.user].blocked;
+        auto at = std::find(blocked.begin(), blocked.end(), who);
+        if (list.empty() && at != blocked.end()) blocked.erase(at);
+        if (!list.empty() && at == blocked.end()) blocked.push_back(who);
+        return ok();
+    }
+    if (type == "getBlockedMessageSenders") {
+        if (r["block_list"]["@type"].GetString() != "blockListMain") return fail(400, "Not supported by the fake");
+        // The newest first, as Telegram lists them.
+        const std::vector<int64_t> blocked = S().accounts[c.user].blocked;
+        const int64_t offset = std::max<int64_t>(0, r["offset"].GetInteger(0));
+        const int64_t limit = std::min<int64_t>(100, std::max<int64_t>(1, r["limit"].GetInteger(100)));
+        JSONValue answer = Obj("messageSenders");
+        answer.Set("total_count", JSONValue(static_cast<int64_t>(blocked.size())));
+        JSONValue senders = JSONValue::MakeArray();
+        for (int64_t i = offset; i < static_cast<int64_t>(blocked.size()) && i < offset + limit; ++i) {
+            const int64_t who = blocked[blocked.size() - 1 - static_cast<size_t>(i)];
+            KnowUser(c, who);
+            JSONValue sender = Obj("messageSenderUser");
+            sender.Set("user_id", JSONValue(who));
+            senders.Append(sender);
+        }
+        answer.Set("senders", senders);
+        return Answer(c, extra, answer);
+    }
+    if (type == "reportChat") {
+        const int64_t chatId = r["chat_id"].GetInteger(0);
+        if (!ChatOf(c.user, chatId)) return fail(400, "Chat not found");
+        const std::string option = r["option_id"].GetString();
+        const std::string text = r["text"].GetString();
+        const auto& ids = r["message_ids"].GetElements();
+        const auto made = [&]() {
+            JSONValue report = Obj("fakeReport");
+            report.Set("chat_id", JSONValue(chatId));
+            report.Set("option_id", JSONValue(option));
+            report.Set("text", JSONValue(text));
+            JSONValue list = JSONValue::MakeArray();
+            for (const auto& id : ids) list.Append(JSONValue(id.GetInteger(0)));
+            report.Set("message_ids", list);
+            S().lastReport = report;
+            Answer(c, extra, Obj("reportChatResultOk"));
+        };
+        // The ids are Telegram's own, base64: "spam" and "other", and the
+        // step after "other".
+        if (option.empty()) {
+            JSONValue answer = Obj("reportChatResultOptionRequired");
+            answer.Set("title", JSONValue("Report"));
+            JSONValue options = JSONValue::MakeArray();
+            for (const auto& [id, words] : {std::pair<const char*, const char*>{"c3BhbQ==", "Spam"},
+                                            std::pair<const char*, const char*>{"b3RoZXI=", "Other"}}) {
+                JSONValue o = Obj("reportOption");
+                o.Set("id", JSONValue(std::string(id)));
+                o.Set("text", JSONValue(std::string(words)));
+                options.Append(o);
+            }
+            answer.Set("options", options);
+            return Answer(c, extra, answer);
+        }
+        if (option == "c3BhbQ==") {
+            if (ids.empty()) return Answer(c, extra, Obj("reportChatResultMessagesRequired"));
+            return made();
+        }
+        if (option == "b3RoZXI=") {
+            JSONValue answer = Obj("reportChatResultTextRequired");
+            answer.Set("option_id", JSONValue(std::string("b3RoZXItdGV4dA==")));
+            answer.Set("is_optional", JSONValue(false));
+            return Answer(c, extra, answer);
+        }
+        if (option == "b3RoZXItdGV4dA==") {
+            if (text.empty()) return fail(400, "Text must be non-empty");
+            return made();
+        }
+        return fail(400, "Option not found");
+    }
+    if (type == "banChatMember") {
+        // Out, and (in a supergroup) kept out until unbanned; the creator's.
+        ChatRec* chat = ChatOf(c.user, r["chat_id"].GetInteger(0));
+        if (!chat || !chat->groupId) return fail(400, "Chat not found");
+        if (r["member_id"]["@type"].GetString() != "messageSenderUser") return fail(400, "Not supported by the fake");
+        const int64_t member = r["member_id"]["user_id"].GetInteger(0);
+        if (c.user != chat->creator) return fail(400, "CHAT_ADMIN_REQUIRED");
+        if (member == c.user) return fail(400, "USER_ADMIN_INVALID");
+        if (!S().accounts.count(member)) return fail(400, "USER_ID_INVALID");
+        if (chat->super && std::find(chat->banned.begin(), chat->banned.end(), member) == chat->banned.end())
+            chat->banned.push_back(member);
+        auto at = std::find(chat->members.begin(), chat->members.end(), member);
+        const bool wasIn = at != chat->members.end();
+        if (wasIn) chat->members.erase(at);
+        ok();
+        if (wasIn) {
+            OffTheList(*chat, member);
+            GroupInfoChanged(*chat);
+        }
+        return;
+    }
     if (type == "setChatMemberStatus") {
         ChatRec* chat = ChatOf(c.user, r["chat_id"].GetInteger(0));
         if (!chat || !chat->groupId) return fail(400, "Chat not found");
         if (r["status"]["@type"].GetString() != "chatMemberStatusLeft") return fail(400, "Not supported by the fake");
         const int64_t member = r["member_id"]["user_id"].GetInteger(0);
         if (member != c.user && c.user != chat->creator) return fail(400, "CHAT_ADMIN_REQUIRED");
+        // A banned one set to left is unbanned: off the list, free to come back.
+        auto ban = std::find(chat->banned.begin(), chat->banned.end(), member);
+        if (ban != chat->banned.end()) {
+            chat->banned.erase(ban);
+            if (std::find(chat->members.begin(), chat->members.end(), member) == chat->members.end()) return ok();
+        }
         auto at = std::find(chat->members.begin(), chat->members.end(), member);
         if (at == chat->members.end()) return fail(400, "USER_NOT_PARTICIPANT");
         chat->members.erase(at);
@@ -1075,30 +1310,54 @@ void Handle(Client& c, const JSONValue& r) {
         m.sender = c.user;
         m.date = ++S().clock;
         m.replyTo = r["reply_to"]["message_id"].GetInteger(0);
+        // A photo Telegram would not take: refused at once (TDLib's own
+        // check), or after the message was made (the server's answer).
+        std::string photoRefusal;       // the error an updateMessageSendFailed carries
+        // A media message's file and its details: in an object of their own
+        // under the content's field of that name (inputPhoto's `photo` ...).
+        const char* field = kind == "inputMessagePhoto"       ? "photo"
+                          : kind == "inputMessageVideo"       ? "video"
+                          : kind == "inputMessageDocument"    ? "document"
+                          : kind == "inputMessageVoiceNote"   ? "voice_note"
+                                                              : nullptr;
+        const JSONValue& media = field ? content[field] : content;
+        std::string path;
+        if (field) {
+            if (media[field]["@type"].GetString() != "inputFileLocal") return fail(400, "InputFile is not specified");
+            path = media[field]["path"].GetString();
+            if (path.empty()) return fail(400, "File not found");
+        }
+        if (kind == "inputMessagePhoto") {
+            const int64_t w = media["width"].GetInteger(0), h = media["height"].GetInteger(0);
+            const bool asked = !S().refusePhotos.empty() && S().refusePhotosLeft != 0;
+            if (asked && S().refusePhotosLeft > 0) --S().refusePhotosLeft;
+            if (asked && S().refusePhotos == "answer")
+                return fail(400, "File \"" + path + "\" is too big for a photo");
+            if (asked) photoRefusal = "PHOTO_INVALID_DIMENSIONS";
+            else if (w > 0 && h > 0 && (w + h > 10000 || w > 20 * h || h > 20 * w))
+                photoRefusal = "PHOTO_INVALID_DIMENSIONS";
+        }
         if (kind == "inputMessageText") {
             m.text = content["text"]["text"].GetString();
         } else if (kind == "inputMessageVoiceNote") {
-            const std::string path = content["voice_note"]["path"].GetString();
-            if (content["voice_note"]["@type"].GetString() != "inputFileLocal" || path.empty())
-                return fail(400, "Unsupported file");
             m.media = "messageVoiceNote";
-            m.duration = content["duration"].GetInteger(0);
+            m.duration = media["duration"].GetInteger(0);
             m.fileName = BaseName(path);
             m.file = NewFile(path, 1000 + static_cast<int64_t>(path.size()), c.user);
         } else if (kind == "inputMessagePhoto" || kind == "inputMessageVideo" || kind == "inputMessageDocument") {
             // A file of the sender's (inputFileLocal): kept as a file the
             // sender has and the others download; a video gets a preview
             // picture that everyone downloads.
-            const char* field = kind == "inputMessagePhoto" ? "photo" : kind == "inputMessageVideo" ? "video" : "document";
-            const std::string path = content[field]["path"].GetString();
-            if (content[field]["@type"].GetString() != "inputFileLocal" || path.empty())
-                return fail(400, "Unsupported file");
             m.media = kind == "inputMessagePhoto" ? "messagePhoto"
                     : kind == "inputMessageVideo" ? "messageVideo"
                                                   : "messageDocument";
             m.text = content["caption"]["text"].GetString();
             m.fileName = BaseName(path);
             m.file = NewFile(path, 1000 + static_cast<int64_t>(path.size()), c.user);
+            if (kind == "inputMessagePhoto") {
+                m.width = media["width"].GetInteger(0);
+                m.height = media["height"].GetInteger(0);
+            }
             if (kind == "inputMessageVideo") m.thumbnail = NewFile(path + ".thumb.jpg", 320, 0);
         } else {
             return fail(400, "Unsupported content");
@@ -1110,6 +1369,22 @@ void Handle(Client& c, const JSONValue& r) {
         update.Set("message", MessageObject(*chat, pending, c.user, true));
         Push(c, update);
         Answer(c, extra, MessageObject(*chat, pending, c.user, true));
+        if (!photoRefusal.empty()) {
+            // Not sent: the message stays with its sender alone, failed,
+            // under another id, until it is deleted.
+            Message failed = pending;
+            failed.id = (S().nextTemp++) + 1;
+            JSONValue failure = Obj("updateMessageSendFailed");
+            JSONValue failedMessage = MessageObject(*chat, failed, c.user);
+            JSONValue state = Obj("messageSendingStateFailed");
+            state.Set("error", Error(400, photoRefusal));
+            failedMessage.Set("sending_state", state);
+            failure.Set("message", failedMessage);
+            failure.Set("old_message_id", JSONValue(pending.id));
+            failure.Set("error", Error(400, photoRefusal));
+            Push(c, failure);
+            return;
+        }
         m.id = (S().nextMessage++) << 20;
         chat->messages.push_back(m);
         JSONValue done = Obj("updateMessageSendSucceeded");
@@ -1127,6 +1402,9 @@ void Handle(Client& c, const JSONValue& r) {
             answer.date = ++S().clock;
             answer.text = "echo: " + m.text;
             answer.replyTo = m.id;
+            if (m.text == "reactions")
+                answer.reactions = {{"paid", 3}, {kAvailableReactions[19], 33}, {kAvailableReactions[1], 8},
+                                    {kAvailableReactions[0], 5}, {"custom", 4}, {kAvailableReactions[18], 1}};
             chat->messages.push_back(answer);
             Deliver(*chat, answer, -1);
         }
@@ -1150,6 +1428,85 @@ void Handle(Client& c, const JSONValue& r) {
                 }
             }
             return Answer(c, extra, MessageObject(*chat, m, c.user));
+        }
+        return fail(400, "Message not found");
+    }
+    if (type == "getMessage") {
+        ChatRec* chat = ChatOf(c.user, r["chat_id"].GetInteger(0));
+        if (!chat) return fail(400, "Chat not found");
+        for (const auto& m : chat->messages) {
+            if (m.id == r["message_id"].GetInteger(0)) return Answer(c, extra, MessageObject(*chat, m, c.user));
+        }
+        return fail(404, "Not Found");
+    }
+    if (type == "getMessageAvailableReactions") {
+        ChatRec* chat = ChatOf(c.user, r["chat_id"].GetInteger(0));
+        if (!chat) return fail(400, "Chat not found");
+        const int64_t perRow = r["row_size"].GetInteger(0);
+        if (perRow < 5 || perRow > 25) return fail(400, "Row size must be between 5 and 25");
+        // The first row at the top and the rest as popular ones, one of them
+        // in both lists; a custom emoji for Premium accounts among them.
+        JSONValue top = JSONValue::MakeArray(), popular = JSONValue::MakeArray();
+        const auto one = [](JSONValue kind, bool premium) {
+            JSONValue o = Obj("availableReaction");
+            o.Set("type", kind);
+            o.Set("needs_premium", JSONValue(premium));
+            return o;
+        };
+        for (size_t i = 0; i < kAvailableReactions.size(); ++i) {
+            JSONValue kind = Obj("reactionTypeEmoji");
+            kind.Set("emoji", JSONValue(std::string(kAvailableReactions[i])));
+            if (static_cast<int64_t>(i) < perRow) top.Append(one(kind, false));
+            if (static_cast<int64_t>(i) + 1 >= perRow) popular.Append(one(kind, false));
+        }
+        JSONValue custom = Obj("reactionTypeCustomEmoji");
+        custom.Set("custom_emoji_id", JSONValue(static_cast<int64_t>(5368324170671202286)));
+        popular.Append(one(custom, true));
+        JSONValue answer = Obj("availableReactions");
+        answer.Set("top_reactions", top);
+        answer.Set("recent_reactions", JSONValue::MakeArray());
+        answer.Set("popular_reactions", popular);
+        answer.Set("allow_custom_emoji", JSONValue(true));
+        answer.Set("are_tags", JSONValue(false));
+        return Answer(c, extra, answer);
+    }
+    if (type == "addMessageReaction" || type == "removeMessageReaction") {
+        ChatRec* chat = ChatOf(c.user, r["chat_id"].GetInteger(0));
+        if (!chat) return fail(400, "Chat not found");
+        const bool add = type == "addMessageReaction";
+        const std::string kind = r["reaction_type"]["@type"].GetString();
+        if (kind == "reactionTypePaid") return fail(400, "Use addPendingPaidMessageReaction instead");
+        const std::string emoji = r["reaction_type"]["emoji"].GetString();
+        if (kind != "reactionTypeEmoji" || emoji.empty()) return fail(400, "Invalid reaction specified");
+        for (auto& m : chat->messages) {
+            if (m.id != r["message_id"].GetInteger(0)) continue;
+            const auto there = [&m](const std::string& e) {
+                return std::find_if(m.reactions.begin(), m.reactions.end(), [&e](const auto& x) { return x.first == e; });
+            };
+            auto own = m.reacted.find(c.user);
+            if (add) {
+                const bool offered = std::find(kAvailableReactions.begin(), kAvailableReactions.end(), emoji) !=
+                                     kAvailableReactions.end();
+                if (there(emoji) == m.reactions.end() && !offered)
+                    return fail(400, "The reaction isn't available for the message");
+                if (own != m.reacted.end() && own->second == emoji) return ok();
+            } else if (own == m.reacted.end() || own->second != emoji) {
+                return ok();
+            }
+            // The last one gone, whether taken back or replaced.
+            if (own != m.reacted.end()) {
+                auto last = there(own->second);
+                if (last != m.reactions.end() && --last->second <= 0) m.reactions.erase(last);
+                m.reacted.erase(own);
+            }
+            if (add) {
+                auto now = there(emoji);
+                if (now == m.reactions.end()) m.reactions.emplace_back(emoji, 1);
+                else ++now->second;
+                m.reacted[c.user] = emoji;
+            }
+            TellReactions(*chat, m);
+            return ok();
         }
         return fail(400, "Message not found");
     }
@@ -1223,6 +1580,10 @@ void Handle(Client& c, const JSONValue& r) {
     if (type == "downloadFile") {
         auto file = S().files.find(static_cast<int32_t>(r["file_id"].GetInteger(0)));
         if (file == S().files.end()) return fail(400, "File not found");
+        if (S().failDownloads > 0) {
+            --S().failDownloads;
+            return fail(500, "Request timed out");
+        }
         const bool had = file->second.downloadedBy.count(c.user) != 0;
         file->second.downloadedBy.insert(c.user);
         Answer(c, extra, FileObject(file->first, c.user));
@@ -1398,6 +1759,30 @@ FAKE_TD_EXPORT const char* td_execute(const char* request) {
         Deliver(stored, created, -1);
         answer = Obj("chat");
         answer.Set("id", JSONValue(ViewId(stored, group.creator)));
+    } else if (type == "fakeRefusePhotos") {
+        S().refusePhotos = r["how"].GetString();
+        S().refusePhotosLeft = static_cast<int>(r["count"].GetInteger(-1));
+    } else if (type == "fakeSetReactions") {
+        // Reactions on a message (its id is unique across chats), told to
+        // every member of its chat.
+        answer = Error(400, "Message not found");
+        const int64_t id = r["message_id"].GetInteger(0);
+        for (auto& entry : S().chats) {
+            ChatRec& chat = entry.second;
+            for (auto& m : chat.messages) {
+                if (m.id != id) continue;
+                m.reactions.clear();
+                for (const auto& e : r["reactions"].GetElements())
+                    m.reactions.emplace_back(e["emoji"].GetString(), e["count"].GetInteger(0));
+                m.reacted.clear();
+                TellReactions(chat, m);
+                answer = Obj("ok");
+            }
+        }
+    } else if (type == "fakeLastReport") {
+        answer = S().lastReport.IsObject() ? S().lastReport : Obj("fakeNoReport");
+    } else if (type == "fakeFailDownloads") {
+        S().failDownloads = static_cast<int>(r["count"].GetInteger(0));
     } else if (type == "fakeProxyState") {
         // What a database directory keeps of the network: the proxy in use
         // (enabled false: none), how many are kept, whether the last telling

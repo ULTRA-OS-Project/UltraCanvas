@@ -178,7 +178,7 @@ function Read-PeHeader([string] $file) {
     switch ($info.Machine) {
         'ARM64' {
             if ($hostArch -ne 'ARM64') {
-                $info.Problems += "this executable is built for ARM64 but this machine is $hostArch. It is the arm64 package; the one for this PC is the x86_64 package (UCDemo-Windows-<version>-x86_64.zip)."
+                $info.Problems += "this executable is built for ARM64 but this machine is $hostArch. It is the arm64 package; the one for this PC is the x86_64 package (UltraCanvas-Windows-<version>-x86_64.zip)."
             }
         }
         'x64' {

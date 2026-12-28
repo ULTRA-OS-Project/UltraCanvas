@@ -1,5 +1,31 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.28 - UltraIMAccountProfile::emailLinkFailed, phoneCodeFailed: the link for the e-mail address, the
+//                   code for the phone number, could not be sent; the ProfileChange event
+// Version: 0.1.27 - IUltraIMFileStore, UltraIMFileStoreState, UltraIMStoredFile, UltraIMTransferWatch: a storage
+//                   the application has for files too large for a network's own way
+// Version: 0.1.13 - the history from another device of the account: UltraIMHistoryScope, UltraIMHistoryState, the
+//                   HistoryChange event
+// Version: 0.1.12 - UltraIMDeviceSafety: logOutByCode, canSetLogOutCode (a logout confirmed by an authenticator's code)
+// Version: 0.1.26 - a device removed, signed out or logged out, and the spare key: UltraIMDevice::isLoggedOut,
+//                   loggedOutMs and keepsSpareKey; UltraIMDeviceSafety; UltraIMSpareKeyCallback; the AccountGone
+//                   event
+// Version: 0.1.25 - an account on several devices: UltraIMDevice, UltraIMDeviceLink, UltraIMDeviceLinkRequest,
+//                   the DeviceLinkChange and DevicesChange events, the notices about a contact's devices,
+//                   UltraIMProviderInfo::deviceLinking
+// Version: 0.1.24 - UltraIMSecurityCode; UltraIMConversation::isVerified
+// Version: 0.1.23 - UltraIMEvent::isScreenShare: a call's pictures are the other side's screen
+// Version: 0.1.22 - reporting a chat or its messages to the network's moderators: UltraIMReportOption,
+//                   UltraIMReportStep, UltraIMReportState, UltraIMReportCallback; UltraIMProviderInfo::reporting
+// Version: 0.1.21 - contact requests: UltraIMConversation::isRequest, UltraIMProviderInfo::contactRequests;
+//                   UltraIMNotice, UltraIMMessage::notice, noticeNames: what a SystemEvent says
+// Version: 0.1.20 - lastSeenMs on UltraIMContact, UltraIMConversation and UltraIMEvent: when someone was last
+//                   online; UltraIMAccountProfile::lastSeenSupported, lastSeenShared: whether others see the owner's
+// Version: 0.1.19 - UltraIMMessage::ownReactions, UltraIMReactionsCallback; the Reactions capability is
+//                   giving them (UltraIM_SetReaction, UltraIM_FetchReactionChoices)
+// Version: 0.1.18 - UltraIMPictureHandling, UltraIMSendOptions::picture: a picture sent as the provider
+//                   sees fit, as the application prepared it, or as the original file
+// Version: 0.1.17 - MessageDelivered: errorText, when Failed, says why (documented; the field was there)
 // Version: 0.1.16 - UltraIMAccountProfile::picturePath, pictureSupported, pictureChanged: the owner's profile picture
 // Version: 0.1.15 - UltraIMConversation::description, UltraIMPublicGroup::description
 // Version: 0.1.14 - UltraIMConversation::isPublic, UltraIMPublicGroup: public groups found and joined
@@ -23,7 +49,7 @@
 // Version: 0.1.2 - UltraIMAccountProfile (name, e-mail, phone), UltraIMSignInProtection, credentials.email
 // Version: 0.1.1 - UltraIMSharedCredentialsCallback: credentials one provider's service keeps for another
 // Version: 0.1.0
-// Last Modified: 2026-11-16
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -81,6 +107,26 @@ struct UltraIMReplyContext {
     std::string textSnippet;        // First ~80 characters of the original
 };
 
+// What a SystemEvent message says, for an application that puts it in its own
+// words and language; `text` holds the sentence in English all the same. The
+// people are in UltraIMMessage::noticeNames: who did it, then whom it is about.
+enum class UltraIMNotice {
+    Other,              // only `text` says it
+    MemberAdded,        // {who, whom}
+    MemberJoined,       // {who}
+    MemberAppeared,     // {who}: in the group now, and the server does not say who added them
+    MemberLeft,         // {who}
+    MemberRemoved,      // {who, whom}
+    MemberUnconfirmed,  // {whom}: the server lists them, no member has signed for them - they are sent nothing
+    MemberListConflict, // {}: the server's member list is not the one the members signed
+    // In a 1:1 chat, of the other person's devices - so that one nobody
+    // expected is noticed ({who}).
+    DeviceLinked,       // they use one more device
+    DeviceRemoved,      // one of their devices is no longer theirs
+    MainDeviceChanged,  // another device is their main one now
+    DeviceListConflict  // their list of devices was rewritten: not followed
+};
+
 struct UltraIMMessage {
     std::string messageId;          // Provider-assigned id (the client id until confirmed)
     std::string clientMessageId;    // Id the sender generated; matches an optimistic row
@@ -102,6 +148,11 @@ struct UltraIMMessage {
     UltraIMDeliveryStatus deliveryStatus = UltraIMDeliveryStatus::Sent;
 
     std::vector<std::pair<std::string, int>> reactions; // emoji -> count
+    std::vector<std::string> ownReactions;  // the emoji of `reactions` this account gave
+
+    // A SystemEvent's meaning.
+    UltraIMNotice            notice = UltraIMNotice::Other;
+    std::vector<std::string> noticeNames;
 };
 
 // ============================================================================
@@ -188,6 +239,10 @@ struct UltraIMContact {
     std::string     avatarPath;     // Local file, never a URL
     std::string     statusText;
     UltraIMPresence presence = UltraIMPresence::Unknown;
+    // When they were last online, in milliseconds since the Unix epoch, UTC;
+    // 0 while they are online, and when the network does not say or they do
+    // not share it (UltraIM_SetLastSeenShared).
+    int64_t         lastSeenMs = 0;
 };
 
 struct UltraIMConversation {
@@ -209,6 +264,7 @@ struct UltraIMConversation {
     // everyone.
     int             memberCount = 0;
     UltraIMPresence presence = UltraIMPresence::Unknown; // Of directContactId
+    int64_t         lastSeenMs = 0;     // Of directContactId, as on UltraIMContact
     std::string     lastMessageSnippet;
     int64_t         lastMessageTimeMs = 0;
     int             unreadCount = 0;
@@ -220,6 +276,26 @@ struct UltraIMConversation {
     bool            isPublic = false;
     // What the group is about, in a few lines ("" = none; UltraIM_SetGroupDescription).
     std::string     description;
+    // Someone the owner has not let in yet wrote, or put them in this group:
+    // to be accepted (UltraIM_AcceptRequest), left (UltraIM_LeaveConversation)
+    // or blocked (UltraIM_BlockContact). Until then nothing can be written in it.
+    bool            isRequest = false;
+    // The owner compared the security code with the other person of a 1:1
+    // conversation, and it was the same (UltraIM_SetContactVerified).
+    bool            isVerified = false;
+};
+
+// What two people compare - face to face, in a call - to be sure that they
+// write to each other and to nobody in between (UltraIM_FetchSecurityCode).
+struct UltraIMSecurityCode {
+    // Digits in groups to read out, the same on both people's screens.
+    std::vector<std::string> groups;
+    bool    isVerified = false;         // the owner said that they matched
+    int64_t verifiedMs = 0;             // when
+    // Every message has a key of its own that is thrown away, so a key stolen
+    // later opens no old ones. False: the other side's program is older, or
+    // nothing was written yet.
+    bool    hasForwardSecrecy = false;
 };
 
 // A public group as the directory lists it (UltraIM_FetchPublicGroups).
@@ -246,7 +322,7 @@ enum class UltraIMCapabilityFlags : uint32_t {
     VideoCalls      = 1u << 5,
     GroupCalls      = 1u << 6,
     Stickers        = 1u << 7,
-    Reactions       = 1u << 8,
+    Reactions       = 1u << 8,   // UltraIM_SetReaction: react to a message (reactions are shown without it)
     EditMessage     = 1u << 9,
     DeleteMessage   = 1u << 10,
     ReadReceipts    = 1u << 11,
@@ -352,11 +428,15 @@ struct UltraIMAccountProfile {
     // opened) and the number (the code sent to it came back,
     // UltraIM_VerifyContact), whether the service offers recovery at all
     // (and can text the phone a code), and whether this account has it on
-    // (UltraIM_SetRecoveryEnabled).
+    // (UltraIM_SetRecoveryEnabled). emailLinkFailed, phoneCodeFailed: the
+    // last link for this address, the last code for this number, could not be
+    // sent, so there is none to wait for.
     bool emailVerified = false;
     bool phoneVerified = false;
     bool recoveryAvailable = false;
     bool phoneCodesAvailable = false;
+    bool emailLinkFailed = false;
+    bool phoneCodeFailed = false;
     bool recoveryEnabled = false;
     // The owner's profile picture: a square picture file (UTF-8 path, JPEG,
     // PNG or WebP) that the contacts see beside the name, "" for none.
@@ -369,6 +449,12 @@ struct UltraIMAccountProfile {
     std::string picturePath;
     bool pictureSupported = false;
     bool pictureChanged = false;
+    // Whether the service can keep from others when the owner was last
+    // online (lastSeenSupported), and whether it tells them now. Read by
+    // FetchAccountProfile; an update ignores them - UltraIM_SetLastSeenShared
+    // changes it.
+    bool lastSeenSupported = false;
+    bool lastSeenShared = true;
 };
 
 // The two ways the service reaches the owner: a link by e-mail, a code by SMS.
@@ -389,6 +475,132 @@ struct UltraIMRecoveryChallenge {
 struct UltraIMRecoveryAnswer {
     std::string server;             // the same service StartRecovery asked
     std::string recoveryId;
+};
+
+// ---- The account's devices ---------------------------------------------------
+// One account on several devices (UltraIM_FetchDevices and the calls beside
+// it; a provider says so with HasDeviceLinking). ChatCube Direct: every
+// device has a key of its own, and which devices belong to the account is a
+// list its main device signs - only that device adds and removes the others.
+struct UltraIMDevice {
+    std::string deviceId;
+    std::string name;               // what the owner calls it ("Phone"); "" while it has no name
+    bool        isMain = false;     // the device that adds and removes the others
+    bool        isThisDevice = false;
+    bool        isOnline = false;
+    int64_t     addedMs = 0;        // since when it is one of the account's devices (0: not known)
+    int64_t     lastOnlineMs = 0;   // when it was last connected (0: never, or not known)
+    // Its owner had it logged out (UltraIM_LogOutDevice): it is let in no
+    // more and is sent nothing, until the main device lets it back in or
+    // removes it.
+    bool        isLoggedOut = false;
+    int64_t     loggedOutMs = 0;
+    // It keeps the spare copy of the account's key (UltraIM_MakeSpareKey), as
+    // far as this device knows: the main device of the one it gave it to,
+    // a device of itself.
+    bool        keepsSpareKey = false;
+};
+
+// What this device can do about the account's devices, as it stands
+// (UltraIM_GetDeviceSafety). The account's key is on its main device alone:
+// that one removes a device, lets one back in and makes the spare key; a
+// linked device signs itself out. Any of them has another one logged out at
+// once - which the service confirms with the owner, by a link e-mailed to the
+// account's address - where the service offers that.
+struct UltraIMDeviceSafety {
+    bool        isMainDevice = false;
+    bool        isLinkedDevice = false;
+    bool        canLogOutDevices = false;
+    std::string logOutAddress;          // where the confirming link goes ("" when it cannot)
+    // What confirms a logout: a link e-mailed to logOutAddress, or - for an
+    // owner who set one up for it (UltraIM_StartLogOutCodeSetup, on the main
+    // device) - the code of an authenticator, typed where the logout is
+    // asked for. With a code, nothing is e-mailed and the logout is at once.
+    bool        logOutByCode = false;
+    bool        canSetLogOutCode = false;   // this device may choose (the main device, and the service keeps one)
+    // This device itself was logged out from another one: it is let in no
+    // more, and keeps what it has. A linked device is let back in on the
+    // main device; the main device asks for it itself (UltraIM_AskBackIn).
+    bool        isLoggedOutHere = false;
+    // The spare key: a copy of the account's key that only a passphrase
+    // opens, kept by one linked device, which becomes the main device with
+    // it (UltraIM_BecomeMainDevice) should the main device be lost.
+    bool        keepsSpareKey = false;  // this device keeps it
+    int64_t     spareKeyMadeMs = 0;
+    std::string spareKeyDeviceId;       // main device: the device that keeps it ("" none)
+    std::string spareKeyPendingId;      // main device: the device one is on its way to ("" none)
+};
+
+// The history from another device of the account. A device that was linked
+// has the messages written since; the ones from before are on the devices
+// that were there, and one of those gives them to it - directly, device to
+// device, when both are running (UltraIM_RequestHistory). The service keeps
+// no history, and this does not change that.
+//   Recent      the last 30 days
+//   Everything  all of it
+//   Nothing     none (UltraIM_RequestHistory: called off)
+enum class UltraIMHistoryScope { Nothing, Recent, Everything };
+
+// Where that stands (UltraIM_GetHistoryState; a HistoryChange event says
+// that it changed).
+struct UltraIMHistoryState {
+    bool                supported = false;  // this account is on another device that could give it
+    UltraIMHistoryScope scope = UltraIMHistoryScope::Nothing;     // what was asked for (Nothing: none of it)
+    bool                finished = false;   // all of that is here
+    // Not finished, and no other device of the account can be reached now:
+    // it goes on by itself when one is running (`deviceId`: the one it came
+    // from so far, "" when none did).
+    bool                waiting = false;
+    // A device that was away for longer than its service keeps a message
+    // fetches what it missed from another device, by itself: that is going
+    // on (and `waiting` says when no device is there to give it).
+    bool                catchingUp = false;
+    std::string         deviceId;
+    int                 chatsTotal = 0;     // 0 until the other device has said which chats it has
+    int                 chatsDone = 0;
+    int                 messages = 0;       // messages brought so far
+};
+
+// Linking a device to the account: begun on the new device
+// (UltraIM_StartDeviceLink), which shows a pairing code and a QR code, and
+// joined on the account's main device (UltraIM_JoinDeviceLink) with that
+// code, typed, or with what the QR code says. The two then make sure they
+// talk to each other and to nobody in between: after a typed code both show
+// a number the owner compares, and each asks; a QR code that was read needs
+// none. Each step is told by a DeviceLinkChange event, and the owner's
+// answer given with UltraIM_ConfirmDeviceLink.
+//   Waiting   new device: showing its code, until the main device joins;
+//             main device: talking to the new one
+//   Compare   `number` is on both screens: the owner says whether it is the
+//             same (on the main device that also links - `deviceName` is
+//             what will receive the account's messages from now on)
+//   Approve   main device, after a QR code: nothing to compare, but the
+//             owner still says that `deviceName` is to be linked
+//   Linking   the owner said yes; the rest happens by itself
+//   Done      new device: the account is on it (`accountName`), and SignIn
+//             signs in; main device: the new device is on the account's list
+//   Failed    `errorText` says why; begin again
+enum class UltraIMDeviceLinkStep { Idle, Waiting, Compare, Approve, Linking, Done, Failed };
+
+struct UltraIMDeviceLink {
+    UltraIMDeviceLinkStep step = UltraIMDeviceLinkStep::Idle;
+    bool        isNewDevice = false;    // this is the device being linked
+    std::string code;                   // new device: its pairing code as it is shown ("ABCD-EFGH")
+    std::string qrText;                 // new device: what its QR code says
+    std::string number;                 // Compare: the digits both screens show
+    std::string deviceName;             // the new device's name
+    std::string accountName;            // new device, Done: whose account it is linked to
+    int64_t     expiresAtMs = 0;        // a pairing does not wait for ever
+    std::string errorText;              // Failed
+};
+
+// What the main device joins a pairing with.
+struct UltraIMDeviceLinkRequest {
+    std::string code;                   // the pairing code as typed, or what the QR code said
+    // Asked for first when sign-in is protected (UltraIM_GetSignInProtection):
+    // whoever sits at an open ChatCube does not link a device with it.
+    std::string password;
+    std::string otpCode;
 };
 
 // What signing in asks of the user on this device (ChatCube Direct, whose
@@ -450,7 +662,52 @@ struct UltraIMProviderInfo {
     // ("Send it by SMS instead"); "" when the service offers none. Asked for
     // with UltraIM_ResendAuthCode.
     std::string             authResendHint;
+    // Whoever is not a contact asks first (UltraIMConversation::isRequest),
+    // and people can be blocked (UltraIM_BlockContact).
+    bool                    contactRequests = false;
+    // A chat, or messages in it, can be reported to the network's
+    // moderators (UltraIM_Report).
+    bool                    reporting = false;
+    // The account's devices are listed, and one more is linked, from here
+    // (UltraIM_FetchDevices, UltraIM_StartDeviceLink).
+    bool                    deviceLinking = false;
 };
+
+// Reporting a chat, or some of its messages, to the network's moderators
+// (UltraIM_Report). The network leads, a step at a time: each answer says
+// what it needs next, and the next call brings it - the reason chosen, a
+// few words - until it says Done.
+//   Done            the report is made.
+//   ChooseOption    one of `options` to be chosen (`title` asks which); the
+//                   next call carries its id. An option may lead to more.
+//   AddText         a few words about it, with `optionId` (`textOptional`:
+//                   none may be given).
+//   ChooseMessages  the chat cannot be reported as a whole for this: the
+//                   messages are to be named (a report from a message).
+struct UltraIMReportOption {
+    std::string id;         // the network's own (opaque), handed back as it is
+    std::string text;       // in the account's language, as the network words it
+};
+enum class UltraIMReportStep { Done, ChooseOption, AddText, ChooseMessages };
+struct UltraIMReportState {
+    UltraIMReportStep step = UltraIMReportStep::Done;
+    std::string title;
+    std::vector<UltraIMReportOption> options;
+    std::string optionId;
+    bool textOptional = false;
+};
+
+// How a picture handed to SendImage may be treated on its way.
+//   Automatic  the provider makes of it what its network takes, when that is
+//              needed (Telegram: a JPEG of moderate size, as its own apps
+//              send; the others send the file as it is).
+//   Prepared   the application made it what it should be - a smaller copy,
+//              another format: sent as the picture it is, not prepared a
+//              second time.
+//   Original   the person's own file, byte for byte. Where a network
+//              compresses every photo again (Telegram), it goes as a file
+//              instead of as a photo.
+enum class UltraIMPictureHandling { Automatic, Prepared, Original };
 
 struct UltraIMSendOptions {
     std::string clientMessageId;    // Echoed in MessageDelivered and the server echo
@@ -459,6 +716,8 @@ struct UltraIMSendOptions {
     // A voice note's or a video's length, when the sender knows it (it
     // recorded it): the other side shows it before the file is there.
     double      durationSeconds = 0;
+    // SendImage: what may be done to the picture on its way.
+    UltraIMPictureHandling picture = UltraIMPictureHandling::Automatic;
 };
 
 struct UltraIMStickerPack {
@@ -487,7 +746,8 @@ enum class UltraIMCallState {
 
 enum class UltraIMEventType {
     MessageReceive,         // message: a new message (also the server echo of our own)
-    MessageDelivered,       // message.clientMessageId / messageId, deliveryStatus
+    MessageDelivered,       // message.clientMessageId / messageId, deliveryStatus; when Failed,
+                            // errorText says why in the network's own words, where it gave any
     MessageUpdate,          // message: edited text or reactions
     MessageDelete,          // message.messageId removed
     TypingChange,           // contactId, isTyping
@@ -499,12 +759,26 @@ enum class UltraIMEventType {
     AuthStepChange,         // authStep, errorText (the hint): SignIn wants that next
     CallReceive,            // callId, contactId, isVideo
     CallStateChange,        // callId, callState, errorText
-    CallMediaChange,        // callId, isVideo: the other side turned its camera on or off
+    CallMediaChange,        // callId, isVideo: the other side turned its camera on or off;
+                            // isScreenShare: what it sends is its screen (on) or not (off)
     NearbyChange,           // the people on the local network changed: fetch them again
-    TransferProgress        // message (its clientMessageId, conversationId): a file on its way -
+    TransferProgress,       // message (its clientMessageId, conversationId): a file on its way -
                             // transferredBytes of totalBytes, isUpload (ours going out) or not
                             // (theirs coming in); it ends with the message's own events
                             // (MessageDelivered, or MessageUpdate with the attachment here)
+    DeviceLinkChange,       // deviceLink: a device being linked came a step further
+    DevicesChange,          // the account's devices changed (one linked, removed, renamed, logged out):
+                            // fetch them again; contactId names a device that was just linked ("" otherwise);
+                            // errorText, when not empty, is something to tell the owner (a spare key the
+                            // other device did not take)
+    HistoryChange,          // the history from another device (UltraIM_GetHistoryState): conversationId names
+                            // a conversation that got older messages - fetch them again; "" says that where
+                            // it stands changed (begun, waiting, finished)
+    AccountGone,            // the account is on this device no more: it was removed on the main device,
+                            // replaced as the main device, or signed itself out. errorText says which, as
+                            // a sentence; the application is back at its first page
+    ProfileChange           // the service says something new of the account's profile (emailLinkFailed,
+                            // phoneCodeFailed): fetch it again
 };
 
 struct UltraIMEvent {
@@ -516,10 +790,14 @@ struct UltraIMEvent {
     UltraIMConversation     conversation;
     UltraIMDeliveryStatus   deliveryStatus = UltraIMDeliveryStatus::Sent;
     UltraIMPresence         presence = UltraIMPresence::Unknown;
+    int64_t                 lastSeenMs = 0;     // PresenceChange: as on UltraIMContact
     UltraIMConnectionState  connectionState = UltraIMConnectionState::Disconnected;
     bool                    isTyping = false;
     std::string             callId;
     bool                    isVideo = false;
+    // CallMediaChange: the pictures are the other side's screen, not its
+    // camera (UltraIM_SetCallScreenShare) - shown whole, not mirrored.
+    bool                    isScreenShare = false;
     UltraIMCallState        callState = UltraIMCallState::Ringing;
     UltraIMAuthStep         authStep = UltraIMAuthStep::Idle;
     std::string             errorText;
@@ -527,6 +805,7 @@ struct UltraIMEvent {
     int64_t                 transferredBytes = 0;
     int64_t                 totalBytes = 0;
     bool                    isUpload = false;
+    UltraIMDeviceLink       deviceLink;         // DeviceLinkChange
 };
 
 // ============================================================================
@@ -568,6 +847,57 @@ struct UltraIMResult {
 };
 
 // ============================================================================
+// A STORAGE FOR LARGE FILES
+// A file too large for a network's own way of sending can wait in an online
+// storage until the other side fetches it. The application has the storage
+// and the account in it (ChatCube: the owner's ULTRA OS Cloud), a provider
+// only this interface (UltraIM_SetFileStore, UltraIM_GetFileStore) - and it
+// encrypts what it stores: the storage sees bytes under a name of chance.
+// ============================================================================
+
+struct UltraIMFileStoreState {
+    bool    isReady = false;            // the owner has an account in it, and uses it for this
+    int64_t largestFileBytes = 0;       // the largest file it takes for somebody else (0: none)
+};
+
+// How somebody else gets at a stored file: which storage has it - the same
+// name in every application, "ultraos" - and the word it is fetched by.
+struct UltraIMStoredFile {
+    std::string store;
+    std::string share;
+};
+
+// Called from the thread the transfer runs on.
+struct UltraIMTransferWatch {
+    std::function<void(int64_t doneBytes, int64_t totalBytes)> onProgress;
+    std::function<bool()> isStopped;    // true ends the transfer (InvalidState)
+};
+
+// Everything but State waits for the network: called from a thread that may.
+// A failure's message is for the owner to read, in their language. Worth
+// another try later: NetworkError, Timeout, RateLimited; the others are not.
+class IUltraIMFileStore {
+public:
+    virtual ~IUltraIMFileStore() = default;
+
+    virtual UltraIMFileStoreState State() = 0;
+    // The file under this name - letters, digits, "-" - in the place of one
+    // that has it. PermissionDenied: the owner's account does not allow it (its
+    // size, or no room); NotAuthenticated: they have to sign in again.
+    virtual UltraIMResult Put(const std::string& localPath, const std::string& name,
+                              const UltraIMTransferWatch& watch, UltraIMStoredFile& stored) = 0;
+    // A file somebody stored, with no account of the owner's. What is at
+    // `localPath` already is the beginning of it, from an earlier try that
+    // did not get through, and is gone on with; a failure leaves what came.
+    // NotFound: it was deleted there. Unsupported: a storage unknown here.
+    virtual UltraIMResult Fetch(const UltraIMStoredFile& stored, const std::string& localPath, int64_t expectedBytes,
+                                const UltraIMTransferWatch& watch) = 0;
+    // Ok also when there is none of this name. Asked for whether the storage
+    // is ready or not: what is stored has to go also when nothing new is.
+    virtual UltraIMResult Remove(const std::string& name) = 0;
+};
+
+// ============================================================================
 // CONFIGURATION AND CALLBACKS
 // ============================================================================
 
@@ -593,6 +923,8 @@ using UltraIMConversationsCallback = std::function<void(const UltraIMResult& res
                                                         const std::vector<UltraIMConversation>& conversations)>;
 using UltraIMConversationCallback = std::function<void(const UltraIMResult& result,
                                                        const UltraIMConversation& conversation)>;
+using UltraIMSecurityCodeCallback = std::function<void(const UltraIMResult& result,
+                                                       const UltraIMSecurityCode& code)>;
 using UltraIMPublicGroupsCallback = std::function<void(const UltraIMResult& result,
                                                        const std::vector<UltraIMPublicGroup>& groups)>;
 using UltraIMContactsCallback     = std::function<void(const UltraIMResult& result,
@@ -606,6 +938,12 @@ using UltraIMSearchCallback       = std::function<void(const UltraIMResult& resu
 using UltraIMFetchPage            = std::function<void(const std::string& conversationId,
                                                        const std::string& beforeMessageId, int limit,
                                                        UltraIMMessagesCallback onResult)>;
+// What this account can react to one message with, the network's own order
+// (the ones it puts first are the ones used most).
+using UltraIMReactionsCallback    = std::function<void(const UltraIMResult& result,
+                                                       const std::vector<std::string>& emoji)>;
+using UltraIMReportCallback       = std::function<void(const UltraIMResult& result,
+                                                       const UltraIMReportState& state)>;
 using UltraIMStickerPacksCallback = std::function<void(const UltraIMResult& result,
                                                        const std::vector<UltraIMStickerPack>& packs)>;
 using UltraIMKeyExportCallback    = std::function<void(const UltraIMResult& result, const std::string& data)>;
@@ -625,6 +963,13 @@ using UltraIMPreviewMaker = std::function<bool(const std::string& path, const st
                                                const std::string& outJpegPath, int& outWidth, int& outHeight)>;
 using UltraIMRecoveryChallengeCallback = std::function<void(const UltraIMResult& result,
                                                             const UltraIMRecoveryChallenge& challenge)>;
+using UltraIMDevicesCallback      = std::function<void(const UltraIMResult& result,
+                                                       const std::vector<UltraIMDevice>& devices)>;
+using UltraIMDeviceLinkCallback   = std::function<void(const UltraIMResult& result,
+                                                       const UltraIMDeviceLink& link)>;
+// The words of a spare key's passphrase, to show once (UltraIM_MakeSpareKey).
+using UltraIMSpareKeyCallback     = std::function<void(const UltraIMResult& result,
+                                                       const std::vector<std::string>& words)>;
 using UltraIMAccountProfileCallback = std::function<void(const UltraIMResult& result,
                                                          const UltraIMAccountProfile& profile)>;
 // Credentials a provider's service keeps for another provider (the ChatCube

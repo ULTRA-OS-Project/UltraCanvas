@@ -19,6 +19,7 @@
 // the store picks the format the browser decodes and the smallest width at
 // or above the slot times the device pixel ratio, falling back to the
 // original.
+// Version: 0.1.1 - Badge takes its two colours as functions
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -97,7 +98,7 @@ private:
                                                                    std::function<void()> onLink = {});
     std::shared_ptr<UltraCanvas::UltraCanvasButton> ActionButton(const Component& app, const std::string& id, float height);
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> Badge(const std::string& id, const std::string& text,
-                                                             const UltraCanvas::Color& fill, const UltraCanvas::Color& ink);
+                                                             UltraCanvas::Color (*fill)(), UltraCanvas::Color (*ink)());
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> InfoLine(const std::string& id, const std::string& key, const std::string& value);
     std::shared_ptr<UltraCanvas::UltraCanvasButton> LinkButton(const std::string& id, const std::string& text, const std::string& url);
 

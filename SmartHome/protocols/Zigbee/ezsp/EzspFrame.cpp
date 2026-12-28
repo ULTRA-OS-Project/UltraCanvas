@@ -477,6 +477,58 @@ std::optional<IeeeAddrRsp> DecodeIeeeAddrRsp(const std::vector<uint8_t>& f) {
     return r;
 }
 
+std::vector<uint8_t> EncodeMgmtLqiReq(uint8_t tsn, uint8_t startIndex) { return {tsn, startIndex}; }
+std::vector<uint8_t> EncodeMgmtRtgReq(uint8_t tsn, uint8_t startIndex) { return {tsn, startIndex}; }
+
+std::optional<MgmtLqiRsp> DecodeMgmtLqiRsp(const std::vector<uint8_t>& f) {
+    // tsn status total start count, then count x 22 bytes. A failed request
+    // ends after the status.
+    if (f.size() < 2) return std::nullopt;
+    MgmtLqiRsp r{f[0], f[1], 0, 0, {}};
+    if (r.StatusCode != 0) return r;
+    if (f.size() < 5) return std::nullopt;
+    r.Total = f[2];
+    r.Start = f[3];
+    const size_t count = f[4];
+    if (f.size() < 5 + count * 22) return std::nullopt;
+    for (size_t i = 0; i < count; ++i) {
+        const size_t at = 5 + i * 22;
+        NeighborEntry e;
+        e.ExtendedPanId = ReadU64(f, at);
+        e.Ieee = ReadU64(f, at + 8);
+        e.Nwk = ReadU16(f, at + 16);
+        e.DeviceType = f[at + 18] & 0x03;
+        e.RxOnWhenIdle = (f[at + 18] >> 2) & 0x03;
+        e.Relationship = (f[at + 18] >> 4) & 0x07;
+        e.PermitJoining = f[at + 19] & 0x03;
+        e.Depth = f[at + 20];
+        e.Lqi = f[at + 21];
+        r.Entries.push_back(e);
+    }
+    return r;
+}
+
+std::optional<MgmtRtgRsp> DecodeMgmtRtgRsp(const std::vector<uint8_t>& f) {
+    // tsn status total start count, then count x 5 bytes.
+    if (f.size() < 2) return std::nullopt;
+    MgmtRtgRsp r{f[0], f[1], 0, 0, {}};
+    if (r.StatusCode != 0) return r;
+    if (f.size() < 5) return std::nullopt;
+    r.Total = f[2];
+    r.Start = f[3];
+    const size_t count = f[4];
+    if (f.size() < 5 + count * 5) return std::nullopt;
+    for (size_t i = 0; i < count; ++i) {
+        const size_t at = 5 + i * 5;
+        RouteEntry e;
+        e.Destination = ReadU16(f, at);
+        e.RouteStatus = f[at + 2] & 0x07;
+        e.NextHop = ReadU16(f, at + 3);
+        r.Entries.push_back(e);
+    }
+    return r;
+}
+
 std::optional<StatusRsp> DecodeStatusRsp(const std::vector<uint8_t>& f) {
     if (f.size() < 2) return std::nullopt;
     return StatusRsp{f[0], f[1]};
@@ -494,6 +546,30 @@ std::optional<DeviceAnnce> DecodeDeviceAnnce(const std::vector<uint8_t>& f) {
 }
 
 }  // namespace Zdo
+
+std::optional<NcpNeighbor> DecodeGetNeighborResponse(const std::vector<uint8_t>& p) {
+    // status, shortId(2) averageLqi inCost outCost age longId(8)
+    if (p.size() < 15 || p[0] != kEmberSuccess) return std::nullopt;
+    NcpNeighbor n;
+    n.Nwk = ReadU16(p, 1);
+    n.AverageLqi = p[3];
+    n.InCost = p[4];
+    n.OutCost = p[5];
+    n.Age = p[6];
+    n.Ieee = ReadU64(p, 7);
+    return n;
+}
+
+std::optional<NcpRoute> DecodeGetRouteTableEntryResponse(const std::vector<uint8_t>& p) {
+    // status, destination(2) nextHop(2) status age concentratorType routeRecordState
+    if (p.size() < 9 || p[0] != kEmberSuccess) return std::nullopt;
+    NcpRoute r;
+    r.Destination = ReadU16(p, 1);
+    r.NextHop = ReadU16(p, 3);
+    r.RouteStatus = p[5];
+    r.Age = p[6];
+    return r;
+}
 
 // ============================================================================
 // ZCL

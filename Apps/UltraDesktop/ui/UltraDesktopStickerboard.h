@@ -42,8 +42,8 @@ public:
 
     bool OnEvent(const UltraCanvas::UCEvent& event) override;
     void Render(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Df& dirtyRect) override;
-    // The board only answers where a note is: the wallpaper's empty space
-    // belongs to the application windows floating above.
+    // The board only answers where a note or the "+" is: the rest is what lies
+    // under it - the desktop icons, the wallpaper with its menu and its drops.
     bool Contains(const UltraCanvas::Point2Df& point) override;
 
 private:

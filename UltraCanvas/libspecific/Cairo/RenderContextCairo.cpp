@@ -1,5 +1,8 @@
 // libspecific/Cairo/RenderContextCairo.cpp
 // Cairo support implementation for UltraCanvas Framework
+// Version: 1.0.21 - DrawPartOfPixmap measures the pixmap unrounded and draws the part of a source
+//                   rectangle on it: at a fractional device scale the whole picture read one pixel
+//                   past GetWidth() and nothing was drawn (the profile picture cropper stayed black)
 // Version: 1.0.20 - the list of live contexts (g_Instances) is locked: contexts are made and destroyed
 //                   on any thread, and two threads growing and shrinking the vector at once corrupted
 //                   the heap (TextRenderThreadsTest aborted in malloc now and then)
@@ -2217,11 +2220,31 @@ namespace UltraCanvas {
 
     void RenderContextCairo::DrawPartOfPixmap(UCPixmap & pixmap, const Rect2Dd &srcRect, const Rect2Dd &destRect) {
         try {
-            // Validate source rectangle bounds
-            if (srcRect.x < 0 || srcRect.y < 0 ||
-                srcRect.x + srcRect.width > pixmap.GetWidth() ||
-                srcRect.y + srcRect.height > pixmap.GetHeight()) {
-                debugOutput << "RenderContextCairo::DrawPartOfPixmap: Source rectangle out of bounds" << std::endl;
+            // A zero (or NaN) destination would scale the matrix to nothing,
+            // which leaves the cairo_t in an error state for good; a negative
+            // one mirrors, as before.
+            if (!pixmap.GetSurface() || !(srcRect.width > 0) || !(srcRect.height > 0) ||
+                !(std::abs(destRect.width) > 0) || !(std::abs(destRect.height) > 0)) {
+                return;
+            }
+            // The pixmap's extent in the units srcRect is in: its raw pixels
+            // over its device scale, unrounded. GetWidth() truncates, so a
+            // picture decoded at a fractional scale (1.2: 4800 raw pixels for
+            // 4000) reads one pixel short, and a source rectangle of the whole
+            // picture was refused - nothing at all was drawn (the profile
+            // picture cropper stayed black on a 120% Linux desktop).
+            const double deviceScale = pixmap.GetDeviceScale() > 0.0 ? pixmap.GetDeviceScale() : 1.0;
+            const double extentW = pixmap.GetRawWidth() / deviceScale;
+            const double extentH = pixmap.GetRawHeight() / deviceScale;
+            // A source rectangle reaching past the pixmap draws the part of it
+            // there is, the destination cut by the same proportion - as a
+            // canvas's drawImage does - rather than nothing.
+            const double visibleX0 = std::max(0.0, srcRect.x);
+            const double visibleY0 = std::max(0.0, srcRect.y);
+            const double visibleX1 = std::min(extentW, srcRect.x + srcRect.width);
+            const double visibleY1 = std::min(extentH, srcRect.y + srcRect.height);
+            if (visibleX1 <= visibleX0 || visibleY1 <= visibleY0) {
+                debugOutput << "RenderContextCairo::DrawPartOfPixmap: Source rectangle outside the pixmap" << std::endl;
                 return;
             }
 
@@ -2229,8 +2252,8 @@ namespace UltraCanvas {
             cairo_save(cairo);
 
             // Calculate scaling factors
-            float scaleX = destRect.width / srcRect.width;
-            float scaleY = destRect.height / srcRect.height;
+            const double scaleX = destRect.width / srcRect.width;
+            const double scaleY = destRect.height / srcRect.height;
 
             // Set up transformations for source rectangle mapping
             cairo_translate(cairo, destRect.x, destRect.y);
@@ -2241,10 +2264,10 @@ namespace UltraCanvas {
             cairo_set_source_surface(cairo, pixmap.GetSurface(), 0, 0);
             if (!imageSmoothing) cairo_pattern_set_filter(cairo_get_source(cairo), CAIRO_FILTER_NEAREST);
 
-            // Create clipping rectangle for the destination area
-            cairo_rectangle(cairo,
-                            srcRect.x, srcRect.y,
-                            srcRect.width, srcRect.height);
+            // Clip to the part of the source rectangle on the pixmap: mapped
+            // through the transform above, that is the matching part of
+            // destRect.
+            cairo_rectangle(cairo, visibleX0, visibleY0, visibleX1 - visibleX0, visibleY1 - visibleY0);
             cairo_clip(cairo);
 
             // Paint the image

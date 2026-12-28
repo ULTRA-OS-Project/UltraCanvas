@@ -1,7 +1,11 @@
 // Apps/DeviceExplorer/ui/DeviceExplorerWindow.cpp
+// Version: 0.4.0 - a Theme button in the toolbar: System, Light or Dark for DeviceExplorer alone
 // Version: 0.3.0 - hosts DeviceExplorerPanel
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DeviceExplorerWindow.h"
+
+#include "UltraCanvasAppLookChoice.h"
+#include "UltraCanvasButton.h"
 
 // DEVICEEXPLORER_VERSION comes from the build alone: CMake reads the first
 // line of Docs/DeviceExplorer/CHANGELOG.md (cmake/UltraCanvasVersion.cmake)
@@ -32,6 +36,12 @@ bool DeviceExplorerWindow::Initialize(const MachineSummary& machine, DeviceGroup
     panel_->layoutItem.SetFlexGrow(1);
     panel_->layoutItem.SetFlexShrink(1);
     window_->AddChild(panel_);
+    // No settings window here: the program's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto look = CreateButton("deTheme", 0, 0, 80, 28, AppLookCaption());
+    look->SetTooltip(AppLookNote());
+    look->SetOnClick([this]() { ShowAppLookDialog(window_.get()); });
+    panel_->AddToolbarElement(look);
     panel_->Start();
     return true;
 }

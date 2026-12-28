@@ -1,15 +1,23 @@
 // Apps/UltraDBAdmin/engine/DbAdminBlob.cpp
+// Version: 0.2.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminBlob.h"
 
 #include "DbAdminFormat.h"
 
+#include <UltraLocalisation/UltraLocalisation.h>
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+
 namespace {
 
 bool StartsWith(const std::vector<uint8_t>& bytes, const char* signature, size_t at = 0) {
@@ -38,9 +46,9 @@ bool ReadsAsText(const std::vector<uint8_t>& bytes) {
     return true;
 }
 
-BlobKind Kind(const char* name, const char* extension, bool image = false, bool text = false) {
+BlobKind Kind(std::string name, const char* extension, bool image = false, bool text = false) {
     BlobKind kind;
-    kind.name = name;
+    kind.name = std::move(name);
     kind.extension = extension;
     kind.image = image;
     kind.text = text;
@@ -50,26 +58,26 @@ BlobKind Kind(const char* name, const char* extension, bool image = false, bool 
 } // namespace
 
 BlobKind SniffBlob(const std::vector<uint8_t>& bytes) {
-    if (StartsWith(bytes, "\x89PNG\r\n\x1a\n")) return Kind("PNG image", "png", true);
-    if (StartsWith(bytes, "\xff\xd8\xff")) return Kind("JPEG image", "jpg", true);
-    if (StartsWith(bytes, "GIF87a") || StartsWith(bytes, "GIF89a")) return Kind("GIF image", "gif", true);
-    if (StartsWith(bytes, "BM") && bytes.size() > 14) return Kind("BMP image", "bmp", true);
-    if (StartsWith(bytes, "RIFF") && StartsWith(bytes, "WEBP", 8)) return Kind("WebP image", "webp", true);
+    if (StartsWith(bytes, "\x89PNG\r\n\x1a\n")) return Kind(Tr("PNG image"), "png", true);
+    if (StartsWith(bytes, "\xff\xd8\xff")) return Kind(Tr("JPEG image"), "jpg", true);
+    if (StartsWith(bytes, "GIF87a") || StartsWith(bytes, "GIF89a")) return Kind(Tr("GIF image"), "gif", true);
+    if (StartsWith(bytes, "BM") && bytes.size() > 14) return Kind(Tr("BMP image"), "bmp", true);
+    if (StartsWith(bytes, "RIFF") && StartsWith(bytes, "WEBP", 8)) return Kind(Tr("WebP image"), "webp", true);
     if (StartsWith(bytes, "II*") || StartsWith(bytes, "MM")) {
-        if (bytes.size() > 3 && (bytes[2] == 0x2A || bytes[3] == 0x2A)) return Kind("TIFF image", "tif", true);
+        if (bytes.size() > 3 && (bytes[2] == 0x2A || bytes[3] == 0x2A)) return Kind(Tr("TIFF image"), "tif", true);
     }
-    if (StartsWith(bytes, "%PDF-")) return Kind("PDF document", "pdf");
-    if (StartsWith(bytes, "PK\x03\x04")) return Kind("ZIP archive", "zip");
-    if (StartsWith(bytes, "\x1f\x8b")) return Kind("gzip data", "gz");
-    if (StartsWith(bytes, "SQLite format 3")) return Kind("SQLite database", "db");
+    if (StartsWith(bytes, "%PDF-")) return Kind(Tr("PDF document"), "pdf");
+    if (StartsWith(bytes, "PK\x03\x04")) return Kind(Tr("ZIP archive"), "zip");
+    if (StartsWith(bytes, "\x1f\x8b")) return Kind(Tr("gzip data"), "gz");
+    if (StartsWith(bytes, "SQLite format 3")) return Kind(Tr("SQLite database"), "db");
     if (!bytes.empty() && ReadsAsText(bytes)) {
         // An SVG is text that holds an <svg element near its start.
         const size_t look = std::min<size_t>(bytes.size(), 1024);
         const std::string head(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(look));
-        if (head.find("<svg") != std::string::npos) return Kind("SVG image", "svg", true, true);
-        return Kind("Text", "txt", false, true);
+        if (head.find("<svg") != std::string::npos) return Kind(Tr("SVG image"), "svg", true, true);
+        return Kind(Tr("Text"), "txt", false, true);
     }
-    return BlobKind();
+    return Kind(Tr("Binary data"), "bin");
 }
 
 std::string HexDump(const std::vector<uint8_t>& bytes, size_t maxBytes) {
@@ -95,7 +103,7 @@ std::string HexDump(const std::vector<uint8_t>& bytes, size_t maxBytes) {
         out += " |" + chars + "|\n";
     }
     if (shown < bytes.size())
-        out += "... " + HumanSize(static_cast<int64_t>(bytes.size() - shown)) + " more, not shown\n";
+        out += TrF("... {0} more, not shown", HumanSize(static_cast<int64_t>(bytes.size() - shown))) + "\n";
     return out;
 }
 

@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminCompletion.cpp
+// Version: 0.2.0 - SQL Server: its keywords, its catalog
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminCompletion.h"
@@ -26,6 +27,8 @@ const char* const kKeywords[] = {
 const char* const kPostgresKeywords[] = { "ILIKE", "RETURNING", "SCHEMA", "SERIAL", "NOW", "INTERVAL" };
 const char* const kMysqlKeywords[] = { "SHOW", "DESCRIBE", "AUTO_INCREMENT", "DATABASE", "IFNULL", "NOW" };
 const char* const kSqliteKeywords[] = { "PRAGMA", "AUTOINCREMENT", "VACUUM", "IFNULL", "GLOB" };
+const char* const kMssqlKeywords[] = { "TOP", "IDENTITY", "OUTPUT", "GO", "EXEC", "NVARCHAR", "ISNULL", "GETDATE",
+                                       "FETCH", "NEXT", "ROWS", "ONLY", "TRANSACTION", "MERGE", "APPLY" };
 
 // Where a name is expected after these.
 const std::set<std::string> kTableWords = { "FROM", "JOIN", "INTO", "UPDATE", "TABLE" };
@@ -51,9 +54,10 @@ bool IsKeyword(SqlEngine engine, const std::string& word) {
             if (upper == k) return true;
         return false;
     };
-    return engine == SqlEngine::Postgres ? in(kPostgresKeywords)
-           : engine == SqlEngine::MySql  ? in(kMysqlKeywords)
-                                         : in(kSqliteKeywords);
+    return engine == SqlEngine::Postgres    ? in(kPostgresKeywords)
+           : engine == SqlEngine::MySql     ? in(kMysqlKeywords)
+           : engine == SqlEngine::SqlServer ? in(kMssqlKeywords)
+                                            : in(kSqliteKeywords);
 }
 
 bool IsWordByte(unsigned char c) {
@@ -176,6 +180,23 @@ UltraDbResult LoadCompletionCatalog(const std::string& connection, SqlEngine eng
             if (!result) return result;
             for (const auto& row : columns) rows.AddRow({ UltraDbValue(schema), row["t"], row["c"] });
         }
+    } else if (engine == SqlEngine::SqlServer) {
+        // The connection's database: its schemas but the system ones, and
+        // its tables' and views' columns, the default schema's first.
+        UltraDbResultSet schemas;
+        result = UltraDb_Query(connection,
+                               "SELECT name AS s FROM sys.schemas WHERE schema_id < 16384 AND name NOT IN "
+                               "('sys', 'INFORMATION_SCHEMA', 'guest')",
+                               {}, schemas);
+        if (!result) return result;
+        for (const auto& row : schemas) out.schemas[row["s"].AsString()];
+        result = UltraDb_Query(connection,
+                               "SELECT TOP (" + limit + ") TABLE_SCHEMA AS s, TABLE_NAME AS t, COLUMN_NAME AS c "
+                               "FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA NOT IN ('sys', 'INFORMATION_SCHEMA')"
+                               " ORDER BY CASE WHEN TABLE_SCHEMA = ? THEN 0 ELSE 1 END, TABLE_SCHEMA, TABLE_NAME,"
+                               " ORDINAL_POSITION",
+                               { UltraDbValue(defaultSchema) }, rows);
+        if (!result) return result;
     } else {
         const std::string system = engine == SqlEngine::Postgres
                                        ? "('pg_catalog', 'information_schema')"
@@ -310,6 +331,7 @@ std::vector<std::string> CompletionsAt(SqlEngine engine, const std::string& scri
         addKeywords(kKeywords);
         if (engine == SqlEngine::Postgres) addKeywords(kPostgresKeywords);
         else if (engine == SqlEngine::MySql) addKeywords(kMysqlKeywords);
+        else if (engine == SqlEngine::SqlServer) addKeywords(kMssqlKeywords);
         else addKeywords(kSqliteKeywords);
     }
 

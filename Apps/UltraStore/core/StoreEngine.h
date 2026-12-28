@@ -4,6 +4,7 @@
 // collect what nothing uses any more. Resolves with PackageResolver, fetches
 // with Downloader, unpacks with ArchiveInstaller, remembers in
 // SqliteRegistry; the layout is Installer.h's under one root.
+// Version: 0.5.0 - the installed apps in the application menu (ApplicationMenu.h)
 // Version: 0.4.0 - SyncLicences: renewed and revoked licences, with their files
 // Version: 0.3.0 - the update terms of a purchase, the licence file
 // Version: 0.2.0 - the URL signer for restricted packages
@@ -11,6 +12,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "ApplicationMenu.h"
 #include "Catalog.h"
 #include "Downloader.h"
 #include "Installer.h"
@@ -38,6 +40,7 @@ struct InstallOutcome {
     InstallPlan plan;                          // what was decided
     std::vector<std::string> installed;        // "id version" of what was unpacked now
     uint64_t bytesDownloaded = 0;
+    std::string menuError;                     // installed, but not in the application menu: why
 };
 
 class StoreEngine {
@@ -85,8 +88,13 @@ public:
     Result<std::vector<std::pair<std::string, Result<InstallOutcome>>>> UpdateAll(
         const Catalog& catalog, const PlatformInfo& platform, const EngineCallbacks& callbacks = {});
 
+    // Puts the installed apps that never were in the application menu into it:
+    // those an earlier UltraStore installed. Done when the catalog, which
+    // names an app whose package brings no desktop entry, is refreshed.
+    void AddMissingMenuEntries(const Catalog& catalog);
+
     // Removes every installed version of the app, then the components nothing
-    // depends on any more.
+    // depends on any more, and the app's entry in the application menu.
     Result<std::vector<InstalledRecord>> Remove(std::string_view appId);
 
     Result<std::vector<InstalledRecord>> CollectGarbage() { return installer_->CollectGarbage(); }
@@ -95,6 +103,7 @@ public:
     SqliteRegistry& Registry() { return registry_; }
     Downloader& Downloads() { return *downloader_; }
     ArchiveInstaller& Installer() { return *installer_; }
+    const ApplicationMenu& Menu() const { return menu_; }
     const std::string& Root() const { return root_; }
     std::string CacheDir() const;
     std::string DownloadsDir() const;
@@ -113,6 +122,7 @@ private:
 
     UrlSigner Signer() const;
     std::string root_;
+    ApplicationMenu menu_;
     SqliteRegistry registry_;
     mutable std::mutex signerMutex_;
     UrlSigner signer_;

@@ -1,4 +1,7 @@
 // Apps/UltraFeedback/ui/FeedbackWindow.cpp
+// Version: 0.2.1 - the sidebar's Following (the list) has its own catalogue entry, apart from the
+//                  item button's Following (the state): one word in English, two in most languages
+// Version: 0.2.0 - a Theme button in the top bar: System, Light or Dark for UltraFeedback alone
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "FeedbackWindow.h"
@@ -6,6 +9,7 @@
 #include "FeedbackFiles.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasNotificationActivation.h"
 #include "UltraCanvasUtils.h"
 #ifdef ULTRAFEEDBACK_HAVE_ULTRAMESSAGE
@@ -202,6 +206,13 @@ std::shared_ptr<UltraCanvasContainer> FeedbackWindow::BuildTopBar() {
     add->onClick = [this]() { OpenForm(NewItemPreset{}); };
     bar->AddChild(add);
 
+    // UltraFeedback has no settings window: its own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto look = Ui::MakePill("fbTheme", AppLookCaption(), 80);
+    look->SetTooltip(AppLookNote());
+    look->onClick = [this]() { ShowAppLookDialog(window_.get()); };
+    bar->AddChild(look);
+
     account_ = Ui::MakePill("fbAccount", Tr("Sign in"), 110);
     account_->onClick = [this]() {
         std::string error;
@@ -222,7 +233,9 @@ std::shared_ptr<UltraCanvasContainer> FeedbackWindow::BuildSidebar() {
     navRoadmap_->onClick = [this]() { ShowView(View::Roadmap); };
     navMine_ = MakeNav("fbNavMine", Tr("My items"));
     navMine_->onClick = [this]() { ShowView(View::Mine); };
-    navFollowing_ = MakeNav("fbNavFollowing", Tr("Following"));
+    // Its own entry: the list of what you follow, where the item's button says the state
+    // ("Following" - you follow it). One word in English, two in most languages.
+    navFollowing_ = MakeNav("fbNavFollowing", TrC("list", "Following"));
     navFollowing_->onClick = [this]() { ShowView(View::Following); };
     for (const auto& nav : {navBoard_, navRoadmap_, navMine_, navFollowing_}) side->AddChild(nav);
     side->AddStretchSpacer(1);

@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminBlobDialog.cpp
+// Version: 0.2.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminBlobDialog.h"
@@ -13,6 +14,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasTextArea.h"
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <memory>
 #include <utility>
@@ -38,7 +40,7 @@ std::shared_ptr<UltraCanvasTextArea> TextView(const std::vector<uint8_t>& bytes,
     area->SetWordWrap(text);
     area->SetText(text ? std::string(bytes.begin(), bytes.end()) : HexDump(bytes), false);
     area->SetReadOnly(true);
-    area->SetBorders(1.0f, UltraCanvasTheme::Current().roles.line, 6.0f);
+    FrameLine(area);
     return area;
 }
 
@@ -79,20 +81,20 @@ void ShowBlobDialog(UltraCanvasWindowBase* parent, const std::string& title, con
         auto image = std::make_shared<UltraCanvasImageElement>("dbbImage");
         image->SetFitMode(ImageFitMode::Contain);
         if (image->LoadFromImage(UCImage::LoadFromMemory(bytes))) {
-            image->SetBackgroundColor(Color(246, 247, 250));
-            image->SetBorders(1.0f, UltraCanvasTheme::Current().roles.line, 6.0f);
+            UltraCanvasThemeFollow::Fill(image, &ThemeRoles::well);
+            FrameLine(image);
             view = image;
         } else {
-            about += " - it does not decode as a picture: " + image->GetLastError();
+            about = TrF("{0} - it does not decode as a picture: {1}", about, image->GetLastError());
         }
     }
     if (!view) {
         view = TextView(bytes, kind.text);
-        if (!kind.text) about += " - shown as hex: offset, bytes, characters";
+        if (!kind.text) about = TrF("{0} - shown as hex: offset, bytes, characters", about);
     }
 
     auto label = CreateLabel("dbbAbout", 0, 0, 0, 24, about);
-    label->SetTextColor(StatusColor());
+    MessageInk(label);
     label->layoutItem.SetFlexShrink(0);
     dialog->AddChild(label);
     Fill(view);
@@ -101,21 +103,21 @@ void ShowBlobDialog(UltraCanvasWindowBase* parent, const std::string& title, con
     auto buttons = CreateContainer("dbbButtons", 0, 0, 0, 36);
     buttons->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     buttons->layoutItem.SetFlexShrink(0);
-    auto save = MakeDialogButton("dbbSave", "Save to file", 120);
+    auto save = MakeDialogButton("dbbSave", Tr("Save to file"), 120);
     save->SetIcon(IconPath("export"));
     save->SetIconSize(16, 16);
     save->SetOnClick(CloseThen(raw, std::move(onSave)));
     buttons->AddChild(save);
     if (onLoad) {
-        auto load = MakeDialogButton("dbbLoad", "Load from file", 130);
+        auto load = MakeDialogButton("dbbLoad", Tr("Load from file"), 130);
         load->SetIcon(IconPath("import"));
         load->SetIconSize(16, 16);
-        load->SetTooltip("Stage a file's bytes for this cell; Commit writes them");
+        load->SetTooltip(Tr("Stage a file's bytes for this cell; Commit writes them"));
         load->SetOnClick(CloseThen(raw, std::move(onLoad)));
         buttons->AddChild(load);
     }
     buttons->AddStretchSpacer(1);
-    auto close = MakeDialogButton("dbbClose", "Close", 90, ButtonRole::Primary);
+    auto close = MakeDialogButton("dbbClose", Tr("Close"), 90, ButtonRole::Primary);
     close->SetOnClick([raw]() { raw->CloseDialog(DialogResult::Cancel); });
     buttons->AddChild(close);
     dialog->AddChild(buttons);

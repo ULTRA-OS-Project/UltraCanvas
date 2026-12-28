@@ -253,7 +253,7 @@ def play(request, shop: str, app_id: str, pk: int = 0):
 
 def seller(request, shop: str, slug: str):
     shop_or_404(shop)
-    publisher = get_object_or_404(Publisher, slug=slug, state=Publisher.APPROVED)
+    publisher = get_object_or_404(Publisher, slug=slug, state=Publisher.APPROVED, advertiser_only=False)
     products = live(shop).filter(app__publisher=publisher)
     sort = request.GET.get("sort", "new")
     kind = request.GET.get("kind", "")

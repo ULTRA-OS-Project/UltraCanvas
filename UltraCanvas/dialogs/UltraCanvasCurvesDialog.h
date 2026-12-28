@@ -10,9 +10,10 @@
 // map an image through a lookup table — the media viewer's Curves button is
 // the first caller.
 //
+// Version: 1.2.0 - ApplyTheme: the theme's ground; texts through Tr
 // Version: 1.1.0 - SetHistograms
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -33,6 +34,11 @@ class UltraCanvasCurvesDialog : public UltraCanvasWindow {
 public:
     UltraCanvasCurvesDialog();
     explicit UltraCanvasCurvesDialog(const ToneCurveSet& initial);
+
+    // The theme's ground behind the dialog, under any policy - an
+    // application with its own look is not given it by the framework -
+    // and again on every change of look; the controls follow by themselves
+    void ApplyTheme(const UltraCanvasTheme& theme) override;
     ~UltraCanvasCurvesDialog() override = default;
 
     // ===== CURVES =====

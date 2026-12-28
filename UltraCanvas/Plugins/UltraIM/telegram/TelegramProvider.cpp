@@ -1,5 +1,41 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.17 - BlockContact, UnblockContact (setMessageSenderBlockList with the main list or none),
+//                   FetchBlockedContacts (getBlockedMessageSenders)
+// Version: 0.2.16 - Report: reportChat, and what Telegram asks next (an option, a text, the messages)
+// Version: 0.2.15 - a group's bans: BlockGroupMember (banChatMember for good, what they wrote kept),
+//                   UnblockGroupMember (the status set to left), FetchBlockedMembers (a supergroup's banned,
+//                   supergroupMembersFilterBanned; none for a basic group, where a ban is a removal)
+// Version: 0.2.14 - when someone was last online: was_online of userStatusOffline (Telegram gives no time for
+//                   one who hides it, only "recently" and the like)
+// Version: 0.2.13 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
+// Version: 0.2.12 - reacting: SetReaction (addMessageReaction, removeMessageReaction) and what a message
+//                   takes (getMessageAvailableReactions); which reactions are our own (ownReactions)
+// Version: 0.2.11 - reactions: a message's emoji and their counts from its interaction_info (a paid one
+//                   as a star; a Premium custom emoji, which has no character, left out), and a
+//                   MessageUpdate when updateMessageInteractionInfo changes them
+// Version: 0.2.10 - the media requests follow the loaded TDLib's version (Request::SetNestedMedia): 1.8.65
+//                   and later read a photo's, a video's, a file's and a voice note's file inside an object of
+//                   its own, and refused every one ChatCube sent ("400 InputFile is not specified")
+// Version: 0.2.9 - SendImage follows UltraIMSendOptions::picture: the original as a file (Telegram
+//                  compresses every photo again), a picture the application prepared as the photo it is
+// Version: 0.2.8 - SendImage sends what Telegram takes as a photo: a JPEG of at most 2560 pixels a side
+//                  from the application's preview maker (the picture itself when it is a small JPEG or
+//                  PNG), with its size; an animation, or a shape of more than 20 to 1, as a file; and a
+//                  photo Telegram refuses all the same goes again as a file under the same client id
+//                  (photoFallbacks_, SendPictureAsFile) instead of being reported as not sent
+// Version: 0.2.7 - FlushDownloads takes nothing off its queues while the client is not open: what was
+//                  asked for then was dropped; a new session starts with no file of the last one's
+// Version: 0.2.6 - OnDownloadFailed: a profile picture's download that failed is tried again - at once,
+//                  then twice more with the next pass (FlushDownloads) after a pause; after that its
+//                  user or chat forgets the file, so the next update that names it asks again
+// Version: 0.2.5 - a message that was not sent says why: TDLib's error (code and words) rides on the
+//                  MessageDelivered event's errorText, from a refused send and from updateMessageSendFailed
+// Version: 0.2.4 - FetchMessages reads TDLib's database first (only_local) and asks the network only
+//                  for what it does not hold: a chat opens without waiting on round trips
+// Version: 0.2.3 - a Lottie sticker's file (.tgs) is fetched by itself, as a picture's is, for the app to play
+// Version: 0.2.2 - an animated emoji (messageAnimatedEmoji) comes as a sticker: its preview picture, or
+//                  its emoji; a sticker's preview that is an animation itself is not fetched
 // Version: 0.2.1 - a failed step sets the connection state before it answers the caller (SetState, then
 //                  Finish), so the caller reads the new state at once
 // Version: 0.2.0 - the shared proxy setting reaches TDLib: told before its parameters (addProxy /
@@ -19,7 +55,7 @@
 // Version: 0.1.1 - TDLib's connection state reported while signing in; a step TDLib does not
 //                  answer times out instead of hanging; TDLib's own log in the data folder
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "TelegramProvider.h"
@@ -61,10 +97,52 @@ constexpr size_t kRecentCap = 300;      // messages kept per chat in memory
 constexpr int32_t kPriorityAsked = 32;
 constexpr int32_t kPriorityMedia = 8;
 constexpr int32_t kPriorityAvatar = 4;
+// A profile picture that could not be fetched is tried this often again:
+// the first time at once, the others no sooner than this after the last.
+constexpr int kAvatarRetries = 3;
+constexpr std::chrono::seconds kAvatarRetryPause{30};
 constexpr int32_t kSupergroupMembersPage = 200;   // a supergroup's members asked for: TDLib's most per call
+constexpr int32_t kBlockedPage = 100;             // the people blocked asked for: TDLib's most per call
 // A photo's size to fetch: the smallest whose longer side is at least this
 // (TDLib's "x", 800), else the largest there is.
 constexpr int64_t kPhotoSide = 800;
+
+// Telegram's paid reaction (Telegram Stars), shown as a star.
+const std::string kPaidReaction = "\xE2\xAD\x90";
+constexpr int32_t kReactionsPerRow = 8;   // as TDLib sorts them for: the first row are those used most
+
+// A message's reactions from its interaction_info into `out`, each emoji
+// with how many chose it and whether we did: the paid star first, then the most chosen, as Telegram shows
+// them. TDLib now puts them in a messageReactions object ({"reactions":
+// {"reactions": [...]}}); older versions sent the array itself. A paid
+// reaction (Telegram Stars) is shown as a star; a custom emoji (a Premium
+// pack's) has no character to show it by and is left out.
+void TakeReactions(const TdObject& info, UltraIMMessage& message) {
+    std::vector<std::pair<std::string, int>>& out = message.reactions;
+    out.clear();
+    message.ownReactions.clear();
+    const TdObject& holder = info["reactions"];
+    const TdObject& list = holder.IsArray() ? holder : holder["reactions"];
+    for (const TdObject& r : list.GetElements()) {
+        const int count = static_cast<int>(r["total_count"].GetInteger(0));
+        if (count <= 0) continue;
+        const TdObject& kind = r["type"];
+        const std::string type = TdType(kind);
+        std::string emoji;
+        if (type == "reactionTypeEmoji") emoji = kind["emoji"].GetString();
+        else if (type == "reactionTypePaid") emoji = kPaidReaction;
+        if (emoji.empty()) continue;
+        if (r["is_chosen"].GetBoolean(false)) message.ownReactions.push_back(emoji);
+        auto same = std::find_if(out.begin(), out.end(), [&emoji](const auto& e) { return e.first == emoji; });
+        if (same != out.end()) same->second += count;
+        else out.emplace_back(emoji, count);
+    }
+    // The paid star first, as Telegram shows it; then the most chosen.
+    std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) {
+        if ((a.first == kPaidReaction) != (b.first == kPaidReaction)) return a.first == kPaidReaction;
+        return a.second > b.second;
+    });
+}
 
 // A TDLib file as far as this provider cares: its id, and its local path
 // once it is here.
@@ -110,6 +188,42 @@ std::string ErrorText(const TdObject& o) {
     return o["message"].GetString("TDLib error " + std::to_string(o["code"].GetInteger(0)));
 }
 
+// Why a message was not sent, for the person who asks: Telegram's code and
+// its words ("400 PHOTO_INVALID_DIMENSIONS"). From an error object, or from
+// updateMessageSendFailed - whose error is an object since TDLib 1.8.20 and
+// error_code / error_message before.
+std::string SendErrorText(const TdObject& error) {
+    const int64_t code = error["code"].GetInteger(0);
+    const std::string words = error["message"].GetString();
+    if (words.empty()) return code ? "TDLib error " + std::to_string(code) : std::string();
+    return code ? std::to_string(code) + " " + words : words;
+}
+
+// Whether a refusal is about the picture as a photo - Telegram's
+// PHOTO_INVALID_DIMENSIONS, PHOTO_EXT_INVALID, PHOTO_SAVE_FILE_INVALID,
+// IMAGE_PROCESS_FAILED, MEDIA_INVALID, a chat that takes no photos; TDLib's
+// own "... is too big for a photo", "Wrong photo width" - so that the same
+// picture as a file has a chance. (Anything else - no rights at all, a
+// blocked user, too many messages - would fail the file the same way.)
+bool IsPhotoRefusal(const std::string& why) {
+    std::string lower = why;
+    for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (const char* word : {"photo", "image_process", "dimensions", "media_invalid", "media_empty"}) {
+        if (lower.find(word) != std::string::npos) return true;
+    }
+    return false;
+}
+
+std::string SendFailedText(const TdObject& update) {
+    std::string why = SendErrorText(update["error"]);
+    if (why.empty()) {
+        const int64_t code = update["error_code"].GetInteger(0);
+        const std::string words = update["error_message"].GetString();
+        why = code ? std::to_string(code) + (words.empty() ? "" : " " + words) : words;
+    }
+    return why;
+}
+
 std::string Trim(const std::string& s) {
     const size_t a = s.find_first_not_of(" \t\r\n");
     if (a == std::string::npos) return std::string();
@@ -130,6 +244,13 @@ UltraIMPresence PresenceFrom(const TdObject& status) {
     if (t == "userStatusOffline" || t == "userStatusLastWeek" || t == "userStatusLastMonth")
         return UltraIMPresence::Offline;
     return UltraIMPresence::Unknown;
+}
+
+// When they were last online, in ms: 0 while they are, and for one who hides
+// it, of whom Telegram says only "recently", "within a week" or "a month".
+int64_t LastSeenFrom(const TdObject& status) {
+    if (TdType(status) != "userStatusOffline") return 0;
+    return std::max<int64_t>(0, status["was_online"].GetInteger(0)) * 1000;
 }
 
 std::string SnippetOf(const UltraIMMessage& m) {
@@ -204,7 +325,7 @@ UltraIMCapabilityFlags TelegramProvider::GetCapabilities() const {
     return F::TextMessages | F::GroupChats | F::ReadReceipts | F::TypingIndicator | F::EditMessage |
            F::DeleteMessage | F::ReplyToMessage | F::OfflineMessages | F::MultiDevice | F::AddContact |
            F::CreateGroup | F::Channels | F::ImageMessages | F::FileTransfer | F::Stickers | F::SearchMessages | F::VoiceNotes |
-           F::ManageGroups | F::LeaveConversation;
+           F::ManageGroups | F::LeaveConversation | F::Reactions;
 }
 
 UltraIMResult TelegramProvider::Initialize(const UltraIMConfig& config, UltraIMEventSink sink) {
@@ -627,11 +748,8 @@ bool TelegramProvider::LoadSession(int32_t& apiId, std::string& apiHash, bool& t
 }
 
 bool TelegramProvider::HasStoredSession() const {
-    int32_t apiId = 0;
-    std::string apiHash, phone;
-    bool testDc = false;
     std::error_code ec;
-    return LoadSession(apiId, apiHash, testDc, phone) &&
+    return vaultReady_ && vault_.Holds("session") &&
            std::filesystem::exists(UltraCanvas::PathFromUtf8(DataPath("td")), ec);
 }
 
@@ -754,6 +872,13 @@ void TelegramProvider::SignIn(const UltraIMCredentials& credentials, UltraIMResu
     // when the framework's debug stream is on (ULTRACANVAS_DEBUG_LOG,
     // ChatCube --debug).
     TdJsonLibrary::Instance().SetLogFile(DataPath("tdlib.log"), UltraCanvas::IsDebugOutputEnabled() ? 3 : 2);
+    // A photo, a video, a file or a voice note goes in the layout this
+    // library reads (TelegramRequests.h: TDLib 1.8.65 changed it).
+    const std::string tdlibVersion = TdJsonLibrary::Instance().GetVersion();
+    Request::SetNestedMedia(Request::NestedMediaFor(tdlibVersion));
+    debugOutput << "[Telegram] TDLib " << (tdlibVersion.empty() ? std::string("(version unknown)") : tdlibVersion)
+                << " from " << TdJsonLibrary::Instance().GetPath() << ", media sent in its "
+                << (Request::NestedMedia() ? "1.8.65" : "earlier") << " layout" << std::endl;
     auto client = std::make_shared<TdClient>();
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -762,6 +887,12 @@ void TelegramProvider::SignIn(const UltraIMCredentials& credentials, UltraIMResu
         testDc_ = credentials.server == "test" || (credentials.server.empty() && phone.empty() && storedTest);
         phone_ = phone.empty() ? storedPhone : phone;
         qrSignIn_ = qr;
+        // TDLib numbers its files per session: none of the last one's is
+        // asked of this one.
+        downloadQueue_.clear();
+        fileUses_.clear();
+        avatarRetries_.clear();
+        photoFallbacks_.clear();
         authStep_ = UltraIMAuthStep::Idle;
         authHint_.clear();
         ready_ = false;
@@ -809,9 +940,11 @@ void TelegramProvider::SignOut() {
         chats_.clear();
         users_.clear();
         tempToClient_.clear();
+        photoFallbacks_.clear();
         fileUses_.clear();
         fileWaiters_.clear();      // their downloads end with the client; nobody is told
         downloadQueue_.clear();
+        avatarRetries_.clear();
         authStep_ = UltraIMAuthStep::Idle;
         authHint_.clear();
         ready_ = false;
@@ -1069,6 +1202,14 @@ void TelegramProvider::OnUpdate(const TdObject& update) {
     }
 
     std::vector<UltraIMEvent> events;
+    // Photos Telegram refused, to go as files: the failed message's id, the
+    // client id and what to send (done below, outside the lock).
+    struct Refused {
+        int64_t       failedId = 0;
+        std::string   clientId;
+        PhotoFallback fallback;
+    };
+    std::vector<Refused> refused;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (type == "updateUser") {
@@ -1081,6 +1222,7 @@ void TelegramProvider::OnUpdate(const TdObject& update) {
             const auto& names = u["usernames"]["active_usernames"].GetElements();
             user.username = names.empty() ? u["username"].GetString() : names.front().GetString();
             user.presence = PresenceFrom(u["status"]);
+            user.lastSeenMs = LastSeenFrom(u["status"]);
             TakeUserPhoto(user, u["profile_photo"]);
             for (const auto& entry : chats_) {
                 if (entry.second.userId == user.id) ConversationChanged(entry.second, events);
@@ -1090,8 +1232,10 @@ void TelegramProvider::OnUpdate(const TdObject& update) {
             User& user = users_[id];
             user.id = id;
             const UltraIMPresence presence = PresenceFrom(update["status"]);
-            if (presence != user.presence) {
+            const int64_t lastSeen = LastSeenFrom(update["status"]);
+            if (presence != user.presence || lastSeen != user.lastSeenMs) {
                 user.presence = presence;
+                user.lastSeenMs = lastSeen;
                 for (const auto& entry : chats_) {
                     if (entry.second.userId != id || entry.second.order == 0) continue;
                     UltraIMEvent e;
@@ -1100,6 +1244,7 @@ void TelegramProvider::OnUpdate(const TdObject& update) {
                     e.contactId = std::to_string(id);
                     e.conversationId = std::to_string(entry.first);
                     e.presence = presence;
+                    e.lastSeenMs = lastSeen;
                     events.push_back(e);
                 }
             }
@@ -1229,6 +1374,19 @@ void TelegramProvider::OnUpdate(const TdObject& update) {
                     }
                 }
                 chat.media.erase(std::to_string(oldId));
+                // A photo Telegram would not take goes again as a file, under
+                // the same client id: nothing is reported as not sent, and the
+                // failed message is taken out of the chat.
+                bool asFile = false;
+                auto fallback = known ? photoFallbacks_.find(m.clientMessageId) : photoFallbacks_.end();
+                if (fallback != photoFallbacks_.end()) {
+                    if (failed && IsPhotoRefusal(SendFailedText(update))) {
+                        refused.push_back({TdInt(message["id"]), m.clientMessageId, fallback->second});
+                        asFile = true;
+                    }
+                    photoFallbacks_.erase(fallback);
+                }
+                if (!asFile) {
                 Remember(chat, m);
                 FetchMedia(chat, m);
                 UltraIMEvent e;
@@ -1237,7 +1395,9 @@ void TelegramProvider::OnUpdate(const TdObject& update) {
                 e.conversationId = m.conversationId;
                 e.message = m;
                 e.deliveryStatus = m.deliveryStatus;
+                if (failed) e.errorText = SendFailedText(update);
                 events.push_back(e);
+                }
                 if (!failed) {
                     // And the message itself, as the echo of our own.
                     UltraIMEvent echo;
@@ -1260,6 +1420,27 @@ void TelegramProvider::OnUpdate(const TdObject& update) {
                     if (c == "messageText") m.text = content["text"]["text"].GetString();
                     else m.text = content["caption"]["text"].GetString(m.text);
                     m.isEdited = true;
+                    UltraIMEvent e;
+                    e.type = UltraIMEventType::MessageUpdate;
+                    e.providerId = providerId_;
+                    e.conversationId = m.conversationId;
+                    e.message = m;
+                    events.push_back(e);
+                    if (it->second.hasLast && it->second.last.messageId == id) it->second.last = m;
+                    break;
+                }
+            }
+        } else if (type == "updateMessageInteractionInfo") {
+            // Reactions (and views, replies) changed: the message's reactions anew.
+            auto it = chats_.find(TdInt(update["chat_id"]));
+            const std::string id = std::to_string(TdInt(update["message_id"]));
+            if (it != chats_.end()) {
+                for (auto& m : it->second.recent) {
+                    if (m.messageId != id) continue;
+                    const auto before = m.reactions;
+                    const auto ownBefore = m.ownReactions;
+                    TakeReactions(update["interaction_info"], m);
+                    if (before == m.reactions && ownBefore == m.ownReactions) break;      // views or replies only
                     UltraIMEvent e;
                     e.type = UltraIMEventType::MessageUpdate;
                     e.providerId = providerId_;
@@ -1311,6 +1492,11 @@ void TelegramProvider::OnUpdate(const TdObject& update) {
         }
     }
     for (const auto& e : events) Emit(e);
+    for (const Refused& r : refused) {
+        debugOutput << "[Telegram] photo refused: sent as a file instead (" << r.clientId << ")" << std::endl;
+        Client()->Send(Request::DeleteMessages(r.fallback.chatId, {r.failedId}, false));
+        SendPictureAsFile(r.clientId, r.fallback);
+    }
     FlushDownloads();
 }
 
@@ -1340,15 +1526,26 @@ void TelegramProvider::FlushDownloads() {
     std::vector<std::pair<int32_t, int32_t>> queue;
     std::vector<int64_t> groups;
     std::vector<int64_t> supergroups;
+    // Not open (yet, or any more): nothing is taken off the queues, so what
+    // was asked for goes with the next pass instead of being lost. (Closing
+    // the client empties them; a new session starts them empty.)
+    std::shared_ptr<TdClient> client = Client();
+    if (!client->IsOpen()) return;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        // The profile pictures whose time to be asked for again has come.
+        const auto now = std::chrono::steady_clock::now();
+        for (auto& entry : avatarRetries_) {
+            AvatarRetry& retry = entry.second;
+            if (!retry.waiting || now < retry.due) continue;
+            retry.waiting = false;
+            for (const FileUse& use : retry.uses) WantFile(entry.first, use, kPriorityAvatar);
+        }
         queue.swap(downloadQueue_);
         groups.swap(groupInfoQueue_);
         supergroups.swap(supergroupQueue_);
     }
     if (queue.empty() && groups.empty() && supergroups.empty()) return;
-    std::shared_ptr<TdClient> client = Client();
-    if (!client->IsOpen()) return;
     std::sort(supergroups.begin(), supergroups.end());
     supergroups.erase(std::unique(supergroups.begin(), supergroups.end()), supergroups.end());
     for (const int64_t supergroupId : supergroups) {
@@ -1389,9 +1586,47 @@ void TelegramProvider::FlushDownloads() {
 void TelegramProvider::OnDownloadFailed(int32_t fileId, const std::string& why) {
     debugOutput << "[Telegram] file " << fileId << " could not be downloaded: " << why << std::endl;
     std::vector<UltraIMAttachmentCallback> waiters;
+    bool again = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        fileUses_.erase(fileId);
+        // A profile picture is tried again: nobody waits on it who could ask
+        // a second time, and TDLib names it only when it changes.
+        std::vector<FileUse> avatars;
+        auto uses = fileUses_.find(fileId);
+        if (uses != fileUses_.end()) {
+            for (const FileUse& use : uses->second) {
+                if (use.kind == FileUse::Kind::UserAvatar || use.kind == FileUse::Kind::ChatAvatar) avatars.push_back(use);
+            }
+            fileUses_.erase(uses);
+        }
+        if (!avatars.empty()) {
+            AvatarRetry& retry = avatarRetries_[fileId];
+            retry.uses = avatars;
+            if (retry.tries < kAvatarRetries) {
+                ++retry.tries;
+                if (retry.tries == 1) {
+                    // At once: most failures are a connection that just dropped.
+                    for (const FileUse& use : avatars) WantFile(fileId, use, kPriorityAvatar);
+                    again = true;
+                } else {
+                    retry.waiting = true;
+                    retry.due = std::chrono::steady_clock::now() + kAvatarRetryPause;
+                }
+            } else {
+                // Given up for now: the file forgotten, so the next update
+                // that names this picture asks for it afresh.
+                for (const FileUse& use : avatars) {
+                    if (use.kind == FileUse::Kind::UserAvatar) {
+                        auto user = users_.find(use.id);
+                        if (user != users_.end() && user->second.avatarFileId == fileId) user->second.avatarFileId = 0;
+                    } else {
+                        auto chat = chats_.find(use.id);
+                        if (chat != chats_.end() && chat->second.avatarFileId == fileId) chat->second.avatarFileId = 0;
+                    }
+                }
+                avatarRetries_.erase(fileId);
+            }
+        }
         auto it = fileWaiters_.find(fileId);
         if (it != fileWaiters_.end()) {
             waiters = std::move(it->second);
@@ -1401,6 +1636,7 @@ void TelegramProvider::OnDownloadFailed(int32_t fileId, const std::string& why) 
     for (const auto& waiter : waiters)
         waiter(UltraIMResult::Error(UltraIMResultCode::NetworkError, "Telegram could not fetch the file: " + why),
                UltraIMAttachment());
+    if (again) FlushDownloads();
 }
 
 // The file a message being sent uploads: its video, document, voice note or
@@ -1521,6 +1757,7 @@ void TelegramProvider::OnFile(const TdObject& file) {
             }
             fileUses_.erase(uses);
         }
+        avatarRetries_.erase(f.id);
         auto it = fileWaiters_.find(f.id);
         if (it != fileWaiters_.end()) {
             waiters = std::move(it->second);
@@ -1573,11 +1810,17 @@ void TelegramProvider::FetchMedia(Chat& chat, const UltraIMMessage& message) {
     const UltraIMAttachment& a = message.attachment;
     // A picture comes by itself; a video, a file or a voice note is large,
     // so its preview picture comes and the rest waits to be asked for.
+    // A Lottie sticker or animated emoji (.tgs) is a few kilobytes, and
+    // the app plays it: it comes by itself too.
     const bool picture = message.type == UltraIMMessageType::Image ||
-                         (message.type == UltraIMMessageType::Sticker && a.mimeType == "image/webp");
+                         (message.type == UltraIMMessageType::Sticker &&
+                          (a.mimeType == "image/webp" || a.mimeType == "application/x-tgsticker"));
     if (picture && !a.isDownloaded)
         WantFile(media.fileId, {FileUse::Kind::MessageContent, chat.id, message.messageId}, kPriorityMedia);
-    if (!picture && a.thumbnailPath.empty())
+    // A Lottie sticker's preview picture comes as well: an app that cannot
+    // play the animation shows it instead.
+    const bool lottie = message.type == UltraIMMessageType::Sticker && a.mimeType == "application/x-tgsticker";
+    if ((!picture || lottie) && a.thumbnailPath.empty())
         WantFile(media.thumbnailId, {FileUse::Kind::MessageThumbnail, chat.id, message.messageId}, kPriorityMedia);
 }
 
@@ -1755,6 +1998,7 @@ bool TelegramProvider::MessageFrom(const TdObject& message, UltraIMMessage& out)
     }
     out.timestampMs = message["date"].GetInteger(0) * 1000;
     out.isEdited = message["edit_date"].GetInteger(0) > 0;
+    TakeReactions(message["interaction_info"], out);
     out.isOwn = message["is_outgoing"].GetBoolean(false);
     const std::string sending = TdType(message["sending_state"]);
     out.deliveryStatus = sending == "messageSendingStatePending" ? UltraIMDeliveryStatus::Sending
@@ -1795,6 +2039,13 @@ bool TelegramProvider::MessageFrom(const TdObject& message, UltraIMMessage& out)
     } else if (type == "messageSticker") {
         out.type = UltraIMMessageType::Sticker;
         out.text = content["sticker"]["emoji"].GetString();
+        AttachmentFrom(content, out, media);
+    } else if (type == "messageAnimatedEmoji") {
+        // An emoji sent alone, which Telegram plays as an animation: a
+        // sticker (its first frame as a picture where one can be drawn),
+        // the emoji itself where it has none.
+        out.type = UltraIMMessageType::Sticker;
+        out.text = content["emoji"].GetString();
         AttachmentFrom(content, out, media);
     } else if (type == "messageBasicGroupChatCreate" || type == "messageSupergroupChatCreate") {
         out.type = UltraIMMessageType::SystemEvent;
@@ -1883,10 +2134,14 @@ void TelegramProvider::AttachmentFrom(const TdObject& content, UltraIMMessage& o
         file = FileFrom(vn["voice"]);
         a.durationSeconds = static_cast<double>(TdInt(vn["duration"]));
         a.mimeType = vn["mime_type"].GetString("audio/ogg");
-    } else if (type == "messageSticker") {
-        const TdObject& st = content["sticker"];
+    } else if (type == "messageSticker" || type == "messageAnimatedEmoji") {
+        const TdObject& st = type == "messageSticker" ? content["sticker"] : content["animated_emoji"]["sticker"];
         file = FileFrom(st["sticker"]);
-        thumbnail = FileFrom(st["thumbnail"]["file"]);
+        // Its preview picture, when it is one: an animated sticker's can be
+        // an animation itself (Lottie, a video), which nothing here draws.
+        const std::string preview = TdType(st["thumbnail"]["format"]);
+        if (preview != "thumbnailFormatTgs" && preview != "thumbnailFormatWebm" && preview != "thumbnailFormatMpeg4")
+            thumbnail = FileFrom(st["thumbnail"]["file"]);
         a.width = static_cast<int>(TdInt(st["width"]));
         a.height = static_cast<int>(TdInt(st["height"]));
         const std::string format = TdType(st["format"]);
@@ -1938,7 +2193,10 @@ UltraIMConversation TelegramProvider::ConversationOf(const Chat& chat) const {
         if (myId_) c.memberIds.push_back(std::to_string(myId_));
         c.memberIds.push_back(c.directContactId);
         auto u = users_.find(chat.userId);
-        if (u != users_.end()) c.presence = u->second.presence;
+        if (u != users_.end()) {
+            c.presence = u->second.presence;
+            c.lastSeenMs = u->second.lastSeenMs;
+        }
     }
     if (chat.kind == ChatKind::BasicGroup || chat.kind == ChatKind::Supergroup) {
         for (const int64_t m : chat.members) c.memberIds.push_back(std::to_string(m));
@@ -1993,7 +2251,10 @@ void TelegramProvider::FetchContacts(UltraIMContactsCallback onResult) {
             contact.displayName = NameOf(chat.userId);
             contact.avatarPath = AvatarOf(chat.userId);
             auto u = users_.find(chat.userId);
-            if (u != users_.end()) contact.presence = u->second.presence;
+            if (u != users_.end()) {
+                contact.presence = u->second.presence;
+                contact.lastSeenMs = u->second.lastSeenMs;
+            }
             out.push_back(contact);
         }
     }
@@ -2020,11 +2281,16 @@ void TelegramProvider::FetchMessages(const std::string& conversationId, const st
     if (limit <= 0) limit = 50;
     // TDLib answers a page with what it has at hand, often fewer than asked:
     // ask again from the oldest until the page is full or history ends.
+    // What its database holds first (no network: milliseconds), the network
+    // only for what it does not hold - each network round costs a round trip,
+    // and a chat that waited for ten of them took seconds to open.
     struct Page {
         std::vector<UltraIMMessage> messages;   // newest first
         int64_t before = 0;
         int wanted = 0;
-        int rounds = 0;
+        int rounds = 0;                         // network rounds
+        int localRounds = 0;
+        bool local = true;
     };
     auto page = std::make_shared<Page>();
     page->before = ToId(beforeMessageId);
@@ -2033,7 +2299,8 @@ void TelegramProvider::FetchMessages(const std::string& conversationId, const st
     *next = [this, chatId, page, next, onResult]() {
         const int64_t from = page->messages.empty() ? page->before : ToId(page->messages.back().messageId);
         const int ask = std::min(100, page->wanted - static_cast<int>(page->messages.size()) + 1);
-        Client()->Send(Request::GetChatHistory(chatId, from, ask), [this, chatId, page, next, onResult](const TdObject& a) {
+        Client()->Send(Request::GetChatHistory(chatId, from, ask, page->local),
+                       [this, chatId, page, next, onResult](const TdObject& a) {
             if (IsError(a)) {
                 onResult(UltraIMResult::Error(UltraIMResultCode::NetworkError, ErrorText(a)), {});
                 *next = nullptr;
@@ -2060,7 +2327,15 @@ void TelegramProvider::FetchMessages(const std::string& conversationId, const st
                 }
             }
             FlushDownloads();
-            if (added && static_cast<int>(page->messages.size()) < page->wanted && ++page->rounds < 10) {
+            const bool short_ = static_cast<int>(page->messages.size()) < page->wanted;
+            if (page->local) {
+                // The database has no more of it: the network for the rest.
+                if (!added || ++page->localRounds >= 20) page->local = false;
+                if (short_) {
+                    (*next)();
+                    return;
+                }
+            } else if (added && short_ && ++page->rounds < 10) {
                 (*next)();
                 return;
             }
@@ -2372,6 +2647,157 @@ void TelegramProvider::RemoveGroupMember(const std::string& conversationId, cons
     });
 }
 
+void TelegramProvider::BlockGroupMember(const std::string& conversationId, const std::string& memberId,
+                                        UltraIMResultCallback onResult) {
+    int64_t chatId = 0;
+    const UltraIMResult target = Connected(chatId, conversationId);
+    if (!target) return onResult(target);
+    const int64_t userId = ToId(Trim(memberId));
+    if (userId <= 0) return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "Not a Telegram user id"));
+    if (userId == myId_)
+        return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "You cannot ban yourself"));
+    Client()->Send(Request::BanChatMember(chatId, userId), [this, chatId, onResult](const TdObject& answer) {
+        const UltraIMResult r = ResultOf(answer);
+        if (r) {
+            // The members, as they are now.
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                auto it = chats_.find(chatId);
+                if (it != chats_.end() && it->second.kind == ChatKind::Supergroup && it->second.supergroupId)
+                    supergroupQueue_.push_back(it->second.supergroupId);
+            }
+            FlushDownloads();
+        }
+        onResult(r);
+    });
+}
+
+void TelegramProvider::UnblockGroupMember(const std::string& conversationId, const std::string& memberId,
+                                          UltraIMResultCallback onResult) {
+    int64_t chatId = 0;
+    const UltraIMResult target = Connected(chatId, conversationId);
+    if (!target) return onResult(target);
+    const int64_t userId = ToId(Trim(memberId));
+    if (userId <= 0) return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "Not a Telegram user id"));
+    Client()->Send(Request::UnbanChatMember(chatId, userId),
+                   [onResult](const TdObject& answer) { onResult(ResultOf(answer)); });
+}
+
+void TelegramProvider::FetchBlockedMembers(const std::string& conversationId, UltraIMContactsCallback onResult) {
+    int64_t chatId = 0;
+    const UltraIMResult target = Connected(chatId, conversationId);
+    if (!target) return onResult(target, {});
+    int64_t supergroupId = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto it = chats_.find(chatId);
+        if (it != chats_.end() && it->second.kind == ChatKind::Supergroup) supergroupId = it->second.supergroupId;
+    }
+    // A basic group keeps no list: a ban there takes the member out, no more.
+    if (!supergroupId) return onResult(UltraIMResult::Ok(), {});
+    Client()->Send(Request::GetBannedSupergroupMembers(supergroupId, 0, kSupergroupMembersPage),
+                   [this, onResult](const TdObject& members) {
+        const UltraIMResult r = ResultOf(members);
+        if (!r) return onResult(r, {});
+        std::vector<UltraIMContact> list;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            for (const auto& member : members["members"].GetElements()) {
+                const TdObject& sender = member["member_id"];
+                if (TdType(sender) != "messageSenderUser") continue;    // a chat banned from writing: not a person
+                const int64_t user = TdInt(sender["user_id"]);
+                UltraIMContact person;
+                person.contactId = std::to_string(user);
+                person.displayName = NameOf(user);
+                person.avatarPath = AvatarOf(user);
+                list.push_back(person);
+            }
+        }
+        onResult(UltraIMResult::Ok(), list);
+    });
+}
+
+void TelegramProvider::BlockContact(const std::string& contactId, UltraIMResultCallback onResult) {
+    if (!Client()->IsOpen() || state_ == UltraIMConnectionState::Disconnected || GetLocalUserId().empty())
+        return onResult(UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in to Telegram"));
+    const int64_t userId = ToId(Trim(contactId));
+    if (userId <= 0) return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "Not a Telegram user id"));
+    if (userId == myId_)
+        return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "You cannot block yourself"));
+    Client()->Send(Request::SetUserBlocked(userId, true),
+                   [onResult](const TdObject& answer) { onResult(ResultOf(answer)); });
+}
+
+void TelegramProvider::UnblockContact(const std::string& contactId, UltraIMResultCallback onResult) {
+    if (!Client()->IsOpen() || state_ == UltraIMConnectionState::Disconnected || GetLocalUserId().empty())
+        return onResult(UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in to Telegram"));
+    const int64_t userId = ToId(Trim(contactId));
+    if (userId <= 0) return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "Not a Telegram user id"));
+    Client()->Send(Request::SetUserBlocked(userId, false),
+                   [onResult](const TdObject& answer) { onResult(ResultOf(answer)); });
+}
+
+void TelegramProvider::FetchBlockedContacts(UltraIMContactsCallback onResult) {
+    if (!Client()->IsOpen() || state_ == UltraIMConnectionState::Disconnected || GetLocalUserId().empty())
+        return onResult(UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in to Telegram"), {});
+    Client()->Send(Request::GetBlockedUsers(0, kBlockedPage), [this, onResult](const TdObject& senders) {
+        const UltraIMResult r = ResultOf(senders);
+        if (!r) return onResult(r, {});
+        std::vector<UltraIMContact> list;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            for (const auto& sender : senders["senders"].GetElements()) {
+                if (TdType(sender) != "messageSenderUser") continue;     // a channel blocked: not a person
+                const int64_t user = TdInt(sender["user_id"]);
+                UltraIMContact person;
+                person.contactId = std::to_string(user);
+                person.displayName = NameOf(user);
+                person.avatarPath = AvatarOf(user);
+                list.push_back(person);
+            }
+        }
+        onResult(UltraIMResult::Ok(), list);
+    });
+}
+
+void TelegramProvider::Report(const std::string& conversationId, const std::vector<std::string>& messageIds,
+                              const std::string& optionId, const std::string& text, UltraIMReportCallback onResult) {
+    int64_t chatId = 0;
+    const UltraIMResult target = Connected(chatId, conversationId);
+    if (!target) return onResult(target, {});
+    std::vector<int64_t> ids;
+    for (const std::string& id : messageIds) {
+        const int64_t message = ToId(Trim(id));
+        if (message <= 0)
+            return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "Not a Telegram message id"), {});
+        ids.push_back(message);
+    }
+    Client()->Send(Request::ReportChat(chatId, optionId, ids, text), [onResult](const TdObject& answer) {
+        const UltraIMResult r = ResultOf(answer);
+        if (!r) return onResult(r, {});
+        UltraIMReportState state;
+        const std::string type = TdType(answer);
+        if (type == "reportChatResultOptionRequired") {
+            state.step = UltraIMReportStep::ChooseOption;
+            state.title = answer["title"].GetString();
+            for (const auto& option : answer["options"].GetElements())
+                state.options.push_back({option["id"].GetString(), option["text"].GetString()});
+            if (state.options.empty())
+                return onResult(UltraIMResult::Error(UltraIMResultCode::Unknown, "Telegram offered no reason to choose"),
+                                {});
+        } else if (type == "reportChatResultTextRequired") {
+            state.step = UltraIMReportStep::AddText;
+            state.optionId = answer["option_id"].GetString();
+            state.textOptional = answer["is_optional"].GetBoolean(false);
+        } else if (type == "reportChatResultMessagesRequired") {
+            state.step = UltraIMReportStep::ChooseMessages;
+        } else if (type != "reportChatResultOk") {
+            return onResult(UltraIMResult::Error(UltraIMResultCode::Unknown, "Telegram answered " + type), {});
+        }
+        onResult(UltraIMResult::Ok(), state);
+    });
+}
+
 void TelegramProvider::LeaveConversation(const std::string& conversationId, UltraIMResultCallback onResult) {
     int64_t chatId = 0;
     const UltraIMResult target = Connected(chatId, conversationId);
@@ -2429,6 +2855,27 @@ UltraIMResult CheckLocalFile(const std::string& localPath) {
     return UltraIMResult::Ok();
 }
 
+std::string LowerExtensionOf(const std::string& path) {
+    std::string ext = UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(path).extension());
+    for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return ext;
+}
+
+// A photo as Telegram's own apps send one: its longer side at most this
+// (their "high quality"); the server makes the smaller sizes.
+constexpr int kPhotoSendSide = 2560;
+// A JPEG or PNG no larger than that, and no heavier than this, goes as it
+// is - a second compression would only cost it.
+constexpr int64_t kPhotoKeepBytes = 5 * 1024 * 1024;
+
+// A picture as a document: the file as it is, with a preview picture when
+// the application makes one, so the other side sees it in the bubble.
+TdObject PictureAsDocument(int64_t chatId, const std::string& localPath, const std::string& caption, int64_t replyTo) {
+    Request::Thumbnail thumbnail;
+    thumbnail.localPath = UltraIM_MakePreview(localPath, "image/jpeg", 320, thumbnail.width, thumbnail.height);
+    return Request::SendDocument(chatId, localPath, caption, replyTo, thumbnail);
+}
+
 } // namespace
 
 UltraIMResult TelegramProvider::SendImage(const std::string& conversationId, const std::string& localPath,
@@ -2437,8 +2884,60 @@ UltraIMResult TelegramProvider::SendImage(const std::string& conversationId, con
     UltraIMResult r = Connected(chatId, conversationId);
     if (!r) return r;
     if (!(r = CheckLocalFile(localPath))) return r;
-    return SendContent(conversationId, Request::SendPhoto(chatId, localPath, caption, ToId(options.replyToMessageId)),
-                       options);
+    const int64_t replyTo = ToId(options.replyToMessageId);
+    const std::string ext = LowerExtensionOf(localPath);
+    // An animation is no photo (Telegram would keep its first picture, or
+    // none): as a file, which its apps play. So is the original the person
+    // asked to be sent as it is: Telegram compresses every photo again, and
+    // a file is what its own apps send "without compression".
+    if (ext == ".gif" || options.picture == UltraIMPictureHandling::Original)
+        return SendContent(conversationId, PictureAsDocument(chatId, localPath, caption, replyTo), options);
+
+    // Telegram takes as a photo at most 10 MB, a width and height of 10000
+    // together, a shape of 20 to 1, and a JPEG or PNG - and refuses the rest
+    // (PHOTO_INVALID_DIMENSIONS, "too big for a photo", PHOTO_EXT_INVALID,
+    // IMAGE_PROCESS_FAILED): a camera's picture as it comes off the card is
+    // often one of those. Its own apps therefore never hand the file over
+    // as it is but a JPEG of moderate size, and so does this, through the
+    // application's preview maker (which reads every format the build does).
+    int width = 0, height = 0;
+    // (What the application prepared itself goes as it is: a second JPEG
+    // of a JPEG only costs it.)
+    std::string photo;
+    if (options.picture != UltraIMPictureHandling::Prepared)
+        photo = UltraIM_MakePreview(localPath, "image/jpeg", kPhotoSendSide, width, height);
+    if (!photo.empty() && width > 0 && height > 0) {
+        // A strip Telegram takes as no photo: a file from the start.
+        if (width > 20 * height || height > 20 * width)
+            return SendContent(conversationId, PictureAsDocument(chatId, localPath, caption, replyTo), options);
+        // Not scaled down (the maker never enlarges), light, and a kind
+        // Telegram takes: the picture itself.
+        std::error_code ec;
+        const auto bytes = std::filesystem::file_size(UltraCanvas::PathFromUtf8(localPath), ec);
+        if (!ec && std::max(width, height) < kPhotoSendSide && (ext == ".jpg" || ext == ".jpeg" || ext == ".png") &&
+            static_cast<int64_t>(bytes) <= kPhotoKeepBytes)
+            photo = localPath;
+    } else {
+        // Prepared by the application; or no maker, or a picture it cannot
+        // read: as it is.
+        photo = localPath;
+        width = height = 0;
+    }
+    // Refused all the same, it goes as a file (SendContent, OnUpdate).
+    UltraIMSendOptions sending = options;
+    if (sending.clientMessageId.empty()) sending.clientMessageId = UltraIM_NewClientMessageId();
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        photoFallbacks_[sending.clientMessageId] = {chatId, conversationId, localPath, caption, replyTo};
+    }
+    return SendContent(conversationId, Request::SendPhoto(chatId, photo, caption, replyTo, width, height), sending);
+}
+
+void TelegramProvider::SendPictureAsFile(const std::string& clientId, const PhotoFallback& fallback) {
+    UltraIMSendOptions options;
+    options.clientMessageId = clientId;
+    SendContent(fallback.conversationId,
+                PictureAsDocument(fallback.chatId, fallback.localPath, fallback.caption, fallback.replyTo), options);
 }
 
 UltraIMResult TelegramProvider::SendVideo(const std::string& conversationId, const std::string& localPath,
@@ -2493,6 +2992,25 @@ UltraIMResult TelegramProvider::SendContent(const std::string& conversationId, c
     const std::string clientId = options.clientMessageId.empty() ? UltraIM_NewClientMessageId() : options.clientMessageId;
     Client()->Send(request, [this, conversationId, clientId](const TdObject& sent) {
         if (IsError(sent)) {
+            // A photo TDLib itself will not take ("too big for a photo"):
+            // as a file instead, once.
+            PhotoFallback fallback;
+            bool asFile = false;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                auto it = photoFallbacks_.find(clientId);
+                if (it != photoFallbacks_.end()) {
+                    fallback = it->second;
+                    asFile = IsPhotoRefusal(SendErrorText(sent));
+                    photoFallbacks_.erase(it);
+                }
+            }
+            if (asFile) {
+                debugOutput << "[Telegram] photo refused (" << SendErrorText(sent) << "): sent as a file instead"
+                            << std::endl;
+                SendPictureAsFile(clientId, fallback);
+                return;
+            }
             UltraIMEvent e;
             e.type = UltraIMEventType::MessageDelivered;
             e.providerId = providerId_;
@@ -2501,6 +3019,7 @@ UltraIMResult TelegramProvider::SendContent(const std::string& conversationId, c
             e.message.clientMessageId = clientId;
             e.message.messageId = clientId;
             e.deliveryStatus = UltraIMDeliveryStatus::Failed;
+            e.errorText = SendErrorText(sent);
             Emit(e);
             return;
         }
@@ -2526,6 +3045,81 @@ UltraIMResult TelegramProvider::EditMessage(const std::string& conversationId, c
     // The edit arrives back as updateMessageContent: a MessageUpdate.
     Client()->Send(Request::EditText(chatId, ToId(messageId), newText));
     return UltraIMResult::Ok();
+}
+
+void TelegramProvider::SetReaction(const std::string& conversationId, const std::string& messageId,
+                                   const std::string& emoji, bool chosen, UltraIMResultCallback onResult) {
+    int64_t chatId = 0;
+    const UltraIMResult r = Connected(chatId, conversationId);
+    if (!r) return onResult(r);
+    const int64_t id = ToId(messageId);
+    if (!id || emoji.empty())
+        return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "No message or no reaction"));
+    if (emoji == kPaidReaction)
+        return onResult(UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
+                                             "The star is paid with Telegram Stars - give it in Telegram's own app"));
+    // TDLib says how the message stands at once (updateMessageInteractionInfo:
+    // a MessageUpdate), and again if Telegram refuses after all.
+    Client()->Send(chosen ? Request::AddReaction(chatId, id, emoji) : Request::RemoveReaction(chatId, id, emoji),
+                   [this, chatId, id, messageId, onResult](const TdObject& answer) {
+        const UltraIMResult result = ResultOf(answer);
+        onResult(result);
+        if (!result) return;
+        // A message further back than those kept here: the update found
+        // nothing to change, so it is read as it is now.
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            auto chat = chats_.find(chatId);
+            if (chat == chats_.end()) return;
+            for (const auto& m : chat->second.recent) {
+                if (m.messageId == messageId) return;
+            }
+        }
+        Client()->Send(Request::ReadMessage(chatId, id), [this](const TdObject& message) {
+            if (IsError(message)) return;
+            UltraIMEvent e;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                if (!MessageFrom(message, e.message)) return;
+            }
+            e.type = UltraIMEventType::MessageUpdate;
+            e.providerId = providerId_;
+            e.conversationId = e.message.conversationId;
+            Emit(e);
+        });
+    });
+}
+
+void TelegramProvider::FetchReactionChoices(const std::string& conversationId, const std::string& messageId,
+                                            UltraIMReactionsCallback onResult) {
+    int64_t chatId = 0;
+    const UltraIMResult r = Connected(chatId, conversationId);
+    if (!r) return onResult(r, {});
+    Client()->Send(Request::GetAvailableReactions(chatId, ToId(messageId), kReactionsPerRow),
+                   [onResult](const TdObject& answer) {
+        const UltraIMResult result = ResultOf(answer);
+        if (!result) return onResult(result, {});
+        // Others may, we may not: TDLib says why.
+        const std::string why = TdType(answer["unavailability_reason"]);
+        if (!why.empty()) {
+            return onResult(UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
+                                                 why == "reactionUnavailabilityReasonGuest"
+                                                     ? "Join the group to react to its messages"
+                                                     : "You may not react in this chat"),
+                            {});
+        }
+        // Emoji only: a custom one and the paid star are not given from here,
+        // and one that takes Telegram Premium would be refused.
+        std::vector<std::string> emoji;
+        for (const char* list : {"top_reactions", "recent_reactions", "popular_reactions"}) {
+            for (const TdObject& one : answer[list].GetElements()) {
+                if (TdType(one["type"]) != "reactionTypeEmoji" || one["needs_premium"].GetBoolean(false)) continue;
+                const std::string e = one["type"]["emoji"].GetString();
+                if (!e.empty() && std::find(emoji.begin(), emoji.end(), e) == emoji.end()) emoji.push_back(e);
+            }
+        }
+        onResult(UltraIMResult::Ok(), emoji);
+    });
 }
 
 UltraIMDeleteChoices TelegramProvider::GetDeleteChoices(const std::string& conversationId,

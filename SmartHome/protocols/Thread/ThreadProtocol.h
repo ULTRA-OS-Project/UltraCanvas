@@ -1,8 +1,17 @@
 // ThreadProtocol.h
-// Thread Protocol Implementation (OpenThread)
-// Version: 1.0.0
-// Last Modified: 2025-12-08
+// Thread, through the border routers already in the home
+// Version: 2.0.0
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
+//
+// A Thread network in a home is run by its border routers - an Apple TV or
+// HomePod, a Google Nest hub, an Amazon Echo, a Home Assistant Connect stick
+// or any OpenThread Border Router. Each one announces the network it serves
+// over mDNS (_meshcop._udp, Thread 1.3 §8.4.8): its name, extended PAN ID,
+// Thread version and state. This backend finds them; the devices on a Thread
+// network speak Matter, so they are paired and controlled by the Matter
+// backend, which reaches them through these border routers. Running a Thread
+// radio of our own (OpenThread's RCP host) is not part of it.
 
 #pragma once
 
@@ -11,6 +20,13 @@
 #include <memory>
 #include <vector>
 #include <array>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <map>
+#include <mutex>
+#include <string>
+#include <thread>
 
 namespace UltraCanvas {
 namespace SmartHome {
@@ -87,18 +103,14 @@ struct ThreadDiagnostics {
 };
 
 /**
- * @brief Thread protocol implementation using OpenThread
- * 
- * Implements the Thread mesh networking protocol for low-power,
- * IPv6-based communication. Designed for battery-powered devices
- * and integrates with Matter over Thread.
- * 
- * Key features:
- * - IPv6 mesh networking
- * - Border Router support
- * - Sleepy End Device (SED) support
- * - Multicast and service discovery
- * - Secure commissioning
+ * @brief Thread through the home's border routers
+ *
+ * Initialize() succeeds once at least one border router answers on mDNS; the
+ * border routers are the backend's devices (category Gateway) and its
+ * topology. A re-browse every minute notices one going or coming. The
+ * dataset, commissioner and joiner calls need a Thread interface of our own
+ * and return false; GetDataset() fills the network name and extended PAN ID
+ * from what the border router announces.
  */
 class ThreadProtocol : public SmartHomeProtocolBase, public IThreadProtocol {
 public:
@@ -261,98 +273,56 @@ public:
     bool SetPSKc(const std::string& pskc);
     std::string GetPSKc() const;
     
+    // ===== BORDER ROUTERS =====
+
+    // One border router as its _meshcop._udp announcement describes it.
+    struct BorderRouter {
+        std::string InstanceName;       // "OpenThread BR 4A2F"
+        std::string Host;
+        uint16_t Port = 0;              // MeshCoP (commissioner) port
+        std::vector<std::string> Addresses;
+        std::string NetworkName;        // nn
+        uint64_t ExtendedPanId = 0;     // xp
+        std::string ThreadVersion;      // tv
+        std::string VendorName;         // vn
+        std::string ModelName;          // mn
+        uint64_t ExtendedAddress = 0;   // xa
+        uint32_t PartitionId = 0;       // pt
+        uint32_t StateBitmap = 0;       // sb
+        bool InterfaceActive = false;   // sb bits 3-4 == 2: the Thread interface is up
+        ThreadDeviceRole Role = ThreadDeviceRole::Disabled;   // sb bits 9-10
+        bool IsPrimaryBackboneRouter = false;   // sb bit 8
+    };
+
+    std::vector<BorderRouter> GetBorderRouters() const;
+
+    // Reads one _meshcop._udp TXT record set; public for the tests.
+    static BorderRouter ParseMeshcop(const std::map<std::string, std::string>& txt);
+
 private:
-    // ===== INTERNAL METHODS =====
-    
-    bool InitializeOpenThread();
-    void ShutdownOpenThread();
-    
-    void ProcessThread();
-    void NetworkThread();
-    
-    void UpdateTables();
-    void CheckJoinerTimeouts();
-    
-    void OnRoleChanged(ThreadDeviceRole newRole);
-    void OnStateChanged(bool attached);
-    void OnChildAdded(const ThreadChild& child);
-    void OnChildRemoved(uint16_t rloc16);
-    void OnJoinerEvent(const std::string& eui64, bool joined);
-    
-#ifdef ULTRACANVAS_WITH_OPENTHREAD
-    // OpenThread callbacks land here. The parameters are untyped because this
-    // header does not include OpenThread's; the definitions cast them back.
-    void HandleStateChange(uint32_t flags);
-    void HandleDiscoveryResult(const void* scanResult);
-    void HandleCommissionerState(int state);
-    void HandleJoinerEvent(int event, const void* joinerInfo, const void* joinerId);
-#endif
-    
-    SmartHomeDeviceInfo ChildToDeviceInfo(const ThreadChild& child) const;
+    void Refresh(int timeoutMs);        // browse, then merge into borderRouters
+    void RefreshLoop();
+    SmartHomeDeviceInfo ToDeviceInfo(const BorderRouter& router) const;
+    std::string DeviceIdFor(const BorderRouter& router) const;
     std::string Eui64ToString(uint64_t eui64) const;
     uint64_t StringToEui64(const std::string& str) const;
-    uint64_t GetSelfExtAddress() const;
-    std::string GetMeshLocalPrefix() const;
     std::string RoleToString(ThreadDeviceRole role) const;
-    
-    // ===== OPENTHREAD WRAPPERS =====
-    
-    // These would wrap the actual OpenThread API calls
-    // Placeholder for openthread integration
-    class OpenThreadInstance;
-    std::unique_ptr<OpenThreadInstance> openThread;   // not "otInstance": that name is the C typedef
-    
-    // ===== STATE =====
-    
-    ThreadDataset activeDataset;
-    ThreadDataset pendingDataset;
-    ThreadDeviceRole currentRole = ThreadDeviceRole::Disabled;
-    std::atomic<bool> borderRouterEnabled{false};
-    std::atomic<bool> commissionerActive{false};
-    
-    // Routers and children
-    std::vector<ThreadRouter> routerTable;
-    std::vector<ThreadChild> childTable;
-    mutable std::mutex tableMutex;
-    
-    // Joiner management
-    struct JoinerEntry {
-        std::string Eui64;
-        std::string PSKd;
-        uint32_t Timeout;
-        uint64_t AddedAt;
-    };
-    std::vector<JoinerEntry> pendingJoiners;
-    mutable std::mutex joinerMutex;
-    
-    // Multicast groups
-    std::vector<std::string> multicastGroups;
-    
-    // Services
-    struct ServiceEntry {
-        std::string ServiceName;
-        uint16_t Port;
-        std::vector<std::pair<std::string, std::string>> TxtRecords;
-    };
-    std::map<std::string, ServiceEntry> registeredServices;
-    
-    // Groups (for application layer)
+
+    mutable std::mutex routersMutex;
+    std::vector<BorderRouter> borderRouters;
+    std::chrono::steady_clock::time_point lastBrowse{};
+    bool browsed = false;
+    std::string selectedNetwork;        // extended PAN ID as hex; empty = the first one found
+
     std::map<uint16_t, std::string> groups;
     std::map<uint16_t, std::vector<std::string>> groupMembers;
-    
-    // Thread processing
-    std::thread processThread;
-    std::thread networkThread;
+
+    std::thread refreshThread;
+    std::mutex refreshMutex;
+    std::condition_variable refreshWake;
     std::atomic<bool> running{false};
-    
-    // Selected adapter
-    std::string selectedAdapter;
-    std::string storagePath;
 };
 
-/**
- * @brief Factory function for Thread protocol
- */
 std::shared_ptr<ISmartHomeProtocol> CreateThreadProtocol();
 
 } // namespace SmartHome

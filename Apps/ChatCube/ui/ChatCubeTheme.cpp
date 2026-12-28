@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeTheme.cpp
 // See ChatCubeTheme.h.
+// Version: 0.2.6 - MenuIconPath, IconKeepsColour
+// Version: 0.2.5 - PaintNetworkMark
+// Version: 0.2.4 - PaintMuted: the mark of a muted conversation
 // Version: 0.2.3 - PaintNote
 // Version: 0.2.2 - readTicks
 // Version: 0.2.1 - PaintPauseMark
@@ -10,7 +13,7 @@
 // Version: 0.1.2 - PaintTicks: the ticks as strokes, for the fonts that have no check mark
 // Version: 0.1.1 - an avatar from the person's picture; a picture in a rounded box; a play mark
 // Version: 0.1.0
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ChatCubeTheme.h"
 
@@ -274,6 +277,15 @@ std::string IconPath(const std::string& name) {
     return NormalizePath(GetResourcesDir() + "media/icons/chatcube/" + name + ".svg");
 }
 
+std::string MenuIconPath(const std::string& name) {
+    return IconPath("menu/" + name);
+}
+
+bool IconKeepsColour(const std::string& path) {
+    static const std::string danger = NormalizePath(GetResourcesDir() + "media/icons/chatcube/menu/danger/");
+    return path.compare(0, danger.size(), danger) == 0;
+}
+
 std::string Initials(const std::string& title) {
     std::string out;
     int words = 0;
@@ -452,6 +464,35 @@ void PaintPin(IRenderContext* ctx, const Rect2Dd& area, const Color& color) {
     ctx->PopState();
 }
 
+void PaintMuted(IRenderContext* ctx, const Rect2Dd& area, const Color& color) {
+    if (!ctx || area.width <= 0 || area.height <= 0) return;
+    // A bell crossed out, in 24 units scaled into the area.
+    const double side = std::min(area.width, area.height);
+    const double k = side / 24.0;
+    const double ox = area.x + (area.width - side) / 2.0;
+    const double oy = area.y + (area.height - side) / 2.0;
+    auto at = [&](double x, double y) { return Point2Dd(ox + x * k, oy + y * k); };
+    ctx->PushState();
+    ctx->SetStrokePaint(color);
+    ctx->SetStrokeWidth(std::max(1.2, 2.0 * k));
+    ctx->SetLineCap(LineCap::Round);
+    ctx->SetLineJoin(LineJoin::Round);
+    const std::vector<std::vector<Point2Dd>> strokes = {
+        {at(4, 17), at(20, 17), at(18, 15), at(18, 10), at(17, 6.5), at(14.5, 4), at(12, 3.5), at(9.5, 4),
+         at(7, 6.5), at(6, 10), at(6, 15), at(4, 17)},
+        {at(10, 20.5), at(14, 20.5)},
+        {at(3, 3), at(21, 21)},
+    };
+    for (const auto& stroke : strokes) {
+        ctx->ClearPath();
+        ctx->MoveTo(stroke.front().x, stroke.front().y);
+        for (size_t i = 1; i < stroke.size(); ++i) ctx->LineTo(stroke[i].x, stroke[i].y);
+        ctx->StrokePathPreserve();
+        ctx->ClearPath();
+    }
+    ctx->PopState();
+}
+
 void PaintPresence(IRenderContext* ctx, const Point2Dd& avatarCentre, double avatarRadius, const Color& presence,
                    const Color& ring) {
     if (!ctx) return;
@@ -459,6 +500,20 @@ void PaintPresence(IRenderContext* ctx, const Point2Dd& avatarCentre, double ava
     const Point2Dd at(avatarCentre.x + avatarRadius * 0.68, avatarCentre.y + avatarRadius * 0.68);
     ctx->DrawFilledCircle(at, static_cast<float>(r + 2.0), ring);
     ctx->DrawFilledCircle(at, static_cast<float>(r), presence);
+}
+
+void PaintNetworkMark(IRenderContext* ctx, const Point2Dd& avatarCentre, double avatarRadius, const std::string& icon,
+                      bool mask, const Look& look, const Color& ring) {
+    if (!ctx || icon.empty()) return;
+    const double r = std::max(7.5, avatarRadius * 0.47);
+    const Point2Dd at(avatarCentre.x - avatarRadius * 0.66, avatarCentre.y + avatarRadius * 0.66);
+    ctx->DrawFilledCircle(at, static_cast<float>(r + 1.5), ring);
+    ctx->DrawFilledCircle(at, static_cast<float>(r), look.panel, look.line, 1.0f);
+    // An outline icon a little inside the disc; a logo nearly filling it.
+    const double side = mask ? r * 1.35 : r * 1.85;
+    const Rect2Dd box(at.x - side / 2.0, at.y - side / 2.0, side, side);
+    if (mask) ctx->DrawMask(look.ink, icon, box, ImageFitMode::Contain);
+    else ctx->DrawImage(icon, box, ImageFitMode::Contain);
 }
 
 void FollowTheme(const std::shared_ptr<UltraCanvasLabel>& label, LabelVariant variant) {

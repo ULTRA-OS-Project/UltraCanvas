@@ -1,11 +1,24 @@
 // core/UltraCanvasAlbum.cpp
 // Photo / video / music album widget with selectable layout designs, per-item
 // crop / zoom / stretch fitting, action icons and visitor / edit / admin modes.
+// Version: 1.19.0 - decodeInBackground (DrawDecodedPicture, OnPixels); a thumbnail made for a tile out of
+//                  reach repaints nothing
+// Version: 1.18.0 - wholeAtOnePerRow and columns without a rest at the right edge (LayoutUniformGrid);
+//                  onSharperThumbnailNeeded
+// Version: 1.17.0 - thumbnails on demand (onThumbnailNeeded, SetItemThumbnail, AskForThumbnailsNearby); a
+//                  text badge and a heart on a tile
+// Version: 1.16.0 - section headers, the current one pinned (LayoutSections, PinnedHeader); a finger-sized
+//                  scroll handle with a label; hold and drag to select, with check marks; a dragged
+//                  scrollbar holds the mouse; its position in 64 bits, for libraries of 100,000 photos
+// Version: 1.15.0 - a two-finger pinch changes the items per row (HandlePinch); a second finger landing
+//                  ends the first one's press without a click
+// Version: 1.14.0 - a finger's drag scrolls the album (CanScrollByTouch / ScrollByTouch); a drag on its
+//                  scrollbar, or on a tile in an edit mode, is not a scroll (ClaimsTouchDrag)
 // Version: 1.12.0 - Make/Register descriptor: "album" in the element registry, bundled or as a runtime module
 // Version: 1.11.0 - onItemPressed on a tile's press; ReleaseDrag forgets it for an owner carrying the tile; DragOut gone
 // Version: 1.10.0 - AlbumConfig::FromTheme
 // Version: 1.9.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-27
 // V1.8.0: A picture saved over shows its new content. The paths a paint drew
 //   go to an UltraCanvasImageFileWatch, whose worker checks the files and
 //   drops a changed one from the image cache; the album then relayouts and
@@ -68,12 +81,16 @@
 #include "UltraCanvasImageAnimation.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
 
 namespace UltraCanvas {
 
     namespace {
         constexpr int kDragThreshold = 6;       // px before a press becomes a drag
         constexpr int kWheelStep     = 64;      // px per wheel notch
+        constexpr int kHandleWidth   = 28;      // the fast-scroll handle, px
+        constexpr int kHandleHeight  = 52;
 
         int clampi(int v, int lo, int hi) {
             return v < lo ? lo : (v > hi ? hi : v);
@@ -100,6 +117,8 @@ namespace UltraCanvas {
         // the members go away. (The preview engines cancel their own timers
         // in their destructors.)
         CancelAnimationPreviewTimers();
+        CancelFastScrollTimer();
+        StopDragSelection();
         // A poster repaint already queued on the UI thread must not run against
         // a destroyed album, and the worker touches our members, so it is joined
         // before anything goes away.
@@ -175,6 +194,7 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasAlbum::SetItems(const std::vector<AlbumItem>& newItems) {
+        StopDragSelection();
         items = newItems;
         ClearSelection();
         StopHoverPreview();
@@ -184,6 +204,7 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasAlbum::ClearItems() {
+        StopDragSelection();
         items.clear();
         selection.clear();
         hoveredItem = -1;
@@ -195,12 +216,30 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
+    void UltraCanvasAlbum::SetItemThumbnail(size_t index, const std::string& path, int side) {
+        if (index >= items.size()) return;
+        // The same name again: the file could not be read, and was made anew.
+        if (decoder && items[index].thumbnailPath == path) decoder->Forget(path);
+        items[index].thumbnailPath = path;
+        items[index].thumbnailSide = side;
+        // One made ahead for a tile far out of view: nothing to paint yet.
+        if (layoutValid && index < tiles.size() && tiles[index].itemIndex == index) {
+            const bool across = config.layout == AlbumLayout::Filmstrip;
+            const Rect2Di& tile = tiles[index].rect;
+            const int view = static_cast<int>(across ? GetWidth() : GetHeight());
+            const int start = across ? tile.x - scrollOffsetX : tile.y - scrollOffsetY;
+            if (start > 2 * view || start + (across ? tile.width : tile.height) < -view) return;
+        }
+        RequestRedraw();
+    }
+
     AlbumItem* UltraCanvasAlbum::GetItem(size_t index) {
         return index < items.size() ? &items[index] : nullptr;
     }
 
     bool UltraCanvasAlbum::RemoveItem(size_t index) {
         if (index >= items.size()) return false;
+        StopDragSelection();
         items.erase(items.begin() + index);
         // Selection indices shift; rebuild conservatively.
         selection.erase(std::remove(selection.begin(), selection.end(), index),
@@ -216,6 +255,7 @@ namespace UltraCanvas {
 
     bool UltraCanvasAlbum::MoveItem(size_t from, size_t to) {
         if (from >= items.size() || to >= items.size() || from == to) return false;
+        StopDragSelection();
         AlbumItem moved = items[from];
         items.erase(items.begin() + from);
         items.insert(items.begin() + to, moved);
@@ -225,6 +265,30 @@ namespace UltraCanvas {
         if (onItemsReordered) onItemsReordered(from, to);
         RequestRedraw();
         return true;
+    }
+
+    void UltraCanvasAlbum::SetItemSections(const std::function<AlbumSection(const AlbumItem&)>& sectionOf) {
+        if (!sectionOf) return;
+        EnsureLayout();
+        const int top = TopItem();
+        const TileLayout* was = TileOfItem(top);
+        const int topOnScreen = was ? was->rect.y - scrollOffsetY : 0;
+        const bool atStart = scrollOffsetY == 0;
+        for (auto& item : items) {
+            AlbumSection section = sectionOf(item);
+            item.section = std::move(section.title);
+            item.sectionDetail = std::move(section.detail);
+        }
+        CancelScrollAnimations();
+        InvalidateAlbumLayout();
+        EnsureLayout();
+        if (!atStart && !IsHorizontal()) {
+            if (const TileLayout* now = TileOfItem(top)) {
+                scrollOffsetY = now->rect.y - topOnScreen;
+                ClampScroll();
+            }
+        }
+        RequestRedraw();
     }
 
     // ===== ACTIONS =====
@@ -256,6 +320,107 @@ namespace UltraCanvas {
         else selection.push_back(itemIndex);
         if (onSelectionChanged) onSelectionChanged(selection);
         RequestRedraw();
+    }
+
+    void UltraCanvasAlbum::SelectAll() {
+        if (selection.size() == items.size()) return;
+        StopDragSelection();
+        selection.resize(items.size());
+        for (size_t i = 0; i < selection.size(); ++i) selection[i] = i;
+        if (onSelectionChanged) onSelectionChanged(selection);
+        RequestRedraw();
+    }
+
+    void UltraCanvasAlbum::BeginSelecting() {
+        if (selecting) return;
+        selecting = true;
+        dragging = dragArmed = false;
+        dragItem = -1;
+        StopHoverPreview();
+        RequestRedraw();
+        if (onSelectingChanged) onSelectingChanged(true);
+    }
+
+    void UltraCanvasAlbum::EndSelecting() {
+        if (!selecting) return;
+        StopDragSelection();
+        selecting = false;
+        ClearSelection();
+        RequestRedraw();
+        if (onSelectingChanged) onSelectingChanged(false);
+    }
+
+    // ===== HOLD, THEN DRAG =====
+    void UltraCanvasAlbum::StartDragSelection(int item, const Point2Di& localPoint) {
+        BeginSelecting();
+        StopDragSelection();
+        dragSelecting = true;
+        // Begun on a selected tile, the drag takes tiles out.
+        dragSelectAdds = !IsSelected(static_cast<size_t>(item));
+        dragSelectBase = selection;
+        dragSelectFrom = item;
+        dragSelectTo = -1;
+        dragSelectPoint = localPoint;
+        ExtendDragSelection(item);
+        if (!dragSelecting) return;   // the app ended it from onSelectionChanged
+        if (auto* app = UltraCanvasApplication::GetInstance()) {
+            dragSelectTimerId = app->StartTimer(16, true, [this](TimerId) { DragSelectionTick(); });
+        }
+    }
+
+    void UltraCanvasAlbum::ExtendDragSelection(int toItem) {
+        if (!dragSelecting || toItem < 0 || toItem == dragSelectTo) return;
+        dragSelectTo = toItem;
+        // Measured from what was selected when the drag began, so that going
+        // back leaves the tiles as they were.
+        const size_t first = static_cast<size_t>(std::min(dragSelectFrom, toItem));
+        const size_t last  = static_cast<size_t>(std::max(dragSelectFrom, toItem));
+        std::vector<size_t> now;
+        for (size_t i : dragSelectBase) {
+            if (dragSelectAdds || i < first || i > last) now.push_back(i);
+        }
+        if (dragSelectAdds) {
+            std::vector<bool> had(items.size(), false);
+            for (size_t i : dragSelectBase) if (i < had.size()) had[i] = true;
+            for (size_t i = first; i <= last && i < had.size(); ++i) if (!had[i]) now.push_back(i);
+        }
+        if (now == selection) return;
+        selection = std::move(now);
+        RequestRedraw();
+        if (onSelectionChanged) onSelectionChanged(selection);
+    }
+
+    void UltraCanvasAlbum::DragSelectionTick() {
+        auto* app = UltraCanvasApplication::GetInstance();
+        // The finger may have lifted outside the album, which hears nothing.
+        if (!app || !app->IsTouchHeld()) {
+            StopDragSelection();
+            return;
+        }
+        // Near an edge the album scrolls on under the finger, faster the
+        // nearer it is.
+        constexpr int kEdge = 56;
+        constexpr int kFastest = 14;   // px per tick
+        const auto b = GetLocalBounds();
+        const bool across = IsHorizontal();
+        const int from = static_cast<int>(across ? b.x : b.y);
+        const int to = from + static_cast<int>(across ? b.width : b.height);
+        const int at = across ? dragSelectPoint.x : dragSelectPoint.y;
+        int step = 0;
+        if (at < from + kEdge)    step = -std::min(kEdge, from + kEdge - at);
+        else if (at > to - kEdge) step = std::min(kEdge, at - (to - kEdge));
+        if (step == 0) return;
+        const int move = step * kFastest / kEdge;
+        if (!ScrollByTouch(across ? -move : 0, across ? 0 : -move)) return;
+        ExtendDragSelection(NearestItemTo(ToContentPoint(dragSelectPoint)));
+    }
+
+    void UltraCanvasAlbum::StopDragSelection() {
+        dragSelecting = false;
+        dragSelectBase.clear();
+        if (dragSelectTimerId == InvalidTimerId) return;
+        if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(dragSelectTimerId);
+        dragSelectTimerId = InvalidTimerId;
     }
 
     bool UltraCanvasAlbum::ActionVisibleInMode(const AlbumAction& a) const {
@@ -340,6 +505,7 @@ namespace UltraCanvas {
 
     std::string UltraCanvasAlbum::ThumbPathFor(const AlbumItem& item) const {
         if (!item.thumbnailPath.empty()) return item.thumbnailPath;
+        if (onThumbnailNeeded) return std::string();   // being made: not the full-size file
         if (item.mediaType == AlbumMediaType::Photo) return item.mediaPath;
         // Video: a poster frame is extracted from the clip itself (see
         // AcquireVideoPoster). Music: cover art must be supplied.
@@ -358,7 +524,7 @@ namespace UltraCanvas {
     bool UltraCanvasAlbum::PeekVideoPosterSize(const AlbumItem& item,
                                                int& outWidth, int& outHeight) const {
         outWidth = outHeight = 0;
-        if (!config.videoPosterFrames) return false;
+        if (!config.videoPosterFrames || onThumbnailNeeded) return false;
         if (item.mediaType != AlbumMediaType::Video) return false;
         if (item.mediaPath.empty()) return false;
 
@@ -492,6 +658,7 @@ namespace UltraCanvas {
 
     void UltraCanvasAlbum::RecomputeLayout() {
         tiles.clear();
+        sections.clear();
         contentWidth = contentHeight = 0;
         layoutValid = true;
 
@@ -499,12 +666,12 @@ namespace UltraCanvas {
         if (area.width <= 0 || area.height <= 0 || items.empty()) return;
 
         switch (config.layout) {
-            case AlbumLayout::UniformGrid: LayoutUniformGrid(area, false); break;
-            case AlbumLayout::Cards:       LayoutUniformGrid(area, true);  break;
-            case AlbumLayout::Justified:   LayoutJustified(area);          break;
-            case AlbumLayout::Masonry:     LayoutMasonry(area);            break;
-            case AlbumLayout::Mosaic:      LayoutMosaic(area);             break;
-            case AlbumLayout::Filmstrip:   LayoutFilmstrip(area);          break;
+            case AlbumLayout::UniformGrid:
+            case AlbumLayout::Cards:
+            case AlbumLayout::Justified:
+            case AlbumLayout::Masonry:     LayoutSections(area);  break;
+            case AlbumLayout::Mosaic:      LayoutMosaic(area);    break;
+            case AlbumLayout::Filmstrip:   LayoutFilmstrip(area); break;
         }
         ClampScroll();
     }
@@ -526,7 +693,39 @@ namespace UltraCanvas {
         }
     }
 
-    void UltraCanvasAlbum::LayoutUniformGrid(const Rect2Di& area, bool cards) {
+    void UltraCanvasAlbum::LayoutSections(const Rect2Di& area) {
+        const bool grouped = std::any_of(items.begin(), items.end(),
+                [](const AlbumItem& item) { return !item.section.empty(); });
+        const auto b = GetLocalBounds();
+        int y = area.y;
+        for (size_t first = 0; first < items.size();) {
+            size_t last = items.size();
+            if (grouped) {
+                last = first + 1;
+                while (last < items.size() && items[last].section == items[first].section) ++last;
+                if (first > 0) y += config.sectionSpacing;
+                SectionLayout section;
+                // The whole width, so that a pinned one covers the tiles.
+                section.header = Rect2Di(static_cast<int>(b.x), y, static_cast<int>(b.width),
+                                         items[first].section.empty() ? 0 : config.sectionHeaderHeight);
+                section.firstItem = first;
+                sections.push_back(section);
+                y += section.header.height;
+            }
+            const Rect2Di below(area.x, y, area.width, area.height);
+            switch (config.layout) {
+                case AlbumLayout::Justified: y = LayoutJustified(below, first, last); break;
+                case AlbumLayout::Masonry:   y = LayoutMasonry(below, first, last);   break;
+                default:
+                    y = LayoutUniformGrid(below, config.layout == AlbumLayout::Cards, first, last);
+                    break;
+            }
+            first = last;
+        }
+        contentHeight = (y - area.y) + 2 * config.outerPadding;
+    }
+
+    int UltraCanvasAlbum::LayoutUniformGrid(const Rect2Di& area, bool cards, size_t first, size_t last) {
         int cols = ResolveColumnCount(area.width);
         int gap = config.gap;
         int capH = CaptionBelowHeight(config);
@@ -544,35 +743,55 @@ namespace UltraCanvas {
         int cellH = imgH + capH;
 
         int x0 = area.x, y0 = area.y;
-        for (size_t i = 0; i < items.size(); ++i) {
-            int col = static_cast<int>(i) % cols;
-            int row = static_cast<int>(i) / cols;
-            int x = x0 + col * (cellW + gap);
+        if (cols == 1 && config.wholeAtOnePerRow && !cards) {
+            int y = y0;
+            for (size_t i = first; i < last; ++i) {
+                const int wholeH = std::clamp(static_cast<int>(std::lround(cellW / std::max(0.05, ItemAspect(items[i])))),
+                                              1, std::max(1, ContentBounds().height));
+                TileLayout t;
+                t.rect = Rect2Di(x0, y, cellW, wholeH + capH);
+                t.imageRect = Rect2Di(x0, y, cellW, wholeH);
+                t.itemIndex = i;
+                tiles.push_back(t);
+                y += wholeH + capH + gap;
+            }
+            return last > first ? y - gap : y;
+        }
+        // Where a column begins, the division's rest spread over them all:
+        // rounded down each, seven columns left a strip of up to six pixels
+        // at the right edge.
+        const auto columnStart = [&](int col) {
+            return static_cast<int>(static_cast<int64_t>(col) * (area.width + gap) / cols);
+        };
+        for (size_t i = first; i < last; ++i) {
+            int col = static_cast<int>(i - first) % cols;
+            int row = static_cast<int>(i - first) / cols;
+            int x = x0 + columnStart(col);
+            int w = std::max(1, columnStart(col + 1) - gap - columnStart(col));
             int y = y0 + row * (cellH + gap);
             TileLayout t;
-            t.rect = Rect2Di(x, y, cellW, cellH);
-            t.imageRect = Rect2Di(x, y, cellW, imgH);
+            t.rect = Rect2Di(x, y, w, cellH);
+            t.imageRect = Rect2Di(x, y, w, imgH);
             t.itemIndex = i;
             tiles.push_back(t);
         }
-        int rows = (static_cast<int>(items.size()) + cols - 1) / cols;
-        contentHeight = rows * cellH + (rows - 1) * gap + 2 * config.outerPadding;
+        int rows = (static_cast<int>(last - first) + cols - 1) / cols;
+        return y0 + rows * cellH + (rows - 1) * gap;
     }
 
-    void UltraCanvasAlbum::LayoutJustified(const Rect2Di& area) {
+    int UltraCanvasAlbum::LayoutJustified(const Rect2Di& area, size_t first, size_t last) {
         int gap = config.gap;
         int capH = CaptionBelowHeight(config);
         int targetH = std::max(60, config.targetRowHeight);
         int y = area.y;
-        size_t i = 0;
-        const int n = static_cast<int>(items.size());
+        size_t i = first;
 
-        while (i < items.size()) {
+        while (i < last) {
             // Greedily collect items until the natural row width exceeds area.width.
             std::vector<size_t> row;
             double sumAspect = 0.0;
             size_t j = i;
-            while (j < items.size()) {
+            while (j < last) {
                 double a = std::max(0.2, ItemAspect(items[j]));
                 double naturalW = sumAspect * targetH + a * targetH
                                   + static_cast<double>(row.size()) * gap;
@@ -582,7 +801,7 @@ namespace UltraCanvas {
                 if (naturalW >= area.width) break;
             }
 
-            bool lastRow = (j >= items.size());
+            bool lastRow = (j >= last);
             int rowGaps = (static_cast<int>(row.size()) - 1) * gap;
             int rowH;
             if (lastRow && (sumAspect * targetH + rowGaps) < area.width) {
@@ -609,12 +828,11 @@ namespace UltraCanvas {
             }
             y += rowH + capH + gap;
             i = j;
-            (void)n;
         }
-        contentHeight = (y - area.y) + 2 * config.outerPadding - gap;
+        return y - gap;
     }
 
-    void UltraCanvasAlbum::LayoutMasonry(const Rect2Di& area) {
+    int UltraCanvasAlbum::LayoutMasonry(const Rect2Di& area, size_t first, size_t last) {
         int cols = ResolveColumnCount(area.width);
         int gap = config.gap;
         int capH = CaptionBelowHeight(config);
@@ -623,7 +841,7 @@ namespace UltraCanvas {
 
         std::vector<int> colHeights(cols, 0);  // running height per column
 
-        for (size_t i = 0; i < items.size(); ++i) {
+        for (size_t i = first; i < last; ++i) {
             // Pick the shortest column.
             int c = 0;
             for (int k = 1; k < cols; ++k) if (colHeights[k] < colHeights[c]) c = k;
@@ -643,7 +861,7 @@ namespace UltraCanvas {
         }
         int tallest = 0;
         for (int h : colHeights) tallest = std::max(tallest, h);
-        contentHeight = tallest + 2 * config.outerPadding - gap;
+        return area.y + tallest - gap;
     }
 
     void UltraCanvasAlbum::LayoutMosaic(const Rect2Di& area) {
@@ -783,6 +1001,7 @@ namespace UltraCanvas {
                          [this](double v) {
                              scrollOffsetY = static_cast<int>(std::lround(v));
                              ClampScroll();
+                             NoteScrolled();
                              RequestRedraw();
                          });
     }
@@ -797,6 +1016,11 @@ namespace UltraCanvas {
         auto b = GetLocalBounds();
         constexpr int kBarThickness = 6;
         constexpr int kMinThumb     = 30;
+        // Of a pixel position times a scroll range: a library of 100,000
+        // photos is millions of pixels tall.
+        auto scaled = [](int travel, int offset, int range) {
+            return range > 0 ? static_cast<int>(static_cast<int64_t>(travel) * offset / range) : 0;
+        };
         if (IsHorizontal()) {
             int maxX = MaxScrollX();
             if (maxX <= 0) return g;
@@ -804,23 +1028,173 @@ namespace UltraCanvas {
             double frac = static_cast<double>(b.width) / std::max(1, contentWidth);
             int thumbW = std::max(kMinThumb, static_cast<int>(b.width * frac));
             int travel = std::max(0, static_cast<int>(b.width) - thumbW);
-            int tx = static_cast<int>(b.x) + (maxX > 0 ? travel * scrollOffsetX / maxX : 0);
+            int tx = static_cast<int>(b.x) + scaled(travel, scrollOffsetX, maxX);
             g.active = true; g.horizontal = true; g.travel = travel; g.maxScroll = maxX;
             g.track = Rect2Di(static_cast<int>(b.x), y, static_cast<int>(b.width), kBarThickness);
             g.thumb = Rect2Di(tx, y, thumbW, kBarThickness);
         } else {
             int maxY = MaxScrollY();
             if (maxY <= 0) return g;
+            // A handle in a view hardly taller than itself is the thin bar.
+            if (config.fastScrollHandle && b.height >= 3 * kHandleHeight) {
+                const int travel = static_cast<int>(b.height) - kHandleHeight;
+                const int hx = static_cast<int>(b.x + b.width) - kHandleWidth - 4;
+                g.active = g.handle = true;
+                g.shown = config.fastScrollHideMs <= 0 || fastScrollShown || draggingScrollbar;
+                g.travel = travel;
+                g.maxScroll = maxY;
+                g.track = Rect2Di(hx, static_cast<int>(b.y), kHandleWidth, static_cast<int>(b.height));
+                g.thumb = Rect2Di(hx, static_cast<int>(b.y) + scaled(travel, scrollOffsetY, maxY),
+                                  kHandleWidth, kHandleHeight);
+                return g;
+            }
             int x = static_cast<int>(b.x + b.width) - kBarThickness - 2;
             double frac = static_cast<double>(b.height) / std::max(1, contentHeight);
             int thumbH = std::max(kMinThumb, static_cast<int>(b.height * frac));
             int travel = std::max(0, static_cast<int>(b.height) - thumbH);
-            int ty = static_cast<int>(b.y) + (maxY > 0 ? travel * scrollOffsetY / maxY : 0);
+            int ty = static_cast<int>(b.y) + scaled(travel, scrollOffsetY, maxY);
             g.active = true; g.horizontal = false; g.travel = travel; g.maxScroll = maxY;
             g.track = Rect2Di(x, static_cast<int>(b.y), kBarThickness, static_cast<int>(b.height));
             g.thumb = Rect2Di(x, ty, kBarThickness, thumbH);
         }
         return g;
+    }
+
+    Rect2Di UltraCanvasAlbum::ScrollbarHitRect(const ScrollbarGeom& g) {
+        // The handle alone, a little larger than drawn: the tiles above and
+        // below it stay theirs.
+        if (g.handle) {
+            return g.shown ? Rect2Di(g.thumb.x - 12, g.thumb.y - 4, g.thumb.width + 16, g.thumb.height + 8)
+                           : Rect2Di(0, 0, 0, 0);
+        }
+        // Expand the thin visual track into a comfortable target.
+        Rect2Di hit = g.track;
+        if (g.horizontal) { hit.y -= 6; hit.height += 8; }
+        else              { hit.x -= 6; hit.width  += 8; }
+        return hit;
+    }
+
+    // ===== A FINGER'S DRAG =====
+    // dx, dy are the finger's movement on the screen: dy < 0 is a finger
+    // moving up, which pulls the content up and shows what is below it.
+    bool UltraCanvasAlbum::CanScrollByTouch(int dx, int dy) const {
+        // Only along the album's one scrolling axis, and only when that is
+        // the axis the finger mostly moves on: a sideways drag over a grid is
+        // left to an outer view that scrolls sideways.
+        if (IsHorizontal()) {
+            if (std::abs(dx) <= std::abs(dy)) return false;
+            return dx < 0 ? scrollOffsetX < MaxScrollX() : scrollOffsetX > 0;
+        }
+        if (std::abs(dy) < std::abs(dx)) return false;
+        return dy < 0 ? scrollOffsetY < MaxScrollY() : scrollOffsetY > 0;
+    }
+
+    bool UltraCanvasAlbum::ScrollByTouch(int dx, int dy) {
+        // The finger holds the content: a wheel's glide still running would
+        // pull it away from under the finger.
+        CancelScrollAnimations();
+        const int oldX = scrollOffsetX;
+        const int oldY = scrollOffsetY;
+        if (IsHorizontal()) scrollOffsetX -= dx;
+        else                scrollOffsetY -= dy;
+        ClampScroll();
+        if (scrollOffsetX == oldX && scrollOffsetY == oldY) return false;
+        NoteScrolled();
+        RequestRedraw();
+        return true;
+    }
+
+    bool UltraCanvasAlbum::ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const {
+        (void)dx;
+        (void)dy;
+        const Point2Df origin = GetPositionInWindow();
+        const Point2Di local(pressInWindow.x - static_cast<int>(std::lround(origin.x)),
+                             pressInWindow.y - static_cast<int>(std::lround(origin.y)));
+        // The scrollbar's thumb follows the finger itself, as it follows the
+        // mouse (MouseDown grabs it on the same widened target).
+        const ScrollbarGeom g = ScrollbarGeometry();
+        if (g.active && ScrollbarHitRect(g).Contains(local)) return true;
+        // In the edit modes a drag that starts on a tile reorders it.
+        // While selecting it scrolls: a drag that selects begins with a hold.
+        return config.mode != AlbumMode::Display && !selecting && ItemAt(local) >= 0;
+    }
+
+    // ===== A PINCH =====
+    const UltraCanvasAlbum::TileLayout* UltraCanvasAlbum::TileOfItem(int itemIndex) const {
+        for (const auto& t : tiles) {
+            if (static_cast<int>(t.itemIndex) == itemIndex) return &t;
+        }
+        return nullptr;
+    }
+
+    int UltraCanvasAlbum::NearestItemTo(const Point2Di& contentPoint) const {
+        int nearest = -1;
+        double nearestDistance = 0.0;
+        for (const auto& t : tiles) {
+            // How far the point is outside the tile, on each axis.
+            const double dx = std::max({t.rect.x - contentPoint.x, 0,
+                                        contentPoint.x - (t.rect.x + t.rect.width)});
+            const double dy = std::max({t.rect.y - contentPoint.y, 0,
+                                        contentPoint.y - (t.rect.y + t.rect.height)});
+            const double distance = dx * dx + dy * dy;
+            if (nearest < 0 || distance < nearestDistance) {
+                nearest = static_cast<int>(t.itemIndex);
+                nearestDistance = distance;
+            }
+        }
+        return nearest;
+    }
+
+    bool UltraCanvasAlbum::HandlePinch(const UCEvent& event) {
+        if (!config.pinchItemsPerRow || !UsesColumns() || event.scale <= 0.0f) return false;
+        EnsureLayout();
+        if (tiles.empty()) return false;
+
+        const Point2Di local(event.pointer.x, event.pointer.y);
+        int current = ResolveColumnCount(ContentBounds().width);
+        if (config.layout == AlbumLayout::Mosaic) current = std::max(2, current);
+
+        if (!pinching) {
+            pinching = true;
+            // The fingers may have begun elsewhere and moved over the album:
+            // the pinch counts from here.
+            pinchBaseScale = event.scale;
+            pinchBaseColumns = current;
+            const Point2Di at = ToContentPoint(local);
+            pinchAnchorItem = NearestItemTo(at);
+            pinchAnchorFraction = 0.0;
+            if (const TileLayout* tile = TileOfItem(pinchAnchorItem)) {
+                pinchAnchorFraction = std::clamp(
+                        static_cast<double>(at.y - tile->rect.y) / std::max(1, tile->rect.height), 0.0, 1.0);
+            }
+            return true;
+        }
+
+        // Fingers twice as far apart make tiles twice as wide: half the columns.
+        const double wanted = pinchBaseColumns * pinchBaseScale / event.scale;
+        // A little past the half-way point, so that fingers resting there do
+        // not flip the grid back and forth.
+        constexpr double kSwitchDistance = 0.6;
+        if (std::abs(wanted - current) <= kSwitchDistance) return true;
+        // An app's own count may lie outside the limits: a pinch then moves
+        // toward them, never the wrong way.
+        const int least = std::max(1, std::min(config.pinchMinItemsPerRow, pinchBaseColumns));
+        const int most  = std::max(config.pinchMaxItemsPerRow, pinchBaseColumns);
+        const int target = static_cast<int>(std::lround(
+                std::clamp(wanted, static_cast<double>(least), static_cast<double>(most))));
+        if (target == current) return true;
+
+        // A wheel's glide or a fling was aimed at the old grid.
+        CancelScrollAnimations();
+        SetItemsPerRow(target);
+        EnsureLayout();
+        if (const TileLayout* tile = TileOfItem(pinchAnchorItem)) {
+            scrollOffsetY = tile->rect.y
+                    + static_cast<int>(std::lround(pinchAnchorFraction * tile->rect.height)) - local.y;
+            ClampScroll();
+        }
+        if (onItemsPerRowPinched) onItemsPerRowPinched(target);
+        return true;
     }
 
     void UltraCanvasAlbum::ScrollThumbTo(int thumbLeadPx) {
@@ -831,12 +1205,125 @@ namespace UltraCanvas {
         auto b = GetLocalBounds();
         if (g.horizontal) {
             int rel = clampi(thumbLeadPx - static_cast<int>(b.x), 0, g.travel);
-            scrollOffsetX = rel * g.maxScroll / g.travel;
+            scrollOffsetX = static_cast<int>(static_cast<int64_t>(rel) * g.maxScroll / g.travel);
         } else {
             int rel = clampi(thumbLeadPx - static_cast<int>(b.y), 0, g.travel);
-            scrollOffsetY = rel * g.maxScroll / g.travel;
+            scrollOffsetY = static_cast<int>(static_cast<int64_t>(rel) * g.maxScroll / g.travel);
         }
         ClampScroll();
+    }
+
+    void UltraCanvasAlbum::NoteScrolled() {
+        if (!config.fastScrollHandle || config.fastScrollHideMs <= 0) return;
+        fastScrollShown = true;
+        CancelFastScrollTimer();
+        auto* app = UltraCanvasApplication::GetInstance();
+        if (!app) return;
+        fastScrollHideTimerId = app->StartTimer(
+                static_cast<unsigned int>(config.fastScrollHideMs), false, [this](TimerId) {
+                    fastScrollHideTimerId = InvalidTimerId;
+                    fastScrollShown = false;   // a drag keeps it up by itself
+                    RequestRedraw();
+                });
+    }
+
+    void UltraCanvasAlbum::CancelFastScrollTimer() {
+        if (fastScrollHideTimerId == InvalidTimerId) return;
+        if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(fastScrollHideTimerId);
+        fastScrollHideTimerId = InvalidTimerId;
+    }
+
+    // ===== SECTION HEADERS =====
+    bool UltraCanvasAlbum::PinnedHeader(size_t& outSection, Rect2Di& outRect) const {
+        if (!config.stickySectionHeaders || sections.empty()) return false;
+        const int top = static_cast<int>(GetLocalBounds().y);
+        // The last header that has reached the top.
+        auto next = std::upper_bound(sections.begin(), sections.end(), top + scrollOffsetY,
+                [](int y, const SectionLayout& section) { return y < section.header.y; });
+        if (next == sections.begin()) return false;
+        const SectionLayout& current = *(next - 1);
+        if (current.header.height <= 0) return false;
+        outSection = static_cast<size_t>(next - 1 - sections.begin());
+        outRect = current.header;
+        outRect.y = top;
+        if (next != sections.end()) {
+            outRect.y = std::min(top, next->header.y - scrollOffsetY - outRect.height);
+        }
+        return true;
+    }
+
+    int UltraCanvasAlbum::TopItem() const {
+        int top = static_cast<int>(GetLocalBounds().y) + scrollOffsetY;
+        size_t section = 0;
+        Rect2Di pinned;
+        if (PinnedHeader(section, pinned)) top = pinned.y + pinned.height + scrollOffsetY;
+        for (const auto& t : tiles) {
+            if (t.rect.y + t.rect.height > top) return static_cast<int>(t.itemIndex);
+        }
+        return tiles.empty() ? -1 : static_cast<int>(tiles.back().itemIndex);
+    }
+
+    std::string UltraCanvasAlbum::FastScrollLabelText() const {
+        const int top = TopItem();
+        if (top < 0) return std::string();
+        if (fastScrollLabel) return fastScrollLabel(static_cast<size_t>(top));
+        return items[static_cast<size_t>(top)].section;
+    }
+
+    void UltraCanvasAlbum::DrawSectionHeader(IRenderContext* ctx, const SectionLayout& section,
+                                             const Rect2Di& at) {
+        if (section.firstItem >= items.size()) return;
+        const AlbumItem& item = items[section.firstItem];
+        const Rect2Di area = ContentBounds();
+        const int left = area.x + config.sectionInset;
+        const int right = area.x + area.width - config.sectionInset;
+
+        ctx->SetFillPaint(config.backgroundColor);
+        ctx->FillRectangle(Rect2Dd(at));
+
+        FontStyle title;
+        title.fontFamily = config.fontFamily;
+        title.fontSize   = config.sectionFontSize;
+        title.fontWeight = FontWeight::Bold;
+        ctx->SetFontStyle(title);
+        const Size2Di titleSize = ctx->GetTextLineDimensions(item.section);
+
+        int titleRight = right;
+        if (!item.sectionDetail.empty()) {
+            FontStyle detail = title;
+            detail.fontSize   = std::max(1.0f, config.sectionFontSize - 2.0f);
+            detail.fontWeight = FontWeight::Normal;
+            ctx->SetFontStyle(detail);
+            const Size2Di detailSize = ctx->GetTextLineDimensions(item.sectionDetail);
+            // The date matters more: no detail where both do not fit.
+            if (left + titleSize.width + 12 + detailSize.width <= right) {
+                ctx->SetTextPaint(config.subtitleColor);
+                ctx->DrawText(item.sectionDetail,
+                              Point2Dd(right - detailSize.width, at.y + (at.height - detailSize.height) / 2));
+                titleRight = right - detailSize.width - 12;
+            }
+        }
+        ctx->PushState();
+        ctx->ClipRect(Rect2Dd(left, at.y, std::max(0, titleRight - left), at.height));
+        ctx->SetFontStyle(title);
+        ctx->SetTextPaint(config.captionColor);
+        ctx->DrawText(item.section, Point2Dd(left, at.y + (at.height - titleSize.height) / 2));
+        ctx->PopState();
+    }
+
+    void UltraCanvasAlbum::DrawSectionHeaders(IRenderContext* ctx, const Rect2Di& bounds) {
+        size_t pinnedSection = 0;
+        Rect2Di pinned;
+        const bool hasPinned = PinnedHeader(pinnedSection, pinned);
+        for (size_t i = 0; i < sections.size(); ++i) {
+            Rect2Di at = sections[i].header;
+            at.y -= scrollOffsetY;
+            if (at.y > bounds.y + bounds.height) break;
+            if (at.height <= 0 || at.y + at.height < bounds.y) continue;
+            if (hasPinned && i == pinnedSection) continue;
+            DrawSectionHeader(ctx, sections[i], at);
+        }
+        if (hasPinned) DrawSectionHeader(ctx, sections[pinnedSection], pinned);
     }
 
     // ===== RENDER =====
@@ -853,8 +1340,11 @@ namespace UltraCanvas {
 
         ctx->PushState();
         ctx->ClipRect(Rect2Dd(bounds));
-        ctx->SetFillPaint(config.backgroundColor);
-        ctx->FillRectangle(Rect2Dd(bounds));
+        // The element has painted it already, unless its colour was set apart.
+        if (config.backgroundColor.a != 255 || GetBackgroundColor() != config.backgroundColor) {
+            ctx->SetFillPaint(config.backgroundColor);
+            ctx->FillRectangle(Rect2Dd(bounds));
+        }
 
         if (items.empty()) {
             ctx->SetTextPaint(Color(150, 150, 150));
@@ -868,10 +1358,29 @@ namespace UltraCanvas {
         actionHits.clear();
         linkHits.clear();
         drawnImages.clear();
+        wantedPictures.clear();
 
         // Translate the whole content by the scroll offset.
         ctx->PushState();
-        ctx->Translate(-scrollOffsetX, -scrollOffsetY);
+        double shiftX = -scrollOffsetX, shiftY = -scrollOffsetY;
+        pixelScale = config.decodeInBackground ? ctx->GetDeviceScale() : 0.0;
+        if (pixelScale > 0.0) {
+            // To whole pixels of the screen: the pictures are copied then,
+            // not resampled, which is both faster and sharper.
+            const Point2Dd origin = ctx->UserToDevice(Point2Dd(0, 0));
+            shiftX = std::round((origin.x + shiftX) * pixelScale) / pixelScale - origin.x;
+            shiftY = std::round((origin.y + shiftY) * pixelScale) / pixelScale - origin.y;
+            if (!decoder) decoder = std::make_unique<UltraCanvasPictureDecodeQueue>([this]() { RequestRedraw(); });
+            // The view, the ones beside it and what was seen before them; a
+            // very large window still gets the first three.
+            const size_t view = static_cast<size_t>(bounds.width * pixelScale) *
+                                static_cast<size_t>(bounds.height * pixelScale) * 4;
+            constexpr size_t kMiB = 1024 * 1024;
+            decoder->SetBudget(std::max(std::clamp(view * 8, 32 * kMiB, 128 * kMiB), view * 4));
+        } else {
+            decoder.reset();
+        }
+        ctx->Translate(shiftX, shiftY);
         for (const auto& tile : tiles) {
             // Cull tiles fully outside the viewport.
             int top = tile.rect.y - scrollOffsetY;
@@ -884,7 +1393,11 @@ namespace UltraCanvas {
             DrawTile(ctx, tile, hov);
         }
         ctx->PopState();
+        AskForThumbnailsNearby(bounds);
+        if (decoder) decoder->Want(wantedPictures);
+        pixelScale = 0.0;
 
+        DrawSectionHeaders(ctx, bounds);
         DrawScrollbar(ctx);
         if (dragging) DrawDragGhost(ctx);
         ctx->PopState();
@@ -892,10 +1405,129 @@ namespace UltraCanvas {
         imageFileWatch.SetDrawnImages(drawnImages);
     }
 
+    void UltraCanvasAlbum::AskForThumbnailsNearby(const Rect2Di& bounds) {
+        if (!onThumbnailNeeded && !decoder) return;
+        // A view further each way, along the way the layout scrolls: what a
+        // finger reaches next. By the path alone, no file is looked at.
+        const bool across = config.layout == AlbumLayout::Filmstrip;
+        const int view = across ? bounds.width : bounds.height;
+        const int offset = across ? scrollOffsetX : scrollOffsetY;
+        if (offset != lastPaintedOffset) scrolledBack = offset < lastPaintedOffset;
+        lastPaintedOffset = offset;
+        // The nearest first, and those the scroll is heading for before those
+        // it came from.
+        std::vector<std::pair<int, const TileLayout*>> around;
+        for (const auto& tile : tiles) {
+            const int start = (across ? tile.rect.x : tile.rect.y) - offset;
+            const int end = start + (across ? tile.rect.width : tile.rect.height);
+            const bool inView = end >= 0 && start <= view;   // asked for as it was drawn
+            if (inView || end < -view || start > 2 * view || tile.itemIndex >= items.size()) continue;
+            const bool before = end < 0;
+            around.emplace_back((before ? -end : start - view) + (before == scrolledBack ? 0 : view), &tile);
+        }
+        std::stable_sort(around.begin(), around.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (const auto& [distance, tile] : around) {
+            const AlbumItem& item = items[tile->itemIndex];
+            if (onThumbnailNeeded && item.thumbnailPath.empty()) {
+                onThumbnailNeeded(tile->itemIndex);
+                continue;
+            }
+            const std::string path = decoder ? ThumbPathFor(item) : std::string();
+            if (!path.empty()) wantedPictures.push_back(PictureRequest(item, path, tile->imageRect, PictureZoom()));
+        }
+    }
+
+    // ===== PICTURES DECODED IN THE BACKGROUND =====
+
+    Rect2Dd UltraCanvasAlbum::OnPixels(const Rect2Di& rect) const {
+        if (!(pixelScale > 0.0)) return Rect2Dd(rect);
+        const double left = std::round(rect.x * pixelScale), top = std::round(rect.y * pixelScale);
+        return Rect2Dd(left / pixelScale, top / pixelScale,
+                       (std::round((rect.x + rect.width) * pixelScale) - left) / pixelScale,
+                       (std::round((rect.y + rect.height) * pixelScale) - top) / pixelScale);
+    }
+
+    float UltraCanvasAlbum::PictureZoom() const {
+        return config.imageDisplay == AlbumImageDisplay::Zoom ? config.zoomFactor : 1.0f;
+    }
+
+    UltraCanvasPictureDecodeQueue::Request UltraCanvasAlbum::PictureRequest(
+            const AlbumItem& item, const std::string& path, const Rect2Di& rect, float zoom) const {
+        const Rect2Dd box = OnPixels(rect);
+        UltraCanvasPictureDecodeQueue::Request request;
+        request.path = path;
+        request.width = static_cast<int>(std::lround(box.width * pixelScale));
+        request.height = static_cast<int>(std::lround(box.height * pixelScale));
+        if (config.imageDisplay == AlbumImageDisplay::Stretch) {
+            request.fit = ImageFitMode::Fill;
+        } else if (config.imageDisplay == AlbumImageDisplay::Fit) {
+            request.fit = ImageFitMode::Contain;
+        } else {
+            request.zoom = zoom;
+            request.focusX = static_cast<float>(item.focusPoint.x);
+            request.focusY = static_cast<float>(item.focusPoint.y);
+        }
+        return request;
+    }
+
+    void UltraCanvasAlbum::DrawQuietTile(IRenderContext* ctx, const Rect2Di& rect) {
+        ctx->SetFillPaint(config.borderColor.WithAlpha(110));
+        ctx->FillRectangle(OnPixels(rect));
+    }
+
+    void UltraCanvasAlbum::AskForSharperThumbnail(const AlbumItem& item, const Rect2Di& rect) {
+        if (!onSharperThumbnailNeeded || item.thumbnailSide <= 0) return;
+        // A little enlargement is not seen, and costs no second thumbnail.
+        constexpr double kSeen = 1.25;
+        const UltraCanvasWindowBase* window = GetWindow();
+        const double drawn = std::min(rect.width, rect.height) * (window ? window->GetDeviceScale() : 1.0f);
+        const size_t index = static_cast<size_t>(&item - items.data());
+        if (drawn > item.thumbnailSide * kSeen && index < items.size())
+            onSharperThumbnailNeeded(index, static_cast<int>(std::lround(drawn)));
+    }
+
+    bool UltraCanvasAlbum::DrawDecodedPicture(IRenderContext* ctx, const AlbumItem& item, const std::string& path,
+                                              const Rect2Di& rect, float zoom) {
+        const auto request = PictureRequest(item, path, rect, zoom);
+        UltraCanvasPictureDecodeQueue::Picture picture;
+        const bool found = decoder->Find(request, picture);
+        if (!found || picture.pixmap) AskForSharperThumbnail(item, rect);
+        if (!found || !picture.pixmap || !picture.pixmap->IsOpaque() || request.fit == ImageFitMode::Contain) {
+            ctx->SetFillPaint(config.itemBackgroundColor);
+            ctx->FillRectangle(OnPixels(rect));
+        }
+        if (!found) {
+            wantedPictures.push_back(request);
+            DrawQuietTile(ctx, rect);
+            return true;
+        }
+        drawnImages.push_back({path, picture.stamp});
+        if (!picture.pixmap) return false;
+        const Rect2Dd box = OnPixels(rect);
+        if (!picture.exact) {
+            // The tile has just changed its size: what is there, enlarged or
+            // reduced, until the right one comes.
+            wantedPictures.push_back(request);
+            ctx->DrawPixmap(*picture.pixmap, box,
+                            request.fit == ImageFitMode::Contain ? ImageFitMode::Contain : ImageFitMode::Cover);
+        } else {
+            const double width = picture.pixmap->GetRawWidth(), height = picture.pixmap->GetRawHeight();
+            // Smaller than the box only where it is shown whole.
+            const double left = std::floor((request.width - width) / 2.0) / pixelScale;
+            const double top = std::floor((request.height - height) / 2.0) / pixelScale;
+            const bool smooth = ctx->GetImageSmoothing();
+            ctx->SetImageSmoothing(false);   // pixel for pixel
+            ctx->DrawPartOfPixmap(*picture.pixmap, Rect2Dd(0, 0, width, height),
+                                  Rect2Dd(box.x + left, box.y + top, width / pixelScale, height / pixelScale));
+            ctx->SetImageSmoothing(smooth);
+        }
+        return true;
+    }
+
     void UltraCanvasAlbum::DrawTile(IRenderContext* ctx, const TileLayout& tile, bool hovered) {
         if (tile.itemIndex >= items.size()) return;
         const AlbumItem& item = items[tile.itemIndex];
-        Rect2Dd rect(tile.rect);
+        const Rect2Dd rect = OnPixels(tile.rect);
         double radius = config.cornerRadius;
 
         // Drop shadow (offset filled rounded rect behind the tile).
@@ -905,9 +1537,12 @@ namespace UltraCanvas {
             ctx->FillRoundedRectangle(sh, radius);
         }
 
-        // Tile background.
-        ctx->SetFillPaint(config.itemBackgroundColor);
-        ctx->FillRoundedRectangle(rect, radius);
+        // Tile background: not where a decoded picture covers it whole anyway
+        // (DrawDecodedPicture paints it where one does not).
+        if (!decoder || radius > 0.0 || tile.imageRect != tile.rect || ThumbPathFor(item).empty()) {
+            ctx->SetFillPaint(config.itemBackgroundColor);
+            ctx->FillRoundedRectangle(rect, radius);
+        }
 
         // Master clip: keeps every painted part within the tile silhouette so a
         // square image can never spill past a rounded frame.
@@ -926,11 +1561,10 @@ namespace UltraCanvas {
         double imgBR = belowStrip ? 0.0 : imgR;   // bottom corners square under a strip
 
         ctx->PushState();
-        ctx->ClipRoundedRectangle(Rect2Dd(tile.imageRect), imgR, imgR, imgBR, imgBR);
+        ctx->ClipRoundedRectangle(OnPixels(tile.imageRect), imgR, imgR, imgBR, imgBR);
 
         // Image (or placeholder for video/music with no thumbnail).
-        float zoomExtra = 1.0f;
-        if (config.imageDisplay == AlbumImageDisplay::Zoom) zoomExtra = config.zoomFactor;
+        float zoomExtra = PictureZoom();
         if (config.hoverZoom && hovered &&
             (config.imageDisplay == AlbumImageDisplay::Crop ||
              config.imageDisplay == AlbumImageDisplay::Zoom)) {
@@ -959,7 +1593,7 @@ namespace UltraCanvas {
         // video is shown unobstructed).
         if (config.hoverScrim && hovered && !previewShown) {
             ctx->SetFillPaint(Color(0, 0, 0, 36));
-            ctx->FillRectangle(Rect2Dd(tile.imageRect));
+            ctx->FillRectangle(OnPixels(tile.imageRect));
         }
 
         DrawMediaBadge(ctx, item, tile.imageRect);
@@ -985,17 +1619,56 @@ namespace UltraCanvas {
             ctx->DrawRoundedRectangle(rect, radius);
         }
 
+        // Selecting, a tap is the check mark's: no icons to hit.
+        if (selecting) {
+            DrawCheckMark(ctx, tile);
+            return;
+        }
+
         // Action icons last so they sit above the image / scrim.
         DrawActionIcons(ctx, tile, hovered);
+    }
+
+    void UltraCanvasAlbum::DrawCheckMark(IRenderContext* ctx, const TileLayout& tile) {
+        const Rect2Di& image = tile.imageRect;
+        const double radius = std::min(11.0, std::min(image.width, image.height) / 4.0);
+        const Point2Dd centre(image.x + image.width - radius - 6.0, image.y + image.height - radius - 6.0);
+        const bool selected = IsSelected(tile.itemIndex);
+        if (selected) {
+            // Lighter, so that a glance tells what is taken.
+            ctx->SetFillPaint(Color(255, 255, 255, 80));
+            ctx->FillRoundedRectangle(OnPixels(image), ResolveImageRadius());
+        }
+        ctx->SetFillPaint(selected ? config.selectionColor : Color(0, 0, 0, 60));
+        ctx->FillCircle(centre, radius);
+        ctx->SetStrokePaint(Color(255, 255, 255, 255));
+        ctx->SetStrokeWidth(2.0f);
+        ctx->DrawCircle(centre, radius);
+        if (selected) {
+            ctx->DrawLinePath({Point2Dd(centre.x - radius * 0.42, centre.y + radius * 0.02),
+                               Point2Dd(centre.x - radius * 0.10, centre.y + radius * 0.34),
+                               Point2Dd(centre.x + radius * 0.44, centre.y - radius * 0.30)}, false);
+        }
     }
 
     void UltraCanvasAlbum::DrawImageInRect(IRenderContext* ctx, const AlbumItem& item,
                                            const Rect2Di& rect, float zoomExtra) {
         std::string path = ThumbPathFor(item);
+        if (decoder && !path.empty()) {
+            if (DrawDecodedPicture(ctx, item, path, rect, zoomExtra)) return;
+            path.clear();   // not to be read
+        }
         std::shared_ptr<UCImage> img = path.empty() ? nullptr : UCImage::Get(path);
         if (!path.empty())
             drawnImages.push_back({path, img ? img->GetSourceStamp() : FileStamp{}});
         if (!img || img->GetWidth() <= 0 || img->GetHeight() <= 0) {
+            if (onThumbnailNeeded) {
+                // Asked for by its index; a quiet tile until it comes.
+                const size_t index = static_cast<size_t>(&item - items.data());
+                if (index < items.size()) onThumbnailNeeded(index);
+                DrawQuietTile(ctx, rect);
+                return;
+            }
             // No still cover: a Video tile falls back to a frame of its own clip
             // (queued here, decoded on a worker, cached). Drawn through the
             // preview path so it lands exactly like a thumbnail would.
@@ -1007,6 +1680,8 @@ namespace UltraCanvas {
             DrawPlaceholder(ctx, item, rect);
             return;
         }
+
+        AskForSharperThumbnail(item, rect);
 
         ctx->PushState();
         ctx->ClipRect(Rect2Dd(rect));
@@ -1120,6 +1795,37 @@ namespace UltraCanvas {
 
     void UltraCanvasAlbum::DrawMediaBadge(IRenderContext* ctx, const AlbumItem& item,
                                           const Rect2Di& imageRect) {
+        if (item.favourite) {
+            // A heart: two arcs and a point, in a 24-unit square of 16 px.
+            const double u = 16.0 / 24.0;
+            const double x = imageRect.x + 6.0, y = imageRect.y + imageRect.height - 22.0;
+            ctx->ClearPath();
+            ctx->MoveTo(x + 12.0 * u, y + 20.5 * u);
+            ctx->BezierCurveTo(x + 12.0 * u, y + 20.5 * u, x + 4.5 * u, y + 15.9 * u, x + 4.5 * u, y + 10.3 * u);
+            ctx->BezierCurveTo(x + 4.5 * u, y + 5.9 * u, x + 9.6 * u, y + 4.4 * u, x + 12.0 * u, y + 7.6 * u);
+            ctx->BezierCurveTo(x + 14.4 * u, y + 4.4 * u, x + 19.5 * u, y + 5.9 * u, x + 19.5 * u, y + 10.3 * u);
+            ctx->BezierCurveTo(x + 19.5 * u, y + 15.9 * u, x + 12.0 * u, y + 20.5 * u, x + 12.0 * u, y + 20.5 * u);
+            ctx->ClosePath();
+            ctx->SetFillPaint(config.badgeIconColor);
+            ctx->Fill();
+        }
+        if (!item.badgeText.empty()) {
+            // Not under the check mark a tile shows while selecting.
+            if (selecting) return;
+            ctx->SetFontSize(11.0f);
+            ctx->SetFontWeight(FontWeight::Bold);
+            const auto size = ctx->GetTextLineDimensions(item.badgeText);
+            const double w = size.width + 12.0, h = size.height + 4.0;
+            if (w + 10.0 > imageRect.width) return;   // a tile too small for it
+            const Rect2Dd pill(imageRect.x + imageRect.width - w - 5.0,
+                               imageRect.y + imageRect.height - h - 5.0, w, h);
+            ctx->SetFillPaint(config.badgeColor);
+            ctx->FillRoundedRectangle(pill, 6.0);
+            ctx->SetTextPaint(config.badgeIconColor);
+            ctx->DrawText(item.badgeText, Point2Dd(pill.x + 6.0, pill.y + 2.0));
+            ctx->SetFontWeight(FontWeight::Normal);
+            return;
+        }
         if (!config.showMediaBadges) return;
         if (item.mediaType == AlbumMediaType::Photo) return;
 
@@ -1381,6 +2087,10 @@ namespace UltraCanvas {
     void UltraCanvasAlbum::DrawScrollbar(IRenderContext* ctx) {
         ScrollbarGeom g = ScrollbarGeometry();
         if (!g.active) return;
+        if (g.handle) {
+            if (g.shown) DrawFastScrollHandle(ctx, g);
+            return;
+        }
         // The thumb brightens while it is being dragged so the grab is visible.
         Color thumbColor = draggingScrollbar ? Color(70, 70, 78, 220)
                                              : Color(90, 90, 96, 180);
@@ -1395,6 +2105,46 @@ namespace UltraCanvas {
         }
         ctx->SetFillPaint(thumbColor);
         ctx->FillRoundedRectangle(Rect2Dd(g.thumb), 3);
+    }
+
+    void UltraCanvasAlbum::DrawFastScrollHandle(IRenderContext* ctx, const ScrollbarGeom& g) {
+        const double round = g.thumb.width / 2.0;
+        ctx->SetFillPaint(Color(0, 0, 0, 40));
+        ctx->FillRoundedRectangle(Rect2Dd(g.thumb.x, g.thumb.y + 2, g.thumb.width, g.thumb.height), round);
+        ctx->SetFillPaint(config.itemBackgroundColor);
+        ctx->FillRoundedRectangle(Rect2Dd(g.thumb), round);
+        ctx->SetStrokePaint(config.borderColor);
+        ctx->SetStrokeWidth(1.0f);
+        ctx->DrawRoundedRectangle(Rect2Dd(g.thumb), round);
+        // An arrow up and one down.
+        const double cx = g.thumb.x + g.thumb.width / 2.0;
+        const double cy = g.thumb.y + g.thumb.height / 2.0;
+        ctx->SetStrokePaint(config.subtitleColor);
+        ctx->SetStrokeWidth(2.0f);
+        for (double way : {-1.0, 1.0}) {
+            ctx->DrawLinePath({Point2Dd(cx - 4, cy + way * 5), Point2Dd(cx, cy + way * 9),
+                               Point2Dd(cx + 4, cy + way * 5)}, false);
+        }
+
+        if (!draggingScrollbar) return;
+        const std::string text = FastScrollLabelText();
+        if (text.empty()) return;
+        FontStyle font;
+        font.fontFamily = config.fontFamily;
+        font.fontSize   = config.sectionFontSize;
+        font.fontWeight = FontWeight::Bold;
+        ctx->SetFontStyle(font);
+        const Size2Di size = ctx->GetTextLineDimensions(text);
+        const auto b = GetLocalBounds();
+        const double height = size.height + 12;
+        const double width = size.width + 20;
+        // Clear of the finger that holds the handle.
+        const double x = std::max(static_cast<double>(b.x) + 4, g.thumb.x - 28 - width);
+        const Rect2Dd label(x, cy - height / 2, width, height);
+        ctx->SetFillPaint(config.captionColor);
+        ctx->FillRoundedRectangle(label, 10);
+        ctx->SetTextPaint(config.backgroundColor);
+        ctx->DrawText(text, Point2Dd(label.x + 10, label.y + 6));
     }
 
     void UltraCanvasAlbum::DrawDragGhost(IRenderContext* ctx) {
@@ -1426,8 +2176,16 @@ namespace UltraCanvas {
         return -1;
     }
 
+    int UltraCanvasAlbum::ItemAt(const Point2Di& localPoint) const {
+        size_t section = 0;
+        Rect2Di pinned;
+        if (PinnedHeader(section, pinned) && pinned.Contains(localPoint)) return -1;
+        return TileAt(ToContentPoint(localPoint));
+    }
+
     int UltraCanvasAlbum::ActionAt(const Point2Di& localPoint, size_t& outItem,
                                    bool& outIsMenu) const {
+        if (ItemAt(localPoint) < 0) return -2;   // under the pinned header
         // actionHits were recorded in content space minus scroll (i.e. screen-local
         // after the Translate), so compare against local coordinates directly.
         Point2Di p(localPoint.x, localPoint.y);
@@ -1444,6 +2202,7 @@ namespace UltraCanvas {
     }
 
     int UltraCanvasAlbum::LinkAt(const Point2Di& localPoint) const {
+        if (selecting || ItemAt(localPoint) < 0) return -1;
         // linkHits are in content space; compare against scrolled local coords,
         // matching ActionAt's convention.
         for (const auto& h : linkHits) {
@@ -1507,8 +2266,7 @@ namespace UltraCanvas {
 
     void UltraCanvasAlbum::FinishDrag() {
         if (dragItem >= 0 && dragItem < static_cast<int>(items.size())) {
-            Point2Di cp = ToContentPoint(dragCurrent);
-            int target = TileAt(cp);
+            int target = ItemAt(dragCurrent);
             if (target >= 0 && target != dragItem) {
                 MoveItem(static_cast<size_t>(dragItem), static_cast<size_t>(target));
             }
@@ -1726,7 +2484,10 @@ namespace UltraCanvas {
                     UltraCanvasTooltipManager::HideTooltip();
                 }
                 dragArmed = false;
-                draggingScrollbar = false;
+                if (draggingScrollbar) {
+                    draggingScrollbar = false;
+                    if (auto* app = UltraCanvasApplication::GetInstance()) app->ReleaseMouse();
+                }
                 return true;
             }
             case UCEventType::MouseWheel: {
@@ -1762,7 +2523,7 @@ namespace UltraCanvas {
                         dragging = true;
                     }
                 }
-                int newHover = TileAt(ToContentPoint(local));
+                int newHover = ItemAt(local);
                 if (dragging || newHover != hoveredItem) {
                     hoveredItem = newHover;
                     RequestRedraw();
@@ -1802,7 +2563,15 @@ namespace UltraCanvas {
                 Point2Di local(event.pointer.x, event.pointer.y);
 
                 if (event.button == UCMouseButton::Right) {
-                    int item = TileAt(ToContentPoint(local));
+                    // A finger resting on the scrollbar holds the bar, not
+                    // the tile behind it.
+                    if (event.fromTouch && draggingScrollbar) return false;
+                    int item = ItemAt(local);
+                    // A finger's hold arrives as a right press.
+                    if (config.holdToSelect && event.fromTouch) {
+                        if (item >= 0) StartDragSelection(item, local);
+                        return item >= 0;
+                    }
                     if (item >= 0) {
                         OpenItemContextMenu(static_cast<size_t>(item), local);
                         return true;
@@ -1815,12 +2584,8 @@ namespace UltraCanvas {
                 {
                     ScrollbarGeom g = ScrollbarGeometry();
                     if (g.active) {
-                        // Expand the thin visual track into a comfortable target.
-                        Rect2Di hit = g.track;
-                        if (g.horizontal) { hit.y -= 6; hit.height += 8; }
-                        else              { hit.x -= 6; hit.width  += 8; }
-                        if (hit.Contains(local)) {
-                            if (g.thumb.Contains(local)) {
+                        if (ScrollbarHitRect(g).Contains(local)) {
+                            if (g.handle || g.thumb.Contains(local)) {
                                 scrollbarGrabOffset = g.horizontal ? (local.x - g.thumb.x)
                                                                    : (local.y - g.thumb.y);
                             } else {
@@ -1832,10 +2597,18 @@ namespace UltraCanvas {
                                               - scrollbarGrabOffset);
                             }
                             draggingScrollbar = true;
+                            // The drag goes on where the pointer leaves the album.
+                            if (auto* app = UltraCanvasApplication::GetInstance()) app->CaptureMouse(this);
                             RequestRedraw();
                             return true;
                         }
                     }
+                }
+
+                if (selecting) {
+                    dragItem = ItemAt(local);   // its release checks or unchecks it
+                    dragArmed = false;
+                    return dragItem >= 0;
                 }
 
                 // Action buttons take precedence over the tile.
@@ -1855,7 +2628,7 @@ namespace UltraCanvas {
                     return true;
                 }
 
-                int item = TileAt(ToContentPoint(local));
+                int item = ItemAt(local);
                 if (item >= 0) {
                     dragItem = item;
                     dragStart = local;
@@ -1871,15 +2644,28 @@ namespace UltraCanvas {
                 if (event.button != UCMouseButton::Left) return false;
                 if (draggingScrollbar) {
                     draggingScrollbar = false;
+                    if (auto* app = UltraCanvasApplication::GetInstance()) app->ReleaseMouse();
+                    NoteScrolled();
                     RequestRedraw();
                     return true;
                 }
                 if (dragging) { FinishDrag(); return true; }
 
+                // A second finger landed, which ends the first one's press
+                // where that finger is in the edit modes (ClaimsTouchDrag): a
+                // pinch begins, and nothing was clicked.
+                if (event.fromTouch && event.touchPointCount >= 2) {
+                    dragArmed = false;
+                    dragItem = -1;
+                    return true;
+                }
+
                 if (dragItem >= 0) {
                     Point2Di local(event.pointer.x, event.pointer.y);
-                    int upItem = TileAt(ToContentPoint(local));
-                    if (upItem == dragItem) {
+                    int upItem = ItemAt(local);
+                    if (upItem == dragItem && selecting) {
+                        ToggleSelection(static_cast<size_t>(dragItem));
+                    } else if (upItem == dragItem) {
                         if (config.allowSelection && config.mode != AlbumMode::Display) {
                             ToggleSelection(static_cast<size_t>(dragItem));
                         }
@@ -1897,7 +2683,11 @@ namespace UltraCanvas {
             }
             case UCEventType::MouseDoubleClick: {
                 Point2Di local(event.pointer.x, event.pointer.y);
-                int item = TileAt(ToContentPoint(local));
+                int item = ItemAt(local);
+                if (selecting) {   // two quick taps are two taps
+                    dragItem = item;
+                    return item >= 0;
+                }
                 if (item >= 0 && onItemActivated) {
                     StopHoverPreview();   // same reason as onItemClicked
                     onItemActivated(static_cast<size_t>(item));
@@ -1905,6 +2695,29 @@ namespace UltraCanvas {
                 }
                 return false;
             }
+            case UCEventType::TouchStart:
+            case UCEventType::TouchEnd:
+                // A finger landing or leaving starts the application's
+                // measurement again at 1.0: what follows is a new pinch.
+                pinching = false;
+                StopDragSelection();
+                break;
+            case UCEventType::TouchMove:
+                // A hold's finger moving on: the mouse path hears nothing of it.
+                if (dragSelecting) {
+                    auto* app = UltraCanvasApplication::GetInstance();
+                    if (!app || !app->IsTouchHeld()) {
+                        StopDragSelection();
+                        break;
+                    }
+                    dragSelectPoint = Point2Di(event.pointer.x, event.pointer.y);
+                    ExtendDragSelection(NearestItemTo(ToContentPoint(dragSelectPoint)));
+                    return true;
+                }
+                break;
+            case UCEventType::PinchZoom:
+                if (HandlePinch(event)) return true;
+                break;
             default:
                 break;
         }

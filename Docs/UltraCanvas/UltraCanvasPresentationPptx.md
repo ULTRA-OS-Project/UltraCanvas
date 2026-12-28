@@ -247,7 +247,10 @@ to front, each turned and mirrored as it says:
 - charts drawn by the chart engine (`DrawRichDocumentChart`), laid out at
   their size on the slide and scaled; a build without the engine draws a box
   with the chart's title;
-- text in its box's insets at its sizes, colours and typefaces, aligned,
+- text in its box's insets - a preset shape's in the preset's text rectangle
+  (DrawingML's `a:rect`: inside an ellipse, a diamond, a triangle, a hexagon
+  or an octagon, a rounded rectangle's corners, a block arrow's shaft) - at
+  its sizes, colours and typefaces, aligned,
   spaced and indented as its paragraphs say, the bullet in its character
   (a Wingdings or Symbol code drawn as the Unicode character it shows), colour
   and size hanging in the indent, numbers in their scheme; strike, super- and

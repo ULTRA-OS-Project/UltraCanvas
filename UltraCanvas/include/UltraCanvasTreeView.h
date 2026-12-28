@@ -1,5 +1,8 @@
 // include/UltraCanvasTreeView.h
 // Hierarchical tree view with icons and text for each row
+// Version: 1.22.0 - 2026-12-14 - ForgetDestroyedWindow reaches its scrollbar, which SetWindow reaches too
+// Version: 1.21.1 - 2026-12-12 - ScrollTo measures the rows first, so a row that came on show
+//                   since the last frame (a parent opened through TreeNode::Expand) is reached
 // Version: 1.21.0 - 2026-12-05 - a row's text is plain text unless SetTextIsMarkup(true): it
 //                   was always parsed as Pango markup, so a name that happens to be markup
 //                   changed (a file "Q&amp;A.txt" showed as "Q&A.txt"). Under markup the
@@ -64,7 +67,7 @@
 //                  into the removed subtree
 // Version: 1.0.0 - the tree view: rows with icons and text, expanders, check flags, lines
 //                  (the numbers before 1.6.0 were given afterwards, from the framework changelog)
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-14
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"
@@ -792,7 +795,8 @@ public:
     // A row with no place on screen - under a collapsed parent, hidden by the
     // application or by a filter - is left alone, since no scroll position
     // shows it; ScrollToSelection() opens the parents of the selected row
-    // first and is what reveals one.
+    // first and is what reveals one. The rows are measured first, so a row
+    // that came on show since the last frame is reached as well.
     void ScrollTo(TreeNode* node);
     void ScrollBy(int deltaY);
     // Jump back to the first row (animated when the scrollbar has smooth scrolling on).
@@ -897,6 +901,7 @@ public:
 
 // ==== WINDOW PROPAGATION =====
     void SetWindow(UltraCanvasWindowBase* win) override;
+    void ForgetDestroyedWindow() override;
 
 protected:
     // ===== ROW GEOMETRY =====

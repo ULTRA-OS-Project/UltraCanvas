@@ -1,10 +1,18 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
+// Version: 1.22.1 - EndTouchPressForGesture: a second finger ends the first one's press, no click;
+//                  IsTouchHeld: a finger's hold that an element took is still down
+// Version: 1.22.0 - ShowEditMenuNative: the platform's own Cut / Copy / Paste menu for a text element
+//                  (iOS); TouchDragSlop: how far a finger moves before its press is a drag
+// Version: 1.21.0 - press and hold: a finger resting on one spot gets what a right click gets there
+//                  (a context menu), and the press it ended clicks nothing (TouchHoldFired)
 // Version: 1.20.0 - finger-drag scrolling: a press a finger made that drags over a scroll view
 //                  scrolls it, and flings on when let go (HandleTouchScroll)
 // Version: 1.19.2 - GetInstalledFontFamilies on the installed fonts' catalogue's enumeration
 //                  (UltraCanvasInstalledFonts.h)
 // Version: 1.19.1 - iOS: the UIKit backend in OS/iOS; fontconfig paths compiled for iOS too
+// Version: 1.20.0 - the application's own look (GetAppLook / SetAppLook): light or dark for this
+//                  application alone, kept in Appearance.<App>.conf and applied over the host
 // Version: 1.19.0 - Appearance.conf over the host, the settings watcher (a change reaches a running application)
 // Version: 1.18.0 - under FollowHost, Light and Dark the elements follow the theme by default
 // Version: 1.17.0 - the theme policy (SetThemePolicy / SetThemeProvider): the theme built
@@ -24,7 +32,7 @@
 // Version: 1.8.0 - keys aimed at a blocked window go to the modal
 // Version: 1.7.0 - a theme change reaches every window
 // Version: 1.6.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -329,6 +337,7 @@ namespace UltraCanvas {
             bool swallow = false;     // the press stopped a fling, which is all it does
             UltraCanvasWindowBase* window = nullptr;
             UltraCanvasUIElement* pressed = nullptr;    // what the press landed on
+            Point2Df pressedAt;                         // ... and where it was in the window then
             UltraCanvasUIElement* scroller = nullptr;
             Point2Di start;
             Point2Di last;
@@ -346,6 +355,23 @@ namespace UltraCanvas {
         TouchFlingState touchFling;
         bool endingTouchPress = false;   // EndTouchPress's own release is going out
 
+        // ===== PRESS AND HOLD =====
+        // A finger that rests on one spot for a moment asks for what a right
+        // click gives there - a context menu, as on every touch platform. The
+        // element under it gets a right press; when one takes it, the finger's
+        // own press is ended where nothing can be clicked, and the rest of the
+        // gesture (its moves, its release) goes nowhere, so lifting the finger
+        // neither clicks what was held nor picks from the menu that opened.
+        // When nothing takes it, the press goes on and its release clicks. The
+        // hold is the pressed element's wherever it is by then: a field at the
+        // bottom of a phone's screen moves up as its press raises the keyboard.
+        TimerId touchHoldTimer = InvalidTimerId;
+        bool touchHeld = false;              // a hold was taken: the gesture is spent
+        bool touchHoldDispatching = false;   // the hold's own right press is going out
+        void StartTouchHold();
+        void CancelTouchHold();
+        void TouchHoldFired();
+
         // Called by DispatchEvent for every mouse event: true when the
         // gesture took it (a move of a scroll, its release, a press that
         // stopped a fling), which then goes nowhere else.
@@ -354,6 +380,12 @@ namespace UltraCanvas {
         // clicked: a release far outside, to the element holding the mouse
         // or the one pressed; the hover is left.
         void EndTouchPress(UltraCanvasWindowBase* window);
+        // The same, released at `at` with `fingers` down (UCEvent::touchPointCount).
+        void EndTouchPress(UltraCanvasWindowBase* window, const Point2Di& at, int fingers);
+        // A second finger landed: the first one's press ends where nothing
+        // can be clicked - but what a finger drags (ClaimsTouchDrag, or an
+        // element holding the mouse in a drag) is let go where that finger is.
+        void EndTouchPressForGesture(UltraCanvasWindowBase* window, int fingers);
         // The innermost element under `start` that scrolls with a drag of
         // (dx, dy), or none - also when an element on the way claims it.
         UltraCanvasUIElement* FindTouchScroller(UltraCanvasWindowBase* window, const Point2Di& start,
@@ -394,6 +426,11 @@ namespace UltraCanvas {
         void StartSettingsWatcher();
         void StopSettingsWatcher();
         int nextHostAppearanceHandlerId_ = 1;
+        // The look SetAppLook chose when its file could not be written
+        // ("light" or "dark"): applied over the host for this run. Empty
+        // when the file holds the choice.
+        std::string unsavedAppLook_;
+        HostAppearance ReadHostAppearanceWithSettings();
 
         // Font files handed to RegisterFontFile(), by resolved path, so a
         // second call for the same file does not register it twice.
@@ -561,6 +598,10 @@ namespace UltraCanvas {
 
         // ===== MOUSE CAPTURE =====
         void CaptureMouse(UltraCanvasUIElement* element);
+        // Whether a finger that rested on an element, which took the hold, is
+        // still down. Its mouse moves go nowhere; an element that goes on
+        // with it (the album's hold-and-drag selection) follows the touches.
+        bool IsTouchHeld() const { return touchHeld; }
         void ReleaseMouse();
 
         // ===== THE HOST'S LOOK =====
@@ -585,6 +626,27 @@ namespace UltraCanvas {
         using HostAppearanceHandler = std::function<void(const HostAppearance&)>;
         int AddHostAppearanceHandler(HostAppearanceHandler handler);
         void RemoveHostAppearanceHandler(int id);
+
+        // ===== THE APPLICATION'S OWN LOOK =====
+        // Light or dark for this application alone, whatever the desktop
+        // and Appearance.conf say: "system" (the default: what they say),
+        // "light" or "dark". It is the look line of the application's own
+        // appearance file, Appearance.<App>.conf in the settings folder
+        // (UltraCanvasAppearanceSettings.h), applied over the host after
+        // Appearance.conf on every read - so the theme policy, an Own
+        // provider and every host appearance handler see the chosen look as
+        // they see a dark desktop, and nothing else in the application has
+        // to know. SetAppLook writes the file and reads the host again: the
+        // windows re-style at once, and the next start begins with it. When
+        // the file cannot be written it returns false with the reason in
+        // `error` and the choice still holds until the application ends. A
+        // look that is not one of the three words is refused. The choice
+        // elements an application's settings show for it are in
+        // UltraCanvasAppLookChoice.h. An application fixed at
+        // ThemePolicy::Light or Dark, or with a look setting of its own,
+        // decides for itself and does not need it. UI thread.
+        std::string GetAppLook() const;
+        bool SetAppLook(const std::string& look, std::string* error = nullptr);
 
         // ===== THE THEME POLICY =====
         // What the theme follows: FollowHost (the default) builds
@@ -692,6 +754,19 @@ namespace UltraCanvas {
         //        bool HandleFocusedWindowChange(UltraCanvasWindow* window);
         virtual bool SelectMouseCursorNative(UltraCanvasWindowBase *win, UCMouseCursor ptr) = 0;
         virtual bool SelectMouseCursorNative(UltraCanvasWindowBase *win, UCMouseCursor ptr, const char* filename, int hotspotX, int hotspotY) = 0;
+
+        // Opens the platform's own edit menu (Cut, Copy, Paste, Select All)
+        // for a text element, at a point in its window. False where the
+        // platform has none for it: the framework's menu opens then
+        // (ShowEditMenu, UltraCanvasEditMenu.h).
+        virtual bool ShowEditMenuNative(UltraCanvasUIElement& element, const Point2Di& positionInWindow) {
+            (void)element; (void)positionInWindow;
+            return false;
+        }
+
+        // How far a finger moves before its press is taken for a drag, in
+        // logical pixels: Android's touch slop is 8 dp, iOS's about 10 points.
+        static constexpr int TouchDragSlop = 10;
         
         std::function<bool()> onApplicationExitRequest;
         std::function<void()> onApplicationExit;

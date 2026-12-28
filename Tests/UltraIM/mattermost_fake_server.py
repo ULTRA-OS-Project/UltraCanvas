@@ -5,7 +5,8 @@ with a multi-factor code for --mfa-user; a personal access token), users,
 one team ("Team A") with its channels "town-square" and "off-topic" that
 everyone is in, direct and group messages, posts (created, read by pages and
 "since", edited, deleted - with their replies), files (uploaded, their info,
-their bytes), unread counts, viewing a channel, leaving one, the
+their bytes), reactions (left and taken back, kept in the post's
+metadata), unread counts, viewing a channel, leaving one, the
 preferences that hide a direct or group message, and typing: the WebSocket
 (/api/v4/websocket - a minimal RFC 6455 server: the upgrade, text frames
 from masked client frames, pings, close; signed in by the Authorization
@@ -580,6 +581,35 @@ class Handler(BaseHTTPRequestHandler):
                         x["delete_at"] = t
                         x["update_at"] = t
                 return self.reply(200, {"status": "OK"})
+
+        # ---- reactions: one per person and emoji, in the post's metadata ----
+        if method == "POST" and path == "/api/v4/reactions":
+            fields = json.loads(raw.decode() or "{}")
+            p = POSTS.get(fields.get("post_id", ""))
+            if fields.get("user_id") != me or not p or p["delete_at"] or \
+                    me not in CHANNELS[p["channel_id"]]["_members"]:
+                return self.error(403, "api.context.permissions.app_error", "You do not have the appropriate permissions.")
+            t = now_ms()
+            reactions = p["metadata"].setdefault("reactions", [])
+            if not any(r["user_id"] == me and r["emoji_name"] == fields.get("emoji_name") for r in reactions):
+                reactions.append({"user_id": me, "post_id": p["id"], "emoji_name": fields.get("emoji_name", ""),
+                                  "create_at": t})
+            p["has_reactions"] = True
+            p["update_at"] = t
+            return self.reply(201, reactions[-1])
+        m = re.match(r"^/api/v4/users/([a-z0-9]{26}|me)/posts/([a-z0-9]{26})/reactions/([^/]+)$", path)
+        if m and method == "DELETE":
+            p = POSTS.get(m.group(2))
+            if m.group(1) not in (me, "me") or not p:
+                return self.error(403, "api.context.permissions.app_error", "You do not have the appropriate permissions.")
+            name = urllib.parse.unquote(m.group(3))
+            p["metadata"]["reactions"] = [r for r in p["metadata"].get("reactions", [])
+                                          if not (r["user_id"] == me and r["emoji_name"] == name)]
+            if not p["metadata"]["reactions"]:
+                del p["metadata"]["reactions"]
+                p["has_reactions"] = False
+            p["update_at"] = now_ms()
+            return self.reply(200, {"status": "OK"})
 
         # ---- files ----
         if method == "POST" and path == "/api/v4/files":

@@ -1,13 +1,15 @@
 // Apps/UltraWeb/host/UltraWebLoader.cpp
 // Address bar → module bytes (UltraWebLoader.h).
+// Version: 0.3.0 - errors in the user's language (Tr)
 // Version: 0.2.0
-// Last Modified: 2026-10-06
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebLoader.h"
 #include "UltraWebDemoApp.h"
 
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraNet/UltraNetHttp.h"
 #include "UltraNet/UltraNetUrl.h"
 
@@ -47,8 +49,13 @@ bool IsHttp(const std::string& address) {
 
 std::string NotAnApp(const std::string& contentType) {
     if (Lower(contentType).find("text/html") != std::string::npos)
-        return "This is an HTML page, not a WebAssembly app.";
-    return "This is not a WebAssembly app" + (contentType.empty() ? std::string(".") : " (Content-Type: " + contentType + ").");
+        return Tr("This is an HTML page, not a WebAssembly app.");
+    return Tr("This is not a WebAssembly app.") + (contentType.empty() ? std::string() : " (Content-Type: " + contentType + ")");
+}
+
+// The module is over the size an app may have.
+std::string TooLarge(const std::string& address) {
+    return TrF("{0} is larger than {1}.", address, UltraLocalisation::FormatFileSize(UltraWebLoader::kMaxModuleBytes));
 }
 
 } // namespace
@@ -113,16 +120,16 @@ void UltraWebLoader::Load(const std::string& typed, std::function<void(LoadedApp
             app.address = response.finalUrl.empty() ? address : response.finalUrl;
             if (response.statusCode == 0) {
                 // No HTTP answer at all; UltraNet puts the transport's reason here.
-                app.error = "Could not load " + address
-                            + (response.statusMessage.empty() ? std::string(" (no answer).") : ": " + response.statusMessage);
+                app.error = TrF("Could not load {0}: {1}", address,
+                                response.statusMessage.empty() ? Tr("no answer") : response.statusMessage);
             } else if (response.exceededReceiveLimit) {
-                app.error = address + " is larger than " + std::to_string(kMaxModuleBytes / (1024 * 1024)) + " MB.";
+                app.error = TooLarge(address);
             } else if (!response.IsComplete()) {
                 // The status line came, the whole body did not.
-                app.error = "Could not load " + address + ": " + response.transferError;
+                app.error = TrF("Could not load {0}: {1}", address, response.transferError);
             } else if (!response.IsSuccess()) {
-                app.error = "The server answered " + std::to_string(response.statusCode) + " "
-                            + response.statusMessage + " for " + address + ".";
+                app.error = TrF("The server answered {0} for {1}.",
+                                std::to_string(response.statusCode) + " " + response.statusMessage, address);
             } else if (!LooksLikeModule(response.body)) {
                 app.error = NotAnApp(response.contentType);
             } else {
@@ -149,7 +156,7 @@ LoadedApp UltraWebLoader::LoadOffline(const std::string& typed) {
         app.address = "about:demo";
         app.module.assign(wat, wat + std::strlen(wat));
     } else if (StartsWith(Lower(address), "about:")) {
-        app.error = "There is no page " + address + ". Try about:demo.";
+        app.error = TrF("There is no page {0}. Try about:demo.", address);
     } else {
         app = LoadLocal(address);
     }
@@ -164,7 +171,7 @@ LoadedApp UltraWebLoader::LoadLocal(const std::string& address) {
     if (StartsWith(Lower(path), "file://")) path = UltraNet_UrlDecode(path.substr(7));
     std::FILE* file = OpenFileUtf8(path, "rb");
     if (!file) {
-        app.error = "Cannot open " + path + ".";
+        app.error = TrF("Could not open {0}", path);
         return app;
     }
     std::vector<uint8_t> bytes;
@@ -176,7 +183,7 @@ LoadedApp UltraWebLoader::LoadLocal(const std::string& address) {
     }
     std::fclose(file);
     if (int64_t(bytes.size()) > kMaxModuleBytes) {
-        app.error = path + " is larger than " + std::to_string(kMaxModuleBytes / (1024 * 1024)) + " MB.";
+        app.error = TooLarge(path);
     } else if (!LooksLikeModule(bytes)) {
         app.error = NotAnApp("");
     } else {

@@ -1,7 +1,9 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasHistogramChart.cpp
 // An image histogram on the chart engine.
+// Version: 1.1.0 - HistogramDisplay::All, SetCompact, SetClipEndPeaks; a five-digit count reads "10,000"
+//                  (it read "1,0,000")
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasHistogramChart.h"
@@ -28,13 +30,19 @@ const char* ChannelName(HistogramChannel channel) {
 const Color kDefaultColors[4] = {Color(222, 52, 52, 255), Color(46, 168, 72, 255), Color(44, 102, 226, 255),
                                  Color(108, 112, 120, 255)};
 
+// The levels at each end of the scale that SetClipEndPeaks leaves out of the count axis.
+constexpr int kEndLevels = 4;
+
 // 1234567 -> "1,234,567": a read-out, not a file.
 std::string Grouped(uint64_t n) {
     std::string digits = std::to_string(n);
     std::string out;
     const size_t lead = digits.size() % 3;
     for (size_t i = 0; i < digits.size(); ++i) {
-        if (i != 0 && (i - lead) % 3 == 0) out += ',';
+        // i >= lead: before the leading group i - lead would wrap round
+        // (unsigned) and put a comma wherever the huge number divided by
+        // three - 10000 came out as "1,0,000".
+        if (i != 0 && i >= lead && (i - lead) % 3 == 0) out += ',';
         out += digits[i];
     }
     return out;
@@ -125,6 +133,19 @@ void UltraCanvasHistogramChart::SetFillOpacity(float opacity) {
     RequestRedraw();
 }
 
+void UltraCanvasHistogramChart::SetCompact(bool on) {
+    if (compact == on) return;
+    compact = on;
+    RefreshLegend();
+    MarkEngineDirty(ChartDirty::Style);
+}
+
+void UltraCanvasHistogramChart::SetClipEndPeaks(bool clip) {
+    if (clipEndPeaks == clip) return;
+    clipEndPeaks = clip;
+    MarkEngineDirty(ChartDirty::Data);
+}
+
 void UltraCanvasHistogramChart::SetAxisTitles(const std::string& level, const std::string& count) {
     levelTitle = level;
     countTitle = count;
@@ -140,6 +161,9 @@ std::vector<HistogramChannel> UltraCanvasHistogramChart::ShownChannels() const {
         default: break;
     }
     std::vector<HistogramChannel> shown;
+    // All: the overall channel first, so it lies behind the three colours.
+    if (display == HistogramDisplay::All && !hiddenChannels[static_cast<size_t>(HistogramChannel::Luminosity)])
+        shown.push_back(HistogramChannel::Luminosity);
     for (HistogramChannel c : {HistogramChannel::Red, HistogramChannel::Green, HistogramChannel::Blue}) {
         if (!hiddenChannels[static_cast<size_t>(c)]) shown.push_back(c);
     }
@@ -161,15 +185,18 @@ std::string UltraCanvasHistogramChart::DescribeLevel(int level) const {
 
 void UltraCanvasHistogramChart::RefreshLegend() {
     std::vector<ChartLegendEntry> entries;
-    if (display == HistogramDisplay::Combined) {
-        for (HistogramChannel c : {HistogramChannel::Red, HistogramChannel::Green, HistogramChannel::Blue}) {
+    if (display == HistogramDisplay::Combined || display == HistogramDisplay::All) {
+        // Red, green, blue, then - in All - luminosity: the entry's index is the channel's.
+        std::vector<HistogramChannel> listed = {HistogramChannel::Red, HistogramChannel::Green, HistogramChannel::Blue};
+        if (display == HistogramDisplay::All) listed.push_back(HistogramChannel::Luminosity);
+        for (HistogramChannel c : listed) {
             ChartLegendEntry entry(ChannelName(c), GetChannelColor(c), LegendSwatch::Square);
             entry.enabled = !hiddenChannels[static_cast<size_t>(c)];
             entries.push_back(entry);
         }
     }
     SetLegendEntries(entries);
-    SetShowLegend(!entries.empty());
+    SetShowLegend(!entries.empty() && !compact);
 }
 
 void UltraCanvasHistogramChart::OnChartThemeChanged() {
@@ -177,8 +204,9 @@ void UltraCanvasHistogramChart::OnChartThemeChanged() {
 }
 
 void UltraCanvasHistogramChart::OnLegendEntryToggled(size_t entryIndex, bool enabled) {
-    if (display != HistogramDisplay::Combined || entryIndex >= 3) return;
-    hiddenChannels[entryIndex] = !enabled;      // entries are red, green, blue
+    const size_t listed = display == HistogramDisplay::All ? 4 : display == HistogramDisplay::Combined ? 3 : 0;
+    if (entryIndex >= listed) return;
+    hiddenChannels[entryIndex] = !enabled;      // entries are red, green, blue, luminosity
     MarkEngineDirty(ChartDirty::Data);
 }
 
@@ -199,6 +227,7 @@ void UltraCanvasHistogramChart::DescribeAxes(ChartAxisSet& axes) {
     counts.title = countTitle;
     counts.compactNumbers = true;
     counts.decimals = 0;
+    if (compact) { counts.visible = false; counts.showTickLabels = false; counts.title.clear(); }
     if (scale == HistogramScale::Logarithmic) {
         // Linear below one pixel, logarithmic above: an empty level stays at zero.
         counts.scale = ChartScale::SymLog;
@@ -207,6 +236,19 @@ void UltraCanvasHistogramChart::DescribeAxes(ChartAxisSet& axes) {
     counts.Observe(0.0);
     uint64_t most = 0;
     for (HistogramChannel c : ShownChannels()) most = std::max(most, histogram.MaxCount(c));
+    if (clipEndPeaks) {
+        // The tallest level between the ends - the four levels at each (0 to
+        // 3, 252 to 255): a clipped channel piles up on the last level and,
+        // after a conversion's rounding, on the one or two beside it. A
+        // picture of nothing but black and white keeps the full scale.
+        uint64_t between = 0;
+        for (HistogramChannel c : ShownChannels()) {
+            const std::array<uint64_t, 256>& bins = histogram.Bins(c);
+            for (int level = kEndLevels; level < 256 - kEndLevels; ++level)
+                between = std::max(between, bins[static_cast<size_t>(level)]);
+        }
+        if (between > 0) most = between;
+    }
     counts.Observe(most > 0 ? static_cast<double>(most) : 1.0);
     if (scale == HistogramScale::Logarithmic) {
         // Decades, not linear steps: 0, 1, 10, 100, ... up to the tallest bin,
@@ -224,6 +266,7 @@ void UltraCanvasHistogramChart::DescribeAxes(ChartAxisSet& axes) {
     levels.SetRange(-0.5, 255.5);            // every level a full column
     levels.decimals = 0;
     levels.tickValues = {0, 64, 128, 192, 255};
+    if (compact) { levels.visible = false; levels.showTickLabels = false; levels.title.clear(); }
     axes.Add(levels);
 
     SetGridAxis(0);
@@ -245,7 +288,9 @@ void UltraCanvasHistogramChart::RenderChartContent(IRenderContext* ctx, const Ch
         std::vector<Point2Dd> top;
         top.reserve(514);
         for (int level = 0; level < 256; ++level) {
-            const double v = base + (counts.Normalize(static_cast<double>(bins[static_cast<size_t>(level)])) - base) * progress;
+            // A level taller than the axis (an end peak, clipped): to the plot's top and no further.
+            const double full = std::min(1.0, counts.Normalize(static_cast<double>(bins[static_cast<size_t>(level)])));
+            const double v = base + (full - base) * progress;
             top.push_back(at(level - 0.5, v));
             top.push_back(at(level + 0.5, v));
         }

@@ -27,6 +27,9 @@
 //                  it (CanImagePipelineLoad stays false for every font).
 //   LayeredImage — UCRasterDocument's own files: the UCD 2.1 layered image
 //                  (no libvips needed) and the UltraPaint project (libvips).
+// Version: 1.7.1 - a plugin's save-only extension that the detector does not know (.epsf, .web)
+//                  is of the plugin's family, not a Bitmap one: a build without the EPS and XAR
+//                  readers offered them in UltraPaint's Save as image types
 // Version: 1.7.0 - PowerPoint 97-2003 presentations (.ppt, .pps) and templates (.pot), read only
 // Version: 1.6.0 - templates as types of their own: .ott, .dotx and .dotm (read), .ots, .xltx and .xltm
 //                  (read); .potx / .potm and .otp leave the PowerPoint and OpenDocument presentation
@@ -495,12 +498,17 @@ namespace {
                     if (saveExts.count(ext)) existing->canSave = true;
                     return;
                 }
+                // A save-only extension goes by what the detector makes of
+                // it, and one it does not know (EPS's .epsf, Xara's .web,
+                // where no reader listed them first) by the plugin's family:
+                // an unknown type counts as a Bitmap, and the Vector
+                // plugin's .epsf was offered as an image type to save.
+                GraphicsFormatType kind = canLoad ? type : GraphicsFormatDetector::DetectFromExtension(ext);
+                if (kind == GraphicsFormatType::Unknown) kind = type;
                 MediaFormatInfo f;
                 f.extension   = ext;
                 f.description = ext + " (" + name + ")";
-                f.category    = CategoryFromGraphicsType(
-                        canLoad ? type
-                                : GraphicsFormatDetector::DetectFromExtension(ext));
+                f.category    = CategoryFromGraphicsType(kind);
                 f.canLoad     = canLoad;
                 f.canSave     = saveExts.count(ext) > 0;
                 f.provider    = name;

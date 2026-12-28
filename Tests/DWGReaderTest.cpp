@@ -13,9 +13,10 @@
 // Extra DWG files are decoded and reported (entity histogram, page size);
 // with DWG_TEST_SVG_DIR set, each is also exported as SVG there for a look.
 // Exit code is the number of failed checks.
+// Version: 1.3.0 - the block reference budget is the caller's (TestBlockReferenceBudget)
 // Version: 1.2.0 - the dwg2dxf fallback with a stand-in program (TestExternalConverter)
 // Version: 1.1.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasCADConverters.h"
@@ -743,6 +744,35 @@ void TestFixture() {
     Check(doc->Size.width > doc->Size.height, "page is landscape like the source");
 }
 
+// The demo's bicycle, written by media/vector/make_samples.py: a block of the
+// drawing's own, inserted twice, and the entity types the fixture above has
+// none of.
+void TestBicycleSample() {
+    std::printf("== the shipped bicycle.dwg (R2000, a block inserted twice)\n");
+    const std::string data = ReadFile(std::string(DWG_SAMPLES_DIR) + "/bicycle.dwg");
+    Check(!data.empty(), "the sample is there");
+    if (data.empty()) return;
+    std::vector<std::string> warnings;
+    VectorConverter::ConversionOptions options;
+    options.WarningCallback = [&](const std::string& w) { warnings.push_back(w); };
+
+    auto hist = EntityHistogram(VectorConverter::DWGConverter::DecodeToDxf(data, options));
+    Check(hist["INSERT"] == 2, "both wheels are INSERTs");
+    Check(hist["LINE"] == 106, "106 LINEs outside the block (" + std::to_string(hist["LINE"]) + ")");
+    Check(hist["CIRCLE"] == 7, "7 CIRCLEs outside the block (" + std::to_string(hist["CIRCLE"]) + ")");
+    Check(hist["ARC"] == 3, "3 ARCs");
+    Check(hist["LWPOLYLINE"] == 6, "6 LWPOLYLINEs (" + std::to_string(hist["LWPOLYLINE"]) + ")");
+
+    auto doc = VectorConverter::DWGConverter().ImportFromString(data, options);
+    Check(doc != nullptr, "the sample imports");
+    if (!doc) return;
+    for (const auto& w : warnings) std::printf("      warning: %s\n", w.c_str());
+    Check(warnings.empty(), "without a warning");
+    // 122 entities of the drawing, and the wheel's 39 twice.
+    Check(Drawables(*doc).size() == 122 + 2 * 39,
+          "the wheel is drawn twice (" + std::to_string(Drawables(*doc).size()) + " drawables)");
+}
+
 // A drawing does not always arrive named .dwg: AutoCAD writes the same
 // database to .dwt (template), .dws (drawing standards) and .sv$ (automatic
 // save), and copies it verbatim to .bak. The extension dispatch must reach
@@ -909,6 +939,47 @@ void TestExternalConverter() {
 
 }   // namespace
 
+// A block of one line, inserted as a `side` x `side` array.
+std::string ArrayOfBlocks(int side) {
+    const std::string n = std::to_string(side);
+    return "  0\nSECTION\n  2\nBLOCKS\n  0\nBLOCK\n  2\nUNIT\n 10\n0\n 20\n0\n"
+           "  0\nLINE\n  8\n0\n 10\n0\n 20\n0\n 11\n1\n 21\n1\n  0\nENDBLK\n  0\nENDSEC\n"
+           "  0\nSECTION\n  2\nENTITIES\n  0\nINSERT\n  8\n0\n  2\nUNIT\n 10\n0\n 20\n0\n"
+           " 70\n" + n + "\n 71\n" + n + "\n 44\n2\n 45\n2\n  0\nENDSEC\n  0\nEOF\n";
+}
+
+// What block references may draw is the caller's to say
+// (ConversionOptions::MaxBlockReferenceElements): a drawing within it is
+// whole, one past it stops there and says so.
+void TestBlockReferenceBudget() {
+    std::printf("== DXF block reference budget\n");
+    const std::string drawing = ArrayOfBlocks(64);   // 4,096 lines, the most one array holds
+    const auto import = [&](VectorConverter::ConversionOptions options, bool& tooLarge) {
+        tooLarge = false;
+        options.WarningCallback = [&](const std::string& w) {
+            if (w.find("INSERT(drawing too large)") != std::string::npos) tooLarge = true;
+        };
+        auto doc = VectorConverter::DXFConverter().ImportFromString(drawing, options);
+        return doc ? Drawables(*doc).size() : size_t(0);
+    };
+    bool tooLarge = false;
+    const size_t whole = import(VectorConverter::ConversionOptions(), tooLarge);
+    Check(whole == 4096 && !tooLarge,
+          "the default budget draws all 4,096 (got " + std::to_string(whole) + ")");
+
+    VectorConverter::ConversionOptions low;
+    low.MaxBlockReferenceElements = 500;
+    const size_t cut = import(low, tooLarge);
+    Check(tooLarge, "a budget of 500 elements reports the drawing as too large");
+    Check(cut > 0 && cut <= 500, "and draws no more than 500 (got " + std::to_string(cut) + ")");
+
+    VectorConverter::ConversionOptions none;
+    none.MaxBlockReferenceElements = 0;
+    const size_t nothing = import(none, tooLarge);
+    Check(nothing == 0 && tooLarge, "a budget of 0 draws no block content (got " +
+                                    std::to_string(nothing) + ")");
+}
+
 int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[1]) == "--write-dxf") {
         auto doc = BuildTestDocument();
@@ -922,7 +993,9 @@ int main(int argc, char** argv) {
     }
     TestBlockMachinery();
     TestPenWidthIgnoresBlockScale();
+    TestBlockReferenceBudget();
     TestFixture();
+    TestBicycleSample();
     TestDrawingFamily();
 #if !defined(_WIN32) && !defined(_WIN64)
     TestExternalConverter();

@@ -4,7 +4,7 @@
 // compiled-in ones, the window's size - in the framework's one place for an
 // application's settings (UltraCanvasAppSettings: <settings folder>/UltraStore/
 // settings.json, UltraCanvasSettingsFolder.h names the folder per platform).
-// The window and the command line read the same file, so `ultrastore fetch`
+// The window and the command line read the same file, so `UltraStore fetch`
 // without arguments and the window's Refresh ask the same servers.
 //
 // The compiled-in servers and keys come from the build: every
@@ -12,6 +12,7 @@
 // ULTRASTORE_SERVERS, through the generated UltraStoreBuiltin.h. Until the
 // admin backend publishes the first catalog both are empty, and the window
 // says so on its Discover page.
+// Version: 0.7.0 - the advertisements hidden, and the one clicked last per app, for the checkout
 // Version: 0.6.0 - the affiliate links followed (ultrastore://r/), for the checkout
 // Version: 0.5.0 - the account service of one's own
 // Version: 0.4.0 - the reports sent to the marketplace service
@@ -23,6 +24,7 @@
 
 #include "Verifier.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -75,6 +77,24 @@ struct StoreSettings {
     std::string ReferralFor(const std::string& app, const std::string& today) const;
     // The token of the last link followed within kCodeDays of today, else "".
     std::string LastReferral(const std::string& today) const;
+
+    // The advertisements (Promote.h). What the person hid - *Hide this ad* -
+    // by its campaign, the newest last: it stays on this machine, the
+    // service is not told, and the page leaves them out.
+    std::vector<int64_t> hiddenAds;
+    static constexpr size_t kMaxHiddenAds = 200;
+    void HideAd(int64_t campaign);
+    bool IsHiddenAd(int64_t campaign) const;
+    // The advertisement last clicked for an app, one per app, kept for
+    // kAdDays (as long as the portal counts an order back): a checkout sends
+    // its token as `promote`, so the order counts for the advertisement.
+    struct AdClick {
+        std::string token, app, at;   // at "YYYY-MM-DD"
+    };
+    std::vector<AdClick> adClicks;
+    static constexpr int kAdDays = 7;
+    void RememberAdClick(const AdClick& click, const std::string& today);   // the ones out of time dropped with it
+    std::string AdClickFor(const std::string& app, const std::string& today) const;
 
     // The purchase the store is waiting on: an order the payment service
     // made that is neither paid nor over - kept so a store closed during the

@@ -20,11 +20,13 @@
 //
 // Usage: SVGConverterTest [output.svg]
 // Exit code is the number of failed checks.
+// Version: 1.10.0 - paint on the <svg> element reaches its shapes and layers; stroke properties
+//                   inherited one by one; a one-segment line under it is drawn
 // Version: 1.9.0 - a clip view written as a <clipPath> and a clipped group, read back
 // Version: 1.8.0 - fill-rule: read (inherited, CSS), written on shapes, drawn; PDF f*, EPS eofill
 // Version: 1.7.0 - gradientTransform and spreadMethod read, written and drawn by the renderer
 // Version: 1.6.0
-// Last Modified: 2026-10-22
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorConverter.h"
@@ -381,6 +383,74 @@ int main(int argc, char** argv) {
         const Color* bf = (bare && bare->Style.Fill) ? std::get_if<Color>(&*bare->Style.Fill) : nullptr;
         Check(bf && bf->r == 0 && bf->g == 0 && bf->b == 0 && bf->a == 255,
               "a shape with no fill anywhere is black (the SVG default)");
+
+        // Paint set on the <svg> element itself, the way icons are written:
+        // it was not read, so the lines were filled black instead of
+        // stroked, and a single straight segment drew nothing at all. Each
+        // stroke property is inherited on its own.
+        const char* rootPaint = R"SVG(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2b2b2b" stroke-width="2" stroke-linecap="round">
+  <path d="M5 19L19 5"/>
+  <path d="M1 1h2" fill="#ff0000" stroke-width="1.2"/>
+  <g stroke="none"><path d="M0 0L5 5"/></g>
+  <g stroke-width="3"><path d="M0 0L5 5" stroke="#00ff00"/></g>
+</svg>)SVG";
+        auto rd = converter.ImportFromString(rootPaint, options);
+        auto rl = (rd && !rd->Layers.empty()) ? rd->Layers[0] : nullptr;
+        auto rootChild = [&](size_t i) {
+            return (rl && rl->Children.size() > i) ? rl->Children[i] : nullptr;
+        };
+        auto lineEl = std::dynamic_pointer_cast<VectorPath>(rootChild(0));
+        Check(lineEl && lineEl->Style.Fill && std::holds_alternative<std::monostate>(*lineEl->Style.Fill),
+              "fill=\"none\" on the <svg> reaches its shapes");
+        const Color* lc = (lineEl && lineEl->Style.Stroke) ? std::get_if<Color>(&lineEl->Style.Stroke->Fill) : nullptr;
+        Check(lc && lc->r == 0x2b && lineEl->Style.Stroke->Width == 2.0f &&
+              lineEl->Style.Stroke->LineCap == StrokeLineCap::Round,
+              "the <svg>'s stroke, width and cap reach its shapes");
+        auto thin = std::dynamic_pointer_cast<VectorPath>(rootChild(1));
+        Check(thin && thin->Style.Stroke && std::fabs(thin->Style.Stroke->Width - 1.2f) < 1e-5f &&
+              thin->Style.Stroke->LineCap == StrokeLineCap::Round,
+              "a shape's own stroke-width is laid over the stroke it inherits");
+        auto noneGroup = std::dynamic_pointer_cast<VectorGroup>(rootChild(2));
+        auto unstroked = (noneGroup && !noneGroup->Children.empty()) ? noneGroup->Children[0] : nullptr;
+        Check(unstroked && !unstroked->Style.Stroke, "stroke=\"none\" on a <g> overrides the <svg>'s stroke");
+        auto wideGroup = std::dynamic_pointer_cast<VectorGroup>(rootChild(3));
+        auto wide = (wideGroup && !wideGroup->Children.empty()) ? wideGroup->Children[0] : nullptr;
+        const Color* wc = (wide && wide->Style.Stroke) ? std::get_if<Color>(&wide->Style.Stroke->Fill) : nullptr;
+        Check(wc && wc->g == 255 && wide->Style.Stroke->Width == 3.0f &&
+              wide->Style.Stroke->LineCap == StrokeLineCap::Round,
+              "a shape's own stroke keeps the width and cap it inherits");
+        {
+            VectorRasterOptions ro;
+            ro.background = RasterPixel(255, 255, 255, 255);
+            std::string error;
+            auto img = rd ? RasterizeVectorDocument(*rd, ro, error) : nullptr;
+            const RasterPixel mid = img ? img->GetPixel(12, 12) : RasterPixel(255, 255, 255, 255);
+            Check(img && mid.r < 128, "a one-segment line under the <svg>'s stroke is drawn (centre " +
+                                          std::to_string(mid.r) + ")");
+        }
+
+        // Every top-level element a <g>, so each <g> becomes a layer: the
+        // <svg>'s paint reaches them too, and a layer's own stroke="none"
+        // still wins.
+        const char* layered = R"SVG(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" fill="none" stroke="#0000ff">
+  <g><path d="M0 0L5 5"/></g>
+  <g stroke="none"><path d="M0 0L5 5"/></g>
+</svg>)SVG";
+        auto ld = converter.ImportFromString(layered, options);
+        auto firstLeaf = [](const std::shared_ptr<VectorElement>& e) -> std::shared_ptr<VectorElement> {
+            auto at = e;
+            while (auto g = std::dynamic_pointer_cast<VectorGroup>(at)) {
+                if (g->Children.empty()) return nullptr;
+                at = g->Children[0];
+            }
+            return at;
+        };
+        auto l1 = (ld && ld->Layers.size() == 2) ? firstLeaf(ld->Layers[0]) : nullptr;
+        auto l2 = (ld && ld->Layers.size() == 2) ? firstLeaf(ld->Layers[1]) : nullptr;
+        const Color* l1c = (l1 && l1->Style.Stroke) ? std::get_if<Color>(&l1->Style.Stroke->Fill) : nullptr;
+        Check(l1c && l1c->b == 255 && l1->Style.Fill && std::holds_alternative<std::monostate>(*l1->Style.Fill),
+              "the <svg>'s paint reaches a layer made from a <g>");
+        Check(l2 && !l2->Style.Stroke, "a layer's own stroke=\"none\" overrides the <svg>'s stroke");
 
         // viewBox offset and scale, and a transform on a top-level <g>
         // (which becomes a layer), both land on the page.

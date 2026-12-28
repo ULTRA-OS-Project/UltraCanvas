@@ -1,14 +1,17 @@
 // OS/Linux/Wayland/UltraCanvasWaylandClipboard.cpp
 // The clipboard on Wayland. See the header.
+// Version: 0.2.1 - a picture's format is its MIME type ("image/png"), as on every other platform; the best
+//                  of several first, as on X11
 // Version: 0.2.0 - drag and drop: file drags out, drops in
 // Version: 0.1.0
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWaylandClipboard.h"
 #include "UltraCanvasWaylandApplication.h"
 #include "UltraCanvasWaylandWindow.h"
 #include "UltraCanvasEvent.h"
+#include "../UltraCanvasLinuxImageTypes.h"
 #include "../UltraCanvasLinuxUriList.h"
 #include "UltraCanvasDebug.h"
 
@@ -552,13 +555,12 @@ namespace UltraCanvas {
         for (const auto& mime : formats) {
             if (mime.compare(0, 6, "image/") == 0) candidates.push_back(mime);
         }
-        // PNG first, as every other backend prefers it
         std::stable_sort(candidates.begin(), candidates.end(), [](const std::string& a, const std::string& b) {
-            return (a == "image/png") > (b == "image/png");
+            return LinuxImageTypes::RankOf(a) < LinuxImageTypes::RankOf(b);
         });
         std::string chosen;
         if (!ReadFirst(candidates, imageData, &chosen) || imageData.empty()) return false;
-        format = chosen.substr(6);
+        format = chosen;
         return true;
     }
 

@@ -1,5 +1,7 @@
 // include/CSSLayout/CSSLayout.h
 // CSS-compliant layout engine: type model and Element base class.
+// Version: 4.16.0 - LayoutComputed keeps the padding and border it was computed
+//                   with (TakeBox / BoxMatches): a change of either is a cache miss
 // Version: 4.15.0 - Element::measureCache: the last measurements under other
 //                   constraints (ForgetMeasurements clears them with `measured`)
 // Version: 4.14.0 - Element::widthSetByParent: an Exact width from a parent that
@@ -15,7 +17,7 @@
 // Version: 4.10.0 - Dimension::offsetPx: a length plus pixels (calc(50% - 20px))
 // Version: 4.10.0 (main) - LayoutItem::floatSide (float: left / right in block layout)
 // Version: 4.9.0 - DisplayType::Table (HTML automatic table layout)
-// Last Modified: 2026-10-12
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -394,6 +396,30 @@ namespace UltraCanvas {
             MeasureConstraints key;
             bool valid = false;
             int  recomputeCount = 0;   // bumps every cache miss; useful for tests/profiling
+
+            // The padding and border the state was computed with. They decide
+            // the content box as much as the constraints do, so they belong
+            // to the key: a container that takes a strip off its own padding
+            // between two Arrange calls at the same rectangle (a scrolling
+            // container making room for its scrollbar) otherwise got the
+            // lines and heights of the wider content back, and laid them out
+            // in the narrower one - a wrapping row three lines long in the
+            // height of two.
+            EdgeSizes paddingKey;
+            EdgeSizes borderKey;
+            void TakeBox(const BoxModel& box) { paddingKey = box.padding; borderKey = box.border; }
+            bool BoxMatches(const BoxModel& box) const {
+                return SameEdges(paddingKey, box.padding) && SameEdges(borderKey, box.border);
+            }
+
+        private:
+            static bool SameLength(const Dimension& a, const Dimension& b) {
+                return a.unit == b.unit && a.value == b.value && a.offsetPx == b.offsetPx;
+            }
+            static bool SameEdges(const EdgeSizes& a, const EdgeSizes& b) {
+                return SameLength(a.top, b.top) && SameLength(a.right, b.right) &&
+                       SameLength(a.bottom, b.bottom) && SameLength(a.left, b.left);
+            }
         };
 
         class Element {

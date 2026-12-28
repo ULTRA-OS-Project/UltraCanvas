@@ -2,6 +2,10 @@
 // The UltraOffice window: tabs, the Start tab, the per-document panes, the
 // File menu, opening, saving, closing, and the recovery copies.
 //
+// Version: 0.17.0 - the tab strip in the design the Settings window says (UltraCanvasTabDesign)
+// Version: 0.16.0 - the spelling dictionary in use is remembered, and the open spreadsheets' tools show it
+// Version: 0.15.0 - the Start tab: the UltraOffice logo above the name; every text at the theme's size
+//                   (the page measures the tools note itself)
 // Version: 0.14.0 - File > Open recent ends with "More recent files...": the Start tab with all of them shown
 // Version: 0.13.0 - "Show more recent files" beside Open a file: all the recent files kept (up to 50) in a
 //                   scrolled box; File > Open recent the first 12
@@ -26,7 +30,7 @@
 // Version: 0.3.0 - recovered documents offered on the Start tab, so the window never waits on the question
 // Version: 0.2.0 - autosave every minute and crash recovery
 // Version: 0.1.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeWindow.h"
 #include "UltraOfficeSettingsDialog.h"
@@ -38,7 +42,12 @@
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasOfficeClipboard.h"   // IsOfficePictureFile
+#include "UltraCanvasTooltipManager.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasSpellChecker.h"
+#include "UltraCanvasTabDesign.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -61,6 +70,7 @@ constexpr int kStatusHeight = 26;
 // narrow; from kStartSideFrom on, the title and its overview in a column
 // at the left and the choices beside them, at most kStartContentWidth wide.
 constexpr int kStartPageWidth = 620;
+constexpr int kStartLogoSize = 72;
 constexpr int kStartSideFrom = 900;
 constexpr int kStartContentWidth = 780;
 constexpr int kRecentPerRow = 6;
@@ -141,6 +151,7 @@ UltraOfficeWindow::UltraOfficeWindow() : UltraCanvasWindow(), settings_("UltraOf
 }
 
 UltraOfficeWindow::~UltraOfficeWindow() {
+    UltraCanvasSpellChecker::Instance().onSpellLanguageChange = nullptr;
     if (GetSettingsDialog()) CloseSettingsDialog();   // its controls act on this window
     if (autosaveTimer_)
         if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(autosaveTimer_);
@@ -150,15 +161,26 @@ UltraOfficeWindow::~UltraOfficeWindow() {
 
 void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
     layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    // One checker for every document: its dictionary, picked or detected, is
+    // remembered, and the tools of the open documents and spreadsheets show it.
+    UltraCanvasSpellChecker::Instance().onSpellLanguageChange = [this](const std::string& code) {
+        prefs_.SetSpellLanguage(code);
+        settings_.Save();
+        for (auto& doc : documents_)
+            if (doc->host && doc->host->GetKind() != OfficeKind::Presentation) doc->host->ApplySettings();
+    };
     InstallEventFilter("office-shortcuts", [this](const UCEvent& event) { return HandleShortcut(event); },
                        {UCEventType::KeyDown});
+    // Files dropped anywhere on the window - the Start tab, the tab strip, a
+    // toolbar, an open document - before the element under them sees them.
+    InstallEventFilter("office-drop", [this](const UCEvent& event) { return HandleDroppedFiles(event.droppedFiles); },
+                       {UCEventType::Drop});
 
     tabs_ = std::make_shared<UltraCanvasTabbedContainer>("office-tabs");
     // The strip takes the keyboard when F6 brings it there (Left / Right go
     // from tab to tab, a focus ring round the open tab) and not from a
     // click, so the document keeps it.
     tabs_->SetKeyboardFocusOnRequest(true);
-    tabs_->SetTabStyle(TabStyle::Modern);
     tabs_->SetCloseMode(TabCloseMode::ClosableExceptFirst);
     // "+" goes to the Start tab: shown only while a document is open, when
     // Start is not the one tab there is.
@@ -166,6 +188,7 @@ void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
     tabs_->SetNewTabButtonPosition(NewTabButtonPosition::AfterTabs);
     tabs_->SetTabHeight(34);
     tabs_->SetIconSize(16);
+    StyleTabStrip();   // after the height: the capsules are placed in it
     tabs_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     UltraCanvasTabbedContainer* tabs = tabs_.get();
     tabs_->onTabChange = [this](int, int) {
@@ -235,6 +258,8 @@ void UltraOfficeWindow::BuildStartPage() {
     startLayout_ = StartLayout(static_cast<int>(GetWidth()));
     auto page = std::make_shared<UltraCanvasStartPage>("office-start", startLayout_.first, startLayout_.second);
     page->SetTitle("UltraOffice");
+    // The application's logo above its name.
+    page->SetLogo(NormalizePath(GetResourcesDir() + "media/appicon/UltraOffice.svg"), kStartLogoSize);
     page->SetHint(Tr("Documents, spreadsheets and presentations in one window. Each opens in a tab of its own, "
                      "with the tools for its kind."));
     std::vector<std::string> recent;
@@ -291,17 +316,8 @@ void UltraOfficeWindow::BuildStartPage() {
         const std::string note = TrF("The tools are now in panels at the left of each document: open, close and drag "
                                      "them as you like. To have the toolbar at the top again, choose it in {0}, {1}, {2}.",
                                      Tr("Settings"), Tr("General"), Tr("Tools"));
-        // As many 18 px lines as the language's text needs at the note's
-        // 12 px (about 7 px a letter, a CJK one twice that), and one spare.
-        int units = 0;
-        for (size_t i = 0; i < note.size();) {
-            const unsigned char c = static_cast<unsigned char>(note[i]);
-            const size_t length = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
-            units += length >= 3 ? 2 : 1;
-            i += length;
-        }
-        const int lines = 2 + units * 7 / std::max(1, page->ContentWidth());
-        page->AddNote(note, lines * 18);
+        // As tall as the language's text needs in the theme's font: the page measures it.
+        page->AddNote(note, 0);
         page->AddButton(Tr("Settings"), [this]() { ShowSettings(); })->SetIdentifier("office-start-tools-settings");
         page->AddButton(Tr("Hide this note"), [this]() { DismissToolsNote(); })->SetIdentifier("office-start-tools-dismiss");
     }
@@ -650,6 +666,25 @@ void UltraOfficeWindow::NewFromTemplate(const std::string& path) {
 
 void UltraOfficeWindow::OpenPaths(const std::vector<std::string>& paths) {
     for (const std::string& path : paths) OpenPath(path);
+}
+
+// A drop from a file manager. What is not a picture opens, each file in a
+// tab of its kind, as from the Open dialog (a template as a new document, a
+// file that is none of the three kinds with the reason said). A drop of
+// pictures alone is not the window's: the document or the slide under it
+// takes them where they were dropped (UltraCanvasRichTextEdit,
+// UltraCanvasSlideEdit), so it is passed on.
+bool UltraOfficeWindow::HandleDroppedFiles(const std::vector<std::string>& paths) {
+    std::vector<std::string> open;
+    for (const std::string& path : paths) {
+        if (!path.empty() && !IsOfficePictureFile(path)) open.push_back(path);
+    }
+    if (open.empty()) return false;
+    // The tooltip of what the files were dragged over (a tile of the Start
+    // tab) would stay beside the tab that opens.
+    UltraCanvasTooltipManager::HideTooltipImmediately();
+    OpenPaths(open);
+    return true;
 }
 
 void UltraOfficeWindow::OpenPath(const std::string& given) {
@@ -1297,8 +1332,16 @@ void UltraOfficeWindow::ApplyTheme() {
     if (app->GetThemePolicy() != wanted) app->SetThemePolicy(wanted);
 }
 
+void UltraOfficeWindow::StyleTabStrip() {
+    const TabDesign design = prefs_.GetTabDesign();
+    UltraCanvasThemeFollow::Style(tabs_, "design", [design](UltraCanvasTabbedContainer& tabs, const UltraCanvasTheme&) {
+        ApplyTabDesign(tabs, design);
+    });
+}
+
 void UltraOfficeWindow::ApplySettings() {
     ApplyTheme();
+    StyleTabStrip();
     RestartAutosave();
     for (auto& doc : documents_) {
         doc->host->ApplySettings();

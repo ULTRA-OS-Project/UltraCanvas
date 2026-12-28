@@ -1,12 +1,17 @@
 // Apps/UltraClaude/ui/UltraClaudeWindow.cpp
 // See UltraClaudeWindow.h.
+// Version: 0.3.0 - a dark look: the design's colours are functions (PageBackground(), TextColor() ...) -
+//                  the design's under a light look, the theme's role under a dark one - and every
+//                  element coloured here is coloured again when the look changes
+// Version: 0.2.0 - a Theme button in the toolbar: System, Light or Dark for UltraClaude alone
 // Version: 0.1.0
-// Last Modified: 2026-10-02
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraClaudeWindow.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasConfig.h"
@@ -19,6 +24,8 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTheme.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasWindow.h"
 
@@ -52,16 +59,53 @@ namespace {
     constexpr int   kControlHeight = 28;
     constexpr int   kPromptHeight  = 72;   // about three lines of the message box
     constexpr int   kSidebarWidth  = 240;
-    const Color kSidebarBackground = Color(244, 242, 237, 255);
 
-    const Color kPageBackground  = Color(250, 249, 246, 255);
-    const Color kTextColor       = Color(40, 40, 44, 255);
-    const Color kMutedTextColor  = Color(110, 110, 118, 255);
-    const Color kRuleColor       = Color(225, 225, 230, 255);
-    const Color kAccent          = Color(201, 100, 66, 255);    // warm terracotta
-    const Color kAccentHover     = Color(178, 84, 54, 255);
+    // The light look is UltraClaude's own design; the dark one is the
+    // framework theme's roles (UltraCanvasTheme.h), so what is coloured here
+    // and the elements that style themselves (fields, lists, the transcript)
+    // are one dark look. Each colour is a function read when an element is
+    // coloured, and handed over uncalled where an element is to keep it (a
+    // Tone): UltraCanvasThemeFollow calls it again when the look changes -
+    // the desktop's, or the one chosen behind the Theme button.
+    using Tone = UltraCanvasThemeFollow::Tone;
+    bool DarkLook() { return UltraCanvasTheme::Current().dark; }
+    // The design's colour under a light look, the theme's role under a dark one.
+    Color LookColor(const Color& light, Color ThemeRoles::* dark) {
+        return DarkLook() ? UltraCanvasTheme::Current().roles.*dark : light;
+    }
+    Color SidebarBackground() { return LookColor(Color(244, 242, 237, 255), &ThemeRoles::panel); }
+    Color PageBackground()    { return LookColor(Color(250, 249, 246, 255), &ThemeRoles::ground); }
+    Color TextColor()         { return LookColor(Color(40, 40, 44, 255), &ThemeRoles::ink); }
+    Color MutedTextColor()    { return LookColor(Color(110, 110, 118, 255), &ThemeRoles::inkMuted); }
+    Color RuleColor()         { return LookColor(Color(225, 225, 230, 255), &ThemeRoles::line); }
+    // The warm terracotta of the logo: UltraClaude's own under both looks,
+    // with white on it. Under the pointer it darkens on a light window and
+    // lightens on a dark one.
+    const Color kAccent       = Color(201, 100, 66, 255);
+    const Color kOnAccent     = Color(255, 255, 255, 255);
+    Color AccentHover()       { return DarkLook() ? kAccent.Lighten(0.1f) : Color(178, 84, 54, 255); }
+    // An address in a status message: the terracotta, lightened on a dark
+    // window until it reads there as text.
+    Color LinkColor()         { return DarkLook() ? Color(201, 100, 63, 255).Lighten(0.3f) : Color(201, 100, 63, 255); }
     const Color kSecondary       = Color(238, 236, 231, 255);
     const Color kSecondaryHover  = Color(226, 223, 216, 255);
+
+    // The filled button of the design (Log in, New chat, Send, Submit).
+    void FollowAsPrimary(const std::shared_ptr<UltraCanvasButton>& button) {
+        UltraCanvasThemeFollow::Style(button, "look", [](UltraCanvasButton& b, const UltraCanvasTheme&) {
+            b.SetColors(kAccent, AccentHover());
+            b.SetTextColors(kOnAccent);
+        });
+    }
+    // The quiet button of the design (Create account, Open sign-in page):
+    // its warm grey on the light page, the theme's own button on a dark one.
+    void FollowAsSecondary(const std::shared_ptr<UltraCanvasButton>& button) {
+        UltraCanvasThemeFollow::Style(button, "look", [](UltraCanvasButton& b, const UltraCanvasTheme& theme) {
+            if (theme.dark) return;   // the theme's style, as the walk left it
+            b.SetColors(kSecondary, kSecondaryHover);
+            b.SetTextColors(TextColor());
+        });
+    }
 
     // Where "Create account" goes: Anthropic's own site, where accounts and
     // subscriptions are made. Nothing about an account is handled here.
@@ -82,13 +126,22 @@ namespace {
         {"Allow everything", "bypassPermissions"},
     };
 
+    // A field's text size is the design's. The theme puts its body size over
+    // it when the look changes (a text input keeps no size set by hand), so
+    // it is set again then.
+    void FollowFontSize(const std::shared_ptr<UltraCanvasTextInput>& input, float size) {
+        UltraCanvasThemeFollow::Style(input, "font", [size](UltraCanvasTextInput& i, const UltraCanvasTheme&) {
+            i.SetFontSize(size);
+        });
+    }
+
     std::shared_ptr<UltraCanvasLabel> MakeLabel(const std::string& id, const std::string& text,
                                                 float fontSize = kTextFontSize,
-                                                const Color& color = kTextColor) {
+                                                Tone color = TextColor) {
         auto l = std::make_shared<UltraCanvasLabel>(id, 0, 0, 0, 20);
         l->SetText(text);
         l->SetFontSize(fontSize);
-        l->SetTextColor(color);
+        UltraCanvasThemeFollow::Ink(l, color);
         l->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         l->size.width  = CSSLayout::Dimension::Auto();
         l->size.height = CSSLayout::Dimension::Auto();
@@ -100,10 +153,7 @@ namespace {
         auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, kControlHeight, text);
         b->SetFontSize(kTextFontSize);
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        if (primary) {
-            b->SetColors(kAccent, kAccentHover);
-            b->SetTextColors(Color(255, 255, 255, 255));
-        }
+        if (primary) FollowAsPrimary(b);
         return b;
     }
 
@@ -164,6 +214,7 @@ namespace {
                                        std::vector<LabelTextLink>& links) {
         static const std::regex kAddress(
                 R"((https?://)?(claude\.ai|claude\.com)(/[A-Za-z0-9_\-./?=&%#]*)?)");
+        const std::string linkColor = LinkColor().ToHexString();   // "#C9643F" under a light look
         std::string markup;
         size_t done = 0;
         for (auto it = std::sregex_iterator(text.begin(), text.end(), kAddress);
@@ -175,7 +226,7 @@ namespace {
                 address.pop_back();
             const size_t end = start + address.size();
             markup += EscapeMarkup(text.substr(done, start - done));
-            markup += "<span foreground=\"#C9643F\" underline=\"single\">" +
+            markup += "<span foreground=\"" + linkColor + "\" underline=\"single\">" +
                       EscapeMarkup(address) + "</span>";
             LabelTextLink link;
             link.startByte = static_cast<int>(start);
@@ -235,7 +286,7 @@ bool UltraClaudeWindow::Create() {
     if (!window_ || !window_->IsCreated()) { window_.reset(); return false; }
 
     window_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    window_->SetBackgroundColor(kPageBackground);
+    UltraCanvasThemeFollow::Fill(window_, PageBackground);
 
     window_->AddChild(BuildSignInPage());
     window_->AddChild(BuildChatView());
@@ -276,13 +327,13 @@ std::shared_ptr<UltraCanvasContainer> UltraClaudeWindow::BuildSignInPage() {
 
     signInPage_->AddChild(MakeLabel("uc-signin-tagline",
             "Chat with Claude on your Pro or Max subscription",
-            kTaglineSize, kMutedTextColor));
+            kTaglineSize, MutedTextColor));
     signInPage_->AddSpacer(8);
 
     email_ = std::make_shared<UltraCanvasTextInput>("uc-signin-email", 0, 0,
                                                     kFormWidth, kButtonHeight);
     email_->SetPlaceholder("Email address (optional)");
-    email_->SetFontSize(kButtonFont);
+    FollowFontSize(email_, kButtonFont);
     email_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     email_->onEnterPressed = [this](const std::string&) { LogInOrContinue(); return true; };
     signInPage_->AddChild(email_);
@@ -291,8 +342,7 @@ std::shared_ptr<UltraCanvasContainer> UltraClaudeWindow::BuildSignInPage() {
                                                  kFormWidth, kButtonHeight, "Log in");
     logIn_->SetFontSize(kButtonFont);
     logIn_->SetCornerRadius(kButtonRadius);
-    logIn_->SetColors(kAccent, kAccentHover);
-    logIn_->SetTextColors(Color(255, 255, 255, 255));
+    FollowAsPrimary(logIn_);
     logIn_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     // The same button cancels a sign-in that is waiting for the browser.
     logIn_->SetOnClick([this]() { if (loggingIn_) CancelLogIn(); else LogInOrContinue(); });
@@ -303,13 +353,12 @@ std::shared_ptr<UltraCanvasContainer> UltraClaudeWindow::BuildSignInPage() {
                                                          "Create account");
     createAccount_->SetFontSize(kButtonFont);
     createAccount_->SetCornerRadius(kButtonRadius);
-    createAccount_->SetColors(kSecondary, kSecondaryHover);
-    createAccount_->SetTextColors(kTextColor);
+    FollowAsSecondary(createAccount_);
     createAccount_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     createAccount_->SetOnClick([this]() { CreateAccount(); });
     signInPage_->AddChild(createAccount_);
 
-    signInStatus_ = MakeLabel("uc-signin-status", "", kTextFontSize, kMutedTextColor);
+    signInStatus_ = MakeLabel("uc-signin-status", "", kTextFontSize, MutedTextColor);
     signInStatus_->SetWrap(TextWrap::WrapWord);
     signInStatus_->SetAlignment(TextAlignment::Center);
     signInStatus_->size.width = CSSLayout::Dimension::Px(460);
@@ -330,20 +379,19 @@ std::shared_ptr<UltraCanvasContainer> UltraClaudeWindow::BuildSignInPage() {
                                                         "Open sign-in page");
     openPage->SetFontSize(kButtonFont);
     openPage->SetCornerRadius(kButtonRadius);
-    openPage->SetColors(kSecondary, kSecondaryHover);
-    openPage->SetTextColors(kTextColor);
+    FollowAsSecondary(openPage);
     openPage->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     openPage->SetOnClick([this]() { if (!signInUrl_.empty()) OpenURL(signInUrl_); });
     codeRow_->AddChild(openPage);
     codeRow_->AddChild(MakeLabel("uc-signin-code-hint",
-            "If the page shows a code, paste it here:", kTextFontSize, kMutedTextColor));
+            "If the page shows a code, paste it here:", kTextFontSize, MutedTextColor));
     auto codeLine = std::make_shared<UltraCanvasContainer>("uc-signin-code-line");
     codeLine->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     codeLine->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     loginCode_ = std::make_shared<UltraCanvasTextInput>("uc-signin-code", 0, 0,
                                                         kFormWidth - 88, kButtonHeight);
     loginCode_->SetPlaceholder("Login code");
-    loginCode_->SetFontSize(kButtonFont);
+    FollowFontSize(loginCode_, kButtonFont);
     loginCode_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     loginCode_->onEnterPressed = [this](const std::string&) { SubmitLoginCode(); return true; };
     codeLine->AddChild(loginCode_);
@@ -351,8 +399,7 @@ std::shared_ptr<UltraCanvasContainer> UltraClaudeWindow::BuildSignInPage() {
                                                       80, kButtonHeight, "Submit");
     submitCode_->SetFontSize(kButtonFont);
     submitCode_->SetCornerRadius(kButtonRadius);
-    submitCode_->SetColors(kAccent, kAccentHover);
-    submitCode_->SetTextColors(Color(255, 255, 255, 255));
+    FollowAsPrimary(submitCode_);
     submitCode_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     submitCode_->SetOnClick([this]() { SubmitLoginCode(); });
     codeLine->AddChild(submitCode_);
@@ -362,7 +409,7 @@ std::shared_ptr<UltraCanvasContainer> UltraClaudeWindow::BuildSignInPage() {
 
     signInPage_->AddChild(MakeLabel("uc-signin-note",
             "You sign in on Anthropic's page in your browser. UltraClaude never sees your password.",
-            9.0f, kMutedTextColor));
+            9.0f, MutedTextColor));
     return signInPage_;
 }
 
@@ -372,8 +419,10 @@ std::shared_ptr<UltraCanvasContainer> UltraClaudeWindow::BuildChatSidebar() {
     sidebar->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     sidebar->size.width = CSSLayout::Dimension::Px(kSidebarWidth);
     sidebar->SetPadding(8, 8, 8, 8);
-    sidebar->SetBorderRight(1, kRuleColor);
-    sidebar->SetBackgroundColor(kSidebarBackground);
+    UltraCanvasThemeFollow::Style(sidebar, "rule", [](UltraCanvasContainer& c, const UltraCanvasTheme&) {
+        c.SetBorderRight(1, RuleColor());
+    });
+    UltraCanvasThemeFollow::Fill(sidebar, SidebarBackground);
 
     auto head = std::make_shared<UltraCanvasContainer>("uc-chats-head");
     head->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
@@ -426,7 +475,9 @@ std::shared_ptr<UltraCanvasContainer> UltraClaudeWindow::BuildChatView() {
     bar->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     bar->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     bar->SetPadding(8, 12, 8, 12);
-    bar->SetBorderBottom(1, kRuleColor);
+    UltraCanvasThemeFollow::Style(bar, "rule", [](UltraCanvasContainer& c, const UltraCanvasTheme&) {
+        c.SetBorderBottom(1, RuleColor());
+    });
 
     bar->AddChild(MakeLabel("uc-model-label", "Model"));
     model_ = MakeChoiceDropdown("uc-model", kModels, std::size(kModels), 100);
@@ -439,12 +490,19 @@ std::shared_ptr<UltraCanvasContainer> UltraClaudeWindow::BuildChatView() {
     bar->AddChild(MakeLabel("uc-folder-label", "Folder"));
     folder_ = std::make_shared<UltraCanvasTextInput>("uc-folder", 0, 0, 160, kControlHeight);
     folder_->SetText(CurrentFolder());
-    folder_->SetFontSize(kTextFontSize);
+    FollowFontSize(folder_, kTextFontSize);
     folder_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     bar->AddChild(folder_);
     browse_ = MakeButton("uc-folder-browse", "\xE2\x80\xA6", 30);
     browse_->SetOnClick([this]() { BrowseFolder(); });
     bar->AddChild(browse_);
+
+    // No settings window here: the program's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto look = MakeButton("uc-theme", AppLookCaption(), 64);
+    look->SetTooltip(AppLookNote());
+    look->SetOnClick([this]() { ShowAppLookDialog(window_.get()); });
+    bar->AddChild(look);
 
     auto logOut = MakeButton("uc-log-out", "Log out", 72);
     logOut->SetOnClick([this]() { LogOut(); });
@@ -468,7 +526,9 @@ std::shared_ptr<UltraCanvasContainer> UltraClaudeWindow::BuildChatView() {
     inputRow->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::End);
     inputRow->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     inputRow->SetPadding(8, 12, 4, 12);
-    inputRow->SetBorderTop(1, kRuleColor);
+    UltraCanvasThemeFollow::Style(inputRow, "rule", [](UltraCanvasContainer& c, const UltraCanvasTheme&) {
+        c.SetBorderTop(1, RuleColor());
+    });
 
     // Several lines: Enter sends, Shift+Enter starts a new line (the text
     // area's onBeforeKeyDown sees the key before it would insert a break).
@@ -494,7 +554,7 @@ std::shared_ptr<UltraCanvasContainer> UltraClaudeWindow::BuildChatView() {
     inputRow->AddChild(send_);
     main->AddChild(inputRow);
 
-    status_ = MakeLabel("uc-status", "", 9.0f, kMutedTextColor);
+    status_ = MakeLabel("uc-status", "", 9.0f, MutedTextColor);
     status_->SetMargin(0, 12, 6, 12);
     main->AddChild(status_);
     return chatView_;
@@ -519,11 +579,15 @@ void UltraClaudeWindow::SetSignInStatus(const std::string& text) {
     if (!signInStatus_) return;
     // Anthropic addresses in the message (claude.ai, claude.com/claude-code)
     // are links: coloured, underlined, and opened in the browser on a click.
-    std::vector<LabelTextLink> links;
-    const std::string markup = LinkifyClaudeAddresses(text, links);
-    signInStatus_->SetTextIsMarkup(true);
-    signInStatus_->SetText(markup);
-    signInStatus_->SetTextLinks(std::move(links));
+    // The colour is written into the markup, so the message is written again
+    // when the look changes (the latest message replaces the one kept).
+    UltraCanvasThemeFollow::Style(signInStatus_, "links", [text](UltraCanvasLabel& label, const UltraCanvasTheme&) {
+        std::vector<LabelTextLink> links;
+        const std::string markup = LinkifyClaudeAddresses(text, links);
+        label.SetTextIsMarkup(true);
+        label.SetText(markup);
+        label.SetTextLinks(std::move(links));
+    });
 }
 
 void UltraClaudeWindow::CheckAuthStatus() {

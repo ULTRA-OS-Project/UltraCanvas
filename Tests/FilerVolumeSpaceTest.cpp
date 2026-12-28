@@ -1,11 +1,10 @@
 // Tests/FilerVolumeSpaceTest.cpp
-// The numbers and the wording of the Computer page's drive cards
-// (Apps/UltraFiler/UltraFilerVolumeSpace.h): the used share the pie chart is
-// cut by, and the "232.9 GB free of 476.2 GB" line under it. A card that
-// says a full disk is 0% used, or "0 bytes free of 0 bytes" for a volume
-// that could not be read, defeats showing a number at all.
-// Version: 1.0.0
-// Last Modified: 2026-09-06
+// The numbers of the Computer page's drive cards
+// (Apps/UltraFiler/UltraFilerVolumeSpace.h): the used bytes and the used
+// share the pie chart is cut by. A card that says a full disk is 0% used
+// defeats showing a number at all.
+// Version: 1.1.0
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraFilerVolumeSpace.h"
 
@@ -21,14 +20,6 @@ int failures = 0;
 
 void Check(bool ok, const char* what) {
     std::printf("%s  %s\n", ok ? "  ok  " : " FAIL ", what);
-    if (!ok) ++failures;
-}
-
-void CheckEq(const std::string& got, const std::string& want, const char* what) {
-    const bool ok = got == want;
-    std::printf("%s  %s", ok ? "  ok  " : " FAIL ", what);
-    if (!ok) std::printf("  (got \"%s\", want \"%s\")", got.c_str(), want.c_str());
-    std::printf("\n");
     if (!ok) ++failures;
 }
 
@@ -69,28 +60,6 @@ int main() {
         VolumeSpace odd = Known(10 * kGiB, 12 * kGiB);
         Check(VolumeUsedBytes(odd) == 0, "free above total clamps used to 0");
         Check(VolumeUsedPercent(odd) == 0.0, "free above total clamps share to 0%");
-    }
-
-    // ===== SIZE WORDING =====
-    {
-        CheckEq(FormatVolumeBytes(0), "0 bytes", "0 bytes");
-        CheckEq(FormatVolumeBytes(1023), "1023 bytes", "below a kilobyte in bytes");
-        CheckEq(FormatVolumeBytes(1536), "2 KB", "kilobytes rounded whole");
-        CheckEq(FormatVolumeBytes(512ull * 1024ull * 1024ull), "512.0 MB", "megabytes with one decimal");
-        CheckEq(FormatVolumeBytes(476ull * kGiB + kGiB / 5), "476.2 GB", "gigabytes with one decimal");
-        CheckEq(FormatVolumeBytes(1843ull * kGiB), "1.8 TB", "terabytes with one decimal");
-    }
-
-    // ===== THE CARD'S LINES =====
-    {
-        const VolumeSpace disk = Known(476ull * kGiB + kGiB / 5, 232ull * kGiB + 9 * kGiB / 10);
-        CheckEq(DescribeVolumeSpace(disk), "232.9 GB free of 476.2 GB", "free-of line");
-        CheckEq(DescribeVolumeUsage(disk), "51% used", "usage caption");
-
-        VolumeSpace unknown;
-        unknown.path = "/nowhere";
-        CheckEq(DescribeVolumeSpace(unknown), "Size not available", "unread volume's line");
-        CheckEq(DescribeVolumeUsage(unknown), "", "unread volume has no usage caption");
     }
 
     // ===== ASKING THE FILESYSTEM =====

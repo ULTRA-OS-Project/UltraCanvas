@@ -1,9 +1,10 @@
 // Apps/UltraPress/hosting/UltraPressHosting.cpp
 // See UltraPressHosting.h.
+// Version: 0.6.1 - the reasons the host list cannot be opened through Tr
 // Version: 0.6.0 - the data folder rule; the settings folder of 0.5 adopted
 // Version: 0.5.1 - the remove verb for pruning
 // Version: 0.5.0
-// Last Modified: 2026-10-15
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressHosting.h"
 
@@ -12,6 +13,7 @@
 #include "UltraCanvasDataFolder.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSettingsFolder.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraVault/UltraVaultDeviceKeyVault.h"
 #if ULTRAPRESS_HAS_ULTRANET
 #include "UltraNet/UltraNetCore.h"
@@ -21,6 +23,8 @@
 #include <filesystem>
 
 namespace fs = std::filesystem;
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraPress {
 
@@ -76,7 +80,7 @@ bool Hosts::Open(std::string& error) {
 #endif
     const std::string dir = DataDirectory();
     if (dir.empty()) {
-        error = "no data folder to keep the host list in (no home directory)";
+        error = Tr("no data folder to keep the host list in (no home directory)");
         return false;
     }
     // A list kept under the settings folder by 0.5 to 0.7 moves here whole,
@@ -90,19 +94,19 @@ bool Hosts::Open(std::string& error) {
     std::error_code ec;
     fs::create_directories(UltraCanvas::PathFromUtf8(dir), ec);
     if (ec) {
-        error = "cannot create " + dir + ": " + ec.message();
+        error = TrF("cannot create {0}: {1}", dir, ec.message());
         return false;
     }
     const std::string list = dir + "/" + kHostListFile;
     const UltraCloud::Result opened = impl->accounts.Open("ultrapress-hosts", list);
     if (!opened) {
-        error = "cannot open the host list " + list + ": " + opened.message;
+        error = TrF("cannot open the host list {0}: {1}", list, opened.message);
         return false;
     }
     impl->vault = UltraVault::DeviceKeyVault(dir + "/vault", {"ultrapress.vault", "press.ultrapress."});
     if (!impl->vault.TryAutoUnlock()) {
-        error = "cannot open the credential vault in " + dir + "/vault: " +
-                UltraVault::DeviceKeyVault::DescribeUnlockStatus(impl->vault.GetLastUnlockStatus());
+        error = TrF("cannot open the credential vault in {0}: {1}", dir + "/vault",
+                    UltraVault::DeviceKeyVault::DescribeUnlockStatus(impl->vault.GetLastUnlockStatus()));
         return false;
     }
     impl->secrets = std::make_unique<UltraCloud::VaultSecretStore>();
@@ -155,20 +159,20 @@ Uploader Hosts::UploaderFor(const std::string& accountId) {
     Uploader uploader;
     UltraCloud::CloudService* service = impl->opened ? impl->service.get() : nullptr;
     uploader.makeDirectory = [service, accountId](const std::string& remotePath, std::string& error) {
-        if (!service) { error = "the host list is not open"; return false; }
+        if (!service) { error = Tr("the host list is not open"); return false; }
         const UltraCloud::Result r = service->MakeDirectory(accountId, remotePath);
         if (!r) error = r.message;
         return r.IsOk();
     };
     uploader.upload = [service, accountId](const std::string& localPath, const std::string& remotePath,
                                            std::string& error) {
-        if (!service) { error = "the host list is not open"; return false; }
+        if (!service) { error = Tr("the host list is not open"); return false; }
         const UltraCloud::Result r = service->Upload(accountId, localPath, remotePath);
         if (!r) error = r.message;
         return r.IsOk();
     };
     uploader.remove = [service, accountId](const std::string& remotePath, bool isDirectory, std::string& error) {
-        if (!service) { error = "the host list is not open"; return false; }
+        if (!service) { error = Tr("the host list is not open"); return false; }
         const UltraCloud::Result r = service->Delete(accountId, remotePath, isDirectory);
         if (!r) error = r.message;
         return r.IsOk();

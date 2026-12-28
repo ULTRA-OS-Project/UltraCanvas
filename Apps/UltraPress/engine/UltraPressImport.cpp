@@ -2,10 +2,11 @@
 // The WordPress importer. TinyXML2 reads the export (privately: no XML
 // type reaches the header); the HTML reader's parser and ExtractPlainText
 // read the bodies; the JSON module reads the block editor's attributes.
+// Version: 0.4.3 - the import's warnings through Tr
 // Version: 0.4.2 - the export's site address checked (IsSiteAddress), a warning when it is not one
 // Version: 0.4.1 - attachments land flat in media/ under the library's clean names
 // Version: 0.4.0
-// Last Modified: 2026-10-13
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressImport.h"
 #include "UltraPressMedia.h"
@@ -16,6 +17,7 @@
 #include "HTMLReader/HTMLDocument.h"
 #include "HTMLReader/HTMLParser.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <tinyxml2.h>
 
@@ -28,6 +30,9 @@
 #include <set>
 
 using UltraCanvas::JSONValue;
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+using UltraCanvas::TrN;
 namespace HTML = UltraCanvas::HTML;
 
 namespace UltraPress {
@@ -398,7 +403,7 @@ struct Converter {
                    name == "details" || name == "group" || name == "freeform") {
             RichText(wp.inner, "");
         } else {
-            RichText(wp.inner, "block kept as rich text: wp:" + name);
+            RichText(wp.inner, TrF("block kept as rich text: {0}", "wp:" + name));
         }
     }
 };
@@ -456,7 +461,7 @@ std::vector<Block> BlocksFromWordPressContent(const std::string& html, const Sit
     if (html.find("<!-- wp:") == std::string::npos) {
         int shortcodes = 0;
         const std::string cleaned = Trim(StripShortcodes(html, shortcodes));
-        if (shortcodes) report.warnings.push_back(std::to_string(shortcodes) + " shortcode(s) left as text in classic content");
+        if (shortcodes) report.warnings.push_back(TrN("{n} shortcode left as text in classic content", "{n} shortcodes left as text in classic content", shortcodes));
         if (!cleaned.empty()) {
             Block block{"richtext"};
             block.Set("html", cleaned);
@@ -485,7 +490,7 @@ std::vector<Block> BlocksFromWordPressContent(const std::string& html, const Sit
 bool ImportWordPressFile(const std::string& path, const ImportOptions& options, Site& site, ImportReport& report) {
     std::string xml;
     if (!ReadTextFile(path, xml)) {
-        report.warnings.push_back("cannot read " + path);
+        report.warnings.push_back(TrF("cannot read {0}", path));
         return false;
     }
     return ImportWordPress(xml, options, site, report);
@@ -494,17 +499,17 @@ bool ImportWordPressFile(const std::string& path, const ImportOptions& options, 
 bool ImportWordPress(const std::string& wxrXml, const ImportOptions& options, Site& site, ImportReport& report) {
     tinyxml2::XMLDocument doc;
     if (doc.Parse(wxrXml.c_str(), wxrXml.size()) != tinyxml2::XML_SUCCESS) {
-        report.warnings.push_back(std::string("the export does not parse as XML: ") + (doc.ErrorStr() ? doc.ErrorStr() : ""));
+        report.warnings.push_back(TrF("the export does not parse as XML: {0}", doc.ErrorStr() ? doc.ErrorStr() : ""));
         return false;
     }
     const tinyxml2::XMLElement* rss = doc.FirstChildElement("rss");
     const tinyxml2::XMLElement* channel = rss ? rss->FirstChildElement("channel") : nullptr;
     if (!channel) {
-        report.warnings.push_back("not a WordPress export: no <rss><channel>");
+        report.warnings.push_back(Tr("not a WordPress export: no <rss><channel>"));
         return false;
     }
     if (!channel->FirstChildElement("wp:wxr_version") && !channel->FirstChildElement("item")) {
-        report.warnings.push_back("not a WordPress export: no wp:wxr_version and no items");
+        report.warnings.push_back(Tr("not a WordPress export: no wp:wxr_version and no items"));
         return false;
     }
 
@@ -515,8 +520,8 @@ bool ImportWordPress(const std::string& wxrXml, const ImportOptions& options, Si
     while (!site.url.empty() && site.url.back() == '/') site.url.pop_back();
     // The address the pages, the sitemap and the feed are built from: said
     // here when the export's is not one, rather than found in every page.
-    if (site.url.empty()) report.warnings.push_back("the export names no site address (<channel><link>): set it in Site settings");
-    else if (!IsSiteAddress(site.url)) report.warnings.push_back("the export's site address is not an address (https://host): " + site.url);
+    if (site.url.empty()) report.warnings.push_back(Tr("the export names no site address (<channel><link>): set it in Site settings"));
+    else if (!IsSiteAddress(site.url)) report.warnings.push_back(TrF("the export's site address is not an address (https://host): {0}", site.url));
     site.language = LanguageCode(Trim(ChildText(channel, "language")));
     site.languages = {site.language};
     if (const tinyxml2::XMLElement* author = channel->FirstChildElement("wp:author")) {
@@ -614,7 +619,7 @@ bool ImportWordPress(const std::string& wxrXml, const ImportOptions& options, Si
         for (const Item& item : items) {
             if (item.type == "page" && item.status == "publish") { frontSlug = item.slug; break; }
         }
-        if (!frontSlug.empty()) report.warnings.push_back("no page is named home: '" + frontSlug + "' is the front page (--front <slug> chooses another)");
+        if (!frontSlug.empty()) report.warnings.push_back(TrF("no page is named home: '{0}' is the front page (--front <slug> chooses another)", frontSlug));
     }
     for (Item& item : items) {
         if (item.type != "page" && item.type != "post") continue;
@@ -679,7 +684,7 @@ bool ImportWordPress(const std::string& wxrXml, const ImportOptions& options, Si
         if (type == "post_type") {
             auto target = slugById.find(meta("_menu_item_object_id"));
             if (target != slugById.end()) entry.item.page = target->second;
-            else { entry.item.url = meta("_menu_item_url"); if (entry.item.url.empty()) report.warnings.push_back("menu item '" + item.title + "' names a post that was not imported"); }
+            else { entry.item.url = meta("_menu_item_url"); if (entry.item.url.empty()) report.warnings.push_back(TrF("menu item '{0}' names a post that was not imported", item.title)); }
         } else {
             entry.item.url = meta("_menu_item_url");
         }
@@ -720,14 +725,14 @@ bool ImportWordPress(const std::string& wxrXml, const ImportOptions& options, Si
         for (const Page* page : SortedPages(site, PageOrder::Stored)) {
             if (page->kind == "page" && page->IsPublished()) menu.items.push_back({page->title, page->slug, "", {}});
         }
-        if (!menu.items.empty()) { site.menus.push_back(menu); report.warnings.push_back("no menu in the export: a main menu of the published pages was made"); }
+        if (!menu.items.empty()) { site.menus.push_back(menu); report.warnings.push_back(Tr("no menu in the export: a main menu of the published pages was made")); }
     }
 
     // The media, when a fetcher was given.
     if (options.fetchMedia) {
         for (const auto& [url, local] : mediaMap) {
             if (options.fetchMedia(url, local)) report.fetched.emplace_back(url, local);
-            else report.warnings.push_back("could not fetch " + url);
+            else report.warnings.push_back(TrF("could not fetch {0}", url));
         }
     }
     return true;

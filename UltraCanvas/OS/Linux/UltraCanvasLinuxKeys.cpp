@@ -1,7 +1,8 @@
 // OS/Linux/UltraCanvasLinuxKeys.cpp
 // The X keysym to UCKeys table. See the header.
+// Version: 1.1.0 - the context-menu key (XK_Menu)
 // Version: 1.0.0
-// Last Modified: 2026-10-30
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxKeys.h"
@@ -58,6 +59,7 @@ namespace UltraCanvas {
             case XK_Alt_R: return UCKeys::RightAlt;
             case XK_Super_L: return UCKeys::LeftMeta;
             case XK_Super_R: return UCKeys::RightMeta;
+            case XK_Menu: return UCKeys::Menu;
 
                 // Number row (main row 0-9)
             case XK_0: return UCKeys::Key0;

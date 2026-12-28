@@ -13,6 +13,8 @@
 // page: it reaches its databases through the relay the page came from
 // (web/DbAdminRelayWeb.h) and asks for the user's token first; no file, no
 // server and no password of its own.
+// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN): the usage and an unknown option,
+//                  the catalogues read for them before the application starts
 // Version: 0.3.0 - the theme under the Own policy with AppTheme as the provider: the host's fonts
 // Version: 0.3.0 - relay connections (UltraDatabaseRelayUltraNet.h); the browser build
 // Version: 0.2.0 - SSH tunnels through UltraNet (UltraDatabaseSshTunnel.h)
@@ -27,8 +29,12 @@
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasSettingsFolder.h"
 #include "UltraCanvasSingleInstance.h"
+#include "UltraCanvasSystemLanguage.h"
 #include "UltraCanvasUtils.h"
+#include <UltraLocalisation/UltraLocalisation.h>
 #if defined(ULTRADBADMIN_WEB)
 #include "web/DbAdminRelayWeb.h"
 #ifdef ULTRACANVAS_HAS_VECTOR_PLUGIN
@@ -44,6 +50,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <filesystem>
 #include <string>
 
 #ifdef __linux__
@@ -68,20 +75,42 @@ namespace {
 // the window's destructor stops its threads before any static destructor runs.
 void SignalHandler(int) { UltraCanvasApplicationBase::RequestExitFromSignal(); }
 
+// The terminal's texts in the person's language: --help and an unknown
+// option end before the application starts, which is where the catalogues
+// are read otherwise (UltraCanvasApplicationBase::Initialize), so they are
+// read here the same way.
+void LoadTerminalLanguage() {
+    static bool loaded = false;
+    if (loaded) return;
+    loaded = true;
+    const std::filesystem::path settings = UltraCanvasSettingsFolder();
+    UltraLocalisation::SetFolders(NormalizePath(GetResourcesDir() + "media/locale/"),
+                                  settings.empty() ? std::string() : PathToUtf8(settings));
+    UltraLocalisation::Initialize("UltraDBAdmin", SystemLanguageTags());
+}
+
+// An option and what it does, the description in a column of its own
+// whatever length the option's text has in the language.
+std::string OptionLine(const std::string& option, const std::string& what) {
+    constexpr size_t kColumn = 16;
+    size_t width = 0;
+    for (const unsigned char c : option) width += (c & 0xC0) != 0x80;   // characters, not bytes
+    return "  " + option + std::string(width < kColumn ? kColumn - width : 1, ' ') + what + "\n";
+}
+
 void PrintUsage(const char* programName) {
-    std::printf(
-        "UltraDBAdmin - browse and query SQLite files, PostgreSQL and MySQL / MariaDB servers\n"
-        "Powered by the UltraCanvas framework\n"
-        "\n"
-        "Usage: %s [options]\n"
-        "\n"
-        "  (no options)    Open the UltraDBAdmin window\n"
-        "  -v, --version   Show version information\n"
-        "  -h, --help      Show this message\n"
-        "\n"
-        "Connections are kept in %s\n"
-        "(connections.json, no passwords; those are in vault/, encrypted).\n",
-        programName, UltraDBAdmin::DataDirectory().c_str());
+    LoadTerminalLanguage();
+    const std::string text =
+        Tr("UltraDBAdmin - browse and query SQLite files, PostgreSQL and MySQL / MariaDB servers") + "\n" +
+        Tr("Powered by the UltraCanvas framework") + "\n\n" +
+        TrF("Usage: {0} [options]", programName) + "\n\n" +
+        OptionLine(Tr("(no options)"), Tr("Open the UltraDBAdmin window")) +
+        OptionLine("-v, --version", Tr("Show version information")) +
+        OptionLine("-h, --help", Tr("Show this message")) + "\n" +
+        TrF("Connections are kept in {0}\n(connections.json, no passwords; those are in vault/, encrypted).",
+            UltraDBAdmin::DataDirectory()) +
+        "\n";
+    std::fputs(text.c_str(), stdout);
 }
 
 } // namespace
@@ -101,14 +130,15 @@ int main(int, char*[]) {
 #ifdef ULTRACANVAS_HAS_VECTOR_PLUGIN
     RegisterVectorFormatsPlugin();
 #endif
-    // The app's own theme under the policy: its colours, the host's fonts,
-    // again on every change of the desktop.
+    // The app's own theme under the policy: its colours, light or dark as
+    // the host asks, the host's fonts, again on every change of the desktop.
     app.SetThemePolicy(ThemePolicy::Own);
     app.SetThemeProvider([](const HostAppearance& host) {
-        UltraCanvasTheme theme = UltraDBAdmin::AppTheme();
+        UltraCanvasTheme theme = UltraDBAdmin::AppTheme(host.dark);
         theme.TakeHostFonts(host);
         return theme;
     });
+    UltraCanvasUIElement::SetFollowThemeByDefault(true);   // an Own policy leaves it to the app
     UltraDBAdmin::UseBrowserRelay();
     static UltraDBAdmin::DbAdminWindow window;
     if (!window.Initialize(std::string())) {   // nothing kept: the relay is the list
@@ -130,7 +160,8 @@ int main(int argc, char* argv[]) {
             std::printf("UltraDBAdmin %s\n", ULTRADBADMIN_VERSION);
             return EXIT_SUCCESS;
         }
-        std::fprintf(stderr, "Unknown option: %s\n\n", argv[i]);
+        LoadTerminalLanguage();
+        std::fprintf(stderr, "%s\n\n", TrF("Unknown option: {0}", argv[i]).c_str());
         PrintUsage(argv[0]);
         return EXIT_FAILURE;
     }
@@ -164,14 +195,16 @@ int main(int argc, char* argv[]) {
         app.SetDefaultWindowIcon(NormalizePath(GetResourcesDir() + "media/appicon/UltraDBAdmin.png"));
         UltraCanvasDialogManager::SetUseNativeDialogs(true);
         // Before the window: its elements are styled from the theme as they
-        // are made. The app's own theme under the policy: its colours, the
-        // host's fonts, again on every change of the desktop.
+        // are made, and follow it. The app's own theme under the policy: its
+        // colours, light or dark as the host asks (the desktop, Appearance.conf,
+        // the app's own look), the host's fonts, again on every change.
         app.SetThemePolicy(ThemePolicy::Own);
         app.SetThemeProvider([](const HostAppearance& host) {
-            UltraCanvasTheme theme = UltraDBAdmin::AppTheme();
+            UltraCanvasTheme theme = UltraDBAdmin::AppTheme(host.dark);
             theme.TakeHostFonts(host);
             return theme;
         });
+        UltraCanvasUIElement::SetFollowThemeByDefault(true);   // an Own policy leaves it to the app
         // A connection behind a bastion reaches its server through UltraNet's
         // SSH plug-in, and a relay's connections through its WebSocket.
         UltraDb_UseUltraNetSshTunnels();

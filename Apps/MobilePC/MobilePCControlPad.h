@@ -4,8 +4,8 @@
 // of two fingers is a right click), left and right buttons, the keyboard
 // button (the phone's keyboard types into the window in front on the TV), the
 // Apps button and a line saying where the desktop is.
-// Version: 0.1.0
-// Last Modified: 2026-11-24
+// Version: 0.1.1 - its colours follow the phone's dark mode while it runs (ApplyLook)
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -39,6 +39,11 @@ namespace MobilePC {
 
     class MobilePCControlPad {
     public:
+        MobilePCControlPad() = default;
+        ~MobilePCControlPad();
+        MobilePCControlPad(const MobilePCControlPad&) = delete;
+        MobilePCControlPad& operator=(const MobilePCControlPad&) = delete;
+
         // The phone's window (UltraCanvasAndroidDesktop::CreatePhoneWindow).
         bool Create();
         // The desktop moved to the external display or back to the phone.
@@ -48,8 +53,13 @@ namespace MobilePC {
         std::function<void()> onApps;
 
     private:
+        // The theme's colours, now and when the phone turns dark or light.
+        void ApplyLook();
+
+        int themeHandler = 0;
         std::shared_ptr<UltraCanvas::UltraCanvasWindowBase> window;
         std::shared_ptr<UltraCanvas::UltraCanvasLabel> status;
+        std::shared_ptr<UltraCanvas::UltraCanvasLabel> hint;
         std::shared_ptr<MobilePCTouchpad> touchpad;
     };
 

@@ -45,6 +45,8 @@
 //
 // Nothing here draws. The framework's "Get a local model" dialog and the
 // dashboard's Local models and Model topics pages are built on top of it.
+// Version: 0.6.0 - an integrated GPU's borrowed system memory counts
+//                  (Gpu::sharedMemoryBytes); HardwareProfile::npus
 // Version: 0.5.0 - catalogue sources (LocalAI galleries), Hugging Face
 //                  search, the accelerator per engine, no default gallery
 //                  address, installed models a catalogue no longer lists
@@ -56,7 +58,7 @@
 //                  topic, new models (ListTopics, ModelForTopic,
 //                  TopicPreferences, NewModels, ApplyTopicUpdates)
 // Version: 0.1.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-25
 // Author: UltraAI Module
 #pragma once
 
@@ -79,7 +81,7 @@ enum class DownloadPolicy { Never, Ask, Automatic };
 
 // How a model suits this computer (LocalRuntime::Fit).
 enum class ModelFit {
-    Recommended,   // fits the GPU's dedicated memory: full offload
+    Recommended,   // fits the memory the GPU can use: full offload
     RunsOnCpu,     // fits system memory; runs on the CPU (or partly offloaded)
     TooLarge,      // does not fit; refused by Ensure
     Unknown        // no requirements on record (a user-supplied file)
@@ -100,9 +102,21 @@ struct HardwareProfile {
         std::string vendor;             // "NVIDIA", "AMD", "Intel", "Apple"
         std::string model;
         uint64_t    videoMemoryBytes = 0;   // dedicated
+        uint64_t    sharedMemoryBytes = 0;  // system memory an integrated GPU may borrow; 0 for a card
         bool        discrete = false;
+
+        // What a model can be loaded into: the larger of the two. Not their
+        // sum - the dedicated part of an integrated GPU is a small slice of
+        // the same memory.
+        uint64_t UsableMemoryBytes() const {
+            return videoMemoryBytes > sharedMemoryBytes ? videoMemoryBytes : sharedMemoryBytes;
+        }
     };
     std::vector<Gpu> gpus;
+
+    // The neural processors found ("Intel(R) AI Boost"), by name. No engine
+    // of the runtime uses one yet; the list says what is there.
+    std::vector<std::string> npus;
 
     // The accelerators this machine can use, in preference order, derived
     // from the GPUs: "metal" on macOS, "vulkan" where a GPU is present on
@@ -111,7 +125,8 @@ struct HardwareProfile {
     // offered; they are never chosen automatically.
     std::vector<std::string> accelerators;
 
-    // The largest dedicated GPU memory among the GPUs; 0 without one.
+    // The most memory one of the GPUs can use (Gpu::UsableMemoryBytes); 0
+    // without a GPU.
     uint64_t LargestGpuMemoryBytes() const;
 
     // This platform's id, from compile-time macros.

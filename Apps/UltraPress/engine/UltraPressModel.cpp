@@ -1,5 +1,6 @@
 // Apps/UltraPress/engine/UltraPressModel.cpp
 // The content model: JSON in and out, the site folder, addresses, the page list.
+// Version: 0.9.2 - the messages of LoadSite and SaveSite through Tr
 // Version: 0.9.1 - a page's "tags"
 // Version: 0.9.1 - "navigation" in site.json
 // Version: 0.9.0 - "output" in site.json, "dark" in theme.json
@@ -8,11 +9,12 @@
 // Version: 0.7.0 - text in a block: paragraphs, locations, block paths
 // Version: 0.5.0 - "hosting" in site.json
 // Version: 0.1.0
-// Last Modified: 2026-10-16
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressModel.h"
 
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -24,6 +26,7 @@
 
 namespace fs = std::filesystem;
 using UltraCanvas::JSONValue;
+using UltraCanvas::TrF;
 
 namespace UltraPress {
 
@@ -381,12 +384,12 @@ bool LoadSite(const std::string& directory, Site& site, std::vector<std::string>
     const fs::path dir = UltraCanvas::PathFromUtf8(directory);
     std::error_code ec;
     if (!fs::is_directory(dir, ec)) {
-        errors.push_back(directory + ": not a folder");
+        errors.push_back(TrF("{0}: not a folder", directory));
         return false;
     }
     JSONValue json;
     if (!fs::exists(dir / "site.json", ec)) {
-        errors.push_back(directory + ": no site.json");
+        errors.push_back(TrF("{0}: no site.json", directory));
         return false;
     }
     if (!ParseJsonFile(dir / "site.json", json, errors)) return false;
@@ -421,7 +424,7 @@ static bool WriteJsonFile(const fs::path& path, const JSONValue& json, std::vect
     pretty.pretty = true;
     pretty.indentWidth = 2;
     if (!UltraCanvas::JSON::SerializeToFile(UltraCanvas::PathToUtf8(path), json, pretty)) {
-        errors.push_back(UltraCanvas::PathToUtf8(path) + ": cannot write");
+        errors.push_back(TrF("{0}: cannot write", UltraCanvas::PathToUtf8(path)));
         return false;
     }
     return true;
@@ -432,7 +435,7 @@ bool SaveSite(const std::string& directory, const Site& site, std::vector<std::s
     std::error_code ec;
     fs::create_directories(dir / "pages", ec);
     if (ec) {
-        errors.push_back(directory + ": cannot create: " + ec.message());
+        errors.push_back(TrF("{0}: cannot create: {1}", directory, ec.message()));
         return false;
     }
     bool ok = WriteJsonFile(dir / "site.json", SiteToJson(site), errors);

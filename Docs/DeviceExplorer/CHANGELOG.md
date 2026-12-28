@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.2.7*
+- **A theme of its own: System, Light or Dark.** A Theme button in the toolbar opens the choice (the panel's new `AddToolbarElement`; the demo page, which hosts the same panel, has none). System follows the desktop, Light and Dark hold for DeviceExplorer alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-11-19 *0.2.6*
 - **Network printers and eSCL scanners are found on macOS.** The macOS
   bundle came without UltraNet's `mdns` plug-in, the DNS-SD browser that the

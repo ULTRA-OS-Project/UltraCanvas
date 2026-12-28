@@ -57,6 +57,14 @@
         }
       ]
     },
+    "chatcube": {
+      "description": "What ChatCube for iPad needs besides UltraNet (scripts/ios-bootstrap-sysroot.sh --with-chatcube, which turns on net too), as on Android: SQLite for UltraDatabase (ChatCube Direct's message store), libsodium for UltraCrypt (the identity's keys, end-to-end encryption) and Opus for call audio. Video calls stay off: their VP8 codec is FFmpeg's, not in this sysroot.",
+      "dependencies": [
+        "sqlite3",
+        "libsodium",
+        "opus"
+      ]
+    },
     "gl": {
       "description": "GL surfaces (-DULTRACANVAS_ENABLE_GL=ON): ANGLE, OpenGL ES 3 and EGL on Metal (iOSPortInvestigation.md 5), built from the overlay in ports/angle - vcpkg's own port has no iOS build.",
       "dependencies": [

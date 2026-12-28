@@ -7,6 +7,7 @@
 // running query, the error codes a caller reacts to, a read-only connection,
 // and the schema introspection (columns and their defaults, keys, indexes,
 // foreign keys, triggers, views).
+// Version: 0.2.0 - MariaDB: the "mariadb" driver id, the server flavour, sequences, RETURNING, UUID / INET6, defaults
 // Version: 0.1.1 - the generated column over total: MySQL 8 refuses one over AUTO_INCREMENT
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -23,6 +24,7 @@
 #include <cstdio>
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <thread>
 #include <vector>
@@ -426,5 +428,137 @@ TEST(mysql_introspection) {
     REQUIRE(UltraDb_QuoteQualifiedName(c, db, "odd`name", quoted).success);
     REQUIRE_EQ(quoted, "`" + db + "`.`odd``name`");
     REQUIRE(UltraDb_Exec(c, "DROP VIEW ultradb_my_v; DROP TABLE ultradb_my_line, ultradb_my_order").success);
+    UltraDb_CloseConnection(c);
+}
+
+// ===== MARIADB =====
+// The same driver serves MySQL and MariaDB. CI runs this file twice: against
+// the runner's MySQL 8, and against a MariaDB server opened with the driver
+// id "mariadb" (ULTRADB_TEST_MYSQL_DRIVER / _FLAVOUR, test_mysql.h).
+
+TEST(mysql_server_is_the_flavour_asked_for) {
+    const std::string c = "my-flavour";
+    if (!ultradb_test::OpenMysqlTestConnection(c)) return;
+    const std::string flavour = ultradb_test::MysqlEnv("ULTRADB_TEST_MYSQL_FLAVOUR", "");
+    UltraDbResultSet rs;
+    REQUIRE(UltraDb_Query(c, "SELECT VERSION() AS v", {}, rs).success);
+    std::printf("         server %s, driver id \"%s\"\n", rs.Row(0)["v"].AsString().c_str(),
+                ultradb_test::MysqlEnv("ULTRADB_TEST_MYSQL_DRIVER", "mysql"));
+    if (flavour == "mariadb") REQUIRE(ultradb_test::ServerIsMariaDb(c));
+    if (flavour == "mysql") REQUIRE(!ultradb_test::ServerIsMariaDb(c));
+    UltraDb_CloseConnection(c);
+}
+
+// "mariadb" is the driver's other id: a connection registered under it opens,
+// reports the id it was given, and runs what a "mysql" one does - whichever
+// of the two servers is behind it.
+TEST(mysql_mariadb_driver_id_is_the_same_driver) {
+    REQUIRE(UltraDatabase_GetDriver("mysql") == UltraDatabase_GetDriver("mariadb"));
+    const std::string c = "my-mariadb-id";
+    if (!ultradb_test::OpenMysqlTestConnection(c)) return;
+    UltraDbConnectionInfo info;
+    REQUIRE(UltraDb_GetConnectionInfo(c, info).success);
+    REQUIRE_EQ(info.driver, std::string(ultradb_test::MysqlEnv("ULTRADB_TEST_MYSQL_DRIVER", "mysql")));
+    UltraDb_CloseConnection(c);
+
+    UltraDbConnectionConfig cfg;
+    cfg.name     = "my-mariadb-alias";
+    cfg.driver   = "mariadb";
+    cfg.database = ultradb_test::MysqlEnv("ULTRADB_TEST_MYSQL_DB", "");
+    cfg.host     = ultradb_test::MysqlEnv("ULTRADB_TEST_MYSQL_HOST", "/run/mysqld/mysqld.sock");
+    cfg.port     = std::atoi(ultradb_test::MysqlEnv("ULTRADB_TEST_MYSQL_PORT", "0"));
+    cfg.user     = ultradb_test::MysqlEnv("ULTRADB_TEST_MYSQL_USER", "");
+    cfg.tls      = UltraDbTls::Disable;
+    REQUIRE(UltraDb_RegisterConnection(cfg).success);
+    UltraDbResultSet rs;
+    REQUIRE(UltraDb_Query(cfg.name, "SELECT ? + 1 AS n", { 41 }, rs).success);
+    REQUIRE_EQ(rs.Row(0)["n"].AsInt64(), (int64_t)42);
+    UltraDb_CloseConnection(cfg.name);
+}
+
+// What only MariaDB has, through the API: sequences listed as sequences and
+// advanced with NEXTVAL, INSERT ... RETURNING handing its rows back from a
+// prepared statement, the UUID and INET6 types (10.7+) as text both ways,
+// and COLUMN_DEFAULT, which MariaDB writes as SQL ('text', NULL, an
+// expression) where MySQL writes the bare value.
+TEST(mariadb_sequences_returning_types_and_defaults) {
+    const std::string c = "my-mariadb";
+    if (!ultradb_test::OpenMysqlTestConnection(c)) return;
+    if (!ultradb_test::ServerIsMariaDb(c)) {
+        std::printf("         [SKIP] the server is MySQL\n");
+        UltraDb_CloseConnection(c);
+        return;
+    }
+    const std::string db = ultradb_test::MysqlEnv("ULTRADB_TEST_MYSQL_DB", "");
+    REQUIRE(UltraDb_Exec(c, "DROP TABLE IF EXISTS ultradb_maria_t; DROP SEQUENCE IF EXISTS ultradb_maria_seq").success);
+
+    REQUIRE(UltraDb_Exec(c, "CREATE SEQUENCE ultradb_maria_seq START WITH 100 INCREMENT BY 5").success);
+    std::vector<UltraDbObjectSummary> objects;
+    REQUIRE(UltraDb_ListObjects(c, db, objects).success);
+    bool sequence = false;
+    for (const auto& o : objects)
+        if (o.name == "ultradb_maria_seq") sequence = o.kind == UltraDbObjectKind::Sequence;
+    REQUIRE(sequence);
+    UltraDbResultSet rs;
+    REQUIRE(UltraDb_Query(c, "SELECT NEXTVAL(ultradb_maria_seq) AS a, NEXTVAL(ultradb_maria_seq) AS b", {}, rs).success);
+    REQUIRE_EQ(rs.Row(0)["a"].AsInt64(), (int64_t)100);
+    REQUIRE_EQ(rs.Row(0)["b"].AsInt64(), (int64_t)105);
+
+    UltraDbResultSet version;
+    REQUIRE(UltraDb_Query(c, "SELECT (SUBSTRING_INDEX(VERSION(), '.', 1) * 100 +"
+                             " SUBSTRING_INDEX(SUBSTRING_INDEX(VERSION(), '.', 2), '.', -1)) AS v", {}, version).success);
+    const bool hasUuid = version.Row(0)["v"].AsInt64() >= 1007;   // UUID and INET6 since 10.7 (INET6 10.5)
+
+    REQUIRE(UltraDb_Exec(c, std::string(
+        "CREATE TABLE ultradb_maria_t(id INT AUTO_INCREMENT PRIMARY KEY,"
+        " name VARCHAR(40) NOT NULL DEFAULT 'it''s',"
+        " n INT DEFAULT (1 + 1), maybe INT DEFAULT NULL,"
+        " seq BIGINT NOT NULL DEFAULT NEXTVAL(ultradb_maria_seq)") +
+        (hasUuid ? ", u UUID, addr INET6" : "") + ") ENGINE=InnoDB").success);
+
+    // RETURNING, prepared and with bound values: the inserted rows come back.
+    UltraDbResultSet returned;
+    REQUIRE(UltraDb_Query(c, "INSERT INTO ultradb_maria_t(name) VALUES (?), (?) RETURNING id, name, n, seq",
+                          { "first", "second" }, returned).success);
+    REQUIRE_EQ(returned.Size(), (size_t)2);
+    REQUIRE_EQ(returned.Row(1)["name"].AsString(), std::string("second"));
+    REQUIRE_EQ(returned.Row(0)["n"].AsInt64(), (int64_t)2);
+    REQUIRE_EQ(returned.Row(0)["seq"].AsInt64(), (int64_t)110);
+    UltraDbResultSet deleted;
+    REQUIRE(UltraDb_Query(c, "DELETE FROM ultradb_maria_t WHERE name = ? RETURNING id",
+                          { "first" }, deleted).success);
+    REQUIRE_EQ(deleted.Size(), (size_t)1);
+
+    if (hasUuid) {
+        const std::string uuid = "123e4567-e89b-12d3-a456-426614174000";
+        REQUIRE(UltraDb_Exec(c, "UPDATE ultradb_maria_t SET u = ?, addr = ? WHERE name = ?",
+                             { uuid, "2001:db8::1", "second" }).success);
+        UltraDbResultSet typed;
+        REQUIRE(UltraDb_Query(c, "SELECT u, addr FROM ultradb_maria_t WHERE u = ?", { uuid }, typed).success);
+        REQUIRE_EQ(typed.Size(), (size_t)1);
+        REQUIRE_EQ(typed.Row(0)["u"].AsString(), uuid);
+        REQUIRE_EQ(typed.Row(0)["addr"].AsString(), std::string("2001:db8::1"));
+    }
+
+    UltraDbTableSchema t;
+    REQUIRE(UltraDb_DescribeTable(c, db, "ultradb_maria_t", t).success);
+    const UltraDbColumnSchema* name = ColumnOf(t, "name");
+    REQUIRE(name && name->hasDefault);
+    REQUIRE_EQ(name->defaultExpression, std::string("'it''s'"));
+    const UltraDbColumnSchema* n = ColumnOf(t, "n");
+    REQUIRE(n && n->hasDefault && n->defaultExpression.find('1') != std::string::npos);
+    const UltraDbColumnSchema* maybe = ColumnOf(t, "maybe");
+    REQUIRE(maybe && maybe->nullable && !maybe->hasDefault);
+    const UltraDbColumnSchema* seq = ColumnOf(t, "seq");
+    REQUIRE(seq && seq->hasDefault);
+    std::string lowered = seq->defaultExpression;
+    std::transform(lowered.begin(), lowered.end(), lowered.begin(), ::tolower);
+    REQUIRE(lowered.find("nextval") != std::string::npos);
+    if (hasUuid) {
+        const UltraDbColumnSchema* u = ColumnOf(t, "u");
+        REQUIRE(u && u->valueType == UltraDbType::Text && u->nullable);
+    }
+
+    REQUIRE(UltraDb_Exec(c, "DROP TABLE ultradb_maria_t; DROP SEQUENCE ultradb_maria_seq").success);
     UltraDb_CloseConnection(c);
 }

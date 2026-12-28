@@ -3,6 +3,12 @@
 // backend. Applications include UltraCanvasDesktopShell.h instead; this
 // header exists so OS/<Platform>/UltraCanvas*DesktopShell.cpp and the shared
 // core agree on one set of entry points.
+// Version: 1.17.0 - MonitorSizeFromEdid, SetMonitorSize
+// Version: 1.16.0 - MonitorModelFromEdid, MonitorModelFromMakeAndModel, IsBuiltInConnection
+// Version: 1.15.0 - ULTRACANVAS_LAUNCHER_COUNTS_NATIVE (UltraCanvasLauncherCounts on Linux/BSD)
+// Version: 1.14.0 - macOS: GetScreenSize, ListScreens and GetPointerPosition native
+//                  (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
+// Version: 1.14.0 - SystemDesktopSwitchUnavailableReason(how)
 // Version: 1.13.0 - GetPointerPosition
 // Version: 1.12.0 - EmbeddedHost: an in-program window manager answers where
 //                  no native backend does (Android's desktop mode)
@@ -19,7 +25,7 @@
 // Version: 1.4.0 - DesktopReplacement::Instead, the tray host, EndSession
 // Version: 1.3.0 - the Windows backend; ListNativeApplications;
 //                  in place of the system's desktop
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASDESKTOPSHELLBACKEND_H
@@ -34,6 +40,13 @@
     defined(__OpenBSD__) || defined(__NetBSD__) || defined(_WIN32)
     #define ULTRACANVAS_DESKTOPSHELL_NATIVE 1
 #endif
+// The numbers programs put on their icons (UltraCanvasLauncherCounts):
+// heard on the session bus in OS/Linux/UltraCanvasLinuxLauncherEntry.cpp,
+// the fallback in core/UltraCanvasDesktopShell.cpp elsewhere.
+#if (defined(__linux__) && !defined(__ANDROID__)) || defined(__FreeBSD__) || \
+    defined(__OpenBSD__) || defined(__NetBSD__)
+    #define ULTRACANVAS_LAUNCHER_COUNTS_NATIVE 1
+#endif
 // macOS has no window-list backend, but its applications are listed and
 // started natively (OS/MacOS/UltraCanvasMacOSApplications.mm):
 // ListNativeApplications and LaunchShortcut come from there, every other
@@ -47,6 +60,11 @@
         // from
         // OS/MacOS/UltraCanvasMacOSScreenCapture.mm
         #define ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE 1
+        // ...and its displays and the mouse pointer are asked natively
+        // (Quartz Display Services): GetScreenSize, ListScreens and
+        // GetPointerPosition come from
+        // OS/MacOS/UltraCanvasMacOSScreens.cpp
+        #define ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS 1
     #endif
 #endif
 
@@ -112,7 +130,29 @@ namespace DesktopShellBackend {
     bool GetScreenSize(int& width, int& height);
     // Every monitor, any order; empty when the platform tells none apart.
     std::vector<DesktopScreenInfo> ListScreens();
-    // Where the mouse pointer is, in the pixels of ListScreens; false (with
+    // For ListScreens' DesktopScreenInfo::model and builtIn, the parts no
+    // platform has to itself (core/UltraCanvasDesktopShell.cpp).
+    // The name in a monitor's EDID - the display descriptor 0xFC of its base
+    // block, "DELL U2720Q"; empty when there is none, or `edid` is none.
+    std::string MonitorModelFromEdid(const unsigned char* edid, size_t size);
+    // How large the picture is, in millimetres, by the same block; false when
+    // the monitor gives no size (a projector), or `edid` is none.
+    bool MonitorSizeFromEdid(const unsigned char* edid, size_t size, int& widthMillimetres, int& heightMillimetres);
+    // Give `screen` that size - every backend's one way to: turned as the
+    // screen's rectangle is, and left at 0 where it is no size a monitor has
+    // (nothing, or an aspect ratio sent in its place). `inventedDpi` is the
+    // resolution the platform makes a size up from when the monitor gave
+    // none - 72 on macOS, 96 on an X server; a size that is exactly that is
+    // not taken either. 0 where the size is the monitor's own for certain.
+    void SetMonitorSize(DesktopScreenInfo& screen, int widthMillimetres, int heightMillimetres, double inventedDpi = 0);
+    // The model from the two texts a Wayland compositor gives: the model, or
+    // the make where the model is only a number ("0x40F5"); empty when it
+    // knows neither ("Unknown").
+    std::string MonitorModelFromMakeAndModel(const std::string& make, const std::string& model);
+    // Whether a connection's name ("eDP-1", "LVDS1", "DSI-1") is that of a
+    // panel inside the computer. X11 and Wayland name them alike.
+    bool IsBuiltInConnection(const std::string& connection);
+    // Where the mouse pointer is, in the units of ListScreens; false (with
     // 0,0) where the platform does not say.
     bool GetPointerPosition(int& x, int& y);
     bool ReserveScreenEdges(uint64_t id, int left, int right, int top, int bottom);
@@ -149,6 +189,14 @@ namespace DesktopShellBackend {
     // application's tile, a desktop program's shortcut icon - as a cached
     // PNG file; "" when the shell lists no application under it.
     std::string AppUserModelIdIconFile(const std::string& appUserModelId, int size);
+    // From an MSIX package: start `program` (a full path), with `arguments`,
+    // as the application the package manifest declares for it, so it runs
+    // under its own AppUserModelID - its toasts headed with its own name and
+    // a click on one reaching its own activator. False, having started
+    // nothing, outside a package, for a program the manifest makes no
+    // application of, or when Windows refuses: the caller starts it as a
+    // plain process then.
+    bool LaunchPackageProgram(const std::string& program, const std::vector<std::string>& arguments);
 #endif
 
     // In place of the system's desktop (UltraCanvasDesktopShell.h). The core
@@ -160,10 +208,11 @@ namespace DesktopShellBackend {
                               DesktopReplacement how, std::string& error);
     bool RestoreSystemDesktop(std::string& error);
     bool IsSystemDesktopRunning();
-    // Why a platform that has the switch cannot use it from this copy of the
-    // program, in a sentence for the user; "" when it can, or when the
-    // platform has no such switch at all.
-    std::string SystemDesktopSwitchUnavailableReason();
+    // Why a platform that has the switch cannot make it this way (`how`,
+    // Beside or Instead) - from this copy of the program, or on this version
+    // of the system - in a sentence for the user; "" when it can, or when
+    // the platform has no such switch at all.
+    std::string SystemDesktopSwitchUnavailableReason(DesktopReplacement how);
 
     // The end of the session, and the lock.
     bool CanEndSession();

@@ -1,5 +1,16 @@
 // UltraCanvasWindowBase.cpp
 // Fixed implementation of cross-platform window management system
+// Version: 1.16.0 - Create() centres a Standard or Dialog window that has a parentWindow and no
+//                  position on that parent: unplaced, it opened at the platform's default (the
+//                  primary monitor on Windows, the main screen on macOS), not on the parent's
+//                  monitor; FindActiveWindow and CenterOnActiveWindow
+// Version: 1.15.1 - a popup's own window at a negative place on the screen (its window on a monitor
+//                  left of or above the primary one) is put there when made: Windows and macOS read a
+//                  negative configured position as none given, and the menu opened elsewhere
+// Version: 1.15.0 - IsAlive: the registry of live windows, asked by pointer; the destructor has
+//                  its elements forget the window before it releases them (ForgetDestroyedWindow)
+// Version: 1.14.1 - a resize event ends with TellMoveWithResize: on X11 a move comes as one, and
+//                  onWindowMove never heard it
 // Version: 1.14.0 - Tab skips the elements inside a hidden container (a closed tool panel's controls)
 // Version: 1.13.0 - HandlePopupEscapeKey: one popup per Escape press; the release closes nothing
 // Version: 1.12.0 - a popup's own window is kept above its window only (its parent), not above every
@@ -31,7 +42,7 @@
 // Version: 1.4.0 - popups composite at their opacity (SetPopupOpacity), mixed with
 //                  the window content beneath, so a popup can fade as a whole
 // Version: 1.3.3 - PerformClose() closes transient child windows so no orphaned modal survives its parent
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindow.h"
@@ -244,6 +255,12 @@ namespace UltraCanvas {
         LiveWindows().push_back(this);
     }
 
+    bool UltraCanvasWindowBase::IsAlive(const UltraCanvasWindowBase* win) {
+        if (!win) return false;
+        const auto& live = LiveWindows();
+        return std::find(live.begin(), live.end(), win) != live.end();
+    }
+
     void UltraCanvasWindowBase::ForgetFocusedElement(UltraCanvasUIElement* element) {
         if (!element) return;
         UltraCanvasWindowBase* own = element->GetWindow();
@@ -270,6 +287,19 @@ namespace UltraCanvas {
         _focusedElement = nullptr;
         auto& live = LiveWindows();
         live.erase(std::remove(live.begin(), live.end(), this), live.end());
+        // The elements forget the window before it releases them. Its
+        // platform part has been destroyed already and its own members go
+        // as this body ends, so an element that reached for it on its way
+        // out - ending a file operation hid the busy pointer through it,
+        // others take an event filter or an overlay off it - called into a
+        // half-destroyed window; one kept alive elsewhere would have kept a
+        // dangling pointer for good. The window's own pointer to itself
+        // stays: what is left of its destruction is its own.
+        for (const auto& child : Children()) {
+            if (child) static_cast<UltraCanvasUIElement*>(child.get())->ForgetDestroyedWindow();
+        }
+        if (horizontalScrollbar) horizontalScrollbar->ForgetDestroyedWindow();
+        if (verticalScrollbar) verticalScrollbar->ForgetDestroyedWindow();
         debugOutput << "UltraCanvas: Window deleted" << std::endl;
     }
 
@@ -621,6 +651,8 @@ namespace UltraCanvas {
                 ClosePopupsIfWindowMoved();
                 _needsPopupHostSync = true;
                 RequestRedraw();
+                // Last: what onWindowMove calls may close this window
+                TellMoveWithResize();
                 return true;
 
             case UCEventType::WindowMove:
@@ -1395,6 +1427,14 @@ namespace UltraCanvas {
             return false;
         }
         UltraCanvasWindowBase* host = window.get();
+        // Left of or above the primary monitor's corner the place is
+        // negative, which a window's configured position reads as "none
+        // given" (Windows, macOS): the window was made at the system's
+        // place - the menu of a program on such a monitor opened on another
+        // one, or nowhere to be seen - and SyncPopupHost, comparing with
+        // the configured position, never moved it. Put there now, as the
+        // tooltip's window is.
+        if (at.x < 0 || at.y < 0) host->SetWindowPosition(at.x, at.y);
         host->hostedPopupOwner = this;
         host->hostedPopup = pe.element;
         host->SelectMouseCursor(currentMouseCursor);
@@ -1771,6 +1811,15 @@ namespace UltraCanvas {
                 _created = true;
                 // Seed full-window dirty rect so the first frame paints.
                 AddDirtyRectangle(Rect2Di(0, 0, config_.width, config_.height));
+                // A window that belongs to another and was given no place
+                // opens over it, on its monitor. Unplaced, Windows and macOS
+                // put it at their default on the primary monitor, wherever
+                // the parent is; X11 window managers vary.
+                if (config_.parentWindow && config_.parentWindow != this &&
+                    config_.x < 0 && config_.y < 0 &&
+                    (config_.type == WindowType::Standard || config_.type == WindowType::Dialog)) {
+                    CenterOnParent(config_.parentWindow);
+                }
             } else {
                 debugOutput << "UltraCanvasWindowBase::Create CreateRenderContext failed" << std::endl;
             }
@@ -2015,6 +2064,26 @@ namespace UltraCanvas {
             y = std::max(sy, std::min(y, sy + sh - wh));
         }
         SetWindowPosition(x, y);
+    }
+
+    UltraCanvasWindowBase* UltraCanvasWindowBase::FindActiveWindow(const UltraCanvasWindowBase* exclude) {
+        auto* app = UltraCanvasApplication::GetInstance();
+        if (!app) return nullptr;
+        UltraCanvasWindowBase* focused = app->GetFocusedWindow();
+        if (focused && focused != exclude) return focused;
+        for (auto& win : app->GetWindows()) {
+            if (win && win.get() != exclude && win->IsWindowVisible() &&
+                win->GetConfig().type != WindowType::Dialog &&
+                win->GetConfig().type != WindowType::Tooltip &&
+                win->GetConfig().type != WindowType::Popup) {
+                return win.get();
+            }
+        }
+        return nullptr;
+    }
+
+    void UltraCanvasWindowBase::CenterOnActiveWindow() {
+        if (UltraCanvasWindowBase* active = FindActiveWindow(this)) CenterOnParent(active);
     }
 
     void UltraCanvasWindowBase::CenterOnScreenOfWindow(UltraCanvasWindowBase* referenceWindow) {

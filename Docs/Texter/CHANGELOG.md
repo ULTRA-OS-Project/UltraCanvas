@@ -1,3 +1,120 @@
+#### 2026-12-27 *1.107*
+- **A space in the wrong place is corrected as you type.** "mor eintelligent"
+  becomes "more intelligent", "t he" "the" and "ofthe" "of the", with *Correct
+  Spelling as You Type* on; Ctrl+Z takes it back. The suggestions of a marked
+  word (F7, right-click) offer both words put right.
+
+#### 2026-12-26 *1.106*
+- **Checkboxes in Markdown are real ones.** `- [ ]` and `- [x]` show a box, and a
+  click on it ticks the item or takes the tick away - in the text too, so there
+  is no `x` to type any more. Undo takes a click back, and the caret stays where
+  it is. Enter after a ticked item goes on with an open box.
+- **Bold, Italic, Superscript and Subscript switch the format on and off.** With
+  the caret in a word and nothing selected, the button formats that word; it no
+  longer writes "bold text" into a line that has text. A second click takes the
+  format off again, and the button is shown pressed where the text has it.
+  - The example text comes only on an empty line, and is selected whole in every
+    language; with accented or non-Latin letters the selection was off.
+  - A selection of several lines is formatted line by line, and a list's markers
+    are left out of it.
+  - *Code* puts the selected lines in a code block and takes them out again.
+    *Link* makes the selection or the word at the caret the title and leaves the
+    address selected. A table goes below the line the caret is in.
+- **Formats inside one another are shown**, such as bold and italic at once. The
+  underscores of `my_file_name` and the stars of `2 * 3 * 4` stay as typed.
+- **The list buttons of the Markdown toolbar switch a list on and off.** Every
+  click put another marker in front of the line, until it read
+  `1. 1. - - - - text`. Now the second click takes the list off all the selected
+  lines again, and another list button changes the kind of list: bullets become
+  numbers, numbers a checklist. Quote and the headings work the same way.
+  - A line that already has markers piled up is put right by the next click on a
+    list button, and a checkbox typed as `[ x]` becomes a proper `[x]`.
+  - Numbers count up through the selected lines and go on from the list above.
+  - With the caret in a line of text and nothing selected, the button makes that
+    line a list item. It no longer writes "list item" into it: only an empty
+    line gets the example text, and a second click takes that away as well.
+  - A button is shown pressed when all the selected lines have its format,
+    which is when a click takes it away.
+- **Two rows selected from the bottom up both show their bullet.** The first one,
+  where the caret is, showed the `-` it is typed with.
+
+#### 2026-12-25 *1.105*
+- **UltraTexter has a desktop entry on Linux.** `make install` puts it in the
+  application menu with its icon, and a desktop offers it under *Open with* for
+  text, source code, Markdown, CSV, JSON and XML. In the Windows Start menu it
+  is listed as UltraTexter now, no longer under its program's name Texter.
+
+#### 2026-12-23 *1.104*
+- **Misspelled words can be corrected as you type** (*Edit → Spelling → Correct
+  Spelling as You Type*, off until you switch it on): "teh" becomes "the" at the
+  space after it. Only where there is no doubt what was meant; Ctrl+Z right
+  after it brings the word back, which is then left alone. In plain text,
+  Markdown and word-processing documents, not in source code.
+- **F7 opens the suggestions of a misspelled word**, the one at or before the
+  caret: arrow keys and Enter choose one, F7 again goes to the one before. Also
+  as *Edit → Spelling → Spelling Suggestions*. The context-menu key and
+  Shift+F10 open the editor's menu at the caret.
+- **A replacement list of your own** (*Edit → Spelling → Replacement List...*):
+  "mfg" becomes "Mit freundlichen Grüßen" at the space after it, while *Correct
+  Spelling as You Type* is on. *Add to Replacement List...* below the suggestions
+  of a misspelled word adds that word. The list is shared with the other
+  UltraCanvas applications.
+- **The closest suggestion is the first one**: "wich" offers "which" at the top,
+  so F7 and Enter correct it.
+
+#### 2026-12-18 *1.103*
+- **View > Tab List Order: the drop-down list left of the tab bar lists the
+  tab used last first.** With many files open, the one just left is the
+  second entry, not somewhere in the middle. The submenu also offers the
+  tab bar's own order and alphabetical; the choice is kept in `config.ini`
+  (`tabListOrder`).
+- **Tab List Order and Dark Mode: Document Background are the program's,
+  not one window's.** A change in one window reaches every open Texter
+  window at once. Before, the other windows kept the old setting until the
+  next start, and the next time one of them saved its settings it wrote
+  the old value back over the new one.
+
+#### 2026-12-17 *1.102*
+- **A new window (File > New Window) opens over the editor it came from**,
+  on that editor's monitor. It opened where the system puts a new window -
+  on Windows and macOS the primary monitor, wherever the editor was.
+
+#### 2026-12-16 *1.101*
+- **A program that starts UltraTexter with a file can ask whether it was
+  read.** `UltraCanvasTextEditor::LineCountOf` (and the window manager's, over
+  every window) gives the lines of the tab holding a file, or says that none
+  holds it - what MobilePC logs after handing Texter a file. Nothing changes
+  in UltraTexter itself.
+
+#### 2026-12-13 *1.100*
+- **A tab dropped on another editor window is found by that window's
+  content.** The window under the drop was looked for from the corner of
+  its frame with the size of its content, so the strip of the title bar
+  counted as the editor and the same strip at the bottom did not - on
+  Windows and macOS always, on Linux since the framework reports the
+  frame's corner there too. It is measured from the content's corner now.
+- **At a display scale above 100 % a dropped tab reaches the window under
+  it.** The drop point arrived in the dragging window's logical units and
+  was compared with the other windows' corners in the screen's pixels, so
+  on Linux (X11) and Windows at 150 % or 200 % the tab missed the window it
+  was dropped on and a new window was made instead. The point is turned
+  into the screen's own units first.
+- **A tab dropped on no window opens its new window at the drop point.**
+  The new window appeared wherever the system puts a new window; its
+  frame's corner is now where the tab was let go (the window manager may
+  still shift it to keep it on the screen).
+- **A tab dragged out and let go over its own window stays in it.** It
+  opened a new window even when it was dropped on the editor it came from;
+  it now keeps its place in the tab bar. Dropped on the window's title bar
+  or beside the window it still opens a new window.
+
+#### 2026-12-12 *1.99*
+- **View > Theme: System, Light or Dark for UltraTexter alone.** The theme followed the desktop, and
+  Toggle Theme wrote the desktop-wide `Appearance.conf` - it switched every UltraCanvas application.
+  The new submenu and Toggle Theme now set UltraTexter's own look (`Appearance.UltraTexter.conf`, the
+  framework's `SetAppLook`): it applies at once, is kept for the next start and leaves the other
+  applications as they are. System goes back to following the desktop.
+
 #### 2026-12-11 *1.98*
 - **Go to Line is the library's dialog.** It looks and works as before, with
   one difference: an answer that is not a line number (letters, or nothing)

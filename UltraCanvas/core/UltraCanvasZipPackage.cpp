@@ -6,6 +6,8 @@
 // flag — the ODF package readers in LibreOffice/OpenOffice reject archives
 // whose "mimetype" entry uses a data descriptor (general-purpose bit 3).
 // Both ends open their file through OpenFileUtf8, never miniz's own fopen.
+// Version: 1.4.3 - the read callback of OpenFromMemory is UltraCanvasZipMemoryRead.h's, shared with the
+//                  eBook and spreadsheet readers
 // Version: 1.4.2 - OpenFromMemory reads through a callback of its own: miniz's adds an
 //                  offset from a damaged directory to the buffer unchecked (found by
 //                  ZipPackageFuzzer in CI)
@@ -14,10 +16,11 @@
 //                  (SetMaxEntrySize) before miniz allocates it (found by ODGReaderFuzzer)
 // Version: 1.3.0 - UCZipInflateRaw
 // Version: 1.2.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasZipPackage.h"
+#include "UltraCanvasZipMemoryRead.h"
 
 #include "miniz.h"
 
@@ -40,23 +43,6 @@ struct UCZipPackageReader::Impl {
     std::vector<uint8_t> memory;
     bool open = false;
 };
-
-namespace {
-
-// miniz's read callback over OpenFromMemory's bytes. Its own
-// (mz_zip_reader_init_mem) adds the offset to the buffer before it looks
-// whether the offset lies inside - undefined for the offset a damaged
-// directory names, though it then copies nothing.
-size_t ReadPackageMemory(void* opaque, mz_uint64 offset, void* buffer, size_t count) {
-    const auto* memory = static_cast<const std::vector<uint8_t>*>(opaque);
-    if (offset >= memory->size()) return 0;
-    const size_t n = static_cast<size_t>(
-            std::min<mz_uint64>(memory->size() - offset, count));
-    std::memcpy(buffer, memory->data() + static_cast<size_t>(offset), n);
-    return n;
-}
-
-}  // namespace
 
 UCZipPackageReader::UCZipPackageReader() : impl_(std::make_unique<Impl>()) {}
 
@@ -96,7 +82,7 @@ bool UCZipPackageReader::OpenFromMemory(std::vector<uint8_t> data) {
     lastError_.clear();
     std::memset(&impl_->zip, 0, sizeof(impl_->zip));
     impl_->memory = std::move(data);
-    impl_->zip.m_pRead = ReadPackageMemory;
+    impl_->zip.m_pRead = UCZipReadMemory;   // not miniz's own: UltraCanvasZipMemoryRead.h
     impl_->zip.m_pIO_opaque = &impl_->memory;
     if (impl_->memory.empty() ||
         !mz_zip_reader_init(&impl_->zip, impl_->memory.size(), 0)) {

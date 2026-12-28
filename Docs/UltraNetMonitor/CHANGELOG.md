@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.20*
+- **A theme of its own: System, Light or Dark.** A Theme button at the end of the toolbar opens the choice. System follows the desktop, Light and Dark hold for UltraNetMonitor alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-11-14 *0.19*
 - **No bright divider in dark.** The bar between the process list and the
   connection list was a fixed light grey with a light handle; it now takes

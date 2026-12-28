@@ -1,12 +1,19 @@
 // Apps/UltraDBAdmin/engine/DbAdminSqliteTable.cpp
+// Version: 0.2.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminSqliteTable.h"
+
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <set>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+
 namespace {
 
 char LowerAscii(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
@@ -69,7 +76,7 @@ bool ParseColumn(const std::vector<SqlToken>& t, size_t from, size_t to,
     while (k < to && t[k].kind == SqlToken::Kind::Word && !StartsConstraint(t[k])) ++k;
     if (k > from + 1 && k < to && IsPunct(t[k], '(')) {
         const size_t after = SkipGroup(t, k, to);
-        if (!after) { error = "the type of " + column.name + " does not close its parenthesis"; return false; }
+        if (!after) { error = TrF("the type of {0} does not close its parenthesis", column.name); return false; }
         k = after;
     }
     column.typeBegin = k > from + 1 ? t[from + 1].begin : column.nameEnd;
@@ -82,23 +89,23 @@ bool ParseColumn(const std::vector<SqlToken>& t, size_t from, size_t to,
     while (k < to) {
         const size_t start = k;
         if (word(k, "CONSTRAINT")) {
-            if (k + 2 >= to) { error = "a CONSTRAINT name in " + column.name + " names nothing"; return false; }
+            if (k + 2 >= to) { error = TrF("a CONSTRAINT name in {0} names nothing", column.name); return false; }
             k += 2;
         }
         const std::string kw = Upper(t[k].text);
         std::string kind = kw;
         if (t[k].kind != SqlToken::Kind::Word) {
-            error = "\"" + t[k].text + "\" in the definition of " + column.name + " is not understood";
+            error = TrF("\"{0}\" in the definition of {1} is not understood", t[k].text, column.name);
             return false;
         }
         if (kw == "PRIMARY") {
-            if (!word(k + 1, "KEY")) { error = "PRIMARY without KEY in " + column.name; return false; }
+            if (!word(k + 1, "KEY")) { error = TrF("PRIMARY without KEY in {0}", column.name); return false; }
             k += 2;
             if (word(k, "ASC") || word(k, "DESC")) ++k;
             conflict();
             if (word(k, "AUTOINCREMENT")) { ++k; autoincrement = true; }
         } else if (kw == "NOT") {
-            if (!word(k + 1, "NULL")) { error = "NOT without NULL in " + column.name; return false; }
+            if (!word(k + 1, "NULL")) { error = TrF("NOT without NULL in {0}", column.name); return false; }
             kind = "NOT NULL";
             k += 2;
             conflict();
@@ -107,14 +114,14 @@ bool ParseColumn(const std::vector<SqlToken>& t, size_t from, size_t to,
             conflict();
         } else if (kw == "CHECK") {
             const size_t after = SkipGroup(t, k + 1, to);
-            if (!after) { error = "CHECK without its expression in " + column.name; return false; }
+            if (!after) { error = TrF("CHECK without its expression in {0}", column.name); return false; }
             k = after;
         } else if (kw == "DEFAULT") {
             ++k;
-            if (k >= to) { error = "DEFAULT without a value in " + column.name; return false; }
+            if (k >= to) { error = TrF("DEFAULT without a value in {0}", column.name); return false; }
             if (IsPunct(t[k], '(')) {
                 const size_t after = SkipGroup(t, k, to);
-                if (!after) { error = "the default of " + column.name + " does not close"; return false; }
+                if (!after) { error = TrF("the default of {0} does not close", column.name); return false; }
                 k = after;
             } else if (IsPunct(t[k], '+') || IsPunct(t[k], '-')) {
                 k += 2;
@@ -127,7 +134,7 @@ bool ParseColumn(const std::vector<SqlToken>& t, size_t from, size_t to,
             k += 2;
             if (k < to && IsPunct(t[k], '(')) {
                 const size_t after = SkipGroup(t, k, to);
-                if (!after) { error = "REFERENCES in " + column.name + " does not close"; return false; }
+                if (!after) { error = TrF("REFERENCES in {0} does not close", column.name); return false; }
                 k = after;
             }
             for (;;) {
@@ -151,20 +158,20 @@ bool ParseColumn(const std::vector<SqlToken>& t, size_t from, size_t to,
             kind = "GENERATED";
             if (kw == "GENERATED") {
                 if (!word(k + 1, "ALWAYS") || !word(k + 2, "AS")) {
-                    error = "GENERATED without ALWAYS AS in " + column.name;
+                    error = TrF("GENERATED without ALWAYS AS in {0}", column.name);
                     return false;
                 }
                 k += 2;
             }
             const size_t after = SkipGroup(t, k + 1, to);
-            if (!after) { error = "the expression of " + column.name + " does not close"; return false; }
+            if (!after) { error = TrF("the expression of {0} does not close", column.name); return false; }
             k = after;
             if (word(k, "STORED") || word(k, "VIRTUAL")) ++k;
         } else {
-            error = "\"" + t[k].text + "\" in the definition of " + column.name + " is not understood";
+            error = TrF("\"{0}\" in the definition of {1} is not understood", t[k].text, column.name);
             return false;
         }
-        if (k > to) { error = "the definition of " + column.name + " ends too soon"; return false; }
+        if (k > to) { error = TrF("the definition of {0} ends too soon", column.name); return false; }
         column.constraints.push_back({kind, t[start].begin, t[k - 1].end});
     }
     return true;
@@ -197,7 +204,7 @@ bool TokenizeSql(const std::string& sql, std::vector<SqlToken>& out, std::string
     auto quoted = [&](char close, bool doubled, SqlToken::Kind kind, size_t start) {
         size_t j = i + 1;
         for (;;) {
-            if (j >= n) { error = "a quote opened and never closed"; return false; }
+            if (j >= n) { error = Tr("a quote opened and never closed"); return false; }
             if (sql[j] == close) {
                 if (doubled && j + 1 < n && sql[j + 1] == close) { j += 2; continue; }
                 break;
@@ -220,7 +227,7 @@ bool TokenizeSql(const std::string& sql, std::vector<SqlToken>& out, std::string
         }
         if (c == '/' && i + 1 < n && sql[i + 1] == '*') {
             const size_t j = sql.find("*/", i + 2);
-            if (j == std::string::npos) { error = "a comment opened and never closed"; return false; }
+            if (j == std::string::npos) { error = Tr("a comment opened and never closed"); return false; }
             out.push_back({SqlToken::Kind::Comment, i, j + 2, sql.substr(i, j + 2 - i)});
             i = j + 2;
             continue;
@@ -235,7 +242,10 @@ bool TokenizeSql(const std::string& sql, std::vector<SqlToken>& out, std::string
             if (tagged) {
                 const std::string tag = sql.substr(i, j + 1 - i);
                 const size_t close = sql.find(tag, j + 1);
-                if (close == std::string::npos) { error = "a " + tag + " quote opened and never closed"; return false; }
+                if (close == std::string::npos) {
+                    error = TrF("a {0} quote opened and never closed", tag);
+                    return false;
+                }
                 out.push_back({SqlToken::Kind::String, i, close + tag.size(), sql.substr(i, close + tag.size() - i)});
                 i = close + tag.size();
                 continue;
@@ -278,16 +288,23 @@ bool TokenizeSql(const std::string& sql, std::vector<SqlToken>& out, std::string
 
 bool CheckSqlFragment(const std::string& text, const std::string& what, std::string& error) {
     std::vector<SqlToken> tokens;
-    if (!TokenizeSql(text, tokens, error)) { error = what + " has " + error + "."; return false; }
-    if (text.find('\0') != std::string::npos) { error = what + " contains a NUL byte."; return false; }
+    // `what` comes in the person's language ("The type"), and so does the tokenizer's reason.
+    if (!TokenizeSql(text, tokens, error)) { error = TrF("{0} has {1}.", what, error); return false; }
+    if (text.find('\0') != std::string::npos) { error = TrF("{0} contains a NUL byte.", what); return false; }
     int depth = 0;
     for (const auto& token : tokens) {
-        if (token.kind == SqlToken::Kind::Comment) { error = what + " cannot contain a comment."; return false; }
-        if (IsPunct(token, ';')) { error = what + " cannot contain \";\": it would end the statement."; return false; }
+        if (token.kind == SqlToken::Kind::Comment) { error = TrF("{0} cannot contain a comment.", what); return false; }
+        if (IsPunct(token, ';')) {
+            error = TrF("{0} cannot contain \";\": it would end the statement.", what);
+            return false;
+        }
         if (IsPunct(token, '(')) ++depth;
-        if (IsPunct(token, ')') && --depth < 0) { error = what + " closes a parenthesis it never opened."; return false; }
+        if (IsPunct(token, ')') && --depth < 0) {
+            error = TrF("{0} closes a parenthesis it never opened.", what);
+            return false;
+        }
     }
-    if (depth != 0) { error = what + " leaves a parenthesis open."; return false; }
+    if (depth != 0) { error = TrF("{0} leaves a parenthesis open.", what); return false; }
     return true;
 }
 
@@ -331,20 +348,26 @@ bool ParseCreateTable(const std::string& sql, SqliteCreateTable& out, std::strin
         if (token.kind != SqlToken::Kind::Comment) t.push_back(std::move(token));
     const size_t n = t.size();
     size_t k = 0;
-    if (k >= n || !IsWord(t[k], "CREATE")) { error = "it is not a CREATE TABLE statement"; return false; }
+    if (k >= n || !IsWord(t[k], "CREATE")) { error = Tr("it is not a CREATE TABLE statement"); return false; }
     ++k;
     if (k < n && (IsWord(t[k], "TEMP") || IsWord(t[k], "TEMPORARY"))) ++k;
-    if (k < n && IsWord(t[k], "VIRTUAL")) { error = "it is a virtual table, whose module decides its columns"; return false; }
-    if (k >= n || !IsWord(t[k], "TABLE")) { error = "it is not a CREATE TABLE statement"; return false; }
+    if (k < n && IsWord(t[k], "VIRTUAL")) {
+        error = Tr("it is a virtual table, whose module decides its columns");
+        return false;
+    }
+    if (k >= n || !IsWord(t[k], "TABLE")) { error = Tr("it is not a CREATE TABLE statement"); return false; }
     ++k;
     if (k + 2 < n && IsWord(t[k], "IF") && IsWord(t[k + 1], "NOT") && IsWord(t[k + 2], "EXISTS")) k += 3;
-    if (k >= n || !IsName(t[k])) { error = "the table has no name"; return false; }
+    if (k >= n || !IsName(t[k])) { error = Tr("the table has no name"); return false; }
     ++k;
     if (k + 1 < n && IsPunct(t[k], '.') && IsName(t[k + 1])) k += 2;
     out.headEnd = t[k - 1].end;
-    if (k >= n || !IsPunct(t[k], '(')) { error = "it is CREATE TABLE ... AS SELECT, which declares no columns"; return false; }
+    if (k >= n || !IsPunct(t[k], '(')) {
+        error = Tr("it is CREATE TABLE ... AS SELECT, which declares no columns");
+        return false;
+    }
     const size_t close = SkipGroup(t, k, n);
-    if (!close) { error = "its column list does not close"; return false; }
+    if (!close) { error = Tr("its column list does not close"); return false; }
 
     // The items between the parentheses, split at the commas of depth one.
     size_t itemStart = k + 1;
@@ -356,7 +379,7 @@ bool ParseCreateTable(const std::string& sql, SqliteCreateTable& out, std::strin
         else if (IsPunct(t[i], ')')) --depth;
         if (!last && !(depth == 0 && IsPunct(t[i], ','))) continue;
         const size_t itemEnd = i;       // exclusive: the comma, or the closing parenthesis
-        if (itemEnd == itemStart) { error = "an empty item in the column list"; return false; }
+        if (itemEnd == itemStart) { error = Tr("an empty item in the column list"); return false; }
         const SqlToken& first = t[itemStart];
         const std::string head = Upper(first.text);
         const bool tableConstraint = first.kind == SqlToken::Kind::Word &&
@@ -365,15 +388,15 @@ bool ParseCreateTable(const std::string& sql, SqliteCreateTable& out, std::strin
         if (tableConstraint) {
             constraintsBegun = true;
         } else {
-            if (constraintsBegun) { error = "a column follows the table constraints"; return false; }
-            if (!IsName(first)) { error = "\"" + first.text + "\" does not name a column"; return false; }
+            if (constraintsBegun) { error = Tr("a column follows the table constraints"); return false; }
+            if (!IsName(first)) { error = TrF("\"{0}\" does not name a column", first.text); return false; }
             SqliteColumnDef column;
             if (!ParseColumn(t, itemStart, itemEnd, column, out.autoincrement, error)) return false;
             out.columns.push_back(std::move(column));
         }
         itemStart = i + 1;
     }
-    if (out.columns.empty()) { error = "it declares no columns"; return false; }
+    if (out.columns.empty()) { error = Tr("it declares no columns"); return false; }
     for (size_t i = close; i + 1 < n; ++i)
         if (IsWord(t[i], "WITHOUT") && IsWord(t[i + 1], "ROWID")) out.withoutRowid = true;
     return true;
@@ -390,7 +413,7 @@ bool RewriteCreateTable(const std::string& sql, const std::string& newTable,
         const SqliteColumnDef* column = nullptr;
         for (const auto& c : parsed.columns)
             if (SameSqliteName(c.name, change.column)) column = &c;
-        if (!column) { error = "the table definition has no column " + change.column; return false; }
+        if (!column) { error = TrF("the table definition has no column {0}", change.column); return false; }
         std::string text = sql.substr(column->begin, column->nameEnd - column->begin);
         const std::string type = change.setType
                                      ? change.type
@@ -424,7 +447,7 @@ UltraDbResult ReadSqliteTableSource(const std::string& connection, const std::st
                            {UltraDbValue(table)}, rows);
     if (!result) return result;
     if (rows.Empty() || rows.Row(0)[0].IsNull())
-        return UltraDbResult::Error(UltraDbResultCode::NotFound, "no table " + table + " in " + schema);
+        return UltraDbResult::Error(UltraDbResultCode::NotFound, TrF("no table {0} in {1}", table, schema));
     out.createSql = rows.Row(0)[0].AsString();
 
     result = UltraDb_Query(connection,

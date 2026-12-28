@@ -7,9 +7,14 @@
 // Headless — the module has no UI dependency; the panel that renders it is
 // tested through the demo app.
 //
+// Version: 1.5.0 - the computer's form by the chassis types of every platform
+// Version: 1.4.0 - the computer's model as its owner knows it
+// Version: 1.3.0 - what went over the network as a whole: a VPN's bytes counted once
+// Version: 1.2.1 - the bytes the network adapters received and sent, read again by a refresh
+// Version: 1.2.0 - what the memory is used for: the division, the report, the JSON, a live reading
 // Version: 1.1.0 - the CPU utilisation between two readings of the time counters
 // Version: 1.0.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfo.h"
@@ -326,6 +331,158 @@ static void TestCPUUtilization() {
 #endif
 }
 
+// The four parts of the memory add up to what is installed, whatever the counters say.
+static void TestMemoryUsage() {
+    std::printf("-- What the memory is used for --\n");
+    auto sum = [](const MemoryUsage& u) {
+        return u.applicationBytes + u.systemBytes + u.cacheBytes + u.freeBytes;
+    };
+    const MemoryUsage usual = UltraCanvasHardwareInfo::DivideMemory(1000, 400, 300, 200);
+    CHECK(usual.applicationBytes == 400 && usual.cacheBytes == 300 && usual.freeBytes == 200,
+          "what was counted is kept");
+    CHECK(usual.systemBytes == 100, "the system has what is left");
+    const MemoryUsage over = UltraCanvasHardwareInfo::DivideMemory(1000, 800, 300, 200);
+    CHECK(sum(over) == 1000 && over.applicationBytes == 500 && over.systemBytes == 0,
+          "counters that add up to too much are cut to the total");
+    CHECK(sum(UltraCanvasHardwareInfo::DivideMemory(0, 5, 5, 5)) == 0, "nothing of nothing");
+
+    HardwareSnapshot snapshot;
+    snapshot.captured = HardwareQuery::Memory;
+    snapshot.memory.totalBytes = 1000;
+    auto hasRow = [&snapshot](const std::string& name) {
+        for (const auto& group : UltraCanvasHardwareInfo::BuildReport(snapshot))
+            for (const auto& property : group.properties)
+                if (property.name == name) return true;
+        return false;
+    };
+    CHECK(!hasRow("Cache"), "no division, no rows");
+    CHECK(!JSON::Parse(UltraCanvasHardwareInfo::ToJSON(snapshot)).Get("memory").Get("usage").IsObject(),
+          "and none in the JSON");
+    snapshot.memory.usage = usual;
+    CHECK(hasRow("Applications") && hasRow("System") && hasRow("Cache") && hasRow("Unused"), "a row for each part");
+    CHECK(JSON::Parse(UltraCanvasHardwareInfo::ToJSON(snapshot)).Get("memory").Get("usage")
+                  .Get("cacheBytes").GetInteger() == 300,
+          "and the JSON has them");
+
+#if defined(ULTRACANVAS_HARDWAREINFO_NATIVE)
+    HardwareSnapshot live = UltraCanvasHardwareInfo::Capture(HardwareQuery::Memory, true);
+    CHECK(live.memory.usage.has_value(), "this machine says what its memory is used for");
+    if (live.memory.usage) {
+        CHECK(sum(*live.memory.usage) == live.memory.totalBytes, "the parts add up to what is installed");
+        CHECK(live.memory.usage->applicationBytes > 0, "the processes hold some of it, this test among them");
+    }
+    // 64 MB written to, so really there: the next reading of the same
+    // snapshot is a new one. No figure is asserted: other processes move too.
+    std::vector<char> held(64u * 1024 * 1024, 1);
+    live.memory.usage.reset();
+    UltraCanvasHardwareInfo::RefreshSensors(live);
+    CHECK(live.memory.usage && sum(*live.memory.usage) == live.memory.totalBytes && held.back() == 1,
+          "a refresh reads them again");
+#endif
+}
+
+static void TestNetworkTotal() {
+    std::printf("What went over the network as a whole\n");
+    auto total = [](const std::vector<NetworkAdapterTraffic>& adapters, uint64_t received, uint64_t sent) {
+        const NetworkTraffic traffic = UltraCanvasHardwareInfo::TotalNetworkTraffic(adapters);
+        return traffic.bytesReceived == received && traffic.bytesSent == sent;
+    };
+    CHECK(total({{"wlan0", true, 1100, 550}, {"wg0", false, 1000, 500}}, 1100, 550),
+          "a VPN's bytes are counted once, on the network card");
+    CHECK(total({{"wg0", false, 1000, 500}, {"wlan0", true, 1100, 550}}, 1100, 550), "in whatever order");
+    CHECK(total({{"eth0", true, 1000, 500}, {"wlan0", true, 200, 100}}, 1200, 600), "two network cards are both counted");
+    CHECK(total({{"Ethernet", true, 5000, 900}, {"vEthernet (External)", false, 4000, 800}, {"Wi-Fi", true, 0, 0}},
+                5000, 900),
+          "a virtual switch over a card is not counted again");
+    CHECK(total({{"eth0", false, 1000, 500}, {"tun0", false, 900, 450}}, 1000, 500),
+          "with no hardware at all, the busiest adapter");
+    CHECK(total({{"wlan0", true, 0, 0}, {"ppp0", false, 700, 300}}, 700, 300),
+          "a dial-up connection counts while the network cards carried nothing");
+    CHECK(total({}, 0, 0), "no adapter, no traffic");
+}
+
+static void TestNetworkTraffic() {
+    std::printf("Network traffic\n");
+#if defined(ULTRACANVAS_HARDWAREINFO_NATIVE)
+    HardwareSnapshot live = UltraCanvasHardwareInfo::Capture(HardwareQuery::Network, /*forceRefresh*/ true);
+    bool online = false;
+    uint64_t received = 0, sent = 0;
+    for (const auto& adapter : live.network) {
+        if (adapter.type == NetworkLinkType::Loopback) continue;
+        online = online || (adapter.up && adapter.connected && !adapter.ipv4Addresses.empty());
+        received += adapter.bytesReceived;
+        sent += adapter.bytesSent;
+    }
+    if (!online) {
+        std::printf("  (no connected network adapter here: the counters are not checked)\n");
+        return;
+    }
+    CHECK(received > 0 && sent > 0, "a connected adapter has received and sent something");
+    for (auto& adapter : live.network) adapter.bytesReceived = adapter.bytesSent = 0;
+    UltraCanvasHardwareInfo::RefreshSensors(live);
+    uint64_t receivedNow = 0, sentNow = 0;
+    for (const auto& adapter : live.network) {
+        if (adapter.type == NetworkLinkType::Loopback) continue;
+        receivedNow += adapter.bytesReceived;
+        sentNow += adapter.bytesSent;
+    }
+    CHECK(receivedNow >= received && sentNow >= sent, "a refresh reads the totals again");
+
+    bool hardware = false;
+    for (const auto& adapter : UltraCanvasHardwareInfo::ListNetworkTraffic()) {
+        std::printf("  %-28s %-9s %llu received, %llu sent\n", adapter.name.c_str(),
+                    adapter.hardware ? "hardware" : "", static_cast<unsigned long long>(adapter.bytesReceived),
+                    static_cast<unsigned long long>(adapter.bytesSent));
+        hardware = hardware || adapter.hardware;
+    }
+    const NetworkTraffic all =
+        UltraCanvasHardwareInfo::TotalNetworkTraffic(UltraCanvasHardwareInfo::ListNetworkTraffic());
+    CHECK(all.bytesReceived > 0 && all.bytesSent > 0, "and the network as a whole has its totals");
+    if (!hardware) std::printf("  (no hardware adapter here: the busiest one is taken)\n");
+#endif
+}
+
+static void TestComputerModelName() {
+    std::printf("The computer's model\n");
+    const auto nameOf = [](const std::string& maker, const std::string& product, const std::string& family) {
+        SystemInfo system;
+        system.manufacturer = maker;
+        system.productName = product;
+        system.productFamily = family;
+        return UltraCanvasHardwareInfo::GetComputerModelName(system);
+    };
+    CHECK(nameOf("Dell Inc.", "XPS 13 9310", "XPS") == "XPS 13 9310", "is the product's name");
+    CHECK(nameOf("LENOVO", "20XW004AGE", "ThinkPad X1 Carbon Gen 9") == "ThinkPad X1 Carbon Gen 9",
+          "the family's where the product is a type number");
+    CHECK(nameOf("LENOVO", "20XW004AGE", " ") == "20XW004AGE", "and the number where no family is given");
+    CHECK(nameOf("ASUS", "System Product Name", "To be filled by O.E.M.").empty(),
+          "a board's placeholder is no name");
+    CHECK(nameOf("Apple Inc.", "Mac14,2", "").empty(), "nor is Apple's identifier");
+    CHECK(nameOf("", "", "").empty(), "nor nothing");
+}
+
+static void TestComputerForm() {
+    std::printf("The computer's form\n");
+    const auto formOf = [](const std::string& chassis) {
+        SystemInfo system;
+        system.chassisType = chassis;
+        return UltraCanvasHardwareInfo::GetComputerForm(system);
+    };
+    bool laptops = true, desktops = true, unknown = true;
+    for (const char* type : {"Laptop", "Notebook", "Sub Notebook", "Sub notebook", "Portable", "Convertible", "Detachable"})
+        laptops = laptops && formOf(type) == ComputerForm::Laptop;
+    CHECK(laptops, "a notebook by any of its names is a laptop");
+    CHECK(formOf("Tablet") == ComputerForm::Tablet && formOf("Hand Held") == ComputerForm::Tablet, "a tablet is one");
+    CHECK(formOf("All In One") == ComputerForm::AllInOne && formOf("All in one") == ComputerForm::AllInOne,
+          "an all-in-one in either platform's spelling");
+    for (const char* type : {"Desktop", "Low profile desktop", "Mini Tower", "Tower", "Mini PC", "Space-saving"})
+        desktops = desktops && formOf(type) == ComputerForm::Desktop;
+    CHECK(desktops, "a tower and a mini PC are desktops");
+    for (const char* type : {"", "Other", "Unknown", "Virtual machine", "Main Server Chassis"})
+        unknown = unknown && formOf(type) == ComputerForm::Unknown;
+    CHECK(unknown, "a virtual machine, a server and a silent firmware are none of them");
+}
+
 int main() {
     std::printf("=== UltraCanvasHardwareInfo tests ===\n");
     TestFormatters();
@@ -334,9 +491,14 @@ int main() {
     TestCacheHelpers();
     TestMicroarchitectureLevel();
     TestReportShape();
+    TestComputerModelName();
+    TestComputerForm();
     TestLiveCapture();
     TestMaskingAppliesToCapture();
     TestCPUUtilization();
+    TestMemoryUsage();
+    TestNetworkTotal();
+    TestNetworkTraffic();
     std::printf("=== %s ===\n", g_failures == 0 ? "all tests passed" : "FAILURES");
     return g_failures == 0 ? 0 : 1;
 }

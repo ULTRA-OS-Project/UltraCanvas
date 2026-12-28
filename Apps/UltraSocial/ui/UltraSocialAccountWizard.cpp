@@ -1,4 +1,7 @@
 // Apps/UltraSocial/ui/UltraSocialAccountWizard.cpp
+// Version: 0.6.0 - a dark look: the captions, the fields and the hint box
+//                  take their colours from the look in force, and again when
+//                  it changes while the dialog is open
 // Version: 0.5.0 - set up as standard: the app registration Reddit, X and
 //                  LinkedIn sign in through comes from Settings (the gear on
 //                  the start page), and the form asks for it only while
@@ -9,7 +12,7 @@
 // Version: 0.3.0 - the form is a UltraCanvasFormLayout grid: captions size
 //                  themselves to the wording the chosen network uses, and a
 //                  field the network has no use for leaves the form
-// Last Modified: 2026-10-07
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialAccountWizard.h"
 #include "UltraSocialTheme.h"
@@ -172,7 +175,7 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
                              const std::shared_ptr<UltraCanvasTextInput>& input) {
         auto label = CreateFormCaption(id + "Label", labelText);
         label->SetFontSize(Theme::kSizeBody);
-        label->SetTextColor(Theme::kTextSecondary);
+        Theme::Ink(label, Theme::TextSecondary);
         Theme::StyleInput(input);
         AddFormRow(content, label, input);
         return Row{label, input};
@@ -184,7 +187,7 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     for (const auto& form : kForms) network->AddItem(form.dropdownText);
     auto networkLabel = CreateFormCaption("swNetworkLabel", "Network");
     networkLabel->SetFontSize(Theme::kSizeBody);
-    networkLabel->SetTextColor(Theme::kTextSecondary);
+    Theme::Ink(networkLabel, Theme::TextSecondary);
     AddFormRow(content, networkLabel, network);
 
     // How to get the credentials this network asks for, in a tinted box
@@ -192,9 +195,9 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     // column is measured at the column's width and gets the height of its
     // lines, where the grid row cut the hint to its middle line.
     auto hint = Theme::MakeWrapped("swHint", kForms[0].hint, Theme::kSizeBody,
-                                   Theme::kTextSecondary);
+                                   Theme::TextSecondary);
     auto hintBox = CreateContainer("swHintBox", 0, 0, 0, 0);
-    hintBox->SetBackgroundColor(Theme::kAccentSoft);
+    Theme::Fill(hintBox, Theme::AccentSoft);
     hintBox->SetBorders(0.0f, Colors::Transparent, Theme::kControlRadius);
     hintBox->SetPadding(10, 12);
     hintBox->layout.SetFlexColumn()

@@ -1,5 +1,8 @@
 // core/HTMLReader/HTMLElementBuilder.cpp
 // DOM + computed styles → native UltraCanvas element tree on CSSLayout.
+// Version: 1.39.0 - the texts a form control brings itself (Submit, Reset, Choose file) in the user's language;
+//          a button or a list is as wide as its letters, not its bytes (LabelCells)
+// Version: 1.38.0 - BuildResult::textRuns: every label with the nodes it shows
 // Version: 1.37.0 - text in the first installed font of its font-family list (FirstInstalledFamily):
 //                  "Helvetica Neue, Arial" is Arial where Helvetica Neue is missing
 // Version: 1.36.0 - a right-click on a linked picture: onLinkedImageContextMenu
@@ -107,7 +110,7 @@
 //                  block is looked through; nowrap; borders keep their colour.
 // Version: 1.2.0 - table cells honor explicit widths; translucent (rgba) text
 //                  colors are flattened to opaque so body text is not invisible.
-// Last Modified: 2026-10-24
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLElementBuilder.h"
@@ -122,6 +125,7 @@
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTextSelection.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraCanvasFontCoverage.h"   // FirstInstalledFontFamily: the first installed font of a list
 
 #include <algorithm>
@@ -229,6 +233,20 @@ std::string TrimAscii(const std::string& s) {
     if (b == std::string::npos) return "";
     size_t e = s.find_last_not_of(" \t\r\n\f\v");
     return s.substr(b, e - b + 1);
+}
+
+// How many average letters wide `s` is, for a control sized before its text
+// can be measured: characters, not bytes (a Cyrillic letter is two bytes), and
+// one of a script that fills its square (kana, Han, Hangul) or a symbol above
+// U+FFFF counts for more.
+float LabelCells(const std::string& s) {
+    float cells = 0.f;
+    for (const char c : s) {
+        const unsigned char lead = static_cast<unsigned char>(c);
+        if ((lead & 0xC0) == 0x80) continue;
+        cells += lead >= 0xE3 ? 1.7f : 1.f;
+    }
+    return cells;
 }
 
 // The visible text of a display-only form control. Inputs surface their value
@@ -829,6 +847,7 @@ BuildResult ElementBuilder::BuildDocument(Document& document, const BuildOptions
         if (Node* base = document.root->FindFirst("base"))
             if (base->HasAttribute("target")) baseTarget = base->GetAttribute("target");
     labelTargets = std::make_shared<LabelTargets>();
+    builtRuns.clear();
     builtForms.clear();
     formByNode.clear();
     formless.reset();
@@ -881,6 +900,8 @@ BuildResult ElementBuilder::BuildDocument(Document& document, const BuildOptions
     result.anchors = std::move(anchors);
     result.forms = std::move(builtForms);
     if (formless) result.forms.push_back(std::move(formless));
+    result.textRuns = std::move(builtRuns);
+    builtRuns.clear();
     builtForms.clear();
     formByNode.clear();
     currentDocument = nullptr;
@@ -1691,6 +1712,7 @@ std::shared_ptr<UltraCanvasLabel> ElementBuilder::BuildInlineRun(
 
     std::string markup;
     runPlain.clear();
+    runParts.clear();
     runLinks.clear();
     runNewWindowHrefs.clear();
     runImages.clear();
@@ -1859,6 +1881,7 @@ std::shared_ptr<UltraCanvasLabel> ElementBuilder::BuildInlineRun(
                                   [](const LabelTextBox& b) { return b.endByte <= b.startByte; }),
                    runBoxes.end());
     if (!runBoxes.empty()) label->SetTextBoxes(runBoxes);
+    builtRuns.push_back(BuiltTextRun{ label, blockNode, runParts });
     return label;
 }
 
@@ -1915,6 +1938,7 @@ void ElementBuilder::AppendInlineMarkup(const Node& node, const ComputedStyle& r
             : CollapseWhitespace(node.text, afterRoom ? std::string(1, runBeforeRoom) : runPlain);
         out += EscapeMarkup(plain);
         runPlain += plain;
+        runParts.push_back(SourceTextPart{ &node, preserveWhitespace });
         return;
     }
     if (node.type != NodeType::Element) return;
@@ -1925,9 +1949,11 @@ void ElementBuilder::AppendInlineMarkup(const Node& node, const ComputedStyle& r
     if (node.tag == "br") {
         out += '\n';
         runPlain += '\n';
+        runParts.push_back(SourceTextPart{ &node, false });
         return;
     }
     if (node.tag == "img" || node.tag == "image") {
+        runParts.push_back(SourceTextPart{ &node, false });
         // An image in running text: a U+FFFC placeholder the label reserves
         // the image's box on and draws it into (UltraCanvasLabel inline images).
         if (opts.enableImages && opts.resourceLoader) {
@@ -2501,7 +2527,7 @@ std::shared_ptr<UltraCanvasUIElement> ElementBuilder::BuildFormWidget(Node& elem
                 dropdown->AddItem(text.empty() ? std::string(" ") : text, value);
                 control.optionValues.push_back(value);
                 if (c->HasAttribute("selected")) selected = static_cast<int>(control.optionValues.size()) - 1;
-                longest = std::max(longest, static_cast<int>(text.size()));
+                longest = std::max(longest, static_cast<int>(std::ceil(LabelCells(text))));
             }
         };
         addOptions(element);
@@ -2518,7 +2544,7 @@ std::shared_ptr<UltraCanvasUIElement> ElementBuilder::BuildFormWidget(Node& elem
         std::string text = element.tag == "button" ? TrimAscii(element.TextContent())
                                                     : element.GetAttribute("value");
         if (text.empty() && element.tag == "input" && type == "image") text = element.GetAttribute("alt");
-        if (text.empty()) text = buttonType == "reset" ? "Reset" : buttonType == "submit" ? "Submit" : " ";
+        if (text.empty()) text = buttonType == "reset" ? Tr("Reset") : buttonType == "submit" ? Tr("Submit") : " ";
         control.kind = buttonType == "reset" ? FormController::Kind::Reset
                      : buttonType == "button" ? FormController::Kind::Button
                                               : FormController::Kind::Submit;
@@ -2532,7 +2558,7 @@ std::shared_ptr<UltraCanvasUIElement> ElementBuilder::BuildFormWidget(Node& elem
             if (kind == FormController::Kind::Submit) f->Submit(index);
             else if (kind == FormController::Kind::Reset) f->Reset();
         };
-        size(*button, static_cast<float>(std::min<size_t>(text.size(), 60)) * fs * 0.6f + 24.f, lineHeight);
+        size(*button, std::min(LabelCells(text), 60.f) * fs * 0.6f + 24.f, lineHeight);
         widget = button;
     } else if (type == "checkbox" || type == "radio") {
         const bool checked = element.HasAttribute("checked");
@@ -2570,14 +2596,14 @@ std::shared_ptr<UltraCanvasUIElement> ElementBuilder::BuildFormWidget(Node& elem
         auto row = MakeContainer("file");
         row->layout.SetFlex(CSSLayout::FlexDirection::Row, CSSLayout::FlexWrap::NoWrap)
                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        const std::string buttonText = control.multiple ? "Choose files\xE2\x80\xA6" : "Choose file\xE2\x80\xA6";
+        const std::string buttonText = control.multiple ? Tr("Choose files") : Tr("Choose file");
         auto button = std::make_shared<UltraCanvasButton>(MakeId("choose"), buttonText);
-        button->size.width = CSSLayout::Dimension::Px(std::round(13.f * fs * 0.6f + 24.f));
+        button->size.width = CSSLayout::Dimension::Auto();   // as wide as its text in the language in force
         button->size.height = CSSLayout::Dimension::Px(lineHeight);
         button->layoutItem.SetFlexShrink(0.f);
         auto names = std::make_shared<UltraCanvasLabel>(MakeId("files"));
         ConfigureLabel(*names, style);
-        names->SetText(control.multiple ? "No files chosen" : "No file chosen");
+        names->SetText(control.multiple ? Tr("No files chosen") : Tr("No file chosen"));
         names->box.margin.left = CSSLayout::Dimension::Px(6.f);
         names->layoutItem.SetFlexShrink(1.f);
         row->AddChild(button);

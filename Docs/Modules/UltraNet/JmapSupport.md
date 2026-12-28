@@ -2,7 +2,8 @@
 
 **Status:** All three phases implemented — the read path, the write path
 (`StoreFlags`, `MoveMessage`, `AppendMessage`, `ExpungeMessage`,
-`FetchAllFlags` and `SendMail` through `EmailSubmission`) and push
+`FetchAllFlags`, `CreateFolder`, `DeleteFolder` and `SendMail` through
+`EmailSubmission`) and push
 (`WatchMailbox` over the session's event source) — see
 `Plugins/UltraNet/jmap/`. UltraMail
 consumes it since 0.10.62: an account's incoming server is set to JMAP on its
@@ -132,6 +133,8 @@ UltraCanvas/Plugins/UltraNet/jmap/
 | `StoreFlags` | `Email/set` keyword patch (`keywords/$seen` etc.); `Deleted` flag maps to move-to-Trash (role lookup) since JMAP has no `\Deleted` |
 | `MoveMessage` | `Email/set` patch of `mailboxIds` |
 | `AppendMessage` | POST to `uploadUrl` → `Email/import` with target mailbox + keywords |
+| `CreateFolder` | `Mailbox/set` create: the last level of the path is the name (UTF-8), the levels before it are looked up for the `parentId` (null at the top level) |
+| `DeleteFolder` | `Mailbox/set` destroy with `onDestroyRemoveEmails`, so the mail in the folder goes with it, as with IMAP `DELETE`; the inbox is refused, and the server refuses a folder that has folders below it |
 | `SendMail` | `Email/set` create (or import) + `EmailSubmission/set` — **native**, no SMTP companion needed |
 
 **Keyword mapping** lives in `JmapCore.h` as pure functions

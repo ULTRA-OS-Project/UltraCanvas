@@ -8,10 +8,15 @@
 // launch itself is the one thing this cannot cover.
 // Runs on Windows too (ULTRACANVAS_BUILD_FILER_TESTS), where the helper's
 // delete meets read-only folders and files in use for real.
+// Other modules' tasks (RegisterHelperTask / RunElevatedTask): which flags
+// are taken, the helper entry running one with its report file and
+// arguments, and that an unregistered flag is never started.
+// Version: 1.2.0 - other modules' tasks: registering, running one as the
+//                  helper, an unregistered flag refused
 // Version: 1.1.0 - registered (FilerTests.cmake); paths through PathToUtf8;
 //                  Windows: read-only folders, and a file in use named
 // Version: 1.0.0
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #include "UltraCanvasElevatedFileOperations.h"
 #include "UltraCanvasPathUtf8.h"
@@ -19,6 +24,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -240,6 +246,46 @@ void TestHelperEntry() {
 #endif
 }
 
+// A task of another module: its arguments, one per line, into the report.
+int EchoTask(const std::string& reportFile, const std::vector<std::string>& arguments) {
+    std::ofstream out(PathFromUtf8(reportFile), std::ios::binary);
+    for (const std::string& argument : arguments) out << argument << "\n";
+    return 7;
+}
+
+void TestTasks() {
+    std::printf("Other modules' tasks\n");
+    Check(!RegisterHelperTask("--other-flag", EchoTask), "a flag outside --uc-elevated- is refused");
+    Check(!RegisterHelperTask(kHelperDeleteFlag, EchoTask), "the delete helper's flag is refused");
+    Check(!RegisterHelperTask("--uc-elevated-two words", EchoTask), "a flag with a space is refused");
+    Check(!RegisterHelperTask("--uc-elevated-test-echo", nullptr), "no task is refused");
+    Check(RegisterHelperTask("--uc-elevated-test-echo", EchoTask), "a task registers under its flag");
+    Check(!RegisterHelperTask("--uc-elevated-test-echo", EchoTask), "... once");
+    // Started for a flag nobody registered, the copy would open the whole
+    // application as administrator: refused before any prompt.
+    const ElevatedTaskResult nobody = RunElevatedTask("--uc-elevated-nobody", {"x"});
+    Check(nobody.outcome == ElevatedOutcome::Failed && !nobody.error.empty(),
+          "an unregistered flag is never started, and says why");
+#if !defined(_WIN32) && !defined(_WIN64)
+    // As in TestHelperEntry: argv is what the core reads off Windows.
+    ScratchFolder scratch;
+    const fs::path report = scratch.path / "echo.txt";
+    const std::string reportS = PathToUtf8(report);
+    int exitCode = -1;
+    const char* run[] = {"app", "--uc-elevated-test-echo", reportS.c_str(), "a b", "c"};
+    Check(RunHelperIfRequested(5, const_cast<char**>(run), exitCode) && exitCode == 7,
+          "the task's flag makes this the helper; the task's exit code comes back");
+    std::ifstream in(report, std::ios::binary);
+    const std::string written((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CheckEq(written, "a b\nc\n", "it got its arguments and wrote the report");
+    const char* bare[] = {"app", "--uc-elevated-test-echo"};
+    Check(RunHelperIfRequested(2, const_cast<char**>(bare), exitCode) && exitCode == kHelperExitBadArguments,
+          "without a report file: the helper, refusing its arguments");
+    Check(RunElevatedTask("--uc-elevated-test-echo", {}).outcome == ElevatedOutcome::Unavailable,
+          "no backend: a registered task is Unavailable");
+#endif
+}
+
 void TestAvailability() {
     std::printf("Availability\n");
 #if defined(_WIN32) || defined(_WIN64)
@@ -272,6 +318,7 @@ int main() {
     TestReport();
     TestHelperDelete();
     TestHelperEntry();
+    TestTasks();
     TestAvailability();
     std::printf("\n%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;

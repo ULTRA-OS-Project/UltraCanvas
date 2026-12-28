@@ -10,7 +10,8 @@
 //      (e.g. ULTRAAI_DEFAULT_TEXTLLM=anthropic)
 //   3. a known local provider for the capability (local-first:
 //      "local" (the runtime's downloaded engine), then "llama-cpp", then
-//      "qwen" for textllm, embeddings and translator,
+//      "colibri" (textllm and translator) and "qwen" for textllm,
+//      embeddings and translator,
 //      "comfyui" for imagegen, "whisper-cpp" for speechtotext, ...),
 //      then any other registered
 //      local provider (sorted by id)
@@ -27,9 +28,10 @@
 // Capability names: "textllm", "embeddings", "speechtotext",
 // "texttospeech", "imagegen", "visionanalyzer", "translator", "videogen",
 // "musicgen", "codeassist".
+// Version: 0.4.0 - "colibri" is a local provider
 // Version: 0.3.0 - "local" ranks first among the local providers
 // Version: 0.2.0
-// Last Modified: 2026-10-20
+// Last Modified: 2026-12-13
 // Author: UltraAI Module
 #pragma once
 
@@ -59,8 +61,8 @@ bool IsCloudFallbackAllowed();
 
 // True for providers whose model runs on this machine — an engine the
 // local runtime supervises ("local"), in-process ("llama-cpp") or behind a
-// server the user runs ("qwen", "comfyui", "whisper-cpp", "piper",
-// "stable-diffusion-cpp"). "mock" is neither local nor cloud; every other
+// server the user runs ("colibri", "qwen", "comfyui", "whisper-cpp",
+// "piper", "stable-diffusion-cpp"). "mock" is neither local nor cloud; every other
 // id counts as a cloud provider.
 bool IsLocalProvider(const std::string& providerId);
 

@@ -100,6 +100,8 @@ TEST(mime_decode_header_adjacent_words_collapse_ws) {
                std::string("HelloWorld"));
     // A plain word mixed in keeps its surrounding spaces.
     REQUIRE_EQ(UltraNet_MimeDecodeHeader("A =?UTF-8?Q?b?= C"), std::string("A b C"));
+    // An encoded word cut short: this subject threw std::length_error.
+    REQUIRE_EQ(UltraNet_MimeDecodeHeader("A =?UTF-8?B?i==?= C"), std::string("A  C"));
 }
 
 TEST(mime_encode_header_roundtrip) {

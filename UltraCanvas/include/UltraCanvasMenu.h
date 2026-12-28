@@ -1,5 +1,7 @@
 // include/UltraCanvasMenu.h
 // Interactive menu component with styling options and submenu support
+// Version: 1.24.0 - a context menu opened by a key: IsContextMenuKey, ContextMenuEventAt,
+//                  HighlightFirstItem / HighlightFirstItemOf
 // Version: 1.23.0 - MenuItemData::HeaderSwitch: a header row with an on/off switch at its right end,
 //                  green when on, red when off; toggling it leaves the menu open (MenuStyle::switch*)
 // Version: 1.22.0 - MenuItemData::closesMenu: a Checkbox or Radio entry that closes the menu once
@@ -25,7 +27,7 @@
 // Version: 1.10.0 - enableAnimations fades the entries in when a popup opens; the
 //                  MenuItemData::Input() declarations, never defined, are gone
 // Version: 1.9.0 - round Checkbox indicators, aligned check and icon columns
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -506,6 +508,28 @@ namespace UltraCanvas {
                               const PopupElementSettings& settings, int gap = 2,
                               MenuAnchorAlign align = MenuAnchorAlign::Left);
         void CloseMenu();
+
+        // ===== OPENED BY A KEY =====
+        // Highlights the first entry that can be chosen, so Enter takes it
+        // and the arrow keys go on from there: what a menu opened by a key
+        // shows, while one opened by the mouse has nothing highlighted until
+        // the pointer or an arrow key says so. Call it once the menu is open.
+        void HighlightFirstItem();
+        // The same for the menu on top in `window`, whoever opened it - an
+        // element's own or one the host put up in answer to onContextMenu.
+        // `subject` is what the menu is about, in window coordinates - a word,
+        // the caret's line, a cell: a menu opened at a point of it that has no
+        // room below then ends above it instead of covering it. False when no
+        // menu is open.
+        static bool HighlightFirstItemOf(UltraCanvasWindowBase& window, const Rect2Di& subject = Rect2Di());
+
+        // The key that asks for a context menu: the context-menu key, or
+        // Shift+F10 on a keyboard without one.
+        static bool IsContextMenuKey(const UCEvent& event);
+        // The right-click at `position` (in the element's own coordinates)
+        // that such a key stands for, for a handler that takes right-clicks.
+        static UCEvent ContextMenuEventAt(const UltraCanvasUIElement& element, const Point2Di& position);
+
         // The open menu is taller than the window can hold and scrolls (a menu
         // opened at a point first moves up to fit the window whole).
         bool HasScrollbar() const { return needsScrollbar; }
@@ -614,6 +638,11 @@ namespace UltraCanvas {
         bool HandleMouseWheel(const UCEvent& event);
 
         // ===== KEYBOARD NAVIGATION =====
+        // The arrow keys stop at `item`: it is shown and can be chosen.
+        static bool IsNavigable(const MenuItemData& item) {
+            return item.visible && item.enabled && item.type != MenuItemType::Separator &&
+                   (item.type != MenuItemType::Header || item.HasSwitch());
+        }
         void NavigateUp();
         void NavigateDown();
         void NavigateLeft() {

@@ -19,7 +19,7 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasListViewExamples](../../UltraCanvas/UltraCanvasListViewExamples.md)
 - [UltraCanvasMenuExamples](../../UltraCanvas/UltraCanvasMenuExamples.md)
 - [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
-- [UltraCanvasMindMapProposal](../../UltraCanvas/UltraCanvasMindMapProposal.md)
+- [UltraCanvasVectorCanvas](../../UltraCanvas/UltraCanvasVectorCanvas.md)
 
 ## Creating it
 

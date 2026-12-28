@@ -1,10 +1,14 @@
 // Plugins/UltraIM/direct/DirectLan.cpp
 // ChatCube Direct - the local network without a relay
+// Version: 0.2.0 - a connection is between two devices (see DirectLan.h): hello v 2 with the device's key and
+//                  certificate, the handshake signed by the device, peers and dials by address
 // Version: 0.1.1 - a receive's Timeout is quiet, any other failure the connection gone
 // Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 
 #include "DirectLan.h"
+
+#include "DirectDevices.h"
 
 #include "UltraCrypt/UltraCryptCore.h"
 #include "UltraNet/UltraNetPlugins.h"
@@ -62,8 +66,10 @@ struct Connection {
     bool outgoing = false;
     std::string address;                    // host:port we dialled (outgoing)
     std::string myNonce = RandomNonce();
-    std::string peerId;                     // from its hello
-    std::vector<uint8_t> peerKey;
+    std::string peerId;                     // the peer device's address, from its hello
+    std::string peerUser;
+    std::vector<uint8_t> peerKey;           // the ID's
+    std::vector<uint8_t> peerDeviceKey;
     std::string peerName;
     std::string peerNonce;
     bool authed = false;
@@ -77,8 +83,8 @@ struct Connection {
 
 struct LanTransport::Core {
     LanTransport* owner = nullptr;          // its callbacks
-    const Identity* identity = nullptr;
-    std::string displayName;
+    LanSelf me;
+    std::string myAddress;                  // this device's
 
     mutable std::mutex mutex;
     std::condition_variable wake;
@@ -91,13 +97,13 @@ struct LanTransport::Core {
     UltraNetHandle advertisement = UltraNetInvalidHandle;
 
     std::vector<std::shared_ptr<Connection>> connections;
-    std::map<std::string, std::shared_ptr<Connection>> active;   // peer id -> its connection
-    std::set<std::string> connecting;                            // "id:<peer>" or "addr:<host:port>"
+    std::map<std::string, std::shared_ptr<Connection>> active;   // peer address -> its connection
+    std::set<std::string> connecting;                            // "id:<peer address>" or "addr:<host:port>"
     std::map<std::string, int64_t> lastDialMs;                   // the same keys
     std::set<std::string> wanted;
     std::set<std::string> addresses;                             // host:port, dialled while nobody is reached there
     std::map<std::string, std::string> addressPeer;              // host:port -> the peer it proved to be
-    std::map<std::string, std::pair<LanPeer, int64_t>> nearby;   // peer id -> (peer, last seen)
+    std::map<std::string, std::pair<LanPeer, int64_t>> nearby;   // peer address -> (peer, last seen)
 
     std::thread acceptThread;
     std::thread discoveryThread;
@@ -147,10 +153,12 @@ struct LanTransport::Core {
         }
         JSONValue hello = JSONValue::MakeObject();
         hello.Set("t", JSONValue("hello"));
-        hello.Set("v", JSONValue(static_cast<int64_t>(1)));
-        hello.Set("id", JSONValue(identity->userId));
-        hello.Set("pk", JSONValue(Base64(identity->signPublic)));
-        hello.Set("name", JSONValue(displayName));
+        hello.Set("v", JSONValue(static_cast<int64_t>(2)));
+        hello.Set("id", JSONValue(me.userId));
+        hello.Set("pk", JSONValue(Base64(me.idKey)));
+        hello.Set("dk", JSONValue(Base64(me.device->signPublic)));
+        hello.Set("cert", JSONValue(me.cert));
+        hello.Set("name", JSONValue(me.displayName));
         hello.Set("nonce", JSONValue(c->myNonce));
         WriteFrame(*c, hello);
     }
@@ -227,22 +235,34 @@ struct LanTransport::Core {
         if (t == "hello") {
             if (!c->peerId.empty()) return false;                  // a second hello
             const std::vector<uint8_t> key = FromBase64(frame["pk"].GetString());
+            const std::vector<uint8_t> deviceKey = FromBase64(frame["dk"].GetString());
             const std::string id = frame["id"].GetString();
-            if (key.size() != 32 || UserIdFor(key) != id || id == identity->userId) return false;
-            c->peerId = id;
+            // The ID is its key's, and the device is that ID's by the key's
+            // own word: VerifyDeviceCert holds to both.
+            if (!VerifyDeviceCert(key, id, deviceKey, frame["cert"].GetString())) return false;
+            const std::string address = DeviceAddress(id, DeviceIdFor(deviceKey));
+            // Another device of the same owner is welcome - this very one is
+            // not (a connection to oneself would end itself in Promote, and
+            // be dialled again; said outright, it never counts).
+            if (address == myAddress) return false;
+            c->peerId = address;
+            c->peerUser = id;
             c->peerKey = key;
+            c->peerDeviceKey = deviceKey;
             c->peerName = frame["name"].GetString();
             c->peerNonce = frame["nonce"].GetString();
             if (c->peerNonce.size() < 16) return false;
             JSONValue auth = JSONValue::MakeObject();
             auth.Set("t", JSONValue("auth"));
-            auth.Set("sig", JSONValue(Sign(*identity, LanAuthMessage(c->peerNonce, identity->userId, id))));
+            auth.Set("sig", JSONValue(Sign(*me.device, LanAuthMessage(c->peerNonce, myAddress, address))));
             return WriteFrame(*c, auth);
         }
         if (t == "auth") {
             if (c->peerId.empty() || c->authed) return false;
-            if (!Verify(c->peerKey, LanAuthMessage(c->myNonce, c->peerId, identity->userId), frame["sig"].GetString()))
+            // The device proves it holds the key the certificate is for.
+            if (!Verify(c->peerDeviceKey, LanAuthMessage(c->myNonce, c->peerId, myAddress), frame["sig"].GetString()))
                 return false;
+            if (owner->acceptPeer && !owner->acceptPeer(c->peerUser, c->peerKey, c->peerDeviceKey)) return false;
             c->authed = true;
             return Promote(c);
         }
@@ -258,11 +278,11 @@ struct LanTransport::Core {
     }
 
     // A proven connection becomes the peer's. Two at once (both dialled):
-    // both ends keep the one the smaller user id opened.
+    // both ends keep the one the smaller address opened.
     bool Promote(const std::shared_ptr<Connection>& c) {
-        const std::string& me = identity->userId;
-        const std::string smaller = std::min(me, c->peerId);
-        auto initiator = [&](const Connection& x) { return x.outgoing ? me : x.peerId; };
+        const std::string& mine = myAddress;
+        const std::string smaller = std::min(mine, c->peerId);
+        auto initiator = [&](const Connection& x) { return x.outgoing ? mine : x.peerId; };
         bool notify = false;
         {
             std::lock_guard<std::mutex> lock(mutex);
@@ -278,7 +298,7 @@ struct LanTransport::Core {
             }
             if (!c->address.empty()) addressPeer[c->address] = c->peerId;   // dialled again only while it is gone
         }
-        if (notify && owner->onPeerUp) owner->onPeerUp(c->peerId, c->peerKey, c->peerName);
+        if (notify && owner->onPeerUp) owner->onPeerUp(c->peerId, c->peerKey, c->peerDeviceKey, c->peerName);
         return true;
     }
 
@@ -335,17 +355,21 @@ struct LanTransport::Core {
             if (txt == entry.attributes.end() || port == entry.attributes.end() || port->second.empty()) continue;
             LanPeer peer;
             peer.userId = TxtValue(txt->second, "id");
+            peer.deviceId = TxtValue(txt->second, "dev");
             peer.displayName = TxtValue(txt->second, "name");
             peer.port = std::atoi(port->second[0].c_str());
             auto ip = entry.attributes.find("ip");
             auto host = entry.attributes.find("host");
             if (ip != entry.attributes.end() && !ip->second.empty()) peer.host = ip->second[0];
             else if (host != entry.attributes.end() && !host->second.empty()) peer.host = host->second[0];
-            if (peer.userId.size() != 32 || peer.userId == identity->userId || peer.host.empty() || peer.port <= 0)
+            // (One that does not say which device it is, is a ChatCube from before devices.)
+            const std::string address = DeviceAddress(peer.userId, peer.deviceId);
+            if (peer.userId.size() != 32 || peer.deviceId.empty() || address == myAddress || peer.host.empty() ||
+                peer.port <= 0)
                 continue;
-            auto it = nearby.find(peer.userId);
+            auto it = nearby.find(address);
             if (it == nearby.end() || it->second.first.displayName != peer.displayName) changed = true;
-            nearby[peer.userId] = {peer, now};
+            nearby[address] = {peer, now};
         }
         for (auto it = nearby.begin(); it != nearby.end();) {
             if (now - it->second.second > kForgetNearbyMs) {
@@ -391,12 +415,12 @@ struct LanTransport::Core {
                     lastDialMs[key] = now;
                     return true;
                 };
-                for (const std::string& id : wanted) {
-                    if (active.count(id)) continue;
-                    auto it = nearby.find(id);
-                    const std::string key = "id:" + id;
-                    if (it == nearby.end() || !due(key)) continue;
-                    dials.push_back({key, {it->second.first.host, it->second.first.port}});
+                // Every device nearby of somebody wanted.
+                for (const auto& seen : nearby) {
+                    if (!wanted.count(seen.second.first.userId) || active.count(seen.first)) continue;
+                    const std::string key = "id:" + seen.first;
+                    if (!due(key)) continue;
+                    dials.push_back({key, {seen.second.first.host, seen.second.first.port}});
                 }
                 for (const std::string& address : addresses) {
                     const size_t colon = address.rfind(':');
@@ -436,13 +460,15 @@ LanTransport::~LanTransport() {
     Stop();
 }
 
-bool LanTransport::Start(const Identity* identity, const std::string& displayName, bool advertise,
-                         int discoveryIntervalMs, std::string& error) {
+bool LanTransport::Start(const LanSelf& self, bool advertise, int discoveryIntervalMs, std::string& error) {
     Stop();
-    if (!identity || !identity->IsValid()) {
+    if (self.userId.empty() || self.idKey.size() != 32 || !self.device || !self.device->IsValid() ||
+        self.cert.empty()) {
         error = "No identity";
         return false;
     }
+    const std::string deviceId = DeviceIdFor(self.device->signPublic);
+    const std::string& displayName = self.displayName;
     Core& c = *core_;
     UltraNetSocketOptions options;
     options.reuseAddress = true;
@@ -461,15 +487,16 @@ bool LanTransport::Start(const Identity* identity, const std::string& displayNam
     if (discovery && advertise) {
         UltraNetServiceAdvertisement ad;
         ad.serviceType = kServiceType;
-        ad.instanceName = displayName.empty() ? "ChatCube" : displayName;
+        // (Two devices of one owner carry the same name: the device tells them apart.)
+        ad.instanceName = (displayName.empty() ? std::string("ChatCube") : displayName) + " " + deviceId.substr(0, 6);
         ad.port = local.port;
-        ad.txt = {"v=1", "id=" + identity->userId, "name=" + displayName.substr(0, 200)};
+        ad.txt = {"v=2", "id=" + self.userId, "dev=" + deviceId, "name=" + displayName.substr(0, 200)};
         if (!discovery->Advertise(ad, advertisement).success) advertisement = UltraNetInvalidHandle;
     }
     {
         std::lock_guard<std::mutex> lock(c.mutex);
-        c.identity = identity;
-        c.displayName = displayName;
+        c.me = self;
+        c.myAddress = DeviceAddress(self.userId, deviceId);
         c.listener = listener;
         c.port = local.port;
         c.discoveryIntervalMs = discoveryIntervalMs;
@@ -538,6 +565,15 @@ bool LanTransport::IsConnected(const std::string& peerId) const {
     std::lock_guard<std::mutex> lock(core_->mutex);
     auto it = core_->active.find(peerId);
     return it != core_->active.end() && !it->second->closed;
+}
+
+std::vector<std::string> LanTransport::ConnectedOf(const std::string& userId) const {
+    std::lock_guard<std::mutex> lock(core_->mutex);
+    std::vector<std::string> out;
+    for (const auto& entry : core_->active) {
+        if (!entry.second->closed && entry.second->peerUser == userId) out.push_back(entry.first);
+    }
+    return out;
 }
 
 bool LanTransport::Send(const std::string& peerId, const JSONValue& frame) {

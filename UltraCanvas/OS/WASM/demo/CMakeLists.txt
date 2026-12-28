@@ -3,6 +3,9 @@
 #   wasm-demo          a window, pango-rendered labels and a button
 #   ultraos-frontpage  the https://ultraos.eu front page out of UltraCanvas
 #                      elements: navigation, hero, cards, status, newsletter
+#   wasm-filedialogs   Open and Save through the file loader, as an
+#                      application's: the browser's file picker, a download
+#                      (filedialogs.mjs drives it)
 #
 #   source /path/to/emsdk/emsdk_env.sh
 #   export PKG_CONFIG_PATH=/path/to/wasm-sysroot/lib/pkgconfig:/path/to/wasm-sysroot/share/pkgconfig
@@ -79,3 +82,4 @@ endfunction()
 uc_wasm_demo(wasm-demo wasm-demo.cpp)
 uc_wasm_demo(ultraos-frontpage ultraos-frontpage.cpp
     "media/images/ultraos@/share/media/images/ultraos")
+uc_wasm_demo(wasm-filedialogs wasm-filedialogs.cpp)

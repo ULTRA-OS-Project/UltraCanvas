@@ -17,6 +17,8 @@
 // The actions are painted into the row, as UltraMail's contact list paints its
 // bin, and hit-tested through onCellClicked; the keyboard reaches them too
 // (Enter copies, F2 edits, Delete deletes - the window handles those keys).
+// Version: 1.7.0 - the meta line without the program the entry came from; an image's
+//                  reads "Dimensions 1200 × 730 pixels · 147 KB", its title "Image" alone
 // Version: 1.6.0 - the age at the right end of the meta line, the text's lines and size gone from it;
 //                  SetCoveredFrom: the selected row's actions stay clear of what covers the rows' right part
 // Version: 1.5.0 - the Link tile's colours in the style (linkTile*, linkGlyph), dark under a dark theme;
@@ -27,7 +29,7 @@
 //                  ClipboardEntryDisplayTitle
 // Version: 1.2.0 - ClipboardRowAction::SaveAs, shown with ClipboardRowStyle::saveAction;
 //                  the icons left of the text (ClipboardRowStyle::actionsLeftOfText)
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -211,15 +213,17 @@ private:
 // Everything below is in the person's language (Tr): the English shown in
 // the examples is what an untranslated build shows.
 //
-// The meta line under a title: "Text · UltraMail · 5 min ago", "Image · 1200 × 730 · 147 KB · 5 min ago";
-// withAge false leaves the age out (the row paints it at the line's right end).
+// The meta line under a title: "Text · 5 min ago", "Dimensions 1200 × 730 pixels · 147 KB · 5 min ago"
+// (compact leaves an image's bytes out); the program an entry came from is not
+// shown. withAge false leaves the age out (the row paints it at the line's right end).
 std::string DescribeClipboardEntry(const ClipboardHistoryEntry& entry, int64_t nowMs, bool compact,
                                    bool withAge = true);
 // A kind's name to show: "Text", "Formatted text", "Image" ... (ClipboardEntryKindName
 // is the English one search matches against).
 std::string ClipboardEntryKindLabel(ClipboardEntryKind kind);
 // The title to show for an entry: its stored title, but an image's "Image"
-// and copied files' "a, b and 2 more" made again in the person's language.
+// (stored as "Image 1200 × 730": the meta line gives the dimensions) and
+// copied files' "a, b and 2 more" made again in the person's language.
 std::string ClipboardEntryDisplayTitle(const ClipboardHistoryEntry& entry);
 // "just now", "5 min ago", "2 h ago", "today 09:41", "yesterday 16:20", "3 Oct", "3 Oct 2025".
 std::string FormatClipboardAge(int64_t whenMs, int64_t nowMs);

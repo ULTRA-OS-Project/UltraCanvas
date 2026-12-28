@@ -6,6 +6,7 @@
 # One target, the desktop application; the headless modes (--windows, --apps,
 # --devices, --screenshot) come from the module and need nothing this file adds.
 #
+# Version: 0.5.0 - one desktop per user (ultracanvas_single_instance)
 # Version: 0.4.0 - UltraNet for the widgets (ULTRADESKTOP_HAVE_NET)
 # Version: 0.3.0 - the sources from UltraDesktopSources.cmake, which MobilePC shares
 # Version: 0.2.0 - the clock, popup and volume panels
@@ -44,6 +45,9 @@ if(TARGET fmt::fmt)
 endif()
 find_package(Threads REQUIRED)
 target_link_libraries(UltraDesktop PRIVATE Threads::Threads)
+# One desktop per user: a second start quits, a newer build takes over
+# (include/UltraCanvasSingleInstance.h).
+ultracanvas_single_instance(UltraDesktop)
 # The desktop draws the notifications nothing else draws (on ULTRA OS,
 # UltraMessage itself is the notification server): the toast host lives with
 # the message centre in UltraMessageCenter.

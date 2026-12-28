@@ -1,5 +1,9 @@
 // Apps/UltraWeb/ui/UltraWebWindow.cpp
 // The browser window (UltraWebWindow.h).
+// Version: 0.13.0 - the toolbar, tooltips and statuses in the user's language (Tr)
+// Version: 0.12.0 - a settings window behind a Settings button (it was Theme): the theme, and how the
+//                   tabs look, each design shown by an example (UltraCanvasTabDesign)
+// Version: 0.11.0 - a Theme button in the toolbar: System, Light or Dark for UltraWeb alone
 // Version: 0.10.0 - tabs show their Page (the device permission bar above the
 //                   area); Ctrl+Shift+Delete forgets the device permissions too
 // Version: 0.9.0 - a streamed download sends the site's cookies; the cookie
@@ -11,7 +15,7 @@
 // Version: 0.5.0 - downloads: a link to no page is saved through the save dialog
 // Version: 0.3.0 - web pages in an UltraCanvasWebView; back / forward
 // Version: 0.2.0
-// Last Modified: 2026-10-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebWindow.h"
@@ -20,9 +24,14 @@
 #include "../host/UltraWebDownloads.h"
 #include "../host/UltraWebPermissions.h"
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasFileAssociations.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasGalleryPicker.h"
+#include "UltraCanvasSettingsPageKit.h"
+#include "UltraCanvasTabDesign.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -45,6 +54,16 @@ constexpr float kWindowHeight = 720;
 constexpr float kBarHeight = 34;
 constexpr float kMargin = 8;
 constexpr int kTabHeight = 30;
+
+// How the tabs look (Settings > Display > Tab style): the design's word in
+// settings.json, and the tabs of a browser until another one is chosen.
+constexpr const char* kTabDesignKey = "tabDesign";
+constexpr TabDesign kDefaultTabDesign = TabDesign::Rounded;
+
+// The settings window's pages, by their tree nodes.
+constexpr const char* kPageDisplay = "display";
+constexpr const char* kPageTheme = "display/theme";
+constexpr const char* kPageTabStyle = "display/tabs";
 
 void PostToUi(std::function<void()> task) {
     if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(std::move(task));
@@ -84,6 +103,7 @@ UltraWebWindow::UltraWebWindow() : alive_(std::make_shared<bool>(true)) {}
 // still exist.
 UltraWebWindow::~UltraWebWindow() {
     alive_.reset();
+    CloseSettings();   // its controls act on this window
     for (const auto& download : downloads_) download.second->Cancel();   // their part files go
     downloadList_.onChanged = nullptr;
     if (window_) window_->UnInstallWindowEventFilter("uw-shortcuts");
@@ -100,6 +120,7 @@ bool UltraWebWindow::Initialize() {
     config.minHeight = 360;
     window_ = CreateWindow(config);
     if (!window_) return false;
+    settings_.Load();   // no file yet: the defaults
 
     page_ = CreateContainer("uwPage", 0, 0, 0, 0);
     page_->layout.SetFlexColumn().SetFlexGap(kMargin).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -118,6 +139,7 @@ bool UltraWebWindow::Initialize() {
     tabStrip_->SetAllowTabReordering(true);
     tabStrip_->SetNewTabButtonPosition(NewTabButtonPosition::AfterTabs);
     tabStrip_->SetShowNewTabButton(true);
+    StyleTabStrip();
     tabStrip_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     tabPages_ = CreateContainer("uwTabPages", 0, 0, 0, 0);
     tabPages_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -140,15 +162,15 @@ bool UltraWebWindow::Initialize() {
     // Back and forward are icons, not the arrow characters: Windows' UI
     // font has no U+2190 / U+2192, and they showed as empty boxes there.
     backButton_ = MakeIconButton("uwBack", "back.svg");
-    backButton_->SetTooltip("Back");
+    backButton_->SetTooltip(Tr("Back"));
     backButton_->SetOnClick([this]() { if (auto* tab = ActiveTab()) tab->GoBack(); });
     toolbar->AddChild(backButton_);
     forwardButton_ = MakeIconButton("uwForward", "forward.svg");
-    forwardButton_->SetTooltip("Forward");
+    forwardButton_->SetTooltip(Tr("Forward"));
     forwardButton_->SetOnClick([this]() { if (auto* tab = ActiveTab()) tab->GoForward(); });
     toolbar->AddChild(forwardButton_);
     address_ = CreateTextInput("uwAddress", 0, 0, 0, 28);
-    address_->SetPlaceholder("a web address, a file, about:demo or a .wasm app");
+    address_->SetPlaceholder(Tr("a web address, a file, about:demo or a .wasm app"));
     address_->layoutItem.SetFlexGrow(1);
     address_->layoutItem.SetFlexShrink(1);
     address_->onEnterPressed = [this](const std::string& text) {
@@ -156,16 +178,24 @@ bool UltraWebWindow::Initialize() {
         return true;
     };
     toolbar->AddChild(address_);
-    goButton_ = CreateButton("uwGo", 0, 0, 70, 28, "Open");
+    // Each button as wide as its text in the language in force.
+    goButton_ = CreateButton("uwGo", 0, 0, 70, 28, Tr("Open"));
+    goButton_->size.width = CSSLayout::Dimension::Auto();
     goButton_->SetOnClick([this]() { Navigate(address_->GetText()); });
     toolbar->AddChild(goButton_);
-    reloadButton_ = CreateButton("uwReload", 0, 0, 80, 28, "Reload");
+    reloadButton_ = CreateButton("uwReload", 0, 0, 80, 28, Tr("Reload"));
+    reloadButton_->size.width = CSSLayout::Dimension::Auto();
     reloadButton_->SetOnClick([this]() { if (auto* tab = ActiveTab()) tab->Reload(); });
     toolbar->AddChild(reloadButton_);
-    downloadsButton_ = CreateButton("uwDownloadsButton", 0, 0, 120, 28, "Downloads");
-    downloadsButton_->SetTooltip("Show or hide the downloads");
+    downloadsButton_ = CreateButton("uwDownloadsButton", 0, 0, 120, 28, Tr("Downloads"));
+    downloadsButton_->size.width = CSSLayout::Dimension::Auto();
+    downloadsButton_->SetTooltip(Tr("Show or hide the downloads"));
     downloadsButton_->SetOnClick([this]() { ShowDownloads(!downloadsShown_); });
     toolbar->AddChild(downloadsButton_);
+    auto settingsButton = CreateButton("uwSettings", 0, 0, 80, 28, Tr("Settings"));
+    settingsButton->size.width = CSSLayout::Dimension::Auto();
+    settingsButton->SetOnClick([this]() { ShowSettings(); });
+    toolbar->AddChild(settingsButton);
     page_->AddChild(toolbar);
 
     page_->AddChild(tabPages_);
@@ -189,8 +219,8 @@ bool UltraWebWindow::Initialize() {
     // shell between, so any file name is safe).
     auto openWithSystem = [this](const std::string& path) {
         std::string error;
-        if (FileAssociations::OpenWithDefaultApplication({ path }, error)) SetStatus("Opened " + path);
-        else SetStatus("Cannot open " + path + ": " + error);
+        if (FileAssociations::OpenWithDefaultApplication({ path }, error)) SetStatus(TrF("Opened {0}", path));
+        else SetStatus(TrF("Could not open {0}: {1}", path, error));
     };
     downloadsPanel_->onOpen = [openWithSystem](const DownloadEntry& entry) { openWithSystem(entry.path); };
     downloadsPanel_->onShowFolder = [openWithSystem](const DownloadEntry& entry) {
@@ -308,6 +338,51 @@ void UltraWebWindow::ShowActiveTab() {
     if (window_) window_->SetWindowTitle(tab->Title() + " - UltraWeb " + ULTRAWEB_VERSION);
 }
 
+void UltraWebWindow::StyleTabStrip() {
+    const TabDesign design = TabDesignFromId(settings_.GetString(kTabDesignKey), kDefaultTabDesign);
+    UltraCanvasThemeFollow::Style(tabStrip_, "design", [design](UltraCanvasTabbedContainer& tabs, const UltraCanvasTheme&) {
+        ApplyTabDesign(tabs, design);
+    });
+}
+
+void UltraWebWindow::ShowSettings() {
+    using namespace SettingsPageKit;
+    if (settingsWindow_ && settingsWindow_->IsOpen()) {
+        settingsWindow_->window->RaiseAndFocus();
+        return;
+    }
+    settingsWindow_ = std::make_shared<UltraCanvasSettingsWindow>();
+    SettingsWindowOptions options;
+    options.height = 690;   // every tab design in view at once
+    options.closeLabel = Tr("Close");
+    if (!settingsWindow_->Create(window_.get(), Tr("UltraWeb - Settings"), options)) {
+        settingsWindow_.reset();
+        return;
+    }
+    settingsWindow_->AddSection(kPageDisplay, Tr("Display"));
+    settingsWindow_->AddTreeNode(kPageDisplay, kPageTheme, AppLookCaption());
+    settingsWindow_->AddTreeNode(kPageDisplay, kPageTabStyle, Tr("Tab style"));
+    settingsWindow_->AddPage(kPageTheme, MakeAppLookPage("uwSettingsTheme"));
+    auto choose = [this](TabDesign design) {
+        settings_.Set(kTabDesignKey, TabDesignId(design));
+        if (!settings_.Save()) SetStatus(Tr("The settings could not be saved."));
+        StyleTabStrip();
+    };
+    const TabDesign current = TabDesignFromId(settings_.GetString(kTabDesignKey), kDefaultTabDesign);
+    const TabDesignPage tabStyle = MakeTabDesignPage("uwSettingsTabs", current, choose);
+    settingsWindow_->AddPage(kPageTabStyle, tabStyle.page);
+    settingsWindow_->resets[kPageTabStyle] = PageReset{Tr("Restore defaults"), 170, [choose, designs = tabStyle.designs.get()]() {
+        SetPickedTabDesign(*designs, kDefaultTabDesign);
+        choose(kDefaultTabDesign);
+    }};
+    settingsWindow_->Finish(kPageTheme);
+    settingsWindow_->SelectPage(kPageTheme);
+}
+
+void UltraWebWindow::CloseSettings() {
+    if (settingsWindow_ && settingsWindow_->IsOpen()) settingsWindow_->window->Close();
+}
+
 void UltraWebWindow::InstallShortcuts() {
     // Browser keys, whatever has the focus: they type nothing.
     window_->InstallEventFilter("uw-shortcuts", [this](const UCEvent& e) -> bool {
@@ -343,21 +418,21 @@ void UltraWebWindow::SaveDownload(const HTML::LoadedPage& page) {
     // Where to: the save dialog, in the Downloads folder, named as the
     // server or the address says.
     FileDialogOptions options;
-    options.title = "Save " + page.fileName;
+    options.title = TrF("Save {0}", page.fileName);
     options.defaultFileName = page.fileName;
     options.initialDirectory = DefaultDownloadFolder();
-    options.filters.emplace_back("All files", std::vector<std::string>{ "*" });
+    options.filters.emplace_back(Tr("All files"), std::vector<std::string>{ "*" });
     std::weak_ptr<bool> alive = alive_;
     const std::string url = page.url;
     const std::string name = page.fileName;
     const bool truncated = page.truncated;
     auto bytes = std::make_shared<std::vector<uint8_t>>(page.body);
-    SetStatus("Save " + name + "?");
+    SetStatus(TrF("Save {0}?", name));
     UltraCanvasFileLoader::SaveFileDialog(options,
         [this, alive, url, name, truncated, bytes](DialogResult result, const std::string& path) {
             if (alive.expired()) return;
             if (result != DialogResult::OK || path.empty()) {
-                SetStatus("Not saved: " + name);
+                SetStatus(TrF("Not saved: {0}", name));
                 return;
             }
             // The name it was saved under, which the dialog may have changed.
@@ -368,11 +443,12 @@ void UltraWebWindow::SaveDownload(const HTML::LoadedPage& page) {
                 const int64_t size = static_cast<int64_t>(bytes->size());
                 if (SaveBytes(path, *bytes, error)) {
                     downloadList_.AddSaved(url, savedName, path, size);
-                    SetStatus("Saved " + savedName + " (" + ByteSize(size) + ") to " + path);
+                    SetStatus(TrF("Saved {0} to {1}",
+                                  savedName + " (" + UltraLocalisation::FormatFileSize(static_cast<unsigned long long>(size)) + ")", path));
                 } else {
                     const int id = downloadList_.Add(url, savedName, path);
                     downloadList_.Finish(id, false, error);
-                    SetStatus("Could not save " + savedName + ": " + error);
+                    SetStatus(TrF("Could not save {0}: {1}", savedName, error));
                 }
                 return;
             }
@@ -380,7 +456,7 @@ void UltraWebWindow::SaveDownload(const HTML::LoadedPage& page) {
             // in the downloads panel as it goes.
             const int id = downloadList_.Add(url, savedName, path);
             ShowDownloads(true);
-            SetStatus("Downloading " + savedName + " ...");
+            SetStatus(TrF("Downloading {0}\xE2\x80\xA6", savedName));
             // The site's cookies go with it, as with the page: a file
             // behind a login is the logged-in user's.
             const std::string cookie = SharedCookieJar()->HeaderFor(url, UltraNetCookieRequest::Navigation, UltraNetCookieJar::Now());
@@ -393,8 +469,9 @@ void UltraWebWindow::SaveDownload(const HTML::LoadedPage& page) {
                     if (alive.expired()) return;
                     downloads_.erase(id);
                     downloadList_.Finish(id, ok, error);
-                    SetStatus(ok ? "Saved " + savedName + " to " + path
-                                 : "Download of " + savedName + " " + (error == "cancelled" ? "cancelled" : "failed: " + error));
+                    SetStatus(ok ? TrF("Saved {0} to {1}", savedName, path)
+                              : error == "cancelled" ? TrF("The download of {0} was cancelled", savedName)
+                                                     : TrF("The download of {0} failed: {1}", savedName, error));
                 },
                 cookie);
             downloads_[id] = download;
@@ -419,7 +496,7 @@ void UltraWebWindow::ShowDownloads(bool show) {
 
 void UltraWebWindow::UpdateDownloadsButton() {
     const int running = downloadList_.RunningCount();
-    downloadsButton_->SetText(running > 0 ? "Downloads (" + std::to_string(running) + ")" : std::string("Downloads"));
+    downloadsButton_->SetText(running > 0 ? Tr("Downloads") + " (" + std::to_string(running) + ")" : Tr("Downloads"));
     downloadsButton_->RequestRedraw();
 }
 

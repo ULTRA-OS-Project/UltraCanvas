@@ -5,8 +5,9 @@
 # Nextcloud providers over UltraNet HTTP) and, when the UltraCanvas UI library
 # is available, the UltraCloudUI library with the shared dialogs (add account,
 # pick a file / insert a link).
+# Version: 0.3.0 - links UltraLocalisation
 # Version: 0.2.0
-# Last Modified: 2026-09-04
+# Last Modified: 2026-12-27
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT TARGET UltraDatabase)
@@ -29,6 +30,7 @@ set(ULTRACLOUD_SOURCES
     providers/UltraCloudDropbox.cpp
     providers/UltraCloudOneDrive.cpp
     providers/UltraCloudGoogleDrive.cpp
+    providers/UltraCloudUltraOs.cpp
 )
 
 add_library(UltraCloud STATIC ${ULTRACLOUD_SOURCES})
@@ -50,6 +52,9 @@ endif()
 # stays for consumers that still test for it.
 target_compile_definitions(UltraCloud PUBLIC ULTRACLOUD_USE_ULTRAVAULT=1)
 target_link_libraries(UltraCloud PUBLIC UltraVault)
+
+# Why a call failed is said in the person's language (Result::localMessage).
+target_link_libraries(UltraCloud PUBLIC UltraLocalisation)
 
 # UltraNet (HTTP, URL and Base64 helpers) through its home - the shared core
 # that absorbed it, or the archive under a static core ("MODULE HOMES" in

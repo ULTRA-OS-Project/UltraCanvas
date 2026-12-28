@@ -1,10 +1,24 @@
 // ZigbeeProtocol.cpp
 // Zigbee Protocol Implementation
-// Version: 1.0.0
-// Last Modified: 2025-12-08
+// Version: 1.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
+//
+// 1.1.0: attribute values are kept (OnAttributeReport, read answers, IAS
+// zone notifications); commands take the vocabulary the other backends take
+// (setLight, setColorTemp, setTargetTemp, setMode, setFanMode, identify) and
+// parse their numbers without throwing; a blind's position is percent open,
+// as everywhere else, where ZCL counts lift percent closed; colour hue is
+// sent on ZCL's 0-254 scale; writes and reporting carry the attribute's data
+// type; interviews and answers to devices run on a worker thread joined at
+// Shutdown rather than on detached threads. The state half is in
+// ZigbeeProtocolState.cpp.
 
 #include "ZigbeeProtocol.h"
+#include "ZigbeeInstallCode.h"
+#include "UltraCanvasTextUtils.h"   // TryParseFloat - dot-decimal, non-throwing
+#include <charconv>
+#include <cmath>
 #include <chrono>
 #include <sstream>
 #include <iomanip>
@@ -169,9 +183,10 @@ public:
     int serialFd = -1;
     int baudRate = 115200;
     
-    // Sequence numbers
-    uint8_t apsSequence = 0;
-    uint8_t zclSequence = 0;
+    // Sequence numbers. Requests go out from the worker, the interview and
+    // the callers' own threads at once, so these are atomic.
+    std::atomic<uint8_t> apsSequence{0};
+    std::atomic<uint8_t> zclSequence{0};
     
     // Pending requests
     struct PendingRequest {
@@ -193,7 +208,7 @@ public:
         uint64_t Timestamp;
     };
     std::map<uint8_t, PendingZdo> pendingZdo;
-    uint8_t zdoSequence = 0;
+    std::atomic<uint8_t> zdoSequence{0};
     
     // Receive buffer
     std::vector<uint8_t> receiveBuffer;
@@ -276,6 +291,48 @@ public:
         return ZStack_PermitJoining(duration);
 #else
         return true;
+#endif
+    }
+
+    // A link key one device joins with (an install code's), until it joins
+    // or the stick's transient-key timeout passes.
+    bool AddTransientKey(uint64_t ieee, const std::array<uint8_t, 16>& key) {
+#ifdef ULTRACANVAS_WITH_EZSP
+        return SendEzspExpectingStatus("addTransientLinkKey", Ezsp::kAddTransientLinkKey,
+                                       Ezsp::EncodeAddTransientLinkKeyParams(ieee, key));
+#else
+        (void)ieee;
+        (void)key;
+        return false;
+#endif
+    }
+
+    // The coordinator's own tables, from the stick. False when it would not say.
+    bool ReadCoordinatorTables(std::vector<ZigbeeNeighbor>& neighbors, std::vector<ZigbeeRoute>& routes) {
+#ifdef ULTRACANVAS_WITH_EZSP
+        return EZSP_ReadNcpTables(neighbors, routes);
+#else
+        (void)neighbors;
+        (void)routes;
+        return false;
+#endif
+    }
+
+    // A router's tables, over ZDO; nullopt when it does not answer.
+    std::optional<std::vector<ZigbeeNeighbor>> ReadNeighborTable(uint16_t nwk) {
+#ifdef ULTRACANVAS_WITH_EZSP
+        return EZSP_MgmtLqi(nwk);
+#else
+        (void)nwk;
+        return std::nullopt;
+#endif
+    }
+    std::optional<std::vector<ZigbeeRoute>> ReadRouteTable(uint16_t nwk) {
+#ifdef ULTRACANVAS_WITH_EZSP
+        return EZSP_MgmtRtg(nwk);
+#else
+        (void)nwk;
+        return std::nullopt;
 #endif
     }
     
@@ -503,6 +560,25 @@ public:
 #endif
     }
 
+    // Everyone still waiting on a device hears "no answer" now, rather than
+    // at their timeout: the protocol is shutting down and nothing will
+    // check the timeouts any more.
+    void FailAllPending() {
+        std::vector<std::function<void()>> failed;
+        {
+            std::lock_guard<std::mutex> lock(requestMutex);
+            for (auto& [tsn, request] : pendingRequests) {
+                if (request.Callback) failed.push_back([cb = request.Callback]() { cb(false, {}); });
+            }
+            for (auto& [tsn, request] : pendingZdo) {
+                if (request.Callback) failed.push_back([cb = request.Callback]() { cb(false, {}); });
+            }
+            pendingRequests.clear();
+            pendingZdo.clear();
+        }
+        for (auto& fn : failed) fn();
+    }
+
 private:
     void ProcessSerial() {
         // Nothing to pump: the ASH transport reads the port on a thread of
@@ -569,10 +645,12 @@ private:
     // ----- command responses -----
     //
     // Every EZSP command is answered by a frame with the same sequence number
-    // and frame id. Configuration and network formation need those answers,
-    // so a caller can register for one and wait; the data path (sendUnicast
-    // and friends) stays fire-and-forget and is judged by what the device
-    // says back, not by the NCP's acceptance of the bytes.
+    // and frame id, and the host may not send the next command before that
+    // answer: the NCP takes one at a time. So every command waits for its
+    // answer, one sender at a time (ezspCommandMutex), from whatever thread -
+    // never the receive thread, which brings the answer. For the data path
+    // (sendUnicast and friends) the answer only says the NCP took the frame;
+    // whether the device did is judged by what it says back.
 
     struct PendingCommand {
         uint16_t FrameId = 0;
@@ -582,6 +660,7 @@ private:
     std::map<uint8_t, PendingCommand> pendingCommands;
     std::mutex commandMutex;
     std::condition_variable commandCv;
+    std::mutex ezspCommandMutex;   // one command in flight
 
     static constexpr uint32_t kCommandTimeoutMs = 3000;
     static constexpr uint32_t kNetworkTimeoutMs = 15000;
@@ -591,6 +670,7 @@ private:
                                                         const std::vector<uint8_t>& params,
                                                         uint32_t timeoutMs = kCommandTimeoutMs) {
         if (ezspVersion == 0) return std::nullopt;
+        std::lock_guard<std::mutex> oneAtATime(ezspCommandMutex);
         const uint8_t seq = NextSequence();
         {
             std::lock_guard<std::mutex> lock(commandMutex);
@@ -684,8 +764,9 @@ private:
         } else if (status == Ezsp::kEmberNetworkUp && unattendedUp) {
             // Nobody asked for this (an NCP rejoining on its own, say). The
             // parameters have to be fetched, and that cannot happen on this
-            // thread because the answer would arrive on it.
-            std::thread([this] { ReportNetworkUp(); }).detach();
+            // thread because the answer would arrive on it: the protocol's
+            // worker does it, and Shutdown waits for it.
+            if (protocol) protocol->Post([this] { ReportNetworkUp(); });
         }
     }
 
@@ -1058,7 +1139,8 @@ private:
         }
 
         if (protocol) {
-            protocol->OnZCLResponse(ieee, endpoint, cluster, header->CommandId, payload);
+            protocol->OnZCLResponse(ieee, endpoint, cluster, header->CommandId, payload,
+                                    header->ClusterSpecific);
         }
     }
 
@@ -1070,10 +1152,18 @@ private:
 
     // ----- sending -----
 
+    // A command whose answer starts with a status: sendUnicast,
+    // sendMulticast and sendBroadcast. False when the NCP did not take it
+    // (no route, no buffer) or did not answer.
     bool SendEzsp(uint16_t frameId, const std::vector<uint8_t>& params) {
-        if (ezspVersion == 0) return false;
-        return ashTransport.Send(
-            Ezsp::EncodeCommand(ezspVersion, NextSequence(), frameId, params));
+        auto rsp = SendEzspAndWait(frameId, params);
+        if (!rsp) return false;
+        if (rsp->empty() || (*rsp)[0] != Ezsp::kEmberSuccess) {
+            Log(2, "EZSP command 0x" + Hex16(frameId) + " refused: status 0x" +
+                       Hex8(rsp->empty() ? 0xFF : (*rsp)[0]));
+            return false;
+        }
+        return true;
     }
 
     void ShutdownEZSP() {
@@ -1392,28 +1482,127 @@ private:
     bool SendZdoAndWaitForStatus(uint16_t nwk, uint16_t requestCluster,
                                  uint16_t responseCluster,
                                  const std::vector<uint8_t>& zdoFrame) {
+        const auto frame = SendZdoAndWait(nwk, requestCluster, responseCluster, zdoFrame);
+        const auto rsp = frame ? Ezsp::Zdo::DecodeStatusRsp(*frame) : std::nullopt;
+        return rsp && rsp->StatusCode == Ezsp::Zdo::kStatusSuccess;
+    }
+
+    // The answer itself, for the requests whose answer is more than a status.
+    std::optional<std::vector<uint8_t>> SendZdoAndWait(uint16_t nwk, uint16_t requestCluster,
+                                                       uint16_t responseCluster,
+                                                       const std::vector<uint8_t>& zdoFrame) {
         struct Wait {
             std::mutex m;
             std::condition_variable cv;
             bool done = false;
             bool ok = false;
+            std::vector<uint8_t> frame;
         };
         auto wait = std::make_shared<Wait>();
 
         const bool sent = SendZdo(nwk, requestCluster, responseCluster, zdoFrame,
             [wait](bool ok, const std::vector<uint8_t>& frame) {
-                auto rsp = ok ? Ezsp::Zdo::DecodeStatusRsp(frame) : std::nullopt;
                 std::lock_guard<std::mutex> lock(wait->m);
-                wait->ok = rsp && rsp->StatusCode == Ezsp::Zdo::kStatusSuccess;
+                wait->ok = ok;
+                wait->frame = frame;
                 wait->done = true;
                 wait->cv.notify_all();
             });
-        if (!sent) return false;
+        if (!sent) return std::nullopt;
 
         std::unique_lock<std::mutex> lock(wait->m);
         wait->cv.wait_for(lock, std::chrono::milliseconds(kRequestTimeoutMs + 500),
                           [&] { return wait->done; });
-        return wait->done && wait->ok;
+        if (!wait->done || !wait->ok) return std::nullopt;
+        return wait->frame;
+    }
+
+    // Mgmt_Lqi_req, a page at a time until the router has listed them all.
+    std::optional<std::vector<ZigbeeNeighbor>> EZSP_MgmtLqi(uint16_t nwk) {
+        std::vector<ZigbeeNeighbor> all;
+        uint8_t start = 0;
+        for (int page = 0; page < 32; ++page) {
+            const auto frame = SendZdoAndWait(nwk, Ezsp::Zdo::kMgmtLqiReq, Ezsp::Zdo::kMgmtLqiRsp,
+                                              Ezsp::Zdo::EncodeMgmtLqiReq(NextZdoSequence(), start));
+            const auto rsp = frame ? Ezsp::Zdo::DecodeMgmtLqiRsp(*frame) : std::nullopt;
+            if (!rsp || rsp->StatusCode != Ezsp::Zdo::kStatusSuccess) {
+                if (page == 0) return std::nullopt;
+                break;   // what came so far stands
+            }
+            for (const auto& e : rsp->Entries) {
+                ZigbeeNeighbor n;
+                n.NwkAddress = e.Nwk;
+                n.IeeeAddress = e.Ieee;
+                n.Type = e.DeviceType == 0 ? ZigbeeDeviceType::Coordinator
+                       : e.DeviceType == 1 ? ZigbeeDeviceType::Router
+                       : e.DeviceType == 2 ? ZigbeeDeviceType::EndDevice
+                                           : ZigbeeDeviceType::Unknown;
+                n.Relationship = e.Relationship;
+                n.Depth = e.Depth;
+                n.Lqi = e.Lqi;
+                all.push_back(n);
+            }
+            start = static_cast<uint8_t>(start + rsp->Entries.size());
+            if (rsp->Entries.empty() || start >= rsp->Total) break;
+        }
+        return all;
+    }
+
+    std::optional<std::vector<ZigbeeRoute>> EZSP_MgmtRtg(uint16_t nwk) {
+        std::vector<ZigbeeRoute> all;
+        uint8_t start = 0;
+        for (int page = 0; page < 32; ++page) {
+            const auto frame = SendZdoAndWait(nwk, Ezsp::Zdo::kMgmtRtgReq, Ezsp::Zdo::kMgmtRtgRsp,
+                                              Ezsp::Zdo::EncodeMgmtRtgReq(NextZdoSequence(), start));
+            const auto rsp = frame ? Ezsp::Zdo::DecodeMgmtRtgRsp(*frame) : std::nullopt;
+            if (!rsp || rsp->StatusCode != Ezsp::Zdo::kStatusSuccess) {
+                if (page == 0) return std::nullopt;
+                break;
+            }
+            for (const auto& e : rsp->Entries) {
+                ZigbeeRoute r;
+                r.DestinationNwk = e.Destination;
+                r.NextHopNwk = e.NextHop;
+                r.RouteStatus = e.RouteStatus;
+                all.push_back(r);
+            }
+            start = static_cast<uint8_t>(start + rsp->Entries.size());
+            if (rsp->Entries.empty() || start >= rsp->Total) break;
+        }
+        return all;
+    }
+
+    // The stick's neighbour table (routers it hears) and its route table,
+    // whose unused slots it reports too.
+    bool EZSP_ReadNcpTables(std::vector<ZigbeeNeighbor>& neighbors, std::vector<ZigbeeRoute>& routes) {
+        const auto count = SendEzspAndWait(Ezsp::kNeighborCount, {});
+        if (!count || count->empty()) return false;
+        for (uint8_t i = 0; i < (*count)[0]; ++i) {
+            const auto rsp = SendEzspAndWait(Ezsp::kGetNeighbor, {i});
+            const auto entry = rsp ? Ezsp::DecodeGetNeighborResponse(*rsp) : std::nullopt;
+            if (!entry) continue;
+            ZigbeeNeighbor n;
+            n.NwkAddress = entry->Nwk;
+            n.IeeeAddress = entry->Ieee;
+            n.Type = ZigbeeDeviceType::Router;   // the neighbour table holds routers only
+            n.Relationship = 2;
+            n.Depth = 0xFF;
+            n.Lqi = entry->AverageLqi;
+            neighbors.push_back(n);
+        }
+        for (int i = 0; i < 255; ++i) {
+            const auto rsp = SendEzspAndWait(Ezsp::kGetRouteTableEntry, {static_cast<uint8_t>(i)});
+            if (!rsp) break;
+            const auto entry = Ezsp::DecodeGetRouteTableEntryResponse(*rsp);
+            if (!entry) break;               // past the end of the table
+            if (entry->RouteStatus == 3) continue;   // an unused slot
+            ZigbeeRoute r;
+            r.DestinationNwk = entry->Destination;
+            r.NextHopNwk = entry->NextHop;
+            r.RouteStatus = entry->RouteStatus == 0 ? 0 : 1;   // active, or still being discovered
+            routes.push_back(r);
+        }
+        return true;
     }
 
     // A binding lives in the source device's table, so the request goes to
@@ -1516,16 +1705,46 @@ bool ZigbeeProtocol::Initialize() {
     
     SetState(ProtocolState::Initializing);
     Log(2, "Initializing Zigbee protocol...");
-    
+
+    // The worker and the notification thread first: a stick that resumes
+    // its saved network reports it up during InitializeStack, and the saved
+    // nodes are loaded and announced then.
+    running = true;
+    {
+        std::lock_guard<std::mutex> lock(notifyMutex);
+        notifyStop = false;
+        notifyQueue.clear();
+        pendingChanges.clear();
+    }
+    notifyThread = std::thread(&ZigbeeProtocol::NotifyLoop, this);
+    {
+        std::lock_guard<std::mutex> lock(workMutex);
+        workerStop = false;
+        workQueue.clear();
+    }
+    workerThread = std::thread(&ZigbeeProtocol::WorkerLoop, this);
+
     // Initialize Zigbee stack
     if (!InitializeStack()) {
+        running = false;
+        {
+            std::lock_guard<std::mutex> lock(workMutex);
+            workerStop = true;
+        }
+        workCv.notify_all();
+        if (workerThread.joinable()) workerThread.join();
+        {
+            std::lock_guard<std::mutex> lock(notifyMutex);
+            notifyStop = true;
+        }
+        notifyCv.notify_all();
+        if (notifyThread.joinable()) notifyThread.join();
         ReportError(-100, "Failed to initialize Zigbee stack");
         SetState(ProtocolState::Error);
         return false;
     }
     
     // Start processing threads
-    running = true;
     processThread = std::thread(&ZigbeeProtocol::ProcessZigbee, this);
     networkThread = std::thread(&ZigbeeProtocol::NetworkThread, this);
     
@@ -1555,13 +1774,38 @@ void ZigbeeProtocol::Shutdown() {
     if (keySwitchThread.joinable()) {
         keySwitchThread.join();   // returns promptly: it watches `running`
     }
-    
+
+    // Whatever the worker waits on will not be answered now; it hears so at
+    // once, then stops after the task in hand.
+    stack->FailAllPending();
+    {
+        std::lock_guard<std::mutex> lock(workMutex);
+        workerStop = true;
+        workQueue.clear();
+    }
+    workCv.notify_all();
+    if (workerThread.joinable()) workerThread.join();
+    // Notices not yet sent are dropped: the devices are going away.
+    {
+        std::lock_guard<std::mutex> lock(notifyMutex);
+        notifyStop = true;
+        notifyQueue.clear();
+        pendingChanges.clear();
+    }
+    notifyCv.notify_all();
+    if (notifyThread.joinable()) notifyThread.join();
+
+    SaveNodes();
+
     // Clear state
     {
         std::lock_guard<std::mutex> lock(nodeMutex);
         zigbeeNodes.clear();
         ieeeToDeviceId.clear();
         nwkToDeviceId.clear();
+        attributeCache.clear();
+        deviceObjects.clear();
+        loadedNetwork = 0;
     }
     
     groups.clear();
@@ -1575,6 +1819,60 @@ void ZigbeeProtocol::Shutdown() {
     
     SetState(ProtocolState::Uninitialized);
     Log(2, "Zigbee protocol shutdown complete");
+}
+
+// ===== THE WORKER =====
+
+void ZigbeeProtocol::Post(std::function<void()> task) {
+    {
+        std::lock_guard<std::mutex> lock(workMutex);
+        if (workerStop) return;
+        workQueue.push_back(std::move(task));
+    }
+    workCv.notify_all();
+}
+
+void ZigbeeProtocol::WorkerLoop() {
+    for (;;) {
+        std::function<void()> task;
+        {
+            std::unique_lock<std::mutex> lock(workMutex);
+            workCv.wait(lock, [this] { return workerStop || !workQueue.empty(); });
+            if (workerStop) return;
+            task = std::move(workQueue.front());
+            workQueue.pop_front();
+        }
+        task();
+    }
+}
+
+bool ZigbeeProtocol::Pause(int ms) {
+    std::unique_lock<std::mutex> lock(workMutex);
+    workCv.wait_for(lock, std::chrono::milliseconds(ms), [this] { return workerStop; });
+    return !workerStop && running;
+}
+
+void ZigbeeProtocol::Notify(std::function<void()> task) {
+    {
+        std::lock_guard<std::mutex> lock(notifyMutex);
+        if (notifyStop) return;
+        notifyQueue.push_back(std::move(task));
+    }
+    notifyCv.notify_all();
+}
+
+void ZigbeeProtocol::NotifyLoop() {
+    for (;;) {
+        std::function<void()> task;
+        {
+            std::unique_lock<std::mutex> lock(notifyMutex);
+            notifyCv.wait(lock, [this] { return notifyStop || !notifyQueue.empty(); });
+            if (notifyStop) return;
+            task = std::move(notifyQueue.front());
+            notifyQueue.pop_front();
+        }
+        task();
+    }
 }
 
 bool ZigbeeProtocol::InitializeStack() {
@@ -1743,6 +2041,9 @@ void ZigbeeProtocol::OnNetworkUp(const ZigbeeNetworkParams& params, uint64_t coo
     networkParams.SecurityLevel = params.SecurityLevel;
     coordinatorIeee_ = coordinatorIeee;
     hasNetwork = true;
+    // The devices this network had last time, before anyone is told it is
+    // up: the home adopts them from GetPairedDevices.
+    LoadNodes();
     SetNetworkInfo(MakeNetworkInfo());
     Log(2, "Zigbee network up: PAN " + HexString(params.PanId, 4) +
         ", channel " + std::to_string(params.Channel) +
@@ -1783,29 +2084,84 @@ bool ZigbeeProtocol::LeaveNetwork() {
 
 NetworkTopology ZigbeeProtocol::GetTopology() const {
     NetworkTopology topology;
-    
-    std::lock_guard<std::mutex> lock(nodeMutex);
-    
-    // Add coordinator
-    NetworkNode coordNode;
-    coordNode.NodeId = "coordinator";
-    coordNode.IsCoordinator = true;
-    coordNode.IsRouter = true;
-    coordNode.Depth = 0;
-    topology.Nodes.push_back(coordNode);
-    
-    // Add all nodes
-    for (const auto& [deviceId, node] : zigbeeNodes) {
-        NetworkNode netNode;
-        netNode.NodeId = deviceId;
-        netNode.IsRouter = (node.Type == ZigbeeDeviceType::Router);
-        netNode.IsRouter = (node.Type == ZigbeeDeviceType::Router);
-        netNode.Depth = 1;
-        netNode.LinkQuality = node.Lqi;
-        netNode.ParentId = "coordinator";  // Simplified - would track actual parent
-        topology.Nodes.push_back(netNode);
+    topology.NetworkId = GetNetworkInfo().NetworkId;
+
+    // Every node, the coordinator first; depth -1 until something says.
+    std::vector<std::string> order{"coordinator"};
+    std::map<std::string, NetworkNode> nodes;
+    std::set<std::string> endDevices;
+    {
+        NetworkNode& coordinator = nodes["coordinator"];
+        coordinator.NodeId = coordinator.DeviceId = "coordinator";
+        coordinator.IsCoordinator = coordinator.IsRouter = true;
+        coordinator.Depth = 0;
+        coordinator.LinkQuality = 255;
     }
-    
+    {
+        std::lock_guard<std::mutex> lock(nodeMutex);
+        for (const auto& [deviceId, node] : zigbeeNodes) {
+            NetworkNode& n = nodes[deviceId];
+            n.NodeId = n.DeviceId = deviceId;
+            n.IsRouter = node.Type == ZigbeeDeviceType::Router;
+            n.Depth = -1;
+            n.LinkQuality = node.Lqi;
+            if (node.Type == ZigbeeDeviceType::EndDevice) endDevices.insert(deviceId);
+            order.push_back(deviceId);
+        }
+    }
+
+    // What the tables say: who hears whom, who is whose child, how deep.
+    std::map<std::string, int> bestLqi;
+    {
+        std::lock_guard<std::mutex> lock(topologyMutex);
+        for (const auto& [owner, table] : neighborTables) {
+            auto self = nodes.find(owner);
+            if (self == nodes.end()) continue;
+            for (const ZigbeeNeighbor& e : table) {
+                auto other = nodes.find(e.DeviceId);
+                if (other == nodes.end()) continue;
+                auto link = [](NetworkNode& a, const std::string& b) {
+                    if (std::find(a.Neighbors.begin(), a.Neighbors.end(), b) == a.Neighbors.end()) a.Neighbors.push_back(b);
+                };
+                link(self->second, e.DeviceId);
+                link(other->second, owner);
+                if (e.Relationship == 1 || e.Relationship == 4) other->second.ParentId = owner;
+                if (e.Relationship == 0) self->second.ParentId = e.DeviceId;
+                if (e.Depth != 0xFF && !other->second.IsCoordinator) other->second.Depth = e.Depth;
+                bestLqi[e.DeviceId] = std::max(bestLqi[e.DeviceId], static_cast<int>(e.Lqi));
+            }
+        }
+    }
+    for (const auto& [deviceId, lqi] : bestLqi) {
+        auto it = nodes.find(deviceId);
+        if (it != nodes.end() && !it->second.IsCoordinator) it->second.LinkQuality = lqi;
+    }
+
+    // A node no table placed hangs off the coordinator; depth follows parents.
+    for (auto& [deviceId, n] : nodes) {
+        if (!n.IsCoordinator && n.ParentId.empty()) n.ParentId = "coordinator";
+    }
+    for (int pass = 0; pass < 16; ++pass) {
+        bool settled = true;
+        for (auto& [deviceId, n] : nodes) {
+            if (n.Depth >= 0) continue;
+            auto parent = nodes.find(n.ParentId);
+            if (parent != nodes.end() && parent->second.Depth >= 0) n.Depth = parent->second.Depth + 1;
+            else settled = false;
+        }
+        if (settled) break;
+    }
+
+    for (const std::string& deviceId : order) {
+        NetworkNode& n = nodes[deviceId];
+        if (n.Depth < 0) n.Depth = 1;
+        if (!n.IsCoordinator) {
+            if (n.IsRouter) ++topology.RouterCount;
+            else if (endDevices.count(deviceId)) ++topology.EndDeviceCount;
+        }
+        topology.MaxDepth = std::max(topology.MaxDepth, n.Depth);
+        topology.Nodes.push_back(n);
+    }
     return topology;
 }
 
@@ -1819,23 +2175,14 @@ bool ZigbeeProtocol::StartDiscovery(int timeoutSeconds) {
     Log(2, "Starting Zigbee device discovery...");
     discovering = true;
     ClearDiscoveredDevices();
-    
-    // Discovery in Zigbee happens via device announcements when permit join is active
-    // We can also send IEEE address requests to scan for devices
-    
-    std::thread([this, timeoutSeconds]() {
-        // Scan network addresses
-        for (uint16_t nwkAddr = 0x0001; nwkAddr < 0xFFF8 && discovering; nwkAddr++) {
-            // Send IEEE address request
-            // In practice, this would be done more intelligently using neighbor tables
-            
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        }
-        
-        std::this_thread::sleep_for(std::chrono::seconds(timeoutSeconds));
-        discovering = false;
-    }).detach();
-    
+
+    // A Zigbee device is found when it announces itself: on joining (while
+    // the network is open - PermitJoin) and on rejoining. Discovery listens
+    // for the time given; the network thread ends it. Devices already in the
+    // network are in GetPairedDevices from the start.
+    discoveryUntilMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                           std::chrono::steady_clock::now().time_since_epoch()).count() +
+                       std::max(1, timeoutSeconds) * 1000LL;
     return true;
 }
 
@@ -1846,6 +2193,7 @@ void ZigbeeProtocol::StopDiscovery() {
     
     Log(2, "Stopping Zigbee discovery");
     discovering = false;
+    discoveryUntilMs = 0;
 }
 
 // ===== PAIRING =====
@@ -1880,24 +2228,19 @@ bool ZigbeeProtocol::PermitJoin(int timeoutSeconds) {
     if (!stack->PermitJoining(duration)) {
         return false;
     }
+    // Devices joining with an install code: their keys go in with the opening.
+    if (duration > 0) InstallPendingLinkKeys();
     
     // Update network info
     SmartHomeNetworkInfo info = GetNetworkInfo();
     info.Active = (duration > 0);
     SetNetworkInfo(info);
     
-    // Start timeout countdown
-    if (duration > 0) {
-        std::thread([this, duration]() {
-            std::this_thread::sleep_for(std::chrono::seconds(duration));
-            permitJoinActive = false;
-            pairing = false;
-            
-            SmartHomeNetworkInfo info = GetNetworkInfo();
-            info.Active = false;
-            SetNetworkInfo(info);
-        }).detach();
-    }
+    // The network thread closes it again when the time is up.
+    permitJoinUntilMs = duration > 0
+        ? std::chrono::duration_cast<std::chrono::milliseconds>(
+              std::chrono::steady_clock::now().time_since_epoch()).count() + duration * 1000LL
+        : 0;
     
     return true;
 }
@@ -1994,8 +2337,11 @@ void ZigbeeProtocol::InterviewNode(const std::string& deviceId) {
         step->Wait();
     }
     
+    if (!running) return;
+
     // Step 2: Active endpoints
     DiscoverEndpoints(deviceId);
+    if (!running) return;
     
     // Step 3: Simple descriptor for each endpoint
     std::vector<uint8_t> endpoints;
@@ -2006,8 +2352,10 @@ void ZigbeeProtocol::InterviewNode(const std::string& deviceId) {
         for (const auto& ep : it->second.Endpoints) endpoints.push_back(ep.EndpointId);
     }
     for (uint8_t ep : endpoints) {
+        if (!running) return;
         DiscoverClusters(deviceId, ep);
     }
+    if (!running) return;
     
     // Step 4: Basic cluster attributes, read from the first endpoint
     if (!endpoints.empty()) {
@@ -2043,22 +2391,29 @@ void ZigbeeProtocol::InterviewNode(const std::string& deviceId) {
         if (powerSource >= 0) it->second.PowerSource = static_cast<uint8_t>(powerSource);
     }
     
+    if (!running) return;
+
+    // Step 5: what the coordinator should hear about, and the state as it
+    // stands. Without this a device's reports go nowhere and its state is
+    // never known.
+    ConfigureNode(deviceId);
+
     ZigbeeNode snapshot;
     {
         std::lock_guard<std::mutex> lock(nodeMutex);
         auto it = zigbeeNodes.find(deviceId);
         if (it == zigbeeNodes.end()) return;
         it->second.IsOnline = true;
+        it->second.Interviewed = !it->second.Endpoints.empty();
         it->second.LastSeen = static_cast<uint32_t>(
             std::chrono::duration_cast<std::chrono::seconds>(
                 std::chrono::system_clock::now().time_since_epoch()).count());
         snapshot = it->second;
     }
-    
-    // Update paired device info
-    SmartHomeDeviceInfo info = NodeToDeviceInfo(snapshot);
-    UpdatePairedDevice(info);
-    
+    MarkNodesDirty();
+    // Now that its kind is known, the device gets its object.
+    ReportDeviceChanged(deviceId);
+
     Log(2, "Interview complete: " + snapshot.ManufacturerName + " " + snapshot.ModelIdentifier);
 }
 
@@ -2141,101 +2496,250 @@ void ZigbeeProtocol::DiscoverClusters(const std::string& deviceId, uint8_t endpo
 
 // ===== COMMANDS =====
 
+namespace {
+
+using Params = std::map<std::string, std::string>;
+
+// Whole numbers only; neither throws nor reads the locale. A missing
+// parameter leaves `out` as it was.
+bool ReadIntParam(const Params& params, const std::string& name, long minimum, long maximum, long& out,
+                  std::string& error) {
+    const auto it = params.find(name);
+    if (it == params.end()) return true;
+    const std::string& text = it->second;
+    long value = 0;
+    const char* const end = text.data() + text.size();
+    const auto parsed = std::from_chars(text.data(), end, value);
+    if (parsed.ec != std::errc{} || parsed.ptr != end) {
+        error = "parameter \"" + name + "\" is not a whole number: \"" + text + "\"";
+        return false;
+    }
+    if (value < minimum || value > maximum) {
+        error = "parameter \"" + name + "\" is out of range [" + std::to_string(minimum) + ", " +
+                std::to_string(maximum) + "]: " + text;
+        return false;
+    }
+    out = value;
+    return true;
+}
+
+void AppendLE(std::vector<uint8_t>& out, uint32_t value, size_t bytes) {
+    for (size_t i = 0; i < bytes; ++i) out.push_back(static_cast<uint8_t>(value >> (8 * i)));
+}
+
+// Hue in degrees and saturation 0-1 from a colour.
+void RgbToHueSaturation(uint8_t r, uint8_t g, uint8_t b, double& hue, double& saturation) {
+    const double rf = r / 255.0, gf = g / 255.0, bf = b / 255.0;
+    const double maxc = std::max({rf, gf, bf}), minc = std::min({rf, gf, bf});
+    const double delta = maxc - minc;
+    hue = 0;
+    if (delta > 0) {
+        if (maxc == rf) hue = 60 * std::fmod((gf - bf) / delta, 6.0);
+        else if (maxc == gf) hue = 60 * ((bf - rf) / delta + 2);
+        else hue = 60 * ((rf - gf) / delta + 4);
+    }
+    if (hue < 0) hue += 360;
+    saturation = maxc <= 0 ? 0 : delta / maxc;
+}
+
+// Thermostat SystemMode (0x001C) and Fan Control FanMode (0x0000).
+const std::map<std::string, uint8_t>& SystemModes() {
+    static const std::map<std::string, uint8_t> modes = {
+        {"off", 0}, {"auto", 1}, {"cool", 3}, {"heat", 4}, {"emergencyHeat", 5}, {"fan", 7}, {"dry", 8}};
+    return modes;
+}
+const std::map<std::string, uint8_t>& FanModes() {
+    static const std::map<std::string, uint8_t> modes = {
+        {"off", 0}, {"low", 1}, {"medium", 2}, {"high", 3}, {"on", 4}, {"auto", 5}, {"smart", 6}};
+    return modes;
+}
+
+}  // namespace
+
+// The same words the other backends take, so the home drives every device
+// alike: on / off / toggle, setBrightness (level 0-254, or brightness
+// 0-100), setColor (hue 0-360 and saturation 0-254, or r g b), setColorTemp
+// (kelvin, or mireds), setLight (as SmartHomeAPI::SetLightState sends it),
+// lock / unlock (optional pin), open / close / stop, setPosition (percent
+// open), setTilt, setTargetTemp (degrees Celsius), setMode, setFanMode,
+// identify, refresh. "endpoint" picks an endpoint other than the one that
+// serves the cluster.
 bool ZigbeeProtocol::SendCommand(const std::string& deviceId,
                                   const std::string& command,
                                   const std::map<std::string, std::string>& params) {
-    ZigbeeNode node;
     {
         std::lock_guard<std::mutex> lock(nodeMutex);
-        auto it = zigbeeNodes.find(deviceId);
-        if (it == zigbeeNodes.end()) {
+        if (zigbeeNodes.find(deviceId) == zigbeeNodes.end()) {
             ReportError(-500, "Device not found: " + deviceId);
             return false;
         }
-        node = it->second;
     }
-    
-    // Default to endpoint 1
-    uint8_t endpoint = 1;
-    if (params.count("endpoint")) {
-        endpoint = static_cast<uint8_t>(std::stoi(params.at("endpoint")));
+    std::string error;
+    auto fail = [&](const std::string& message) {
+        ReportError(-502, command + ": " + message);
+        return false;
+    };
+
+    long endpointParam = -1, transition = 10;   // tenths of a second
+    if (!ReadIntParam(params, "endpoint", 1, 240, endpointParam, error) ||
+        !ReadIntParam(params, "transition", 0, 0xFFFE, transition, error))
+        return fail(error);
+    auto endpointFor = [&](uint16_t cluster) -> uint8_t {
+        if (endpointParam > 0) return static_cast<uint8_t>(endpointParam);
+        const uint8_t ep = EndpointFor(deviceId, cluster);
+        return ep ? ep : 1;
+    };
+    const uint16_t tt = static_cast<uint16_t>(transition);
+
+    auto onOff = [&](uint8_t cmd) { return SendOnOff(deviceId, endpointFor(ZigbeeClusters::OnOff), cmd); };
+    auto setLevel = [&](long level) {
+        return SendLevelControl(deviceId, endpointFor(ZigbeeClusters::LevelControl),
+                                static_cast<uint8_t>(std::clamp(level, 0L, 254L)), tt);
+    };
+    auto setHueSaturation = [&](double hueDegrees, long saturation) {
+        const long hue = std::lround(std::fmod(hueDegrees, 360.0) * 254.0 / 360.0);
+        return SendColorControl(deviceId, endpointFor(ZigbeeClusters::ColorControl), static_cast<uint16_t>(hue),
+                                static_cast<uint8_t>(std::clamp(saturation, 0L, 254L)), tt);
+    };
+    auto writeEnum8 = [&](uint16_t cluster, uint16_t attribute, uint8_t value) {
+        return WriteAttribute(deviceId, endpointFor(cluster), cluster, attribute, ZCL::TypeEnum8, {value});
+    };
+
+    if (command == "on" || command == "turnOn") return onOff(ZCL::OnOffCmdOn);
+    if (command == "off" || command == "turnOff") return onOff(ZCL::OnOffCmdOff);
+    if (command == "toggle") return onOff(ZCL::OnOffCmdToggle);
+
+    if (command == "setLevel" || command == "setBrightness") {
+        long level = -1, brightness = -1;
+        if (!ReadIntParam(params, "level", 0, 255, level, error) ||
+            !ReadIntParam(params, "brightness", 0, 100, brightness, error))
+            return fail(error);
+        if (level < 0 && brightness >= 0) level = std::lround(brightness * 254.0 / 100.0);
+        if (level < 0) return fail("needs \"level\" (0-254) or \"brightness\" (0-100)");
+        return setLevel(level);
     }
-    
-    // Parse command
-    if (command == "on" || command == "turnOn") {
-        return SendOnOff(deviceId, endpoint, ZCL::OnOffCmdOn);
-    }
-    else if (command == "off" || command == "turnOff") {
-        return SendOnOff(deviceId, endpoint, ZCL::OnOffCmdOff);
-    }
-    else if (command == "toggle") {
-        return SendOnOff(deviceId, endpoint, ZCL::OnOffCmdToggle);
-    }
-    else if (command == "setLevel" || command == "setBrightness") {
-        uint8_t level = 254;
-        uint16_t transitionTime = 10;  // 1 second
-        
-        if (params.count("level")) {
-            level = static_cast<uint8_t>(std::stoi(params.at("level")));
+    if (command == "setColor") {
+        long hue = -1, saturation = -1, r = -1, g = -1, b = -1;
+        if (!ReadIntParam(params, "hue", 0, 360, hue, error) ||
+            !ReadIntParam(params, "saturation", 0, 254, saturation, error) ||
+            !ReadIntParam(params, "r", 0, 255, r, error) || !ReadIntParam(params, "g", 0, 255, g, error) ||
+            !ReadIntParam(params, "b", 0, 255, b, error))
+            return fail(error);
+        if (r >= 0 && g >= 0 && b >= 0) {
+            double h = 0, sat = 0;
+            RgbToHueSaturation(static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b), h, sat);
+            return setHueSaturation(h, std::lround(sat * 254));
         }
-        if (params.count("brightness")) {
-            // Convert 0-100 to 0-254
-            int brightness = std::stoi(params.at("brightness"));
-            level = static_cast<uint8_t>((brightness * 254) / 100);
+        if (hue >= 0) return setHueSaturation(static_cast<double>(hue), saturation < 0 ? 254 : saturation);
+        return fail("needs \"hue\" and \"saturation\", or \"r\", \"g\" and \"b\"");
+    }
+    if (command == "setColorTemp") {
+        long kelvin = -1, mireds = -1;
+        if (!ReadIntParam(params, "colorTemp", 1000, 20000, kelvin, error) ||
+            !ReadIntParam(params, "mireds", 1, 0xFEFF, mireds, error))
+            return fail(error);
+        if (mireds < 0 && kelvin > 0) mireds = std::lround(1000000.0 / kelvin);
+        if (mireds < 0) return fail("needs \"colorTemp\" (kelvin) or \"mireds\"");
+        std::vector<uint8_t> payload;
+        AppendLE(payload, static_cast<uint32_t>(mireds), 2);
+        AppendLE(payload, tt, 2);
+        return SendZCLCommand(deviceId, endpointFor(ZigbeeClusters::ColorControl), ZigbeeClusters::ColorControl,
+                              ZCL::ColorCmdMoveToColorTemperature, payload, true);
+    }
+    if (command == "setLight") {
+        auto on = params.find("on");
+        if (on != params.end() && on->second == "false") return onOff(ZCL::OnOffCmdOff);
+        long brightness = -1, kelvin = 0, r = -1, g = -1, b = -1;
+        if (!ReadIntParam(params, "brightness", 0, 255, brightness, error) ||
+            !ReadIntParam(params, "colorTemp", 0, 20000, kelvin, error) ||
+            !ReadIntParam(params, "r", 0, 255, r, error) || !ReadIntParam(params, "g", 0, 255, g, error) ||
+            !ReadIntParam(params, "b", 0, 255, b, error))
+            return fail(error);
+        bool ok;
+        if (brightness >= 0 && HasServerCluster(deviceId, ZigbeeClusters::LevelControl))
+            ok = setLevel(std::max(1L, std::lround(brightness * 254.0 / 255.0)));
+        else
+            ok = onOff(ZCL::OnOffCmdOn);
+        if (!ok || !HasServerCluster(deviceId, ZigbeeClusters::ColorControl)) return ok;
+        if (r >= 0 && g >= 0 && b >= 0 && (r || g || b)) {
+            double h = 0, sat = 0;
+            RgbToHueSaturation(static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b), h, sat);
+            return setHueSaturation(h, std::lround(sat * 254));
         }
-        if (params.count("transition")) {
-            transitionTime = static_cast<uint16_t>(std::stoi(params.at("transition")));
+        if (kelvin >= 1000) {
+            std::vector<uint8_t> payload;
+            AppendLE(payload, static_cast<uint32_t>(std::lround(1000000.0 / kelvin)), 2);
+            AppendLE(payload, tt, 2);
+            return SendZCLCommand(deviceId, endpointFor(ZigbeeClusters::ColorControl),
+                                  ZigbeeClusters::ColorControl, ZCL::ColorCmdMoveToColorTemperature, payload, true);
         }
-        
-        return SendLevelControl(deviceId, endpoint, level, transitionTime);
+        return ok;
     }
-    else if (command == "setColor") {
-        uint16_t hue = 0;
-        uint8_t saturation = 254;
-        uint16_t transitionTime = 10;
-        
-        if (params.count("hue")) {
-            // Convert 0-360 to 0-254
-            int h = std::stoi(params.at("hue"));
-            hue = static_cast<uint16_t>((h * 254) / 360);
-        }
-        if (params.count("saturation")) {
-            saturation = static_cast<uint8_t>(std::stoi(params.at("saturation")));
-        }
-        
-        return SendColorControl(deviceId, endpoint, hue, saturation, transitionTime);
+    if (command == "lock" || command == "unlock") {
+        // Lock Door / Unlock Door carry an optional PIN as an octet string.
+        std::vector<uint8_t> payload;
+        auto pin = params.find("pin");
+        const std::string code = pin == params.end() ? std::string() : pin->second;
+        if (code.size() > 254) return fail("the PIN is too long");
+        payload.push_back(static_cast<uint8_t>(code.size()));
+        payload.insert(payload.end(), code.begin(), code.end());
+        return SendZCLCommand(deviceId, endpointFor(ZigbeeClusters::DoorLock), ZigbeeClusters::DoorLock,
+                              command == "lock" ? ZCL::DoorLockCmdLock : ZCL::DoorLockCmdUnlock, payload, true);
     }
-    else if (command == "lock") {
-        return SendZCLCommand(deviceId, endpoint, ZigbeeClusters::DoorLock,
-                              ZCL::DoorLockCmdLock, {}, true);
+    if (command == "open" || command == "close" || command == "stop") {
+        const uint8_t cmd = command == "open" ? ZCL::WindowCmdUpOpen
+                          : command == "close" ? ZCL::WindowCmdDownClose : ZCL::WindowCmdStop;
+        return SendZCLCommand(deviceId, endpointFor(ZigbeeClusters::WindowCovering), ZigbeeClusters::WindowCovering,
+                              cmd, {}, true);
     }
-    else if (command == "unlock") {
-        return SendZCLCommand(deviceId, endpoint, ZigbeeClusters::DoorLock,
-                              ZCL::DoorLockCmdUnlock, {}, true);
+    if (command == "setPosition" || command == "setTilt") {
+        long position = -1;   // percent open
+        if (!ReadIntParam(params, command == "setPosition" ? "position" : "tilt", 0, 100, position, error))
+            return fail(error);
+        if (position < 0) return fail(command == "setPosition" ? "needs \"position\" (0-100, percent open)"
+                                                               : "needs \"tilt\" (0-100, percent open)");
+        // ZCL counts lift and tilt percent closed.
+        return SendZCLCommand(deviceId, endpointFor(ZigbeeClusters::WindowCovering), ZigbeeClusters::WindowCovering,
+                              command == "setPosition" ? ZCL::WindowCmdGoToLiftPercentage
+                                                       : ZCL::WindowCmdGoToTiltPercentage,
+                              {static_cast<uint8_t>(100 - position)}, true);
     }
-    else if (command == "open") {
-        return SendZCLCommand(deviceId, endpoint, ZigbeeClusters::WindowCovering,
-                              ZCL::WindowCmdUpOpen, {}, true);
+    if (command == "setTargetTemp") {
+        auto it = params.find("temperature");
+        double celsius = 0;
+        if (it == params.end() || !UltraCanvas::TryParseFloat(it->second, celsius) || celsius < -27 || celsius > 327)
+            return fail("needs \"temperature\" in degrees Celsius");
+        double mode = 4;
+        GetAttributeNumber(deviceId, ZigbeeClusters::Thermostat, 0x001C, mode);
+        const uint16_t setpoint = mode == 3 ? 0x0011 : 0x0012;   // occupied cooling / heating
+        std::vector<uint8_t> value;
+        AppendLE(value, static_cast<uint32_t>(static_cast<int16_t>(std::lround(celsius * 100))), 2);
+        return WriteAttribute(deviceId, endpointFor(ZigbeeClusters::Thermostat), ZigbeeClusters::Thermostat, setpoint,
+                              ZCL::TypeInt16, value);
     }
-    else if (command == "close") {
-        return SendZCLCommand(deviceId, endpoint, ZigbeeClusters::WindowCovering,
-                              ZCL::WindowCmdDownClose, {}, true);
+    if (command == "setMode") {
+        auto it = params.find("mode");
+        if (it == params.end() || !SystemModes().count(it->second))
+            return fail("needs \"mode\": off, auto, cool, heat, emergencyHeat, fan or dry");
+        return writeEnum8(ZigbeeClusters::Thermostat, 0x001C, SystemModes().at(it->second));
     }
-    else if (command == "stop") {
-        return SendZCLCommand(deviceId, endpoint, ZigbeeClusters::WindowCovering,
-                              ZCL::WindowCmdStop, {}, true);
+    if (command == "setFanMode") {
+        auto it = params.find("mode");
+        if (it == params.end() || !FanModes().count(it->second))
+            return fail("needs \"mode\": off, low, medium, high, on, auto or smart");
+        return writeEnum8(ZigbeeClusters::FanControl, 0x0000, FanModes().at(it->second));
     }
-    else if (command == "setPosition") {
-        uint8_t position = 50;
-        if (params.count("position")) {
-            position = static_cast<uint8_t>(std::stoi(params.at("position")));
-        }
-        return SendZCLCommand(deviceId, endpoint, ZigbeeClusters::WindowCovering,
-                              ZCL::WindowCmdGoToLiftPercentage, {position}, true);
+    if (command == "identify") {
+        long seconds = 10;
+        if (!ReadIntParam(params, "seconds", 0, 0xFFFF, seconds, error)) return fail(error);
+        std::vector<uint8_t> payload;
+        AppendLE(payload, static_cast<uint32_t>(seconds), 2);
+        return SendZCLCommand(deviceId, endpointFor(ZigbeeClusters::Identify), ZigbeeClusters::Identify, 0x00, payload,
+                              true);
     }
-    
-    Log(3, "Unknown command: " + command);
-    return false;
+    if (command == "refresh") return RefreshDevice(deviceId);
+
+    return fail("the Zigbee backend has no command \"" + command + "\"");
 }
 
 bool ZigbeeProtocol::SendGroupCommand(uint16_t groupId,
@@ -2246,19 +2750,40 @@ bool ZigbeeProtocol::SendGroupCommand(uint16_t groupId,
         return false;
     }
     
-    uint8_t endpoint = 1;  // Default endpoint for groups
-    
-    if (command == "on" || command == "turnOn") {
-        uint8_t frameControl = ZCL::FrameTypeClusterSpecific | ZCL::DisableDefaultResponse;
-        return stack->SendZCLGroupFrame(groupId, endpoint, ZigbeeClusters::OnOff,
-                                        frameControl, ZCL::OnOffCmdOn, {});
+    // A groupcast reaches the group's members on every endpoint they put
+    // in the group; the APS destination endpoint is not used.
+    const uint8_t endpoint = 0xFF;
+    const uint8_t frameControl = ZCL::FrameTypeClusterSpecific | ZCL::DisableDefaultResponse;
+    std::string error;
+    long level = -1, brightness = -1, kelvin = -1, transition = 10;
+    if (!ReadIntParam(params, "level", 0, 254, level, error) ||
+        !ReadIntParam(params, "brightness", 0, 100, brightness, error) ||
+        !ReadIntParam(params, "colorTemp", 1000, 20000, kelvin, error) ||
+        !ReadIntParam(params, "transition", 0, 0xFFFE, transition, error)) {
+        ReportError(-502, command + ": " + error);
+        return false;
     }
-    else if (command == "off" || command == "turnOff") {
-        uint8_t frameControl = ZCL::FrameTypeClusterSpecific | ZCL::DisableDefaultResponse;
-        return stack->SendZCLGroupFrame(groupId, endpoint, ZigbeeClusters::OnOff,
-                                        frameControl, ZCL::OnOffCmdOff, {});
+
+    if (command == "on" || command == "turnOn" || command == "off" || command == "turnOff" || command == "toggle") {
+        const uint8_t cmd = (command == "on" || command == "turnOn") ? ZCL::OnOffCmdOn
+                          : command == "toggle" ? ZCL::OnOffCmdToggle : ZCL::OnOffCmdOff;
+        return stack->SendZCLGroupFrame(groupId, endpoint, ZigbeeClusters::OnOff, frameControl, cmd, {});
     }
-    
+    if (command == "setLevel" || command == "setBrightness") {
+        if (level < 0 && brightness >= 0) level = std::lround(brightness * 254.0 / 100.0);
+        if (level < 0) return false;
+        std::vector<uint8_t> payload{static_cast<uint8_t>(level)};
+        AppendLE(payload, static_cast<uint32_t>(transition), 2);
+        return stack->SendZCLGroupFrame(groupId, endpoint, ZigbeeClusters::LevelControl, frameControl,
+                                        ZCL::LevelCmdMoveToLevelWithOnOff, payload);
+    }
+    if (command == "setColorTemp" && kelvin > 0) {
+        std::vector<uint8_t> payload;
+        AppendLE(payload, static_cast<uint32_t>(std::lround(1000000.0 / kelvin)), 2);
+        AppendLE(payload, static_cast<uint32_t>(transition), 2);
+        return stack->SendZCLGroupFrame(groupId, endpoint, ZigbeeClusters::ColorControl, frameControl,
+                                        ZCL::ColorCmdMoveToColorTemperature, payload);
+    }
     return false;
 }
 
@@ -2281,15 +2806,17 @@ bool ZigbeeProtocol::SendLevelControl(const std::string& deviceId, uint8_t endpo
 
 bool ZigbeeProtocol::SendColorControl(const std::string& deviceId, uint8_t endpoint,
                                        uint16_t hue, uint8_t saturation, uint16_t transitionTime) {
+    // Move to Hue and Saturation: hue and saturation on ZCL's 0-254 scale.
+    // (The enhanced form wants a sixteen-bit hue, which the 0-254 value it
+    // used to be sent did not fill.)
     std::vector<uint8_t> payload;
-    payload.push_back(hue & 0xFF);  // Enhanced hue low byte
-    payload.push_back((hue >> 8) & 0xFF);  // Enhanced hue high byte
+    payload.push_back(static_cast<uint8_t>(std::min<uint16_t>(hue, 254)));
     payload.push_back(saturation);
     payload.push_back(transitionTime & 0xFF);
     payload.push_back((transitionTime >> 8) & 0xFF);
     
     return SendZCLCommand(deviceId, endpoint, ZigbeeClusters::ColorControl,
-                          ZCL::ColorCmdEnhancedMoveToHueAndSaturation, payload, true);
+                          ZCL::ColorCmdMoveToHueAndSaturation, payload, true);
 }
 
 bool ZigbeeProtocol::SendZCLCommand(const std::string& deviceId, uint8_t endpoint,
@@ -2390,71 +2917,116 @@ std::vector<std::string> ZigbeeProtocol::GetGroupMembers(uint16_t groupId) const
 
 // ===== BINDING =====
 
+namespace {
+// The endpoint a device controls others from: the first whose client
+// (output) list has the cluster.
+uint8_t ClientEndpoint(const ZigbeeNode& node, uint16_t cluster) {
+    for (const auto& ep : node.Endpoints)
+        for (const auto& c : ep.OutputClusters)
+            if (c.ClusterId == cluster) return ep.EndpointId;
+    return node.Endpoints.empty() ? 1 : node.Endpoints.front().EndpointId;
+}
+}  // namespace
+
+// A switch or remote bound to a light switches it directly, without the
+// coordinator: the binding goes in the source's table, for On/Off.
 bool ZigbeeProtocol::BindDevices(const std::string& sourceId, const std::string& targetId) {
-    uint64_t srcIeee, dstIeee;
+    ZigbeeBinding binding;
+    binding.ClusterId = ZigbeeClusters::OnOff;
     {
         std::lock_guard<std::mutex> lock(nodeMutex);
-        
         auto srcIt = zigbeeNodes.find(sourceId);
         auto dstIt = zigbeeNodes.find(targetId);
-        
         if (srcIt == zigbeeNodes.end() || dstIt == zigbeeNodes.end()) {
             return false;
         }
-        
-        srcIeee = srcIt->second.IeeeAddress;
-        dstIeee = dstIt->second.IeeeAddress;
+        binding.SourceAddress = srcIt->second.IeeeAddress;
+        binding.SourceEndpoint = ClientEndpoint(srcIt->second, binding.ClusterId);
+        binding.DestAddress = dstIt->second.IeeeAddress;
+        const uint8_t ep = EndpointForLocked(dstIt->second, binding.ClusterId);
+        binding.DestEndpoint = ep ? ep : 1;
     }
-    
-    // Default binding on On/Off cluster
-    return stack->BindRequest(srcIeee, 1, ZigbeeClusters::OnOff, dstIeee, 1);
+    return CreateBinding(binding);
 }
 
 bool ZigbeeProtocol::UnbindDevices(const std::string& sourceId, const std::string& targetId) {
-    uint64_t srcIeee, dstIeee;
+    ZigbeeBinding binding;
+    binding.ClusterId = ZigbeeClusters::OnOff;
     {
         std::lock_guard<std::mutex> lock(nodeMutex);
-        
         auto srcIt = zigbeeNodes.find(sourceId);
         auto dstIt = zigbeeNodes.find(targetId);
-        
         if (srcIt == zigbeeNodes.end() || dstIt == zigbeeNodes.end()) {
             return false;
         }
-        
-        srcIeee = srcIt->second.IeeeAddress;
-        dstIeee = dstIt->second.IeeeAddress;
+        binding.SourceAddress = srcIt->second.IeeeAddress;
+        binding.SourceEndpoint = ClientEndpoint(srcIt->second, binding.ClusterId);
+        binding.DestAddress = dstIt->second.IeeeAddress;
+        const uint8_t ep = EndpointForLocked(dstIt->second, binding.ClusterId);
+        binding.DestEndpoint = ep ? ep : 1;
     }
-    
-    return stack->UnbindRequest(srcIeee, 1, ZigbeeClusters::OnOff, dstIeee, 1);
+    return RemoveBinding(binding);
 }
 
 std::vector<std::string> ZigbeeProtocol::GetBindings(const std::string& deviceId) const {
+    std::lock_guard<std::mutex> lock(nodeMutex);
+    std::vector<std::string> result;
     auto it = deviceBindings.find(deviceId);
-    if (it != deviceBindings.end()) {
-        std::vector<std::string> result;
-        for (const auto& binding : it->second) {
-            auto dstIt = ieeeToDeviceId.find(binding.DestAddress);
-            if (dstIt != ieeeToDeviceId.end()) {
-                result.push_back(dstIt->second);
-            }
+    if (it == deviceBindings.end()) return result;
+    for (const auto& binding : it->second) {
+        auto dstIt = ieeeToDeviceId.find(binding.DestAddress);
+        if (dstIt != ieeeToDeviceId.end() &&
+            std::find(result.begin(), result.end(), dstIt->second) == result.end()) {
+            result.push_back(dstIt->second);
         }
-        return result;
     }
-    return {};
+    return result;
 }
 
+// The device's own table is the truth; this keeps what was confirmed here,
+// so GetBindings can answer without asking the device.
 bool ZigbeeProtocol::CreateBinding(const ZigbeeBinding& binding) {
-    return stack->BindRequest(binding.SourceAddress, binding.SourceEndpoint,
-                              binding.ClusterId, binding.DestAddress, binding.DestEndpoint);
+    if (!stack->BindRequest(binding.SourceAddress, binding.SourceEndpoint,
+                            binding.ClusterId, binding.DestAddress, binding.DestEndpoint)) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(nodeMutex);
+    auto src = ieeeToDeviceId.find(binding.SourceAddress);
+    if (src == ieeeToDeviceId.end()) return true;
+    auto& list = deviceBindings[src->second];
+    auto same = [&](const ZigbeeBinding& b) {
+        return b.SourceEndpoint == binding.SourceEndpoint && b.ClusterId == binding.ClusterId &&
+               b.DestAddress == binding.DestAddress && b.DestEndpoint == binding.DestEndpoint &&
+               b.GroupAddress == binding.GroupAddress;
+    };
+    if (std::find_if(list.begin(), list.end(), same) == list.end()) list.push_back(binding);
+    nodesDirty = true;
+    return true;
 }
 
 bool ZigbeeProtocol::RemoveBinding(const ZigbeeBinding& binding) {
-    return stack->UnbindRequest(binding.SourceAddress, binding.SourceEndpoint,
-                                binding.ClusterId, binding.DestAddress, binding.DestEndpoint);
+    if (!stack->UnbindRequest(binding.SourceAddress, binding.SourceEndpoint,
+                              binding.ClusterId, binding.DestAddress, binding.DestEndpoint)) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(nodeMutex);
+    auto src = ieeeToDeviceId.find(binding.SourceAddress);
+    if (src == ieeeToDeviceId.end()) return true;
+    auto& list = deviceBindings[src->second];
+    list.erase(std::remove_if(list.begin(), list.end(),
+                              [&](const ZigbeeBinding& b) {
+                                  return b.SourceEndpoint == binding.SourceEndpoint &&
+                                         b.ClusterId == binding.ClusterId &&
+                                         b.DestAddress == binding.DestAddress &&
+                                         b.DestEndpoint == binding.DestEndpoint;
+                              }),
+               list.end());
+    nodesDirty = true;
+    return true;
 }
 
 std::vector<ZigbeeBinding> ZigbeeProtocol::GetBindingTable(const std::string& deviceId) const {
+    std::lock_guard<std::mutex> lock(nodeMutex);
     auto it = deviceBindings.find(deviceId);
     if (it != deviceBindings.end()) {
         return it->second;
@@ -2509,17 +3081,6 @@ bool ZigbeeProtocol::SetNetworkKey(const std::vector<uint8_t>& key) {
 
 // ===== CONFIGURATION =====
 
-bool ZigbeeProtocol::LoadConfig(const std::string& path) {
-    storagePath = path;
-    // TODO: Load persistent Zigbee configuration
-    return true;
-}
-
-bool ZigbeeProtocol::SaveConfig(const std::string& path) {
-    // TODO: Save Zigbee configuration
-    return true;
-}
-
 std::vector<SmartHomeDeviceCategory> ZigbeeProtocol::GetSupportedDeviceCategories() const {
     return {
         SmartHomeDeviceCategory::Light,
@@ -2564,116 +3125,173 @@ bool ZigbeeProtocol::FactoryReset(const std::string& deviceId) {
     return SendZCLCommand(deviceId, 1, ZigbeeClusters::Basic, 0x00, {}, true);
 }
 
-bool ZigbeeProtocol::ReadAttribute(const std::string& deviceId, uint8_t endpoint,
-                                    uint16_t clusterId, uint16_t attributeId,
-                                    ZigbeeAttributeValue& outValue) {
+// The one way a global ZCL request is asked and answered: the answer comes
+// back on the stack's receive thread with this request's sequence number,
+// or the stack's housekeeping says there was none - either way exactly once.
+// The state is shared so a late answer after this call has given up has
+// somewhere harmless to go.
+bool ZigbeeProtocol::ZclTransaction(const std::string& deviceId, uint8_t endpoint, uint16_t clusterId,
+                                     uint8_t commandId, const std::vector<uint8_t>& payload,
+                                     std::vector<uint8_t>& response, int timeoutMs) {
+    if (!running) return false;
     uint16_t nwkAddress;
     {
         std::lock_guard<std::mutex> lock(nodeMutex);
         auto it = zigbeeNodes.find(deviceId);
-        if (it == zigbeeNodes.end()) {
-            return false;
-        }
+        if (it == zigbeeNodes.end()) return false;
         nwkAddress = it->second.NwkAddress;
     }
-    
-    std::vector<uint8_t> payload;
-    payload.push_back(attributeId & 0xFF);
-    payload.push_back((attributeId >> 8) & 0xFF);
-    
-    // The answer arrives on the stack's receive thread, or as a timeout from
-    // its housekeeping, and either way exactly once. The state is shared so a
-    // late answer after this call has given up has somewhere harmless to go.
     struct Reply {
         std::mutex m;
         std::condition_variable cv;
         bool done = false;
-        bool success = false;
-        ZigbeeAttributeValue value;
+        bool ok = false;
+        std::vector<uint8_t> data;
     };
     auto reply = std::make_shared<Reply>();
-    
-    const bool sent = stack->SendZCLFrame(nwkAddress, endpoint, clusterId,
-                        ZCL::FrameTypeGlobal, ZCL::CmdReadAttributes, payload,
-                        [reply, clusterId](bool ok, const std::vector<uint8_t>& data) {
-                            std::lock_guard<std::mutex> lock(reply->m);
-                            // Read Attributes Response record: id, status,
-                            // then type and value only when status is success.
-                            if (ok && data.size() >= 3) {
-                                reply->value.ClusterId = clusterId;
-                                reply->value.AttributeId = (data[1] << 8) | data[0];
-                                reply->value.StatusCode = data[2];
-                                if (reply->value.StatusCode == 0 && data.size() > 4) {
-                                    reply->value.DataType = data[3];
-                                    reply->value.Value.assign(data.begin() + 4, data.end());
-                                }
-                                reply->success = reply->value.StatusCode == 0;
-                            }
-                            reply->done = true;
-                            reply->cv.notify_all();
-                        });
+    const bool sent = stack->SendZCLFrame(nwkAddress, endpoint, clusterId, ZCL::FrameTypeGlobal, commandId, payload,
+                                          [reply](bool ok, const std::vector<uint8_t>& data) {
+                                              std::lock_guard<std::mutex> lock(reply->m);
+                                              reply->ok = ok;
+                                              reply->data = data;
+                                              reply->done = true;
+                                              reply->cv.notify_all();
+                                          });
     if (!sent) return false;
-    
     std::unique_lock<std::mutex> lock(reply->m);
-    reply->cv.wait_for(lock, std::chrono::seconds(5), [&] { return reply->done; });
-    if (reply->done && reply->success) {
-        outValue = reply->value;
+    reply->cv.wait_for(lock, std::chrono::milliseconds(timeoutMs), [&] { return reply->done; });
+    if (!reply->done || !reply->ok) return false;
+    response = std::move(reply->data);
+    return true;
+}
+
+bool ZigbeeProtocol::ReadAttribute(const std::string& deviceId, uint8_t endpoint,
+                                    uint16_t clusterId, uint16_t attributeId,
+                                    ZigbeeAttributeValue& outValue) {
+    std::vector<uint8_t> payload;
+    payload.push_back(attributeId & 0xFF);
+    payload.push_back((attributeId >> 8) & 0xFF);
+    std::vector<uint8_t> data;
+    if (!ZclTransaction(deviceId, endpoint, clusterId, ZCL::CmdReadAttributes, payload, data)) return false;
+    // Read Attributes Response records: id, status, then type and value
+    // only when the status is success.
+    for (const auto& attr : Ezsp::Zcl::DecodeAttributes(data, 0, true)) {
+        if (attr.Id != attributeId) continue;
+        if (attr.StatusCode != 0) return false;
+        outValue.ClusterId = clusterId;
+        outValue.AttributeId = attr.Id;
+        outValue.DataType = attr.DataType;
+        outValue.Value = attr.Value;
+        outValue.StatusCode = 0;
+        StoreAttribute(deviceId, endpoint, clusterId, outValue);
         return true;
     }
     return false;
 }
 
+bool ZigbeeProtocol::ReadAttributes(const std::string& deviceId, uint8_t endpoint, uint16_t clusterId,
+                                     const std::vector<uint16_t>& attributes) {
+    if (attributes.empty()) return true;
+    std::vector<uint8_t> payload;
+    for (uint16_t id : attributes) AppendLE(payload, id, 2);
+    std::vector<uint8_t> data;
+    if (!ZclTransaction(deviceId, endpoint, clusterId, ZCL::CmdReadAttributes, payload, data)) return false;
+    bool any = false;
+    for (const auto& attr : Ezsp::Zcl::DecodeAttributes(data, 0, true)) {
+        if (attr.StatusCode != 0) continue;   // unsupported: the device does not have it
+        ZigbeeAttributeValue value;
+        value.ClusterId = clusterId;
+        value.AttributeId = attr.Id;
+        value.DataType = attr.DataType;
+        value.Value = attr.Value;
+        StoreAttribute(deviceId, endpoint, clusterId, value);
+        any = true;
+    }
+    return any;
+}
+
 bool ZigbeeProtocol::WriteAttribute(const std::string& deviceId, uint8_t endpoint,
                                      uint16_t clusterId, uint16_t attributeId,
                                      const std::vector<uint8_t>& value) {
-    uint16_t nwkAddress;
-    {
-        std::lock_guard<std::mutex> lock(nodeMutex);
-        auto it = zigbeeNodes.find(deviceId);
-        if (it == zigbeeNodes.end()) {
-            return false;
-        }
-        nwkAddress = it->second.NwkAddress;
+    // A write names the value's data type, which this form does not carry:
+    // it is the type the device reported the attribute with.
+    ZigbeeAttributeValue known;
+    if (!GetCachedAttribute(deviceId, clusterId, attributeId, known) || known.DataType == 0) {
+        ReportError(-503, "WriteAttribute: the data type of attribute " + std::to_string(attributeId) +
+                              " is not known yet; read it first, or give the type");
+        return false;
     }
-    
-    std::vector<uint8_t> payload;
-    payload.push_back(attributeId & 0xFF);
-    payload.push_back((attributeId >> 8) & 0xFF);
-    // Note: Would need to include data type
-    payload.insert(payload.end(), value.begin(), value.end());
-    
-    return stack->SendZCLFrame(nwkAddress, endpoint, clusterId,
-                               ZCL::FrameTypeGlobal, ZCL::CmdWriteAttributes, payload);
+    return WriteAttribute(deviceId, endpoint, clusterId, attributeId, known.DataType, value);
 }
+
+bool ZigbeeProtocol::WriteAttribute(const std::string& deviceId, uint8_t endpoint, uint16_t clusterId,
+                                     uint16_t attributeId, uint8_t dataType, const std::vector<uint8_t>& value) {
+    std::vector<uint8_t> payload;
+    AppendLE(payload, attributeId, 2);
+    payload.push_back(dataType);
+    payload.insert(payload.end(), value.begin(), value.end());
+    std::vector<uint8_t> data;
+    if (!ZclTransaction(deviceId, endpoint, clusterId, ZCL::CmdWriteAttributes, payload, data)) return false;
+    // Write Attributes Response: a single success status, or a status per
+    // attribute that failed.
+    if (data.empty() || data[0] != 0x00) return false;
+    // The device will report the new value; until it does, the cache holds
+    // what was written, so the next read of the state is not stale.
+    ZigbeeAttributeValue written;
+    written.ClusterId = clusterId;
+    written.AttributeId = attributeId;
+    written.DataType = dataType;
+    written.Value = value;
+    StoreAttribute(deviceId, endpoint, clusterId, written);
+    ReportDeviceChanged(deviceId);
+    return true;
+}
+
+namespace {
+// Analog types take a reportable change, as wide as the type; discrete ones
+// (booleans, bitmaps, enums) report every change and carry none.
+size_t ReportableChangeWidth(uint8_t type) {
+    if (type >= 0x20 && type <= 0x2F) return static_cast<size_t>((type & 0x07) + 1);   // uint8..64, int8..64
+    if (type == 0x38) return 2;   // half float
+    if (type == 0x39) return 4;
+    if (type == 0x3A) return 8;
+    if (type >= 0xE0 && type <= 0xE2) return 4;   // time of day, date, UTC
+    return 0;
+}
+}  // namespace
 
 bool ZigbeeProtocol::ConfigureReporting(const std::string& deviceId, uint8_t endpoint,
                                          uint16_t clusterId, uint16_t attributeId,
                                          uint16_t minInterval, uint16_t maxInterval,
                                          uint16_t reportableChange) {
-    uint16_t nwkAddress;
-    {
-        std::lock_guard<std::mutex> lock(nodeMutex);
-        auto it = zigbeeNodes.find(deviceId);
-        if (it == zigbeeNodes.end()) {
-            return false;
-        }
-        nwkAddress = it->second.NwkAddress;
+    // As WriteAttribute: the type is the one the device reported.
+    ZigbeeAttributeValue known;
+    if (!GetCachedAttribute(deviceId, clusterId, attributeId, known) || known.DataType == 0) {
+        ReportError(-503, "ConfigureReporting: the data type of attribute " + std::to_string(attributeId) +
+                              " is not known yet; read it first, or give the type");
+        return false;
     }
-    
+    return ConfigureReporting(deviceId, endpoint, clusterId, attributeId, known.DataType, minInterval, maxInterval,
+                              reportableChange);
+}
+
+bool ZigbeeProtocol::ConfigureReporting(const std::string& deviceId, uint8_t endpoint, uint16_t clusterId,
+                                         uint16_t attributeId, uint8_t dataType, uint16_t minInterval,
+                                         uint16_t maxInterval, uint32_t reportableChange) {
     std::vector<uint8_t> payload;
-    payload.push_back(0x00);  // Direction: configure reporting for attribute
-    payload.push_back(attributeId & 0xFF);
-    payload.push_back((attributeId >> 8) & 0xFF);
-    payload.push_back(ZCL::TypeUint16);  // Data type (would be attribute-specific)
-    payload.push_back(minInterval & 0xFF);
-    payload.push_back((minInterval >> 8) & 0xFF);
-    payload.push_back(maxInterval & 0xFF);
-    payload.push_back((maxInterval >> 8) & 0xFF);
-    payload.push_back(reportableChange & 0xFF);
-    payload.push_back((reportableChange >> 8) & 0xFF);
-    
-    return stack->SendZCLFrame(nwkAddress, endpoint, clusterId,
-                               ZCL::FrameTypeGlobal, ZCL::CmdConfigureReporting, payload);
+    payload.push_back(0x00);   // direction: the device reports
+    AppendLE(payload, attributeId, 2);
+    payload.push_back(dataType);
+    AppendLE(payload, minInterval, 2);
+    AppendLE(payload, maxInterval, 2);
+    const size_t width = ReportableChangeWidth(dataType);
+    for (size_t i = 0; i < width; ++i)
+        payload.push_back(i < 4 ? static_cast<uint8_t>(reportableChange >> (8 * i)) : 0);
+    std::vector<uint8_t> data;
+    if (!ZclTransaction(deviceId, endpoint, clusterId, ZCL::CmdConfigureReporting, payload, data)) return false;
+    // Configure Reporting Response: one success status, or a record per
+    // attribute that failed.
+    return !data.empty() && data[0] == 0x00;
 }
 
 // ===== NODE MANAGEMENT =====
@@ -2813,24 +3431,55 @@ std::vector<ZigbeeCluster> ZigbeeProtocol::GetClusters(const std::string& device
 
 bool ZigbeeProtocol::AddScene(uint16_t groupId, uint8_t sceneId, const std::string& name,
                                const std::vector<ZigbeeAttributeValue>& extensionFields) {
-    uint32_t key = (static_cast<uint32_t>(groupId) << 8) | sceneId;
-    
+    if (!IsInitialized() || !hasNetwork || !stack) return false;
+    // Add Scene to every device in the group: group, scene, transition time
+    // (0 s), the name (at most 16 bytes, cut at a whole UTF-8 character), and
+    // per cluster the values the scene sets, in the order that cluster's
+    // scene table lists its attributes. Group-addressed, so not answered.
+    std::vector<uint8_t> payload{static_cast<uint8_t>(groupId & 0xFF), static_cast<uint8_t>(groupId >> 8), sceneId,
+                                 0x00, 0x00};
+    size_t nameBytes = std::min<size_t>(name.size(), 16);
+    while (nameBytes > 0 && nameBytes < name.size() && (static_cast<unsigned char>(name[nameBytes]) & 0xC0) == 0x80) {
+        --nameBytes;
+    }
+    payload.push_back(static_cast<uint8_t>(nameBytes));
+    payload.insert(payload.end(), name.begin(), name.begin() + static_cast<std::ptrdiff_t>(nameBytes));
+    std::vector<uint16_t> order;
+    std::map<uint16_t, std::vector<uint8_t>> sets;
+    for (const ZigbeeAttributeValue& field : extensionFields) {
+        if (!sets.count(field.ClusterId)) order.push_back(field.ClusterId);
+        auto& bytes = sets[field.ClusterId];
+        bytes.insert(bytes.end(), field.Value.begin(), field.Value.end());
+    }
+    for (uint16_t cluster : order) {
+        const auto& bytes = sets[cluster];
+        if (bytes.size() > 255) return false;
+        payload.push_back(static_cast<uint8_t>(cluster & 0xFF));
+        payload.push_back(static_cast<uint8_t>(cluster >> 8));
+        payload.push_back(static_cast<uint8_t>(bytes.size()));
+        payload.insert(payload.end(), bytes.begin(), bytes.end());
+    }
+    const uint8_t frameControl = ZCL::FrameTypeClusterSpecific | ZCL::DisableDefaultResponse;
+    if (!stack->SendZCLGroupFrame(groupId, 1, ZigbeeClusters::Scenes, frameControl, ZCL::ScenesCmdAddScene, payload)) {
+        return false;
+    }
     SceneEntry entry;
     entry.GroupId = groupId;
     entry.SceneId = sceneId;
-    entry.Name = name;
+    entry.Name = name.substr(0, nameBytes);
     entry.ExtensionFields = extensionFields;
-    scenes[key] = entry;
-    
-    // TODO: Send Add Scene command to devices in group
+    scenes[(static_cast<uint32_t>(groupId) << 8) | sceneId] = entry;
     return true;
 }
 
 bool ZigbeeProtocol::RemoveScene(uint16_t groupId, uint8_t sceneId) {
-    uint32_t key = (static_cast<uint32_t>(groupId) << 8) | sceneId;
-    scenes.erase(key);
-    
-    // TODO: Send Remove Scene command
+    if (!IsInitialized() || !hasNetwork || !stack) return false;
+    const std::vector<uint8_t> payload{static_cast<uint8_t>(groupId & 0xFF), static_cast<uint8_t>(groupId >> 8), sceneId};
+    const uint8_t frameControl = ZCL::FrameTypeClusterSpecific | ZCL::DisableDefaultResponse;
+    if (!stack->SendZCLGroupFrame(groupId, 1, ZigbeeClusters::Scenes, frameControl, ZCL::ScenesCmdRemoveScene, payload)) {
+        return false;
+    }
+    scenes.erase((static_cast<uint32_t>(groupId) << 8) | sceneId);
     return true;
 }
 
@@ -2861,11 +3510,57 @@ bool ZigbeeProtocol::IsCoordinator() const {
     return true;  // This implementation is always coordinator
 }
 
-bool ZigbeeProtocol::SetInstallCode(const std::string& ieeeAddress, 
+bool ZigbeeProtocol::SetInstallCode(const std::string& ieeeAddress,
                                      const std::vector<uint8_t>& installCode) {
-    // Install codes are used for secure joining
-    // TODO: Implement install code handling
-    return false;
+    const auto eui = ZigbeeInstallCode::ParseHex(ieeeAddress);
+    if (eui.size() != 8) {
+        Log(1, "install code: \"" + ieeeAddress + "\" is not an EUI-64");
+        return false;
+    }
+    if (!ZigbeeInstallCode::IsValid(installCode)) {
+        Log(1, "install code for " + ieeeAddress + " refused: its length or its CRC is wrong");
+        return false;
+    }
+    uint64_t ieee = 0;
+    for (uint8_t b : eui) ieee = (ieee << 8) | b;
+    {
+        std::lock_guard<std::mutex> lock(installCodeMutex);
+        installCodeKeys[ieee] = ZigbeeInstallCode::LinkKey(installCode);
+    }
+    Log(2, "install code set for " + IeeeAddressToString(ieee));
+    // Open already: the key goes in now; otherwise when the network opens.
+    if (permitJoinActive) InstallPendingLinkKeys();
+    return true;
+}
+
+void ZigbeeProtocol::InstallPendingLinkKeys() {
+    std::map<uint64_t, std::array<uint8_t, 16>> keys;
+    {
+        std::lock_guard<std::mutex> lock(installCodeMutex);
+        keys = installCodeKeys;
+    }
+    if (!stack) return;
+    for (const auto& [ieee, key] : keys) {
+        if (!stack->AddTransientKey(ieee, key)) {
+            Log(1, "the stick did not take the install-code key for " + IeeeAddressToString(ieee));
+        }
+    }
+}
+
+bool ZigbeeProtocol::CommissionWithCode(const std::string& setupCode) {
+    ZigbeeInstallCode::Commissioning parsed;
+    if (!ZigbeeInstallCode::ParseCommissioning(setupCode, parsed)) {
+        Log(1, "not a Zigbee install code: expected the EUI-64 and the code, or Z:...$I:...");
+        return false;
+    }
+    char eui[17];
+    std::snprintf(eui, sizeof eui, "%016llX", static_cast<unsigned long long>(parsed.Eui64));
+    if (!SetInstallCode(eui, parsed.Code)) return false;
+    return permitJoinActive || PermitJoin(180);
+}
+
+bool ZigbeeProtocol::CommissionWithQR(const std::string& qrPayload) {
+    return CommissionWithCode(qrPayload);
 }
 
 // ===== GREEN POWER =====
@@ -2915,15 +3610,134 @@ int8_t ZigbeeProtocol::GetRssi(const std::string& deviceId) const {
     return -128;
 }
 
+std::string ZigbeeProtocol::DeviceIdForNwk(uint16_t nwk) const {
+    if (nwk == 0x0000) return "coordinator";
+    {
+        std::lock_guard<std::mutex> lock(nodeMutex);
+        for (const auto& [deviceId, node] : zigbeeNodes) {
+            if (node.NwkAddress == nwk) return deviceId;
+        }
+    }
+    char text[8];
+    std::snprintf(text, sizeof text, "0x%04X", nwk);
+    return text;
+}
+
+bool ZigbeeProtocol::RefreshTopology() {
+    if (!IsInitialized() || !hasNetwork || !stack) return false;
+    std::map<std::string, std::vector<ZigbeeNeighbor>> neighbors;
+    std::map<std::string, std::vector<ZigbeeRoute>> routes;
+    bool any = false;
+
+    std::vector<std::pair<std::string, uint16_t>> routers;
+    uint64_t coordinatorIeee = 0;
+    {
+        std::lock_guard<std::mutex> lock(nodeMutex);
+        for (const auto& [deviceId, node] : zigbeeNodes) {
+            if (node.Type == ZigbeeDeviceType::Router && node.IsOnline) routers.emplace_back(deviceId, node.NwkAddress);
+        }
+    }
+    coordinatorIeee = stack->coordinatorIeee;
+    auto name = [&](ZigbeeNeighbor& n) {
+        if (n.NwkAddress == 0x0000 || (coordinatorIeee != 0 && n.IeeeAddress == coordinatorIeee)) {
+            n.DeviceId = "coordinator";
+            n.Type = ZigbeeDeviceType::Coordinator;
+            n.Depth = 0;
+        } else if (n.IeeeAddress != 0 && n.IeeeAddress != 0xFFFFFFFFFFFFFFFFULL) {
+            n.DeviceId = "zigbee_" + IeeeAddressToString(n.IeeeAddress);
+        } else {
+            n.DeviceId = DeviceIdForNwk(n.NwkAddress);
+        }
+    };
+    auto nameRoutes = [&](std::vector<ZigbeeRoute>& list) {
+        for (ZigbeeRoute& r : list) {
+            r.Destination = DeviceIdForNwk(r.DestinationNwk);
+            r.NextHop = DeviceIdForNwk(r.NextHopNwk);
+        }
+    };
+
+    {
+        std::vector<ZigbeeNeighbor> ownNeighbors;
+        std::vector<ZigbeeRoute> ownRoutes;
+        if (stack->ReadCoordinatorTables(ownNeighbors, ownRoutes)) {
+            for (ZigbeeNeighbor& n : ownNeighbors) name(n);
+            nameRoutes(ownRoutes);
+            neighbors["coordinator"] = std::move(ownNeighbors);
+            routes["coordinator"] = std::move(ownRoutes);
+            any = true;
+        }
+    }
+    for (const auto& [deviceId, nwk] : routers) {
+        if (auto table = stack->ReadNeighborTable(nwk)) {
+            for (ZigbeeNeighbor& n : *table) name(n);
+            neighbors[deviceId] = std::move(*table);
+            any = true;
+        }
+        if (auto table = stack->ReadRouteTable(nwk)) {
+            nameRoutes(*table);
+            routes[deviceId] = std::move(*table);
+            any = true;
+        }
+    }
+    if (!any) return false;
+    std::lock_guard<std::mutex> lock(topologyMutex);
+    neighborTables = std::move(neighbors);
+    routeTables = std::move(routes);
+    return true;
+}
+
+std::vector<ZigbeeNeighbor> ZigbeeProtocol::GetNeighbors(const std::string& deviceId) const {
+    std::lock_guard<std::mutex> lock(topologyMutex);
+    auto it = neighborTables.find(deviceId);
+    return it != neighborTables.end() ? it->second : std::vector<ZigbeeNeighbor>{};
+}
+
+std::vector<ZigbeeRoute> ZigbeeProtocol::GetRoutes(const std::string& deviceId) const {
+    std::lock_guard<std::mutex> lock(topologyMutex);
+    auto it = routeTables.find(deviceId);
+    return it != routeTables.end() ? it->second : std::vector<ZigbeeRoute>{};
+}
+
 std::vector<std::pair<std::string, std::string>> ZigbeeProtocol::GetNeighborTable() const {
     std::vector<std::pair<std::string, std::string>> result;
-    // TODO: Read neighbor table from coordinator
+    std::lock_guard<std::mutex> lock(topologyMutex);
+    for (const auto& [owner, table] : neighborTables) {
+        for (const ZigbeeNeighbor& n : table) result.emplace_back(owner, n.DeviceId);
+    }
     return result;
+}
+
+std::vector<SmartHomeRadioLink> ZigbeeProtocol::GetRadioLinks() const {
+    // The coordinator is this computer's stick, no device of the home: "".
+    auto id = [](const std::string& deviceId) { return deviceId == "coordinator" ? std::string() : deviceId; };
+    std::vector<SmartHomeRadioLink> links;
+    std::lock_guard<std::mutex> lock(topologyMutex);
+    for (const auto& [owner, table] : neighborTables) {
+        for (const ZigbeeNeighbor& n : table) {
+            if (n.DeviceId.empty() || n.DeviceId.rfind("0x", 0) == 0) continue;   // an address it could not name
+            SmartHomeRadioLink link;
+            link.Protocol = SmartHomeProtocolType::Zigbee;
+            link.FromDeviceId = id(owner);
+            link.ToDeviceId = id(n.DeviceId);
+            link.LinkQuality = n.Lqi;
+            // 0: the neighbour is the owner's parent; 1 (and 4, a previous
+            // child) its child; 2 a sibling, 3 none.
+            link.Relation = n.Relationship == 0 ? SmartHomeLinkRelation::Parent
+                          : n.Relationship == 1 || n.Relationship == 4 ? SmartHomeLinkRelation::Child
+                          : SmartHomeLinkRelation::Neighbour;
+            links.push_back(std::move(link));
+        }
+    }
+    return links;
 }
 
 std::vector<std::pair<std::string, std::string>> ZigbeeProtocol::GetRoutingTable() const {
     std::vector<std::pair<std::string, std::string>> result;
-    // TODO: Read routing table from coordinator
+    std::lock_guard<std::mutex> lock(topologyMutex);
+    auto it = routeTables.find("coordinator");
+    if (it != routeTables.end()) {
+        for (const ZigbeeRoute& r : it->second) result.emplace_back(r.Destination, r.NextHop);
+    }
     return result;
 }
 
@@ -2932,6 +3746,11 @@ std::vector<std::pair<std::string, std::string>> ZigbeeProtocol::GetRoutingTable
 void ZigbeeProtocol::OnDeviceJoined(uint64_t ieeeAddress, uint16_t nwkAddress) {
     Log(2, "Device joined: " + IeeeAddressToString(ieeeAddress) + 
         " @ 0x" + std::to_string(nwkAddress));
+    {
+        // Its install-code key has done its work.
+        std::lock_guard<std::mutex> lock(installCodeMutex);
+        installCodeKeys.erase(ieeeAddress);
+    }
     
     // Create new node entry
     ZigbeeNode node;
@@ -2943,22 +3762,25 @@ void ZigbeeProtocol::OnDeviceJoined(uint64_t ieeeAddress, uint16_t nwkAddress) {
         std::chrono::duration_cast<std::chrono::seconds>(
             std::chrono::system_clock::now().time_since_epoch()).count());
     
+    SmartHomeDeviceInfo info;
     {
         std::lock_guard<std::mutex> lock(nodeMutex);
         zigbeeNodes[node.DeviceId] = node;
         ieeeToDeviceId[ieeeAddress] = node.DeviceId;
         nwkToDeviceId[nwkAddress] = node.DeviceId;
+        info = NodeToDeviceInfoLocked(node);
     }
-    
-    // Start interview
-    std::thread([this, deviceId = node.DeviceId]() {
-        std::this_thread::sleep_for(std::chrono::seconds(2));
+    MarkNodesDirty();
+
+    // The home hears of it on the notification thread (this may be the
+    // receive thread). The interview runs on the worker: it waits for
+    // answers, which arrive on the receive thread. A device that has just
+    // joined is still finishing its key exchange, so it gets a moment first.
+    Notify([this, info]() { AddPairedDevice(info); });
+    Post([this, deviceId = node.DeviceId]() {
+        if (!Pause(2000)) return;
         InterviewDevice(deviceId);
-    }).detach();
-    
-    // Add to paired devices
-    SmartHomeDeviceInfo info = NodeToDeviceInfo(node);
-    AddPairedDevice(info);
+    });
 }
 
 void ZigbeeProtocol::OnDeviceLeft(uint64_t ieeeAddress) {
@@ -2990,8 +3812,22 @@ void ZigbeeProtocol::ForgetDevice(const std::string& deviceId) {
             nwkToDeviceId.erase(it->second.NwkAddress);
             zigbeeNodes.erase(it);
         }
+        attributeCache.erase(deviceId);
+        deviceObjects.erase(deviceId);
     }
-    RemovePairedDevice(deviceId);
+    MarkNodesDirty();
+    // In order with the notices already queued for it; and the home is told
+    // even if the protocol is not running.
+    bool queued = false;
+    {
+        std::lock_guard<std::mutex> lock(notifyMutex);
+        if (!notifyStop && notifyThread.joinable()) {
+            notifyQueue.push_back([this, deviceId]() { RemovePairedDevice(deviceId); });
+            queued = true;
+        }
+    }
+    if (queued) notifyCv.notify_all();
+    else RemovePairedDevice(deviceId);
     Log(2, "Removed Zigbee device: " + deviceId);
 }
 
@@ -3002,24 +3838,37 @@ void ZigbeeProtocol::OnDeviceAnnounce(uint64_t ieeeAddress, uint16_t nwkAddress)
     // address. An unknown one has just joined: Device_annce is the first
     // thing a device broadcasts after joining, and how the coordinator hears
     // of it.
+    std::string known;
+    bool interviewed = false;
     {
         std::lock_guard<std::mutex> lock(nodeMutex);
         auto it = ieeeToDeviceId.find(ieeeAddress);
         if (it != ieeeToDeviceId.end()) {
-            auto& node = zigbeeNodes[it->second];
+            known = it->second;
+            auto& node = zigbeeNodes[known];
             if (node.NwkAddress != nwkAddress) {
                 nwkToDeviceId.erase(node.NwkAddress);
                 node.NwkAddress = nwkAddress;
-                nwkToDeviceId[nwkAddress] = it->second;
+                nwkToDeviceId[nwkAddress] = known;
             }
             node.IsOnline = true;
             node.LastSeen = static_cast<uint32_t>(
                 std::chrono::duration_cast<std::chrono::seconds>(
                     std::chrono::system_clock::now().time_since_epoch()).count());
-            return;
+            interviewed = node.Interviewed;
         }
     }
-    OnDeviceJoined(ieeeAddress, nwkAddress);
+    if (known.empty()) {
+        OnDeviceJoined(ieeeAddress, nwkAddress);
+        return;
+    }
+    MarkNodesDirty();
+    ReportDeviceChanged(known);
+    // One whose interview never finished (it went to sleep in the middle,
+    // or the program stopped) gets it now, while it is awake.
+    if (!interviewed) {
+        Post([this, known]() { InterviewDevice(known); });
+    }
 }
 
 uint64_t ZigbeeProtocol::NoteHeardFrom(uint16_t nwkAddress, uint8_t lqi, int8_t rssi) {
@@ -3064,17 +3913,60 @@ void ZigbeeProtocol::OnAttributeReport(uint64_t srcAddress, uint8_t endpoint,
         return;
     }
     
-    // Process attribute report based on cluster
-    // This would update device state and trigger callbacks
     Log(3, "Attribute report from " + deviceId + 
         ": cluster=" + std::to_string(clusterId) +
         ", attr=" + std::to_string(value.AttributeId));
+    StoreAttribute(deviceId, endpoint, clusterId, value);
+    ReportDeviceChanged(deviceId);
 }
+
+namespace {
+// IAS Zone (0x0500): the zone's commands to its client, and the CIE's answer.
+constexpr uint8_t kZoneStatusChangeNotification = 0x00;
+constexpr uint8_t kZoneEnrollRequest = 0x01;
+constexpr uint8_t kZoneEnrollResponse = 0x00;
+constexpr uint16_t kZoneTypeAttribute = 0x0001;
+constexpr uint16_t kZoneStatusAttribute = 0x0002;
+constexpr uint8_t kZoneId = 0x01;   // this coordinator enrols every zone as zone 1 of its own
+}  // namespace
 
 void ZigbeeProtocol::OnZCLResponse(uint64_t srcAddress, uint8_t endpoint,
                                     uint16_t clusterId, uint8_t commandId,
-                                    const std::vector<uint8_t>& payload) {
-    // Handle ZCL responses
+                                    const std::vector<uint8_t>& payload, bool clusterSpecific) {
+    if (!clusterSpecific || clusterId != ZigbeeClusters::IASZone) return;
+    std::string deviceId;
+    {
+        std::lock_guard<std::mutex> lock(nodeMutex);
+        auto it = ieeeToDeviceId.find(srcAddress);
+        if (it == ieeeToDeviceId.end()) return;
+        deviceId = it->second;
+    }
+
+    if (commandId == kZoneStatusChangeNotification && payload.size() >= 2) {
+        // Zone status (bitmap16), extended status, zone id, delay. Kept as
+        // the ZoneStatus attribute it is a copy of.
+        ZigbeeAttributeValue status;
+        status.ClusterId = clusterId;
+        status.AttributeId = kZoneStatusAttribute;
+        status.DataType = ZCL::TypeBitmap16;
+        status.Value.assign(payload.begin(), payload.begin() + 2);
+        StoreAttribute(deviceId, endpoint, clusterId, status);
+        ReportDeviceChanged(deviceId);
+    } else if (commandId == kZoneEnrollRequest && payload.size() >= 2) {
+        // The zone asks to be enrolled and says what kind it is. The answer
+        // has to wait for the receive thread to be free.
+        ZigbeeAttributeValue type;
+        type.ClusterId = clusterId;
+        type.AttributeId = kZoneTypeAttribute;
+        type.DataType = ZCL::TypeEnum16;
+        type.Value.assign(payload.begin(), payload.begin() + 2);
+        StoreAttribute(deviceId, endpoint, clusterId, type);
+        Post([this, deviceId, endpoint]() {
+            SendZCLCommand(deviceId, endpoint, ZigbeeClusters::IASZone, kZoneEnrollResponse,
+                           {0x00 /* success */, kZoneId}, true);
+        });
+        ReportDeviceChanged(deviceId);
+    }
 }
 
 // ===== PROCESSING THREADS =====
@@ -3092,98 +3984,61 @@ void ZigbeeProtocol::ProcessZigbee() {
 
 void ZigbeeProtocol::NetworkThread() {
     Log(3, "Network thread started");
-    
+
+    int tick = 0;
+    int valueSaveTicks = 0;
     while (running) {
-        // Periodic tasks
-        
-        // Check device timeouts
+        // Short slices, so Shutdown is not kept waiting.
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+        if (const int64_t until = permitJoinUntilMs; until != 0 &&
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count() >= until) {
+            permitJoinUntilMs = 0;
+            permitJoinActive = false;
+            pairing = false;
+            SmartHomeNetworkInfo info = GetNetworkInfo();
+            info.Active = false;
+            SetNetworkInfo(info);
+        }
+        if (const int64_t until = discoveryUntilMs; until != 0 &&
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count() >= until) {
+            discoveryUntilMs = 0;
+            discovering = false;
+        }
+
+        if (++tick < 150) continue;   // every 30 s
+        tick = 0;
+
+        // A device that has been silent longer than it would be if it were
+        // there goes offline. Mains-powered ones report at least every ten
+        // minutes once reporting is set up; a sleepy sensor may say nothing
+        // for hours when nothing changes, and its battery report is six-hourly.
+        std::vector<std::string> wentOffline;
         {
             std::lock_guard<std::mutex> lock(nodeMutex);
-            uint32_t now = static_cast<uint32_t>(
+            const uint32_t now = static_cast<uint32_t>(
                 std::chrono::duration_cast<std::chrono::seconds>(
                     std::chrono::system_clock::now().time_since_epoch()).count());
-            
             for (auto& [deviceId, node] : zigbeeNodes) {
-                if (node.IsOnline && (now - node.LastSeen) > 3600) {
-                    // Device not seen for 1 hour
+                const uint32_t allowed = node.Type == ZigbeeDeviceType::EndDevice ? 25 * 3600 : 3600;
+                if (node.IsOnline && node.LastSeen != 0 && now - node.LastSeen > allowed) {
                     node.IsOnline = false;
-                    // Could trigger offline callback
+                    wentOffline.push_back(deviceId);
                 }
             }
         }
-        
-        std::this_thread::sleep_for(std::chrono::seconds(30));
+        for (const std::string& id : wentOffline) ReportDeviceChanged(id);
+
+        if (++valueSaveTicks >= 20 && valuesDirty) nodesDirty = true;   // every ten minutes
+        if (nodesDirty && SaveNodes()) valueSaveTicks = 0;
     }
     
     Log(3, "Network thread stopped");
 }
 
 // ===== HELPERS =====
-
-SmartHomeDeviceInfo ZigbeeProtocol::NodeToDeviceInfo(const ZigbeeNode& node) const {
-    SmartHomeDeviceInfo info;
-    info.DeviceId = node.DeviceId;
-    info.Name = node.ModelIdentifier.empty() ? 
-                ("Zigbee " + IeeeAddressToString(node.IeeeAddress).substr(0, 8)) :
-                node.ModelIdentifier;
-    info.Manufacturer = node.ManufacturerName;
-    info.Model = node.ModelIdentifier;
-    info.Protocol = SmartHomeProtocolType::Zigbee;
-    info.Category = DetermineDeviceCategory(node);
-    info.State = node.IsOnline ? SmartHomeDeviceState::Online : SmartHomeDeviceState::Offline;
-    return info;
-}
-
-SmartHomeDeviceCategory ZigbeeProtocol::DetermineDeviceCategory(const ZigbeeNode& node) const {
-    // Check device ID from simple descriptor
-    for (const auto& ep : node.Endpoints) {
-        switch (ep.DeviceId) {
-            case ZigbeeDeviceIds::OnOffLight:
-            case ZigbeeDeviceIds::DimmableLight:
-            case ZigbeeDeviceIds::ColorDimmableLight:
-                return SmartHomeDeviceCategory::Light;
-                
-            case ZigbeeDeviceIds::OnOffLightSwitch:
-            case ZigbeeDeviceIds::DimmerSwitch:
-            case ZigbeeDeviceIds::ColorDimmerSwitch:
-                return SmartHomeDeviceCategory::Switch;
-                
-            case ZigbeeDeviceIds::SmartPlug:
-            case ZigbeeDeviceIds::MainsPowerOutlet:
-                return SmartHomeDeviceCategory::Plug;
-                
-            case ZigbeeDeviceIds::DoorLock:
-                return SmartHomeDeviceCategory::Lock;
-                
-            case ZigbeeDeviceIds::Thermostat:
-                return SmartHomeDeviceCategory::Thermostat;
-                
-            case ZigbeeDeviceIds::TemperatureSensor:
-            case ZigbeeDeviceIds::OccupancySensor:
-            case ZigbeeDeviceIds::LightSensor:
-            case ZigbeeDeviceIds::IASZone:
-                return SmartHomeDeviceCategory::Sensor;
-                
-            case ZigbeeDeviceIds::WindowCovering:
-                return SmartHomeDeviceCategory::Blind;
-        }
-        
-        // Check for specific clusters
-        for (const auto& cluster : ep.InputClusters) {
-            if (cluster.ClusterId == ZigbeeClusters::IASZone) {
-                return SmartHomeDeviceCategory::Sensor;
-            }
-            if (cluster.ClusterId == ZigbeeClusters::Thermostat) {
-                return SmartHomeDeviceCategory::Thermostat;
-            }
-            if (cluster.ClusterId == ZigbeeClusters::DoorLock) {
-                return SmartHomeDeviceCategory::Lock;
-            }
-        }
-    }
-    
-    return SmartHomeDeviceCategory::Unknown;
-}
 
 std::string ZigbeeProtocol::IeeeAddressToString(uint64_t addr) const {
     std::stringstream ss;
@@ -3211,24 +4066,6 @@ uint64_t ZigbeeProtocol::StringToIeeeAddress(const std::string& str) const {
 }
 
 // ===== FACTORY FUNCTION =====
-
-bool ZigbeeProtocol::GetDeviceState(const std::string& deviceId,
-                                    std::map<std::string, std::string>& state) {
-    ZigbeeNode node;
-    {
-        std::lock_guard<std::mutex> lock(nodeMutex);
-        auto it = zigbeeNodes.find(deviceId);
-        if (it == zigbeeNodes.end()) return false;
-        node = it->second;
-    }
-    state["online"] = node.IsOnline ? "true" : "false";
-    state["nwk"] = std::to_string(node.NwkAddress);
-    state["ieee"] = IeeeAddressToString(node.IeeeAddress);
-    state["lqi"] = std::to_string(static_cast<int>(node.Lqi));
-    state["rssi"] = std::to_string(static_cast<int>(node.Rssi));
-    state["endpoints"] = std::to_string(node.Endpoints.size());
-    return true;
-}
 
 bool ZigbeeProtocol::SetChannel(int newChannel) {
     // 802.15.4 channels 11-26 in the 2.4 GHz band; anything else is not a
@@ -3259,7 +4096,7 @@ std::vector<SmartHomeDeviceInfo> ZigbeeProtocol::GetPairedDevices() {
     std::lock_guard<std::mutex> lock(nodeMutex);
     devices.reserve(zigbeeNodes.size());
     for (const auto& [id, node] : zigbeeNodes) {
-        devices.push_back(NodeToDeviceInfo(node));
+        devices.push_back(NodeToDeviceInfoLocked(node));
     }
     return devices;
 }
@@ -3278,14 +4115,6 @@ bool ZigbeeProtocol::PairDevice(const std::string&,
 
 bool ZigbeeProtocol::UnpairDevice(const std::string& deviceId) {
     return RemoveDevice(deviceId);
-}
-
-std::vector<std::shared_ptr<ISmartHomeDevice>> ZigbeeProtocol::GetDevices() const {
-    return {};
-}
-
-std::shared_ptr<ISmartHomeDevice> ZigbeeProtocol::GetDevice(const std::string&) const {
-    return nullptr;
 }
 
 std::shared_ptr<ISmartHomeProtocol> CreateZigbeeProtocol() {

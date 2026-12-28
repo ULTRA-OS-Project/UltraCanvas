@@ -1,5 +1,8 @@
 // core/UltraCanvasTabbedContainer.cpp
 // Enhanced tabbed container component with overflow dropdown and search functionality
+// Version: 2.16.0 - the Modern style's line at either edge of the tab; the open tab's own modified dot
+// Version: 2.14.0 - the overflow list and its search popup follow SetOverflowListOrder; every tab
+//                  carries when it was last opened or added (lastUsedSerial)
 // Version: 2.13.0 - FocusTabStrip, the focus ring round the open tab while the strip has the keyboard
 // Version: 2.12.0 - SetIconAfterTitle: the icon drawn at the tab's right end, after the title
 // Version: 2.11.1 - tab titles and the drag ghost's title are centred on their capitals
@@ -14,7 +17,7 @@
 // Version: 2.2.0 - Arrange takes its box without a block-layout pass over the tab
 //                 contents, which reset the active page's scroll position on a resize
 // Version: 2.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "UltraCanvasTabbedContainer.h"
 #include "UltraCanvasApplication.h"
@@ -141,6 +144,42 @@ namespace UltraCanvas {
         InvalidateTabbar();
     }
 
+    void UltraCanvasTabbedContainer::SetOverflowListOrder(OverflowListOrder order) {
+        if (overflowListOrder == order) return;
+        overflowListOrder = order;
+        HideOverflowListMenu();      // an open list would show the old order
+        UpdateOverflowDropdown();
+    }
+
+    std::vector<int> UltraCanvasTabbedContainer::GetOverflowListIndices() const {
+        std::vector<int> indices;
+        for (int i = 0; i < (int)tabs.size(); i++) {
+            if (tabs[i]->visible) indices.push_back(i);
+        }
+        switch (overflowListOrder) {
+            case OverflowListOrder::RecentFirst:
+                std::stable_sort(indices.begin(), indices.end(), [this](int a, int b) {
+                    return tabs[a]->lastUsedSerial > tabs[b]->lastUsedSerial;
+                });
+                break;
+            case OverflowListOrder::Alphabetical: {
+                auto lower = [](const std::string& s) {
+                    std::string out = s;
+                    for (auto& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                    return out;
+                };
+                std::stable_sort(indices.begin(), indices.end(), [&](int a, int b) {
+                    return lower(tabs[a]->title) < lower(tabs[b]->title);
+                });
+                break;
+            }
+            case OverflowListOrder::TabOrder:
+            default:
+                break;
+        }
+        return indices;
+    }
+
     void UltraCanvasTabbedContainer::SetDropdownSearchEnabled(bool enabled) {
         enableDropdownSearch = enabled;
         if (!enabled) {
@@ -172,6 +211,7 @@ namespace UltraCanvas {
     int UltraCanvasTabbedContainer::AddTab(const std::string &title, std::shared_ptr<UltraCanvasUIElement> content) {
         auto tab = std::make_unique<TabData>(title);
         tab->content = content;
+        tab->lastUsedSerial = ++tabUseCounter;   // a new tab counts as used
 
         if (content) {
             AttachTabContent(content);
@@ -275,6 +315,7 @@ namespace UltraCanvas {
 
         int oldIndex = activeTabIndex;
         activeTabIndex = index;
+        tabs[index]->lastUsedSerial = ++tabUseCounter;
         if (oldIndex != index && GetAccessibleNameOverride().empty()) {
             NotifyAccessibility(AccessibilityEventType::NameChanged);   // named after the open tab
         }
@@ -559,8 +600,7 @@ namespace UltraCanvas {
             HideOverflowListMenu();
         }
         overflowListMenu->Clear();
-        for (int i = 0; i < (int)tabs.size(); i++) {
-            if (!tabs[i]->visible) continue;
+        for (int i : GetOverflowListIndices()) {
             MenuItemData item = MenuItemData::Radio(tabs[i]->title, 1, i == activeTabIndex,
                                                     [this, i]() { SetActiveTab(i); });
             item.enabled = tabs[i]->enabled;
@@ -623,8 +663,7 @@ namespace UltraCanvas {
     void UltraCanvasTabbedContainer::PopulateSearchAutoComplete() {
         if (!searchAutoComplete) return;
         std::vector<AutoCompleteItem> items;
-        for (int i = 0; i < (int)tabs.size(); i++) {
-            if (!tabs[i]->visible) continue;
+        for (int i : GetOverflowListIndices()) {
             std::string displayTitle = tabs[i]->title;
             if (!tabs[i]->enabled) {
                 displayTitle = "[" + displayTitle + "]";
@@ -719,6 +758,12 @@ namespace UltraCanvas {
             if (tab->showBadge) iconX -= tab->badgeWidth + iconPadding;
         }
         int iconY = tabBounds.y + (tabBounds.height - iconSize) / 2;
+
+        if (index == activeTabIndex && activeTabIconPlateColor.a > 0) {
+            const int rim = std::max(1, iconSize / 12);   // clear of the title
+            ctx->DrawFilledRectangle(Rect2Dd(iconX - rim, iconY - rim, iconSize + 2 * rim, iconSize + 2 * rim),
+                                     activeTabIconPlateColor, 0, Colors::Transparent, iconSize / 4.0);
+        }
 
         // An animated icon (e.g. a loading spinner) takes precedence: draw its current frame.
         if (tab->iconAnimation) {
@@ -2326,43 +2371,24 @@ namespace UltraCanvas {
                 if (index == activeTabIndex) {
                     int indicatorHeight = activeTabIndicatorThickness;
                     Color indicatorColor = activeTabIndicatorColor;
-                    Rect2Di indicatorRect;
+                    // On the page's side of the tab, or on the side away
+                    // from it (activeTabIndicatorEdge).
+                    const bool atPage = activeTabIndicatorEdge == TabIndicatorEdge::Page;
+                    Rect2Di indicatorRect = tabBounds;
 
                     switch (tabPosition) {
                         case TabPosition::Top:
-                            indicatorRect = Rect2Di(
-                                    tabBounds.x,
-                                    tabBounds.y + tabBounds.height - indicatorHeight,
-                                    tabBounds.width,
-                                    indicatorHeight
-                            );
-                            break;
-
                         case TabPosition::Bottom:
-                            indicatorRect = Rect2Di(
-                                    tabBounds.x,
-                                    tabBounds.y,
-                                    tabBounds.width,
-                                    indicatorHeight
-                            );
+                            if ((tabPosition == TabPosition::Top) == atPage)
+                                indicatorRect.y += tabBounds.height - indicatorHeight;
+                            indicatorRect.height = indicatorHeight;
                             break;
 
                         case TabPosition::Left:
-                            indicatorRect = Rect2Di(
-                                    tabBounds.x + tabBounds.width - indicatorHeight,
-                                    tabBounds.y,
-                                    indicatorHeight,
-                                    tabBounds.height
-                            );
-                            break;
-
                         case TabPosition::Right:
-                            indicatorRect = Rect2Di(
-                                    tabBounds.x,
-                                    tabBounds.y,
-                                    indicatorHeight,
-                                    tabBounds.height
-                            );
+                            if ((tabPosition == TabPosition::Left) == atPage)
+                                indicatorRect.x += tabBounds.width - indicatorHeight;
+                            indicatorRect.width = indicatorHeight;
                             break;
                     }
 
@@ -2517,7 +2543,9 @@ namespace UltraCanvas {
         }
 
         // Use per-tab color if set, otherwise fall back to container default
-        Color color = (tab->markerColor.a > 0) ? tab->markerColor : modifiedMarkerColor;
+        Color color = modifiedMarkerColor;
+        if (index == activeTabIndex && activeTabMarkerColor.a > 0) color = activeTabMarkerColor;
+        if (tab->markerColor.a > 0) color = tab->markerColor;
         ctx->DrawFilledCircle(
             Point2Di(dotX, dotY),
             static_cast<float>(modifiedMarkerRadius),

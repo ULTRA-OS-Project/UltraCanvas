@@ -14,6 +14,7 @@ add_executable(UltraStoreCoreTests
     test_client.cpp
     test_registry.cpp
     test_installer.cpp
+    test_menu.cpp
     test_engine.cpp
     test_query.cpp
     test_assets.cpp
@@ -21,6 +22,7 @@ add_executable(UltraStoreCoreTests
     test_purchase.cpp
     test_report.cpp
     test_account.cpp
+    test_promote.cpp
 )
 target_compile_features(UltraStoreCoreTests PRIVATE cxx_std_20)
 target_include_directories(UltraStoreCoreTests PRIVATE

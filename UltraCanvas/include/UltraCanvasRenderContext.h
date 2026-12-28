@@ -1,5 +1,7 @@
 // include/UltraCanvasRenderContext.h
 // Cross-platform rendering interface with improved context management
+// Version: 2.16.1 - DrawPartOfImage draws nothing for a picture with no pixmap (gone, or its pixels
+//                   undecodable), where it dereferenced the null pixmap and crashed
 // Version: 2.16.0 - ITextLayout::SetBaseDirection: a paragraph laid out right to left whatever its first letter
 // Version: 2.15.0 - ITextLayout::GetCursorRect: the strong cursor in fractional pixels (GetCursorPos rounds
 //                   toward zero)
@@ -658,15 +660,21 @@ namespace UltraCanvas {
             }
         }
         
+        // srcRect is in the picture's own pixels. A picture with no pixmap -
+        // a file that is gone, one whose header reads but whose pixels do not
+        // decode (a PNG cut short, a HEIC without its decoder) - draws nothing.
         void DrawPartOfImage(const std::string& imagePath, const Rect2Dd& srcRect, const Rect2Dd& destRect) {
-        
             auto img = UCImage::Get(imagePath);
-            DrawPartOfImage(*img.get(), srcRect, destRect);
+            if (img) {
+                DrawPartOfImage(*img, srcRect, destRect);
+            }
         }
-        
+
         void DrawPartOfImage(UCImage& img, const Rect2Dd& srcRect, const Rect2Dd& destRect) {
             auto pixmap = img.GetPixmap(0, 0, ImageFitMode::Contain, GetDeviceScale());
-            DrawPartOfPixmap(*pixmap.get(), srcRect, destRect);
+            if (pixmap) {
+                DrawPartOfPixmap(*pixmap, srcRect, destRect);
+            }
         }
 
         Point2Di GetTextDimension(const std::string& text) {

@@ -1,11 +1,14 @@
 // Apps/UltraStore/ui/main.cpp
-// ultrastore: the window when started plainly (or with --catalog, --root,
+// UltraStore: the window when started plainly (or with --catalog, --root,
 // --channel), the commands of cli/Commands.cpp when given one. One program,
-// as UltraFIBU and UltraPress are, because a case-insensitive file system
-// cannot tell `ultrastore` from `UltraStore`; one copy per user
+// as UltraFIBU and UltraPress are: a case-insensitive file system cannot
+// hold a `ultrastore` command beside an `UltraStore` window (the program was
+// `ultrastore` until 2026-12; it is UltraStore, as every app is named after
+// itself, since); one copy per user
 // (UltraCanvasSingleInstance.h): a second start brings the running window
 // forward. The commands never initialise the application, so they run on a
 // headless machine and in CI as before.
+// Version: 0.2.1 - the program is UltraStore (was ultrastore)
 // Version: 0.2.0 - ultrastore:// links, handed to the running copy
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS

@@ -8,9 +8,13 @@
 // for byte, a file Mastodon does not take, search, read, a group, the
 // accounts' pictures (and none for the server's grey stand-in), leaving.
 // Skips without python3, unless ULTRAIM_TEST_MASTODON_REQUIRED is set.
+// Version: 0.1.4 - a video's preview picture: the server's frame (preview_url) comes by itself
+// Version: 0.1.3 - reactions: favourites (a star) and Pleroma's emoji reactions on a thread's last status
+// Version: 0.1.2 - the browser sign-in's callback port is a free one below the
+//                  ephemeral range, and a failed sign-in prints its reason
 // Version: 0.1.1 - the accounts' pictures: fetched, on the chat, the contacts and the messages; missing.png none
 // Version: 0.1.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "MastodonProvider.h"
@@ -20,6 +24,7 @@
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
@@ -32,7 +37,10 @@
 #include <vector>
 
 #if !defined(_WIN32)
+#include <arpa/inet.h>
+#include <netinet/in.h>
 #include <signal.h>
+#include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
@@ -252,6 +260,25 @@ struct FakeServer {
     }
 };
 
+// A loopback port nobody listens on, from the one given upwards (as in
+// DirectProviderTests.cpp). The browser sign-in's callback listens there
+// before it shows the consent page; when the bind fails, the sign-in fails
+// at once, with no browser step at all.
+int FreePort(int from) {
+    for (int port = from; port < from + 100; ++port) {
+        const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+        if (fd < 0) return port;
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        addr.sin_port = htons(static_cast<uint16_t>(port));
+        const bool isFree = ::bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) == 0;
+        ::close(fd);
+        if (isFree) return port;
+    }
+    return from;
+}
+
 std::string HostOf(const std::string& url) {
     return url.substr(url.find("://") + 3);
 }
@@ -414,6 +441,41 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
     }, &e));
     CHECK(e.message.text == "About the first one");
 
+    // ---- reactions: a favourite (a star) and an emoji reaction as Pleroma
+    // and Akkoma keep them, seen by the polling; taken back ----------------
+    {
+        const auto as = [&](const std::string& user, const char* method, const std::string& path) {
+            UltraNetHttpRequest request;
+            request.url = url + path;
+            request.method = std::string(method) == "POST"  ? UltraNetHttpMethod::Post
+                             : std::string(method) == "PUT" ? UltraNetHttpMethod::Put
+                                                            : UltraNetHttpMethod::Delete;
+            request.headers.Set("Authorization", "Bearer " + user + "-token");
+            UltraNetResponse answer;
+            UltraNet_HttpRequest(request, answer);
+            CHECK(answer.statusCode == 200);
+        };
+        const std::string star = "\xE2\xAD\x90", fire = "\xF0\x9F\x94\xA5";
+        as("bob", "POST", "/api/v1/statuses/" + aboutId + "/favourite");
+        as("bob", "PUT", "/api/v1/pleroma/statuses/" + aboutId + "/reactions/%F0%9F%94%A5");
+        as("alice", "PUT", "/api/v1/pleroma/statuses/" + aboutId + "/reactions/%F0%9F%94%A5");
+        const std::vector<std::pair<std::string, int>> all = {{fire, 2}, {star, 1}};
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& x) {
+            return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == aboutId &&
+                   x.message.reactions == all && x.message.text == "About the first one";
+        }, &e));
+        CHECK(bobEvents.WaitFor([&](const UltraIMEvent& x) {
+            return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == aboutId &&
+                   x.message.reactions == all;
+        }, &e));
+        as("bob", "POST", "/api/v1/statuses/" + aboutId + "/unfavourite");
+        as("alice", "DELETE", "/api/v1/pleroma/statuses/" + aboutId + "/reactions/%F0%9F%94%A5");
+        const std::vector<std::pair<std::string, int>> left = {{fire, 1}};
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& x) {
+            return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == aboutId && x.message.reactions == left;
+        }, &e));
+    }
+
     // ---- delete: one's own, for everyone only ----------------------------------
     CHECK(alice->GetDeleteChoices(withBob, aboutId).forEveryone);
     CHECK(!alice->GetDeleteChoices(withBob, oneId).forEveryone);
@@ -471,6 +533,20 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
     CHECK(e.message.attachment.durationSeconds > 2.0);
     UltraIMAttachment clip;
     const std::string clipId = e.message.messageId;
+    // Its preview picture, the frame the server made, comes by itself; the
+    // video waits to be asked for.
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& x) {
+        return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == clipId &&
+               !x.message.attachment.thumbnailPath.empty();
+    }, &e));
+    {
+        const auto preview = ReadBytes(e.message.attachment.thumbnailPath);
+        const std::string expected = "\xff\xd8\xff\xe0preview-";
+        CHECK(preview.size() > expected.size() &&
+              std::equal(expected.begin(), expected.end(), preview.begin(),
+                         [](char a, uint8_t b) { return static_cast<uint8_t>(a) == b; }));
+        CHECK(!e.message.attachment.isDownloaded);
+    }
     CHECK(WaitAttachment([&](UltraIMAttachmentCallback cb) { bob->DownloadAttachment(withAlice, clipId, cb); }, clip));
     CHECK(clip.isDownloaded && ReadBytes(clip.localPath) == webmBytes);
 
@@ -630,7 +706,11 @@ void TestBrowserSignIn(const std::string& url, const fs::path& base) {
     MastodonTimings fast;
     fast.pollMs = 300;
     fast.oauthTimeoutMs = 20000;
-    const std::string redirect = "http://127.0.0.1:" + std::to_string(30000 + ::getpid() % 20000) + "/callback";
+    // Below Linux's ephemeral range (32768-60999): the pid alone chose a port
+    // in 30000-49999 before, where another suite's outgoing connection - the
+    // build rows run many suites at once - held it now and then.
+    const int port = FreePort(20000 + static_cast<int>(::getpid() % 10000));
+    const std::string redirect = "http://127.0.0.1:" + std::to_string(port) + "/callback";
 
     Events events;
     auto dave = std::make_unique<MastodonProvider>();
@@ -664,6 +744,7 @@ void TestBrowserSignIn(const std::string& url, const fs::path& base) {
         }
     }, r);
     if (browser.joinable()) browser.join();
+    if (!r.success) std::fprintf(stderr, "browser sign-in failed: %s\n", r.message.c_str());
     CHECK(answered);
     CHECK(consent.rfind(url + "/oauth/authorize?", 0) == 0);
     CHECK(consent.find("code_challenge=") != std::string::npos);

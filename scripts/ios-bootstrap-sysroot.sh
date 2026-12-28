@@ -7,7 +7,7 @@
 # .github/workflows/ios-build.yml runs this on GitHub's macOS runner and
 # checks that every archive was built for the platform it names.
 #
-# Usage: scripts/ios-bootstrap-sysroot.sh [--with-net] [--with-gl] [simulator|simulator-x86_64|device]
+# Usage: scripts/ios-bootstrap-sysroot.sh [--with-net] [--with-chatcube] [--with-gl] [simulator|simulator-x86_64|device]
 #   simulator (default)  arm64-ios-simulator-ultracanvas: the iphonesimulator
 #                        SDK, for the simulator of an Apple-silicon Mac
 #   simulator-x86_64     x64-ios-simulator-ultracanvas: the same SDK, for the
@@ -16,6 +16,9 @@
 #   device               arm64-ios-ultracanvas: the iphoneos SDK
 #   --with-net           also OpenSSL, c-ares and curl (the manifest's net
 #                        feature), for UltraNet
+#   --with-chatcube      what ChatCube for iPad needs: --with-net,
+#                        and SQLite, libsodium and Opus (the manifest's
+#                        chatcube feature)
 #   --with-gl            also ANGLE on Metal (the manifest's gl feature, from
 #                        packaging/ports/angle), for GL surfaces
 #   Prints the install prefix (<sysroot>/<triplet>) as its last line.
@@ -32,6 +35,9 @@
 #       scripts/macos-deps.sh and scripts/android-bootstrap-sysroot.sh explain.
 #   UC_VCPKG_KEEP_GOING=1            build every port it can and list all
 #       failures, instead of stopping at the first.
+#   UC_NET_ATTEMPTS        tries in all while sources do not download (default 4)
+#   UC_NET_RETRY_DELAY     seconds before the second try, doubled for each one
+#       after it (default 60)
 #
 # Needs macOS with Xcode (the iOS SDKs come with it, not with the command line
 # tools alone) and the build tools vcpkg's ports expect:
@@ -42,14 +48,16 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 manifest_dir="$repo/UltraCanvas/OS/iOS/packaging"
 
 with_net=0
+with_chatcube=0
 with_gl=0
 kind="simulator"
 for arg in "$@"; do
     case "$arg" in
         --with-net) with_net=1 ;;
+        --with-chatcube) with_net=1; with_chatcube=1 ;;
         --with-gl) with_gl=1 ;;
         simulator|simulator-x86_64|device) kind="$arg" ;;
-        -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,44p' "$0"; exit 0 ;;
         *) echo "ios-bootstrap-sysroot: unknown argument: $arg" >&2; exit 2 ;;
     esac
 done
@@ -116,8 +124,22 @@ install_args=(
     --clean-after-build
 )
 [ "$with_net" -eq 1 ] && install_args+=(--x-feature=net)
+[ "$with_chatcube" -eq 1 ] && install_args+=(--x-feature=chatcube)
 [ "$with_gl" -eq 1 ] && install_args+=(--x-feature=gl)
 [ "${UC_VCPKG_KEEP_GOING:-}" = "1" ] && install_args+=(--keep-going)
+
+# Sources from mirrors before vcpkg asks its own hosts: GNU archives from
+# other GNU mirrors, FreeType from its GitHub mirror when gitlab.freedesktop.org
+# refuses with 429 (scripts/vcpkg_seed_gnu_sources.py). vcpkg takes a file in
+# its downloads folder whose SHA512 is the port's; the helper never fails the
+# build, vcpkg then tries itself as before.
+seed_args=(--vcpkg-root "$vcpkg_root" --manifest "$manifest_dir"
+           --downloads "${VCPKG_DOWNLOADS:-$vcpkg_root/downloads}"
+           --overlay "$repo/MacOS/deps/ports" --overlay "$manifest_dir/ports")
+[ "$with_net" -eq 1 ] && seed_args+=(--feature net)
+[ "$with_chatcube" -eq 1 ] && seed_args+=(--feature chatcube)
+[ "$with_gl" -eq 1 ] && seed_args+=(--feature gl)
+python3 "$repo/scripts/vcpkg_seed_gnu_sources.py" "${seed_args[@]}" >&2 || true
 
 {
     echo "ios-bootstrap-sysroot: SDK      $sdk_path"
@@ -127,24 +149,10 @@ install_args=(
     echo
 } >&2
 
-# Build output to stderr, so the prefix is the only thing on stdout; a copy is
-# kept to name the ports that failed (as scripts/macos-deps.sh does).
-vcpkg_log="$(mktemp "${TMPDIR:-/tmp}/ios-bootstrap-sysroot.XXXXXX")"
-trap 'rm -f "$vcpkg_log"' EXIT
-if ! VCPKG_ROOT="$vcpkg_root" "$vcpkg_root/vcpkg" "${install_args[@]}" 2>&1 | tee "$vcpkg_log" >&2; then
-    failed=$(grep -oE '[a-z0-9][a-z0-9-]*:[a-z0-9-]+( failed with)?: [A-Z_]+' "$vcpkg_log" \
-        | grep -vE ': (SUCCEEDED|CASCADED_[A-Z_]*)$' | cut -d: -f1 | sort -u | tr '\n' ' ' || true)
-    for port in $failed; do
-        for log in "$vcpkg_root/buildtrees/$port"/*.log; do
-            [ -f "$log" ] || continue
-            echo "::group::$port/$(basename "$log") (last 80 lines)" >&2
-            tail -n 80 "$log" >&2
-            echo "::endgroup::" >&2
-        done
-    done
-    echo "ios-bootstrap-sysroot: vcpkg failed; ports that failed to build: ${failed:-none named - see the vcpkg output above}" >&2
-    exit 1
-fi
+# Build output to stderr, so the prefix is the only thing on stdout. Started
+# again when only downloads failed.
+. "$(dirname "$0")/vcpkg-install.sh"
+vcpkg_install ios-bootstrap-sysroot "$vcpkg_root" "${install_args[@]}"
 
 installed="$sysroot/$triplet"
 if [ ! -d "$installed/lib/pkgconfig" ]; then

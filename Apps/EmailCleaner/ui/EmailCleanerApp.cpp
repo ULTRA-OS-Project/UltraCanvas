@@ -1,4 +1,5 @@
 // Apps/EmailCleaner/ui/EmailCleanerApp.cpp
+// Version: 0.5.2 - an attachment's viewer window opens over the cleaner's window, on its monitor
 // Version: 0.5.1 - the own accounts' body cache moved to the case-safe layout (MigrateBodyCache)
 // Version: 0.5.0 - UltraMail's mail read with its storage key (encrypted at rest)
 // Version: 0.4.0 - the Contacts page: the address book against the mail sent
@@ -1033,6 +1034,8 @@ void EmailCleanerApp::OpenAttachment(const AnalyzedMessage& message,
     cfg.width  = 900;
     cfg.height = 680;
     auto win = CreateWindow(cfg);
+    if (!win) return;
+    win->CenterOnActiveWindow();   // over the cleaner's window, on its monitor
 
     auto viewer = CreateMediaViewer("ecAttViewer", 0, 0,
                                     static_cast<float>(cfg.width),

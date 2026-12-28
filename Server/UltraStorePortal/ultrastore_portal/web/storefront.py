@@ -1,6 +1,7 @@
 """The store's public pages: the front page, browsing and searching, an
 app's page, a publisher's page.
 
+Version: 0.6.0 - the published posts of ULTRA OS News in the sitemap
 Version: 0.5.0 - the marked advertisements of a page (promote/): the Discover
                  row, a search and a category list, beside a listing
 Version: 0.1.0
@@ -16,6 +17,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
+from ..news.models import Post
 from ..billing import services as billing
 from ..promote import services as advertising
 from ..promote.decide import for_page as ads_for
@@ -67,7 +69,7 @@ def games(request, genre: str = ""):
         "featured": featured[:8], "latest": shown[:8], "free": [g for g in shown if g.is_free][:8],
         "demos": [g for g in shown if g.game_demo][:8], "coop": [g for g in shown if g.game_local_coop][:8],
         "learning": [g for g in all_games if g.game_genre == "learning"][:8] if not genre else [],
-        "count": len(shown), "ads": ads_for("store-category", category="games", results=len(shown)) if shown else [],
+        "count": len(shown), "ads": [] if not shown else ads_for("games-genre", category=genre, results=len(shown)) if genre else ads_for("games-home"),
     })
 
 
@@ -96,7 +98,7 @@ def browse(request, category: str = ""):
         elif params.get("category"):
             ads = ads_for("store-category", category=params["category"], results=found, skip=skip)
     return render(request, "store/browse.html", {
-        "ads": ads, "page": page, "q": (params.get("q") or "").strip(), "category": params.get("category", ""),
+        "ads": ads, "take": "games" if params.get("category") == "games" else "store", "page": page, "q": (params.get("q") or "").strip(), "category": params.get("category", ""),
         "category_name": constants.CATEGORY_NAMES.get(params.get("category", ""), ""),
         "price": params.get("price", ""), "sort": params.get("sort", "updated"), "query": query.urlencode(),
     })
@@ -144,7 +146,7 @@ def download(request, app_id: str, pk: int):
 
 
 def publisher_page(request, slug: str):
-    publisher = get_object_or_404(Publisher, slug=slug, state=Publisher.APPROVED)
+    publisher = get_object_or_404(Publisher, slug=slug, state=Publisher.APPROVED, advertiser_only=False)
     return render(request, "store/publisher.html", {"publisher": publisher, "apps": listed_apps().filter(publisher=publisher)})
 
 
@@ -183,6 +185,7 @@ def robots(request):
 def sitemap(request):
     urls = [(settings.BASE_URL + "/", timezone.now())]
     urls += [(settings.BASE_URL + a.get_absolute_url(), a.last_published or a.updated) for a in listed_apps()]
+    urls += [(settings.BASE_URL + p.get_absolute_url(), p.updated) for p in Post.objects.readable()]
     body = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     body += [f"<url><loc>{loc}</loc><lastmod>{when:%Y-%m-%d}</lastmod></url>" for loc, when in urls]
     body.append("</urlset>")

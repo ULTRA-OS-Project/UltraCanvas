@@ -58,9 +58,10 @@ def page(title: str, paragraphs: list[str], bad: bool = False, form: str = "") -
     return _PAGE.format(title=escape(title), body=body)
 
 
-def approve_form(token: str) -> str:
+def approve_form(token: str, action: str = "recover",
+                 label: str = "Yes - sign that computer in as my ChatCube ID") -> str:
     # A POST, so that opening the link - which mail scanners do by themselves
     # - approves nothing.
-    return ('<form method="post" action="recover">'
+    return (f'<form method="post" action="{escape(action, quote=True)}">'
             f'<input type="hidden" name="token" value="{escape(token, quote=True)}">'
-            '<button type="submit">Yes - sign that computer in as my ChatCube ID</button></form>')
+            f'<button type="submit">{escape(label)}</button></form>')

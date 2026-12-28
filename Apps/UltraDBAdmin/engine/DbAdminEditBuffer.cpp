@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminEditBuffer.cpp
+// Version: 0.5.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.4.0 - InsertAt, UpdateInsert, RemoveInsert: staged new rows, shown and changed in the grid
 // Version: 0.3.0 - CellValue::Kind::Function: a listed value function, written in
 // Version: 0.2.0 - CellValue::Kind::Blob
@@ -8,10 +9,17 @@
 
 #include "DbAdminValueTypes.h"
 
+#include <UltraLocalisation/UltraLocalisation.h>
+
 #include <algorithm>
 #include <cstdio>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+using UltraCanvas::TrN;
+
 namespace {
 
 bool SameValue(const UltraDbValue& a, const UltraDbValue& b) {
@@ -103,20 +111,20 @@ std::string PreviewLiteral(const CellValue& value) {
 }
 
 std::string EditBuffer::ReadOnlyReason() const {
-    if (table_.name.empty()) return "Pick a table.";
+    if (table_.name.empty()) return Tr("Pick a table.");
     switch (table_.kind) {
         case UltraDbObjectKind::Table:
         case UltraDbObjectKind::ForeignTable:
             break;
         case UltraDbObjectKind::View:
         case UltraDbObjectKind::MaterializedView:
-            return "A view shows rows of other tables: edit them there.";
+            return Tr("A view shows rows of other tables: edit them there.");
         case UltraDbObjectKind::Sequence:
-            return "A sequence is changed with its own functions, in the SQL tab.";
+            return Tr("A sequence is changed with its own functions, in the SQL tab.");
     }
     if (table_.primaryKey.empty())
-        return "This table has no primary key, so a row cannot be told apart from an identical one; "
-               "edit it with SQL in the SQL tab.";
+        return Tr("This table has no primary key, so a row cannot be told apart from an identical one; "
+                  "edit it with SQL in the SQL tab.");
     return std::string();
 }
 
@@ -151,15 +159,18 @@ bool EditBuffer::UpdateRow(const UltraDbRow& row, const std::map<std::string, Ce
     error = ReadOnlyReason();
     if (!error.empty()) return false;
     std::vector<UltraDbValue> key;
-    if (!KeyOf(row, key)) { error = "The row has no primary-key value to address it by."; return false; }
-    if (Find(RowChange::Kind::Delete, key)) { error = "This row is already to be deleted."; return false; }
+    if (!KeyOf(row, key)) { error = Tr("The row has no primary-key value to address it by."); return false; }
+    if (Find(RowChange::Kind::Delete, key)) { error = Tr("This row is already to be deleted."); return false; }
     for (const auto& [column, value] : values) {
         const UltraDbColumnSchema* schema = ColumnNamed(table_, column);
-        if (!schema) { error = "No column named " + column + "."; return false; }
-        if (schema->generated) { error = column + " is computed by the database and cannot be set."; return false; }
-        if (value.kind == CellValue::Kind::Default) { error = "DEFAULT applies to new rows only."; return false; }
+        if (!schema) { error = TrF("No column named {0}.", column); return false; }
+        if (schema->generated) {
+            error = TrF("{0} is computed by the database and cannot be set.", column);
+            return false;
+        }
+        if (value.kind == CellValue::Kind::Default) { error = Tr("DEFAULT applies to new rows only."); return false; }
         if (value.kind == CellValue::Kind::Function && !IsValueFunction(value.text)) {
-            error = value.text + " is not one of the value functions offered.";
+            error = TrF("{0} is not one of the value functions offered.", value.text);
             return false;
         }
     }
@@ -200,11 +211,11 @@ bool EditBuffer::InsertValues(const std::map<std::string, CellValue>& values, st
     given.clear();
     for (const auto& [column, value] : values) {
         const UltraDbColumnSchema* schema = ColumnNamed(table_, column);
-        if (!schema) { error = "No column named " + column + "."; return false; }
+        if (!schema) { error = TrF("No column named {0}.", column); return false; }
         if (schema->generated) continue;                       // the database computes it
         if (value.kind == CellValue::Kind::Default) continue;  // left out: the column's default
         if (value.kind == CellValue::Kind::Function && !IsValueFunction(value.text)) {
-            error = value.text + " is not one of the value functions offered.";
+            error = TrF("{0} is not one of the value functions offered.", value.text);
             return false;
         }
         given[column] = value;
@@ -237,7 +248,7 @@ bool EditBuffer::UpdateInsert(size_t index, const std::map<std::string, CellValu
             return true;
         }
     }
-    error = "That new row is no longer staged.";
+    error = Tr("That new row is no longer staged.");
     return false;
 }
 
@@ -255,7 +266,7 @@ bool EditBuffer::DeleteRow(const UltraDbRow& row, std::string& error) {
     error = ReadOnlyReason();
     if (!error.empty()) return false;
     std::vector<UltraDbValue> key;
-    if (!KeyOf(row, key)) { error = "The row has no primary-key value to address it by."; return false; }
+    if (!KeyOf(row, key)) { error = Tr("The row has no primary-key value to address it by."); return false; }
     if (Find(RowChange::Kind::Delete, key)) return true;
     if (RowChange* update = Find(RowChange::Kind::Update, key)) {
         update->kind = RowChange::Kind::Delete;     // its edits no longer matter
@@ -381,8 +392,10 @@ UltraDbResult EditBuffer::Commit(const std::string& connection, size_t& failed) 
             result = UltraDbResult::Error(
                 UltraDbResultCode::NotFound,
                 result.affectedRows == 0
-                    ? "no row has this key any more - it was changed or deleted since it was read"
-                    : "the key matched " + std::to_string(result.affectedRows) + " rows, not one");
+                    ? Tr("no row has this key any more - it was changed or deleted since it was read")
+                    // never one here: the English singular is never shown
+                    : TrN("the key matched {n} row, not one", "the key matched {n} rows, not one",
+                          static_cast<long long>(result.affectedRows)));
         }
         if (!result) {
             failed = i;

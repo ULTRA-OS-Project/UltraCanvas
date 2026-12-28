@@ -72,6 +72,24 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.18.0 - Wayland: a window hidden and shown again keeps its application id and title
+// Version: 1.17.0 - how large a monitor is: from its EDID, turned with the picture, no made-up size taken
+// Version: 1.16.0 - what a monitor is called: from its EDID, from a compositor's make and model, on
+//                  a RandR output; a panel inside the computer by its connection
+// Version: 1.15.1 - Windows: the bytes the network received and sent are read
+// Version: 1.15.0 - a notice says whether its count is the publisher's own or a total of
+//                  other programs' counts (DesktopNoticeKind), and it comes back as published
+// Version: 1.14.3 - Windows: a desktop instead of Explorer only where Windows has
+//                  ShellAppRuntime.exe; elsewhere refused with the reason, nothing written, and
+//                  an account that already runs instead still goes beside and back
+// Version: 1.14.2 - Windows: the kind of a package's application by its manifest (Settings is
+//                  drawn by the shell's host, a packaged desktop program by itself), and no
+//                  Settings started where nobody would draw it
+// Version: 1.14.1 - Windows: the display settings are offered exactly while someone holds the
+//                  shell window (Settings is a Store application)
+// Version: 1.14.0 - Wayland: UltraCanvasSystemPower's idle time from the compositor counts and
+//                  goes back to 0 with a key press
+// Version: 1.13.2 - every screen of ListScreens has a scale
 // Version: 1.13.1 - the Wayland GL check waits 45 s for the child's first frame and reports its
 //                  exit code, so a slow runner and a child that died read apart
 // Version: 1.13.0 - KeepMinimizedWindowsHidden: beside Explorer nothing, on a desktop without it
@@ -93,10 +111,13 @@
 // Version: 1.5.0 - ListScreens, Microsoft Store applications, the Win key's tap
 // Version: 1.4.0 - instead of Explorer, the shell guard, the tray host
 // Version: 1.3.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShell.h"
+#include "UltraCanvasDesktopShellBackend.h"   // MonitorModelFromEdid
+#include "UltraCanvasHardwareInfo.h"
+#include "UltraCanvasSystemPower.h"
 
 #include <algorithm>
 #include <atomic>
@@ -119,6 +140,7 @@
 #include <utility>
 #include <vector>
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasUtils.h"   // GetExecutableDir
 #include "DisplayRequired.h"
 
 #if defined(_WIN32)
@@ -136,6 +158,7 @@
 #include "ShellLinkTestSupport.h"
 #include <windows.h>
 #include <shellapi.h>   // SHAppBarMessage, Shell_NotifyIconW
+#include "UltraCanvasWindowsPackage.h"   // KindOfApplication (OS/MSWindows, internal)
 #endif
 
 // The platforms whose backend is X11 (UltraCanvasDesktopShellBackend.h);
@@ -184,6 +207,67 @@ void Check(bool condition, const std::string& what) {
     ++g_checks;
     std::printf("  %s  %s\n", condition ? "PASS" : "FAIL", what.c_str());
     if (!condition) ++g_failures;
+}
+
+// The EDID a monitor of that name sends: the base block's header, and among
+// its descriptors the name's behind one that holds other text. "" leaves the
+// name's out.
+std::vector<unsigned char> EdidNamed(const std::string& name) {
+    std::vector<unsigned char> edid(128, 0);
+    for (int i = 1; i <= 6; ++i) edid[static_cast<size_t>(i)] = 0xFF;
+    const auto describe = [&edid](size_t at, unsigned char kind, const std::string& text) {
+        edid[at + 3] = kind;
+        for (size_t i = 0; i < 13; ++i) {
+            edid[at + 5 + i] = i < text.size() ? static_cast<unsigned char>(text[i]) : i == text.size() ? '\n' : ' ';
+        }
+    };
+    edid[54] = 0x02;                    // the first is a video mode, whose
+    edid[57] = 0xFC;                    // bytes may look like a name's kind
+    describe(72, 0xFF, "SERIAL-0815");
+    if (!name.empty()) describe(90, 0xFC, name);
+    return edid;
+}
+
+// The same with a size: whole centimetres in the block's head, millimetres in
+// its first video mode.
+std::vector<unsigned char> EdidSized(int centimetresAcross, int centimetresDown, int millimetresAcross,
+                                     int millimetresDown) {
+    std::vector<unsigned char> edid = EdidNamed("DELL U2720Q");
+    edid[21] = static_cast<unsigned char>(centimetresAcross);
+    edid[22] = static_cast<unsigned char>(centimetresDown);
+    edid[54 + 12] = static_cast<unsigned char>(millimetresAcross & 0xFF);
+    edid[54 + 13] = static_cast<unsigned char>(millimetresDown & 0xFF);
+    edid[54 + 14] = static_cast<unsigned char>((millimetresAcross >> 8) << 4 | millimetresDown >> 8);
+    return edid;
+}
+
+// What MonitorSizeFromEdid reads there: "597x336", "none".
+std::string EdidSize(const std::vector<unsigned char>& edid) {
+    int width = -1, height = -1;
+    const bool found = DesktopShellBackend::MonitorSizeFromEdid(edid.data(), edid.size(), width, height);
+    if (!found) return width == 0 && height == 0 ? "none" : "none, but " + std::to_string(width);
+    return std::to_string(width) + "x" + std::to_string(height);
+}
+
+// A screen of that resolution, for a size.
+DesktopScreenInfo ScreenOf(int width, int height, float scale = 1.0f) {
+    DesktopScreenInfo screen;
+    screen.width = width;
+    screen.height = height;
+    screen.scale = scale;
+    screen.pixelWidth = static_cast<int>(static_cast<float>(width) * scale);
+    screen.pixelHeight = static_cast<int>(static_cast<float>(height) * scale);
+    return screen;
+}
+
+std::string SizeOf(const DesktopScreenInfo& screen) {
+    return std::to_string(screen.widthMillimetres) + "x" + std::to_string(screen.heightMillimetres);
+}
+
+void PrintMeasures(const DesktopScreenInfo& screen) {
+    std::printf("  (screen \"%s\" \"%s\": %d x %d, %d x %d pixels, %d x %d mm, %.1f inches, %.0f DPI)\n", screen.name.c_str(),
+                screen.model.c_str(), screen.width, screen.height, screen.pixelWidth, screen.pixelHeight,
+                screen.widthMillimetres, screen.heightMillimetres, screen.DiagonalInches(), screen.Dpi());
 }
 
 void SetEnv(const char* name, const std::string& value) {
@@ -686,6 +770,26 @@ int WaylandTwoWindowsChild(const std::string& title) {
     a->Show();
     b->Show();
     app.StartTimer(1500, false, [a](TimerId) { a->RaiseAndFocus(); });
+    SetEnv("ULTRACANVAS_CLOSE_AFTER_MS", "60000");
+    app.Run();
+    return 0;
+}
+
+// --wayland-again <title>: a window that hides itself after a second and a
+// half and shows itself again a second and a half later. Open until it is
+// closed or a minute passes.
+int WaylandAgainChild(const std::string& title) {
+    UltraCanvasApplication app;
+    if (!app.Initialize("DesktopShellTest")) return 2;
+    WindowConfig config;
+    config.width = 320;
+    config.height = 200;
+    config.title = title;
+    auto window = CreateWindow(config);
+    if (!window) return 3;
+    window->Show();
+    app.StartTimer(1500, false, [window](TimerId) { window->Hide(); });
+    app.StartTimer(3000, false, [window](TimerId) { window->Show(); });
     SetEnv("ULTRACANVAS_CLOSE_AFTER_MS", "60000");
     app.Run();
     return 0;
@@ -1608,6 +1712,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::strcmp(argv[1], "--wayland-window") == 0) return WaylandWindowChild(argv[2], false);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-desktop") == 0) return WaylandWindowChild(argv[2], true);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-two-windows") == 0) return WaylandTwoWindowsChild(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "--wayland-again") == 0) return WaylandAgainChild(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-lock") == 0) return WaylandLockChild(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-popup") == 0) return WaylandPopupChild(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-panel") == 0) return WaylandPanelChild(argv[2]);
@@ -1650,6 +1755,12 @@ int main(int argc, char** argv) {
         Check(mail.count == 14, "the count comes back");
         Check(mail.text == "14 unread, 3 today", "the text comes back");
         Check(mail.updatedUnixSeconds > 0, "the notice is stamped");
+        Check(mail.kind == DesktopNoticeKind::OwnCount, "a count is the publisher's own unless it says otherwise");
+        Check(UltraCanvasDesktopShell::PublishNotice("UltraNotifications", 9, "", DesktopNoticeKind::TotalOfOthers) &&
+                      UltraCanvasDesktopShell::ReadNotice("UltraNotifications").kind ==
+                              DesktopNoticeKind::TotalOfOthers,
+              "a total of other programs' counts comes back as one");
+        Check(UltraCanvasDesktopShell::RemoveNotice("UltraNotifications"), "and is withdrawn");
         Check(UltraCanvasDesktopShell::ReadNotice("Nobody").updatedUnixSeconds == 0, "an unpublished notice is unstamped");
 
         Check(UltraCanvasDesktopShell::PublishNotice("UltraMail", 0), "publish zero replaces the notice");
@@ -1727,6 +1838,37 @@ int main(int argc, char** argv) {
         std::string error;
         Check(!UltraCanvasDesktopShell::LaunchProgram("no-such-program-ultracanvas", {}, &error) && !error.empty(),
               "launching an unknown program fails with a reason: " + error);
+
+        // A program in the build tree's other output folder is found: this
+        // test runs from the tree (build/bin/, or build/ with the DLLs on
+        // Windows), and a probe put in the other one stands for UltraFeedback
+        // in build/bin/ seen from UltraPaint in build/ - which "Report a
+        // problem" did not find.
+        const fs::path here = PathFromUtf8(GetExecutableDir());
+        fs::path root;
+        for (fs::path dir = here; !dir.empty() && root.empty(); dir = dir.parent_path()) {
+            if (fs::exists(dir / "CMakeCache.txt")) root = dir;
+            if (dir == dir.parent_path()) break;
+        }
+        if (root.empty()) {
+            std::printf("  (not run from a CMake build tree: the build-tree lookup is not checked)\n");
+        } else {
+            std::error_code ec;
+            const fs::path other = fs::equivalent(here, root, ec) ? root / "bin" : root;
+            const std::string name = "uc-buildtree-probe-" + std::to_string(std::rand());
+#if defined(_WIN32)
+            const fs::path probe = other / (name + ".exe");
+            WriteFile(probe, "MZ");
+#else
+            const fs::path probe = other / name;
+            WriteFile(probe, "#!/bin/sh\n");
+            fs::permissions(probe, fs::perms::owner_all, fs::perm_options::replace, ec);
+#endif
+            const std::string found = UltraCanvasDesktopShell::FindProgram(name);
+            Check(!found.empty() && fs::equivalent(PathFromUtf8(found), probe, ec),
+                  "a program in the build tree's other output folder (" + PathToUtf8(other) + ") is found: " + found);
+            fs::remove(probe, ec);
+        }
     }
 
     // ===== APPLICATIONS =====
@@ -1800,6 +1942,73 @@ int main(int argc, char** argv) {
             Check(!UltraCanvasDesktopShell::LaunchApplication(store[0], {"C:\\nothing.txt"}, &why) && !why.empty(),
                   "a Store application is not handed files: " + why);
         }
+
+        // What draws a packaged application's window, by its manifest: a
+        // Store application proper sits in a frame the session's shell host
+        // draws, a packaged desktop program has a window of its own.
+        {
+            using WindowsPackage::ApplicationKind;
+            using WindowsPackage::ApplicationKindInManifest;
+            const std::string manifest =
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n"
+                "<Package xmlns=\"http://schemas.microsoft.com/appx/manifest/foundation/windows10\"\r\n"
+                "         xmlns:uap10=\"http://schemas.microsoft.com/appx/manifest/uap/windows10/10\">\r\n"
+                "  <Applications>\r\n"
+                "    <Application Id=\"microsoft.windows.immersivecontrolpanel\" Executable=\"SystemSettings.exe\"\r\n"
+                "                 EntryPoint=\"SystemSettings.App\">\r\n"
+                "      <uap:VisualElements DisplayName=\"Settings\" />\r\n"
+                "    </Application>\r\n"
+                "    <Application Id=\"Terminal\" Executable=\"WindowsTerminal.exe\" "
+                "EntryPoint=\"Windows.FullTrustApplication\" />\r\n"
+                "    <Application\r\n\tId = 'Notepad'\r\n\tExecutable='Notepad\\Notepad.exe'\r\n"
+                "\tuap10:RuntimeBehavior='packagedClassicApp'\r\n\tuap10:TrustLevel='mediumIL'>\r\n"
+                "    </Application>\r\n"
+                "    <Application Id=\"Web\" StartPage=\"index.html\"></Application>\r\n"
+                "    <Application Id=\"Bare\" Executable=\"Bare.exe\"></Application>\r\n"
+                "  </Applications>\r\n"
+                "</Package>\r\n";
+            Check(ApplicationKindInManifest(manifest, "microsoft.windows.immersivecontrolpanel") ==
+                      ApplicationKind::Hosted,
+                  "an application with a class of its own as entry point is drawn by the shell's host");
+            Check(ApplicationKindInManifest(manifest, "terminal") == ApplicationKind::Classic,
+                  "a full-trust application has a window of its own, its Id compared without case");
+            Check(ApplicationKindInManifest(manifest, "Notepad") == ApplicationKind::Classic,
+                  "so has a packaged classic app, its attributes on lines of their own and prefixed");
+            Check(ApplicationKindInManifest(manifest, "Web") == ApplicationKind::Hosted,
+                  "an application with a start page is drawn by the shell's host");
+            Check(ApplicationKindInManifest(manifest, "Bare") == ApplicationKind::Unknown &&
+                      ApplicationKindInManifest(manifest, "Missing") == ApplicationKind::Unknown &&
+                      ApplicationKindInManifest(manifest, "s") == ApplicationKind::Unknown,
+                  "an application that does not say, or is not declared, is of no known kind");
+            Check(WindowsPackage::KindOfApplication(L"C:\\Program Files\\Writer\\writer.exe") ==
+                          ApplicationKind::Unknown &&
+                      WindowsPackage::KindOfApplication(L"No.Such.Package_0000000000000!App") ==
+                          ApplicationKind::Unknown,
+                  "a desktop program's id, and a package nobody installed, are of no known kind");
+
+            // Windows' own Settings, where this machine lists it: a Store
+            // application proper by its installed manifest - and not
+            // started while nobody holds the shell window to draw it.
+            const UCDesktopEntry* settings = nullptr;
+            for (const UCDesktopEntry& entry : store) {
+                std::string id = entry.appUserModelId;
+                for (char& c : id) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                if (id.rfind("windows.immersivecontrolpanel_", 0) == 0) settings = &entry;
+            }
+            if (settings) {
+                const std::wstring id = PathUtf8Detail::Utf8ToUtf16<std::wstring>(settings->appUserModelId);
+                Check(WindowsPackage::KindOfApplication(id) == ApplicationKind::Hosted,
+                      "Settings is drawn by the shell's host, by the manifest Windows installed: " +
+                          settings->appUserModelId);
+                if (!GetShellWindow()) {
+                    std::string why;
+                    Check(!UltraCanvasDesktopShell::LaunchApplication(*settings, {}, &why) && !why.empty(),
+                          "with no one at the shell window Settings is not started, and says why: " + why);
+                }
+            } else {
+                std::printf("  (Settings is not among this machine's Store applications: its kind is not checked)\n");
+            }
+        }
     }
 #else
     {
@@ -1828,6 +2037,31 @@ int main(int argc, char** argv) {
             Check(apps[1].name == "My Writer", "the user's entry shadows the system's");
             Check(apps[1].comment == "Writes", "the entry's fields come through");
         }
+
+        // A notification's application by the id it posts on the bus: an
+        // UltraCanvas application's reverse-DNS id names its window class,
+        // whose entry has the icon (an icon theme has no "org.ultraos.mailer").
+        const fs::path mailerIcon = scratch / "icons" / "Mailer.svg";
+        WriteFile(mailerIcon, "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'/>");
+        WriteFile(scratch / "system/applications/Mailer.desktop",
+                  "[Desktop Entry]\nType=Application\nName=Ultra Mailer\nExec=true\nStartupWMClass=Mailer\n"
+                  "Icon=" + PathToUtf8(mailerIcon) + "\n");
+        const std::string byBusId = UltraCanvasDesktopShell::FindApplicationIcon("org.ultraos.mailer", 32);
+        std::error_code same;
+        Check(!byBusId.empty() && fs::equivalent(PathFromUtf8(byBusId), mailerIcon, same),
+              "a bus id finds its application's icon by the window class: " + byBusId);
+        Check(UltraCanvasDesktopShell::FindApplicationIcon("MAILER", 32) == byBusId,
+              "the window class itself, in any case");
+        Check(UltraCanvasDesktopShell::FindApplicationIcon("org.ultraos.nobody", 32).empty(),
+              "an id no application has finds nothing");
+        // ... and a notification's Open starts it by the same id (Exec=true:
+        // nothing runs that stays).
+        std::string openWhy;
+        Check(UltraCanvasDesktopShell::OpenApplication("org.ultraos.mailer", &openWhy),
+              "a bus id starts its application by the window class" + (openWhy.empty() ? "" : ": " + openWhy));
+        openWhy.clear();
+        Check(!UltraCanvasDesktopShell::OpenApplication("org.ultraos.nobody", &openWhy) && !openWhy.empty(),
+              "an id no application has is not started, with the reason: " + openWhy);
     }
 
 #endif
@@ -1862,6 +2096,13 @@ int main(int argc, char** argv) {
         Check(match("kate-editor", "kate") == "Kate", "StartupWMClass wins over a later guess");
         Check(match("xterm", "xterm") == "(none)", "a window of no listed application has none");
         Check(match("", "") == "(none)", "nor has a window with no class");
+        // A window classed by an UltraCanvas application's bus id: its
+        // application by the id's last part, the entry's StartupWMClass.
+        Check(match("org.ultraos.ultrapaint", "") == "UltraPaint",
+              "a bus id as the class names its application (got " + match("org.ultraos.ultrapaint", "") + ")");
+        Check(match("", "org.ultraos.kate") == "Kate", "so does one as the instance, by the program");
+        Check(match("org.ultraos.nobody", "") == "(none)", "a bus id no application has names none");
+        Check(match("ultraos.kate", "") == "(none)", "a two-part name is not split (no domain to drop)");
     }
 
     // ===== THE SCREENSHOT NAME =====
@@ -1888,6 +2129,80 @@ int main(int argc, char** argv) {
         std::printf("  (native monitor: %s)\n", monitor.IsNative() ? "yes" : "no");
     }
 
+    // ===== WHAT A MONITOR IS CALLED =====
+    {
+        using namespace DesktopShellBackend;
+        const std::vector<unsigned char> dell = EdidNamed("DELL U2720Q");
+        Check(MonitorModelFromEdid(dell.data(), dell.size()) == "DELL U2720Q", "a monitor's name is read from its EDID");
+        const std::vector<unsigned char> full = EdidNamed("ABCDEFGHIJKLM");
+        Check(MonitorModelFromEdid(full.data(), full.size()) == "ABCDEFGHIJKLM",
+              "one that fills all 13 characters, which no line feed ends, too");
+        const std::vector<unsigned char> unnamed = EdidNamed("");
+        Check(MonitorModelFromEdid(unnamed.data(), unnamed.size()).empty(), "an EDID without a name has none");
+        Check(MonitorModelFromEdid(dell.data(), 100).empty() && MonitorModelFromEdid(nullptr, 0).empty(),
+              "nor has one cut short, or none");
+        std::vector<unsigned char> noHeader = dell;
+        noHeader[0] = 0x55;
+        Check(MonitorModelFromEdid(noHeader.data(), noHeader.size()).empty(), "nor bytes that are no EDID");
+
+        Check(MonitorModelFromMakeAndModel("Dell Inc.", "DELL U2720Q") == "DELL U2720Q", "a compositor's model is the name");
+        Check(MonitorModelFromMakeAndModel("Samsung", "0x40F5") == "Samsung", "the make where the model is a number");
+        Check(MonitorModelFromMakeAndModel("Unknown", "Unknown").empty() && MonitorModelFromMakeAndModel("", "").empty(),
+              "and nothing where the compositor knows nothing");
+
+        Check(IsBuiltInConnection("eDP-1") && IsBuiltInConnection("eDP1") && IsBuiltInConnection("LVDS-1") &&
+                  IsBuiltInConnection("DSI-1"),
+              "a laptop's own panel is known by its connection");
+        Check(!IsBuiltInConnection("DP-1") && !IsBuiltInConnection("HDMI-1") && !IsBuiltInConnection("DISPLAY1") &&
+                  !IsBuiltInConnection(""),
+              "a monitor on a cable is not one");
+    }
+
+    // ===== HOW LARGE A MONITOR IS =====
+    {
+        using namespace DesktopShellBackend;
+        Check(EdidSize(EdidSized(60, 34, 597, 336)) == "597x336", "a monitor's size is read from its EDID to the millimetre");
+        Check(EdidSize(EdidSized(121, 68, 1210, 680)) == "1210x680", "a large one's too, in more than one byte");
+        Check(EdidSize(EdidSized(60, 34, 60, 34)) == "600x340", "the centimetres where the video mode repeats them");
+        Check(EdidSize(EdidSized(60, 34, 0, 0)) == "600x340", "or says nothing");
+        Check(EdidSize(EdidSized(0, 0, 344, 194)) == "344x194", "the millimetres where there are no centimetres");
+        Check(EdidSize(EdidSized(79, 0, 0, 0)) == "none", "an aspect ratio in the centimetres' place is no size");
+        Check(EdidSize(EdidSized(0, 0, 0, 0)) == "none", "a projector has none");
+        Check(EdidSize({}) == "none" && EdidSize(std::vector<unsigned char>(128, 7)) == "none", "nor have bytes that are no EDID");
+
+        DesktopScreenInfo screen = ScreenOf(3840, 2160);
+        Check(screen.DiagonalInches() == 0 && screen.Dpi() == 0, "without a size a screen has no inches and no DPI");
+        SetMonitorSize(screen, 597, 336);
+        Check(SizeOf(screen) == "597x336" && std::lround(screen.DiagonalInches() * 10) == 270 &&
+                  std::lround(screen.Dpi()) == 163,
+              "597 x 336 mm with 3840 x 2160 pixels are 27.0 inches and 163 DPI");
+        DesktopScreenInfo enlarged = ScreenOf(1920, 1080, 2.0f);
+        SetMonitorSize(enlarged, 597, 336);
+        Check(std::lround(enlarged.Dpi()) == 163, "also where the system enlarges everything to twice the size");
+        DesktopScreenInfo upright = ScreenOf(1080, 1920);
+        SetMonitorSize(upright, 527, 296);
+        Check(SizeOf(upright) == "296x527", "a monitor turned upright has its size turned");
+
+        bool ratiosRefused = true;
+        for (const int unit : {1, 10, 100}) {
+            for (const int down : {9, 10}) {
+                SetMonitorSize(screen, 16 * unit, down * unit);
+                ratiosRefused = ratiosRefused && SizeOf(screen) == "0x0";
+            }
+        }
+        Check(ratiosRefused, "16:9 and 16:10 written as a size are none, and a size known before is gone");
+        SetMonitorSize(screen, 0, 336);
+        Check(SizeOf(screen) == "0x0", "nor is a size without a width");
+
+        DesktopScreenInfo invented = ScreenOf(1440, 900, 2.0f);
+        SetMonitorSize(invented, 508, 318, 72);
+        const std::string byUnits = SizeOf(invented);
+        SetMonitorSize(invented, 1016, 635, 72);
+        Check(byUnits == "0x0" && SizeOf(invented) == "0x0", "a size the platform made up from 72 DPI is left out");
+        SetMonitorSize(invented, 286, 179, 72);
+        Check(SizeOf(invented) == "286x179", "a real one on the same display is taken");
+    }
+
     // ===== NO DISPLAY: EVERY QUERY ANSWERS, NONE CRASHES =====
     {
         const auto windows = UltraCanvasDesktopShell::ListWindows();
@@ -1902,7 +2217,11 @@ int main(int argc, char** argv) {
         // at all where there is no display.
         const auto screens = UltraCanvasDesktopShell::ListScreens();
         bool sized = true;
-        for (const DesktopScreenInfo& screen : screens) sized = sized && screen.width > 0 && screen.height > 0;
+        for (const DesktopScreenInfo& screen : screens) {
+            sized = sized && screen.width > 0 && screen.height > 0 && screen.scale > 0.0f && screen.pixelWidth > 0 &&
+                    screen.pixelHeight > 0 && (screen.Dpi() > 0) == (screen.widthMillimetres > 0);
+            PrintMeasures(screen);
+        }
         int screenWidth = 0, screenHeight = 0;
         const bool haveScreen = UltraCanvasDesktopShell::GetScreenSize(screenWidth, screenHeight);
         Check(sized && (!haveScreen || (!screens.empty() && screens[0].primary)),
@@ -2078,6 +2397,16 @@ int main(int argc, char** argv) {
                 right.outputs = output ? &output : nullptr;
                 XRRSetMonitor(display, root, &left);
                 XRRSetMonitor(display, root, &right);
+                // The monitor on the output says what it is, as a driver
+                // hands its EDID on.
+                std::vector<unsigned char> edid = EdidSized(60, 34, 597, 336);
+                const std::vector<unsigned char> named = EdidNamed("UC TEST 27");
+                std::copy(named.begin() + 72, named.end(), edid.begin() + 72);
+                const Atom edidName = XInternAtom(display, RR_PROPERTY_RANDR_EDID, False);
+                if (output) {
+                    XRRChangeOutputProperty(display, output, edidName, XA_INTEGER, 8, PropModeReplace, edid.data(),
+                                            static_cast<int>(edid.size()));
+                }
                 XSync(display, False);
 
                 const auto two = UltraCanvasDesktopShell::ListScreens();
@@ -2085,6 +2414,15 @@ int main(int argc, char** argv) {
                           two[0].height == rightHeight && !two[1].primary && two[1].x == 0 && two[1].width == leftWidth,
                       "two monitors are listed, the primary (right) first, the whole-screen one left out: " +
                           std::to_string(two.size()) + " screens");
+                Check(!output || (two.size() == 2 && two[0].model == "UC TEST 27" && two[0].name == "UltraCanvasTestRight" &&
+                                  two[1].model.empty()),
+                      "the right one by its own name, the left one, which says nothing, without");
+                Check(!output || (two.size() == 2 && two[0].DiagonalInches() > 26.9 && two[0].DiagonalInches() < 27.1),
+                      "the right one is as large as its EDID says, not as the server does");
+                Check(two.size() == 2 && two[1].widthMillimetres == leftWidth / 4 &&
+                          two[1].heightMillimetres == rootHeight / 4,
+                      "the left one, without an EDID, as large as the server says");
+                if (output) XRRDeleteOutputProperty(display, output, edidName);
 
                 const Window onRight = XCreateSimpleWindow(display, root, leftWidth, 0,
                                                            static_cast<unsigned>(rightWidth),
@@ -2174,6 +2512,17 @@ int main(int argc, char** argv) {
                 if (w.id == IdOf(GetShellWindow()) && GetShellWindow()) shellListed = w.skipTaskbar;
             }
             Check(!GetShellWindow() || shellListed, "the shell's desktop is listed, out of the taskbar");
+
+            // Windows' Settings is a Microsoft Store application, which shows
+            // a window only while someone holds the shell window: with no one
+            // there the display settings are not offered, and say why.
+            Check(UltraCanvasDesktopShell::CanOpenDisplaySettings() == (GetShellWindow() != nullptr),
+                  "the display settings are offered exactly while someone holds the shell window");
+            if (!GetShellWindow()) {
+                std::string why;
+                Check(!UltraCanvasDesktopShell::OpenDisplaySettings(&why) && !why.empty(),
+                      "with no one there, opening them fails with the reason: " + why);
+            }
 
             // A reserved edge: the work area makes room for it, and gets it back.
             const RECT before = WorkArea();
@@ -2283,18 +2632,35 @@ int main(int argc, char** argv) {
         const std::wstring guard = FolderOf(self) + L"\\UltraCanvasShellGuard.exe";
         const bool haveGuard = GetFileAttributesW(guard.c_str()) != INVALID_FILE_ATTRIBUTES;
         Check(haveGuard, "UltraCanvasShellGuard.exe is built beside the test");
-        Check(UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead),
-              "Windows can run a desktop instead of Explorer");
+        // Instead of Explorer only where Windows has a host for its Store
+        // applications without it - ShellAppRuntime.exe, which Windows 11
+        // ships and the guard starts. Elsewhere (Windows 10, this runner
+        // perhaps) Settings would not open, and the switch is not offered.
+        wchar_t systemFolder[MAX_PATH] = {};
+        const UINT systemLength = GetSystemDirectoryW(systemFolder, MAX_PATH);
+        const std::wstring appHost = std::wstring(systemFolder, systemLength < MAX_PATH ? systemLength : 0) +
+                                     L"\\ShellAppRuntime.exe";
+        const bool haveAppHost = GetFileAttributesW(appHost.c_str()) != INVALID_FILE_ATTRIBUTES;
+        const std::string whyNotInstead =
+            UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason(DesktopReplacement::Instead);
+        std::printf("  (this Windows %s ShellAppRuntime.exe)\n", haveAppHost ? "has" : "has no");
+        Check(UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead) == haveAppHost,
+              "Windows runs a desktop instead of Explorer exactly where it has a host for its Store applications");
+        Check(whyNotInstead.empty() == haveAppHost, "and says why where it has none: " + whyNotInstead);
+        Check(UltraCanvasDesktopShell::CanReplaceSystemDesktop() &&
+                  UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason().empty(),
+              "beside Explorer it can everywhere, with nothing to explain");
         Check(UltraCanvasDesktopShell::CanEndSession(), "and end the session from it");
         {
             // A program with no guard beside it is never made the shell: the
-            // switch is refused before anything is written.
+            // switch is refused before anything is written. On a Windows
+            // without the host it is refused for that, whatever is beside it.
             const fs::path lonely = scratch / "lonely" / "Desktop.exe";
             WriteFile(lonely, "MZ");
             std::string why;
             Check(!UltraCanvasDesktopShell::ReplaceSystemDesktop(PathToUtf8(lonely), {}, &why,
                                                                  DesktopReplacement::Instead) &&
-                      why.find("UltraCanvasShellGuard") != std::string::npos,
+                      (haveAppHost ? why.find("UltraCanvasShellGuard") != std::string::npos : why == whyNotInstead),
                   "without the guard beside it, no desktop replaces Explorer: " + why);
         }
         if (haveGuard) {
@@ -2402,7 +2768,42 @@ int main(int argc, char** argv) {
             const std::wstring shellBefore = readShell();
             Check(shellBefore.empty(), "the runner's account has no shell of its own: " +
                                            PathUtf8Detail::Utf16ToUtf8(shellBefore));
-            if (shellBefore.empty() && haveGuard) {
+            if (shellBefore.empty() && haveGuard && !haveAppHost) {
+                // No host for the Store applications here: the switch is
+                // refused with the reason, and nothing is written.
+                Check(!UltraCanvasDesktopShell::ReplaceSystemDesktop(program, {"--shell"}, &why,
+                                                                    DesktopReplacement::Instead) &&
+                          why == whyNotInstead && readShell().empty() &&
+                          UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Off,
+                      "no desktop replaces Explorer on this Windows, and nothing is written: " + why);
+                // An account an earlier version switched keeps running so:
+                // it reads back as instead of Explorer, and has both ways out.
+                const std::wstring switched = Quoted(guard) + L" " + Quoted(self) + L" --shell";
+                const DWORD switchedBytes = static_cast<DWORD>((switched.size() + 1) * sizeof(wchar_t));
+                Check(RegSetKeyValueW(HKEY_CURRENT_USER, winlogon, L"Shell", REG_SZ, switched.c_str(),
+                                      switchedBytes) == ERROR_SUCCESS,
+                      "an account switched before (the shell setting written by hand)");
+                Check(UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Instead,
+                      "reads back as instead of Explorer");
+                Check(UltraCanvasDesktopShell::ReplaceSystemDesktop(program, {"--session"}, &why,
+                                                                   DesktopReplacement::Beside) &&
+                          UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Beside &&
+                          readShell().empty(),
+                      "goes beside Explorer: the shell setting is gone " + why);
+                Check(RegSetKeyValueW(HKEY_CURRENT_USER, winlogon, L"Shell", REG_SZ, switched.c_str(),
+                                      switchedBytes) == ERROR_SUCCESS &&
+                          UltraCanvasDesktopShell::RestoreSystemDesktop(&why) &&
+                          UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Off &&
+                          readShell().empty(),
+                      "or back to Explorer, the shell setting and the start beside it gone " + why);
+                if (explorer) {
+                    Check(PumpUntil([&]() {
+                              return static_cast<UINT>(SHAppBarMessage(ABM_GETSTATE, &bar)) == taskbarBefore;
+                          }, 3000),
+                          "and its taskbar is as it was");
+                }
+            }
+            if (shellBefore.empty() && haveGuard && haveAppHost) {
                 Check(UltraCanvasDesktopShell::ReplaceSystemDesktop(program, {"--shell"}, &why,
                                                                    DesktopReplacement::Instead),
                       "the desktop replaces Explorer " + why);
@@ -2442,6 +2843,19 @@ int main(int argc, char** argv) {
         std::printf("  (devices: microphone %s, speaker %s, webcam %s, keyboard \"%s\")\n",
                     devices.microphoneInUse ? "in use" : "idle", devices.speakerPlaying ? "playing" : "idle",
                     devices.webcamInUse ? "in use" : "idle", devices.keyboardLayout.c_str());
+        if (devices.internetInterfaceUp) {
+            Check(devices.bytesReceived > 0 && devices.bytesSent > 0,
+                  "the network's totals are read (" + std::to_string(devices.bytesReceived) + " bytes received, " +
+                      std::to_string(devices.bytesSent) + " sent)");
+        } else {
+            std::printf("  (no network here: its totals are not checked)\n");
+        }
+        for (const NetworkAdapterTraffic& adapter : UltraCanvasHardwareInfo::ListNetworkTraffic()) {
+            if (!adapter.hardware && adapter.bytesReceived == 0 && adapter.bytesSent == 0) continue;
+            std::printf("  (network adapter \"%s\": %s, %llu bytes received, %llu sent)\n", adapter.name.c_str(),
+                        adapter.hardware ? "hardware" : "over another", static_cast<unsigned long long>(adapter.bytesReceived),
+                        static_cast<unsigned long long>(adapter.bytesSent));
+        }
     }
 #endif
 
@@ -2583,6 +2997,30 @@ int main(int argc, char** argv) {
                 UltraCanvasDesktopShell::CloseWindow(idB);
                 Check(WaitChild(two, 5000) == 0, "and the program ends when both are closed");
                 EndChild(two);
+
+                // ----- a window hidden and shown again -----
+                // The compositor forgets a window's title and application id
+                // when it is hidden; the window says them again.
+                const std::string againTitle = "DesktopShellTest Again " + std::to_string(std::rand());
+                const pid_t again = SpawnSelf({"--wayland-again", againTitle}, scratch / "again.out");
+                DesktopWindowInfo shownAgain;
+                auto findAgain = [&]() {
+                    for (const DesktopWindowInfo& w : UltraCanvasDesktopShell::ListWindows()) {
+                        if (w.title != againTitle) continue;
+                        shownAgain = w;
+                        return true;
+                    }
+                    return false;
+                };
+                Check(again > 0 && WaitUntil(findAgain, 10000), "a window that will hide itself is listed");
+                const std::string firstClass = shownAgain.appClass;
+                Check(WaitUntil([&]() { return !findAgain(); }, 5000), "hidden, it is not");
+                Check(WaitUntil(findAgain, 5000), "shown again, it is, under its title");
+                Check(!firstClass.empty() && WaitUntil([&]() { return findAgain() && shownAgain.appClass == firstClass; }, 2000),
+                      "and under its application: \"" + firstClass + "\", then \"" + shownAgain.appClass + "\"");
+                UltraCanvasDesktopShell::CloseWindow(shownAgain.id);
+                WaitChild(again, 5000);
+                EndChild(again);
             }
 
             // ----- the virtual desktops -----
@@ -2662,12 +3100,42 @@ int main(int argc, char** argv) {
                           std::to_string(exit) + ")");
             }
 #endif
+            // ----- the idle time -----
+            // UltraCanvasSystemPower asks the compositor (ext-idle-notify):
+            // 0 until its notification of a few seconds comes, counting
+            // from there, and 0 again with the next input. A key from
+            // wtype is that input where the run has it on the seat.
+            {
+                const int idle = UltraCanvasSystemPower::GetIdleSeconds();
+                if (idle < 0) {
+                    std::printf("  (idle time: this compositor has no ext-idle-notify)\n");
+                } else {
+                    Check(WaitUntil([]() { return UltraCanvasSystemPower::GetIdleSeconds() >= 5; }, 15000),
+                          "the idle time counts once the compositor reports the seat idle");
+                    const char* keyboard = std::getenv("DESKTOPSHELLTEST_WAYLAND_KEYBOARD");
+                    if (keyboard && std::strcmp(keyboard, "1") == 0) {
+                        const int typed = std::system("wtype -k Shift_L");
+                        Check(typed == 0 && WaitUntil([]() { return UltraCanvasSystemPower::GetIdleSeconds() == 0; }, 5000),
+                              "and is 0 again after a key press");
+                    }
+                }
+            }
             FinishesWithin([&monitor]() { monitor.Stop(); }, 5000, "the monitor stops within seconds");
             Check(!monitor.IsRunning(), "and is stopped");
 
             const auto screens = UltraCanvasDesktopShell::ListScreens();
             Check(!screens.empty() && screens[0].primary, "the outputs are the screens, the first the primary: " +
                                                               std::to_string(screens.size()));
+            // The rectangle is in units of the output's scale, the resolution
+            // is the output's own.
+            bool inPixels = true;
+            for (const DesktopScreenInfo& screen : screens) {
+                PrintMeasures(screen);
+                const int scale = screen.width > 0 ? screen.pixelWidth / screen.width : 0;
+                inPixels = inPixels && scale >= 1 && screen.pixelHeight / scale == screen.height &&
+                           (screen.Dpi() > 0) == (screen.widthMillimetres > 0);
+            }
+            Check(inPixels, "each with its own resolution, whatever its scale");
             // The portals need a session bus with xdg-desktop-portal on it
             // (DesktopShellPortalTest drives them against a fake one); here
             // either a screenshot arrives or the reason does.

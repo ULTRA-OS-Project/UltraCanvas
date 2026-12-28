@@ -18,8 +18,8 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
 - [UltraCanvasPresentationPages](../../UltraCanvas/UltraCanvasPresentationPages.md)
 - [UltraCanvasCoordinateSystemGuide](../../UltraCanvas/UltraCanvasCoordinateSystemGuide.md)
+- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 - [README](../../UltraCanvas/README.md)
-- [UltraCanvasAIExamples](../../UltraCanvas/UltraCanvasAIExamples.md)
 
 ## Creating it
 
@@ -93,6 +93,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetCurrentPage` | `int GetCurrentPage() const` |  |
 | `GetPageCount` | `int GetPageCount() const` |  |
 | `GetZoom` | `float GetZoom() const` |  |
+| `GetPendingZoom` | `float GetPendingZoom() const` | The scale the view is on its way to: the one asked for last, which the next frame applies (GetZoom() follows then), or the fit on show. A zoom step starts from it, so steps that arrive between two frames - a key held down, a touchpad's wheel events - add up. |
 | `GetZoomMode` | `ZoomMode GetZoomMode() const` |  |
 | `GetWheelAction` | `WheelAction GetWheelAction() const` |  |
 | `GetZoomPercent` | `float GetZoomPercent() const` | Effective on-screen scale as a percentage of actual size (valid after the first render; fit modes resolve their scale during rendering). |
@@ -193,7 +194,7 @@ userZoom_ / effective zoom is an absolute scale where 1.0 == actual size (100%).
 
 ### enum `WheelAction`
 
-What the plain (unmodified) mouse wheel does over the page area. The other action is always on the same wheel with Ctrl held, so both stay reachable either way: Scroll - scroll the page, continuing into the next/previous page at its edges (the default); Ctrl+wheel zooms. Zoom - zoom about the pointer; Ctrl+wheel scrolls. Over the thumbnail strip the wheel always scrolls the strip.
+What the plain (unmodified) mouse wheel does over the page area. Ctrl+wheel (Cmd+wheel) zooms either way - the gesture a document viewer or a browser zooms with - and both actions stay reachable: Scroll - scroll the page, continuing into the next/previous page at its edges (the default); Ctrl+wheel zooms. Zoom - zoom about the pointer, as Ctrl+wheel does; Shift+wheel scrolls. Over the thumbnail strip the wheel always scrolls the strip.
 
 | Value | Meaning |
 |---|---|

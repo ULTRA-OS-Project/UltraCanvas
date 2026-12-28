@@ -4,6 +4,9 @@
 // import question a dropped file asks and the password a *.ucd is saved with. Each is an UltraCanvasWindow built
 // out of framework elements (spinners, dropdowns, text input, colour picker,
 // buttons) and reports through callbacks.
+// Version: 1.11.0 - UltraPaintDialogParts::AnswerKeys: Enter accepts a parameter window, Escape cancels it
+// Version: 1.10.0 - the Colour to Alpha window is gone: the Adjust panel has its controls (UltraPaintAdjustPanel)
+// Version: 1.9.0 - UltraPaintDialogParts::LookColor: a colour of the light design, or the theme's role under a dark look
 // Version: 1.8.0 - UltraPaintImagePickerDialog: a grid of thumbnails to pick an image from
 // Version: 1.7.0 - every text in the person's language; BlendModeDisplayName for the blend-mode lists
 // Version: 1.6.0 - Scale Image: the resampling method and Sharpen after scaling
@@ -11,7 +14,7 @@
 // Version: 1.4.0 - Password Protection: the password a *.ucd is saved with
 // Version: 1.3.0 - the Text tool's entry is gone: text is typed on the canvas
 // Version: 1.2.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -24,6 +27,7 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasColorPicker.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasRasterDocument.h"   // UCScaleImageOptions
 
 #include <functional>
@@ -166,41 +170,6 @@ private:
     std::shared_ptr<UltraCanvasCheckbox> fitBox;
 };
 
-// ===== COLOUR TO ALPHA =====
-// Which colour to key out of the layer and how hard. `transparency` is a
-// percentage so the colour can be faded rather than only removed outright:
-// 100 makes it fully transparent, 40 takes 40% of its opacity away.
-struct UltraPaintColourToAlphaParams {
-    Color colour = Colors::White;
-    int  tolerance = 0;       // 0..255, how far from the colour still counts as it
-    int  softness = 32;       // 0..255, the width of the ramp past the tolerance
-    int  transparency = 100;  // 0..100 %
-    bool despill = true;      // un-mix the colour out of the part-transparent edges
-};
-
-class UltraPaintColourToAlphaDialog : public UltraCanvasWindow {
-public:
-    explicit UltraPaintColourToAlphaDialog(const UltraPaintColourToAlphaParams& initial);
-
-    const UltraPaintColourToAlphaParams& GetParams() const { return params; }
-    bool IsPreviewEnabled() const { return previewEnabled; }
-
-    // Live while the user drags; `enabled` false means "show the original".
-    std::function<void(const UltraPaintColourToAlphaParams&, bool enabled)> onPreview;
-    std::function<void(const UltraPaintColourToAlphaParams&)> onAccept;
-    std::function<void()> onCancel;
-
-private:
-    void EmitPreview();
-
-    UltraPaintColourToAlphaParams params;
-    bool previewEnabled = true;
-    bool accepted = false;
-    std::shared_ptr<UltraCanvasColorPicker> picker;
-    std::shared_ptr<UltraCanvasContainer> sliders;
-    std::shared_ptr<UltraCanvasCheckbox> previewBox;
-};
-
 // ===== IMAGE PICKER =====
 // A grid of image thumbnails to choose one from: the start page's
 // "Clipboard history" lists the images copied last. A click picks the
@@ -235,13 +204,27 @@ namespace UltraPaintDialogParts {
                      std::shared_ptr<UltraCanvasUIElement> element);
     // Auto width with a minimum, so a translated button label fits.
     void SizeButtonToText(const std::shared_ptr<UltraCanvasButton>& button);
+    // Enter (the keypad's too) runs `onEnter`, Escape runs `onEscape` - by
+    // default it closes the window. A button with the keyboard keeps its own
+    // Enter, an open list both keys; a number being typed is taken before
+    // `onEnter` reads it, and Escape first drops it.
+    void AnswerKeys(UltraCanvasWindow* win, const std::function<void()>& onEnter,
+                    const std::function<void()>& onEscape = {});
     // OK / Cancel row; `onOk` runs before the window closes. An empty
-    // `okLabel` is "OK" in the person's language.
+    // `okLabel` is "OK" in the person's language. Enter and Escape press the
+    // two (AnswerKeys).
     std::shared_ptr<UltraCanvasContainer> ButtonRow(const std::string& id, UltraCanvasWindow* win,
                                                     const std::function<void()>& onOk, const std::string& okLabel = {});
     // A blend mode's name as a list shows it, in the person's language
     // (RasterBlendModeName is the English one).
     std::string BlendModeDisplayName(RasterBlendMode mode);
+    // UltraPaint's light look is its own design; under a dark look the same
+    // place takes the theme's role, so the bars, the desk behind the image
+    // and the dialogs are one dark look with the framework's elements.
+    inline Color LookColor(const Color& light, Color ThemeRoles::* dark) {
+        const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+        return theme.dark ? theme.roles.*dark : light;
+    }
 }
 
 } // namespace UltraCanvas

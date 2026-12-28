@@ -70,10 +70,11 @@ named for a fault - `points-past-record.emf`, `huge-entry.zip`,
 `exit-outside-loop.eps`, `shared-stream-points.cdr` and the like - are the
 inputs the fuzzers found it with.
 
-A real Illustrator file and a real drawing run as seeds too, from where they
-already are: `media/vector/AI/mandalorian-star-wars.ai` and
-`media/vector/DWG/Audi-Q5-DWGFree.com_.dwg` (R2013: compressed pages, which
-the R2000 fixture has none of). So do `media/vector/CDR/dubai-atlantis.cdr`
+A whole Illustrator file and a real drawing run as seeds too, from where they
+already are: `media/vector/AI/lighthouse.ai` and
+`media/3D/DWG/bagno_3d_1.dwg` (R2013: compressed pages, which the R2000
+fixture has none of; at 920 KB it is why the DWG target takes inputs of up to
+1 MB). So do `media/vector/CDR/dubai-atlantis.cdr`
 (a zip of streams, as CorelDRAW X4 and later write), `ODG/gradients.odg`,
 `XAR/Apple5.xar`, the two under `EPS` and `media/images/dice.ico`. Each
 target has a dictionary of its format's keywords, markers and edge counts
@@ -119,8 +120,8 @@ mkdir -p work && cp Tests/Fuzz/corpus/html/* work/
 build-fuzz/bin/HTMLParserFuzzer work -dict=Tests/Fuzz/html.dict -max_len=65536 -max_total_time=600
 build-fuzz/bin/HTMLParserFuzzer crash-<hash>                      # reproduce one crash
 
-mkdir -p work-dwg && cp Tests/Fuzz/corpus/dwg/* media/vector/DWG/Audi-Q5-DWGFree.com_.dwg work-dwg/
-build-fuzz/bin/DwgReaderFuzzer work-dwg -dict=Tests/Fuzz/dwg.dict -max_len=262144 -max_total_time=600
+mkdir -p work-dwg && cp Tests/Fuzz/corpus/dwg/* media/3D/DWG/bagno_3d_1.dwg work-dwg/
+build-fuzz/bin/DwgReaderFuzzer work-dwg -dict=Tests/Fuzz/dwg.dict -max_len=1048576 -max_total_time=600
 ```
 
 A reader that starts to need another source file fails to link here first:
@@ -231,6 +232,27 @@ zip packages - found something in every one within two minutes:
   anything. Only a PNG or a JPEG 2000 is passed on now.
 - **Xara: coordinate differences overflowed `int`.** Coordinates are kept
   within 2^30 millipoints (378 m) as they are read.
+
+Later, found by CI runs of pull requests:
+
+- **EPS: a program could keep any amount of memory.** `gsave` copies the
+  path, so 1.9 KB that saved a growing path in a loop took all there was
+  (found by CI after some weeks). Strings, arrays, dictionaries, names and the
+  stacks could each do the same, so the limit is not at `gsave`: everything a
+  program makes comes from one allocator (`PSAlloc`), which ends the program
+  with a warning at 256 MB (`kMaxHeld`), and large copies count towards the
+  operation budget. Reading the interpreter for it turned up more, each now a
+  case of `Tests/EPSLimitsTest.cpp`: procedures and arrays nested without end,
+  names standing for each other and `bind` on a procedure that holds itself
+  overflowed the stack; a procedure, or what `forall` goes through, changed
+  while it ran was read after it was freed; `colorimage` of no components and
+  images of no bits read outside their data; a dictionary that holds itself,
+  as many prologs' do, was leaked at every redraw.
+- **ODG: an inline picture of three characters, `i==`, ended the
+  application.** `Base64Decode` reserved `length / 4 * 3 - padding` bytes,
+  which is negative for a text that short (an uncaught `std::length_error`).
+  The function is the core's: encoded e-mail subjects and messengers' data go
+  through it too. `corpus/odg/picture-cut-short.fodg` is that case.
 
 The third round - archives, the stream decompressors, EMF+ on its own, and
 the Xara record reader made safe by construction:

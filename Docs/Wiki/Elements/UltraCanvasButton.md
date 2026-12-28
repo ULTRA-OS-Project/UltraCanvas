@@ -68,6 +68,7 @@ Everything that configures the element: appearance, behaviour and content.
 | Member | Signature | Notes |
 |---|---|---|
 | `SetCanToggled` | `void SetCanToggled(bool tgl)` |  |
+| `SetToggleOnRelease` | `void SetToggleOnRelease(bool onRelease)` | A toggle that changes - and calls onToggle - when the press ends over it, as a plain button clicks, instead of as it begins. What a taskbar's window button wants: the window it brings up comes after the release, which stays with the bar, and a press that becomes a drag (a toolbar reordering its items takes the … |
 | `SetSplitEnabled` | `void SetSplitEnabled(bool enabled)` |  |
 | `SetSplitRatio` | `void SetSplitRatio(float primaryRatio = 0.75f)` |  |
 | `SetSplitHorizontal` | `void SetSplitHorizontal(bool horizontal)` |  |
@@ -107,6 +108,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetStyle` | `void SetStyle(const ButtonStyle& newStyle)` |  |
 | `SetThemeVariant` | `void SetThemeVariant(ButtonVariant variant)` | The button's part in the window for the theme (Standard unless set); a following button re-styles at once, so an active tool switches between Ghost and Selected with this alone |
 | `SetAcceptsFocus` | `void SetAcceptsFocus(bool accept)` |  |
+| `SetFocusOnClick` | `void SetFocusOnClick(bool on)` | Whether a press with the mouse gives the button the keyboard (on by default). Off, the button still takes it from Tab, and Space / Enter still click it then, but a click leaves the focus where it was - a toolbar beside a list, whose shortcuts (Ctrl+V) have to keep reaching the list after the toolbar's Copy or Back was … |
 
 ## Queries
 
@@ -132,11 +134,13 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetIconImage` | `std::shared_ptr<UCImage> GetIconImage() const` | The icon the button shows, null without one: a toolbar's overflow menu draws the entry that stands in for the button with it. |
 | `GetStyle` | `ButtonStyle& GetStyle()` |  |
 | `GetThemeVariant` | `ButtonVariant GetThemeVariant() const` |  |
+| `GetFocusOnClick` | `bool GetFocusOnClick() const` |  |
 
 ## Other methods
 
 | Member | Signature | Notes |
 |---|---|---|
+| `TogglesOnRelease` | `bool TogglesOnRelease() const` |  |
 | `DoAccessibleAction` | `bool DoAccessibleAction() override` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `MeasureOwnContent` | `Size2Df MeasureOwnContent(std::optional<float> definiteContentWidth, const CSSLayout::LayoutContext& ctx) override` | CSS layout: publish the button's preferred content-box size from its text/icon/split content, and place the internal sub-rects in Arrange. The engine owns finalBounds; the button no longer resizes itself. |

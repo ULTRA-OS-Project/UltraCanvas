@@ -4,12 +4,13 @@
 // full-width bands whose centred column is Block-laid-out so wrapped text
 // measures, wrapping Flex rows for columns and buttons - with the texts,
 // colours and menus read from the site instead of tables in the source.
+// Version: 0.7.4 - the editing handle's text through Tr
 // Version: 0.7.3 - a richtext block edited in place
 // Version: 0.7.2 - the FAQ's question edited in place on a second click
 // Version: 0.7.1 - a picture keeps its own shape (ImageDimensions), the given size is the frame it fits
 // Version: 0.7.0 - text bindings for editing in place
 // Version: 0.2.0
-// Last Modified: 2026-10-13
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressRender.h"
 
@@ -24,6 +25,7 @@
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -406,7 +408,7 @@ PageRenderer::Element PageRenderer::RenderBlock(const Block& block, RenderedPage
         const int index = static_cast<int>(page.bindings.size()) - 1;
         // The built tree has no click of its own; a thin button under it is
         // the handle, labelled for what it does.
-        auto handle = Flat(id + "Edit", "Edit text\xE2\x80\xA6", 13, palette.accent, palette.accentHover);
+        auto handle = Flat(id + "Edit", Tr("Edit text\xE2\x80\xA6"), 13, palette.accent, palette.accentHover);
         handle->SetPadding(0, 0);
         handle->SetTextAlign(TextAlignment::Left);
         handle->onClick = [callback = options.onEditText, index]() {

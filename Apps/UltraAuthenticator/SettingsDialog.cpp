@@ -1,10 +1,12 @@
 // Apps/UltraAuthenticator/SettingsDialog.cpp
+// Version: 0.2.0 - Display has a Theme row: System, Light or Dark for UltraAuthenticator alone
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "SettingsDialog.h"
 #include "Theme.h"
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasButton.h"
 
 #include <string>
@@ -118,6 +120,19 @@ void SettingsDialog::CreateSettingsDialog(const Preferences& current) {
     Theme::StyleSwitch(hideSwitch_);
     AddChild(hideSwitch_);
     y += 36;
+
+    // The application's own look, whatever the desktop shows. It is not one
+    // of the preferences this dialog saves: a choice applies at once.
+    auto lookCaption = std::make_shared<UltraCanvasLabel>(
+        "set-theme-lbl", margin, y + 6, 200, 18, AppLookCaption());
+    lookCaption->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
+    lookCaption->SetTextColor(Theme::kTextSecondary);
+    AddChild(lookCaption);
+    auto lookDropdown = CreateAppLookDropdown("set-theme", static_cast<float>(fieldWidth - 210), 30);
+    lookDropdown->SetPosition(margin + 210, y);
+    Theme::StyleDropdown(lookDropdown);
+    AddChild(lookDropdown);
+    y += 42;
 
     auto saveBtn = std::make_shared<UltraCanvasButton>(
         "set-save", kDialogWidth - margin - 210, kDialogHeight - 54, 100, 32);

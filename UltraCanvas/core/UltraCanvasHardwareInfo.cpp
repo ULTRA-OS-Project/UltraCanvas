@@ -3,10 +3,14 @@
 // snapshot caching, identifier masking, the display report and its text/JSON
 // renderings. Every value shown here is read by a platform backend under
 // OS/<Platform>/ - this file never touches the machine directly.
+// Version: 0.6.0 - GetComputerForm
+// Version: 0.5.0 - GetComputerModelName; the product family in the JSON
+// Version: 0.4.0 - ListNetworkTraffic, TotalNetworkTraffic
+// Version: 0.3.0 - what the memory is used for (DivideMemory), in the report and the JSON
 // Version: 0.2.0 - CPU utilisation between a snapshot's readings (CPUUtilization, ReadCPUTimes);
 //                  the report's Utilisation row
 // Version: 0.1.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -17,6 +21,7 @@
 #include <cmath>
 #include <cctype>
 #include <cstdio>
+#include <initializer_list>
 #include <mutex>
 #include <sstream>
 #include <thread>
@@ -398,6 +403,22 @@ std::optional<double> UltraCanvasHardwareInfo::CPUUtilization(uint64_t previousB
     return std::clamp(share, 0.0, 100.0);
 }
 
+MemoryUsage UltraCanvasHardwareInfo::DivideMemory(uint64_t totalBytes, uint64_t applicationBytes,
+                                                  uint64_t cacheBytes, uint64_t freeBytes) {
+    MemoryUsage usage;
+    uint64_t rest = totalBytes;
+    auto take = [&rest](uint64_t wanted) {
+        const uint64_t part = std::min(wanted, rest);
+        rest -= part;
+        return part;
+    };
+    usage.freeBytes = take(freeBytes);
+    usage.cacheBytes = take(cacheBytes);
+    usage.applicationBytes = take(applicationBytes);
+    usage.systemBytes = rest;
+    return usage;
+}
+
 // ===== SINGLE-CATEGORY CONVENIENCE =====
 
 CPUInfo UltraCanvasHardwareInfo::GetCPU() {
@@ -408,6 +429,49 @@ MemoryInfo UltraCanvasHardwareInfo::GetMemory() {
 }
 SystemInfo UltraCanvasHardwareInfo::GetSystem() {
     return Capture(HardwareQuery::System).system;
+}
+
+std::string UltraCanvasHardwareInfo::GetComputerModelName(const SystemInfo& system) {
+    const auto lowered = [](const std::string& text) {
+        std::string lower;
+        for (const char c : text) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return lower;
+    };
+    // What a board carries where its maker left the field as it came.
+    const auto named = [&lowered](const std::string& text) {
+        const std::string lower = lowered(text);
+        for (const char* placeholder : {"", "system product name", "product name", "to be filled by o.e.m.",
+                                        "o.e.m.", "oem", "default string", "not applicable", "not specified",
+                                        "invalid", "unknown", "none", "n/a", "type1family", "type1productconfigid"}) {
+            if (lower == placeholder) return false;
+        }
+        return true;
+    };
+    const std::string maker = lowered(system.manufacturer);
+    if (maker.rfind("apple", 0) == 0) return "";   // "Mac14,2": no name anybody knows the machine by
+    const std::string product = TrimCopy(system.productName);
+    const std::string family = TrimCopy(system.productFamily);
+    if (maker == "lenovo" && named(family)) return family;   // the product is a type number, "20XW004AGE"
+    return named(product) ? product : std::string();
+}
+
+ComputerForm UltraCanvasHardwareInfo::GetComputerForm(const SystemInfo& system) {
+    // "All In One", "All in one", "All-in-One": the letters alone.
+    std::string type;
+    for (const char c : system.chassisType) {
+        if (std::isalnum(static_cast<unsigned char>(c))) type += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    const auto isOneOf = [&type](std::initializer_list<const char*> types) {
+        return std::any_of(types.begin(), types.end(), [&type](const char* one) { return type == one; });
+    };
+    if (isOneOf({"laptop", "notebook", "subnotebook", "portable", "convertible", "detachable"})) return ComputerForm::Laptop;
+    if (isOneOf({"tablet", "handheld"})) return ComputerForm::Tablet;
+    if (type == "allinone") return ComputerForm::AllInOne;
+    if (isOneOf({"desktop", "lowprofiledesktop", "pizzabox", "minitower", "tower", "spacesaving", "lunchbox",
+                 "sealedcasepc", "minipc", "stickpc"})) {
+        return ComputerForm::Desktop;
+    }
+    return ComputerForm::Unknown;
 }
 std::vector<GPUInfo> UltraCanvasHardwareInfo::ListGPUs() {
     return Capture(HardwareQuery::GPU | HardwareQuery::Sensors).gpus;
@@ -429,6 +493,26 @@ std::vector<USBControllerInfo> UltraCanvasHardwareInfo::ListUSBControllers() {
 }
 std::vector<BluetoothAdapterInfo> UltraCanvasHardwareInfo::ListBluetoothAdapters() {
     return Capture(HardwareQuery::Bluetooth).bluetoothAdapters;
+}
+
+std::vector<NetworkAdapterTraffic> UltraCanvasHardwareInfo::ListNetworkTraffic() {
+    std::vector<NetworkAdapterTraffic> adapters;
+    HardwareInfoBackend::ReadNetworkTraffic(adapters);
+    return adapters;
+}
+
+NetworkTraffic UltraCanvasHardwareInfo::TotalNetworkTraffic(const std::vector<NetworkAdapterTraffic>& adapters) {
+    NetworkTraffic hardware, busiest;
+    for (const NetworkAdapterTraffic& adapter : adapters) {
+        if (adapter.hardware) {
+            hardware.bytesReceived += adapter.bytesReceived;
+            hardware.bytesSent += adapter.bytesSent;
+        } else {
+            busiest.bytesReceived = std::max(busiest.bytesReceived, adapter.bytesReceived);
+            busiest.bytesSent = std::max(busiest.bytesSent, adapter.bytesSent);
+        }
+    }
+    return hardware.bytesReceived > 0 || hardware.bytesSent > 0 ? hardware : busiest;
 }
 
 // ===== FORMATTING =====
@@ -724,6 +808,12 @@ HardwarePropertyGroup BuildMemoryGroup(const MemoryInfo& memory) {
         const double percent = 100.0 * static_cast<double>(memory.usedBytes) /
                                static_cast<double>(memory.totalBytes);
         AddRow(group, "Usage", FormatDouble(percent, 1) + " %");
+    }
+    if (memory.usage) {
+        AddRow(group, "Applications", memory.usage->applicationBytes);
+        AddRow(group, "System", memory.usage->systemBytes);
+        AddRow(group, "Cache", memory.usage->cacheBytes);
+        AddRow(group, "Unused", memory.usage->freeBytes);
     }
     AddRow(group, "Swap total", memory.swapTotalBytes);
     AddRow(group, "Swap free", memory.swapFreeBytes);
@@ -1084,6 +1174,7 @@ std::string UltraCanvasHardwareInfo::ToJSON(const HardwareSnapshot& snapshot) {
         system.Set("architecture", snapshot.system.architecture);
         system.Set("manufacturer", snapshot.system.manufacturer);
         system.Set("productName", snapshot.system.productName);
+        system.Set("productFamily", snapshot.system.productFamily);
         system.Set("boardVendor", snapshot.system.boardVendor);
         system.Set("boardName", snapshot.system.boardName);
         system.Set("biosVendor", snapshot.system.biosVendor);
@@ -1142,6 +1233,14 @@ std::string UltraCanvasHardwareInfo::ToJSON(const HardwareSnapshot& snapshot) {
         value.Set("swapTotalBytes", static_cast<int64_t>(memory.swapTotalBytes));
         value.Set("swapFreeBytes", static_cast<int64_t>(memory.swapFreeBytes));
         value.Set("pageSizeBytes", static_cast<int64_t>(memory.pageSizeBytes));
+        if (memory.usage) {
+            JSONValue usage = JSONValue::MakeObject();
+            usage.Set("applicationBytes", static_cast<int64_t>(memory.usage->applicationBytes));
+            usage.Set("systemBytes", static_cast<int64_t>(memory.usage->systemBytes));
+            usage.Set("cacheBytes", static_cast<int64_t>(memory.usage->cacheBytes));
+            usage.Set("freeBytes", static_cast<int64_t>(memory.usage->freeBytes));
+            value.Set("usage", std::move(usage));
+        }
         value.Set("slotsTotal", static_cast<int64_t>(memory.slotsTotal));
         value.Set("slotsUsed", static_cast<int64_t>(memory.slotsUsed));
         JSONValue modules = JSONValue::MakeArray();
@@ -1427,6 +1526,8 @@ bool ReadCPUTimes(uint64_t& busy, uint64_t& total) {
     busy = total = 0;
     return false;
 }
+
+void ReadNetworkTraffic(std::vector<NetworkAdapterTraffic>& out) { (void)out; }
 
 } // namespace HardwareInfoBackend
 #endif // !ULTRACANVAS_HARDWAREINFO_NATIVE

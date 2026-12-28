@@ -11,11 +11,16 @@
 //
 // Usage: VectorEditTest
 // Exit code is the number of failed checks.
+// Version: 1.5.1 - VectorHistory::LastEditJoined, for a coalesced edit and an edit in a group
+// Version: 1.5.0 - VectorHistory groups: many edits as one undo step, given up as one
+// Version: 1.4.1 - VectorHistory::LastChange: edit, undo, redo, and a click's cancelled edit
+// Version: 1.4.0 - the canvas's scrollbars: shown while the page is not all in view, scrolled by
+//                  position, by the thumb and by the wheel, off the tool's hands
 // Version: 1.3.1 - ConvertToPath keeps the effects
 // Version: 1.3.0 - PaintBounds: a line's width in the box, caps, joins, transforms
 // Version: 1.2.0 - the canvas's turned frame, rotation handle and kept rotation centre
 // Version: 1.1.0
-// Last Modified: 2026-10-28
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBezierPath.h"
@@ -27,12 +32,17 @@
 #endif
 #if UC_TEST_HAS_VECTOR_CANVAS
 #include "UltraCanvasVectorCanvas.h"
+#include "UltraCanvasScrollbar.h"
+#include "UltraCanvasRenderContext.h"
 #endif
 #include "UltraCanvasGradientEditor.h"
 
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <functional>
+#include <memory>
+#include <set>
 #include <string>
 
 using namespace UltraCanvas;
@@ -233,7 +243,9 @@ int main() {
         history.Record("Move", [&]() { TranslateElements({r1}, 30, 0); });
         Check(NearRect(DocumentBounds(r1), 40, 10, 100, 50), "TranslateElements moves the element");
         Check(history.CanUndo() && history.UndoLabel() == "Move" && changes == 1, "history has one labelled entry");
+        Check(history.LastChange() == VectorHistory::Change::Edit, "an edit is reported as an edit");
         history.Undo();
+        Check(history.LastChange() == VectorHistory::Change::Undo, "an undo as an undo");
         Check(!history.CanUndo() && history.CanRedo(), "Undo empties the undo stack and fills redo");
         auto r1Again = doc->FindElementById("r1");
         Check(r1Again && NearRect(DocumentBounds(r1Again), 10, 10, 100, 50), "the document is back where it was");
@@ -241,15 +253,65 @@ int main() {
         history.Redo();
         r1Again = doc->FindElementById("r1");
         Check(NearRect(DocumentBounds(r1Again), 40, 10, 100, 50), "Redo re-applies");
+        Check(history.LastChange() == VectorHistory::Change::Redo, "a redo as a redo");
         history.Record("Nudge", [&]() { TranslateElements({doc->FindElementById("r1")}, 1, 0); });
+        Check(!history.LastEditJoined(), "an edit of its own is not joined to the one before");
         history.Record("Nudge", [&]() { TranslateElements({doc->FindElementById("r1")}, 1, 0); }, true);
         Check(history.UndoCount() == 2, "coalesced nudges are one entry");
+        Check(history.LastChange() == VectorHistory::Change::Edit && history.LastEditJoined(),
+              "a coalesced edit is reported as joined to the step before (one step on a drawing's list)");
         history.Undo();
         Check(NearRect(DocumentBounds(doc->FindElementById("r1")), 40, 10, 100, 50), "undoing the coalesced entry removes both nudges");
         history.BeginEdit("Cancelled");
         TranslateElements({doc->FindElementById("r1")}, 500, 500);
         history.CancelEdit();
         Check(NearRect(DocumentBounds(doc->FindElementById("r1")), 40, 10, 100, 50), "CancelEdit restores the start of the edit");
+        Check(history.LastChange() == VectorHistory::Change::Cancel,
+              "a cancelled edit is reported as one (a click that moved nothing leaves the drawing unchanged)");
+        // A click: an edit begun and given up with nothing moved.
+        const int before = changes;
+        const size_t entries = history.UndoCount();
+        history.BeginEdit("Move");
+        history.CancelEdit();
+        Check(changes == before + 1 && history.LastChange() == VectorHistory::Change::Cancel && history.UndoCount() == entries,
+              "a click is a cancel: listeners refresh, nothing is recorded");
+        // A group: a script's many edits, undone at once.
+        const auto boundsOfR1 = [&]() { return DocumentBounds(doc->FindElementById("r1")); };
+        history.BeginGroup("Script");
+        Check(history.IsGrouping() && !history.CanUndo() && !history.CanRedo(), "nothing can be undone while a group is open");
+        history.Record("Move", [&]() { TranslateElements({doc->FindElementById("r1")}, 5, 0); });
+        history.Record("Move", [&]() { TranslateElements({doc->FindElementById("r1")}, 5, 0); });
+        Check(history.UndoCount() == entries && history.LastChange() == VectorHistory::Change::Edit, "an edit in a group is reported and leaves no entry");
+        Check(history.LastEditJoined(), "and is reported as joined: no step of its own on a list of steps");
+        history.Undo();
+        Check(NearRect(boundsOfR1(), 50, 10, 100, 50), "Undo does nothing in an open group");
+        history.BeginEdit("Drag");
+        TranslateElements({doc->FindElementById("r1")}, 100, 0);
+        history.CancelEdit();
+        Check(NearRect(boundsOfR1(), 50, 10, 100, 50), "an edit given up in a group goes back to where that edit began");
+        history.EndGroup();
+        Check(!history.IsGrouping() && history.UndoCount() == entries + 1 && history.UndoLabel() == "Script", "the group is one entry under its own name");
+        Check(history.LastChange() == VectorHistory::Change::Edit && !history.LastEditJoined(),
+              "the group's end is reported as the one step");
+        history.Undo();
+        Check(NearRect(boundsOfR1(), 40, 10, 100, 50), "undoing it takes back every edit of the group");
+        history.Redo();
+        Check(NearRect(boundsOfR1(), 50, 10, 100, 50), "and redoing it brings them all back");
+        history.Undo();
+        history.BeginGroup("Nothing");
+        history.EndGroup();
+        Check(history.UndoCount() == entries && history.CanRedo(), "a group without an edit leaves no entry and keeps redo");
+        history.BeginGroup("Direct");
+        TranslateElements({doc->FindElementById("r1")}, 7, 0);
+        history.MarkGroupEdited();
+        history.CancelGroup();
+        Check(NearRect(boundsOfR1(), 40, 10, 100, 50) && history.UndoCount() == entries && history.LastChange() == VectorHistory::Change::Cancel,
+              "a group given up puts back what was changed directly too");
+        history.BeginGroup("Open edit");
+        history.BeginEdit("Drag");
+        TranslateElements({doc->FindElementById("r1")}, 9, 0);
+        history.CancelGroup();
+        Check(NearRect(boundsOfR1(), 40, 10, 100, 50) && !history.IsEditing(), "also when an edit was still open in it");
         history.SetMemoryLimit(1);
         Check(history.UndoCount() == 1, "the memory budget keeps at least one entry");
         // Re-take the live pointers: the snapshots replaced the objects.
@@ -517,6 +579,133 @@ int main() {
         canvas->GetSelection()->Clear();
         Check(canvas->HitTestHandle(Point2Di(static_cast<int>(mid.x), static_cast<int>(mid.y))) == VectorHandle::NoHandle, "no selection, no handles");
     }
+
+    // ===== Canvas: scrollbars while the page is not all in view =====
+    {
+        auto sdoc = std::make_shared<VectorDocument>();
+        sdoc->Size = Size2Dd{400, 300};
+        sdoc->AddLayer("L")->AddChild(MakeRect(100, 100, 100, 50, "box"));
+        auto canvas = CreateVectorCanvas("scroll");
+        canvas->SetBounds(0, 0, 840, 620);          // 20 px rulers -> an 820 x 600 canvas area
+        canvas->SetDocument(sdoc);
+        auto hbar = canvas->GetHorizontalScrollbar();
+        auto vbar = canvas->GetVerticalScrollbar();
+        Check(hbar && vbar, "the canvas has a scrollbar for each axis");
+        const float track = static_cast<float>(hbar->GetStyle().trackSize);
+
+        canvas->ZoomToPage();
+        Check(!hbar->IsVisible() && !vbar->IsVisible(), "a page that fits shows no scrollbar");
+        Check(NearRect(canvas->CanvasArea(), 20, 20, 820, 600), "and the canvas area is whole");
+
+        // 400 x 300 at 4: 1600 x 1200, past the area both ways
+        canvas->SetZoom(4.0);
+        Check(hbar->IsVisible() && vbar->IsVisible(), "zoomed in past the area, both scrollbars show");
+        Check(NearRect(canvas->CanvasArea(), 20, 20, 820 - track, 600 - track), "the canvas area leaves their tracks out");
+        Check(NearRect(Rect2Dd(hbar->GetBounds().x, hbar->GetBounds().y, hbar->GetBounds().width, hbar->GetBounds().height),
+                       20, 620 - track, 820 - track, track), "the horizontal bar lies along the bottom, right of the ruler");
+        Check(NearRect(Rect2Dd(vbar->GetBounds().x, vbar->GetBounds().y, vbar->GetBounds().width, vbar->GetBounds().height),
+                       840 - track, 20, track, 600 - track), "the vertical bar stands down the right, below the ruler");
+        Check(hbar->GetViewportSize() == static_cast<int>(820 - track) && hbar->GetContentSize() == 1600 + 48,
+              "the horizontal bar scrolls the page and a margin either side");
+        Check(vbar->GetViewportSize() == static_cast<int>(600 - track) && vbar->GetContentSize() == 1200 + 48,
+              "the vertical bar the page and a margin above and below");
+        // SetZoom zoomed about the middle of the area as it was, without the
+        // bars: the page's middle is half a track right of the middle of the
+        // area there is now
+        Check(std::abs(hbar->GetScrollPosition() - hbar->GetMaxScrollPosition() / 2) <= static_cast<int>(track) / 2 + 1,
+              "the thumb is where the view is");
+
+        int viewChanges = 0;
+        canvas->onViewChanged = [&]() { ++viewChanges; };
+        hbar->SetScrollPosition(0);
+        Check(Near(canvas->DocToView(Point2Dd(0, 0)).x, 20 + 24, 1e-6), "scrolled to the start, the page's left edge is a margin inside the area");
+        hbar->ScrollToEnd();
+        Check(Near(canvas->DocToView(Point2Dd(400, 0)).x, 840 - track - 24, 1e-6), "scrolled to the end, its right edge is");
+        vbar->ScrollToEnd();
+        Check(Near(canvas->DocToView(Point2Dd(0, 300)).y, 620 - track - 24, 1e-6), "and down to the end, its bottom edge");
+        Check(Near(canvas->GetZoom(), 4.0, 1e-9) && viewChanges == 3, "scrolling keeps the zoom and tells the host each time");
+        canvas->onViewChanged = nullptr;
+
+        // The pointer: a press on the thumb drags the view, and the tool hears nothing of it
+        int toolEvents = 0;
+        canvas->onToolPress = [&](const VectorPointerEvent&) { ++toolEvents; };
+        canvas->onToolDrag = [&](const VectorPointerEvent&) { ++toolEvents; };
+        canvas->onToolRelease = [&](const VectorPointerEvent&) { ++toolEvents; };
+        canvas->onToolHover = [&](const VectorPointerEvent&) { ++toolEvents; };
+        std::unique_ptr<IRenderContext> ctx = CreateRenderContext(Size2Di(840, 620), nullptr);
+        Check(ctx != nullptr, "an offscreen context to draw the canvas on");
+        if (ctx) {
+            hbar->SetScrollPosition(0);
+            canvas->Render(ctx.get(), Rect2Df(0, 0, 840, 620));   // lays the bars out
+            const Rect2Di thumb = hbar->GetThumbRect();
+            Check(thumb.width > 0 && thumb.width < hbar->GetBounds().width, "the thumb is a part of its track");
+            auto pointerEvent = [](UCEventType type, int x, int y) {
+                UCEvent e;
+                e.type = type;
+                e.button = UCMouseButton::Left;
+                e.pointer = Point2Di(x, y);
+                e.pointerGlobal = Point2Di(x, y);
+                return e;
+            };
+            const int tx = static_cast<int>(hbar->GetBounds().x) + thumb.x + thumb.width / 2;
+            const int ty = static_cast<int>(hbar->GetBounds().y) + thumb.y + thumb.height / 2;
+            const double before = canvas->DocToView(Point2Dd(0, 0)).x;
+            Check(canvas->OnEvent(pointerEvent(UCEventType::MouseDown, tx, ty)) && hbar->IsDragging(), "a press on the thumb takes hold of it");
+            canvas->OnEvent(pointerEvent(UCEventType::MouseMove, tx + 100, ty - 300));   // off the bar, over the drawing
+            const double scrolled = before - canvas->DocToView(Point2Dd(0, 0)).x;
+            const double expected = 100.0 * hbar->GetMaxScrollPosition() / (hbar->GetTrackRect().width - thumb.width);
+            Check(std::fabs(scrolled - expected) <= 1.0, "dragging it 100 pixels scrolls the page by the track's ratio");
+            canvas->OnEvent(pointerEvent(UCEventType::MouseUp, tx + 100, ty - 300));
+            Check(!hbar->IsDragging(), "letting go ends the drag");
+            // the wheel over the vertical bar scrolls; over the drawing it zooms
+            canvas->Render(ctx.get(), Rect2Df(0, 0, 840, 620));
+            vbar->SetScrollPosition(100);
+            UCEvent wheel = pointerEvent(UCEventType::MouseWheel, static_cast<int>(vbar->GetBounds().x) + 4, 300);
+            wheel.wheelDelta = -1;
+            canvas->OnEvent(wheel);
+            Check(Near(canvas->GetZoom(), 4.0, 1e-9) && vbar->GetScrollPosition() > 100, "the wheel over a scrollbar scrolls it");
+            // the square where the tracks meet is nobody's
+            canvas->OnEvent(pointerEvent(UCEventType::MouseDown, 840 - 4, 620 - 4));
+            canvas->OnEvent(pointerEvent(UCEventType::MouseUp, 840 - 4, 620 - 4));
+            Check(toolEvents == 0, "none of it reaches the tool");
+            // drawn: the track's colour along the bottom edge, not the pasteboard's
+            const Color trackColour = hbar->GetStyle().trackColor;
+            UCPixmap shot;
+            if (shot.Init(840, 620)) {
+                ctx->FlushToSurface(shot.GetSurface(), Point2Dd(0, 0));
+                shot.MarkDirty();
+                const uint32_t corner = shot.GetPixel(840 - 4, 620 - 4);
+                Check(static_cast<int>((corner >> 16) & 0xFF) == trackColour.r && static_cast<int>((corner >> 8) & 0xFF) == trackColour.g &&
+                      static_cast<int>(corner & 0xFF) == trackColour.b, "the bars are drawn, down to the corner between them");
+            }
+            canvas->OnEvent(pointerEvent(UCEventType::MouseDown, 400, 300));
+            canvas->OnEvent(pointerEvent(UCEventType::MouseUp, 400, 300));
+            Check(toolEvents == 2, "a press on the drawing still is the tool's");
+        }
+        canvas->onToolPress = nullptr; canvas->onToolDrag = nullptr; canvas->onToolRelease = nullptr; canvas->onToolHover = nullptr;
+
+        // One axis only: at 1.5 the page (600 x 450) fits, moved half off to the left it does not
+        canvas->SetZoom(1.5);
+        Check(!hbar->IsVisible() && !vbar->IsVisible(), "zoomed back out, the scrollbars go");
+        canvas->PanBy(-300, 0);
+        Check(hbar->IsVisible() && !vbar->IsVisible(), "a page moved off one side shows that axis's scrollbar alone");
+        Check(NearRect(canvas->CanvasArea(), 20, 20, 820, 600 - track), "which takes its track off the area's height only");
+        Check(hbar->GetScrollPosition() > 0 && hbar->GetScrollPosition() == hbar->GetMaxScrollPosition(),
+              "the view, further out than the margin, is the end of the bar's range");
+        hbar->SetScrollPosition(0);
+        canvas->PanBy(0, 0);   // the next change of the view
+        Check(!hbar->IsVisible(), "scrolled back into view, the page needs no scrollbar");
+
+        canvas->SetZoom(4.0);
+        canvas->SetShowScrollbars(false);
+        Check(!hbar->IsVisible() && !vbar->IsVisible() && NearRect(canvas->CanvasArea(), 20, 20, 820, 600),
+              "SetShowScrollbars(false): none, at any zoom");
+        canvas->SetShowScrollbars(true);
+        Check(hbar->IsVisible() && vbar->IsVisible(), "and back");
+        canvas->ZoomToPage();
+        Check(!hbar->IsVisible() && !vbar->IsVisible() && Near(canvas->GetZoom(), (600 - 48) / 300.0, 1e-9),
+              "ZoomToPage fits the page into the whole area and the scrollbars go");
+    }
 #endif
 
 
@@ -634,6 +823,51 @@ int main() {
         auto common = CombineShapes({clayer->Children[0], clayer->Children[1]}, CombineOp::Intersect);
         Check(common.size() == 1 && clayer->Children.size() == 1 && Near(common[0]->GetBoundingBox().width, 50, 1e-3),
               "Intersect keeps the shared strip");
+    }
+
+    // ===== IDS OF A DRAWING OPENED AGAIN =====
+    {
+        // As a drawing saved by an earlier run: it holds the very Ids that
+        // counting comes to next.
+        const std::string last = GenerateId();
+        const unsigned long long n = std::stoull(last.substr(last.rfind('_') + 1));
+        auto id = [n](const char* prefix, int k) { return std::string(prefix) + "_" + std::to_string(n + k); };
+        auto opened = std::make_shared<VectorDocument>();
+        auto page = opened->AddLayer("Layer 1");
+        page->Id = id("layer", 1);
+        auto nameless = MakeRect(0, 0, 10, 10, "");
+        auto one = MakeRect(0, 0, 10, 10, id("el", 2));
+        auto two = MakeRect(0, 0, 10, 10, id("el", 4));
+        auto box = std::make_shared<VectorGroup>();
+        box->Id = id("group", 5);
+        auto inBox = MakeRect(0, 0, 10, 10, id("el", 9));
+        box->AddChild(inBox);
+        for (const ElementPtr& e : std::vector<ElementPtr>{nameless, one, two, box}) page->AddChild(e);
+        opened->Definitions["el_" + std::to_string(n + 12)] = MakeRect(0, 0, 1, 1, id("el", 14));
+        EnsureIds(*opened);
+        Check(page->Id == id("layer", 1) && one->Id == id("el", 2) && two->Id == id("el", 4) && box->Id == id("group", 5)
+              && inBox->Id == id("el", 9), "a drawing keeps the Ids it came with");
+        Check(!nameless->Id.empty(), "an element without one gets one");
+
+        for (int i = 0; i < 6; ++i) DuplicateElements({one, box}, 5, 5);
+        std::vector<ElementPtr> drawn{MakeRect(0, 0, 10, 10, GenerateId()), MakeRect(0, 0, 10, 10, GenerateId())};
+        for (const auto& e : drawn) page->AddChild(e);
+        std::set<std::string> ids{"el_" + std::to_string(n + 12), id("el", 14)};
+        bool unique = true;
+        std::function<void(const ElementPtr&)> walk = [&](const ElementPtr& e) {
+            unique = ids.insert(e->Id).second && unique;
+            if (auto* g = dynamic_cast<VectorGroup*>(e.get())) for (const auto& c : g->Children) walk(c);
+        };
+        walk(page);
+        Check(unique && ids.size() == 2 + 6 + 6 * 3 + 2, "no copy and no new shape has the Id of another");
+
+        // Names that only look like it, or hold no number to count from.
+        const std::string before = GenerateId();
+        for (const char* name : {"", "_", "el_", "logo", "el_12x", "el_99999999999999999999999", "el_-7"}) ReserveId(name);
+        const std::string after = GenerateId();
+        Check(std::stoull(after.substr(3)) == std::stoull(before.substr(3)) + 1, "a name without a number changes nothing");
+        ReserveId("star_" + std::to_string(std::stoull(after.substr(3)) + 1));
+        Check(std::stoull(GenerateId().substr(3)) == std::stoull(after.substr(3)) + 2, "one with the next number is passed over");
     }
 
     std::printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);

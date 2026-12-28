@@ -8,7 +8,7 @@
     <dt>Order</dt><dd class="font-monospace">{{ order.public_id }}</dd>
     <dt>App</dt><dd>{{ order.app_name }} <span class="font-monospace">{{ order.app.app_id }}</span> - <a href="{% url 'operator:publisher' order.app.publisher.slug %}">{{ order.app.publisher.name }}</a></dd>
     <dt>Opened</dt><dd>{{ order.created|date:"j F Y, H:i" }} UTC, from the {{ order.source }}</dd>
-    <dt>Provider</dt><dd>{{ order.provider }} <span class="font-monospace">{{ order.provider_transaction }}</span></dd>
+    <dt>Provider</dt><dd>{{ provider }} <span class="font-monospace">{{ order.provider_transaction }}</span></dd>
     <dt>Buyer</dt><dd>{{ order.payer_email|default:"-" }}</dd>
     {% if order.paid_at %}<dt>Paid</dt><dd>{{ order.paid_at|date:"j F Y, H:i" }} UTC, receipt no. {{ order.receipt_no }}</dd>
     <dt>Licence</dt><dd class="font-monospace">{{ order.licence_id }}</dd>
@@ -36,16 +36,23 @@
   </table>
   </div>
 </div></div>
+{% if order.recurring_end_due %}
+<div class="card form-wide"><div class="card-body">
+  <h2>The buyer may still be charged</h2>
+  <p class="text-secondary">The licence is taken back, and {{ provider }} has not ended the recurring payment <span class="font-monospace">{{ order.rec_payment_id }}</span> yet. It is asked again every day; the notes say why it did not work.</p>
+  {% if may.money_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="end_recurring"><button class="btn btn-primary">Ask {{ provider }} again now</button></form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
+</div></div>
+{% endif %}
 {% if order.paid_at and left > 0 %}
 <div class="card form-wide"><div class="card-body">
   <h2>Refund</h2>
-  <p class="text-secondary">Through the payment provider, of the latest payment. {{ left }} {{ order.currency }} is left to give back.</p>
+  <p class="text-secondary">Through {{ provider }}, of the latest payment. {{ left }} {{ order.currency }} is left to give back.{% if order.cycle %} When the licence is taken back, the subscription ends and the buyer is charged no more.{% endif %}</p>
   {% if may.money_manage %}<form method="post" onsubmit="return confirm('Give the money back?')">
-    {% csrf_token %}
+    {% csrf_token %}<input type="hidden" name="once" value="{{ once }}">
     <div class="mb-3"><label class="form-label" for="amount">Amount</label><input class="form-control" id="amount" type="text" name="amount" placeholder="The whole payment" inputmode="decimal">
-      <div class="form-text">Empty refunds the whole payment.</div></div>
+      <div class="form-text">Empty refunds what is left of it.</div></div>
     <div class="mb-3"><label class="form-label" for="revoke">The licence</label>
-      <select class="form-select" id="revoke" name="revoke"><option value="">Take it back when everything paid is refunded</option><option value="yes">Take it back now</option><option value="no">Leave it</option></select></div>
+      <select class="form-select" id="revoke" name="revoke"><option value="">{% if order.cycle %}Take it back when the running period is refunded{% else %}Take it back when everything paid is refunded{% endif %}</option><option value="yes">Take it back now</option><option value="no">Leave it{% if order.cycle %}, and the subscription{% endif %}</option></select></div>
     <div class="mb-3"><label class="form-label" for="note">Note</label><input class="form-control" id="note" type="text" name="note" maxlength="250"></div>
     <button class="btn btn-soft-danger">Refund</button>
   </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}

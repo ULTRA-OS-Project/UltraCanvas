@@ -46,10 +46,11 @@
 // "e-mail:API key". The address, e-mail and key are kept in UltraVault; a
 // SignIn with nothing in it resumes them.
 //
+// Version: 0.2.1 - reactions: on the messages read, and the queue's "reaction" events (MessageUpdate)
 // Version: 0.2.0 - typing indicators both ways (POST /api/v1/typing, the queue's "typing" events); a
 //                  typist's start told again every typingRefreshMs until their stop, message or expiry
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 

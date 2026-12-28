@@ -1,12 +1,14 @@
 // PixelFX/include/PixelFX.h
 // Comprehensive bitmap processing module for UltraCanvas powered by libvips
+// Version: 1.6.1 - FromFile / FromBuffer / FileIO::Load say they read a picture as stored; a reader
+//                  that shows or processes it applies UltraCanvasFileLoader::OrientDecodedImage
 // Version: 1.6.0 - PXImageFileInfo: fileBitsPerSample, paletteBitDepth, resolutionFromFile; hasAlpha from libvips (CMYK is no alpha)
 // Version: 1.5.1 - Conversion::FromMemory(const void*, ...) is defined (the definition took void*)
 // Version: 1.5.0 - LoadPdf takes the password of a protected PDF
 // Version: 1.4.0 - GetSupportedLoadFormats / GetSupportedSaveFormats are
 //                  FileLoader's lists
 // Version: 1.3.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -189,6 +191,12 @@ namespace PixelFX {
 
         // ===== STATIC FACTORY METHODS =====
         // UltraCanvas-style static constructors
+        //
+        // FromFile and FromBuffer read a picture as it is stored, with its
+        // EXIF orientation tag and the metadata a reader of the file wants.
+        // A program that shows or processes the picture reads it as the file
+        // loader does - upright, unless told otherwise - by passing what
+        // they return through UltraCanvasFileLoader::OrientDecodedImage.
 
         static PFXImage FromFile(const std::string& filename, AccessMode access = AccessMode::Random);
         static PFXImage FromBuffer(void* buffer, size_t length, const std::string& formatHint = "");

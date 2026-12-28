@@ -59,7 +59,9 @@ public:
     // Queues an EZSP frame and returns once it has been acknowledged, or false
     // if the retries ran out. Blocking is deliberate: EZSP is
     // request/response and a caller that carried on regardless would interleave
-    // its own commands.
+    // its own commands. Callers on several threads take turns. Never call it
+    // from the receive thread (the frame callback): the ACK arrives there, so
+    // it would wait out every retry - it is refused at once instead.
     bool Send(const std::vector<uint8_t>& ezspFrame);
 
     std::string LastError() const;
@@ -92,6 +94,9 @@ private:
     uint8_t nextFrameNumber = 0;
     uint8_t ackNumber = 0;          // what we have acknowledged from the NCP
 
+    // One frame in flight: a second sender waits here for the first's ACK
+    // (ASH is stop-and-wait in this implementation).
+    std::mutex sendMutex;
     mutable std::mutex mutex;
     std::condition_variable ackCondition;
     bool awaitingAck = false;

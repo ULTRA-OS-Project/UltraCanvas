@@ -4,6 +4,7 @@
 // the last level as its name ("Drafts", not "INBOX.Drafts"), decoded from
 // IMAP's modified UTF-7. The folder tree, the list's title, the status line and
 // the "Move to folder" menu all read names through here, so they agree.
+// Version: 0.3.0 - NewFolderName: a JMAP account's names are plain UTF-8
 // Version: 0.2.0 - NewFolderName / CanDeleteFolder (Add folder, Delete folder)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -39,15 +40,17 @@ std::string FolderDisplayName(const std::string& name, const std::string& delimi
 // "Inbox" for INBOX.
 std::string FolderDisplayPath(const std::string& name, const std::string& delimiter);
 
-// The full name, in its wire form (modified UTF-7), of a folder a person
-// named `typed` (UTF-8) below `parent` - a folder's full name, or empty (or
+// The full name, in the wire form of the account's `protocol` (modified UTF-7
+// for IMAP, plain UTF-8 for JMAP), of a folder a person named `typed` (UTF-8)
+// below `parent` - a folder's full name, or empty (or
 // INBOX) for the account's top level. On an account whose folders all sit
 // below the inbox (Courier-style "INBOX.Drafts"), a top-level folder goes
 // there too. Empty, with `error` saying why, when the name cannot be used:
 // nothing typed, the separator, a wildcard (* or %) or a control character
 // in it, or a folder of that name already there.
 std::string NewFolderName(const std::string& typed, const std::string& parent,
-                          const std::vector<Folder>& accountFolders, std::string& error);
+                          const std::vector<Folder>& accountFolders, std::string& error,
+                          MailProtocol protocol = MailProtocol::Imap);
 
 // Whether `folder` may be deleted from the folder tree: not the inbox, not a
 // folder with a role (Sent, Drafts, Trash, Junk, Archive - the app files mail

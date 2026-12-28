@@ -6,6 +6,8 @@
 // target, an executable attachment — plus the equally important negative
 // cases, where an ordinary newsletter and an ordinary personal mail stay out
 // of the way.
+// Version: 0.9.2 - the "fund placement" advance-fee letter (a VIP's US$700M, a Reply-To
+//                  at another domain, thanks for an answer never sent)
 // Version: 0.9.1 - an attachment is a program when RunsCodeWhenOpened says so: scripts,
 //                  shortcuts, installers, disk images on every platform
 // Version: 0.9.0 - fake invoices: a payment reminder whose "invoice" is an .html page
@@ -1233,6 +1235,77 @@ TEST(abandoned_baggage_advance_fee_is_a_scam) {
     REQUIRE(r.Has("advance-fee-fraud"));
     REQUIRE(r.Has("reply-elsewhere"));
     REQUIRE(r.level == ThreatLevel::Scam);
+}
+
+// The "fund placement" letter: a VIP's US$700M for a fund manager to receive
+// and invest, sent through a hijacked mailbox that passes every check, with
+// the replies going to another domain. No estate, no fee - yet.
+namespace {
+const char* kFundPlacementBody =
+    "-- \r\nDear Sir/ Madam\r\n\r\nThanks for your quick response.\r\n\r\n"
+    "A top VIP in one of the African Countries is in dire need of an \r\n"
+    "entrepreneur or fund manager that can confidently receive and manage the \r\n"
+    "sum of US$700M (Seven Hundred Million Dollars Only) with a reasonable \r\n"
+    "return on investment annually.\r\n\r\n"
+    "Please should you find this offer interesting, kindly revert back to me \r\n"
+    "so we can discuss modalities that will perfect the transfer of the funds \r\n"
+    "to any account you may deem safe.\r\n\r\n"
+    "Note: For your eligibility to handle this significant huge funds, you \r\n"
+    "would have to own a company and operational bank account where the fund \r\n"
+    "shall be transferred into for the investment purposes.\r\n\r\n"
+    "Regards,\r\nMr. Schneider Williams\r\n";
+} // namespace
+
+TEST(a_vips_millions_to_be_received_and_invested_is_advance_fee) {
+    const std::string raw = std::string(
+        "Authentication-Results: mta.yahoo.com;\r\n"
+        " dkim=pass header.i=@innink.co.uk header.s=default;\r\n"
+        " spf=pass smtp.mailfrom=innink.co.uk;\r\n"
+        " dmarc=pass(p=NONE) header.from=innink.co.uk;\r\n"
+        "MIME-Version: 1.0\r\n"
+        "Date: Wed, 16 Dec 2026 02:05:37 +0000\r\n"
+        "From: Schneider Williams <no-reply@innink.co.uk>\r\n"
+        "To: undisclosed-recipients:;\r\n"
+        "Subject: Important Investment Discussion\r\n"
+        "Reply-To: info@teamtrack.co.tz\r\n"
+        "Message-ID: <46da8458b6a9e15e4af4dc310b612669@innink.co.uk>\r\n"
+        "Content-Type: text/plain; charset=US-ASCII; format=flowed\r\n"
+        "Content-Transfer-Encoding: 7bit\r\n\r\n") + kFundPlacementBody;
+    const ThreatReport r = ScanRawMessage(raw);
+    REQUIRE(r.Has("advance-fee-fraud"));
+    REQUIRE(r.level == ThreatLevel::Scam);
+    const std::string why = r.Summary();
+    REQUIRE(why.find("us$700m") != std::string::npos);
+    REQUIRE(why.find("teamtrack.co.tz") != std::string::npos);
+    REQUIRE(why.find("thanks for your quick response") != std::string::npos);
+}
+
+TEST(the_fund_placement_story_alone_is_a_scam) {
+    // No Reply-To, no thank-you: the money and the placement still need a
+    // second look, and the placement with the thanks is the scam.
+    ScanInput in = Letter("Schneider Williams <s.williams@mailbox.example>",
+                          "Important Investment Discussion", kFundPlacementBody);
+    in.body = "A top VIP needs a fund manager to receive and manage US$700M.";
+    REQUIRE(ScanMessage(in).Has("advance-fee-fraud"));
+    REQUIRE(ScanMessage(in).level >= ThreatLevel::Suspicious);
+    in.body = kFundPlacementBody;
+    REQUIRE(ScanMessage(in).level == ThreatLevel::Scam);
+}
+
+TEST(a_thank_you_or_a_reply_to_alone_is_not_advance_fee) {
+    // The headers' ingredients need the letter's own story: an ordinary reply
+    // that thanks, about a big sum, routed to a help desk, is no scam.
+    ScanInput in = Letter("Erika <erika@firm.example>", "Budget",
+                          "Thanks for your quick response. The budget is $12,000,000.");
+    in.replyTo = "office@helpdesk.example";
+    REQUIRE(!ScanMessage(in).Has("advance-fee-fraud"));
+    // A fund manager's newsletter that answers a thread is not a pretended reply.
+    ScanInput news = Letter("Desk <desk@fund.example>", "Your question",
+                            "Thank you for your response. Our fund manager reviewed the "
+                            "$5 million allocation.");
+    news.inReplyTo = "<abc@reader.example>";
+    const ThreatReport n = ScanMessage(news);
+    REQUIRE(n.level < ThreatLevel::Scam);
 }
 
 TEST(the_senders_own_address_in_the_body_is_not_reply_elsewhere) {

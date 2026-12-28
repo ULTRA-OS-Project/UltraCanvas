@@ -9,6 +9,14 @@
 // segment's glyph at the left padding instead of the segment's centre, 3px
 // right of centre in a 30px segment.
 //
+// The glyphs are masks in the text colour, so they read in the dark look: the
+// selected view's is looked for as what stands apart from the accent face.
+//
+// The tree opens with the folders pinned into UltraFiler's tree
+// (UltraCanvasFilerPins.h): a "Pinned" section, open, above the places -
+// the tree's pins only, not UltraFiler's favourite folders, and none whose
+// folder is gone.
+//
 // The hover icon menu (Copy / Cut / Rename / Delete on the hovered file) is a
 // file manager's toolbar; a picker turns it off unless the caller asks for it
 // (FileDialogConfig::hoverIconMenu).
@@ -49,12 +57,14 @@
 // where a skip would read as a pass and fails instead. Plain ctest has no
 // display, so until that step ran it nothing did: "its rows scaled down with
 // the type" failed on every display from 0.9.541 to 2026-11-15 unseen.
+// Version: 1.11.0 - Keep transparency for every format that can hold it, honoured by the writer
+// Version: 1.10.0 - the settings dialog's last row is whole, for every type and type size
 // Version: 1.9.0 - a skip fails under ULTRACANVAS_TEST_DISPLAY_REQUIRED, and keeps earlier failures
 // Version: 1.8.1 - the settings-window check asks for the window's type size, not
 //                 for one below the dialog's own: since the kit follows the theme
 //                 the two are the same where no desktop names a font
 // Version: 1.8.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
@@ -65,6 +75,7 @@
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasFileDragIcon.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasFilerPins.h"
 #include "UltraCanvasFilerWidget.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasModalDialog.h"
@@ -76,6 +87,7 @@
 #include "UltraCanvasSlider.h"
 #include "UltraCanvasSpinner.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasTreeView.h"
 #ifdef HAS_LIBVIPS
 #include "../dialogs/UltraCanvasImageExportDialog.h"
@@ -127,10 +139,18 @@ static int failCount = 0;
 
 namespace {
 
-// The glyphs are drawn black; the button faces, the selected segment's blue
-// and the borders are all lighter than this.
+// The glyphs are drawn in the text colour, as masks: black on the light
+// faces, which with the borders are all lighter than this.
 bool IsInk(const Color& px) {
     return px.r < 100 && px.g < 100 && px.b < 100;
+}
+
+// The selected segment's glyph is in its own text colour on the accent - white
+// on blue in the light look, dark on a lighter blue in the dark: ink is what
+// stands well apart from that face.
+bool IsOffAccent(const Color& px) {
+    const Color face = UltraCanvasTheme::Current().roles.accent;
+    return std::abs(px.r - face.r) + std::abs(px.g - face.g) + std::abs(px.b - face.b) > 150;
 }
 
 struct InkBox {
@@ -141,12 +161,13 @@ struct InkBox {
 };
 
 // The dark pixels inside `area` (window coordinates).
-InkBox FindInk(UltraCanvasWindow* window, int x0, int y0, int x1, int y1) {
+InkBox FindInk(UltraCanvasWindow* window, int x0, int y0, int x1, int y1,
+               bool (*isInk)(const Color&) = IsInk) {
     InkBox box;
     for (int y = y0; y < y1; ++y) {
         for (int x = x0; x < x1; ++x) {
             Color px;
-            if (!window->GetPixelColor(x, y, px) || !IsInk(px)) continue;
+            if (!window->GetPixelColor(x, y, px) || !isInk(px)) continue;
             if (!box.found) {
                 box = {true, x, y, x, y};
             } else {
@@ -421,8 +442,29 @@ int main() {
              UltraCanvasFileLoader::HasSaveSettings("jpg") &&
              UltraCanvasFileLoader::HasSaveSettings(".JPEG") &&
              UltraCanvasFileLoader::HasSaveSettings("/home/me/my.pictures/photo.jpe"));
-        TEST("BMP is written without options, so it has none",
-             !UltraCanvasFileLoader::HasSaveSettings("picture.bmp"));
+        TEST("Radiance HDR is written without options, so it has none",
+             !UltraCanvasFileLoader::HasSaveSettings("picture.hdr"));
+        {
+            // What can hold an alpha channel offers to leave it out.
+            std::string without, with;
+            for (const char* ext : {"png", "webp", "avif", "heif", "gif", "tif", "jxl", "jp2", "bmp", "ico", "qoi",
+                                    "tga", "exr", "psd", "sgi", "ff"}) {
+                FileSaveFormat format;
+                if (!UltraCanvasFileLoader::FindSaveFormat(ext, format) || !format.FindSetting("transparency"))
+                    without += std::string(" ") + ext;
+            }
+            for (const char* ext : {"jpg", "ppm", "pcx", "hdr", "fits", "dpx", "cin"}) {
+                FileSaveFormat format;
+                if (UltraCanvasFileLoader::FindSaveFormat(ext, format) && format.FindSetting("transparency"))
+                    with += std::string(" ") + ext;
+            }
+            TEST("Every format with transparency can leave it out" + (without.empty() ? "" : " - not:" + without),
+                 without.empty());
+            TEST("It is kept unless told otherwise, but in a BMP, which few programs read with it",
+                 UltraCanvasFileLoader::GetSaveSettings("qoi").GetBool("transparency") &&
+                 !UltraCanvasFileLoader::GetSaveSettings("bmp").GetBool("transparency", true));
+            TEST("... and none without it offers to" + (with.empty() ? "" : " - but:" + with), with.empty());
+        }
         TEST("Neither has a type the framework does not write",
              !UltraCanvasFileLoader::HasSaveSettings("notes.txt") &&
              !UltraCanvasFileLoader::HasSaveSettings("noextension"));
@@ -462,14 +504,14 @@ int main() {
              options.format == UCImageSaveFormat::JPEG && options.jpeg.quality == 100 &&
              options.jpeg.progressive && options.jpeg.optimizeHuffman);
         TEST("A format without settings still has the writer's format",
-             UltraCanvasFileLoader::GetImageExportOptions("x.bmp", options) &&
-             options.format == UCImageSaveFormat::BMP);
+             UltraCanvasFileLoader::GetImageExportOptions("x.hdr", options) &&
+             options.format == UCImageSaveFormat::HDR);
         TEST("A type the image writer does not write has no options",
              !UltraCanvasFileLoader::GetImageExportOptions("notes.txt", options));
         {
-            FileSaveFormat bmp;
-            TEST("BMP is a bitmap format with no settings",
-                 UltraCanvasFileLoader::FindSaveFormat("x.bmp", bmp) && bmp.bitmap && bmp.settings.empty());
+            FileSaveFormat hdr;
+            TEST("Radiance HDR is a bitmap format with no settings",
+                 UltraCanvasFileLoader::FindSaveFormat("x.hdr", hdr) && hdr.bitmap && hdr.settings.empty());
             FileSaveImageSize half;
             half.width = 300;
             half.height = 200;
@@ -541,6 +583,37 @@ int main() {
                  UltraCanvasFileLoader::GetImageExportOptions(file, smaller, sized) &&
                  doc.SaveToFile(file, error, &sized) && reopened.LoadFromFile(file, error) &&
                  reopened.GetWidth() == 32 && reopened.GetHeight() == 16);
+
+            // Keep transparency does what it says in every format this build
+            // writes that has it: on, a see-through picture reads back
+            // see-through; off, it is opaque, on white.
+            std::string lost, kept;
+            for (const FileSaveFormat& format : UltraCanvasFileLoader::GetSaveFormats()) {
+                if (!format.FindSetting("transparency") || !UltraCanvasFileLoader::CanSaveImage(format.Key())) continue;
+                for (const bool keep : {true, false}) {
+                    // Red on the left, see-through on the right.
+                    UCRasterDocument clear(48, 48, RasterPixel(0, 0, 0, 0));
+                    for (int y = 0; y < 48; ++y)
+                        for (int x = 0; x < 16; ++x) clear.GetActiveLayer()->SetPixel(x, y, RasterPixel(200, 30, 30));
+                    const std::string out = PathToUtf8(store / (std::string(keep ? "keep." : "drop.") + format.Key()));
+                    FileSaveSettings s = UltraCanvasFileLoader::GetSaveSettings(format.Key());
+                    s.SetBool("transparency", keep);
+                    UCImageSave::ImageExportOptions o;
+                    UCRasterDocument back;
+                    if (!UltraCanvasFileLoader::GetImageExportOptions(out, s, o) || !clear.SaveToFile(out, error, &o)) {
+                        lost += " " + format.Key() + "(not written)";
+                        break;
+                    }
+                    // A type this build writes and does not read is not looked at.
+                    if (!back.LoadFromFile(out, error)) break;
+                    const RasterPixel p = back.Flatten()->GetPixel(40, 24);
+                    if (keep && p.a != 0) lost += " " + format.Key();
+                    if (!keep && (p.a != 255 || p.r < 250 || p.g < 250 || p.b < 250)) kept += " " + format.Key();
+                }
+            }
+            TEST("Keep transparency keeps it, in every format this build writes" +
+                 (lost.empty() ? "" : " - not:" + lost), lost.empty());
+            TEST("... and without it the picture is on white" + (kept.empty() ? "" : " - not:" + kept), kept.empty());
         }
 #endif
 
@@ -568,8 +641,15 @@ int main() {
                  UltraCanvasFileLoader::GetSaveSettings("gif").Get("colours") == "16");
             UCImageSave::ImageExportOptions bmp;
             bmp.format = UCImageSaveFormat::BMP;
+            bmp.preserveTransparency = true;
+            TEST("A BMP's one setting is its transparency",
+                 UltraCanvasFileLoader::SetImageExportOptions(bmp) &&
+                 UltraCanvasFileLoader::GetImageExportOptions("x.bmp", back) && back.preserveTransparency);
+            UltraCanvasFileLoader::ResetSaveSettings("bmp");
+            UCImageSave::ImageExportOptions hdr;
+            hdr.format = UCImageSaveFormat::HDR;
             TEST("A format written without options has nothing to store",
-                 !UltraCanvasFileLoader::SetImageExportOptions(bmp));
+                 !UltraCanvasFileLoader::SetImageExportOptions(hdr));
             UltraCanvasFileLoader::ResetSaveSettings("tif");
             UltraCanvasFileLoader::ResetSaveSettings("gif");
         }
@@ -599,6 +679,21 @@ int main() {
     std::ofstream(scratch / "listing" / "other.png") << "not really either";
     RedirectSettingsFolder(scratch / "config");
 
+    // UltraFiler's pins, as it writes them (UltraFilerFavorites.h): a folder
+    // pinned into its tree, a folder that is only a favourite, and a tree pin
+    // whose folder is gone.
+    fs::create_directories(scratch / "pinned" / "Projects" / "Inside", ec);
+    const std::string pinnedFolder = PathToUtf8(scratch / "pinned" / "Projects");
+    {
+        const fs::path pins = FilerPinsFile();
+        fs::create_directories(pins.parent_path(), ec);
+        std::ofstream out(pins);
+        out << "# UltraFiler Favorites\n"
+            << "folder\t1700000000\t" << PathToUtf8(scratch / "listing") << "\n"
+            << "tree\t1700000001\t" << pinnedFolder << "\n"
+            << "tree\t1700000002\t" << PathToUtf8(scratch / "pinned" / "Gone") << "\n";
+    }
+
     UltraCanvasApplication app;
     if (!app.Initialize("FileDialogTest")) SKIP_ALL("the application would not initialise");
     UltraCanvasDialogManager::SetUseNativeDialogs(false);
@@ -611,6 +706,35 @@ int main() {
     if (!dialog) SKIP_ALL("the file dialog could not be created");
     UltraCanvasDialogManager::ShowDialog(dialog, nullptr, nullptr);
     for (int frame = 0; frame < 4; ++frame) dialog->UpdateAndRender();
+
+    std::cerr << "\n--- Pinned folders ---" << std::endl;
+    {
+        TEST("The pins read are the tree's, of folders that exist",
+             ReadFilerTreePins() == std::vector<std::string>{pinnedFolder});
+        auto* tree = dynamic_cast<UltraCanvasTreeView*>(dialog->FindChildById("FileDialogFolders"));
+        TreeNode* root = tree ? tree->GetRootNode() : nullptr;
+        TreeNode* section = root && !root->children.empty() ? root->children.front().get() : nullptr;
+        TEST("The tree opens with a Pinned section", section && section->data.text == "Pinned");
+        if (section && tree) {
+            TEST("... open", section->IsExpanded());
+            TEST("... holding the one folder pinned into UltraFiler's tree",
+                 section->children.size() == 1 &&
+                 section->children.front()->data.text == "Projects");
+            TreeNode* pin = section->children.size() == 1 ? section->children.front().get() : nullptr;
+            if (pin) {
+                TEST("The pinned folder shows its path on hover", pin->data.tooltip == pinnedFolder);
+                tree->ExpandNode(pin);
+                TEST("... and opens to its own folders",
+                     pin->children.size() == 1 && pin->children.front()->data.text == "Inside");
+                auto* crumb = dynamic_cast<UltraCanvasBreadcrumb*>(dialog->FindChildById("FileDialogPath"));
+                tree->SelectNode(pin);
+                TEST("A click on it opens it in the dialog",
+                     crumb && crumb->GetTooltip() == Canonical(PathFromUtf8(pinnedFolder)));
+                // Back for what follows.
+                dialog->SetCurrentDirectory(config.initialDirectory);   // win32-name-ok: the test includes no <windows.h> and calls the name UltraCanvasModalDialog.h declares
+            }
+        }
+    }
 
     std::cerr << "\n--- Up button ---" << std::endl;
     {
@@ -663,7 +787,12 @@ int main() {
                 const int left = static_cast<int>(std::lround(r.x)) + first;
                 const int right = static_cast<int>(std::lround(r.x)) + last;
                 // One pixel in from each side: the separators are not ink.
-                const InkBox ink = FindInk(dialog.get(), left + 1, y0, right, y1);
+                // The selected segment's light glyph is looked for inside its
+                // rounded corners, outside which the light panel shows.
+                const bool selected = i == views->GetSelectedIndex();
+                const int inset = selected ? static_cast<int>(std::ceil(st.cornerRadius)) : 0;
+                const InkBox ink = FindInk(dialog.get(), left + 1 + inset, y0, right - inset, y1,
+                                           selected ? IsOffAccent : IsInk);
                 const std::string name = "View " + std::to_string(i + 1);
                 TEST(name + ": its glyph is drawn", ink.found);
                 if (!ink.found) continue;
@@ -998,6 +1127,12 @@ int main() {
                 TEST("The path is a breadcrumb, as in UltraFiler, ending in that folder",
                      crumb && crumb->GetItemCount() >= 2 &&
                      crumb->GetItem(static_cast<int>(crumb->GetItemCount()) - 1)->text == "Dropped elsewhere");
+                std::vector<MenuItemData> menu;
+                if (crumb && crumb->GetItemCount())
+                    if (const auto& items = crumb->GetItem(static_cast<int>(crumb->GetItemCount()) - 1)->contextMenuProvider)
+                        menu = items();
+                TEST("... with Open folder and Copy path on a right-click",
+                     menu.size() == 2 && menu[0].label == "Open folder" && menu[1].label == "Copy path");
             }
             run.dialog->CloseDialog(DialogResult::Cancel);
 
@@ -1105,6 +1240,46 @@ int main() {
                               << ", width " << smaller.width << " / " << own.width << std::endl;
             }
 
+            // The dialog is sized for its rows before anything is measured, so
+            // a control taller than the row it was counted as pushes the last
+            // ones out: at Windows' 9 a slider's value stood 24 px in a 21 px
+            // row, and WebP's three sliders cut Keep transparency in half.
+            {
+                std::string cut;
+                for (const char* type : {"webp", "avif", "jxl", "png", "jpg", "tiff"}) {
+                    for (float fontSize : {9.0f, 10.0f, 12.0f, 15.0f}) {
+                        FileSaveFormat format;
+                        if (!UltraCanvasFileLoader::FindSaveFormat(type, format) || format.settings.empty()) continue;
+                        FileSavePicture picture;
+                        picture.width = 794;
+                        picture.height = 1123;
+                        const size_t count = UltraCanvasDialogManager::GetActiveDialogs().size();
+                        UltraCanvasFileLoader::ShowSaveSettingsDialog(type, picture, FileSaveImageSize(),
+                                                                      nullptr, nullptr, fontSize);
+                        const auto now = UltraCanvasDialogManager::GetActiveDialogs();
+                        auto shown = now.size() > count ? now.back() : nullptr;
+                        if (!shown) { cut += std::string(" ") + type + " (not shown)"; continue; }
+                        for (int frame = 0; frame < 3; ++frame) shown->UpdateAndRender();
+                        auto* form = shown->FindChildById("SaveSettingsForm");
+                        auto* last = shown->FindChildById("SaveSetting_" + format.settings.back().key);
+                        const float over = form && last ? last->GetBoundsInWindow().Bottom() -
+                                                          form->GetBoundsInWindow().Bottom() : 1000.0f;
+                        if (over > 0.5f)
+                            cut += " " + std::string(type) + "@" + std::to_string(static_cast<int>(fontSize)) + ":" +
+                                   std::to_string(static_cast<int>(std::lround(over))) + "px";
+                        const char* shotDir = std::getenv("ULTRACANVAS_SCREENSHOT_DIR");
+                        if (shotDir && std::string(type) == "webp" && fontSize == 9.0f) {
+                            WritePpm(shown.get(), static_cast<int>(shown->GetWidth()),
+                                     static_cast<int>(shown->GetHeight()),
+                                     std::string(shotDir) + "/save-settings-webp-9.ppm");
+                        }
+                        shown->CloseDialog(DialogResult::Cancel);
+                    }
+                }
+                TEST("Every setting is inside the dialog, at any type size", cut.empty());
+                if (!cut.empty()) std::cerr << "      past the end of the form:" << cut << std::endl;
+            }
+
             // The picture's size given: a Size row first, for this save only.
             auto openSettings = [&](SaveRun& r) -> std::shared_ptr<UltraCanvasModalDialog> {
                 auto* button = dynamic_cast<UltraCanvasButton*>(r.dialog->FindChildById("FileDialogSaveSettings"));
@@ -1188,8 +1363,8 @@ int main() {
                     TypeName(run, "picture." + drawings.front());
                     TEST("A drawing type shows the proportions alone", sizeLine() == "(4:3)");
                 }
-                TypeName(run, "picture.bmp");
-                TEST("BMP has no settings but its size: the button can be used",
+                TypeName(run, "picture.hdr");
+                TEST("Radiance HDR has no settings but its size: the button can be used",
                      !dynamic_cast<UltraCanvasButton*>(run.dialog->FindChildById("FileDialogSaveSettings"))->IsDisabled());
                 TEST("... and the size chosen holds for it", run.dialog->GetSaveImageSize().width == 100);
             }
@@ -1206,7 +1381,7 @@ int main() {
             }
             run.dialog->CloseDialog(DialogResult::Cancel);
 
-            // Without the picture's size: no Size row, and BMP has nothing.
+            // Without the picture's size: no Size row, and HDR has nothing.
             run = ShowSave(folder, "picture.png");
             TEST("Without the picture's size there is no size line",
                  run.dialog->FindChildById("FileDialogPictureSize") == nullptr);
@@ -1216,7 +1391,7 @@ int main() {
             if (top) top->CloseDialog(DialogResult::Cancel);
             if (auto* types = dynamic_cast<UltraCanvasDropdown*>(run.dialog->FindChildById("FileDialogType")))
                 types->SetSelectedIndex(3);
-            TypeName(run, "picture.bmp");
+            TypeName(run, "picture.hdr");
             TEST("... and a bitmap without settings has none to show",
                  dynamic_cast<UltraCanvasButton*>(run.dialog->FindChildById("FileDialogSaveSettings"))->IsDisabled());
             run.dialog->CloseDialog(DialogResult::Cancel);

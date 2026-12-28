@@ -1,5 +1,9 @@
 // include/UltraCanvasSpreadsheetTypes.h
 // Core type definitions for UltraCanvas Spreadsheet component
+// Version: 1.4.1 - DateTimeValue::FromDate takes months below 1 and above 12 (DATE(2024,14,1))
+// Version: 1.4.0 - NumberFormat::useFormatCode / UsesFormatCode: a format written by its code
+//                  (UltraCanvasSpreadsheetNumberFormat.h); a new sheet's columns are as wide as
+//                  LibreOffice's (DefaultColumnWidth 85, Excel's 64 stays ExcelColumnWidth)
 // Version: 1.3.1 - UndoActionType::RulesChange: conditional formats and validation rules changed
 // Version: 1.3.0 - conditional formats: ConditionalThreshold (colour scale and data bar points),
 //                  Top10 / AboveAverage settings, ApplyConditionalStyle (what a rule's style sets);
@@ -8,7 +12,7 @@
 // Version: 1.1.0 - PrintSettings: the rows and columns repeated on every printed page
 //                  (repeatRowsFirst / Last, repeatColumnsFirst / Last), kept by .xlsx and .ods
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -38,7 +42,11 @@ struct SpreadsheetLimits {
     static constexpr int MaxUndoLevels = 100;
     static constexpr int MaxColumnWidth = 255;     // In characters
     static constexpr int MaxRowHeight = 409;       // In points
-    static constexpr int DefaultColumnWidth = 64;  // In pixels
+    // A new sheet's column, in pixels: LibreOffice's 2.26 cm, room for
+    // "-1,481.11 €" and for a date.
+    static constexpr int DefaultColumnWidth = 85;
+    // What an Excel file that states no default width means: 8.43 characters.
+    static constexpr int ExcelColumnWidth = 64;
     static constexpr int DefaultRowHeight = 20;    // In pixels
     static constexpr int HeaderRowHeight = 24;
     static constexpr int RowHeaderWidth = 50;
@@ -101,6 +109,21 @@ inline std::string CellErrorToString(CellErrorType error) {
         case CellErrorType::Calc: return "#CALC!";
         default: return "#UNKNOWN!";
     }
+}
+
+// The error a program writes as `text` ("#N/A"; LibreOffice's "Err:502"
+// too); NoError when it is none.
+inline CellErrorType CellErrorFromString(const std::string& text) {
+    for (int e = static_cast<int>(CellErrorType::NoError) + 1; e <= static_cast<int>(CellErrorType::Calc); ++e) {
+        const CellErrorType error = static_cast<CellErrorType>(e);
+        if (error != CellErrorType::Unknown && CellErrorToString(error) == text) return error;
+    }
+    if (text.rfind("Err:", 0) != 0) return CellErrorType::NoError;
+    if (text == "Err:503") return CellErrorType::NumError;
+    if (text == "Err:524") return CellErrorType::ReferenceError;
+    if (text == "Err:525") return CellErrorType::NameError;
+    if (text == "Err:532") return CellErrorType::DivisionByZero;
+    return CellErrorType::ValueError;
 }
 
 // ============================================================================
@@ -290,7 +313,7 @@ struct DateTimeValue {
     void ToTime(int& hour, int& minute, int& second) const;
     
     // Get date part only (integer)
-    int GetDateSerial() const { return static_cast<int>(serialNumber); }
+    int GetDateSerial() const { return static_cast<int>(std::floor(serialNumber)); }
     
     // Get time part only (fraction)
     double GetTimeFraction() const { return serialNumber - GetDateSerial(); }
@@ -469,7 +492,13 @@ struct NumberFormat {
     bool useThousandsSeparator = false;
     std::string currencySymbol = "$";
     bool currencySymbolAfter = false;  // place symbol after the amount, e.g. "1,234.00 €"
-    bool negativeRed = false;
+    bool negativeRed = false;          // negative values in red, in every category
+    // formatCode writes the value itself, as the fields above cannot say all
+    // of it: a document's 0.0 "kg" or DD. MMMM YYYY. Category Custom always does.
+    bool useFormatCode = false;
+    bool UsesFormatCode() const {
+        return (useFormatCode || category == NumberFormatCategory::Custom) && !formatCode.empty();
+    }
 
     // Predefined formats
     static NumberFormat General() { return NumberFormat(); }
@@ -861,7 +890,10 @@ struct ColumnFilter {
 struct AutoFilter {
     CellRange range;
     std::vector<ColumnFilter> columnFilters;
-    std::vector<int> hiddenRows;        // Rows hidden by filter
+    std::vector<int> hiddenRows;        // Rows hidden by filter, ascending
+    // The file filters by something else too (a condition not read here):
+    // the rows it hides in the range are the filter's.
+    bool otherConditions = false;
     bool enabled = false;
 };
 
@@ -1076,7 +1108,10 @@ enum class UndoActionType {
 // Parse cell address from A1 notation
 inline CellAddress CellAddress::FromString(const std::string& str) {
     CellAddress result;
-    if (str.empty()) return result;
+    if (str.empty()) {
+        result.row = -1;   // no reference, not A1
+        return result;
+    }
     
     std::string s = str;
     
@@ -1146,7 +1181,7 @@ inline CellAddress CellAddress::FromString(const std::string& str) {
     
     // More digits than any sheet has rows is no reference (and would not
     // fit an int).
-    if (rowStr.empty() || rowStr.size() > 9) {
+    if (rowStr.empty() || rowStr.size() > 9 || i != s.length()) {   // "A1x" neither
         result.row = -1;  // Invalid
         return result;
     }
@@ -1171,7 +1206,12 @@ inline CellRange CellRange::FromString(const std::string& str) {
 // DateTimeValue implementations
 inline DateTimeValue DateTimeValue::FromDate(int year, int month, int day) {
     // Calculate days since December 30, 1899
-    // Using a simplified algorithm
+    // Using a simplified algorithm, for months 1 to 12: any other is a month
+    // of another year (13 is January of the next, 0 December of the last).
+    int months = month - 1;
+    int years = months >= 0 ? months / 12 : -((11 - months) / 12);
+    year += years;
+    month = months - years * 12 + 1;
     int a = (14 - month) / 12;
     int y = year + 4800 - a;
     int m = month + 12 * a - 3;
@@ -1217,10 +1257,11 @@ inline void DateTimeValue::ToDate(int& year, int& month, int& day) const {
 }
 
 inline void DateTimeValue::ToTime(int& hour, int& minute, int& second) const {
-    double timeValue = GetTimeFraction() * 86400.0;
-    hour = static_cast<int>(timeValue) / 3600;
-    minute = (static_cast<int>(timeValue) % 3600) / 60;
-    second = static_cast<int>(timeValue) % 60;
+    // 12:30 is stored as 0.520833333333333, a hair before it: not 12:29:59.
+    const int seconds = std::min(86399, static_cast<int>(GetTimeFraction() * 86400.0 + 0.0005));
+    hour = seconds / 3600;
+    minute = seconds % 3600 / 60;
+    second = seconds % 60;
 }
 
 // NumberFormat factory implementations

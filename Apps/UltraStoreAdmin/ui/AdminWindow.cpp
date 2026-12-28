@@ -1,6 +1,13 @@
 // Apps/UltraStoreAdmin/ui/AdminWindow.cpp
 // The shell, the store's pages (Overview, Settings, Keys, Publish) and the
 // worker thread; the component form is in AdminComponentPage.cpp.
+// Version: 0.11.0 - Waiting: what waits for the operator at the portal (AdminWaitingPage.cpp)
+// Version: 0.10.0 - the design's unit (AdminTheme.h 0.5.0): every length through Theme::Px or a helper that takes the
+//                   design's pixels; RebuildShell builds the window again when the unit changes while it is open,
+//                   an open form kept through its draft; the first and least window sizes at the unit
+// Version: 0.9.1 - the theme's type (AdminTheme.h 0.4.0)
+// Version: 0.9.0 - a dark look: the shell, the charts, the rows and the status line take the look in force and follow a change
+// Version: 0.8.0 - Settings > Display > Theme: System, Light or Dark for UltraStoreAdmin alone
 // Version: 0.7.0 - the Apps and components page
 // Version: 0.6.0 - the Overview as the dashboard
 // Version: 0.6.0 - the Marketplace page, the notices banner and Sync sales removed with the services they spoke to (2026-12-04)
@@ -23,12 +30,15 @@
 #include "Translation.h"
 
 #include "UltraCanvasAlert.h"
+#include "UltraCanvasAppLookChoice.h"
+#include "UltraCanvasDropdown.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cctype>
 #include <sstream>
 #include <fstream>
@@ -44,6 +54,7 @@ namespace UltraStoreAdmin::Ui {
 namespace {
 
 constexpr const char* kOverview = "overview";
+constexpr const char* kWaiting = "waiting";
 constexpr const char* kApps = "apps";
 constexpr const char* kPublish = "publish";
 constexpr const char* kKeys = "keys";
@@ -78,7 +89,7 @@ std::shared_ptr<UltraCanvasContainer> MakeScrollList(const std::string& id) {
     style.autoShowScrollbars = true;
     style.autoShowHorizontalScrollbar = false;
     list->SetContainerStyle(style);
-    list->layout.SetFlexColumn().SetFlexGap(Theme::kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    list->layout.SetFlexColumn().SetFlexGap(Theme::Px(Theme::kGap)).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     list->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     list->SetPadding(2, 16, 2, 2);
     return list;
@@ -88,6 +99,20 @@ std::string Joined(const std::vector<std::string>& lines) {
     std::string out;
     for (const std::string& l : lines) out += (out.empty() ? "" : "\n") + l;
     return out;
+}
+
+// A bar chart in the look in force, and again when the look changes.
+void ChartLook(const std::shared_ptr<UltraCanvasBarChartElement>& chart) {
+    UltraCanvasThemeFollow::Style(chart, "look", [](UltraCanvasBarChartElement& c, const UltraCanvasTheme&) {
+        c.SetBarColor(Theme::Accent());
+        c.SetBackgroundColor(Theme::Panel());
+        c.SetPlotAreaColor(Theme::Panel());
+        c.SetGridColor(Theme::Border());
+        c.SetPlotBorderColor(Theme::BorderStrong());
+        c.SetAxisColor(Theme::TextSecondary());
+        c.SetValueLabelColor(Theme::TextPrimary());
+        c.SetEmptyMessageColor(Theme::TextSecondary());
+    });
 }
 
 bool WriteTextFile(const std::string& path, const std::string& text) {
@@ -104,6 +129,7 @@ AdminWindow::AdminWindow(UltraCanvasApplication& app, std::string storeDirUtf8) 
 }
 
 AdminWindow::~AdminWindow() {
+    StopPortal();
     alive_.reset();
     if (worker_.joinable()) worker_.join();
 }
@@ -124,15 +150,29 @@ bool AdminWindow::Create() {
 
     WindowConfig config;
     config.title = "UltraStoreAdmin " ULTRASTOREADMIN_VERSION;   // the product's name and version: not translated
-    config.width = 1240;
-    config.height = 800;
-    config.minWidth = kMinWidth;
-    config.minHeight = kMinHeight;
-    config.backgroundColor = Theme::kPageBackground;
+    // The design's sizes at the unit in force (AdminTheme.h): the least no
+    // more than a small screen holds, the window no more than this one.
+    minWidth_ = std::min(1280, static_cast<int>(Theme::Px(static_cast<float>(kMinWidth))));
+    minHeight_ = std::min(720, static_cast<int>(Theme::Px(static_cast<float>(kMinHeight))));
+    config.width = std::max(minWidth_, static_cast<int>(Theme::Px(1240)));
+    config.height = std::max(minHeight_, static_cast<int>(Theme::Px(800)));
+    config.minWidth = minWidth_;
+    config.minHeight = minHeight_;
+    config.backgroundColor = Theme::PageBackground();
     window_ = CreateWindow(config);
     if (!window_) return false;
+    int screenWidth = 0, screenHeight = 0;
+    window_->GetScreenSize(screenWidth, screenHeight);
+    if (screenWidth > 0 && screenHeight > 0 && (config.width > screenWidth || config.height > screenHeight)) {
+        config.width = std::min(config.width, screenWidth);
+        config.height = std::min(config.height, screenHeight);
+        window_->SetWindowSize(config.width, config.height);
+    }
 
     BuildShell();
+    shellUnit_ = Theme::Unit();
+    // After every change of the theme: has the unit moved?
+    UltraCanvasThemeFollow::Style(window_, "unit", [this](UltraCanvasWindow&, const UltraCanvasTheme&) { FollowUnit(); });
     LayoutForSize(static_cast<float>(config.width), static_cast<float>(config.height));
     window_->onWindowResize = [this](int w, int h) { LayoutForSize(static_cast<float>(w), static_cast<float>(h)); };
     window_->onWindowClosing = [this]() { return OnClosing(); };
@@ -142,6 +182,7 @@ bool AdminWindow::Create() {
     LoadSettingsPage();
     RefreshKeysPage();
     ShowPage(kOverview);
+    StartPortal();
     if (!storeError_.empty()) SetStatus(TrF("The admin store could not be opened: {0}", storeError_), true);
     return true;
 }
@@ -150,19 +191,71 @@ void AdminWindow::Show() {
     if (window_) window_->Show();
 }
 
+void AdminWindow::FollowUnit() {
+    if (!window_ || !root_ || shellRebuildPosted_ || std::fabs(Theme::Unit() - shellUnit_) < 0.001f) return;
+    // Not from inside the theme's change: the next turn of the loop.
+    shellRebuildPosted_ = true;
+    std::weak_ptr<int> token = alive_;
+    app_.PostToUIThread([this, token]() {
+        if (token.expired()) return;
+        shellRebuildPosted_ = false;
+        RebuildShell();
+    });
+}
+
+void AdminWindow::RebuildShell() {
+    if (!window_ || !root_) return;
+    // A job's end writes into the controls it started from: after it (RunJob).
+    if (busy_) { shellRebuildPending_ = true; return; }
+    const std::string page = currentPage_;
+    const bool onForm = page == kComponent;
+    const bool dirty = draftDirty_, isNew = draftIsNew_;
+    if (onForm) {
+        std::string ignored;
+        ReadForm(ignored);   // what the form holds goes into the draft, as far as it reads
+    }
+    const float width = root_->GetWidth(), height = root_->GetHeight();
+    window_->RemoveChild(root_);
+    pages_.clear();
+    settingInputs_.clear();
+
+    BuildShell();
+    shellUnit_ = Theme::Unit();
+
+    ReloadComponents();
+    RefreshOverview();
+    LoadSettingsPage();
+    RefreshKeysPage();
+    RefreshWaiting();
+    if (onForm) {
+        FillForm();
+        draftDirty_ = dirty;
+        draftIsNew_ = isNew;
+        ShowPage(kComponent);
+        if (!isNew && sidebar_->GetSelectedId() != kItemPrefix + draft_.id) sidebar_->Select(kItemPrefix + draft_.id, false);
+    } else {
+        ShowPage(page.empty() ? std::string(kOverview) : page);
+    }
+    SetStatus(statusText_, statusIsError_);
+    LayoutForSize(width, height);
+}
+
 void AdminWindow::BuildShell() {
     root_ = Theme::Column("uaRoot", 0);
-    root_->SetBackgroundColor(Theme::kPageBackground);
+    Theme::Fill(root_, Theme::PageBackground);
     auto body = Theme::Row("uaBody", 0);
     body->layout.SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     body->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
 
-    sidebar_ = Theme::Pin(CreateSidebarNavigation("uaSidebar", 0, 0, 240, 0));
-    sidebar_->SetElementSize(CSSLayout::Dimension::Px(240), CSSLayout::Dimension::Auto());
+    sidebar_ = Theme::Pin(CreateSidebarNavigation("uaSidebar", 0, 0, Theme::Px(240), 0));
+    sidebar_->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(240)), CSSLayout::Dimension::Auto());
+    sidebar_->SetIconsAsMask(true);   // black line icons: in the item's ink, so they show on a dark look
     const int store = sidebar_->AddSection(Tr("Store"));
     sidebar_->AddItem(store, kOverview, Tr("Overview"), Theme::Icon("home.svg"));
+    sidebar_->AddItem(store, kWaiting, Tr("Waiting for you"), Theme::Icon("bell-icon.svg"));
     sidebar_->AddItem(store, kApps, Tr("Apps and components"), Theme::Icon("list-check.svg"));
     sidebar_->AddItem(store, kPublish, Tr("Publish"), Theme::Icon("folder-download.svg"));
+    sidebar_->SetItemIconInOwnColors(kPublish, true);   // a coloured folder among line icons
     sidebar_->AddItem(store, kKeys, Tr("Keys"), Theme::Icon("list-check.svg"));
     sidebar_->AddItem(store, kAffiliates, Tr("Affiliates and codes"), Theme::Icon("user-plus.svg"));
     sidebar_->AddItem(store, kFinance, Tr("Finance"), Theme::Icon("chart.svg"));
@@ -182,7 +275,9 @@ void AdminWindow::BuildShell() {
 
     pageHost_ = Theme::Column("uaPages", 0);
     pageHost_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    BuildWaitingBanner();
     BuildOverviewPage();
+    BuildWaitingPage();
     BuildAppsPage();
     BuildPublishPage();
     BuildAffiliatesPage();
@@ -195,10 +290,9 @@ void AdminWindow::BuildShell() {
     body->AddChild(pageHost_);
 
     auto statusRow = Theme::Row("uaStatusRow", 0);
-    statusRow->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(Theme::kStatusHeight));
-    statusRow->SetPadding(0, Theme::kPagePadding);
-    statusRow->SetBackgroundColor(Theme::kSurface);
-    statusRow->SetBorders(0.0f, Theme::kBorder, 0.0f);
+    statusRow->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(Theme::Px(Theme::kStatusHeight)));
+    statusRow->SetPadding(0, Theme::Px(Theme::kPagePadding));
+    Theme::Fill(statusRow, Theme::Panel);
     statusLabel_ = Theme::Caption("uaStatus", "");
     statusLabel_->SetWrap(TextWrap::WrapNone);
     statusLabel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -212,7 +306,7 @@ void AdminWindow::BuildShell() {
 std::shared_ptr<AdminWindow::Container> AdminWindow::BuildPage(const std::string& id, const std::string& title,
                                                                std::shared_ptr<Container>& header, std::shared_ptr<Container>& body) {
     auto page = Theme::Column(id, Theme::kGap);
-    page->SetPadding(Theme::kPagePadding);
+    page->SetPadding(Theme::Px(Theme::kPagePadding));
     page->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     header = Theme::Row(id + ".header", Theme::kGap);
     auto heading = Theme::Heading(id + ".title", title);
@@ -232,6 +326,8 @@ void AdminWindow::ShowPage(const std::string& id) {
     for (auto& [key, page] : pages_) page->SetVisible(key == id);
     if (id != kComponent && sidebar_->GetSelectedId() != id) sidebar_->Select(id, false);
     if (id == kOverview) RefreshOverview();
+    if (id == kWaiting) RefreshWaiting();
+    else if (waitingBanner_) RefreshWaitingBanner();
     if (id == kApps) RefreshAppsPage();
     if (id == kKeys) RefreshKeysPage();
     if (id == kPublish) RefreshKeysPage();
@@ -244,15 +340,17 @@ void AdminWindow::ShowPage(const std::string& id) {
 void AdminWindow::LayoutForSize(float width, float height) {
     if (!root_) return;
     root_->SetElementAbsolutePosition(Point2Df(0.0f, 0.0f));
-    root_->SetElementSize(Size2Df(std::max(static_cast<float>(kMinWidth), width), std::max(static_cast<float>(kMinHeight), height)));
+    root_->SetElementSize(Size2Df(std::max(static_cast<float>(minWidth_), width), std::max(static_cast<float>(minHeight_), height)));
     root_->InvalidateLayout();
     if (window_) window_->AddDirtyRectangle(Rect2Di(0, 0, static_cast<int>(width), static_cast<int>(height)));
 }
 
 void AdminWindow::SetStatus(const std::string& text, bool isError) {
+    statusText_ = text;
+    statusIsError_ = isError;
     if (!statusLabel_) return;
     statusLabel_->SetText(text);
-    statusLabel_->SetTextColor(isError ? Theme::kDanger : Theme::kTextSecondary);
+    Theme::Ink(statusLabel_, isError ? Theme::Danger : Theme::TextSecondary);
     statusLabel_->RequestRedraw();
 }
 
@@ -323,10 +421,10 @@ void AdminWindow::BuildOverviewPage() {
     tiles->layout.SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     auto tile = [&tiles](const std::string& id, const std::string& title, std::shared_ptr<Label>& value, std::shared_ptr<Label>& sub) {
         auto surface = Theme::Surface(id, 4.0f);
-        surface->SetElementSize(CSSLayout::Dimension::Px(220), CSSLayout::Dimension::Auto());
+        surface->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(220)), CSSLayout::Dimension::Auto());
         surface->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
         surface->AddChild(Theme::Caption(id + ".title", title));
-        value = Theme::Text(id + ".value", "", 24.0f, FontWeight::Bold, Theme::kTextPrimary, Theme::kDisplayFont);
+        value = Theme::Text(id + ".value", "", 24.0f, FontWeight::Bold, Theme::TextPrimary, Theme::Face::Display);
         surface->AddChild(value);
         sub = Theme::Caption(id + ".sub", "");
         surface->AddChild(sub);
@@ -344,18 +442,14 @@ void AdminWindow::BuildOverviewPage() {
     overviewChartCaption_ = Theme::Caption("uaO.ch.caption", "");
     chart->AddChild(overviewChartCaption_);
     overviewChartData_ = std::make_shared<ChartDataVector>();
-    overviewChart_ = Theme::Pin(CreateBarChartElement("uaO.chart", 0, 0, 600, 200));
-    overviewChart_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(200));
+    overviewChart_ = Theme::Pin(CreateBarChartElement("uaO.chart", 0, 0, Theme::Px(600), Theme::Px(200)));
+    overviewChart_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(Theme::Px(200)));
     overviewChart_->SetDataSource(overviewChartData_);
     overviewChart_->SetXAxisLabelMode(XAxisLabelMode::DataLabel);
-    overviewChart_->SetBarColor(Theme::kAccent);
     overviewChart_->SetBarBorderWidth(0.0);
     overviewChart_->SetBarSpacing(0.35);
-    overviewChart_->SetBackgroundColor(Theme::kSurface);
-    overviewChart_->SetPlotAreaColor(Theme::kSurface);
-    overviewChart_->SetGridColor(Theme::kBorder);
     overviewChart_->SetEmptyMessage(Tr("No sale yet."));
-    overviewChart_->SetEmptyMessageColor(Theme::kTextSecondary);
+    ChartLook(overviewChart_);
     chart->AddChild(overviewChart_);
     body->AddChild(chart);
 
@@ -363,7 +457,7 @@ void AdminWindow::BuildOverviewPage() {
     auto row1 = Theme::Row("uaO.row1", Theme::kGap, true);
     row1->layout.SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     auto top = Theme::Surface("uaO.top", Theme::kInnerGap);
-    top->SetElementSize(CSSLayout::Dimension::Px(420), CSSLayout::Dimension::Auto());
+    top->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(420)), CSSLayout::Dimension::Auto());
     top->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     auto topHead = Theme::Row("uaO.top.head", Theme::kInnerGap);
     auto topTitle = Theme::Text("uaO.top.title", Tr("Top apps, 30 days"), 14.0f, FontWeight::Bold);
@@ -377,7 +471,7 @@ void AdminWindow::BuildOverviewPage() {
     top->AddChild(overviewTopApps_);
     row1->AddChild(top);
     auto latest = Theme::Surface("uaO.sales", Theme::kInnerGap);
-    latest->SetElementSize(CSSLayout::Dimension::Px(360), CSSLayout::Dimension::Auto());
+    latest->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(360)), CSSLayout::Dimension::Auto());
     latest->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     latest->AddChild(Theme::Text("uaO.sales.title", Tr("Latest sales"), 14.0f, FontWeight::Bold));
     overviewSales_ = Theme::Column("uaO.sales.items", 4.0f);
@@ -389,7 +483,7 @@ void AdminWindow::BuildOverviewPage() {
     auto row2 = Theme::Row("uaO.row2", Theme::kGap, true);
     row2->layout.SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     auto publish = Theme::Surface("uaO.pub", Theme::kInnerGap);
-    publish->SetElementSize(CSSLayout::Dimension::Px(300), CSSLayout::Dimension::Auto());
+    publish->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(300)), CSSLayout::Dimension::Auto());
     publish->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     publish->AddChild(Theme::Text("uaO.pub.title", Tr("Last publish"), 14.0f, FontWeight::Bold));
     overviewPublish_ = Theme::Text("uaO.pub.text", "", 12.0f);
@@ -398,7 +492,7 @@ void AdminWindow::BuildOverviewPage() {
     publish->AddChild(overviewPublishWarnings_);
     row2->AddChild(publish);
     auto translations = Theme::Surface("uaO.tr", Theme::kInnerGap);
-    translations->SetElementSize(CSSLayout::Dimension::Px(300), CSSLayout::Dimension::Auto());
+    translations->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(300)), CSSLayout::Dimension::Auto());
     translations->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     translations->AddChild(Theme::Text("uaO.tr.title", Tr("Translations"), 14.0f, FontWeight::Bold));
     overviewTranslationsText_ = Theme::Caption("uaO.tr.text", "");
@@ -415,7 +509,7 @@ void AdminWindow::BuildOverviewPage() {
     translations->AddChild(overviewTranslate_);
     row2->AddChild(translations);
     auto keys = Theme::Surface("uaO.keys", Theme::kInnerGap);
-    keys->SetElementSize(CSSLayout::Dimension::Px(300), CSSLayout::Dimension::Auto());
+    keys->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(300)), CSSLayout::Dimension::Auto());
     keys->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     keys->AddChild(Theme::Text("uaO.keys.title", Tr("Signing keys"), 14.0f, FontWeight::Bold));
     overviewKeys_ = Theme::Column("uaO.keys.items", 4.0f);
@@ -429,13 +523,13 @@ void AdminWindow::BuildOverviewPage() {
     // ----- add an app or a component -----
     auto add = Theme::Surface("uaO.new", Theme::kGap);
     add->AddChild(Theme::Text("uaO.new.title", Tr("Add an app or a component"), 14.0f, FontWeight::Bold));
-    newId_ = Theme::Pin(CreateTextInput("uaO.id", 0, 0, 320, Theme::kControlHeight));
+    newId_ = Theme::Pin(CreateTextInput("uaO.id", 0, 0, Theme::Px(320), Theme::Px(Theme::kControlHeight)));
     newId_->SetPlaceholder("org.ultraos.myapp");
     add->AddChild(Theme::Field("uaO.idRow", Tr("Id (reverse DNS)"), newId_));
-    newName_ = Theme::Pin(CreateTextInput("uaO.name", 0, 0, 320, Theme::kControlHeight));
+    newName_ = Theme::Pin(CreateTextInput("uaO.name", 0, 0, Theme::Px(320), Theme::Px(Theme::kControlHeight)));
     newName_->SetPlaceholder(Tr("My App"));
     add->AddChild(Theme::Field("uaO.nameRow", Tr("Name"), newName_));
-    newKind_ = Theme::Pin(CreateDropdown("uaO.kind", 0, 0, 200, Theme::kControlHeight));
+    newKind_ = Theme::Pin(CreateDropdown("uaO.kind", 0, 0, Theme::Px(200), Theme::Px(Theme::kControlHeight)));
     newKind_->AddItem(Tr("App"), "app");
     newKind_->AddItem(Tr("Runtime"), "runtime");
     newKind_->AddItem(Tr("Library"), "library");
@@ -558,23 +652,23 @@ void AdminWindow::RefreshOverview() {
             auto row = Theme::Row(id, Theme::kInnerGap);
             auto name = Theme::Text(id + ".name", AppName(a.app), 13.0f, FontWeight::Bold);
             name->SetTooltip(a.app);
-            name->SetElementSize(CSSLayout::Dimension::Px(170), CSSLayout::Dimension::Auto());
+            name->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(170)), CSSLayout::Dimension::Auto());
             row->AddChild(name);
             const std::string paid = MoneyOf(a.totals.paid, currency);
             auto figures = Theme::Caption(id + ".figures", TrF("{0} sale(s) · {1} {2}", a.totals.sales, paid, currency));
-            figures->SetElementSize(CSSLayout::Dimension::Px(150), CSSLayout::Dimension::Auto());
+            figures->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(150)), CSSLayout::Dimension::Auto());
             row->AddChild(figures);
             int64_t cents = 0;
             DecimalCents(paid, cents);
             const int share = total > 0 ? static_cast<int>(std::min<int64_t>(100, (cents * 100 + total / 2) / total)) : 0;
             auto track = Theme::Row(id + ".track", 0);
-            track->SetElementSize(CSSLayout::Dimension::Px(140), CSSLayout::Dimension::Px(8));
-            track->SetBackgroundColor(Theme::kTrack);
-            track->SetBorders(0.0f, Theme::kTrack, 4.0f);
+            track->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(140)), CSSLayout::Dimension::Px(Theme::Px(8)));
+            Theme::Fill(track, Theme::Track);
+            Theme::Frame(track, 0.0f, Theme::Track, 4.0f);
             auto fill = Theme::Row(id + ".fill", 0);
-            fill->SetElementSize(CSSLayout::Dimension::Px(std::max(2.0f, 140.0f * static_cast<float>(share) / 100.0f)), CSSLayout::Dimension::Px(8));
-            fill->SetBackgroundColor(Theme::kAccent);
-            fill->SetBorders(0.0f, Theme::kAccent, 4.0f);
+            fill->SetElementSize(CSSLayout::Dimension::Px(std::max(2.0f, Theme::Px(140) * static_cast<float>(share) / 100.0f)), CSSLayout::Dimension::Px(Theme::Px(8)));
+            Theme::Fill(fill, Theme::Accent);
+            Theme::Frame(fill, 0.0f, Theme::Accent, 4.0f);
             track->AddChild(fill);
             row->AddChild(track);
             row->AddChild(Theme::Caption(id + ".share", std::to_string(share) + "%"));
@@ -661,7 +755,7 @@ void AdminWindow::RefreshOverview() {
 void AdminWindow::BuildAppsPage() {
     std::shared_ptr<Container> header, body;
     BuildPage(kApps, Tr("Apps and components"), header, body);
-    appsSearch_ = Theme::Pin(CreateTextInput("uaL.search", 0, 0, 240, Theme::kControlHeight));
+    appsSearch_ = Theme::Pin(CreateTextInput("uaL.search", 0, 0, Theme::Px(240), Theme::Px(Theme::kControlHeight)));
     appsSearch_->SetPlaceholder(Tr("Filter by name or id"));
     appsSearch_->onTextChanged = [this](const std::string&) { RefreshAppsPage(); };
     header->AddChild(appsSearch_);
@@ -675,12 +769,12 @@ void AdminWindow::BuildAppsPage() {
     appsFilter_->onSelectionChanged = [this](int) { RefreshAppsPage(); };
     body->AddChild(appsFilter_);
     auto table = Theme::Surface("uaL.table", 0.0f);
-    table->SetPadding(8.0f);
+    table->SetPadding(Theme::Px(8.0f));
     auto head = Theme::Row("uaL.head", Theme::kInnerGap);
-    head->SetPadding(6.0f, 8.0f);
+    head->SetPadding(Theme::Px(6.0f), Theme::Px(8.0f));
     auto column = [&head](const std::string& id, const std::string& title, float width) {
         auto label = Theme::Caption(id, title);
-        label->SetElementSize(CSSLayout::Dimension::Px(width), CSSLayout::Dimension::Auto());
+        label->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(width)), CSSLayout::Dimension::Auto());   // the design's pixels
         head->AddChild(label);
     };
     column("uaL.h.name", Tr("Name"), 190);
@@ -736,19 +830,18 @@ void AdminWindow::RefreshAppsPage() {
         ++shown;
         const std::string id = "uaL.row" + std::to_string(n++);
         auto row = Theme::Row(id, Theme::kInnerGap);
-        row->SetPadding(6.0f, 8.0f);
-        row->SetBorders(0.0f, Theme::kBorder, 0.0f);
-        if (n % 2 == 0) row->SetBackgroundColor(Theme::kSurfaceSoft);
-        auto cell = [&row](const std::string& cid, const std::string& text, float width, bool bold = false, const Color& color = Theme::kTextPrimary) {
+        row->SetPadding(Theme::Px(6.0f), Theme::Px(8.0f));
+        if (n % 2 == 0) Theme::Fill(row, Theme::PanelSoft);
+        auto cell = [&row](const std::string& cid, const std::string& text, float width, bool bold = false, Theme::Tone color = Theme::TextPrimary) {
             auto label = Theme::Text(cid, text, 12.0f, bold ? FontWeight::Bold : FontWeight::Normal, color);
             label->SetWrap(TextWrap::WrapNone);
-            label->SetElementSize(CSSLayout::Dimension::Px(width), CSSLayout::Dimension::Auto());
+            label->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(width)), CSSLayout::Dimension::Auto());   // the design's pixels
             row->AddChild(label);
             return label;
         };
         auto name = cell(id + ".name", c.name.empty() ? c.id : c.name, 190, true);
         name->SetTooltip(c.id);
-        cell(id + ".id", c.id, 210, false, Theme::kTextSecondary);
+        cell(id + ".id", c.id, 210, false, Theme::TextSecondary);
         cell(id + ".kind", isApp ? Tr("App") : (c.kind == UltraStore::ComponentKind::Runtime ? Tr("Runtime") : Tr("Library")), 70);
         std::string pricing = isApp ? UltraStore::PriceLabel(c.pricing) : std::string("-");
         if (isApp && c.pricing.trialDays > 0) pricing += " · " + TrF("{0}-day trial", c.pricing.trialDays);
@@ -756,16 +849,16 @@ void AdminWindow::RefreshAppsPage() {
         cell(id + ".visibility", isApp ? UltraStore::VisibilityName(c.visibility) : std::string("-"), 80);
         std::string release = Tr("no release");
         if (!noRelease) release = c.releases.front().version + " · " + c.releases.front().channel + (c.releases.front().date.empty() ? "" : " · " + c.releases.front().date);
-        cell(id + ".release", release, 180, false, noRelease ? Color(180, 83, 9, 255) : Theme::kTextPrimary);
+        cell(id + ".release", release, 180, false, noRelease ? Theme::Warning : Theme::TextPrimary);
         const size_t missing = isApp ? LanguagesToFill(c, targets).size() : 0;
         cell(id + ".languages", isApp ? TrF("{0} of {1}", targets.size() - std::min(targets.size(), missing), targets.size()) : std::string("-"), 80,
-             false, missing ? Theme::kTextSecondary : Theme::kTextPrimary);
+             false, missing ? Theme::TextSecondary : Theme::TextPrimary);
         std::string state;
-        Color stateColor = Theme::kSuccess;
-        if (c.lifecycle == UltraStore::Lifecycle::Withdrawn) { state = Tr("Withdrawn"); stateColor = Theme::kTextSecondary; }
-        else if (c.lifecycle == UltraStore::Lifecycle::Deprecated) { state = c.successor.empty() ? Tr("Deprecated") : TrF("Deprecated → {0}", c.successor); stateColor = Theme::kTextSecondary; }
-        else if (noRelease) { state = Tr("New, unpublished"); stateColor = Color(180, 83, 9, 255); }
-        else if (changed) { state = Tr("Changed since publish"); stateColor = Theme::kAccentSoftText; }
+        Theme::Tone stateColor = Theme::Positive;
+        if (c.lifecycle == UltraStore::Lifecycle::Withdrawn) { state = Tr("Withdrawn"); stateColor = Theme::TextSecondary; }
+        else if (c.lifecycle == UltraStore::Lifecycle::Deprecated) { state = c.successor.empty() ? Tr("Deprecated") : TrF("Deprecated → {0}", c.successor); stateColor = Theme::TextSecondary; }
+        else if (noRelease) { state = Tr("New, unpublished"); stateColor = Theme::Warning; }
+        else if (changed) { state = Tr("Changed since publish"); stateColor = Theme::AccentSoftText; }
         else state = Tr("Published");
         if (c.featured) state += " · " + Tr("featured");
         cell(id + ".state", state, 170, true, stateColor);
@@ -792,7 +885,7 @@ void AdminWindow::BuildSettingsPage() {
     surface->AddChild(Theme::Text("uaS.title", Tr("The store's settings"), 14.0f, FontWeight::Bold));
     int n = 0;
     for (const auto& row : kSettingKeys) {
-        auto input = Theme::Pin(CreateTextInput("uaS.in" + std::to_string(n++), 0, 0, 520, Theme::kControlHeight));
+        auto input = Theme::Pin(CreateTextInput("uaS.in" + std::to_string(n++), 0, 0, Theme::Px(520), Theme::Px(Theme::kControlHeight)));
         settingInputs_[row] = input;
         surface->AddChild(Theme::Field("uaS.row" + std::to_string(n), SettingLabel(row), input));
     }
@@ -814,11 +907,11 @@ void AdminWindow::BuildSettingsPage() {
     publishers->AddChild(Theme::Text("uaS.publishers.title", Tr("Publishers"), 14.0f, FontWeight::Bold));
     settingsInfo_ = Theme::Caption("uaS.publishers.list", "");
     publishers->AddChild(settingsInfo_);
-    auto pubId = Theme::Pin(CreateTextInput("uaS.pubId", 0, 0, 200, Theme::kControlHeight));
+    auto pubId = Theme::Pin(CreateTextInput("uaS.pubId", 0, 0, Theme::Px(200), Theme::Px(Theme::kControlHeight)));
     pubId->SetPlaceholder(Tr("ultra-os-project"));
-    auto pubName = Theme::Pin(CreateTextInput("uaS.pubName", 0, 0, 220, Theme::kControlHeight));
+    auto pubName = Theme::Pin(CreateTextInput("uaS.pubName", 0, 0, Theme::Px(220), Theme::Px(Theme::kControlHeight)));
     pubName->SetPlaceholder(Tr("ULTRA OS Project"));
-    auto pubUrl = Theme::Pin(CreateTextInput("uaS.pubUrl", 0, 0, 260, Theme::kControlHeight));
+    auto pubUrl = Theme::Pin(CreateTextInput("uaS.pubUrl", 0, 0, Theme::Px(260), Theme::Px(Theme::kControlHeight)));
     pubUrl->SetPlaceholder("https://ultraos.eu");
     auto addPub = Theme::Button("uaS.pubAdd", Tr("Add publisher"), 120);
     addPub->onClick = [this, id = pubId.get(), name = pubName.get(), url = pubUrl.get()]() {
@@ -839,6 +932,15 @@ void AdminWindow::BuildSettingsPage() {
     pubRow->AddChild(addPub);
     publishers->AddChild(pubRow);
     body->AddChild(publishers);
+
+    // This program's own look, whatever the desktop shows. The
+    // application's, not the store's: it applies as it is chosen.
+    auto display = Theme::Surface("uaS.display", Theme::kGap);
+    display->AddChild(Theme::Text("uaS.display.title", Tr("Display"), 14.0f, FontWeight::Bold));
+    display->AddChild(Theme::Field("uaS.themeRow", AppLookCaption(),
+                                   Theme::Pin(CreateAppLookDropdown("uaS.theme", Theme::Px(200), Theme::Px(Theme::kControlHeight)))));
+    display->AddChild(Theme::Caption("uaS.themeHint", AppLookNote()));
+    body->AddChild(display);
 }
 
 void AdminWindow::LoadSettingsPage() {
@@ -880,12 +982,12 @@ void AdminWindow::BuildKeysPage() {
     add->AddChild(Theme::Caption("uaK.new.hint",
         Tr("An Ed25519 pair generated here; the seed is sealed with the passphrase (Argon2id, XChaCha20-Poly1305) and kept in the "
         "database. The passphrase is asked for at every publish and is not recoverable. Export the public half for Apps/UltraStore/keys/.")));
-    keyName_ = Theme::Pin(CreateTextInput("uaK.name", 0, 0, 260, Theme::kControlHeight));
+    keyName_ = Theme::Pin(CreateTextInput("uaK.name", 0, 0, Theme::Px(260), Theme::Px(Theme::kControlHeight)));
     keyName_->SetPlaceholder("production");
     add->AddChild(Theme::Field("uaK.nameRow", Tr("Name"), keyName_));
-    keyPass_ = Theme::Pin(CreatePasswordInput("uaK.pass", 0, 0, 260, Theme::kControlHeight));
+    keyPass_ = Theme::Pin(CreatePasswordInput("uaK.pass", 0, 0, Theme::Px(260), Theme::Px(Theme::kControlHeight)));
     add->AddChild(Theme::Field("uaK.passRow", Tr("Passphrase"), keyPass_));
-    keyPassAgain_ = Theme::Pin(CreatePasswordInput("uaK.pass2", 0, 0, 260, Theme::kControlHeight));
+    keyPassAgain_ = Theme::Pin(CreatePasswordInput("uaK.pass2", 0, 0, Theme::Px(260), Theme::Px(Theme::kControlHeight)));
     add->AddChild(Theme::Field("uaK.pass2Row", Tr("Passphrase again"), keyPassAgain_));
     auto create = Theme::Button("uaK.create", Tr("Create key"), 110, Theme::ButtonKind::Primary);
     create->onClick = [this]() {
@@ -974,7 +1076,7 @@ void AdminWindow::BuildPublishPage() {
         Tr("The folder is what the web server serves: catalog.json and its signature, media/, packages/ (free apps) and restricted/ "
         "(paid apps, behind the buyers' signed URLs). The catalog is built with the next sequence, signed with the key, read back "
         "and verified the way the store verifies it, and only then is the sequence recorded.")));
-    publishDir_ = Theme::Pin(CreateTextInput("uaP.dir", 0, 0, 480, Theme::kControlHeight));
+    publishDir_ = Theme::Pin(CreateTextInput("uaP.dir", 0, 0, Theme::Px(480), Theme::Px(Theme::kControlHeight)));
     publishDir_->SetPlaceholder("/srv/store/v1");
     auto dirRow = Theme::Row("uaP.dirRow", Theme::kInnerGap);
     dirRow->AddChild(publishDir_);
@@ -988,11 +1090,11 @@ void AdminWindow::BuildPublishPage() {
     };
     dirRow->AddChild(pick);
     surface->AddChild(Theme::Field("uaP.dirField", Tr("Publish folder"), dirRow, true));
-    publishKey_ = Theme::Pin(CreateDropdown("uaP.key", 0, 0, 260, Theme::kControlHeight));
+    publishKey_ = Theme::Pin(CreateDropdown("uaP.key", 0, 0, Theme::Px(260), Theme::Px(Theme::kControlHeight)));
     surface->AddChild(Theme::Field("uaP.keyRow", Tr("Key"), publishKey_));
-    publishPass_ = Theme::Pin(CreatePasswordInput("uaP.pass", 0, 0, 260, Theme::kControlHeight));
+    publishPass_ = Theme::Pin(CreatePasswordInput("uaP.pass", 0, 0, Theme::Px(260), Theme::Px(Theme::kControlHeight)));
     surface->AddChild(Theme::Field("uaP.passRow", Tr("Passphrase"), publishPass_));
-    publishCopy_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("uaP.copy", 0, 0, 420, Theme::kControlHeight, Tr("Copy the packages and the media into the folder"), true));
+    publishCopy_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("uaP.copy", 0, 0, Theme::Px(420), Theme::Px(Theme::kControlHeight), Tr("Copy the packages and the media into the folder"), true));
     surface->AddChild(publishCopy_);
     auto buttons = Theme::Row("uaP.buttons", Theme::kGap);
     auto check = Theme::Button("uaP.check", Tr("Check"), 100);
@@ -1012,15 +1114,15 @@ void AdminWindow::BuildPublishPage() {
         Tr("What changed since the last upload to this server goes up - the packages and the media first, the signature, and catalog.json "
         "last, so a store fetching in between sees the old catalog whole or the new one whole. SFTP (sftp://user@host/path, a password "
         "or a key file), FTPS, FTP, or HTTPS with one PUT per file (a WebDAV folder). The password is never kept.")));
-    uploadUrl_ = Theme::Pin(CreateTextInput("uaU.url", 0, 0, 480, Theme::kControlHeight));
+    uploadUrl_ = Theme::Pin(CreateTextInput("uaU.url", 0, 0, Theme::Px(480), Theme::Px(Theme::kControlHeight)));
     uploadUrl_->SetPlaceholder(Tr("sftp://deploy@store.example/srv/store/v1"));
     upload->AddChild(Theme::Field("uaU.urlRow", Tr("Server"), uploadUrl_));
-    uploadUser_ = Theme::Pin(CreateTextInput("uaU.user", 0, 0, 260, Theme::kControlHeight));
+    uploadUser_ = Theme::Pin(CreateTextInput("uaU.user", 0, 0, Theme::Px(260), Theme::Px(Theme::kControlHeight)));
     uploadUser_->SetPlaceholder(Tr("when the URL names none"));
     upload->AddChild(Theme::Field("uaU.userRow", Tr("User"), uploadUser_));
-    uploadPass_ = Theme::Pin(CreatePasswordInput("uaU.pass", 0, 0, 260, Theme::kControlHeight));
+    uploadPass_ = Theme::Pin(CreatePasswordInput("uaU.pass", 0, 0, Theme::Px(260), Theme::Px(Theme::kControlHeight)));
     upload->AddChild(Theme::Field("uaU.passRow", Tr("Password"), uploadPass_));
-    uploadKeyFile_ = Theme::Pin(CreateTextInput("uaU.keyFile", 0, 0, 480, Theme::kControlHeight));
+    uploadKeyFile_ = Theme::Pin(CreateTextInput("uaU.keyFile", 0, 0, Theme::Px(480), Theme::Px(Theme::kControlHeight)));
     uploadKeyFile_->SetPlaceholder(Tr("~/.ssh/id_ed25519 (SFTP with a key; the password is its passphrase then)"));
     auto keyRow = Theme::Row("uaU.keyRow", Theme::kInnerGap);
     keyRow->AddChild(uploadKeyFile_);
@@ -1034,7 +1136,7 @@ void AdminWindow::BuildPublishPage() {
     };
     keyRow->AddChild(pickKey);
     upload->AddChild(Theme::Field("uaU.keyField", Tr("Key file"), keyRow, true));
-    uploadAll_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("uaU.all", 0, 0, 420, Theme::kControlHeight, Tr("Send every file, not only what changed"), false));
+    uploadAll_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("uaU.all", 0, 0, Theme::Px(420), Theme::Px(Theme::kControlHeight), Tr("Send every file, not only what changed"), false));
     upload->AddChild(uploadAll_);
     auto uploadButtons = Theme::Row("uaU.buttons", Theme::kGap);
     auto send = Theme::Button("uaU.upload", Tr("Upload"), 100, Theme::ButtonKind::Primary);
@@ -1163,21 +1265,21 @@ void AdminWindow::BuildAffiliatesPage() {
     body->AddChild(affiliates);
     auto addA = Theme::Surface("uaA.add", Theme::kInnerGap);
     addA->AddChild(Theme::Text("uaA.add.title", Tr("Add or change a partner"), 13.0f, FontWeight::Bold));
-    aId_ = Theme::Pin(CreateTextInput("uaA.id", 0, 0, 200, Theme::kControlHeight));
+    aId_ = Theme::Pin(CreateTextInput("uaA.id", 0, 0, Theme::Px(200), Theme::Px(Theme::kControlHeight)));
     aId_->SetPlaceholder(Tr("aff-anna"));
     addA->AddChild(Theme::Field("uaA.idRow", Tr("Id"), aId_));
-    aName_ = Theme::Pin(CreateTextInput("uaA.name", 0, 0, 300, Theme::kControlHeight));
+    aName_ = Theme::Pin(CreateTextInput("uaA.name", 0, 0, Theme::Px(300), Theme::Px(Theme::kControlHeight)));
     addA->AddChild(Theme::Field("uaA.nameRow", Tr("Name"), aName_));
-    aContact_ = Theme::Pin(CreateTextInput("uaA.contact", 0, 0, 300, Theme::kControlHeight));
+    aContact_ = Theme::Pin(CreateTextInput("uaA.contact", 0, 0, Theme::Px(300), Theme::Px(Theme::kControlHeight)));
     aContact_->SetPlaceholder(Tr("anna@example.org"));
     addA->AddChild(Theme::Field("uaA.contactRow", Tr("Contact"), aContact_));
-    aShare_ = Theme::Pin(CreateTextInput("uaA.share", 0, 0, 70, Theme::kControlHeight));
+    aShare_ = Theme::Pin(CreateTextInput("uaA.share", 0, 0, Theme::Px(70), Theme::Px(Theme::kControlHeight)));
     aShare_->SetPlaceholder("20");
     addA->AddChild(Theme::Field("uaA.shareRow", Tr("Share of a sale (%)"), aShare_));
-    aRecruitShare_ = Theme::Pin(CreateTextInput("uaA.recruitShare", 0, 0, 70, Theme::kControlHeight));
+    aRecruitShare_ = Theme::Pin(CreateTextInput("uaA.recruitShare", 0, 0, Theme::Px(70), Theme::Px(Theme::kControlHeight)));
     aRecruitShare_->SetPlaceholder("5");
     addA->AddChild(Theme::Field("uaA.recruitShareRow", Tr("Share of a recruit's sale (%)"), aRecruitShare_));
-    aRecruitedBy_ = Theme::Pin(CreateDropdown("uaA.recruitedBy", 0, 0, 260, Theme::kControlHeight));
+    aRecruitedBy_ = Theme::Pin(CreateDropdown("uaA.recruitedBy", 0, 0, Theme::Px(260), Theme::Px(Theme::kControlHeight)));
     addA->AddChild(Theme::Field("uaA.recruitedByRow", Tr("Recruited by"), aRecruitedBy_));
     auto saveA = Theme::Button("uaA.save", Tr("Save partner"), 110, Theme::ButtonKind::Primary);
     saveA->onClick = [this]() {
@@ -1207,32 +1309,32 @@ void AdminWindow::BuildAffiliatesPage() {
     body->AddChild(codes);
     auto addC = Theme::Surface("uaC2.add", Theme::kInnerGap);
     addC->AddChild(Theme::Text("uaC2.add.title", Tr("New code"), 13.0f, FontWeight::Bold));
-    cCode_ = Theme::Pin(CreateTextInput("uaC2.code", 0, 0, 200, Theme::kControlHeight));
+    cCode_ = Theme::Pin(CreateTextInput("uaC2.code", 0, 0, Theme::Px(200), Theme::Px(Theme::kControlHeight)));
     cCode_->SetPlaceholder(Tr("ANNA-20"));
     addC->AddChild(Theme::Field("uaC2.codeRow", Tr("Code"), cCode_));
-    cAffiliate_ = Theme::Pin(CreateDropdown("uaC2.affiliate", 0, 0, 260, Theme::kControlHeight));
+    cAffiliate_ = Theme::Pin(CreateDropdown("uaC2.affiliate", 0, 0, Theme::Px(260), Theme::Px(Theme::kControlHeight)));
     addC->AddChild(Theme::Field("uaC2.affiliateRow", Tr("Partner (none: a discount code)"), cAffiliate_));
     auto off = Theme::Row("uaC2.off", Theme::kInnerGap);
-    cPercent_ = Theme::Pin(CreateTextInput("uaC2.percent", 0, 0, 70, Theme::kControlHeight));
+    cPercent_ = Theme::Pin(CreateTextInput("uaC2.percent", 0, 0, Theme::Px(70), Theme::Px(Theme::kControlHeight)));
     cPercent_->SetPlaceholder("20");
     off->AddChild(cPercent_);
     off->AddChild(Theme::Caption("uaC2.offOr", "% off, or"));
-    cAmount_ = Theme::Pin(CreateTextInput("uaC2.amount", 0, 0, 90, Theme::kControlHeight));
+    cAmount_ = Theme::Pin(CreateTextInput("uaC2.amount", 0, 0, Theme::Px(90), Theme::Px(Theme::kControlHeight)));
     cAmount_->SetPlaceholder("5.00");
     off->AddChild(cAmount_);
-    cCurrency_ = Theme::Pin(CreateTextInput("uaC2.currency", 0, 0, 70, Theme::kControlHeight));
+    cCurrency_ = Theme::Pin(CreateTextInput("uaC2.currency", 0, 0, Theme::Px(70), Theme::Px(Theme::kControlHeight)));
     cCurrency_->SetPlaceholder("EUR");
     off->AddChild(cCurrency_);
     off->AddChild(Theme::Caption("uaC2.offAmount", "off"));
     addC->AddChild(Theme::Field("uaC2.offRow", Tr("Discount"), off));
-    cApps_ = Theme::Pin(CreateTextInput("uaC2.apps", 0, 0, 420, Theme::kControlHeight));
+    cApps_ = Theme::Pin(CreateTextInput("uaC2.apps", 0, 0, Theme::Px(420), Theme::Px(Theme::kControlHeight)));
     cApps_->SetPlaceholder(Tr("every app; or ids separated by spaces"));
     addC->AddChild(Theme::Field("uaC2.appsRow", Tr("Apps"), cApps_));
     auto dates = Theme::Row("uaC2.dates", Theme::kInnerGap);
-    cFrom_ = Theme::Pin(CreateTextInput("uaC2.from", 0, 0, 120, Theme::kControlHeight));
+    cFrom_ = Theme::Pin(CreateTextInput("uaC2.from", 0, 0, Theme::Px(120), Theme::Px(Theme::kControlHeight)));
     cFrom_->SetPlaceholder(Tr("from, optional"));
     dates->AddChild(cFrom_);
-    cUntil_ = Theme::Pin(CreateTextInput("uaC2.until", 0, 0, 120, Theme::kControlHeight));
+    cUntil_ = Theme::Pin(CreateTextInput("uaC2.until", 0, 0, Theme::Px(120), Theme::Px(Theme::kControlHeight)));
     cUntil_->SetPlaceholder(Tr("until, optional"));
     dates->AddChild(cUntil_);
     addC->AddChild(Theme::Field("uaC2.datesRow", Tr("Valid (YYYY-MM-DD)"), dates));
@@ -1266,16 +1368,16 @@ void AdminWindow::BuildAffiliatesPage() {
     salesText_ = Theme::Caption("uaS2.text", "");
     sales->AddChild(salesText_);
     auto saleRow = Theme::Row("uaS2.add", Theme::kInnerGap, true);
-    sCode_ = Theme::Pin(CreateTextInput("uaS2.code", 0, 0, 120, Theme::kControlHeight));
+    sCode_ = Theme::Pin(CreateTextInput("uaS2.code", 0, 0, Theme::Px(120), Theme::Px(Theme::kControlHeight)));
     sCode_->SetPlaceholder(Tr("code, or none"));
     saleRow->AddChild(sCode_);
-    sApp_ = Theme::Pin(CreateTextInput("uaS2.app", 0, 0, 220, Theme::kControlHeight));
+    sApp_ = Theme::Pin(CreateTextInput("uaS2.app", 0, 0, Theme::Px(220), Theme::Px(Theme::kControlHeight)));
     sApp_->SetPlaceholder("org.ultraos.app");
     saleRow->AddChild(sApp_);
-    sAmount_ = Theme::Pin(CreateTextInput("uaS2.amount", 0, 0, 90, Theme::kControlHeight));
+    sAmount_ = Theme::Pin(CreateTextInput("uaS2.amount", 0, 0, Theme::Px(90), Theme::Px(Theme::kControlHeight)));
     sAmount_->SetPlaceholder("23.92");
     saleRow->AddChild(sAmount_);
-    sCurrency_ = Theme::Pin(CreateTextInput("uaS2.currency", 0, 0, 70, Theme::kControlHeight));
+    sCurrency_ = Theme::Pin(CreateTextInput("uaS2.currency", 0, 0, Theme::Px(70), Theme::Px(Theme::kControlHeight)));
     sCurrency_->SetPlaceholder("EUR");
     saleRow->AddChild(sCurrency_);
     auto record = Theme::Button("uaS2.record", Tr("Record sale"), 110);
@@ -1312,9 +1414,9 @@ void AdminWindow::RefreshAffiliatesPage() {
             cAffiliate_->AddItem(a.name + " (" + a.id + ")", a.id);
             const std::string id = "uaA.item" + std::to_string(n++);
             auto surface = Theme::Column(id, 2.0f);
-            surface->SetBackgroundColor(Theme::kPageBackground);
-            surface->SetBorders(1.0f, Theme::kBorder, 6.0f);
-            surface->SetPadding(8.0f);
+            Theme::Fill(surface, Theme::PageBackground);
+            Theme::Frame(surface, 1.0f, Theme::Border, 6.0f);
+            surface->SetPadding(Theme::Px(8.0f));
             auto head = Theme::Row(id + ".head", Theme::kInnerGap);
             auto title = Theme::Text(id + ".title", a.name + "  " + a.id + (a.enabled ? std::string() : "  " + Tr("(off)")), 13.0f, FontWeight::Bold);
             title->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -1436,7 +1538,7 @@ void AdminWindow::RefreshAffiliatesPage() {
 void AdminWindow::BuildFinancePage() {
     std::shared_ptr<Container> header, body;
     BuildPage(kFinance, Tr("Finance"), header, body);
-    financePeriod_ = Theme::Pin(CreateDropdown("uaF.period", 0, 0, 200, Theme::kControlHeight));
+    financePeriod_ = Theme::Pin(CreateDropdown("uaF.period", 0, 0, Theme::Px(200), Theme::Px(Theme::kControlHeight)));
     financePeriod_->onSelectionChanged = [this](int, const DropdownItem&) { RefreshFinancePage(); };
     header->AddChild(financePeriod_);
     auto exportCsv = Theme::Button("uaF.export", Tr("Statement CSV"), 130);
@@ -1474,18 +1576,14 @@ void AdminWindow::BuildFinancePage() {
     financeChartCaption_ = Theme::Caption("uaF.ch.caption", "");
     chart->AddChild(financeChartCaption_);
     financeChartData_ = std::make_shared<ChartDataVector>();
-    financeChart_ = Theme::Pin(CreateBarChartElement("uaF.chart", 0, 0, 600, 220));
-    financeChart_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(220));
+    financeChart_ = Theme::Pin(CreateBarChartElement("uaF.chart", 0, 0, Theme::Px(600), Theme::Px(220)));
+    financeChart_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(Theme::Px(220)));
     financeChart_->SetDataSource(financeChartData_);
     financeChart_->SetXAxisLabelMode(XAxisLabelMode::DataLabel);
-    financeChart_->SetBarColor(Theme::kAccent);
     financeChart_->SetBarBorderWidth(0.0);
     financeChart_->SetBarSpacing(0.35);
-    financeChart_->SetBackgroundColor(Theme::kSurface);
-    financeChart_->SetPlotAreaColor(Theme::kSurface);
-    financeChart_->SetGridColor(Theme::kBorder);
     financeChart_->SetEmptyMessage(Tr("No sale yet."));
-    financeChart_->SetEmptyMessageColor(Theme::kTextSecondary);
+    ChartLook(financeChart_);
     chart->AddChild(financeChart_);
     body->AddChild(chart);
 
@@ -1503,15 +1601,15 @@ void AdminWindow::BuildFinancePage() {
     financePartners_ = Theme::Column("uaF.p.items", 4.0f);
     partners->AddChild(financePartners_);
     auto payout = Theme::Row("uaF.pay", Theme::kInnerGap, true);
-    payoutPartner_ = Theme::Pin(CreateDropdown("uaF.pay.partner", 0, 0, 220, Theme::kControlHeight));
+    payoutPartner_ = Theme::Pin(CreateDropdown("uaF.pay.partner", 0, 0, Theme::Px(220), Theme::Px(Theme::kControlHeight)));
     payout->AddChild(payoutPartner_);
-    payoutAmount_ = Theme::Pin(CreateTextInput("uaF.pay.amount", 0, 0, 90, Theme::kControlHeight));
+    payoutAmount_ = Theme::Pin(CreateTextInput("uaF.pay.amount", 0, 0, Theme::Px(90), Theme::Px(Theme::kControlHeight)));
     payoutAmount_->SetPlaceholder("112.40");
     payout->AddChild(payoutAmount_);
-    payoutCurrency_ = Theme::Pin(CreateTextInput("uaF.pay.currency", 0, 0, 70, Theme::kControlHeight));
+    payoutCurrency_ = Theme::Pin(CreateTextInput("uaF.pay.currency", 0, 0, Theme::Px(70), Theme::Px(Theme::kControlHeight)));
     payoutCurrency_->SetPlaceholder("EUR");
     payout->AddChild(payoutCurrency_);
-    payoutNote_ = Theme::Pin(CreateTextInput("uaF.pay.note", 0, 0, 200, Theme::kControlHeight));
+    payoutNote_ = Theme::Pin(CreateTextInput("uaF.pay.note", 0, 0, Theme::Px(200), Theme::Px(Theme::kControlHeight)));
     payoutNote_->SetPlaceholder(Tr("the bank reference, optional"));
     payout->AddChild(payoutNote_);
     auto record = Theme::Button("uaF.pay.record", Tr("Record payout"), 120, Theme::ButtonKind::Primary);
@@ -1610,7 +1708,7 @@ void AdminWindow::RefreshFinancePage() {
         auto row = Theme::Row(id, Theme::kInnerGap, true);
         auto name = Theme::Text(id + ".name", AppName(a.app), 13.0f, FontWeight::Bold);
         name->SetTooltip(a.app);
-        name->SetElementSize(CSSLayout::Dimension::Px(220), CSSLayout::Dimension::Auto());
+        name->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(220)), CSSLayout::Dimension::Auto());
         row->AddChild(name);
         std::string line;
         for (const auto& [currency, net] : a.totals.net) {
@@ -1639,7 +1737,7 @@ void AdminWindow::RefreshFinancePage() {
         auto row = Theme::Row(id, Theme::kInnerGap, true);
         auto name = Theme::Text(id + ".name", b.affiliate.name + (b.affiliate.enabled ? std::string() : "  " + Tr("(off)")), 13.0f, FontWeight::Bold);
         name->SetTooltip(b.affiliate.id);
-        name->SetElementSize(CSSLayout::Dimension::Px(220), CSSLayout::Dimension::Auto());
+        name->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(220)), CSSLayout::Dimension::Auto());
         row->AddChild(name);
         auto figures = Theme::Caption(id + ".figures", TrF("In the period: {0} ({1} sale(s))  ·  earned {2}, taken back {3}, paid out {4}", JoinMoney(b.inPeriod), b.sales,
                                                            JoinMoney(b.earned), JoinMoney(b.takenBack), JoinMoney(b.paidOut)));
@@ -1647,7 +1745,7 @@ void AdminWindow::RefreshFinancePage() {
         row->AddChild(figures);
         bool owes = false;
         for (const auto& [_, sum] : b.owed) if (!sum.empty() && sum != "0.00" && sum[0] != '-') owes = true;
-        auto owed = Theme::Text(id + ".owed", TrF("Owed: {0}", JoinMoney(b.owed)), 13.0f, FontWeight::Bold, owes ? Theme::kAccentSoftText : Theme::kTextSecondary);
+        auto owed = Theme::Text(id + ".owed", TrF("Owed: {0}", JoinMoney(b.owed)), 13.0f, FontWeight::Bold, owes ? Theme::AccentSoftText : Theme::TextSecondary);
         row->AddChild(owed);
         financePartners_->AddChild(row);
     }
@@ -1691,6 +1789,10 @@ void AdminWindow::RunJob(const std::string& title, std::function<JobOutcome()> w
             SetStatus(out.message, !out.ok);
             if (!out.ok) Alert(out.message);
             if (done) done(out);
+            if (shellRebuildPending_) {
+                shellRebuildPending_ = false;
+                RebuildShell();
+            }
         });
     });
 }

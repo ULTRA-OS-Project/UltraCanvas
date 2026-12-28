@@ -1,12 +1,15 @@
 // Apps/UltraFIBU/ui/UltraFIBUApp.cpp
 // The window and the four screens. See the header for why they are read-only
 // apart from posting and printing.
+// Version: 0.2.1 - the main window opens where the start window is, on its monitor
+// Version: 0.2.0 - Konfiguration > Theme: System, Light or Dark for UltraFIBU alone
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUApp.h"
 
 #include <ctime>
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasModalDialog.h"
 
@@ -124,6 +127,10 @@ std::shared_ptr<UltraCanvasWindow> FibuApp::FensterBauen() {
     config.width  = static_cast<int>(kFensterB);
     config.height = static_cast<int>(kFensterH);
     fenster_ = CreateWindow(config);
+    // Chosen in the start window: opens where that window is, on its
+    // monitor. With a file on the command line there is none, and the
+    // platform places it.
+    if (fenster_) fenster_->CenterOnActiveWindow();
 
     // The configuration menu. It is a menu rather than another button because
     // what goes in it is setup rather than daily work: a rate a member state
@@ -143,6 +150,10 @@ std::shared_ptr<UltraCanvasWindow> FibuApp::FensterBauen() {
             MenuItemData::Separator(),
             MenuItemData::Action("Mitgelieferte Sätze übernehmen",
                                  [this]() { EuSaetzeUebernehmen(); }),
+            // The program's own look - System, Light or Dark, whatever the
+            // desktop shows. The framework's words, in the user's language.
+            MenuItemData::Separator(),
+            AppLookMenuItem(),
         };
         menue_->AddItem(konfiguration);
     }

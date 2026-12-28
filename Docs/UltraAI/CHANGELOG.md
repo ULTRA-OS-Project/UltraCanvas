@@ -1,3 +1,131 @@
+#### 2026-12-27 *0.1.41*
+- **Offline translation with small models.** A new opt-in
+  provider, `marian` (`ULTRAAI_ADAPTER_MARIAN`), translates between German,
+  English, French, Portuguese, Russian and Spanish on the device with the
+  models Firefox uses, 32 to 44 MB for one direction, about 20 ms a message: no
+  chat model, no server, no account. The engine is UltraAI's own and links no
+  library; two languages besides English go through it. Links, mentions and emoji in a message stay as they are.
+  - Clock times are written in digits before a model reads them ("halb drei",
+    "half past two", "las dos y media", "duas e meia", "deux heures et demie"
+    and "в половине третьего" are 2:30, "2:30 pm" is 14:30), because the models get them wrong by an hour otherwise.
+  - Ordinary sentences come out well; slang and set phrases often do not.
+    `Docs/Modules/UltraAI/OfflineTranslation.md` has the measurements.
+  - Nothing is turned on or downloaded without the user asking for it; the same
+    page has the rule for applications.
+  - `scripts/fetch_translation_models.py` fetches the models of the languages
+    named, and
+    `ultraai_marian_translate` translates standard input with them.
+  - `GuessMarianLanguage` finds out which language a short message is in, or
+    says that it is not clear; an empty `sourceLanguage` uses it.
+  - `UltraAIMarianModels.h` lets an application fetch and remove a language:
+    a cut-off download goes on where it stopped, and every file is checked.
+    The models come from a release of the UltraCanvas repository, and from
+    another copy when that cannot be reached; when a server says "too many
+    requests", the download waits and asks again.
+  - `scripts/fetch_translation_models.py --copy` makes the folder for a copy of
+    the models on a server of your own.
+  - ChatCube is the first application with it.
+
+#### 2026-12-26 *0.1.40*
+- **Ultra AI Pool: lend your computer's AI to universities and schools that
+  cannot pay for it.** *Settings > Ultra AI Pool > Share this computer* joins a
+  pool and offers what you tick: the local models, an Ollama or LM Studio on
+  this computer, or an AI service whose terms allow it, with a daily limit. By
+  default it answers only while nobody uses the computer and while it is
+  plugged in. Questions come as text alone, without who asks; no port is
+  opened, and an API key never leaves the computer.
+- **The pool's capacity and map.** *Settings > Ultra AI Pool > Capacity and
+  map* shows the computers and AI services connected, tokens a second, answers
+  today, the offers and the universities and schools on a world map, and the
+  last 24 hours.
+- **The pool's server** (`Server/UltraAIPool`): approves donors and
+  institutions, gives each institution a daily allowance and access keys,
+  hands questions to the fastest free computer without letting a large
+  university keep a small one waiting, and has a chat page for students'
+  phones in five languages. Questions and answers are never written down.
+- **Laptops without a graphics card run models on their GPU.** The memory a
+  GPU inside the processor borrows from the system now counts, so a laptop
+  with 32 GB is recommended models its GPU can hold. Before, only a card's own
+  memory did, and such a laptop was told that every model runs on the CPU.
+
+#### 2026-12-16 *0.1.39*
+- **The dashboard's remaining 142 English texts are translated** in all 30
+  languages: the colibri page, the endpoint dialogs, the translation and
+  speech tiles' messages. Drafted per language against the catalogue's
+  terms and read a second time by an independent reader.
+
+#### 2026-12-15 *0.1.38*
+- **Speech on this computer, through Moonshine Voice.** A new opt-in
+  adapter (`ULTRAAI_ADAPTER_MOONSHINE`, provider `moonshine`) serves
+  `ITextToSpeech` in-process: Kokoro and Piper voices on ONNX Runtime with
+  Moonshine's own phonemiser, so nothing GPL is involved. It lists and
+  fetches a voice's files, writes WAV or raw PCM, and speaks only voices
+  whose licence was reviewed - every Kokoro voice, and for German the
+  Thorsten medium voice. German is hard to understand for now (a third of
+  the words wrong in a round trip through Whisper; `Adapters.md` has the
+  measurement). The dashboard app is not built with it yet.
+- **A measurement for any voice.** `scripts/tts_roundtrip.py` speaks ten
+  sentences through an engine, transcribes them with whisper.cpp and
+  counts the wrong words, so a voice or an engine update can be compared
+  with what was there; `ultraai_moonshine_say` (text on standard input to
+  a WAV) is the engine for this adapter. German through Moonshine: 27 to
+  34 % of the words wrong; through Piper's own engine: 7 to 11 %. Spoken
+  German will therefore go through Piper, run as a separate program.
+
+#### 2026-12-14 *0.1.37*
+- **Install colibri.** Settings > Services > Colibri installs colibri on a
+  computer that does not have it: *Install colibri* fetches a portable Python
+  when the computer has no Python 3.10 or newer, and colibri's release for
+  the computer, each checked against its SHA-256; then it lists the models
+  that fit the computer's memory and disk, with colibri's recommendation,
+  sizes and expected speed, and *Install model* runs colibri's setup for the
+  one picked - a progress bar with the download's size, speed and time
+  left, and *Cancel*. A stopped download goes on where it stopped. Once the
+  model is in, colibri starts with it. On a computer where colibri is set up,
+  *Choose another model* lists the others.
+- **The dashboard and the service dialogs are translated.** The service
+  cards (*Chat (LLM)*, *Translation*, ... and what each does), the
+  dashboard's title and its Settings button, the endpoint editor's title and
+  the service dialogs' titles (*UltraAI — Embeddings*, ...) go through the
+  translations, as the chat and translation dialogs already did; so do the
+  service names in the settings window's default providers and endpoint
+  modes.
+
+#### 2026-12-14 *0.1.36*
+- **Very large models through colibri.** Settings > Services > Colibri shows
+  what colibri's setup chose (the model, the backend, its folder) and its
+  server's state - not running, loading the model, ready with the model it
+  serves and its context - with Refresh, Start, Stop and *Open colibri's
+  chat*. *Add chat endpoint* adds an endpoint the chat and translation
+  dialogs offer (no URL, model or key to type), *Use by default* makes
+  colibri the default for chat and translation, and *Start colibri when a
+  chat needs it* lets a colibri endpoint start the server on its first
+  request. The endpoint editor's *Fetch models* asks a colibri server which
+  model it serves. `--settings colibri` opens the page at start.
+  *Open colibri's chat* is offered only while colibri's own chat page
+  answers: a colibri started with `coli serve` has none, and the page then
+  names the `coli ui` command that adds it.
+- **The chat and translation dialogs say what colibri is doing while they
+  wait.** Instead of "Contacting..." for the whole wait, the status line
+  says that colibri is
+  starting, loading its model or working on the answer, with the time so
+  far ("colibri is loading its model - 1:20 so far; the largest take
+  minutes.").
+- **The settings window in the dark look.** Its page area, the list on the
+  left, the notes, the buttons, the check boxes and the tables of every page
+  now take the look's colours - the page area was white and the list hard
+  to read in the dark look - and they follow a change of look at once
+  (Display > Theme), without reopening the window.
+- **The chat and translation dialogs in the dark look and in other
+  languages.** The frames around their text boxes take the look's line
+  colour (they were a light grey that glared on the dark look), and their
+  labels, buttons and status lines - "Contacting…", "Error: …", "Done" -
+  are translated with the rest of the app. The Send and Run buttons say
+  *Sending* and *Running* while they wait.
+
+#### 2026-12-12 *0.1.35*
+- **A theme of its own: System, Light or Dark.** Settings > Display > Theme in the dashboard's settings window. System follows the desktop, Light and Dark hold for the UltraAI dashboard alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-02 *0.1.34*
 - **Gemma 4 for local translation.** The built-in catalogue (and the model
   server's seed) offers Gemma 4 E2B, E4B and 12B (Apache-2.0, Q4_0) in the

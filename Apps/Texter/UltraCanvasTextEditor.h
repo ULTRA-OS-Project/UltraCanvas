@@ -1,5 +1,16 @@
 // Apps/Texter/UltraCanvasTextEditor.h
 // Complete text editor application with multi-file tabs, autosave, and enhanced features
+// Version: 2.12.0 - TextEditorConfig::spellAutoCorrect: misspelled words corrected while typing;
+//                   Spelling Suggestions (F7)
+// Version: 2.11.0 - TextEditorConfig::tabListOrder, SetTabListOrder, BuildTabListOrderMenuItems
+//                   (View > Tab List Order: the order of the tab bar's drop-down list);
+//                   onSharedSettingsChanged and ApplySharedSettings, so the tab list order and
+//                   the dark document background reach every open window at once
+// Version: 2.10.0 - LineCountOf: how many lines the tab holding a file has (a host that handed
+//                   Texter a file asks it - MobilePC's emulator test)
+// Version: 2.9.3 - ScreenPointFromEvent and ContentContainsScreenPoint: where a dragged-out tab
+//                  was let go, in the screen's own units, and whether that is over this window
+// Version: 2.9.2 - ToggleTheme sets the application's own look, not Appearance.conf
 // Version: 2.9.1 - Go to Line is the library's UltraCanvasGoToLineDialog (Texter's dialogs file is gone)
 // Version: 2.9.0 - the navigator beside a word-processing document (View > Navigator, F5):
 //                  TextEditorConfig::documentNavigator, DocumentTab::navigator, ApplyNavigator
@@ -13,7 +24,7 @@
 //                  opened twice across windows
 // Version: 2.3.0 - DialogFileFilters: the Word Processing filter is FileLoader's text document types
 // Version: 2.2.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -105,6 +116,10 @@ namespace UltraCanvas {
         // Document Background): "dark", "white" or "lightgray". Light text on
         // black is not for everyone, and the window around it can still be dark.
         std::string darkDocumentBackground = "dark";
+        // The order of the tabs in the drop-down list left of the tab bar
+        // (View > Tab List Order): "recent" (the tab used last first),
+        // "tabs" (as they stand in the bar) or "alphabetical".
+        std::string tabListOrder = "recent";
         std::string defaultEncoding = "UTF-8";
 
         // Spell checking. Off until the user asks for it, so a launch without
@@ -115,6 +130,11 @@ namespace UltraCanvas {
         // are flagged and another installed language fits it (fewer than 15%
         // flagged) - the text is evidently in that language.
         bool spellCheckAutoLanguage = true;
+        // Replace a misspelled word once it has been typed when there is no
+        // doubt what was meant (SpellAutoCorrectOptions). In prose only -
+        // plain text, Markdown, word-processing documents - and while checking
+        // is on.
+        bool spellAutoCorrect = false;
 
         const std::vector<int> fontZoomPercents = {50,65,80,90,100,110,125,150,175,200};
         int fontZoomPercent = 100;
@@ -413,14 +433,16 @@ namespace UltraCanvas {
 
         // ===== MARKDOWN TOOLBAR =====
         void UpdateMarkdownToolbarVisibility();
-        void InsertMarkdownSnippet(const std::string& prefix, const std::string& suffix,
-                                   const std::string& sampleText);
-        // Variant for line-prefix markdown syntax (lists, quote, headings): when
-        // text is selected, applies `prefix` to every line in the selection so each
-        // becomes its own list item / quote / heading. Falls back to insert-with-
-        // sample behavior when no selection exists.
-        void InsertMarkdownLinePrefix(const std::string& prefix,
-                                      const std::string& sampleText);
+        // Bold, italic and the like: for the selected text or the word at the
+        // caret, or off again. Only an empty line gets the sample text.
+        void ToggleMarkdownInline(MarkdownInlineFormat format, const std::string& sampleText);
+        // The selected text or the word at the caret becomes the title.
+        void InsertMarkdownLink();
+        void InsertMarkdownTable();
+        // Lists, quote and headings are formats of whole lines: switched on, or
+        // off again, for every selected line or the caret's. Only an empty line
+        // gets the sample text, selected to be typed over.
+        void ToggleMarkdownLine(MarkdownLineFormat format, const std::string& sampleText);
         bool IsMarkdownMode() const;
         // Routes a toolbar button to the markdown text of a Markdown tab or to
         // the rich document of a word-processing tab.
@@ -536,6 +558,10 @@ namespace UltraCanvas {
         // View > Dark Mode: Document Background - "dark", "white" or "lightgray".
         void SetDarkDocumentBackground(const std::string& background);
         std::vector<MenuItemData> BuildDarkDocumentBackgroundMenuItems();
+        // View > Tab List Order - "recent", "tabs" or "alphabetical".
+        void SetTabListOrder(const std::string& order);
+        std::vector<MenuItemData> BuildTabListOrderMenuItems();
+        void ApplyTabListOrder();
         // The look a text area takes: the theme's, or under a dark theme the
         // document background the user picked.
         void ApplyDocumentLook(UltraCanvasTextArea& textArea);
@@ -568,11 +594,18 @@ namespace UltraCanvas {
         // The same, and then puts the service into as-you-type mode.
         bool EnsureSpellServiceReady();
         bool DocumentWantsSpellCheck(const DocumentTab* doc) const;
+        // Its text is prose, so correcting while typing suits it; source code
+        // and data are left as typed.
+        bool DocumentWantsAutoCorrect(const DocumentTab* doc) const;
         void ApplySpellCheckToDocument(int docIndex);
         void ApplySpellCheckToAllDocuments();
         void RecheckAllDocuments();
         void OnEditToggleSpellCheck(bool checked);
         void OnSpellLanguageChanged(const std::string& languageCode);
+        void OnSpellAutoCorrectChanged(bool enabled);
+        // The corrections of the misspelled word at the caret, as F7 opens
+        // them in the document itself.
+        void OnEditSpellingSuggestions();
         // Menu handler: switches dictionary, and switches checking on with it.
         void OnSpellDictionarySelected(const std::string& languageCode);
         // Automatic language detection: the service setting follows the config,
@@ -837,13 +870,15 @@ namespace UltraCanvas {
         // ===== THEME =====
 
         /**
-         * @brief View > Theme: the other look, for every UltraCanvas
-         * application. The look is the framework theme's (the desktop's,
-         * or Appearance.conf's over it): the toggle writes the other one to
-         * Appearance.conf (UltraCanvasAppearanceSettings.h) and asks the
-         * application to read the host again, so this window, the other
-         * windows and every other application follow; a run started with
-         * --dark (ThemePolicy::Dark) toggles the policy instead.
+         * @brief View > Toggle Theme: the other look, for this program
+         * alone. The look is the framework theme's; the toggle sets the
+         * application's own look (UltraCanvasApplication::SetAppLook, kept
+         * in its appearance file), so this window and the program's other
+         * windows follow now and at the next start, and every other
+         * application stays as the desktop shows it. View > Theme
+         * (UltraCanvasAppLookChoice.h) is the same choice with the way back
+         * to the system's look; a run started with --dark
+         * (ThemePolicy::Dark) toggles the policy instead.
          */
         void ToggleTheme();
 
@@ -951,6 +986,27 @@ namespace UltraCanvas {
         /// @param screenY Screen Y where the drag ended
         std::function<void(std::shared_ptr<DocumentTab> doc, int screenX, int screenY)> onTabDraggedOut;
 
+        /// Called after View > Tab List Order or View > Dark Mode: Document
+        /// Background changed in this window (and was saved), so that the
+        /// program's other windows follow at once (TexterWindowManager).
+        std::function<void()> onSharedSettingsChanged;
+
+        /// Takes those two settings from another window's configuration and
+        /// shows them, without saving: the window that changed them saved them,
+        /// and this one's later saves now write the same values, not stale ones.
+        void ApplySharedSettings(const TextEditorConfig& from);
+        const TextEditorConfig& GetConfig() const { return config; }
+
+        /// A point of the screen as an event gives it (UCEvent::pointerGlobal,
+        /// the screenX / screenY of onTabDraggedOut: this window's logical
+        /// units) in the units windows are placed and found in - physical
+        /// pixels on X11 and Windows, points on macOS.
+        Point2Di ScreenPointFromEvent(int x, int y) const;
+
+        /// Whether this window's content - not its title bar or borders - is
+        /// at a point of the screen, in the units ScreenPointFromEvent gives.
+        bool ContentContainsScreenPoint(int screenX, int screenY) const;
+
         /// Callback to check if this window can close when empty (i.e. other windows exist)
         /// Return true to allow auto-close, false to keep window open with a new document
         std::function<bool()> canCloseEmptyWindow;
@@ -972,6 +1028,11 @@ namespace UltraCanvas {
         /// the way OpenFile compares it before it switches to that tab instead
         /// of opening a second one.
         bool HasOpenFile(const std::string& filePath) const;
+
+        /// How many lines the tab holding `filePath` has (compared as
+        /// HasOpenFile compares it); -1 when no tab holds it. What a host that
+        /// handed Texter a file asks to know it was read.
+        int LineCountOf(const std::string& filePath) const;
     };
 
 // ===== FACTORY FUNCTIONS =====

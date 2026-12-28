@@ -1,0 +1,75 @@
+# The Moonshine text-to-speech adapter of UltraAI (ULTRAAI_ADAPTER_MOONSHINE=ON),
+# built and run for real: the adapter is opt-in because it links Moonshine
+# Voice's prebuilt library, so build.yml's rows never compile it. The build
+# fetches that library (release archive, pinned by SHA-256 in
+# UltraAI/adapters/moonshine/CMakeLists.txt) and, for the test, the reviewed
+# German voice (six files, 47 MB, from Moonshine's repository on Hugging
+# Face, each pinned by SHA-256 in UltraAI/tests/CMakeLists.txt); the test
+# then speaks a sentence and checks the audio.
+#
+# Linux x86_64 only: it is the one platform the adapter has been run on.
+# The build is the standalone UltraAI tree (cmake -S UltraAI), so no other
+# library is needed. Both downloads are cached by the files that pin them.
+name: UltraAI Moonshine adapter
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'UltraAI/**'
+      - '.github/workflows/ultraai-moonshine.yml'
+  pull_request:
+    paths:
+      - 'UltraAI/**'
+      - '.github/workflows/ultraai-moonshine.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ultraai-moonshine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  moonshine:
+    name: Moonshine adapter (ubuntu-24.04, Release)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install dependencies
+        run: |
+          scripts/ci-apt.sh update
+          scripts/ci-apt.sh install cmake ninja-build clang
+
+      # The fetched library and the test voice: FetchContent finds its stamp
+      # files in _deps, and the voice files are skipped when present.
+      - name: Restore the Moonshine library and the test voice
+        uses: actions/cache@v5
+        with:
+          path: |
+            build-ultraai/_deps
+            build-ultraai/tests/moonshine-assets
+          key: moonshine-${{ hashFiles('UltraAI/adapters/moonshine/CMakeLists.txt', 'UltraAI/tests/CMakeLists.txt') }}
+
+      - name: Configure
+        run: |
+          cmake -S UltraAI -B build-ultraai -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+            -DULTRAAI_BUILD_TESTS=ON \
+            -DULTRAAI_ADAPTER_MOONSHINE=ON \
+            -DULTRAAI_MOONSHINE_TEST_ASSETS=ON
+
+      - name: Build
+        run: cmake --build build-ultraai
+
+      # Without the voice the test skips its synthesis checks and passes;
+      # here that is a failure, so the run asserts that it spoke.
+      - name: Run the Moonshine adapter test on the German voice
+        run: |
+          test -s build-ultraai/tests/moonshine-assets/de/dict.tsv
+          ctest --test-dir build-ultraai --output-on-failure --no-tests=error \
+                -V -R "^ultraai\.moonshine_adapter$" 2>&1 | tee moonshine-test.log
+          grep -q "spoke .* s at" moonshine-test.log
+          grep -q "test_moonshine_adapter: all checks passed" moonshine-test.log

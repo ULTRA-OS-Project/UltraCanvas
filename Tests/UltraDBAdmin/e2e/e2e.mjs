@@ -14,6 +14,7 @@
 // channel, "chrome" on the GitHub runners), E2E_PLAYWRIGHT (the playwright
 // package's path when it is not resolvable from here).
 //
+// Version: 0.1.1 - the relay dialog's Sign in is found from the dialog's own place, wherever it opens
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 import fs from 'node:fs';
@@ -30,7 +31,7 @@ const chromium = playwright.chromium || playwright.default.chromium;
 
 // Where the page puts things (1400 x 900, the fonts it carries). A change to
 // the layout moves them: the screenshots of a failed run show where to.
-const SIGN_IN = [680, 368];          // the relay dialog's Sign in
+const SIGN_IN = [370, 153];          // in the relay dialog: its Sign in
 const SHOP_EXPANDER = [29, 117];     // the tree's only connection
 const ORDERS = [116, 169];           // its schema main's only table
 const SQL_TAB = [571, 123];
@@ -67,6 +68,18 @@ async function click(at, wait = 1500) {
     await page.waitForTimeout(wait);
 }
 
+// A place in the dialog over the page's window, as one on the page.
+async function inDialog(at) {
+    const corner = await page.evaluate(() => {
+        const shown = [...document.querySelectorAll('canvas')].filter(c => c.offsetWidth > 0);
+        if (shown.length < 2) return null;
+        const r = shown[shown.length - 1].getBoundingClientRect();
+        return [r.left, r.top];
+    });
+    if (!corner) throw new Error('no dialog over the page');
+    return [corner[0] + at[0], corner[1] + at[1]];
+}
+
 let failed = false;
 try {
     await page.goto(url);
@@ -75,7 +88,7 @@ try {
 
     // Sign in: the page leaves for the relay, the provider and back.
     // The page comes back as a new document, which presents a first frame again.
-    await click(SIGN_IN, 0);
+    await click(await inDialog(SIGN_IN), 0);
     await untilFrame(2, 'the page after signing in');
     await page.waitForTimeout(3000);
     if (page.url().includes('relay_ticket')) problems.push(`the ticket stayed in the address: ${page.url()}`);

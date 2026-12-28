@@ -1,8 +1,10 @@
 // OS/Linux/UltraCanvasLinuxDeviceProbes.cpp
 // The procfs and sysfs device probes of UltraCanvasDesktopShell on Linux,
 // shared by the X11 and the Wayland backends. See the header.
+// Version: 1.1.0 - the battery's time to empty and to full (energy or charge over the rate);
+//                  a peripheral's battery (scope "Device") is not the computer's
 // Version: 1.0.0
-// Last Modified: 2026-10-30
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxDeviceProbes.h"
@@ -10,6 +12,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -108,11 +111,26 @@ namespace LinuxProbes {
         }
     }
 
+    namespace {
+        // A sysfs number - a whole one, in micro-units; -1 when the file is
+        // missing or holds no number. Negative values come back as they are
+        // (a draining current).
+        double Number(const std::string& path) {
+            const std::string text = ReadTextFile(path);
+            if (text.empty()) return -1;
+            char* end = nullptr;
+            const long long value = std::strtoll(text.c_str(), &end, 10);
+            return end == text.c_str() ? -1 : static_cast<double>(value);
+        }
+    }
+
     void ProbeBattery(DesktopDeviceActivity& activity) {
         const std::string root = "/sys/class/power_supply";
         for (const std::string& supply : ListDirectory(root)) {
             const std::string dir = root + "/" + supply;
             if (ReadTextFile(dir + "/type") != "Battery") continue;
+            // A wireless mouse's or keyboard's battery is not the computer's.
+            if (ReadTextFile(dir + "/scope") == "Device") continue;
             const std::string present = ReadTextFile(dir + "/present");
             if (present == "0") continue;
             activity.batteryPresent = true;
@@ -122,6 +140,29 @@ namespace LinuxProbes {
             }
             const std::string status = ReadTextFile(dir + "/status");
             activity.batteryCharging = (status == "Charging" || status == "Full");
+            // What is in it over what flows: energy (µWh) over power (µW),
+            // or on a battery that counts charge, µAh over µA.
+            double now = Number(dir + "/energy_now");
+            double full = Number(dir + "/energy_full");
+            double rate = Number(dir + "/power_now");
+            double least = 100000.0;          // a tenth of a watt: less is no rate to divide by
+            if (now < 0 || rate == -1) {
+                now = Number(dir + "/charge_now");
+                full = Number(dir + "/charge_full");
+                rate = Number(dir + "/current_now");
+                least = 10000.0;              // 10 mA
+            }
+            if (rate < 0) rate = -rate;       // some drivers report a draining current as negative
+            if (now >= 0 && rate >= least) {
+                constexpr double kLongest = 100.0 * 3600.0;   // beyond this the figure means nothing
+                if (status == "Discharging") {
+                    const double seconds = now / rate * 3600.0;
+                    if (seconds <= kLongest) activity.batterySecondsToEmpty = static_cast<int>(seconds);
+                } else if (status == "Charging" && full > now) {
+                    const double seconds = (full - now) / rate * 3600.0;
+                    if (seconds <= kLongest) activity.batterySecondsToFull = static_cast<int>(seconds);
+                }
+            }
             return;   // the first battery is the one a panel shows
         }
     }

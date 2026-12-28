@@ -61,6 +61,10 @@ namespace Op {
     constexpr const char* AdaptersList     = "adapters.list";
     constexpr const char* AdaptersEnable   = "adapters.enable";
     constexpr const char* AdaptersState    = "adapters.state";
+    constexpr const char* PermissionsCheck  = "permissions.check";
+    constexpr const char* PermissionsGrant  = "permissions.grant";
+    constexpr const char* PermissionsList   = "permissions.list";
+    constexpr const char* PermissionsRevoke = "permissions.revoke";
 }
 
 // ---------------------------------------------------------------------------
@@ -69,6 +73,9 @@ namespace Op {
 
 int64_t NowMs();
 int     CurrentProcessId();
+// The program file a process runs, UTF-8; empty where the system does not say.
+// An AppImage's is the AppImage, not the place it is mounted at this time.
+std::string ProgramOfProcess(int processId);
 
 // 26-character Crockford base32 ULID: 48 bits of milliseconds, 80 of entropy.
 std::string GenerateUlid();
@@ -100,6 +107,11 @@ JSONValue AdapterStateToJson(const UltraMsgAdapterState& state);
 bool      AdapterStateFromJson(const JSONValue& json, UltraMsgAdapterState& out);
 JSONValue AdapterInfoToJson(const UltraMsgAdapterInfo& info);
 bool      AdapterInfoFromJson(const JSONValue& json, UltraMsgAdapterInfo& out);
+
+// An endpoint's app id without the ".instance" a single-instance endpoint has.
+std::string ApplicationOfEndpoint(const std::string& appId);
+JSONValue PermissionToJson(const UltraMsgPermission& permission);
+UltraMsgPermission PermissionFromJson(const JSONValue& json);
 
 JSONValue StringsToJson(const std::vector<std::string>& values);
 std::vector<std::string> StringsFromJson(const JSONValue& json);

@@ -9,13 +9,20 @@ import datetime as dt
 import hashlib
 import io
 import re
+import runpy
 from decimal import Decimal
+from unittest import mock
+from urllib.error import URLError
+from urllib.parse import parse_qs, urlsplit
 
+from django.core.cache import cache
+from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
 from django.test import override_settings
 from django.utils import timezone
 
 from ultrastore_portal import qr
+from ultrastore_portal import settings as portal_settings
 from ultrastore_portal.accounts import closure
 from ultrastore_portal.accounts.models import User
 from ultrastore_portal.affiliates import documents, services, stats, texts
@@ -33,6 +40,12 @@ from .test_portal import PASSWORD
 
 D = Decimal
 BORN = dt.date(1990, 5, 17)
+BUDGETSMS = {"BUDGETSMS_USERNAME": "ultraosdev", "BUDGETSMS_USERID": "123456", "BUDGETSMS_HANDLE": "s3cret"}
+
+
+def budgetsms_answers(answer):
+    """BudgetSMS stands in: an HTTP 200 with this text, or an exception raised."""
+    return mock.patch("urllib.request.urlopen", side_effect=[answer if isinstance(answer, Exception) else io.BytesIO(answer)])
 
 
 # The cases below run with nothing held back and a payout from one cent, so
@@ -433,6 +446,53 @@ class IdentityTests(AffiliateCase):
         with self.assertRaises(services.AffiliateError):                          # not proven, and the operator did not confirm it
             services.activate(ben, self.operator, id_name="Ben", id_birth_date=BORN, id_document="passport", id_country="DE", id_expires=None)
 
+    def test_the_code_goes_through_budgetsms(self):
+        ben = self.affiliate("ben", active=False)
+        with override_settings(**BUDGETSMS), budgetsms_answers(b"OK 25487134\n") as asked, self.assertLogs(texts.log, "INFO") as logged:
+            services.send_phone_code(ben)
+        self.assertEqual(texts.outbox, [])
+        url = urlsplit(asked.call_args.args[0])
+        self.assertEqual((url.scheme, url.netloc, url.path), ("https", "api.budgetsms.net", "/sendsms/"))
+        sent = {name: value for name, (value,) in parse_qs(url.query).items()}
+        code = sent["msg"].split()[0]
+        self.assertEqual(sent, {"username": "ultraosdev", "userid": "123456", "handle": "s3cret", "from": "UltraStore",
+                                "to": "491701234567", "msg": sent["msg"]})        # the number without its plus
+        self.assertIn("25487134", logged.output[0])                               # what BudgetSMS asks for when a text did not arrive
+        self.assertNotIn("1701234567", logged.output[0])
+        self.assertTrue(services.confirm_phone(ben, code))
+
+    def test_the_budgetsms_account_is_whole_and_its_sender_one_it_takes(self):
+        def settings_with(**environment):
+            with mock.patch.dict("os.environ", {f"ULTRASTORE_PORTAL_{name}": value for name, value in environment.items()}):
+                return runpy.run_path(portal_settings.__file__)
+        self.assertEqual(settings_with(**BUDGETSMS, BUDGETSMS_FROM="")["BUDGETSMS_FROM"], "UltraStore")
+        self.assertEqual(settings_with(**BUDGETSMS, BUDGETSMS_FROM="ULTRAOS")["BUDGETSMS_FROM"], "ULTRAOS")
+        for missing in BUDGETSMS:
+            with self.subTest(missing=missing), self.assertRaisesMessage(ImproperlyConfigured, "all three, or none"):
+                settings_with(**{**BUDGETSMS, missing: ""})
+        for sender in ("TwelveLetter", "Ultra Store", "1" * 17):
+            with self.subTest(sender=sender), self.assertRaisesMessage(ImproperlyConfigured, "BUDGETSMS_FROM"):
+                settings_with(**BUDGETSMS, BUDGETSMS_FROM=sender)
+
+    def test_a_text_budgetsms_did_not_take_is_not_on_its_way(self):
+        ben = self.affiliate("ben", active=False)
+        self.sign_in("ben@example.org")
+        for answer, why in ((b"ERR 1001", "not enough credit"), (b"ERR 2010", "2010"), (b"<html>maintenance</html>", "neither OK nor ERR"),
+                            (b"", "neither OK nor ERR"), (URLError("connection refused"), "connection refused")):
+            cache.clear()                                                         # three texts an hour
+            with self.subTest(answer=answer), override_settings(**BUDGETSMS), budgetsms_answers(answer), \
+                    self.assertLogs(texts.log, "WARNING") as logged:
+                self.client.post("/affiliate/phone/")
+            page = self.client.get("/affiliate/")
+            self.assertContains(page, "The text could not be sent.")
+            self.assertNotContains(page, "A code is on its way")
+            self.assertIn(why, logged.output[0])
+            for private in ("1701234567", "s3cret", "is your code"):
+                self.assertNotIn(private, logged.output[0])
+                self.assertNotContains(page, "s3cret")
+            ben.refresh_from_db()
+            self.assertEqual(ben.phone_code_hash, "")                             # no code to guess at
+
     def test_the_pages_of_becoming_an_affiliate(self):
         User.objects.create_user("carl@example.org", PASSWORD, email_verified=True)
         self.sign_in("carl@example.org")
@@ -810,7 +870,9 @@ class BoundRenewalTests(BindingCase):
         self.report(order.public_id, amount="4.00", url="/v1/skrill/recurring", mb_transaction_id="900101")
         lines = [(l.payment.kind, l.basis, l.amount, l.merchant_part) for l in Commission.objects.order_by("id")]
         self.assertEqual(lines, [("sale", "bound_customer", D("0.20"), D("0.00")), ("renewal", "bound_customer", D("0.20"), D("0.00"))])
+        self.answers.append("<response><result>OK</result></response>")            # Skrill ends the recurring payment
         self.report(order.public_id, status="-3", mb_transaction_id="900100")      # the first payment charged back
+        self.assertEqual([fields["action"] for _, fields in self.calls], ["cancel_rec_payment"])
         self.assertEqual(sum(l.amount for l in Commission.objects.filter(affiliate=self.anna)), D("0.20"))
 
     def test_a_renewal_follows_the_customer(self):
@@ -1241,7 +1303,7 @@ class RestOfPhaseThreeTests(AffiliateCase):
 
     def test_a_payout_is_paid_through_skrill(self):
         from unittest import mock
-        from ultrastore_portal.billing import skrill
+        from ultrastore_portal.billing.providers import skrill
         calls = []
         def fake(url, fields):
             calls.append((url, fields))

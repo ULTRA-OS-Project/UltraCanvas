@@ -4,9 +4,11 @@
 // Apple keeps thermal sensors behind private frameworks (SMC on Intel,
 // IOHIDEventSystem on Apple Silicon) and Wi-Fi association behind CoreWLAN, so
 // those values are reported as warnings rather than guessed at.
+// Version: 0.4.0 - ReadNetworkTraffic: the adapters' totals, hardware being the "en" ones
+// Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, as Activity Monitor divides it
 // Version: 0.2.0 - ReadCPUTimes: the host's CPU load ticks (HOST_CPU_LOAD_INFO)
 // Version: 0.1.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -396,23 +398,42 @@ void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<std::string>& warni
 
 // ===== MEMORY =====
 
-void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
-    out.totalBytes = SysctlUnsigned("hw.memsize", 0);
-    out.pageSizeBytes = SysctlUnsigned("hw.pagesize", 0);
+namespace {
 
+// What is available and what the memory is used for, once the total and the
+// page size are known.
+void ReadMemoryCounters(MemoryInfo& out) {
     vm_statistics64_data_t stats{};
     mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
-    if (host_statistics64(mach_host_self(), HOST_VM_INFO64,
-                          reinterpret_cast<host_info64_t>(&stats), &count) == KERN_SUCCESS &&
-        out.pageSizeBytes > 0) {
+    // One send right for the process: mach_host_self() hands out a new one each call.
+    static const host_t host = ::mach_host_self();
+    if (out.pageSizeBytes > 0 &&
+        ::host_statistics64(host, HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&stats), &count) ==
+            KERN_SUCCESS) {
+        auto bytes = [&out](uint64_t pages) { return pages * out.pageSizeBytes; };
         // "Available" on macOS is free plus what the compressor and the file
         // cache would give back under pressure - the number Activity Monitor
         // works from, rather than the much smaller free-page count.
-        const uint64_t reclaimable = static_cast<uint64_t>(stats.free_count) +
-                                     static_cast<uint64_t>(stats.inactive_count) +
-                                     static_cast<uint64_t>(stats.purgeable_count);
-        out.availableBytes = reclaimable * out.pageSizeBytes;
+        out.availableBytes = bytes(static_cast<uint64_t>(stats.free_count) +
+                                   static_cast<uint64_t>(stats.inactive_count) +
+                                   static_cast<uint64_t>(stats.purgeable_count));
         if (out.totalBytes >= out.availableBytes) out.usedBytes = out.totalBytes - out.availableBytes;
+
+        // Activity Monitor's division: app memory is the processes' own pages
+        // less the ones they marked as purgeable, and what the compressor
+        // holds is theirs too; cached files are the pages backed by a file
+        // and the purgeable ones. Wired memory, and what the firmware keeps
+        // from hw.memsize, is left for the system. Pages read ahead of need
+        // (speculative) are counted as free and are file pages.
+        const uint64_t internalPages = stats.internal_page_count;
+        const uint64_t purgeable = stats.purgeable_count;
+        const uint64_t freePages = stats.free_count;
+        const uint64_t speculative = stats.speculative_count;
+        out.usage = UltraCanvasHardwareInfo::DivideMemory(
+            out.totalBytes,
+            bytes((internalPages > purgeable ? internalPages - purgeable : 0) + stats.compressor_page_count),
+            bytes(stats.external_page_count + purgeable),
+            bytes(freePages > speculative ? freePages - speculative : 0));
     }
 
     xsw_usage swap{};
@@ -421,6 +442,14 @@ void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
         out.swapTotalBytes = swap.xsu_total;
         out.swapFreeBytes = swap.xsu_avail;
     }
+}
+
+} // namespace
+
+void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
+    out.totalBytes = SysctlUnsigned("hw.memsize", 0);
+    out.pageSizeBytes = SysctlUnsigned("hw.pagesize", 0);
+    ReadMemoryCounters(out);
 
     warnings.push_back("Per-module memory detail is unavailable on macOS: the memory is soldered on "
                        "Apple Silicon, and the SMBIOS tables Intel Macs carry are not exported to "
@@ -789,21 +818,30 @@ bool ReadCPUTimes(uint64_t& busy, uint64_t& total) {
     return total > 0;
 }
 
-void RefreshSensors(HardwareSnapshot& snapshot) {
-    if (snapshot.Has(HardwareQuery::Memory) && snapshot.memory.pageSizeBytes > 0) {
-        vm_statistics64_data_t stats{};
-        mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
-        if (host_statistics64(mach_host_self(), HOST_VM_INFO64,
-                              reinterpret_cast<host_info64_t>(&stats), &count) == KERN_SUCCESS) {
-            const uint64_t reclaimable = static_cast<uint64_t>(stats.free_count) +
-                                         static_cast<uint64_t>(stats.inactive_count) +
-                                         static_cast<uint64_t>(stats.purgeable_count);
-            snapshot.memory.availableBytes = reclaimable * snapshot.memory.pageSizeBytes;
-            if (snapshot.memory.totalBytes >= snapshot.memory.availableBytes)
-                snapshot.memory.usedBytes =
-                    snapshot.memory.totalBytes - snapshot.memory.availableBytes;
-        }
+void ReadNetworkTraffic(std::vector<NetworkAdapterTraffic>& out) {
+    ifaddrs* interfaceList = nullptr;
+    if (::getifaddrs(&interfaceList) != 0) return;
+    for (ifaddrs* entry = interfaceList; entry; entry = entry->ifa_next) {
+        if (!entry->ifa_name || !entry->ifa_addr || entry->ifa_addr->sa_family != AF_LINK) continue;
+        if (!entry->ifa_data || (entry->ifa_flags & IFF_LOOPBACK) != 0) continue;
+        const auto* data = static_cast<const if_data*>(entry->ifa_data);
+        NetworkAdapterTraffic adapter;
+        adapter.name = entry->ifa_name;
+        // The driver family names every network card, Wi-Fi and USB adapter
+        // "en0", "en1", ...; a VPN is "utun0", a bridge "bridge0", a virtual
+        // machine's network "vmenet0" - and some of those say they are
+        // Ethernet, so the link type does not tell.
+        adapter.hardware = adapter.name.size() > 2 && adapter.name.compare(0, 2, "en") == 0 &&
+                           adapter.name.find_first_not_of("0123456789", 2) == std::string::npos;
+        adapter.bytesReceived = data->ifi_ibytes;
+        adapter.bytesSent = data->ifi_obytes;
+        out.push_back(std::move(adapter));
     }
+    ::freeifaddrs(interfaceList);
+}
+
+void RefreshSensors(HardwareSnapshot& snapshot) {
+    if (snapshot.Has(HardwareQuery::Memory)) ReadMemoryCounters(snapshot.memory);
 
     if (snapshot.Has(HardwareQuery::CPU) && snapshot.cpu.logicalCores > 0) {
         double loadAverage[3] = {0, 0, 0};

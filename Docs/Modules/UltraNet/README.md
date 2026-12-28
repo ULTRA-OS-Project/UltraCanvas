@@ -59,9 +59,24 @@ libcurl was built against on each platform:
 
 UltraNet never calls TLS-library APIs directly, so swapping the backend
 is purely a libcurl build option. There is no separate ULTRA OS platform
-backend (`UltraCanvas/OS/` holds Linux, Android, BSD, Windows, macOS and
+backend (`UltraCanvas/OS/` holds Linux, Android, iOS, Windows, macOS and
 WASM), so ULTRA OS inherits the Linux row above; a native backend remains
 planned (see the status table below).
+
+**Trust roots.** Every libcurl handle UltraNet opens for HTTP or a WebSocket
+gets its trust anchors from one place (`ApplyCaTrust`,
+`core/UltraNet/UltraNetHttpEasy.cpp`): `UltraNetConfig::caBundlePath` when set,
+otherwise what the system has. That is the distribution's CA file or
+directory on Linux, the Windows certificate store under Schannel (with
+best-effort revocation), and SecTrust on iOS. On Android it is the platform's
+own roots from `/apex/com.android.conscrypt/cacerts` or
+`/system/etc/security/cacerts`, handed to libcurl in memory. libcurl for
+Android is cross-compiled with no CA bundle, so without them its store is
+empty and every `https://` / `wss://` fails with "SSL peer certificate or SSH
+remote key was not OK". `UltraNet_DescribeTrustRoots()` names which one is in
+use, and a failed transfer reports libcurl's own reason (for example "SSL
+certificate problem: unable to get local issuer certificate", or "schannel:
+... untrusted root"), not only its error class.
 
 ---
 
@@ -84,6 +99,7 @@ planned (see the status table below).
 | Auth | The client of an OAuth2 *sign-in service* (Server/OAuthCallback): a web service that holds the client registrations and receives the providers' redirects, so the application ships no secret and a provider that refuses loopback redirects (Yahoo) redirects like any other; PKCE end to end | `UltraNet/UltraNetOAuth2Service.h` |
 | Proxy | The operating system's proxy by default (the environment, GNOME / KDE, Windows' WPAD and PAC, macOS' PAC), or HTTP / HTTPS / SOCKS4 / SOCKS5 with exceptions and a sign-in; decided per URL and applied to every libcurl transfer - HTTP, WebSocket, FTP / SFTP and the mail plug-ins (see [Proxies](#proxies)) | `UltraNet/UltraNetCore.h`, `UltraNet/UltraNetCurlProxy.h` |
 | URL | Parse, build, encode, query strings | `UltraNet/UltraNetUrl.h` |
+| Website icons | The picture a website shows for itself: the best `<link rel="icon">` its page names, else `/favicon.ico`; HTTPS, a time limit and a size limit, and nothing that is not a picture. UltraMail's sender badges and UltraDesktop's news cards use it | `UltraNet/UltraNetSiteIcon.h` |
 | MIME | base64 / quoted-printable, RFC 2047 headers, multipart parse + build; text in any charset iconv knows (ISO-2022-JP - also raw in headers -, Shift_JIS, GB18030, KOI8-R, windows-125x, ...) converted to UTF-8, UTF-8 and Latin-1 without iconv; unlabelled 8-bit header text read in the body's charset or the best-scoring guess | `UltraNet/UltraNetMime.h` |
 
 ### Plugin-supplied (Tier 2/3)
@@ -151,6 +167,9 @@ App / Module (UltraCanvas, UltraAI, IODeviceManager, ...)
   WebSockets / async requests.
 * `UltraNetResult` for every blocking operation — explicit error
   code, message, HTTP status, processing time.
+  `UltraNet_ResultText(result)` (`UltraNet/UltraNetResultText.h`,
+  header-only) is the failure in the person's language beside the English
+  one, with the server's own refusal word for word.
 * Sync **and** async variants for HTTP requests; cancellation via
   `UltraNet_CancelRequest(handle)`.
 * Protocol additions are **plugin-only** — the core binary doesn't
@@ -377,6 +396,7 @@ UltraCanvas/                      (or wherever the build places it)
 │   ├── UltraNetOAuth2Service.h
 │   ├── UltraNetCurlProxy.h       (header-only, the proxy on a libcurl handle)
 │   ├── UltraNetUrl.h
+│   ├── UltraNetSiteIcon.h        (a website's icon)
 │   ├── UltraNetSsh.h             (SSH tunnels, through the ssh plug-in)
 │   ├── UltraNetMailAddr.h        (header-only, shared by the mail plug-ins)
 │   ├── UltraNetCurlDebug.h       (header-only, opt-in protocol trace)

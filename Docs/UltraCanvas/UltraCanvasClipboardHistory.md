@@ -111,7 +111,10 @@ UltraClipboard previews an image whose thumbnail the pointer rests on:
 the viewer's info line, or `Classic`, the picture alone floating over the
 middle of the list), `iconSide` (where a row's action icons stand:
 `ClipboardIconSide::Right`, after the text at the row's right edge, or `Left`,
-between the thumbnail and the text) and `excludedApplications` (`Defaults()`: UltraPassword,
+between the thumbnail and the text), `afterCopy` (what UltraClipboard's window
+does once an entry is copied from its list: `ClipboardAfterCopy::KeepOpen`,
+`Minimize`, or `Close` - hidden, the program staying in the background so the
+copy can still be pasted) and `excludedApplications` (`Defaults()`: UltraPassword,
 UltraAuthenticator, KeePassXC, Bitwarden, 1Password).
 
 `EditClipboardText(text, edit)` is the edit dialog's text tools:
@@ -258,9 +261,11 @@ listView->tooltipProvider = [rows = rows.get()](int row, int) {
   end at 0.7 of the tile's height, centred upright and cut off at the right;
   a colour
   swatch, a code tile, a link tile, file sheets with a `+n` badge), the
-  title, a meta line (`DescribeClipboardEntry`: "Text · UltraMail", an
-  image's "Image · 1200 × 730 · 147 KB") with the age ("5 min ago") at its
-  right end, and Copy, Edit and Delete -
+  title (`ClipboardEntryDisplayTitle`: an image's is "Image" alone), a meta
+  line (`DescribeClipboardEntry`: "Text", an image's
+  "Dimensions 1200 × 730 pixels · 147 KB"; the program an entry came from is
+  not shown, though search still matches it) with the age ("5 min ago") at
+  its right end, and Copy, Edit and Delete -
   `ClipboardRowStyle::saveAction` adds Save as between Edit and Delete
   (UltraClipboard). The actions stand at the row's right edge, or between the
   thumbnail and the text with `actionsLeftOfText` (`SetActionsLeftOfText`

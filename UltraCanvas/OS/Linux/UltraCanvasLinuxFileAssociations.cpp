@@ -12,13 +12,21 @@
 // xdg-open when the database names no handler.
 // All entry points are serialized by the core's backend mutex (see
 // UltraCanvasFileAssociationsBackend.h) — no locking here.
+// Version: 1.2.0 - ShowInFolder: UltraFiler with the file, another file manager over D-Bus
+// Version: 1.1.0 - a folder opens in the file manager, whatever its name ends in ("Holiday.jpg")
+//                  and whichever other program registers for folders: with none registered, in
+//                  UltraFiler where it is installed; with no program and no xdg-open it says so
 // Version: 1.0.0
-// Last Modified: 2026-08-16
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileAssociationsBackend.h"
+#include "UltraCanvasDesktopShell.h"   // FindProgram
 #include "UltraCanvasDesktopEntry.h"   // the shared .desktop reader + icon lookup
+#include "UltraCanvasLinuxLauncherEntry.h"   // SessionBusAvailable
 #include "UltraCanvasUtils.h"   // ToLowerCase, Split, Trim, LaunchDetachedProcess
+
+#include <gio/gio.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -94,6 +102,7 @@ namespace {
         std::string exec;
         bool terminal = false;
         bool noDisplay = false;
+        bool fileManager = false;   // Categories= names FileManager
         bool valid = false;     // Type=Application with a non-empty Exec
         std::vector<std::string> mimeTypes;
     };
@@ -274,6 +283,8 @@ namespace {
         entry.exec = parsed.exec;
         entry.terminal = parsed.terminal;
         entry.noDisplay = parsed.noDisplay;
+        entry.fileManager = std::find(parsed.categories.begin(), parsed.categories.end(), "FileManager") !=
+                            parsed.categories.end();
         entry.mimeTypes = std::move(parsed.mimeTypes);
         entry.valid = parsed.kind == UCDesktopEntry::Kind::Application &&
                       !entry.exec.empty();
@@ -460,6 +471,73 @@ namespace {
         return apps;
     }
 
+    // The program a folder opens in: the default the user or the desktop set,
+    // else an installed file manager. Never just the first candidate: image
+    // viewers and editors register for folders too (UltraViewer does). Empty:
+    // xdg-open asks the desktop.
+    std::string FolderHandler() {
+        std::vector<std::string> ids;
+        std::unordered_set<std::string> seen;
+        size_t defaultCount = 0;
+        CollectIdsForMime("inode/directory", ids, seen, &defaultCount);
+        for (size_t i = 0; i < ids.size(); ++i) {
+            const auto it = g_index.apps.find(ids[i]);
+            if (it == g_index.apps.end() || !it->second.valid || it->second.terminal) continue;
+            if (i < defaultCount || it->second.fileManager) return ids[i];
+        }
+        return {};
+    }
+
+    // Whether FolderHandler's answer is UltraFiler, by its desktop entry
+    // (UltraStore names the entry after the store id where UltraFiler.desktop
+    // is taken): a file on its command line is shown selected in its folder.
+    bool IsUltraFiler(const std::string& handlerId) {
+        return handlerId == "UltraFiler.desktop" || handlerId == "org.ultraos.ultrafiler.desktop";
+    }
+
+    // Every other file manager is asked over D-Bus: Files, Dolphin, Nemo,
+    // Caja, Thunar and others answer for org.freedesktop.FileManager1, which
+    // the bus starts where none runs. False where nothing answers for it; the
+    // request itself is not waited for - a file manager that has to start
+    // first takes seconds, and this is a click.
+    bool ShowItemOverDBus(const std::string& path) {
+        if (!LinuxLauncherEntry::SessionBusAvailable()) return false;
+        constexpr const char* kService = "org.freedesktop.FileManager1";
+        constexpr int kTimeoutMs = 1000;
+        GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
+        if (!bus) return false;
+        const auto offered = [&](const char* method) {
+            GVariant* reply = g_dbus_connection_call_sync(
+                    bus, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", method,
+                    nullptr, G_VARIANT_TYPE("(as)"), G_DBUS_CALL_FLAGS_NONE, kTimeoutMs, nullptr, nullptr);
+            if (!reply) return false;
+            GVariantIter* names = nullptr;
+            const char* name = nullptr;
+            bool found = false;
+            g_variant_get(reply, "(as)", &names);
+            while (g_variant_iter_next(names, "&s", &name)) found = found || std::string(name) == kService;
+            g_variant_iter_free(names);
+            g_variant_unref(reply);
+            return found;
+        };
+        bool shown = false;
+        std::error_code ec;
+        const std::string absolute = PathToUtf8(fs::absolute(PathFromUtf8(path), ec));
+        gchar* uri = ec ? nullptr : g_filename_to_uri(absolute.c_str(), nullptr, nullptr);
+        if (uri && (offered("ListNames") || offered("ListActivatableNames"))) {
+            GVariantBuilder uris;
+            g_variant_builder_init(&uris, G_VARIANT_TYPE("as"));
+            g_variant_builder_add(&uris, "s", uri);
+            g_dbus_connection_call(bus, kService, "/org/freedesktop/FileManager1", kService, "ShowItems",
+                                   g_variant_new("(ass)", &uris, ""), nullptr, G_DBUS_CALL_FLAGS_NONE, -1,
+                                   nullptr, nullptr, nullptr);
+            shown = g_dbus_connection_flush_sync(bus, nullptr, nullptr);
+        }
+        g_free(uri);
+        g_object_unref(bus);
+        return shown;
+    }
+
     // ===== EXEC EXPANSION =====
     // Tokenizing an Exec= value and expanding its field codes is the shared
     // reader's (UltraCanvasDesktopEntry): the file display expands the same
@@ -531,8 +609,20 @@ bool LaunchDefault(const std::vector<std::string>& paths, std::string& outError)
         const size_t slash = path.find_last_of('/');
         const std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
         std::string handlerId;
-        const std::vector<FileAssociationApp> apps = ResolveByMime(MimeTypeForName(name));
-        if (!apps.empty()) handlerId = apps[0].id;
+        std::error_code ec;
+        if (fs::is_directory(PathFromUtf8(path), ec)) {
+            handlerId = FolderHandler();
+            // No file manager registered: the suite's own, where it is
+            // installed beside this program (a portable package, a store
+            // package registers nothing).
+            const std::string ultraFiler =
+                    handlerId.empty() ? UltraCanvasDesktopShell::FindProgram("UltraFiler") : std::string();
+            std::string error;
+            if (!ultraFiler.empty() && LaunchDetachedProcess({ ultraFiler, path }, path, error)) continue;
+        } else {
+            const std::vector<FileAssociationApp> apps = ResolveByMime(MimeTypeForName(name));
+            if (!apps.empty()) handlerId = apps[0].id;
+        }
         auto group = std::find_if(groups.begin(), groups.end(),
                                   [&](const auto& g) { return g.first == handlerId; });
         if (group == groups.end()) groups.push_back({handlerId, {path}});
@@ -549,11 +639,16 @@ bool LaunchDefault(const std::vector<std::string>& paths, std::string& outError)
         }
         if (!ok) {
             // No registered handler (or it failed to start): xdg-open knows
-            // desktop-specific fallbacks this backend does not.
-            std::vector<std::string> argv{"xdg-open"};
-            argv.insert(argv.end(), files.begin(), files.end());
-            ok = LaunchDetachedProcess(argv, PathToUtf8(PathFromUtf8(files[0]).parent_path()),
-                                       error);
+            // desktop-specific fallbacks this backend does not. Looked for
+            // first: a detached start cannot say that there is no such program.
+            const std::string opener = UltraCanvasDesktopShell::FindProgram("xdg-open");
+            if (opener.empty()) {
+                error = "No program is installed that opens \"" + files[0] + "\".";
+            } else {
+                std::vector<std::string> argv{opener};
+                argv.insert(argv.end(), files.begin(), files.end());
+                ok = LaunchDetachedProcess(argv, PathToUtf8(PathFromUtf8(files[0]).parent_path()), error);
+            }
         }
         if (!ok) {
             allOk = false;
@@ -562,6 +657,25 @@ bool LaunchDefault(const std::vector<std::string>& paths, std::string& outError)
         }
     }
     return allOk;
+}
+
+bool ShowInFolder(const std::string& path, std::string& outError) {
+    EnsureIndex();
+    const std::string handlerId = FolderHandler();
+    std::string error;
+    if (IsUltraFiler(handlerId)) {
+        const auto it = g_index.apps.find(handlerId);
+        if (it != g_index.apps.end() && LaunchDesktopEntry(it->second, { path }, error)) return true;
+    }
+    const std::string folder = PathToUtf8(PathFromUtf8(path).parent_path());
+    // UltraFiler beside this program, where no file manager is registered
+    // (see LaunchDefault).
+    if (handlerId.empty()) {
+        const std::string ultraFiler = UltraCanvasDesktopShell::FindProgram("UltraFiler");
+        if (!ultraFiler.empty() && LaunchDetachedProcess({ ultraFiler, path }, folder, error)) return true;
+    }
+    if (ShowItemOverDBus(path)) return true;
+    return LaunchDefault({ folder }, outError);
 }
 
 bool LaunchWith(const FileAssociationApp& app,
