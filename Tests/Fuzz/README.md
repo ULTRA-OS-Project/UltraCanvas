@@ -223,6 +223,18 @@ zip packages - found something in every one within two minutes:
   a string dereferenced nothing. An arc between far-apart angles was the DXF
   hang over again. And the interpreter's budget of forty million operators
   was nine seconds for a 1.5 KB file; it is ten million.
+- **ODG: an ellipse section with an end angle of -1e300** was the same hang
+  (`SweepDegrees`); a modifier reference of `$1e308` was converted to an
+  index (undefined).
+- **Icons: an .icns element of noise was decoded as a Targa picture** of
+  whatever size its first bytes spelled. The element went to the image
+  pipeline to be recognised, and the loaders of last resort recognise
+  anything. Only a PNG or a JPEG 2000 is passed on now.
+- **Xara: coordinate differences overflowed `int`.** Coordinates are kept
+  within 2^30 millipoints (378 m) as they are read.
+
+Later, found by CI runs of pull requests:
+
 - **EPS: a program could keep any amount of memory.** `gsave` copies the
   path, so 1.9 KB that saved a growing path in a loop took all there was
   (found by CI after some weeks). Strings, arrays, dictionaries, names and the
@@ -236,15 +248,11 @@ zip packages - found something in every one within two minutes:
   while it ran was read after it was freed; `colorimage` of no components and
   images of no bits read outside their data; a dictionary that holds itself,
   as many prologs' do, was leaked at every redraw.
-- **ODG: an ellipse section with an end angle of -1e300** was the same hang
-  (`SweepDegrees`); a modifier reference of `$1e308` was converted to an
-  index (undefined).
-- **Icons: an .icns element of noise was decoded as a Targa picture** of
-  whatever size its first bytes spelled. The element went to the image
-  pipeline to be recognised, and the loaders of last resort recognise
-  anything. Only a PNG or a JPEG 2000 is passed on now.
-- **Xara: coordinate differences overflowed `int`.** Coordinates are kept
-  within 2^30 millipoints (378 m) as they are read.
+- **ODG: an inline picture of three characters, `i==`, ended the
+  application.** `Base64Decode` reserved `length / 4 * 3 - padding` bytes,
+  which is negative for a text that short (an uncaught `std::length_error`).
+  The function is the core's: encoded e-mail subjects and messengers' data go
+  through it too. `corpus/odg/picture-cut-short.fodg` is that case.
 
 The third round - archives, the stream decompressors, EMF+ on its own, and
 the Xara record reader made safe by construction:
