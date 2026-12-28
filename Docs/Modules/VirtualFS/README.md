@@ -435,7 +435,9 @@ direct zlib calls throughout the codebase.
   interfaces use `IVirtualFSProvider`. Callbacks use `on<Event>`
   (base verb form per Code Guidelines V8).
 * **Errors:** every call returns `VirtualFSResult`. Operator `bool`
-  for quick success checks; `VirtualFSResultToString()` for messages.
+  for quick success checks; `VirtualFSResultToString()` for a log
+  (English); an UltraCanvas window shows `VirtualFSResultText()` from
+  `UltraCanvasVirtualFSText.h`, the same in the person's language.
 * **Paths:** forward slashes only, normalized automatically. Archive
   boundaries detected by extension matching against 40+ known formats.
 * **Extraction stays inside the destination.** `ExtractAll` refuses an

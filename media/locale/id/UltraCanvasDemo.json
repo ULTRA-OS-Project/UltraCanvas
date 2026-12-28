@@ -1012,9 +1012,7 @@
   "Byte Columns + Values": "Kolom Byte + Nilai",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "Kolom byte alih-alih penggaris bit, gutter offset hex, dan subbidang yang digambar di dalam induknya (Type of Service terbagi menjadi DSCP dan ECN, Flags menjadi R/DF/MF). Nilai bidang berasal dari aplikasi host - widget tidak mendekode apa pun sendiri. Tetikus: arahkan untuk melihat offset, panjang, dan nilai.",
   "C": "T",
-  "C++ Header": "Header C++",
   "C++ header, included by other units": "Header C++, disertakan oleh unit lain",
-  "C++ Source": "Sumber C++",
   "C++ Syntax (Dark Theme)": "Sintaksis C++ (Tema Gelap)",
   "C++ Syntax Highlighting": "Penyorotan Sintaks C++",
   "C++ translation unit, compiled by the build": "Unit translasi C++, dikompilasi oleh build",
@@ -1934,7 +1932,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Mode derajat diubah - tautan di sini tidak berarah, sehingga Incoming/Outgoing membagi setiap pasangan menurut urutan deklarasinya.",
   "Delay & reverb": "Tunda & gema",
   "Delay ms": "Tunda ms",
-  "Delete (Del)": "Hapus (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Hapus - Tidak ada yang dipilih. Klik node atau tautan terlebih dahulu, lalu Delete.",
   "Delete the selected item permanently?": "Hapus item yang dipilih secara permanen?",
   "Delete {n} clip on {0}, gap": {

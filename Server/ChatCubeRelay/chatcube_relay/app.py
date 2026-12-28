@@ -41,8 +41,8 @@ from .store import GROUP_PREFIX, Store, hash_token, normalize_email, normalize_p
 
 log = logging.getLogger("chatcube_relay")
 
-# How long a client that asked for a confirmation link or code waits for
-# whether it went out: ChatCube gives up on an answer after 30 seconds.
+# How long a client that asked for a link or a code waits for whether it went
+# out: ChatCube gives up on an answer after 30 seconds.
 SEND_WAIT_SECONDS = 20
 
 # Plausible, not proven: an address is proven by the mail that reaches it.
@@ -635,28 +635,35 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             store.note_send(key)
         return False
 
+    async def went_out(send, ended=None) -> bool:
+        """Runs `send`, which hands a link or a code to its server, on a
+        worker thread. Whether it went out, which is waited for (send_later
+        answers first): who asks is the owner, on a device of theirs, and
+        would look for a message that never comes. One that takes longer than
+        SEND_WAIT_SECONDS counts as on its way; `ended`, when given, is told
+        how it ends all the same."""
+        sending = asyncio.get_running_loop().run_in_executor(None, send)
+        if ended:
+            sending.add_done_callback(lambda done: ended(done.result()))
+        await asyncio.wait({sending}, timeout=SEND_WAIT_SECONDS)
+        return sending.result() if sending.done() else True
+
     # The newest link or code on its way, by its owner and channel: how one
     # before it ends says nothing any more.
     confirming: dict[tuple[str, str], object] = {}
 
     async def confirm_by(user_id: str, channel: str, address: str, send) -> bool:
-        """Runs `send`, which hands the link or the code that confirms
-        `address` to its server, on a worker thread. Whether it went out,
-        which is waited for (send_later answers first): who asks is the
-        signed-in owner, and would look for a message that never comes. One
-        that takes longer than SEND_WAIT_SECONDS counts as on its way; how it
-        ends is kept all the same, for the next look at the profile."""
+        """Sends the link or the code that confirms `address`. Whether it went
+        out (went_out); how it ends is kept, for the next look at the
+        profile."""
         this = confirming[user_id, channel] = object()
 
-        def ended(done: asyncio.Future) -> None:
+        def ended(sent: bool) -> None:
             if confirming.get((user_id, channel)) is this:
                 del confirming[user_id, channel]
-                store.note_confirmation(user_id, channel, address, done.result())
+                store.note_confirmation(user_id, channel, address, sent)
 
-        sending = asyncio.get_running_loop().run_in_executor(None, send)
-        sending.add_done_callback(ended)
-        await asyncio.wait({sending}, timeout=SEND_WAIT_SECONDS)
-        return sending.result() if sending.done() else True
+        return await went_out(send, ended)
 
     async def send_confirmation(request: Request, user_id: str, email: str) -> bool:
         """A link that confirms `email` for `user_id`, e-mailed to it. Whether
@@ -1241,12 +1248,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
         what, by = device_label(user_id, device), device_label(user_id, session.device)
         email = contacts.email
-        send_later(lambda: notifier.send_email(
+        if not await went_out(lambda: notifier.send_email(
             email, "ChatCube: log a device out",
             f"Someone - you, we hope - asked at {when}, on {by}, to log {what} out of your ChatCube ID.\n\n"
             f"To log it out, open this link and confirm:\n\n{link}\n\n"
             f"It works for {minutes} minutes, once. If this was not you, ignore this message - and look at "
-            "your devices in ChatCube (Settings > Networks > Devices): one of them asked."))
+            "your devices in ChatCube (Settings > Networks > Devices): one of them asked.")):
+            raise error(503, "not_sent", "The e-mail with the link could not be sent, so the device is not logged "
+                                         "out. Try again later")
         return {"status": "pending", "expires_in": settings.logout_link_ttl_seconds}
 
     @app.get("/logout-device", response_class=HTMLResponse)
@@ -1337,12 +1346,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
         what = device_label(user_id, device)
         email = contacts.email
-        send_later(lambda: notifier.send_email(
+        if not await went_out(lambda: notifier.send_email(
             email, "ChatCube: let a device back in",
             f"Someone - you, we hope - asked at {when}, on {what}, to let it back into your ChatCube ID. It was "
             f"logged out.\n\nTo let it back in, open this link and confirm:\n\n{link}\n\n"
             f"It works for {minutes} minutes, once. If you logged that device out because it is lost or stolen, "
-            "do NOT confirm: whoever has it asked."))
+            "do NOT confirm: whoever has it asked.")):
+            raise error(503, "not_sent", "The e-mail with the link could not be sent, so the device is still logged "
+                                         "out. Try again later")
         return {"status": "pending", "expires_in": settings.logout_link_ttl_seconds}
 
     def back_in_link(token: str):

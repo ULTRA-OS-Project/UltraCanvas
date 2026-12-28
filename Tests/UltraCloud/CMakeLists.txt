@@ -16,6 +16,7 @@ add_executable(UltraCloudTests
     test_dropbox.cpp
     test_onedrive.cpp
     test_googledrive.cpp
+    test_localised.cpp
     test_log.cpp
     test_uploads.cpp
     test_downloads.cpp

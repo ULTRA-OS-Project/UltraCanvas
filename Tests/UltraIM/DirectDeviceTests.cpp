@@ -10,6 +10,8 @@
 // Version: 0.16.0 - a computer that holds the ID and is none of its devices is linked, or the ID recovered on it
 //                   (part "twin", a go of its own): its chats, its password and what was written on it stay,
 //                   and the ID comes back there with recovery off
+// Version: 0.15.3 - a logout, and the way back, whose link the relay cannot e-mail: an error, and nothing changes
+//                   (part "logout")
 // Version: 0.15.2 - a large file of an earlier message is fetched from its storage (part "largefiles")
 // Version: 0.15.1 - part "links": he who comes back may begin the link himself
 // Version: 0.15.0 - a message written by a list of devices that has moved on (part "late", and the notes about it
@@ -51,7 +53,7 @@
 // Version: 0.2.0 - everything is a device's: the ID's key alone signs nobody in; a device the relay made up -
 //                  in a list, or shown to a stranger as the main device - gets no copy
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -3466,6 +3468,22 @@ void TestADeviceIsLoggedOutFromAnother(const std::string& relayUrl, const fs::pa
     CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(phoneDevice, "", cb); }, r) && !r);
     CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice("0123456789abcdef", "", cb); }, r) && !r);
 
+    // While the relay can send no e-mail (a folder is where its outbox file
+    // should be), it says so: there is no link to wait for, and nobody is out.
+    const fs::path aside = base / "outbox-aside.jsonl";
+    const auto cannotMail = [&](const std::function<void(UltraIMResultCallback)>& ask) {
+        std::error_code ec;
+        fs::rename(outbox, aside, ec);
+        CHECK(!ec && fs::create_directory(outbox, ec));
+        CHECK(WaitResult(ask, r) && !r && r.code == UltraIMResultCode::PluginError);
+        CHECK(r.message.find("could not be sent") != std::string::npos);
+        CHECK(fs::remove(outbox, ec));
+        fs::rename(aside, outbox, ec);
+        CHECK(!ec);
+    };
+    cannotMail([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, "", cb); });
+    CHECK(DevicesOfOwner(phone).size() == 2 && !DeviceOf(phone, mainDevice).isLoggedOut);
+
     // The phone asks for the main device to be logged out.
     alice.events.Clear();
     phone.events.Clear();
@@ -3527,6 +3545,8 @@ void TestADeviceIsLoggedOutFromAnother(const std::string& relayUrl, const fs::pa
     CHECK(alice.provider->GetDeviceSafety().isLoggedOutHere && DeviceOf(alice, mainDevice).isLoggedOut);
     CHECK(!phone.provider->GetDeviceSafety().isLoggedOutHere);
     CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->AskBackIn("", cb); }, r) && !r);    // it is not out
+    cannotMail([&](UltraIMResultCallback cb) { alice.provider->AskBackIn("", cb); });
+    CHECK(alice.provider->GetDeviceSafety().isLoggedOutHere);
     alice.events.Clear();
     CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn("", cb); }, r) && r);
     const std::string back = OutboxLink(outbox, "logout-alice@example.org", 4);

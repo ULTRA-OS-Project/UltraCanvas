@@ -147,7 +147,6 @@
   "cannot place {0}": "kan inte placera {0}",
   "cannot replace {0}: {1}": "kan inte ersätta {0}: {1}",
   "Cannot write {0}": "Kan inte skriva {0}",
-  "cannot write {0}": "kan inte skriva {0}",
   "Catalog": "Katalog",
   "Catalog sequence {0}, fetched {1} from {2}": "Katalog med löpnummer {0}, hämtad {1} från {2}",
   "Catalog updated: {0}, sequence {1}, from {2}": "Katalogen uppdaterad: {0}, löpnummer {1}, från {2}",

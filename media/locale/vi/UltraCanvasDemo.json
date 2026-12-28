@@ -1012,9 +1012,7 @@
   "Byte Columns + Values": "Cột byte + Giá trị",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "Cột byte thay vì thước bit, rãnh offset hex, và các trường con được vẽ bên trong trường cha (Type of Service tách thành DSCP và ECN, Flags thành R/DF/MF). Giá trị trường đến từ ứng dụng chủ - bản thân tiện ích không giải mã gì. Chuột: di lên để xem offset, độ dài và giá trị.",
   "C": "G",
-  "C++ Header": "Tệp tiêu đề C++",
   "C++ header, included by other units": "Tệp tiêu đề C++, được các đơn vị khác include",
-  "C++ Source": "Mã nguồn C++",
   "C++ Syntax (Dark Theme)": "Cú pháp C++ (Chủ đề tối)",
   "C++ Syntax Highlighting": "Tô sáng cú pháp C++",
   "C++ translation unit, compiled by the build": "Đơn vị dịch C++, được biên dịch bởi bản dựng",
@@ -1934,7 +1932,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Đã đổi chế độ bậc - các liên kết ở đây không có hướng, nên Incoming/Outgoing chia mỗi cặp theo thứ tự khai báo.",
   "Delay & reverb": "Trễ & vang",
   "Delay ms": "Trễ ms",
-  "Delete (Del)": "Xóa (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Xóa - Chưa chọn gì. Hãy nhấn vào một nút hoặc liên kết trước, rồi Xóa.",
   "Delete the selected item permanently?": "Xóa vĩnh viễn mục đã chọn?",
   "Delete {n} clip on {0}, gap": {

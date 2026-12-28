@@ -121146,12 +121146,16 @@ wrong one) with the provider's `authStep` `Password`
 **Confirming the e-mail and phone; account recovery** (the `AccountRecovery`
 capability). `UltraIMAccountProfile` also says what the service says:
 `emailVerified` (the link e-mailed there was opened) / `phoneVerified` (the
-code texted there came back), `recoveryAvailable`, `phoneCodesAvailable`
-and `recoveryEnabled`. A changed address gets a link that confirms it when
+code texted there came back), `recoveryAvailable`, `phoneCodesAvailable`,
+`emailLinkFailed` and `phoneCodeFailed` (the last link for this address, the
+last code for this number, could not be sent: there is none to wait for) and
+`recoveryEnabled`. A changed address gets a link that confirms it when
 opened, a changed number a code: `UltraIM_VerifyContact(provider,
 UltraIMContactChannel::Phone, code, cb)` sends the code back,
 `UltraIM_ResendContactCode(provider, channel, cb)` asks for another link or
-code. `UltraIM_SetRecoveryEnabled(provider, on, cb)` turns recovery on (the
+code, and fails when it could not be sent. After a sign-in, or a changed
+address or number, a `ProfileChange` event says that `emailLinkFailed` or
+`phoneCodeFailed` is set: fetch the profile again. `UltraIM_SetRecoveryEnabled(provider, on, cb)` turns recovery on (the
 address confirmed) or off. On a computer without the account,
 `UltraIM_StartRecovery(provider, server, address, cb)` has a link e-mailed
 to the account's address - the `UltraIMRecoveryChallenge` looks the same for

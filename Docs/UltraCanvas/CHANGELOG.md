@@ -1,3 +1,20 @@
+#### 2026-12-28 *0.9.790*
+- **GitHub keeps the releases of the newest versions only.** Every version of
+  `main` is a release of about 1 GB, and none was ever removed: 365 of them,
+  342 GB. Every six hours `.github/workflows/release-prune.yml`
+  (`scripts/prune_releases.py`) now deletes all but the newest five versions
+  and the newest two that begin a series (`x.y.0`). The tags stay, and so do
+  the releases that are not versions, whose files applications download
+  (`translation-models-r1`, `whisper-server-v1.9.0-r1`). A link to an older
+  version's release page or archive on GitHub no longer works; the SDK
+  website is not touched.
+- **UltraIM: an account's profile says when the link for its e-mail address or
+  the code for its phone number could not be sent.**
+  `UltraIMAccountProfile::emailLinkFailed` and `phoneCodeFailed`, and a
+  `ProfileChange` event when the service says so after a sign-in or a changed
+  address or number; `UltraIM_ResendContactCode` fails then. Plug-in interface
+  25: provider modules are rebuilt with the application.
+
 #### 2026-12-28 *0.9.789*
 - **pixman's source no longer comes from one server only, and an incomplete set
   of the macOS libraries' sources is no longer kept as a complete one.**

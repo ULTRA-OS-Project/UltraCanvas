@@ -1,20 +1,23 @@
 // UltraCloud/ui/UltraCloudResultText.h
 // What a failed UltraCloud call says to a person, in their language.
 //
-// Result::message is technical and English - built by about ninety error
-// sites, many of them passing on the network library's own text ("no folder
-// /x", "share /y: no link in the answer") - so it cannot be a translation
-// key. DescribeResult picks a whole translated sentence by the result's code
-// (and HTTP status); ResultDetail is the technical message, for a tooltip, a
-// "Details" view or a bug report.
+// DescribeResult picks a whole sentence by the result's code (and HTTP
+// status) that says what to do about it. Result::ShownMessage() is the
+// particular case behind it, in the same language - what was being done and
+// why it failed ("upload /a.txt: the storage is full (HTTP 507)"), a server's
+// own words as they came - and fits in brackets after the sentence.
+// ResultDetail is everything there is, for a tooltip, a "Details" view or a
+// bug report: that message, the English one a log is searched by where it
+// differs, and the transport's diagnostics.
 //
-//   status->SetText(UltraCloud::DescribeResult(r));
+//   status->SetText(UltraCloud::DescribeResult(r) + " (" + r.ShownMessage() + ")");
 //   status->SetTooltip(UltraCloud::ResultDetail(r));
 //
+// Version: 0.4.0 - ResultDetail has the message in the person's language and in English
 // Version: 0.3.0 - NotInPlan
 // Version: 0.2.0 - StorageFull
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -50,11 +53,18 @@ inline std::string DescribeResult(const Result& r) {
     return Tr("Something went wrong with the cloud service.");
 }
 
-// The technical message as the service gave it (English), with the
-// transport's diagnostics when there are any.
+// All of it, a line each: the message in the person's language, the English
+// one when that differs, and the transport's diagnostics.
 inline std::string ResultDetail(const Result& r) {
-    if (r.diagnostics.empty()) return r.message;
-    return r.message.empty() ? r.diagnostics : r.message + "\n" + r.diagnostics;
+    std::string text;
+    for (const std::string& part : {r.ShownMessage(),
+                                    r.ShownMessage() == r.message ? std::string() : r.message,
+                                    r.diagnostics}) {
+        if (part.empty()) continue;
+        if (!text.empty()) text += "\n";
+        text += part;
+    }
+    return text;
 }
 
 } // namespace UltraCloud

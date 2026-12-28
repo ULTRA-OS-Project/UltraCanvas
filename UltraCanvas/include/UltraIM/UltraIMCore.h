@@ -34,7 +34,7 @@
 // Version: 0.1.2 - UltraIM_ResendAuthCode
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -442,6 +442,7 @@ UltraIMDeviceLink UltraIM_GetDeviceLink(const std::string& providerId);
 //                            (UltraIMDeviceSafety::logOutAddress); Ok says
 //                            the link was sent, and nothing is logged out
 //                            before it is used. A DevicesChange event follows.
+//                            PluginError says it could not be sent.
 //                            An owner who set up an authenticator for it
 //                            (UltraIMDeviceSafety::logOutByCode) confirms it
 //                            with `code`, what the authenticator shows now:
