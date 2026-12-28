@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.77 - devices changed during a call: a microphone, speaker or camera that will not open is said in
+//                   the status line and in Settings, with what the call uses instead, and the call bar's "No
+//                   microphone" comes and goes with it; a device whose id changed is found by its name
 // Version: 0.3.76 - sounds: someone calling rings and the caller hears the calling tone until the call is
 //                   answered or over, a call that ended and a message sent are heard too (ChatCubeSounds,
 //                   each event's sound chosen in Settings); someone calling brings the window to the front
@@ -9511,9 +9514,21 @@ void ChatCubeWindow::AnnounceCall(const UltraIMEvent& e) {
 }
 
 void ChatCubeWindow::ApplyCallSettings() {
-    ApplyCallDevices(settings_.devices);
+    const UltraRtcDevicesMoved moved = ApplyCallDevices(settings_.devices);
     sounds_->SetChoices(settings_.sounds);
-    sounds_->SetOutputDevice(settings_.devices.ringer.id);
+    sounds_->SetOutputDevice(settings_.devices.ringer.id, settings_.devices.ringer.name);
+    callDeviceNote_ = callId_.empty() ? std::string() : DeviceMoveNote(moved);
+    if (callId_.empty()) return;
+    using Move = UltraRtcDeviceMove;
+    if (moved.microphone != Move::NotInUse) callNoMicrophone_ = moved.microphone == Move::Lost;
+    if (moved.speaker != Move::NotInUse) callNoSpeaker_ = moved.speaker == Move::Lost;
+    // The self view shows the shared screen meanwhile.
+    if (moved.camera != Move::NotInUse && !sharingScreen_) {
+        if (moved.camera == Move::Lost) selfVideo_->ClearFrame();
+        selfVideo_->SetCaption(moved.camera == Move::Lost ? Tr("No camera") : Tr("Starting camera\xE2\x80\xA6"));
+    }
+    if (!callDeviceNote_.empty()) SetStatus(callDeviceNote_);
+    UpdateCallBar();
 }
 
 void ChatCubeWindow::EndCall() {
@@ -9894,6 +9909,7 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
         hooks.copyMyId = [this]() { CopyMyId(); };
         hooks.sounds = sounds_.get();
         hooks.inCall = [this]() { return !callId_.empty(); };
+        hooks.deviceNote = [this]() { return callDeviceNote_; };
         hooks.mediaPermission = [this](bool camera, std::function<void()> retry) {
             return HaveMediaPermission(camera, std::move(retry));
         };

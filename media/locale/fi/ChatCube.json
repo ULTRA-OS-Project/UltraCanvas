@@ -776,6 +776,8 @@
   "The authenticator is not asked for any more. Whoever has one of your devices and can read your e-mail can then log the others out.": "Todennussovellusta ei enää kysytä. Se, jolla on jokin laitteistasi ja joka voi lukea sähköpostisi, voi silloin kirjata muut ulos.",
   "The call from {0} was answered on another device": "Puheluun käyttäjältä {0} vastattiin toisella laitteella",
   "The call from {0} was declined on another device": "Puhelu käyttäjältä {0} hylättiin toisella laitteella",
+  "The call goes on with the one before.": "Puhelu jatkuu aiemmalla laitteella.",
+  "The call uses the system's choice instead.": "Puhelu käyttää sen sijaan järjestelmän valintaa.",
   "The camera could not be opened.": "Kameraa ei voitu avata.",
   "The camera could not be opened: {0}": "Kameraa ei voitu avata: {0}",
   "The camera: a short video message": "Kamera: lyhyt videoviesti",

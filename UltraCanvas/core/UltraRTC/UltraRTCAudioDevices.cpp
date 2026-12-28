@@ -3,12 +3,14 @@
 // backend: UltraCanvasAudioRecorder in live mode (20 ms frames as they are
 // captured) and UltraCanvasAudioPlayer's push sink. Compiled into the core
 // library, where those classes live.
+// Version: 0.2.0 - FindMicrophone, FindSpeaker: the id a device has now, by its name
 // Version: 0.1.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraRTCAudioDevices.h"
 
+#include "UltraCanvasAudioDevices.h"
 #include "UltraCanvasAudioPlayer.h"
 #include "UltraCanvasAudioRecorder.h"
 #include "UltraCanvasAudioStreaming.h"
@@ -96,6 +98,13 @@ private:
     std::vector<float> buffer_;
 };
 
+std::string FindByName(const std::vector<UltraCanvas::AudioDeviceInfo>& devices, const std::string& name) {
+    if (name.empty()) return std::string();
+    for (const UltraCanvas::AudioDeviceInfo& device : devices)
+        if (device.name == name) return device.id;
+    return std::string();
+}
+
 } // namespace
 
 std::unique_ptr<MicrophoneCapture> OpenMicrophone(const std::string& deviceId, PcmCallback onPcm, std::string& error) {
@@ -108,6 +117,14 @@ std::unique_ptr<SpeakerPlayback> OpenSpeaker(const std::string& deviceId, std::s
     auto playback = std::make_unique<SinkPlayback>();
     if (!playback->Open(deviceId, error)) return nullptr;
     return playback;
+}
+
+std::string FindMicrophone(const std::string& name) {
+    return FindByName(UltraCanvas::UltraCanvasAudioDevices::ListInputDevices(), name);
+}
+
+std::string FindSpeaker(const std::string& name) {
+    return FindByName(UltraCanvas::UltraCanvasAudioDevices::ListOutputDevices(), name);
 }
 
 } // namespace UltraRtcInternal
