@@ -3,6 +3,8 @@
 // UltraDatabase module (a SQLite connection). Message bodies live as .eml
 // files on disk; this class owns the fast, queryable metadata — including the
 // "needs answer" state and the per-account rollups behind the account bar.
+// Version: 0.15.2 - MessageSecurity::SameVerdict, for a list that shows a verdict and has to
+//                   see that it changed
 // Version: 0.15.1 - Open repairs an INBOX folder row without the inbox role
 //                   (RepairInboxRole)
 // Version: 0.15.0 - schema 13: the account's mail security defaults (SetAccountSecurity)

@@ -107,7 +107,6 @@
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 
 #include "UltraCanvasConfig.h"
-#include "UltraCanvasFileLoader.h"
 
 #include "UltraCanvasButton.h"
 #include "UltraCanvasTextArea.h"
