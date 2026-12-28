@@ -4,6 +4,8 @@
 // page, or the account bar + mail view once an account exists) and runs the
 // main loop. One UltraMail per user: a second start brings the running one
 // forward and quits (UltraCanvasSingleInstance.h).
+// Version: 0.11.0 - closed while mail is being fetched, it ends in order instead of crashing
+//                  (WaitForWorkers)
 // Version: 0.10.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation)
 // Version: 0.9.0 - --minimized: started in the background, the window minimized
 //                  (UltraDesktop's "start with the desktop")
@@ -18,7 +20,7 @@
 // Version: 0.6.0 - the timing trace: each step of the start, with its time, on
 //                  the console and in trace.log (UltraMailTrace.h)
 // Version: 0.5.2 - the data folder's location is read as UTF-8
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/UltraMailApp.h"
 #include "ui/UltraMailSettingsDialog.h"
@@ -26,6 +28,7 @@
 #include "ui/UltraMailPassphraseDialog.h"
 
 #include "UltraMailTrace.h"
+#include "UltraMailWorkers.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasConfig.h"
@@ -34,6 +37,7 @@
 #include "UltraMailPaths.h"        // DefaultDataDir / AdoptLegacyDataDir
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
@@ -267,6 +271,17 @@ int main(int argc, char** argv) {
     // The settings window's widgets go while the application is still alive,
     // not at static destruction after main() returns.
     UltraMail::SettingsDialog::Shutdown();
+    // Mail still being fetched or sent uses the stores and the plug-ins, which
+    // go when main() returns; pulled away under it, UltraMail ended in a crash.
+    // What is nearly done finishes. A server that is slow to answer is not
+    // waited for: the process ends as it is, which the databases (their
+    // journal) and the message files (written beside, then renamed) allow for.
+    mail.StopDownloads();
+    if (!UltraMail::WaitForWorkers(std::chrono::milliseconds(1500))) {
+        Trace::Line("Closed with " + std::to_string(UltraMail::WorkersRunning()) +
+                    " task(s) still waiting for a server");
+        std::_Exit(exitCode);
+    }
     return exitCode;
 }
 

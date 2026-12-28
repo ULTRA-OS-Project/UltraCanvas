@@ -85,6 +85,7 @@
 #include "UltraMailFolderNames.h"
 #include "UltraMailSyncEngine.h"   // CachedBodyPath
 #include "UltraMailTrace.h"
+#include "UltraMailWorkers.h"
 #include "UltraCanvasApplication.h"   // PostToUIThread
 #include "UltraCanvasClipboard.h"     // SetClipboardText
 #include "UltraCanvasModalDialog.h"   // AskKeepFilter
@@ -106,7 +107,6 @@
 #include <optional>
 #include <set>
 #include <iterator>
-#include <thread>
 #include <fstream>
 #include <string>
 #include <unordered_map>
@@ -182,6 +182,7 @@ int RoleRank(FolderRole role) {
         case FolderRole::Archive: return 3;
         case FolderRole::Junk:    return 4;
         case FolderRole::Trash:   return 5;
+        case FolderRole::All:
         case FolderRole::Normal:  return 6;
     }
     return 6;
@@ -1470,7 +1471,7 @@ void MailView::RescanSender(const std::string& entry) {
     if (mail.empty()) return;
     const uint64_t token = ++rescanToken_;
     // Read and scan off the UI thread; the verdicts are stored and shown on it.
-    std::thread([this, mail, token, dir = mailDir_]() {
+    StartWorker([this, mail, token, dir = mailDir_]() {
         auto reports = std::make_shared<std::vector<std::pair<MessageEnvelope, ThreatReport>>>();
         for (const auto& m : mail) {
             std::string raw;
@@ -1497,7 +1498,7 @@ void MailView::RescanSender(const std::string& entry) {
             }
             RecheckShownMessage();
         });
-    }).detach();
+    });
 }
 
 std::vector<MenuItemData> MailView::SenderMenuItems(const MessageEnvelope& m) {
@@ -2450,7 +2451,7 @@ void MailView::IndexBodyText(const std::vector<MessageEnvelope>& folderMail) {
     // Read, decoded and lower-cased off the UI thread - a large folder is
     // thousands of files - and handed over in batches, so the first matches
     // show while the rest is still being read.
-    std::thread([this, app, todo = std::move(todo), token, dir = mailDir_]() {
+    StartWorker([this, app, todo = std::move(todo), token, dir = mailDir_]() {
         using Batch = std::vector<std::pair<int64_t, std::string>>;
         auto batch   = std::make_shared<Batch>();
         auto missing = std::make_shared<std::vector<int64_t>>();
@@ -2485,7 +2486,7 @@ void MailView::IndexBodyText(const std::vector<MessageEnvelope>& folderMail) {
             }
         }
         deliver(batch, missing, /*last=*/true);
-    }).detach();
+    });
 }
 
 bool MailView::SearchMatches(const MessageEnvelope& m) const {

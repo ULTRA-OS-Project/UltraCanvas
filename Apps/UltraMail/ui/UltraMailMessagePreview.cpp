@@ -1,7 +1,8 @@
 // Apps/UltraMail/ui/UltraMailMessagePreview.cpp
 // Version: 0.31.0 - messages are shown from what Prefetch made ready off the UI thread (read,
 //                   decrypted, parsed: UltraMailPrefetch.h) when it has; the one just read is
-//                   kept as well, so going back to it reads nothing again
+//                   kept as well, so going back to it reads nothing again; its threads
+//                   are counted (StartWorker)
 // Version: 0.30.0 - a draft kept on this computer (SetDraftStore) is shown from its database,
 //                   with Edit and Delete in place of Reply, Forward and More
 // Version: 0.29.1 - the tooltip of a code's own copy button goes through TrF (it was English only)
@@ -97,13 +98,14 @@
 // Version: 0.4.3 - From/To are auto-height labels (never cropped); the HTML body
 //                  fills the pane width (reflows) and gets a horizontal scrollbar
 //                  when content cannot reflow, instead of being clipped.
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailMessagePreview.h"
 #include "UltraMailStorage.h"
 #include "UltraMailSyncEngine.h"   // CachedBodyPath
 #include "UltraMailHeaderText.h"
 #include "UltraMailTrace.h"
+#include "UltraMailWorkers.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 
 #include "UltraCanvasConfig.h"
@@ -132,7 +134,6 @@
 #include <optional>
 #include <string>
 #include <algorithm>
-#include <thread>
 
 namespace fs = std::filesystem;
 using namespace UltraCanvas;
@@ -1186,7 +1187,7 @@ void MessagePreview::FetchSomeRemoteImages(const std::vector<std::string>& urls)
     fetchingRemote_ = true;
     UpdateRemoteBar();
     const uint64_t token = showToken_;
-    std::thread([this, urls, token]() {
+    StartWorker([this, urls, token]() {
         auto results = std::make_shared<std::map<std::string, std::vector<uint8_t>>>();
         for (const auto& src : urls) {
             const std::string url = src.rfind("//", 0) == 0 ? "https:" + src : src;
@@ -1213,7 +1214,7 @@ void MessagePreview::FetchSomeRemoteImages(const std::vector<std::string>& urls)
             RenderBody(curHtml_, true);
             UpdateRemoteBar();
         });
-    }).detach();
+    });
 }
 
 void MessagePreview::FetchRemoteImages() {
@@ -1229,7 +1230,7 @@ void MessagePreview::FetchRemoteImages() {
     fetchingRemote_ = true;
     UpdateRemoteBar();
     const uint64_t token = showToken_;
-    std::thread([this, urls, token]() {
+    StartWorker([this, urls, token]() {
         auto results = std::make_shared<std::map<std::string, std::vector<uint8_t>>>();
         for (const auto& src : urls) {
             const std::string url = src.rfind("//", 0) == 0 ? "https:" + src : src;
@@ -1256,7 +1257,7 @@ void MessagePreview::FetchRemoteImages() {
             RenderBody(curHtml_, true);
             UpdateRemoteBar();
         });
-    }).detach();
+    });
 }
 
 MessageSecurity MessagePreview::SecurityFor(const MessageEnvelope& env,
@@ -1828,7 +1829,7 @@ void MessagePreview::SetSecureKeys(SecureKeys keys) {
 void MessagePreview::OpenSecure(const MessageEnvelope& env, const std::string& raw) {
     const std::string key = SecureCacheKey(env);
     if (!securePending_.insert(key).second) return;   // already being opened
-    std::thread([this, alive = alive_, key, raw, keys = secureKeys_, env]() {
+    StartWorker([this, alive = alive_, key, raw, keys = secureKeys_, env]() {
         Trace::Stage open("Open a signed or encrypted message", 0);
         auto opened = std::make_shared<const SecureMessage>(OpenSecureMessage(raw, keys));
         auto* app = UltraCanvasApplicationBase::GetCurrent();
@@ -1849,7 +1850,7 @@ void MessagePreview::OpenSecure(const MessageEnvelope& env, const std::string& r
                         onCertificateLearnt(sig.signerEmail, sig.certificatePem);
             if (Shows(env.accountId, env.folder, env.uid)) Show(curEnv_);
         });
-    }).detach();
+    });
 }
 
 void MessagePreview::IconCached(const std::string& key) {

@@ -1,4 +1,5 @@
 // Apps/UltraMail/engine/UltraMailFolderNames.cpp
+// Version: 0.4.0 - FoldersToDownload
 // Version: 0.3.0 - NewFolderName: a JMAP account's names are plain UTF-8
 // Version: 0.2.0 - NewFolderName / CanDeleteFolder
 // Version: 0.1.0
@@ -7,6 +8,7 @@
 
 #include <UltraNet/UltraNetMime.h>   // UltraNet_ImapUtf7Decode / Encode
 
+#include <algorithm>
 #include <cctype>
 #include <map>
 
@@ -175,6 +177,27 @@ bool CanDeleteFolder(const Folder& folder, const std::vector<Folder>& accountFol
             return refuse("Delete the folders inside it first.");
     if (error) error->clear();
     return true;
+}
+
+std::vector<std::string> FoldersToDownload(const std::vector<Folder>& accountFolders) {
+    auto rank = [](const Folder& f) {
+        switch (f.role) {
+            case FolderRole::Sent:   return 0;
+            case FolderRole::Drafts: return 1;
+            case FolderRole::Trash:  return 3;
+            case FolderRole::Junk:   return 4;
+            case FolderRole::All:    return 5;
+            default:                 return 2;
+        }
+    };
+    std::vector<Folder> wanted;
+    for (const Folder& f : accountFolders)
+        if (f.selectable && f.role != FolderRole::Inbox && f.name != "INBOX") wanted.push_back(f);
+    std::stable_sort(wanted.begin(), wanted.end(),
+                     [&](const Folder& a, const Folder& b) { return rank(a) < rank(b); });
+    std::vector<std::string> names;
+    for (const Folder& f : wanted) names.push_back(f.name);
+    return names;
 }
 
 } // namespace UltraMail

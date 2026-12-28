@@ -3,6 +3,9 @@
 // the main window, and wires the start page, the account bar, the mail view
 // (inbox table + message details) and the account-setup wizard together.
 // Texter-style app-composition class.
+// Version: 0.19.0 - AskFolderDownload: once an account just added is connected, whether its other
+//                  folders are downloaded in the background too (ContinueFolders);
+//                  StopDownloads for the program's end
 // Version: 0.18.0 - PrefetchBodies: the messages around the one being read are downloaded before
 //                  they are opened; ContinueHistory: a folder's older mail in the background,
 //                  beside the checks for new mail
@@ -60,7 +63,7 @@
 //                   (RunOutboxJob)
 // Version: 0.9.0 - server settings per account (provider table, autoconfig
 //                  lookup, manual page with a login check); stored on the account.
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -168,6 +171,10 @@ public:
     // Hand the Settings' waiting-for-reply rules to the store; true when they
     // changed (the counts and the list's reply marks then need a refresh).
     bool ApplyNeedsAnswerRules();
+
+    // UltraMail is ending: the downloads of older mail and of folders stop
+    // where they are (they go on after the next start).
+    void StopDownloads();
 
 private:
     // The start page, built the first time there is no account to show.
@@ -664,11 +671,15 @@ private:
     // Fetch one folder's messages now (envelopes + bodies), on a worker. Backs
     // the lazy load when a non-inbox folder is first opened and the Reload of a
     // folder other than the inbox. No-op without the IMAP plug-in / an unlocked
-    // vault / known servers. `userInitiated` is Reload; opening a folder is a
-    // passive refresh, so a server it cannot reach gets the same grace period
-    // as a background sync instead of an alert. False when it was not started.
-    bool SyncFolder(const std::string& accountId, const std::string& folder,
-                    bool userInitiated);
+    // vault / known servers. False when it was not started.
+    enum class FolderFetch {
+        Asked,       // Reload: a failure is reported at once
+        Opened,      // the folder was opened: a server that cannot be reached
+                     // gets the grace period of a background sync
+        Background   // nobody waits for it (ContinueFolders): no alert, and
+                     // the status line only once there is something to fetch
+    };
+    bool SyncFolder(const std::string& accountId, const std::string& folder, FolderFetch cause);
     // Download the bodies of `folder` that are not here yet, on a worker of
     // its own: those the check just finished left (`bodiesLeft`), and what an
     // earlier run was closed or cut off from. Checks for new mail go on
@@ -678,6 +689,31 @@ private:
     void ContinueHistory(const std::string& accountId, const std::string& folder, int bodiesLeft);
     // The account was removed, or has another server: its downloads end.
     void StopHistory(const std::string& accountId);
+    // An account just added (FolderDownload::Ask) is connected and its inbox
+    // is on its way: ask whether the other folders are to be downloaded as
+    // well. Beside the window, not over it: the account can be used, and the
+    // question answered later. Closed without an answer it is a no; UltraMail
+    // quit before that asks again after its next check.
+    void AskFolderDownload(const std::string& accountId);
+    // Saves the choice; a "no" ends a download of the folders that is running.
+    // It does not start one: ContinueFolders.
+    void SetFolderDownload(const std::string& accountId, FolderDownload choice);
+    // Goes on with the folders beside the inbox of an account that wants them
+    // all (FoldersToDownload), one at a time and after the inbox: the list of
+    // messages with the newest texts (SyncFolder), then the older texts
+    // (ContinueHistory). Once per run each, so mail sorted into a folder
+    // elsewhere is there after a start too. Called after every check and
+    // whenever a folder is through; does nothing while one is running.
+    void ContinueFolders(const std::string& accountId);
+    // The list of a folder ContinueFolders fetched is back.
+    void FolderListed(const std::string& accountId, const std::string& folder,
+                      const SyncOutcome& outcome);
+    // A folder's download has ended, one way or the other: on to the next.
+    void FolderEnded(const std::string& accountId, const std::string& folder,
+                     const SyncOutcome& outcome);
+    // The folder of the account ContinueFolders is at; null while it is at none.
+    struct FolderPass;
+    FolderPass* PassAt(const std::string& accountId, const std::string& folder);
     // How many messages of the account its downloads still have to bring.
     int HistoryLeft(const std::string& accountId) const;
     // The throttle in front of SyncFolder for a passive refresh (a folder
@@ -859,6 +895,15 @@ private:
     };
     std::map<std::string, std::shared_ptr<HistoryDownload>> history_;
     std::set<std::string>                                   historyComplete_;
+    // Where ContinueFolders is, per account.
+    struct FolderPass {
+        std::string           current;          // the folder being downloaded; "" = none
+        std::string           label;            // its name as a person reads it
+        bool                  working = false;  // something was fetched: the status line says so
+        std::set<std::string> failed;           // not tried again before the next check
+    };
+    std::map<std::string, FolderPass> folderPass_;
+    std::set<std::string>             folderQuestionOpen_;   // accounts being asked about
     // Do not re-hit the server for a folder opened again within this window.
     static constexpr int64_t kFolderResyncSec = 15;
     // Seconds on a steady clock (wall-clock jumps must not affect the throttle).

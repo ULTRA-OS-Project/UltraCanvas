@@ -34,6 +34,7 @@ set(ULTRAMAIL_ENGINE_SOURCES
     engine/UltraMailMessageFilter.cpp
     engine/UltraMailBodyText.cpp
     engine/UltraMailPrefetch.cpp
+    engine/UltraMailWorkers.cpp
     engine/UltraMailMessageSort.cpp
     engine/UltraMailSyncEngine.cpp
     engine/UltraMailDiscovery.cpp

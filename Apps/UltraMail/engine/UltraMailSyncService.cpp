@@ -1,4 +1,5 @@
 // Apps/UltraMail/engine/UltraMailSyncService.cpp
+// Version: 0.4.1 - its threads are counted (StartWorker), for the program's end
 // Version: 0.4.0 - onFolders
 // Version: 0.3.1 - each step of a background sync in the timing trace (sign-in,
 //                  folder list, the folder's refresh), with what it brought
@@ -8,9 +9,9 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSyncService.h"
 #include "UltraMailTrace.h"
+#include "UltraMailWorkers.h"
 
 #include <optional>
-#include <thread>
 #include <utility>
 
 namespace UltraMail {
@@ -79,7 +80,7 @@ void SyncService::SyncInBackground(const std::string& accountId, const std::stri
                                    ProgressFn onProgress, FoldersFn onFolders) {
     // `opts` is the worker's own mutable copy (a plain capture of the const
     // reference would stay const and could not be prepared in place).
-    std::thread([this, accountId, serverUrl, opts = options, prepare = std::move(prepare),
+    StartWorker([this, accountId, serverUrl, opts = options, prepare = std::move(prepare),
                  onDone = std::move(onDone), onProgress = std::move(onProgress),
                  onFolders = std::move(onFolders)]() mutable {
         SyncOutcome result;
@@ -96,7 +97,7 @@ void SyncService::SyncInBackground(const std::string& accountId, const std::stri
             TraceOutcome(result);
         }
         if (onDone) onDone(result);
-    }).detach();
+    });
 }
 
 void SyncService::SyncFolderInBackground(const std::string& accountId, const std::string& folder,
@@ -104,7 +105,7 @@ void SyncService::SyncFolderInBackground(const std::string& accountId, const std
                                          const UltraNetMailOptions& options, PrepareFn prepare,
                                          std::function<void(SyncOutcome)> onDone,
                                          ProgressFn onProgress) {
-    std::thread([this, accountId, folder, serverUrl, opts = options, prepare = std::move(prepare),
+    StartWorker([this, accountId, folder, serverUrl, opts = options, prepare = std::move(prepare),
                  onDone = std::move(onDone), onProgress = std::move(onProgress)]() mutable {
         SyncOutcome result;
         {
@@ -133,7 +134,7 @@ void SyncService::SyncFolderInBackground(const std::string& accountId, const std
             TraceOutcome(result);
         }
         if (onDone) onDone(result);
-    }).detach();
+    });
 }
 
 } // namespace UltraMail

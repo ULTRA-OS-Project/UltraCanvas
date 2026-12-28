@@ -32,7 +32,12 @@ account without an SMTP server sends through JMAP.
 > its inbox as soon as its password is in the vault, and can be used while its
 > mail comes in: the folders first, then the list of messages and the text of
 > the newest 100, and the **older messages in the background** beside the
-> checks for new mail (`SyncEngine::DownloadHistory`); a **background-sync
+> checks for new mail (`SyncEngine::DownloadHistory`). Once its inbox is coming
+> in, UltraMail asks whether the **other folders** are to be downloaded in the
+> background too (*Only the inbox* / *Download all folders*); it can be changed
+> in Account Settings, and the folders then follow the inbox one at a time
+> (`FoldersToDownload`: Sent, Drafts, the account's own, Trash, Junk, All Mail).
+> A folder that is not downloaded is fetched when it is opened. A **background-sync
 > scheduler** (per-account intervals) then drives the SyncService on a UI timer
 > once the IMAP plug-in is present, and the address book **auto-collects** the
 > people you correspond with. When mail cannot be fetched — no IMAP plug-in, no
@@ -117,13 +122,18 @@ Apps/UltraMail/
                                   parses them on a thread), PreparedMessages
                                   (the last 16, at most 48 MB), PrefetchQueue
                                   (downloads those not here, one at a time)
+    UltraMailWorkers.{h,cpp}      StartWorker: a thread for what must not hold
+                                  the window, counted; WaitForWorkers lets them
+                                  end before the program lets go of the stores
     UltraMailMessageSort.{h,cpp}  the message list's order (sender, kind of
                                   sender, subject without Re:/Fwd:, date)
     UltraMailFolderNames.{h,cpp}  how a folder name reads: its levels by the
                                   server's separator ("INBOX.Drafts" -> Drafts),
                                   decoded from modified UTF-7; NewFolderName
                                   (a typed name placed and encoded, or why
-                                  not) and CanDeleteFolder
+                                  not), CanDeleteFolder, and
+                                  FoldersToDownload (which folders the
+                                  background download takes, in which order)
     UltraMailDiscovery.{h,cpp}    account auto-discovery: provider presets +
                                   Mozilla-autoconfig XML (over UltraNet HTTP);
                                   ForAccount (stored settings, else presets)

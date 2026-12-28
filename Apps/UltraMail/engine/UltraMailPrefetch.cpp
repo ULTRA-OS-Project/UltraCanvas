@@ -7,6 +7,7 @@
 #include "UltraMailSecureMime.h"
 #include "UltraMailStorage.h"
 #include "UltraMailTrace.h"
+#include "UltraMailWorkers.h"
 
 #include "HTMLReader/HTMLDocument.h"   // HTML::ExtractPlainText
 #include "UltraCanvasPathUtf8.h"
@@ -15,7 +16,6 @@
 #include <filesystem>
 #include <mutex>
 #include <optional>
-#include <thread>
 
 namespace UltraMail {
 
@@ -168,7 +168,7 @@ void MessagePreparer::Want(std::vector<Job> jobs, ReadyFn ready) {
     }
     // Detached, on a state it shares: a slow disk holds neither the window
     // nor the program's end.
-    std::thread([state = state_]() {
+    StartWorker([state = state_]() {
         for (;;) {
             Job job;
             ReadyFn ready;
@@ -191,7 +191,7 @@ void MessagePreparer::Want(std::vector<Job> jobs, ReadyFn ready) {
             }
             if (message && ready) ready(job.key, std::move(message));
         }
-    }).detach();
+    });
 }
 
 // ---- PrefetchQueue ----------------------------------------------------------

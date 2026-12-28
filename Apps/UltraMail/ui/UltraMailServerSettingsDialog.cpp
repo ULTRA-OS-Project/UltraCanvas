@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailServerSettingsDialog.cpp
+// Version: 0.11.0 - the Folders row (download all folders in the background)
 // Version: 0.10.0 - the colours follow a change of the look
 // Version: 0.9.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
 // Version: 0.8.4 - an editable password row on the setup and server-re-entry
@@ -483,6 +484,22 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
         row->AddChild(editBtn);
     }
 
+    // Folders row (account settings only): the answer to the question asked
+    // when the account was added, to change it. Saved with the page.
+    std::shared_ptr<UltraCanvasCheckbox> foldersBox;
+    if (account.edit) {
+        auto row = credRow("srvFoldersRow", Tr("Folders"));
+        foldersBox = std::make_shared<UltraCanvasCheckbox>(
+            "srvAllFolders", 0, 0, 90.0f, Theme::kControlHeight,
+            Tr("Download all folders in the background"));
+        foldersBox->SetFontSize(Theme::SizeBody());
+        foldersBox->SetChecked(account.downloadAllFolders);
+        foldersBox->SetTooltip(Tr("A folder's messages then open at once and can be read offline. "
+                                  "Otherwise they are fetched when you open the folder."));
+        row->AddChild(foldersBox);
+        foldersBox->layoutItem.SetFlexGrow(1);
+    }
+
     auto note = Theme::MakeLine("srvNote", NoteFor(startProtocol), 0, Theme::SizeBody(),
                                 Theme::TextSecondary);
     note->SetWrap(TextWrap::WrapWord);
@@ -609,7 +626,7 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     // something is missing. Fills the servers plus, on the settings page, the
     // edited display name and any typed new password.
     auto collect = [protocol, imap, smtp, imapAuth, smtpAuth, user, status, email, nameInput,
-                    passInput, prefill](Result& out) {
+                    passInput, foldersBox, prefill](Result& out) {
         DiscoveryResult& r = out.settings;
         r = DiscoveryResult{};
         r.imap.protocol = ProtocolAt(protocol->GetSelectedIndex());
@@ -634,6 +651,7 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
         r.displayName = prefill.displayName;
         out.displayName = nameInput ? Trim(nameInput->GetText()) : std::string();
         out.newPassword = passInput ? passInput->GetText() : std::string();  // not trimmed
+        out.downloadAllFolders = foldersBox && foldersBox->IsChecked();
 
         // A name that cannot be a server is reported here, before a sign-in
         // spends its ten-second timeout on it.
