@@ -1,3 +1,61 @@
+#### 2026-12-28 *0.1.53*
+- **UltraStore shows advertisements.** *Sponsored* tiles on Discover, in a
+  search's results, in a category's list and at the foot of an app's page: an
+  app by its own card, a direct ad by a picture, a headline and the website it
+  leads to. Each is marked, *Why this ad?* says who pays and why it is there,
+  and *Hide this ad* puts it away for good - remembered on your machine, the
+  store is not told. What is shown is chosen from the page alone, asked
+  without saying who asks. An app you have already is not advertised to you.
+- **The portal's `POST /v1/promote/decide` takes `skip`**, the apps a short
+  list on the page shows already, so that the place goes to another one.
+- **Every shop invites to publish in it, and to advertise in it** (portal
+  0.26.0). Two offers, kept apart. *Publish or sell here* is a dashed card in
+  the shop's colour and in its own words - *Publish your app*, *Sell your
+  products*, *Release your music* - at the end of a list and at the foot of the
+  front page. *Advertise with UltraAds* is there while advertising is switched
+  on: *Your ad here* where a place in a front page's Sponsored row is not
+  taken, a line under a list with the least a click costs, and a panel at the
+  foot of the front page.
+- **Direct ads: somebody without a shop advertises.** An own picture, headline,
+  text and link - to any website - for the front pages and the lists of the
+  shops one ticks, never among search results. The operator looks at each one
+  under *Ads to confirm* and confirms it, asks for a change or refuses it;
+  confirmed, it appears by itself from its first day while there is a balance.
+  A new picture, text or address waits again.
+- **The operator opens the shops' places for advertisements** on the
+  Advertising page, a whole shop at once or one by one; until now the pages
+  offered no way to. A game's advertisement appears in the games shop as well.
+- An advertisement's *Not this one again* reads *Hide this ad*, and an app's
+  icon no longer stands away from the edge of its card.
+- **A new product is looked at once** (portal 0.27.0). A merchant sends a new
+  product to the store; the operator sees on the review queue what a buyer
+  would see and releases it, or asks for a change with a reason. Released, it
+  is its merchant's: edits, *Take down* and *Publish* need no second look. The
+  switch *Look at new products first* on the review queue turns this off. What
+  is in a shop today stays there.
+- **The advertisement of a product waits for the operator too**, under *Ads to
+  confirm* beside the direct ads. A new name, summary, cover or maker waits
+  again; the price does not. An app's advertisement needs no second look, its
+  releases are reviewed.
+- **An advertising policy is prepared**, and the operator reads, changes and
+  puts it in force at *Advertising*, *Policy*. Until then the review queue says
+  that none is in force. From then on nobody advertises without accepting it.
+- **The portal tells the team's applications what waits**
+  (`GET /v1/operators/waiting`): ads, releases of apps, products, publishers,
+  affiliates and reports. UltraStoreAdmin warns from it.
+
+#### 2026-12-28 *0.1.52*
+- **The cloud storage hands a file to somebody without an account** (portal
+  0.25.0), for ChatCube's large files. ChatCube encrypts the file before it
+  stores it; the receiver's ChatCube fetches it with a word from the message.
+  It is a request between programs, not a link for a browser, and it ends when
+  the file or the account is deleted.
+- **How large such a file may be is the operator's to set**, on
+  `/operator/storage/`: 2 GB with a paid storage plan, none without one, until
+  it is changed. The storage page names it with the offers.
+- **A file that was reported can be stopped** by administrators and support:
+  nobody fetches it any more, and its account cannot share it again.
+
 #### 2026-12-25 *0.1.51*
 - **On Linux an installed app is in the application menu**, with its icon, and is
   offered under *Open with* for the files it reads. Apps installed before get

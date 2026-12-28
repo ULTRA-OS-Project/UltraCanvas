@@ -1,7 +1,9 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
-// Version: 0.3.71 - the status line says when the e-mail with the address's link, or the SMS with the phone
+// Version: 0.3.72 - the status line says when the e-mail with the address's link, or the SMS with the phone
 //                   number's code, could not be sent, which the sign-in asks the relay for (OnProfileChanged)
+// Version: 0.3.71 - a file larger than the relay takes goes through the owner's ULTRA OS Cloud; when it cannot, a
+//                   question says why and leads to the settings page or the store
 // Version: 0.3.70 - a device that was linked asks "Copy your chats to this device?" - everything, the last 30
 //                   days, or not now - and says where the copying stands; a chat that is open shows the earlier
 //                   messages it got; a picture of an earlier message is fetched on a click, and a file that
@@ -503,8 +505,9 @@ std::string RelayHost(const std::string& url) {
 
 } // namespace
 
-ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Settings settings)
-    : version_(std::move(version)), providerId_(std::move(providerId)), settings_(settings),
+ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Settings settings,
+                               std::shared_ptr<CloudStorage> cloud)
+    : version_(std::move(version)), providerId_(std::move(providerId)), settings_(settings), cloud_(std::move(cloud)),
       dataFolder_(PathToUtf8(UltraCanvasDataFolder("ChatCube"))),
       profileWindow_(std::make_unique<ChatCubeProfileWindow>(providerId_)),
       groupWindow_(std::make_unique<ChatCubeGroupWindow>()),
@@ -6192,8 +6195,9 @@ void ChatCubeWindow::SendCurrentMessage() {
     if (settings_.pictureTransfer == PictureTransfer::Ask) {
         if (!pictureAnswered_) return AskPictureTransfer();
         original = pictureOriginal_;
-        pictureAnswered_ = false;
     }
+    if (!LargeFilesMayGo(original || settings_.pictureTransfer == PictureTransfer::Original)) return;
+    pictureAnswered_ = false;
     // What waits in the strip, each as a message of its own, the text as the
     // caption of the first picture or video; a strip of files alone sends
     // the text after them.
@@ -6856,6 +6860,109 @@ void ChatCubeWindow::AskPictureTransfer() {
     });
 }
 
+// ============================================================================
+// LARGE FILES (ChatCubeCloud.h)
+// ============================================================================
+
+bool ChatCubeWindow::LargeFilesMayGo(bool originalPictures) {
+    if (!cloud_ || activeProvider_ != providerId_) return true;     // the other networks have their own limits
+    std::string path;
+    int64_t bytes = 0;
+    for (const StagedAttachment& item : staged_) {
+        // The optimized copy of a picture is far below it.
+        if (!originalPictures && AttachmentKind(item.path) == UltraIMMessageType::Image) continue;
+        std::error_code ec;
+        const auto size = std::filesystem::file_size(PathFromUtf8(item.path), ec);
+        if (ec || static_cast<int64_t>(size) <= bytes) continue;
+        bytes = static_cast<int64_t>(size);
+        path = item.path;
+    }
+    const bool asked = std::exchange(cloudAsked_, false);
+    if (bytes <= kDirectFileBytes) return true;
+    if (cloudAsking_) return false;
+    if (cloud_->Takes(bytes) == CloudStorage::LargeFile::Goes) {
+        if (!settings_.cloudTold) {
+            settings_.cloudTold = true;
+            settings_.Save();
+            SetStatus(Tr("Files over 64 MB now go through your ULTRA OS Cloud, encrypted - see Settings > Networks > "
+                         "Cloud storage."));
+        }
+        return true;
+    }
+    // As it stands now: a plan may have been bought, or room made, since
+    // ChatCube last heard.
+    const CloudStorage::Info info = cloud_->GetInfo();
+    if (!asked && info.signedIn && !info.signInAgain && settings_.cloudFiles) {
+        cloudAsking_ = true;
+        SetStatus(Tr("Asking your ULTRA OS Cloud\xE2\x80\xA6"));
+        std::weak_ptr<bool> alive = alive_;
+        cloud_->Refresh([this, alive, conversation = activeConversation_](const std::string&) {
+            if (auto a = alive.lock(); !a || !*a) return;
+            cloudAsking_ = false;
+            SetStatus(std::string());
+            // Taken out of the strip meanwhile, or another chat opened (they wait in its draft).
+            if (staged_.empty() || conversation != activeConversation_) {
+                pictureAnswered_ = false;
+                return;
+            }
+            cloudAsked_ = true;
+            SendCurrentMessage();
+        });
+        return false;
+    }
+    AskAboutCloud(path, bytes);
+    return false;
+}
+
+void ChatCubeWindow::AskAboutCloud(const std::string& path, int64_t bytes) {
+    pictureAnswered_ = false;           // asked again with the next send
+    if (!window_) return;
+    const CloudStorage::LargeFile answer = cloud_->Takes(bytes);
+    const CloudStorage::Info info = cloud_->GetInfo();
+    const bool settings = answer == CloudStorage::LargeFile::NotSignedIn ||
+                          answer == CloudStorage::LargeFile::SignInAgain ||
+                          answer == CloudStorage::LargeFile::SwitchedOff;
+    const bool store = !settings && answer != CloudStorage::LargeFile::NoAccountHere &&
+                       info.moreUrl.rfind("http", 0) == 0;
+    // (A file's name in a code span: its underscores are not read as emphasis.)
+    std::string name = PathToUtf8(PathFromUtf8(path).filename());
+    name.erase(std::remove(name.begin(), name.end(), '`'), name.end());
+    DialogConfig config;
+    config.title = "ChatCube";
+    config.heading = Tr("This file is too large to send like this");
+    config.message = "`" + name + "`  (" + UltraLocalisation::FormatFileSize(static_cast<uint64_t>(bytes)) + ")\n\n" +
+                     cloud_->WhyNot(answer, bytes);
+    if (settings)
+        config.message += "\n\n" + Tr("A file is encrypted on this computer before it leaves, and only the chat can "
+                                      "open it. Whoever receives it needs no account.");
+    config.dialogType = DialogType::Information;
+    config.buttons = DialogButtons::NoButtons;
+    config.width = 560;
+    config.height = 330;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(config);
+    if (!dialog) return;
+    if (settings) dialog->AddCustomButton(Tr("Cloud storage settings"), DialogResult::Yes, DialogButtonRole::Default);
+    if (store) dialog->AddCustomButton(Tr("Get more storage"), DialogResult::No, DialogButtonRole::Default);
+    dialog->AddCustomButton(Tr("Close"), DialogResult::Cancel, DialogButtonRole::Cancel);
+    dialog->SetFollowTheme(true);
+    std::weak_ptr<bool> alive = alive_;
+    UltraCanvasDialogManager::ShowDialog(dialog, [this, alive, more = info.moreUrl](DialogResult result) {
+        if (auto a = alive.lock(); !a || !*a) return;
+        if (result == DialogResult::Yes) OpenSettings(ChatCubeSettingsWindow::kCloudPage);
+        else if (result == DialogResult::No) OpenURL(more);
+    }, window_.get());
+}
+
+std::string ChatCubeWindow::WhyNotSent(const std::string& providerId, const std::string& path,
+                                       const std::string& why) const {
+    if (!cloud_ || providerId != providerId_ || path.empty()) return why;
+    std::error_code ec;
+    const auto size = static_cast<int64_t>(std::filesystem::file_size(PathFromUtf8(path), ec));
+    if (ec) return why;
+    const std::string reason = cloud_->WhyNot(cloud_->Takes(size), size);
+    return reason.empty() ? why : reason;
+}
+
 void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& caption, const std::string& replyTo,
                                     double seconds, bool voice, bool original) {
     if (activeConversation_.empty() || path.empty()) return;
@@ -6981,7 +7088,8 @@ void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& 
         else if (kind == UltraIMMessageType::Video) r = UltraIM_SendVideo(provider, conversation, path, caption, options);
         else r = UltraIM_SendFile(provider, conversation, path, options);   // a recording, where no voice messages
         if (r) return;
-        OnUI([this, id = message.clientMessageId, why = r.message, provider, conversation]() {
+        OnUI([this, id = message.clientMessageId, why = WhyNotSent(provider, sendPath, r.message), provider,
+              conversation]() {
             NoteSendFailure(id, provider, conversation, why);
             messages_->ClearTransfer(id);
             messages_->UpdateStatus(id, UltraIMDeliveryStatus::Failed);
@@ -7208,9 +7316,10 @@ void ChatCubeWindow::OpenAttachment(const UltraIMMessage& m) {
     SetStatus(TrF("Fetching {0}\xE2\x80\xA6", name));
     const std::string provider = activeProvider_;
     UltraIM_DownloadAttachment(provider, m.conversationId, m.messageId,
-                               [this, name, provider](const UltraIMResult& r, const UltraIMAttachment& a) {
+                               [this, name, provider, bytes = m.attachment.fileSizeBytes](
+                                   const UltraIMResult& r, const UltraIMAttachment& a) {
         if (!r) {
-            SetStatus(FetchFailure(provider, name, r));
+            SetStatus(FetchFailure(provider, name, bytes, r));
             return;
         }
         SetStatus("");
@@ -7218,8 +7327,16 @@ void ChatCubeWindow::OpenAttachment(const UltraIMMessage& m) {
     });
 }
 
-std::string ChatCubeWindow::FetchFailure(const std::string& provider, const std::string& name,
+std::string ChatCubeWindow::FetchFailure(const std::string& provider, const std::string& name, int64_t bytes,
                                          const UltraIMResult& r) const {
+    // A large file comes from an online storage, not from one of the owner's
+    // devices: what the storage says is why it does not come - unless this
+    // device was not told where it is.
+    if (provider == providerId_ && bytes > kDirectFileBytes) {
+        if (r.code == UltraIMResultCode::CapabilityMissing)
+            return TrF("Could not fetch {0}: it is only on another of your devices. Open it there.", name);
+        return TrF("Could not fetch {0}: {1}", name, r.message);
+    }
     if (provider == providerId_ && r.code == UltraIMResultCode::NotConnected)
         return TrF("Could not fetch {0}: it is on another of your devices. Open ChatCube there.", name);
     if (provider == providerId_ && r.code == UltraIMResultCode::NotFound)
@@ -7939,7 +8056,7 @@ void ChatCubeWindow::ToggleVoicePlayback(int row) {
             // (On another of the owner's devices, or on none: said in full.)
             const bool elsewhere = provider == providerId_ && (r.code == UltraIMResultCode::NotConnected ||
                                                                r.code == UltraIMResultCode::NotFound);
-            SetStatus(elsewhere ? FetchFailure(provider, name, r)
+            SetStatus(elsewhere ? FetchFailure(provider, name, 0, r)
                                 : TrF("Could not fetch the voice message: {0}", r.message));
             return;
         }
@@ -8008,10 +8125,10 @@ void ChatCubeWindow::PlayVideoInChat(const UltraIMMessage& m) {
     const std::string clientId = m.clientMessageId;
     const std::string provider = activeProvider_;
     UltraIM_DownloadAttachment(provider, m.conversationId, m.messageId,
-                               [this, title, conversation, clientId, provider](const UltraIMResult& r,
-                                                                                const UltraIMAttachment& a) {
+                               [this, title, conversation, clientId, provider, bytes = m.attachment.fileSizeBytes](
+                                   const UltraIMResult& r, const UltraIMAttachment& a) {
         if (!r) {
-            SetStatus(FetchFailure(provider, title, r));
+            SetStatus(FetchFailure(provider, title, bytes, r));
             return;
         }
         SetStatus("");
@@ -8899,7 +9016,8 @@ void ChatCubeWindow::ForwardMessages(const std::string& providerId, const std::v
                 else r = UltraIM_SendFile(providerId, target, path, options);
                 if (r) return;
                 ++run->failed;
-                OnUI([this, id = options.clientMessageId, why = r.message, providerId, target]() {
+                OnUI([this, id = options.clientMessageId, why = WhyNotSent(providerId, path, r.message), providerId,
+                      target]() {
                     NoteSendFailure(id, providerId, target, why);
                     messages_->UpdateStatus(id, UltraIMDeliveryStatus::Failed);
                 });
@@ -9107,10 +9225,12 @@ void ChatCubeWindow::SaveAttachment(const UltraIMMessage& message) {
         return;
     }
     SetStatus(TrF("Fetching {0}\xE2\x80\xA6", name));
-    UltraIM_DownloadAttachment(activeProvider_, message.conversationId, message.messageId,
-                               [this, name](const UltraIMResult& r, const UltraIMAttachment& fetched) {
+    const std::string provider = activeProvider_;
+    UltraIM_DownloadAttachment(provider, message.conversationId, message.messageId,
+                               [this, name, provider, bytes = a.fileSizeBytes](
+                                   const UltraIMResult& r, const UltraIMAttachment& fetched) {
         if (!r) {
-            SetStatus(TrF("Could not fetch {0}: {1}", name, r.message));
+            SetStatus(FetchFailure(provider, name, bytes, r));
             return;
         }
         SetStatus("");
@@ -9563,10 +9683,11 @@ void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
 
 // ================================================================== settings
 
-void ChatCubeWindow::OpenSettings() {
+void ChatCubeWindow::OpenSettings(const std::string& page) {
     if (!settingsWindow_) {
         ChatCubeSettingsWindow::Hooks hooks;
         hooks.applied = [this]() { ApplySettings(); };
+        hooks.cloud = cloud_;
         hooks.accounts = [this]() { return Accounts(); };
         hooks.myId = [this]() {
             UltraIMProviderInfo info;
@@ -9688,7 +9809,7 @@ void ChatCubeWindow::OpenSettings() {
         hooks.translation = translation_.get();
         settingsWindow_ = std::make_unique<ChatCubeSettingsWindow>(settings_, version_, dataFolder_, std::move(hooks));
     }
-    settingsWindow_->Show(window_.get());
+    settingsWindow_->Show(window_.get(), page);
 }
 
 void ChatCubeWindow::ApplyLook() {
@@ -9717,6 +9838,7 @@ void ChatCubeWindow::ApplySettings() {
     UpdateComposerPlaceholder();
     if (send_) UpdateAttachmentStrip();     // the button's tooltip names the key
     ApplyFeatureIcons();                    // Display > Feature icons
+    if (cloud_) cloud_->SetChoices({settings_.cloudFiles, settings_.cloudDeleteAfterDays});     // Networks > Cloud storage
     // Messages > Formatting: the bubbles measured and painted again.
     if (bubbles_) {
         bubbles_->SetMarkdown(settings_.showMarkdown);

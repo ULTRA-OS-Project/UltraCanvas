@@ -117,7 +117,7 @@ Display > Theme) and UltraVideo's eye menu are built this way.
 - A menu bar: `AppLookMenuItem()` in View or the configuration menu
   (UltraTexter, UltraFIBU).
 - No settings screen: a button captioned `AppLookCaption()` that calls
-  `ShowAppLookDialog(window)` (UltraWeb, UltraNetMonitor, UltraPassword).
+  `ShowAppLookDialog(window)` (UltraNetMonitor, UltraPassword).
 
 An application whose look is a setting of its own design (UltraFiler's
 display mode, UltraOffice's theme, ChatCube's Look) keeps it; the desktop-wide

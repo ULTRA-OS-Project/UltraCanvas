@@ -3,15 +3,16 @@
 // the error report's headings, tables and code blocks out, and being real
 // text areas they scroll, select and copy without any of that written here.
 // Built the way UltraCanvasMetadataDialog is.
+// Version: 1.1.2 - the tabs' design is the framework's (UltraCanvasTabDesign)
 // Version: 1.1.1 - Close is the theme's Primary button, not ButtonStyles::PrimaryStyle's fixed blue
 // Version: 1.1.0 - the colours are the theme's (UltraFilerLook.h)
 // Version: 1.0.1 - the interface strings go through Tr (UltraLocalisation)
 // Version: 1.0.0
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraFilerConnectionLogWindow.h"
-#include "UltraFilerTabStripStyle.h"
+#include "UltraCanvasTabDesign.h"
 #include "UltraFilerLook.h"
 
 #include "UltraCanvasApplication.h"
@@ -189,8 +190,8 @@ void UltraFilerConnectionLogWindow::RenderActiveTab() {
     }
 }
 
-void UltraFilerConnectionLogWindow::SetTabStripStyle(FilerTabStripStyle style) {
-    if (tabs) ApplyFilerTabStripStyle(*tabs, style);
+void UltraFilerConnectionLogWindow::SetTabDesign(TabDesign design) {
+    if (tabs) ApplyTabDesign(*tabs, design);
 }
 
 std::shared_ptr<UltraFilerConnectionLogWindow> ShowConnectionLogWindow(

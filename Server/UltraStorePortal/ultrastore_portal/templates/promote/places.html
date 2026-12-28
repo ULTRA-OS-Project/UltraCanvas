@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Advertise with UltraAds - {{ brand }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Advertise with UltraAds</h1></div>
+<p class="lead text-secondary">Be seen in the ULTRA OS shops, with or without a shop of your own. You pay when someone clicks, and set the budget for a day.</p>
+
+<section class="row row-cols-1 row-cols-lg-2 g-4">
+  <div class="col"><div class="card h-100"><div class="card-body d-flex flex-column">
+    <h2>A direct ad</h2>
+    <p>Your own picture, text and link, on the shops' front pages and at the top of their lists. You need no shop.</p>
+    <ol class="steps mb-4">
+      <li><b>You send it</b><span>It waits. Nothing is charged.</span></li>
+      <li><b>The store confirms it</b><span>Or tells you what to change.</span></li>
+      <li><b>It appears by itself</b><span>From your start date, while there is a balance.</span></li>
+    </ol>
+    <a class="btn btn-primary align-self-start mt-auto" href="{% url 'promote:advertise' %}">Place a direct ad</a>
+  </div></div></div>
+  <div class="col"><div class="card h-100"><div class="card-body d-flex flex-column">
+    <h2>Something you list here</h2>
+    <p>An app, a game or a product. Its own card is the ad, in the shop it is sold in: on the front page, in the lists, among search results and beside similar listings. It runs at once.</p>
+    <div class="d-flex flex-wrap gap-2 mt-auto">{% if my_publisher.may_advertise %}<a class="btn btn-primary" href="{% url 'promote:home' %}">Your advertising</a>{% endif %}{% if not my_publisher.approved %}<a class="btn btn-outline-secondary" href="{{ offer.url }}">{{ offer.button }}</a>{% endif %}</div>
+  </div></div></div>
+</section>
+
+<section>
+  <h2>Places and prices</h2>
+  <p class="text-secondary">The least a click costs. Where several want the same place, the ad that fits best and pays enough gets it, and pays no more than it must to stay there.</p>
+  <div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>Shop</th><th class="text-end">Front page</th><th class="text-end">Lists</th><th class="text-end">Search *</th><th class="text-end">Beside a listing *</th></tr></thead>
+    <tbody>{% for row in rows %}<tr><th scope="row">{{ row.name }}</th>{% if row.open %}<td class="text-end">{% if row.home %}{{ row.home.floor }} {{ currency }}{% else %}-{% endif %}</td><td class="text-end">{% if row.category %}{{ row.category.floor }} {{ currency }}{% else %}-{% endif %}</td><td class="text-end">{% if row.search %}{{ row.search.floor }} {{ currency }}{% else %}-{% endif %}</td><td class="text-end">{% if row.detail %}{{ row.detail.floor }} {{ currency }}{% else %}-{% endif %}</td>{% else %}<td class="text-end text-secondary" colspan="4">Not open for advertisements yet</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="small text-secondary mb-0">* For what is listed here only. A direct ad never appears there.</p>
+</section>
+
+<section id="balance">
+  <h2>How you pay</h2>
+  <p>You fill a balance before anything is shown, and each click is taken from it. When it is empty, your ads stop by themselves; when you fill it, they go on. Only clicks count, and clicks that look like nobody's are not charged.</p>
+  {% if not topups.0 %}<p class="mb-0 text-secondary">{{ topups.1 }}</p>{% endif %}
+</section>
+
+<section>
+  <h2>What we do not do</h2>
+  <p class="mb-0">An ad is chosen from what is on the page, never from who is looking. It is always marked <i>Sponsored</i>, with who paid for it, and <a href="{% url 'promote:library' %}">every ad is listed</a>. You learn how often yours was clicked, never by whom.{% if policy %} The <a href="{% url 'promote:policy' %}">advertising policy</a> says what an ad may show.{% endif %}</p>
+</section>
+{% endblock %}

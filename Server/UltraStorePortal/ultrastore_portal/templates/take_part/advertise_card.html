@@ -1,0 +1,8 @@
+{% if place %}<div class="col" data-ad-place><div class="ad h-100">
+  <div class="ad-mark"><span class="open-place">Open place</span></div>
+  <div class="part part-advertise">
+    <div class="part-head">{% include "take_part/_ad_icon.html" %}<span><b class="part-title d-block">Your ad here</b><span class="small">UltraAds</span></span></div>
+    <p>Pay from {{ place.floor }} {{ currency }} a click, stop when you like.</p>
+    <a class="btn part-btn" href="{{ url }}">Advertise here</a>
+  </div>
+</div></div>{% endif %}

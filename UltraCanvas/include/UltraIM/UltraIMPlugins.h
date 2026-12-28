@@ -1,6 +1,7 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
-// Version: 0.1.27 - ABI 24: UltraIMAccountProfile::emailLinkFailed and phoneCodeFailed, the ProfileChange event
+// Version: 0.1.28 - ABI 25: UltraIMAccountProfile::emailLinkFailed and phoneCodeFailed, the ProfileChange event
+// Version: 0.1.27 - ABI 23: a storage of the application's for large files (IUltraIMFileStore)
 // Version: 0.1.13 - the history from another device of the account: RequestHistory, GetHistoryState (plug-in
 //                   interface 23)
 // Version: 0.1.12 - a logout confirmed by an authenticator's code: LogOutDevice and AskBackIn take the code;
@@ -751,11 +752,13 @@ protected:
 // Version 23 (2026-12): the history from another device of the account
 // (RequestHistory, GetHistoryState; UltraIMHistoryScope, UltraIMHistoryState;
 // the HistoryChange event).
-// Version 24 (2026-12): UltraIMAccountProfile::emailLinkFailed and
+// Version 24 (2026-12): a storage of the application's for large files
+// (IUltraIMFileStore, UltraIM_GetFileStore).
+// Version 25 (2026-12): UltraIMAccountProfile::emailLinkFailed and
 // phoneCodeFailed, the ProfileChange event.
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 24;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 25;
 
 struct UltraIMPluginHost {
     int abiVersion;

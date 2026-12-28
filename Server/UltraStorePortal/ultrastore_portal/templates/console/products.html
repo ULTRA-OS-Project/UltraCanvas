@@ -20,7 +20,7 @@
         <div><a href="{% url 'console:product' product.app.app_id %}"><b>{{ product.app.name }}</b></a><div class="font-monospace text-secondary">{{ product.app.app_id }}</div></div></div></td>
       <td>{{ product.kind_name }}</td>
       <td>{{ product.app.price_label }}</td>
-      <td>{% if product.app.suspended %}<span class="badge bg-danger-subtle text-danger-emphasis">Suspended</span>{% elif product.published_at %}<span class="badge bg-success-subtle text-success-emphasis">Published</span>{% else %}<span class="badge">Not published</span>{% endif %}{% if product.kind == 'goods' %} <span class="badge">{{ product.stock }} in stock</span>{% endif %}</td>
+      <td>{% if product.app.suspended %}<span class="badge bg-danger-subtle text-danger-emphasis">Suspended</span>{% elif product.published_at %}<span class="badge bg-success-subtle text-success-emphasis">Published</span>{% elif product.waiting %}<span class="badge bg-warning-subtle text-warning-emphasis">Waits for the store</span>{% elif product.review_message %}<span class="badge bg-warning-subtle text-warning-emphasis">A change is asked for</span>{% else %}<span class="badge">Not published</span>{% endif %}{% if product.kind == 'goods' %} <span class="badge">{{ product.stock }} in stock</span>{% endif %}</td>
       <td class="text-end">{{ product.sold }}</td>
       <td class="text-end">{% if product.rating_count %}{{ product.rating_avg }} ({{ product.rating_count }}){% else %}-{% endif %}</td>
       <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="{% url 'console:product' product.app.app_id %}">Open</a></td>
