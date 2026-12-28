@@ -933,6 +933,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/UltraCanvasSpreadsheetChart.cpp`, `core/UltraCanvasSpreadsheetChartIO.cpp`,
   `core/UltraCanvasSpreadsheetChartGallery.cpp`.
   See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#charts`.
+- **UltraCanvasSpreadsheetPicture** (`UltraCanvasSpreadsheetPicture.h`) —
+  pictures on a spreadsheet: `SpreadsheetPicture` (the bytes as their file
+  holds them, the type, a name, the alt text, a two-cell
+  `SpreadsheetChartAnchor`), `MakeSpreadsheetPicture`,
+  `SpreadsheetPictureMimeType` / `SpreadsheetPictureExtension`,
+  `SpreadsheetPictureOwnSize`, `PlaceSpreadsheetPicture` (at a cell at its own
+  size, made smaller to fit), `DrawSpreadsheetPicture` (decoded through
+  `UCImage`, a metafile through the vector formats), and the .ods parts
+  (`ReadOdsPictures`, `WriteOdsSheetPictureFrames`,
+  `OdsPictureManifestEntries`); the .xlsx `xdr:pic` and `xl/media` parts are
+  read and written with the charts' drawing (`ReadXlsxSheetCharts`,
+  `WriteXlsxCharts`). A sheet keeps them (`SpreadsheetSheet::GetPictures`);
+  the grid inserts (`InsertPicture`, `InsertPictureFromData`), draws,
+  selects, moves, resizes, deletes, copies, pastes and undoes them, and
+  prints them. In `core/UltraCanvasSpreadsheetPicture.cpp`,
+  `core/UltraCanvasSpreadsheetChartIO.cpp`.
+  See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#pictures`.
 - **UltraCanvasSpreadsheetPivot** (`UltraCanvasSpreadsheetPivot.h`) — pivot
   tables: `SpreadsheetPivotTable` (a source block, row / column / filter
   fields `PivotField` with order, subtotals, hidden items and `PivotGrouping`,

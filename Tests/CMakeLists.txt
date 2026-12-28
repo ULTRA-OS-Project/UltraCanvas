@@ -7218,6 +7218,25 @@ if(ULTRACANVAS_ENABLE_CHARTS)
 else()
     message(STATUS "  SpreadsheetChartDrawTest skipped (charts not present)")
 endif()
+# ===== SPREADSHEET PICTURE TEST =====
+# Pictures on a sheet (UltraCanvasSpreadsheetPicture.h): placed at a cell,
+# drawn on an off-screen raster where they stand, selected, moved, resized
+# (a corner keeps the proportions), deleted and undone, printed, and kept by
+# .xlsx (xdr:pic and xl/media) and .ods (draw:image and Pictures/) beside a
+# chart - Excel's one-cell anchor and LibreOffice's frame in a cell too. No
+# window.
+message(STATUS "  Building SpreadsheetPictureTest...")
+add_executable(SpreadsheetPictureTest ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetPictureTest.cpp)
+target_include_directories(SpreadsheetPictureTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(SpreadsheetPictureTest PRIVATE cxx_std_20)
+target_link_libraries(SpreadsheetPictureTest PRIVATE UltraCanvas)
+set_target_properties(SpreadsheetPictureTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME SpreadsheetPictureTest COMMAND SpreadsheetPictureTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set_tests_properties(SpreadsheetPictureTest PROPERTIES TIMEOUT 300)
+message(STATUS "    Test registered: SpreadsheetPictureTest")
 # ===== SPREADSHEET PIVOT TEST =====
 # Pivot tables (UltraCanvasSpreadsheetPivot.h) without a display: sums,
 # counts, averages and the other summaries against hand-worked values;

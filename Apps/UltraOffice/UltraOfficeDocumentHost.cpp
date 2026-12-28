@@ -673,8 +673,8 @@ private:
                 const RichChart* now = edit->GetSelectedChart();
                 return now ? SpreadsheetChartChoiceOf(*now) : -1;
             };
-            onChart(w.Button("doc-chart-data", "chart.svg", Tr("Chart data"), Tr("Edit the selected chart's data"), P::Chart,
-                             [this]() { EditChartData(); })).labelOnBar = true;
+            onChart(w.Button("doc-chart-data", "office/spreadsheet.svg", Tr("Chart data"), Tr("Edit the selected chart's data"), P::Chart,
+                             [this]() { EditChartData(); }));
             onChart(w.Button("doc-chart-title", "add_text.svg", Tr("Chart title"), Tr("The title over the selected chart"), P::Chart,
                              [this]() { EditChartTitle(); })).labelOnBar = true;
             onChart(w.Toggle("doc-chart-legend", "", Tr("Legend"), Tr("Show the series' names beside the selected chart"), P::Chart,
@@ -687,8 +687,10 @@ private:
                              }),
                              [edit]() { const RichChart* now = edit->GetSelectedChart(); return now && now->legend; }))
                 .labelOnBar = true;
+            // (On the bar Chart data and Delete chart are their icons alone:
+            // the Layout tab holds every tool at 1280 px.)
             onChart(w.Button("doc-chart-delete", "delete.svg", Tr("Delete chart"), Tr("Remove the selected chart (Delete)"), P::Chart,
-                             Act([](auto& e) { e.RemoveSelectedChart(); }))).labelOnBar = true;
+                             Act([](auto& e) { e.RemoveSelectedChart(); })));
         }
 
         // Review: spelling | comments | tracked changes.

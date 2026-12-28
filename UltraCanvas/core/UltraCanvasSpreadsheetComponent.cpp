@@ -4,6 +4,7 @@
 // workbook-scoped features (sheet management, named ranges, undo/redo).
 // Rendering, event handling, editing, navigation and clipboard live in
 // core/UltraCanvasSpreadsheet.cpp - this file MUST NOT redefine those.
+// Version: 1.9.0 - Undo and Redo of a picture's steps; another sheet made active lets go of the picture
 // Version: 1.8.0 - undoing the spell checker's correction keeps the word as entered
 // Version: 1.7.0 - SetRowsHidden; hiding and filtering rows recalculate SUBTOTAL
 // Version: 1.6.0 - ClearSelectionContents, SetSelectionNegativeRed, ConvertSelectionTextToNumbers;
@@ -77,7 +78,8 @@ void UltraCanvasSpreadsheet::SetActiveSheet(int index) {
     if (index >= (int)sheets_.size()) index = (int)sheets_.size() - 1;
 
     activeSheetIndex_ = index;
-    SelectChart(-1);   // a chart is selected on its own sheet only
+    SelectChart(-1);     // a chart is selected on its own sheet only
+    SelectPicture(-1);   // and so is a picture
 
     // Update selected flags so only the active sheet is marked selected.
     for (int i = 0; i < (int)sheets_.size(); ++i) {
@@ -1858,6 +1860,13 @@ void UltraCanvasSpreadsheet::Undo() {
         if (onUndoStackChange) onUndoStackChange();
         return;
     }
+    if (action.type == UndoActionType::PictureChange) {   // a swap too
+        undoStack_.pop();
+        ApplyPictureStep(action);
+        redoStack_.push(std::move(action));
+        if (onUndoStackChange) onUndoStackChange();
+        return;
+    }
     if (action.type == UndoActionType::RulesChange) {   // a swap too
         undoStack_.pop();
         ApplyRulesStep(action);
@@ -1908,6 +1917,13 @@ void UltraCanvasSpreadsheet::Redo() {
     if (action.type == UndoActionType::ChartChange) {
         redoStack_.pop();
         ApplyChartStep(action);
+        undoStack_.push(std::move(action));
+        if (onUndoStackChange) onUndoStackChange();
+        return;
+    }
+    if (action.type == UndoActionType::PictureChange) {
+        redoStack_.pop();
+        ApplyPictureStep(action);
         undoStack_.push(std::move(action));
         if (onUndoStackChange) onUndoStackChange();
         return;
