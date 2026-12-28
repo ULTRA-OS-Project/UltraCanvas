@@ -293,7 +293,12 @@ what a debugger needs to say *where* the crash was and *how it got there*,
 and it is written with `MiniDumpWriteDump` from the `dbghelp.dll` every
 Windows ships (resolved at startup, since a crash handler can load nothing).
 Expect a few to a few tens of megabytes; a full memory dump is deliberately
-not taken. To read one: open it in WinDbg (`File → Open Crash Dump`, then
+not taken. It is written from a snapshot of the program (`PssCaptureSnapshot`),
+so no thread is suspended for it. Up to version 1.3.0 of the reporter every
+other thread was, and when one of them was just allocating memory or loading a
+library, the program hung with an empty dump instead of ending. Where Windows
+gives no snapshot (before 8.1, or with no memory left), the dump is still
+written that way. To read one: open it in WinDbg (`File → Open Crash Dump`, then
 `!analyze -v`; `.ecxr` and `k` for the faulting stack), or in Visual Studio
 (`File → Open`, *Debug with Native Only*). With the matching `.pdb` or the
 unstripped build beside it the stack has names; without them it still has
