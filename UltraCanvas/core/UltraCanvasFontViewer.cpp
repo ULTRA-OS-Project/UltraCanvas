@@ -12,11 +12,12 @@
 // cached by (entry, device-pixel cell edge). Scrolling therefore only costs
 // the cells that newly come into view, and changing the size drops the cache
 // rather than showing stale sizes.
+// Version: 1.1.2 - the size slider is reached by Tab; a press on it leaves the focus with the grid
 // Version: 1.1.1 - the range picker lists the ranges by their label, in the person's language
 // Version: 1.1.0 - the information line, the empty state and an unnamed face read in the
 //          person's language (Tr / TrN / TrF): "1194 glyphs" stayed English in every one
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFontViewer.h"
@@ -94,6 +95,7 @@ namespace UltraCanvas {
                                             static_cast<float>(kMinCellSize),
                                             static_cast<float>(kMaxCellSize));
         sizeSlider->SetValue(static_cast<float>(cellSize));
+        sizeSlider->SetFocusOnClick(false);   // the arrow keys go on moving the selection
         sizeSlider->onValueChanged = [this](float v) {
             if (syncingControls) return;
             SetCellSize(static_cast<int>(std::lround(v)));

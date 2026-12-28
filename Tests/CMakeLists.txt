@@ -2047,6 +2047,30 @@ else()
     message(STATUS "  TouchScrollTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== SLIDER KEYBOARD TEST =====
+# A slider takes the keyboard focus, on a press and by Tab, and is moved by the
+# keys its documentation names, in every style; with two handles Tab goes from
+# the one to the other and then on; beside a canvas a drag leaves the canvas
+# its keys (SetFocusOnClick). Opens a window, so it skips itself without a
+# DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building SliderKeyboardTest...")
+    add_executable(SliderKeyboardTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SliderKeyboardTest.cpp
+    )
+    target_include_directories(SliderKeyboardTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SliderKeyboardTest PRIVATE cxx_std_20)
+    target_link_libraries(SliderKeyboardTest PRIVATE UltraCanvas)
+    set_target_properties(SliderKeyboardTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SliderKeyboardTest COMMAND SliderKeyboardTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SliderKeyboardTest")
+else()
+    message(STATUS "  SliderKeyboardTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TOUCH HOLD TEST =====
 # A finger resting on one spot gets what a right click gets there (the
 # application's TouchHoldFired): a context menu opens and the finger's release

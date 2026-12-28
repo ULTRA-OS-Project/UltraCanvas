@@ -69,15 +69,6 @@ std::shared_ptr<UltraCanvasLabel> Words(const std::string& id) {
     return label;
 }
 
-// The slider over the pictures: hundreds of them on a few hundred pixels, so
-// the arrow keys go from one to the next. UltraCanvasSlider reads those keys,
-// but only where it may have the focus, and by itself it never asks for it.
-class TimeSlider : public UltraCanvasSlider {
-public:
-    using UltraCanvasSlider::UltraCanvasSlider;
-    bool AcceptsFocus() const override { return true; }
-};
-
 std::string VideosFolder() {
     for (const UserFolderInfo& folder : GetWellKnownUserFolders()) {
         if (folder.kind == UserFolderKind::Videos) return folder.path;
@@ -132,9 +123,7 @@ void UltraDesktopEarthPlayer::Build() {
         else Play();
     };
     controls_->AddChild(play_);
-    slider_ = std::make_shared<TimeSlider>(id + ".Time", 0.0f, 0.0f, 100.0f, kSliderHeight);
-    slider_->SetSliderStyle(SliderStyle::Horizontal);
-    slider_->SetRange(0.0f, 1.0f);
+    slider_ = CreateHorizontalSlider(id + ".Time", 0.0f, 0.0f, 100.0f, kSliderHeight, 0.0f, 1.0f);
     slider_->SetStep(1.0f);
     slider_->SetValueDisplay(SliderValueDisplay::NoDisplay);
     slider_->SetTooltip(Tr("Which of the past pictures to show"));

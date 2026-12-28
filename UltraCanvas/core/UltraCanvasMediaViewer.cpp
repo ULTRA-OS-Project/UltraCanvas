@@ -1,6 +1,7 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.45.3 - the picture adjustments' sliders are reached by Tab; after a drag Left / Right still browse
 // Version: 1.45.2 - the phone's menu offers "Fit to screen" only where it changes something (IsZoomedToFit)
 // Version: 1.45.1 - the phone layout's texts in the theme's sizes (PhoneText), a third smaller than before
 // Version: 1.45.0 - every text the viewer shows goes through Tr: the toolbar's tooltips, the zoom and
@@ -125,7 +126,7 @@
 // Version: 1.9.1 - *.ucd: header and thumbnail through the UCD container engine; the
 //                  encryption line names the key source the spec defines
 // Version: 1.9.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // V1.9.0: Save image as offers FileLoader's types - every bitmap type this
 //   build writes - instead of six of its own; and another size in a bitmap
 //   type's Settings - the
@@ -2018,6 +2019,7 @@ std::shared_ptr<UltraCanvasUIElement> UltraCanvasMediaViewer::BuildAdjustSlider(
     // Continuous: these are fractional ranges (gamma 0.2..3.0, a channel gain
     // 0..2), where any snapping increment would cost most of the scale.
     sld->SetStep(0.0f);
+    sld->SetFocusOnClick(false);   // Left / Right go on browsing the files
     sld->SetValue(value);
     sld->onValueChanged = [this, onChange, lbl, caption_text](float v) {
         lbl->SetText(caption_text(v));
