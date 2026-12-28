@@ -1,5 +1,6 @@
 // Apps/DemoApp/UltraCanvasDemo.cpp
 // Comprehensive demonstration program implementation
+// Version: 1.0.40 - Gauges: the Clocks tab among its variants
 // Version: 1.0.39 - Tools > Spell checker and auto-correction (UltraCanvasSpellCheckerExamples.cpp); the page shown comes
 //                   back after a theme switch
 // Version: 1.0.38 - Modules: Audio FX, File Loader and Pixel FX say what their pages show, not their names again
@@ -864,7 +865,8 @@ namespace UltraCanvas {
                 .AddVariant("gauges", Tr("Round Gauges"))
                 .AddVariant("gauges", Tr("Progress &amp; Linear"))
                 .AddVariant("gauges", Tr("Specialized"))
-                .AddVariant("gauges", Tr("Analog"));
+                .AddVariant("gauges", Tr("Analog"))
+                .AddVariant("gauges", Tr("Clocks"));
 
         basicBuilder.AddItem("alert", Tr("Alert / Message Box"),
                              Tr("Modal, always-on-top alert dialogs (info, success, warning, error, confirm)"),
