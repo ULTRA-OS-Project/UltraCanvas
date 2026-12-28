@@ -293,14 +293,20 @@ what a debugger needs to say *where* the crash was and *how it got there*,
 and it is written with `MiniDumpWriteDump` from the `dbghelp.dll` every
 Windows ships (resolved at startup, since a crash handler can load nothing).
 Expect a few to a few tens of megabytes; a full memory dump is deliberately
-not taken. A second process writes it: the program
-starts itself once more with `--ultracanvas-write-crash-dump ...`, and that
-process writes the dump while it is still loading, before any code of the
-application runs, and ends. It opens no window and writes only dumps of its own
-program. Up to version 1.3.0 of the reporter the crashed program wrote the dump
-itself, which stops its other threads; when one of them was just allocating
-memory or loading a library, the program hung with an empty dump instead of
-ending. It still does that where no second process can be started. To read one: open it in WinDbg (`File → Open Crash Dump`, then
+not taken.
+
+A second process writes it: the program starts itself once more with
+`--ultracanvas-write-crash-dump ...`, and that process writes the dump while
+it is still loading, before any code of the application runs, and ends. It
+opens no window and writes only dumps of its own program. When it meets the
+crashed program in the middle of loading a library it tries again, up to 20
+times; if that fails too, the report is written without a dump. Up to version
+1.3.0 of the reporter the crashed program wrote the dump itself, which stops
+its other threads; when one of them was just allocating memory or loading a
+library, the program hung with an empty dump instead of ending. It still
+writes it itself where no second process can be started.
+
+To read one: open it in WinDbg (`File → Open Crash Dump`, then
 `!analyze -v`; `.ecxr` and `k` for the faulting stack), or in Visual Studio
 (`File → Open`, *Debug with Native Only*). With the matching `.pdb` or the
 unstripped build beside it the stack has names; without them it still has
