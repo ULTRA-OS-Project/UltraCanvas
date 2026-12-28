@@ -113,6 +113,7 @@ on:
     # its iOS build taken out again, as ChatCube's is.
     paths:
       - 'UltraCanvas/OS/iOS/**'
+      - '!UltraCanvas/OS/iOS/**/*.md'
       - 'scripts/ios-*'
       - 'Tests/iOS/**'
       - 'Tests/UltraNet/UltraNetIosCheck.cpp'
