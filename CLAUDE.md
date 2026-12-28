@@ -86,8 +86,12 @@ Quick pointers:
   reads green in seconds, so count only the rows that built - see rule 8 of
   *Branch and pull-request rules* in `AGENTS.md`; an Android change also gets
   `ci:emulator` (x86_64 and the emulator jobs, which a pull request
-  otherwise skips), and an iOS change `ci:ios` (the iOS build, which a
-  pull request otherwise skips)
+  otherwise skips)
+- iOS is built only for a mobile app: a pull request gets `ci:ios` only when
+  it changes an app made for iPhone or iPad (ChatCube) or iOS-only code
+  (`UltraCanvas/OS/iOS/`, `scripts/ios-*`, `Tests/iOS/`), or when the user
+  asks for an iOS build - never because shared code it changes is linked into
+  one - see *Building and testing* in `AGENTS.md`
 - Apps listed in `.github/ci-apps.json` (UltraFIBU, UltraClaude, and the
   `admin` group) are outside the standard build: a pull request that changes
   one gets the label `ci:<app>` (`ci:UltraFIBU`, `ci:UltraClaude`,

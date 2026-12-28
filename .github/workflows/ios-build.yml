@@ -71,7 +71,7 @@ name: iOS build
 # the same simulator, plays a video through AVFoundation and an MP3 through
 # miniaudio, and prints its verdict last; the job fails unless it passed.
 #
-# Runs on a push to main that touches what the iOS sysroot is made of (the
+# Runs on a push to main that changes a mobile app or iOS-only code (the
 # paths below), on a pull request labelled ci:ios (see `on:`), and by hand
 # from the Actions tab against any branch. A cold build takes the better part of an hour per
 # triplet; vcpkg's binary cache keeps every library built, so a warm run
@@ -83,11 +83,13 @@ on:
   # request's iOS run waited 98 minutes for one while the build rows' macOS
   # legs queued behind it. A pull request labelled ci:ios builds it on each
   # push, and adding the label starts a run (as ci:wasm does for
-  # wasm-build.yml): label a pull request that changes the iOS backend, its
-  # sysroot or the paths below. Any other pull request event starts a run
-  # too - GitHub cannot filter by label here - in which the job is skipped
-  # (its `if`) and nothing in progress is cancelled (the concurrency group
-  # below). By hand: Actions tab -> iOS build -> Run workflow.
+  # wasm-build.yml): label a pull request that changes a mobile app's iOS
+  # version or iOS-only code (the paths below), or when a person asks for an
+  # iOS build - not one that only changes shared code an iOS app links.
+  # Any other pull request event starts a run too - GitHub cannot filter by
+  # label here - in which the job is skipped (its `if`) and nothing in
+  # progress is cancelled (the concurrency group below). By hand: Actions
+  # tab -> iOS build -> Run workflow.
   pull_request:
     # The branches build.yml's pull requests target: main, and a branch a
     # stacked pull request is based on.
@@ -97,38 +99,29 @@ on:
     types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
+    # Only the mobile apps, and the files nothing but an iOS app is made of
+    # (2026-12-28). Until then this list also had the shared code an iOS app
+    # links - CMakeLists.txt, UltraNet, UltraIM, UltraRTC, audio, GL - and
+    # DemoApp: 11 runs of two jobs each on 2026-12-28, on the scarcest
+    # runners, and in 5 of them GitHub dropped a job it had no Mac for. Of 50
+    # pushes that ran it from 2026-12-18 on, this list starts 25.
+    # A fault in shared code that only iOS shows is therefore found by the
+    # next run here, or by one started by hand. This file is not in the list:
+    # try a change to it with ci:ios or by hand.
+    #
+    # A new app for iPhone or iPad adds its folder here, with what is not in
+    # its iOS build taken out again, as ChatCube's is.
     paths:
-      - '.github/workflows/ios-build.yml'
-      - 'scripts/ios-bootstrap-sysroot.sh'
-      - 'scripts/vcpkg-install.sh'
-      - 'scripts/vcpkg_seed_gnu_sources.py'
-      - 'scripts/ios-check-sysroot.sh'
-      - 'scripts/ios-check-screenshot.py'
-      - 'scripts/ios-sign-app.sh'
-      - 'scripts/ios-app-icon.sh'
-      - 'scripts/ios-package-ipa.sh'
-      - 'scripts/ios-make-ipas.sh'
-      - 'scripts/ios-profile.py'
-      - 'scripts/ios-bundle-keys.sh'
       - 'UltraCanvas/OS/iOS/**'
-      - 'UltraCanvas/core/UltraNet/**'
-      - 'UltraCanvas/OS/Linux/UltraNetTlsImpl.cpp'
-      - 'UltraCanvas/OS/MacOS/UltraNetSupport.mm'
-      - 'UltraCanvas/OS/MacOS/UltraNetDnsImpl.mm'
-      - 'Tests/UltraNet/UltraNetIosCheck.cpp'
+      - '!UltraCanvas/OS/iOS/**/*.md'
+      - 'scripts/ios-*'
       - 'Tests/iOS/**'
-      - 'UltraCanvas/libspecific/Audio/**'
-      - 'UltraCanvas/libspecific/Video/VideoBackendAVFoundation.mm'
-      - 'MacOS/deps/ports/libvips/**'
-      - 'UltraCanvas/libspecific/GL/**'
-      - 'UltraCanvas/OS/Android/GLContextManagerEGL_Android.cpp'
-      - 'Apps/DemoApp/**'
+      - 'Tests/UltraNet/UltraNetIosCheck.cpp'
       - 'Apps/ChatCube/**'
-      - 'UltraCanvas/core/UltraIM/**'
-      - 'UltraCanvas/core/UltraRTC/**'
-      - 'UltraCanvas/Plugins/UltraIM/**'
-      - 'CMakeLists.txt'
-      - 'UltraCanvas/CMakeLists.txt'
+      - '!Apps/ChatCube/android/**'
+      - '!Apps/ChatCube/macos/**'
+      - '!Apps/ChatCube/**/*.md'
+      - '!Apps/ChatCube/ChatCube.desktop'
   workflow_dispatch:
     inputs:
       intel_simulator:
