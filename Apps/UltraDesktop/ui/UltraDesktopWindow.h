@@ -198,7 +198,7 @@ public:
     // The ULTRA OS settings button: starts UOS-Settings, the system's settings
     // application, where the desktop has its page (taskbar edge, wallpaper,
     // RAM disc, file manager, virtual desktops).
-    // `page`: the UOS-Settings page to open on ("desktop/info-bar").
+    // `page`: the UOS-Settings page to open on ("desktop/toolbar").
     void OpenSystemSettings(const std::string& page = std::string());
     void OpenAppStarter();
     // An application was started from the Apps window or a taskbar pin:

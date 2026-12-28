@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.27.0 - a wallpaper that ships with ULTRA OS is found by its name (WallpaperPath); the menus open
+//                  the settings' pages by what they are about
 // Version: 0.26.0 - UltraToDo's button shows it as a board, between the bars (ToggleToDoBoard)
 // Version: 0.25.0 - the toolbar's clock is UltraDesktopToolbarClock in every place; a right click on it
 //                  opens its settings window (OpenClockSettings, SetClock)
@@ -361,7 +363,7 @@ uint64_t NativeHandleId(Handle handle) {
 }
 
 // UOS-Settings' page with a switch for each icon of the info panel.
-constexpr const char* kInfoBarSettingsPage = "desktop/info-bar";
+constexpr const char* kInfoBarSettingsPage = "desktop/toolbar";
 constexpr const char* kWidgetSettingsPage = "desktop/widgets";
 
 #ifdef ULTRADESKTOP_HAVE_NOTIFICATIONS
@@ -734,7 +736,8 @@ std::string UltraDesktopWindow::AppIconPath(const std::string& name) const {
 std::string UltraDesktopWindow::WallpaperPath() const {
     if (!settings_.wallpaper.empty()) {
         std::error_code ec;
-        if (fs::is_regular_file(PathFromUtf8(settings_.wallpaper), ec)) return settings_.wallpaper;
+        const std::string file = NormalizePath(DesktopSettings::WallpaperFile(settings_.wallpaper));
+        if (fs::is_regular_file(PathFromUtf8(file), ec)) return file;
         debugOutput << "UltraDesktop: wallpaper \"" << settings_.wallpaper
                     << "\" is not there, showing the default" << std::endl;
     }
@@ -1640,7 +1643,7 @@ void UltraDesktopWindow::ShowBatteryMenu(int windowX, int windowY) {
     popupMenu_->AddItem(MenuItemData::Action(Tr("Battery details..."),
                                              OnThisScreen([this]() { OpenDevicePanel("battery"); })));
     // The two warning levels are UOS-Settings' (Desktop).
-    popupMenu_->AddItem(MenuItemData::Action(Tr("Battery warnings..."), [this]() { OpenSystemSettings("desktop"); }));
+    popupMenu_->AddItem(MenuItemData::Action(Tr("Battery warnings..."), [this]() { OpenSystemSettings("power"); }));
     popupMenu_->AddItem(MenuItemData::Separator());
     AddInfoBarItems(*popupMenu_);
     PopupElementSettings settings;
@@ -3117,7 +3120,7 @@ void UltraDesktopWindow::OpenAppStarter() {
     hooks.iconPlate = settings_.appsIconPlate;
     hooks.cardStyle = settings_.appsCardStyle;
     hooks.headingSize = settings_.appsCardHeadingSize;
-    hooks.openSettings = [this]() { OpenSystemSettings("launcher/display"); };
+    hooks.openSettings = [this]() { OpenSystemSettings("apps/window"); };
     hooks.setDisplay = [this](const std::string& display) {
         settings_.appsDisplay = display;
         SaveSettings();

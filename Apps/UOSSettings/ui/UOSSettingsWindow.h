@@ -4,51 +4,76 @@
 // in the bar at the foot. Every change is written at once - there is no
 // Apply - and takes effect the next time an application opens the setting.
 //
-// Pages:
-//   Desktop
-//       UltraDesktop's settings: each screen's layout and where its taskbar
-//       and toolbar are - with more than one screen, for the one chosen in a
-//       picture of them all - the wallpaper, the RAM disc, the file manager,
-//       the number of virtual desktops. Written to UltraDesktop's own
-//       settings file, which the running desktop watches and follows within
-//       a second.
+// The sections are by subject, the settings one is after most often first; a
+// setting that can be shown is chosen by its picture (UOSSettingsPictures).
+//
+//   Appearance > Look
+//       Appearance.conf, for every application: light, dark or the system's,
+//       the accent colour, the font and its size, the text scale, contrast.
+//   Appearance > Wallpaper
+//       The picture behind the desktop - one of ULTRA OS's or one's own - how
+//       it fits the screen, and the live Earth in its place.
+//   Appearance > Emoji
+//       Colour, black and white, or the system's (Emoji.conf).
+//   Desktop > Screens and layout
+//       Each screen's layout and where its taskbar and toolbar are - with more
+//       than one screen, for the one chosen in a picture of them all.
+//   Desktop > Taskbar
+//       The running applications' icons: all on every taskbar, or on each its
+//       own screen's; the tools' windows among them or not; their order - the
+//       one used last first (on the left or the right of a lying bar, on top
+//       or at the bottom of an upright one), or as they are dragged.
+//   Desktop > Toolbar
+//       The tools' order, the battery's percentage, the number of virtual
+//       desktops, and which info icons the bar has.
 //   Desktop > Widgets
 //       The desktop's weather and widget board: the weather beside the clock,
 //       its place (found by name through Open-Meteo), °C or °F, how often the
 //       widgets read their sources, and where share prices come from - Yahoo
 //       Finance (no key) or Finnhub, whose key is kept in an encrypted vault.
-//   Handling > Taskbar
-//       The running applications' icons: all on every taskbar, or on each its
-//       own screen's; and their order - the one used last first (on top or at
-//       the bottom of an upright bar, on the right or the left of a lying
-//       one), or as they are dragged.
-//   Launcher > Display
+//   Desktop > Sticker board
+//       How a card shows its file, the hover preview's size, and where files
+//       dropped on the wallpaper go.
+//   Apps > Apps window
 //       The desktop's Apps window, which lists every installed application:
-//       as group boxes, cards or a tree beside a list; when a category is
-//       split into its sub-categories; how many applications Recent shows;
-//       and whether each icon stands alone (the default) or on a background
-//       plate. In UltraDesktop's settings file, as the Desktop page's.
-//   File dialogs > Last used folder
+//       as cards, group boxes or a tree beside a list; the cards' look; when a
+//       category is split into its sub-categories; how many applications
+//       Recent shows; and whether each icon stands alone or on a plate.
+//   Apps > Startup
+//       What starts with the desktop, unseen; on Windows, what the sign-in
+//       starts.
+//   Files > File manager
+//       What the desktop's folder buttons and its RAM disc button open.
+//   Files > File dialogs
 //       One folder for every application (Global) or one per application
 //       (Individual); under Individual a table lists the applications, each
-//       with its own Global | Individual switch and the folder it opens in.
-//   Appearance > Emoji
-//       Which emoji every application draws: the bundled colour font (Noto
-//       Color Emoji), the bundled black-and-white one (Noto Emoji), or the
-//       system's own. Written to Emoji.conf (UltraCanvasEmojiSettings.h);
-//       applications started after the change use it.
-//   Notifications > Registrations
+//       with its own Global/Individual switch and the folder it opens in.
+//       Written to FileDialog.conf (UltraCanvasFileDialogSettings.h).
+//   Power
+//       The battery warnings' two levels; when the screen is dimmed and the
+//       computer suspended while nobody is at it.
+//   Language
+//       The language every application shows, and the formats (Language.conf).
+//   Notifications
 //       What Windows keeps for each application whose notifications were
 //       shown as toasts: its name and icon, and the program a click starts
 //       (UltraCanvasNotificationActivation.h). Remove all takes it out - what
 //       the installer's uninstaller does, for a folder unpacked from the ZIP,
 //       which has none. Also `UOS-Settings --remove-notification-registrations`.
-//   Devices > Trusted certificates
+//   Network > Proxy
+//       The shared proxy settings (Proxy.conf).
+//   Network > Trusted certificates
 //       The network scanners and printers whose self-signed certificate was
 //       trusted on first use (UltraCanvasIODeviceTlsTrust.h), each with a
 //       Forget button for a device that was reset or replaced and now
 //       presents a new certificate.
 //
+// Everything about the desktop is in UltraDesktop's own settings file, which
+// the running desktop watches and follows within a second.
+//
+// Version: 0.29.0 - the pages by subject; the choices as pictures (PictureChoice); ReadDesktop and
+//                  ChangeDesktop, MakeList, AddStatus / ShowStatus in place of a Save and a status
+//                  label per page
 // Version: 0.28.1 - ShowLiveEarthUse
 // Version: 0.28.0 - Desktop: the wallpaper's size, a live picture of the Earth, how often and how large
 // Version: 0.27.0 - traffic_, trafficIcons_ removed
@@ -88,7 +113,7 @@
 //                  beside Explorer, or UltraDesktop instead of Explorer
 // Version: 0.2.0 - Desktop: UltraDesktop in place of the Windows desktop
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -117,9 +142,12 @@ namespace UltraCanvas {
     class UltraCanvasCheckbox;
     class UltraCanvasTextInput;
     class UltraCanvasButton;
+    class UltraCanvasColorSwatchBar;
 }
 
 namespace UOSSettings {
+
+class PictureChoice;
 
 // The framework's settings window (UltraCanvasSettingsPageKit): the tree
 // of pages, the page area, the bottom bar and the page switching are its;
@@ -131,49 +159,71 @@ public:
 
     bool Create();
     void Show();
-    // Shows the page `pageId` ("desktop/info-bar") - `UOS-Settings --page`,
-    // also when a later start hands it over. An unknown id is ignored.
+    // Shows the page `pageId` ("desktop/toolbar", or an id of an earlier
+    // version: "desktop/info-bar") - `UOS-Settings --page`, also when a later
+    // start hands it over. An unknown id is ignored.
     void ShowSettingsPage(const std::string& pageId);
 
     // The window was closed.
 
 private:
-    void BuildDesktopPage();
-    // Re-reads the desktop's settings file into the page's fields.
-    void RefreshDesktopPage();
-    // Writes the page's fields to the desktop's settings file (only those -
-    // the sticky notes in it are UltraDesktop's).
-    void SaveDesktopPage();
-    void BrowseWallpaper();
-    // The wallpaper's size as the background is really shown, and the rows
-    // without a use while it is what it is (the live Earth, or none) greyed.
-    void ShowLiveEarthUse(const UltraDesktop::DesktopSettings& settings);
+    // ----- What the pages share -----
+    // The desktop's settings as they are in its file; a file that cannot be
+    // read is said on the page.
+    UltraDesktop::DesktopSettings ReadDesktop(const std::string& pageId);
+    // Reads the file, changes in it what was chosen, writes it: whatever else
+    // is in it stays as the desktop or another window left it. What went
+    // wrong is said on the page. False also while a page is being filled.
+    bool ChangeDesktop(const std::string& pageId, const std::function<void(UltraDesktop::DesktopSettings&)>& change);
+    // A page's line for what went wrong or happens next, hidden while empty.
+    void AddStatus(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& page, const std::string& pageId);
+    void ShowStatus(const std::string& pageId, const std::string& text);
+    // A list of (text, value) rows; `onChosen` when a person chose one.
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> MakeList(
+            const std::string& id, const std::vector<std::pair<std::string, std::string>>& items,
+            std::function<void(const std::string& value)> onChosen);
+    std::map<std::string, std::shared_ptr<UltraCanvas::UltraCanvasLabel>> status_;
+
+    // ----- The pages: each built once, and re-read whenever it is shown -----
+    void BuildScreensPage();
+    void RefreshScreensPage();
     // The desktop's screens as they are now: the picture of them, made anew
     // only when a screen came, went or moved.
     void RefreshScreens(const UltraDesktop::DesktopSettings& settings);
-    // The bars in the picture, and the chosen screen's in the rows under it.
+    // The bars in the picture, and the chosen screen's in the pictures under it.
     void ShowScreenBars(const UltraDesktop::DesktopSettings& settings);
     void ChooseScreen(const std::string& screen);
     // Changes the chosen screen's bars in the desktop's settings file.
     void ChangeScreenBars(const std::function<void(UltraDesktop::ScreenBars&)>& change);
-    // Handling > Taskbar: the order of the running applications' icons,
-    // written to the desktop's settings file.
-    void BuildHandlingPage();
-    void RefreshHandlingPage();
-    void SaveHandlingPage();
-    // Desktop > Info bar: a tick box per icon of the desktop's info panel
-    // (DesktopSettings::InfoItems), written to the desktop's settings file.
-    void BuildInfoBarPage();
-    void RefreshInfoBarPage();
-    void SaveInfoBarPage();
-    // Launcher > Display: the Apps window's display, sub-categories, Recent
-    // count and icon plate, written to the desktop's settings file.
-    void BuildLauncherPage();
-    void RefreshLauncherPage();
-    void SaveLauncherPage();
-    // Desktop > Widgets: the desktop's weather and widget board, written to
-    // its settings file; the Finnhub key to the widgets' vault
-    // (UltraDesktop::SaveStocksKey), on a worker thread.
+    void BuildTaskbarPage();
+    void RefreshTaskbarPage();
+    // Where the last used application goes has a use only in the automatic order.
+    void ShowPlacingUse(const std::string& order);
+    void BuildToolbarPage();
+    void RefreshToolbarPage();
+    void BuildBoardPage();
+    void RefreshBoardPage();
+    void BuildWallpaperPage();
+    void RefreshWallpaperPage();
+    // Shows `picture` - a path, the name of one of ULTRA OS's, or the default
+    // one - in place of what is there, the live Earth too.
+    void ChooseWallpaper(const std::string& picture);
+    void BrowseWallpaper();
+    void BuildAppsWindowPage();
+    void RefreshAppsWindowPage();
+    void ShowCardsUse(const std::string& display);
+    void BuildStartupPage();
+    void RefreshStartupPage();
+    void ShowSystemDesktop();
+    void BuildFilerPage();
+    void RefreshFilerPage();
+    void BuildPowerPage();
+    void RefreshPowerPage();
+    void ChangePower(const std::function<void(UltraDesktop::DesktopSettings&)>& change);
+    void ShowBatteryGauge();
+    // The desktop's weather and widget board, written to its settings file;
+    // the Finnhub key to the widgets' vault (UltraDesktop::SaveStocksKey), on
+    // a worker thread.
     void BuildWidgetsPage();
     void RefreshWidgetsPage();
     void SaveWidgetsPage();
@@ -186,7 +236,7 @@ private:
     // Explorer (from the next sign-in).
     void SetSystemDesktop(UltraCanvas::DesktopReplacement how);
     void BuildLastFolderPage();
-    // Re-reads FileDialog.conf and fills the switch and the table from it.
+    // Re-reads FileDialog.conf and fills the choice and the table from it.
     void RefreshLastFolderPage();
     void SetMode(bool individual);
     void SetAppScope(const std::string& appName, bool individual);
@@ -194,7 +244,7 @@ private:
     // Re-reads the folders into the editor's pickers and the translator's name.
     void OpenTranslationEditor();   // starts UOS-Localisation
     void BuildEmojiPage();
-    // Re-reads Emoji.conf into the page's switch.
+    // Re-reads Emoji.conf into the page's choice.
     void RefreshLanguagePage();
     void RefreshEmojiPage();
     // Appearance > Look: Appearance.conf, the look every application takes.
@@ -203,6 +253,7 @@ private:
     void RefreshLookPage();
     // Writes the controls to Appearance.conf and restyles the preview.
     void SaveLook();
+    void ShowAccent(const std::string& accent);   // "system" or "#rrggbb"
     void RefreshLookPreview();
     void BuildNotificationsPage();
     // Re-reads the registrations into the page's table.
@@ -215,7 +266,7 @@ private:
 
     std::string version_;
 
-    // ----- Desktop -----
+    // ----- Desktop > Screens and layout -----
     // The screens of the desktop, the main one first. Only with more than one
     // there is a picture of them, a button for each.
     struct ScreenTile {
@@ -225,31 +276,75 @@ private:
         int screenHeight = 0;   // of its picture, without the stand or the keyboard under it
     };
     std::vector<ScreenTile> screenTiles_;
-    std::string screen_;   // the chosen one's key: whose bars the tiles and rows below show
+    std::string screen_;   // the chosen one's key: whose layout and bars are below
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> screensBox_;       // hidden with a single screen
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> screensPicture_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> screenName_;           // the chosen one's
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel> allScreens_;           // over the rows that are for every screen
     // With a single screen, in place of the picture of them all: what it is.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> onlyScreen_;
     std::shared_ptr<UltraCanvas::UltraCanvasImageElement> onlyScreenPicture_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> onlyScreenName_;
-    // The layout tiles (id, button).
-    std::vector<std::pair<std::string, std::shared_ptr<UltraCanvas::UltraCanvasButton>>> layoutTiles_;
+    std::shared_ptr<PictureChoice> layouts_;
     // Where the taskbar and the toolbar are, or "off": the places the
     // chosen screen's layout has.
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> barEdge_;
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> toolbarEdge_;
-    // Handling > Taskbar.
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsShown_;            // all / the taskbar's own screen's
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appOrder_;             // automatic / manual
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appOrderVertical_;     // last on top / on bottom
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appOrderHorizontal_;   // last on the right / the left
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel> handlingStatus_;
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> theme_;
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> dropFiles_;
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> battery_;   // the percentage badge or the icon only
-    // The battery warnings' levels, or off (DesktopSettings::batteryLowPercent / batteryCriticalPercent).
+    std::shared_ptr<PictureChoice> barEdge_;
+    std::shared_ptr<PictureChoice> toolbarEdge_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> toolbarPart_;      // hidden where one panel holds both bars
+
+    // ----- Desktop > Taskbar -----
+    std::shared_ptr<PictureChoice> appsShown_;            // all / the taskbar's own screen's
+    std::shared_ptr<PictureChoice> toolApps_;             // toolAppsOnTaskbar
+    std::shared_ptr<PictureChoice> appOrder_;             // automatic / manual
+    std::shared_ptr<PictureChoice> appOrderHorizontal_;   // last on the left / the right
+    std::shared_ptr<PictureChoice> appOrderVertical_;     // last on top / on the bottom
+
+    // ----- Desktop > Toolbar -----
+    std::shared_ptr<PictureChoice> toolOrder_;            // by use / fixed
+    std::shared_ptr<PictureChoice> battery_;              // the percentage badge or the icon only
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> desktops_;
+    // One per DesktopSettings::InfoItems(), by its id.
+    std::vector<std::pair<std::string, std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>>> infoItems_;
+
+    // ----- Desktop > Sticker board -----
+    std::shared_ptr<PictureChoice> boardDisplay_;         // text / thumbnail / row
+    std::shared_ptr<PictureChoice> boardPreview_;         // the hover preview's size
+    std::shared_ptr<PictureChoice> dropFiles_;            // the board or the desktop
+
+    // ----- Appearance > Wallpaper -----
+    std::shared_ptr<UltraCanvas::UltraCanvasImageElement> wallpaperPreview_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> wallpaperName_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> wallpaper_;
+    std::shared_ptr<PictureChoice> wallpapers_;           // ULTRA OS's, and the person's own
+    std::shared_ptr<PictureChoice> wallpaperFit_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> liveEarth_;        // these three only with a network
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> liveEarthEvery_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> liveEarthSize_;
+
+    // ----- Apps > Apps window -----
+    std::shared_ptr<PictureChoice> appsDisplay_;          // cards, group boxes or a tree
+    std::shared_ptr<PictureChoice> appsCardStyle_;        // the cards: classic or boxed sub-categories
+    std::shared_ptr<PictureChoice> appsIconPlate_;        // each icon alone or on a background plate
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsCardHeading_;  // the cards' heading size, px
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsSplit_;        // split a category above N
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> recentShown_;      // Recent's count
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> removedApps_;         // how many are removed from the Apps window
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> showRemovedApps_;    // shows them all again
+
+    // ----- Apps > Startup -----
+    // One per DesktopSettings::StartupPrograms(), with the program's name.
+    std::vector<std::pair<std::string, std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>>> startup_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> systemDesktop_;    // only where the platform has the switch
+
+    // ----- Files > File manager -----
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> filer_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> ramDisc_;
+
+    // ----- Power -----
+    // The battery warnings' levels, or off (DesktopSettings::batteryLowPercent
+    // / batteryCriticalPercent), and the drawing of them.
+    std::shared_ptr<UltraCanvas::UltraCanvasImageElement> batteryGauge_;
+    int batteryLowShown_ = 0;
+    int batteryCriticalShown_ = 0;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> batteryLow_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> batteryCritical_;
     // After how many minutes without input the screen is dimmed and the computer suspended, or never
@@ -257,37 +352,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> idleDim_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> idleSuspendBattery_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> idleSuspendMains_;
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> wallpaper_;
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> wallpaperFit_;
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> liveEarth_;        // these three only with a network
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> liveEarthEvery_;
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> liveEarthSize_;
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> ramDisc_;
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> filer_;
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> desktops_;
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> toolApps_;   // toolAppsOnTaskbar
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> toolOrder_;  // toolOrder: by use / fixed
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> boardDisplay_;  // Sticker board: text / thumbnail / row
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> boardPreview_;  // Sticker board: hover preview size
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> systemDesktop_;   // only where the platform has the switch
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel> desktopStatus_;
-    // "Start with the desktop": one per DesktopSettings::StartupPrograms(),
-    // with the program's name.
-    std::vector<std::pair<std::string, std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>>> startup_;
-    // Desktop > Info bar: one per DesktopSettings::InfoItems(), by its id.
-    std::vector<std::pair<std::string, std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>>> infoItems_;
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel> infoBarStatus_;
-    // Launcher > Display.
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsDisplay_;  // the Apps window: group boxes, cards or a tree
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsSplit_;    // split a category above N
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> recentShown_;  // Recent's count
-    std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> appsIconPlate_; // each icon on a background plate
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsCardStyle_;   // the cards: classic or boxed sub-categories
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsCardHeading_; // the cards' heading size, px
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel> removedApps_;         // how many are removed from the Apps window
-    std::shared_ptr<UltraCanvas::UltraCanvasButton> showRemovedApps_;    // shows them all again
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel> launcherStatus_;
-    // Desktop > Widgets.
+
+    // ----- Desktop > Widgets -----
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> weatherOnBar_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> widgetPlace_;            // the place chosen
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> placeSearch_;
@@ -304,7 +370,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> widgetsStatus_;
     UltraDesktop::UltraDesktopPanelWork widgetWork_;
 
-    // ----- Last used folder -----
+    // ----- Files > File dialogs -----
     // One table row per application. Rows are made once and then updated in
     // place: a row's switch must not be destroyed by its own callback.
     struct AppRow {
@@ -313,12 +379,12 @@ private:
     };
     void AddAppRow(const std::string& appName);
 
-    std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> modeSwitch_;
+    std::shared_ptr<PictureChoice> lastFolderMode_;   // one common folder / their own
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> tableRows_;   // scrolls
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> tableNote_;
     std::map<std::string, AppRow> rows_;
 
-    // ----- Emoji -----
+    // ----- Language -----
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> language_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> translator_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> languageStatus_;
@@ -326,13 +392,16 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> formats_;     // numbers, dates and times: the system's or the language's
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> formatsExample_;
     void ShowFormatsExample();
-    std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> emojiStyle_;
+
+    // ----- Appearance > Emoji -----
+    std::shared_ptr<PictureChoice> emojiStyle_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> emojiStatus_;
 
     // ----- Appearance > Look -----
-    std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> look_;        // System / Light / Dark
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> accent_;              // System or a colour
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> accentHex_;          // or #rrggbb
+    std::shared_ptr<PictureChoice> look_;                                   // System / Light / Dark
+    std::shared_ptr<UltraCanvas::UltraCanvasColorSwatchBar> accent_;        // the system's or a colour
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> accentName_;             // which one that is
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> accentHex_;          // #rrggbb, empty for the system's
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> font_;                // System or an installed family
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> fontSize_;            // System or points
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> scale_;               // 100 % ...

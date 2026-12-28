@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.47.0 - ShippedWallpapers, WallpaperFile
 // Version: 0.46.0 - IsToDoBoard
 // Version: 0.45.0 - clock (ClockSettings) in place of clockStyle, taken over from an older file
 // Version: 0.44.0 - a widget kind "radio": the station, the stations listed and the volume
@@ -67,6 +68,7 @@
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "Plugins/Diagrams/UltraCanvasGaugeClockDesigns.h"   // the clock designs' ids
+#include "UltraCanvasConfig.h"   // GetResourcesDir
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSettingsFolder.h"   // UltraCanvasDesktopSettingsFolder
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -670,6 +672,27 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     }
     *this = std::move(loaded);
     return true;
+}
+
+const std::vector<ShippedWallpaper>& DesktopSettings::ShippedWallpapers() {
+    static const std::vector<ShippedWallpaper> kWallpapers = {
+        {"ULTRA OS A", "media/images/desktop/ULTRA OS A.jpg"},
+        {"ULTRA OS H", "media/images/desktop/ULTRA OS H.jpg"},
+        {"ULTRA OS K", "media/images/desktop/ULTRA OS K.jpg"},
+    };
+    return kWallpapers;
+}
+
+std::string DesktopSettings::WallpaperFile(const std::string& wallpaper) {
+    for (const ShippedWallpaper& shipped : ShippedWallpapers()) {
+        if (wallpaper != shipped.name && !(wallpaper.empty() && &shipped == &ShippedWallpapers().front())) continue;
+        const std::filesystem::path jpeg = PathFromUtf8(GetResourcesDir() + shipped.thumbnail);
+        std::filesystem::path avif = jpeg;
+        avif.replace_extension(".avif");
+        std::error_code ec;
+        return PathToUtf8(std::filesystem::is_regular_file(avif, ec) ? avif : jpeg);
+    }
+    return wallpaper;
 }
 
 const std::vector<DesktopLayoutChoice>& DesktopSettings::Layouts() {

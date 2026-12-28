@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.44.0 - ShippedWallpapers, WallpaperFile: a picture that came with ULTRA OS is kept by its name
 // Version: 0.43.0 - IsToDoBoard
 // Version: 0.42.0 - ClockSettings: the toolbar clock's design, seconds, 12 or 24 hours, the date and the
 //                  name of the day, in place of clockStyle (an older file's is taken over); a clock
@@ -357,6 +358,12 @@ struct DesktopLayoutChoice {
 // DesktopLayoutChoice::label in the person's language, for showing.
 std::string DesktopLayoutLabel(const DesktopLayoutChoice& choice);
 
+// A wallpaper that ships with ULTRA OS (DesktopSettings::ShippedWallpapers).
+struct ShippedWallpaper {
+    const char* name;       // "ULTRA OS A": shown as it is, and the value of DesktopSettings::wallpaper
+    const char* thumbnail;  // a JPEG of it under the resources, which every build can read
+};
+
 struct DesktopSettings {
     // How the desktop is arranged:
     //   "bars"  - the taskbar on an edge (taskbarEdge) and the right bar with
@@ -411,7 +418,14 @@ struct DesktopSettings {
     // Whether the application used last comes first on a bar - its top or
     // left end - lying upright (`vertical`) or not.
     bool LastUsedFirst(bool vertical) const;
-    std::string wallpaper;              // "" = the framework's default picture
+    // "" = the default picture; the name of one that ships with ULTRA OS -
+    // kept as its name, as the folder it is in moves with the installation (an
+    // AppImage's at every start); else the path of a picture.
+    std::string wallpaper;
+    static const std::vector<ShippedWallpaper>& ShippedWallpapers();   // the default one first
+    // The file to show for a `wallpaper`: a shipped one's in this
+    // installation (its AVIF, or the JPEG where that is missing), else the path as it is.
+    static std::string WallpaperFile(const std::string& wallpaper);
     // How the background's picture meets the screen: "fill" (it covers the
     // screen, what is too much is cut off - the default), "whole" (all of it,
     // with bars where the proportions differ) or "stretch" (all of it, pulled

@@ -17,6 +17,9 @@
 //
 // The pictures are drawn, never sent events: a tile is one target.
 //
+// Version: 1.3.0 - a title runs over two lines or more where the tile has room for them (TitleHeightFor says
+//                  how much); disabled, the gallery is drawn greyed and picks nothing;
+//                  SetSpacing
 // Version: 1.2.0 - SetPictureBackground: the ground the pictures lie on, white until set; a title wider
 //                  than its tile is drawn smaller, not cut
 // Version: 1.1.0 - screen readers and scripts read the picked tile's title and pick a tile by it;
@@ -65,6 +68,18 @@ public:
     int GetTileWidth() const { return tileWidth; }
     int GetTileHeight() const { return tileHeight; }
     int GetPictureHeight() const { return pictureHeight; }
+
+    // How much room under the picture the tallest title needs at this tile
+    // width, in the theme's caption font: one line, or as many as it wraps
+    // onto. For a tile height that shows every title whole:
+    // SetTileSize(w, picture + TitleHeightFor(w), picture).
+    int TitleHeightFor(int tileWidth) const;
+
+    // The room between two tiles and around all of them (default 10 and 8). At
+    // least 3 around, which the ring of the keyboard focus takes.
+    void SetSpacing(int betweenTiles, int around);
+    // How wide the gallery is with `columns` tiles beside each other.
+    int WidthFor(int columns) const;
 
     // The ground under every picture, white until set: a picture made for
     // another one (a clock on a dark bar) is shown on its own. A faded
