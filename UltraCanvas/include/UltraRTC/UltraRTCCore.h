@@ -108,7 +108,7 @@ bool           UltraRtc_IsTrackOpen(UltraRtcHandle track);
 // and camera that was started with "" is closed and opened on the new
 // choice, so a call in progress goes on with it - also one whose Start
 // failed, or that was lost at an earlier choice, for as long as it was not
-// stopped. Where neither the choice nor the default opens, the device
+// stopped; the same choice set again tries just these. Where neither the choice nor the default opens, the device
 // before goes on. The answer says what became of each. Kept before
 // UltraRtc_Initialize and across UltraRtc_Shutdown; in a build without an
 // engine the choice is kept and nothing else happens. Any thread; it waits
@@ -119,8 +119,8 @@ UltraRtcDevices      UltraRtc_GetPreferredDevices();
 // Device audio: the microphone feeds the track, received audio plays on the
 // output device. deviceId "" = the preferred device (above), else the
 // system default. Stopped by the Stop calls or when the peer closes. One
-// started with "" that would not open is tried again when the preferred
-// device changes, unless it was stopped.
+// started with "" that would not open is tried again whenever the preferred
+// devices are set, unless it was stopped.
 UltraRtcResult UltraRtc_StartMicrophone(UltraRtcHandle track, const std::string& deviceId = std::string());
 UltraRtcResult UltraRtc_StopMicrophone(UltraRtcHandle track);
 UltraRtcResult UltraRtc_StartPlayback(UltraRtcHandle track, const std::string& deviceId = std::string());

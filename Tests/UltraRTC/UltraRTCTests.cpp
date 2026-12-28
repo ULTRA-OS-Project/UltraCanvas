@@ -162,8 +162,10 @@ void TestPreferredDevicesInUse() {
     moved = UltraRtc_SetPreferredDevices(gone);
     CHECK(moved.microphone == (defaultMicrophone ? Move::FellBack : Move::Lost));
     CHECK(moved.speaker == (defaultSpeaker ? Move::FellBack : Move::Lost));
-    // The same choice again: nothing moves.
-    CHECK(UltraRtc_SetPreferredDevices(gone).microphone == Move::NotInUse);
+    // The same choice again: what is in use stays, what is missing is tried once more.
+    moved = UltraRtc_SetPreferredDevices(gone);
+    CHECK(moved.microphone == (defaultMicrophone ? Move::NotInUse : Move::Lost));
+    CHECK(moved.speaker == (defaultSpeaker ? Move::NotInUse : Move::Lost));
     // Another id than it was chosen under, the same name: found.
     const auto microphones = UltraCanvas::UltraCanvasAudioDevices::ListInputDevices();
     const auto speakers = UltraCanvas::UltraCanvasAudioDevices::ListOutputDevices();

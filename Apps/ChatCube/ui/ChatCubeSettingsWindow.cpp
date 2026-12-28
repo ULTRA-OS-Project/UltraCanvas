@@ -1409,8 +1409,10 @@ void ApplyCallDeviceChoice(State* d) {
     ShowDeviceNote(d, d->hooks->deviceNote ? d->hooks->deviceNote() : std::string());
 }
 
-// The devices read again, and the four dropdowns with them.
-void FillCallDevices(State* d) {
+// The devices read again, and the four dropdowns with them. `apply`: the
+// choices handed on again also when they are the same - a call that found no
+// microphone tries once more.
+void FillCallDevices(State* d, bool apply = false) {
     if (!d->microphoneDrop) return;
     d->microphones = ListMicrophones();
     d->speakers = ListSpeakers();
@@ -1421,7 +1423,7 @@ void FillCallDevices(State* d) {
     renamed = FillDeviceDrop(d->ringerDrop, d->speakers, chosen.ringer) || renamed;
     renamed = FillDeviceDrop(d->cameraDrop, d->cameras, chosen.camera) || renamed;
     // A device the system gave another id since: the calls get the new one.
-    if (renamed) ApplyCallDeviceChoice(d);
+    if (renamed || apply) ApplyCallDeviceChoice(d);
     else ShowDeviceNote(d, std::string());
 }
 
@@ -1450,7 +1452,8 @@ std::shared_ptr<UltraCanvasContainer> BuildCallDevicesPage(State* d) {
     add("ringer", Tr("The ring and other sounds"), d->ringerDrop, &CallDevices::ringer, &State::speakers);
     add("camera", Tr("Camera"), d->cameraDrop, &CallDevices::camera, &State::cameras);
     auto row = MakeButtonRow("cc-set-device-buttons");
-    row->AddChild(MakeButton("cc-set-device-refresh", Tr("Look for devices again"), 200, [d]() { FillCallDevices(d); }));
+    row->AddChild(MakeButton("cc-set-device-refresh", Tr("Look for devices again"), 200,
+                             [d]() { FillCallDevices(d, true); }));
     parts.body->AddChild(row);
     d->deviceStatus = MakeText("cc-set-device-status", "", kTextWidth, kTextFontSize, &Look::inkMuted);
     parts.body->AddChild(d->deviceStatus);

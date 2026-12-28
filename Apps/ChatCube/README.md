@@ -782,7 +782,9 @@ instead.
    computer uses by itself) or one of the devices there are. A change
    applies at once, in a call that is going on too; a device that is
    unplugged stays chosen (*not connected*), with the system's own in use
-   until it is back. *Calls and sounds > Test*: **Test the microphone**
+   until it is back - plugged in elsewhere, it is found by its name. When a
+   call cannot open the device chosen, the page and the status line say so,
+   and what the call uses instead. *Calls and sounds > Test*: **Test the microphone**
    records five seconds and plays them back on the speaker - a bar shows how
    loud the microphone is while you speak, and ChatCube says when it heard
    nothing or a device would not open; **Test the speaker** plays the ring

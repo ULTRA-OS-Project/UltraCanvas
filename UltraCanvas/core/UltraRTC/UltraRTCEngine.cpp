@@ -1267,8 +1267,9 @@ UltraRtcDevicesMoved UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices
         before = Preferred().devices;
         Preferred().devices = devices;
     }
-    // The devices in use that follow the preference move to the new one, and
-    // a track that wanted one and got none is given it.
+    // The devices in use that follow a preference that changed move to the
+    // new one, and a track that wanted one and got none is given it - or
+    // tried again, with the same preference: it may be plugged in by now.
     std::vector<std::shared_ptr<AudioMedia>> audios;
     std::vector<std::shared_ptr<VideoMedia>> videos;
     {
@@ -1278,83 +1279,77 @@ UltraRtcDevicesMoved UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices
             if (entry.second.video) videos.push_back(entry.second.video);
         }
     }
-    if (before.microphone != devices.microphone) {
-        for (const auto& audio : audios) {
-            std::lock_guard<std::mutex> lock(audio->deviceMutex);
-            if (!audio->microphoneFollows) continue;
-            // The old one first: two captures at once would send every sound twice.
-            const bool had = audio->microphone != nullptr;
-            if (had) audio->microphone->Stop();
-            audio->microphone.reset();
-            UltraRtcDeviceMove move;
-            std::string error;
-            audio->microphone = OpenTrackMicrophone(audio, std::string(), devices, move, error);
-            if (!audio->microphone && had) {
-                UltraRtcDeviceMove back;
-                audio->microphone = OpenTrackMicrophone(audio, std::string(), before, back, error);
-                if (audio->microphone) move = UltraRtcDeviceMove::Kept;
-            }
-            Note(moved.microphone, move);
+    for (const auto& audio : audios) {
+        std::lock_guard<std::mutex> lock(audio->deviceMutex);
+        const bool had = audio->microphone != nullptr;
+        if (!audio->microphoneFollows || (had && before.microphone == devices.microphone)) continue;
+        // The old one first: two captures at once would send every sound twice.
+        if (had) audio->microphone->Stop();
+        audio->microphone.reset();
+        UltraRtcDeviceMove move;
+        std::string error;
+        audio->microphone = OpenTrackMicrophone(audio, std::string(), devices, move, error);
+        if (!audio->microphone && had) {
+            UltraRtcDeviceMove back;
+            audio->microphone = OpenTrackMicrophone(audio, std::string(), before, back, error);
+            if (audio->microphone) move = UltraRtcDeviceMove::Kept;
         }
+        Note(moved.microphone, move);
     }
-    if (before.speaker != devices.speaker) {
-        for (const auto& audio : audios) {
+    for (const auto& audio : audios) {
+        {
+            std::lock_guard<std::mutex> lock(audio->receiveMutex);
+            if (!audio->speakerFollows || (audio->speaker && before.speaker == devices.speaker)) continue;
+        }
+        // Opened outside the lock - the receiving thread plays on meanwhile -
+        // and put in place only if playback is still wanted by then.
+        UltraRtcDeviceMove move;
+        std::string error;
+        std::unique_ptr<UltraRtcInternal::SpeakerPlayback> old;
+        auto fresh = OpenTrackSpeaker(std::string(), devices, move, error);
+        if (!fresh) {
+            // The one before, closed and opened again: one that was
+            // unplugged plays nothing, and does not say so.
             {
                 std::lock_guard<std::mutex> lock(audio->receiveMutex);
-                if (!audio->speakerFollows) continue;
+                old = std::move(audio->speaker);
             }
-            // Opened outside the lock - the receiving thread plays on meanwhile -
-            // and put in place only if playback is still wanted by then.
-            UltraRtcDeviceMove move;
-            std::string error;
-            std::unique_ptr<UltraRtcInternal::SpeakerPlayback> old;
-            auto fresh = OpenTrackSpeaker(std::string(), devices, move, error);
-            if (!fresh) {
-                // The one before, closed and opened again: one that was
-                // unplugged plays nothing, and does not say so.
-                {
-                    std::lock_guard<std::mutex> lock(audio->receiveMutex);
-                    old = std::move(audio->speaker);
-                }
-                if (old) {
-                    old->Stop();
-                    old.reset();
-                    UltraRtcDeviceMove back;
-                    fresh = OpenTrackSpeaker(std::string(), before, back, error);
-                    if (fresh) move = UltraRtcDeviceMove::Kept;
-                }
-            }
-            {
-                std::lock_guard<std::mutex> lock(audio->receiveMutex);
-                if (!audio->speakerFollows) {
-                    move = UltraRtcDeviceMove::NotInUse;        // stopped meanwhile: not wanted any more
-                } else if (fresh) {
-                    old = std::move(audio->speaker);
-                    audio->speaker = std::move(fresh);
-                }
-            }
-            if (old) old->Stop();
-            if (fresh) fresh->Stop();
-            Note(moved.speaker, move);
-        }
-    }
-    if (before.camera != devices.camera) {
-        for (const auto& video : videos) {
-            std::lock_guard<std::mutex> lock(video->deviceMutex);
-            if (!video->cameraFollows) continue;
-            const bool had = video->camera != nullptr;
-            if (had) video->camera->Stop();
-            video->camera.reset();
-            UltraRtcDeviceMove move;
-            std::string error;
-            video->camera = OpenTrackCamera(video, std::string(), devices, move, error);
-            if (!video->camera && had) {
+            if (old) {
+                old->Stop();
+                old.reset();
                 UltraRtcDeviceMove back;
-                video->camera = OpenTrackCamera(video, std::string(), before, back, error);
-                if (video->camera) move = UltraRtcDeviceMove::Kept;
+                fresh = OpenTrackSpeaker(std::string(), before, back, error);
+                if (fresh) move = UltraRtcDeviceMove::Kept;
             }
-            Note(moved.camera, move);
         }
+        {
+            std::lock_guard<std::mutex> lock(audio->receiveMutex);
+            if (!audio->speakerFollows) {
+                move = UltraRtcDeviceMove::NotInUse;        // stopped meanwhile: not wanted any more
+            } else if (fresh) {
+                old = std::move(audio->speaker);
+                audio->speaker = std::move(fresh);
+            }
+        }
+        if (old) old->Stop();
+        if (fresh) fresh->Stop();
+        Note(moved.speaker, move);
+    }
+    for (const auto& video : videos) {
+        std::lock_guard<std::mutex> lock(video->deviceMutex);
+        const bool had = video->camera != nullptr;
+        if (!video->cameraFollows || (had && before.camera == devices.camera)) continue;
+        if (had) video->camera->Stop();
+        video->camera.reset();
+        UltraRtcDeviceMove move;
+        std::string error;
+        video->camera = OpenTrackCamera(video, std::string(), devices, move, error);
+        if (!video->camera && had) {
+            UltraRtcDeviceMove back;
+            video->camera = OpenTrackCamera(video, std::string(), before, back, error);
+            if (video->camera) move = UltraRtcDeviceMove::Kept;
+        }
+        Note(moved.camera, move);
     }
     return moved;
 }
