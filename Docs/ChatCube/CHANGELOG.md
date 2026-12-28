@@ -1,3 +1,8 @@
+#### 2026-12-28 *0.1.88*
+- **Share screen: each screen by its picture and its name.** The menu shows a
+  laptop or a monitor with its number and says *Screen 2 - DELL U2720Q, 27″,
+  3840 × 2160* in place of the number and the resolution alone.
+
 #### 2026-12-28 *0.1.87*
 - **ChatCube for Android can be downloaded from the GitHub releases**, without
   signing in, and a newer version installs over the old one and keeps its
