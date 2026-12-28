@@ -23,6 +23,7 @@
 // and rotating. Rendering the text is not the document's job: a host renders
 // a text layer with RenderTextLayer (UltraCanvasRasterText.h) and puts it in
 // with AddLayer or ReplaceLayer.
+// Version: 1.9.0 - FlipSelection: the selected pixels mirrored in place, the selection with them
 // Version: 1.8.0 - ExportToFile: a copy in another file, the document staying with its own
 // Version: 1.7.0 - the default layer names (Background, Layer N, Flattened) and the load / save
 //                  errors in the person's language (Tr)
@@ -37,7 +38,7 @@
 // Version: 1.2.0 - text layers: RasterizeLayer, public ReplaceLayer,
 //                  SetInPlaceEditLayer; .ucraster keeps the text
 // Version: 1.1.0 - AddListener / RemoveListener: several observers of one document
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -241,6 +242,12 @@ public:
     void DeleteSelection();
     // Fill the selection on the active layer with a colour.
     void FillSelection(const RasterPixel& colour);
+    // Mirror the selected pixels of the active layer inside the selection's
+    // bounds - left to right, or top to bottom - over what is there, and the
+    // selection with them: one undo step. FlipHorizontal / FlipVertical turn
+    // the whole image over. False, and nothing changed, without a selection
+    // or on a locked layer.
+    bool FlipSelection(bool horizontal);
 
     // ===== UNDO / REDO =====
     bool CanUndo() const { return !undoStack.empty(); }

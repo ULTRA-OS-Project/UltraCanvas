@@ -1,5 +1,6 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.24 - UltraIM_SetFileStore, UltraIM_GetFileStore
 // Version: 0.1.23 - UltraIM_RequestHistory, _GetHistoryState: the history from another device of the account
 // Version: 0.1.22 - UltraIM_FetchConversations has the chats of a network without a server for them (PeerToPeer)
 //                   while it is not connected, too: they are on this device
@@ -33,7 +34,7 @@
 // Version: 0.1.2 - the account's profile and its sign-in protection
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraIM/UltraIMCore.h"
@@ -82,6 +83,7 @@ struct ManagerState {
     std::map<std::string, ProviderPtr> providers;
     UltraIMDispatcher dispatcher;
     UltraIMPreviewMaker previewMaker;
+    std::shared_ptr<IUltraIMFileStore> fileStore;
     std::map<std::string, std::pair<int, int>> previews;   // a preview made: its file -> its size
     std::map<UltraIMSubscriptionId, std::shared_ptr<UltraIMEventCallback>> subscribers;
     UltraIMSubscriptionId nextSubscriptionId = 1;
@@ -478,6 +480,20 @@ bool UltraIM_IsInitialized() {
 
 const UltraIMConfig& UltraIM_GetConfig() {
     return State().config;
+}
+
+// ============================================================================
+// A STORAGE FOR LARGE FILES
+// ============================================================================
+
+void UltraIM_SetFileStore(std::shared_ptr<IUltraIMFileStore> store) {
+    std::lock_guard<std::mutex> lock(State().mutex);
+    State().fileStore.swap(store);      // (the one before goes after the lock)
+}
+
+std::shared_ptr<IUltraIMFileStore> UltraIM_GetFileStore() {
+    std::lock_guard<std::mutex> lock(State().mutex);
+    return State().fileStore;
 }
 
 // ============================================================================

@@ -1,5 +1,11 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.18.2 - each copy knows by which list of devices it was written, and what takes it says how far the
+//                  list is (NoteLeftBy): the relay's answer to a post, "devices" in a link's "ack"
+// Version: 0.18.1 - a copy for a device that is logged out as far as is known is held back, not left out (HoldBack:
+//                  QueueBody, QueueForOwnDevices, Pump); OwnCopyOf
+// Version: 0.18.0 - SendMedia looks at a file's size before it reads it, and gives one over 64 MiB to a storage
+//                  (DirectLargeFiles.cpp); FileArrived, ArrivedPath, TakeMediaWaiters: what TryAssemble shares with it
 // Version: 0.17.3 - MayLinkTo (tests)
 // Version: 0.17.2 - a signal from a device of the owner's that is not on the list here yet: the own list is read
 //                   first (ReadOwnDevicesThen), not dropped
@@ -65,7 +71,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -547,6 +553,13 @@ bool DirectProvider::OpenContent(std::string& error) {
     }
     // Parts of files whose message never came.
     store_.RemoveOrphanParts(NowMs() - kOrphanPartsKeptMs);
+    // Copies held back when ChatCube was closed: asked about now.
+    {
+        const std::vector<std::string> users = store_.WithheldUsers();
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        withheldAsks_.clear();
+        for (const std::string& user : users) withheldAsks_[user].wanted = true;
+    }
     // The pictures first: they leave the media folder for one of their own.
     MovePicturesOutOfCache();
     MoveMediaOutOfCache();
@@ -725,6 +738,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         finish(UltraIMResult::Error(UltraIMResultCode::PluginError, error));
         return;
     }
+    StartCloudFiles();
     LoadOwnDevices();
     // The ID's list of devices: taken from a recovery that brought the ID
     // here, or begun with this device when the ID has none.
@@ -1423,6 +1437,7 @@ void DirectProvider::SignOut() {
         lastOnlineNotedMs_ = 0;
         NoteOnline(NowMs(), false);
     }
+    cloudFiles_.Stop();
     calls_.EndAll("signed out");      // while the relay and the local network can still carry the hang-ups
     links_.CloseAll();
     lan_.Stop();
@@ -2055,6 +2070,7 @@ void DirectProvider::OnFrame(const JSONValue& frame) {
         // Somebody's list of devices changed: the owner's own, or one this
         // device seals for.
         const std::string user = frame["user_id"].GetString();
+        if (notTold_) return;
         // Who of them is skipped just now - logged out by their owner - is
         // in the frame itself (relay 1.13): that changes without the list.
         NoteSkipped(user, frame["skip"]);
@@ -2090,10 +2106,14 @@ void DirectProvider::OnLinkMessage(const std::string& peerAddress, const std::st
         JSONValue ack = JSONValue::MakeObject();
         ack.Set("t", JSONValue("ack"));
         ack.Set("id", JSONValue(env["id"].GetString()));
+        // How far the list of the owner's devices is: whoever wrote by an
+        // older one sends it to those they did not know of (NoteLeftBy).
+        ack.Set("devices", JSONValue(static_cast<int64_t>(GetOwnDevices().seq)));
         links_.Send(peerAddress, UltraCanvas::JSON::Serialize(ack));
     } else if (t == "ack") {
         // From the device the link reaches: its copy has arrived.
         const std::string id = frame["id"].GetString();
+        NoteLeftBy(id, peerId, frame["devices"].GetInteger(-1), DevicesOf(peerId).mainDevice == peerDevice);
         store_.RemoveOutbox(id, peerAddress);
         {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -2269,7 +2289,7 @@ void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body)
                                                  : UltraIMDeliveryStatus::Delivered;
         for (const auto& id : body["ids"].GetElements()) {
             // Kept until now, should this device of theirs need it again.
-            store_.RemoveOutbox(id.GetString(), DeviceAddress(envelope.from, envelope.fromDevice));
+            store_.ConfirmOutbox(id.GetString(), DeviceAddress(envelope.from, envelope.fromDevice));
             // What the owner wrote on another device can be confirmed here
             // before its copy has arrived: remembered until it does.
             UltraIMMessage known;
@@ -2284,6 +2304,8 @@ void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body)
         }
         return;
     }
+    // A file in a storage comes as a text that ChatCubes from before 0.9.0 can show.
+    if (type == "text" && body["cloud_file"].IsObject() && HandleStoredFileBody(envelope, body["cloud_file"])) return;
     if (type == "chunk") {
         HandleChunkBody(envelope, body);
         return;
@@ -2376,17 +2398,58 @@ std::vector<std::string> DirectProvider::OwnOtherDevices() {
     return out;
 }
 
-void DirectProvider::QueueOwnCopies(const std::string& conversation, const std::string& peer,
-                                    const std::string& clientId, const std::string& bodyJson, int64_t timestampMs) {
-    const std::vector<std::string> others = OwnOtherDevices();
-    if (others.empty()) return;
+bool DirectProvider::HasOwnOthers() {
+    return addingDevice_ || !SkippedAddressesOf(identity_.userId).empty() || !OwnOtherDevices().empty();
+}
+
+std::string DirectProvider::OwnCopyOf(const std::string& peer, const std::string& bodyJson) {
     UltraCanvas::JSONParseResult parsed;
     JSONValue wrapped = JSONValue::MakeObject();
     wrapped.Set("type", JSONValue("own"));
     wrapped.Set("peer", JSONValue(peer));
     wrapped.Set("body", UltraCanvas::JSON::Parse(bodyJson, &parsed));
-    if (!parsed.success) return;
-    QueueBody(conversation, others, clientId, UltraCanvas::JSON::Serialize(wrapped), timestampMs);
+    return parsed.success ? UltraCanvas::JSON::Serialize(wrapped) : std::string();
+}
+
+void DirectProvider::QueueOwnCopies(const std::string& conversation, const std::string& peer,
+                                    const std::string& clientId, const std::string& bodyJson, int64_t timestampMs) {
+    if (!HasOwnOthers()) return;
+    const std::string wrapped = OwnCopyOf(peer, bodyJson);
+    if (!wrapped.empty()) QueueForOwnDevices(conversation, clientId, wrapped, timestampMs);
+}
+
+void DirectProvider::QueueForOwnDevices(const std::string& conversation, const std::string& clientId,
+                                        const std::string& bodyJson, int64_t timestampMs) {
+    // (First who is skipped, then who is not: one the relay says is back in
+    // between is among both - and gets the second copy, which takes the
+    // first one's place - never among neither. How far the list is even
+    // before that: a device that comes on it in between gets a second copy
+    // rather than none.)
+    const bool adding = addingDevice_;
+    const int64_t listSeq = GetOwnDevices().seq;
+    HoldBack(conversation, SkippedAddressesOf(identity_.userId), clientId, bodyJson, timestampMs, listSeq);
+    const std::vector<std::string> others = OwnOtherDevices();
+    if (adding && others.empty()) {
+        // The first other device is being linked here right now, and may be
+        // on the list at the relay already: it gets this too, once the list
+        // here says so. (With others there is a copy to say it: NoteLeftBy.)
+        OutboxEntry note;
+        note.clientId = clientId;
+        note.conversation = conversation;
+        note.recipient = identity_.userId;
+        note.body = bodyJson;
+        note.timestampMs = timestampMs;
+        note.withheld = true;
+        note.listSeq = listSeq;
+        note.listUpTo = listSeq + 1;
+        if (IsKeptUntilArrived(note)) {
+            store_.AddOutbox(note);
+            std::lock_guard<std::mutex> lock(devicesMutex_);
+            withheldAsks_[identity_.userId].wanted = true;
+        }
+    }
+    if (!others.empty()) QueueBody(conversation, others, clientId, bodyJson, timestampMs, true, listSeq);
+    else Wake();
 }
 
 // The owner's own message, just here from another of their devices: the
@@ -2413,7 +2476,7 @@ void DirectProvider::HandleOwnBody(const Envelope& envelope, const JSONValue& bo
     const std::string sender = DeviceAddress(envelope.from, envelope.fromDevice);
     if (type == "own-receipt") {
         // That device has what was kept for it, should it have needed it again.
-        for (const auto& id : body["ids"].GetElements()) store_.RemoveOutbox(id.GetString(), sender);
+        for (const auto& id : body["ids"].GetElements()) store_.ConfirmOutbox(id.GetString(), sender);
         return;
     }
     // The spare key, between the main device and the one that keeps it.
@@ -2498,7 +2561,7 @@ void DirectProvider::ConfirmOwnBody(const Envelope& envelope) {
 namespace {
 
 constexpr size_t kChunkBytes = kFilePartBytes;     // raw bytes per part: base64 and sealed, under the relay's 64 KiB
-constexpr int64_t kMaxFileBytes = 64 * 1024 * 1024;
+constexpr int64_t kMaxFileBytes = kMaxFileInPartsBytes;
 constexpr size_t kMaxPreviewBytes = 24 * 1024;     // a preview picture that still fits the file body
 constexpr int kPreviewSide = 320;
 constexpr int kMaxParts = static_cast<int>(kMaxFileBytes / static_cast<int64_t>(kChunkBytes));
@@ -2936,18 +2999,30 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     }
     const UltraIMResult allowed = MayWrite(conversation, true);
     if (!allowed) return allowed;
+    // How large it is comes first: one too large for the relay is never read
+    // into memory, it goes through a storage (DirectCloudFiles.h) or not at all.
+    std::error_code sizeError;
+    int64_t size = localPath.empty()
+                       ? 0
+                       : static_cast<int64_t>(std::filesystem::file_size(UltraCanvas::PathFromUtf8(localPath), sizeError));
+    const bool large = !sizeError && size > kMaxFileBytes;
     std::vector<uint8_t> bytes;
-    if (localPath.empty() || !ReadWholeFile(localPath, bytes))
-        return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "There is no file " + localPath);
-    if (static_cast<int64_t>(bytes.size()) > kMaxFileBytes)
-        return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "ChatCube sends files up to 64 MiB");
+    if (large) {
+        const UltraIMResult taken = StorageTakes(size);
+        if (!taken) return taken;
+        if (type == UltraIMMessageType::Image) type = UltraIMMessageType::File;     // a picture comes by itself, this does not
+    } else {
+        if (localPath.empty() || !ReadWholeFile(localPath, bytes))
+            return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "There is no file " + localPath);
+        size = static_cast<int64_t>(bytes.size());
+    }
 
     const int64_t now = NowMs();
     const std::string clientId = options.clientMessageId.empty() ? UltraIM_NewClientMessageId() : options.clientMessageId;
     const std::string fileId = UltraIM_NewClientMessageId();
     const std::string name = UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(localPath).filename());
     const std::string mime = MimeFor(localPath);
-    const int parts = ChunkCount(static_cast<int64_t>(bytes.size()));
+    const int parts = ChunkCount(size);
 
     // The preview picture, when the application makes one and it is small
     // enough to ride in the file body.
@@ -2957,7 +3032,7 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     message.attachment.remoteUrl = fileId;
     message.attachment.fileName = name;
     message.attachment.mimeType = mime;
-    message.attachment.fileSizeBytes = static_cast<int64_t>(bytes.size());
+    message.attachment.fileSizeBytes = size;
     message.attachment.durationSeconds = options.durationSeconds > 0 ? options.durationSeconds : 0.0;
     // A file that is a picture (an SVG drawing goes as a file) gets one too,
     // so the other side sees the drawing before the file is here.
@@ -2985,13 +3060,13 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     body.Set("file", JSONValue(fileId));
     body.Set("name", JSONValue(name));
     body.Set("mime", JSONValue(mime));
-    body.Set("size", JSONValue(static_cast<int64_t>(bytes.size())));
-    body.Set("parts", JSONValue(static_cast<int64_t>(parts)));
+    body.Set("size", JSONValue(size));
+    if (!large) body.Set("parts", JSONValue(static_cast<int64_t>(parts)));
     body.Set("text", JSONValue(caption));
     body.Set("w", JSONValue(static_cast<int64_t>(message.attachment.width)));
     body.Set("h", JSONValue(static_cast<int64_t>(message.attachment.height)));
     // What the parts must come to at the other end.
-    body.Set("sha256", JSONValue(Sha256Of(bytes)));
+    if (!large) body.Set("sha256", JSONValue(Sha256Of(bytes)));
     if (!previewBase64.empty()) body.Set("preview", JSONValue(previewBase64));
     if (message.attachment.durationSeconds > 0)
         body.Set("ms", JSONValue(static_cast<int64_t>(message.attachment.durationSeconds * 1000.0 + 0.5)));
@@ -3017,13 +3092,20 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     if (!store_.AddMessage(message))
         return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "This client message id was already sent");
 
+    if (large) {
+        // Its message leaves once the file is stored (SendStoredFile).
+        StoreForSending(message, body);
+        EmitConversation(conversationId);
+        return UltraIMResult::Ok();
+    }
+
     const std::string wire = conversation.isGroup ? conversationId : kDirectConversation;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         Upload& upload = uploads_[fileId];
         upload.conversationId = conversationId;
         upload.clientId = clientId;
-        upload.bytes = static_cast<int64_t>(bytes.size());
+        upload.bytes = size;
         upload.copies = parts * static_cast<int>(recipients.size());
     }
     // (To the owner's other devices too, the file and its parts: there the
@@ -3054,11 +3136,11 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     return UltraIMResult::Ok();
 }
 
-void DirectProvider::HandleFileBody(const Envelope& envelope, const JSONValue& body) {
+void DirectProvider::HandleFileBody(const Envelope& envelope, const JSONValue& body, StoredCloudFile* stored) {
     const bool group = IsGroupId(envelope.conversation);
     const std::string fileId = body["file"].GetString();
     const int64_t size = body["size"].GetInteger(0);
-    if (!IsFileId(fileId) || size < 0 || size > kMaxFileBytes) return;
+    if (!IsFileId(fileId) || size < 0 || (!stored && size > kMaxFileBytes)) return;
     if (IsDeletedBeforeArrival(envelope)) {
         // Its parts, here already or still to come, are not wanted either.
         store_.NoteDeleted(Store::DeletedFileKey(envelope.from, fileId), NowMs());
@@ -3067,8 +3149,26 @@ void DirectProvider::HandleFileBody(const Envelope& envelope, const JSONValue& b
     }
     // One file, one message: a second one naming it would change what the
     // first is waiting for.
+    const auto where = [&](const std::string& conversationId) {
+        stored->sender = envelope.from;
+        stored->fileId = fileId;
+        stored->conversationId = conversationId;
+        stored->clientId = envelope.id;
+        stored->state = CloudFileState::ThereForUs;
+        stored->createdMs = NowMs();
+    };
     UltraIMMessage other;
-    if (store_.FindMessageByFile(envelope.from, fileId, other)) return;
+    if (store_.FindMessageByFile(envelope.from, fileId, other)) {
+        // This very message may have come from another of the owner's devices
+        // before (DirectOwnHistory.cpp), which did not know yet where its
+        // file is stored: this does.
+        if (stored && other.clientMessageId == envelope.id && other.attachment.fileSizeBytes == size &&
+            !other.attachment.isDownloaded) {
+            where(other.conversationId);
+            cloudFiles_.Add(*stored);
+        }
+        return;
+    }
     const bool own = envelope.ownCopy;      // the owner's, sent from another of their devices
     UltraIMConversation conversation;
     if (group) {
@@ -3102,9 +3202,19 @@ void DirectProvider::HandleFileBody(const Envelope& envelope, const JSONValue& b
         const std::string path = MediaPath(envelope.from + "-" + fileId, ".preview.jpg");
         if (WriteWholeFile(path, preview)) message.attachment.thumbnailPath = path;
     }
-    if (!store_.AddMessage(message)) return;    // seen already
+    // How it is fetched comes into the record before the message does: a
+    // message without it would be one nobody can open.
+    bool added = false;
+    if (stored) {
+        where(conversation.conversationId);
+        added = cloudFiles_.Add(*stored);
+    }
+    if (!store_.AddMessage(message)) {          // seen already
+        if (added) cloudFiles_.MessageGone(envelope.from, fileId, false);
+        return;
+    }
     if (own) ApplyEarlyReceipt(message);
-    store_.SetFileHash(conversation.conversationId, envelope.id, body["sha256"].GetString());
+    if (!stored) store_.SetFileHash(conversation.conversationId, envelope.id, body["sha256"].GetString());
     FillReply(message);
 
     UltraIMEvent received;
@@ -3122,7 +3232,7 @@ void DirectProvider::HandleFileBody(const Envelope& envelope, const JSONValue& b
     FillGroupDetails(updated.conversation);   // a group's owner and names, which the store does not keep
     Emit(updated);
     if (!group && !own) SendReceipt(envelope.from, {envelope.id}, "delivered");
-    TryAssemble(envelope.from, fileId);        // the parts may have come first
+    if (!stored) TryAssemble(envelope.from, fileId);        // the parts may have come first
 }
 
 void DirectProvider::HandleChunkBody(const Envelope& envelope, const JSONValue& body) {
@@ -3136,7 +3246,8 @@ void DirectProvider::HandleChunkBody(const Envelope& envelope, const JSONValue& 
     // A part goes into the file of whoever sent it, and of nobody else.
     UltraIMMessage message;
     const bool known = store_.FindMessageByFile(from, fileId, message);
-    if (known ? (message.attachment.isDownloaded || seq >= ChunkCount(message.attachment.fileSizeBytes))
+    if (known ? (message.attachment.isDownloaded || seq >= ChunkCount(message.attachment.fileSizeBytes) ||
+                 cloudFiles_.Knows(from, fileId))
               : store_.CountOrphanParts(from) >= kMaxOrphanParts)
         return;
     store_.AddPart(from, fileId, static_cast<int>(seq), data, NowMs());
@@ -3221,22 +3332,31 @@ void DirectProvider::TryAssemble(const std::string& sender, const std::string& f
         store_.RemoveParts(sender, fileId);
         return;
     }
-    const std::string path = MediaPath(sender + "-" + fileId, LowerExtension(message.attachment.fileName));
+    const std::string path = ArrivedPath(message);
     if (!WriteWholeFile(path, bytes)) return;
     store_.RemoveParts(sender, fileId);
+    FileArrived(message, path);
+}
+
+std::string DirectProvider::ArrivedPath(const UltraIMMessage& message) const {
+    return MediaPath(message.senderId + "-" + message.attachment.remoteUrl, LowerExtension(message.attachment.fileName));
+}
+
+std::vector<UltraIMAttachmentCallback> DirectProvider::TakeMediaWaiters(const UltraIMMessage& message) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = mediaWaiters_.find(FileKey(message.senderId, message.attachment.remoteUrl));
+    if (it == mediaWaiters_.end()) return {};
+    std::vector<UltraIMAttachmentCallback> waiters = std::move(it->second);
+    mediaWaiters_.erase(it);
+    return waiters;
+}
+
+void DirectProvider::FileArrived(UltraIMMessage message, const std::string& path) {
     message.attachment.localPath = path;
     message.attachment.isDownloaded = true;
     store_.UpdateAttachment(message.conversationId, message.clientMessageId, message.attachment);
 
-    std::vector<UltraIMAttachmentCallback> waiters;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        auto it = mediaWaiters_.find(FileKey(sender, fileId));
-        if (it != mediaWaiters_.end()) {
-            waiters = std::move(it->second);
-            mediaWaiters_.erase(it);
-        }
-    }
+    const std::vector<UltraIMAttachmentCallback> waiters = TakeMediaWaiters(message);
     UltraIMEvent updated;
     updated.type = UltraIMEventType::MessageUpdate;
     updated.providerId = providerId_;
@@ -3267,6 +3387,19 @@ void DirectProvider::DownloadAttachment(const std::string& conversationId, const
     {
         std::lock_guard<std::mutex> lock(mutex_);
         mediaWaiters_[FileKey(message.senderId, message.attachment.remoteUrl)].push_back(finish);
+    }
+    // In a storage: fetched from there, now that it is asked for.
+    if (cloudFiles_.Fetch(message.senderId, message.attachment.remoteUrl)) return;
+    // Too large to come in parts, and it is not known here where it is
+    // stored: its message was brought from another of the owner's devices,
+    // which did not say (a ChatCube that kept no key to what it had).
+    if (message.attachment.fileSizeBytes > kMaxFileBytes) {
+        const UltraIMResult why =
+            UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
+                                 "This file is too large to come from another device of this ChatCube ID - open it on "
+                                 "the device that has it");
+        for (const auto& waiter : TakeMediaWaiters(message)) waiter(why, message.attachment);
+        return;
     }
     TryAssemble(message.senderId, message.attachment.remoteUrl);
     // A message brought from another of the owner's devices came without
@@ -3481,7 +3614,7 @@ void DirectProvider::MovePicturesOutOfCache() {
     store_.SetSetting("pictures_with_data", "1");
 }
 
-bool DirectProvider::RemoveLocally(const std::string& conversationId, const std::string& clientId) {
+bool DirectProvider::RemoveLocally(const std::string& conversationId, const std::string& clientId, bool everywhere) {
     UltraIMMessage removed;
     if (!store_.RemoveMessage(conversationId, clientId, removed)) return false;
     {
@@ -3490,6 +3623,8 @@ bool DirectProvider::RemoveLocally(const std::string& conversationId, const std:
         if (removed.isOwn) uploads_.erase(removed.attachment.remoteUrl);
         else downloadPercent_.erase(FileKey(removed.senderId, removed.attachment.remoteUrl));
     }
+    if (!removed.attachment.remoteUrl.empty())
+        cloudFiles_.MessageGone(removed.senderId, removed.attachment.remoteUrl, everywhere && removed.isOwn);
     // The file it brought here goes with it. A file that was sent lies
     // where its owner keeps it and is none of ours to remove.
     std::error_code ec;
@@ -3543,7 +3678,7 @@ UltraIMResult DirectProvider::DeleteMessage(const std::string& conversationId, c
     } else {
         recipients.push_back(conversationId);
     }
-    RemoveLocally(conversationId, messageId);
+    RemoveLocally(conversationId, messageId, true);
     // The others are told like a message is sent: over the link, else
     // through the relay's queue, so someone away hears of it when back.
     JSONValue body = JSONValue::MakeObject();
@@ -3579,7 +3714,7 @@ void DirectProvider::HandleDeleteBody(const Envelope& envelope, const JSONValue&
         if (message.isOwn != own || message.senderId != envelope.from) continue;
         if (!own && !group && !HasFile(message) && store_.IsReadReported(conversationId, message.clientMessageId))
             continue;
-        RemoveLocally(conversationId, message.clientMessageId);
+        RemoveLocally(conversationId, message.clientMessageId, true);
     }
 }
 
@@ -3812,21 +3947,31 @@ bool DirectProvider::IsLinkOpen(const std::string& userId) {
 
 void DirectProvider::QueueBody(const std::string& conversation, const std::vector<std::string>& recipients,
                                const std::string& clientId, const std::string& bodyJson, int64_t timestampMs,
-                               bool wake) {
+                               bool wake, int64_t listSeq) {
+    OutboxEntry entry;
+    entry.clientId = clientId;
+    entry.conversation = conversation;
+    entry.body = bodyJson;
+    entry.timestampMs = timestampMs;
+    const bool counts = IsKeptUntilArrived(entry);      // a message, or what changes one: NoteLeftBy
     // A copy for each device of each recipient (an address names one device
     // already). Somebody whose devices are not known yet gets one row under
     // their user id, which the pump turns into their devices' once it knows.
     for (const auto& recipient : recipients) {
-        std::vector<std::string> addresses;
-        if (DeviceOfAddress(recipient).empty()) addresses = AddressesOf(recipient);
+        std::vector<std::string> addresses, skipped;
+        int64_t by = listSeq;
+        if (DeviceOfAddress(recipient).empty()) {
+            by = DevicesOf(recipient).seq;
+            skipped = SkippedAddressesOf(recipient);        // first: QueueForOwnDevices
+            addresses = AddressesOf(recipient);
+        }
+        // (All of them logged out: the row under their id waits for one that
+        // is not, and is turned into copies then.)
         if (addresses.empty()) addresses.push_back(recipient);
+        else HoldBack(conversation, skipped, clientId, bodyJson, timestampMs, by);
+        entry.listSeq = counts ? by : -1;
         for (const std::string& address : addresses) {
-            OutboxEntry entry;
-            entry.clientId = clientId;
-            entry.conversation = conversation;
             entry.recipient = address;
-            entry.body = bodyJson;
-            entry.timestampMs = timestampMs;
             store_.AddOutbox(entry);
         }
     }
@@ -3931,6 +4076,21 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
             if (taken["gone"].GetBoolean(false))
                 gone.insert(DeviceAddress(taken["to"].GetString(), taken["device"].GetString()));
         }
+        // How far the list of each recipient's devices was when the relay
+        // took their copies: who was linked by then, and not known here yet,
+        // gets the message too - and one whose copy came too late for the
+        // device it was for goes to the device that took its place.
+        // (While the copies' rows are still here.)
+        std::set<std::string> behind;
+        if (r.Ok()) {
+            std::set<std::string> noted;
+            for (const auto& copy : sealed) {
+                const std::string user = UserOfAddress(copy.recipient);
+                const int64_t listSeq = r.body["devices"][user].GetInteger(-1);
+                if (copy.listSeq < 0 || !noted.insert(AttemptKey(copy.clientId, user)).second) continue;
+                if (NoteLeftBy(copy.clientId, user, listSeq, true)) behind.insert(user);
+            }
+        }
         for (size_t i = 0; i < sealed.size(); ++i) {
             if (r.Ok() && kept[i] && gone.count(sealed[i].recipient) == 0)
                 store_.SettleOutbox(sealed[i].clientId, sealed[i].recipient, NowMs());
@@ -3938,8 +4098,9 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
         }
         if (r.Ok()) sentOverRelay_ += static_cast<int>(sealed.size());
         // Somebody's list of devices is further than the one their copies
-        // were sealed by: it is read again.
-        std::set<std::string> asked;
+        // were sealed by: it is read again. (For a message it is on the way
+        // to devices of theirs: AskAboutWithheld asks.)
+        std::set<std::string> asked = behind;
         for (const auto& copy : sealed) {
             const std::string user = UserOfAddress(copy.recipient);
             if (r.Ok() && asked.insert(user).second &&
@@ -3983,6 +4144,7 @@ void DirectProvider::Pump() {
     CompletePendingAdds(now);
     TendSessions(now);
     AskAgain(now);
+    AskAboutWithheld(now);
 
     // Whom a copy can be sealed for now, and whose prekeys the relay is to be
     // asked for first; a group's copies wait for all of theirs.
@@ -4006,15 +4168,19 @@ void DirectProvider::Pump() {
         // For somebody whose devices were not known when it was written: a
         // copy for each of them now, or their list is asked for.
         if (DeviceOfAddress(entry.recipient).empty()) {
+            const int64_t by = DevicesOf(user).seq;         // in this order: QueueForOwnDevices
+            const std::vector<std::string> skipped = SkippedAddressesOf(user);
             const std::vector<std::string> addresses = AddressesOf(user);
             if (addresses.empty()) {
                 RefreshDevices(user);
                 continue;
             }
             store_.RemoveOutbox(entry.clientId, entry.recipient);
+            HoldBack(entry.conversation, skipped, entry.clientId, entry.body, entry.timestampMs, by);
             for (const std::string& address : addresses) {
                 OutboxEntry copy = entry;
                 copy.recipient = address;
+                copy.listSeq = IsKeptUntilArrived(entry) ? by : -1;
                 store_.AddOutbox(copy);
             }
             Wake();

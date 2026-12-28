@@ -3,6 +3,10 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.29.0 - the drawings' tabs in one of the framework's designs (UltraCanvasTabDesign), chosen in
+//                  Edit > Settings > Display > Tab style; the open one was hard to tell
+// Version: 1.28.0 - the zoom buttons sit at the status bar's right end, the zoom between them (zoomBar),
+//                  no longer on the toolbar
 // Version: 1.27.0 - a recording follows the drawing and shows in the status bar; Undo of a colour
 //                  dragged in the picker or on the ramp gives back the looks from before the drag; all
 //                  a script did is undone in one, and a page step is on its list before the pages
@@ -97,7 +101,7 @@
 //                 and edit commands (was the black Texter set), and an icon on
 //                 most menu items
 // Version: 1.3.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -109,6 +113,7 @@
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasClipboardDib.h"   // ClipboardDib::EncodePng
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasGalleryPicker.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasTextUtils.h"      // Base64Encode
@@ -116,6 +121,7 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasRichTextEdit.h"
+#include "UltraCanvasSettingsPageKit.h"
 #include "UltraCanvasTextFormatBar.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasDebug.h"
@@ -160,7 +166,9 @@ namespace {
     constexpr float kToolIcon = 28.0f;     // the palette's icons (its buttons: ArtCreatorCommands.cpp)
     constexpr float kRightWidth = 300.0f;
     constexpr float kRightInner = 268.0f;   // what is visible next to the scrollbar, less its gap
-    constexpr float kStatusHeight = 24.0f;
+    constexpr float kStatusHeight = 28.0f;      // room for the zoom buttons
+    constexpr float kZoomLabelWidth = 66.0f;    // "25600 %"
+    const Size2Df kZoomButtonSize(28.0f, 24.0f);
     constexpr float kPanelGap = 8.0f;       // between the cards, and around them
 
     std::string FileNameOf(const std::string& path) {
@@ -290,6 +298,7 @@ namespace {
 ArtCreatorWindow::ArtCreatorWindow() : selection(std::make_shared<VectorSelection>()), history(&noHistory) {}
 ArtCreatorWindow::~ArtCreatorWindow() {
     if (themeHandler) UltraCanvasTheme::RemoveChangeHandler(themeHandler);
+    CloseSettings();   // its controls act on this window
 }
 
 std::string ArtCreatorWindow::IconPath(const std::string& file) const {
@@ -508,7 +517,6 @@ void ArtCreatorWindow::BuildTabs() {
     column->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
     tabStrip = std::make_shared<UltraCanvasTabbedContainer>("ac-tabs");
-    tabStrip->SetTabStyle(TabStyle::Flat);
     tabStrip->SetTabPosition(TabPosition::Top);
     tabStrip->SetCloseMode(TabCloseMode::Closable);
     tabStrip->SetShowNewTabButton(true);
@@ -1543,11 +1551,64 @@ void ArtCreatorWindow::BuildStatusBar() {
     stopRecording->SetVisible(false);
     statusBar->AddChild(stopRecording);
     statusPos = mk("ac-st-pos", 150, false);
-    statusZoom = mk("ac-st-zoom", 70, false);
     statusPage = mk("ac-st-page", 110, false);   // "Page 3 of 12"
-    statusSelection = mk("ac-st-sel", 330, false);   // room for a picture's pixels and dpi
+    // As wide as its text (a picture's has its pixels and dpi too): what a
+    // short one leaves is the hint's.
+    statusSelection = mk("ac-st-sel", 0, false);
+    statusSelection->size.width = CSSLayout::Dimension::Auto();
+    {
+        // and down to nothing, for the zoom buttons
+        CSSLayout::BoxConstraints limits = statusSelection->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+        limits.minWidth = CSSLayout::Dimension::Px(0.0f);
+        statusSelection->boxConstraints = limits;
+    }
     statusHint = mk("ac-st-hint", 0, true);
+    // The hint takes the room that is left; with none left the selection's
+    // text gives way, the zoom buttons never.
+    statusHint->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(0.0f));
+    statusSelection->layoutItem.SetFlexShrink(1);
+
+    // The zoom, at the right end: out, how much, in; the page, its width,
+    // 100 %. The buttons run the View commands.
+    zoomBar = std::make_shared<UltraCanvasToolbar>("ac-zoombar", 0, 0, 0, kStatusHeight);
+    zoomBar->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    zoomBar->SetPadding(0);
+    ToolbarAppearance app = zoomBar->GetAppearance();
+    app.showIconLabels = false;
+    app.style = ToolbarStyle::Flat;
+    app.iconSize = ToolbarIconSize::Small;
+    app.itemSpacing = 2;
+    zoomBar->SetAppearance(app);
+    const auto add = [this](const std::string& id) {
+        const MenuCommand* cmd = commands.Find(id);
+        if (!cmd) return;
+        auto b = zoomBar->AddButton("ac-st-" + id, "", commands.ResolveIcon(*cmd, 16), [this, id]() { RunCommand(id); });
+        b->SetElementSize(kZoomButtonSize);   // a toolbar's own 32 px do not fit here
+        b->SetAcceptsFocus(false);            // the keys stay the canvas's: Space + drag pans
+        b->SetTooltip(cmd->TooltipText());
+    };
+    add("view.zoom-out");
+    statusZoom = zoomBar->AddLabel("ac-st-zoom", "");
+    statusZoom->SetFontSize(11);
+    statusZoom->SetAlignment(TextAlignment::Center);
+    statusZoom->size.width = CSSLayout::Dimension::Px(kZoomLabelWidth);   // the buttons stay where they are
+    add("view.zoom-in");
+    zoomBar->AddSeparator("ac-st-zoom-sep");
+    add("view.fit-page");
+    add("view.fit-width");
+    add("view.actual");
+    StyleZoomBar();
+    statusBar->AddChild(zoomBar);
     window->AddChild(statusBar);
+}
+
+void ArtCreatorWindow::StyleZoomBar() {
+    if (!zoomBar) return;
+    const UltraCanvasTheme& look = UltraCanvasTheme::Current();
+    ToolbarAppearance app = ToolbarAppearance::FromTheme(look, zoomBar->GetAppearance());
+    app.backgroundColor = Colors::Transparent;   // the status bar's own shows
+    zoomBar->SetAppearance(app);
+    StyleBarButtons(*zoomBar);
 }
 
 void ArtCreatorWindow::InstallShortcuts() {
@@ -2016,6 +2077,58 @@ void ArtCreatorWindow::CmdQuit() {
     if (unsaved == 0) { go(); return; }
     ConfirmDiscard(TrN("A drawing has unsaved changes. Quit anyway?",
                        "{n} drawings have unsaved changes. Quit anyway?", unsaved), go);
+}
+
+void ArtCreatorWindow::StyleTabStrip() {
+    if (tabStrip) ApplyTabDesign(*tabStrip, settings.tabDesign);
+}
+
+void ArtCreatorWindow::SetTabDesign(TabDesign design) {
+    settings.tabDesign = design;
+    StyleTabStrip();
+    if (auto picker = tabDesigns.lock()) SetPickedTabDesign(*picker, design);
+}
+
+void ArtCreatorWindow::CmdSettings() {
+    using namespace SettingsPageKit;
+    constexpr const char* kPageDisplay = "display";
+    constexpr const char* kPageTabStyle = "display/tabs";
+    if (settingsWindow && settingsWindow->IsOpen()) {
+        settingsWindow->window->RaiseAndFocus();
+        return;
+    }
+    settingsWindow = std::make_shared<UltraCanvasSettingsWindow>();
+    SettingsWindowOptions options;
+    options.height = 690;   // every tab design in view at once
+    options.closeLabel = Tr("Close");
+    if (!settingsWindow->Create(window.get(), Tr("ArtCreator - Settings"), options)) {
+        settingsWindow.reset();
+        return;
+    }
+    // Saved at once; the windows of one application look alike, and none of
+    // them goes on with the design it opened with.
+    auto choose = [this](TabDesign design) {
+        settings.Update([design](ArtCreatorSettings& s) { s.tabDesign = design; });
+        SetTabDesign(design);
+        for (const auto& editor : OpenWindows())
+            if (editor && editor.get() != this) editor->SetTabDesign(design);
+    };
+    settingsWindow->AddSection(kPageDisplay, Tr("Display"));
+    settingsWindow->AddTreeNode(kPageDisplay, kPageTabStyle, Tr("Tab style"));
+    TabDesignPickerOptions examples;
+    examples.titles = { "logo.svg", "flyer.svg", "map.svg" };   // what the strip shows: file names
+    examples.showUnsavedDot = true;
+    const TabDesignPage tabStyle = MakeTabDesignPage("ac-settings-tabs", settings.tabDesign, choose, examples);
+    tabDesigns = tabStyle.designs;
+    settingsWindow->AddPage(kPageTabStyle, tabStyle.page);
+    settingsWindow->resets[kPageTabStyle] = PageReset{ Tr("Restore defaults"), 170,
+                                                       [choose]() { choose(ArtCreatorSettings::kDefaultTabDesign); } };
+    settingsWindow->Finish(kPageTabStyle);
+    settingsWindow->SelectPage(kPageTabStyle);
+}
+
+void ArtCreatorWindow::CloseSettings() {
+    if (settingsWindow && settingsWindow->IsOpen()) settingsWindow->window->Close();
 }
 
 void ArtCreatorWindow::CmdAbout() {
@@ -3031,6 +3144,8 @@ void ArtCreatorWindow::ApplyLook() {
         toolbar->SetAppearance(ToolbarAppearance::FromTheme(look, toolbar->GetAppearance()));
         ApplyToolbarLayout();
     }
+    StyleZoomBar();
+    StyleTabStrip();
     if (palette) {
         palette->SetAppearance(ToolbarAppearance::FromTheme(look, palette->GetAppearance()));
         ApplyPaletteLayout();

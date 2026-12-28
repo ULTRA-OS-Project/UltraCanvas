@@ -314,6 +314,7 @@ if(TARGET UltraCanvas AND TARGET UltraNet)
     target_include_directories(UltraWebDownloadsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_uw_dir})
     target_compile_features(UltraWebDownloadsTest PRIVATE cxx_std_20)
     target_link_libraries(UltraWebDownloadsTest PRIVATE UltraNet UltraCanvas)
+    target_compile_definitions(UltraWebDownloadsTest PRIVATE UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media")
     set_target_properties(UltraWebDownloadsTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
@@ -2077,6 +2078,33 @@ set_target_properties(ChatCubeLinksTest PROPERTIES
 add_test(NAME ChatCubeLinksTest COMMAND ChatCubeLinksTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: ChatCubeLinksTest")
+
+# ===== CHATCUBE CLOUD TEST =====
+# ChatCube's large files through the ULTRA OS Cloud
+# (Apps/ChatCube/ui/ChatCubeCloud.cpp): signing in and out, what may go and
+# why not, storing, fetching, deleting what is old - against a stand-in for
+# the service. Opens no window, contacts nothing.
+if(TARGET ChatCube AND TARGET UltraCloud)
+    message(STATUS "  Building ChatCubeCloudTest...")
+    set(_cc_ui ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+    add_executable(ChatCubeCloudTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeCloudTest.cpp
+        ${_cc_ui}/ChatCubeCloud.cpp
+    )
+    target_include_directories(ChatCubeCloudTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_cc_ui})
+    target_compile_definitions(ChatCubeCloudTest PRIVATE CHATCUBE_HAVE_ULTRACLOUD=1 CHATCUBE_CLOUD_SIGN_IN=1)
+    target_compile_features(ChatCubeCloudTest PRIVATE cxx_std_20)
+    target_link_libraries(ChatCubeCloudTest PRIVATE UltraCloud UltraCanvas UltraIM UltraNet)
+    set_target_properties(ChatCubeCloudTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ChatCubeCloudTest COMMAND ChatCubeCloudTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    unset(_cc_ui)
+    message(STATUS "    Test registered: ChatCubeCloudTest")
+else()
+    message(STATUS "  Skipping ChatCubeCloudTest (ChatCube or UltraCloud not in this build)")
+endif()
 
 # ===== CHATCUBE MARKDOWN TEST =====
 # A message written in Markdown as ChatCube shows it
@@ -8148,6 +8176,27 @@ else()
     message(STATUS "  TextAreaMarkdownSelectionTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== TEXTAREA RESIZE WRAP TEST =====
+# A text area that changes its width breaks its lines anew: after a resize it
+# looks, pixel for pixel, like an area made at that size. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaResizeWrapTest...")
+    add_executable(TextAreaResizeWrapTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaResizeWrapTest.cpp
+    )
+    target_include_directories(TextAreaResizeWrapTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaResizeWrapTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaResizeWrapTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaResizeWrapTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaResizeWrapTest COMMAND TextAreaResizeWrapTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaResizeWrapTest")
+else()
+    message(STATUS "  TextAreaResizeWrapTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TEXTAREA MARKDOWN LIST TOGGLE TEST =====
 # ToggleMarkdownLineFormat on the selected lines of a text area, and the first
 # of two rows selected upwards showing its bullet. Skips without DISPLAY.
@@ -9938,6 +9987,29 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: AppLookChoiceTest")
 else()
     message(STATUS "  AppLookChoiceTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TAB DESIGN TEST =====
+# The looks of UltraCanvasTabDesign.h: the open tab stands out in each of them
+# in the light, dark and high contrast themes, nothing of the design before
+# stays on the strip, and the gallery of examples a settings page picks one
+# from. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TabDesignTest...")
+    add_executable(TabDesignTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TabDesignTest.cpp
+    )
+    target_include_directories(TabDesignTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TabDesignTest PRIVATE cxx_std_20)
+    target_link_libraries(TabDesignTest PRIVATE UltraCanvas)
+    set_target_properties(TabDesignTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TabDesignTest COMMAND TabDesignTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TabDesignTest")
+else()
+    message(STATUS "  TabDesignTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== GO TO LINE DIALOG TEST =====

@@ -1,4 +1,5 @@
 {% extends "shops/base_shop.html" %}
+{% load portal_take_part %}
 {% block title %}{% if filters.genre %}{{ genres|dictsort:0|first|last }}{% endif %}{% if q %}"{{ q }}" - {% endif %}{{ shop_name }} - UltraStore{% endblock %}
 {% block shop %}
 <div class="page-head"><h1>{% if q %}Results for "{{ q }}"{% else %}Browse {{ shop_name|lower }}{% endif %}</h1><span class="text-secondary">{{ count }} result{{ count|pluralize }}</span></div>
@@ -28,6 +29,7 @@
     <div class="row row-cols-2 row-cols-md-3 {% if shop == 'video' %}row-cols-xl-3{% else %}row-cols-xl-4{% endif %} g-3">
       {% for ad in ads %}<div class="col">{% include "_ad_card.html" %}</div>{% endfor %}
       {% for product in page.object_list %}<div class="col">{% include "shops/_card.html" %}</div>{% endfor %}
+      {% publish_card shop page=page q=q %}
     </div>
     {% if page.paginator.num_pages > 1 %}
     <nav class="mt-4" aria-label="Pages"><ul class="pagination">
@@ -36,7 +38,9 @@
       {% if page.has_next %}<li class="page-item"><a class="page-link" href="?{{ request.GET.urlencode }}&amp;page={{ page.next_page_number }}">Next</a></li>{% endif %}
     </ul></nav>
     {% endif %}
-    {% else %}<div class="empty">Nothing here yet{% if q %} for "{{ q }}"{% endif %}.</div>{% endif %}
+    {% else %}<div class="empty">Nothing here yet{% if q %} for "{{ q }}"{% endif %}.</div>
+    {% if not q %}<div class="row row-cols-1 row-cols-md-2 g-3 mt-1">{% publish_card shop %}</div>{% endif %}{% endif %}
+    {% advertise_strip shop filters.genre q=q %}
   </div>
 </div>
 {% endblock %}

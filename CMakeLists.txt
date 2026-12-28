@@ -468,6 +468,29 @@ if(IOS)
     # build lacks - the SDK and Xcode that built it, its platform, the oldest
     # iOS it runs on - after each link (scripts/ios-bundle-keys.sh): App
     # Store Connect refuses an upload without them.
+    # A release build's program without its symbol table, as an Xcode
+    # archive ships it (STRIP_STYLE all): ChatCube's falls from 70.8 to 54.6
+    # MB. On iOS everything is linked into the app and no module is loaded
+    # that binds to its symbols, so all of them go - unlike the macOS
+    # packager's `strip -S -x` (package-macos.sh), which keeps the globals its
+    # LaTeX module binds to. The unstripped program is kept first, beside the
+    # build, as <build>/ios-symbols/<target>, which `atos` and a crash report
+    # are read against. Debug builds keep their symbols.
+    function(ultracanvas_ios_strip target)
+        if(NOT CMAKE_BUILD_TYPE MATCHES "^(Release|MinSizeRel)$")
+            return()
+        endif()
+        set(_strip "${CMAKE_STRIP}")
+        if(NOT _strip)
+            set(_strip strip)
+        endif()
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/ios-symbols"
+            COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:${target}>"
+                "${CMAKE_BINARY_DIR}/ios-symbols/${target}"
+            COMMAND "${_strip}" "$<TARGET_FILE:${target}>"
+            VERBATIM)
+    endfunction()
     function(ultracanvas_ios_bundle_keys target)
         if(CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
             set(_platform iphonesimulator)
@@ -483,6 +506,9 @@ if(IOS)
                 "$<TARGET_BUNDLE_DIR:${target}>" "${_platform}" "${_minimum}"
                 "${ULTRACANVAS_IOS_BUILD_NUMBER}"
             VERBATIM)
+        # Every app gets these keys, and so every app is stripped as Xcode
+        # would strip it.
+        ultracanvas_ios_strip(${target})
     endfunction()
     # ChatCube for iPhone and iPad (ChatCube.app; Apps/ChatCube/ios/README.md)
     # when asked for: -DBUILD_CHATCUBE=ON against the sysroot's chatcube
@@ -3101,6 +3127,7 @@ if (BUILD_TESTS)
     add_executable(HTMLFormsTest Tests/HTMLFormsTest.cpp)
     target_include_directories(HTMLFormsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
     target_link_libraries(HTMLFormsTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_definitions(HTMLFormsTest PRIVATE UC_MEDIA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/media")
     target_compile_features(HTMLFormsTest PRIVATE cxx_std_20)
     set_target_properties(HTMLFormsTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin

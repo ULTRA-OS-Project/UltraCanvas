@@ -1,10 +1,12 @@
 // UltraCloud/core/UltraCloudOAuth.cpp
+// Version: 0.7.1 - a token that cannot be renewed because the service is not reached is no
+//                  refused sign-in
 // Version: 0.7.0 - the ULTRA OS account's own client is built in
 // Version: 0.6.0 - a provider without a client of its own signs in through the
 //                  sign-in service
 // Version: 0.5.0 - the browser sign-in says its steps in the thread's log,
 //                  and can be called off (SetThreadSignInCancel)
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudOAuth.h>
 #include <UltraCloud/UltraCloudLog.h>
@@ -169,6 +171,33 @@ Result OAuthProviderBase::SignIn(const Account& account,
     return Result::Ok();
 }
 
+namespace {
+
+// A computer without a network, or a service that is down, has not refused the
+// sign-in: the same call works later, and nobody has to sign in again.
+ResultCode WhyNotRenewed(const UltraNetResult& r) {
+    if (r.httpStatus == 429) return ResultCode::RateLimited;
+    if (r.httpStatus >= 500) return ResultCode::Server;
+    if (r.httpStatus > 0 || r.success) return ResultCode::AuthFailed;
+    switch (r.code) {
+        case UltraNetResultCode::HostNotFound:
+        case UltraNetResultCode::ConnectionRefused:
+        case UltraNetResultCode::ConnectionReset:
+        case UltraNetResultCode::ConnectionTimeout:
+        case UltraNetResultCode::SendFailed:
+        case UltraNetResultCode::ReceiveFailed:
+        case UltraNetResultCode::TlsHandshakeFailed:
+        case UltraNetResultCode::Timeout:
+            return ResultCode::Network;
+        case UltraNetResultCode::Cancelled:
+            return ResultCode::Cancelled;
+        default:
+            return ResultCode::AuthFailed;
+    }
+}
+
+} // namespace
+
 Result OAuthProviderBase::RefreshCredentials(const Account& account, Credentials& credentials) {
     (void)account;
     if (credentials.refreshToken.empty())
@@ -186,8 +215,9 @@ Result OAuthProviderBase::RefreshCredentials(const Account& account, Credentials
         r = hooks_.refresh(OAuthConfig(app), credentials.refreshToken, token);
     }
     if (!r || !token.IsValid())
-        return Result::Error(ResultCode::AuthFailed,
-                             "token refresh failed: " + (r.message.empty() ? "no token" : r.message));
+        return Result::Error(WhyNotRenewed(r),
+                             "token refresh failed: " + (r.message.empty() ? "no token" : r.message),
+                             r.httpStatus);
     ApplyToken(token, credentials);
     return Result::Ok();
 }

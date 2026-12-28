@@ -7,10 +7,11 @@
 // with '\' a separator only on Windows. An app that asks for a device gets
 // the permission bar above its area; the answer reaches it, is kept for its
 // origin, and the next tab running it is not asked again.
+// Version: 1.3.0 - the permission bar in the dark look
 // Version: 1.2.0 - the device permission bar (TestPermissionBar)
 // Version: 1.1.0 - local paths, '\' in a file's name (TestLocalPaths)
 // Version: 1.0.0
-// Last Modified: 2026-11-12
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "ui/UltraWebTab.h"
@@ -18,6 +19,7 @@
 #include "host/UltraWebPermissions.h"
 
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasTheme.h"
 #include "UltraNet/UltraNetCore.h"
 #include "WasmHost/UltraCanvasWasmHost.h"
 
@@ -207,6 +209,17 @@ void TestPermissionBar(const std::filesystem::path& dir) {
           "the bar asks for the microphone, naming the app: " + question);
     Check(tab->Page()->GetChildren().size() == 2 && tab->Page()->GetChildren()[1] == tab->Area(),
           "the bar sits above the app's area");
+    if (tab->Page()->GetChildren().size() == 2) {
+        // The question takes the theme's ink; the bar behind it goes dark with it.
+        auto brightness = [&] {
+            const Color fill = tab->Page()->GetChildren()[0]->GetBackgroundColor();
+            return (fill.r + fill.g + fill.b) / 3;
+        };
+        UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Dark());
+        Check(brightness() < 80, "a dark bar in the dark look: " + std::to_string(brightness()));
+        UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Light());
+        Check(brightness() > 200, "a light one in the light look: " + std::to_string(brightness()));
+    }
     tab->AnswerPermission(true);
     Check(tab->PermissionQuestion().empty() && tab->Page()->GetChildren().size() == 1, "an answer takes the bar away");
     Pump([] { return false; }, 1);   // the answer reaches the app on a later turn

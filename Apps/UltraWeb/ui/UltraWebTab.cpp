@@ -1,12 +1,14 @@
 // Apps/UltraWeb/ui/UltraWebTab.cpp
 // One browser tab (UltraWebTab.h): what used to be the whole window's page
 // or app, now one per tab.
+// Version: 0.5.1 - the error title and the permission bar follow the dark look
+// Version: 0.5.0 - titles, statuses and errors in the user's language (Tr)
 // Version: 0.4.0 - apps' calls: WebSockets and UltraRTC services, the device
 //                  permission bar (kept per origin, PermissionStore)
 // Version: 0.3.0 - pages carry the browser's cookies (SharedCookieJar)
 // Version: 0.2.0 - target="_blank" links go to the window (a new tab)
 // Version: 0.1.0
-// Last Modified: 2026-11-12
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebTab.h"
@@ -20,6 +22,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "WasmHost/UltraCanvasWasmHost.h"
@@ -79,7 +82,10 @@ UltraWebTab::UltraWebTab(const std::string& id, Host host)
     bar_->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Center);
     bar_->layout.SetFlexGap(8);
     bar_->SetPadding(8);
-    bar_->SetBackgroundColor(Color(255, 244, 206));
+    // A soft yellow the theme's ink reads on: dark amber under the dark looks' white.
+    UltraCanvasThemeFollow::Style(bar_, "fill", [](UltraCanvasContainer& bar, const UltraCanvasTheme& theme) {
+        bar.SetBackgroundColor(theme.dark ? Color(72, 58, 16) : Color(255, 244, 206));
+    });
     bar_->SetContainerStyle(pagePlain);
     barText_ = CreateLabel(id + "PermissionText", "");
     barText_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -107,7 +113,7 @@ UltraWebTab::UltraWebTab(const std::string& id, Host host)
 
     errorTitle_ = CreateLabel(id + "ErrorTitle", "");
     errorTitle_->SetFontSize(16);
-    errorTitle_->SetTextColor(Color(176, 32, 32));
+    UltraCanvasThemeFollow::Ink(errorTitle_, &ThemeRoles::danger);
     errorDetail_ = CreateLabel(id + "ErrorDetail", "");
     errorDetail_->SetWrap(TextWrap::WrapWord);
 
@@ -130,13 +136,13 @@ UltraWebTab::UltraWebTab(const std::string& id, Host host)
     };
     webView_->onTitleChanged = [this](const std::string&) { Changed(); };
     webView_->onLoadingChanged = [this](bool loading) {
-        SetStatus(loading ? "Loading " + address_ + " ..." : address_);
+        SetStatus(loading ? TrF("Loading {0}\xE2\x80\xA6", address_) : address_);
     };
     webView_->onLinkHovered = [this](const std::string& url) {
         SetStatus(url.empty() ? address_ : url);
     };
     webView_->onExternalLink = [this](const std::string& url) {
-        SetStatus("Opening " + url + " with the system ...");
+        SetStatus(TrF("Opening {0} with the system\xE2\x80\xA6", url));
         OpenURL(url);
     };
     if (host_.onOpenInNewTab) {
@@ -147,10 +153,10 @@ UltraWebTab::UltraWebTab(const std::string& id, Host host)
     webView_->onChooseFiles = [](bool multiple, const std::string& accept,
                                  std::function<void(std::vector<std::string>)> done) {
         FileDialogOptions options;
-        options.title = multiple ? "Choose files to upload" : "Choose a file to upload";
+        options.title = multiple ? Tr("Choose files to upload") : Tr("Choose a file to upload");
         std::vector<std::string> extensions = AcceptExtensions(accept);
-        if (!extensions.empty()) options.filters.emplace_back("Accepted files", extensions);
-        options.filters.emplace_back("All files", std::vector<std::string>{ "*" });
+        if (!extensions.empty()) options.filters.emplace_back(Tr("Accepted files"), extensions);
+        options.filters.emplace_back(Tr("All files"), std::vector<std::string>{ "*" });
         if (multiple) {
             UltraCanvasFileLoader::OpenMultipleFilesDialog(options,
                 [done](DialogResult result, const std::vector<std::string>& paths) {
@@ -192,7 +198,7 @@ std::string UltraWebTab::Title() const {
         if (!title.empty()) return title;
     }
     if (!address_.empty()) return address_;
-    return "New tab";
+    return Tr("New tab");
 }
 
 void UltraWebTab::Navigate(const std::string& address) {
@@ -229,12 +235,12 @@ void UltraWebTab::RunApp(const std::string& target) {
         if (showingPage_) { webView_->Stop(); showingPage_ = false; }
         ClearArea();
         address_ = target;
-        ShowError("This UltraWeb cannot run apps", UltraCanvasWasm_EngineDescription());
-        SetStatus("Not running: " + target);
+        ShowError(Tr("This UltraWeb cannot run apps"), UltraCanvasWasm_EngineDescription());
+        SetStatus(TrF("Not running: {0}", target));
         return;
     }
     address_ = target;
-    SetStatus("Loading " + target + " ...");
+    SetStatus(TrF("Loading {0}\xE2\x80\xA6", target));
     loader_.Load(target, [this](LoadedApp app) { ShowApp(app); });
 }
 
@@ -247,8 +253,8 @@ void UltraWebTab::ShowApp(const LoadedApp& app) {
     ClearArea();
     address_ = app.address;
     if (!app.ok) {
-        ShowError("Cannot open " + app.address, app.error);
-        SetStatus("Not loaded");
+        ShowError(TrF("Could not open {0}", app.address), app.error);
+        SetStatus(Tr("Not loaded"));
         return;
     }
 
@@ -265,8 +271,8 @@ void UltraWebTab::ShowApp(const LoadedApp& app) {
         if (alive.expired()) return;
         guest_.reset();
         ClearArea();
-        ShowError("The app stopped", message);
-        SetStatus("Stopped: " + address_);
+        ShowError(Tr("The app stopped"), message);
+        SetStatus(TrF("Stopped: {0}", address_));
     };
     options.defer = host_.post;
 
@@ -274,11 +280,12 @@ void UltraWebTab::ShowApp(const LoadedApp& app) {
     guest_ = UltraWebGuest::Start(app.module, area_, std::move(options), error);
     if (!guest_) {
         ClearArea();
-        ShowError("The app did not start", error);
-        SetStatus("Not running: " + app.address);
+        ShowError(Tr("The app did not start"), error);
+        SetStatus(TrF("Not running: {0}", app.address));
         return;
     }
-    SetStatus("Running " + app.address + "  \xC2\xB7  " + std::to_string(guest_->ElementCount()) + " elements  \xC2\xB7  "
+    SetStatus(TrF("Running {0}", app.address) + "  \xC2\xB7  "
+              + TrN("{n} element", "{n} elements", static_cast<long long>(guest_->ElementCount())) + "  \xC2\xB7  "
               + UltraCanvasWasm_EngineDescription());
 }
 

@@ -21,6 +21,7 @@ made on the first publish and kept in the database); its public half is
 what a store compiles in (Apps/UltraStore/keys/) or learns from
 trusted_keys.
 
+Version: 0.3.0 - promote_url
 Version: 0.2.0 - the pictures as WebP, with icon_variants and screenshot_variants (pictures.py)
 Version: 0.1.0
 """
@@ -221,6 +222,8 @@ def build_catalog(key: SigningKey) -> dict:
     if billing.selling():
         catalog["payment_url"] = settings.BASE_URL
         catalog["licence_key"] = billing.licence_key().public_hex
+    if settings.PROMOTE:   # where a store that draws its own pages asks for advertisements (api/promote.py)
+        catalog["promote_url"] = settings.BASE_URL + "/v1/promote"
     return catalog
 
 
