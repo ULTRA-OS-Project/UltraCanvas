@@ -122,7 +122,8 @@ cancel the work when the element goes away.
 | `pointer`, `pointerWindow`, `pointerGlobal` | position in element, window and screen coordinates |
 | `button` | `UCMouseButton::Left`, `Middle`, `Right` ... |
 | `wheelDelta` | wheel or zoom delta, in whole steps: never 0 on a wheel event |
-| `wheelNotches` | how far the wheel or the touchpad really moved, in notches and fractions of one, where the platform measures it (Windows, macOS); 0 elsewhere - go by `wheelDelta` then. For a handler that moves by an amount, such as a zoom ([`UltraCanvasWheelZoomStep`](../UltraCanvas/UltraCanvasSmoothScroll.md#a-touchpad-is-not-a-wheel)) |
+| `wheelNotches` | how far the wheel or the touchpad really moved, in notches and fractions of one, where the platform measures it (Windows, macOS, Wayland, the web); 0 elsewhere. `OnEvent` never sees a fraction: the application hands it whole steps in `wheelDelta`, each time the travel adds up to one. An element that moves by an amount - a scroll view, a zoom - takes the travel through `OnWheelTravel`, where `WheelTravel()` is the notches the event stands for ([A touchpad is not a wheel](../UltraCanvas/UltraCanvasSmoothScroll.md#a-touchpad-is-not-a-wheel)) |
+| `wheelTouchpad` | the travel came from fingers on a touch surface, where the platform says so (Wayland): scrolling takes its notches as they are, a zoom a third of them |
 | `virtualKey`, `nativeKeyCode`, `character`, `text` | the key: cross-platform `UCKeys`, the platform code, the character, the typed / IME text |
 | `ctrl`, `shift`, `alt`, `meta` | modifier keys |
 | `compositionCursor` | IME pre-edit caret (with `TextComposition`) |

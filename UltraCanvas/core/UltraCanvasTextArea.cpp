@@ -1,5 +1,6 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.24.0 - OnWheelTravel: a wheel event's measured travel scrolls the text, a touchpad's fraction as it comes
 // Version: 3.23.1 - lines are laid out again whenever the visible width is another one than they were
 //                 laid out for (FitLinesToVisibleArea): an area a container resized through
 //                 SetBounds kept the old line breaks, and the ends of the lines were cut off.
@@ -2682,6 +2683,27 @@ namespace UltraCanvas {
         }
 
         RequestRedraw();
+        return true;
+    }
+
+    bool UltraCanvasTextArea::OnWheelTravel(const UCEvent& event) {
+        if (IsDisabled() || !IsVisible() || !Contains(event.pointer)) return false;
+        const double travel = static_cast<double>(event.WheelTravel());
+        if (editingMode == TextAreaEditingMode::Hex) {
+            // Rows, one to a notch as HandleMouseWheel: a touchpad's
+            // fractions add up to whole ones.
+            const int rows = wheelRows.Add(travel, event.timestamp);
+            if (rows != 0) {
+                const int maxFirstRow = std::max(0, hexTotalRows - hexMaxVisibleRows);
+                hexFirstVisibleRow = std::clamp(hexFirstVisibleRow - rows, 0, maxFirstRow);
+                RequestRedraw();
+            }
+            return true;
+        }
+        // Three lines to a notch, as HandleMouseWheel; a touchpad's
+        // fraction moves its share of them as it comes.
+        if (scrollAnimV.MoveByTravel(-travel * 3.0, ScrollStepHeight(), 0.0, MaxVerticalScroll()))
+            RequestRedraw();
         return true;
     }
 
