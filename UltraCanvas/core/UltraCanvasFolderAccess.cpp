@@ -3,9 +3,10 @@
 // and nothing to download. iOS has its own (OS/iOS/UltraCanvasiOSFolderAccess.mm),
 // where a picked folder needs a security-scoped bookmark and an iCloud file
 // may not be on the device. ReadCloudPlaceholder is here for every platform.
+// Version: 1.2.0 - CloudPlaceholderPath; DownloadNow with nothing to do
 // Version: 1.1.0 - ReadCloudPlaceholder; NeedsDownload and Download with nothing to do
 // Version: 1.0.0
-// Last Modified: 2026-12-10
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFolderAccess.h"
@@ -47,6 +48,13 @@ namespace FolderAccess {
         return true;
     }
 
+    std::string CloudPlaceholderPath(const std::string& path) {
+        const std::filesystem::path file = PathFromUtf8(path);
+        const std::string name = PathToUtf8(file.filename());
+        if (name.empty()) return std::string();
+        return PathToUtf8(file.parent_path() / PathFromUtf8("." + name + ".icloud"));
+    }
+
 } // namespace FolderAccess
 } // namespace UltraCanvas
 
@@ -68,6 +76,11 @@ namespace FolderAccess {
     void Download(const std::string&,
                   std::function<void(bool ok, const std::string& error)> done) {
         if (done) done(true, std::string());
+    }
+
+    bool DownloadNow(const std::string&, std::string& error, const std::function<bool()>&) {
+        error.clear();
+        return true;
     }
 
 } // namespace FolderAccess

@@ -104,6 +104,8 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.73.0 - FetchEntriesThen, EntryNeedsFetching; FileOpItemCredit::failure: why a copy
+//                  stopped when no error code says it (a file iCloud could not deliver)
 // Version: 1.72.0 - FilerEntry::unavailable: a file list's entry whose drive is away stays on
 //                  display, greyed out (UnavailableEntry, onUnavailableUsed)
 // Version: 1.71.0 - UpdateFileList / StatEntryForPath: a file list read on a worker thread put on
@@ -221,7 +223,7 @@
 // Version: 1.40.0 - RequestBackgroundStop / BackgroundStopped: a host can let the workers
 //                  end before it destroys the widget
 // Version: 1.39.2
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -3790,6 +3792,16 @@ namespace UltraCanvas {
         // other file.
         bool FetchBeforeOpening(const FilerEntry& e,
                                 std::function<void(const FilerEntry&)> open);
+        // FetchBeforeOpening for several: fetches every file among `list` a
+        // cloud provider has not put on the device, side by side, and calls
+        // `use` with them all (notDownloaded cleared) once the last is here.
+        // When one cannot come, it is reported and `use` is not called. With
+        // nothing to fetch `use` runs at once. Open with and the default
+        // application's several-file open go through here.
+        void FetchEntriesThen(std::vector<FilerEntry> list,
+                              std::function<void(std::vector<FilerEntry>)> use);
+        // A file (never a folder) whose content is not on the device yet.
+        static bool EntryNeedsFetching(const FilerEntry& e);
         void OpenContextMenu(const Point2Di& localPoint);
         void OpenPopupMenuAt(const Point2Di& localPoint);   // activePopupMenu, once it is filled
         void CopySelectedPaths();   // the selection's paths as text, one per line
@@ -4096,6 +4108,10 @@ namespace UltraCanvas {
             // What this entry added to the window's figures, for Rollback.
             uint64_t itemsCounted = 0;
             uint64_t bytesCounted = 0;
+            // Why the copy stopped, in words, when no error code can say it: a
+            // file the cloud provider could not deliver (CopyTreeWithProgress
+            // on iOS). Preferred to the error code's message where it is set.
+            std::string failure{};
             // Waits while the window is paused; true once the user cancelled.
             bool Cancelled() const;
             // One file or folder handled, with its bytes (a copy); and bytes

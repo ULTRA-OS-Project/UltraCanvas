@@ -1283,7 +1283,17 @@ double-click, Enter, *Open with* the default application — downloads it first
 then opens it, through `onFileActivated` as any file; the entry the host
 receives has `notDownloaded` false. A file some other provider lists under
 its own name before fetching it (`FolderAccess::NeedsDownload`) is fetched the
-same way. A failure goes to `onError`. See
+same way.
+
+*Open with* another application — one the system lists, an `AddOpenWithApp`
+entry, *Other application…* — fetches every selected file that is not here
+first, side by side (`FetchEntriesThen`), and hands them over once the last
+has arrived; such a file no longer switches the submenu's applications off.
+Copy, paste, a drop and a move fetch on the operation's worker
+(`FolderAccess::DownloadNow`): the file chosen, and every file inside a chosen
+folder, whose stand-in is copied as the file it stands for. The progress
+window names the file being fetched and its Cancel stops the wait. A failure
+goes to `onError`, or into the operation's problems. See
 [`UltraCanvasFolderAccess`](UltraCanvasFolderAccess.md).
 
 Because an icon is the file's identity rather than a courtesy preview, it is

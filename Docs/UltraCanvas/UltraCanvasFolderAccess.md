@@ -118,30 +118,76 @@ void OpenDocument(const std::string& path) {
   the file can be read, false with the provider's reason (offline, the
   account signed out), or after five minutes without an answer. Elsewhere it
   calls `done(true, "")` at once and `NeedsDownload` is false.
+- `CloudPlaceholderPath(path)` is where the stand-in for `path` would be
+  (`.<name>.icloud` beside it) - only the path, on every platform.
 
-The file display (`UltraCanvasFilerWidget`) does this on iOS: a stand-in is
-listed under the file's name and size with `FilerEntry::notDownloaded` set,
-and opening it - double-click, Enter, *Open with* the default application -
-fetches it first, with the busy pointer, and opens it once it is here. A
-failure goes to `onError`.
+### On a worker thread
+
+A copy runs on a worker, and waits there for each file that is not on the
+device: `DownloadNow` makes the same coordinated read and returns once the
+file is here, or with the reason it could not come. Its third argument is
+asked a few times a second while it waits - the operation's Cancel - and
+stops the read when it answers true:
+
+```cpp
+#include "UltraCanvasFolderAccess.h"
+
+#include <atomic>
+#include <string>
+
+using namespace UltraCanvas;
+
+// On a worker thread, never the UI thread.
+bool FetchForCopy(const std::string& source, const std::atomic<bool>& cancel,
+                  std::string& why) {
+    if (!FolderAccess::NeedsDownload(source)) return true;
+    return FolderAccess::DownloadNow(source, why, [&cancel]() { return cancel.load(); });
+}
+```
+
+Five minutes without an answer stop it too. Elsewhere it returns true at once.
+
+### In the file display
+
+The file display (`UltraCanvasFilerWidget`) does all of this on iOS. A
+stand-in is listed under the file's name and size, with
+`FilerEntry::notDownloaded` set. Everything that reads a file fetches it
+first:
+
+- **Opening** - double-click, Enter, *Open with* the default application -
+  fetches it with the busy pointer, and opens it once it is here.
+- **Open with another application** - one the system lists, the host's own
+  entries, *Other application…* - fetches every selected file that is not
+  here, side by side, and hands them all over once the last has arrived.
+- **Copy, paste, a drop, a move** fetch on the operation's worker: a file
+  chosen itself, and every file inside a chosen folder (a stand-in found
+  there is fetched and copied in its place - no stand-in reaches the
+  destination). The progress window names the file being fetched, its
+  Cancel stops the wait, and the count before a copy takes each stand-in at
+  the size of its file.
+
+A failure goes to `onError`, or into the operation's list of problems.
 
 ## Notes
 
 - **The program's own state.** The bookmarks are in the app's user defaults
   (`UltraCanvasFolderAccess`), not in a file the person sees: nothing to load
   or save through `UltraCanvasFileLoader`.
-- **The UI thread.** Every call belongs there, as the picker does.
-- **Not downloaded is not opened.** Only opening fetches: a thumbnail, a
-  copy or *Open with* another application of a file not on the device reads
-  nothing until it has been opened once (or fetched in the Files app).
+- **The UI thread.** `Remember`, `Forget`, `Restore` and `Download` belong
+  there, as the picker does; `DownloadNow` never does. `ReadCloudPlaceholder`,
+  `CloudPlaceholderPath` and `NeedsDownload` answer on any thread.
+- **Thumbnails do not fetch.** A file iCloud keeps as a stand-in shows its
+  type's icon until something has fetched it: drawing a folder must not
+  download the folder.
 - **Implementation.** `core/UltraCanvasFolderAccess.cpp` (the stand-in
   reader; nothing to keep or fetch elsewhere) and
   `OS/iOS/UltraCanvasiOSFolderAccess.mm` (bookmarks, the coordinated read),
   after Apple's *Providing access to directories* and *File Coordination*.
-- **Test.** `Tests/FolderAccessTest.cpp`: the stand-in reader and the
-  answers off iOS.
+- **Test.** `Tests/FolderAccessTest.cpp`: the stand-in reader, the stand-in's
+  path, and the answers off iOS.
 
 ## Used by
 
 UltraFiler on iOS: *+ Drive > Folder from the Files app...* and the tree's
-*Files app* section; the file display's download of an iCloud file on open.
+*Files app* section; the file display's download of an iCloud file before it
+is opened, opened with another application, copied or moved.
