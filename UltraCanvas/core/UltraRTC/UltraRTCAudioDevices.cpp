@@ -3,7 +3,8 @@
 // backend: UltraCanvasAudioRecorder in live mode (20 ms frames as they are
 // captured) and UltraCanvasAudioPlayer's push sink. Compiled into the core
 // library, where those classes live.
-// Version: 0.2.0 - FindMicrophone, FindSpeaker: the id a device has now, by its name
+// Version: 0.2.0 - FindMicrophone, FindSpeaker: the id a device has now, by its name;
+//                  Alive: whether a device still delivers or plays
 // Version: 0.1.0
 // Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
@@ -16,6 +17,8 @@
 #include "UltraCanvasAudioStreaming.h"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <vector>
 
 namespace UltraRtcInternal {
@@ -26,6 +29,14 @@ constexpr int kRate = 48000;
 // More than this queued for the speaker and the oldest audio is dropped:
 // a call keeps its delay short rather than playing everything.
 constexpr double kMaxQueuedSeconds = 0.12;
+// A microphone that delivered nothing for this long is gone; so is a speaker
+// that took nothing out of its buffer while as much was pushed.
+constexpr int64_t kSilentDeviceMs = 2000;
+
+int64_t NowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 class RecorderCapture final : public MicrophoneCapture {
 public:
@@ -38,7 +49,9 @@ public:
         config.liveFrameMs = 20;
         config.echoCancel = true;          // a hint the backend may honour
         config.noiseSuppress = true;
+        lastFrameMs_ = NowMs();
         recorder_.onLiveFrame = [onPcm, this](const UltraCanvas::AudioLiveFrame& frame) {
+            lastFrameMs_ = NowMs();
             pcm_.resize(frame.frameCount);
             for (size_t i = 0; i < frame.frameCount; ++i) {
                 // Mono: the first channel of each frame.
@@ -60,9 +73,12 @@ public:
         recorder_.onLiveFrame = nullptr;
     }
 
+    bool Alive() const override { return NowMs() - lastFrameMs_ < kSilentDeviceMs; }
+
     ~RecorderCapture() override { Stop(); }
 
 private:
+    std::atomic<int64_t> lastFrameMs_{0};
     UltraCanvas::UltraCanvasAudioRecorder recorder_;
     std::vector<int16_t> pcm_;      // touched only on the audio thread
 };
@@ -83,19 +99,27 @@ public:
     }
 
     void Push(const int16_t* samples, size_t count) override {
-        if (player_.GetSinkQueuedSeconds() > kMaxQueuedSeconds) player_.ClearSink();
+        const double queued = player_.GetSinkQueuedSeconds();
+        const bool played = queued <= 0.0 || queued < queuedAfterPush_;
+        unplayed_ = played ? 0 : unplayed_ + count;
+        if (queued > kMaxQueuedSeconds) player_.ClearSink();
         buffer_.resize(count);
         for (size_t i = 0; i < count; ++i) buffer_[i] = static_cast<float>(samples[i]) / 32768.0f;
         player_.PushSinkFrames(buffer_.data(), count);
+        queuedAfterPush_ = player_.GetSinkQueuedSeconds();
     }
 
     void Stop() override { player_.CloseSink(); }
+
+    bool Alive() const override { return unplayed_ < static_cast<size_t>(kRate * kSilentDeviceMs / 1000); }
 
     ~SinkPlayback() override { Stop(); }
 
 private:
     UltraCanvas::UltraCanvasAudioPlayer player_;
     std::vector<float> buffer_;
+    double queuedAfterPush_ = 0.0;
+    size_t unplayed_ = 0;           // samples pushed since the buffer last got shorter
 };
 
 std::string FindByName(const std::vector<UltraCanvas::AudioDeviceInfo>& devices, const std::string& name) {

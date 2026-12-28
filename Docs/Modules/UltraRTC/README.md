@@ -143,7 +143,8 @@ open (unplugged since it was chosen). A microphone, playback or camera that
 was started with `""` is closed and opened on the new choice when it changes,
 so a call in progress moves with it. That holds until it is stopped: also for
 one whose Start call failed, or that found no device at an earlier choice -
-setting the same choice again tries just these (plugged in by now).
+setting the same choice again tries just these, and a device that went silent
+when it was unplugged (plugged in by now).
 `UltraRtc_SetPreferredDevices` answers what became of each kind of device in
 use:
 
