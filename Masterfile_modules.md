@@ -3635,6 +3635,10 @@ UltraIM elements must comply with the following rules:
   `UltraIM_SendVideo`, `UltraIM_SendSticker`, `UltraIM_SendVoiceNote`,
   `UltraIM_DeleteMessage`, `UltraIM_EditMessage`, `UltraIM_MarkRead`,
   `UltraIM_SetTyping`
+- `UltraIM_CanEditMessage` (whether a message's words can be changed now),
+  `UltraIM_AnnounceMessage` (a message shown and not handed over yet: it can
+  be changed from then on), `UltraIM_WordsToSend` (for providers: the words
+  of a message as they are when its file was uploaded)
 - `UltraIM_DownloadAttachment` (a video, a file or a voice note fetched to
   disk when asked for; pictures the provider fetches by itself)
 - `UltraIM_SetPreviewMaker`, `UltraIM_MakePreview` (the application's way

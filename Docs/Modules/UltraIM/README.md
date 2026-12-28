@@ -243,6 +243,62 @@ UltraIMResult r = UltraIM_DeleteMessage("direct", message.conversationId, messag
 | Telegram | any message | the sender (Telegram has the last word and may refuse) |
 | Mastodon | not available | the sender, any time |
 
+**Changing a message.** `UltraIM_EditMessage(provider, conversation, message, words)`
+gives one of our own messages new words. It takes a message from the moment
+the application shows it, also one that is still being sent - a picture that
+takes minutes to upload keeps nobody from correcting its caption:
+
+- *before it is handed to its provider* (it waits behind others, or is being
+  prepared): the application says that it exists with
+  `UltraIM_AnnounceMessage(provider, message)` when it shows it, and the
+  provider is given the new words when `UltraIM_Send...` runs;
+- *while its file goes up*: the provider asks for the words when it writes
+  the message (`UltraIM_WordsToSend`), so they go along;
+- *after they have gone, before the network confirmed it*: UltraIM keeps the
+  words and passes them on as an edit once the message is `Sent`, and until
+  then the network's own copies are shown with the new words, not the old.
+
+`UltraIM_CanEditMessage(provider, message)` says whether a message can be
+changed now - ask it for the menu or the button. An edit that is refused
+after `UltraIM_EditMessage` answered `Ok` (it was too late, the message was
+deleted meanwhile) comes as a `MessageEditFailed` event, with the words the
+others still have in `message.text` and the reason in `errorText`. Words
+kept for a message that is never sent, or when the application ends before it
+is, are not sent later - except in ChatCube Direct, which keeps its outbox.
+
+```cpp
+UltraIMMessage message;                 // what the chat shows at once
+message.providerId = "matrix";
+message.conversationId = conversationId;
+message.clientMessageId = message.messageId = UltraIM_NewClientMessageId();
+message.type = UltraIMMessageType::Image;
+message.text = "teh view";
+message.isOwn = true;
+message.deliveryStatus = UltraIMDeliveryStatus::Sending;
+UltraIM_AnnounceMessage("matrix", message);
+
+UltraIMSendOptions options;
+options.clientMessageId = message.clientMessageId;
+UltraIM_SendImage("matrix", conversationId, "/home/me/view.jpg", message.text, options);
+
+if (UltraIM_CanEditMessage("matrix", message))          // at any time from here on
+    UltraIM_EditMessage("matrix", conversationId, message.clientMessageId, "the view");
+```
+
+| Provider | A text | A caption once it was sent | A caption while the file goes up |
+|---|---|---|---|
+| ChatCube Direct | any time | yes, also without words | goes along with a file stored online, else as an edit |
+| Matrix, Mastodon, Mattermost, Zulip | any time | yes, also without words | goes along |
+| Signal | any time | yes: the file goes with the edit, so it has to be on this device | goes along |
+| Telegram | any time | yes, also without words | as an edit, right after the message |
+| XMPP | any time | no | goes along |
+| IRC | no | - | - |
+
+A provider says what it can do besides a sent text with `GetEditSupport()`
+(`UltraIMEditSupport`: `captions`, `beforeSent` for one with an outbox of its
+own, `lateWords` for one that calls `UltraIM_WordsToSend`); it reports a
+refused edit with `MessageEditFailed`.
+
 **Reacting to a message.** A message's `reactions` are the emoji people chose
 and how many each; `ownReactions` are those of this account among them.
 Where a provider has the `Reactions` capability - Telegram, so far; the
@@ -1013,7 +1069,10 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   edited (`isEdited`; schema 5); the others are told with an `edit` body on
   the message's path, and take it only from the message's own sender - and
   only when it is newer than the last one, so an old edit sent again changes
-  nothing.
+  nothing. A message can be changed before it has left (`beforeSent`): the
+  `edit` for a device waits in the outbox until the message itself has gone
+  to it, and a large file that is still being stored takes the new words
+  along - nobody sees the old ones.
   `MessageUpdate` follows on both sides.
 - **Replies:** `replyToMessageId` rides in the body as `reply_to`; the
   quote (`replyTo.senderName`, `textSnippet`) is filled in from the record

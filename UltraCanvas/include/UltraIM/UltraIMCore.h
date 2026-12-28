@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.23 - UltraIM_EditMessage takes a message that is still being sent; UltraIM_CanEditMessage,
+//                   UltraIM_AnnounceMessage; for providers: UltraIM_WordsToSend
 // Version: 0.1.22 - UltraIM_SetFileStore, UltraIM_GetFileStore: a storage for files too large for a network's own way
 // Version: 0.1.13 - the history from another device of the account: UltraIM_RequestHistory, _GetHistoryState
 // Version: 0.1.12 - a logout confirmed by an authenticator's code: UltraIM_LogOutDevice and _AskBackIn take the
@@ -266,8 +268,23 @@ UltraIMResult UltraIM_DeleteMessage(const std::string& providerId, const std::st
                                     UltraIMDeleteScope scope = UltraIMDeleteScope::ForEveryone);
 UltraIMDeleteChoices UltraIM_GetDeleteChoices(const std::string& providerId, const std::string& conversationId,
                                               const std::string& messageId);
+// Changes the words of one of our own messages: a text, or what stands with a
+// picture, a video or a file ("" takes a caption away; a text cannot be
+// empty). A message still being sent can be changed as well, by its client id
+// (the id to use until the network's own is known): the new words go with it
+// where they still can - a big picture's caption, while it is uploading - and
+// otherwise follow as an edit the moment it was sent. Ok says the words were
+// taken; if they do not get there after all, a MessageEditFailed event says so.
 UltraIMResult UltraIM_EditMessage(const std::string& providerId, const std::string& conversationId,
                                   const std::string& messageId, const std::string& newText);
+// Whether UltraIM_EditMessage can change this message now: one of our own that
+// did not fail, on a network that takes edits (of captions, for a picture).
+bool          UltraIM_CanEditMessage(const std::string& providerId, const UltraIMMessage& message);
+// A message the application shows already and will hand over in a moment - it
+// waits behind others, or its picture is made smaller first. From here on
+// UltraIM_EditMessage takes it, and the send call with the same client id
+// sends the words as they are by then.
+void          UltraIM_AnnounceMessage(const std::string& providerId, const UltraIMMessage& message);
 // Reacting to a message (the Reactions capability): this account's emoji
 // given, or taken back (chosen false). The network's rules hold - where one
 // person has one reaction, a new one takes the place of the last - and a
@@ -536,6 +553,14 @@ void          UltraIM_SetPreviewMaker(UltraIMPreviewMaker maker);
 // file cannot be read); its size in outWidth / outHeight.
 std::string   UltraIM_MakePreview(const std::string& path, const std::string& mimeType, int maxSide,
                                   int& outWidth, int& outHeight);
+
+// ---- Words changed while a message is on its way ---------------------------------
+// For providers (UltraIMEditSupport::lateWords): the words to send with the
+// message `clientMessageId` now - `words` as SendX was given them, or what the
+// user made of them since. Called once, when the file is up and the message
+// itself goes out next; an edit made after that follows as an edit.
+std::string   UltraIM_WordsToSend(const std::string& providerId, const std::string& clientMessageId,
+                                  const std::string& words);
 
 // ---- A storage for large files -----------------------------------------------------
 // The application's (IUltraIMFileStore); null: none, and a provider sends

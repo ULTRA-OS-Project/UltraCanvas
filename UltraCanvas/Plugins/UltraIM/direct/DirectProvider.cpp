@@ -1,5 +1,8 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.18.4 - an edit of a message that has not left yet waits for it: a copy of the edit goes to a device
+//                   once the message's own has (Pump), and a large file still being stored takes the new words
+//                   along (LeavesLater)
 // Version: 0.18.3 - an e-mail address's link and a phone number's code the relay could not send (relay 1.16): in
 //                   the profile, and told by a ProfileChange event when the profile was sent (SendProfileToRelay)
 // Version: 0.18.2 - each copy knows by which list of devices it was written, and what takes it says how far the
@@ -73,7 +76,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -3751,8 +3754,15 @@ UltraIMResult DirectProvider::EditMessage(const std::string& conversationId, con
     // Edits are applied in the order they were made, whatever order they
     // arrive in: each has a time of its own, later than the one before.
     const int64_t when = std::max(NowMs(), store_.EditedMs(conversationId, message.clientMessageId) + 1);
-    if (!store_.EditText(conversationId, message.clientMessageId, newText, when))
-        return UltraIMResult::Error(UltraIMResultCode::PluginError, "The message could not be changed");
+    bool leavesLater = false;
+    {
+        // Not while the message is being written (SendStoredFile): it has
+        // either the new words, or left before them.
+        std::lock_guard<std::mutex> lock(storedFileMutex_);
+        if (!store_.EditText(conversationId, message.clientMessageId, newText, when))
+            return UltraIMResult::Error(UltraIMResultCode::PluginError, "The message could not be changed");
+        leavesLater = LeavesLater(message.clientMessageId);
+    }
     store_.FindMessage(conversationId, message.clientMessageId, message);
     FillReply(message);
     UltraIMEvent updated;
@@ -3761,6 +3771,9 @@ UltraIMResult DirectProvider::EditMessage(const std::string& conversationId, con
     updated.conversationId = conversationId;
     updated.message = message;
     Emit(updated);
+    // A large file still on its way to the storage: its message is written
+    // when it is there, with the words as they are then.
+    if (leavesLater) return UltraIMResult::Ok();
 
     std::vector<std::string> recipients;
     if (conversation.isGroup) {
@@ -4172,7 +4185,23 @@ void DirectProvider::Pump() {
     // Copies of a request the relay refused (PostToRelay): by recipient,
     // or one by one.
     std::map<std::string, std::vector<OutboxEntry>> splitCopies;
-    for (const auto& entry : store_.Outbox()) {
+    const std::vector<OutboxEntry> outbox = store_.Outbox();
+    // An edit goes to a device after the message it changes: one that gets
+    // there first changes nothing, and the old words would stay.
+    const auto isEdit = [](const OutboxEntry& entry) { return entry.clientId.rfind("e-", 0) == 0; };
+    std::set<std::string> stillHere;    // the copies of messages, while there is an edit
+    if (std::any_of(outbox.begin(), outbox.end(), isEdit)) {
+        for (const auto& entry : outbox) {
+            if (entry.clientId.rfind("c-", 0) != 0) stillHere.insert(AttemptKey(entry.clientId, entry.recipient));
+        }
+    }
+    for (const auto& entry : outbox) {
+        if (isEdit(entry)) {
+            UltraCanvas::JSONParseResult parsed;
+            const JSONValue body = UltraCanvas::JSON::Parse(entry.body, &parsed);
+            const JSONValue& edit = body["type"].GetString() == "own" ? body["body"] : body;    // (OwnCopyOf)
+            if (stillHere.count(AttemptKey(edit["id"].GetString(), entry.recipient))) continue;
+        }
         const std::string user = UserOfAddress(entry.recipient);
         if (KeyOf(user).empty()) {
             FetchUser(user, [this](bool known) { if (known) Wake(); });
