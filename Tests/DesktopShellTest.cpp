@@ -263,6 +263,12 @@ std::string SizeOf(const DesktopScreenInfo& screen) {
     return std::to_string(screen.widthMillimetres) + "x" + std::to_string(screen.heightMillimetres);
 }
 
+void PrintMeasures(const DesktopScreenInfo& screen) {
+    std::printf("  (screen \"%s\" \"%s\": %d x %d, %d x %d pixels, %d x %d mm, %.1f inches, %.0f DPI)\n", screen.name.c_str(),
+                screen.model.c_str(), screen.width, screen.height, screen.pixelWidth, screen.pixelHeight,
+                screen.widthMillimetres, screen.heightMillimetres, screen.DiagonalInches(), screen.Dpi());
+}
+
 void SetEnv(const char* name, const std::string& value) {
 #if defined(_WIN32)
     _putenv_s(name, value.c_str());
@@ -2192,9 +2198,7 @@ int main(int argc, char** argv) {
         for (const DesktopScreenInfo& screen : screens) {
             sized = sized && screen.width > 0 && screen.height > 0 && screen.scale > 0.0f && screen.pixelWidth > 0 &&
                     screen.pixelHeight > 0 && (screen.Dpi() > 0) == (screen.widthMillimetres > 0);
-            std::printf("  (screen \"%s\" \"%s\": %d x %d mm, %.1f inches, %d x %d pixels, %.0f DPI)\n", screen.name.c_str(),
-                        screen.model.c_str(), screen.widthMillimetres, screen.heightMillimetres, screen.DiagonalInches(),
-                        screen.pixelWidth, screen.pixelHeight, screen.Dpi());
+            PrintMeasures(screen);
         }
         int screenWidth = 0, screenHeight = 0;
         const bool haveScreen = UltraCanvasDesktopShell::GetScreenSize(screenWidth, screenHeight);
@@ -3076,6 +3080,16 @@ int main(int argc, char** argv) {
             const auto screens = UltraCanvasDesktopShell::ListScreens();
             Check(!screens.empty() && screens[0].primary, "the outputs are the screens, the first the primary: " +
                                                               std::to_string(screens.size()));
+            // The rectangle is in units of the output's scale, the resolution
+            // is the output's own.
+            bool inPixels = true;
+            for (const DesktopScreenInfo& screen : screens) {
+                PrintMeasures(screen);
+                const int scale = screen.width > 0 ? screen.pixelWidth / screen.width : 0;
+                inPixels = inPixels && scale >= 1 && screen.pixelHeight / scale == screen.height &&
+                           (screen.Dpi() > 0) == (screen.widthMillimetres > 0);
+            }
+            Check(inPixels, "each with its own resolution, whatever its scale");
             // The portals need a session bus with xdg-desktop-portal on it
             // (DesktopShellPortalTest drives them against a fake one); here
             // either a screenshot arrives or the reason does.
