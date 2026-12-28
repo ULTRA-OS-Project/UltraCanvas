@@ -855,13 +855,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         link = f"{public_base(request)}/recover?token={token}"
         minutes = settings.recovery_ttl_seconds // 60
         when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
-        send_later(lambda: notifier.send_email(
+        if not await went_out(lambda: notifier.send_email(
             email, "ChatCube: make another computer your main device",
             f"Someone - you, we hope - asked at {when} to make another computer the main device of your ChatCube "
             "ID. That computer has the ID's key already. Your main device until now is signed out then; it can be "
             f"linked again.\n\nTo allow it, open this link and confirm:\n\n{link}\n\n"
             f"It works for {minutes} minutes, once. If this was not you, do NOT confirm: somebody has a copy of your "
-            "ID, and without the link they cannot use it."))
+            "ID, and without the link they cannot use it.")):
+            raise error(503, "not_sent", "The e-mail with the link could not be sent - try again later")
         return {"recovery_id": recovery_id, "poll_token": poll_token,
                 "expires_in": settings.recovery_ttl_seconds, "by_key": True}
 

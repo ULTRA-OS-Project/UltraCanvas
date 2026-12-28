@@ -378,7 +378,8 @@ void UltraIM_SetSignInProtection(const std::string& providerId, const UltraIMPro
 // same way: it keeps what it has, and is the main device once signed in. It
 // shows the service that it has the account, so this does not need recovery
 // turned on - the challenge says that the link was sent (linkSent) - and is
-// told why when it cannot be: no confirmed address, or not that one.
+// told why when it cannot be: no confirmed address, or not that one, or an
+// e-mail that could not be sent (PluginError).
 void UltraIM_VerifyContact(const std::string& providerId, UltraIMContactChannel channel, const std::string& code,
                            UltraIMResultCallback onResult);
 void UltraIM_ResendContactCode(const std::string& providerId, UltraIMContactChannel channel,

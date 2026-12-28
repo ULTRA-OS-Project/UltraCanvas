@@ -232,6 +232,24 @@ def test_it_needs_e_mail_and_no_recovery_key(tmp_path):
         assert ask(relay, Person(relay, "Erin").join()).status_code == 503
 
 
+def test_a_link_that_could_not_be_sent_is_said(mailing):
+    erin = Person(mailing, "Erin").join()
+    confirmed(mailing, erin, ERIN)
+    other = erin.elsewhere()
+    kept = mailing.outbox.read_bytes()
+    mailing.outbox.unlink()
+    mailing.outbox.mkdir()                                      # nothing can be written there: no e-mail goes out
+    r = ask(mailing, other)
+    assert r.status_code == 503 and r.json()["error"] == "not_sent"
+    # Asked again once it can be: the link comes, and works.
+    mailing.outbox.rmdir()
+    mailing.outbox.write_bytes(kept)
+    start = ask(mailing, other)
+    assert start.status_code == 200, start.text
+    assert approve(mailing, last_link(mailing, ERIN, 2)).status_code == 200
+    taken_over(mailing, other, poll(mailing, start).json())
+
+
 def test_the_quiet_time_is_a_setting(monkeypatch):
     assert Settings.from_environment().key_recovery_quiet_seconds == WEEK
     monkeypatch.setenv("CHATCUBE_RELAY_KEY_RECOVERY_QUIET", "86400")

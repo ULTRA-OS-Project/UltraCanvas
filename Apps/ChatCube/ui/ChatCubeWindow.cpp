@@ -3311,6 +3311,8 @@ void ChatCubeWindow::Recover() {
     UltraIM_StartRecovery(providerId_, server, address,
                           [this, address](const UltraIMResult& r, const UltraIMRecoveryChallenge& challenge) {
         signIn_->SetDisabled(false);
+        if (r.code == UltraIMResultCode::PluginError)
+            return SetSignInStatus(Tr("The e-mail could not be sent. Check the address, or try again later."));
         if (!r) return SetSignInStatus(r.message);
         recoveryId_ = challenge.recoveryId;
         SetSignInStatus(

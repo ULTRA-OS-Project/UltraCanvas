@@ -1130,6 +1130,10 @@ void DirectProvider::AskForRecovery(RelayClient* relay, const std::string& addre
     }
     relay->Request("POST", "/v1/recovery/start", &body, [this, finish](const RelayResponse& r) {
         if (!r.Ok()) {
+            // (Said to a computer that has the ID's key alone.)
+            if (r.body["error"].GetString() == "not_sent")
+                return finish(UltraIMResult::Error(UltraIMResultCode::PluginError,
+                                                   "The e-mail with the link could not be sent - try again later"), {});
             if (r.status == 503)
                 return finish(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
                                                    "This relay offers no account recovery"), {});

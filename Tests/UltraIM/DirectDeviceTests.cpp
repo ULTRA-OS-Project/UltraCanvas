@@ -3405,7 +3405,20 @@ void TestAComputerThatHasTheIdIsRecovered(const std::string& relayUrl, const fs:
     CHECK(twin.provider->GetLocalUserId() == dora.id && twin.provider->GetDeviceSafety().isNotListedHere);
     CHECK(Has(twin, bob.id, "on both computers"));
 
+    // While the relay can send no e-mail (a folder is where its outbox file
+    // should be), it says so: there is no link to wait for.
     bool linkSent = false;
+    const fs::path aside = base / "outbox-aside.jsonl";
+    std::error_code ec;
+    fs::rename(outbox, aside, ec);
+    CHECK(!ec && fs::create_directory(outbox, ec));
+    const UltraIMResult unsent = StartRecovering(twin, relayUrl, "dora@example.org", answer, &linkSent);
+    CHECK(unsent.code == UltraIMResultCode::PluginError && !linkSent);
+    CHECK(unsent.message.find("could not be sent") != std::string::npos);
+    CHECK(fs::remove(outbox, ec));
+    fs::rename(aside, outbox, ec);
+    CHECK(!ec);
+
     CHECK(StartRecovering(twin, relayUrl, "dora@example.org", answer, &linkSent) && linkSent);
     CHECK(Recovered(twin, answer).code == UltraIMResultCode::NeedsInput);
     const std::string link = OutboxLinkTo(outbox, "dora@example.org", "/recover", 0);
