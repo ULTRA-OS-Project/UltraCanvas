@@ -392,7 +392,8 @@ instead.
    The map and the search need tile.openstreetmap.org and
    nominatim.openstreetmap.org.
 6. Enter sends, Shift+Enter starts a new line (or Ctrl+Enter sends - see
-   *Settings* below). A bubble's ticks:
+   *Settings* below). **Up** in the empty field goes to your last message to
+   change it (*Edit*, below). A bubble's ticks:
    `…` sending, `✓` waiting on the relay, `✓✓` on the other computer,
    blue `✓✓` read, *Not sent* when it could not go (a click on such a
    message shows why, half a second later - a double click there selects a
@@ -442,9 +443,17 @@ instead.
    (The small picture is there as long as the message replied to is among
    those loaded; in a ChatCube chat, whose history is on this computer, for
    older ones too.)
-   **Edit** - or a double click on one of your own messages - puts its words
+   **Edit** - or a double click on one of your own messages, or **Up** in the
+   empty message field for the last one - puts its words
    back in the field to change; Enter keeps the change, Escape gives it up, and the
-   bubble says *edited* on both sides. **Copy text** copies its words. A
+   bubble says *edited* on both sides. It works from the moment the message
+   shows, also while it says *Sending…*: a large picture or file does not
+   have to be uploaded first. The new words go along when the messenger has
+   not taken the old ones yet, and follow as an edit when it has. A picture's
+   and a video's caption can be changed too, and taken away - in XMPP only
+   until it was sent, in Signal while the file is on this computer; IRC has no
+   editing. A change the messenger refuses is taken back, and the status line
+   says why. **Copy text** copies its words. A
    picture, a video or a file has **Open** and **Save as** (a copy where you say, fetched first when it
    is not on this computer yet). A picture also has **Copy picture**, which puts
    the picture itself on the clipboard to paste into another program, and
