@@ -14,9 +14,10 @@ fi
 runtime=/run/ultraos-installer
 sudo -n install -d -m 700 "$runtime"
 # Wayland's socket is a path root can open; the runtime folder has to be
-# root's own.
+# root's own. The slideshow is drawn in 2D: without a graphics card its 3D
+# takes the processor away from the installation.
 exec sudo -n env -u DBUS_SESSION_BUS_ADDRESS \
     XDG_RUNTIME_DIR="$runtime" \
     WAYLAND_DISPLAY="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" \
-    QT_QPA_PLATFORM=wayland LANG="${LANG:-C.UTF-8}" \
+    QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LANG="${LANG:-C.UTF-8}" \
     calamares

@@ -38,6 +38,7 @@ Depends:
  grim,
  labwc (>= 0.8.3),
  mate-polkit,
+ mesa-utils,
  procps,
  slurp,
  swayidle,
