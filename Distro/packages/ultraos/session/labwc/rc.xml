@@ -1,7 +1,6 @@
 <?xml version="1.0"?>
 <!--
-  The compositor of the ULTRA OS session (labwc 0.8 or later; the virtual
-  desktops reach UltraDesktop's bar from 0.9 on). Read from
+  The compositor of the ULTRA OS session (labwc 0.8.3 or later). Read from
   /etc/xdg/ultraos/labwc by ultraos-session; copy the folder to
   ~/.config/ultraos/labwc to change it for one user. man 5 labwc-config.
 

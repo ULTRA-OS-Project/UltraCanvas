@@ -36,7 +36,7 @@ Depends:
  dbus-user-session | dbus-x11,
  foot,
  grim,
- labwc (>= 0.8),
+ labwc (>= 0.8.3),
  mate-polkit,
  procps,
  slurp,
@@ -49,7 +49,6 @@ Depends:
  ${misc:Depends},
 Recommends:
  brightnessctl,
- labwc (>= 0.9),
  pipewire-pulse,
  qt6-wayland,
  xwayland,
@@ -59,8 +58,7 @@ Description: ULTRA OS - the session: UltraDesktop on the labwc compositor
  the key bindings, window frames, lock screen, portals and default programs
  of ULTRA OS.
  .
- It installs on any Debian system beside other desktops. The virtual
- desktops of UltraDesktop need labwc 0.9 or later.
+ It installs on any Debian system beside other desktops.
 
 Package: ultraos-greeter
 Architecture: all
@@ -87,7 +85,6 @@ Depends:
  network-manager,
  polkitd,
  sudo,
- systemd-resolved | resolvconf | openresolv,
  systemd-timesyncd | time-daemon,
  ${misc:Depends},
 Recommends:
@@ -102,7 +99,7 @@ Recommends:
 Description: ULTRA OS - the base system
  What every ULTRA OS computer has under its desktop, and the rule which
  packages come from trixie-backports: ULTRA OS is Debian stable with the
- kernel, the graphics and the compositor of the backports.
+ kernel, the firmware and the graphics of the backports.
 
 Package: ultraos-desktop
 Architecture: all

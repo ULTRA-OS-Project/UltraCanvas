@@ -19,14 +19,13 @@ arm64 follows on the same packages.
 | `image/` | what the installer image is made of (live-build) |
 | `keys/` | the public signing key, once its owner has made it - see [its page](keys/README.md) |
 | `scripts/` | the four steps below |
-| `tests/` | `check-distro.py` (names, seconds) and `session-test.sh` (the session without a screen) |
+| `tests/` | `check-distro.py` (names, seconds), `session-test.sh` (the session without a screen), `boot-test.py` (the image in a virtual machine) |
 
 ## Building it
 
 On Debian 13, or in a container of it (`docker run -it --privileged
 -v "$PWD":/src -w /src debian:trixie`; the image needs `--privileged`, the
-packages do not). trixie-backports has to be among the package sources, as
-the compositor comes from there.
+packages do not).
 
 ```bash
 apt-get install -y git devscripts equivs ccache live-build reprepro python3-pil
@@ -70,7 +69,7 @@ sign-in screen beside the desktops that are there.
 | `ultraos-session` | the session: labwc with UltraDesktop, key bindings, window frames, lock screen, portals, default programs |
 | `ultraos-greeter` | the sign-in screen: greetd with nwg-hello |
 | `ultraos-branding` | `/etc/os-release`, logo, wallpapers, boot menu, boot picture |
-| `ultraos-base` | the base system, and which packages come from the backports |
+| `ultraos-base` | the base system, and which packages come from the backports: the kernel, its firmware and Mesa |
 | `ultraos-desktop` | everything a desktop computer has: this one is ULTRA OS |
 | `ultraos-hw-pc` | kernel, firmware and drivers of a PC |
 | `ultraos-installer` | Calamares set up for ULTRA OS; only on the live medium |
@@ -109,8 +108,8 @@ greetd -> /usr/libexec/ultraos/greeter (nwg-hello)
   `~/.config/ultraos/labwc`.
 - **Locking**: UltraDesktop asks logind to lock, and `lock-listener` does it;
   the desktop itself dims the screen and suspends an idle computer.
-- **Virtual desktops** in UltraDesktop's bar need labwc 0.9 (the protocol
-  `ext-workspace-v1`), which is why the compositor comes from the backports.
+- **Virtual desktops** in UltraDesktop's bar need labwc 0.8.3 (the protocol
+  `ext-workspace-v1`), which is the version trixie has.
 
 What is not ULTRA OS's own yet: the sign-in screen, the lock screen, the
 password question of polkit and the terminal (`foot`).

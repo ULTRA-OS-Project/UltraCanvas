@@ -11,7 +11,6 @@ them there): logo.png (the logo with its name, for a dark ground), emblem.png
     plymouth/logo.png track.png light.png
     grub/background.png selected_{w,c,e}.png terminal_c.png
     calamares/logo.png welcome.png slide-*.jpg
-    live/splash.png                     the live medium's boot menu
 """
 import sys
 from pathlib import Path
@@ -90,11 +89,6 @@ def main():
     bar.crop((10, 0, 12, 38)).save(grub / "selected_c.png")
     bar.crop((0, 0, 10, 38)).transpose(Image.FLIP_LEFT_RIGHT).save(grub / "selected_e.png")
     Image.new("RGBA", (4, 4), (20, 21, 23, 240)).save(grub / "terminal_c.png")
-
-    live = target / "live"
-    live.mkdir(parents=True, exist_ok=True)
-    menu_background(logo, 640, 480).save(live / "splash.png")
-    menu_background(logo, 1024, 768).save(live / "splash-1024.png")
 
     calamares = target / "calamares"
     calamares.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,191 @@
+# ULTRA OS, the Linux distribution (Distro/README.md).
+#
+# On a pull request or a push to main that changes what the distribution is
+# made of: the names it uses are checked against the rest of the repository
+# (check-distro.py, seconds), and the packages that hold configuration are
+# built on Debian and put into a repository signed with a throwaway key, which
+# apt then reads (minutes).
+#
+# The suite's packages, the session's test and the installer image take hours,
+# so they run only when asked for: "Run workflow", or the label distro:image
+# on a pull request. (Not "ci:...": the Build workflow starts for every label
+# that begins so.) The image starts in a virtual machine - UEFI with Secure
+# Boot, and BIOS - and is an artifact of the run for a week.
+name: ULTRA OS distribution
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Distro/**'
+      - 'Docs/UltraOSDistro/**'
+      - 'Apps/*/*.desktop'
+      - 'package-linux.sh'
+      - '.github/workflows/distro.yml'
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - 'Distro/**'
+      - 'Docs/UltraOSDistro/**'
+      - 'Apps/*/*.desktop'
+      - 'package-linux.sh'
+      - '.github/workflows/distro.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Another label being added must not cancel a run.
+  group: distro-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'distro:image' && '-other-label' || '' }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: names and scripts
+    if: github.event.action != 'labeled' || github.event.label.name == 'distro:image'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check the names the packaging uses
+        run: python3 Distro/tests/check-distro.py
+      - name: Check the shell scripts
+        run: |
+          grep -rlE '^#!/bin/(ba)?sh' Distro | xargs shellcheck -x --severity=warning
+
+  system-packages:
+    name: configuration packages, repository
+    needs: check
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 20
+    steps:
+      - name: Install the packaging tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates devscripts equivs git gnupg \
+            python3-pil reprepro
+      - uses: actions/checkout@v5
+      - name: Build
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          Distro/scripts/build-packages.sh --install-build-deps ultraos
+      - name: Make a repository and read it with apt
+        run: Distro/tests/repository-test.sh dist/distro/packages
+      - uses: actions/upload-artifact@v6
+        with:
+          name: system-packages
+          path: dist/distro/packages/*.deb
+          retention-days: 7
+
+  suite-packages:
+    name: UltraCanvas and the programs
+    needs: check
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'distro:image'))
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 350
+    env:
+      CCACHE_MAXSIZE: 1G
+    steps:
+      - name: Install the packaging tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates ccache devscripts equivs git python3-pil
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - uses: actions/cache/restore@v5
+        with:
+          path: .ccache
+          key: ccache-distro-trixie-
+          restore-keys: ccache-distro-trixie-
+      - name: Build
+        run: |
+          git config --global --add safe.directory '*'
+          # Not "env:": the workspace has another path inside the container.
+          export CCACHE_DIR="$GITHUB_WORKSPACE/.ccache"
+          Distro/scripts/build-packages.sh --install-build-deps ultracanvas
+          ccache -s
+      # Also after a build that ran out of time: the next one goes on from it.
+      - uses: actions/cache/save@v5
+        if: always()
+        with:
+          path: .ccache
+          key: ccache-distro-trixie-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: suite-packages
+          path: dist/distro/packages/*.deb
+          retention-days: 7
+
+  session:
+    name: the session, without a screen
+    needs: [system-packages, suite-packages]
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: '*-packages'
+          merge-multiple: true
+          path: packages
+      - name: Install the packages
+        run: |
+          apt-get update
+          rm -f packages/ultraos-installer_* packages/ultraos-hw-pc_*
+          apt-get install -y ./packages/*.deb dbus-daemon grim python3-pil wtype
+      - name: Test
+        run: Distro/tests/session-test.sh --pictures pictures
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: session-pictures
+          path: pictures
+          retention-days: 7
+
+  image:
+    name: the installer image
+    needs: [system-packages, suite-packages]
+    runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
+      options: --privileged
+    timeout-minutes: 180
+    steps:
+      - name: Install the tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates debootstrap git live-build ovmf \
+            python3-pil qemu-system-x86 qemu-utils squashfs-tools xorriso
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: '*-packages'
+          merge-multiple: true
+          path: dist/distro/packages
+      - name: Build the image
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          Distro/scripts/build-image.sh
+          rm -rf dist/distro/image-build
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ultraos-image
+          path: dist/distro/image/*
+          compression-level: 0
+          retention-days: 7
+      - name: Start it with UEFI and Secure Boot
+        run: Distro/tests/boot-test.py --firmware secure-boot --pictures pictures/secure-boot dist/distro/image/*.iso
+      - name: Start it with BIOS, into the installer
+        if: success() || failure()
+        run: Distro/tests/boot-test.py --firmware bios --entry install --pictures pictures/bios dist/distro/image/*.iso
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: boot-pictures
+          path: pictures
+          retention-days: 7

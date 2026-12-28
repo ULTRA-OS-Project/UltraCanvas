@@ -40,9 +40,9 @@ while [ $# -gt 0 ]; do
 done
 
 need_debian
-need_tools lb debootstrap xorriso mksquashfs python3
+need_tools lb debootstrap xorriso mksquashfs dpkg-deb
 [ "$(id -u)" = 0 ] || fail "has to run as root: it builds in a chroot"
-for package in ultraos-desktop ultraos-hw-pc ultraos-installer ultradesktop; do
+for package in ultraos-branding ultraos-desktop ultraos-hw-pc ultraos-installer ultradesktop; do
     compgen -G "$packages/${package}_*.deb" >/dev/null ||
         fail "$package is not in $packages (build-packages.sh makes the packages)"
 done
@@ -82,14 +82,13 @@ lb config noauto \
     --image-name "$name"
 
 cp -a "$distro_root/image/config/." config/
-# The boot menu's picture, from the project's artwork as the packages' own.
-artwork=$(mktemp -d)
-trap 'rm -rf "$artwork"' EXIT
-mkdir -p "$artwork/in/wallpapers"
-cp "$source_root/media/images/ultraos/UOS-E.png" "$artwork/in/logo.png"
-cp "$source_root/media/icons/desktop/ultraos-logo-dark.png" "$artwork/in/emblem.png"
-cp "$source_root/media/images/desktop/ULTRA OS A.jpg" "$artwork/in/wallpapers/a.jpg"
-python3 "$distro_root/packages/ultraos/branding/make-artwork.py" "$artwork/in" "$artwork/out"
+# The boot menu looks as the installed system's: its theme, from the package.
+theme=config/bootloaders/grub-pc/live-theme
+unpacked=$(mktemp -d)
+trap 'rm -rf "$unpacked"' EXIT
+dpkg-deb -x "$(find "$packages" -name 'ultraos-branding_*.deb' | head -n 1)" "$unpacked"
+mkdir -p "$theme"
+cp "$unpacked"/usr/share/grub/themes/ultraos/* "$theme/"
 
 # Our own packages: live-build installs what lies here. The developers' tools
 # are not for everyone's computer; the repository has them.
@@ -100,8 +99,8 @@ for package in "$packages"/*.deb; do
         *) cp "$package" config/packages.chroot/ ;;
     esac
 done
-# The kernel, the firmware and the compositor from the backports while the
-# image is built, too: the same rule the installed system has.
+# The kernel, the firmware and Mesa from the backports while the image is
+# built, too: the same rule the installed system has.
 cp "$distro_root/packages/ultraos/base/ultraos-backports.pref" config/archives/ultraos-backports.pref.chroot
 
 log "building; the log is $work/build.log"

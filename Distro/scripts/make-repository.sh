@@ -11,7 +11,7 @@
 #                         where it is read as a local folder
 #
 # One of --key and --unsigned is needed. Packages that are already in the
-# repository stay; "apt-cache policy" then offers the older versions too.
+# repository stay until a newer version of them comes.
 set -euo pipefail
 # shellcheck source=Distro/scripts/distro-common.sh
 . "$(dirname "$0")/distro-common.sh"
@@ -45,7 +45,6 @@ mkdir -p "$output/conf"
     echo "Architectures: amd64 arm64"
     echo "Components: main"
     echo "Description: ULTRA OS on Debian $DEBIAN_VERSION ($DEBIAN_CODENAME)"
-    echo "Limit: 3"
     if [ -n "$key" ]; then echo "SignWith: $key"; fi
 } > "$output/conf/distributions"
 
