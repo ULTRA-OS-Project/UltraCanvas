@@ -1422,6 +1422,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   application under `Apps/` that follows the desktop offers it.
   See `Docs/UltraCanvas/UltraCanvasAppLookChoice.md`.
 
+  How a tab strip looks is a design of `UltraCanvasTabDesign.h`: `TabDesign`
+  (filled capsule, outlined capsule, boxes, line below, line above, rounded),
+  `ApplyTabDesign` puts one on an `UltraCanvasTabbedContainer` in the theme's
+  colours, `TabDesignId` / `TabDesignFromId` are its words for a settings
+  file, and `CreateTabDesignPicker` is the settings control - an
+  `UltraCanvasGalleryPicker` with every design drawn as an example strip.
+  `MakeTabDesignPage` is that control on a whole settings page (SettingsPageKit).
+  UltraPaint, ArtCreator, UltraFiler, UltraWeb and UltraOffice offer it
+  (Settings, Tab style).
+  `TabDesignTest` covers it. See `Docs/UltraCanvas/UltraCanvasTabDesign.md`.
+
   Colours an application sets by hand follow a change of look through
   `UltraCanvasThemeFollow.h`: `Fill`, `Ink`, `Frame` (a role, or a function
   of the application's that returns a colour) and `Style(element, slot,
@@ -2214,7 +2225,8 @@ engine; these classes hold the pixels being edited and hand them to it.
   attribute setters, `ScaleImage/ResizeCanvas/CropTo/Flip*/Rotate*`,
   `BeginEdit/EndEdit/RecordEdit/NotifyChanged`, `ApplyFilter/
   ApplyFilterToLayer/PreviewFilter` (selection-aware PixelFX ops),
-  `CopySelection/CopySelectionMerged/DeleteSelection/FillSelection`,
+  `CopySelection/CopySelectionMerged/DeleteSelection/FillSelection/
+  FlipSelection`,
   `Undo/Redo/SetUndoMemoryLimit`, `GetCompositePixmap/Flatten`,
   `LoadFromFile/SaveToFile/SaveProject/LoadProject` (`.ucraster`),
   `SaveUCD/LoadUCD` (`.ucd`, the UCD 2.1 layered image: layers, blend modes,
@@ -13938,7 +13950,7 @@ Display > Theme) and UltraVideo's eye menu are built this way.
 - A menu bar: `AppLookMenuItem()` in View or the configuration menu
   (UltraTexter, UltraFIBU).
 - No settings screen: a button captioned `AppLookCaption()` that calls
-  `ShowAppLookDialog(window)` (UltraWeb, UltraNetMonitor, UltraPassword).
+  `ShowAppLookDialog(window)` (UltraNetMonitor, UltraPassword).
 
 An application whose look is a setting of its own design (UltraFiler's
 display mode, UltraOffice's theme, ChatCube's Look) keeps it; the desktop-wide
@@ -47257,7 +47269,7 @@ it the services and a URL, and it builds the page into a scrolling pane,
 follows links, keeps the history (back / forward with each page's scroll
 position), scrolls to `#fragments`, builds again when its width changes or
 pictures arrive (on a later turn of the UI loop, never inside layout), and
-shows an error page when a page cannot be loaded. `mailto:` and other
+shows an error page, in the user's language, when a page cannot be loaded. `mailto:` and other
 schemes go to `onExternalLink`, and a non-HTML answer to `onNonHtml`.
 A link that asks for another window - `target="_blank"`, a target naming a
 window, or no target under `<base target="_blank">` - goes to
@@ -47303,7 +47315,9 @@ grid item (a search bar). `disabled`, a disabled `<fieldset>`, `readonly`,
 `maxlength`, `placeholder` and `form="id"` are honoured. Colour and range
 inputs are drawn for display only and not sent.
 
-**File inputs** are a "Choose file…" button and the names chosen. The
+**File inputs** are a "Choose file" button and the names chosen. What a
+control says when the page does not - "Submit", "Reset", "Choose file", "No
+file chosen" - is in the user's language. The
 button asks the host through `BuildOptions::onChooseFiles` (several files
 with `multiple`, the input's `accept` list as written), and stays disabled
 without it. The files are read when the form is sent: in
@@ -65199,6 +65213,8 @@ auto doc = std::make_shared<UCRasterDocument>(1024, 768, RasterPixel(255, 255, 2
 doc->AddLayer("Sketch");                       // transparent, above the active layer
 doc->GetSelection().SetEllipse(Rect2Di(100, 100, 400, 300));
 doc->CommitSelectionChange("Ellipse Select");  // undoable, notifies views
+doc->FlipSelection(true);                      // mirrors the selected pixels where they are, the
+                                               // selection with them; FlipHorizontal() the whole image
 
 // A filter over the active layer, written back only inside the selection
 doc->ApplyFilter("Gaussian Blur", [](const PixelFX::PFXImage& img) {
@@ -65492,7 +65508,7 @@ draws them, and becomes a bitmap at the first change that does not:
 |---|---|
 | attributes (name, opacity, blend, visibility, lock), moving it in the stack, `DuplicateLayer` | a pixel edit on it - `BeginEdit` / `EndEdit`, `RecordEdit`, `ApplyFilter`, `FillSelection`, `DeleteSelection` - whose **undo makes it text again** |
 | `ResizeCanvas` and `CropTo` - the box moves with the pixels | `MergeLayerDown` (onto or into it), `FlattenImage` |
-| `ReplaceLayer` with a layer drawn again (`RenderTextLayerLike`) | `ScaleImage`, `FlipHorizontal` / `FlipVertical`, `Rotate90` / `Rotate180` |
+| `ReplaceLayer` with a layer drawn again (`RenderTextLayerLike`) | `ScaleImage`, `FlipHorizontal` / `FlipVertical`, `FlipSelection`, `Rotate90` / `Rotate180` |
 | | `RasterizeLayer(index)` - the explicit way, one undo step |
 
 `CopySelection` hands out pixels, never a text layer. A pixel edit takes the
@@ -65588,18 +65604,22 @@ loupe->SetLoupeMode(true);
 loupe->SetDocument(doc);
 loupe->onDrawOverlay = surface->onDrawOverlay;   // the tool's rubber band, magnified too
 surface->onToolHover = [&](const PaintPointerEvent& e) {
-    // three times the editing view's zoom, the pointer's pixel at the centre
-    loupe->SetLoupeView(surface->GetZoom() * 3.0, e.x, e.y);
+    // five times the editing view's zoom, the pointer's whole pixel at the centre
+    loupe->SetLoupeView(surface->GetZoom() * 5.0, std::floor(e.x) + 0.5, std::floor(e.y) + 0.5);
 };
-loupe->SetLoupeCrosshair(true, 8.0);   // the default: two diagonals, 8 px clear of the centre
+loupe->SetLoupeCrosshair(true);   // the default: two diagonals, up to that pixel's corners
 ```
 
 - `SetLoupeView(zoom, imageX, imageY)` puts that image point at the centre
   of the element at that zoom (clamped to the surface's own 1 %..12800 %);
-  it stays at the centre when the loupe is resized.
-- The **crosshair** is two translucent diagonals from the corners that stop
-  `gap` pixels short of the centre, so the pixel under the pointer stays
-  clear; a light line under a dark one reads on dark and light pixels alike.
+  it stays at the centre when the loupe is resized. The middle of a pixel
+  (`std::floor(x) + 0.5`) puts that whole pixel at the centre, so the
+  crosshair's four lines meet it alike.
+- The **crosshair** is two translucent diagonals that run from the element's
+  corners up to the corners of the image pixel at its centre, whatever size
+  that pixel is shown at, and cover none of it; a light line under a dark one
+  reads on dark and light pixels alike. `SetLoupeCrosshair(true, gap)` stops
+  them `gap` view pixels short of it.
   `SetLoupeCrosshair(false)` hides it; it is never drawn outside loupe mode.
 - A loupe listens to the document like the editing view does
   (`UCRasterDocument::AddListener`), so pixels, the selection and its
@@ -65610,7 +65630,7 @@ loupe->SetLoupeCrosshair(true, 8.0);   // the default: two diagonals, 8 px clear
 
 UltraPaint shows one in a corner of the canvas while the rectangle selection
 is active (Settings > Display > Mouse pointer magnification glass: size and
-2x / 3x / 4x) and moves it to another corner when the pointer comes near it.
+2x to 6x) and moves it to another corner when the pointer comes near it.
 
 ## `IRenderContext::SetImageSmoothing`
 
@@ -88743,6 +88763,138 @@ With `--watch` running, a film in a browser or a player must show as
   (`batteryPercent`, `batterySecondsToEmpty`, `batterySecondsToFull`).
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasTabDesign.md
+==============================================================================
+
+# UltraCanvas Tab Design Documentation
+
+## Overview
+
+**UltraCanvasTabDesign** holds the looks a tab strip
+([`UltraCanvasTabbedContainer`](UltraCanvasTabExamples.md)) can have, and the
+control a person picks one with. A design is a whole look: the shape of the
+tabs, the strip behind them, what sets the open tab apart, the X, the unsaved
+dot and the **+**. Its colours are the theme's roles, so it is right in a
+light, a dark and a high contrast look.
+
+An application keeps the design as a setting, puts it on every strip it shows,
+and offers the picker in its settings window. UltraPaint, ArtCreator,
+UltraFiler, UltraWeb and UltraOffice do, on a page called *Tab style*.
+
+**File Location**: `include/UltraCanvasTabDesign.h`
+**Version**: 1.0.0
+**Author**: UltraCanvas Framework
+
+## Features
+
+- ✅ **The open tab stands out**: every design with an accent has it at 3:1 or
+  more on the strip in all four looks, and every title at 4.5:1 on its tab
+- ✅ **Shown, not described**: the picker draws each design as a small strip of
+  three tabs, the middle one open
+- ✅ **A page ready made**: `MakeTabDesignPage` is the whole *Tab style* page for
+  a settings window built with the SettingsPageKit
+- ✅ **Nothing stays behind**: a design sets every field it depends on, so one
+  put over another looks as it does on a new strip
+- ✅ **The application's own choices stay**: tab height and widths, close
+  buttons, the **+** and its place, the overflow list, reordering
+- ✅ **Translated**: the designs' names are in the standard set of every
+  language
+
+## The designs
+
+| `TabDesign` | Word in a settings file | The open tab |
+|---|---|---|
+| `FilledCapsule` | `filled-capsule` | a capsule filled with the accent |
+| `OutlinedCapsule` | `outlined-capsule` | a light capsule outlined in the accent; the others are text only |
+| `Boxes` | `boxes` | a box tinted and outlined in the accent; every tab has an outline |
+| `LineBelow` | `line-below` | in the page's colour, with a line in the accent under it |
+| `LineAbove` | `line-above` | in the page's colour, with a line in the accent over it |
+| `Rounded` | `rounded` | rounded as in a browser, joined to the page |
+
+`AllTabDesigns()` lists them in the picker's order, `TabDesignLabel` gives the
+translated name. `TabDesignId` gives the word for a settings file and
+`TabDesignFromId(word, fallback)` reads it back: a word it does not know - from
+a later release - gives the fallback.
+
+## A design on a strip
+
+```cpp
+auto tabStrip = std::make_shared<UltraCanvas::UltraCanvasTabbedContainer>("documents");
+UltraCanvas::ApplyTabDesign(*tabStrip, UltraCanvas::TabDesign::FilledCapsule);
+```
+
+The colours are read from the theme in force when the design is put on. Put it
+on again when the theme changes: `UltraCanvasThemeFollow::Style` does it at
+once and after every change of look.
+
+```cpp
+static UltraCanvas::TabDesign design = UltraCanvas::TabDesign::LineBelow;   // the application's setting
+auto tabStrip = std::make_shared<UltraCanvas::UltraCanvasTabbedContainer>("documents");
+UltraCanvas::UltraCanvasThemeFollow::Style(tabStrip, "design",
+    [](UltraCanvas::UltraCanvasTabbedContainer& tabs, const UltraCanvas::UltraCanvasTheme&) {
+        UltraCanvas::ApplyTabDesign(tabs, design);
+    });
+```
+
+A strip whose height the application sets gets it before the design: the
+capsules are 24 px tall whatever the strip's height.
+
+A tab's icon stands on a small plate in the page's colour while its tab is a
+filled capsule, so a blue icon does not drown in a blue accent.
+
+## The picker
+
+`CreateTabDesignPicker(id, current, onPicked, options)` is an
+`UltraCanvasGalleryPicker` with one tile per design. A click on a tile, the
+arrow keys, Home and End pick one, and `onPicked` runs with it; an example is
+drawn, never clicked into.
+
+```cpp
+auto page = UltraCanvas::CreateContainer("page", 0, 0, 480, 540);
+UltraCanvas::TabDesignPickerOptions options;
+options.width = 440;                                         // two columns from about 670 on
+options.titles = { "cat.png", "logo.png", "map.png" };       // empty: Documents, Pictures, Music, translated
+options.showUnsavedDot = true;                               // the third tab with an unsaved document's dot
+auto picker = UltraCanvas::CreateTabDesignPicker("tab-designs", UltraCanvas::TabDesign::FilledCapsule,
+    [](UltraCanvas::TabDesign picked) {
+        std::string word = UltraCanvas::TabDesignId(picked);   // save it, put it on the strips
+    }, options);
+page->AddChild(picker);
+
+UltraCanvas::SetPickedTabDesign(*picker, UltraCanvas::TabDesign::Boxes);   // "Restore defaults": onPicked does not run
+UltraCanvas::TabDesign shown = UltraCanvas::GetPickedTabDesign(*picker);
+```
+
+Its height is what the designs need (about 500 px in one column). In a page
+that can be shorter, put it in a container that scrolls; a design picked with
+the keys is scrolled into view.
+
+## The settings page
+
+`MakeTabDesignPage(id, current, onPicked, options)` makes the page itself, in
+the look of [`UltraCanvasSettingsPageKit`](UltraCanvasSettingsPageKit.md): the
+title *Tab style*, a line on how to read the examples - with
+`showUnsavedDot` it says what the dot is - and the picker (its id is
+`<id>-designs`), both `options.width` wide. A window about 690 px high shows all six designs at once; in
+a shorter one the page scrolls.
+
+```cpp
+static UltraCanvas::SettingsPageKit::UltraCanvasSettingsWindow settings;    // created with Create(...)
+const UltraCanvas::TabDesignPage tabStyle = UltraCanvas::MakeTabDesignPage(
+    "tab-style", UltraCanvas::TabDesign::LineBelow,
+    [](UltraCanvas::TabDesign picked) { /* save it, put it on the strips */ });
+settings.AddTreeNode("display", "display/tabs", "Tab style");
+settings.AddPage("display/tabs", tabStyle.page);
+UltraCanvas::SetPickedTabDesign(*tabStyle.designs, UltraCanvas::TabDesign::LineBelow);   // "Restore defaults"
+```
+
+## See also
+
+- [`UltraCanvasTabExamples.md`](UltraCanvasTabExamples.md) - the tab strip itself, and styling one by hand
+- [`UltraCanvasTheme.md`](UltraCanvasTheme.md) - the roles the designs are made of
+- [`UltraCanvasSettingsPageKit.md`](UltraCanvasSettingsPageKit.md) - the settings window the picker goes in
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasTabExamples.md
 ==============================================================================
 
@@ -88880,6 +89032,11 @@ transparent for a text-only tab) and outlined with `inactiveTabBorderColor`, a
 hovered one with `hoveredTabColor` / `hoveredTabBorderColor`. The page below
 gets no frame, only a hairline in `tabContentBorderColor` on the bar's side.
 See [Pill Style](#pill-style-tabstylepill) for the colourways.
+
+A whole look - the shape, the strip, what sets the open tab apart, all in the
+theme's colours - is a design of
+[`UltraCanvasTabDesign.h`](UltraCanvasTabDesign.md): `ApplyTabDesign` puts one
+on a strip, and `CreateTabDesignPicker` lets a person choose it by example.
 
 ### TabCloseMode
 Controls close button behavior.
@@ -89236,6 +89393,7 @@ Color inactiveTabBorderColor = Colors::Transparent;    // TabStyle::Pill: the ot
 Color hoveredTabBorderColor = Colors::Transparent;     // TabStyle::Pill: the hovered pill's outline
 Color activeTabIndicatorColor = Color(33, 150, 243);   // TabStyle::Modern: the line under the open tab
 int activeTabIndicatorThickness = 2;                   // TabStyle::Modern: that line's thickness
+TabIndicatorEdge activeTabIndicatorEdge = TabIndicatorEdge::Page;   // TabStyle::Modern: at the page, or Outer - over the tab
 Color activeTabColor = Color(255, 255, 255);
 Color activeTabTextColor = Colors::Black;
 Color inactiveTabColor = Color(236, 236, 236);
@@ -89246,6 +89404,9 @@ Color disabledTabTextColor = Color(150, 150, 150);
 Color closeButtonColor = Color(120, 120, 120);
 Color activeTabCloseButtonColor = Colors::Transparent;  // the open tab's X; transparent = closeButtonColor
 Color closeButtonHoverColor = Color(200, 50, 50);
+Color modifiedMarkerColor = Color(195, 30, 3);          // the dot of SetTabShowMarker
+Color activeTabMarkerColor = Colors::Transparent;       // the open tab's dot; transparent = modifiedMarkerColor
+Color activeTabIconPlateColor = Colors::Transparent;    // a plate behind the open tab's icon; transparent = none
 Color contentAreaColor = Color(255, 255, 255);
 ```
 
@@ -100209,6 +100370,7 @@ Positioning inside a container is the CSS layout engine's job (`layout` /
 | The icon of a file about to be saved, dragged onto a folder of the window to choose where it goes (the RISC OS save box's icon; the Save dialog has a big one left of its name and type, "Drag to Folder" under it) | `UltraCanvasFileDragIcon` (`CreateFileDragIcon`; [doc](UltraCanvasFileDialog.md#the-file-icon)) | `UltraCanvasFileDragIcon.h` |
 | The proxy every application connects through - the system's (the default), none, or HTTP / SOCKS with exceptions and a sign-in, Check connection; one setting (`Proxy.conf`) for every application ([doc](UltraCanvasProxySettings.md)); `MakeProxySettingsPage` is its page for a settings window | `ShowProxySettingsDialog`, `MakeProxySettingsPage` (`ProxySettings`, the setting without UI) | `UltraCanvasProxySettingsDialog.h` |
 | The theme of one application - System (the desktop's), Light or Dark, whatever the desktop shows - applied at once and kept for the next start (`UltraCanvasApplication::SetAppLook`, `Appearance.<App>.conf`); as a dropdown, a segmented control, a "Theme" submenu, a settings page or a dialog ([doc](UltraCanvasAppLookChoice.md)) | `CreateAppLookDropdown`, `CreateAppLookSegments`, `AppLookMenuItem`, `MakeAppLookPage`, `MakeAppLookRow`, `ShowAppLookDialog` | `UltraCanvasAppLookChoice.h` |
+| How a tab strip looks - filled or outlined capsules, boxes, a line below or above the open tab, rounded tabs, each in the theme's colours - and the gallery a settings page lets a person pick one from, every design shown by an example ([doc](UltraCanvasTabDesign.md)) | `ApplyTabDesign`, `CreateTabDesignPicker`, `MakeTabDesignPage`, `TabDesignId`, `TabDesignFromId` | `UltraCanvasTabDesign.h` |
 | One file format's save settings (JPEG quality, PNG compression, TIFF codec ...), kept for every application - and, for a picture, the size to write it at this once | `UltraCanvasFileLoader::ShowSaveSettingsDialog` ([doc](UltraCanvasFileDialog.md#save-settings)) | `UltraCanvasFileLoader.h` |
 | Edit an image's tone curves (per channel, over a histogram) | `UltraCanvasCurvesDialog` | `dialogs/UltraCanvasCurvesDialog.h` |
 | Save a bitmap with per-format options - opened on the format's save settings (and the format the file name has), which Save stores back | `UltraCanvasImageExportDialog` ([save settings](UltraCanvasFileDialog.md#save-settings)) | `dialogs/UltraCanvasImageExportDialog.h` |
@@ -131278,6 +131440,73 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
+FILE: Docs/UltraPaint/changelog.d/magnification-glass.md
+==============================================================================
+
+- **The magnification glass enlarges five times by default,** two more than
+  before. Settings that still hold the old default of three move to five; any
+  other factor stays as it was chosen (*Edit > Settings > Display > Mouse pointer
+  magnification glass*).
+- **Its diagonals run up to the pixel under the pointer.** They stopped a fixed
+  distance from the centre, several pixels short of it. Now that whole pixel is at
+  the centre of the glass, the four lines end at its corners at every zoom, and
+  none of them covers it.
+
+==============================================================================
+FILE: Docs/UltraPaint/changelog.d/plus-shows-start-page.md
+==============================================================================
+
+- **The + beside the tabs shows the start page.** It asked for the size of a new
+  image at once. It now opens a *New Image* tab with the start page's buttons -
+  *Create new bitmap*, *Paste image*, *Clipboard history* - and the image made,
+  pasted or opened there takes that tab. Clicking another tab, or the tab's X,
+  leaves it with nothing made.
+- **Adjustments not applied yet stay out of an image whose tab is left.** Going
+  to another tab with the *Adjust* panel's preview on the picture kept the
+  previewed colours in it, with no undo. The image now gets its own colours
+  back, and the preview goes on with the image shown next.
+
+==============================================================================
+FILE: Docs/UltraPaint/changelog.d/tab-style.md
+==============================================================================
+
+- **You can see which image is open.** The tabs were all drawn on the same white,
+  the open one black where the others were grey. The open image's tab is now a
+  filled capsule in the accent colour.
+- **Settings > Display > Tab style:** six looks for the image tabs, each shown
+  by an example - filled capsule, outlined capsule, boxes, a line below or above
+  the open tab, rounded tabs. A pick shows at once in every UltraPaint window
+  and is kept. The settings window is a little taller, so that all six are in
+  view.
+- **The dot for unsaved changes is brighter in a dark look.**
+
+==============================================================================
+FILE: Docs/UltraPaint/changelog.d/toolbar-follows-tool.md
+==============================================================================
+
+- **The toolbar shows the commands that go with the tool in use.** With a
+  selection tool: *Crop to Selection*, mirror horizontally and vertically, cut,
+  copy, delete, fill, select all / none / inverse, feather, grow and shrink. The
+  Crop tool brings mirror, rotate, *Scale Image* and *Canvas Size*, Move the
+  layer commands, and the painting, fill, retouching, shading and text tools
+  theirs. What has nothing to work on is greyed, and in a narrow window the last
+  ones move into the menu of an arrow.
+- **The zoom buttons moved from the toolbar to the right end of the status bar,**
+  with the zoom in percent between them. A click there leaves the keys with the
+  canvas, so Space+drag pans at once instead of pressing the button again.
+- **A selection can be mirrored in place.** The toolbar's mirror buttons turn
+  the selected pixels, and the selection with them, when something is selected,
+  and the whole image otherwise. One undo step takes it back.
+- **Enter and Escape answer UltraPaint's windows.** *New Image*, *Scale Image*,
+  *Canvas Size*, *Layer Properties*, *Password Protection*, the window for a
+  dropped image and every filter's settings ignored both keys, or all but one of
+  their fields did. Enter now accepts, with the number still being typed, and
+  Escape cancels.
+- **The Adjust panel scrolls to the section asked for.** `Ctrl+M` unfolded
+  *Curves* below the visible part of the panel, which looked as if nothing had
+  happened.
+
+==============================================================================
 FILE: Docs/ArtCreator/Scripting.md
 ==============================================================================
 
@@ -131580,6 +131809,27 @@ or undo are refused, with the reason.
 
 `"red"`, `"#FF8800"`, `rgb(255, 136, 0)`, `rgb(255, 136, 0, 128)` with an
 alpha of 0 to 255, `hsl(32, 100, 50)`.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/tab-style.md
+==============================================================================
+
+- **You can see which drawing is open.** The tabs were all drawn flat on the same
+  ground; the open drawing's tab is now a capsule in the accent colour.
+- **Edit > Settings**, a settings window, with **Display > Tab style**: six looks
+  for the tabs, each shown by an example - filled capsule, outlined capsule,
+  boxes, a line below or above the open tab, rounded tabs. A pick shows at once
+  in every ArtCreator window and is kept.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/zoom-in-status-bar.md
+==============================================================================
+
+- **The zoom buttons moved from the toolbar to the right end of the status bar:**
+  zoom out, the zoom in percent, zoom in, *Fit Page*, *Fit Page Width* and *Actual
+  Size*. They stay there in a narrow window, and a click on them leaves the keys
+  with the canvas, so Space+drag pans at once. The toolbar's *Zoom* group is still
+  offered (right-click the toolbar), off by default.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
