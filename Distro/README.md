@@ -130,11 +130,32 @@ the rest can be LUKS2, and the boot picture asks for its password once.
 python3 Distro/tests/check-distro.py
 ```
 
+looks up every name the packaging uses in the rest of the repository; it takes
+seconds and needs nothing.
+
+```bash
+Distro/tests/repository-test.sh dist/distro/packages
+```
+
+signs a repository with a throwaway key and reads it with apt.
+
 ```bash
 Distro/tests/session-test.sh
 ```
 
-The second starts the installed session without a screen, presses Super and
-looks at the pictures; `--build <build tree>` does it with a build tree
-instead. `.github/workflows/distro.yml` runs both, and builds the image when
-asked to (*Run workflow*, or the label `ci:iso`).
+starts the installed session without a screen, presses Super and looks at the
+pictures; `--build <build tree>` does it with a build tree instead.
+
+```bash
+Distro/tests/boot-test.py --firmware secure-boot dist/distro/image/ultraos-*.iso
+```
+
+starts the image in a virtual machine and waits for the desktop;
+`--entry install` waits for the installer, `--disk <file>` gives the machine a
+disk to install on, and without an image it starts from that disk. It keeps
+pictures of the screen and the journal's warnings.
+
+`.github/workflows/distro.yml` runs the first two on every change of `Distro/`.
+The suite's packages, the session and the image take hours; it makes and tests
+them when asked to: *Run workflow*, or the label `distro:image` on a pull
+request.

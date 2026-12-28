@@ -7,6 +7,7 @@ libexec=$(dirname "$(readlink -f "$0")")
 . "$libexec/compositor-environment"
 export XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP=wlroots
+"$libexec/greeter-sessions" || true
 # --session: the compositor ends with the greeter, and greetd then starts the
 # session the person chose.
 labwc -C /etc/xdg/ultraos/greeter --session nwg-hello && exit 0

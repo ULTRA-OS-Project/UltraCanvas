@@ -61,12 +61,15 @@ jobs:
     container: debian:trixie
     timeout-minutes: 20
     steps:
-      - name: Install the packaging tools
+      # git first: without it the checkout is a copy without the commit, which
+      # the packages' version is made of. scripts/ci-apt.sh is there after it.
+      - name: Install git
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends ca-certificates devscripts equivs git gnupg \
-            python3-pil reprepro
+          apt-get -o Acquire::Retries=5 update
+          apt-get -o Acquire::Retries=5 install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v5
+      - name: Install the packaging tools
+        run: scripts/ci-apt.sh install --no-install-recommends devscripts equivs gnupg python3-pil reprepro
       - name: Build
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -89,13 +92,15 @@ jobs:
     env:
       CCACHE_MAXSIZE: 1G
     steps:
-      - name: Install the packaging tools
+      - name: Install git
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends ca-certificates ccache devscripts equivs git python3-pil
+          apt-get -o Acquire::Retries=5 update
+          apt-get -o Acquire::Retries=5 install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v5
         with:
           submodules: recursive
+      - name: Install the packaging tools
+        run: scripts/ci-apt.sh install --no-install-recommends ccache devscripts equivs python3-pil
       - uses: actions/cache/restore@v5
         with:
           path: .ccache
@@ -135,9 +140,9 @@ jobs:
           path: packages
       - name: Install the packages
         run: |
-          apt-get update
+          scripts/ci-apt.sh update
           rm -f packages/ultraos-installer_* packages/ultraos-hw-pc_*
-          apt-get install -y ./packages/*.deb dbus-daemon grim python3-pil wtype
+          scripts/ci-apt.sh install ./packages/*.deb dbus-daemon grim procps python3-pil wtype
       - name: Test
         run: Distro/tests/session-test.sh --pictures pictures
       - uses: actions/upload-artifact@v6
@@ -156,12 +161,15 @@ jobs:
       options: --privileged
     timeout-minutes: 180
     steps:
+      - name: Install git
+        run: |
+          apt-get -o Acquire::Retries=5 update
+          apt-get -o Acquire::Retries=5 install -y --no-install-recommends ca-certificates git
+      - uses: actions/checkout@v5
       - name: Install the tools
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends ca-certificates debootstrap git live-build ovmf \
-            python3-pil qemu-system-x86 qemu-utils squashfs-tools xorriso
-      - uses: actions/checkout@v5
+          scripts/ci-apt.sh install --no-install-recommends debootstrap live-build ovmf python3-pil \
+            qemu-system-x86 qemu-utils squashfs-tools xorriso
       - uses: actions/download-artifact@v6
         with:
           pattern: '*-packages'

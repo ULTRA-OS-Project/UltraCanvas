@@ -6,6 +6,10 @@ set -eu
 : > /etc/machine-id
 rm -f /var/lib/dbus/machine-id /etc/ssh/ssh_host_*_key* /var/lib/systemd/random-seed
 
+# live-build puts a changed copy of Debian's into /etc, which would hide the one
+# of ultraos-branding; a Debian system has a link there.
+ln -sfn ../usr/lib/os-release /etc/os-release
+
 # English until the person chooses: the boot menu's language for the live
 # session, the installer's for the new system.
 sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen

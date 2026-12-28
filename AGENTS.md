@@ -653,6 +653,12 @@ the runtime (UltraPaint, ArtCreator, UltraDBAdmin, the UltraStore web store,
 UltraWeb). On desktop rows those apps are in the standard build; the
 browser builds them only here. Without the label a pull request's run is
 all skipped jobs.
+ULTRA OS, the Linux distribution (`Distro/`, `distro.yml`): a change there has
+its names checked and its configuration packages built on Debian. The suite's
+packages, the session's test and the installer image take hours and are made
+only on *Run workflow* or on a pull request labelled `distro:image`. A new
+program goes into `Distro/packages/ultracanvas/programs.txt` as well as into
+`package-linux.sh`; `Distro/tests/check-distro.py` says so when it is missing.
 UltraAI builds standalone: `cmake -S UltraAI -B build -DULTRAAI_BUILD_TESTS=ON`
 then `ctest --test-dir build`. With `-DULTRAAI_ADAPTER_LLAMACPP=ON` the
 llama.cpp adapter is built (the engine is fetched from GitHub, or taken from

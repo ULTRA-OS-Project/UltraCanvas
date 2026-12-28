@@ -77,9 +77,12 @@ Package: ultraos-base
 Architecture: all
 Depends:
  ultraos-branding (= ${source:Version}),
+ btrfs-progs,
  ca-certificates,
  console-setup,
  dbus,
+ dosfstools,
+ e2fsprogs,
  keyboard-configuration,
  locales,
  network-manager,
