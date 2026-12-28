@@ -40,6 +40,22 @@ jobs:
         run: |
           .\new.exe | Select-String -Pattern '^[a-z]|FAIL|checks'
           Write-Host "RESULT test exit $LASTEXITCODE"
+      - name: Can a debugger read the dumps
+        shell: pwsh
+        run: |
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
+          $dbg = "C:\Program Files (x86)\Windows Kits\10\Debuggers\$arch\cdb.exe"
+          $env:ULTRACANVAS_NO_ERROR_DIALOG = '1'
+          foreach ($ver in 'old','new') { foreach ($how in 'fault','stack','worker','heap') {
+            $d = "$PWD\out\read-$ver-$how"; New-Item -ItemType Directory -Force $d | Out-Null
+            $env:ULTRACANVAS_CRASH_DUMP_DIR = $d
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process "$PWD\$ver.exe" -ArgumentList '--crash',$how -PassThru -WindowStyle Hidden
+            if (-not $p.WaitForExit(20000)) { Write-Host "READ $ver $how HUNG"; $p.Kill(); continue }
+            $f = Get-ChildItem $d -Filter *.dmp | Select-Object -First 1
+            Write-Host "READ $ver $how $($sw.ElapsedMilliseconds) ms, $($f.Length) bytes"
+            & $dbg -z $f.FullName -y "$PWD" -c '.echo ==ecxr;.ecxr;kc 6;.echo ==threads;~;.echo ==modules;lm;.echo ==handles;!handle 0 0;q' 2>&1 | Select-String -Pattern '^==|crash|new!|old!|ntdll!|^[.# ]+\d+ +Id|Handles|exception|start  |^0' | Select-Object -First 40 | Out-Host
+          } }
       - name: Loop
         shell: pwsh
         run: |
@@ -48,7 +64,7 @@ jobs:
           $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
           $dbg = ($cdb | Where-Object { $_.FullName -match "\\$arch\\" } | Select-Object -First 1).FullName
           $env:ULTRACANVAS_NO_ERROR_DIALOG = '1'
-          foreach ($case in 'old busy 40','new busy 110','old loading 40','new loading 60','new heap 40','new stack 300') {
+          foreach ($case in 'old busy 40','new busy 100','old loading 40','new loading 100','new heap 30','new stack 200') {
             $ver, $how, $secs = $case -split ' '
             $exe = "$PWD\$ver.exe"; if ($how -eq 'loading') { $exe = "$PWD\${ver}_loading.exe" }
             $hung = 0; $noDump = 0; $noReport = 0; $total = 0; $slow = 0

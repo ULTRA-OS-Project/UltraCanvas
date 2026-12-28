@@ -1,6 +1,7 @@
 // OS/MSWindows/UltraCanvasWindowsDiagnostics.cpp
 // Startup and crash diagnostics for Windows builds. See the header for why.
-// Version: 1.3.1 - writing the crash dump no longer hangs when another thread is allocating
+// Version: 1.3.1 - the crash dump is written from a snapshot of the process: suspending the
+//                  other threads for it could hang the program for good
 // Version: 1.3.0 - a program that ends itself (abort(), std::terminate(), a GLib fatal error)
 //                  and a corrupted heap are reported and dumped too: neither reaches the
 //                  unhandled-exception filter. A stack overflow of the interface's thread
@@ -489,13 +490,38 @@ namespace UltraCanvas {
             CloseHandle(file);
         }
 
-        // Keeps every other thread out of the process heap while it lives.
-        // MiniDumpWriteDump suspends all threads but the calling one and then
-        // allocates from that heap itself; were one of them suspended inside
-        // it, the heap would stay locked and the program hang for good, with
-        // an empty dump. The lock is recursive, so the holder still
-        // allocates - as does a thread that crashed inside the heap - which is
-        // why the crashed thread itself writes the dump and not a helper.
+        // MiniDumpWriteDump on the running process suspends every thread but the
+        // calling one, and then allocates memory and loads a library itself. A
+        // thread suspended inside the heap or the loader keeps that lock for
+        // good, and the program hung with an empty dump instead of ending. So
+        // the dump is written from a snapshot of the process (Windows 8.1 and
+        // later): nothing is suspended, every lock is given back in time.
+        // Declared here, as MinGW-w64 does not everywhere have
+        // processsnapshot.h; the functions are resolved at run time.
+        using PssCaptureSnapshotFn = DWORD(WINAPI*)(HANDLE, DWORD, DWORD, HANDLE*);
+        using PssFreeSnapshotFn = DWORD(WINAPI*)(HANDLE, HANDLE);
+        PssCaptureSnapshotFn gPssCaptureSnapshot = nullptr;
+        PssFreeSnapshotFn gPssFreeSnapshot = nullptr;
+        constexpr DWORD kSnapshotFlags = 0x00000001 |   // PSS_CAPTURE_VA_CLONE: the memory
+                                         0x00000004 |   // PSS_CAPTURE_HANDLES
+                                         0x00000008 |   // PSS_CAPTURE_HANDLE_NAME_INFORMATION
+                                         0x00000010 |   // PSS_CAPTURE_HANDLE_BASIC_INFORMATION
+                                         0x00000020 |   // PSS_CAPTURE_HANDLE_TYPE_SPECIFIC_INFORMATION
+                                         0x00000080 |   // PSS_CAPTURE_THREADS
+                                         0x00000100 |   // PSS_CAPTURE_THREAD_CONTEXT
+                                         0x20000000;    // PSS_CREATE_USE_VM_ALLOCATIONS: not from the heap
+        constexpr ULONG kIsProcessSnapshotCallback = 16;   // MINIDUMP_CALLBACK_TYPE
+
+        // Tells the writer that the handle it was given is a snapshot's.
+        BOOL CALLBACK SnapshotDumpCallback(PVOID, PMINIDUMP_CALLBACK_INPUT input, PMINIDUMP_CALLBACK_OUTPUT output) {
+            if (input && output && input->CallbackType == kIsProcessSnapshotCallback) output->Status = S_FALSE;
+            return TRUE;
+        }
+
+        // For a dump without a snapshot, and for a thread this file suspends:
+        // keeps every other thread out of the process heap while it lives, so
+        // that none is suspended inside it. The lock is recursive, so the
+        // holder still allocates.
         class ProcessHeapHold {
         public:
             ProcessHeapHold() : heap(GetProcessHeap()), held(HeapLock(heap) != 0) {}
@@ -541,7 +567,20 @@ namespace UltraCanvas {
             exception.ExceptionPointers = info;
             exception.ClientPointers = FALSE;
             BOOL ok = FALSE;
-            {
+            HANDLE snapshot = nullptr;
+            if (gPssCaptureSnapshot &&
+                gPssCaptureSnapshot(GetCurrentProcess(), kSnapshotFlags, CONTEXT_ALL, &snapshot) == ERROR_SUCCESS) {
+                MINIDUMP_CALLBACK_INFORMATION callback = {};
+                callback.CallbackRoutine = SnapshotDumpCallback;
+                ok = gMiniDumpWriteDump(snapshot, GetCurrentProcessId(), file, kCrashDumpType,
+                                        info ? &exception : nullptr, nullptr, &callback);
+                gPssFreeSnapshot(GetCurrentProcess(), snapshot);
+            }
+            if (!ok) {
+                // An older Windows, or no memory left for a snapshot. What the
+                // first try may have written goes.
+                SetFilePointer(file, 0, nullptr, FILE_BEGIN);
+                SetEndOfFile(file);
                 const ProcessHeapHold heapHold;
                 ok = gMiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file, kCrashDumpType,
                                         info ? &exception : nullptr, nullptr, nullptr);
@@ -1570,6 +1609,15 @@ namespace UltraCanvas {
         if (HMODULE dbghelp = LoadLibraryW(L"dbghelp.dll")) {
             gMiniDumpWriteDump = reinterpret_cast<MiniDumpWriteDumpFn>(
                 reinterpret_cast<void (*)()>(GetProcAddress(dbghelp, "MiniDumpWriteDump")));
+        }
+        gPssCaptureSnapshot = nullptr;
+        if (HMODULE kernel = GetModuleHandleW(L"kernel32.dll")) {
+            gPssFreeSnapshot = reinterpret_cast<PssFreeSnapshotFn>(
+                reinterpret_cast<void (*)()>(GetProcAddress(kernel, "PssFreeSnapshot")));
+            if (gPssFreeSnapshot) {
+                gPssCaptureSnapshot = reinterpret_cast<PssCaptureSnapshotFn>(
+                    reinterpret_cast<void (*)()>(GetProcAddress(kernel, "PssCaptureSnapshot")));
+            }
         }
         {
             // The app name as a file-name stem: letters, digits, '-' and '_'.
