@@ -41,6 +41,7 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.24.0 - BuildClock(place), OpenClockSettings, SetClock: the toolbar's clock and its window
 // Version: 0.23.1 - the network rates over the time between two readings (pendingAt_, lastActivityAt_)
 // Version: 0.23.0 - the live Earth as the background (liveWallpaper_), how a background fits the screen
 // Version: 0.20.0 - OpenTrafficPanel, ApplyTrafficIcons removed with the upload and download icons;
@@ -105,6 +106,7 @@
 #include "UltraDesktopIdleWatch.h"
 #include "UltraDesktopAppOrder.h"
 #include "UltraDesktopSettings.h"
+#include "UltraDesktopToolbarClock.h"
 #include "UltraDesktopTraffic.h"
 
 #include "UltraCanvasDesktopShell.h"
@@ -137,7 +139,6 @@ namespace UltraCanvas {
     class UltraCanvasMenu;
     struct MenuItemData;
     class UltraCanvasButton;
-    class UltraCanvasGaugeDiagramElement;
     class UltraCanvasLabel;
 }
 
@@ -146,6 +147,7 @@ namespace UltraDesktop {
 class UltraDesktopAppStarter;
 class UltraDesktopClipboardPanel;
 class UltraDesktopClockPanel;
+class UltraDesktopClockSettings;
 class UltraDesktopVolumePanel;
 class UltraDesktopTrayPanel;
 class UltraDesktopWifiPanel;
@@ -420,16 +422,16 @@ private:
     std::vector<UltraCanvas::MenuItemData> LiveEarthItems();
     void TickLiveWallpaper();
     void OpenDisplaySettings();
-    // The clock at the top of the right bar, white on black: the gauge
-    // element's analog clock or the digital time, with or without the date
-    // (right-click to choose), the whole date and time in the tooltip.
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildClock();
-    // The strip's and the panel layout's clock: the time over the date in a box.
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildFlatClock(bool inPanel);
-    // The clock's right-click menu: its display types.
-    void ShowClockMenu(int windowX, int windowY);
+    // The toolbar's clock, white on black (UltraDesktopToolbarClock, as
+    // DesktopSettings::clock says), the whole date and time in the tooltip; a
+    // left click opens the clock panel, a right click the clock's settings.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildClock(ClockPlace place);
+    ClockPlace ClockPlaceHere() const;
+    ClockColors BarClockColors() const;
     void UpdateClock();
-    void UpdateClockHere();
+    void OpenClockSettings();
+    // Saves it and shows it on every screen's bar.
+    void SetClock(const ClockSettings& clock);
     // The weather beside the clock: its picture over the temperature on the
     // right bar, side by side on the strip and in the panel's head.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildWeatherItem(bool flat);
@@ -741,6 +743,7 @@ private:
 #endif
 
     std::shared_ptr<UltraDesktopClockPanel> clockPanel_;
+    std::unique_ptr<UltraDesktopClockSettings> clockSettings_;
     // The widgets: one hub of data for the bar's weather, the weather panel
     // and the board.
     std::unique_ptr<UltraDesktopWidgetHub> widgetHub_;
@@ -830,13 +833,8 @@ private:
         float dockLeft = -1.0f;
         float dockRunningWidth = -1.0f;
         int dockPinnedCount = 0;
-        // The clock: the analog face or the digital time, and the date under
-        // it (as DesktopSettings::clockStyle says), refreshed when the time
-        // shown changes.
-        std::shared_ptr<UltraCanvas::UltraCanvasGaugeDiagramElement> clock;
-        std::shared_ptr<UltraCanvas::UltraCanvasLabel> clockTime;
-        std::shared_ptr<UltraCanvas::UltraCanvasLabel> clockDate;
-        std::string clockStamp;
+        // The clock with the day and the date, as DesktopSettings::clock says.
+        std::unique_ptr<UltraDesktopToolbarClock> clock;
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> weatherItem;
         std::shared_ptr<UltraCanvas::UltraCanvasImageElement> weatherIcon;
         std::shared_ptr<UltraCanvas::UltraCanvasLabel> weatherTemperature;

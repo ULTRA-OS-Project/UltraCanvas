@@ -5,6 +5,9 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.42.0 - ClockSettings: the toolbar clock's design, seconds, 12 or 24 hours, the date and the
+//                  name of the day, in place of clockStyle (an older file's is taken over); a clock
+//                  card has the framework's designs (GaugeClockDesign), with or without the seconds
 // Version: 0.41.0 - widget kind "radio" (DesktopWidget::station, stationName, stationId, country, language,
 //                  search, volume)
 // Version: 0.40.0 - WidgetSettings::firstBoard, LayOutFirstBoard, UsualHeight, kCardGrid, kCardWidth; a weather card's
@@ -183,12 +186,38 @@ struct DesktopWidget {
     // "europe-globe", "europe-closeup", "india" or "asia"; co2: "history"
     // (every year since 1880) or "recent" (the last years with the seasons);
     // news: "short" (headlines of at most two lines), "full" (the whole
-    // headline) or "summary" (with the text under it); clock: the design,
-    // "classic", "station", "minimal", "roman", "digital" or "rings"; "" for
-    // every other kind.
+    // headline) or "summary" (with the text under it); clock: the design, one
+    // of the framework's (GetGaugeClockDesignId: "classic", "station" ...);
+    // "" for every other kind.
     std::string display;
+    // clock: whether it shows the seconds.
+    bool seconds = true;
 
     bool IsPlaced() const { return x >= 0 && y >= 0; }
+};
+
+// The toolbar's clock, set up in its window (UltraDesktopClockSettings.h).
+struct ClockSettings {
+    // The framework's design by its id (GetGaugeClockDesignId): "classic",
+    // "station", "daynight", "figures" ...
+    std::string design = "classic";
+    bool seconds = true;
+    std::string hours = "region";      // "region" (as it writes a time), "24" or "12"
+    // The date under or beside the clock: "none", "short" (28 Dec), "numbers"
+    // (28/12) or "year" (28/12/2026), each as the region writes it; and the
+    // name of the day over it: "none", "short" (Mo) or "long" (Monday).
+    std::string date = "short";
+    std::string weekday = "none";
+
+    static bool IsDesign(const std::string& design);
+    static bool IsHours(const std::string& hours);
+    static bool IsDate(const std::string& date);
+    static bool IsWeekday(const std::string& weekday);
+    // What the five types a settings file before 0.42.0 names (clockStyle:
+    // "analog-date", "analog", "digital-date", "digital", "digital-seconds")
+    // are here; the defaults for anything else.
+    static ClockSettings FromStyle(const std::string& style);
+    bool operator==(const ClockSettings& other) const = default;
 };
 
 // The widgets: the weather beside the clock on the bars, and the widget
@@ -403,11 +432,8 @@ struct DesktopSettings {
     // A folder: the button opens that folder. "" = no RAM disc button.
     std::string ramDiscPath = kRamDiscFromFiler;
     std::string filerProgram = "UltraFiler";
-    // The clock at the foot of the right bar: "analog-date" (the face over
-    // the date, the default), "analog", "digital-date", "digital" or
-    // "digital-seconds"; chosen on the clock's right-click menu.
-    std::string clockStyle = "analog-date";
-    static bool IsClockStyle(const std::string& style);
+    // The toolbar's clock; set up in the window a right click on it opens.
+    ClockSettings clock;
     // The bars' colours: "dark" (light icons on dark grey, the default) or
     // "light" (dark icons on light grey); chosen on the desktop's
     // right-click menu or in UOS-Settings.

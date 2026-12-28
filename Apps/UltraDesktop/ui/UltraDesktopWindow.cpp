@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.25.0 - the toolbar's clock is UltraDesktopToolbarClock in every place; a right click on it
+//                  opens its settings window (OpenClockSettings, SetClock)
 // Version: 0.24.0 - the first widget board laid out for the screen (ShowWidgetBoard); a place chosen on
 //                  a widget card is the desktop's (WidgetBoardHooks::setPlace)
 // Version: 0.23.2 - the network rates over the time that really passed between two device polls
@@ -144,6 +146,7 @@
 #include "UltraDesktopCategoryBoard.h"
 #include "UltraDesktopClipboardPanel.h"
 #include "UltraDesktopClockPanel.h"
+#include "UltraDesktopClockSettings.h"
 #include "UltraDesktopDesktopIcons.h"
 #include "UltraDesktopPanelTheme.h"
 #include "UltraDesktopStickerboard.h"
@@ -186,7 +189,6 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasToolbar.h"
-#include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasWaveSeparator.h"
 #include "UltraCanvasWindow.h"
@@ -252,9 +254,6 @@ constexpr int   kInfoIconCompact   = 18;
 // come late: their red dot says a device is on, and that must stay seen.
 const char* const kInfoFoldOrder[] = {"keyboard", "vpn", "usb", "tasks", "lan",
                                       "mail", "chat", "notifications", "battery", "bluetooth", "webcam", "mic", "speaker", "wifi"};
-constexpr int   kClockHeight    = 68;   // the face (48) over the date line
-constexpr int   kClockFaceBox   = 66;   // the gauge's box: its face lands at the top, 48 px across
-constexpr int   kDigitalClockHeight = 30;   // the digital clock's time line
 constexpr int   kPollsPerSpeakerRead = 5;   // the loudspeaker every 10 s
 // The desktop's own picture, and the framework's for a package without it.
 const char* const kDefaultWallpaper  = "media/images/desktop/ULTRA OS A.avif";
@@ -533,6 +532,7 @@ UltraDesktopWindow::~UltraDesktopWindow() {
     switcher_.reset();
     clipboardPanel_.reset();
     clockPanel_.reset();
+    clockSettings_.reset();
     weatherPanel_.reset();
     if (widgetWindow_) {
         widgetWindow_->onWindowClosed = nullptr;
@@ -1041,7 +1041,7 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildStrip(bool withSy
     at_->info->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
     strip->AddChild(at_->info);
     if (settings_.widgets.weatherOnBar) strip->AddChild(BuildWeatherItem(true));
-    strip->AddChild(BuildFlatClock(false));
+    strip->AddChild(BuildClock(ClockPlace::Lying));
     ApplySpeakerHere();
     return strip;
 }
@@ -1097,7 +1097,7 @@ void UltraDesktopWindow::BuildPanelLayout() {
     system->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
     header->AddChild(system);
     if (settings_.widgets.weatherOnBar) header->AddChild(BuildWeatherItem(true));
-    header->AddChild(BuildFlatClock(true));
+    header->AddChild(BuildClock(ClockPlace::Panel));
     panel->AddChild(header);
 
     // Applications: the Apps window, which has the search.
@@ -1567,203 +1567,61 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildTaskbar(bool vert
 
 // ===== THE CLOCK =====
 
-std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildClock() {
-    // White on black (black on white in the light theme), at the top of an
-    // upright toolbar, in the display type the person chose on its right-click
-    // menu (DesktopSettings::clockStyle).
-    const std::string& style = settings_.clockStyle;
-    const bool analog = style == "analog" || style == "analog-date";
-    const bool withDate = style == "analog-date" || style == "digital-date";
-    const int height = analog ? (withDate ? kClockHeight : kClockFaceBox - 14)
-                              : (withDate ? kDigitalClockHeight + 14 : kDigitalClockHeight);
+ClockColors UltraDesktopWindow::BarClockColors() const {
+    // White on black, black on white in the light theme; the seconds in the
+    // look's accent.
+    return {Bars().clockBack, Bars().clockInk, Bars().clockTicks, PanelColors().link};
+}
 
-    auto clock = CreateContainer("Clock", 0, 0, 0, 0);
-    clock->SetBackgroundColor(Bars().clockBack);
-    clock->SetElementSize(CSSLayout::Dimension::Px(kInfoPanelWidth), CSSLayout::Dimension::Px(height));
-    clock->layoutItem.SetFlexShrink(0.0f);
-    clock->SetTooltip(TodayInWords());
+ClockPlace UltraDesktopWindow::ClockPlaceHere() const {
+    if (PanelLayout()) return ClockPlace::Panel;
+    return DockLayout() || !IsVerticalEdge(ToolbarSide()) ? ClockPlace::Lying : ClockPlace::Upright;
+}
 
-    // A left click opens the clock panel; a right click offers the display
-    // types.
-    const auto onClick = [this](const UCEvent& event) {
+std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildClock(ClockPlace place) {
+    at_->clock = std::make_unique<UltraDesktopToolbarClock>("Clock", place, BarClockColors());
+    // A left click opens the clock panel; a right click the clock's settings.
+    at_->clock->onPress = [this](const UCEvent& event) {
         if (event.type != UCEventType::MouseDown) return false;
         if (event.button == UCMouseButton::Left) {
             OpenClockPanel();
             return true;
         }
         if (event.button == UCMouseButton::Right) {
-            ShowClockMenu(event.pointerWindow.x, event.pointerWindow.y);
+            OpenClockSettings();
             return true;
         }
         return false;
     };
-    const auto place = [](UltraCanvasUIElement& element, float top, float elementHeight) {
-        if (!element.layoutItem.position) element.layoutItem.position = CSSLayout::Position();
-        element.layoutItem.position->left = CSSLayout::Dimension::Px(0);
-        element.layoutItem.position->top = CSSLayout::Dimension::Px(top);
-        element.layoutItem.SetPositionType(CSSLayout::PositionType::AbsoluteUI);
-        element.SetElementSize(Size2Df(static_cast<float>(kInfoPanelWidth), elementHeight));
-    };
-
-    float dateTop = 0;
-    if (analog) {
-        // The gauge element's analog clock, which ticks on a timer of its
-        // own: its face at the top of its box, the value zone below empty -
-        // the date goes there.
-        at_->clock = CreateGaugeDiagramElement("ClockFace", 0, 0, static_cast<float>(kInfoPanelWidth),
-                                           static_cast<float>(kClockFaceBox));
-        at_->clock->SetMode(GaugeMode::AnalogClock);
-        at_->clock->SetShowLabels(false);
-        at_->clock->SetBackgroundColor(Bars().clockBack);
-        at_->clock->SetClockHandColor(Bars().clockInk);
-        at_->clock->SetClockTickColor(Bars().clockTicks);
-        place(*at_->clock, 0, static_cast<float>(kClockFaceBox));
-        at_->clock->SetEventCallback(onClick);
-        clock->AddChild(at_->clock);
-        dateTop = 50;
-    } else {
-        const bool seconds = style == "digital-seconds";
-        at_->clockTime = CreateLabel("ClockTime", 0, 0, static_cast<float>(kInfoPanelWidth),
-                                 static_cast<float>(kDigitalClockHeight), TimeNow(seconds));
-        // As large as fits the bar's 48 px: "21:50" at 13 px bold,
-        // "21:50:33" at 9.5.
-        at_->clockTime->SetFontSize(seconds ? 9.5f : 13.0f);
-        at_->clockTime->SetFontWeight(FontWeight::Bold);
-        at_->clockTime->SetPadding(0);
-        at_->clockTime->SetTextColor(Bars().clockInk);
-        at_->clockTime->SetAlignment(TextAlignment::Center);
-        place(*at_->clockTime, 0, static_cast<float>(kDigitalClockHeight));
-        at_->clockTime->SetEventCallback(onClick);
-        clock->AddChild(at_->clockTime);
-        dateTop = static_cast<float>(kDigitalClockHeight) - 4;
-    }
-
-    if (withDate) {
-        at_->clockDate = CreateLabel("ClockDate", 0, 0, static_cast<float>(kInfoPanelWidth), 16, TodayShort());
-        at_->clockDate->SetFontSize(9.0f);
-        at_->clockDate->SetPadding(0);
-        at_->clockDate->SetTextColor(Bars().clockInk);
-        at_->clockDate->SetAlignment(TextAlignment::Center);
-        place(*at_->clockDate, dateTop, 16);
-        at_->clockDate->SetEventCallback(onClick);
-        clock->AddChild(at_->clockDate);
-    }
-    at_->clockStamp.clear();
-    UpdateClockHere();
-    return clock;
+    at_->clock->Show(settings_.clock);
+    return at_->clock->Element();
 }
 
-// The clock of a strip and of the panel layout: the time over the date, white
-// on black, in a box at the strip's end or in the panel's head. The analog
-// styles show here as the digital ones (the face needs an upright bar's box).
-std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildFlatClock(bool inPanel) {
-    const std::string& style = settings_.clockStyle;
-    const bool seconds = style == "digital-seconds";
-    const bool withDate = style == "analog-date" || style == "digital-date";
-    const float width = inPanel ? 92.0f : 84.0f;
-    const float height = inPanel ? 44.0f : static_cast<float>(kStripHeight);
-
-    auto clock = CreateContainer("Clock", 0, 0, 0, 0);
-    clock->SetBackgroundColor(Bars().clockBack);
-    if (inPanel) clock->SetBorderRadius(8);
-    clock->SetElementSize(CSSLayout::Dimension::Px(width), CSSLayout::Dimension::Px(height));
-    clock->layout.SetFlexColumn()
-            .SetFlexAlignItems(CSSLayout::AlignItems::Stretch)
-            .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
-    clock->layoutItem.SetFlexShrink(0.0f);
-    clock->SetTooltip(TodayInWords());
-
-    const auto onClick = [this](const UCEvent& event) {
-        if (event.type != UCEventType::MouseDown) return false;
-        if (event.button == UCMouseButton::Left) {
-            OpenClockPanel();
-            return true;
-        }
-        if (event.button == UCMouseButton::Right) {
-            ShowClockMenu(event.pointerWindow.x, event.pointerWindow.y);
-            return true;
-        }
-        return false;
-    };
-    at_->clockTime = CreateLabel("ClockTime", 0, 0, width, 20, TimeNow(seconds));
-    at_->clockTime->SetFontSize(seconds ? 13.0f : 15.0f);
-    at_->clockTime->SetFontWeight(FontWeight::Bold);
-    at_->clockTime->SetPadding(0);
-    at_->clockTime->SetTextColor(Bars().clockInk);
-    at_->clockTime->SetAlignment(TextAlignment::Center);
-    at_->clockTime->SetEventCallback(onClick);
-    at_->clockTime->layoutItem.SetFlexShrink(0.0f);
-    clock->AddChild(at_->clockTime);
-    if (withDate) {
-        at_->clockDate = CreateLabel("ClockDate", 0, 0, width, 14, TodayShort());
-        at_->clockDate->SetFontSize(9.5f);
-        at_->clockDate->SetPadding(0);
-        at_->clockDate->SetTextColor(Bars().clockInk);
-        at_->clockDate->SetAlignment(TextAlignment::Center);
-        at_->clockDate->SetEventCallback(onClick);
-        at_->clockDate->layoutItem.SetFlexShrink(0.0f);
-        clock->AddChild(at_->clockDate);
-    }
-    at_->clockStamp.clear();
-    UpdateClockHere();
-    return clock;
-}
-
-// The words change once a minute (the digital clock with seconds once a
-// second); the analog face redraws itself every second.
+// The words change once a minute; the clock itself keeps time on its own.
 void UltraDesktopWindow::UpdateClock() {
-    ForEachScreen([this]() { UpdateClockHere(); });
+    ForEachScreen([this]() {
+        if (at_->clock) at_->clock->Update();
+    });
 }
 
-void UltraDesktopWindow::UpdateClockHere() {
-    if (!at_->clock && !at_->clockTime) return;
-    const bool seconds = settings_.clockStyle == "digital-seconds";
-    const std::string stamp = TimeNow(seconds);
-    if (stamp == at_->clockStamp) return;
-    at_->clockStamp = stamp;
-    const std::string words = TodayInWords() + ", " + TimeNow();
-    if (at_->clock) at_->clock->SetTooltip(words);
-    if (at_->clockTime) {
-        at_->clockTime->SetText(stamp);
-        at_->clockTime->SetTooltip(words);
+void UltraDesktopWindow::OpenClockSettings() {
+    if (clockSettings_ && clockSettings_->IsOpen()) {
+        clockSettings_->Raise();
+        return;
     }
-    if (at_->clockDate) {
-        at_->clockDate->SetTooltip(words);
-        at_->clockDate->SetText(TodayShort());
-    }
+    clockSettings_ = std::make_unique<UltraDesktopClockSettings>();
+    clockSettings_->Open(at_->window.get(), settings_.clock, ClockPlaceHere(), BarClockColors(),
+                         [this](const ClockSettings& clock) { SetClock(clock); });
 }
 
-void UltraDesktopWindow::ShowClockMenu(int windowX, int windowY) {
-    if (!at_->window) return;
-    struct Choice {
-        const char* style;
-        std::string label;
-    };
-    // Built on each call: Tr needs literal keys and the language in use now.
-    const Choice kChoices[] = {
-        {"analog-date", Tr("Analog clock with the date")},
-        {"analog", Tr("Analog clock")},
-        {"digital-date", Tr("Digital clock with the date")},
-        {"digital", Tr("Digital clock")},
-        {"digital-seconds", Tr("Digital clock with seconds")},
-    };
-    popupMenu_ = std::make_shared<UltraCanvasMenu>("ClockMenu", 0, 0, 240, 0);
-    popupMenu_->SetMenuType(MenuType::PopupMenu);
-    popupMenu_->AddItem(MenuItemData::Header(Tr("Clock")));
-    for (const Choice& choice : kChoices) {
-        const std::string style = choice.style;
-        popupMenu_->AddItem(MenuItemData::Radio(choice.label, 1, settings_.clockStyle == style, [this, style]() {
-            if (settings_.clockStyle == style) return;
-            settings_.clockStyle = style;
-            SaveSettings();
-            BuildLayout();
-            RefreshDesktops();
-        }));
-    }
-    popupMenu_->AddItem(MenuItemData::Separator());
-    popupMenu_->AddItem(MenuItemData::Action(Tr("Calendar and clock..."), OnThisScreen([this]() { OpenClockPanel(); })));
-    PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *at_->window, settings);
+void UltraDesktopWindow::SetClock(const ClockSettings& clock) {
+    if (settings_.clock == clock) return;
+    settings_.clock = clock;
+    SaveSettings();
+    // In place: the bars stay as they are, only the clock is another one.
+    ForEachScreen([this]() {
+        if (at_->clock) at_->clock->Show(settings_.clock);
+    });
 }
 
 void UltraDesktopWindow::ShowBatteryMenu(int windowX, int windowY) {
@@ -1806,15 +1664,11 @@ void UltraDesktopWindow::OpenClockPanel() {
         clockPanel_->Close();
         return;
     }
+    clockPanel_->SetClock(settings_.clock);
+    clockPanel_->onSettings = [this]() { OpenClockSettings(); };
     // Beside an upright toolbar, level with the clock at its top; under or
     // above the strip's clock; beside the panel's.
-    UltraCanvasUIElement* face = at_->clock ? static_cast<UltraCanvasUIElement*>(at_->clock.get())
-                                        : static_cast<UltraCanvasUIElement*>(at_->clockTime.get());
-    if (face && !at_->clock && face->GetParentContainer() &&
-        (DockLayout() || PanelLayout() || !IsVerticalEdge(ToolbarSide()))) {
-        face = face->GetParentContainer();   // the whole box, not the time's line
-    }
-    const Rect2Df bounds = face ? face->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
+    const Rect2Df bounds = at_->clock ? at_->clock->Element()->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
     OpenBeside(*clockPanel_, bounds, 0);
 }
 
@@ -1952,10 +1806,7 @@ void UltraDesktopWindow::OpenWeatherPanel() {
     // clock. The widget board asks for it too, on a screen with neither.
     UseToolbarScreen();
     UltraCanvasUIElement* anchor = at_->weatherItem.get();
-    if (!anchor) {
-        anchor = at_->clock ? static_cast<UltraCanvasUIElement*>(at_->clock.get())
-                        : static_cast<UltraCanvasUIElement*>(at_->clockTime.get());
-    }
+    if (!anchor && at_->clock) anchor = at_->clock->Element().get();
     const Rect2Df bounds = anchor ? anchor->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
     OpenBeside(*weatherPanel_, bounds, 0);
 }
@@ -2721,7 +2572,7 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildToolbar() {
     bar->layoutItem.SetFlexShrink(0.0f);
 
     // The clock at the top of the bar, above the organiser.
-    bar->AddChild(BuildClock());
+    bar->AddChild(BuildClock(ClockPlace::Upright));
     // The weather under it, in the clock's colours.
     if (settings_.widgets.weatherOnBar) bar->AddChild(BuildWeatherItem(false));
 

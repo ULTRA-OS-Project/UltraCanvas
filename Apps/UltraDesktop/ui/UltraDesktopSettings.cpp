@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.45.0 - clock (ClockSettings) in place of clockStyle, taken over from an older file
 // Version: 0.44.0 - a widget kind "radio": the station, the stations listed and the volume
 // Version: 0.43.0 - a first board that fills the screen (DefaultBoard, LayOutFirstBoard, firstBoard); a
 //                  weather card's own place; the clock card's designs; news with their text at first
@@ -64,6 +65,7 @@
 #include "UltraDesktopIdleWatch.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
+#include "Plugins/Diagrams/UltraCanvasGaugeClockDesigns.h"   // the clock designs' ids
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSettingsFolder.h"   // UltraCanvasDesktopSettingsFolder
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -196,7 +198,13 @@ std::string DesktopSettings::ToJson() const {
     root.Set("liveEarthHighResolution", liveEarthHighResolution);
     root.Set("ramDiscPath", ramDiscPath);
     root.Set("filerProgram", filerProgram);
-    root.Set("clockStyle", clockStyle);
+    JSONValue clockJson = JSONValue::MakeObject();
+    clockJson.Set("design", clock.design);
+    clockJson.Set("seconds", clock.seconds);
+    clockJson.Set("hours", clock.hours);
+    clockJson.Set("date", clock.date);
+    clockJson.Set("weekday", clock.weekday);
+    root.Set("clock", std::move(clockJson));
     root.Set("theme", theme);
     root.Set("dropFilesOn", dropFilesOn);
     root.Set("batteryPercent", batteryPercent);
@@ -283,6 +291,7 @@ std::string DesktopSettings::ToJson() const {
             card.Set("symbols", std::move(symbols));
         }
         if (!w.display.empty()) card.Set("display", w.display);
+        if (w.kind == "clock") card.Set("seconds", w.seconds);
         if (!w.base.empty()) card.Set("base", w.base);
         if (w.kind == "currencies") card.Set("amount", w.amount);
         if (w.IsPlaced()) {
@@ -437,8 +446,22 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     for (size_t i = 0; i < onBar.GetSize(); ++i) {
         loaded.SetTrayIconOnBar(onBar.At(i).GetString(), true);   // once each
     }
-    const std::string clock = root.Get("clockStyle").GetString(loaded.clockStyle);
-    if (IsClockStyle(clock)) loaded.clockStyle = clock;
+    const JSONValue& clockJson = root.Get("clock");
+    if (clockJson.IsObject()) {
+        ClockSettings& clock = loaded.clock;
+        const std::string design = clockJson.Get("design").GetString(clock.design);
+        if (ClockSettings::IsDesign(design)) clock.design = design;
+        clock.seconds = clockJson.Get("seconds").GetBoolean(clock.seconds);
+        const std::string hours = clockJson.Get("hours").GetString(clock.hours);
+        if (ClockSettings::IsHours(hours)) clock.hours = hours;
+        const std::string date = clockJson.Get("date").GetString(clock.date);
+        if (ClockSettings::IsDate(date)) clock.date = date;
+        const std::string weekday = clockJson.Get("weekday").GetString(clock.weekday);
+        if (ClockSettings::IsWeekday(weekday)) clock.weekday = weekday;
+    } else {
+        // A file from before the clock had settings of its own.
+        loaded.clock = ClockSettings::FromStyle(root.Get("clockStyle").GetString());
+    }
     const std::string theme = root.Get("theme").GetString(loaded.theme);
     if (IsTheme(theme)) loaded.theme = theme;
     const std::string drop = root.Get("dropFilesOn").GetString(loaded.dropFilesOn);
@@ -527,6 +550,7 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
                 }
                 const std::string display = card.Get("display").GetString();
                 if (WidgetSettings::IsWidgetDisplay(kind, display)) w.display = display;
+                w.seconds = card.Get("seconds").GetBoolean(true);
                 if (kind == "currencies") {
                     const std::string base = card.Get("base").GetString();
                     if (WidgetSettings::IsCurrencyCode(base)) w.base = base;
@@ -733,9 +757,31 @@ bool DesktopSettings::LastUsedFirst(bool vertical) const {
     return vertical ? appOrderVertical == "top" : appOrderHorizontal == "left";
 }
 
-bool DesktopSettings::IsClockStyle(const std::string& style) {
-    return style == "analog-date" || style == "analog" || style == "digital-date" || style == "digital" ||
-           style == "digital-seconds";
+bool ClockSettings::IsDesign(const std::string& design) {
+    UltraCanvas::GaugeClockDesign known;
+    return UltraCanvas::GetGaugeClockDesignById(design, known);
+}
+
+bool ClockSettings::IsHours(const std::string& hours) {
+    return hours == "region" || hours == "24" || hours == "12";
+}
+
+bool ClockSettings::IsDate(const std::string& date) {
+    return date == "none" || date == "short" || date == "numbers" || date == "year";
+}
+
+bool ClockSettings::IsWeekday(const std::string& weekday) {
+    return weekday == "none" || weekday == "short" || weekday == "long";
+}
+
+ClockSettings ClockSettings::FromStyle(const std::string& style) {
+    ClockSettings clock;
+    if (style.rfind("digital", 0) == 0) {
+        clock.design = "figures";
+        clock.seconds = style == "digital-seconds";
+    }
+    if (style == "analog" || style == "digital" || style == "digital-seconds") clock.date = "none";
+    return clock;
 }
 
 bool DesktopSettings::IsTheme(const std::string& theme) {
@@ -1028,10 +1074,7 @@ bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string&
     }
     if (kind == "co2") return display == "history" || display == "recent";
     if (kind == "news") return display == "short" || display == "full" || display == "summary";
-    if (kind == "clock") {
-        return display == "classic" || display == "station" || display == "minimal" || display == "roman" ||
-               display == "digital" || display == "rings";
-    }
+    if (kind == "clock") return ClockSettings::IsDesign(display);
     return false;
 }
 
