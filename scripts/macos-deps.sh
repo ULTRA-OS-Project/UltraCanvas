@@ -27,7 +27,8 @@
 #                          instead of stopping at the first
 #   UC_VCPKG_ONLY_DOWNLOADS=1  download every port's sources and tools and build
 #                          nothing (vcpkg install --only-downloads); prints no
-#                          prefix. CI runs it to fill its asset cache.
+#                          prefix, and fails when a source is missing. CI runs
+#                          it to fill its asset cache.
 #   VCPKG_BINARY_SOURCES   vcpkg's own binary cache setting (CI points it at a
 #                          directory it restores and saves between runs)
 #   X_VCPKG_ASSET_SOURCES  vcpkg's asset cache setting: where downloaded sources
@@ -153,12 +154,34 @@ if [ "${UC_VCPKG_ONLY_DOWNLOADS:-}" = "1" ]; then
 fi
 
 # Sources from mirrors before vcpkg asks its own hosts: GNU archives from
-# other GNU mirrors, FreeType from its GitHub mirror when gitlab.freedesktop.org
-# refuses with 429 (scripts/vcpkg_seed_gnu_sources.py). vcpkg takes a file in
-# its downloads folder whose SHA512 is the port's; the helper never fails the
-# build, vcpkg then tries itself as before.
+# other GNU mirrors; FreeType, fontconfig and pixman from GitHub, since
+# gitlab.freedesktop.org refuses now and then (scripts/vcpkg_seed_gnu_sources.py).
+# They go into the asset cache when that is a folder - vcpkg does not add to it
+# what it finds in its downloads folder, and CI would save it without them -
+# else into the downloads folder. vcpkg takes a file from either whose SHA512
+# is the port's; the helper never fails the build, vcpkg then tries itself as
+# before.
+asset_cache=$(sed -nE 's|^(.*;)?x-azurl,file://([^,;]+).*$|\2|p' <<<"${X_VCPKG_ASSET_SOURCES:-}")
+if [ -n "$asset_cache" ]; then
+    seed_into=(--asset-cache "$asset_cache")
+else
+    seed_into=(--downloads "${VCPKG_DOWNLOADS:-$VCPKG_ROOT/downloads}")
+fi
 python3 "$ROOT/scripts/vcpkg_seed_gnu_sources.py" --vcpkg-root "$VCPKG_ROOT" --manifest "$DEPS_DIR" \
-    --downloads "${VCPKG_DOWNLOADS:-$VCPKG_ROOT/downloads}" --overlay "$DEPS_DIR/ports" >&2 || true
+    "${seed_into[@]}" --overlay "$DEPS_DIR/ports" >&2 || true
+
+# The ports whose source did not download, from the log $1 of an
+# --only-downloads run. vcpkg ends such a run with success whatever is missing:
+# nothing is built, so every port stops early, one whose download failed like
+# all the others, and only the port's own message tells them apart.
+missing_sources() {
+    awk '
+        /^Building [a-z0-9]/ { port = $2; sub(/[^a-z0-9-].*$/, "", port) }
+        /Download failed, halting portfile/ ||
+        /existing downloaded file had an unexpected hash/ ||
+        /Command failed: .*git"? fetch / { if (!(port in named)) { named[port] = 1; print port } }
+    ' "$1"
+}
 
 if [ "$only_downloads" = 1 ]; then
     echo "macos-deps: downloading the sources for $triplet (building nothing)" >&2
@@ -195,7 +218,14 @@ if ! env -u CMAKE_APPLE_SILICON_PROCESSOR -u CMAKE_OSX_ARCHITECTURES \
     exit 1
 fi
 
+# On pull request #1691 vcpkg ended with success without pixman's source: CI
+# saved an asset cache that lacked it, and no later run would have filled it.
 if [ "$only_downloads" = 1 ]; then
+    missing=$(missing_sources "$vcpkg_log" | tr '\n' ' ')
+    if [ -n "$missing" ]; then
+        echo "macos-deps: not every source downloaded, missing: $missing" >&2
+        exit 1
+    fi
     echo "macos-deps: every source downloaded" >&2
     exit 0
 fi
