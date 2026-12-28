@@ -29,6 +29,7 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasSlider.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasWindow.h"
 
 #include <cmath>
@@ -217,9 +218,10 @@ void TestKeys(Harness& h, KeyLog& page) {
 }
 
 // ===== EVERY STYLE =====
-void TestStyles(Harness& h, KeyLog& page) {
-    std::cerr << "\n--- Every style ---" << std::endl;
-    const Color mark(255, 0, 255);
+// `mark` is the ring's colour looked for. It has to stand out 3:1 from the
+// theme's tracks and handles, or the slider draws the text's colour instead.
+void TestStyles(Harness& h, KeyLog& page, const std::string& look, const Color& mark) {
+    std::cerr << "\n--- Every style, " << look << " ---" << std::endl;
     struct Style { const char* name; SliderStyle style; float w, h; };
     const Style styles[] = {
         {"Horizontal", SliderStyle::Horizontal, 200, 24}, {"Vertical", SliderStyle::Vertical, 24, 200},
@@ -260,6 +262,24 @@ void TestStyles(Harness& h, KeyLog& page) {
              !DisplayTest::RowShows(h.window, Bounds(*slider), mark));
         page.RemoveChild(slider);
     }
+
+    // A ring too faint for the field it is drawn on takes the text's colour,
+    // all the way round.
+    auto faint = CreateSlider("faint", 40, 40, 200, 24);
+    faint->SetSliderStyle(SliderStyle::Field);
+    faint->GetStyle().trackColor = Color(220, 220, 220);
+    faint->GetStyle().focusRingColor = Color(255, 0, 255);
+    faint->GetStyle().textColor = Color(0, 90, 0);
+    faint->GetStyle().cornerRadius = 0.0f;
+    page.AddChild(faint);
+    h.Frame();
+    const int sidesBefore = DisplayTest::RingSides(h.window, Bounds(*faint), Color(0, 90, 0));
+    faint->SetFocus(true);
+    h.Frame();
+    TEST("a ring too faint for its field takes the text's colour",
+         sidesBefore == 0 && DisplayTest::RingSides(h.window, Bounds(*faint), Color(0, 90, 0)) == 4 &&
+         !DisplayTest::RowShows(h.window, Bounds(*faint), Color(255, 0, 255)));
+    page.RemoveChild(faint);
 
     // The rim follows every handle's shape.
     const SliderHandleShape shapes[] = {
@@ -450,6 +470,8 @@ int main() {
     UltraCanvasApplication app;
     if (!app.Initialize("SliderKeyboardTest")) SKIP_ALL("application would not initialise");
 
+    // The theme is the test's, not the one this machine is set to.
+    UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Light());
     WindowConfig cfg;
     cfg.title = "SliderKeyboardTest";
     cfg.width = 600;
@@ -465,7 +487,10 @@ int main() {
     h.Frame();
 
     TestKeys(h, *page);
-    TestStyles(h, *page);
+    TestStyles(h, *page, "light", Color(170, 0, 170));
+    UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Dark());
+    TestStyles(h, *page, "dark", Color(255, 0, 255));
+    UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Light());
     TestTab(h, *page);
     TestRange(h, *page);
     TestBesideCanvas(h, *page);
