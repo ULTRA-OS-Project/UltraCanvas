@@ -1,5 +1,6 @@
 // OS/MSWindows/UltraCanvasWindowsDiagnostics.h
 // Startup and crash diagnostics for Windows builds.
+// Version: 1.3.1 - the crash dump is written by a thread of the reporter's (comment)
 // Version: 1.3.0 - the crash reporter also reports abort(), std::terminate(), a corrupted heap
 //                  and a stack overflow of the interface's thread
 // Version: 1.2.1 - the dump folder's rule is UltraCanvasCrashDumpFolder() (comment)

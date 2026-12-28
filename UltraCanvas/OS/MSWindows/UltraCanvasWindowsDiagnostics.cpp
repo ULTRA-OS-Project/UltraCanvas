@@ -1,5 +1,7 @@
 // OS/MSWindows/UltraCanvasWindowsDiagnostics.cpp
 // Startup and crash diagnostics for Windows builds. See the header for why.
+// Version: 1.3.1 - a thread of its own writes the crash dump, not the crashed one, which
+//                  could hang there on what a stack overflow had left it
 // Version: 1.3.0 - a program that ends itself (abort(), std::terminate(), a GLib fatal error)
 //                  and a corrupted heap are reported and dumped too: neither reaches the
 //                  unhandled-exception filter. A stack overflow of the interface's thread
@@ -493,8 +495,9 @@ namespace UltraCanvas {
         // no writer, no folder, or the write failed: the report then says
         // so instead of naming a file that is not there.
         // `kind` goes after the application's name: "-exit" for the exit
-        // watchdog's dump, empty for a crash.
-        bool WriteCrashDump(EXCEPTION_POINTERS* info, const wchar_t* kind = L"") {
+        // watchdog's dump, empty for a crash. `crashedThread` is the thread
+        // `info` belongs to.
+        bool WriteDumpFile(EXCEPTION_POINTERS* info, DWORD crashedThread, const wchar_t* kind) {
             gCrashDumpPath[0] = L'\0';
             if (!gMiniDumpWriteDump || !gCrashDumpDir[0]) return false;
 
@@ -517,7 +520,7 @@ namespace UltraCanvas {
             if (file == INVALID_HANDLE_VALUE) { gCrashDumpPath[0] = L'\0'; return false; }
 
             MINIDUMP_EXCEPTION_INFORMATION exception = {};
-            exception.ThreadId = GetCurrentThreadId();
+            exception.ThreadId = crashedThread;
             exception.ExceptionPointers = info;
             exception.ClientPointers = FALSE;
             const BOOL ok = gMiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file,
@@ -530,6 +533,66 @@ namespace UltraCanvas {
                 return false;
             }
             return true;
+        }
+
+        // The dump is written by a thread of its own, not by the one that
+        // crashed: MiniDumpWriteDump may need more stack than a stack overflow
+        // leaves (kCrashStackReserve), and a second overflow in the middle of
+        // it hung the program instead of ending it. Microsoft asks for another
+        // thread too. It is started with the reporter, while the process is
+        // healthy - a new thread waits for the loader lock, which the crashed
+        // one may hold - and sleeps until there is something to write.
+        struct DumpRequest {
+            EXCEPTION_POINTERS* info = nullptr;
+            const wchar_t* kind = L"";
+            DWORD crashedThread = 0;
+            bool written = false;
+        };
+        DumpRequest gDumpRequest;
+        SRWLOCK gDumpRequestLock = SRWLOCK_INIT;   // one dump at a time
+        HANDLE gDumpWanted = nullptr;              // auto-reset events
+        HANDLE gDumpDone = nullptr;
+        DWORD gDumpThreadId = 0;                   // 0 = there is no such thread
+
+        DWORD WINAPI DumpWriterMain(void*) {
+            while (WaitForSingleObject(gDumpWanted, INFINITE) == WAIT_OBJECT_0) {
+                gDumpRequest.written =
+                    WriteDumpFile(gDumpRequest.info, gDumpRequest.crashedThread, gDumpRequest.kind);
+                SetEvent(gDumpDone);
+            }
+            return 0;
+        }
+
+        // Once, however often the reporter is installed.
+        void StartDumpWriter() {
+            if (gDumpThreadId) return;
+            if (!gDumpWanted) gDumpWanted = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+            if (!gDumpDone) gDumpDone = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+            if (!gDumpWanted || !gDumpDone) return;
+            if (HANDLE thread = CreateThread(nullptr, 0, DumpWriterMain, nullptr, 0, &gDumpThreadId)) {
+                CloseHandle(thread);
+            } else {
+                gDumpThreadId = 0;
+            }
+        }
+
+        // Writes the dump for the calling thread; WriteDumpFile() says what
+        // comes of it.
+        bool WriteCrashDump(EXCEPTION_POINTERS* info, const wchar_t* kind = L"") {
+            const DWORD self = GetCurrentThreadId();
+            // The writer itself crashed: nobody is left to ask.
+            if (self == gDumpThreadId) { gCrashDumpPath[0] = L'\0'; return false; }
+            AcquireSRWLockExclusive(&gDumpRequestLock);
+            bool written = false;
+            if (gDumpThreadId) {
+                gDumpRequest = {info, kind, self, false};
+                written = SignalObjectAndWait(gDumpWanted, gDumpDone, INFINITE, FALSE) == WAIT_OBJECT_0 &&
+                          gDumpRequest.written;
+            } else {
+                written = WriteDumpFile(info, self, kind);
+            }
+            ReleaseSRWLockExclusive(&gDumpRequestLock);
+            return written;
         }
 
         // The dump folder: UltraCanvasCrashDumpFolder() - ULTRACANVAS_CRASH_DUMP_DIR
@@ -1556,6 +1619,7 @@ namespace UltraCanvas {
             gCrashDumpBaseName[n] = L'\0';
         }
         if (!EnvFlagSet("ULTRACANVAS_NO_CRASH_DUMP")) PrepareCrashDumpDir();
+        if (gMiniDumpWriteDump && gCrashDumpDir[0]) StartDumpWriter();
 
         // Resolve the log path here rather than asking the debug sink for it:
         // the crash path must not touch the sink's stream or its mutex. Only a
