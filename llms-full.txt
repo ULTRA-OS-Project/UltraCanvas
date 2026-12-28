@@ -1934,11 +1934,20 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`UltraFilerDeviceProvider.h`). See
   `Docs/UltraCanvas/UltraCanvasPortableDevices.md`.
 
+- **UltraCanvasPictureDecodeQueue** (`UltraCanvasPictureDecodeQueue.h`) — the
+  pictures a scrolling view draws, decoded on worker threads to the exact
+  pixels they cover and kept within a budget: `Find` (a lookup, never a
+  decode), `Want` (the most urgent first, in place of what was asked before),
+  `Forget`, `SetBudget`. Used by UltraCanvasAlbum
+  (`AlbumConfig::decodeInBackground`). See
+  `Docs/UltraCanvas/UltraCanvasPictureDecodeQueue.md`.
+
 - **UltraCanvasPhotoLibrary** (`UltraCanvasPhotoLibrary.h`) — the photos and
-  videos of the device, read only, behind the platform's permission: `Open`,
+  videos of the device, behind the platform's permission: `Open`,
   `GetAccess` / `RequestAccess` / `OpenAccessSettings` (`PhotoLibraryAccess`:
   NotAsked, Denied, Blocked, Limited - Android 14's chosen photos - , Full),
-  `ListItems` (newest first), `RequestThumbnail`, `RequestFile`, `onChanged`;
+  `ListItems` (newest first), `RequestThumbnail`, `RequestFile`, `Perform`
+  (share, trash, favourite; `CanPerform`), `onChanged`;
   every call and answer on the UI thread. Backends: Android's MediaStore
   (`OS/Android/UltraCanvasAndroidPhotoLibrary.cpp` with `PhotoLibrary.java`);
   the Pictures and Videos folders on desktops
@@ -13155,6 +13164,7 @@ FILE: Docs/UltraCanvas/UltraCanvasAlbumExamples.md
   - [Items](#items)
   - [Automatic video poster frames](#automatic-video-poster-frames)
   - [Thumbnails on demand](#thumbnails-on-demand)
+  - [Pictures decoded in the background](#pictures-decoded-in-the-background)
   - [Pictures saved over](#pictures-saved-over)
   - [Configuration](#configuration)
   - [Section headers](#section-headers)
@@ -13339,6 +13349,18 @@ album->onThumbnailNeeded = [&](size_t index) { wanted.push_back(index); };
 album->SetItemThumbnail(7, "/path/to/cache/7.jpg");
 ```
 
+A grid pinched to one or two in a row draws its tiles several times larger. An
+app that makes thumbnails in more than one size says what each was made for
+(`AlbumItem::thumbnailSide`, the last argument of `SetItemThumbnail`) and is
+told when a tile is drawn more than a quarter larger than that; the thumbnail
+it has stays until the sharper one comes:
+
+```cpp
+album->onSharperThumbnailNeeded = [&](size_t index, int side) { wanted.push_back(index); };
+
+album->SetItemThumbnail(7, "/path/to/cache/7-1024.jpg", 1024);
+```
+
 - It is called **while the album paints**, for each visible tile without a
   readable thumbnail, first to last, then for the tiles of one view's height
   above and below. Note the index and do the work after the paint
@@ -13352,6 +13374,34 @@ album->SetItemThumbnail(7, "/path/to/cache/7.jpg");
 
 `Apps/UltraAlbum` does this with
 [`UltraCanvasPhotoLibrary`](UltraCanvasPhotoLibrary.md) and a cache on disk.
+
+### Pictures decoded in the background
+
+A tile's picture is read and decoded in the paint that first draws it. For a
+page of an album that is not seen; in a scroll through hundreds, on a phone's
+sharp screen, each new row stops the picture for some hundredths of a second.
+`decodeInBackground` moves that to worker threads:
+
+```cpp
+AlbumConfig cfg = album->GetConfig();
+cfg.decodeInBackground = true;
+album->SetConfig(cfg);
+```
+
+- A tile stays quiet until its picture is there; the ones in view come first,
+  then those within a view's height, in the direction of the scroll first. A
+  scroll at a finger's speed finds them ready.
+- Each is decoded once, to exactly the screen pixels its tile covers, and
+  copied from then on. The album keeps about eight views of them (32 to 128
+  MB; [`UltraCanvasPictureDecodeQueue`](UltraCanvasPictureDecodeQueue.md)).
+- A tile that changes its size - a pinch - shows the picture it has,
+  enlarged, until the sharp one is ready.
+- Give the items their `aspectRatio`. A layout that follows the shape of the
+  pictures reads each file whose shape it is not told, on the UI thread.
+- `GetPicturesWaiting()` counts what is still being decoded.
+
+It is off by default: an album of a few pictures is painted complete the first
+time without it.
 
 ### Pictures saved over
 
@@ -13376,6 +13426,7 @@ cfg.targetImageWidth = 220;   // used when sizingMode == ImageSize
 cfg.pinchItemsPerRow    = true;   // two fingers change itemsPerRow (default off) ...
 cfg.pinchMinItemsPerRow = 3;      // ... between these two
 cfg.pinchMaxItemsPerRow = 7;
+cfg.wholeAtOnePerRow    = true;   // Uniform Grid, one per row: each picture in its own proportions (default off)
 cfg.holdToSelect     = true;      // a finger's hold on a tile starts selecting (default off)
 cfg.fastScrollHandle = true;      // a handle a finger can drag, not the thin bar (default off)
 cfg.fastScrollHideMs = 1500;      // it hides this long after a scroll; 0 = always there
@@ -13601,6 +13652,7 @@ std::function<void(const std::vector<size_t>&)> onSelectionChanged;
 std::function<void(bool)> onSelectingChanged;     // the selecting state began / ended
 std::function<void(int)> onItemsPerRowPinched;   // a pinch changed the items per row to this many
 std::function<void(size_t)> onThumbnailNeeded;   // a tile in view has no thumbnail (called while painting)
+std::function<void(size_t, int)> onSharperThumbnailNeeded;   // ... or one too small for how large it is drawn: the side needed
 std::function<std::string(size_t)> fastScrollLabel;  // what the handle's label reads for the item at the top
 ```
 
@@ -48674,7 +48726,7 @@ come from it too.
 - Header: `UltraCanvas/include/UltraCanvasHostAppearance.h` (header-only, pure)
 - The settings file: `UltraCanvas/include/UltraCanvasAppearanceSettings.h` (`Appearance.conf`, applied over the host on every read)
 - Application: `GetHostAppearance`, `RefreshHostAppearance`, `ScheduleHostAppearanceRefresh`, `AddHostAppearanceHandler` / `RemoveHostAppearanceHandler` (`UltraCanvasApplication.h`)
-- Platform code: `OS/MSWindows/UltraCanvasWindowsHostAppearance.cpp`, `OS/MacOS/UltraCanvasMacOSHostAppearance.mm`, `OS/Linux/UltraCanvasLinuxHostAppearance.cpp` with `UltraCanvasLinuxHostAppearanceWatch.cpp` (X11 and Wayland, the BSDs with them), `OS/WASM/UltraCanvasWASMApplication.cpp`; Android answers the default with its font detectors' fonts
+- Platform code: `OS/MSWindows/UltraCanvasWindowsHostAppearance.cpp`, `OS/MacOS/UltraCanvasMacOSHostAppearance.mm`, `OS/Linux/UltraCanvasLinuxHostAppearance.cpp` with `UltraCanvasLinuxHostAppearanceWatch.cpp` (X11 and Wayland, the BSDs with them), `OS/WASM/UltraCanvasWASMApplication.cpp`; `OS/Android/UltraCanvasAndroidApplication.cpp`; `OS/iOS/UltraCanvasiOSApplication.mm`
 - Tests: `Tests/HostAppearanceTest.cpp` (target `HostAppearanceTest`, no display), `Tests/LinuxHostAppearanceTest.cpp` (`LinuxHostAppearanceTest`, the Linux detector against a made-up config home, no display, no session)
 
 ## Contents
@@ -48754,7 +48806,8 @@ hand-painted panel reads the new roles from `UltraCanvasTheme::Current()`.
 | macOS | `NSApp.effectiveAppearance` best match of Aqua / DarkAqua (10.14); `NSWorkspace` `accessibilityDisplayShouldIncreaseContrast`, `...ShouldReduceMotion` | `NSColor.controlAccentColor` in sRGB (10.14) | the system font and the system monospace; scale 1.0, macOS scales the display | KVO on `effectiveAppearance`, `NSSystemColorsDidChangeNotification`, `NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification`, installed once `NSApp` exists |
 | Linux, BSD (X11 and Wayland) | the portal's `org.freedesktop.appearance color-scheme` over the session bus first (every modern desktop answers it); then GSettings `color-scheme` (`prefer-dark`) and `gtk-theme`, the XSETTINGS manager's `Net/ThemeName` (X11), `settings.ini`'s `gtk-application-prefer-dark-theme` and `gtk-theme-name`, `kdeglobals`' `ColorScheme` and `[Colors:Window] BackgroundNormal` (dark under half luminance) - the KDE file first in a KDE session; high contrast from GSettings `org.gnome.desktop.a11y.interface high-contrast` or a theme named HighContrast; motion from GSettings `enable-animations`, XSETTINGS `Gtk/EnableAnimations` or `kdeglobals`' `AnimationDurationFactor` | GSettings `accent-color` (GNOME 47's names) or `kdeglobals`' `AccentColor` | the font detectors ([`UltraCanvasSystemFont.md`](UltraCanvasSystemFont.md)); GSettings `text-scaling-factor` | `PropertyNotify` on the XSETTINGS manager's window (X11); `UltraCanvasFolderWatcher` on `~/.config`, `~/.config/dconf` (GSettings' database, the portal on GNOME), `gtk-4.0/` and `gtk-3.0/` |
 | WebAssembly | `prefers-color-scheme: dark`, `prefers-contrast: more`, `prefers-reduced-motion: reduce` | none | the bundled fonts | the media queries' `change` events |
-| Android | light (its own backend is to come) | none | the font detectors | none yet |
+| Android | the configuration's night mode; contrast and motion are not read | none | Roboto 12 (the 16 sp of Android's own texts) and Droid Sans Mono 12; `Configuration.fontScale` (Settings, Display, Font size) | `APP_CMD_CONFIG_CHANGED`, where the manifest's `configChanges` names `uiMode` and `fontScale` - otherwise Android starts the activity anew |
+| iOS | `UITraitCollection` `userInterfaceStyle`, `accessibilityContrast` or Darken Colors, Reduce Motion | the app's tint colour | the bundled Ubuntu 12 and Ubuntu Mono 12; Dynamic Type: the body font's size over its 17 pt default | the root view's trait changes |
 | Everywhere | The `default`: light, no accent, the bundled Ubuntu 12 and Ubuntu Mono 12, when nothing answers | | | |
 
 ## The override
@@ -57823,7 +57876,8 @@ The toolbar and the path bar are made for a mouse and a wide window.
 
 - **above the picture** a Back button, what is shown in two lines, and *More
   options* (three dots), which opens the viewer's menu: Previous, Next, the
-  slideshow, and the zoom where the file has one;
+  slideshow, and the zoom where the file has one - *Fit to screen* only while a
+  picture is enlarged or reduced (`IsZoomedToFit()`);
 - **under it** the information line, Details, and Unlock or Repair where the
   file needs it.
 
@@ -67188,10 +67242,12 @@ FILE: Docs/UltraCanvas/UltraCanvasPhotoLibrary.md
 <!-- doc-check: void ShowPhotos(const std::vector<PhotoLibraryItem>& photos); -->
 <!-- doc-check: void ShowTile(const std::string& id, const std::string& path); -->
 <!-- doc-check: void ShowPhoto(const std::string& path); -->
+<!-- doc-check: std::vector<PhotoLibraryItem> selected; void Say(const std::string& text); -->
 <!-- doc-check: std::unique_ptr<UltraCanvasPhotoLibrary> library; PhotoLibraryItem item; std::string cache; -->
 
-The photos and videos of the device, read only: what the phone's own gallery
-shows, newest first, after the permission the platform asks for. An app does
+The photos and videos of the device: what the phone's own gallery shows,
+newest first, after the permission the platform asks for, and what a user does
+with them there - share, delete, mark as a favourite. An app does
 not search a phone's storage itself - it may not - and it does not have to:
 the system keeps the list, the dates, the favourites and small pictures.
 
@@ -67260,6 +67316,37 @@ library->RequestThumbnail(item, 256, cache + "/" + item.id + ".jpg",
 library->RequestFile(item, cache, ShowPhoto);
 ```
 
+## Sharing, deleting, favourites
+
+`Perform(action, items, done)` does one thing with several photos and videos;
+`CanPerform(action)` says whether it can be done here, so that an app shows no
+button for what would not work.
+
+| `PhotoLibraryAction` | On Android |
+|---|---|
+| `Share` | the share sheet; the user picks the app, which may read these items and no others |
+| `Trash` | Android 11 on: into the gallery's trash, where the system keeps them for some weeks |
+| `Favourite`, `Unfavourite` | Android 11 on: the gallery's own mark |
+
+Android itself asks the user before everything but `Share`, so an app need not
+ask as well, and needs no permission to write. On desktops none of it is there
+yet.
+
+```cpp
+if (library->CanPerform(PhotoLibraryAction::Trash))
+    library->Perform(PhotoLibraryAction::Trash, selected, [&](PhotoLibraryResult result) {
+        if (result == PhotoLibraryResult::Failed) Say("That did not work.");
+        if (result == PhotoLibraryResult::Done) library->ListItems(ShowPhotos);
+    });
+```
+
+| `PhotoLibraryResult` | |
+|---|---|
+| `Done` | done; for `Share`, the sheet is on the screen - what is picked there is not told |
+| `Cancelled` | the user said no to the system's question |
+| `TooMany` | more than `MostPhotoLibraryItems(action)`: 500 to share, 2000 for the others |
+| `Failed` | it could not be done |
+
 A `PhotoLibraryItem` has its `id` (stable while the photo exists; a path on a
 desktop), `isVideo`, `takenAt` and `modifiedAt` (seconds since 1970),
 `width` / `height` (0 when not known), `durationMs`, `favourite`, `fileSize`,
@@ -67269,6 +67356,99 @@ For a grid of them, `UltraCanvasAlbum::onThumbnailNeeded` says which
 thumbnails are wanted now
 ([UltraCanvasAlbum](UltraCanvasAlbumExamples.md)); `Apps/UltraAlbum` puts the
 two together, with a cache on disk.
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasPictureDecodeQueue.md
+==============================================================================
+
+# UltraCanvasPictureDecodeQueue
+
+<!-- doc-check: std::vector<std::string> photos; -->
+
+Decodes the pictures a scrolling view draws on worker threads, each to the
+exact pixels it covers on the screen, and keeps them within a budget.
+
+```cpp
+#include "UltraCanvasPictureDecodeQueue.h"
+
+class PhotoStrip : public UltraCanvasUIElement {
+public:
+    using UltraCanvasUIElement::UltraCanvasUIElement;
+
+    void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override {
+        UltraCanvasUIElement::Render(ctx, dirtyRect);
+        std::vector<UltraCanvasPictureDecodeQueue::Request> missing;
+        const double scale = ctx->GetDeviceScale();
+        double y = 0;
+        for (const std::string& path : photos) {
+            UltraCanvasPictureDecodeQueue::Request request;
+            request.path = path;
+            request.width = static_cast<int>(200 * scale);    // the screen's pixels
+            request.height = static_cast<int>(150 * scale);
+            UltraCanvasPictureDecodeQueue::Picture picture;
+            if (!decoder.Find(request, picture)) missing.push_back(request);
+            else if (picture.pixmap)
+                ctx->DrawPixmap(*picture.pixmap, Rect2Dd(0, y, 200, 150), ImageFitMode::Cover);
+            y += 160;
+        }
+        decoder.Want(missing);    // in place of what was asked for before
+    }
+
+    std::vector<std::string> photos;
+
+private:
+    // On the UI thread, once for all that is ready by then. Raw `this` is
+    // safe: nothing is called once the queue is destroyed.
+    UltraCanvasPictureDecodeQueue decoder{[this]() { RequestRedraw(); }};
+};
+```
+
+## Why it exists
+
+`UCImage::Get()` and `DrawImage()` read, decode and scale a picture where they
+are called. The first paint of each picture pays for it, and in a scroll that
+is every frame in which a row comes into view. The image caches only help the
+second time, and they are shared with everything the application draws: a few
+screens of photos push each other, and the icons, out.
+
+`Find()` is a lookup. What it does not find is painted as a quiet tile and
+handed to `Want()`, the most urgent first: what is in view, then what a scroll
+reaches next. `Want()` replaces what was asked for before and has not begun,
+so a fast scroll leaves no backlog of pictures nobody sees.
+
+## Request
+
+| Field | Default | |
+|---|---|---|
+| `path` | | the file, UTF-8 |
+| `width`, `height` | 0 | the box in the screen's pixels: units times `GetDeviceScale()` |
+| `fit` | `Cover` | `Cover`, `Contain` or `Fill` |
+| `zoom` | 1 | `Cover`: enlarged by this |
+| `focusX`, `focusY` | 0.5 | `Cover`: the point that stays in view, 0 to 1 |
+
+A `Cover` or `Fill` picture is exactly as large as its box, a `Contain` one
+fits in it. Drawn at whole pixels with smoothing off
+(`IRenderContext::SetImageSmoothing`) it is copied, not resampled.
+
+## Reference
+
+| Call | |
+|---|---|
+| `Find(request, picture)` | false while nothing of the file is there. `picture.exact` is false for another size or cut of it, to be shown until the right one is ready: ask for that one too. `picture.pixmap` is null for a file that cannot be decoded |
+| `Want(requests)` | the most urgent first; what is there or being decoded is left out |
+| `Forget(path)`, `Clear()` | the file was written anew, or all of them |
+| `SetBudget(bytes)` | 64 MB by default; what was not drawn for longest goes first |
+| `Waiting()`, `BytesHeld()` | what is asked for and not decoded, and the memory taken |
+
+Every call is made on the UI thread. One to three workers start with the first
+`Want()`, fewer than the machine has cores, and end with the queue; its
+destructor waits for a decode in progress. `picture.stamp` is the version of
+the file the picture was read from, for an
+[`UltraCanvasImageFileWatch`](UltraCanvasImageFileWatch.md).
+
+The album uses it with `AlbumConfig::decodeInBackground`
+([UltraCanvasAlbum](UltraCanvasAlbumExamples.md)). `Tests/AlbumTouchScrollTest.cpp`
+checks both.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasPieChartExamples.md
@@ -131372,7 +131552,7 @@ FILE: Docs/UltraAlbum/README.md
 
 The photos and videos of your phone in one grid, newest first, by day, month
 or year. It reads the phone's own gallery and has no internet permission:
-nothing leaves the phone.
+nothing leaves the phone unless you share it.
 
 ## Contents
 
@@ -131383,13 +131563,30 @@ nothing leaves the phone.
 - [Building](#building)
 - [Not there yet](#not-there-yet)
 
+## Installing it
+
+For a phone with Android 9 or later, 64-bit ARM (nearly every phone):
+
+1. On the phone, open
+   [the newest release's UltraAlbum](https://github.com/ULTRA-OS-Project/UltraCanvas/releases/latest/download/UltraAlbum-Android-arm64.apk).
+   A release gets it about twenty minutes after it appears; until then the
+   link finds nothing, and the
+   [list of releases](https://github.com/ULTRA-OS-Project/UltraCanvas/releases)
+   has the one before.
+2. Open the downloaded file. The first time, Android asks to allow the
+   browser to install apps.
+
+A newer one installs over it and keeps your settings. Only a test build from
+before the releases carried it has to be uninstalled first; your photos stay
+where they are.
+
 ## Using it
 
 | | |
 |---|---|
 | Drag up or down | scrolls; a quick flick runs on |
 | The handle at the right edge | drags through the whole library and names the month |
-| Pinch | more or fewer columns, three to seven on a phone, kept for the next start |
+| Pinch | more or fewer columns, from seven on a phone down to one, kept for the next start; one in a row shows each photo whole |
 | *Years*, *Months*, *Days* | what the headers group by, kept for the next start |
 | Tap | opens the photo or video |
 | Swipe over an open one | to the left the next (older) one, to the right the previous |
@@ -131397,10 +131594,18 @@ nothing leaves the phone.
 | The arrow at the upper left, or the back key | returns to the grid |
 | The three dots at the upper right | the slideshow, the zoom, the previous and the next one |
 | *Select*, or hold a photo | selects; hold and drag selects all between. *Done* or the back key ends it |
+| *Share*, below the selected photos | the phone's share sheet: you pick the app they go to |
+| *Favourite* | marks them with a heart; *Unfavourite* when all of them have one |
+| *Delete* | moves them to the phone's trash, from where its own gallery app can bring them back |
 
 A video shows its length at the lower right, a favourite a heart at the lower
 left. A photo taken or deleted meanwhile appears or goes by itself. The look
-is light or dark as the phone's.
+is light or dark as the phone's, and the texts follow the text size set in the
+phone's settings.
+
+Before it deletes or marks anything Android asks once more itself. *Favourite*
+and *Delete* need Android 11 or later, and no more than 500 photos can be
+shared, or 2000 deleted, at a time.
 
 ## Access to your photos
 
@@ -131418,7 +131623,9 @@ A change made in the phone's settings is seen when you come back.
 
 ## Thumbnails
 
-Made as they come into view and kept in the app's cache, up to 500 MB; above
+Made as they come into view - sharper ones when one or two stand in a row -
+and, while there is nothing else to do and UltraAlbum is in front, for the
+newest 5000 beforehand. They are kept in the app's cache, up to 500 MB; above
 that the oldest go. Clearing the app's cache in the phone's settings only
 means they are made again.
 
@@ -131443,8 +131650,41 @@ window over a gallery the test plays).
 
 ## Not there yet
 
-Albums, search, sharing, deleting and editing; a pinch to zoom an open photo;
+Albums, search and editing; sharing and deleting on a computer, or from an
+open photo; a pinch to zoom an open photo;
 HEIC photos full size on Android; the iPhone.
+
+==============================================================================
+FILE: Docs/UltraAlbum/changelog.d/actions-and-smooth-scrolling.md
+==============================================================================
+
+- **Selected photos can be shared, marked as favourites and deleted.** The
+  buttons stand below the grid while photos are selected; before there were
+  none. Deleted ones go to the phone's trash, and Android asks first.
+- **Scrolling no longer stutters.** Pictures are read in the background, the
+  next rows beforehand, and thumbnails for the newest 5000 photos are made
+  while there is nothing else to do.
+- **The menu of an open photo says "Fit to screen"**, and only while the photo
+  is enlarged; before it was there always and mostly did nothing.
+
+==============================================================================
+FILE: Docs/UltraAlbum/changelog.d/on-the-releases.md
+==============================================================================
+
+- **UltraAlbum can be downloaded from the GitHub releases**, without signing
+  in, and a newer version installs over the old one. A test build installed
+  before has to be uninstalled once.
+
+==============================================================================
+FILE: Docs/UltraAlbum/changelog.d/one-per-row-and-text-sizes.md
+==============================================================================
+
+- **The texts are a third smaller** - they had been drawn larger than meant -
+  and follow the text size set in the phone's settings.
+- **Pinching goes on to two and one photo in a row**, one shown whole instead
+  of cut to a square, both from sharper thumbnails.
+- **Dark when the phone is dark**, on Android too.
+- The grid no longer leaves a narrow strip empty at the right edge.
 
 ==============================================================================
 FILE: Docs/UltraSnip/README.md
