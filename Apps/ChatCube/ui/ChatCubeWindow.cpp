@@ -1,11 +1,13 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
-// Version: 0.3.73 - sounds: someone calling rings and the caller hears the calling tone until the call is
+// Version: 0.3.74 - sounds: someone calling rings and the caller hears the calling tone until the call is
 //                   answered or over, a call that ended and a message sent are heard too (ChatCubeSounds,
 //                   each event's sound chosen in Settings); someone calling brings the window to the front
 //                   and shows a notification with Accept and Decline while ChatCube is not in front
 //                   (AnnounceCall), a missed call leaves one; the microphone, speaker and camera chosen in
 //                   Settings are the calls' (ApplyCallSettings)
+// Version: 0.3.73 - "What do you share?" shows each screen as the monitor or the laptop it is, with its name
+//                   and its size
 // Version: 0.3.72 - the status line says when the e-mail with the address's link, or the SMS with the phone
 //                   number's code, could not be sent, which the sign-in asks the relay for (OnProfileChanged)
 // Version: 0.3.71 - a file larger than the relay takes goes through the owner's ULTRA OS Cloud; when it cannot, a
@@ -238,6 +240,7 @@
 #include "UltraCanvasMapView.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasScreenPicture.h"
 #include "UltraCanvasSegmentedControl.h"
 #include "UltraCanvasSplitPane.h"
 #include "UltraCanvasPathUtf8.h"
@@ -9502,6 +9505,12 @@ void ChatCubeWindow::OpenShareMenu() {
     // A whole monitor at once; a window or an area through the picker.
     shareMenu_ = std::make_shared<UltraCanvasMenu>("cc-share-menu", 0, 0, 260, 0);
     shareMenu_->SetMenuType(MenuType::PopupMenu);
+    // Rows with room for a picture of each screen.
+    constexpr int shareIcon = 40;
+    MenuStyle shareStyle = shareMenu_->GetStyle();
+    shareStyle.iconSize = shareIcon;
+    shareStyle.itemHeight = shareIcon + 6;
+    shareMenu_->SetStyle(shareStyle);
     shareMenu_->AddItem(MenuItemData::Header(Tr("What do you share?")));
     const std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();
     for (size_t i = 0; i < screens.size(); ++i) {
@@ -9511,13 +9520,24 @@ void ChatCubeWindow::OpenShareMenu() {
                      static_cast<int>(static_cast<float>(screen.y) * screen.scale),
                      static_cast<int>(static_cast<float>(screen.width) * screen.scale),
                      static_cast<int>(static_cast<float>(screen.height) * screen.scale));
-        const std::string number = std::to_string(screen.number > 0 ? screen.number : static_cast<int>(i) + 1);
-        const std::string size = std::to_string(area.width) + " \xC3\x97 " + std::to_string(area.height);
-        const std::string text = screens.size() == 1 ? Tr("The whole screen")
-                                 : screen.primary   ? TrF("Screen {0} ({1}, the main one)", number, size)
-                                                    : TrF("Screen {0} ({1})", number, size);
-        shareMenu_->AddItem(MenuItemData::Action(text, MenuIconPath("share-screen"),
-                                                 [this, area]() { BeginScreenShare(area); }));
+        const int number = screen.number > 0 ? screen.number : static_cast<int>(i) + 1;
+        // "Screen 2 - DELL U2720Q, 27\xE2\x80\xB3, 3840 \xC3\x97 2160"
+        MenuItemData item = MenuItemData::Action(
+                screens.size() == 1 ? Tr("The whole screen") : ScreenPicture::LineOf(screens, i, number, true),
+                MenuIconPath("share-screen"), [this, area]() { BeginScreenShare(area); });
+        // As the monitor, the laptop or the tablet it is; its number on it
+        // where there are several.
+        const int tallest = std::max({1, screen.width, screen.height});
+        const int across = shareIcon * screen.width / tallest;
+        const int height = shareIcon * screen.height / tallest;
+        item.iconImage = ScreenPicture::Make(ScreenPicture::ShapeOf(screen), across, height,
+                                             [&](const Size2Di& glass) {
+            std::string shown = ScreenPicture::Wallpaper(glass);
+            if (screens.size() > 1)
+                shown += ScreenPicture::Caption(Rect2Di(0, 0, glass.width, glass.height), std::to_string(number), "");
+            return shown;
+        });
+        shareMenu_->AddItem(item);
     }
     shareMenu_->AddItem(MenuItemData::Action(Tr("A window or an area\xE2\x80\xA6"), MenuIconPath("share-area"),
                                              [this]() { TakeScreenshot(true); }));

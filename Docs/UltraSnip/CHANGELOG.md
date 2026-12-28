@@ -1,3 +1,9 @@
+#### 2026-12-28 *0.1.23*
+- **Which screen? shows the screens as they are.** Each panel is the monitor on
+  its stand or the laptop, with what is on it inside, and its number and name
+  under it (*2 - DELL U2720Q*); the tooltip adds size and resolution. *All*
+  shows them where they stand beside each other.
+
 #### 2026-12-26 *0.1.22*
 - **The frame-rate text "{0} fps" is a shared text now.** The media viewer
   shows the same text, so it moved to the standard catalogue with each

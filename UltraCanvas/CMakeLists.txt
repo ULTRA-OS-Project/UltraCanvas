@@ -817,6 +817,9 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasHostedApps.cpp
         # Choosing an area of the screen over a frozen capture (UltraSnip, ChatCube)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasScreenAreaPicker.cpp
+        # A screen drawn as a monitor, a laptop or a tablet, and its name
+        # (the choices of a screen in UOS-Settings, UltraSnip and ChatCube)
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasScreenPicture.cpp
         # A slippy map from OpenStreetMap's tiles: the element, a map drawn
         # into any rectangle, a map picture (ChatCube's locations)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMapView.cpp
@@ -1253,6 +1256,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasTreeMapElement.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasFlowChartPalette.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasGaugeDiagramElement.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasGaugeClockDesigns.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasCompositorDiagram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasRequirementModel.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasRequirementDiagram.cpp

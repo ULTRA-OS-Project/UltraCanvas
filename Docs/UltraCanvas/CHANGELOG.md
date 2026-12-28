@@ -1,3 +1,109 @@
+#### 2026-12-28 *0.9.793*
+- **`UltraCanvasHardwareInfo::GetComputerForm`**: whether the computer is a
+  laptop, a tablet, an all-in-one or a desktop (`ComputerForm`), from the
+  chassis type each platform spells in its own way. On Windows an all-in-one
+  and a hand-held now have a chassis type at all; it was left empty.
+- **Eleven clock designs on the gauge element.** `UltraCanvasGaugeDiagramElement`
+  in `GaugeMode::AnalogClock` takes `SetClockDesign`: a station clock, a minimal
+  one, Roman numerals, rings and flaps - until now UltraDesktop's own - and, new,
+  a pilot's watch, a Bauhaus dial, a sky with the sun and the moon, a clock
+  radio's red segments and plain figures. `SetClockSeconds(false)` leaves the
+  seconds out, `SetClockHours` counts 12 or 24, `SetClockCompact` makes the
+  classic dial fill the element. `UltraCanvasGaugeClockDesigns.h` lists them with
+  their names and ids; the demo shows them on **Gauges > Clocks**.
+- **`UltraCanvasGalleryPicker::SetPictureBackground`**: the ground the pictures
+  lie on, white until set. A title wider than its tile is drawn smaller, not cut.
+- **`UltraCanvasDesktopShell::ListScreens` says what a monitor is called.**
+  `DesktopScreenInfo::model` is the monitor's own name (`DELL U2720Q`), where
+  `name` is only its connection (`DISPLAY2`, `HDMI-1`), and
+  `DesktopScreenInfo::builtIn` marks the computer's own panel. From the EDID on
+  X11 and Windows, the compositor's word on Wayland, the display's name in
+  System Settings on macOS; empty where the monitor does not say.
+- **`UltraCanvasHardwareInfo::GetComputerModelName`**: the computer's model as
+  its owner knows it - `XPS 13 9310`, `ThinkPad X1 Carbon Gen 9` instead of
+  Lenovo's type number `20XW004AGE` - empty for a board's placeholder.
+  `SystemInfo::productFamily` is new with it (Linux and Windows).
+- **`UltraCanvasScreenPicture`: a screen drawn as what it is.** A monitor on
+  its stand, a laptop with its keyboard or a tablet (`ScreenPicture::ShapeOf`,
+  `Make`), its name as a person knows it (`TitleOf`) and its size, resolution
+  and DPI in words (`MeasuresOf`, `LineOf`), for every place where a screen is
+  chosen. What the screen shows is the caller's, up to the real capture of it
+  (`Capture`). Moved out of UOS-Settings, which draws its screens with it as
+  UltraSnip and ChatCube now do.
+- **Kanban board: "+ Add card" in the user's language.** The line at the foot
+  of each column was English whatever the language.
+- **`UltraCanvasDesktopShell::ListScreens` says how large a monitor is.**
+  `DesktopScreenInfo::widthMillimetres` and `heightMillimetres` are the size the
+  monitor reports, `DiagonalInches()` and `Dpi()` what follows from it (27.0
+  inches and 163 DPI for 597 x 336 mm and 3840 x 2160), `pixelWidth` and
+  `pixelHeight` the resolution in the monitor's own pixels, also on a scaled
+  Wayland output and a Retina display. On Windows and X11 from the EDID, on
+  Wayland from the compositor, on macOS from Quartz. 0 where the monitor gives
+  no size, sends an aspect ratio in its place, or the platform made one up.
+- **Settings page kit: icons and cards.** `AddSection(id, text, iconFile)` puts
+  a coloured icon before a section's name, `MakeCard` makes the framed box of a
+  group of settings, and `SelectPage` scrolls the page's row into view - with
+  several sections open it could stay below the tree's edge.
+- **Gallery picker: small galleries as a choice.** A title that is wider than
+  its tile runs over several lines where the tile has room, `SetSpacing` and
+  `WidthFor(columns)` fit a gallery into a form, and a disabled gallery is
+  grayed out and takes no click or key.
+- **Colour swatch bar: a round "automatic" swatch.** It was drawn square
+  whatever `cornerRadius` said, so its corners stuck out of a round ring.
+- **Wayland: a window shown again after `Hide()` keeps its name.** The
+  compositor forgets a window's title, application id and size limits when it
+  is hidden; the window now says them again, so a program that goes to the
+  background and comes back is no nameless entry on a taskbar.
+- **X11: windows fit a second monitor of another scale.** On a laptop with a
+  170 DPI panel and a 93 DPI monitor beside it, a window made for the monitor
+  was sized with the laptop's scale: the desktop there left the right and the
+  bottom of the screen black, and a board on it was far too large. A window
+  placed before it is shown now has its size in the pixels of the monitor it
+  goes to.
+
+#### 2026-12-28 *0.9.792*
+- **Album widget: a scroll that never waits for a picture**
+  (`AlbumConfig::decodeInBackground`, off by default). Tiles are decoded on
+  worker threads to the screen's own pixels, the ones a scroll reaches next
+  beforehand, and copied instead of resampled. A thumbnail made for a tile far
+  out of view no longer repaints the album.
+- **New `UltraCanvasPictureDecodeQueue`**: that background decoding for any
+  view that scrolls through pictures.
+- **The photo library shares, deletes and marks favourites**
+  (`UltraCanvasPhotoLibrary::Perform`, `CanPerform`), on Android.
+- **Media viewer, phone layout: "Fit to screen"** in the menu, only while the
+  picture is enlarged or reduced (`IsZoomedToFit()`).
+- **Android: a frame reaches the screen with less work**, the copy no longer
+  checking each pixel for the log.
+- **Android apps built from `main` are signed with one fixed key**, so a new
+  version installs over the old one instead of asking to uninstall it first.
+  The key is kept in two repository secrets and never reaches a pull request;
+  `scripts/android-make-signing-key.sh` makes it. Until the secrets are set
+  every build is signed with a key of its own, as before.
+- **Each GitHub release carries UltraAlbum, ChatCube and MobilePC for
+  Android** (`<App>-Android-arm64.apk`), once the signing key is set.
+- **An app can be registered with Google's developer verification**: an
+  `adi-registration.properties` beside its manifest goes into the APK, where
+  Google looks for it. The packaging README says what to do and what an
+  account needs.
+- **Donut chart: the number in the middle no longer vanishes** where the
+  system has a wider font in place of Arial (Linux without the Liberation
+  fonts). A number a little too wide for the hole is drawn smaller, down to
+  three quarters of its size.
+- **Android: an application follows the phone's dark mode and text size**
+  (Settings, Display, Font size), at its start and when they are switched, as
+  it did on the desktops and on iOS. An app with a manifest of its own adds
+  `uiMode|fontScale` to `configChanges`; without them Android restarts it.
+- **The media viewer's phone layout uses the theme's text sizes.** Its header,
+  menu and bar were a third too large: sizes meant as screen units were taken
+  as points.
+- **The album widget's grid fills its width.** The rest of dividing it by the
+  columns was left empty at the right edge, up to six pixels with seven.
+- **Album widget: one item per row can show each picture whole**
+  (`AlbumConfig::wholeAtOnePerRow`), and a thumbnail drawn larger than it was
+  made for asks for a sharper one (`AlbumItem::thumbnailSide`,
+  `onSharperThumbnailNeeded`).
+
 #### 2026-12-28 *0.9.791*
 - **A Base64 text cut short could end the application.** `Base64Decode` threw
   for two or three characters ending in `=` - `i==` as the picture of an

@@ -68,7 +68,6 @@
   "Save the recording as": "Αποθήκευση εγγραφής ως",
   "saved": "αποθηκεύτηκε",
   "Saved as {0}": "Αποθηκεύτηκε ως {0}",
-  "Screen {0}: {1} × {2} px (key {0})": "Οθόνη {0}: {1} × {2} px (πλήκτρο {0})",
   "Scroll to zoom, drag to move, double-click to fit": "Κύλιση για μεγέθυνση, σύρσιμο για μετακίνηση, διπλό κλικ για προσαρμογή",
   "Settings for .{0}": "Ρυθμίσεις για .{0}",
   "settings page|Saving": "Αποθήκευση",
@@ -130,6 +129,7 @@
   "Window: the window you click": "Παράθυρο: το παράθυρο στο οποίο κάνετε κλικ",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Με απενεργοποιημένα και τα δύο, ένα απόκομμα εμφανίζεται μόνο στο παράθυρο, όπου η Αποθήκευση ως και η Αντιγραφή κάνουν τα υπόλοιπα. Η Αποθήκευση ως προσφέρει πάντα κάθε τύπο και οποιονδήποτε φάκελο, ό,τι κι αν έχει οριστεί εδώ.",
   "Write every picture to the folder below": "Εγγραφή κάθε εικόνας στον παρακάτω φάκελο",
+  "{0} (key {1})": "{0} (πλήκτρο {1})",
   "{0} recorded": "Εγγράφηκε: {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

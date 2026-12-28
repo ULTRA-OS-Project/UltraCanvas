@@ -7,6 +7,7 @@
 // nothing sleeps; no UI.
 //
 // Author: UltraCanvas Framework / ULTRA OS
+#include "core/ToDoBoard.h"
 #include "core/ToDoSettings.h"
 #include "core/ToDoStore.h"
 #include "core/ToDoTask.h"
@@ -417,7 +418,18 @@ static void TestStore() {
     fs::remove_all(root, ec);
 }
 
+static void TestBoardArea() {
+    std::printf("The place of the board, as the desktop writes it\n");
+    Check(ParseBoardArea("52,0,1500,900") == BoardArea{52, 0, 1500, 900}, "x, y, width, height");
+    Check(ParseBoardArea("-1920,-40,1868,1040") == BoardArea{-1920, -40, 1868, 1040}, "a screen left of the main one");
+    for (const char* text : {"", "52", "52,0,1500", "52,0,1500,900,1", "52,0,1500,900 ", "52,0,1500,", "a,b,c,d",
+                             "52;0;1500;900", "0,0,0,900", "0,0,1500,-1", "0,0,99999999999,900"}) {
+        Check(!ParseBoardArea(text), std::string("no place: \"") + text + "\"");
+    }
+}
+
 int main() {
+    TestBoardArea();
     TestLatestStartAndUrgency();
     TestOrder();
     TestNotices();

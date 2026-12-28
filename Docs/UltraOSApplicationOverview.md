@@ -757,13 +757,19 @@ the system rather than to one app.
 **Capabilities:**
 - A page tree with the selected page beside it. There is no Apply button:
   every change is saved at once.
-- Desktop: taskbar edge, wallpaper, RAM disc folder, file manager, number of
-  virtual desktops.
-- On Windows: what starts at sign-in (the Windows desktop, UltraDesktop
-  beside Explorer, or UltraDesktop instead of Explorer).
-- File dialogs: one shared last-used folder or one per application.
-- Devices: the scanner and printer certificates trusted on first use, which
-  can be forgotten.
+- Eight sections by subject, each with its icon; what a choice looks like is
+  shown, so it is chosen by its picture.
+- Appearance: light or dark, accent, font; the wallpaper; emoji.
+- Desktop: the layout and the bars of each screen, the taskbar's and the
+  toolbar's order, the widgets, the Sticker board.
+- Apps: the Apps window, what starts with the desktop; on Windows, what starts
+  at sign-in (the Windows desktop, UltraDesktop beside Explorer, or
+  UltraDesktop instead of Explorer).
+- Files: the file manager and the RAM disc; one shared last-used folder or one
+  per application.
+- Power, Language, Notifications.
+- Network: the proxy, and the scanner and printer certificates trusted on
+  first use, which can be forgotten.
 
 **Built on:** the UltraCanvas core and UltraDesktop's settings code.
 **Version:** 0.5.0 (2026-10-15).

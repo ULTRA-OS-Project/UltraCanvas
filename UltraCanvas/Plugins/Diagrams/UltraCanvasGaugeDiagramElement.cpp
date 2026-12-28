@@ -1,12 +1,15 @@
 // Plugins/Diagrams/UltraCanvasGaugeDiagramElement.cpp
 // Implementation of comprehensive gauge element with 17 visual modes
+// Version: 2.15.0 - the clock's designs (RenderClockDesign; the drawing in UltraCanvasGaugeClockDesigns.cpp),
+//                  its seconds on or off, a compact Classic; the clock looks at the time five times a
+//                  second and is drawn when it has changed
 // Version: 2.14.0 - the dark look: ApplyTheme, Look / Own on the greys and the colour fields
 // Version: 2.13.0 - LinearBar's track takes SetTrackColor (it was a fixed light grey)
 // Version: 2.12.0 - SetRingCompact / SetRingValueText: CircularRing as a small inline marker (the ring
 //                  fills the element, no padding or minimum radius; the centre value can be left out)
 // Version: 2.11.0 - the analog clock's hands, ticks, rim and numbers in settable colours
 // Version: 2.10.0
-// Last Modified: 2026-11-20
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 // V2.10.0 changelog: LinearBar low-value fixes and warnings:
 //   - The fill pill keeps the bar's full corner radius at every value: it
@@ -124,6 +127,20 @@ namespace {
     constexpr float kPaddingBottom = 22.0f;
     constexpr float kGaugeScale    = 1.30f;   // V2.8: enlarge round example gauges by 30%
     constexpr float kRingShrink    = 0.95f;   // V2.9.1: round (CircularRing) gauges 5% smaller
+    constexpr float kClockTitle    = 24.0f;   // a clock design's title, over the clock
+    constexpr float kClockMargin   = 2.0f;    // around a clock design that fills its element
+    constexpr uint32_t kClockLookMs = 200;    // how late a second hand can be
+
+    std::tm LocalNow() {
+        const std::time_t now = std::time(nullptr);
+        std::tm local{};
+#ifdef _WIN32
+        localtime_s(&local, &now);
+#else
+        localtime_r(&now, &local);
+#endif
+        return local;
+    }
 }
 
 // =============================================================================
@@ -199,16 +216,23 @@ void UltraCanvasGaugeDiagramElement::SetMode(GaugeMode m) {
     RequestRedraw();
 }
 
-// Starts the shared 1-second timer when a live display is active (AnalogClock,
-// or Digital in clock mode) and stops it otherwise.
+// Starts the live displays' timer when one is active (AnalogClock, or Digital
+// in clock mode) and stops it otherwise. It looks at the time more often than
+// once a second, so the second hand moves with the second and not up to one
+// late, and redraws only when what shows has changed.
 void UltraCanvasGaugeDiagramElement::UpdateClockTimer() {
     auto* app = UltraCanvasApplication::GetInstance();
     if (!app) return;
     bool needTimer = (mode == GaugeMode::AnalogClock) ||
                      (mode == GaugeMode::Digital && digitalClock);
     if (needTimer && !clockTimerId) {
-        clockTimerId = app->StartTimer(1000, true, [this](TimerId) {
-            if (IsVisible()) RequestRedraw();
+        clockTimerId = app->StartTimer(kClockLookMs, true, [this](TimerId) {
+            if (!IsVisible()) return;
+            const bool seconds = clockSeconds && (mode == GaugeMode::Digital || HasGaugeClockSeconds(clockDesign));
+            const long long stamp = static_cast<long long>(std::time(nullptr)) / (seconds ? 1 : 60);
+            if (stamp == clockDrawnAt) return;
+            clockDrawnAt = stamp;
+            RequestRedraw();
         });
     } else if (!needTimer && clockTimerId) {
         app->StopTimer(clockTimerId);
@@ -383,6 +407,27 @@ void UltraCanvasGaugeDiagramElement::SetClockTickColor(const Color& c) {
     coloursByHand |= ByHandClockTick;
     RequestRedraw();
 }
+
+void UltraCanvasGaugeDiagramElement::SetClockDesign(GaugeClockDesign design) {
+    clockDesign = design;
+    RequestRedraw();
+}
+
+void UltraCanvasGaugeDiagramElement::SetClockSeconds(bool show) {
+    clockSeconds = show;
+    RequestRedraw();
+}
+
+void UltraCanvasGaugeDiagramElement::SetClockHours(GaugeClockHours hours) {
+    clockHours = hours;
+    RequestRedraw();
+}
+
+void UltraCanvasGaugeDiagramElement::SetClockCompact(bool compact) {
+    clockCompact = compact;
+    RequestRedraw();
+}
+
 void UltraCanvasGaugeDiagramElement::ClearRanges() { ranges.clear(); RequestRedraw(); }
 
 void UltraCanvasGaugeDiagramElement::AddThreshold(const GaugeThreshold& t) {
@@ -467,8 +512,9 @@ Point2Df UltraCanvasGaugeDiagramElement::AngleToPoint(
 //             in the actually-available space (between title-zone and value-zone).
 Point2Df UltraCanvasGaugeDiagramElement::GetGaugeCenter() const {
     const auto b = GetLocalBounds();
-    // A compact ring sits in the middle of the element (SetRingCompact).
-    if (mode == GaugeMode::CircularRing && ringCompact)
+    // A compact ring (SetRingCompact) and a compact clock (SetClockCompact)
+    // sit in the middle of the element.
+    if ((mode == GaugeMode::CircularRing && ringCompact) || (mode == GaugeMode::AnalogClock && clockCompact))
         return Point2Df(static_cast<float>(b.x) + static_cast<float>(b.width) / 2.0f,
                         static_cast<float>(b.y) + static_cast<float>(b.height) / 2.0f);
     float titleSpace = title.empty() ? 0.0f : kTitleHeight;
@@ -516,6 +562,10 @@ float UltraCanvasGaugeDiagramElement::GetGaugeRadius() const {
         const float outline = ringBorder ? std::max(1.5f, ringThickness * 0.16f) : 0.0f;
         const float half = static_cast<float>(std::min(b.width, b.height)) / 2.0f;
         return std::max(1.0f, half - ringThickness / 2.0f - outline - 1.0f);
+    }
+    // A compact clock's face, whose ground reaches 4 px past the dial.
+    if (mode == GaugeMode::AnalogClock && clockCompact) {
+        return std::max(1.0f, static_cast<float>(std::min(b.width, b.height)) / 2.0f - 4.0f);
     }
     float titleSpace = title.empty() ? 0.0f : kTitleHeight;
     // V2.7.1: CircularRing centres its value inside the ring, so it reserves no
@@ -618,7 +668,8 @@ void UltraCanvasGaugeDiagramElement::Render(IRenderContext* ctx, const Rect2Df& 
             RenderCompass(ctx, GetGaugeCenter(), GetGaugeRadius());
             break;
         case GaugeMode::AnalogClock:
-            RenderAnalogClock(ctx, GetGaugeCenter(), GetGaugeRadius());
+            if (clockDesign == GaugeClockDesign::Classic) RenderAnalogClock(ctx, GetGaugeCenter(), GetGaugeRadius());
+            else RenderClockDesign(ctx);
             break;
         case GaugeMode::Stopwatch:
             RenderStopwatch(ctx, GetGaugeCenter(), GetGaugeRadius());
@@ -1539,11 +1590,10 @@ void UltraCanvasGaugeDiagramElement::RenderAnalogClock(
         }
     }
 
-    std::time_t now = std::time(nullptr);
-    std::tm* lt = std::localtime(&now);
-    int hour = lt->tm_hour % 12;
-    int minute = lt->tm_min;
-    int second = lt->tm_sec;
+    const std::tm lt = LocalNow();
+    int hour = lt.tm_hour % 12;
+    int minute = lt.tm_min;
+    int second = lt.tm_sec;
 
     double hourAngle = (hour + minute / 60.0) * 30.0 - 90.0;
     double hourRad = hourAngle * M_PI / 180.0;
@@ -1568,25 +1618,57 @@ void UltraCanvasGaugeDiagramElement::RenderAnalogClock(
         static_cast<float>(center.y + (radius * 0.72f) * std::sin(minRad)));
     ctx->Stroke();
 
-    double secAngle = second * 6.0 - 90.0;
-    double secRad = secAngle * M_PI / 180.0;
-    ctx->SetStrokePaint(Color(220, 60, 60, 255));
-    ctx->SetStrokeWidth(1.2f);
-    ctx->ClearPath();
-    ctx->MoveTo(center.x, center.y);
-    ctx->LineTo(
-        static_cast<float>(center.x + (radius * 0.82f) * std::cos(secRad)),
-        static_cast<float>(center.y + (radius * 0.82f) * std::sin(secRad)));
-    ctx->Stroke();
+    if (clockSeconds) {
+        double secAngle = second * 6.0 - 90.0;
+        double secRad = secAngle * M_PI / 180.0;
+        ctx->SetStrokePaint(Color(220, 60, 60, 255));
+        ctx->SetStrokeWidth(1.2f);
+        ctx->ClearPath();
+        ctx->MoveTo(center.x, center.y);
+        ctx->LineTo(
+            static_cast<float>(center.x + (radius * 0.82f) * std::cos(secRad)),
+            static_cast<float>(center.y + (radius * 0.82f) * std::sin(secRad)));
+        ctx->Stroke();
+    }
 
     ctx->SetFillPaint(Own(clockHandColor, ByHandClockHand));
     ctx->FillCircle(center, 3.0f);
-    ctx->SetFillPaint(Color(220, 60, 60, 255));
-    ctx->FillCircle(center, 1.5f);
+    if (clockSeconds) {
+        ctx->SetFillPaint(Color(220, 60, 60, 255));
+        ctx->FillCircle(center, 1.5f);
+    }
 
-    if (!title.empty()) {
+    if (!title.empty() && !clockCompact) {
         DrawTitleText(ctx, Point2Df(center.x, static_cast<float>(b.y) + kPaddingTop - kTitleRaise));
     }
+}
+
+// The designs beside Classic (UltraCanvasGaugeClockDesigns.cpp draws them):
+// the whole element, less the title's line and a hair around.
+void UltraCanvasGaugeDiagramElement::RenderClockDesign(IRenderContext* ctx) {
+    const auto b = GetLocalBounds();
+    const float above = title.empty() ? 0.0f : kClockTitle;
+    if (above > 0.0f) {
+        ctx->SetFontFamily("Sans");
+        ctx->SetFontSize(13.0f);
+        ctx->SetFontWeight(FontWeight::Bold);
+        ctx->SetTextPaint(Own(textColor, ByHandText));
+        const Size2Di size = ctx->GetTextLineDimensions(title);
+        ctx->DrawText(title, Point2Df(static_cast<float>(b.x) + (static_cast<float>(b.width) - size.width) / 2.0f,
+                                      static_cast<float>(b.y) + 2.0f));
+    }
+    GaugeClockLook look;
+    look.hands = Own(clockHandColor, ByHandClockHand);
+    look.ticks = Own(clockTickColor, ByHandClockTick);
+    look.background = Own(bgColor, ByHandBackground);
+    look.track = Own(trackColor, ByHandTrack);
+    look.accent = gaugeColor;
+    look.darkLook = darkLook;
+    look.seconds = clockSeconds;
+    look.hours = clockHours;
+    const Rect2Dd box(b.x + kClockMargin, b.y + above + kClockMargin, b.width - 2.0 * kClockMargin,
+                      b.height - above - 2.0 * kClockMargin);
+    DrawGaugeClock(ctx, clockDesign, box, LocalNow(), look);
 }
 
 void UltraCanvasGaugeDiagramElement::RenderStopwatch(
@@ -2973,14 +3055,9 @@ void UltraCanvasGaugeDiagramElement::RenderDigital(IRenderContext* ctx) {
 
     std::string displayText;
     if (digitalClock) {
-        std::time_t now = std::time(nullptr);
-        std::tm* lt = std::localtime(&now);
-        std::ostringstream css;
-        css << std::setfill('0')
-            << std::setw(2) << lt->tm_hour << ":"
-            << std::setw(2) << lt->tm_min << ":"
-            << std::setw(2) << lt->tm_sec;
-        displayText = css.str();
+        displayText = FormatGaugeClockTime(LocalNow(), clockHours == GaugeClockHours::Twelve ? GaugeClockHours::Twelve
+                                                                                               : GaugeClockHours::TwentyFour,
+                                           clockSeconds);
     } else {
         displayText = FormatValue(currentValue);
         if (!unit.empty()) displayText += " " + unit;

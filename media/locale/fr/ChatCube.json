@@ -645,8 +645,6 @@
   "scan the code with Signal on your phone": "scannez le code avec Signal sur votre téléphone",
   "scan the QR code with your phone's Telegram app": "scannez le code QR avec l'application Telegram de votre téléphone",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "Scannez ceci avec l'application Telegram de votre téléphone : Paramètres, Appareils, Connecter un appareil de bureau. Aucun code n'est nécessaire ; le mot de passe de la validation en deux étapes est demandé ici ensuite, si votre compte en a un.",
-  "Screen {0} ({1})": "Écran {0} ({1})",
-  "Screen {0} ({1}, the main one)": "Écran {0} ({1}, le principal)",
   "Screenshot": "Capture d'écran",
   "Search a place or an address": "Rechercher un lieu ou une adresse",
   "Search in this chat": "Rechercher dans cette discussion",

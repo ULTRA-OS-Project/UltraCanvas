@@ -54,6 +54,11 @@
 // Started with --background - or listed to start with the computer (Settings) -
 // the window can be closed: the program stays, keeps the reminders going, and
 // comes forward at the next start; Quit ends it.
+// As a board (core/ToDoBoard.h) the same page fills the place between the
+// desktop's bars, without a frame and with a close button in the top bar;
+// closed, it is hidden and the program stays. A start by hand - or a
+// notification clicked while the board is hidden - shows the window again.
+// Version: 0.9.0 - as a board of the ULTRA OS desktop (ShowBoard, MoveBoard, HideBoard)
 // Version: 0.8.0 - the daily check, starting with the computer; files pasted and dropped on a task;
 //                  the thumbnails moved to ThumbnailLoader
 // Version: 0.7.0 - two displays: Full or Compact (two lines a task), switched in the top bar
@@ -66,6 +71,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "core/ToDoBoard.h"
 #include "core/ToDoSettings.h"
 #include "core/ToDoStore.h"
 #include "ui/ThumbnailLoader.h"
@@ -80,6 +86,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -104,7 +111,8 @@ public:
     explicit UltraToDoWindow(UltraCanvas::UltraCanvasApplication& app);
     ~UltraToDoWindow();
 
-    bool Create();
+    // With `board`, as a board there.
+    bool Create(const std::optional<BoardArea>& board = std::nullopt);
     // Once, after Create: shows the window - or, `background`, leaves it
     // hidden - and makes the start's check of the tasks.
     void Begin(bool background);
@@ -112,11 +120,26 @@ public:
     // Another start handed over (UltraCanvasSingleInstance): forward, shown
     // first when it was hidden.
     void Present();
+    // The same for a start by hand: as a window, also when the board is open.
+    void PresentWindow();
+    // The board: forward at that place; moved there, wherever it lies among
+    // the windows, if it is open; hidden, if it is open.
+    void ShowBoard(const BoardArea& area);
+    void MoveBoard(const BoardArea& area);
+    void HideBoard();
     void SetKeepRunning(bool keep);
     // A click on one of UltraToDo's notifications: forward, the task marked.
     void PresentTask(const std::string& taskId);
 
 private:
+    // The window with everything in it, as a board or not, in place of the
+    // one before: whether a window has a frame is settled when it is made.
+    bool BuildWindow(const std::optional<BoardArea>& board);
+    // The other kind of window; false when it is kept because a dialog is
+    // open over it, with what is being written there.
+    bool ChangeWindow(const std::optional<BoardArea>& board);
+    void PlaceBoard(const BoardArea& area);
+    std::string WindowTitle() const;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildTopBar();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildPanel(const ToDoTask& task, int64_t now);
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildCompactPanel(const ToDoTask& task, int64_t now);
@@ -227,6 +250,12 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> list_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> notice_;   // the last reminder, in the window
 
+    std::string noticeText_;      // and what it says, for the next window
+    UltraCanvas::Color noticePastel_;
+
+    std::optional<BoardArea> board_;   // where, while the window is a board
+    int windowWidth_ = 760;            // the window's, kept while it is a board
+    int windowHeight_ = 820;
     bool keepRunning_ = false;
     bool shown_ = false;
     int themeHandler_ = 0;
