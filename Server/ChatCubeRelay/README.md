@@ -85,9 +85,9 @@ too, in its upgrade request).
 | `GET /v1/users/{id}` | `{user_id, public_key, display_name}` — contact discovery by id |
 | `GET /v1/devices?since=<seq>` | the caller's own device list (1.10.0; see *The devices of an ID*): `{user_id, public_key, seq, head, main, entries, skip, devices}` — where the list stands, and its entries after number `since`. `devices` is for the owner alone (1.12.0): `[{device, name, main, added_at, last_seen, online, logged_out_at, logged_out_by}]`, the main device first, and with it `logout_available` and `logout_address` (1.13.0; see *Logging a device out*), `logout_by` (`email` or `code`) and `logout_code_available` (1.14.0). `skip` names the devices nobody seals for just now: the ones their owner had logged out |
 | `PUT /v1/devices/{device}` | `{name}` (up to 40 characters) — what the owner calls a device ("Phone"). A device names itself; the main device names any. Answers as `GET /v1/devices`; 403 `forbidden` from a linked device for another, 404 `unknown_device`. Nobody but the owner is shown a name (1.12.0) |
-| `POST /v1/devices/{device}/logout` | from any **other** device of the ID → 202 `{status: "pending", expires_in}`: a link is e-mailed to the ID's confirmed address, and the device is logged out when its page is confirmed (1.13.0; see *Logging a device out*). 400 `invalid_request` about the calling device itself, 404 `unknown_device`, 503 `not_configured` without a confirmed address or a relay that sends e-mail, 429 `too_many_links` after 5 an hour from one device. For an ID with an authenticator registered (1.14.0): `{code}` → 200 `{status: "done"}`, logged out at once; 403 `code_required` without it, 403 `wrong_code`, 429 `too_many_tries` after 5 an hour from one device |
+| `POST /v1/devices/{device}/logout` | from any **other** device of the ID → 202 `{status: "pending", expires_in}`: a link is e-mailed to the ID's confirmed address, and the device is logged out when its page is confirmed (1.13.0; see *Logging a device out*). 400 `invalid_request` about the calling device itself, 404 `unknown_device`, 503 `not_configured` without a confirmed address or a relay that sends e-mail, 503 `not_sent` when the mail server did not take the e-mail (1.16.1; see below), 429 `too_many_links` after 5 an hour from one device. For an ID with an authenticator registered (1.14.0): `{code}` → 200 `{status: "done"}`, logged out at once; 403 `code_required` without it, 403 `wrong_code`, 429 `too_many_tries` after 5 an hour from one device |
 | `DELETE /v1/devices/{device}/logout` | from the ID's **main** device: the device is let back in. Answers as `GET /v1/devices`; 403 `not_main`, 404 `unknown_device` when it is not logged out |
-| `POST /v1/devices/back-in` | `{user_id, device, nonce, signature}`, no session - what a sign-in sends - from a **main** device that was logged out → 202: a link is e-mailed, and its page lets the device back in. 409 `conflict` when it is not logged out, 403 `not_main` from a linked device (its main device lets it back in), 401 `invalid_signature`, 503, 429 as above. With an authenticator registered: also `code` → 200 `{status: "done"}`, let back in at once; 403 `code_required`, 403 `wrong_code` |
+| `POST /v1/devices/back-in` | `{user_id, device, nonce, signature}`, no session - what a sign-in sends - from a **main** device that was logged out → 202: a link is e-mailed, and its page lets the device back in. 409 `conflict` when it is not logged out, 403 `not_main` from a linked device (its main device lets it back in), 401 `invalid_signature`, both 503 and 429 as above. With an authenticator registered: also `code` → 200 `{status: "done"}`, let back in at once; 403 `code_required`, 403 `wrong_code` |
 | `PUT /v1/profile/authenticator` | `{secret, code}` from the ID's **main** device (1.14.0): an authenticator whose code confirms a logout from now on, in place of the e-mailed link - `secret` its key (Base32, 80 bits or more), `code` the first code it shows. Answers as `GET /v1/devices`; 403 `not_main`, 403 `wrong_code`, 400 `invalid_request`, 503 `not_configured` on a relay with no recovery key |
 | `DELETE /v1/profile/authenticator` | from the main device: the e-mailed link again. 403 `not_main`, 404 `not_found` |
 | `GET` / `POST /logout-device`, `/let-device-in` | the pages those links open (a page with a button, as recovery's: opening a link does nothing, the button's `POST` does it, once; 410 for a link that expired or was used, 403 for a form from another site) |
@@ -386,6 +386,10 @@ logged out at once (1.13.0), the main device included:
    button. Opening the link logs nothing out (mail scanners open links);
    the button's `POST` does, once. The link works for 30 minutes
    (`logout_link_ttl_seconds`), and an ID asks for at most 5 an hour.
+   Whoever asks is told when the e-mail did not go out (`503 not_sent`,
+   1.16.1): nothing is logged out then, and they would wait for a link that
+   never comes. A mail server that takes longer than 20 seconds is not
+   waited for; the answer is `pending`, and the relay's log has how it ended.
 3. Confirmed, the device's sign-ins end and its connection is closed; it is
    let in no more (`403 logged_out`). It stays on the ID's list - only the
    ID takes a device off it - but the answers about that list name it under
@@ -635,7 +639,7 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.16.0","calls":{"stun":true,"turn":true}}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.16.1","calls":{"stun":true,"turn":true}}
 ```
 
 (The database's file is whatever `CHATCUBE_RELAY_DB` names in
