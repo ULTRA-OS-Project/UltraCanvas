@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.72 - the status line says when the e-mail with the address's link, or the SMS with the phone
+//                   number's code, could not be sent, which the sign-in asks the relay for (OnProfileChanged)
 // Version: 0.3.71 - a file larger than the relay takes goes through the owner's ULTRA OS Cloud; when it cannot, a
 //                   question says why and leads to the settings page or the store
 // Version: 0.3.70 - a device that was linked asks "Copy your chats to this device?" - everything, the last 30
@@ -3582,6 +3584,21 @@ void ChatCubeWindow::RefreshMyPicture() {
             picture->SetPicturePath(show ? p.picturePath : std::string());
         }
         UpdateMePage();
+    });
+}
+
+void ChatCubeWindow::OnProfileChanged() {
+    profileWindow_->ConnectionChanged();    // Edit profile, when open, reads it again
+    UltraIM_FetchAccountProfile(providerId_, [this](const UltraIMResult& r, const UltraIMAccountProfile& p) {
+        if (!r) return;
+        const bool noLink = p.recoveryAvailable && p.emailLinkFailed;
+        const bool noCode = p.phoneCodesAvailable && p.phoneCodeFailed;
+        if (noLink && noCode)
+            SetStatus(Tr("Neither the e-mail nor the SMS that confirms your profile could be sent - Edit profile sends them again."));
+        else if (noLink)
+            SetStatus(Tr("The e-mail with the link for your address could not be sent - Edit profile sends it again."));
+        else if (noCode)
+            SetStatus(Tr("The SMS with the code for your phone number could not be sent - Edit profile sends it again."));
     });
 }
 
@@ -10212,6 +10229,9 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             break;
         case UltraIMEventType::AccountGone:
             if (e.providerId == providerId_) OnAccountGone(e.errorText);
+            break;
+        case UltraIMEventType::ProfileChange:
+            if (e.providerId == providerId_) OnProfileChanged();
             break;
         case UltraIMEventType::AuthStepChange:
             if (telegram) UpdateTelegramForm();
