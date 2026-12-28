@@ -16,6 +16,7 @@
 #include "Plugins/Charts/Engine/Charts/UltraCanvasHistogramChart.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasRenderContext.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cairo/cairo.h>
 
@@ -313,6 +314,8 @@ void TestClipEndPeaks() {
 } // namespace
 
 int main(int, char** argv) {
+    // English numbers, whatever machine the test runs on.
+    UltraCanvas::UltraLocalisation::OverrideSystemFormats(UltraCanvas::UltraLocalisation::LanguageFormats("en"));
     std::cout << "UltraCanvas histogram chart\n";
     UCImage::InitializeImageSubsysterm(argv[0]);   // the decoder SetImage's picture goes through
     TestCombined();

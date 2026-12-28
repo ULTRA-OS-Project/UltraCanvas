@@ -4,6 +4,7 @@
 // Last Modified: 2025-09-23
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasDivergingBarChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 
 namespace UltraCanvas {
     UltraCanvasDivergingBarChart::UltraCanvasDivergingBarChart(const std::string &id, int x,
@@ -512,23 +513,23 @@ namespace UltraCanvas {
         float maxPositiveRounded = GetNiceRoundNumber(maxPositiveValue);
 
         // Draw scale labels based on actual data range
-        char leftLabel[32], rightLabel[32];
+        std::string leftLabel, rightLabel;
 
         // Format labels based on magnitude
         if (maxNegativeRounded >= 1000) {
-            snprintf(leftLabel, sizeof(leftLabel), "-%.0fk", maxNegativeRounded / 1000);
+            leftLabel = "-" + ChartNumber(maxNegativeRounded / 1000, 0) + "k";
         } else if (maxNegativeRounded >= 10) {
-            snprintf(leftLabel, sizeof(leftLabel), "-%.0f", maxNegativeRounded);
+            leftLabel = "-" + ChartNumber(maxNegativeRounded, 0);
         } else {
-            snprintf(leftLabel, sizeof(leftLabel), "-%.1f", maxNegativeRounded);
+            leftLabel = "-" + ChartNumber(maxNegativeRounded, 1);
         }
 
         if (maxPositiveRounded >= 1000) {
-            snprintf(rightLabel, sizeof(rightLabel), "%.0fk", maxPositiveRounded / 1000);
+            rightLabel = ChartNumber(maxPositiveRounded / 1000, 0) + "k";
         } else if (maxPositiveRounded >= 10) {
-            snprintf(rightLabel, sizeof(rightLabel), "%.0f", maxPositiveRounded);
+            rightLabel = ChartNumber(maxPositiveRounded, 0);
         } else {
-            snprintf(rightLabel, sizeof(rightLabel), "%.1f", maxPositiveRounded);
+            rightLabel = ChartNumber(maxPositiveRounded, 1);
         }
 
         // Draw the labels
@@ -551,22 +552,22 @@ namespace UltraCanvas {
             // Left side intermediate labels
             float leftValue = maxNegativeRounded * fraction;
             float leftX = centerX - (cachedPlotArea.width / 2) * fraction;
-            char leftIntermediate[32];
+            std::string leftIntermediate;
             if (leftValue >= 1000) {
-                snprintf(leftIntermediate, sizeof(leftIntermediate), "-%.0fk", leftValue / 1000);
+                leftIntermediate = "-" + ChartNumber(leftValue / 1000, 0) + "k";
             } else {
-                snprintf(leftIntermediate, sizeof(leftIntermediate), "-%.0f", leftValue);
+                leftIntermediate = "-" + ChartNumber(leftValue, 0);
             }
             ctx->DrawTextInRect(leftIntermediate, {leftX, y, cachedPlotArea.width / 2, 20});
 
             // Right side intermediate labels
             float rightValue = maxPositiveRounded * fraction;
             float rightX = centerX + (cachedPlotArea.width / 2) * fraction;
-            char rightIntermediate[32];
+            std::string rightIntermediate;
             if (rightValue >= 1000) {
-                snprintf(rightIntermediate, sizeof(rightIntermediate), "%.0fk", rightValue / 1000);
+                rightIntermediate = ChartNumber(rightValue / 1000, 0) + "k";
             } else {
-                snprintf(rightIntermediate, sizeof(rightIntermediate), "%.0f", rightValue);
+                rightIntermediate = ChartNumber(rightValue, 0);
             }
             ctx->DrawTextInRect(rightIntermediate, {rightX, y, cachedPlotArea.width / 2, 20});
         }

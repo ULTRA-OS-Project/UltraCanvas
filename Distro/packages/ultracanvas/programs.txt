@@ -32,6 +32,7 @@ ultraos-apps-media UltraAlbum
 
 ultraos-apps-office UltraOffice
 ultraos-apps-office UltraPress
+ultraos-apps-office UltraAffiliates
 
 ultraos-apps-internet UltraWeb
 ultraos-apps-internet UltraMail

@@ -1,5 +1,6 @@
 // Plugins/Charts/Engine/UltraCanvasChartAxis.cpp
 // Unified axis model implementation
+// Version: 1.7.0 - numbers in the person's regional format
 // Version: 1.5.0 - rangePadding
 // Version: 1.4.0 - one nice-number rounding for auto ranges and tick steps;
 //   the minus sign leads the unit prefix
@@ -10,9 +11,9 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/UltraCanvasChartAxis.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <numeric>
 
 namespace UltraCanvas {
@@ -70,20 +71,16 @@ std::string FormatCompactNumber(double value, int decimals) {
         {1e12, "T"}, {1e9, "B"}, {1e6, "M"}, {1e3, "K"},
     };
     const double magnitude = std::abs(value);
-    char buffer[64];
     for (const auto& unit : units) {
         if (magnitude >= unit.scale) {
             // A scaled number needs a decimal to stay informative: "2.5M" says
             // something "2M" does not. Auto (-1) therefore means one place
             // once a suffix is in play.
             const int places = (decimals < 0) ? 1 : decimals;
-            std::snprintf(buffer, sizeof(buffer), "%.*f%s",
-                          places, value / unit.scale, unit.suffix);
-            return buffer;
+            return ChartNumber(value / unit.scale, places) + unit.suffix;
         }
     }
-    std::snprintf(buffer, sizeof(buffer), "%.*f", std::max(0, decimals), value);
-    return buffer;
+    return ChartNumber(value, decimals);
 }
 
 // =============================================================================
@@ -412,13 +409,7 @@ std::string ChartAxis::FormatValue(double value) const {
         // formatter decide, since its needs differ from a plain decimal.
         text = FormatCompactNumber(value, decimals);
     } else {
-        char buffer[64];
-        std::snprintf(buffer, sizeof(buffer), "%.*f", places, value);
-        text = buffer;
-        // "-0.00" reads as a mistake.
-        if (text.find_first_not_of("-0.") == std::string::npos && !text.empty()) {
-            if (text[0] == '-') text.erase(text.begin());
-        }
+        text = ChartNumber(value, places);
     }
     // The sign leads the unit: -$25K, not $-25K.
     if (!text.empty() && text[0] == '-' && !unitPrefix.empty()) {

@@ -1,0 +1,26 @@
+# What the store has to do once a day, in one run: payouts that waited for
+# new bank details made up, commissions approved, holdbacks released,
+# recurring payments ended, accounts erased, uploads and old rows tidied up.
+# Started by ultrastore-portal-daily.timer; by hand:
+#   systemctl start ultrastore-portal-daily
+#   journalctl -u ultrastore-portal-daily
+[Unit]
+Description=UltraStore portal, the daily maintenance
+# After the portal: its start brings the schema up to date.
+After=network-online.target mysql.service mariadb.service ultrastore-portal.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ultrastore
+Group=ultrastore
+EnvironmentFile=/etc/ultrastore-portal.env
+WorkingDirectory=/opt/ultrastore-portal
+ExecStart=/opt/ultrastore-portal/.venv/bin/ultrastore-portal maintain
+# A run that hangs must not keep the next day's from starting.
+TimeoutStartSec=2h
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ultrastore-portal

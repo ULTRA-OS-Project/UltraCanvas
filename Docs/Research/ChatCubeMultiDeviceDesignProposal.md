@@ -567,7 +567,8 @@ instead*, as the old main device is, should it turn up again.
 | A linked device | *Remove* on the main device. Away from it: *Log out now* on any device first | It reads nothing new and cannot come back |
 | The main device, broken | *Make this the main device* (spare key), or *Recover my ChatCube ID* | The same ID with a new main device. Nothing else changes |
 | The main device, stolen | *Log out now* on any device, then a new main device as above. Should the thief have removed the owner's devices first, the spare key still works: its `main` entry is delivered with the confirmation of §11.2 | The stolen computer is out at the relay and replaced on the list. It still holds the ID's key unless a password protects its vault: §13 says what that is still good for |
-| The main device, with no spare key, no recovery and no backup | - | The linked devices go on chatting, but no device can be added or removed, and the first words of a contact request reach nobody (§6.6). This is the one case that still ends in a new ID - which is why ChatCube asks for a spare key or recovery when the first device is linked (§5) |
+| The main device, while another computer still has the ID's key (it is told so when it starts) | *Recover my ChatCube ID* there | That computer is the main device, by the e-mailed link - with recovery off too (relay 1.17.0) |
+| The main device, with no spare key, no recovery, no backup and no other computer that has the key | - | The linked devices go on chatting, but no device can be added or removed, and the first words of a contact request reach nobody (§6.6). This is the one case that still ends in a new ID - which is why ChatCube asks for a spare key or recovery when the first device is linked (§5) |
 
 ### 11.6 Two copies of one data folder
 
@@ -679,9 +680,32 @@ with phase 2); the logout from the relay's page **with no device at hand**
 (phase 4); the spare key **tried from time to time** so that a forgotten
 passphrase is noticed (§11.3, "looking after it"); *Recover my ChatCube ID*
 on a device that is **already linked** (§11.4 - recovery still wants a
-computer with no ID); the main device **handed over while it works**
+computer with no ID, or one that is not on its ID's list: next
+paragraph); the main device **handed over while it works**
 (phase 4); and what a device that was logged out **missed** meanwhile - it
 catches up once history travels between devices (phase 3).
+
+**The ID on a computer that is not on its list** (§11.4, last paragraph; built
+after phase 3). A data folder copied, or an ID recovered elsewhere, before
+devices had keys leaves the ID's key on two computers, and the first to start
+is the main device. The other one is refused, and until 0.1.83 was told to use
+*Recover my ChatCube ID* - which was on the sign-in page only, that it never
+sees, and refused a computer with an ID. It now says that it is not listed
+(`UltraIMDeviceSafety::isNotListedHere`), and takes both ways as it is:
+recovery, for that same ID alone, gives it the leave to write itself as the
+main device; a link makes it a linked device, which deletes the ID's secret
+key from its vault. Its chats, password and outbox stay. The ID's key alone
+still signs nobody in.
+
+Since relay 1.17.0 that recovery needs no copy of the key at the relay: the
+computer signs with the key it has, and the owner confirms by the link
+e-mailed to the ID's confirmed address. It gives the leave of §11.4 and no
+key. A main device that was replaced has the key as well, and may have been
+stolen, together with a mailbox that is open on it. So for an ID that ever
+changed its main device this works only once none of its devices was connected
+for seven days, and where a logout is confirmed by an authenticator (M9), its
+code is asked for too. With recovery on, neither applies: there the mailbox
+alone is enough already.
 
 Phase 2 comes in steps too:
 

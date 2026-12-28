@@ -15,6 +15,7 @@
 #include "Plugins/Charts/Engine/Charts/UltraCanvasRidgelineChart.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasEvent.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cairo/cairo.h>
 
@@ -369,6 +370,8 @@ void TestHistogramAndClock() {
 } // namespace
 
 int main() {
+    // English numbers, whatever machine the test runs on.
+    UltraCanvas::UltraLocalisation::OverrideSystemFormats(UltraCanvas::UltraLocalisation::LanguageFormats("en"));
     std::cout << "UltraCanvas ridgeline chart\n";
     TestRows();
     TestOverlap();

@@ -8,6 +8,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasAdjacencyDiagram.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasLabelPlacement.h"
 #include <algorithm>
 #include <cmath>
@@ -923,7 +924,7 @@ namespace UltraCanvas {
                         const AdjacencyRoom& room = rooms[roomIdx];
                         std::ostringstream ss;
                         ss << room.label;
-                        ss << "  " << std::fixed << std::setprecision(0) << room.areaSqM << " m²";
+                        ss << "  " << ChartNumber(room.areaSqM, 0) << " m²";
                         if (!room.floorId.empty()) ss << "  [" << room.floorId << "]";
                         tooltipText    = ss.str();
                         tooltipX       = localX;

@@ -38,10 +38,13 @@ store itself is [`Docs/UltraStore/README.md`](../UltraStore/README.md).
 | What waits for the operator? | **The program warns, the portal decides** (2026-12-27). An operator signs in with the account they have at the portal; every five minutes the program asks what waits - ads to confirm, releases of apps, new products, publishers and affiliates who applied, problems reported - and warns with a banner above every page, the number in the sidebar and a desktop notification. Each entry opens the portal's page in the browser: a release or a refusal needs what the portal shows about it, and stays in its audit log. |
 | Which languages? | The EU's 24 official languages, the EFTA countries' and the UK's, then the other markets the apps ship to (Ukrainian, Turkish, Serbian, Russian, Arabic, Hebrew, Hindi, Indonesian, Japanese, Korean, Thai, Vietnamese, Chinese simplified and traditional, Brazilian Portuguese): `Translation.cpp`, narrowed or widened by the setting. |
 
-> **Affiliates: where this stands (2026-11-26).** The partners, the two
+> **Affiliates: where this stands (2026-12-26).** The partners, the two
 > tiers and the ledger described here are what this tool does, and they are
-> the earlier scheme. The owner has decided **UltraAffiliates**
-> ([`Docs/Research/UltraAffiliatesDesignProposal.md`](../Research/UltraAffiliatesDesignProposal.md))
+> the earlier scheme. **UltraAffiliates** has taken its place and is built
+> ([the portal's README, *Affiliates*](../../Server/UltraStorePortal/README.md#affiliates);
+> the application a person uses it with: [UltraAffiliates](../UltraAffiliates/README.md);
+> the design:
+> [`Docs/Research/UltraAffiliatesDesignProposal.md`](../Research/UltraAffiliatesDesignProposal.md))
 > for every shop: run by the operator in the store portal
 > (`Server/UltraStorePortal`, which replaces this tool), free for the
 > merchant, 5 % of every affiliate sale from the store's fee plus a boost
