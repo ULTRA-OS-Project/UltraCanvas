@@ -25,8 +25,8 @@
 // adjustment added there appears here (under More) without a line in this
 // file. Every control is a framework element: sliders, switches, the curve
 // editor, the histogram chart, collapsible panels.
-// Version: 1.0.0
-// Last Modified: 2026-12-16
+// Version: 1.1.0
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -79,7 +79,8 @@ public:
     // after Apply, where the stack starts again on the changed picture.
     void ResetControls();
     // Unfolds a section ("light", "colour", "levels", "curves", "effects",
-    // "alpha", "more") and folds nothing else.
+    // "alpha", "more"), folds nothing else, and scrolls the column to it when
+    // it is not wholly in view.
     void ExpandSection(const std::string& sectionId);
     // The unfolded sections' names, in the panel's order.
     std::vector<std::string> OpenSections() const;
@@ -91,6 +92,8 @@ public:
     void ApplyLook();
     // The footer and the sections' "changed" marks, from the stack.
     void RefreshState();
+
+    void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override;
 
 private:
     struct SliderBinding {
@@ -129,6 +132,7 @@ private:
     float width = 300.0f;
     PaintAdjustStack stack;
     bool syncing = false;                        // SyncControls is setting controls: their callbacks stand down
+    std::string revealSection;                   // the section to scroll to after the next layout; empty: none
     bool restoringSections = false;              // SetOpenSections is folding: onSectionsChanged stands down
 
     std::shared_ptr<UltraCanvasHistogramChart> histogram;

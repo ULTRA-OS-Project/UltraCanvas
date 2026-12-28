@@ -1,8 +1,10 @@
 // core/UltraCanvasGalleryPicker.cpp
 // Pick one of many choices shown as pictures - see the header.
 // ui-reuse-exempt: UltraCanvasGalleryPicker is the element; its tiles draw live elements, not controls.
+// Version: 1.1.0 - the picked tile to screen readers and scripts; scrolls the nearest container that
+//                  scrolls, not only its parent
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGalleryPicker.h"
@@ -110,22 +112,38 @@ int UltraCanvasGalleryPicker::TileAt(int x, int y) const {
     return -1;
 }
 
-void UltraCanvasGalleryPicker::ScrollIntoView(int index) {
+// The nearest container above that scrolls - the parent, or a settings page
+// around the parent - and where the gallery is in it.
+UltraCanvasContainer* UltraCanvasGalleryPicker::ScrollingView(int& offset) const {
+    offset = static_cast<int>(GetY());
     UltraCanvasContainer* view = GetParentContainer();
+    while (view) {
+        const ContainerStyle& style = view->GetContainerStyle();
+        if (style.autoShowScrollbars || style.forceShowVerticalScrollbar) return view;
+        offset += static_cast<int>(view->GetY());
+        view = view->GetParentContainer();
+    }
+    return nullptr;
+}
+
+void UltraCanvasGalleryPicker::ScrollIntoView(int index) {
+    int offset = 0;
+    UltraCanvasContainer* view = ScrollingView(offset);
     const Rect2Di box = TileBox(index);
     if (!view || box.width == 0) return;
-    const int top = static_cast<int>(GetY()) + box.y - padding;
-    const int bottom = static_cast<int>(GetY()) + box.y + box.height + padding;
+    const int top = offset + box.y - padding;
+    const int bottom = offset + box.y + box.height + padding;
     const int at = view->GetVerticalScrollPosition();
-    const int seen = static_cast<int>(view->GetHeight());
+    const int seen = view->GetContentArea().height;   // without the view's padding and scroll bars
     if (top < at) view->ScrollToVertical(std::max(0, top));
     else if (bottom > at + seen) view->ScrollToVertical(std::max(0, bottom - seen));
 }
 
 void UltraCanvasGalleryPicker::ScrollToSection(const std::string& section) {
-    UltraCanvasContainer* view = GetParentContainer();
+    int offset = 0;
+    UltraCanvasContainer* view = ScrollingView(offset);
     const int top = SectionTop(section);
-    if (view && top >= 0) view->ScrollToVertical(std::max(0, static_cast<int>(GetY()) + top - padding));
+    if (view && top >= 0) view->ScrollToVertical(std::max(0, offset + top - padding));
 }
 
 void UltraCanvasGalleryPicker::Pick(int index, bool tell) {
@@ -135,6 +153,21 @@ void UltraCanvasGalleryPicker::Pick(int index, bool tell) {
     ScrollIntoView(index);
     RequestRedraw();
     if (changed && tell && onSelectionChanged) onSelectionChanged(index);
+}
+
+std::string UltraCanvasGalleryPicker::GetAccessibleValueText() const {
+    return selected >= 0 && selected < static_cast<int>(items.size()) ? items[static_cast<size_t>(selected)].title
+                                                                      : std::string();
+}
+
+bool UltraCanvasGalleryPicker::SetAccessibleValueText(const std::string& title) {
+    if (IsDisabled()) return false;
+    for (size_t i = 0; i < items.size(); ++i) {
+        if (items[i].title != title) continue;
+        Pick(static_cast<int>(i), true);
+        return true;
+    }
+    return false;
 }
 
 int UltraCanvasGalleryPicker::Neighbour(int index, int dx, int dy) const {

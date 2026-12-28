@@ -314,6 +314,7 @@ if(TARGET UltraCanvas AND TARGET UltraNet)
     target_include_directories(UltraWebDownloadsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_uw_dir})
     target_compile_features(UltraWebDownloadsTest PRIVATE cxx_std_20)
     target_link_libraries(UltraWebDownloadsTest PRIVATE UltraNet UltraCanvas)
+    target_compile_definitions(UltraWebDownloadsTest PRIVATE UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media")
     set_target_properties(UltraWebDownloadsTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
@@ -9986,6 +9987,29 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: AppLookChoiceTest")
 else()
     message(STATUS "  AppLookChoiceTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TAB DESIGN TEST =====
+# The looks of UltraCanvasTabDesign.h: the open tab stands out in each of them
+# in the light, dark and high contrast themes, nothing of the design before
+# stays on the strip, and the gallery of examples a settings page picks one
+# from. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TabDesignTest...")
+    add_executable(TabDesignTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TabDesignTest.cpp
+    )
+    target_include_directories(TabDesignTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TabDesignTest PRIVATE cxx_std_20)
+    target_link_libraries(TabDesignTest PRIVATE UltraCanvas)
+    set_target_properties(TabDesignTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TabDesignTest COMMAND TabDesignTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TabDesignTest")
+else()
+    message(STATUS "  TabDesignTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== GO TO LINE DIALOG TEST =====
