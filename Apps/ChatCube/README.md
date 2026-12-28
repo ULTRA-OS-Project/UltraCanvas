@@ -217,13 +217,30 @@ instead.
    get an e-mail whenever it happens. The window says the price plainly:
    whoever runs the relay can read that copy, and whoever can read your
    e-mail can recover your ID - so turn it on only with a relay you trust,
-   and keep the mailbox safe. Without it, an ID lost with its computer
-   cannot come back (keep the data folder in your backups). The relay must
+   and keep the mailbox safe. Without it, an ID lost with the last computer
+   that has it cannot come back (keep the data folder in your backups). The relay must
    be set up for it - an SMTP server and a recovery key
    ([`Server/ChatCubeRelay`](../../Server/ChatCubeRelay/README.md), *Account
    recovery*); one that is not says so. A recovered ID starts with
    no password and no authenticator on the new computer: those are each
    computer's to choose.
+
+   **Your ID on a computer that is none of its devices.** An ID that was on
+   two computers before devices had keys of their own (a copied data folder,
+   an earlier recovery) has one of them as its main device: the one that
+   started first since. The other one shows its chats and is not let in; the
+   notice over them says so and offers both ways out. *Link this device*
+   shows a pairing code, as on a new device, for *Settings > Networks >
+   Devices* on the main device: then both are in use. *Recover my ChatCube
+   ID* makes this computer the main device, by a link e-mailed to your ID's
+   address, and the other one is out until it is linked. Recovery need not
+   have been turned on for that, because this computer still has your ID's
+   key; the address has to be confirmed (relay 1.17.0). If your ID had
+   another main device before, that one has the key too, so this works once
+   none of your devices was connected for seven days; and if you have a
+   logout confirmed by an authenticator, the page asks for its code. The chats on this computer, its
+   password and authenticator, and the messages that waited to be sent stay;
+   *Back to the chats* leaves it as it was.
 3. **Copy** your ID and send it to the people who should reach you; paste
    theirs into *Contact's ChatCube ID* and press **Add**. People on your
    network are listed under *On this network* - **Add** takes them over
