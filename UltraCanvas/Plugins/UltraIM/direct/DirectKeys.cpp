@@ -2,6 +2,7 @@
 // ChatCube Direct - the provider's side of the sessions with forward secrecy:
 // the owner's prekeys published, the others' asked for, which key a copy is
 // sealed with, and what could not be read asked for again
+// Version: 0.2.4 - a device the relay has no keys of may be off its ID's list: the list is read again
 // Version: 0.2.3 - prekeys nearby go to a device, by its address
 // Version: 0.2.2 - what the owner did on one device ("state") is kept for their others until they confirm it
 // Version: 0.2.1 - a copy for the owner's own device is kept until that device confirms it; a device whose
@@ -10,7 +11,7 @@
 //                  and taken by device; a copy is sealed for the device it is addressed to, never under the
 //                  two IDs' one key; what could not be read is asked of the device it came from
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -126,9 +127,16 @@ void DirectProvider::AskForPrekeys(const std::set<std::string>& people) {
                 // Each device's own, signed with that device's key - which
                 // their list of devices names.
                 for (const auto& id : some) {
-                    for (const std::string& address : AddressesOf(id))
-                        sessions_.TakePrekeys(address, DeviceKeyOf(address),
-                                              r.body["prekeys"][id][DeviceOfAddress(address)]);
+                    bool lacking = false;
+                    for (const std::string& address : AddressesOf(id)) {
+                        const JSONValue& keys = r.body["prekeys"][id][DeviceOfAddress(address)];
+                        if (!keys.IsObject()) lacking = true;
+                        else sessions_.TakePrekeys(address, DeviceKeyOf(address), keys);
+                    }
+                    // A device with no keys there was linked a moment ago -
+                    // or is on their list no more, and what waits for its
+                    // keys would wait for ever: the list says which.
+                    if (lacking) RefreshDevices(id, nullptr, true);
                 }
             }
             {

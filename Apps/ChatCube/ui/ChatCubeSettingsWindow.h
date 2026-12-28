@@ -24,6 +24,7 @@
 //   | Networks       |                                                    |
 //   |   Accounts     |                                                    |
 //   |   Local network|                                                    |
+//   |   Cloud storage|                                                    |
 //   | Extras         |                                                    |
 //   |   Data folder  |                                                    |
 //   |   About        |                                                    |
@@ -37,6 +38,7 @@
 //
 // Version: 0.11.0 - Calls and sounds: the microphone, speaker and camera chosen and tried (Devices, Test), what
 //                   an incoming call does, and each event's sound - the hooks sounds, inCall, mediaPermission
+// Version: 0.10.1 - Networks > Cloud storage: the ULTRA OS Cloud, for files over 64 MB; Show at a page
 // Version: 0.10.0 - Networks > Devices: the earlier chats copied from another device - the hooks historyState
 //                   and requestHistory, RefreshHistory, HistoryText
 // Version: 0.9.1 - Handling > Translation: Translate offered or not, into which language, and the languages
@@ -58,6 +60,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "ChatCubeCloud.h"
 #include "ChatCubeSettings.h"
 
 #include "UltraIM/UltraIMTypes.h"
@@ -79,6 +82,9 @@ class Sounds;
 
 class ChatCubeSettingsWindow {
 public:
+    // Networks > Cloud storage, for Show.
+    static constexpr const char* kCloudPage = "networks/cloud";
+
     // One network on the Accounts page.
     struct Account {
         std::string providerId;
@@ -110,6 +116,9 @@ public:
         std::function<std::string()> myId;                          // the ChatCube ID ("" signed out)
         std::function<void()> copyMyId;
         std::function<void(const std::string& providerId)> signOut;
+        // Networks > Cloud storage; null, or one with no account on this
+        // device: no such page.
+        std::shared_ptr<CloudStorage> cloud;
         // Whether others see when the owner was last online: kept by the relay,
         // not in the settings file. Asked (`reached`: the relay answered;
         // `supported`: it has the switch) and changed ("" done, else why not).
@@ -194,8 +203,9 @@ public:
     ChatCubeSettingsWindow(const ChatCubeSettingsWindow&) = delete;
     ChatCubeSettingsWindow& operator=(const ChatCubeSettingsWindow&) = delete;
 
-    // Opens the window, or raises it when it is open.
-    void Show(UltraCanvas::UltraCanvasWindowBase* parent);
+    // Opens the window, or raises it when it is open; at `page` ("": where
+    // it is, or the start page).
+    void Show(UltraCanvas::UltraCanvasWindowBase* parent, const std::string& page = std::string());
     // Closes it when open.
     void Close();
     // The Accounts page read again - a network signed in or out. Nothing

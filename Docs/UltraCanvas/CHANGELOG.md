@@ -1,3 +1,45 @@
+#### 2026-12-28 *0.9.786*
+- **UltraCloud: a stored file for somebody without an account**
+  (`CloudService::HandOver`, `FetchHandedOver`, `TakeBack`; the provider
+  interface `IHandOverProvider`): a word one copy of an application passes to
+  another, not a link for a browser. `StorageUsage::handOverBytes` is the
+  largest such file, `ResultCode::NotInPlan` the answer when the account's plan
+  has none of it. The ULTRA OS Cloud offers it.
+- **UltraCloud tells how far a transfer is** (`SetThreadTransferProgress`).
+- **UltraCloud: a slow upload is not lost when the sign-in runs out meanwhile.**
+  A file that took longer than the access token lasts was refused after it was
+  through, and had to be sent again. The token is now renewed and the service
+  asked once more.
+- **UltraCloud: two transfers at once no longer end a sign-in.** Both renewed
+  the token with the same refresh token, which a service may answer by ending
+  the sign-in; now one renews and the other waits for it. A renewal without a
+  network reads as "no network", no longer as "sign in again".
+- **UltraIM: a storage for files too large for a network**
+  (`IUltraIMFileStore`, `UltraIM_SetFileStore`), given by the application.
+  ChatCube Direct uses it for files over 64 MiB. Provider modules built before
+  this have to be built again (plug-in ABI 23).
+
+#### 2026-12-27 *0.9.785*
+- **A finished release build is no longer refused by GitHub (403).** The tag of
+  a version was made when its release build published, hours after the version's
+  commit. GitHub allows that only while a branch still has the same workflow
+  files as the commit, so a change to `build.yml` on `main` in between could
+  stop it: 0.9.730, 0.9.734, 0.9.735 and 0.9.764 were built on every platform
+  and never released. `changelog-fold.yml` now makes the tag together with the
+  version's commit, and the release build uses it.
+- **A release build that GitHub had no macOS machine for is tried again.** The
+  workflow that repeats such builds (`build-result.yml`) goes by the events
+  GitHub sends when a Build run ends, and GitHub sends none for a release
+  build, which `changelog-fold.yml` starts with the repository's own token: 20
+  of the 46 release builds that failed between 2026-11-26 and 2026-12-25 had
+  only lost their macOS job that way, and nobody repeated them.
+  `scripts/rerun_dropped_builds.py` now looks for them itself, whenever a
+  Build run ends and once an hour, and gives them the same six attempts.
+  - Only the newest dropped version is repeated, and none once a later build
+    of `main` has published: each version has the changes of those before it.
+  - GitHub's "Latest" release is the newest version, also when an older one
+    is made after it.
+
 #### 2026-12-27 *0.9.784*
 - **UltraIM: the earlier chats on a device that was linked** (plug-in
   interface 23). `UltraIM_RequestHistory(provider, scope, cb)` asks another

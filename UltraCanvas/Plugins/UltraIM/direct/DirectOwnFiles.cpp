@@ -20,8 +20,13 @@
 // Sealed like every body between two devices, and over the direct link
 // between them alone, as the history is. A device the owner had logged out
 // is given nothing, and asked for nothing.
+//
+// A file too large for parts (kMaxFileInPartsBytes) does not come this way:
+// it went through a storage (DirectCloudFiles.h), and the history says where
+// it is there and how to open it.
+// Version: 0.1.1 - not a file that went through a storage
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -266,7 +271,8 @@ void DirectProvider::HandleFileRequest(const Envelope& envelope, const JSONValue
     const int64_t count = std::clamp<int64_t>(body["count"].GetInteger(1), 1, kFilePartsPerAsk);
     const bool here = store_.FindMessage(body["chat"].GetString(), body["message"].GetString(), message) &&
                       message.attachment.isDownloaded && !message.attachment.localPath.empty() &&
-                      IsFileId(message.attachment.remoteUrl);
+                      IsFileId(message.attachment.remoteUrl) &&
+                      message.attachment.fileSizeBytes <= kMaxFileInPartsBytes;
     const int parts = here ? FilePartCount(message.attachment.fileSizeBytes) : 0;
     std::vector<JSONValue> out;
     for (int64_t seq = from; here && seq >= 0 && seq < from + count && seq < parts; ++seq) {

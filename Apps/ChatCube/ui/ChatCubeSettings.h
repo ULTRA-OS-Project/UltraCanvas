@@ -7,9 +7,11 @@
 // Everything but the look applies at once; the look is read when ChatCube
 // starts, since every element of the window takes its colours as it is built.
 //
-// Version: 0.14.0 - devices, sounds, callToFront, callNotify: the microphone, speaker and camera of a call, the
+// Version: 0.15.0 - devices, sounds, callToFront, callNotify: the microphone, speaker and camera of a call, the
 //                   sound of each event, and what an incoming call does (Calls and sounds); the chime's
 //                   switch is AlertSound() / SetAlertSound()
+// Version: 0.14.0 - cloudFiles, cloudDeleteAfterDays, cloudTold: files over 64 MB through the ULTRA OS Cloud
+//                   (Networks > Cloud storage)
 // Version: 0.13.0 - translateMessages, translateInto: Translate in a message's menu (Handling > Translation)
 // Version: 0.12.0 - copyChoosesFromBar, copyChoosesFromMenu: Copy on a message chooses messages, more of them
 //                   by a click, before it copies - from the bar over a message, from its menu (Handling >
@@ -134,6 +136,12 @@ struct Settings {
     // or the local network only when there was none.
     static constexpr const char* kDefaultRelay = "https://relay-chatcube.ultraos.eu";
     std::string relayServer = kDefaultRelay;
+    // Files larger than the relay takes go through the owner's ULTRA OS Cloud
+    // (ChatCubeCloud.h), once they are signed in there; what ChatCube stored
+    // longer ago than so many days goes from it (0: never by itself).
+    bool      cloudFiles = true;
+    int       cloudDeleteAfterDays = 0;
+    bool      cloudTold = false;                    // that they do was said once
 
     // Reads the file; a missing one leaves the defaults.
     void Load();

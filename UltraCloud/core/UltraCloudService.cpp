@@ -1,4 +1,7 @@
 // UltraCloud/core/UltraCloudService.cpp
+// Version: 0.10.1 - a token renewed by one thread at a time, and during an upload that
+//                  outlasts it (SetThreadCredentialRenewal)
+// Version: 0.10.0 - HandOver, TakeBack, FetchHandedOver
 // Version: 0.9.1 - UploadAndShare to a service without share links is refused before the upload
 // Version: 0.9.0 - GetUsage
 // Version: 0.8.0 - an upload complete under its part name when the connection
@@ -7,7 +10,7 @@
 //                  unfinished one left is removed by the next call
 // Version: 0.6.0 - TransfersInProgress: uploads and downloads count while
 //                  they run
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudService.h>
 #include <UltraCloud/UltraCloudLog.h>
@@ -88,6 +91,15 @@ Result CloudService::Resolve(const std::string& accountId, Account& account,
 Result CloudService::RenewToken(const std::string& accountId, const Account& account,
                                 Credentials& credentials, ICloudProvider& provider,
                                 const std::string& why) {
+    std::lock_guard<std::mutex> one(renewalMutex_);
+    Credentials kept;
+    if (secrets_.Retrieve(accountId, kept) && kept.HasToken() && kept.token != credentials.token &&
+        !kept.TokenExpired(static_cast<int64_t>(std::time(nullptr)))) {
+        if (kept.username.empty()) kept.username = credentials.username;
+        credentials = kept;
+        LogToThread(LogKind::Step, "The access token was renewed by another call meanwhile");
+        return Result::Ok();
+    }
     LogToThread(LogKind::Step, why);
     Result refreshed = provider.RefreshCredentials(account, credentials);
     if (!refreshed) {
@@ -109,6 +121,18 @@ Result CloudService::Run(const std::string& accountId, const AccountCall& call,
     // first: before a listing would show it, before a change trips over it.
     const bool partial = p->Capabilities().partialUploadsRemain;
     if (partial) CleanUpPendingUploads(a, c, *p, removed);
+    // For a provider that finds the token run out in the middle of a call
+    // (RenewThreadCredentials): what it renewed is what a second try uses.
+    struct Renewal {
+        CredentialRenewal before;
+        ~Renewal() { SetThreadCredentialRenewal(std::move(before)); }
+    } renewal{SetThreadCredentialRenewal([&](Credentials& current) {
+        renewed = true;
+        const Result got = RenewToken(accountId, a, current, *p,
+                                      "The access token ran out during the transfer - renewing it");
+        if (got) c = current;
+        return got;
+    })};
     r = call(a, c, *p);
     // A 401 for a token that had not expired here: revoked early, a clock
     // that is off, or one that ran out while a request waited on a service
@@ -224,6 +248,35 @@ Result CloudService::GetUsage(const std::string& accountId, StorageUsage& out) {
                                  p.DisplayName() + " cannot say how much storage is used");
         return usage->GetUsage(a, c, out);
     });
+}
+
+Result CloudService::HandOver(const std::string& accountId, const std::string& remotePath,
+                              std::string& word) {
+    word.clear();
+    return Run(accountId, [&](const Account& a, const Credentials& c, ICloudProvider& p) {
+        auto* handing = dynamic_cast<IHandOverProvider*>(&p);
+        if (!handing)
+            return Result::Error(ResultCode::Unsupported,
+                                 p.DisplayName() + " cannot give a file to somebody without an account");
+        return handing->HandOver(a, c, NormalizePath(remotePath), word);
+    });
+}
+
+Result CloudService::TakeBack(const std::string& accountId, const std::string& remotePath) {
+    return Run(accountId, [&](const Account& a, const Credentials& c, ICloudProvider& p) {
+        auto* handing = dynamic_cast<IHandOverProvider*>(&p);
+        if (!handing) return Result::Ok();
+        return handing->TakeBack(a, c, NormalizePath(remotePath));
+    });
+}
+
+Result CloudService::FetchHandedOver(const std::string& providerId, const std::string& word,
+                                     int64_t expectedBytes, const std::string& localPath) {
+    const std::shared_ptr<ICloudProvider> provider = GetProvider(providerId);
+    auto* handing = dynamic_cast<IHandOverProvider*>(provider.get());
+    if (!handing)
+        return Result::Error(ResultCode::Unsupported, "no cloud storage \"" + providerId + "\" that hands files over");
+    return handing->FetchHandedOver(word, expectedBytes, localPath);
 }
 
 Result CloudService::Delete(const std::string& accountId, const std::string& path,
