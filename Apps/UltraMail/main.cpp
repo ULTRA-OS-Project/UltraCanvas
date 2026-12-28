@@ -4,6 +4,7 @@
 // page, or the account bar + mail view once an account exists) and runs the
 // main loop. One UltraMail per user: a second start brings the running one
 // forward and quits (UltraCanvasSingleInstance.h).
+// Version: 0.12.0 - every text goes through Tr
 // Version: 0.11.0 - closed while mail is being fetched, it ends in order instead of crashing
 //                  (WaitForWorkers)
 // Version: 0.10.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation)
@@ -117,6 +118,7 @@ int main(int argc, char** argv) {
     // The lock sits in the data folder: one UltraMail per mailbox.
     using UltraCanvas::UltraCanvasSingleInstance;
     using UltraCanvas::Tr;
+    using UltraCanvas::TrF;
     UltraCanvasSingleInstance instance("org.ultraos.ultramail", "UltraMail");
     const UltraCanvasSingleInstance::Start start =
         instance.Claim(UltraCanvas::JSONValue::MakeObject(), UserDataDir());
@@ -194,7 +196,7 @@ int main(int argc, char** argv) {
             opts.details  = (storeError.empty()
                                 ? Tr("The data folder could not be opened.")
                                 : storeError)
-                            + "\n\nData folder: " + UserDataDir();
+                            + "\n\n" + TrF("Data folder: {0}", UserDataDir());
             opts.onResult = [&app](UltraCanvas::DialogResult) { app.Exit(); };
             UltraCanvas::UltraCanvasAlert::Show(opts);
             exitCode = EXIT_FAILURE;
@@ -245,7 +247,7 @@ int main(int argc, char** argv) {
                     const UltraMail::VaultStatus status = mail.UnlockVault(passphrase);
                     if (status == UltraMail::VaultStatus::WrongPassphrase) {
                         Trace::Line("Startup: a wrong Primary Password; asking again");
-                        (*ask)("That is not the Primary Password.");
+                        (*ask)(Tr("That is not the Primary Password."));
                         return;
                     }
                     *ask = nullptr;

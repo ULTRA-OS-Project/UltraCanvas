@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailFormatBar.cpp
+// Version: 0.8.0 - every text goes through Tr
 // Version: 0.7.0 - the bar's face follows a change of the look
 // Version: 0.6.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
 // Version: 0.5.0 - the Font list shows each font in itself (DropdownItem::fontFamily)
@@ -170,13 +171,13 @@ FormatBar FormatBar::Build(const Options& options) {
 
     // ----- Characters -----
     auto charRow = MakeRow(id + "CharRow");
-    addTool(charRow, id + "Bold", "bold", "Bold (Ctrl+B)",
+    addTool(charRow, id + "Bold", "bold", Tr("Bold (Ctrl+B)"),
             [](UltraCanvasRichTextEdit& e) { e.ToggleBold(); });
-    addTool(charRow, id + "Italic", "italic", "Italic (Ctrl+I)",
+    addTool(charRow, id + "Italic", "italic", Tr("Italic (Ctrl+I)"),
             [](UltraCanvasRichTextEdit& e) { e.ToggleItalic(); });
-    addTool(charRow, id + "Underline", "underline", "Underline (Ctrl+U)",
+    addTool(charRow, id + "Underline", "underline", Tr("Underline (Ctrl+U)"),
             [](UltraCanvasRichTextEdit& e) { e.ToggleUnderline(); });
-    addTool(charRow, id + "Strike", "strikethrough", "Strikethrough",
+    addTool(charRow, id + "Strike", "strikethrough", Tr("Strikethrough"),
             [](UltraCanvasRichTextEdit& e) { e.ToggleStrikethrough(); });
     separator(charRow, "Sep1");
 
@@ -239,8 +240,8 @@ FormatBar FormatBar::Build(const Options& options) {
     target->onSegmentSelected = [swatches](int segment) {
         swatches->SetColors(segment == kColourBackground ? BackgroundPalette() : TextPalette());
         swatches->SetTooltip(segment == kColourBackground
-                                 ? "Background colour of the selected text (white: none)"
-                                 : "Colour of the selected text");
+                                 ? Tr("Background colour of the selected text (white: none)")
+                                 : Tr("Colour of the selected text"));
     };
     target->layoutItem.SetFlexShrink(0);
     charRow->AddChild(target);
@@ -277,25 +278,25 @@ FormatBar FormatBar::Build(const Options& options) {
         bar.characterRow_ = charRow.get();
         paraRow = MakeRow(id + "ParaRow");
     }
-    addTool(paraRow, id + "Left", "align-left", "Align left",
+    addTool(paraRow, id + "Left", "align-left", Tr("Align left"),
             [](UltraCanvasRichTextEdit& e) { e.SetAlignment(RichTextAlign::Left); });
-    addTool(paraRow, id + "Center", "align-centre", "Centre",
+    addTool(paraRow, id + "Center", "align-centre", Tr("Centre"),
             [](UltraCanvasRichTextEdit& e) { e.SetAlignment(RichTextAlign::Center); });
-    addTool(paraRow, id + "Right", "align-right", "Align right",
+    addTool(paraRow, id + "Right", "align-right", Tr("Align right"),
             [](UltraCanvasRichTextEdit& e) { e.SetAlignment(RichTextAlign::Right); });
     separator(paraRow, "Sep3");
-    addTool(paraRow, id + "Bullets", "list-bullets", "Bulleted list",
+    addTool(paraRow, id + "Bullets", "list-bullets", Tr("Bulleted list"),
             [](UltraCanvasRichTextEdit& e) { e.ToggleBulletList(); });
-    addTool(paraRow, id + "Numbers", "list-numbers", "Numbered list",
+    addTool(paraRow, id + "Numbers", "list-numbers", Tr("Numbered list"),
             [](UltraCanvasRichTextEdit& e) { e.ToggleNumberedList(); });
     if (options.quoteTools) {
         // Where an answer goes between quoted lines, or a quoted line comes
         // out of the quote: the paragraphs at the cursor (or every selected
         // one) one quote level in or out. Each click is one undo step.
-        addTool(paraRow, id + "QuoteIn", "quote-in", "Quote: the paragraph one quote level in",
+        addTool(paraRow, id + "QuoteIn", "quote-in", Tr("Quote: the paragraph one quote level in"),
                 [](UltraCanvasRichTextEdit& e) { e.IncreaseQuoteLevel(); });
         addTool(paraRow, id + "QuoteOut", "quote-out",
-                "Unquote: the paragraph one quote level out",
+                Tr("Unquote: the paragraph one quote level out"),
                 [](UltraCanvasRichTextEdit& e) { e.DecreaseQuoteLevel(); });
     }
     separator(paraRow, "Sep4");
@@ -306,7 +307,7 @@ FormatBar FormatBar::Build(const Options& options) {
     // at the cursor, when nothing is selected). The editor is looked up again
     // when the answer comes: the window may have closed meanwhile.
     auto link = Theme::MakeToolButton(id + "Link", "link",
-                                      "Link the selected text to a web page or an e-mail address",
+                                      Tr("Link the selected text to a web page or an e-mail address"),
                                       kToolButton);
     link->onClick = [editor, parent]() {
         UltraCanvasDialogManager::ShowInputDialog(
@@ -337,7 +338,7 @@ FormatBar FormatBar::Build(const Options& options) {
     // Picture: a logo or a photo, inside the line at the cursor. It is sent
     // as a part of the message (cid:), like the pictures of a reply.
     auto picture = Theme::MakeToolButton(id + "Picture", "picture",
-                                         "Put a picture (a logo, a photo) at the cursor",
+                                         Tr("Put a picture (a logo, a photo) at the cursor"),
                                          kToolButton);
     picture->onClick = [editor, parent]() {
         FileDialogOptions dialog;

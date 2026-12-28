@@ -1,9 +1,11 @@
 // Apps/UltraMail/engine/UltraMailContactStore.cpp
+// Version: 0.6.0 - every text goes through Tr
 // Version: 0.5.0 - schema 4: correspondents' S/MIME certificates; Open with a key
 // Version: 0.3.0 - RemoveAll; forgotten_addresses (schema 3): Forget, ForgottenAddresses
 // Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailContactStore.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <UltraDatabase/UltraDatabase.h>
 #include <UltraNet/UltraNetMime.h>
@@ -224,7 +226,7 @@ UltraDbResult ContactStore::ReplaceChildren(UltraDbHandle tx, int64_t contactId,
 UltraDbResult ContactStore::Save(Contact& c) {
     if (c.displayName.empty())
         return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
-                                    "contact display name is required");
+                                    UltraCanvas::Tr("contact display name is required"));
 
     UltraDbResult beginErr;
     UltraDbHandle tx = UltraDb_Begin(connection_, &beginErr);
@@ -237,7 +239,7 @@ UltraDbResult ContactStore::SaveAll(std::vector<Contact>& contacts) {
     for (const auto& c : contacts)
         if (c.displayName.empty())
             return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
-                                        "contact display name is required");
+                                        UltraCanvas::Tr("contact display name is required"));
     if (contacts.empty()) return UltraDbResult::Ok();
 
     UltraDbResult beginErr;
@@ -315,7 +317,7 @@ UltraDbResult ContactStore::Get(int64_t id, Contact& out) const {
         std::string("SELECT ") + kContactCols + " FROM contacts WHERE id=?", { id }, rs);
     if (!q) return q;
     if (rs.Empty())
-        return UltraDbResult::Error(UltraDbResultCode::NotFound, "contact not found");
+        return UltraDbResult::Error(UltraDbResultCode::NotFound, UltraCanvas::Tr("contact not found"));
     FillContactRow(rs.Row(0), out);
     return LoadChildren(out);
 }
@@ -423,7 +425,7 @@ UltraDbResult ContactStore::ListGroups(std::vector<GroupCount>& out) const {
 UltraDbResult ContactStore::AddGroup(const std::string& name) {
     if (name.empty())
         return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
-                                    "a group needs a name");
+                                    UltraCanvas::Tr("a group needs a name"));
     const std::string lower = LowerAscii(name);
     for (ContactSection s : { ContactSection::Family, ContactSection::Friends,
                               ContactSection::Work, ContactSection::Leisure,

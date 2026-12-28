@@ -8,6 +8,7 @@
 // Nothing here paints anything. These are values handed to catalogue elements
 // through their own SetStyle / SetTextColor / SetBorders APIs, per the
 // framework rule that applications never hand-roll a widget.
+// Version: 0.12.0 - FitCaptions: the captions of a form as wide as the widest, in any language
 // Version: 0.11.0 - Done / OnDone and DoneButton: the green a copy button flashes once it has
 //                  copied (UltraFiler's icon menu green, the theme's "filer.icon-menu-done")
 // Version: 0.10.0 - ToolButtonOn and RestyleButton: a tool button switched on (the filter funnel)
@@ -33,7 +34,7 @@
 //                  surface's text and icons reaches the surface
 // Version: 0.4.0 - StyleSegmented (the signature editor, the compose window)
 // Version: 0.3.0 - sender-badge colours (kTrust*) and the badge metric
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -49,6 +50,7 @@
 #include "UltraCanvasTheme.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -748,6 +750,22 @@ MakeLine(const std::string& id, const std::string& text, float height,
     auto label = MakeLine(id, text, height, size, color(), weight);
     SetInk(label, color);
     return label;
+}
+
+// The captions in front of a form's fields: every one as wide as the widest,
+// so the fields start at one x and no language's word is cut ("Display na…").
+// `minWidth` is the least they take, so short words look as they did. Call it
+// once the rows are in their dialog or window: a label measures nothing before.
+using Captions = std::vector<std::shared_ptr<UltraCanvas::UltraCanvasLabel>>;
+inline void FitCaptions(const Captions& captions, float minWidth) {
+    float width = minWidth;
+    for (const auto& caption : captions)
+        if (caption) width = std::max(width, std::ceil(caption->GetNaturalTextWidth()) + 2.0f);
+    for (const auto& caption : captions) {
+        if (!caption) continue;
+        caption->SetElementSize(UltraCanvas::Size2Df(width, kControlHeight));
+        caption->layoutItem.SetFlexShrink(0);
+    }
 }
 
 // The head of a dialog: the icon in a tinted tile, a bold title and, below

@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailOutboxView.cpp
+// Version: 0.6.0 - every text goes through Tr
 // Version: 0.5.0 - the list and its rows follow a change of the look
 // Version: 0.4.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
 // Version: 0.3.0 - Send now, Edit and Delete carry icons
@@ -6,6 +7,7 @@
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailOutboxView.h"
+#include "UltraMailResultText.h"
 
 #include "UltraCanvasListSelection.h"
 #include "UltraMailTheme.h"
@@ -33,8 +35,7 @@ std::string StatusOf(const OutboxItem& item, bool sending, bool held) {
     else if (sending)               status = Tr("Sending…");
     else if (item.attempts == 0)    status = Tr("Waiting to be sent");
     else if (!item.lastError.empty()) {
-        status = item.lastError;   // as a sentence: capital first letter
-        status[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(status[0])));
+        status = UpperFirst(item.lastError);
     }
     else                            status = Tr("Not sent yet");
     if (item.HasDraftCopy()) status += " · " + TrF("copy in {0}", item.draftsFolder);
@@ -100,7 +101,7 @@ std::shared_ptr<UltraCanvasContainer> OutboxView::Build() {
     list_->tooltipProvider = [this](int row, int) -> std::string {
         if (row < 0 || row >= static_cast<int>(items_.size())) return {};
         const OutboxItem& item = items_[static_cast<size_t>(row)];
-        return item.lastError.empty() ? std::string() : "Last attempt: " + item.lastError;
+        return item.lastError.empty() ? std::string() : TrF("Last attempt: {0}", item.lastError);
     };
     root_->AddChild(list_);
     list_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
@@ -120,20 +121,20 @@ std::shared_ptr<UltraCanvasContainer> OutboxView::Build() {
         buttons->AddChild(b);
         return b;
     };
-    sendNow_ = make("outboxSendNow", "Send now", 90,
-                    "Try to send every waiting message now", true, "send");
+    sendNow_ = make("outboxSendNow", Tr("Send now"), 90,
+                    Tr("Try to send every waiting message now"), true, "send");
     sendNow_->onClick = [this]() { if (onSendNow) onSendNow(); };
-    edit_ = make("outboxEdit", "Edit\xE2\x80\xA6", 70,
-                 "Open the message to correct it; it leaves the outbox when you send it again",
+    edit_ = make("outboxEdit", Tr("Edit\xE2\x80\xA6"), 70,
+                 Tr("Open the message to correct it; it leaves the outbox when you send it again"),
                  false, "edit");
     edit_->onClick = [this]() { if (const int64_t id = SelectedId(); id && onEdit) onEdit(id); };
-    delete_ = make("outboxDelete", "Delete", 70,
-                   "Do not send this message; its copy in Drafts is deleted too", false);
+    delete_ = make("outboxDelete", Tr("Delete"), 70,
+                   Tr("Do not send this message; its copy in Drafts is deleted too"), false);
     Theme::StyleDanger(delete_);
     Theme::SetButtonIcon(delete_, "trash");   // after the style, which holds the icon's mask
     delete_->onClick = [this]() { if (const int64_t id = SelectedId(); id && onDelete) onDelete(id); };
     buttons->AddStretchSpacer(1);
-    auto close = make("outboxClose", "Close", 80, "", false);
+    auto close = make("outboxClose", Tr("Close"), 80, "", false);
     close->onClick = [this]() { if (onClose) onClose(); };
     {
         ContainerStyle cs;
@@ -176,8 +177,8 @@ void OutboxView::SetItems(const std::vector<OutboxItem>& items, bool sending,
         const Draft& d = item.draft;
         const std::string to = Join(!d.to.empty() ? d.to : !d.cc.empty() ? d.cc : d.bcc);
         model_->AddItem(MultiColumnListItem({
-            to.empty() ? std::string("(no recipient)") : to,
-            d.subject.empty() ? std::string("(no subject)") : d.subject,
+            to.empty() ? Tr("(no recipient)") : to,
+            d.subject.empty() ? Tr("(no subject)") : d.subject,
             d.fromAddr,
             std::to_string(item.attempts),
             StatusOf(item, sending, held_.count(item.id) != 0),

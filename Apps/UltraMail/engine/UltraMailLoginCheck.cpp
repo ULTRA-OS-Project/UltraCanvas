@@ -1,8 +1,10 @@
 // Apps/UltraMail/engine/UltraMailLoginCheck.cpp
+// Version: 0.3.0 - every text goes through Tr
 // Version: 0.2.0 - Incoming (was Imap)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailLoginCheck.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include "UltraMailDiscovery.h"
 
@@ -27,7 +29,7 @@ UltraNetResult LoginCheck::Incoming(IMailboxProtocolPlugin& mailbox,
                                     const UltraNetCredentials& credentials) {
     if (!incoming.Valid())
         return UltraNetResult::Error(UltraNetResultCode::InvalidUrl,
-                                     "the incoming server and port must be given");
+                                     UltraCanvas::Tr("the incoming server and port must be given"));
     std::vector<UltraNetMailFolder> folders;
     return mailbox.ListFolders(AutoDiscovery::IncomingServerUrl(incoming), folders,
                                OptionsFor(incoming, credentials));

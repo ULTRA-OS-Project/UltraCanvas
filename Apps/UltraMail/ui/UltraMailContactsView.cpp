@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailContactsView.cpp
+// Version: 0.9.0 - every text goes through Tr; captions as wide as their widest word
 // Version: 0.8.0 - the list, the sidebar's rows and the avatars follow a change of the look
 // Version: 0.7.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
 // Version: 0.6.0 - Services' menu: "Remove no-reply contacts…" (what the
@@ -14,7 +15,7 @@
 //                  as a virtualised UltraCanvasListView with a delete icon per
 //                  row; section changes restyle the sidebar instead of
 //                  rebuilding it under the click that asked for it.
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailContactsView.h"
 
@@ -129,7 +130,7 @@ public:
             ctx->SetTextAlignment(TextAlignment::Left);
             ctx->SetFontSize(Theme::SizeBody());
             ctx->SetTextPaint(Theme::TextPrimary());
-            ctx->DrawTextInRect(c.displayName.empty() ? std::string("(no name)") : c.displayName,
+            ctx->DrawTextInRect(c.displayName.empty() ? Tr("(no name)") : c.displayName,
                                 Rect2Dd(tx, r.y + 4, tw, r.height / 2.0 - 2));
             ctx->SetFontWeight(FontWeight::Normal);
             ctx->SetFontSize(Theme::SizeSecondary());
@@ -198,7 +199,8 @@ std::string FirstFew(const std::vector<Contact>& found) {
         examples += "\n  \xE2\x80\xA2 " + (c.displayName.empty() ? c.PrimaryEmail()
                                                            : c.displayName + " <" + c.PrimaryEmail() + ">");
     }
-    if (found.size() > 5) examples += "\n  \xE2\x80\xA6 and " + std::to_string(found.size() - 5) + " more";
+    if (found.size() > 5) examples += "\n  " + TrN("\xE2\x80\xA6 and {n} more", "\xE2\x80\xA6 and {n} more",
+                                  static_cast<int64_t>(found.size() - 5));
     return examples;
 }
 
@@ -321,8 +323,8 @@ std::shared_ptr<UltraCanvasContainer> ContactsView::Build() {
     list_->onContextMenu = [this](int row, const UCEvent& event) { ShowRowMenu(row, event); };
     list_->tooltipProvider = [this](int row, int) -> std::string {
         if (row < 0 || row >= static_cast<int>(shown_.size())) return {};
-        return "Double-click to edit \xC2\xB7 right-click for more \xC2\xB7 "
-               "the bin deletes";
+        return Tr("Double-click to edit \xC2\xB7 right-click for more \xC2\xB7 "
+                  "the bin deletes");
     };
     main->AddChild(list_);
     list_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
@@ -410,7 +412,7 @@ void ContactsView::RebuildSidebar() {
         entries_.push_back({ place, entry, name, num });
     };
 
-    addHeader("contactsHeader", "Contacts");
+    addHeader("contactsHeader", Tr("Contacts"));
     std::vector<SectionCount> counts;
     store_->GetSectionCounts(counts);
     bool haveOther = false;
@@ -428,7 +430,7 @@ void ContactsView::RebuildSidebar() {
     std::vector<GroupCount> groups;
     store_->ListGroups(groups);
     bool currentExists = !current_.isGroup;
-    if (!groups.empty()) addHeader("contactsGroupsHeader", "Groups");
+    if (!groups.empty()) addHeader("contactsGroupsHeader", Tr("Groups"));
     for (std::size_t i = 0; i < groups.size(); ++i) {
         ContactPlace place; place.isGroup = true; place.group = groups[i].name;
         if (place == current_) currentExists = true;
@@ -485,12 +487,12 @@ void ContactsView::ConfirmDelete(const Contact& contact) {
     for (const auto& e : contact.emails) addresses.push_back(e.address);
     const std::string name = contact.displayName.empty() ? contact.PrimaryEmail()
                                                          : contact.displayName;
-    UltraCanvasAlert::Confirm("Delete \"" + name + "\" from the address book?",
-                              "Delete contact",
+    UltraCanvasAlert::Confirm(TrF("Delete \"{0}\" from the address book?", name),
+                              Tr("Delete contact"),
         [this, id, name, addresses](bool yes) {
             if (!yes || !store_) return;
             if (UltraDbResult r = store_->Remove(id); !r)
-                AlertError(Window(), "\"" + name + "\" could not be deleted.", DetailLine(r));
+                AlertError(Window(), TrF("\"{0}\" could not be deleted.", name), DetailLine(r));
             else
                 store_->Forget(addresses);   // incoming mail does not add it back
             Changed();
@@ -591,12 +593,13 @@ void ContactsView::ConfirmRemoveCollected() {
     std::vector<int64_t> ids;
     for (const Contact& c : found) ids.push_back(c.id);
     const std::string question =
-        "Remove " + std::to_string(found.size()) + " contact" + (found.size() == 1 ? "" : "s") +
-        " from Other?\n\nEach is a name and an address and nothing else, and no mail in your "
-        "Sent folders went to it - what UltraMail used to add for every sender of mail in "
-        "the inbox, spam included:" + examples +
-        "\n\nWriting to one of them later adds it again.";
-    UltraCanvasAlert::Confirm(question, "Remove collected contacts",
+        TrN("Remove {n} contact from Other?", "Remove {n} contacts from Other?",
+            static_cast<int64_t>(found.size())) + "\n\n" +
+        Tr("Each is a name and an address and nothing else, and no mail in your "
+           "Sent folders went to it - what UltraMail used to add for every sender of mail in "
+           "the inbox, spam included:") + examples + "\n\n" +
+        Tr("Writing to one of them later adds it again.");
+    UltraCanvasAlert::Confirm(question, Tr("Remove collected contacts"),
         [this, ids](bool yes) {
             if (!yes || !store_) return;
             if (UltraDbResult r = store_->RemoveAll(ids); !r) {
@@ -626,12 +629,13 @@ void ContactsView::ConfirmRemoveNoReply() {
     std::vector<int64_t> ids;
     for (const Contact& c : found) ids.push_back(c.id);
     const std::string question =
-        "Remove " + std::to_string(found.size()) + " contact" + (found.size() == 1 ? "" : "s") +
-        " from Services?\n\nEach is a no-reply address UltraMail added from incoming mail - "
-        "nobody reads what is sent there, and some services use a new one for every "
-        "message:" + examples +
-        "\n\nUltraMail no longer adds no-reply addresses.";
-    UltraCanvasAlert::Confirm(question, "Remove no-reply contacts",
+        TrN("Remove {n} contact from Services?", "Remove {n} contacts from Services?",
+            static_cast<int64_t>(found.size())) + "\n\n" +
+        Tr("Each is a no-reply address UltraMail added from incoming mail - "
+           "nobody reads what is sent there, and some services use a new one for every "
+           "message:") + examples + "\n\n" +
+        Tr("UltraMail no longer adds no-reply addresses.");
+    UltraCanvasAlert::Confirm(question, Tr("Remove no-reply contacts"),
         [this, ids](bool yes) {
             if (!yes || !store_) return;
             if (UltraDbResult r = store_->RemoveAll(ids); !r) {
@@ -671,9 +675,9 @@ void ContactsView::AskNewGroup() {
 
 void ContactsView::ConfirmDeleteGroup(const std::string& group) {
     UltraCanvasAlert::Confirm(
-        "Delete the group \"" + group + "\"?\n\nIts contacts are kept: they go back to "
-        "their sections.",
-        "Delete group",
+        TrF("Delete the group \"{0}\"?", group) + "\n\n" +
+            Tr("Its contacts are kept: they go back to their sections."),
+        Tr("Delete group"),
         [this, group](bool yes) {
             if (!yes || !store_) return;
             if (UltraDbResult r = store_->RemoveGroup(group); !r) {
@@ -691,7 +695,7 @@ void ContactsView::EditContact(Contact contact, bool isNew, UltraCanvasWindowBas
     if (!store_) return;
 
     DialogConfig config;
-    config.title      = isNew ? "Add contact" : "Edit contact";
+    config.title      = isNew ? Tr("Add contact") : Tr("Edit contact");
     config.width      = 420;
     config.height     = 300;
     config.dialogType = DialogType::Custom;
@@ -715,7 +719,8 @@ void ContactsView::EditContact(Contact contact, bool isNew, UltraCanvasWindowBas
                    .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
 
     // Build a [label + input] flex row and append it to the content column.
-    auto addRow = [&content](const std::string& id, const std::string& labelText,
+    Theme::Captions captions;
+    auto addRow = [&content, &captions](const std::string& id, const std::string& labelText,
                              const std::shared_ptr<UltraCanvasTextInput>& input) {
         auto row = CreateContainer(id + "Row", 0, 0, 0, Theme::kControlHeight);
         row->layout.SetFlexRow()
@@ -723,8 +728,8 @@ void ContactsView::EditContact(Contact contact, bool isNew, UltraCanvasWindowBas
                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         auto label = Theme::MakeLine(id + "Label", labelText, Theme::kControlHeight,
                                      Theme::SizeBody(), Theme::TextSecondary);
-        label->SetElementSize(Size2Df(kDialogLabelW, Theme::kControlHeight));
         row->AddChild(label);
+        captions.push_back(label);
         Theme::StyleInput(input);
         row->AddChild(input);
         input->layoutItem.SetFlexGrow(1);
@@ -735,7 +740,7 @@ void ContactsView::EditContact(Contact contact, bool isNew, UltraCanvasWindowBas
     auto name = CreateTextInput("cNameIn", 0, 0, 0, Theme::kControlHeight);
     name->SetText(contact.displayName);
     name->SetPlaceholder(Tr("Erika Example"));
-    addRow("cName", "Name", name);
+    addRow("cName", Tr("Name"), name);
 
     auto email = CreateEmailInput("cEmailIn", 0, 0, 0, Theme::kControlHeight);
     // The address the field edits: `address` when the contact has it, else
@@ -744,31 +749,32 @@ void ContactsView::EditContact(Contact contact, bool isNew, UltraCanvasWindowBas
     email->SetText(editIdx == std::string::npos ? std::string()
                                                 : contact.emails[editIdx].address);
     email->SetPlaceholder(Tr("erika@example.com"));
-    addRow("cEmail", "Email", email);
+    addRow("cEmail", Tr("Email"), email);
 
     auto phone = CreateTextInput("cPhoneIn", 0, 0, 0, Theme::kControlHeight);
     if (!contact.phones.empty()) phone->SetText(contact.phones.front().number);
     phone->SetPlaceholder("+49 170 1234567");
-    addRow("cPhone", "Phone", phone);
+    addRow("cPhone", Tr("Phone"), phone);
 
     auto org = CreateTextInput("cOrgIn", 0, 0, 0, Theme::kControlHeight);
     org->SetText(contact.organization);
     org->SetPlaceholder(Tr("Company / group"));
-    addRow("cOrg", "Organization", org);
+    addRow("cOrg", Tr("Organization"), org);
 
     auto notes = CreateTextInput("cNotesIn", 0, 0, 0, Theme::kControlHeight);
     notes->SetText(contact.notes);
-    addRow("cNotes", "Notes", notes);
+    addRow("cNotes", Tr("Notes"), notes);
 
     auto section = Theme::MakeLine("cSection",
                                    contact.group.empty()
-                                       ? "Section: " + DisplayName(contact.section)
-                                       : "Group: " + contact.group,
+                                       ? TrF("Section: {0}", DisplayName(contact.section))
+                                       : TrF("Group: {0}", contact.group),
                                    22, Theme::SizeSecondary(), Theme::TextMuted);
     content->AddChild(section);
     section->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
     dialog->AddChild(content);
+    Theme::FitCaptions(captions, kDialogLabelW);
     content->layoutItem.SetFlexGrow(1);
 
     // ===== BUTTON ROW: Save / Cancel =====
@@ -829,8 +835,7 @@ void ContactsView::EditContact(Contact contact, bool isNew, UltraCanvasWindowBas
                 if (onSaved) onSaved(contact);
                 else if (onChanged) onChanged();
             } else {
-                AlertError(parent, "\"" + contact.displayName + "\" could not be "
-                           "saved to the address book.", DetailLine(saved));
+                AlertError(parent, TrF("\"{0}\" could not be saved to the address book.", contact.displayName), DetailLine(saved));
             }
         },
         parent);

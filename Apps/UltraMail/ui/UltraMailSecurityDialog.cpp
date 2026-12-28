@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailSecurityDialog.cpp
+// Version: 0.4.0 - every text goes through Tr; captions as wide as their widest word
 // Version: 0.3.0 - the colours follow a change of the look
 // Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
 // Version: 0.1.0
@@ -27,15 +28,16 @@ namespace {
 constexpr float kLabelWidth = 110.0f;
 
 std::shared_ptr<UltraCanvasContainer> Row(const std::string& id, const std::string& text,
-                                          const std::shared_ptr<UltraCanvasContainer>& column) {
+                                          const std::shared_ptr<UltraCanvasContainer>& column,
+                                          Theme::Captions& captions) {
     auto row = CreateContainer(id, 0, 0, 0, Theme::kControlHeight);
     row->layout.SetFlexRow()
                .SetFlexGap(Theme::kInnerGap)
                .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     auto label = Theme::MakeLine(id + "Lbl", text, Theme::kControlHeight, Theme::SizeBody(),
                                  Theme::TextSecondary);
-    label->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
     row->AddChild(label);
+    captions.push_back(label);
     column->AddChild(row);
     row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     return row;
@@ -50,11 +52,12 @@ std::shared_ptr<UltraCanvasLabel> Note(const std::string& id, const std::string&
 } // namespace
 
 std::string SecurityDialog::Describe(const AccountSecurity& security, bool hasCertificate) {
-    std::string what = "Off";
+    std::string what = Tr("Off");
     if (!security.method.empty() && (security.sign || security.encrypt))
         what = security.method + ": " +
-               (security.sign && security.encrypt ? "signed, encrypted" : security.encrypt ? "encrypted" : "signed");
-    if (hasCertificate) what += " \xC2\xB7 S/MIME certificate";
+               (security.sign && security.encrypt ? Tr("signed, encrypted")
+                : security.encrypt ? Tr("encrypted") : Tr("signed"));
+    if (hasCertificate) what += " \xC2\xB7 " + Tr("S/MIME certificate");
     return what;
 }
 
@@ -79,6 +82,7 @@ void SecurityDialog::Show(UltraCanvasWindowBase* parent, Options options) {
     content->layout.SetFlexColumn()
                    .SetFlexGap(8)
                    .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    Theme::Captions captions;
     content->AddChild(Theme::MakeDialogHeader(
         "secHeader", "lock", Tr("Mail security"),
         TrF("How {0} signs and encrypts mail, and how its new messages start - "
@@ -121,7 +125,7 @@ void SecurityDialog::Show(UltraCanvasWindowBase* parent, Options options) {
 
     // S/MIME: the certificate, Import... and Remove (at once).
     {
-        auto row = Row("secSmime", "S/MIME", content);
+        auto row = Row("secSmime", "S/MIME", content, captions);
         if (!options.smimeBuilt) {
             auto note = Note("secSmimeNone", Tr("Not built into this UltraMail (its UltraCrypt has no OpenSSL 3)"));
             row->AddChild(note);
@@ -132,8 +136,8 @@ void SecurityDialog::Show(UltraCanvasWindowBase* parent, Options options) {
                                                                         : options.smimeSummary,
                                            Theme::kControlHeight, Theme::SizeBody(), Theme::TextPrimary);
             summary->SetTooltip(options.smimeSummary.empty()
-                ? std::string("Import your S/MIME certificate (a .p12 or .pfx file) to sign mail and to read "
-                              "mail encrypted to you")
+                ? Tr("Import your S/MIME certificate (a .p12 or .pfx file) to sign mail and to read "
+                         "mail encrypted to you")
                 : options.smimeSummary);
             row->AddChild(summary);
             summary->layoutItem.SetFlexGrow(1);
@@ -151,7 +155,7 @@ void SecurityDialog::Show(UltraCanvasWindowBase* parent, Options options) {
                 sync();
             };
             auto importBtn = CreateButton("secSmimeImport", 0, 0, 110, Theme::kControlHeight,
-                                          "Import\xE2\x80\xA6");
+                                          Tr("Import\xE2\x80\xA6"));
             Theme::FitToLabel(importBtn, 110);
             Theme::StyleSecondary(importBtn);
             Theme::SetButtonIcon(importBtn, "lock");
@@ -169,7 +173,7 @@ void SecurityDialog::Show(UltraCanvasWindowBase* parent, Options options) {
     // OpenPGP: the key to sign with.
     std::shared_ptr<UltraCanvasDropdown> keyBox;
     {
-        auto row = Row("secPgp", Tr("OpenPGP key"), content);
+        auto row = Row("secPgp", Tr("OpenPGP key"), content, captions);
         if (!options.openPgpBuilt) {
             auto note = Note("secPgpNone", Tr("Not available: GnuPG is not installed, or this UltraMail is built "
                                               "without it"));
@@ -199,11 +203,11 @@ void SecurityDialog::Show(UltraCanvasWindowBase* parent, Options options) {
 
     // How new messages start.
     if (!state->methods.empty()) {
-        auto row = Row("secDefault", "New messages", content);
+        auto row = Row("secDefault", Tr("New messages"), content, captions);
         auto method = CreateSegmentedControl("secMethod", 0, 0, 90.0f * (state->methods.size() + 1),
                                              Theme::kControlHeight);
         Theme::StyleSegmented(method);
-        method->AddSegment("Off");
+        method->AddSegment(Tr("Off"));
         int chosen = 0;
         for (size_t i = 0; i < state->methods.size(); ++i) {
             method->AddSegment(state->methods[i]);
@@ -223,22 +227,23 @@ void SecurityDialog::Show(UltraCanvasWindowBase* parent, Options options) {
         };
         auto signBox = box("secSign", Tr("Sign"), options.current.sign,
                            Tr("Signed: the recipient can check that it is from you and unchanged"));
-        auto encryptBox = box("secEncrypt", "Encrypt", options.current.encrypt,
-                              "Encrypted: only the recipients (and you) can read it; every recipient needs a "
-                              "certificate or key, and a message to one without is not sent until it is "
-                              "changed");
+        auto encryptBox = box("secEncrypt", Tr("Encrypt"), options.current.encrypt,
+                              Tr("Encrypted: only the recipients (and you) can read it; every recipient needs a "
+                                 "certificate or key, and a message to one without is not sent until it is "
+                                 "changed"));
         state->sign = signBox.get();
         state->encrypt = encryptBox.get();
         method->onSegmentSelected = [sync](int) { sync(); };
         sync();
     } else {
-        auto row = Row("secDefault", "New messages", content);
-        auto note = Note("secDefaultNone", "Neither S/MIME nor OpenPGP is available in this UltraMail");
+        auto row = Row("secDefault", Tr("New messages"), content, captions);
+        auto note = Note("secDefaultNone", Tr("Neither S/MIME nor OpenPGP is available in this UltraMail"));
         row->AddChild(note);
         note->layoutItem.SetFlexGrow(1);
     }
 
     dialog->AddChild(content);
+    Theme::FitCaptions(captions, kLabelWidth);
     content->layoutItem.SetFlexGrow(1);
 
     auto buttonRow = CreateContainer("secButtons", 0, 0, 0, Theme::kToolbarHeight);

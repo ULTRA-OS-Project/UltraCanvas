@@ -1,4 +1,5 @@
 // Apps/UltraMail/engine/UltraMailSyncEngine.cpp
+// Version: 0.11.0 - every text goes through Tr
 // Version: 0.10.0 - RefreshFolder downloads the bodies of the newest messages only;
 //                  DownloadHistory the others; SyncFolders counts the new folders
 // Version: 0.9.0 - a body directory every file system takes as one name of its
@@ -39,6 +40,7 @@
 #include "UltraMailSyncEngine.h"
 #include "UltraMailStorage.h"
 #include "UltraMailMimeCodec.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include "UltraMailThreatScan.h"
 #include "UltraMailNfcEscapeTable.h"
@@ -64,6 +66,7 @@
 
 using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
+using UltraCanvas::Tr;
 namespace fs = std::filesystem;
 
 namespace UltraMail {
@@ -729,7 +732,7 @@ SyncOutcome SyncEngine::SyncFolders(const std::string& accountId,
 SyncOutcome SyncEngine::CreateFolder(const std::string& accountId, const std::string& folder,
                                      const std::string& serverUrl,
                                      const UltraNetMailOptions& options) {
-    if (folder.empty()) return SyncOutcome::Fail("The folder has no name.");
+    if (folder.empty()) return SyncOutcome::Fail(Tr("The folder has no name."));
     UltraNetResult r = mailbox_.CreateFolder(serverUrl, folder, options);
     if (!r) return SyncOutcome::Fail(r);
     // The list names it now, with the attributes and separator the server
@@ -742,7 +745,7 @@ SyncOutcome SyncEngine::DeleteFolder(const std::string& accountId, const std::st
                                      const std::string& serverUrl,
                                      const UltraNetMailOptions& options) {
     if (folder.empty() || folder == "INBOX")
-        return SyncOutcome::Fail("The inbox cannot be deleted.");
+        return SyncOutcome::Fail(Tr("The inbox cannot be deleted."));
     UltraNetResult r = mailbox_.DeleteFolder(serverUrl, folder, options);
     if (!r) return SyncOutcome::Fail(r);
     SyncOutcome out;
@@ -1064,7 +1067,7 @@ SyncOutcome SyncEngine::DownloadHistory(
         // answers (the plug-in fetches bodies best-effort) or a full disk.
         emptyRequests = cached == 0 ? emptyRequests + 1 : 0;
         if (emptyRequests >= 2 && next < all.size() && !stopped()) {
-            SyncOutcome fail = SyncOutcome::Fail(std::string("no more messages could be downloaded"));
+            SyncOutcome fail = SyncOutcome::Fail(Tr("no more messages could be downloaded"));
             fail.stats = out.stats;
             return fail;
         }

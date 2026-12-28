@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailApp.cpp
+// Version: 0.17.0 - every text goes through Tr
 // Version: 0.16.0 - an account just added asks, once it is connected, whether all its folders
 //                  are to be downloaded in the background (AskFolderDownload), and does so
 //                  one after the other behind the inbox (ContinueFolders); its threads
@@ -732,7 +733,7 @@ std::shared_ptr<UltraCanvasContainer> UltraMailApp::BuildAccountView(float width
         toolbar->AddChild(button);
         return button;
     };
-    makeAction("umNewEmail", "New email", 96, "envelope.svg", true, [this]() {
+    makeAction("umNewEmail", Tr("New email"), 96, "envelope.svg", true, [this]() {
         std::string name, addr;
         for (const auto& a : accounts_)
             if (a.accountId == selectedAccount_) { name = a.displayName; addr = a.email; }
@@ -743,16 +744,16 @@ std::shared_ptr<UltraCanvasContainer> UltraMailApp::BuildAccountView(float width
     });
     // Update: download new mail for the account on screen now, rather than
     // waiting for the background check.
-    reloadButton_ = makeAction("umReload", "Update", 80, "mail-download.svg", false,
+    reloadButton_ = makeAction("umReload", Tr("Update"), 80, "mail-download.svg", false,
                                [this]() { HandleReload(); });
     reloadButton_->SetTooltip(Tr("Download new mail for this account now"));
-    makeAction("umContacts", "Contacts", 76, "", false, [this]() { OpenContacts(); });
+    makeAction("umContacts", Tr("Contacts"), 76, "", false, [this]() { OpenContacts(); });
     // Shown while messages wait to be sent (RefreshOutbox keeps the count).
-    outboxButton_ = makeAction("umOutbox", "Outbox", 76, "", false, [this]() { OpenOutbox(); });
+    outboxButton_ = makeAction("umOutbox", Tr("Outbox"), 76, "", false, [this]() { OpenOutbox(); });
     outboxButton_->SetTooltip(Tr("Messages waiting to be sent"));
     outboxButton_->SetVisible(false);
     // Import: .eml / .emlx / Outlook .msg files into the folder on show.
-    makeAction("umImport", "Import", 70, "", false, [this]() { ImportMessages(); })
+    makeAction("umImport", Tr("Import"), 70, "", false, [this]() { ImportMessages(); })
         ->SetTooltip(Tr("Add messages saved as .eml, .emlx or Outlook .msg files to the folder on show"));
     toolbar->AddStretchSpacer(1);
     makeAction("umSettings", Tr("Account Settings"), 0, "", false, [this]() {
@@ -1002,7 +1003,7 @@ std::shared_ptr<UltraCanvasContainer> UltraMailApp::BuildAccountView(float width
     busyIndicator_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     statusRow->AddChild(busyIndicator_);
 
-    statusLabel_ = Theme::MakeLine("umStatus", "Ready", statusHeight,
+    statusLabel_ = Theme::MakeLine("umStatus", Tr("Ready"), statusHeight,
                                    Theme::SizeSecondary(), Theme::TextSecondary);
     statusRow->AddChild(statusLabel_);
     statusLabel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -1064,7 +1065,7 @@ void UltraMailApp::NoteConnection(const std::string& accountId, ConnectionState 
 
 namespace {
 std::string ClockTime(std::time_t t) {
-    if (t == 0) return "not yet";
+    if (t == 0) return Tr("not yet");
     std::tm local{};
 #ifdef _WIN32
     localtime_s(&local, &t);
@@ -1099,7 +1100,7 @@ void UltraMailApp::UpdateConnectionIndicator() {
             break;
         case ConnectionState::Checking:
             label = Tr("Checking…"); variant = BadgeVariant::Primary;
-            stateText = "Contacting the server";
+            stateText = Tr("Contacting the server");
             break;
         case ConnectionState::Connected:
             label = Tr("Connected"); variant = BadgeVariant::Successful;
@@ -1120,7 +1121,7 @@ void UltraMailApp::UpdateConnectionIndicator() {
     // The tooltip: where, when, and why not.
     const DiscoveryResult settings = SettingsFor(*account);
     std::string server = settings.found ? AutoDiscovery::IncomingServerUrl(settings.imap) : "";
-    if (server.empty()) server = "no server known";
+    if (server.empty()) server = Tr("no server known");
     TooltipContent tip;
     tip.AddTitle(Tr("Mail server connection"))
        .AddRow(Tr("Account"), account->email)
@@ -1132,8 +1133,8 @@ void UltraMailApp::UpdateConnectionIndicator() {
     // messages than another computer does, this says whether the mail is on
     // this server at all - or whether the other computer reads another one.
     if (info.serverInbox >= 0)
-        tip.AddRow(Tr("Inbox on the server"), std::to_string(info.serverInbox) +
-                   (info.serverInbox == 1 ? " message" : " messages"));
+        tip.AddRow(Tr("Inbox on the server"),
+                   TrNC("mail", "{n} message", "{n} messages", info.serverInbox));
     if (!info.reason.empty()) tip.AddRow(Tr("Reason"), info.reason);
     if (info.failures > 1) tip.AddRow(Tr("Failed attempts"), std::to_string(info.failures));
     tip.AddSeparator();
@@ -1148,10 +1149,10 @@ void UltraMailApp::UpdateConnectionIndicator() {
     switch (info.state) {
         case ConnectionState::Unreachable:
             tip.AddText(offline_.InGrace(account->accountId, NowMonotonicSec())
-                        ? "Probably the network is not up yet. UltraMail tries again "
-                          "every minute and alerts after ten minutes offline."
-                        : "Check the network connection, or the server name and "
-                          "port on the account's settings page.");
+                        ? Tr("Probably the network is not up yet. UltraMail tries again "
+                             "every minute and alerts after ten minutes offline.")
+                        : Tr("Check the network connection, or the server name and "
+                             "port on the account's settings page."));
             break;
         case ConnectionState::Failed:
             tip.AddText(Tr("Update tries again; the account's settings page lets you "
@@ -1161,15 +1162,20 @@ void UltraMailApp::UpdateConnectionIndicator() {
             tip.AddText(Tr("Update contacts the server now."));
             break;
         default:
-            tip.AddText(TrF("Mail is checked every {0}; Update checks now.",
-                            Preferences::CheckMailLabel(prefs_.checkMailEverySec)));
+            tip.AddText(prefs_.checkMailEverySec % 60 == 0
+                            ? TrN("Mail is checked every {n} minute; Update checks now.",
+                                  "Mail is checked every {n} minutes; Update checks now.",
+                                  prefs_.checkMailEverySec / 60)
+                            : TrN("Mail is checked every {n} second; Update checks now.",
+                                  "Mail is checked every {n} seconds; Update checks now.",
+                                  prefs_.checkMailEverySec));
             break;
     }
     connectionBadge_->SetTooltipContent(tip);
 }
 
 void UltraMailApp::SetStatus(const std::string& text) {
-    if (statusLabel_) statusLabel_->SetText(text.empty() ? "Ready" : text);
+    if (statusLabel_) statusLabel_->SetText(text.empty() ? Tr("Ready") : text);
     UpdateBusyIndicator();
 }
 
@@ -1185,11 +1191,10 @@ void UltraMailApp::ShowMessageLinks(const std::vector<MessageLink>& links) {
     std::stable_sort(sites.begin(), sites.end(),
                      [](const auto& a, const auto& b) { return a.second > b.second; });
     if (links.empty()) {
-        linksSummary_ = "No links";
+        linksSummary_ = Tr("No links");
     } else {
-        const std::size_t n = links.size();
-        linksSummary_ = std::to_string(n) + (n == 1 ? " link" : " links") + " \xE2\x86\x92 ";
-        if (sites.empty()) linksSummary_ += "no web site";
+        linksSummary_ = TrN("{n} link", "{n} links", static_cast<int64_t>(links.size())) + " \xE2\x86\x92 ";
+        if (sites.empty()) linksSummary_ += Tr("no web site");
         for (std::size_t i = 0; i < sites.size() && i < 3; ++i) {
             if (i) linksSummary_ += ", ";
             linksSummary_ += sites[i].first;
@@ -1207,9 +1212,10 @@ void UltraMailApp::ShowMessageLinks(const std::vector<MessageLink>& links) {
         std::string href = links[i].href;
         if (href.size() > 90) href = href.substr(0, 87) + "...";
         if (!list.empty()) list += "\n";
-        list += (text.empty() ? std::string("(no text)") : "\"" + text + "\"") + "  \xE2\x86\x92  " + href;
+        list += (text.empty() ? Tr("(no text)") : "\"" + text + "\"") + "  \xE2\x86\x92  " + href;
     }
-    if (links.size() > shown) list += "\n... and " + std::to_string(links.size() - shown) + " more";
+    if (links.size() > shown)
+        list += "\n" + TrN("… and {n} more", "… and {n} more", static_cast<int64_t>(links.size() - shown));
     linksLabel_->SetTooltip(list);
 }
 
@@ -1270,7 +1276,7 @@ void UltraMailApp::ShowAccountStatus() {
         return;
     }
     SetStatus(left > 0 ? TrF("Downloading older messages ({0} to go)", std::to_string(left))
-                       : std::string("Up to date"));
+                       : Tr("Up to date"));
 }
 
 void UltraMailApp::ResizeViews(float width, float height) {
@@ -1372,7 +1378,7 @@ ComposeView* UltraMailApp::OpenComposer(const Draft& draft, int64_t replacesOutb
                                         int64_t localDraftId) {
     FinishStartup();   // the cloud accounts and the vault, before the first frame was done
     WindowConfig cfg;
-    cfg.title  = draft.subject.empty() ? "New message" : draft.subject;
+    cfg.title  = draft.subject.empty() ? Tr("New message") : draft.subject;
     // Wide enough for every formatting tool in one row.
     cfg.width  = ComposeView::kPreferredWidth;
     cfg.height = 600;
@@ -1464,9 +1470,9 @@ ComposeView* UltraMailApp::OpenComposer(const Draft& draft, int64_t replacesOutb
             [&lower](const ContactEmail& e) { return ToLowerCase(e.address) != lower; });
         const std::string name = contact.displayName.empty() ? address : contact.displayName;
         const std::string question = others
-            ? "Delete " + address + " from the contact \"" + name + "\"?"
-            : "Delete \"" + name + "\" <" + address + "> from the address book?";
-        UltraCanvasAlert::Confirm(question, "Delete address",
+            ? TrF("Delete {0} from the contact \"{1}\"?", address, name)
+            : TrF("Delete \"{0}\" <{1}> from the address book?", name, address);
+        UltraCanvasAlert::Confirm(question, Tr("Delete address"),
             [this, raw, book, contact, lower, others, done](bool yes) mutable {
                 if (!yes) return;
                 UltraDbResult r;
@@ -1770,7 +1776,7 @@ std::string UltraMailApp::FolderWithRole(const std::string& accountId, FolderRol
 void UltraMailApp::RunMailboxAction(
     const std::string& accountId,
     std::function<SyncOutcome(SyncEngine&, const std::string&, const UltraNetMailOptions&)> op,
-    const std::string& actionName, std::function<void()> onSuccess,
+    const std::string& failure, std::function<void()> onSuccess,
     std::function<void()> onStart, std::function<void()> onFailure) {
     FinishStartup();   // a click before the start had finished
     UltraCanvas::UltraCanvasWindowBase* parent = window_ ? window_.get() : nullptr;
@@ -1787,7 +1793,7 @@ void UltraMailApp::RunMailboxAction(
 
     // The mailbox action needs the account password / OAuth token, so unlock
     // first (silently with the device key, or a single prompt for an old vault).
-    EnsureVaultUnlocked([this, accountId, op, actionName, parent, mailbox, onSuccess, onStart,
+    EnsureVaultUnlocked([this, accountId, op, failure, parent, mailbox, onSuccess, onStart,
                          onFailure]() {
         const Account* account = nullptr;
         for (const auto& a : accounts_) if (a.accountId == accountId) account = &a;
@@ -1797,12 +1803,12 @@ void UltraMailApp::RunMailboxAction(
         const std::string serverUrl =
             settings.found ? AutoDiscovery::IncomingServerUrl(settings.imap) : "";
         if (serverUrl.empty() || !settings.found) {
-            AlertWarning(parent, actionName + " could not be completed.",
+            AlertWarning(parent, failure,
                          Tr("No incoming mail server is known for this account."));
             return;
         }
         if (vault_.MethodFor(accountId) == SignInMethod::NoSignIn) {
-            AlertWarning(parent, actionName + " could not be completed.",
+            AlertWarning(parent, failure,
                          Tr("No password or sign-in is stored for this account in the "
                          "credential vault."));
             return;
@@ -1821,7 +1827,7 @@ void UltraMailApp::RunMailboxAction(
         ++mailboxActionsInFlight_;
         UpdateBusyIndicator();
         if (onStart) onStart();
-        StartWorker([this, accountId, serverUrl, opts, op, actionName,
+        StartWorker([this, accountId, serverUrl, opts, op, failure,
                      username, provider, mailbox, onSuccess, onStart, onFailure]() mutable {
             UltraNetResult cred = ResolveCredentials(accountId, username, provider,
                                                      opts.credentials);
@@ -1839,7 +1845,7 @@ void UltraMailApp::RunMailboxAction(
             }
             auto* app = UltraCanvas::UltraCanvasApplicationBase::GetCurrent();
             if (!app) return;
-            app->PostToUIThread([this, accountId, provider, outcome, actionName, credCode, op,
+            app->PostToUIThread([this, accountId, provider, outcome, failure, credCode, op,
                                  onSuccess, onStart, onFailure]() {
                 --mailboxActionsInFlight_;
                 UpdateBusyIndicator();
@@ -1848,12 +1854,12 @@ void UltraMailApp::RunMailboxAction(
                     // A dead OAuth sign-in offers Retry → re-sign-in → re-run the
                     // action. Anything else is the usual dead-end error.
                     if (!MaybeOfferReauth(accountId, credCode, provider,
-                            [this, accountId, op, actionName, onSuccess, onStart, onFailure]() {
-                                RunMailboxAction(accountId, op, actionName, onSuccess,
+                            [this, accountId, op, failure, onSuccess, onStart, onFailure]() {
+                                RunMailboxAction(accountId, op, failure, onSuccess,
                                                  onStart, onFailure);
                             }))
                         AlertError(window_ ? window_.get() : nullptr,
-                                   actionName + " could not be completed.",
+                                   failure,
                                    WithDiagnostics(outcome.message, outcome.diagnostics));
                     return;
                 }
@@ -1914,7 +1920,7 @@ void UltraMailApp::FetchMissingBody(const MessageEnvelope& env) {
     if (!startupFinished_) { pendingBodyFetch_ = env; return; }
     if (!AnyMailboxPlugin() || !vault_.IsUnlocked()) return;   // passive: never prompts
     const std::string key = MessageKey(env);
-    const std::string note = "(downloading the message\xE2\x80\xA6)";
+    const std::string note = Tr("(downloading the message\xE2\x80\xA6)");
     if (!bodyFetchInFlight_.insert(key).second) {
         mailView_.ShowBodyNote(env, note);   // on its way already (prefetched)
         return;
@@ -1922,7 +1928,7 @@ void UltraMailApp::FetchMissingBody(const MessageEnvelope& env) {
     const bool started = RunMailboxActionQuiet(env.accountId,
         [env](SyncEngine& engine, const std::string& url, const UltraNetMailOptions& opts) {
             if (engine.FetchBody(env.accountId, env.folder, env.uid, url, opts).empty())
-                return SyncOutcome::Fail(std::string("the server did not send it"));
+                return SyncOutcome::Fail(Tr("the server did not send it"));
             return SyncOutcome{};
         },
         [this, env, key](const SyncOutcome& outcome) {
@@ -1932,8 +1938,8 @@ void UltraMailApp::FetchMissingBody(const MessageEnvelope& env) {
                 mailView_.BodyArrived(env);   // shown, if it is still the one being read
                 return;
             }
-            mailView_.ShowBodyNote(env, "(the message could not be downloaded: " +
-                                        outcome.message + ". Update tries again.)");
+            mailView_.ShowBodyNote(env, TrF("(the message could not be downloaded: {0}. Update tries again.)",
+                                                 outcome.message));
         });
     if (started) mailView_.ShowBodyNote(env, note);
     else bodyFetchInFlight_.erase(key);
@@ -1959,7 +1965,7 @@ void UltraMailApp::PrefetchNext() {
                 // The sync got to it first.
                 if (BodyStamp stamp; StampOf(path, stamp)) return SyncOutcome{};
                 if (engine.FetchBody(env.accountId, env.folder, env.uid, url, opts).empty())
-                    return SyncOutcome::Fail(std::string("the server did not send it"));
+                    return SyncOutcome::Fail(Tr("the server did not send it"));
                 return SyncOutcome{};
             },
             [this, env, key](const SyncOutcome& outcome) {
@@ -1968,8 +1974,8 @@ void UltraMailApp::PrefetchNext() {
                     CollectServiceOf(env);        // as for one opened by the reader
                     mailView_.BodyArrived(env);   // shown, if it was opened meanwhile
                 } else {
-                    mailView_.ShowBodyNote(env, "(the message could not be downloaded: " +
-                                                     outcome.message + ". Update tries again.)");
+                    mailView_.ShowBodyNote(env, TrF("(the message could not be downloaded: {0}. Update tries again.)",
+                                                 outcome.message));
                 }
                 prefetch_.End(static_cast<bool>(outcome), NowMonotonicSec());
                 PrefetchNext();
@@ -2280,7 +2286,7 @@ void UltraMailApp::HandleMarkUnread(const MessageEnvelope& env) {
         [env](SyncEngine& engine, const std::string& url, const UltraNetMailOptions& opts) {
             return engine.SetFlag(env.accountId, env.folder, env.uid, Flag_Seen, false, url, opts);
         },
-        "Mark as unread");
+        Tr("The message could not be marked as unread."));
 }
 
 void UltraMailApp::HandleMarkRead(const MessageEnvelope& env) {
@@ -2313,8 +2319,8 @@ void UltraMailApp::HandleDeleteMessage(const MessageEnvelope& env) {
             if (o) engine.ForgetMessage(env.accountId, env.folder, env.uid);
             return o;
         },
-        "Delete",
-        // Red in the list from the key press until the server has answered.
+            Tr("The message could not be deleted."),
+            // Red in the list from the key press until the server has answered.
         [this, env]() { mailView_.MessageDeleted(env); },
         [this, env]() { mailView_.MarkDeleting({env}, true); },
         [this, env]() { mailView_.MarkDeleting({env}, false); });
@@ -2333,7 +2339,7 @@ void UltraMailApp::HandleJunkMessage(const MessageEnvelope& env) {
         [env, junk](SyncEngine& engine, const std::string& url, const UltraNetMailOptions& opts) {
             return engine.MoveMessage(env.accountId, env.folder, env.uid, junk, url, opts);
         },
-        "Mark as junk");
+        Tr("The message could not be moved to the junk folder."));
 }
 
 void UltraMailApp::HandleMoveMessage(const MessageEnvelope& env, const std::string& folder) {
@@ -2342,14 +2348,14 @@ void UltraMailApp::HandleMoveMessage(const MessageEnvelope& env, const std::stri
         [env, folder](SyncEngine& engine, const std::string& url, const UltraNetMailOptions& opts) {
             return engine.MoveMessage(env.accountId, env.folder, env.uid, folder, url, opts);
         },
-        "Move to " + FolderLabel(env.accountId, folder));
+        TrF("The message could not be moved to {0}.", FolderLabel(env.accountId, folder)));
 }
 
 void UltraMailApp::RunMessagesAction(
     const std::vector<MessageEnvelope>& mail,
     std::function<SyncOutcome(SyncEngine&, const MessageEnvelope&, const std::string&,
                               const UltraNetMailOptions&)> each,
-    const std::string& actionName,
+    const std::string& failure,
     std::function<void(const MessageEnvelope&)> eachDone,
     std::function<void()> onStart, std::function<void()> onFailure) {
     if (mail.empty()) return;
@@ -2368,7 +2374,7 @@ void UltraMailApp::RunMessagesAction(
             }
             return SyncOutcome{};
         },
-        actionName, nullptr, onStart, onFailure);
+        failure, nullptr, onStart, onFailure);
 }
 
 void UltraMailApp::HandleDeleteMessages(const std::vector<MessageEnvelope>& mail) {
@@ -2388,7 +2394,7 @@ void UltraMailApp::HandleDeleteMessages(const std::vector<MessageEnvelope>& mail
                 if (o) engine.ForgetMessage(env.accountId, env.folder, env.uid);
                 return o;
             },
-            "Delete",
+            Tr("The messages could not be deleted."),
             // Red in the list from the start, each row gone as the server
             // confirms it; what the server did not get to looks as before.
             [this](const MessageEnvelope& env) { mailView_.MessageDeleted(env); },
@@ -2435,7 +2441,7 @@ void UltraMailApp::HandleMoveMessages(const std::vector<MessageEnvelope>& mail,
                  const UltraNetMailOptions& opts) {
             return engine.MoveMessage(env.accountId, env.folder, env.uid, folder, url, opts);
         },
-        "Move to " + FolderLabel(mail.front().accountId, folder));
+        TrF("The messages could not be moved to {0}.", FolderLabel(mail.front().accountId, folder)));
 }
 
 void UltraMailApp::HandleMarkMessages(const std::vector<MessageEnvelope>& mail, bool read) {
@@ -2449,15 +2455,16 @@ void UltraMailApp::HandleMarkMessages(const std::vector<MessageEnvelope>& mail, 
                const UltraNetMailOptions& opts) {
             return engine.SetFlag(env.accountId, env.folder, env.uid, Flag_Seen, read, url, opts);
         },
-        read ? "Mark as read" : "Mark as unread");
+        read ? Tr("The messages could not be marked as read.")
+             : Tr("The messages could not be marked as unread."));
 }
 
 void UltraMailApp::HandleAddFolder(const std::string& accountId, const std::string& parent,
                                    const std::string& typed) {
     UltraCanvas::UltraCanvasWindowBase* window = window_ ? window_.get() : nullptr;
     const std::string where = parent.empty()
-        ? std::string("Name of the new folder:")
-        : "Name of the new folder in \"" + FolderLabel(accountId, parent) + "\":";
+        ? Tr("Name of the new folder:")
+        : TrF("Name of the new folder in \"{0}\":", FolderLabel(accountId, parent));
     UltraCanvasDialogManager::ShowInputDialog(where, Tr("Add folder"), typed, InputType::Text,
         [this, accountId, parent, window](DialogResult result, const std::string& text) {
             if (result != DialogResult::OK) return;
@@ -2483,7 +2490,7 @@ void UltraMailApp::HandleAddFolder(const std::string& accountId, const std::stri
                                   const UltraNetMailOptions& opts) {
                     return engine.CreateFolder(accountId, name, url, opts);
                 },
-                "Adding the folder");
+                Tr("The folder could not be added."));
         },
         window);
 }
@@ -2511,7 +2518,7 @@ void UltraMailApp::HandleDeleteFolder(const std::string& accountId, const std::s
                                     const UltraNetMailOptions& opts) {
                     return engine.DeleteFolder(accountId, folder, url, opts);
                 },
-                "Deleting the folder");
+                Tr("The folder could not be deleted."));
         },
         window);
 }
@@ -2579,7 +2586,7 @@ void UltraMailApp::ShowSecurityDialog(const std::string& accountId, UltraCanvas:
         // How a key reads in the list: its name and address, and the end of
         // its fingerprint in groups of four, as GnuPG shows it.
         for (const OpenPgpKey& key : OpenPgpSecretKeys()) {
-            std::string label = key.name.empty() ? std::string("Key") : key.name;
+            std::string label = key.name.empty() ? TrC("cryptography", "Key") : key.name;
             if (!key.emails.empty()) label += " <" + key.emails.front() + ">";
             const std::string tail = key.fingerprint.size() > 16 ? key.fingerprint.substr(key.fingerprint.size() - 16)
                                                                  : key.fingerprint;
@@ -2601,8 +2608,8 @@ std::string UltraMailApp::SmimeSummary(const std::string& accountId) const {
     CertificateInfo info;
     if (!LoadSmimeIdentity(vault_, accountId, identity) || !ReadCertificate(identity.certificatePem, info))
         return std::string();
-    std::string text = info.name.empty() ? std::string("Certificate") : info.name;
-    if (!info.issuer.empty()) text += ", from " + info.issuer;
+    std::string text = info.name.empty() ? Tr("Certificate") : info.name;
+    if (!info.issuer.empty()) text += TrF(", from {0}", info.issuer);
     if (info.validUntil > 0) {
         const std::time_t until = static_cast<std::time_t>(info.validUntil);
         char date[32] = {};
@@ -2613,7 +2620,7 @@ std::string UltraMailApp::SmimeSummary(const std::string& accountId) const {
         gmtime_r(&until, &parts);
 #endif
         std::strftime(date, sizeof date, "%Y-%m-%d", &parts);
-        text += std::string(", valid until ") + date;
+        text += TrF(", valid until {0}", date);
     }
     return text;
 }
@@ -2646,7 +2653,7 @@ void UltraMailApp::ImportSmimeCertificate(const std::string& accountId, UltraCan
                 prompt.text        = Tr("The password the .p12 file was saved with. The certificate and "
                                         "its key are kept in UltraMail's vault; the file is not needed again.");
                 prompt.placeholder = Tr("Password of the file");
-                prompt.okLabel     = "Import";
+                prompt.okLabel     = Tr("Import");
                 prompt.okIcon      = "check";
                 prompt.errorText   = errorText;
                 prompt.onCancel    = [ask]() { *ask = nullptr; };
@@ -2656,7 +2663,7 @@ void UltraMailApp::ImportSmimeCertificate(const std::string& accountId, UltraCan
                         std::string error;
                         if (!ImportPkcs12(*bytes, password, identity, error)) {
                             if (error.find("password") != std::string::npos) {
-                                (*ask)("That password does not open the file.");
+                                (*ask)(Tr("That password does not open the file."));
                                 return;
                             }
                             *ask = nullptr;
@@ -2756,7 +2763,7 @@ void UltraMailApp::HandleNotJunk(const MessageEnvelope& env) {
         [env, inbox](SyncEngine& engine, const std::string& url, const UltraNetMailOptions& opts) {
             return engine.MoveMessage(env.accountId, env.folder, env.uid, inbox, url, opts);
         },
-        "Not spam");
+        Tr("The message could not be moved to the inbox."));
 }
 
 void UltraMailApp::HandleSenderListChange(const std::string& entry, bool blockList, bool add) {
@@ -2825,10 +2832,10 @@ void UltraMailApp::HandleUnsubscribe(const MessageEnvelope& env) {
     RunMailboxAction(env.accountId,
         [env](SyncEngine& engine, const std::string& url, const UltraNetMailOptions& opts) {
             if (engine.FetchBody(env.accountId, env.folder, env.uid, url, opts).empty())
-                return SyncOutcome::Fail(std::string("the message could not be downloaded"));
+                return SyncOutcome::Fail(Tr("the message could not be downloaded"));
             return SyncOutcome{};
         },
-        "Unsubscribe",
+        Tr("The message could not be read to unsubscribe."),
         [this, env, path]() {
             CollectServiceOf(env);   // its sender's domain may be proven now
             std::string raw;
@@ -2872,7 +2879,7 @@ void UltraMailApp::UnsubscribeWith(const MessageEnvelope& env, const std::string
             if (!info.oneClickUrl.empty()) {
                 // RFC 8058 one-click: a POST with this exact body, off the UI thread.
                 ++mailboxActionsInFlight_;
-                SetStatus("Unsubscribing from " + sender + "…");
+                SetStatus(TrF("Unsubscribing from {0}…", sender));
                 StartWorker([this, info, sender]() {
                     UltraNetHttpOptions options;
                     options.headers.Set("Content-Type", "application/x-www-form-urlencoded");
@@ -2884,7 +2891,7 @@ void UltraMailApp::UnsubscribeWith(const MessageEnvelope& env, const std::string
                     const bool ok = r && response.statusCode >= 200 && response.statusCode < 300;
                     // The list's own web server answered, or did not: say so
                     // in those words - no mail server was involved.
-                    static const std::string kListServer = "the sender's unsubscribe server";
+                    const std::string kListServer = Tr("the sender's unsubscribe server");
                     std::string why;
                     if (!r) {
                         why = FriendlyMessage(r, kListServer);
@@ -2995,7 +3002,7 @@ bool UltraMailApp::HandleSendDraft(const Draft& draft, int64_t replacesOutboxId)
     if (!outbox_.IsOpen()) {
         AlertError(parent, Tr("The message could not be queued for sending."),
                    outboxError_.empty()
-                       ? "UltraMail's outbox database is not available."
+                       ? Tr("UltraMail's outbox database is not available.")
                        : outboxError_);
         return false;
     }
@@ -3078,9 +3085,9 @@ void UltraMailApp::SendQueued(const std::string& fromAddr, const std::string& re
     UltraNetResult cannotSend = UltraNetResult::Ok();
     if (!smtp)
         cannotSend = UltraNetResult::Error(UltraNetResultCode::UnsupportedScheme,
-            std::string("The ") + (disc.SendsThroughJmap() ? "JMAP" : "SMTP")
-            + " plug-in is not loaded, so UltraMail cannot reach a mail server. "
-            "Put it on the plug-in path (" + pluginDir_ + ") and choose Retry.");
+            TrF("The {0} plug-in is not loaded, so UltraMail cannot reach a mail server. "
+                "Put it on the plug-in path ({1}) and choose Retry.",
+                disc.SendsThroughJmap() ? "JMAP" : "SMTP", pluginDir_));
     else if (!disc.found || SendServerUrl(disc).empty())
         cannotSend = UltraNetResult::Error(UltraNetResultCode::InvalidState,
             TrF("No outgoing (SMTP) server is known for {0}. Enter it in Account Settings and choose Retry.", fromAddr));
@@ -3129,23 +3136,17 @@ void UltraMailApp::ReportNotSent(const std::string& fromAddr, const std::string&
     bool allInDrafts = !pending.empty();
     for (const auto& item : pending) if (!item.HasDraftCopy()) allInDrafts = false;
 
-    // A reason as a sentence: capital first letter, a full stop at the end.
-    auto sentence = [](std::string text) {
-        if (!text.empty()) text[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(text[0])));
-        if (!text.empty() && text.back() != '.' && text.back() != '!' && text.back() != '?')
-            text += '.';
-        return text;
-    };
+    
     std::string where = allInDrafts
-        ? "It is kept in your Drafts folder and in UltraMail's outbox until it has been sent."
-        : "It is kept in UltraMail's outbox until it has been sent.";
+        ? Tr("It is kept in your Drafts folder and in UltraMail's outbox until it has been sent.")
+        : Tr("It is kept in UltraMail's outbox until it has been sent.");
     if (!allInDrafts && stats.draftFailures > 0)
-        where += " It could not be saved to the Drafts folder: "
-               + sentence(FriendlyMessage(stats.lastDraftFailure));
+        where += " " + TrF("It could not be saved to the Drafts folder: {0}",
+                           AsSentence(FriendlyMessage(stats.lastDraftFailure)));
     const std::string detail = WithDiagnostics(
-        sentence(FriendlyMessage(why)) + "\n\n" + where
-            + "\n\nUltraMail tries again by itself - in a minute, then less often, and "
-              "as soon as the connection is back. Choose Retry to send it now.",
+        AsSentence(FriendlyMessage(why)) + "\n\n" + where
+            + "\n\n" + Tr("UltraMail tries again by itself - in a minute, then less often, and "
+                          "as soon as the connection is back. Choose Retry to send it now."),
         why.diagnostics);
     AlertWarningRetry(parent,
         recipients.empty() ? Tr("The message could not be sent yet.")
@@ -3256,17 +3257,16 @@ ServerCopies UltraMailApp::MakeServerCopies() {
         auto it = targets->find(accountId);
         if (it == targets->end())
             return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-                                         "the account of this message no longer exists");
+                                         Tr("the account of this message no longer exists"));
         const Target& t = it->second;
         out.serverUrl = t.settings.found ? AutoDiscovery::IncomingServerUrl(t.settings.imap) : "";
         if (out.serverUrl.empty())
             return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-                                         "no incoming mail server is known for " + t.email);
+                                         TrF("no incoming mail server is known for {0}", t.email));
         if (!t.mailbox)
             return UltraNetResult::Error(UltraNetResultCode::PluginNotFound,
-                                         "the " + ToString(t.settings.imap.protocol)
-                                         + " plug-in is not loaded, so no copy can be kept for "
-                                         + t.email);
+                                         TrF("the {0} plug-in is not loaded, so no copy can be kept for {1}",
+                                             ToString(t.settings.imap.protocol), t.email));
         out.mailbox = t.mailbox;
         out.draftsFolder = t.draftsFolder;
         out.sentFolder = t.sentFolder;
@@ -3308,7 +3308,7 @@ void UltraMailApp::FlushOutboxInBackground(std::shared_ptr<IUltraNetPlugin> plug
                 *stats = ob.SaveDraftCopies(*copies);
             }
         },
-        smtp ? "Sending…" : "Saving to Drafts…",
+        smtp ? Tr("Sending…") : Tr("Saving to Drafts…"),
         [stats, onDone]() { if (onDone) onDone(*stats); });
 }
 
@@ -3830,7 +3830,7 @@ bool UltraMailApp::SyncFolder(const std::string& accountId, const std::string& f
     // is dropped by the time the fetch reports back.
     const std::string label = FolderLabel(accountId, folder);
     if (!background) {
-        SetStatus("Opening " + label + "…");
+        SetStatus(TrF("Opening {0}…", label));
         NoteConnection(accountId, ConnectionState::Checking);
     }
     const bool inbox = folder == "INBOX";
@@ -3889,7 +3889,7 @@ bool UltraMailApp::SyncFolder(const std::string& accountId, const std::string& f
                     // reports the same server in its own alert.
                     if (syncErrorReported_.insert(accountId).second) {
                         AlertError(window_ ? window_.get() : nullptr,
-                                   "That folder could not be fetched for " + who + ".",
+                                   TrF("That folder could not be fetched for {0}.", who),
                                    WithDiagnostics(outcome.message, outcome.diagnostics));
                     }
                     return;
@@ -3933,7 +3933,7 @@ bool UltraMailApp::SyncFolder(const std::string& accountId, const std::string& f
                     }
                 } else {
                     statusReceived_ += static_cast<int>(batch->size());
-                    SetStatus("Receiving messages… (" + std::to_string(statusReceived_) + ")");
+                    SetStatus(TrF("Receiving messages… ({0})", std::to_string(statusReceived_)));
                 }
                 if (accountId == selectedAccount_) mailView_.AppendMessages(accountId, *batch);
             });
@@ -3996,7 +3996,7 @@ void UltraMailApp::SyncAccounts(const std::vector<ScheduledAccount>& targets,
         // instead of a bad-password error from the server.
         if (vault_.MethodFor(acc.accountId) == SignInMethod::NoSignIn) {
             if (userInitiated)
-                AlertWarning(parent, "New mail cannot be fetched for " + who + ".",
+                AlertWarning(parent, TrF("New mail cannot be fetched for {0}.", who),
                              Tr("No password or sign-in is stored for this account "
                              "in the credential vault. Add the account again; "
                              "the existing entry is updated."));
@@ -4022,7 +4022,7 @@ void UltraMailApp::SyncAccounts(const std::vector<ScheduledAccount>& targets,
         const std::string aid = acc.accountId;
         accountSyncsInFlight_.insert(aid);
         if (++syncsInFlight_ == 1 && reloadButton_) reloadButton_->SetText(Tr("Updating…"));
-        SetStatus("Checking " + who + "…");
+        SetStatus(TrF("Checking {0}…", who));
         NoteConnection(aid, ConnectionState::Checking);
         BeginNewMail(aid);
         // onDone keeps `svc` alive until the worker thread finishes; it marshals
@@ -4112,7 +4112,7 @@ void UltraMailApp::SyncAccounts(const std::vector<ScheduledAccount>& targets,
                     const bool firstReport = syncErrorReported_.insert(aid).second;
                     if (userInitiated || firstReport) {
                         AlertError(window_ ? window_.get() : nullptr,
-                                   "New mail could not be fetched for " + who + ".",
+                                   TrF("New mail could not be fetched for {0}.", who),
                                    WithDiagnostics(outcome.message, outcome.diagnostics));
                     }
                     return;
@@ -4176,7 +4176,7 @@ void UltraMailApp::SyncAccounts(const std::vector<ScheduledAccount>& targets,
             app->PostToUIThread([this, aid, batch]() {
                 Trace::Stage trace("New mail into the list (" + std::to_string(batch->size()) + ")", 50);
                 statusReceived_ += static_cast<int>(batch->size());
-                SetStatus("Receiving messages… (" + std::to_string(statusReceived_) + ")");
+                SetStatus(TrF("Receiving messages… ({0})", std::to_string(statusReceived_)));
                 if (aid == selectedAccount_) mailView_.AppendMessages(aid, *batch);
             });
             // The trailing partial batch (< 20) is left for the final Refresh(),
@@ -4230,7 +4230,7 @@ void UltraMailApp::EditSenderContact(const MessageEnvelope& m, bool isNew) {
     UltraCanvas::UltraCanvasWindowBase* parent = window_ ? window_.get() : nullptr;
     if (!contacts_.IsOpen()) {
         AlertError(parent, Tr("The address book could not be opened."),
-                   contactsError_.empty() ? "UltraMail's contacts database is not available."
+                   contactsError_.empty() ? Tr("UltraMail's contacts database is not available.")
                                           : contactsError_);
         return;
     }
@@ -4278,11 +4278,12 @@ void UltraMailApp::AddSenderToContactGroup(const MessageEnvelope& m,
         r = contacts_.Save(contact);
     }
     if (!r) {
-        AlertError(parent, m.fromAddr + " could not be added to " + place.Title() + ".",
+        AlertError(parent, TrF("{0} could not be added to {1}.", m.fromAddr, place.Title()),
                    DetailLine(r));
         return;
     }
-    SetStatus(m.fromAddr + (found ? " moved to " : " added to ") + place.Title());
+    SetStatus(found ? TrF("{0} moved to {1}", m.fromAddr, place.Title())
+                    : TrF("{0} added to {1}", m.fromAddr, place.Title()));
     contactsView_.Refresh();   // no-op unless the Contacts window is open
     Refresh();                 // re-reads the address book: the sender's badge
 }
@@ -4292,7 +4293,7 @@ void UltraMailApp::OpenContacts() {
         AlertError(window_ ? window_.get() : nullptr,
                    Tr("The address book could not be opened."),
                    contactsError_.empty()
-                       ? "UltraMail's contacts database is not available."
+                       ? Tr("UltraMail's contacts database is not available.")
                        : contactsError_);
         return;
     }
@@ -4342,7 +4343,7 @@ void UltraMailApp::OpenContacts() {
 void UltraMailApp::OpenOutbox() {
     if (!outbox_.IsOpen()) {
         AlertError(window_ ? window_.get() : nullptr, Tr("The outbox could not be opened."),
-                   outboxError_.empty() ? "UltraMail's outbox database is not available."
+                   outboxError_.empty() ? Tr("UltraMail's outbox database is not available.")
                                         : outboxError_);
         return;
     }
@@ -4396,7 +4397,7 @@ void UltraMailApp::RefreshOutbox() {
     std::vector<OutboxItem> pending;
     if (outbox_.IsOpen()) outbox_.ListPending(pending);
     if (outboxButton_) {
-        outboxButton_->SetText("Outbox (" + std::to_string(pending.size()) + ")");
+        outboxButton_->SetText(TrF("Outbox ({0})", std::to_string(pending.size())));
         outboxButton_->SetVisible(!pending.empty());
     }
     if (outboxWindow_) {
@@ -4415,11 +4416,11 @@ void UltraMailApp::ConfirmDeleteFromOutbox(int64_t id) {
     std::string to;
     for (const auto& list : {item->draft.to, item->draft.cc, item->draft.bcc})
         for (const auto& a : list) to += (to.empty() ? "" : ", ") + a;
-    const std::string subject = item->draft.subject.empty() ? "(no subject)" : item->draft.subject;
+    const std::string subject = item->draft.subject.empty() ? Tr("(no subject)") : item->draft.subject;
     const std::string where = item->HasDraftCopy()
-        ? " Its copy in " + item->draftsFolder + " is deleted too." : std::string();
+        ? " " + TrF("Its copy in {0} is deleted too.", item->draftsFolder) : std::string();
     UltraCanvasDialogManager::ShowConfirmation(
-        "Delete \"" + subject + "\" to " + to + "? It will not be sent." + where,
+        TrF("Delete \"{0}\" to {1}? It will not be sent.", subject, to) + where,
         Tr("Delete message"),
         [this, id](bool confirmed) {
             if (!confirmed) return;
@@ -4441,7 +4442,7 @@ void UltraMailApp::DeleteFromOutbox(int64_t id, bool quiet) {
         [id, result, outcome](Outbox& ob, const ServerCopies* copies) {
             *result = ob.DeleteMessage(id, copies, outcome.get());
         },
-        "Deleting from the outbox…",
+        Tr("Deleting from the outbox…"),
         [this, id, quiet, result, outcome]() {
             outbox_.SetHeld(id, false);
             outboxDeleting_.erase(id);
@@ -4582,8 +4583,8 @@ void UltraMailApp::ImportMessageFiles(const std::string& accountId, const std::s
         return;
     }
     const std::string label = FolderLabel(accountId, folder);
-    SetStatus("Importing " + std::to_string(paths.size()) + (paths.size() == 1 ? " message" : " messages") +
-              " into " + label + "…");
+    SetStatus(TrF(TrN("Importing {n} message into {0}…", "Importing {n} messages into {0}…",
+                      static_cast<int64_t>(paths.size())), label));
     StartWorker([this, copies, accountId, folder, paths, label, parent]() {
         int imported = 0;
         std::vector<std::string> failures;
@@ -4607,8 +4608,8 @@ void UltraMailApp::ImportMessageFiles(const std::string& accountId, const std::s
         if (!app) return;
         app->PostToUIThread([this, accountId, folder, label, parent, imported, failures]() {
             if (imported > 0) {
-                SetStatus(std::to_string(imported) + (imported == 1 ? " message" : " messages") +
-                          " imported into " + label);
+                SetStatus(TrF(TrN("{n} message imported into {0}", "{n} messages imported into {0}",
+                                  imported), label));
                 // The folder's next sync brings them into the list.
                 SyncFolder(accountId, folder, FolderFetch::Asked);
             } else {
@@ -4639,8 +4640,9 @@ void UltraMailApp::OpenAttachment(const Attachment& attachment) {
                         ToLowerCase(attachment.filename).find(".pgp") != std::string::npos);
     if (isKey && OpenPgpAvailable()) {
         UltraCanvasDialogManager::ShowConfirmation(
-            "\"" + attachment.filename + "\" is an OpenPGP public key. Add it to your GnuPG keyring, so "
-            "mail to its owner can be encrypted? Compare its fingerprint with them before you rely on it.",
+            TrF("\"{0}\" is an OpenPGP public key. Add it to your GnuPG keyring, so "
+                "mail to its owner can be encrypted? Compare its fingerprint with them before you rely on it.",
+                attachment.filename),
             Tr("Import OpenPGP key"),
             [this, text, parent](bool confirmed) {
                 if (!confirmed) return;
@@ -4665,9 +4667,9 @@ void UltraMailApp::OpenAttachment(const Attachment& attachment) {
         UltraCanvas::FileAssociations::RunsCodeWhenOpened(cacheName)) {
         const std::string name = attachment.filename.empty() ? cacheName : attachment.filename;
         UltraCanvasAlert::Confirm(
-            "\"" + name + "\" is a program or a script, which would run if it were opened. "
-            "UltraMail does not open it.\n\nWould you like to save it instead?",
-            "Open attachment",
+            TrF("\"{0}\" is a program or a script, which would run if it were opened. "
+                "UltraMail does not open it.", name) + "\n\n" + Tr("Would you like to save it instead?"),
+            Tr("Open attachment"),
             [this, attachment](bool save) { if (save) SaveAttachment(attachment); },
             parent);
         return;
@@ -4690,7 +4692,7 @@ void UltraMailApp::OpenAttachment(const Attachment& attachment) {
         if (!attachmentViewer_)
             attachmentViewer_ = std::make_unique<UltraCanvas::UltraCanvasMediaViewerWindow>();
         UltraCanvas::MediaViewerWindowOptions options;
-        options.title = attachment.filename.empty() ? std::string("Attachment")
+        options.title = attachment.filename.empty() ? Tr("Attachment")
                                                     : attachment.filename;
         // The cache folder holds every attachment ever opened: show this one only.
         options.browseFolder = false;
@@ -4709,12 +4711,12 @@ void UltraMailApp::OpenAttachment(const Attachment& attachment) {
         return;
     }
 
-    const std::string name = attachment.filename.empty() ? std::string("this attachment")
-                                                         : "\"" + attachment.filename + "\"";
     UltraCanvasAlert::Confirm(
-        "There is no application associated with " + name + ".\n\n"
-        "Would you like to save it instead?",
-        "Open attachment",
+        (attachment.filename.empty()
+             ? Tr("There is no application associated with this attachment.")
+             : TrF("There is no application associated with \"{0}\".", attachment.filename))
+            + "\n\n" + Tr("Would you like to save it instead?"),
+        Tr("Open attachment"),
         [this, attachment](bool save) { if (save) SaveAttachment(attachment); },
         parent);
 }
@@ -4749,11 +4751,11 @@ void UltraMailApp::SaveAttachment(const Attachment& attachment) {
             AttachmentCache cache(cacheDir);
             if (cache.SaveAs(attachment, destPath)) {
                 UltraCanvas::UltraCanvasFileLoader::NotifyRecentFile(destPath);
-                AlertSuccess(parent, name + " was saved.", destPath);
+                AlertSuccess(parent, TrF("{0} was saved.", name), destPath);
             } else {
-                AlertError(parent, name + " could not be saved.",
-                           "It could not be written to " + destPath
-                           + ". Check that the folder exists and is writable.");
+                AlertError(parent, TrF("{0} could not be saved.", name),
+                           TrF("It could not be written to {0}. Check that the folder exists and is writable.",
+                               destPath));
             }
         });
 }
@@ -4834,8 +4836,8 @@ void UltraMailApp::PublishUnreadNotice() {
         unread += st.unread;
         today += st.unreadToday;
     }
-    std::string text = std::to_string(unread) + " unread";
-    if (today > 0) text += ", " + std::to_string(today) + " today";
+    std::string text = TrNC("mail", "{n} unread", "{n} unread", unread);
+    if (today > 0) text += ", " + TrNC("mail", "{n} today", "{n} today", today);
     UltraCanvasDesktopShell::PublishNotice("UltraMail", unread, text);
 }
 
@@ -4972,8 +4974,8 @@ void UltraMailApp::EnsureVaultUnlocked(std::function<void()> onUnlocked,
                     // vault reports a wrong password and a tampered file
                     // identically, so the text covers both without guessing.
                     EnsureVaultUnlocked(onUnlocked,
-                        "That Primary Password did not open the vault. If it is "
-                        "correct, the vault file may have been altered.");
+                        Tr("That Primary Password did not open the vault. If it is "
+                               "correct, the vault file may have been altered."));
                     return;
                 case VaultStatus::Unavailable:
                     AlertError(parent,
@@ -5041,9 +5043,9 @@ void UltraMailApp::SetPrimaryPassword(UltraCanvas::UltraCanvasWindowBase* parent
                             "passwords and the key your stored mail is encrypted with. It is "
                             "not stored anywhere: forgotten, the mail kept on this computer "
                             "has to be downloaded again and your mail passwords entered again.");
-    prompt.fieldLabel  = "New password";
+    prompt.fieldLabel  = Tr("New password");
     prompt.placeholder = Tr("Choose a Primary Password");
-    prompt.okLabel     = "Set password";
+    prompt.okLabel     = Tr("Set password");
     prompt.okIcon      = "check";
     prompt.confirm     = true;
     prompt.onCancel    = done;
@@ -5068,13 +5070,13 @@ void UltraMailApp::ChangePrimaryPassword(UltraCanvas::UltraCanvasWindowBase* par
         prompt.title     = Tr("Change the Primary Password");
         prompt.heading   = Tr("Change the Primary Password");
         prompt.text      = Tr("Enter the Primary Password you use now.");
-        prompt.okLabel   = "Next";
+        prompt.okLabel   = Tr("Next");
         prompt.okIcon    = "unlock";
         prompt.errorText = errorText;
         prompt.onCancel  = [askCurrent, done]() { *askCurrent = nullptr; if (done) done(); };
         PassphraseDialog::Show(parent, std::move(prompt), [this, parent, done, askCurrent](const std::string& current) {
             if (vault_.Unlock(current) != VaultStatus::Ok) {
-                (*askCurrent)("That is not the Primary Password.");
+                (*askCurrent)(Tr("That is not the Primary Password."));
                 return;
             }
             *askCurrent = nullptr;
@@ -5082,9 +5084,9 @@ void UltraMailApp::ChangePrimaryPassword(UltraCanvas::UltraCanvasWindowBase* par
             next.title       = Tr("Change the Primary Password");
             next.heading     = Tr("Choose the new Primary Password");
             next.text        = Tr("From the next start on UltraMail asks for this one.");
-            next.fieldLabel  = "New password";
+            next.fieldLabel  = Tr("New password");
             next.placeholder = Tr("Choose a Primary Password");
-            next.okLabel     = "Change password";
+            next.okLabel     = Tr("Change password");
             next.okIcon      = "check";
             next.confirm     = true;
             next.onCancel    = done;
@@ -5113,7 +5115,7 @@ void UltraMailApp::RemovePrimaryPassword(UltraCanvas::UltraCanvasWindowBase* par
                               "a key kept beside it, so anyone using this computer account can "
                               "read your mail and your mail passwords. Enter the Primary Password "
                               "to remove it.");
-        prompt.okLabel   = "Remove password";
+        prompt.okLabel   = Tr("Remove password");
         prompt.okIcon    = "unlock";
         prompt.errorText = errorText;
         prompt.onCancel  = [ask, done]() { *ask = nullptr; if (done) done(); };
@@ -5121,7 +5123,7 @@ void UltraMailApp::RemovePrimaryPassword(UltraCanvas::UltraCanvasWindowBase* par
             const VaultStatus status =
                 vault_.ChangePassphrase(current, CredentialVault::NewDeviceKey(), /*keepAsDeviceKey=*/true);
             if (status == VaultStatus::WrongPassphrase) {
-                (*ask)("That is not the Primary Password.");
+                (*ask)(Tr("That is not the Primary Password."));
                 return;
             }
             *ask = nullptr;
@@ -5166,11 +5168,12 @@ void UltraMailApp::HandleDeleteAccount(const std::string& accountId) {
     int kept = 0;
     drafts_.Count(accountId, kept);
     UltraCanvasAlert::Confirm(
-        "Remove " + email + "?\n\nThis deletes the mail downloaded to this "
-        "computer for the account. Mail on the server is not affected."
+        TrF("Remove {0}?", email) + "\n\n"
+        + Tr("This deletes the mail downloaded to this "
+             "computer for the account. Mail on the server is not affected.")
         // Nowhere else, unlike the mail: said before it is gone.
         + (kept > 0 ? "\n\n" + Tr("Its drafts kept on this computer are deleted as well.") : std::string()),
-        "Remove account",
+        Tr("Remove account"),
         [this, accountId, email, parent](bool confirmed) {
             if (!confirmed) return;
 
@@ -5207,7 +5210,7 @@ void UltraMailApp::HandleDeleteAccount(const std::string& accountId) {
             if (selectedAccount_ == accountId) selectedAccount_.clear();
             Refresh();
 
-            AlertSuccess(parent, email + " was removed.");
+            AlertSuccess(parent, TrF("{0} was removed.", email));
         },
         parent);
 }
@@ -5237,9 +5240,9 @@ void UltraMailApp::LookupServerSettings(const AccountDraft& draft) {
     // The lookup is a few HTTPS requests; Cancel just drops the answer.
     auto cancelled = std::make_shared<std::atomic<bool>>(false);
     std::weak_ptr<UltraCanvasModalDialog> waiting = WaitDialog::Show(parent,
-        "Looking up server settings",
-        "UltraMail is asking " + domain + " and the Thunderbird provider database "
-        "for the mail servers of " + draft.email + "…",
+        Tr("Looking up server settings"),
+        TrF("UltraMail is asking {0} and the Thunderbird provider database "
+            "for the mail servers of {1}…", domain, draft.email),
         [cancelled]() { cancelled->store(true); }, "server");
 
     StartWorker([this, draft, parent, cancelled, waiting]() {
@@ -5331,9 +5334,9 @@ void UltraMailApp::EditServerSettings(const std::string& accountId) {
             });
         }
         ServerSettingsDialog::Show(parent, account.email,
-            "New mail cannot be fetched for " + account.email + " because its mail "
+            TrF("New mail cannot be fetched for {0} because its mail "
             "servers are not known. Enter them from your provider's help page; the "
-            "sign-in is checked before they are saved.",
+            "sign-in is checked before they are saved.", account.email),
             current,
             [this, account](const ServerSettingsDialog::Result& r) {
                 const bool otherMailbox =
@@ -5462,7 +5465,7 @@ void UltraMailApp::HandleAccountSettings(const std::string& accountId) {
                                                   std::function<void(const std::string&)> done) {
             // The certificate is imported and removed at once, so the row
             // reads it again however the dialog closes.
-            ShowSecurityDialog(accountId, page, std::string(), "Cancel", nullptr,
+            ShowSecurityDialog(accountId, page, std::string(), Tr("Cancel"), nullptr,
                                [this, accountId, done]() { if (done) done(SecuritySummary(accountId)); });
         };
 
@@ -5487,8 +5490,8 @@ void UltraMailApp::HandleAccountSettings(const std::string& accountId) {
         }
 
         ServerSettingsDialog::Show(parent, account.email,
-            "Edit the settings for " + account.email + ". The sign-in is checked "
-            "before the changes are saved.",
+            TrF("Edit the settings for {0}. The sign-in is checked "
+            "before the changes are saved.", account.email),
             current,
             [this, account, provider](const ServerSettingsDialog::Result& r) {
                 const bool otherMailbox =
@@ -5538,12 +5541,13 @@ void UltraMailApp::ReportMissingOAuthClient(const std::string& providerId) {
     std::string upper = providerId;
     for (char& c : upper) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     AlertWarning(parent, TrF("UltraMail cannot sign in to {0} yet.", name),
-                 "The sign-in service is turned off in this build and no OAuth client "
-                 "is configured for " + name + ". Name a service in " + dataDir_
-                 + "/oauth.ini under [service] (url = …) or ULTRAMAIL_OAUTH_SERVICE_URL, "
-                 "or put the client id of an OAuth client registered with " + name
-                 + " under [" + providerId + "] (client_id = …) or ULTRAMAIL_" + upper
-                 + "_CLIENT_ID — see Docs/UltraMail/AccountSetup.md.");
+                 TrF("The sign-in service is turned off in this build and no OAuth client "
+                     "is configured for {0}. Name a service in {1} "
+                     "under [service] (url = …) or {2}, "
+                     "or put the client id of an OAuth client registered with {0} "
+                     "under [{3}] (client_id = …) or {4} — see {5}.",
+                     name, dataDir_ + "/oauth.ini", "ULTRAMAIL_OAUTH_SERVICE_URL", providerId,
+                     "ULTRAMAIL_" + upper + "_CLIENT_ID", "Docs/UltraMail/AccountSetup.md"));
 }
 
 ServerSettingsDialog::Verifier UltraMailApp::LoginVerifier(
@@ -5556,9 +5560,8 @@ ServerSettingsDialog::Verifier UltraMailApp::LoginVerifier(
         IMailboxProtocolPlugin* mailbox = MailboxPluginFor(protocol);
         if (!mailbox) {
             onResult(UltraNetResult::Error(UltraNetResultCode::PluginNotFound,
-                "the " + std::string(protocol == MailProtocol::Jmap ? "JMAP" : "IMAP")
-                + " plug-in is not loaded (" + pluginDir_ + "), so the sign-in "
-                "could not be checked"));
+                TrF("the {0} plug-in is not loaded ({1}), so the sign-in could not be checked",
+                    protocol == MailProtocol::Jmap ? "JMAP" : "IMAP", pluginDir_)));
             return;
         }
         // The check talks to the server (and may refresh an OAuth2 token
@@ -5620,14 +5623,15 @@ void UltraMailApp::CompleteAccountSetup(const AccountDraft& draft, const Discove
                 for (char& c : upper) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
                 AlertWarning(parent, TrF("The account was added, but UltraMail cannot sign in to {0} yet.",
                                          OAuthProviderDisplayName(provider)),
-                             "The sign-in service is turned off in this build and no "
-                             "OAuth client is configured for "
-                             + OAuthProviderDisplayName(provider) + ". Name a service in "
-                             + dataDir_ + "/oauth.ini under [service] (url = …) or "
-                             "ULTRAMAIL_OAUTH_SERVICE_URL, or a client of your own under ["
-                             + provider + "] (client_id = …) or ULTRAMAIL_" + upper
-                             + "_CLIENT_ID — see Docs/UltraMail/AccountSetup.md. "
-                             "Alternatively add the account again with an app password.");
+                             TrF("The sign-in service is turned off in this build and no OAuth client "
+                                 "is configured for {0}. Name a service in {1} "
+                                 "under [service] (url = …) or {2}, "
+                                 "or put the client id of an OAuth client registered with {0} "
+                                 "under [{3}] (client_id = …) or {4} — see {5}.",
+                                 OAuthProviderDisplayName(provider), dataDir_ + "/oauth.ini",
+                                 "ULTRAMAIL_OAUTH_SERVICE_URL", provider,
+                                 "ULTRAMAIL_" + upper + "_CLIENT_ID", "Docs/UltraMail/AccountSetup.md")
+                             + " " + Tr("Alternatively add the account again with an app password."));
                 return;
             }
             // The tokens go into the vault, so open it before the browser
@@ -5766,12 +5770,12 @@ UltraNetResult UltraMailApp::PrepareSmtp(const std::map<std::string, SmtpAccount
     auto it = accounts.find(accountId);
     if (it == accounts.end())
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-                                     "the account of this message no longer exists");
+                                     Tr("the account of this message no longer exists"));
     const SmtpAccount& account = it->second;
     const DiscoveryResult& settings = account.settings;
     if (!settings.found || SendServerUrl(settings).empty())
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-                                     "no outgoing (SMTP) server is known for " + account.email);
+                                     TrF("no outgoing (SMTP) server is known for {0}", account.email));
     // An account that sends through its JMAP server signs in there as its
     // syncs do; the rest at their outgoing server.
     const MailServerSettings& sender = settings.SendsThroughJmap() ? settings.imap : settings.smtp;
@@ -5799,10 +5803,9 @@ bool UltraMailApp::MaybeOfferReauth(const std::string& accountId, UltraNetResult
     const std::string email = EmailForAccount(accountId);
     const std::string name  = OAuthProviderDisplayName(provider);
     AlertErrorRetry(window_ ? window_.get() : nullptr,
-        "Your " + name + " sign-in for " + (email.empty() ? accountId : email)
-            + " has expired.",
-        "UltraMail could not refresh the sign-in — the token was expired or "
-        "revoked. Choose Retry to sign in to " + name + " again.",
+        TrF("Your {0} sign-in for {1} has expired.", name, email.empty() ? accountId : email),
+        TrF("UltraMail could not refresh the sign-in — the token was expired or "
+            "revoked. Choose Retry to sign in to {0} again.", name),
         [this, accountId, email, provider, onReauthed]() {
             StartOAuthSignIn(accountId, email, provider, onReauthed);
         });

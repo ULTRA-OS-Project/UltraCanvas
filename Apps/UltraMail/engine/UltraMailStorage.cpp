@@ -1,9 +1,11 @@
 // Apps/UltraMail/engine/UltraMailStorage.cpp
 // See UltraMailStorage.h.
+// Version: 0.2.0 - every text goes through Tr
 // Version: 0.1.1 - every write of a file goes through a temporary file of its own
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailStorage.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCrypt/UltraCryptCore.h"
@@ -20,6 +22,8 @@
 namespace fs = std::filesystem;
 using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraMail {
 
@@ -62,12 +66,12 @@ bool WriteWhole(const fs::path& path, const std::string& bytes, std::string* err
     {
         std::ofstream out(part, std::ios::binary | std::ios::trunc);
         if (!out) {
-            if (error) *error = "cannot write " + PathToUtf8(part);
+            if (error) *error = TrF("the file {0} cannot be written", PathToUtf8(part));
             return false;
         }
         out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
         if (!out) {
-            if (error) *error = "cannot write " + PathToUtf8(part);
+            if (error) *error = TrF("the file {0} cannot be written", PathToUtf8(part));
             out.close();
             std::error_code ec;
             fs::remove(part, ec);
@@ -77,7 +81,7 @@ bool WriteWhole(const fs::path& path, const std::string& bytes, std::string* err
     std::error_code ec;
     fs::rename(part, path, ec);
     if (ec) {
-        if (error) *error = "cannot move " + PathToUtf8(part) + " into place: " + ec.message();
+        if (error) *error = TrF("cannot move {0} into place: {1}", PathToUtf8(part), ec.message());
         fs::remove(part, ec);
         return false;
     }
@@ -89,7 +93,7 @@ bool WriteWhole(const fs::path& path, const std::string& bytes, std::string* err
 StorageKey LoadStorageKey(CredentialVault& vault, bool create, std::string& error) {
     error.clear();
     if (!UltraCrypt_IsAvailable() && !UltraCrypt_Initialize()) {
-        error = "this build has no encryption library (UltraCrypt was built without libsodium)";
+        error = Tr("this build has no encryption library (UltraCrypt was built without libsodium)");
         return nullptr;
     }
     std::string hex;
@@ -97,7 +101,7 @@ StorageKey LoadStorageKey(CredentialVault& vault, bool create, std::string& erro
         std::vector<uint8_t> bytes;
         if (!UltraCrypt_FromHex(hex, bytes) || bytes.size() != 32) {
             UltraCrypt_SecureZero(hex.data(), hex.size());
-            error = "the storage key in the vault is damaged";
+            error = Tr("the storage key in the vault is damaged");
             return nullptr;
         }
         UltraCrypt_SecureZero(hex.data(), hex.size());
@@ -106,13 +110,13 @@ StorageKey LoadStorageKey(CredentialVault& vault, bool create, std::string& erro
         return key;
     }
     if (!vault.IsUnlocked()) {
-        error = "the vault is locked";
+        error = Tr("the vault is locked");
         return nullptr;
     }
     if (!create) return nullptr;
     std::vector<uint8_t> bytes;
     if (!UltraCrypt_RandomBytes(bytes, 32)) {
-        error = "no random bytes for a storage key";
+        error = Tr("no random bytes for a storage key");
         return nullptr;
     }
     hex = UltraCrypt_ToHex(bytes);
@@ -120,7 +124,7 @@ StorageKey LoadStorageKey(CredentialVault& vault, bool create, std::string& erro
     UltraCrypt_SecureZero(hex.data(), hex.size());
     if (!stored) {
         UltraCrypt_SecureZero(bytes.data(), bytes.size());
-        error = "the storage key could not be written to the vault";
+        error = Tr("the storage key could not be written to the vault");
         return nullptr;
     }
     auto key = std::make_shared<const UltraCryptSecureBuffer>(bytes.data(), bytes.size());
@@ -133,7 +137,7 @@ StorageKey ReadMailboxStorageKey(const std::string& mailDataDir, std::string& pr
     CredentialVault vault(mailDataDir + "/vault");
     if (!vault.Exists()) return nullptr;   // TryAutoUnlock would make one
     if (vault.NeedsPassphrase()) {
-        problem = "UltraMail's mail is locked with a Primary Password";
+        problem = Tr("UltraMail's mail is locked with a Primary Password");
         return nullptr;
     }
     StorageKey key;
@@ -142,11 +146,11 @@ StorageKey ReadMailboxStorageKey(const std::string& mailDataDir, std::string& pr
         key = LoadStorageKey(vault, /*create=*/false, error);
     });
     if (!opened) {
-        problem = "UltraMail's credential vault cannot be opened: " +
-                  CredentialVault::DescribeUnlockStatus(vault.GetLastUnlockStatus());
+        problem = TrF("UltraMail's credential vault cannot be opened: {0}",
+                      CredentialVault::DescribeUnlockStatus(vault.GetLastUnlockStatus()));
         return nullptr;
     }
-    if (!key && !error.empty()) problem = "UltraMail's storage key cannot be read: " + error;
+    if (!key && !error.empty()) problem = TrF("UltraMail's storage key cannot be read: {0}", error);
     return key;
 }
 
@@ -214,11 +218,11 @@ bool ReadBodyFile(const std::string& path, std::string& out, std::string* error,
     if (undecryptable) *undecryptable = false;
     std::string stored;
     if (!ReadWhole(PathFromUtf8(path), stored)) {
-        if (error) *error = "cannot read " + path;
+        if (error) *error = TrF("the file {0} cannot be read", path);
         return false;
     }
     if (!OpenBody(GetBodyKey(), stored, out)) {
-        if (error) *error = path + " does not open with this mailbox's key";
+        if (error) *error = TrF("{0} does not open with this mailbox's key", path);
         if (undecryptable) *undecryptable = true;
         return false;
     }
@@ -230,7 +234,7 @@ bool WriteBodyFile(const std::string& path, const std::string& raw, std::string*
     if (!key) return WriteWhole(PathFromUtf8(path), raw, error);
     std::string sealed;
     if (!SealBody(key, raw, sealed)) {
-        if (error) *error = "cannot encrypt " + path;
+        if (error) *error = TrF("cannot encrypt {0}", path);
         return false;
     }
     return WriteWhole(PathFromUtf8(path), sealed, error);

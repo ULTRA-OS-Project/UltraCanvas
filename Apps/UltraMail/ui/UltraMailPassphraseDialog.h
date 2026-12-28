@@ -5,6 +5,7 @@
 // and it is never stored, so it has to be asked for: at every start when one
 // is set, with confirmation when one is chosen, and to prove it before it is
 // changed or removed (Settings > Privacy > Primary Password).
+// Version: 0.8.0 - every text goes through Tr
 // Version: 0.7.0 - PassphrasePrompt: one dialog for unlocking, choosing,
 //                  changing and removing; a mistake asks again in place
 // Version: 0.4.0 (Phase 2)
@@ -12,6 +13,7 @@
 #pragma once
 
 #include "UltraCanvasWindow.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <functional>
 #include <string>
@@ -20,12 +22,12 @@ namespace UltraMail {
 
 // What one prompt asks for, and in which words.
 struct PassphrasePrompt {
-    std::string title = "Primary Password";       // the dialog's window title
-    std::string heading = "Unlock UltraMail";
-    std::string text = "Enter your Primary Password.";
-    std::string fieldLabel = "Password";
-    std::string placeholder = "Your Primary Password";
-    std::string okLabel = "Unlock";
+    std::string title = UltraCanvas::Tr("Primary Password");       // the dialog's window title
+    std::string heading = UltraCanvas::Tr("Unlock UltraMail");
+    std::string text = UltraCanvas::Tr("Enter your Primary Password.");
+    std::string fieldLabel = UltraCanvas::Tr("Password");
+    std::string placeholder = UltraCanvas::Tr("Your Primary Password");
+    std::string okLabel = UltraCanvas::Tr("Unlock");
     std::string okIcon = "unlock";
     // A second field that must match the first: for choosing a new password,
     // where a typo would become the one password that cannot be recovered.

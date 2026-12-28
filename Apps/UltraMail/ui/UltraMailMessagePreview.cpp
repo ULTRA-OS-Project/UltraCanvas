@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailMessagePreview.cpp
+// Version: 0.32.0 - every text goes through Tr
 // Version: 0.31.0 - messages are shown from what Prefetch made ready off the UI thread (read,
 //                   decrypted, parsed: UltraMailPrefetch.h) when it has; the one just read is
 //                   kept as well, so going back to it reads nothing again; its threads
@@ -441,28 +442,28 @@ std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
     editBtn_->onClick = [this]() { if (onEditDraft && hasMessage_) onEditDraft(curEnv_); };
     editBtn_->SetVisible(false);
 
-    replyBtn_ = makeActionButton("prevReply", "Reply", "undo.svg");
+    replyBtn_ = makeActionButton("prevReply", Tr("Reply"), "undo.svg");
     replyBtn_->onClick = [this, selfIdentity, source]() {
         if (!onReply || !hasMessage_) return;
         std::string selfName, selfAddr; selfIdentity(selfName, selfAddr);
         onReply(source(), selfName, selfAddr);
     };
 
-    forwardBtn_ = makeActionButton("prevForward", "Forward", "redo.svg");
+    forwardBtn_ = makeActionButton("prevForward", TrC("mail", "Forward"), "redo.svg");
     forwardBtn_->onClick = [this, selfIdentity, source]() {
         if (!onForward || !hasMessage_) return;
         std::string selfName, selfAddr; selfIdentity(selfName, selfAddr);
         onForward(source(), selfName, selfAddr);
     };
 
-    junkBtn_ = makeActionButton("prevJunk", "Junk", "circle-stop.svg");
+    junkBtn_ = makeActionButton("prevJunk", TrC("mail", "Junk"), "circle-stop.svg");
     junkBtn_->onClick = [this]() { if (onJunk && hasMessage_) onJunk(curEnv_); };
 
-    auto deleteBtn = makeActionButton("prevDelete", "Delete", "delete.svg");
+    auto deleteBtn = makeActionButton("prevDelete", Tr("Delete"), "delete.svg");
     deleteBtn->onClick = [this]() { if (onDelete && hasMessage_) onDelete(curEnv_); };
 
     // "More" opens a popup menu with the less-frequent actions.
-    moreBtn_ = makeActionButton("prevMore", "More", "");
+    moreBtn_ = makeActionButton("prevMore", Tr("More"), "");
     moreMenu_ = std::make_shared<UltraCanvasMenu>("prevMoreMenu", 0, 0, 200, 0);
     moreMenu_->SetMenuType(MenuType::PopupMenu);
     moreMenu_->AddItem(MenuItemData::Action(Tr("Mark as Unread"), [this]() {
@@ -957,10 +958,10 @@ void MessagePreview::ShowTextMenu(const UCEvent& event, bool canCopy,
         textMenu_->AddItem(MenuItemData::Action(Tr("Copy link"), [link]() { SetClipboardText(link); }));
         textMenu_->AddItem(MenuItemData::Separator());
     }
-    MenuItemData copyItem = MenuItemData::ActionWithShortcut("Copy", "Ctrl+C", std::move(copy));
+    MenuItemData copyItem = MenuItemData::ActionWithShortcut(Tr("Copy"), "Ctrl+C", std::move(copy));
     copyItem.enabled = canCopy;
     textMenu_->AddItem(copyItem);
-    textMenu_->AddItem(MenuItemData::ActionWithShortcut("Select All", "Ctrl+A", std::move(selectAll)));
+    textMenu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Select All"), "Ctrl+A", std::move(selectAll)));
     textMenu_->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
 }
 
@@ -989,10 +990,10 @@ void MessagePreview::ShowSenderMenu(const UCEvent& event, bool withText, bool ca
         for (auto& item : senderMenuItems(curEnv_)) textMenu_->AddItem(item);
     if (withText) {
         textMenu_->AddItem(MenuItemData::Separator());
-        MenuItemData copyItem = MenuItemData::ActionWithShortcut("Copy", "Ctrl+C", std::move(copy));
+        MenuItemData copyItem = MenuItemData::ActionWithShortcut(Tr("Copy"), "Ctrl+C", std::move(copy));
         copyItem.enabled = canCopy;
         textMenu_->AddItem(copyItem);
-        textMenu_->AddItem(MenuItemData::ActionWithShortcut("Select All", "Ctrl+A",
+        textMenu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Select All"), "Ctrl+A",
                                                             std::move(selectAll)));
     }
     textMenu_->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
@@ -1159,17 +1160,17 @@ void MessagePreview::UpdateRemoteBar() {
         remoteAlways_->SetVisible(false);
         return;
     }
-    const std::size_t n = blockedRemote_.size();
-    std::string text = std::to_string(n) + (n == 1 ? " image is" : " images are") +
-                       " on the web and not loaded, so the sender cannot see that you "
-                       "opened this message.";
-    if (remoteDangerous_) text += " This message looks suspicious.";
+    std::string text = TrN("{n} image is on the web and not loaded, so the sender cannot see that you "
+                           "opened this message.",
+                           "{n} images are on the web and not loaded, so the sender cannot see that you "
+                           "opened this message.", static_cast<int64_t>(blockedRemote_.size()));
+    if (remoteDangerous_) text += " " + Tr("This message looks suspicious.");
     remoteText_->SetText(text);
     remoteShow_->SetVisible(true);
     // Never offer to trust a sender whose message looks like spam or a scam.
     remoteAlways_->SetVisible(!remoteDangerous_ && !curEnv_.fromAddr.empty());
     if (!remoteDangerous_ && !curEnv_.fromAddr.empty())
-        remoteAlways_->SetText("Always from " + SenderLists::Normalize(curEnv_.fromAddr));
+        remoteAlways_->SetText(TrF("Always from {0}", SenderLists::Normalize(curEnv_.fromAddr)));
 }
 
 void MessagePreview::FetchTrustedHostImages() {
@@ -1775,8 +1776,8 @@ std::vector<AuthCheck> SecureChecks(const std::string& received, const SecureMes
         const std::string by = SecureMethodName(secure->encryption);
         c.state = secure->decrypted ? AuthCheckState::Passed : AuthCheckState::Failed;
         c.tooltip = secure->decrypted
-            ? "Encrypted with " + by + ": it travelled and is stored as ciphertext that only "
-              "its recipients' keys open. Opened here with yours."
+            ? TrF("Encrypted with {0}: it travelled and is stored as ciphertext that only "
+                  "its recipients' keys open. Opened here with yours.", by)
             : secure->problem;
         out.push_back(c);
     }
@@ -1794,8 +1795,8 @@ std::vector<AuthCheck> SecureChecks(const std::string& received, const SecureMes
         c.tooltip = (who.empty() ? Tr("Signed") : TrF("Signed by {0}", who)) + "\n" + sig.detail;
         if (sig.verdict != SignatureVerdict::Invalid && !sig.matchesFrom && !sig.signerEmail.empty())
             c.tooltip += "\n" + TrF("Not the sender's address: the message says it is from {0}.", fromAddr);
-        if (!sig.issuer.empty()) c.tooltip += "\nCertificate issued by " + sig.issuer + ".";
-        if (!sig.fingerprint.empty()) c.tooltip += "\nFingerprint " + sig.fingerprint;
+        if (!sig.issuer.empty()) c.tooltip += "\n" + TrF("Certificate issued by {0}.", sig.issuer);
+        if (!sig.fingerprint.empty()) c.tooltip += "\n" + TrF("Fingerprint {0}", sig.fingerprint);
         out.push_back(c);
     }
     if (!secure->encrypted && secure->signatures.empty() && !secure->problem.empty()) {
@@ -1932,9 +1933,9 @@ void MessagePreview::Show(const MessageEnvelope& env) {
     const std::string sender = fromName.empty()
         ? env.fromAddr : (fromName + " <" + env.fromAddr + ">");
     std::string meta = fromName.empty() ? "" : env.fromAddr;
-    if (!toList.empty()) meta += (meta.empty() ? "to " : "  ·  to ") + JoinAddresses(toList);
+    if (!toList.empty()) meta += (meta.empty() ? "" : "  ·  ") + TrF("to {0}", JoinAddresses(toList));
     if (subject_) {
-        subject_->SetText(subject.empty() ? "(no subject)" : subject);
+        subject_->SetText(subject.empty() ? Tr("(no subject)") : subject);
         subject_->SetFontSize(kSubjectFont);
         subject_->SetFontWeight(FontWeight::Bold);
         Theme::SetInk(subject_, Theme::TextPrimary);
@@ -1988,14 +1989,14 @@ void MessagePreview::Show(const MessageEnvelope& env) {
     };
     bodyMissing_ = !draft && !stored;
     if (bodyMissing_) {
-        showNote("(message body not downloaded yet)");
+        showNote(Tr("(message body not downloaded yet)"));
     } else if (stored->problem == PreparedMessage::Problem::Unreadable) {
-        showNote("(this message's body could not be read)\n\n"
+        showNote(Tr("(this message's body could not be read)") + "\n\n"
                  + (!stored->error.empty() ? stored->error : draft ? std::string() : path));
     } else if (stored->problem == PreparedMessage::Problem::Undecryptable) {
         // Sealed with a key this mailbox does not have (UltraMailStorage.h):
         // a file from another installation, or a damaged one.
-        showNote("(this message's body could not be decrypted)\n\n" + path);
+        showNote(Tr("(this message's body could not be decrypted)") + "\n\n" + path);
     } else if (bool encryptedForm = false; stored->secureForm
                && SecureFormOf(stored->raw, &encryptedForm) != SecureMethod::Plain
                && !(secure = CachedSecure(secureCache_, env))
@@ -2003,7 +2004,7 @@ void MessagePreview::Show(const MessageEnvelope& env) {
         // Encrypted and not opened yet: nothing to show until it is.
         content  = stored;
         received = stored->raw;
-        showNote("Decrypting this message\xE2\x80\xA6");
+        showNote(Tr("Decrypting this message\xE2\x80\xA6"));
         curRaw_ = stored->raw;
     } else if (secure && secure->encrypted && !secure->decrypted) {
         // Encrypted to a key that is not here: said instead of a blank body

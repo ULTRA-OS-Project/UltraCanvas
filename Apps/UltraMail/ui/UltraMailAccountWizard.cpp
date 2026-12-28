@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailAccountWizard.cpp
+// Version: 0.9.0 - every text goes through Tr; captions as wide as their widest word
 // Version: 0.8.0 - the guide and the colours follow a change of the look (UltraMailTheme.h Follow)
 // Version: 0.7.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
 // Version: 0.6.0 - a header (envelope tile, title, the one-line intro); Show
@@ -11,7 +12,7 @@
 // Version: 0.4.1 - live hint per address: browser sign-in for Gmail / Outlook,
 //                  an app password for Yahoo / iCloud (or a typed password
 //                  at an OAuth2 provider)
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailAccountWizard.h"
 
@@ -76,7 +77,8 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
 
     // Build a [label + input] flex row and append it to the content column.
     // Returns the row container so callers can hide/show a whole field at once.
-    auto addRow = [&content](const std::string& id, const std::string& labelText,
+    Theme::Captions captions;
+    auto addRow = [&content, &captions](const std::string& id, const std::string& labelText,
                              const std::shared_ptr<UltraCanvasTextInput>& input) {
         auto row = CreateContainer(id + "Row", 0, 0, 0, Theme::kControlHeight);
         row->layout.SetFlexRow()
@@ -85,8 +87,8 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
 
         auto label = Theme::MakeLine(id + "Label", labelText, Theme::kControlHeight,
                                      Theme::SizeBody(), Theme::TextSecondary);
-        label->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
         row->AddChild(label);
+        captions.push_back(label);
 
         Theme::StyleInput(input);
         row->AddChild(input);
@@ -99,15 +101,15 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
 
     auto name = CreateTextInput("wizName", 0, 0, 0, Theme::kControlHeight);
     name->SetPlaceholder(Tr("Erika Example"));
-    addRow("wizName", "Your name", name);
+    addRow("wizName", Tr("Your name"), name);
 
     auto email = CreateEmailInput("wizEmail", 0, 0, 0, Theme::kControlHeight);
     email->SetPlaceholder(Tr("erika@example.com"));
-    addRow("wizEmail", "Email address", email);
+    addRow("wizEmail", Tr("Email address"), email);
 
     auto password = CreatePasswordInput("wizPass", 0, 0, 0, Theme::kControlHeight);
     password->SetPlaceholder(Tr("Your password"));
-    auto passRow = addRow("wizPass", "Password", password);
+    auto passRow = addRow("wizPass", Tr("Password"), password);
 
     // Provider-specific advice that follows the address as it is typed: Gmail
     // and Outlook sign in through the browser (OAuth2) when the password is
@@ -125,7 +127,7 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     guideRow->layout.SetFlexRow()
                     .SetFlexGap(Theme::kInnerGap)
                     .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-    auto guideLabel = Theme::MakeLine("wizGuideLabel", "How to set up an iCloud mail account",
+    auto guideLabel = Theme::MakeLine("wizGuideLabel", Tr("How to set up an iCloud mail account"),
                                       Theme::kControlHeight, Theme::SizeBody(),
                                       Theme::TextPrimary);
     guideRow->AddChild(guideLabel);
@@ -162,7 +164,7 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     auto setGuideOpen = [dlg, guideBtnRaw, guideRaw](bool open) {
         if (guideRaw->IsVisible() == open) return;
         guideRaw->SetVisible(open);
-        guideBtnRaw->SetText(open ? "Hide info" : "Show info");
+        guideBtnRaw->SetText(open ? Tr("Hide info") : Tr("Show info"));
         dlg->SetWindowSize(kWidth, open ? kHeight + kGuideHeight + static_cast<int>(Theme::kInnerGap)
                                         : kHeight);
     };
@@ -187,10 +189,11 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
             // Microsoft / Google: the browser sign-in is the only way in.
             const std::string name = OAuthProviderDisplayName(provider);
             hint->SetText(OAuthApps::Has(provider)
-                ? d.displayName + " signs in with " + name + " in your browser — no "
-                  "password needed. Continue to open the sign-in page."
-                : d.displayName + " only accepts the " + name + " browser sign-in, which "
-                  "needs an OAuth client configured (Docs/UltraMail/AccountSetup.md).");
+                ? TrF("{0} signs in with {1} in your browser — no "
+                      "password needed. Continue to open the sign-in page.", d.displayName, name)
+                : TrF("{0} only accepts the {1} browser sign-in, which "
+                      "needs an OAuth client configured ({2}).", d.displayName, name,
+                      "Docs/UltraMail/AccountSetup.md"));
         } else if (provider == "yahoo") {
             // Yahoo: the app password comes first, because the browser sign-in
             // only works once Yahoo has granted the app Mail API access.
@@ -202,17 +205,17 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
             password->SetPlaceholder(Tr("App password"));
         } else if (!provider.empty() && OAuthApps::Has(provider)) {
             const std::string name = OAuthProviderDisplayName(provider);
-            hint->SetText(d.displayName + ": leave the password empty to sign in with "
-                          + name + " in your browser, or enter an app password.");
-            password->SetPlaceholder("Leave empty to sign in with " + name);
+            hint->SetText(TrF("{0}: leave the password empty to sign in with "
+                              "{1} in your browser, or enter an app password.", d.displayName, name));
+            password->SetPlaceholder(TrF("Leave empty to sign in with {0}", name));
         } else if (d.displayName == "iCloud") {
             hint->SetText(Tr("iCloud takes an app-specific password, not your Apple Account "
                           "password - Show info below says where to make one."));
             password->SetPlaceholder(Tr("App-specific password"));
         } else if (ProviderNeedsAppPassword(d)) {
-            hint->SetText(d.displayName + " rejects the normal password in mail programs: "
-                          "enter an app password generated in your account's security "
-                          "settings.");
+            hint->SetText(TrF("{0} rejects the normal password in mail programs: "
+                              "enter an app password generated in your account's security "
+                              "settings.", d.displayName));
             password->SetPlaceholder(Tr("App password"));
         } else {
             hint->SetText("");
@@ -221,6 +224,7 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     };
 
     dialog->AddChild(content);
+    Theme::FitCaptions(captions, kLabelWidth);
     content->layoutItem.SetFlexGrow(1);
 
     // ===== BUTTON ROW: Continue / Cancel =====
@@ -270,8 +274,8 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
                 return;
             }
             if (!LooksLikeEmailAddress(draft.email)) {
-                AlertWarning(parent, "\"" + draft.email + "\" is not a valid "
-                             "e-mail address, so no account was added.",
+                AlertWarning(parent, TrF("\"{0}\" is not a valid "
+                                     "e-mail address, so no account was added.", draft.email),
                              Tr("An address looks like you@example.com."));
                 return;
             }

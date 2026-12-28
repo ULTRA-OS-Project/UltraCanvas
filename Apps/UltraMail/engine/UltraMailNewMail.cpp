@@ -1,12 +1,18 @@
 // Apps/UltraMail/engine/UltraMailNewMail.cpp
 // See UltraMailNewMail.h.
+// Version: 0.2.0 - every text goes through Tr
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailNewMail.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include "UltraCanvasNotificationActivation.h"   // EncodeNotificationQuery / DecodeNotificationQuery
 
 #include <algorithm>
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+using UltraCanvas::TrN;
 
 namespace UltraMail {
 
@@ -23,7 +29,7 @@ bool Newer(const MessageEnvelope& a, const MessageEnvelope& b) {
 std::string SenderOf(const MessageEnvelope& m) {
     if (!m.fromName.empty()) return m.fromName;
     if (!m.fromAddr.empty()) return m.fromAddr;
-    return "an unknown sender";
+    return Tr("an unknown sender");
 }
 
 std::string SubjectOf(const MessageEnvelope& m) {
@@ -32,7 +38,7 @@ std::string SubjectOf(const MessageEnvelope& m) {
     // layout into several.
     std::replace(subject.begin(), subject.end(), '\n', ' ');
     std::replace(subject.begin(), subject.end(), '\r', ' ');
-    return subject.empty() ? std::string("(no subject)") : subject;
+    return subject.empty() ? Tr("(no subject)") : subject;
 }
 
 } // namespace
@@ -89,19 +95,20 @@ NewMailText FormatNewMail(const NewMailSummary& summary, const std::string& acco
     if (summary.count <= 0) return text;
     if (summary.count == 1 && !summary.latest.empty()) {
         const MessageEnvelope& m = summary.latest.front();
-        text.summary = "New mail from " + SenderOf(m);
+        text.summary = TrF("New mail from {0}", SenderOf(m));
         text.body = SubjectOf(m);
-        if (!accountLabel.empty()) text.body += "\nto " + accountLabel;
+        if (!accountLabel.empty()) text.body += "\n" + TrF("to {0}", accountLabel);
         return text;
     }
-    text.summary = std::to_string(summary.count) + " new messages";
-    if (!accountLabel.empty()) text.summary += " for " + accountLabel;
+    text.summary = accountLabel.empty()
+        ? TrN("{n} new message", "{n} new messages", summary.count)
+        : TrF(TrN("{n} new message for {0}", "{n} new messages for {0}", summary.count), accountLabel);
     for (const auto& m : summary.latest) {
         if (!text.body.empty()) text.body += "\n";
         text.body += SenderOf(m) + ": " + SubjectOf(m);
     }
     const int named = static_cast<int>(summary.latest.size());
-    if (summary.count > named) text.body += "\nand " + std::to_string(summary.count - named) + " more";
+    if (summary.count > named) text.body += "\n" + TrN("and {n} more", "and {n} more", summary.count - named);
     return text;
 }
 
