@@ -18,6 +18,10 @@
 //     UltraCanvasAudioPlayer: the position the output callback advances must
 //     move. A machine with no audio output at all - nothing for Core Audio to
 //     play to - is reported as a skip, not a pass.
+//   - Sound files: a tone as AAC and Apple Lossless in .m4a, raw AAC, AIFF,
+//     Ogg Vorbis and Opus has to be on the list of formats that open, and to
+//     decode at its length and level - AudioToolbox, miniaudio, libvorbis and
+//     opusfile, which a sysroot without them would drop without a word.
 //   - Spelling: the native backend (UITextChecker) must be the one in use,
 //     find "recieve" wrong and offer "receive", and find "receive" right.
 //   - GL (a build with ULTRACANVAS_ENABLE_GL): the framework's context
@@ -32,16 +36,19 @@
 //     trackpad scroll moves a list - and the document picker presented and
 //     cancelled, for opening and for saving.
 //
-// Both samples are copied into the bundle's share/ (CMakeLists.txt).
+// The samples are copied into the bundle's share/ (CMakeLists.txt).
+// Version: 0.5.0 - the sound files: AAC, ALAC, AIFF, Ogg Vorbis, Opus
 // Version: 0.4.0 - the UI: touch, keyboard, trackpad scroll, document picker
 // Version: 0.3.0 - spelling through UITextChecker
 // Version: 0.2.0 - GL: a context through ANGLE, a cleared framebuffer read back
 // Version: 0.1.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
+#include "UltraCanvasAudio.h"
 #include "UltraCanvasAudioDevices.h"
 #include "UltraCanvasAudioPlayer.h"
+#include "UltraCanvasMediaCodecRegistry.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasVideoPlayer.h"
@@ -49,6 +56,8 @@
 #include <CoreFoundation/CoreFoundation.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 
 #ifdef ULTRACANVAS_ENABLE_GL
 #include "GL/GLContextManager.h"
@@ -165,6 +174,37 @@ namespace {
               "at " + Seconds(position) + " of " + Seconds(player.GetDuration()));
     }
 
+    // Tests/fixtures/audio-tone*: half a second or one of a sine on each of two
+    // channels, at half volume - so 0.35 as a root mean square.
+    void CheckSoundFile(const std::filesystem::path& folder, const char* name, double seconds) {
+        const std::string file = PathToUtf8(folder / name);
+        const bool listed = CanDecodeMediaFile(MediaCodecKind::Audio, file);
+        const auto audio = UCAudio::LoadFromFile(file);
+        if (!audio || !audio->IsValid()) {
+            Check(false, std::string("sound file opens (") + name + ")", listed ? "nothing decoded" : "not on the list");
+            return;
+        }
+        const AudioBufferInfo& info = audio->GetInfo();
+        const size_t count = info.frameCount * static_cast<size_t>(info.channels);
+        double sum = 0.0;
+        for (size_t i = 0; i < count; ++i) {
+            double v = 0.0;
+            if (info.sampleType == AudioSampleType::PCM_F32) {
+                v = reinterpret_cast<const float*>(audio->GetData())[i];
+            } else if (info.sampleType == AudioSampleType::PCM_S16) {
+                v = reinterpret_cast<const int16_t*>(audio->GetData())[i] / 32768.0;
+            }
+            sum += v * v;
+        }
+        const double level = count > 0 ? std::sqrt(sum / static_cast<double>(count)) : 0.0;
+        Check(listed && info.channels == 2 && std::fabs(info.durationSeconds - seconds) < 0.15 &&
+                  std::fabs(level - 0.35) < 0.07,
+              std::string("sound file opens (") + name + ")",
+              Seconds(info.durationSeconds) + ", " + std::to_string(info.channels) + " channels at " +
+                  std::to_string(info.sampleRate) + " Hz, level " + std::to_string(level) +
+                  (listed ? "" : ", not on the list"));
+    }
+
     void CheckSpelling() {
         UltraCanvasSpellChecker& spelling = UltraCanvasSpellChecker::Instance();
         spelling.Initialize();
@@ -239,6 +279,12 @@ extern "C" int ultracanvas_app_main(int argc, char** argv) {
 
     CheckVideo(PathToUtf8(share / "videos" / "sample.mp4"));
     CheckAudio(PathToUtf8(share / "audios" / "sample.mp3"));
+    CheckSoundFile(share / "audios", "audio-tone.m4a", 1.0);
+    CheckSoundFile(share / "audios", "audio-tone-alac.m4a", 0.5);
+    CheckSoundFile(share / "audios", "audio-tone.aac", 1.0);
+    CheckSoundFile(share / "audios", "audio-tone.aiff", 0.5);
+    CheckSoundFile(share / "audios", "audio-tone.ogg", 1.0);
+    CheckSoundFile(share / "audios", "audio-tone.opus", 1.0);
     CheckSpelling();
 #ifdef ULTRACANVAS_ENABLE_GL
     CheckGl();

@@ -1776,6 +1776,7 @@ jobs:
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
             -DULTRACANVAS_BUILD_HEIF_TESTS=ON \
+            -DULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_STARTPAGE_TESTS=ON \
             -DULTRACANVAS_BUILD_FILER_TESTS=ON \
             -DULTRACANVAS_BUILD_EMOJI_TESTS=ON \
@@ -1821,6 +1822,7 @@ jobs:
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
             -DULTRACANVAS_BUILD_HEIF_TESTS=ON \
+            -DULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_STARTPAGE_TESTS=ON \
             -DULTRACANVAS_BUILD_DEVICE_TLS_TESTS=ON \
             -DBUILD_TESTS=${{ runner.os == 'Linux' && 'ON' || 'OFF' }} \
@@ -2470,6 +2472,20 @@ jobs:
         env:
           UC_HEIF_EXPECT: ${{ runner.os == 'macOS' && 'decode=heic,avif encode=avif no-encode=heic no-encoder=x265,x264' || 'decode=heic,avif encode=heic,avif encoder=kvazaar no-encoder=x265,x264' }}
         run: ctest --output-on-failure --no-tests=error -V -R "^ImageHeifTest$"
+
+      # The sound files each package opens and saves, held to what it must
+      # (UC_AUDIO_EXPECT, see Tests/AudioDecodeTest.cpp). AAC - .m4a, what
+      # iPhones and iTunes write - goes through a decoder of the system's own
+      # on Windows (Media Foundation) and macOS (AudioToolbox, Apple Lossless
+      # with it); on Linux it depends on GStreamer's plugins, so there only the
+      # list has to be true. Opus saving needs libopusenc: vcpkg's has no
+      # pkg-config file, and the Mac packages went without it unnoticed.
+      # ULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS builds both without BUILD_TESTS.
+      - name: Run the audio format tests
+        working-directory: build
+        env:
+          UC_AUDIO_EXPECT: ${{ runner.os == 'macOS' && 'load=m4a,aac,alac,aiff,ogg,opus' || runner.os == 'Windows' && 'load=m4a,aac,wma,aiff,ogg,opus' || 'load=aiff,ogg,opus' }} save=mp3,flac,ogg,opus
+        run: ctest --output-on-failure --no-tests=error -V -R "^(AudioDecodeTest|AudioCodecTests)$"
 
       # UltraCleaner's engine suite: the path guard, the rule table, the
       # scanner, the remover and the album logic, over temporary trees only

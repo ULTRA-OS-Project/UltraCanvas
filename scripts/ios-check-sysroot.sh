@@ -92,8 +92,9 @@ done
 # lists them (the Android set); with the net feature, what UltraNet finds
 # (OpenSSL and curl through find_package, c-ares through pkg-config).
 modules="cairo pango pangocairo fontconfig freetype2 harfbuzz glib-2.0 gobject-2.0 tinyxml2 vips vips-cpp librsvg-2.0"
+modules="$modules vorbisenc vorbisfile vorbis ogg opusfile opus"
 [ "$with_net" -eq 1 ] && modules="$modules openssl libssl libcrypto libcurl libcares"
-[ "$with_chatcube" -eq 1 ] && modules="$modules sqlite3 libsodium opus"
+[ "$with_chatcube" -eq 1 ] && modules="$modules sqlite3 libsodium"
 for pc in $modules; do
     if [ -f "$prefix/lib/pkgconfig/$pc.pc" ] || [ -f "$prefix/share/pkgconfig/$pc.pc" ]; then
         echo "ok   $pc.pc"

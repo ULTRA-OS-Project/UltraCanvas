@@ -69,7 +69,9 @@ name: iOS build
 # refused for the wrong one. Its exit status fails the job. Audio and video:
 # Tests/iOS/UltraCanvasIosCheck.cpp, an app, is installed and launched on
 # the same simulator, plays a video through AVFoundation and an MP3 through
-# miniaudio, and prints its verdict last; the job fails unless it passed.
+# miniaudio, opens a tone in each format the sysroot's codecs and AudioToolbox
+# read (AAC, Apple Lossless, AIFF, Ogg Vorbis, Opus), and prints its verdict
+# last; the job fails unless it passed.
 #
 # Runs on a push to main that touches what the iOS sysroot is made of (the
 # paths below), on a pull request labelled ci:ios (see `on:`), and by hand

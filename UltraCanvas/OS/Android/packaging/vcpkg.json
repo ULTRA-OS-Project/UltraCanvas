@@ -15,7 +15,11 @@
     "format'), and the core also finds it through pkg-config for its parse-once",
     "SVG documents. Deliberately absent: GTK3/X11 (never referenced by the",
     "Android platform arm), GStreamer (video uses the NDK's MediaCodec). See",
-    "AndroidPortInvestigation.md sections 4.1-4.2."
+    "AndroidPortInvestigation.md sections 4.1-4.2.",
+    "",
+    "libvorbis and opusfile (with libogg and opus behind them) are what the core",
+    "opens .ogg and .opus files with, as on the desktops; libvorbis saves .ogg",
+    "too. MP3, FLAC, WAV and AIFF need nothing: miniaudio reads them."
   ],
   "name": "ultracanvas-android",
   "version-string": "0.1.0",
@@ -43,7 +47,9 @@
         "tiff",
         "webp"
       ]
-    }
+    },
+    "libvorbis",
+    "opusfile"
   ],
   "features": {
     "net": {

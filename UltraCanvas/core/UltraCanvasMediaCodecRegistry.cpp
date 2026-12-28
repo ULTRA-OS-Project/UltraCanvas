@@ -4,10 +4,12 @@
 // gates CMake sets — and whatever an application or plugin registers on top of
 // it, and answers the "is this that kind of file" / "can we decode it"
 // questions from that one place.
+// Version: 0.4.0 - AIFF is read on every platform (miniaudio); AAC, WMA and
+//                  Matroska audio say what this computer decodes
 // Version: 0.3.0 - rewrapVideo (merged like convertVideo; it claims nothing about encoding)
 // Version: 0.2.0 - convertVideo (merged like the audio callbacks; it makes the entry canEncode)
 // Version: 0.1.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaCodecRegistry.h"
@@ -17,6 +19,9 @@
 #include <fstream>
 #include <mutex>
 #include "UltraCanvasPathUtf8.h"
+#ifdef ULTRACANVAS_ENABLE_AUDIO
+#include "../libspecific/Audio/AudioCodecsExtra.h"
+#endif
 
 namespace UltraCanvas {
 
@@ -44,7 +49,7 @@ using Entry = std::shared_ptr<MediaCodecRegistration>;
 struct Registry {
     std::mutex mutex;
     std::vector<Entry> entries;
-    bool builtinsRegistered = false;
+    std::once_flag builtins;
 };
 
 Registry& Store() {
@@ -131,7 +136,10 @@ MediaCodecRegistration Video(const char* ext, std::vector<std::string> aliases,
 // can decode them: a recognised-but-unsupported entry is what lets the media
 // viewer show an audio transport and the reason it is silent, instead of
 // mistaking an .m4a for a picture. The format inventory skips those entries,
-// so what it advertises stays exactly what the build can do.
+// so what it advertises stays exactly what can be opened here - for the
+// formats the system decodes, on this computer: they are asked for, because a
+// Linux without GStreamer's AAC plugin was offered .m4a and then failed on
+// every one.
 void AddBuiltinAudioCodecs() {
 #ifdef ULTRACANVAS_ENABLE_AUDIO
     RegisterMediaCodec(Audio("wav", {}, "Waveform audio", true, true,
@@ -175,53 +183,42 @@ void AddBuiltinAudioCodecs() {
                                                             : "needs opusfile / libopusenc"));
     }
 
-    // AAC: the MPEG-4 sample table is read in-tree by Mp4AudioDemux, the
-    // bitstream by whichever decoder library CMake found — or by the platform
-    // media plugins, which need no build-time dependency at all.
+    // miniaudio reads AIFF with the reader it has for WAV, on every platform;
+    // a compressed AIFF-C goes on to the system's decoder.
+    RegisterMediaCodec(Audio("aiff", { "aif", "aifc" }, "Audio Interchange File Format", true, false,
+                             "miniaudio (dr_wav)", "saving is not supported"));
+
+    // AAC: through FAAD2 or fdk-aac where the build has one (the MPEG-4 sample
+    // table is then read in-tree by Mp4AudioDemux), else by the system.
+    using AudioCodecs::PlatformAudio;
+    const std::string system = AudioCodecs::PlatformDecoderName();
     {
-#if defined(ULTRACANVAS_HAS_FAAD)
-        const bool aac = true;
-        const char* aacProvider = "FAAD2";
-#elif defined(ULTRACANVAS_HAS_FDKAAC)
-        const bool aac = true;
-        const char* aacProvider = "fdk-aac";
-#elif defined(ULTRACANVAS_HAS_GST_AUDIO_DECODE)
-        const bool aac = true;
-        const char* aacProvider = "GStreamer (system plugins)";
+        const std::string library = AudioCodecs::AacLibraryName();
+        const bool aac = AudioCodecs::CanDecodeAac();
+        const std::string provider = !aac ? std::string() : library.empty() ? system : library;
+        const char* notes = aac ? "saving is not supported"
+#if defined(ULTRACANVAS_HAS_GST_AUDIO_DECODE)
+                                : "needs a GStreamer AAC decoder (gst-libav)";
+#elif defined(ULTRACANVAS_HAS_MF_AUDIO_DECODE)
+                                : "needs the Media Feature Pack of Windows";
 #else
-        const bool aac = false;
-        const char* aacProvider = "";
+                                : "needs FAAD2 or fdk-aac";
 #endif
-        const char* aacNotes = aac
-            ? "saving is not supported"
-            : "needs FAAD2, fdk-aac, or the GStreamer plugins";
-        RegisterMediaCodec(Audio("m4a", { "m4b" }, "MPEG-4 audio (AAC)",
-                                 aac, false, aacProvider, aacNotes));
-        RegisterMediaCodec(Audio("aac", {}, "Raw AAC bitstream (ADTS)",
-                                 aac, false, aacProvider, aacNotes));
+        RegisterMediaCodec(Audio("m4a", { "m4b" }, "MPEG-4 audio (AAC)", aac, false, provider.c_str(), notes));
+        RegisterMediaCodec(Audio("aac", {}, "Raw AAC bitstream (ADTS)", aac, false, provider.c_str(), notes));
     }
 
-    // Formats only the platform media plugins reach. Registered either way so
-    // the viewer classifies them; decodable only where the fallback is built.
-    {
-#ifdef ULTRACANVAS_HAS_GST_AUDIO_DECODE
-        const bool platform = true;
-        const char* platformProvider = "GStreamer (system plugins)";
-        const char* platformNotes = "decode depends on the installed plugins";
-#else
-        const bool platform = false;
-        const char* platformProvider = "";
-        const char* platformNotes = "needs the platform media plugins (GStreamer)";
-#endif
-        RegisterMediaCodec(Audio("wma", {}, "Windows Media Audio",
-                                 platform, false, platformProvider, platformNotes));
-        RegisterMediaCodec(Audio("aiff", { "aif", "aifc" },
-                                 "Audio Interchange File Format",
-                                 platform, false, platformProvider,
-                                 platform ? "saving is not supported" : platformNotes));
-        RegisterMediaCodec(Audio("mka", {}, "Matroska audio",
-                                 platform, false, platformProvider, platformNotes));
-    }
+    // Formats only the system's decoder reaches. Registered either way so the
+    // viewer classifies them; decodable only where it says it reads them.
+    const auto addSystemFormat = [&system](const char* ext, const char* description, PlatformAudio kind) {
+        const bool decodes = AudioCodecs::PlatformDecodes(kind);
+        const std::string notes = decodes ? "saving is not supported"
+                                : system.empty() ? "no decoder for it in this build"
+                                                 : system + " has no decoder for it on this computer";
+        RegisterMediaCodec(Audio(ext, {}, description, decodes, false, decodes ? system.c_str() : "", notes.c_str()));
+    };
+    addSystemFormat("wma", "Windows Media Audio", PlatformAudio::WindowsMedia);
+    addSystemFormat("mka", "Matroska audio", PlatformAudio::Matroska);
 #endif  // ULTRACANVAS_ENABLE_AUDIO
 }
 
@@ -292,15 +289,14 @@ void AddBuiltinVideoCodecs() {
 }
 
 // Caller must NOT hold the lock: the Add* helpers go back through the public
-// RegisterMediaCodec, which takes it.
+// RegisterMediaCodec, which takes it (and does not come back here). Asking the
+// system's decoder can take a moment - on Linux GStreamer's first start lists
+// its plugins -, so a second thread waits here instead of finding half a list.
 void EnsureBuiltins() {
-    {
-        std::lock_guard<std::mutex> lock(Store().mutex);
-        if (Store().builtinsRegistered) return;
-        Store().builtinsRegistered = true;    // set first: the Add* calls re-enter
-    }
-    AddBuiltinAudioCodecs();
-    AddBuiltinVideoCodecs();
+    std::call_once(Store().builtins, [] {
+        AddBuiltinAudioCodecs();
+        AddBuiltinVideoCodecs();
+    });
 }
 
 } // namespace

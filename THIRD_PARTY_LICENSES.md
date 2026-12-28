@@ -663,9 +663,11 @@ one MPL file stays under it and its source is published here.
 - **Neither is vendored, and neither is required.** CMake looks for them on
   the build host and compiles the binding only when one is present:
   FAAD2 via `find_library(faad)`, fdk-aac via `pkg_check_modules(fdk-aac)`.
-  A build with neither still plays M4A wherever the GStreamer plugins are
-  installed, because the audio decoder falls back to the same media framework
-  the video backend already uses (LGPL 2.1, and already a dependency there).
+  A build with neither - every UltraCanvas package - still plays M4A through
+  the operating system's own decoder: Media Foundation on Windows, AudioToolbox
+  on macOS and iOS, and on Linux the GStreamer plugins where they are installed
+  (LGPL 2.1, and already a dependency of the video backend). None of these is
+  shipped with UltraCanvas.
 - **FAAD2** — https://github.com/knik0/faad2, **GPL-2.0-or-later**. Linking it
   makes the resulting binary a GPL work: a distributor who enables it must
   ship under the GPL. That is why it is opt-in-by-presence rather than a

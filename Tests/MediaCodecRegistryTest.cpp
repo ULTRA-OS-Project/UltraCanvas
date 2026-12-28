@@ -78,6 +78,9 @@ void TestBuiltinsAreRegistered() {
     Check(IsMediaFileOfKind(MediaCodecKind::Audio, "/tmp/book.m4b"),
           "the m4b alias resolves to the same entry");
     Check(!CanEncodeMediaExtension(MediaCodecKind::Audio, "m4a"), "m4a does not encode");
+    Check(CanDecodeMediaFile(MediaCodecKind::Audio, "/tmp/loop.aiff") &&
+              CanDecodeMediaFile(MediaCodecKind::Audio, "/tmp/loop.aif"),
+          "aiff decodes on every platform");
 #else
     Check(audio.empty(), "no audio backend, so no audio codecs are registered");
     Check(!IsMediaFileOfKind(MediaCodecKind::Audio, "/tmp/song.wav"),
