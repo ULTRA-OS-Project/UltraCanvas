@@ -1,6 +1,6 @@
 # UltraCanvas/CMakeLists.txt
 # UltraCanvas Core Library - Builds as separate static library with optional plugins
-# Version: 1.5.8 - the system's audio decoder on Windows, macOS and iOS; libopusenc without a pkg-config file
+# Version: 1.5.8 - the system's audio decoder on Windows, macOS, iOS and Android; libopusenc without a pkg-config file
 # Version: 1.5.7 - uc-audiofx: the time stretch
 # Version: 1.5.6 - uc-audiofx: loudness, noise reduction; KissFFT is compiled there, once
 # Version: 1.5.5 - uc-audiofx: the AudioFX module, effects on decoded sound, in every build
@@ -2267,14 +2267,18 @@ if(ULTRACANVAS_ENABLE_AUDIO)
     )
     # The system's own decoder, for AAC (.m4a, .aac) and whatever else no
     # library here reads: Media Foundation on Windows, AudioToolbox on macOS and
-    # iOS. Part of the system, so nothing is added to a package. Linux has
-    # GStreamer for it, further down, once the video section has found it.
+    # iOS, MediaCodec on Android. Part of the system, so nothing is added to a
+    # package. Linux has GStreamer for it, further down, once the video section
+    # has found it.
     if(ULTRACANVAS_PLATFORM STREQUAL "Windows")
         list(APPEND ULTRACANVAS_LIBSPECIFIC_SOURCES
             ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioDecoderWindows.cpp)
     elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS" OR ULTRACANVAS_PLATFORM STREQUAL "iOS")
         list(APPEND ULTRACANVAS_LIBSPECIFIC_SOURCES
             ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioDecoderApple.cpp)
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "Android")
+        list(APPEND ULTRACANVAS_LIBSPECIFIC_SOURCES
+            ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioDecoderAndroid.cpp)
     endif()
     # On iOS miniaudio's Core Audio backend talks to AVAudioSession, so the
     # file that holds its implementation is Objective-C++ there (miniaudio.h,
@@ -3519,10 +3523,15 @@ if(ULTRACANVAS_ENABLE_AUDIO)
     if(ULTRACANVAS_PLATFORM STREQUAL "Linux")
         target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC dl pthread m)
     elseif(ULTRACANVAS_PLATFORM STREQUAL "Android")
-        # Nothing to add: bionic bundles pthread and the maths functions, and
-        # miniaudio reaches AAudio and OpenSL ES through dlopen rather than a
-        # link line - `dl` is already on the Android platform link list above.
-        # Playback needs no manifest permission; capture needs RECORD_AUDIO.
+        # Nothing to add for miniaudio: bionic bundles pthread and the maths
+        # functions, and it reaches AAudio and OpenSL ES through dlopen rather
+        # than a link line - `dl` is already on the Android platform link list
+        # above. Playback needs no manifest permission; capture needs
+        # RECORD_AUDIO. mediandk is the NDK's, for the system decoder; the
+        # video backend links it too, but it can be off.
+        target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC mediandk)
+        target_compile_definitions(${ULTRACANVAS_LIB_NAME} PRIVATE ULTRACANVAS_HAS_ANDROID_AUDIO_DECODE=1)
+        message(STATUS "Audio codec: system decoder (MediaCodec)")
     elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
         find_library(AUDIOTOOLBOX_FRAMEWORK AudioToolbox REQUIRED)
         find_library(COREAUDIO_FRAMEWORK CoreAudio REQUIRED)
@@ -3614,7 +3623,7 @@ if(ULTRACANVAS_ENABLE_AUDIO)
                                    PRIVATE ULTRACANVAS_HAS_GST_AUDIO_DECODE=1)
         message(STATUS "Audio codec: system decoder (GStreamer ${GSTREAMER_VERSION})")
     elseif(NOT (UC_FAAD_LIBRARY AND UC_FAAD_INCLUDE_DIR) AND NOT UC_FDKAAC_FOUND
-           AND NOT ULTRACANVAS_PLATFORM MATCHES "^(Windows|MacOS|iOS)$")
+           AND NOT ULTRACANVAS_PLATFORM MATCHES "^(Windows|MacOS|iOS|Android)$")
         message(STATUS "Audio codec: AAC/M4A decode unavailable (install libfaad-dev, "
                        "fdk-aac, or the GStreamer plugins)")
     endif()

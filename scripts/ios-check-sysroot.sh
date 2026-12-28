@@ -115,6 +115,17 @@ if [ "$with_net" -eq 1 ]; then
     fi
 fi
 
+# libopusenc (saving .opus) comes without a pkg-config file: CMake finds the
+# archive and its header.
+for f in lib/libopusenc.a include/opus/opusenc.h; do
+    if [ -f "$prefix/$f" ]; then
+        echo "ok   $f"
+    else
+        echo "::error::no $f in $prefix"
+        status=1
+    fi
+done
+
 # ANGLE is found through its CMake package (unofficial-angle), static: its
 # EGL, OpenGL ES and core archives, and the Khronos headers beside them.
 if [ "$with_gl" -eq 1 ]; then

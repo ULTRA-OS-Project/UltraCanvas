@@ -12,8 +12,8 @@
 //      the system has plugins for, which is how ALAC, WMA and M4A get decoded
 //      on a desktop with no AAC library installed at all -, on Windows Media
 //      Foundation (AudioDecoderWindows.cpp), on macOS and iOS AudioToolbox
-//      (AudioDecoderApple.cpp).
-// Version: 0.2.0 - the system decoder of Windows, macOS and iOS; what the
+//      (AudioDecoderApple.cpp), on Android MediaCodec (AudioDecoderAndroid.cpp).
+// Version: 0.2.0 - the system decoder of Windows, macOS, iOS and Android; what the
 //                  system decodes is asked, not assumed (PlatformDecodes);
 //                  a file GStreamer cannot read fails at once, not in 10 s
 // Last Modified: 2026-12-28

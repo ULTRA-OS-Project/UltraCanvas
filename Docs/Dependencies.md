@@ -297,8 +297,8 @@ their *License* is likewise marked **—** (OS component).
 | QOI images | QOI (bundled, `UltraCanvas/libspecific/Cairo/qoi.h`) | QOI (bundled) | QOI (bundled) |
 | Audio playback & capture | miniaudio (bundled) → ALSA / PulseAudio | miniaudio (bundled) → CoreAudio | miniaudio (bundled) → WASAPI |
 | Audio encode FLAC / OGG / Opus / MP3, decode OGG / Opus | libFLAC, libvorbis + libogg, libopusenc + opusfile, LAME (all optional) | libFLAC, libvorbis + libogg, libopusenc + opusfile, LAME (all optional) | libFLAC, libvorbis + libogg, libopusenc + opusfile, LAME (all optional) |
-| Audio decode AAC (.m4a / .aac) | FAAD2 or fdk-aac (optional), else the GStreamer plugins | FAAD2 or fdk-aac (optional), else AudioToolbox (system) | FAAD2 or fdk-aac (optional), else Media Foundation (system) |
-| Audio decode M4A-ALAC | GStreamer (optional) | AudioToolbox (system) | Media Foundation (system) |
+| Audio decode AAC (.m4a / .aac) | FAAD2 or fdk-aac (optional), else GStreamer with gst-libav (LGPL 2.1, over FFmpeg; both in the package) | FAAD2 or fdk-aac (optional), else AudioToolbox (system) | FAAD2 or fdk-aac (optional), else Media Foundation (system) |
+| Audio decode M4A-ALAC | GStreamer with gst-libav (in the package) | AudioToolbox (system) | Media Foundation (system) |
 | Audio decode WMA / MKA | GStreamer (optional) | — | Media Foundation (system) |
 | Audio decode AIFF | miniaudio (bundled) | miniaudio (bundled) | miniaudio (bundled) |
 | Video playback & capture | GStreamer (optional) | AVFoundation (optional) | Media Foundation (optional) |

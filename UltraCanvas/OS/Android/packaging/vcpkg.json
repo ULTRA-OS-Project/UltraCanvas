@@ -18,8 +18,9 @@
     "AndroidPortInvestigation.md sections 4.1-4.2.",
     "",
     "libvorbis and opusfile (with libogg and opus behind them) are what the core",
-    "opens .ogg and .opus files with, as on the desktops; libvorbis saves .ogg",
-    "too. MP3, FLAC, WAV and AIFF need nothing: miniaudio reads them."
+    "opens .ogg and .opus files with, as on the desktops; libvorbis and",
+    "libopusenc save them. MP3, FLAC, WAV and AIFF need nothing (miniaudio reads",
+    "them), nor does AAC (.m4a): that is the NDK's MediaCodec."
   ],
   "name": "ultracanvas-android",
   "version-string": "0.1.0",
@@ -49,7 +50,8 @@
       ]
     },
     "libvorbis",
-    "opusfile"
+    "opusfile",
+    "libopusenc"
   ],
   "features": {
     "net": {

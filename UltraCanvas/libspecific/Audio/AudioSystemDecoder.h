@@ -5,10 +5,11 @@
 //   Linux        GStreamer        AudioCodecsAAC.cpp      ULTRACANVAS_HAS_GST_AUDIO_DECODE
 //   Windows      Media Foundation AudioDecoderWindows.cpp ULTRACANVAS_HAS_MF_AUDIO_DECODE
 //   macOS, iOS   AudioToolbox     AudioDecoderApple.cpp   ULTRACANVAS_HAS_AUDIOTOOLBOX_DECODE
+//   Android      MediaCodec       AudioDecoderAndroid.cpp ULTRACANVAS_HAS_ANDROID_AUDIO_DECODE
 // Internal to libspecific/Audio: the framework reaches it through
 // AudioCodecs::TryDecodePlatform, PlatformDecodes and PlatformDecoderName
 // (AudioCodecsExtra.h).
-// Version: 0.1.0
+// Version: 0.1.1 - Android
 // Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
@@ -21,7 +22,7 @@
 #include <vector>
 
 #if defined(ULTRACANVAS_HAS_GST_AUDIO_DECODE) || defined(ULTRACANVAS_HAS_MF_AUDIO_DECODE) || \
-    defined(ULTRACANVAS_HAS_AUDIOTOOLBOX_DECODE)
+    defined(ULTRACANVAS_HAS_AUDIOTOOLBOX_DECODE) || defined(ULTRACANVAS_HAS_ANDROID_AUDIO_DECODE)
 #define ULTRACANVAS_HAS_SYSTEM_AUDIO_DECODER 1
 #endif
 
@@ -62,7 +63,7 @@ std::shared_ptr<UCAudio> SystemDecode(const std::string& path);
 // answer is kept (PlatformDecodes).
 bool SystemDecodes(PlatformAudio kind);
 
-// "GStreamer", "Media Foundation", "AudioToolbox"
+// "GStreamer", "Media Foundation", "AudioToolbox", "MediaCodec"
 const char* SystemDecoderName();
 #endif
 

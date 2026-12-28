@@ -21,7 +21,9 @@
 //   - Sound files: a tone as AAC and Apple Lossless in .m4a, raw AAC, AIFF,
 //     Ogg Vorbis and Opus has to be on the list of formats that open, and to
 //     decode at its length and level - AudioToolbox, miniaudio, libvorbis and
-//     opusfile, which a sysroot without them would drop without a word.
+//     opusfile, which a sysroot without them would drop without a word -,
+//     and the AIFF one saved as Ogg Vorbis and as Opus (libopusenc) has to
+//     open again.
 //   - Spelling: the native backend (UITextChecker) must be the one in use,
 //     find "recieve" wrong and offer "receive", and find "receive" right.
 //   - GL (a build with ULTRACANVAS_ENABLE_GL): the framework's context
@@ -37,7 +39,7 @@
 //     cancelled, for opening and for saving.
 //
 // The samples are copied into the bundle's share/ (CMakeLists.txt).
-// Version: 0.5.0 - the sound files: AAC, ALAC, AIFF, Ogg Vorbis, Opus
+// Version: 0.5.0 - the sound files: AAC, ALAC, AIFF, Ogg Vorbis, Opus; the last two saved
 // Version: 0.4.0 - the UI: touch, keyboard, trackpad scroll, document picker
 // Version: 0.3.0 - spelling through UITextChecker
 // Version: 0.2.0 - GL: a context through ANGLE, a cleared framebuffer read back
@@ -205,6 +207,18 @@ namespace {
                   (listed ? "" : ", not on the list"));
     }
 
+    // The tone saved in a format this build writes, and opened again.
+    void CheckSoundSaving(const std::filesystem::path& folder, const char* name) {
+        const std::filesystem::path saved = std::filesystem::temp_directory_path() / name;
+        std::error_code ec;
+        std::filesystem::remove(saved, ec);
+        const auto audio = UCAudio::LoadFromFile(PathToUtf8(folder / "audio-tone.aiff"));
+        const bool written = audio && audio->SaveToFile(PathToUtf8(saved));
+        Check(written, std::string("sound file is saved (") + name + ")", written ? "" : "not written");
+        if (written) CheckSoundFile(saved.parent_path(), name, 0.5);
+        std::filesystem::remove(saved, ec);
+    }
+
     void CheckSpelling() {
         UltraCanvasSpellChecker& spelling = UltraCanvasSpellChecker::Instance();
         spelling.Initialize();
@@ -285,6 +299,8 @@ extern "C" int ultracanvas_app_main(int argc, char** argv) {
     CheckSoundFile(share / "audios", "audio-tone.aiff", 0.5);
     CheckSoundFile(share / "audios", "audio-tone.ogg", 1.0);
     CheckSoundFile(share / "audios", "audio-tone.opus", 1.0);
+    CheckSoundSaving(share / "audios", "saved-tone.ogg");
+    CheckSoundSaving(share / "audios", "saved-tone.opus");
     CheckSpelling();
 #ifdef ULTRACANVAS_ENABLE_GL
     CheckGl();

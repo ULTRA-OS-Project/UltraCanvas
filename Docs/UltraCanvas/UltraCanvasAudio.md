@@ -9,6 +9,7 @@ Cross-platform audio **playback** and **recording** for UltraCanvas.
 - [Status](#status)
 - [Format support](#format-support)
   - [AAC and M4A](#aac-and-m4a)
+  - [GStreamer in the Linux packages](#gstreamer-in-the-linux-packages)
 - [Public API surface](#public-api-surface)
   - [Resource](#resource)
   - [File facts and tags — `UltraCanvasAudioFileInfo.h`](#file-facts-and-tags--ultracanvasaudiofileinfoh)
@@ -45,16 +46,19 @@ left. With the option OFF a null backend keeps the API surface compiling
 | OGG Vorbis (`ogg`, `oga`) | with **libvorbis** | with **libvorbis** | vorbisfile + vorbisenc |
 | Opus | with **opusfile** | with **libopusenc** | opusfile + libopusenc |
 | AIFF (`aiff`, `aif`, `aifc`) | always | never | miniaudio (dr_wav) |
-| AAC in MPEG-4 (`m4a`, `m4b`), raw AAC (`aac`) | Windows, macOS, iOS: always ¹; Linux: with GStreamer's AAC decoder (**gst-libav**); anywhere with **FAAD2** or **fdk-aac** | never | the system's decoder, or FAAD2 / fdk-aac |
-| Apple Lossless (ALAC) in `m4a` | Windows, macOS, iOS; Linux: with **gst-libav** | never | the system's decoder |
-| Windows Media Audio (`wma`) | Windows ¹; Linux: with **gst-libav** | never | the system's decoder |
-| Matroska audio (`mka`) | Windows 10 and later; Linux: with GStreamer's Matroska plugin | never | the system's decoder |
+| AAC in MPEG-4 (`m4a`, `m4b`), raw AAC (`aac`) | Windows, macOS, iOS, Android: always ¹; Linux: with GStreamer's AAC decoder (**gst-libav**, in the UltraCanvas package) ²; anywhere with **FAAD2** or **fdk-aac** | never | the system's decoder, or FAAD2 / fdk-aac |
+| Apple Lossless (ALAC) in `m4a` | Windows, macOS, iOS; Linux: with **gst-libav** ² | never | the system's decoder |
+| Windows Media Audio (`wma`) | Windows ¹; Linux: with **gst-libav** and **gst-plugins-ugly** | never | the system's decoder |
+| Matroska audio (`mka`) | Windows 10 and later; Android; Linux: with GStreamer's Matroska plugin ² | never | the system's decoder |
 
 ¹ Windows Server and the N editions leave these decoders out until the Media
 Feature Pack (or the Media Foundation feature) is installed.
 
+² The UltraCanvas package for Linux and the UltraStore packages bring these
+plug-ins, in `lib/gstreamer-1.0`; nothing has to be installed for them.
+
 The system's decoder is Media Foundation on Windows, AudioToolbox on macOS and
-iOS, GStreamer on Linux; Android has none yet. It is **asked**, once, when the
+iOS, MediaCodec on Android, GStreamer on Linux. It is **asked**, once, when the
 first query needs the list: a format it does not decode on this computer is not
 on the list, so no dialog offers it.
 
@@ -106,10 +110,13 @@ bitstream itself needs a decoder, tried in this order:
    system, **WMA** and **MKA**:
    - Windows: Media Foundation (`AudioDecoderWindows.cpp`)
    - macOS, iOS: AudioToolbox (`AudioDecoderApple.cpp`)
+   - Android: the NDK's `AMediaExtractor` and `AMediaCodec`
+     (`AudioDecoderAndroid.cpp`)
    - Linux: GStreamer's `uridecodebin` over the installed plugins
 
 The packages carry neither library, so the third route is the one that plays an
-`.m4a` in them: it is part of the system, and adds no library and no licence.
+`.m4a` in them. On Windows, macOS, iOS and Android it is part of the system, and
+adds no library and no licence; on Linux see the next section.
 
 Where none of the three decodes AAC, M4A is not in the inventory, and
 `UltraCanvasAudioPlayer::GetLastError()` says which codec the file turned out
@@ -123,6 +130,29 @@ what is on it opens, what does not open is not on it.
 > decoders (Media Foundation, AudioToolbox, and GStreamer, LGPL 2.1 and already
 > a dependency of the video backend) change nothing about the framework's
 > licensing.
+
+### GStreamer in the Linux packages
+
+A GStreamer plugin loads only into a GStreamer of its own version or a newer one.
+A portable package brings the GStreamer it was built with, so on a newer
+distribution none of the installed plugins fitted it - no `.m4a` and no video
+played, with or without `gst-libav` - and on Fedora, Arch and openSUSE it did not
+look in the folder they are in. `package-linux.sh` therefore puts the matching
+plugins into `lib/gstreamer-1.0` (its `GST_PLUGINS` list: playback, the common
+containers and codecs, and gst-libav), and the launchers point GStreamer at them
+through `lib/gstreamer-1.0/env.sh` (`scripts/gstreamer-env.sh`):
+
+- The system's plugins are searched after the package's, where its GStreamer is
+  of the same version: hardware decoders and further codecs then work too.
+- `GST_PLUGIN_SYSTEM_PATH`, `GST_PLUGIN_SCANNER` and `GST_REGISTRY` (and their
+  `_1_0` forms), where the user has set them, stay as they are.
+- The plugin registry is kept in `~/.cache/ultracanvas/`, apart from the system's.
+
+An application you build and package yourself has the same choice: use the
+system's GStreamer altogether (its libraries and its plugins, with `gst-libav`
+among the package's dependencies: `gstreamer1.0-libav` on Debian and Ubuntu,
+`gst-libav` on Arch, `gstreamer1-plugin-libav` on Fedora,
+`gstreamer-plugins-libav` on openSUSE), or bring both.
 
 Fragmented MP4 files (`moof`-based, no complete sample table in the `moov`) are
 recognised and reported, not played.
@@ -459,16 +489,16 @@ sudo apt install libflac-dev libvorbis-dev libogg-dev \
 brew install flac libvorbis opus opusfile libopusenc lame
 ```
 
-The Android and iOS sysroots carry libvorbis and opusfile (the `vcpkg.json`
-under `UltraCanvas/OS/Android/packaging` and `UltraCanvas/OS/iOS/packaging`):
-the phones open Ogg Vorbis and Opus and save Ogg Vorbis.
+The Android and iOS sysroots carry libvorbis, opusfile and libopusenc (the
+`vcpkg.json` under `UltraCanvas/OS/Android/packaging` and
+`UltraCanvas/OS/iOS/packaging`): the phones open and save Ogg Vorbis and Opus.
 
-AAC needs nothing on Windows, macOS and iOS. On Linux it takes the GStreamer
+AAC needs nothing on Windows, macOS, iOS and Android. On Linux it takes the GStreamer
 plugins at run time - on the computer the app runs on, not the one that builds
 it:
 
 ```
-# Debian/Ubuntu - M4A, and ALAC and WMA with it
+# Debian/Ubuntu - M4A, and ALAC with it (WMA: gstreamer1.0-plugins-ugly as well)
 sudo apt install gstreamer1.0-plugins-good gstreamer1.0-libav
 ```
 
@@ -483,7 +513,7 @@ sudo apt install libfdk-aac-dev
 
 The configure log says which routes there are — `Audio codec: AAC/M4A decode
 (FAAD2 …)`, `(fdk-aac …)`, `Audio codec: system decoder (Media Foundation)`,
-`(AudioToolbox)`, `(GStreamer …)`, or `Audio codec: AAC/M4A decode unavailable`.
+`(AudioToolbox)`, `(MediaCodec)`, `(GStreamer …)`, or `Audio codec: AAC/M4A decode unavailable`.
 
 ## Architecture notes
 

@@ -132,7 +132,7 @@ build — and, for the formats the operating system decodes, *this computer*:
 - **Audio** — WAV/MP3/FLAC/AIFF from miniaudio; Ogg Vorbis, Opus, FLAC and MP3
   encoding from the optional system codec libraries; AAC (`m4a`/`m4b`, `aac`)
   from FAAD2, fdk-aac or the system's decoder (Media Foundation, AudioToolbox,
-  GStreamer); `wma` and `mka` from the system's decoder. The system is asked
+  MediaCodec, GStreamer); `wma` and `mka` from the system's decoder. The system is asked
   what it decodes at the first query, once: on Linux that depends on the
   installed GStreamer plugins, and `.m4a` used to be offered without them. That
   query starts GStreamer, which can take most of a second the first time after

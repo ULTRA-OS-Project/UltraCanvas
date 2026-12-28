@@ -7444,6 +7444,16 @@ bool UltraCanvasMediaViewer::IsPlayingMedia() const {
     return false;
 }
 
+double UltraCanvasMediaViewer::GetSoundDuration() const {
+#ifdef ULTRACANVAS_ENABLE_AUDIO
+    if (activeKind == MediaKind::Audio && audioPlayer && audioOpened) {
+        auto player = static_cast<UltraCanvasAudioPlayerElement*>(audioPlayer.get())->GetPlayer();
+        if (player) return player->GetDuration();
+    }
+#endif
+    return 0.0;
+}
+
 // ===== EVENTS =====
 
 void UltraCanvasMediaViewer::HandleDroppedFiles(const std::vector<std::string>& files) {

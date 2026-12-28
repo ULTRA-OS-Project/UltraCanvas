@@ -664,10 +664,14 @@ one MPL file stays under it and its source is published here.
   the build host and compiles the binding only when one is present:
   FAAD2 via `find_library(faad)`, fdk-aac via `pkg_check_modules(fdk-aac)`.
   A build with neither - every UltraCanvas package - still plays M4A through
-  the operating system's own decoder: Media Foundation on Windows, AudioToolbox
-  on macOS and iOS, and on Linux the GStreamer plugins where they are installed
-  (LGPL 2.1, and already a dependency of the video backend). None of these is
-  shipped with UltraCanvas.
+  a decoder of the operating system's: Media Foundation on Windows, AudioToolbox
+  on macOS and iOS, MediaCodec on Android, none of them shipped with
+  UltraCanvas; and on Linux GStreamer's gst-libav plugin.
+- **The Linux package carries that one:** GStreamer and its plugins, gst-libav
+  among them (all LGPL-2.1-or-later, https://gstreamer.freedesktop.org), as
+  separate shared objects in `lib/` and `lib/gstreamer-1.0/`. gst-libav is a
+  binding to FFmpeg, which does the decoding and is in the package anyway (its
+  own entry is below: Ubuntu's build is GPL).
 - **FAAD2** — https://github.com/knik0/faad2, **GPL-2.0-or-later**. Linking it
   makes the resulting binary a GPL work: a distributor who enables it must
   ship under the GPL. That is why it is opt-in-by-presence rather than a
@@ -678,7 +682,8 @@ one MPL file stays under it and its source is published here.
   Used only when FAAD2 is absent.
 - **Patents:** AAC's core patents have expired, but a distributor shipping an
   AAC decoder should still confirm the position for their jurisdiction and
-  product. UltraCanvas ships no AAC codec of its own.
+  product. UltraCanvas has no AAC codec of its own; the Linux package has
+  FFmpeg's, as above.
 
 ---
 
