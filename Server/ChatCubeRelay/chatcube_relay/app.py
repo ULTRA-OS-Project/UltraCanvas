@@ -35,11 +35,15 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from . import devices, pages, roster, totp
-from .identity import decode_b64, login_message, prekeys_hold, register_message, user_id_for, verify
+from .identity import decode_b64, login_message, prekeys_hold, recover_message, register_message, user_id_for, verify
 from .notify import Notifier
 from .store import GROUP_PREFIX, Store, hash_token, normalize_email, normalize_phone
 
 log = logging.getLogger("chatcube_relay")
+
+# How long a client that asked for a link or a code waits for whether it went
+# out: ChatCube gives up on an answer after 30 seconds.
+SEND_WAIT_SECONDS = 20
 
 # Plausible, not proven: an address is proven by the mail that reaches it.
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -102,6 +106,12 @@ class Hub:
     async def send(self, user_id: str, frame: dict[str, Any]) -> bool:
         """To every device of the user."""
         return await self._send([ws for sockets in self._sockets.get(user_id, {}).values() for ws in sockets], frame)
+
+    async def send_others(self, user_id: str, device: str, frame: dict[str, Any]) -> bool:
+        """To every device of the user but `device`: what one of somebody's
+        devices says to the others."""
+        return await self._send([ws for of, sockets in self._sockets.get(user_id, {}).items() if of != device
+                                 for ws in sockets], frame)
 
     async def send_device(self, user_id: str, device: str, frame: dict[str, Any]) -> bool:
         return await self._send(self._sockets.get(user_id, {}).get(device, ()), frame)
@@ -192,6 +202,12 @@ class EscrowBody(BaseModel):
 
 class RecoveryStartBody(BaseModel):
     address: str = Field(min_length=3, max_length=254)     # the ID's e-mail address
+    # From a computer that has the ID's key and is none of its devices
+    # (1.17.0): which ID, and the key's signature over a challenge
+    # (/v1/login/challenge) and the address, as identity.recover_message says.
+    user_id: str | None = Field(default=None, max_length=64)
+    nonce: str = Field(default="", max_length=128)
+    signature: str = Field(default="", max_length=128)
 
 
 class RecoveryPollBody(BaseModel):
@@ -561,8 +577,13 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         # groups (1.8) - a client that finds it does things that way.
         # "devices": it keeps the list of an ID's devices (1.10).
         # "device_entries": a group's entry may be signed by a device (1.14).
+        # "own_signals": signalling between the ID's own devices is passed on (1.15).
+        # "keeps_seconds": how long a message waits here for a device that is
+        # away (1.15) - one that was away for longer asks the ID's other
+        # devices for what it missed.
         return {"token": token, "expires_at": expires, "user_id": user.user_id, "device": body.device,
-                "display_name": user.display_name, "requests": True, "devices": True, "device_entries": True}
+                "display_name": user.display_name, "requests": True, "devices": True, "device_entries": True,
+                "own_signals": True, "keeps_seconds": settings.queue_ttl_seconds}
 
     @app.post("/v1/logout")
     async def logout(authorization: str = Header(default=""), user_id: str = Depends(current_user)):
@@ -573,7 +594,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     #
     # The e-mail address is confirmed by a link the relay e-mails to it - at
     # registration (ChatCube sends the address right after its first sign-in)
-    # and whenever it changes; the phone number by a code sent by SMS. A user
+    # and whenever it changes; the phone number by a code sent by SMS. The
+    # owner is told when either could not be sent. A user
     # with a confirmed address can turn recovery on: the relay then keeps a
     # copy of their key, encrypted with its recovery key (README: "Account
     # recovery"). On another computer, ChatCube asks for a recovery by that
@@ -581,6 +603,13 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     # it, answering the same either way - and once the link's page is
     # approved, the asking computer, which polls with a token only it holds,
     # gets the key.
+    #
+    # A computer may have the key and not be let in all the same: another one
+    # is the ID's main device (devices.py), and it is lost. It shows that it
+    # has the key, and the owner confirms by the same link - so that takes no
+    # recovery copy, and nobody who never gave one is locked out of an ID
+    # they hold the key of (1.17.0; README: "With the ID's key"). The answer
+    # is the leave to become the main device, never a key.
 
     def logout_code_offered() -> bool:
         """Whether an owner can have a logout confirmed by an authenticator's
@@ -606,8 +635,39 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             store.note_send(key)
         return False
 
-    def send_confirmation(request: Request, user_id: str, email: str) -> bool:
-        """A link that confirms `email` for `user_id`, e-mailed to it."""
+    async def went_out(send, ended=None) -> bool:
+        """Runs `send`, which hands a link or a code to its server, on a
+        worker thread. Whether it went out, which is waited for (send_later
+        answers first): who asks is the owner, on a device of theirs, and
+        would look for a message that never comes. One that takes longer than
+        SEND_WAIT_SECONDS counts as on its way; `ended`, when given, is told
+        how it ends all the same."""
+        sending = asyncio.get_running_loop().run_in_executor(None, send)
+        if ended:
+            sending.add_done_callback(lambda done: ended(done.result()))
+        await asyncio.wait({sending}, timeout=SEND_WAIT_SECONDS)
+        return sending.result() if sending.done() else True
+
+    # The newest link or code on its way, by its owner and channel: how one
+    # before it ends says nothing any more.
+    confirming: dict[tuple[str, str], object] = {}
+
+    async def confirm_by(user_id: str, channel: str, address: str, send) -> bool:
+        """Sends the link or the code that confirms `address`. Whether it went
+        out (went_out); how it ends is kept, for the next look at the
+        profile."""
+        this = confirming[user_id, channel] = object()
+
+        def ended(sent: bool) -> None:
+            if confirming.get((user_id, channel)) is this:
+                del confirming[user_id, channel]
+                store.note_confirmation(user_id, channel, address, sent)
+
+        return await went_out(send, ended)
+
+    async def send_confirmation(request: Request, user_id: str, email: str) -> bool:
+        """A link that confirms `email` for `user_id`, e-mailed to it. Whether
+        it went out (confirm_by)."""
         if not notifier.can_email:
             return False
         if rate_limited((f"confirm:{user_id}", settings.sends_per_hour)):
@@ -616,15 +676,16 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         store.put_link(token, "confirm", user_id, email, settings.confirm_link_ttl_seconds)
         link = f"{public_base(request)}/confirm-email?token={token}"
         hours = settings.confirm_link_ttl_seconds // 3600
-        send_later(lambda: notifier.send_email(
+        return await confirm_by(user_id, "email", email, lambda: notifier.send_email(
             email, "ChatCube: confirm your e-mail address",
             "Please confirm that this e-mail address belongs to your ChatCube ID - open this link:\n\n"
             f"{link}\n\nIt works for {hours} hours. With the address confirmed, you can turn on recovery in "
             "ChatCube's Edit profile window and get your ID back by e-mail if you lose your computer.\n\n"
             "If you did not add this address to a ChatCube ID, ignore this message - nothing happens."))
-        return True
 
-    def send_phone_code(user_id: str, phone: str) -> bool:
+    async def send_phone_code(user_id: str, phone: str) -> bool:
+        """A code texted to `phone`, the number `user_id` has now. Whether it
+        went out (confirm_by)."""
         if not notifier.can_sms:
             return False
         limit_key = f"verify:{user_id}:phone"
@@ -633,10 +694,9 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         code = new_code()
         store.put_code(limit_key, code, settings.code_ttl_seconds)
         minutes = settings.code_ttl_seconds // 60
-        send_later(lambda: notifier.send_sms(
+        return await confirm_by(user_id, "phone", phone, lambda: notifier.send_sms(
             normalize_phone(phone),
             f"ChatCube code {code} - confirms this phone number for your ChatCube ID ({minutes} min)."))
-        return True
 
     def own_profile(user_id: str, sent: list[str] | None = None) -> dict[str, Any]:
         c = store.get_contacts(user_id)
@@ -647,6 +707,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 "emergency_logout": "code" if by_code else "email",
                 "authenticator_available": logout_code_offered(),
                 "recovery_available": recovery_offered(), "phone_codes_available": notifier.can_sms,
+                "email_link_failed": c.email_link_failed and not c.email_verified,
+                "phone_code_failed": c.phone_code_failed and not c.phone_verified,
                 "recovery_enabled": store.get_escrow(user_id) is not None,
                 "share_last_seen": store.shares_last_seen(user_id),
                 "sent": sent or []}
@@ -668,12 +730,13 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 store.note_seen(user_id)
         sent: list[str] = []
         if body.email is not None or body.phone is not None:
-            # A changed address gets a confirmation link, a changed number a code.
-            for channel in store.set_contacts(user_id, body.email, body.phone):
-                if channel == "email" and send_confirmation(request, user_id, body.email or ""):
-                    sent.append("email")
-                elif channel == "phone" and send_phone_code(user_id, body.phone or ""):
-                    sent.append("phone")
+            # A changed address gets a confirmation link, a changed number a
+            # code - at once, so that both are waited for as long as one.
+            changed = store.set_contacts(user_id, body.email, body.phone)
+            went_out = await asyncio.gather(*(
+                send_confirmation(request, user_id, body.email or "") if channel == "email"
+                else send_phone_code(user_id, body.phone or "") for channel in changed))
+            sent = [channel for channel, out in zip(changed, went_out) if out]
         return own_profile(user_id, sent)
 
     @app.post("/v1/profile/verify")
@@ -696,9 +759,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             raise error(404, "not_set", "There is no address to confirm")
         if contacts.email_verified if email else contacts.phone_verified:
             return own_profile(user_id)
-        sent = send_confirmation(request, user_id, address) if email else send_phone_code(user_id, address)
-        if not sent:
+        if not (notifier.can_email if email else notifier.can_sms):
             raise error(503, "not_configured", "This relay cannot send to that channel")
+        if email and not await send_confirmation(request, user_id, address):
+            raise error(503, "not_sent", "The e-mail with the link could not be sent - check the address, "
+                                         "or try again later")
+        if not email and not await send_phone_code(user_id, address):
+            raise error(503, "not_sent", "The SMS with the code could not be sent - check the phone number, "
+                                         "or try again later")
         return own_profile(user_id, [body.channel])
 
     @app.get("/confirm-email", response_class=HTMLResponse)
@@ -744,8 +812,84 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         store.remove_escrow(user_id)
         return own_profile(user_id)
 
+    async def start_with_the_key(body: RecoveryStartBody, request: Request) -> dict[str, Any]:
+        entry = challenges.pop(body.nonce, None)       # good for one attempt, as at a sign-in
+        if not entry or entry[0] != body.user_id or entry[1] < time.time():
+            raise error(401, "invalid_challenge", "Unknown or expired challenge")
+        user = store.get_user(entry[0])
+        signature = decode_b64(body.signature)
+        if not user or not signature or not verify(user.public_key, recover_message(body.nonce, body.address),
+                                                   signature):
+            raise error(401, "invalid_signature", "The signature does not match the ID's key")
+        # Whoever asks has the ID's key: told why it does not work, unlike
+        # somebody who only knows an address.
+        user_id = user.user_id
+        if not notifier.can_email:
+            raise error(503, "not_configured", "This relay offers no account recovery")
+        client = request.client.host if request.client else "?"
+        if rate_limited(("recover-key:" + user_id, settings.sends_per_hour),
+                        ("recover-from:" + client, settings.recovery_starts_per_client)):
+            raise error(429, "too_many_links", "Too many recoveries were started - try again in an hour")
+        contacts = store.get_contacts(user_id)
+        if not contacts.email_verified:
+            raise error(409, "not_verified",
+                        "This ChatCube ID has no confirmed e-mail address, so there is nowhere to send the link. "
+                        "Link this device from the ID's main device instead")
+        if normalize_email(contacts.email) != normalize_email(body.address):
+            raise error(403, "other_address", "That is not the confirmed e-mail address of this device's ChatCube ID")
+        if not store.get_escrow(user_id):
+            until = in_use_until(user_id)
+            if until > time.time():
+                day = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(until))
+                raise error(409, "devices_in_use",
+                            "This ChatCube ID had another main device before, which has its key too. So the key is "
+                            "not enough while one of the ID's devices is in use. Link this device from the main "
+                            f"device instead - or, if that one is lost, ask again when no device of the ID was "
+                            f"connected for a while: at the earliest {day}")
+        recovery_id = secrets.token_urlsafe(24)
+        poll_token = secrets.token_urlsafe(32)
+        store.start_recovery(recovery_id, user_id, poll_token, settings.recovery_ttl_seconds, client, by_key=True)
+        token = secrets.token_urlsafe(32)
+        email = contacts.email
+        store.put_link(token, "recover", user_id, email, settings.recovery_ttl_seconds, recovery_id)
+        link = f"{public_base(request)}/recover?token={token}"
+        minutes = settings.recovery_ttl_seconds // 60
+        when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+        if not await went_out(lambda: notifier.send_email(
+            email, "ChatCube: make another computer your main device",
+            f"Someone - you, we hope - asked at {when} to make another computer the main device of your ChatCube "
+            "ID. That computer has the ID's key already. Your main device until now is signed out then; it can be "
+            f"linked again.\n\nTo allow it, open this link and confirm:\n\n{link}\n\n"
+            f"It works for {minutes} minutes, once. If this was not you, do NOT confirm: somebody has a copy of your "
+            "ID, and without the link they cannot use it.")):
+            raise error(503, "not_sent", "The e-mail with the link could not be sent - try again later")
+        return {"recovery_id": recovery_id, "poll_token": poll_token,
+                "expires_in": settings.recovery_ttl_seconds, "by_key": True}
+
+    def in_use_until(user_id: str) -> float:
+        """Until when the ID counts as in use, for somebody who shows its key:
+        0 for an ID that still has the main device it began with - nobody but
+        that device was ever given the key. A main device that was replaced
+        has it too, and may be the one that was stolen: then every device the
+        owner uses keeps this way closed."""
+        if not store.main_was_replaced(user_id):
+            return 0
+        seen = [time.time() if hub.is_device_online(user_id, d["device"]) else max(d["last_seen"], d["added_at"])
+                for d in store.own_devices(user_id)]
+        return max(seen, default=0) + settings.key_recovery_quiet_seconds
+
+    def approval_takes_code(recovery: dict[str, Any]) -> bool:
+        """Whether the link alone does not approve it: the owner has a logout
+        confirmed by an authenticator, because their mailbox is open on their
+        devices - so it says no more here. (With a recovery copy the mailbox
+        is enough: that is what turning recovery on means.)"""
+        return bool(recovery["by_key"] and not store.get_escrow(recovery["user_id"]) and
+                    store.has_authenticator(recovery["user_id"]))
+
     @app.post("/v1/recovery/start")
     async def recovery_start(body: RecoveryStartBody, request: Request):
+        if body.user_id is not None:
+            return await start_with_the_key(body, request)
         if not recovery_offered():
             raise error(503, "not_configured", "This relay offers no account recovery")
         address = normalize_email(body.address)
@@ -796,14 +940,30 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             return refused
         link, recovery = found
         user = store.get_user(link["user_id"])
+        return HTMLResponse(ask_approval(token, user, recovery))
+
+    def ask_approval(token: str, user, recovery: dict[str, Any], refused: str = "") -> str:
+        """The page that asks. `refused`: why the last try did not do."""
         asked = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(recovery["expires_at"] - settings.recovery_ttl_seconds))
-        return HTMLResponse(pages.page(
+        if recovery["by_key"]:
+            return pages.page(
+                "Make that computer your main device?",
+                [*([refused] if refused else []),
+                 f"A computer that has the key of {user.display_name if user else 'your'}'s ChatCube ID asked at "
+                 f"{asked} to become its main device.",
+                 "If that was you, confirm below - ChatCube on that computer continues by itself, and the main "
+                 "device until now is signed out. If it was not you, close this page: nothing happens without "
+                 "this confirmation."],
+                bad=bool(refused),
+                form=pages.approve_form(token, label="Yes - make that computer my main device",
+                                        ask_code=approval_takes_code(recovery)))
+        return pages.page(
             "Recover your ChatCube ID?",
             [f"A computer asked at {asked} to sign in as the ChatCube ID of "
              f"{user.display_name if user else 'yours'}.",
              "If that was you, confirm below - ChatCube on that computer continues by itself. "
              "If it was not you, close this page: nothing happens without this confirmation."],
-            form=pages.approve_form(token)))
+            form=pages.approve_form(token))
 
     def origin_of(url: str) -> str:
         parts = urllib.parse.urlsplit(url)
@@ -837,20 +997,27 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         if refused:
             return refused
         link, recovery = found
+        if approval_takes_code(recovery):
+            try:
+                confirm_by_code(recovery["user_id"], "recovery", (form.get("code") or [""])[0])
+            except HTTPException as wrong:
+                return HTMLResponse(ask_approval(token, store.get_user(recovery["user_id"]), recovery,
+                                                 wrong.detail["error_description"] + "."), status_code=403)
         if not store.use_link(token) or not store.approve_recovery(recovery["recovery_id"]):
             return HTMLResponse(pages.page("This link does not work any more",
                                            ["It was used already."], bad=True), status_code=410)
         return HTMLResponse(pages.page(
-            "Your ChatCube ID is on its way",
+            "Your main device is changing" if recovery["by_key"] else "Your ChatCube ID is on its way",
             ["Go back to the computer that asked: ChatCube signs in there by itself in a few seconds.",
              "You will get an e-mail when it has. You can close this page."]))
 
     @app.post("/v1/recovery/poll")
     async def recovery_poll(body: RecoveryPollBody):
-        """Pending (202) until the link's page is approved; then the key, once."""
-        if not recovery_offered():
-            raise error(503, "not_configured", "This relay offers no account recovery")
+        """Pending (202) until the link's page is approved; then the key, once
+        - or, for a computer that has it, the leave to be the main device."""
         recovery = store.get_recovery(body.recovery_id)
+        if not recovery_offered() and not (recovery and recovery["by_key"]):
+            raise error(503, "not_configured", "This relay offers no account recovery")
         if (not recovery or recovery["expires_at"] < time.time() or
                 not hmac.compare_digest(recovery["poll_digest"], hash_token(body.poll_token))):
             raise error(410, "expired", "This recovery has expired - start again")
@@ -859,8 +1026,19 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                                                           "expires_in": int(recovery["expires_at"] - time.time())})
         user_id = recovery["user_id"]
         store.end_recovery(body.recovery_id)
-        sealed = store.get_escrow(user_id)
         user = store.get_user(user_id)
+        if recovery["by_key"] and user:
+            contacts = store.get_contacts(user_id)
+            when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+            email = contacts.email
+            send_later(lambda: notifier.send_email(
+                email, "ChatCube: your ID has a new main device",
+                f"Another computer became the main device of your ChatCube ID at {when}, through the link e-mailed "
+                "to you. The main device until now is signed out.\n\nIf this was you, there is nothing to do. If it "
+                "was not, someone has your e-mail and a copy of your ID: secure your e-mail, and make a new "
+                "ChatCube ID - its key cannot be taken back."))
+            return {**leave_to_be_main(user, contacts), "by_key": True}
+        sealed = store.get_escrow(user_id)
         if not sealed or not user:
             raise error(410, "expired", "Recovery was turned off for this ID")
         try:
@@ -875,14 +1053,18 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             f"Your ChatCube ID was recovered on another computer at {when}, through the link e-mailed to "
             "you.\n\nIf this was you, there is nothing to do. If it was not, someone has your e-mail: "
             "secure it, and make a new ChatCube ID - a recovered key cannot be taken back."))
-        # The ID's key alone signs nobody in: the computer that has it now
-        # writes itself into the ID's device list as the main device, and
-        # this token - once, for a while - is what lets it (POST /v1/devices).
+        return {**leave_to_be_main(user, contacts), "secret_key": base64.b64encode(secret).decode()}
+
+    def leave_to_be_main(user, contacts) -> dict[str, Any]:
+        """What a recovery the owner approved gives. The ID's key alone signs
+        nobody in: the computer that has it now writes itself into the ID's
+        device list as the main device, and the token - once, for a while -
+        is what lets it (POST /v1/devices)."""
         main_token = secrets.token_urlsafe(32)
-        store.put_link(main_token, "main", user_id, contacts.email, settings.recovery_ttl_seconds)
-        return {"user_id": user_id, "secret_key": base64.b64encode(secret).decode(),
-                "display_name": user.display_name, "email": contacts.email, "phone": contacts.phone,
-                "main_token": main_token, "devices": devices_json(user, store.device_state(user_id))}
+        store.put_link(main_token, "main", user.user_id, contacts.email, settings.recovery_ttl_seconds)
+        return {"user_id": user.user_id, "display_name": user.display_name, "email": contacts.email,
+                "phone": contacts.phone, "main_token": main_token,
+                "devices": devices_json(user, store.device_state(user.user_id))}
 
     @app.get("/v1/users/{other}")
     async def get_user(other: str, user_id: str = Depends(current_user)):
@@ -1067,12 +1249,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
         what, by = device_label(user_id, device), device_label(user_id, session.device)
         email = contacts.email
-        send_later(lambda: notifier.send_email(
+        if not await went_out(lambda: notifier.send_email(
             email, "ChatCube: log a device out",
             f"Someone - you, we hope - asked at {when}, on {by}, to log {what} out of your ChatCube ID.\n\n"
             f"To log it out, open this link and confirm:\n\n{link}\n\n"
             f"It works for {minutes} minutes, once. If this was not you, ignore this message - and look at "
-            "your devices in ChatCube (Settings > Networks > Devices): one of them asked."))
+            "your devices in ChatCube (Settings > Networks > Devices): one of them asked.")):
+            raise error(503, "not_sent", "The e-mail with the link could not be sent, so the device is not logged "
+                                         "out. Try again later")
         return {"status": "pending", "expires_in": settings.logout_link_ttl_seconds}
 
     @app.get("/logout-device", response_class=HTMLResponse)
@@ -1163,12 +1347,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
         what = device_label(user_id, device)
         email = contacts.email
-        send_later(lambda: notifier.send_email(
+        if not await went_out(lambda: notifier.send_email(
             email, "ChatCube: let a device back in",
             f"Someone - you, we hope - asked at {when}, on {what}, to let it back into your ChatCube ID. It was "
             f"logged out.\n\nTo let it back in, open this link and confirm:\n\n{link}\n\n"
             f"It works for {minutes} minutes, once. If you logged that device out because it is lost or stolen, "
-            "do NOT confirm: whoever has it asked."))
+            "do NOT confirm: whoever has it asked.")):
+            raise error(503, "not_sent", "The e-mail with the link could not be sent, so the device is still logged "
+                                         "out. Try again later")
         return {"status": "pending", "expires_in": settings.logout_link_ttl_seconds}
 
     def back_in_link(token: str):
@@ -1887,8 +2073,9 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                     "id": queued_id, "from": user_id, "message_id": m.message_id,
                     "conversation": m.conversation, "envelope": m.envelope,
                     "created_at": int(time.time())}})
-        # How far each recipient's device list is: a sender whose copy of it
-        # is older reads it again, and seals for the devices it missed.
+        # How far each recipient's device list was when the copies were taken:
+        # a sender whose copy of it is older reads it again, and seals the
+        # same message for the devices that came on it meanwhile.
         return {"accepted": accepted, "devices": {to: state.seq for to, state in lists.items()}}
 
     @app.get("/v1/messages")
@@ -1967,10 +2154,16 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                         await hub.send(to, {"type": "typing", "from": user_id, "conversation": conversation,
                                             "typing": bool(frame.get("typing"))})
                 elif kind == "signal" and isinstance(to, str) and frame.get("kind") in SIGNAL_KINDS:
-                    # A call or a direct link: only from someone let in.
-                    delivered = lets_in(to, user_id) and await hub.send(
-                        to, {"type": "signal", "from": user_id, "kind": frame["kind"],
-                             "session": str(frame.get("session", "")), "payload": frame.get("payload", "")})
+                    # A call or a direct link: only from someone let in - or
+                    # between the devices of one ID (1.15.0), which link
+                    # directly to hand each other the history. It goes to the
+                    # sender's other devices, not back to the one it is from.
+                    passed = {"type": "signal", "from": user_id, "kind": frame["kind"],
+                              "session": str(frame.get("session", "")), "payload": frame.get("payload", "")}
+                    if to == user_id:
+                        delivered = await hub.send_others(user_id, device, passed)
+                    else:
+                        delivered = lets_in(to, user_id) and await hub.send(to, passed)
                     if not delivered:
                         await ws.send_json({"type": "signal.undeliverable", "to": to,
                                             "session": str(frame.get("session", ""))})

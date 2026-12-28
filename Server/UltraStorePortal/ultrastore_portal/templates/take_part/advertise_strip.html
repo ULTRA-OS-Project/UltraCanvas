@@ -1,0 +1,5 @@
+{% if place %}<aside class="part part-advertise part-strip" aria-label="Advertise">
+  {% include "take_part/_ad_icon.html" %}
+  <div class="part-words"><b class="part-title d-block">Be seen in {{ name }}</b><span>UltraAds: from {{ place.floor }} {{ currency }} a click. You need no shop to advertise.</span></div>
+  <a class="btn part-btn" href="{{ url }}">Advertise here</a>
+</aside>{% endif %}

@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 902 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 903 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -642,6 +642,7 @@ Every callback of every element - 902 in all - A-Z by name. A callback is a publ
 | `onShapeSelect` | [`UltraCanvasNestedAreaChart`](Elements/UltraCanvasNestedAreaChart.md) | `std::function<void(size_t index)> onShapeSelect` |
 | `onShapeSelected` | [`UltraCanvasFlowChartPalette`](Elements/UltraCanvasFlowChartPalette.md) | `std::function<void(FlowChartShape)> onShapeSelected` |
 | `onShare` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void(const std::vector<FilerEntry>&)> onShare` |
+| `onSharperThumbnailNeeded` | [`UltraCanvasAlbum`](Elements/UltraCanvasAlbum.md) | `std::function<void(size_t, int side)> onSharperThumbnailNeeded` |
 | `onSheetAdd` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(int)> onSheetAdd` |
 | `onSheetChange` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(int)> onSheetChange` |
 | `onSheetRemove` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(int)> onSheetRemove` |

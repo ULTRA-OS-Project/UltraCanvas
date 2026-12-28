@@ -11,7 +11,7 @@
     <tr>
       <td><b>{{ publisher.name }}</b><div class="font-monospace text-secondary">{{ publisher.slug }}</div></td>
       <td>{{ publisher.support_email }}</td>
-      <td>{% include "_state.html" with state=publisher.state label=publisher.get_state_display %}</td>
+      <td>{% include "_state.html" with state=publisher.state label=publisher.standing %}</td>
       <td>{{ publisher.terms_version|default:"-" }}</td>
       <td>{{ publisher.created|date:"j M Y" }}</td>
       <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="{% url 'operator:publisher' publisher.slug %}">Open</a></td>

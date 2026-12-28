@@ -3,6 +3,7 @@
 // Runs inside android_native_app_glue's android_main thread: the framework's
 // blocking Run() loop is hosted there and CollectAndProcessNativeEvents pumps
 // the glue's ALooper (activity commands + input queue).
+// Version: 1.3.0 - DetectHostAppearanceNative
 // Version: 1.2.2 - a tap on the field that has the caret asks for the soft keyboard again (tapToCheck)
 // Version: 1.2.1 - fingerDown: a pending keyboard hide waits until the finger lifts
 // Version: 1.2.0 - the soft keyboard's height (SetKeyboardHeightFromJava): the phone's windows are
@@ -11,7 +12,7 @@
 //                 screen, the finger and the keys
 // Version: 1.0.1 - firstTapLogged
 // Version: 1.0.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -168,6 +169,7 @@ namespace UltraCanvas {
         void WakeUpEventLoop() override;
         void InitializeWakeUp() override;
         void ShutdownWakeUp() override;
+        HostAppearance DetectHostAppearanceNative() override;
         FontStyle DetectSystemFontStyleNative() override;
         FontStyle DetectMonospacedFontStyleNative() override;
         void LoadBundledFontsNative() override;

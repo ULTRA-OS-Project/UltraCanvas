@@ -19,6 +19,7 @@
   "Choose more": "Välj fler",
   "Choose photos": "Välj bilder",
   "Days": "Dagar",
+  "Favourite": "Favorit",
   "No access to your photos": "Ingen åtkomst till dina bilder",
   "No photos here": "Inga bilder här",
   "No photos yet": "Inga bilder än",
@@ -27,10 +28,16 @@
   "Reading your photos": "Läser dina bilder",
   "See your photos here": "Se dina bilder här",
   "Select": "Markera",
+  "Select at most 1 photo at a time.": {
+    "one": "Markera högst {n} bild åt gången.",
+    "other": "Markera högst {n} bilder åt gången."
+  },
+  "That did not work for the selected photos.": "Det gick inte för de markerade bilderna.",
   "The photos and videos you take appear here.": "Bilderna och videorna du tar visas här.",
   "This photo cannot be opened. Its file may be gone.": "Bilden kan inte öppnas. Filen kanske inte finns kvar.",
   "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum kan ännu inte läsa bilderna på den här enheten.",
   "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum får inte läsa bilderna och videorna på den här enheten, så det finns inget att visa.",
   "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum visar bilderna och videorna på den här enheten. De stannar på den: inget laddas upp.",
+  "Unfavourite": "Ta bort favorit",
   "You have not chosen any photos for UltraAlbum.": "Du har inte valt några bilder för UltraAlbum."
 }

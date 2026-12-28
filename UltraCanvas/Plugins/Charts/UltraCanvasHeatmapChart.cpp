@@ -4,6 +4,7 @@
 // Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasHeatmapChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasTooltipManager.h"
 #include "Plugins/Charts/UltraCanvasHexLayout.h"
 
@@ -353,13 +354,8 @@ namespace UltraCanvas {
 
     std::string UltraCanvasHeatmapChartElement::FormatValue(double v) const {
         if (std::isnan(v)) return "NaN";
-        char buf[32];
-        if (std::fabs(v - std::round(v)) < 1e-9 && std::fabs(v) < 1e7) {
-            std::snprintf(buf, sizeof(buf), "%.0f", v);
-        } else {
-            std::snprintf(buf, sizeof(buf), "%.3g", v);
-        }
-        return std::string(buf);
+        if (std::fabs(v - std::round(v)) < 1e-9 && std::fabs(v) < 1e7) return ChartNumber(v, 0);
+        return ChartNumberShort(v, 3);
     }
 
     bool UltraCanvasHeatmapChartElement::IsCellVisible(int col, int row) const {

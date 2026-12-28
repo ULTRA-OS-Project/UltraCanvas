@@ -49,6 +49,10 @@
 // in UltraCanvasWaylandPortals.cpp. A window's bounds and position are
 // the compositor's alone (no protocol tells a taskbar where a window is):
 // GetWindowBounds and MoveWindowTo answer false.
+// Version: 0.6.0 - ListScreens says how large a monitor is and which resolution it shows, also where
+//                  the output has a scale
+// Version: 0.5.0 - ListScreens says what a monitor is called (wl_output's make and model) and
+//                  whether it is the computer's own panel
 // Version: 0.4.2 - ListScreens gives each output its name (wl_output v4), with or without an
 //                  application (ShellOutput::name)
 // Version: 0.4.1 - GetPointerPosition answers false: a client is not told where
@@ -63,7 +67,7 @@
 //                  application; KillProcess shared; the backend entry points
 //                  added since phase 1
 // Version: 0.1.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
@@ -124,7 +128,9 @@ namespace {
         wl_output* output = nullptr;
         uint32_t registryName = 0;
         std::string name;        // "DP-1"; "" from a compositor older than wl_output v4
+        std::string make, model;   // "Dell Inc.", "DELL U2720Q"
         int x = 0, y = 0, pixelWidth = 0, pixelHeight = 0, scale = 1;
+        int widthMillimetres = 0, heightMillimetres = 0;   // 0: unknown
         bool done = false;
         int Width() const { return scale > 0 ? pixelWidth / scale : pixelWidth; }
         int Height() const { return scale > 0 ? pixelHeight / scale : pixelHeight; }
@@ -537,11 +543,15 @@ namespace {
         }
         return nullptr;
     }
-    void OutputGeometry(void* data, wl_output* output, int32_t x, int32_t y, int32_t, int32_t, int32_t,
-                        const char*, const char*, int32_t) {
+    void OutputGeometry(void* data, wl_output* output, int32_t x, int32_t y, int32_t widthMillimetres,
+                        int32_t heightMillimetres, int32_t, const char* make, const char* model, int32_t) {
         if (auto* o = FindOutput(static_cast<ShellConnection*>(data), output)) {
             o->x = x;
             o->y = y;
+            o->widthMillimetres = widthMillimetres;
+            o->heightMillimetres = heightMillimetres;
+            o->make = make ? make : "";
+            o->model = model ? model : "";
         }
     }
     void OutputMode(void* data, wl_output* output, uint32_t flags, int32_t width, int32_t height, int32_t) {
@@ -1144,25 +1154,29 @@ bool MoveWindowToVirtualDesktop(uint64_t, int) { return false; }
 // the compositor announced is it.
 std::vector<DesktopScreenInfo> ListScreens() {
     std::vector<DesktopScreenInfo> screens;
-    auto push = [&screens](int x, int y, int width, int height, const std::string& name) {
-        if (width <= 0 || height <= 0) return;
+    // A WaylandOutput or a ShellOutput: the two say the same of an output.
+    auto push = [&screens](const auto& output) {
+        if (output.Width() <= 0 || output.Height() <= 0) return;
         DesktopScreenInfo screen;
-        screen.x = x;
-        screen.y = y;
-        screen.width = width;
-        screen.height = height;
-        screen.name = name;   // "DP-1"
+        screen.x = output.x;
+        screen.y = output.y;
+        screen.width = output.Width();
+        screen.height = output.Height();
+        screen.pixelWidth = output.pixelWidth;
+        screen.pixelHeight = output.pixelHeight;
+        screen.name = output.name;   // "DP-1"
+        screen.model = MonitorModelFromMakeAndModel(output.make, output.model);
+        screen.builtIn = IsBuiltInConnection(output.name);
+        SetMonitorSize(screen, output.widthMillimetres, output.heightMillimetres);
         screens.push_back(screen);
     };
     if (auto* app = App()) {
-        for (const auto& output : app->GetOutputs()) {
-            push(output.x, output.y, output.Width(), output.Height(), output.name);
-        }
+        for (const auto& output : app->GetOutputs()) push(output);
     } else {
         std::lock_guard<std::mutex> lock(g_shellMutex);
         if (Sync()) {
             for (const auto& output : g_shell->outputs) {
-                if (output.done) push(output.x, output.y, output.Width(), output.Height(), output.name);
+                if (output.done) push(output);
             }
         }
     }

@@ -68,7 +68,6 @@
   "Save the recording as": "Salva la registrazione come",
   "saved": "salvato",
   "Saved as {0}": "Salvato come {0}",
-  "Screen {0}: {1} × {2} px (key {0})": "Schermo {0}: {1} × {2} px (tasto {0})",
   "Scroll to zoom, drag to move, double-click to fit": "Scorri per lo zoom, trascina per spostare, doppio clic per adattare",
   "Settings for .{0}": "Impostazioni per .{0}",
   "settings page|Saving": "Salvataggio",
@@ -130,6 +129,7 @@
   "Window: the window you click": "Finestra: la finestra su cui fai clic",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Con entrambe disattivate, una cattura appare solo nella finestra, dove Salva con nome e Copia fanno il resto. Salva con nome offre sempre ogni tipo e qualsiasi cartella, qualunque cosa sia impostata qui.",
   "Write every picture to the folder below": "Scrivi ogni immagine nella cartella sotto",
+  "{0} (key {1})": "{0} (tasto {1})",
   "{0} recorded": "Registrato: {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

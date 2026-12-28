@@ -1,3 +1,356 @@
+#### 2026-12-28 *0.9.795*
+- **CI: iOS is built only for a mobile app.** A push to `main` starts the iOS
+  build when it changes an app made for iPhone or iPad (today ChatCube) or
+  code only iOS apps are made of, no longer for every change to shared code,
+  `CMakeLists.txt` or DemoApp. It takes two of the few Macs GitHub gives the
+  project, and its waiting jobs held up the other builds. A pull request gets
+  it with the label `ci:ios`, for the same changes or when somebody asks for
+  an iOS build; it can still be started by hand on any branch.
+- **CI: a change to ChatCube starts no iOS build either.** The iOS build runs
+  on `main` only when code that nothing but an iOS app is made of changes, and
+  otherwise when it is asked for: with the label `ci:ios` on a pull request,
+  or by hand - as before ChatCube is published for iPhone or iPad.
+- **Programs of the Linux packages start with the computer.** Their entry in
+  the startup list named the program itself, which does not find the package's
+  libraries, so nothing started. It now names the package's launcher script,
+  and an UltraStore runtime with its library path (`UltraCanvasLaunchAtLogin`
+  1.1.0; ChatCube, UltraToDo).
+- `LaunchAtLoginEntry::background` for a program without a window (on macOS
+  started as itself, not through `open`), `LaunchAtLoginAvailable(entry)`, and
+  `LaunchAtLoginArguments(entry)` to start now what the entry starts at the
+  next sign-in.
+
+#### 2026-12-28 *0.9.794*
+- **Charts write their numbers in the person's regional format.** Axis
+  labels, value labels, legends and tooltips read `100,00` where the decimal
+  mark is a comma; they had a point in every language. All chart types, the
+  chart engine's and the older ones. Whole numbers stay ungrouped, but for the
+  histogram's pixel counts, which take the region's group mark as well.
+  - A legend interval in brackets is `[0,5; 1,5]` where the comma is the
+    decimal mark, so its two numbers stay apart.
+  - New: `Plugins/Charts/UltraCanvasChartNumber.h` - `ChartNumber`,
+    `ChartNumberShort`, `ChartNumberText` - for a chart's own formatter.
+- **UltraAffiliates is built and packaged with the other applications.** The
+  affiliate programme of the ULTRA OS store has a window of its own
+  (`Apps/UltraAffiliates`, `BUILD_ULTRAAFFILIATES`), with a changelog and a
+  version of its own (`Docs/UltraAffiliates/`). Its client's test,
+  `UltraAffiliatesClientTests`, runs with the others.
+
+#### 2026-12-28 *0.9.793*
+- **`UltraCanvasHardwareInfo::GetComputerForm`**: whether the computer is a
+  laptop, a tablet, an all-in-one or a desktop (`ComputerForm`), from the
+  chassis type each platform spells in its own way. On Windows an all-in-one
+  and a hand-held now have a chassis type at all; it was left empty.
+- **Eleven clock designs on the gauge element.** `UltraCanvasGaugeDiagramElement`
+  in `GaugeMode::AnalogClock` takes `SetClockDesign`: a station clock, a minimal
+  one, Roman numerals, rings and flaps - until now UltraDesktop's own - and, new,
+  a pilot's watch, a Bauhaus dial, a sky with the sun and the moon, a clock
+  radio's red segments and plain figures. `SetClockSeconds(false)` leaves the
+  seconds out, `SetClockHours` counts 12 or 24, `SetClockCompact` makes the
+  classic dial fill the element. `UltraCanvasGaugeClockDesigns.h` lists them with
+  their names and ids; the demo shows them on **Gauges > Clocks**.
+- **`UltraCanvasGalleryPicker::SetPictureBackground`**: the ground the pictures
+  lie on, white until set. A title wider than its tile is drawn smaller, not cut.
+- **`UltraCanvasDesktopShell::ListScreens` says what a monitor is called.**
+  `DesktopScreenInfo::model` is the monitor's own name (`DELL U2720Q`), where
+  `name` is only its connection (`DISPLAY2`, `HDMI-1`), and
+  `DesktopScreenInfo::builtIn` marks the computer's own panel. From the EDID on
+  X11 and Windows, the compositor's word on Wayland, the display's name in
+  System Settings on macOS; empty where the monitor does not say.
+- **`UltraCanvasHardwareInfo::GetComputerModelName`**: the computer's model as
+  its owner knows it - `XPS 13 9310`, `ThinkPad X1 Carbon Gen 9` instead of
+  Lenovo's type number `20XW004AGE` - empty for a board's placeholder.
+  `SystemInfo::productFamily` is new with it (Linux and Windows).
+- **`UltraCanvasScreenPicture`: a screen drawn as what it is.** A monitor on
+  its stand, a laptop with its keyboard or a tablet (`ScreenPicture::ShapeOf`,
+  `Make`), its name as a person knows it (`TitleOf`) and its size, resolution
+  and DPI in words (`MeasuresOf`, `LineOf`), for every place where a screen is
+  chosen. What the screen shows is the caller's, up to the real capture of it
+  (`Capture`). Moved out of UOS-Settings, which draws its screens with it as
+  UltraSnip and ChatCube now do.
+- **Kanban board: "+ Add card" in the user's language.** The line at the foot
+  of each column was English whatever the language.
+- **`UltraCanvasDesktopShell::ListScreens` says how large a monitor is.**
+  `DesktopScreenInfo::widthMillimetres` and `heightMillimetres` are the size the
+  monitor reports, `DiagonalInches()` and `Dpi()` what follows from it (27.0
+  inches and 163 DPI for 597 x 336 mm and 3840 x 2160), `pixelWidth` and
+  `pixelHeight` the resolution in the monitor's own pixels, also on a scaled
+  Wayland output and a Retina display. On Windows and X11 from the EDID, on
+  Wayland from the compositor, on macOS from Quartz. 0 where the monitor gives
+  no size, sends an aspect ratio in its place, or the platform made one up.
+- **Settings page kit: icons and cards.** `AddSection(id, text, iconFile)` puts
+  a coloured icon before a section's name, `MakeCard` makes the framed box of a
+  group of settings, and `SelectPage` scrolls the page's row into view - with
+  several sections open it could stay below the tree's edge.
+- **Gallery picker: small galleries as a choice.** A title that is wider than
+  its tile runs over several lines where the tile has room, `SetSpacing` and
+  `WidthFor(columns)` fit a gallery into a form, and a disabled gallery is
+  grayed out and takes no click or key.
+- **Colour swatch bar: a round "automatic" swatch.** It was drawn square
+  whatever `cornerRadius` said, so its corners stuck out of a round ring.
+- **Wayland: a window shown again after `Hide()` keeps its name.** The
+  compositor forgets a window's title, application id and size limits when it
+  is hidden; the window now says them again, so a program that goes to the
+  background and comes back is no nameless entry on a taskbar.
+- **X11: windows fit a second monitor of another scale.** On a laptop with a
+  170 DPI panel and a 93 DPI monitor beside it, a window made for the monitor
+  was sized with the laptop's scale: the desktop there left the right and the
+  bottom of the screen black, and a board on it was far too large. A window
+  placed before it is shown now has its size in the pixels of the monitor it
+  goes to.
+
+#### 2026-12-28 *0.9.792*
+- **Album widget: a scroll that never waits for a picture**
+  (`AlbumConfig::decodeInBackground`, off by default). Tiles are decoded on
+  worker threads to the screen's own pixels, the ones a scroll reaches next
+  beforehand, and copied instead of resampled. A thumbnail made for a tile far
+  out of view no longer repaints the album.
+- **New `UltraCanvasPictureDecodeQueue`**: that background decoding for any
+  view that scrolls through pictures.
+- **The photo library shares, deletes and marks favourites**
+  (`UltraCanvasPhotoLibrary::Perform`, `CanPerform`), on Android.
+- **Media viewer, phone layout: "Fit to screen"** in the menu, only while the
+  picture is enlarged or reduced (`IsZoomedToFit()`).
+- **Android: a frame reaches the screen with less work**, the copy no longer
+  checking each pixel for the log.
+- **Android apps built from `main` are signed with one fixed key**, so a new
+  version installs over the old one instead of asking to uninstall it first.
+  The key is kept in two repository secrets and never reaches a pull request;
+  `scripts/android-make-signing-key.sh` makes it. Until the secrets are set
+  every build is signed with a key of its own, as before.
+- **Each GitHub release carries UltraAlbum, ChatCube and MobilePC for
+  Android** (`<App>-Android-arm64.apk`), once the signing key is set.
+- **An app can be registered with Google's developer verification**: an
+  `adi-registration.properties` beside its manifest goes into the APK, where
+  Google looks for it. The packaging README says what to do and what an
+  account needs.
+- **Donut chart: the number in the middle no longer vanishes** where the
+  system has a wider font in place of Arial (Linux without the Liberation
+  fonts). A number a little too wide for the hole is drawn smaller, down to
+  three quarters of its size.
+- **Android: an application follows the phone's dark mode and text size**
+  (Settings, Display, Font size), at its start and when they are switched, as
+  it did on the desktops and on iOS. An app with a manifest of its own adds
+  `uiMode|fontScale` to `configChanges`; without them Android restarts it.
+- **The media viewer's phone layout uses the theme's text sizes.** Its header,
+  menu and bar were a third too large: sizes meant as screen units were taken
+  as points.
+- **The album widget's grid fills its width.** The rest of dividing it by the
+  columns was left empty at the right edge, up to six pixels with seven.
+- **Album widget: one item per row can show each picture whole**
+  (`AlbumConfig::wholeAtOnePerRow`), and a thumbnail drawn larger than it was
+  made for asks for a sharper one (`AlbumItem::thumbnailSide`,
+  `onSharperThumbnailNeeded`).
+
+#### 2026-12-28 *0.9.791*
+- **A Base64 text cut short could end the application.** `Base64Decode` threw
+  for two or three characters ending in `=` - `i==` as the picture of an
+  OpenDocument drawing (found by the fuzzer in CI), as an encoded word in an
+  e-mail's subject, or in a messenger's data. It now answers what is there.
+- **An EPS file could take all the memory there is.** An `.eps` is a program,
+  and one of 1.9 KB that saved a growing path in a loop used more than 12 GB
+  (found by the fuzzer in CI). What a program keeps - paths, saved states,
+  arrays, dictionaries, strings, names - is now limited to 256 MB; beyond that
+  it ends with a warning and what it has drawn so far is shown, as when it
+  runs out of operators.
+  - Copying large objects counts towards the operator budget, so a file of
+    such copies ends within seconds instead of running for hours.
+  - No longer a crash: procedures or arrays nested without end, two names
+    standing for each other, a procedure that holds itself, an array,
+    dictionary or procedure changed while it is being read, a color image
+    of no components, an image of no bits.
+  - A dictionary that holds itself, as many programs' prologs define, was
+    leaked every time the picture was drawn.
+  - `EPSLimitsTest` keeps each of these; 30 files from gnuplot, Graphviz,
+    Matplotlib, ImageMagick, Ghostscript and the repository draw exactly as
+    before.
+- **`UltraCanvasFilerWidget`: the hover strip's tips and what a *Compress* entry
+  stores with each file are translated** ("Copy to clipboard (Ctrl+C)",
+  "Each file: own modification time, own permissions; links as links").
+- **`FileLockText` answers in the user's language** ("In use by Firefox (1234)
+  (cannot be replaced)"): the padlock's hover text and the Attributes window of
+  UltraFiler.
+- **A cloud call's failure says why in the user's language.**
+  `UltraCloud::Result` carries the message twice: `message` in English, for a
+  log, a bug report and a test, and `localMessage`; `ShownMessage()` is the
+  one for a window. What a server said is in both, word for word.
+  - `TrBoth` / `LocalisedText` (UltraLocalisation) build such a pair;
+    `extract_ui_strings.py` collects its texts.
+  - `UltraNet_ResultText` (`UltraNetResultText.h`), `VirtualFSResultText`
+    (`UltraCanvasVirtualFSText.h`) and `UltraVault::UnlockStatusText`
+    (`UltraVaultText.h`) put a network, a file system and a vault result into
+    words; all three are header-only, so the modules still link no
+    translations.
+  - The messages of phones and cameras (`UltraCanvasPortableDevices`) are
+    translated.
+- **`UltraCanvasFilerWidget`: file types read as people write them, in every
+  language.** A type that is no format's own name has a whole description:
+  "Text File" instead of "Text Text", "Java Archive" instead of "Java Archive
+  Archive", "TrueType Font" instead of "TrueType Font Font", "Dynamic Link
+  Library", "Installer", "C++ Source".
+
+#### 2026-12-28 *0.9.790*
+- **GitHub keeps the releases of the newest versions only.** Every version of
+  `main` is a release of about 1 GB, and none was ever removed: 365 of them,
+  342 GB. Every six hours `.github/workflows/release-prune.yml`
+  (`scripts/prune_releases.py`) now deletes all but the newest five versions
+  and the newest two that begin a series (`x.y.0`). The tags stay, and so do
+  the releases that are not versions, whose files applications download
+  (`translation-models-r1`, `whisper-server-v1.9.0-r1`). A link to an older
+  version's release page or archive on GitHub no longer works; the SDK
+  website is not touched.
+- **UltraIM: an account's profile says when the link for its e-mail address or
+  the code for its phone number could not be sent.**
+  `UltraIMAccountProfile::emailLinkFailed` and `phoneCodeFailed`, and a
+  `ProfileChange` event when the service says so after a sign-in or a changed
+  address or number; `UltraIM_ResendContactCode` fails then. Plug-in interface
+  25: provider modules are rebuilt with the application.
+
+#### 2026-12-28 *0.9.789*
+- **pixman's source no longer comes from one server only, and an incomplete set
+  of the macOS libraries' sources is no longer kept as a complete one.**
+  `gitlab.freedesktop.org`, pixman's single address, sent a page in the
+  archive's place on pull request #1691, and the macOS build failed for want
+  of 800 KB. `scripts/vcpkg_seed_gnu_sources.py` now takes it from copies on
+  GitHub first, as freetype and fontconfig already: byte for byte the same
+  file, since vcpkg's SHA512 decides. The macOS, iOS and Android libraries all
+  use it.
+  - vcpkg ends a download-only run with success whatever is missing, so CI
+    saved its source cache without pixman, and no later run would have filled
+    the gap. `scripts/macos-deps.sh` now reads vcpkg's log, names the libraries
+    whose source is missing and fails, so only a complete set is saved.
+  - What the mirrors deliver goes into that source cache too, where vcpkg
+    would not have added it.
+- **The module registry lists only modules, and every module.**
+  `Masterfile_modules.md` no longer counts the plug-ins and NetworkMonitor as
+  modules of their own: both are now sections of the UltraCanvas entry (§1),
+  and the modules after them are renumbered (UltraNet §4 to AudioFX §20);
+  every reference to a registry section number in the docs and sources
+  follows. PixelFX (§21), IODeviceManager (§22, until now a part of the
+  UltraCanvas entry) and SmartHome (§23) are registered as modules of their
+  own.
+- **Every plug-in is named in the registry.** The old plug-in entry named
+  eight folders, one of which does not exist; §1's *Plug-ins section* now
+  describes all sixteen folders of `UltraCanvas/Plugins/` - elements,
+  file formats, module providers - with how each is reached and its docs.
+- **AGENTS.md lists every module** (it named seven of the twenty-three), with
+  its registry section, and the parts inside UltraCanvas an agent must not
+  rebuild: the plug-ins, NetworkMonitor and the framework services.
+- **New: `Docs/Modules/ModuleOverview.md`**, every ULTRA OS module besides
+  UltraCanvas in one table - a line each and its registry section - followed
+  by a section per module: purpose, what it offers, what it is built on, its
+  status and where its code and docs are.
+- **UltraDatabase's drivers are where the docs say.** The registry and the
+  module's README put the drivers "under `Plugins/UltraDatabase/`" behind an
+  `IDatabaseDriverPlugin`; that directory does not exist and the interface is
+  `IUltraDbDriverPlugin`. Every driver is compiled into the module from
+  `UltraCanvas/core/UltraDatabase/`; loadable driver plug-ins are planned.
+  The registry also listed asynchronous queries as planned - they are built
+  (`UltraDb_QueryAsync`); connection pooling is what is still to come.
+
+#### 2026-12-28 *0.9.788*
+- **`UltraCanvasPaintSurface`'s loupe crosshair meets the pixel at its centre.**
+  The diagonals run up to the corners of that image pixel, at whatever size it is
+  shown, and cover none of it. They stopped 8 view pixels from the centre at every
+  zoom. `SetLoupeCrosshair(show, gap)` counts `gap` from the pixel's corners now,
+  and its default is 0.
+- **`UltraCanvasRasterDocument::FlipSelection(horizontal)`** mirrors the active
+  layer's selected pixels inside the selection's bounds, and the selection with
+  them, as one undo step. It returns false without a selection or on a locked
+  layer. `FlipHorizontal` / `FlipVertical` still turn the whole image.
+- **A toolbar item removed while it was in the overflow menu was read after it
+  was freed.** `UltraCanvasToolbar` keeps the items that do not fit in a list of
+  their own, and `RemoveItem`, `RemoveItemAt` and `ClearItemBadge` left them in
+  it, so the next layout touched an element that no longer existed. An element
+  the program itself kept stayed hidden for good.
+- **Tab designs, and a gallery to pick one from.** `UltraCanvasTabDesign.h` has
+  six looks for a tab strip - filled capsule, outlined capsule, boxes, a line
+  below or above the open tab, rounded tabs - in the theme's colours, in every
+  one of which the open tab can be told at a glance, in a light, a dark and a
+  high contrast look. `ApplyTabDesign` puts one on a strip;
+  `CreateTabDesignPicker` is the control for a settings page, each design shown
+  by an example strip, and `MakeTabDesignPage` the whole page for a settings
+  window.
+- **`UltraCanvasTabbedContainer`:** the Modern style's line can sit at the
+  strip's outer edge (`SetActiveTabIndicatorEdge`), and the open tab's unsaved
+  dot can have a colour of its own (`SetActiveTabMarkerColor`) and its icon a
+  plate behind it (`SetActiveTabIconPlateColor`).
+- **`UltraCanvasGalleryPicker`:** screen readers read the picked tile and can
+  pick one; a gallery deeper in a scrolling page keeps the tile picked with the
+  keys in view.
+- **A web form's own texts are translated.** What a control says when the page
+  names nothing - "Submit", "Reset", "Choose file", "No file chosen" - and the
+  web view's error page were English in every language.
+- A button or a list in a web page is as wide as its letters: the width was
+  taken from the bytes, so Cyrillic or Arabic made it twice as wide as needed.
+
+#### 2026-12-28 *0.9.787*
+- **Text in a text area was cut off on the right after the window was made
+  smaller.** The area learned its new width but kept the line breaks of the
+  old one whenever a container resized it through `SetBounds`, as the tabs do;
+  only tables were sized again. Every line is now laid out again when the area
+  has another width than it was laid out for - a smaller or larger window, a
+  scrollbar that comes or goes, a wider line-number gutter - in plain text and
+  in Markdown, and the line at the top of the view stays there.
+  `TextAreaResizeWrapTest`.
+  - A new area whose text needed the scrollbar no longer runs its first frame's
+    lines underneath it.
+
+#### 2026-12-28 *0.9.786*
+- **UltraCloud: a stored file for somebody without an account**
+  (`CloudService::HandOver`, `FetchHandedOver`, `TakeBack`; the provider
+  interface `IHandOverProvider`): a word one copy of an application passes to
+  another, not a link for a browser. `StorageUsage::handOverBytes` is the
+  largest such file, `ResultCode::NotInPlan` the answer when the account's plan
+  has none of it. The ULTRA OS Cloud offers it.
+- **UltraCloud tells how far a transfer is** (`SetThreadTransferProgress`).
+- **UltraCloud: a slow upload is not lost when the sign-in runs out meanwhile.**
+  A file that took longer than the access token lasts was refused after it was
+  through, and had to be sent again. The token is now renewed and the service
+  asked once more.
+- **UltraCloud: two transfers at once no longer end a sign-in.** Both renewed
+  the token with the same refresh token, which a service may answer by ending
+  the sign-in; now one renews and the other waits for it. A renewal without a
+  network reads as "no network", no longer as "sign in again".
+- **UltraIM: a storage for files too large for a network**
+  (`IUltraIMFileStore`, `UltraIM_SetFileStore`), given by the application.
+  ChatCube Direct uses it for files over 64 MiB. Provider modules built before
+  this have to be built again (plug-in ABI 23).
+
+#### 2026-12-27 *0.9.785*
+- **A finished release build is no longer refused by GitHub (403).** The tag of
+  a version was made when its release build published, hours after the version's
+  commit. GitHub allows that only while a branch still has the same workflow
+  files as the commit, so a change to `build.yml` on `main` in between could
+  stop it: 0.9.730, 0.9.734, 0.9.735 and 0.9.764 were built on every platform
+  and never released. `changelog-fold.yml` now makes the tag together with the
+  version's commit, and the release build uses it.
+- **A release build that GitHub had no macOS machine for is tried again.** The
+  workflow that repeats such builds (`build-result.yml`) goes by the events
+  GitHub sends when a Build run ends, and GitHub sends none for a release
+  build, which `changelog-fold.yml` starts with the repository's own token: 20
+  of the 46 release builds that failed between 2026-11-26 and 2026-12-25 had
+  only lost their macOS job that way, and nobody repeated them.
+  `scripts/rerun_dropped_builds.py` now looks for them itself, whenever a
+  Build run ends and once an hour, and gives them the same six attempts.
+  - Only the newest dropped version is repeated, and none once a later build
+    of `main` has published: each version has the changes of those before it.
+  - GitHub's "Latest" release is the newest version, also when an older one
+    is made after it.
+
+#### 2026-12-27 *0.9.784*
+- **UltraIM: the earlier chats on a device that was linked** (plug-in
+  interface 23). `UltraIM_RequestHistory(provider, scope, cb)` asks another
+  of the account's devices for what was written before this one was linked
+  (`UltraIMHistoryScope::Everything`, `Recent`, or `Nothing` to call it
+  off), `UltraIM_GetHistoryState` says where that stands
+  (`UltraIMHistoryState`) and a `HistoryChange` event says when it changes
+  and which chat got earlier messages. `UltraIM_DownloadAttachment` fetches
+  the file of such a message from another device (`NotConnected`: none can
+  be reached; `NotFound`: none of those has it). `catchingUp` says that a
+  device which was away for long is fetching what it missed. Modules built
+  for interface 22 are skipped until they are rebuilt.
+
 #### 2026-12-27 *0.9.783*
 - **A donut's centre number no longer disappears with a long caption**: a
   caption too wide for the hole took the number with it, so a word that is

@@ -5,6 +5,7 @@
 // V1.1.0: legend: migrated to the shared ChartLegend component
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasDumbbellChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasTextUtils.h"   // TryParseFloat - dot-decimal, non-throwing
 
 #include <cstdio>
@@ -533,10 +534,7 @@ namespace UltraCanvas {
         // valueFormat is supplied by the caller; guard the buffer and fall back on a
         // plain rendering when the format produces nothing usable.
         int written = std::snprintf(buffer, sizeof(buffer), valueFormat.c_str(), value);
-        if (written <= 0) {
-            std::snprintf(buffer, sizeof(buffer), "%.1f", value);
-        }
-        return std::string(buffer);
+        return written > 0 ? ChartNumberText(buffer) : ChartNumber(value, 1);
     }
 
     std::string UltraCanvasDumbbellChart::TruncateToWidth(IRenderContext* ctx, const std::string& text,

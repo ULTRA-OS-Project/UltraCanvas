@@ -5,12 +5,13 @@
 // the settings-folder override, the fallback walk, the base sets from a
 // catalogue and from code, Language.conf and the language choice, the
 // plural rules, the change handlers, and the catalogue's own round trip.
+// Version: 1.4.0 - TrBoth
 // Version: 1.3.0 - whole numbers, percent, file sizes, dates and times; formats= in Language.conf; the system's
 //                  formats (an override, the POSIX variables)
 // Version: 1.2.0 - numbers in the language: separators, grouping, FormatNumber, ParseNumber; TrF's double
 // Version: 1.1.0 - the added plural rules
 // Version: 1.0.0
-// Last Modified: 2026-11-02
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -162,6 +163,16 @@ int main() {
     Check(TrF("Deleted {0} of {1}", std::string("a"), "b") == "a von b gelöscht", "TrF with strings");
     Check(TrF("{0} and {1}", 2.5, true) == "2,5 and true", "TrF: a double with the language's decimal comma, a bool");
     Check(TrF("{0} {1}", 1) == "1 {1}", "a missing argument leaves its placeholder");
+    {
+        // Both languages, an argument that has both, and plain text.
+        const LocalisedText inner = TrBoth("Deleted {0} of {1}", 1, 3);
+        Check(inner.english == "Deleted 1 of 3" && inner.local == "1 von 3 gelöscht", "TrBoth keeps the English");
+        const LocalisedText outer = TrBoth("{0}: {1}", inner, "a {0} b");
+        Check(outer.english == "Deleted 1 of 3: a {0} b" && outer.local == "1 von 3 gelöscht: a {0} b",
+              "TrBoth: each text goes into its own language, and is not filled in again");
+        const LocalisedText plain = std::string("550 Permission denied");
+        Check(plain.english == plain.local && plain.local == "550 Permission denied", "a plain text is the same in both");
+    }
     // ===== NUMBERS IN THE LANGUAGE =====
     {
         using L = UltraLocalisation;

@@ -39,6 +39,15 @@ says what it does.
 | Pencil (*Edit*) | everything about the task, in the task dialog (open tasks) |
 | Bin (*Delete*) | deletes the task and the files attached to it, after asking |
 
+**On the ULTRA OS desktop.** The desktop's own button for UltraToDo (the
+tools under the desktop numbers) shows it as a board: without a frame, over
+the whole space between the bars, as the Sticker board and the widgets. The
+same button hides it, as do Escape, opening another board and the cross at
+the top right; *Quit* beside the cross ends the program. Hidden, it goes on giving
+its reminders. Started in any other way - from the Applications window, a
+file manager, a prompt - UltraToDo is a window with a frame, and turns back
+into one when it was a board.
+
 **Columns.** A window wide enough for two panels side by side shows the
 list in columns - one below about 900 px, then two, three, up to four,
 sharing the width. The columns are filled one after the other: the most
@@ -245,7 +254,15 @@ several is read as it was, one reminder and one alarm a task.
 UltraToDo                the window
 UltraToDo --background   no window: the daily check, the reminders and alarms run
 UltraToDo --version
+UltraToDo --board <x>,<y>,<width>,<height>        a board without a frame, there
+UltraToDo --move-board <x>,<y>,<width>,<height>   moves the board, if it is open
+UltraToDo --hide-board                            hides it, if it is open
 ```
+
+The last three are what the ULTRA OS desktop asks with: the place in the
+pixels of the screen, the size in the window's own units
+(`core/ToDoBoard.h`). They reach the copy that is running; without one,
+`--board` starts it, and the other two do nothing.
 
 One copy runs per user: a second start brings the running one forward.
 

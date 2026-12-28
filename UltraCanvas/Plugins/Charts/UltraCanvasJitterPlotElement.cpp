@@ -56,6 +56,7 @@
 //   1.2.0 - Beeswarm packing implementation.
 
 #include "Plugins/Charts/UltraCanvasJitterPlotElement.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasTooltipManager.h"
 #include <cmath>
 #include <algorithm>
@@ -826,10 +827,7 @@ void UltraCanvasJitterPlotElement::RenderJitterAxes(IRenderContext* ctx) {
         ctx->DrawLine({cachedPlotArea.x - 5, y}, {cachedPlotArea.x, y});
 
         // Label del valor
-        std::ostringstream oss;
-        oss << std::fixed << std::setprecision(1);
-        oss << value;
-        std::string label = oss.str();
+        const std::string label = ChartNumber(value, 1);
 
         Size2Di yDim = ctx->GetTextLineDimensions(label);
         int txtW = yDim.width;
@@ -998,9 +996,7 @@ void UltraCanvasJitterPlotElement::RenderNationalAverageLine(IRenderContext* ctx
     // Label del promedio
     ctx->SetTextPaint(Color(80, 80, 80, 255));
     ctx->SetFontSize(9.0f);
-    std::ostringstream oss;
-    oss << "Avg: " << std::fixed << std::setprecision(2) << nationalAverage;
-    ctx->DrawText(oss.str(), {static_cast<double>(cachedPlotArea.x + cachedPlotArea.width - 55), static_cast<double>(avgY - 15)});
+    ctx->DrawText("Avg: " + ChartNumber(nationalAverage, 2), {static_cast<double>(cachedPlotArea.x + cachedPlotArea.width - 55), static_cast<double>(avgY - 15)});
 }
 
 void UltraCanvasJitterPlotElement::RenderChart(IRenderContext* ctx) {
@@ -1932,10 +1928,9 @@ bool UltraCanvasJitterPlotElement::HandleChartMouseMove(const Point2Di& mousePos
         if (dist < closestDist) {
             closestDist = dist;
             std::ostringstream oss;
-            oss << std::fixed << std::setprecision(2);
             oss << "Estado: " << pp.category << "\n";
             oss << "Region: " << pp.region << "\n";
-            oss << "Score: " << pp.value;
+            oss << "Score: " << ChartNumber(pp.value, 2);
             closestTooltip = oss.str();
         }
     }
@@ -1960,13 +1955,12 @@ std::string UltraCanvasJitterPlotElement::GenerateTooltipContent(
     const ChartDataPoint& point, size_t index) {
     
     std::ostringstream oss;
-    oss << std::fixed << std::setprecision(2);
-    
+
     if (!point.category.empty()) {
         oss << "Category: " << point.category << "\n";
     }
     
-    oss << "Value: " << point.y;
+    oss << "Value: " << ChartNumber(point.y, 2);
     
     if (!point.label.empty()) {
         oss << "\nLabel: " << point.label;

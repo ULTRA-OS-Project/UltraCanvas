@@ -110,6 +110,15 @@
    "components": []
   },
   {
+   "id": "app.ultraaffiliates",
+   "name": "UltraAffiliates",
+   "kind": "app",
+   "description": "Affiliate programme",
+   "icon": "UltraAffiliates",
+   "internal": false,
+   "components": []
+  },
+  {
    "id": "app.ultraalbum",
    "name": "UltraAlbum",
    "kind": "app",

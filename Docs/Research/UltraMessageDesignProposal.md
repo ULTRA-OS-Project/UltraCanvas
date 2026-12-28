@@ -6,7 +6,7 @@ adapter framework, `freedesktop-notifications`, `windows-notification-listener`,
 `ultramail` and the `UltraCanvasMessageCenter` element (§11) are built. The
 rest of Phases 2–4 remains the plan. `Docs/Modules/UltraMessage/README.md`
 documents what is built.
-**Registry entry:** `Masterfile_modules.md` §13
+**Registry entry:** `Masterfile_modules.md` §12
 **Companion:** [UltraScriptSpecification.md](UltraScriptSpecification.md) — the
 scripting language, a separate module and a client of this one; §12 draws the
 boundary, its §17 says how it uses the channel
@@ -50,7 +50,7 @@ subscriber.
   Telegram, MQTT and the rest come in through **UltraNet** (and the app
   engines built on it); UltraMessage only redistributes what they fetched.
 - Not a scripting language, and not the home of anything scripting-shaped.
-  UltraScript is its own module (`Masterfile_modules.md` §14): it parses and
+  UltraScript is its own module (`Masterfile_modules.md` §13): it parses and
   runs scripts, records user actions and owns the in-process object model of
   windows and elements. When one of its scripts reaches into *another*
   application, the verbs it calls are ordinary UltraMessage commands (§6);
@@ -670,7 +670,7 @@ sections filter one list rather than hold four.
 [`UltraScriptSpecification.md`](UltraScriptSpecification.md) is the
 scripting language of the ULTRA OS stack: three syntax styles, an automatic
 recorder, an SDEF-compatible dictionary, a parser and executor, and a Script
-Editor. It is a **separate module** (`Masterfile_modules.md` §14) and a
+Editor. It is a **separate module** (`Masterfile_modules.md` §13) and a
 **client** of this one. The two meet on one primitive — a per-user broker
 with app identity, addressed request and reply, and subscriptions — and on
 nothing else. Building that primitive twice would be the mistake; putting
@@ -736,7 +736,7 @@ only the resulting invocations.
 
 | Phase | Deliverable | Depends on |
 |---|---|---|
-| **0** | This document; `Masterfile_modules.md` §13 | — |
+| **0** | This document; `Masterfile_modules.md` §12 | — |
 | **1 — Channel** | `UltraMessage` target: types, envelope, wire format, local-socket transport with broker election on Linux/macOS/Windows, `Connect`/`Post`/`PostRecorded`/`Request`/`Reply`/`Subscribe`, UI-thread delivery, `AddFdWatch` path on Linux, journal on UltraDatabase with FTS, `Query`/`MarkRead`/`Dismiss`, schema registry with the well-known topics, `ultramsg` CLI, `Tests/UltraMessage` (two-process tests through the CLI, single-process tests through an in-process broker) | UltraDatabase, UltraCanvasJSON |
 | **2 — Feed** | Adapters: freedesktop-notifications (server + monitor mode) *built*, ultramail (UltraMail publishes, and notifies of new mail) *built*, windows-notification-listener *built*, apple-mail, telegram; presenters - an application's `system.notification` on screen through the platform's notification service: freedesktop-presenter *built*, windows-presenter *built*, macos-presenter *built*; the toast host for where UltraMessage is the notification server (`UltraCanvasNotificationToastHost`, in the ULTRA OS desktop) *built*; `UltraCanvasMessageCenter` element *built*; DemoApp page *built*; `Docs/Modules/UltraMessage/README.md` *written* | Phase 1, UltraNet, UltraVault |
 | **3 — Commands** | `RegisterCommand`/`ListCommands`/`Invoke`, dictionaries as manifests, consent store and prompt, the `app.command.echo` topic and the recorder role, dbus-export + dbus-invoke, apple-events-invoke + apple-events-export, copydata; UltraFiler/UltraViewer/UltraMail register their first verbs (`open`, `export`, `send`) | Phase 1. Built when UltraScript or an AI agent needs it, never ahead of Phase 2 |

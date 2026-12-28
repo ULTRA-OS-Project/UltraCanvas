@@ -11,7 +11,7 @@ formats, and does not re-decode on every frame the way an ad-hoc
 
 | Element | What it is for | Callbacks |
 |---|---|---|
-| [`UltraCanvasAlbum`](../Elements/UltraCanvasAlbum.md) | A gallery or a timed slideshow | `SetItemSections`, `onThumbnailNeeded`, `onItemClicked`, `onItemPressed`, `onLinkClicked`, `onItemActivated`, `onItemsReordered`, `onItemRemoved` … (+8 inherited) |
+| [`UltraCanvasAlbum`](../Elements/UltraCanvasAlbum.md) | A gallery or a timed slideshow | `SetItemSections`, `onThumbnailNeeded`, `onSharperThumbnailNeeded`, `onItemClicked`, `onItemPressed`, `onLinkClicked`, `onItemActivated`, `onItemsReordered` … (+8 inherited) |
 | [`UltraCanvasAudioPlayerElement`](../Elements/UltraCanvasAudioPlayerElement.md) | Video / audio playback | `onPlay`, `onPause`, `onStop`, `onSeek`, `onEnded`, `onFileOpened`, `onOpenCancelled` (+8 inherited) |
 | [`UltraCanvasAudioRecorderElement`](../Elements/UltraCanvasAudioRecorderElement.md) | Video / audio capture | `onRecordStarted`, `onRecordStopped`, `onBufferReady`, `onSaved`, `onSaveCancelled`, `onDiscarded`, `onPermissionChanged` (+8 inherited) |
 | [`UltraCanvasBadge`](../Elements/UltraCanvasBadge.md) | Count or status pill | `onClick` (+5 inherited) |

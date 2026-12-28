@@ -10,6 +10,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineLineChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include <algorithm>
 #include <limits>
 #include <sstream>
@@ -801,9 +802,7 @@ int LimitDecimals(double spread) {
 }
 
 std::string FormatLimit(double value, int decimals) {
-    char buffer[64];
-    std::snprintf(buffer, sizeof(buffer), "%.*f", decimals, value);   // locale-ok: display text
-    return buffer;
+    return ChartNumber(value, decimals);
 }
 
 } // namespace

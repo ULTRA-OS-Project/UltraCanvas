@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.22 - UltraIM_SetFileStore, UltraIM_GetFileStore: a storage for files too large for a network's own way
+// Version: 0.1.13 - the history from another device of the account: UltraIM_RequestHistory, _GetHistoryState
 // Version: 0.1.12 - a logout confirmed by an authenticator's code: UltraIM_LogOutDevice and _AskBackIn take the
 //                   code; UltraIM_StartLogOutCodeSetup, _FinishLogOutCodeSetup, _RemoveLogOutCode
 // Version: 0.1.10 - a device removed, signed out or logged out, and the spare key: UltraIM_GetDeviceSafety,
@@ -32,7 +34,7 @@
 // Version: 0.1.2 - UltraIM_ResendAuthCode
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -360,6 +362,9 @@ void UltraIM_SetSignInProtection(const std::string& providerId, const UltraIMPro
 // when opened; a changed phone number gets a code (emailVerified /
 // phoneVerified in the profile say when): UltraIM_VerifyContact sends the
 // phone's code back, UltraIM_ResendContactCode asks for a new link or code.
+// One that could not be sent is said at once: ResendContactCode fails, and
+// after a changed address or number the profile's emailLinkFailed or
+// phoneCodeFailed is set (a ProfileChange event says so).
 // UltraIM_SetRecoveryEnabled turns recovery on - the address confirmed - or
 // off. On a computer without the account, UltraIM_StartRecovery(provider,
 // server, the e-mail address) has a link e-mailed to it; UltraIM_FinishRecovery
@@ -368,6 +373,13 @@ void UltraIM_SetSignInProtection(const std::string& providerId, const UltraIMPro
 // AuthFailed when the recovery expired - and UltraIM_SignIn signs in with
 // what it stored. The challenge looks the same for an address the service
 // does not know; such a recovery simply never gets approved.
+// A device that has the account and is none of its devices - the main one is
+// another (UltraIMDeviceSafety::isNotListedHere) - recovers that account the
+// same way: it keeps what it has, and is the main device once signed in. It
+// shows the service that it has the account, so this does not need recovery
+// turned on - the challenge says that the link was sent (linkSent) - and is
+// told why when it cannot be: no confirmed address, or not that one, or an
+// e-mail that could not be sent (PluginError).
 void UltraIM_VerifyContact(const std::string& providerId, UltraIMContactChannel channel, const std::string& code,
                            UltraIMResultCallback onResult);
 void UltraIM_ResendContactCode(const std::string& providerId, UltraIMContactChannel channel,
@@ -394,7 +406,9 @@ void UltraIM_FinishRecovery(const std::string& providerId, const UltraIMRecovery
 // says where the pairing stands - and UltraIM_ConfirmDeviceLink is the
 // owner's answer where a step asks (Compare, Approve); false, like
 // UltraIM_CancelDeviceLink, ends the pairing. When the new device's pairing
-// is Done the account is on it, and UltraIM_SignIn signs in. A DevicesChange
+// is Done the account is on it, and UltraIM_SignIn signs in. (The new device
+// has no account yet - or this one, and is not listed: isNotListedHere. It
+// keeps its chats.) A DevicesChange
 // event says that the list changed - with the id of a device that was just
 // linked, so that the owner is told on every device.
 void UltraIM_FetchDevices(const std::string& providerId, UltraIMDevicesCallback onResult);
@@ -429,6 +443,7 @@ UltraIMDeviceLink UltraIM_GetDeviceLink(const std::string& providerId);
 //                            (UltraIMDeviceSafety::logOutAddress); Ok says
 //                            the link was sent, and nothing is logged out
 //                            before it is used. A DevicesChange event follows.
+//                            PluginError says it could not be sent.
 //                            An owner who set up an authenticator for it
 //                            (UltraIMDeviceSafety::logOutByCode) confirms it
 //                            with `code`, what the authenticator shows now:
@@ -468,6 +483,18 @@ UltraIMResult UltraIM_StartLogOutCodeSetup(const std::string& providerId, std::s
 void UltraIM_FinishLogOutCodeSetup(const std::string& providerId, const std::string& code,
                                    UltraIMResultCallback onResult);
 void UltraIM_RemoveLogOutCode(const std::string& providerId, UltraIMResultCallback onResult);
+
+// The history from another device of the account (UltraIMTypes.h:
+// UltraIMHistoryScope, UltraIMHistoryState). UltraIM_RequestHistory, on a
+// device of an account that is on others too - a device that was just
+// linked, above all: the messages from before are brought from one of the
+// other devices, the newest first, chat by chat. It goes on by itself -
+// across restarts, and whenever such a device can be reached - until all
+// that was asked for is here; HistoryChange events tell of it. Asking for
+// Everything after Recent brings the rest; Nothing calls it off (what is here
+// stays). Ok says it was begun, not that anything has arrived.
+void UltraIM_RequestHistory(const std::string& providerId, UltraIMHistoryScope scope, UltraIMResultCallback onResult);
+UltraIMHistoryState UltraIM_GetHistoryState(const std::string& providerId);
 
 // The spare key: so that a lost main device does not cost the account, one
 // linked device keeps a copy of the account's key that only a passphrase
@@ -518,6 +545,14 @@ void          UltraIM_SetPreviewMaker(UltraIMPreviewMaker maker);
 // file cannot be read); its size in outWidth / outHeight.
 std::string   UltraIM_MakePreview(const std::string& path, const std::string& mimeType, int maxSide,
                                   int& outWidth, int& outHeight);
+
+// ---- A storage for large files -----------------------------------------------------
+// The application's (IUltraIMFileStore); null: none, and a provider sends
+// what goes its own way. Installed before UltraIM_Initialize, so that a
+// transfer the last run did not finish goes on; it stays until another one is
+// installed, and is asked from the providers' threads.
+void          UltraIM_SetFileStore(std::shared_ptr<IUltraIMFileStore> store);
+std::shared_ptr<IUltraIMFileStore> UltraIM_GetFileStore();
 
 // ---- Helpers -----------------------------------------------------------------
 // A fresh client message id (a UUID v4).

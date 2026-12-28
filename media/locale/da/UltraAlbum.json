@@ -19,6 +19,7 @@
   "Choose more": "Vælg flere",
   "Choose photos": "Vælg billeder",
   "Days": "Dage",
+  "Favourite": "Favorit",
   "No access to your photos": "Ingen adgang til dine billeder",
   "No photos here": "Ingen billeder her",
   "No photos yet": "Ingen billeder endnu",
@@ -27,10 +28,16 @@
   "Reading your photos": "Læser dine billeder",
   "See your photos here": "Se dine billeder her",
   "Select": "Vælg",
+  "Select at most 1 photo at a time.": {
+    "one": "Vælg højst {n} billede ad gangen.",
+    "other": "Vælg højst {n} billeder ad gangen."
+  },
+  "That did not work for the selected photos.": "Det lykkedes ikke for de valgte billeder.",
   "The photos and videos you take appear here.": "De billeder og videoer, du tager, vises her.",
   "This photo cannot be opened. Its file may be gone.": "Billedet kan ikke åbnes. Filen findes måske ikke længere.",
   "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum kan endnu ikke læse billederne på denne enhed.",
   "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum må ikke læse billeder og videoer på denne enhed, så der er intet at vise.",
   "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum viser billederne og videoerne på denne enhed. De bliver på den: intet uploades.",
+  "Unfavourite": "Fjern favorit",
   "You have not chosen any photos for UltraAlbum.": "Du har ikke valgt nogen billeder til UltraAlbum."
 }

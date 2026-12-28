@@ -8,14 +8,17 @@ handed a request, a session or an account, so it could not use one.
 For a placement, each time:
 
 1. **Who may.** A campaign that runs, ticked this placement, promotes a
-   listing that is public, has budget left today and a balance.
+   listing that is public - or is a direct ad the operator confirmed
+   (direct.py), on a front page and in a list only - has budget left today
+   and a balance.
 2. **Is it relevant.** In a search, the listing must answer the search by
    the store's own rule (every word found in it) - or, when the campaign
    chose its own search words, one of them must match the search and the
    listing must still hold a fair share of what was searched (the relevance
    floor); a search the campaign excludes is never its. In a category, be of
-   the category; beside a listing, be of its category and not be it. Below
-   that an advertisement is not shown at any price.
+   the category - a direct ad, have chosen the list, or all of that shop's;
+   beside a listing, be of its category and not be it. Below that an
+   advertisement is not shown at any price.
 3. **Rank.** The offer times a quality figure: how often this listing was
    clicked in this placement, against a modest prior, so that a new
    campaign is neither favoured nor buried.
@@ -28,6 +31,8 @@ For a placement, each time:
 The shop's own results and their order are made first, elsewhere
 (store/queries.py), and are not touched: money moves no listing in them.
 
+Version: 0.8.0 - a product's advertisement only once confirmed
+Version: 0.7.0 - direct ads; the games shop's genres; open_place
 Version: 0.6.0 - a campaign's own search words and exclusions, the
                  relevance floor, an offer per place, the policy
 Version: 0.5.0
@@ -43,9 +48,9 @@ from django.db.models import Q, Sum
 from django.utils import timezone
 
 from ..store import constants
-from ..store.models import App, Release
+from ..store.models import App, Publisher, Release
 from . import services
-from .models import Balance, Campaign, DayCount, Placement, PolicyAcceptance, PolicyVersion, area_of, genre_of
+from .models import GAMES_AREA, Balance, Campaign, DayCount, DirectAd, Placement, PolicyAcceptance, PolicyVersion, area_of, areas_of, genre_of
 
 PRIOR_CLICKS, PRIOR_SHOWN = Decimal(1), Decimal(50)   # two clicks in a hundred, until the campaign has numbers of its own
 QUALITY_DAYS = 30
@@ -60,8 +65,13 @@ class Ad:
     why: list[str]
 
     @property
-    def app(self) -> App:
+    def app(self) -> App | None:
+        """The listing whose card it is; None: a direct ad's own card."""
         return self.campaign.app
+
+    @property
+    def direct(self) -> DirectAd | None:
+        return self.campaign.direct if self.campaign.is_direct else None
 
 
 def allowed(placement: Placement, results: int | None, count: int | None = None) -> int:
@@ -128,6 +138,15 @@ def _why(placement: Placement, q: str, category_name: str, beside: App | None) -
     return {}, ["It is shown on this page to everyone who opens it."]
 
 
+def list_names(area: str) -> dict[str, str]:
+    """The lists of a shop, by id: the app store's categories, the games'
+    genres, a shop's departments, categories, topics or genres (shops/)."""
+    from ..shops import constants as shops
+    if area == GAMES_AREA:
+        return constants.GENRE_NAMES
+    return shops.GENRE_NAMES.get(area, constants.CATEGORY_NAMES)
+
+
 def explain(placement: Placement, why: dict) -> list[str]:
     """The same sentences, from what a token carries."""
     if why.get("q"):
@@ -140,12 +159,14 @@ def explain(placement: Placement, why: dict) -> list[str]:
 
 
 def decide(placement_key: str, *, q: str = "", category: str = "", listing: str = "", os: str = "", country: str = "",
-           seen: tuple = (), skip: tuple = (), count: int | None = None, results: int | None = None, now: dt.datetime | None = None) -> list[Ad]:
+           seen: tuple = (), skip: tuple = (), count: int | None = None, results: int | None = None, direct: bool = True,
+           now: dt.datetime | None = None) -> list[Ad]:
     """The advertisements for one placement, best first. `results` is how
     many unpaid results the page has (a list, a search); `seen` the
     campaigns the device says have had their share; `listing` the app a
     detail page is about; `skip` the listings (app ids) not to advertise on
-    this page - the ones a short list already shows."""
+    this page - the ones a short list already shows; `direct` whether the
+    page can draw a direct ad's card."""
     if not services.enabled():
         return []
     placement = Placement.objects.filter(key=placement_key, state=Placement.OPEN).first()
@@ -160,9 +181,7 @@ def decide(placement_key: str, *, q: str = "", category: str = "", listing: str 
     words = q.split()
     if placement.page == Placement.SEARCH and not words:
         return []
-    from ..shops import constants as shops
-    # In a shop the category is its department, topic or genre (shops/).
-    category_name = (shops.GENRE_NAMES[placement.area] if placement.area in shops.GENRE_NAMES else constants.CATEGORY_NAMES).get(category, "")
+    category_name = list_names(placement.area).get(category, "")
     if placement.page == Placement.CATEGORY and not category_name:
         return []
     beside = None
@@ -173,31 +192,40 @@ def decide(placement_key: str, *, q: str = "", category: str = "", listing: str 
 
     # What may be advertised: a listed app, or a shop's live product - each in its own shop only.
     on_sale = App.objects.public().filter(visibility="listed", kind__in=constants.SELLABLE_KINDS).exclude(lifecycle="withdrawn")
-    campaigns = (Campaign.objects.filter(state=Campaign.ACTIVE, stopped=False, placements=placement, starts__lte=today, app__in=on_sale)
+    what = Q(app__in=on_sale) & (~Q(app__kind__in=constants.PRODUCTS) | Q(review__state=DirectAd.CONFIRMED))   # a product's, once the operator confirmed it
+    if direct and placement.page in (Placement.HOME, Placement.CATEGORY):
+        what |= Q(app__isnull=True, direct__state=DirectAd.CONFIRMED, publisher__state__in=Publisher.ADVERTISING)
+    campaigns = (Campaign.objects.filter(what, state=Campaign.ACTIVE, stopped=False, placements=placement, starts__lte=today)
                  .filter(Q(ends__isnull=True) | Q(ends__gte=today))
                  .exclude(pk__in=[pk for pk in seen if isinstance(pk, int)][:200])
-                 .select_related("app__publisher", "publisher").prefetch_related("app__releases__packages", "app__product", "keywords", "bids"))
+                 .select_related("app__publisher", "app__product", "publisher", "direct", "review").prefetch_related("app__releases__packages", "keywords", "bids"))
     policy = PolicyVersion.current()
     on_policy = set(PolicyAcceptance.objects.filter(version=policy.version).values_list("publisher_id", flat=True)) if policy else None
     floor_share = services.number("relevance_floor")
     eligible = []
     for campaign in campaigns[:500]:
-        app = campaign.app
         if on_policy is not None and campaign.publisher_id not in on_policy:
             continue   # the advertising policy in force is not accepted
-        if area_of(app) != placement.area:
+        if campaign.total_budget is not None and campaign.spent >= campaign.total_budget:
+            continue
+        if campaign.is_direct:
+            if placement.page == Placement.HOME or campaign.direct.in_list(placement.area, category):
+                eligible.append(campaign)
+            continue
+        app = campaign.app
+        if campaign.of_a_product and not campaign.review.confirmed:
+            continue   # its card is not the one the operator confirmed
+        if placement.area not in areas_of(app):
             continue   # an advertisement stays in the shop its listing is sold in
         if placement.page == Placement.SEARCH and not _in_search(campaign, app, words, floor_share):
             continue
-        if placement.page == Placement.CATEGORY and genre_of(app) != category:
+        if placement.page == Placement.CATEGORY and genre_of(app, placement.area) != category:
             continue
         if beside is not None and (app.pk == beside.pk or genre_of(app) != genre_of(beside)):
             continue
         if app.app_id in skip:
             continue
         if os and app.kind == "app" and not any(p.os == os for r in app.releases.all() if r.state == Release.PUBLISHED for p in r.packages.all()):
-            continue
-        if campaign.total_budget is not None and campaign.spent >= campaign.total_budget:
             continue
         eligible.append(campaign)
     if not eligible:
@@ -231,10 +259,11 @@ def decide(placement_key: str, *, q: str = "", category: str = "", listing: str 
         ranked.append((offer * quality, quality, offer, min(balance, budget - so_far), campaign))
     ranked.sort(key=lambda row: (row[0], row[4].pk), reverse=True)
 
-    chosen, apps = [], set()
-    for row in ranked:   # one advertisement per listing on a page
-        if row[4].app_id not in apps:
-            apps.add(row[4].app_id)
+    chosen, taken = [], set()
+    for row in ranked:   # one advertisement per listing on a page, one direct ad per advertiser
+        what = ("direct", row[4].publisher_id) if row[4].is_direct else ("app", row[4].app_id)
+        if what not in taken:
+            taken.add(what)
             chosen.append(row)
     ads = []
     for index, (rank, quality, offer, limit, campaign) in enumerate(chosen[:room]):
@@ -248,6 +277,15 @@ def decide(placement_key: str, *, q: str = "", category: str = "", listing: str 
         token_why, sentences = _why(placement, q, category_name, beside)
         ads.append(Ad(campaign, placement, price, services.make_token(campaign, placement, price, country[:2].upper(), token_why), sentences))
     return ads
+
+
+def open_place(placement_key: str, taken: int = 0) -> Placement | None:
+    """The placement, when a page may invite somebody to take a place in
+    it: it is open, and not all of its places are taken."""
+    if not services.enabled():
+        return None
+    placement = Placement.objects.filter(key=placement_key, state=Placement.OPEN).first()
+    return placement if placement is not None and taken < placement.slots else None
 
 
 def for_page(placement_key: str, **context) -> list[Ad]:

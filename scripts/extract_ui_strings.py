@@ -2,11 +2,11 @@
 """Rewrite the English source catalogues from the Tr() sites in the sources.
 
 Docs/UltraCanvas/UltraCanvasLocalisationProposal.md §8. Every call of
-Tr("..."), TrC("ctx", "..."), TrN("one", "many", n), TrNC("ctx", "one", "many", n) and TrF("...", ...)
+Tr("..."), TrC("ctx", "..."), TrN("one", "many", n), TrNC("ctx", "one", "many", n), TrF("...", ...) and TrBoth("...", ...)
 with a literal is a key:
 
 - the framework's (UltraCanvas/{include,core,dialogs,libspecific,OS,Plugins}),
-  and UltraCloud/ui's shared dialogs, go
+  and UltraCloud's (its shared dialogs and its failure messages), go
   into media/locale/en/Standard.json, which is maintained as well as
   generated: a key the sources use is added, nothing is ever removed, so
   the curated vocabulary (the proposal's Appendix A) stays for the
@@ -62,17 +62,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LOCALE = ROOT / "media" / "locale"
 # The framework, and the modules' shared dialogs every application that uses
-# the module shows (UltraCloud's account and picker dialogs: UltraFiler,
-# UltraPress): their texts are the standard set's.
+# the module shows (UltraCloud's account and picker dialogs, and why a cloud
+# call failed: UltraFiler, UltraPress): their texts are the standard set's.
 # UltraCanvas/dialogs is the framework's too (the curves, image export, CSV,
 # metadata and 3D model dialogs), and was left out until 2026-12: its texts
 # were never catalogued, so nothing there was translated.
 FRAMEWORK_DIRS = ["UltraCanvas/include", "UltraCanvas/core", "UltraCanvas/dialogs", "UltraCanvas/libspecific",
                   "UltraCanvas/OS",
-                  "UltraCanvas/Plugins", "UltraCloud/ui"]
+                  "UltraCanvas/Plugins", "UltraCloud"]
 SKIP_APPS = {"CSSLayoutTests"}
 LIT = r'"((?:[^"\\\n]|\\.)*)"'
-SITE = re.compile(r"(?<![A-Za-z0-9_:])(Tr|TrC|TrNC|TrN|TrF)\s*\(")
+SITE = re.compile(r"(?<![A-Za-z0-9_:])(Tr|TrC|TrNC|TrN|TrF|TrBoth)\s*\(")
 SOURCE_SUFFIXES = (".cpp", ".h", ".mm", ".hpp")
 
 
@@ -199,7 +199,7 @@ def sites_in(path: Path):
         args = literal_args(text, m.end() - 1)
         if name == "Tr" and len(args) >= 1:
             found.append(("entry", args[0], None))
-        elif name == "TrF" and len(args) >= 1:
+        elif name in ("TrF", "TrBoth") and len(args) >= 1:
             found.append(("entry", args[0], None))
         elif name == "TrC" and len(args) >= 2:
             found.append(("context", args[0] + "|" + args[1], args[1]))

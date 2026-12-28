@@ -17,8 +17,11 @@
 // group's members, direct links and calls. Those move to a device's own key
 // with the next phase.
 //
+// Version: 0.2.0 - a device that holds the ID's key and is not on its list is linked too: it gives the key up and
+//                  keeps its chats
+// Version: 0.1.1 - what the owner writes while the entry for a new device is on its way is for that device too
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -274,7 +277,9 @@ void DirectProvider::CancelDeviceLink() {
 void DirectProvider::StartDeviceLink(const std::string& server, const std::string& deviceName,
                                      UltraIMDeviceLinkCallback onResult) {
     auto finish = [onResult](const UltraIMResult& r, const UltraIMDeviceLink& l) { if (onResult) onResult(r, l); };
-    if (HasIdentityHere()) {
+    // (Or one that does not let this device in: linked, it is a device of
+    // that ID - FinishLinkHere.)
+    if (!TakesAnIdentity()) {
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
                                     "This device has a ChatCube ID already - a device is linked while it has none"), {});
         return;
@@ -660,8 +665,10 @@ void DirectProvider::GrantLink() {
         return FailLink(error.empty() ? "This device cannot be linked" : "This device cannot be linked: " + error);
     JSONValue body = JSONValue::MakeObject();
     body.Set("entry", entry.ToJson());
+    addingDevice_ = true;           // what the owner writes from here on is for it too (QueueForOwnDevices)
     relay->Request("POST", "/v1/devices", &body,
                    [this, relay, list, after, entries, entry, device](const RelayResponse& r) {
+        if (!r.Ok()) addingDevice_ = false;
         if (r.status == 409) {
             // The list moved on meanwhile: read it, and sign again.
             bool again = false;
@@ -681,6 +688,7 @@ void DirectProvider::GrantLink() {
         std::vector<DeviceEntry> all = entries;
         all.push_back(entry);
         KeepOwnDevices(after, all);
+        addingDevice_ = false;
         const std::string id = DeviceIdFor(device.key);
         if (!device.name.empty()) {
             JSONValue name = JSONValue::MakeObject();
@@ -718,6 +726,10 @@ void DirectProvider::GrantLink() {
 void DirectProvider::FinishLinkHere(const LinkGrant& grant) {
     // Whose device this is: the ID's public key. The secret one stays on the
     // main device - this device signs in, and seals, with its own.
+    const bool here = HasIdentityHere();
+    if (here && (!mainElsewhere_ || grant.userId != identity_.userId))
+        return FailLink("That device has another ChatCube ID than the one on this device. Nothing was changed here - "
+                        "remove this device again there, in Settings > Networks > Devices.");
     JSONValue linked = JSONValue::MakeObject();
     linked.Set("user", JSONValue(grant.userId));
     linked.Set("key", JSONValue(Base64(grant.idKey)));
@@ -726,6 +738,23 @@ void DirectProvider::FinishLinkHere(const LinkGrant& grant) {
     WithVault([&](UltraVault::DeviceKeyVault& v) { v.Store("linked", text); });
     WithVault([&](UltraVault::DeviceKeyVault& v) { v.Retrieve("linked", kept); });
     if (kept != text) return FailLink("The link could not be stored in the key vault");
+    if (here) {
+        // The ID's secret key was here as well, from before its devices had
+        // keys of their own: a linked device has none. What it was signed in
+        // to with that one - the local network - ends, too.
+        std::string left;
+        WithVault([&](UltraVault::DeviceKeyVault& v) { v.Remove("identity"); });
+        WithVault([&](UltraVault::DeviceKeyVault& v) { v.Retrieve("identity", left); });
+        if (!left.empty()) {
+            UltraCrypt_SecureZero(left.data(), left.size());
+            WithVault([&](UltraVault::DeviceKeyVault& v) { v.Remove("linked"); });
+            return FailLink("The link could not be stored in the key vault");
+        }
+        SignOut();
+        identity_.signSecret = UltraCryptSecureBuffer();
+        identity_.exchangeSecret = UltraCryptSecureBuffer();
+        mainElsewhere_ = false;     // it is on the list now
+    }
 
     std::string name, linkId, token;
     {
@@ -739,10 +768,10 @@ void DirectProvider::FinishLinkHere(const LinkGrant& grant) {
     start_.Set("display_name", grant.displayName);
     start_.Set("device_name", name);
     start_.Set("device_name_sent", name);       // the main device named it at the relay
-    start_.Set("signin_code", "0");
-    start_.Set("totp_last_step", "0");
     displayName_ = grant.displayName;
-    {
+    if (!here) {        // (else what protects signing in here stays as it is)
+        start_.Set("signin_code", "0");
+        start_.Set("totp_last_step", "0");
         std::lock_guard<std::mutex> lock(accountMutex_);
         vaultPassword_.clear();
         codeAccepted_ = true;

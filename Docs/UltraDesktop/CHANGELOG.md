@@ -1,3 +1,31 @@
+#### 2026-12-28 *0.4.60*
+- **A window for the clock's settings.** A right click on the toolbar's clock
+  opens it instead of a menu of five types: a large live preview, eleven designs
+  as small clocks that run, the seconds on or off, 24 or 12 hours or as the
+  regional format has it, the **name of the day** (*Mo* or *Monday*) and the
+  date in three ways. Changes show on the bar at once; the clock panel has a
+  button to it, and its face takes the bar's design. The type chosen before is
+  taken over.
+- **The dials on every bar.** On a toolbar along the top or the bottom, in the
+  dock layout's strip and in the panel the clock can be a dial too, with the day
+  and the date beside it; before, it was figures there.
+- **The clock card on the widget board** has the new designs and can hide its
+  seconds.
+- **The wallpaper can be one of ULTRA OS's by its name** (`"wallpaper":
+  "ULTRA OS H"`), so the choice still holds after an update moved the files.
+  UOS-Settings offers the three as pictures.
+- *Info bar icons...*, *Battery warnings...* and the Apps window's settings
+  button open the new pages of UOS-Settings.
+- **Sticker board: a category's header is its name alone.** The number of its
+  entries in brackets after the name - *Docs (1)* - is gone, in every design and
+  on the buttons of the dialog that asks for a category when something is
+  pasted.
+- **UltraToDo opens as a board.** Its button on the organiser shows the tasks
+  over the whole space between the bars, as the Sticker board and the widgets,
+  and hides them again; one board shows at a time, and the board follows when
+  the bars move. On a second monitor it opens on the monitor whose button was
+  clicked. It keeps off the taskbar and Alt+Tab, as the other boards do.
+
 #### 2026-12-27 *0.4.59*
 - **News feeds of every country.** *Add widget ▸ News*, the plus and the pencil on
   a news card now open a list of over 850 news feeds instead of an empty address

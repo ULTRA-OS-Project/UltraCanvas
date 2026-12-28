@@ -1,10 +1,12 @@
 // UltraAI/runtime/src/LocalRuntimeStorage.cpp
 // The runtime's folders and files, hashing (UltraCrypt), unpacking
 // (VirtualFS), and the processes it starts and stops.
+// Version: 0.2.2 - an engine another process started and that has ended is dead, not "alive"
+//                  until that process collects it
 // Version: 0.2.1 - catalogues/ and file-facts.json
 // Version: 0.2.0 - VerifyDocumentSignature
 // Version: 0.1.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"
@@ -41,6 +43,13 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#if TARGET_OS_OSX
+#include <sys/proc.h>
+#include <sys/sysctl.h>
+#endif
+#endif
 extern char** environ;
 #endif
 
@@ -480,6 +489,30 @@ bool StartEngineProcess(const ProcessStart& start, uint64_t& outPid, std::string
     return true;
 }
 
+namespace {
+
+// Ended, and its parent has not collected it yet: kill(pid, 0) still finds
+// it. The parent is another program that shares the engine and may not look
+// for minutes.
+bool HasEnded(pid_t pid) {
+#if defined(__linux__)
+    std::string stat;
+    if (!ReadWholeFile(PathFromUtf8("/proc/" + std::to_string(pid) + "/stat"), stat)) return false;
+    const size_t name = stat.rfind(')');        // "123 (the name) S ..."
+    return name != std::string::npos && name + 2 < stat.size() && (stat[name + 2] == 'Z' || stat[name + 2] == 'X');
+#elif defined(__APPLE__) && TARGET_OS_OSX
+    struct kinfo_proc info {};
+    size_t size = sizeof(info);
+    int what[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, static_cast<int>(pid)};
+    return sysctl(what, 4, &info, &size, nullptr, 0) == 0 && size > 0 && info.kp_proc.p_stat == SZOMB;
+#else
+    (void)pid;
+    return false;
+#endif
+}
+
+} // namespace
+
 bool IsEngineProcessAlive(uint64_t pid) {
     if (!pid) return false;
     // A child of ours that has exited is reaped here; one started by
@@ -488,7 +521,8 @@ bool IsEngineProcessAlive(uint64_t pid) {
     const pid_t r = waitpid(static_cast<pid_t>(pid), &status, WNOHANG);
     if (r == static_cast<pid_t>(pid)) return false;   // exited, now reaped
     if (r == 0) return true;                           // our child, running
-    return kill(static_cast<pid_t>(pid), 0) == 0 || errno == EPERM;
+    if (kill(static_cast<pid_t>(pid), 0) != 0) return errno == EPERM;
+    return !HasEnded(static_cast<pid_t>(pid));
 }
 
 void StopEngineProcess(uint64_t pid, int graceMs) {

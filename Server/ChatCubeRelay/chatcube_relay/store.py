@@ -40,6 +40,10 @@ class Contacts:
     phone: str = ""
     email_verified: bool = False
     phone_verified: bool = False
+    # The last link for this address, the last code for this phone number,
+    # could not be sent (relay 1.16).
+    email_link_failed: bool = False
+    phone_code_failed: bool = False
 
 GROUP_PREFIX = "group:"
 
@@ -166,34 +170,37 @@ class Store:
     def get_contacts(self, user_id: str) -> Contacts:
         with self._lock:
             row = self._db.execute(
-                "SELECT email, phone, email_verified, phone_verified FROM recovery WHERE user_id=?",
-                (user_id,)).fetchone()
+                "SELECT email, phone, email_verified, phone_verified, email_link_failed, phone_code_failed "
+                "FROM recovery WHERE user_id=?", (user_id,)).fetchone()
         if not row:
             return Contacts()
-        return Contacts(row["email"], row["phone"], bool(row["email_verified"]), bool(row["phone_verified"]))
+        return Contacts(row["email"], row["phone"], bool(row["email_verified"]), bool(row["phone_verified"]),
+                        bool(row["email_link_failed"]), bool(row["phone_code_failed"]))
 
     def set_contacts(self, user_id: str, email: str | None, phone: str | None) -> list[str]:
         """None leaves a field as it is; "" removes it. A field that changes
         is no longer verified. Answers the channels that changed to a value."""
         current = self.get_contacts(user_id)
         changed: list[str] = []
-        new_email, email_ok = current.email, current.email_verified
-        new_phone, phone_ok = current.phone, current.phone_verified
+        new_email, email_ok, link_failed = current.email, current.email_verified, current.email_link_failed
+        new_phone, phone_ok, code_failed = current.phone, current.phone_verified, current.phone_code_failed
         if email is not None and email != current.email:
-            new_email, email_ok = email, False
+            new_email, email_ok, link_failed = email, False, False
             if email:
                 changed.append("email")
         if phone is not None and phone != current.phone:
-            new_phone, phone_ok = phone, False
+            new_phone, phone_ok, code_failed = phone, False, False
             if phone:
                 changed.append("phone")
         with self._lock:
             self._db.execute(
-                "INSERT INTO recovery(user_id, email, phone, email_verified, phone_verified, updated_at) "
-                "VALUES (?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET email=excluded.email, "
-                "phone=excluded.phone, email_verified=excluded.email_verified, "
-                "phone_verified=excluded.phone_verified, updated_at=excluded.updated_at",
-                (user_id, new_email, new_phone, int(email_ok), int(phone_ok), int(time.time())))
+                "INSERT INTO recovery(user_id, email, phone, email_verified, phone_verified, email_link_failed, "
+                "phone_code_failed, updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
+                "email=excluded.email, phone=excluded.phone, email_verified=excluded.email_verified, "
+                "phone_verified=excluded.phone_verified, email_link_failed=excluded.email_link_failed, "
+                "phone_code_failed=excluded.phone_code_failed, updated_at=excluded.updated_at",
+                (user_id, new_email, new_phone, int(email_ok), int(phone_ok), int(link_failed), int(code_failed),
+                 int(time.time())))
             for channel in ("email", "phone"):
                 if channel not in changed and (email if channel == "email" else phone) == "":
                     self._db.execute("DELETE FROM codes WHERE key=?", (f"verify:{user_id}:{channel}",))
@@ -203,6 +210,15 @@ class Store:
         column = "email_verified" if channel == "email" else "phone_verified"
         with self._lock:
             self._db.execute(f"UPDATE recovery SET {column}=1 WHERE user_id=?", (user_id,))
+
+    def note_confirmation(self, user_id: str, channel: str, address: str, sent: bool) -> None:
+        """Whether the link or the code that confirms `address` went out -
+        nothing when it was changed meanwhile: what is kept is about the one
+        that is there."""
+        failed, kept = (("email_link_failed", "email") if channel == "email" else ("phone_code_failed", "phone"))
+        with self._lock:
+            self._db.execute(f"UPDATE recovery SET {failed}=? WHERE user_id=? AND {kept}=?",
+                             (int(not sent), user_id, address))
 
     def find_verified(self, address: str) -> str | None:
         """The user whose verified e-mail address or phone number this is."""
@@ -302,20 +318,21 @@ class Store:
             return cur.rowcount == 1
 
     def start_recovery(self, recovery_id: str, user_id: str | None, poll_token: str, ttl: int,
-                       requested_from: str) -> None:
+                       requested_from: str, by_key: bool = False) -> None:
         """A recovery for `user_id` (None: an address nobody has - recorded
         anyway, so the answer is the same), which the asking computer polls
-        with `poll_token`."""
+        with `poll_token`. `by_key`: that computer has the ID's key."""
         with self._lock:
             now = int(time.time())
             self._db.execute(
-                "INSERT INTO recoveries(recovery_id, user_id, poll_digest, expires_at, requested_from) "
-                "VALUES (?,?,?,?,?)", (recovery_id, user_id, hash_token(poll_token), now + ttl, requested_from))
+                "INSERT INTO recoveries(recovery_id, user_id, poll_digest, expires_at, requested_from, by_key) "
+                "VALUES (?,?,?,?,?,?)",
+                (recovery_id, user_id, hash_token(poll_token), now + ttl, requested_from, int(by_key)))
 
     def get_recovery(self, recovery_id: str) -> dict | None:
         with self._lock:
             row = self._db.execute(
-                "SELECT recovery_id, user_id, poll_digest, approved_at, expires_at, requested_from "
+                "SELECT recovery_id, user_id, poll_digest, approved_at, expires_at, requested_from, by_key "
                 "FROM recoveries WHERE recovery_id=?", (recovery_id,)).fetchone()
         return dict(row) if row else None
 
@@ -578,6 +595,16 @@ class Store:
             rows = self._db.execute("SELECT entry FROM device_log WHERE user_id=? AND seq>? ORDER BY seq LIMIT ?",
                                     (user_id, since, limit)).fetchall()
         return [json.loads(r["entry"]) for r in rows]
+
+    def main_was_replaced(self, user_id: str) -> bool:
+        """Whether the ID had another main device than the one its list began
+        with. (That one cannot have come back in between: a device that was
+        taken out stays out - devices.apply -, and returns as a new one.)"""
+        with self._lock:
+            row = self._db.execute("SELECT entry FROM device_log WHERE user_id=? AND seq=1", (user_id,)).fetchone()
+            main = self._db.execute("SELECT device FROM devices WHERE user_id=? AND main=1 AND removed_at IS NULL",
+                                    (user_id,)).fetchone()
+        return bool(row and main and json.loads(row["entry"])["device"] != main["device"])
 
     def device_entry(self, user_id: str, action: str, device: str) -> dict | None:
         """The entry that did `action` to `device`."""

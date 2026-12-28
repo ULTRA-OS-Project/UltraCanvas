@@ -1,5 +1,6 @@
 // core/UltraCanvasTabbedContainer.cpp
 // Enhanced tabbed container component with overflow dropdown and search functionality
+// Version: 2.16.0 - the Modern style's line at either edge of the tab; the open tab's own modified dot
 // Version: 2.14.0 - the overflow list and its search popup follow SetOverflowListOrder; every tab
 //                  carries when it was last opened or added (lastUsedSerial)
 // Version: 2.13.0 - FocusTabStrip, the focus ring round the open tab while the strip has the keyboard
@@ -16,7 +17,7 @@
 // Version: 2.2.0 - Arrange takes its box without a block-layout pass over the tab
 //                 contents, which reset the active page's scroll position on a resize
 // Version: 2.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "UltraCanvasTabbedContainer.h"
 #include "UltraCanvasApplication.h"
@@ -757,6 +758,12 @@ namespace UltraCanvas {
             if (tab->showBadge) iconX -= tab->badgeWidth + iconPadding;
         }
         int iconY = tabBounds.y + (tabBounds.height - iconSize) / 2;
+
+        if (index == activeTabIndex && activeTabIconPlateColor.a > 0) {
+            const int rim = std::max(1, iconSize / 12);   // clear of the title
+            ctx->DrawFilledRectangle(Rect2Dd(iconX - rim, iconY - rim, iconSize + 2 * rim, iconSize + 2 * rim),
+                                     activeTabIconPlateColor, 0, Colors::Transparent, iconSize / 4.0);
+        }
 
         // An animated icon (e.g. a loading spinner) takes precedence: draw its current frame.
         if (tab->iconAnimation) {
@@ -2364,43 +2371,24 @@ namespace UltraCanvas {
                 if (index == activeTabIndex) {
                     int indicatorHeight = activeTabIndicatorThickness;
                     Color indicatorColor = activeTabIndicatorColor;
-                    Rect2Di indicatorRect;
+                    // On the page's side of the tab, or on the side away
+                    // from it (activeTabIndicatorEdge).
+                    const bool atPage = activeTabIndicatorEdge == TabIndicatorEdge::Page;
+                    Rect2Di indicatorRect = tabBounds;
 
                     switch (tabPosition) {
                         case TabPosition::Top:
-                            indicatorRect = Rect2Di(
-                                    tabBounds.x,
-                                    tabBounds.y + tabBounds.height - indicatorHeight,
-                                    tabBounds.width,
-                                    indicatorHeight
-                            );
-                            break;
-
                         case TabPosition::Bottom:
-                            indicatorRect = Rect2Di(
-                                    tabBounds.x,
-                                    tabBounds.y,
-                                    tabBounds.width,
-                                    indicatorHeight
-                            );
+                            if ((tabPosition == TabPosition::Top) == atPage)
+                                indicatorRect.y += tabBounds.height - indicatorHeight;
+                            indicatorRect.height = indicatorHeight;
                             break;
 
                         case TabPosition::Left:
-                            indicatorRect = Rect2Di(
-                                    tabBounds.x + tabBounds.width - indicatorHeight,
-                                    tabBounds.y,
-                                    indicatorHeight,
-                                    tabBounds.height
-                            );
-                            break;
-
                         case TabPosition::Right:
-                            indicatorRect = Rect2Di(
-                                    tabBounds.x,
-                                    tabBounds.y,
-                                    indicatorHeight,
-                                    tabBounds.height
-                            );
+                            if ((tabPosition == TabPosition::Left) == atPage)
+                                indicatorRect.x += tabBounds.width - indicatorHeight;
+                            indicatorRect.width = indicatorHeight;
                             break;
                     }
 
@@ -2555,7 +2543,9 @@ namespace UltraCanvas {
         }
 
         // Use per-tab color if set, otherwise fall back to container default
-        Color color = (tab->markerColor.a > 0) ? tab->markerColor : modifiedMarkerColor;
+        Color color = modifiedMarkerColor;
+        if (index == activeTabIndex && activeTabMarkerColor.a > 0) color = activeTabMarkerColor;
+        if (tab->markerColor.a > 0) color = tab->markerColor;
         ctx->DrawFilledCircle(
             Point2Di(dotX, dotY),
             static_cast<float>(modifiedMarkerRadius),

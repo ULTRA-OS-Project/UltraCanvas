@@ -15,6 +15,7 @@
 // V1.1.0: legend: migrated to the shared ChartLegend component
 
 #include "Plugins/Diagrams/UltraCanvasArcDiagram.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -232,15 +233,14 @@ namespace UltraCanvas {
     std::string UltraCanvasArcDiagram::FormatArcValueLabel(float weight) const {
         std::ostringstream ss;
         int decimals = std::max(0, style.arcValueDecimals);
-        ss << std::fixed << std::setprecision(decimals);
         switch (style.arcValueDisplay) {
             case ArcValueDisplay::Value:
-                ss << weight;
+                ss << ChartNumber(weight, decimals);
                 break;
             case ArcValueDisplay::Percentage: {
                 float pct = (totalEdgeWeight > 0.0f)
                             ? (weight / totalEdgeWeight) * 100.0f : 0.0f;
-                ss << pct << "%";
+                ss << ChartNumber(pct, decimals) << "%";
                 break;
             }
             default:
@@ -993,7 +993,7 @@ namespace UltraCanvas {
                         std::ostringstream ss;
                         ss << n.label;
                         if (n.value != 1.0f)
-                            ss << " (" << std::fixed << std::setprecision(1) << n.value << ")";
+                            ss << " (" << ChartNumber(n.value, 1) << ")";
                         tooltipText    = ss.str();
                         tooltipX       = localX;
                         tooltipY       = localY;
@@ -1011,7 +1011,7 @@ namespace UltraCanvas {
                            << (e.directed ? " \u2192 " : " \u2014 ")
                            << (ti >= 0 ? nodes[ti].label : e.targetId);
                         if (e.weight != 1.0f)
-                            ss << " : " << std::fixed << std::setprecision(2) << e.weight;
+                            ss << " : " << ChartNumber(e.weight, 2);
                         tooltipText    = ss.str();
                         tooltipX       = localX;
                         tooltipY       = localY;
