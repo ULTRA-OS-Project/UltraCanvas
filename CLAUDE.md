@@ -87,11 +87,10 @@ Quick pointers:
   *Branch and pull-request rules* in `AGENTS.md`; an Android change also gets
   `ci:emulator` (x86_64 and the emulator jobs, which a pull request
   otherwise skips)
-- iOS is built only for a mobile app: a pull request gets `ci:ios` only when
-  it changes an app made for iPhone or iPad (ChatCube) or iOS-only code
-  (`UltraCanvas/OS/iOS/`, `scripts/ios-*`, `Tests/iOS/`), or when the user
-  asks for an iOS build - never because shared code it changes is linked into
-  one - see *Building and testing* in `AGENTS.md`
+- iOS is built only for iOS-only code: a pull request gets `ci:ios` only when
+  it changes `UltraCanvas/OS/iOS/`, `scripts/ios-*` or `Tests/iOS/`, or when
+  the user asks for an iOS build - never because it changes ChatCube or shared
+  code an iOS app links - see *Building and testing* in `AGENTS.md`
 - Apps listed in `.github/ci-apps.json` (UltraFIBU, UltraClaude, and the
   `admin` group) are outside the standard build: a pull request that changes
   one gets the label `ci:<app>` (`ci:UltraFIBU`, `ci:UltraClaude`,

@@ -639,21 +639,22 @@ that cannot have caused it is that, not the change.
 The Android build (`android-build.yml`) builds arm64-v8a alone on a pull
 request; the x86_64 build, ChatCube's two and the three emulator jobs run
 on main (a push, the weekly run, a dispatch).
-**iOS is built only for a mobile app** (since 2026-12-28), because it takes
-two macOS runners, the scarcest. `ios-build.yml` runs on main when a push
-changes an app made for iPhone or iPad (today ChatCube, `Apps/ChatCube/`) or
-code only iOS apps are made of (`UltraCanvas/OS/iOS/`, `scripts/ios-*`,
-`Tests/iOS/`), and on a pull request labelled `ci:ios` - on each push; adding
-the label starts a run. Give a pull request that label only when it changes
-one of those, or when the user asks for an iOS build. Shared code that an
-iOS app happens to link (the core, UltraNet, UltraAI's adapters, a
-`CMakeLists.txt`) is **not** a reason: #1689 was labelled for that and turned
-red on 2026-12-28 only because GitHub twice had no Mac for its `ios (device)`
-job. When a
-pull request carries the label without such a reason, take it off and cancel
-its waiting iOS run; no check of `main` waits for it. A new app for iPhone or
-iPad adds its folder to the `paths` of `ios-build.yml`. (By hand: Actions tab
--> *Run workflow*, against any branch.)
+**iOS is built only for iOS-only code, or when it is asked for** (since
+2026-12-28), because it takes two macOS runners, the scarcest.
+`ios-build.yml` runs on main when a push changes code only iOS apps are made
+of (`UltraCanvas/OS/iOS/`, `scripts/ios-*`, `Tests/iOS/`), and on a pull
+request labelled `ci:ios` - on each push; adding the label starts a run. Give
+a pull request that label only when it changes that code, or when the user
+asks for an iOS build. **ChatCube is not a reason**, although it is an iPhone
+and iPad app too, and neither is shared code that an iOS app happens to link
+(the core, UltraNet, UltraAI's adapters, a `CMakeLists.txt`): #1689 was
+labelled for that and turned red on 2026-12-28 only because GitHub twice had
+no Mac for its `ios (device)` job. When a pull request carries the label
+without such a reason, take it off and cancel its waiting iOS run; no check
+of `main` waits for it. So before ChatCube is published for iPhone or iPad,
+start the iOS build by hand: Actions tab -> *Run workflow*, against any
+branch. An app made for iPhone or iPad alone adds its folder to the `paths`
+of `ios-build.yml`; one that is a desktop program too does not.
 The WebAssembly build (`wasm-build.yml`) runs on main and on a pull request
 labelled `ci:wasm` - every variant, on each push; adding the label starts a
 run. Label a pull request `ci:wasm` when it changes the browser build: the
@@ -1690,8 +1691,8 @@ For assistants:
    arm64 alone and runs no emulator (*Building and testing*).
 
    iOS is the other way round: leave `ci:ios` off unless the pull request
-   changes an app made for iPhone or iPad or iOS-only code, or the user asks
-   for an iOS build (*Building and testing*).
+   changes iOS-only code or the user asks for an iOS build - a change to
+   ChatCube is no reason (*Building and testing*).
 
    And when you report CI or merge "on green", count only the rows that
    built: a row the PR leaves out reports **success** in a few seconds with
