@@ -1,8 +1,9 @@
 // core/HTMLReader/HTMLForms.cpp
 // Form submissions and the form controller (see include/HTMLReader/HTMLForms.h).
+// Version: 1.2.0 - what a file field says in the user's language (Tr)
 // Version: 1.1.0 - file uploads (multipart file parts, SetFiles), ActivateControl
 // Version: 1.0.0
-// Last Modified: 2026-10-12
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLForms.h"
@@ -14,6 +15,7 @@
 #include "UltraCanvasRadio.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -108,8 +110,8 @@ void ForEachEntry(const FormSubmission& s, Field field, File file) {
 }
 
 std::string FileLabelText(const std::vector<std::string>& paths, bool multiple) {
-    if (paths.empty()) return multiple ? "No files chosen" : "No file chosen";
-    if (paths.size() > 1) return std::to_string(paths.size()) + " files";
+    if (paths.empty()) return multiple ? Tr("No files chosen") : Tr("No file chosen");
+    if (paths.size() > 1) return TrN("{n} file", "{n} files", static_cast<long long>(paths.size()));
     return PathToUtf8(PathFromUtf8(paths[0]).filename());
 }
 

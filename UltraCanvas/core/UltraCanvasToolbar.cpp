@@ -1,5 +1,7 @@
 // include/UltraCanvasToolbar.cpp
 // Implementation of comprehensive toolbar component
+// Version: 1.15.1 - 2026-12-27 - an item (or its badge) removed while it is in the overflow menu leaves
+//                  the menu's list too: the next layout read it after it was gone
 // Version: 1.15.0 - 2026-12-15 - SetItemBadgeGrowInward: the bar's item badges grow inward
 // Version: 1.14.0 - 2026-12-13 - an item reorder whose release went to another window ends at
 //                  the next move with no button held, or the next press: the item no longer
@@ -24,7 +26,7 @@
 //                  coordinates, with the mouse captured, and stays where it
 //                  is dropped (its CSS position moves, not just its bounds)
 // Version: 1.6.0
-// Last Modified: 2026-12-13
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToolbar.h"
@@ -229,6 +231,7 @@ namespace UltraCanvas {
         ClearItemBadge(identifier);
 
         if (widget) {
+            ForgetOverflowItem(widget.get());
             RemoveChild(widget);
         }
 
@@ -254,6 +257,7 @@ namespace UltraCanvas {
             }
         }
 
+        ForgetOverflowItem(widget.get());
         RemoveChild(widget);
         InvalidateLayout();
     }
@@ -432,6 +436,7 @@ namespace UltraCanvas {
         auto badge = found->second;
         badgeMap.erase(found);
         badgeSet.erase(badge.get());
+        ForgetOverflowItem(badge.get());
         RemoveChild(badge);
         InvalidateLayout();
         RequestRedraw();
@@ -806,6 +811,20 @@ namespace UltraCanvas {
         for (auto* badge : overflowBadges) badge->layout.Show();
         overflowItems.clear();
         overflowBadges.clear();
+    }
+
+    void UltraCanvasToolbar::ForgetOverflowItem(UltraCanvasUIElement* element) {
+        // The two lists hold plain pointers, and the next layout shows every
+        // element in them again: one that leaves the bar must leave them, and
+        // leaves shown, as it was before the bar took it off.
+        const auto forget = [element](auto& list) {
+            auto found = std::find(list.begin(), list.end(), element);
+            if (found == list.end()) return;
+            element->layout.Show();
+            list.erase(found);
+        };
+        forget(overflowItems);
+        forget(overflowBadges);
     }
 
     void UltraCanvasToolbar::KeepOverflowButtonLast() {

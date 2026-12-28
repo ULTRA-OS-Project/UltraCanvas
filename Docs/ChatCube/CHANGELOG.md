@@ -1,3 +1,37 @@
+#### 2026-12-28 *0.1.86*
+- **Logging a lost device out says when its e-mail could not be sent.** *Log out
+  now* and *Ask to be let back in* (*Settings > Networks > Devices*) said that a
+  link was e-mailed before the relay had tried: with a mail server that was down
+  or refused it, the owner of a stolen device waited for a link that never came.
+  The relay now waits for its mail server's answer (1.16.1: 503 `not_sent`), and
+  ChatCube says that nothing was logged out - and, for a linked device, that the
+  main device can remove it without an e-mail. In all languages.
+  - An older ChatCube shows the relay's own words, in English. A mail server that
+    takes longer than 20 seconds is not waited for, as with the links that
+    confirm an address.
+
+#### 2026-12-28 *0.1.85*
+- **The code that confirms a phone number can come through BudgetSMS** (relay
+  1.16.0). Whoever runs a relay sets `CHATCUBE_RELAY_SMS=budgetsms` and the
+  account's `CHATCUBE_RELAY_BUDGETSMS_USERNAME`, `_USERID` and `_HANDLE`;
+  `_FROM` is the sender the SMS shows (`ChatCube`). Twilio and the webhook
+  stay. BudgetSMS' answer is read, not only its HTTP status, so an SMS it
+  refused is logged with the reason, and the id of one it took is logged too.
+  - The relay's own lines below a warning now reach its log; they were written
+    nowhere.
+- **An e-mail or an SMS that could not be sent is said.** ChatCube waited for a
+  confirmation link or a code that never came. The relay now waits for its mail
+  server's and its SMS gateway's answer, and *Edit profile* says under the
+  address or the number that nothing could be sent, with *Send again* in place
+  of *Check* or the field for the code; saving a change and *Send again* say it
+  too, and the status line does after signing in. In all languages.
+  - Relay 1.16.0: `email_link_failed` and `phone_code_failed` in the profile
+    (database versions 14 and 15), and 503 `not_sent` from `verify/resend`. An
+    older ChatCube shows the latter's text; with an older relay, ChatCube is as
+    it was. A mail server that takes longer than 20 seconds is not waited for:
+    how it ended shows the next time the profile is read.
+  - An address a mail server refused is no longer in the relay's log in full.
+
 #### 2026-12-28 *0.1.84*
 - **Fixed:** a message written in the moment a logged-out device was let back
   in could miss that device for good - whoever wrote it had not heard yet

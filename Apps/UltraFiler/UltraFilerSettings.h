@@ -7,6 +7,8 @@
 // every UltraCanvas application keeps its settings. The history, favorites,
 // folder views, folder icons and the remote drive list live beside it.
 // Settings are applied live by the settings dialog and saved on every change.
+// Version: 1.28.0 - Display > Tab style: tabDesign, one of the framework's designs (UltraCanvasTabDesign);
+//                  a file's modern, simple-modern and classic are read as the ones they became
 // Version: 1.27.0 - the path bar's parent folders are #D0D2D4 by default (was #E4E6E9); a
 //                  settings file that still holds the old default takes the new one
 // Version: 1.26.1 - iOS: no pre-1.72.4 settings folder to move
@@ -33,7 +35,7 @@
 //                   passwords Unlock was given
 // Version: 1.16.0 - the shared settings folder, and the move of the old one into it
 // Version: 1.15.0
-// Last Modified: 2026-11-19
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -42,6 +44,7 @@
 #include "UltraCanvasSettingsFolder.h"
 #include "UltraCanvasFilerWidget.h"   // FilerPreviewType, FilerExtensionBadge,
                                      // FilerFileIconStyle
+#include "UltraCanvasTabDesign.h"    // TabDesign and its words
 
 #include <algorithm>
 #include <cstdint>
@@ -68,13 +71,6 @@ enum class FilerNewTabStart {
     CurrentFolder, // another view of the folder the active tab is showing
     Home,          // the Home folder
     Computer       // the Computer page (drives, Home, Cloud Storage)
-};
-
-// Display > Tab style: the three looks of the window's tab strip.
-enum class FilerTabStripStyle {
-    Modern,        // capsules floating in the strip, the open one outlined
-    SimpleModern,  // flat tabs, a line under the open one
-    Classic        // the rounded tabs joined to the page, as before 1.71.0
 };
 
 class UltraFilerSettings {
@@ -268,13 +264,12 @@ public:
     // desktop's accent, fonts and high contrast still come with it.
     FilerDisplayMode displayMode = FilerDisplayMode::System;
 
-    // Display > Tab style: how the window's tab strip draws its tabs.
-    // Modern is the capsule look (each tab a pill floating in the strip,
-    // the open one white with a blue outline, the others plain text until
-    // hovered); Simple modern is flat tabs with a blue line under the open
-    // one; Classic is the rounded tabs joined to the page that every release
-    // before 1.71.0 drew.
-    FilerTabStripStyle tabStripStyle = FilerTabStripStyle::Modern;
+    // Display > Tab style: how the window's tab strips draw their tabs, one
+    // of the framework's designs (UltraCanvasTabDesign.h). The default is the
+    // outlined capsule: each tab a pill floating in the strip, the open one
+    // outlined in the accent, the others plain text until hovered.
+    static constexpr TabDesign kDefaultTabDesign = TabDesign::OutlinedCapsule;
+    TabDesign tabDesign = kDefaultTabDesign;
 
     // Display > Files: whether the file display lists what the platform
     // calls hidden - the dot names everywhere, plus the hidden attribute on
@@ -635,7 +630,7 @@ public:
         it = kv.find("display.file.icons.style");
         if (it != kv.end()) fileIconStyle = ParseFileIconStyle(it->second);
         it = kv.find("display.tabs.style");
-        if (it != kv.end()) tabStripStyle = ParseTabStripStyle(it->second);
+        if (it != kv.end()) tabDesign = ParseTabDesign(it->second);
         it = kv.find("display.mode");
         if (it != kv.end()) {
             const std::string mode = Trim(it->second);
@@ -826,7 +821,7 @@ public:
         file << "display.file.icons.style = "
              << FormatFileIconStyle(fileIconStyle) << "\n";
         file << "display.tabs.style = "
-             << FormatTabStripStyle(tabStripStyle) << "\n";
+             << TabDesignId(tabDesign) << "\n";
         file << "display.mode = "
              << (displayMode == FilerDisplayMode::Light ? "light"
                : displayMode == FilerDisplayMode::Dark  ? "dark"
@@ -960,22 +955,15 @@ public:
     }
 
     // ===== HOW THE TAB STRIP DRAWS ITS TABS =====
-    // Named, like every other choice in the file. An unknown value - a file
-    // written by a later release with a fourth style - reads back as Modern,
-    // the default.
-    static std::string FormatTabStripStyle(FilerTabStripStyle style) {
-        switch (style) {
-            case FilerTabStripStyle::SimpleModern: return "simple-modern";
-            case FilerTabStripStyle::Classic:      return "classic";
-            default:                               return "modern";
-        }
-    }
-
-    static FilerTabStripStyle ParseTabStripStyle(const std::string& text) {
+    // Named, like every other choice in the file. The three words of the
+    // releases before the framework's designs name what those looks became;
+    // an unknown one - a later release's design - reads back as the default.
+    static TabDesign ParseTabDesign(const std::string& text) {
         const std::string value = Trim(text);
-        if (value == "simple-modern") return FilerTabStripStyle::SimpleModern;
-        if (value == "classic")       return FilerTabStripStyle::Classic;
-        return FilerTabStripStyle::Modern;
+        if (value == "modern")        return TabDesign::OutlinedCapsule;
+        if (value == "simple-modern") return TabDesign::LineBelow;
+        if (value == "classic")       return TabDesign::Rounded;
+        return TabDesignFromId(value, kDefaultTabDesign);
     }
 
     // ===== THE TAR HEADER FORMAT =====

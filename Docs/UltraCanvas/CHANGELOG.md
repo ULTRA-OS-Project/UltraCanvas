@@ -1,3 +1,157 @@
+#### 2026-12-28 *0.9.791*
+- **A Base64 text cut short could end the application.** `Base64Decode` threw
+  for two or three characters ending in `=` - `i==` as the picture of an
+  OpenDocument drawing (found by the fuzzer in CI), as an encoded word in an
+  e-mail's subject, or in a messenger's data. It now answers what is there.
+- **An EPS file could take all the memory there is.** An `.eps` is a program,
+  and one of 1.9 KB that saved a growing path in a loop used more than 12 GB
+  (found by the fuzzer in CI). What a program keeps - paths, saved states,
+  arrays, dictionaries, strings, names - is now limited to 256 MB; beyond that
+  it ends with a warning and what it has drawn so far is shown, as when it
+  runs out of operators.
+  - Copying large objects counts towards the operator budget, so a file of
+    such copies ends within seconds instead of running for hours.
+  - No longer a crash: procedures or arrays nested without end, two names
+    standing for each other, a procedure that holds itself, an array,
+    dictionary or procedure changed while it is being read, a color image
+    of no components, an image of no bits.
+  - A dictionary that holds itself, as many programs' prologs define, was
+    leaked every time the picture was drawn.
+  - `EPSLimitsTest` keeps each of these; 30 files from gnuplot, Graphviz,
+    Matplotlib, ImageMagick, Ghostscript and the repository draw exactly as
+    before.
+- **`UltraCanvasFilerWidget`: the hover strip's tips and what a *Compress* entry
+  stores with each file are translated** ("Copy to clipboard (Ctrl+C)",
+  "Each file: own modification time, own permissions; links as links").
+- **`FileLockText` answers in the user's language** ("In use by Firefox (1234)
+  (cannot be replaced)"): the padlock's hover text and the Attributes window of
+  UltraFiler.
+- **A cloud call's failure says why in the user's language.**
+  `UltraCloud::Result` carries the message twice: `message` in English, for a
+  log, a bug report and a test, and `localMessage`; `ShownMessage()` is the
+  one for a window. What a server said is in both, word for word.
+  - `TrBoth` / `LocalisedText` (UltraLocalisation) build such a pair;
+    `extract_ui_strings.py` collects its texts.
+  - `UltraNet_ResultText` (`UltraNetResultText.h`), `VirtualFSResultText`
+    (`UltraCanvasVirtualFSText.h`) and `UltraVault::UnlockStatusText`
+    (`UltraVaultText.h`) put a network, a file system and a vault result into
+    words; all three are header-only, so the modules still link no
+    translations.
+  - The messages of phones and cameras (`UltraCanvasPortableDevices`) are
+    translated.
+- **`UltraCanvasFilerWidget`: file types read as people write them, in every
+  language.** A type that is no format's own name has a whole description:
+  "Text File" instead of "Text Text", "Java Archive" instead of "Java Archive
+  Archive", "TrueType Font" instead of "TrueType Font Font", "Dynamic Link
+  Library", "Installer", "C++ Source".
+
+#### 2026-12-28 *0.9.790*
+- **GitHub keeps the releases of the newest versions only.** Every version of
+  `main` is a release of about 1 GB, and none was ever removed: 365 of them,
+  342 GB. Every six hours `.github/workflows/release-prune.yml`
+  (`scripts/prune_releases.py`) now deletes all but the newest five versions
+  and the newest two that begin a series (`x.y.0`). The tags stay, and so do
+  the releases that are not versions, whose files applications download
+  (`translation-models-r1`, `whisper-server-v1.9.0-r1`). A link to an older
+  version's release page or archive on GitHub no longer works; the SDK
+  website is not touched.
+- **UltraIM: an account's profile says when the link for its e-mail address or
+  the code for its phone number could not be sent.**
+  `UltraIMAccountProfile::emailLinkFailed` and `phoneCodeFailed`, and a
+  `ProfileChange` event when the service says so after a sign-in or a changed
+  address or number; `UltraIM_ResendContactCode` fails then. Plug-in interface
+  25: provider modules are rebuilt with the application.
+
+#### 2026-12-28 *0.9.789*
+- **pixman's source no longer comes from one server only, and an incomplete set
+  of the macOS libraries' sources is no longer kept as a complete one.**
+  `gitlab.freedesktop.org`, pixman's single address, sent a page in the
+  archive's place on pull request #1691, and the macOS build failed for want
+  of 800 KB. `scripts/vcpkg_seed_gnu_sources.py` now takes it from copies on
+  GitHub first, as freetype and fontconfig already: byte for byte the same
+  file, since vcpkg's SHA512 decides. The macOS, iOS and Android libraries all
+  use it.
+  - vcpkg ends a download-only run with success whatever is missing, so CI
+    saved its source cache without pixman, and no later run would have filled
+    the gap. `scripts/macos-deps.sh` now reads vcpkg's log, names the libraries
+    whose source is missing and fails, so only a complete set is saved.
+  - What the mirrors deliver goes into that source cache too, where vcpkg
+    would not have added it.
+- **The module registry lists only modules, and every module.**
+  `Masterfile_modules.md` no longer counts the plug-ins and NetworkMonitor as
+  modules of their own: both are now sections of the UltraCanvas entry (§1),
+  and the modules after them are renumbered (UltraNet §4 to AudioFX §20);
+  every reference to a registry section number in the docs and sources
+  follows. PixelFX (§21), IODeviceManager (§22, until now a part of the
+  UltraCanvas entry) and SmartHome (§23) are registered as modules of their
+  own.
+- **Every plug-in is named in the registry.** The old plug-in entry named
+  eight folders, one of which does not exist; §1's *Plug-ins section* now
+  describes all sixteen folders of `UltraCanvas/Plugins/` - elements,
+  file formats, module providers - with how each is reached and its docs.
+- **AGENTS.md lists every module** (it named seven of the twenty-three), with
+  its registry section, and the parts inside UltraCanvas an agent must not
+  rebuild: the plug-ins, NetworkMonitor and the framework services.
+- **New: `Docs/Modules/ModuleOverview.md`**, every ULTRA OS module besides
+  UltraCanvas in one table - a line each and its registry section - followed
+  by a section per module: purpose, what it offers, what it is built on, its
+  status and where its code and docs are.
+- **UltraDatabase's drivers are where the docs say.** The registry and the
+  module's README put the drivers "under `Plugins/UltraDatabase/`" behind an
+  `IDatabaseDriverPlugin`; that directory does not exist and the interface is
+  `IUltraDbDriverPlugin`. Every driver is compiled into the module from
+  `UltraCanvas/core/UltraDatabase/`; loadable driver plug-ins are planned.
+  The registry also listed asynchronous queries as planned - they are built
+  (`UltraDb_QueryAsync`); connection pooling is what is still to come.
+
+#### 2026-12-28 *0.9.788*
+- **`UltraCanvasPaintSurface`'s loupe crosshair meets the pixel at its centre.**
+  The diagonals run up to the corners of that image pixel, at whatever size it is
+  shown, and cover none of it. They stopped 8 view pixels from the centre at every
+  zoom. `SetLoupeCrosshair(show, gap)` counts `gap` from the pixel's corners now,
+  and its default is 0.
+- **`UltraCanvasRasterDocument::FlipSelection(horizontal)`** mirrors the active
+  layer's selected pixels inside the selection's bounds, and the selection with
+  them, as one undo step. It returns false without a selection or on a locked
+  layer. `FlipHorizontal` / `FlipVertical` still turn the whole image.
+- **A toolbar item removed while it was in the overflow menu was read after it
+  was freed.** `UltraCanvasToolbar` keeps the items that do not fit in a list of
+  their own, and `RemoveItem`, `RemoveItemAt` and `ClearItemBadge` left them in
+  it, so the next layout touched an element that no longer existed. An element
+  the program itself kept stayed hidden for good.
+- **Tab designs, and a gallery to pick one from.** `UltraCanvasTabDesign.h` has
+  six looks for a tab strip - filled capsule, outlined capsule, boxes, a line
+  below or above the open tab, rounded tabs - in the theme's colours, in every
+  one of which the open tab can be told at a glance, in a light, a dark and a
+  high contrast look. `ApplyTabDesign` puts one on a strip;
+  `CreateTabDesignPicker` is the control for a settings page, each design shown
+  by an example strip, and `MakeTabDesignPage` the whole page for a settings
+  window.
+- **`UltraCanvasTabbedContainer`:** the Modern style's line can sit at the
+  strip's outer edge (`SetActiveTabIndicatorEdge`), and the open tab's unsaved
+  dot can have a colour of its own (`SetActiveTabMarkerColor`) and its icon a
+  plate behind it (`SetActiveTabIconPlateColor`).
+- **`UltraCanvasGalleryPicker`:** screen readers read the picked tile and can
+  pick one; a gallery deeper in a scrolling page keeps the tile picked with the
+  keys in view.
+- **A web form's own texts are translated.** What a control says when the page
+  names nothing - "Submit", "Reset", "Choose file", "No file chosen" - and the
+  web view's error page were English in every language.
+- A button or a list in a web page is as wide as its letters: the width was
+  taken from the bytes, so Cyrillic or Arabic made it twice as wide as needed.
+
+#### 2026-12-28 *0.9.787*
+- **Text in a text area was cut off on the right after the window was made
+  smaller.** The area learned its new width but kept the line breaks of the
+  old one whenever a container resized it through `SetBounds`, as the tabs do;
+  only tables were sized again. Every line is now laid out again when the area
+  has another width than it was laid out for - a smaller or larger window, a
+  scrollbar that comes or goes, a wider line-number gutter - in plain text and
+  in Markdown, and the line at the top of the view stays there.
+  `TextAreaResizeWrapTest`.
+  - A new area whose text needed the scrollbar no longer runs its first frame's
+    lines underneath it.
+
 #### 2026-12-28 *0.9.786*
 - **UltraCloud: a stored file for somebody without an account**
   (`CloudService::HandOver`, `FetchHandedOver`, `TakeBack`; the provider

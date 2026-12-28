@@ -6,6 +6,8 @@ featured, suspended) is the App row the Product belongs to."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import secrets
 from decimal import Decimal
 
@@ -65,6 +67,11 @@ class Product(models.Model):
                                         help_text="The price before a deal; shown struck through while the deal lasts.")
     deal_until = models.DateField(null=True, blank=True)
     published_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    # The operator's look before it is in the shop the first time (services.publish).
+    submitted_at = models.DateTimeField(null=True, blank=True, db_index=True, editable=False, help_text="Sent to the operator and not decided yet.")
+    confirmed_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="Released once: from then on its merchant publishes it and takes it down alone.")
+    review_message = models.TextField(blank=True, editable=False, help_text="What the operator asked to change.")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
     # Goods (the marketplace).
     stock = models.PositiveIntegerField(default=0, help_text="How many are left; 0 is sold out.")
     condition = models.CharField(max_length=16, choices=constants.CONDITIONS, default="new")
@@ -132,6 +139,20 @@ class Product(models.Model):
     @property
     def live(self) -> bool:
         return self.published_at is not None and not self.app.suspended and self.app.publisher.approved
+
+    @property
+    def waiting(self) -> bool:
+        """Sent to the operator, who has not decided yet."""
+        return self.submitted_at is not None
+
+    @property
+    def version(self) -> str:
+        """Names what the operator is looking at: a decision on a product
+        its merchant changed since is refused."""
+        app = self.app
+        seen = [app.name, app.summary, app.description, app.tags, app.price_label, app.icon.name, self.genre, self.creator, self.file.name, self.sample.name,
+                self.chapters, [image.image.name for image in self.images.all()], [[track.title, track.file.name] for track in self.tracks.all()]]
+        return hashlib.sha256(json.dumps([str(part) for part in seen]).encode()).hexdigest()[:16]
 
     @property
     def is_media(self) -> bool:

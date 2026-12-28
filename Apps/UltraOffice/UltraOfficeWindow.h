@@ -20,6 +20,7 @@
 // UltraOfficeSettings.h names. Files dropped on the window open in tabs of
 // their kind; pictures dropped on a document or a slide go into it.
 //
+// Version: 0.12.0 - StyleTabStrip: the tab strip in the design chosen
 // Version: 0.11.0 - HandleDroppedFiles: files dropped on the window open in tabs
 // Version: 0.10.0 - ShowAllRecentFiles, RecentFilesExpanded
 // Version: 0.9.0 - recentExpanded_: "Show more recent files" on the Start tab
@@ -37,7 +38,7 @@
 // Version: 0.3.0 - recovered documents offered on the Start tab, not in a dialog
 // Version: 0.2.0 - autosave and crash recovery
 // Version: 0.1.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -205,6 +206,9 @@ private:
     // The files open now, for "reopen at the next start".
     void RememberOpenFiles();
     void ApplyTheme();
+    // The tab strip in the design of Settings > Tab style, now and after
+    // every change of look.
+    void StyleTabStrip();
     SaveFormat GetSaveFormat() const;
     void SetSaveFormat(SaveFormat format);
     void ShowError(const std::string& title, const std::string& message);

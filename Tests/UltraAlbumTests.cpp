@@ -173,6 +173,12 @@ public:
     }
 };
 
+static std::vector<ThumbnailStore::Wanted> Want(const std::vector<PhotoLibraryItem>& photos, int side = ThumbnailStore::kSide) {
+    std::vector<ThumbnailStore::Wanted> out;
+    for (const PhotoLibraryItem& photo : photos) out.push_back({photo, side});
+    return out;
+}
+
 static std::vector<PhotoLibraryItem> Photos(int from, int to) {
     std::vector<PhotoLibraryItem> out;
     for (int i = from; i <= to; ++i) {
@@ -192,37 +198,63 @@ static void TestStore(const fs::path& root) {
     {
         ThumbnailStore store(library, folder);
         std::string ready;
-        store.onReady = [&ready](const std::string& id, const std::string& path) {
+        store.onReady = [&ready](const std::string& id, const std::string& path, int) {
             ready += id + (fs::exists(PathFromUtf8(path)) ? "+ " : "- ");
         };
         Check(store.Find(photos[0]).empty(), "nothing is there at first");
-        store.Want(photos);
+        store.Want(Want(photos));
         Equal(library.Order(), "1 2 3 4 5 6", "six at once, in the order they were asked for");
         // A fast scroll: others are in view before the first are made.
-        store.Want(Photos(21, 23));
+        store.Want(Want(Photos(21, 23)));
         library.AnswerFirst(true);
         Equal(library.Order(), "2 3 4 5 6 21", "what is in view now comes before what was");
         Equal(ready, "1+ ", "told with a file that is there");
         Check(!store.Find(photos[0]).empty(), "found from now on");
-        store.Want(Photos(2, 3));
+        store.Want(Want(Photos(2, 3)));
         library.AnswerFirst(false);   // 2 fails
         library.AnswerFirst(true);    // 3
         Equal(library.Order(), "4 5 6 21", "what is being made is not asked for twice");
-        store.Want(Photos(2, 2));
+        store.Want(Want(Photos(2, 2)));
         Equal(library.Order(), "4 5 6 21", "what failed is not tried at every paint");
         Check(store.Failed() == 1, "one failed");
         store.ForgetFailures();
-        store.Want(Photos(2, 2));
+        store.Want(Want(Photos(2, 2)));
         Equal(library.Order(), "4 5 6 21 2", "but again once the gallery changed");
+        Check(store.Find(photos[0], 1024).empty(), "the small one does not stand for a sharp one");
+        Check(ThumbnailStore::SideFor(105) == 256 && ThumbnailStore::SideFor(320) == 256, "the grid's size up to a quarter more");
+        Check(ThumbnailStore::SideFor(321) == 512 && ThumbnailStore::SideFor(1080) == 1024, "then a sharper one");
+        Check(ThumbnailStore::SideFor(5000) == 1024, "and never more than the largest");
         PhotoLibraryItem edited = photos[0];
         edited.modifiedAt += 60;
         Check(store.Find(edited).empty(), "an edited photo's old picture is not shown for it");
     }
     // The answers still on their way find no store.
+    const auto answerAll = [&library] { while (!library.asked.empty()) library.AnswerFirst(true); };
+    answerAll();
+    {
+        ThumbnailStore store(library, folder);
+        store.Fill(Photos(1, 12));   // 1, 3 and some others are there
+        Check(library.asked.size() == 1, "the rest is made one at a time");
+        const std::string first = library.Order();
+        store.Want(Want(Photos(28, 29)));
+        Equal(library.Order(), first + " 28 29", "what comes into view does not wait for it");
+        store.PauseFill(true);
+        answerAll();
+        Check(library.asked.empty() && store.Find(Photos(12, 12)[0]).empty(), "and it stops while the app is away");
+        store.PauseFill(false);
+        Check(library.asked.size() == 1, "and goes on after");
+        answerAll();
+        bool all = true;
+        for (const PhotoLibraryItem& photo : Photos(1, 12)) all = all && !store.Find(photo).empty();
+        Check(all, "until all are made");
+        store.Fill(Photos(1, 12));
+        Check(library.asked.empty(), "and none twice");
+        store.Fill(Photos(13, 14));
+    }
     while (!library.asked.empty()) library.AnswerFirst(true);
     ThumbnailStore again(library, folder);
     Check(!again.Find(photos[0]).empty(), "found again at the next start");
-    Check(again.Find(photos[10]).empty(), "one never made is not");
+    Check(again.Find(photos[19]).empty(), "one never made is not");
 }
 
 static void TestTrim(const fs::path& root) {

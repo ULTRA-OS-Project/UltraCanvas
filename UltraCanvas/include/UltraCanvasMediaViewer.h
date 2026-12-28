@@ -780,6 +780,9 @@ public:
     // size. See UltraCanvasMediaSurface::SetFitEnlarges.
     void SetFitEnlarges(bool enlarges);
     bool GetFitEnlarges() const;
+    // True while a picture or drawing is shown fitted, neither enlarged nor
+    // reduced by hand. A document or book does not say: false.
+    bool IsZoomedToFit() const;
 
     // ===== BACKDROP PALETTE (UNDER THE PICTURE) =====
     // A strip of colours (greys first, then colours) shown directly beneath the

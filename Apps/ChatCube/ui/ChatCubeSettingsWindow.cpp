@@ -27,6 +27,8 @@
 //                   Test (five seconds of the microphone played back, the speaker, the camera's picture),
 //                   Incoming calls (to the front, a notification) and Sounds (each event's: ChatCube's, none,
 //                   or a file); Messages > New messages' sound switch is the Sounds page's choice
+// Version: 0.18.1 - Networks > Devices: says when the e-mail whose link logs a device out, or lets this one back
+//                   in, could not be sent, and that it is being sent
 // Version: 0.18.0 - Networks > Cloud storage: signing in to the ULTRA OS Cloud, what ChatCube keeps there, and
 //                   whether files over 64 MB go through it
 // Version: 0.17.0 - Networks > Devices: this device's menu copies the earlier chats from another device, and a
@@ -77,7 +79,7 @@
 // Version: 0.2.0 - Networks > Proxy: the proxy Matrix and the relay are
 //                  reached through, shared by every ULTRA OS application
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettingsWindow.h"
@@ -1940,6 +1942,28 @@ std::function<void(const std::string&)> AfterDeviceAction(State* d, std::functio
     };
 }
 
+// The same for what the owner confirms by a link e-mailed to them. The relay
+// answers once its mail server took the e-mail, which may take a while: the
+// line under the list says so meanwhile. `notSent`: what to say when no e-mail
+// went out, and so no link comes.
+UltraIMResultCallback AfterMailedLink(State* d, const std::string& notSent, std::function<void()> then) {
+    if (d->logoutHow) {
+        d->logoutHow->SetText(Tr("Sending\xE2\x80\xA6"));
+        d->logoutHow->SetVisible(true);
+        if (d->window) d->window->RequestRedraw();
+    }
+    return [after = AfterDeviceAction(d, std::move(then)), notSent](const UltraIMResult& r) {
+        after(r ? std::string() : r.code == UltraIMResultCode::PluginError ? notSent : r.message);
+    };
+}
+
+// And for what an authenticator's code confirms at once.
+UltraIMResultCallback AfterLogoutCode(State* d, std::function<void()> then) {
+    return [after = AfterDeviceAction(d, std::move(then))](const UltraIMResult& r) {
+        after(r ? std::string() : r.message);
+    };
+}
+
 // A question with a heading, answered yes or no.
 void AskDevice(State* d, const std::string& heading, const std::string& message, std::function<void(bool)> answer) {
     AlertOptions ask;
@@ -2039,7 +2063,7 @@ void LogOutDevice(State* d, const DeviceRow& device, const UltraIMDeviceSafety& 
             if (!yes) return;
             TypeForDevice(d, Tr("The 6-digit code your authenticator shows for \"ChatCube logout\":"), std::string(), 12,
                           [d, id, name](const std::string& code) {
-                d->hooks->logOutDevice(id, code, AfterDeviceAction(d, [d, name]() {
+                d->hooks->logOutDevice(id, code, AfterLogoutCode(d, [d, name]() {
                     UltraCanvasAlert::Info(TrF("\"{0}\" is logged out.", name), DeviceTitle(), nullptr,
                                            d->window.get());
                 }));
@@ -2055,9 +2079,15 @@ void LogOutDevice(State* d, const DeviceRow& device, const UltraIMDeviceSafety& 
                   : Tr("Do this when the device is lost or stolen. It is let in no more and is sent nothing, until "
                        "your main device lets it back in or removes it. You confirm it by a link that is e-mailed "
                        "to you - nothing is logged out before."),
-              [d, id, name, address](bool yes) {
+              [d, id, name, address, isMain = device.isMain](bool yes) {
         if (!yes) return;
-        d->hooks->logOutDevice(id, std::string(), AfterDeviceAction(d, [d, name, address]() {
+        // (Removing, on the main device, needs no e-mail - unless the main device is the one that is gone.)
+        const std::string notSent =
+            isMain ? TrF("The e-mail with the link could not be sent, so \"{0}\" is not logged out. Try again later.",
+                         name)
+                   : TrF("The e-mail with the link could not be sent, so \"{0}\" is not logged out. Try again later, "
+                         "or remove the device on your main device.", name);
+        d->hooks->logOutDevice(id, std::string(), AfterMailedLink(d, notSent, [d, name, address]() {
             UltraCanvasAlert::Info(
                 address.empty() ? TrF("A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out "
                                       "at once then.", name)
@@ -2185,15 +2215,16 @@ void OpenDeviceMenu(State* d, const DeviceRow& device, const UltraIMDeviceSafety
                 if (safety.logOutByCode) {
                     TypeForDevice(d, Tr("The 6-digit code your authenticator shows for \"ChatCube logout\":"),
                                   std::string(), 12, [d](const std::string& code) {
-                        d->hooks->askBackIn(code, AfterDeviceAction(d, [d]() {
+                        d->hooks->askBackIn(code, AfterLogoutCode(d, [d]() {
                             UltraCanvasAlert::Info(Tr("This device is let back in, and connects by itself."),
                                                    DeviceTitle(), nullptr, d->window.get());
                         }));
                     });
                     return;
                 }
-                const std::string address = safety.logOutAddress;
-                d->hooks->askBackIn(std::string(), AfterDeviceAction(d, [d, address]() {
+                const std::string notSent = Tr("The e-mail with the link could not be sent, so this device is still "
+                                               "logged out. Try again later.");
+                d->hooks->askBackIn(std::string(), AfterMailedLink(d, notSent, [d]() {
                     UltraCanvasAlert::Info(
                         Tr("A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this "
                            "device is let back in then, and connects by itself."),

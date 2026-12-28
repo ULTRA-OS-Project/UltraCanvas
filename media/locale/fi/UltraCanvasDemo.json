@@ -1016,9 +1016,7 @@
   "Byte Columns + Values": "Tavusarakkeet + arvot",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "Tavusarakkeet bittiviivaimen sijaan, heksadesimaalinen siirtymäsarake ja alikentät piirrettyinä vanhempansa sisään (Type of Service jakautuu DSCP:ksi ja ECN:ksi, Flags R/DF/MF:ksi). Kenttien arvot tulevat isäntäsovellukselta - widget ei itse pura mitään. Hiiri: vie osoitin nähdäksesi siirtymän, pituuden ja arvon.",
   "C": "K",
-  "C++ Header": "C++-otsake",
   "C++ header, included by other units": "C++-otsake, jonka muut yksiköt sisällyttävät",
-  "C++ Source": "C++-lähdekoodi",
   "C++ Syntax (Dark Theme)": "C++-syntaksi (tumma teema)",
   "C++ Syntax Highlighting": "C++-syntaksikorostus",
   "C++ translation unit, compiled by the build": "C++-käännösyksikkö, jonka koonti kääntää",
@@ -1940,7 +1938,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Astetila vaihdettu - linkit ovat tässä suuntaamattomia, joten Incoming/Outgoing jakaa kunkin parin sen ilmoitusjärjestyksen mukaan.",
   "Delay & reverb": "Viive ja kaiku",
   "Delay ms": "Viive ms",
-  "Delete (Del)": "Poista (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Poista - mitään ei ole valittu. Napsauta ensin solmua tai linkkiä ja sitten Poista.",
   "Delete the selected item permanently?": "Poistetaanko valittu kohde pysyvästi?",
   "Delete {n} clip on {0}, gap": {

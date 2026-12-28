@@ -4,6 +4,8 @@ listing, its cover and pictures, its file and sample, its tracks, published
 and taken down; the deliveries of goods; the quote requests; the replies to
 reviews.
 
+Version: 0.3.0 - a new product is sent to the store
+Version: 0.2.0 - a new product is sent to the operator first; a changed card sends its ad again
 Version: 0.1.0
 """
 
@@ -18,6 +20,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from ..billing.models import Order
+from ..promote import listing_ads
 from ..shops import constants, services
 from ..shops.models import Delivery, Product, ProductImage, QuoteRequest, Review, Track
 from ..store import constants as store_constants
@@ -144,7 +147,7 @@ def products(request):
 
 @publisher_required
 def product_new(request):
-    form = ProductCreateForm(request.POST or None)
+    form = ProductCreateForm(request.POST or None, initial={"kind": request.GET.get("kind", "")})   # a shop's own invitation names its kind (web/take_part.py)
     if request.method == "POST" and form.is_valid():
         kind = form.cleaned_data["kind"]
         app = App.objects.create(app_id=form.cleaned_data["app_id"], publisher=request.publisher, kind=kind, name=form.cleaned_data["name"],
@@ -165,10 +168,12 @@ def product_edit(request, app_id: str):
     if request.method == "POST" and listing.is_valid() and facts.is_valid():
         listing.save()
         facts.save()
+        again = listing_ads.listing_changed(app)
         store_services.audit(request.user, "product.edit", "app", app.app_id)
-        messages.success(request, "Saved.")
+        messages.success(request, "Saved." + (" Its ad shows another card now and waits for the store again." if again else ""))
         return redirect("console:product", app.app_id)
     return render(request, "console/product.html", {
+        "review_first": product.confirmed_at is None and services.review_on(),
         "product": product, "app": app, "listing": listing, "facts": facts, "track_form": TrackForm(prefix="t") if product.has_tracks else None,
         "problems": services.problems_of(product), "orders": list(Order.objects.filter(app=app).order_by("-created")[:10]),
         "reviews": list(product.reviews.select_related("order")[:10]), "quotes": list(product.quotes.all()[:10]) if app.kind == "offer" else []})
@@ -182,11 +187,14 @@ def product_action(request, app_id: str, action: str):
         problems = services.publish(product, request.user)
         if problems:
             messages.error(request, "Before it is published, the product needs: " + ", ".join(problems) + ".")
+        elif product.waiting:
+            messages.success(request, f"{product.app.name} is sent. Somebody at the store looks at it, we mail you, and it is in the {product.shop_name.lower()}.")
         else:
             messages.success(request, f"{product.app.name} is in the {product.shop_name.lower()}.")
     elif action == "unpublish":
+        was_waiting = product.waiting
         services.unpublish(product, request.user)
-        messages.success(request, f"{product.app.name} is taken down; its buyers keep what they bought.")
+        messages.success(request, f"{product.app.name} is taken back. Send it again when it is ready." if was_waiting else f"{product.app.name} is taken down; its buyers keep what they bought.")
     else:
         raise Http404
     return redirect("console:product", app_id)

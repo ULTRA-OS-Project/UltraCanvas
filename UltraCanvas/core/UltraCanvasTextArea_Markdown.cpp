@@ -1,6 +1,7 @@
 // UltraCanvas/core/UltraCanvasTextArea_Markdown.cpp
 // Markdown hybrid rendering enhancement for TextArea
 // Shows current line as plain text, all other lines as formatted markdown
+// Version: 2.11.1 - tables are sized again with every other line when the width changes (lineLayoutsWidth)
 // Version: 2.11.0 - task lists show checkboxes, ticked with a click (ToggleMarkdownCheckbox); bold,
 //                  italic, strike-through, super- and subscript nest, and `_` inside a word or a
 //                  lone `*` between spaces is text; ToggleMarkdownInlineFormat, HasMarkdownInlineFormat,
@@ -25,7 +26,7 @@
 // Version: 2.8.0 - GitHub-style heading anchors: [Section](#section) jumps without {#id}
 // Version: 2.7.1 - MarkdownHybridStyle::linkUnderline is honoured (links were always underlined)
 // Version: 2.7.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextArea.h"
@@ -1447,7 +1448,6 @@ namespace UltraCanvas {
         constexpr int cellPadding = 4;
         constexpr int rowVerticalPad = 4;
         const float availWidth = std::max(100.0f, visibleTextArea.width);
-        tablesLaidOutWidth = visibleTextArea.width;
 
         int colCount = 0;
         for (int i = startLine; i <= endLine; i++) {

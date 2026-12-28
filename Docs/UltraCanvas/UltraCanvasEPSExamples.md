@@ -49,6 +49,7 @@ EPS support is **implemented**: the interpreter covers the level-1/2 core that d
 - `save`/`restore` only restore graphics state, not VM state
 - `initclip` cannot widen an active clip; `strokepath` leaves the path unchanged
 - Rotated/sheared *text* renders unrotated at the transformed size (paths transform fully)
+- A program ends with a warning, and shows what it has drawn so far, after 10 million operators or when it keeps more than 256 MB (paths, saved states, arrays, dictionaries, strings)
 
 `EPSDocument::GetDiagnostics()` reports every operator the interpreter did not recognize (with use counts) and each approximation taken — the first thing to check when a file renders wrong. `Tests/EPSProbeTest` prints that triage from the command line and, with `--render <dir>`, rasterizes files to PNG for comparison against a ghostscript rendering.
 

@@ -1012,9 +1012,7 @@
   "Byte Columns + Values": "字节列 + 值",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "使用字节列代替位标尺，带十六进制偏移栏，子字段绘制在其父字段内部（Type of Service 拆分为 DSCP 和 ECN，Flags 拆分为 R/DF/MF）。字段值来自宿主应用程序 - 控件本身不解码任何内容。鼠标：悬停可查看偏移量、长度和值。",
   "C": "中",
-  "C++ Header": "C++ 头文件",
   "C++ header, included by other units": "C++ 头文件，由其他单元包含",
-  "C++ Source": "C++ 源文件",
   "C++ Syntax (Dark Theme)": "C++ 语法（深色主题）",
   "C++ Syntax Highlighting": "C++ 语法高亮",
   "C++ translation unit, compiled by the build": "C++ 翻译单元，由构建编译",
@@ -1934,7 +1932,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "度数模式已更改 - 此处的链接是无向的，因此“传入/传出”按声明顺序拆分每一对。",
   "Delay & reverb": "延迟和混响",
   "Delay ms": "延迟 ms",
-  "Delete (Del)": "删除 (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "删除 - 未选择任何内容。请先单击节点或链接，然后删除。",
   "Delete the selected item permanently?": "永久删除所选项目？",
   "Delete {n} clip on {0}, gap": {

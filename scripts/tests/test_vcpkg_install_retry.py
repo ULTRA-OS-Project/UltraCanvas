@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""scripts/ios-bootstrap-sysroot.sh tries again when only downloads failed.
+"""The sysroot scripts try again when only downloads failed (vcpkg-install.sh).
 
-Runs the script with a vcpkg, uname and xcrun of its own, whose output is what
-vcpkg printed on pull request #1622: gitlab.freedesktop.org refused pixman's
-source with a 429, and cairo could not be built without it.
+Runs each script - iOS and Android - with a vcpkg of its own, whose output is
+what vcpkg printed on pull request #1622: gitlab.freedesktop.org refused
+pixman's source with a 429, and cairo could not be built without it. The iOS
+script gets a uname and an xcrun too, the Android script an NDK.
 """
 
 import os
@@ -12,7 +13,7 @@ import subprocess
 import tempfile
 import unittest
 
-SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "ios-bootstrap-sysroot.sh"
+SCRIPTS = pathlib.Path(__file__).resolve().parents[1]
 TRIPLET = "arm64-ios-simulator-ultracanvas"
 
 REFUSED = f"""\
@@ -32,7 +33,11 @@ error: building zlib:{TRIPLET} failed with: BUILD_FAILED
 """
 
 
-class RetryCase(unittest.TestCase):
+class IosCase(unittest.TestCase):
+    script = ["ios-bootstrap-sysroot.sh", "simulator"]
+    sysroot = "UC_IOS_SYSROOT"
+    triplet = TRIPLET
+
     def bootstrap(self, *runs: str) -> tuple[int, int, str, str]:
         """Exit status, vcpkg's runs, stdout and stderr, when vcpkg prints and
         fails with each of `runs` in turn and succeeds after them."""
@@ -50,18 +55,22 @@ class RetryCase(unittest.TestCase):
 echo run >> "{home}/runs"
 n=$(wc -l < "{home}/runs" | tr -d ' ')
 if [ -f "{home}/run$n" ]; then cat "{home}/run$n"; exit 1; fi
-mkdir -p "{home}/sysroot/{TRIPLET}/lib/pkgconfig\"""")):
+mkdir -p "{home}/sysroot/{self.triplet}/lib/pkgconfig\"""")):
                 path.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
                 path.chmod(0o755)
+            ndk = home / "ndk"
+            (ndk / "build/cmake").mkdir(parents=True)
+            (ndk / "build/cmake/android.toolchain.cmake").touch()
             env = {**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", "VCPKG_ROOT": str(vcpkg),
-                   "UC_IOS_SYSROOT": str(home / "sysroot"), "UC_NET_ATTEMPTS": "3", "UC_NET_RETRY_DELAY": "0"}
-            done = subprocess.run(["bash", str(SCRIPT), "simulator"], env=env, capture_output=True, text=True, timeout=60)
+                   self.sysroot: str(home / "sysroot"), "ANDROID_NDK_HOME": str(ndk),
+                   "UC_NET_ATTEMPTS": "3", "UC_NET_RETRY_DELAY": "0"}
+            done = subprocess.run(["bash", str(SCRIPTS / self.script[0]), *self.script[1:]], env=env, capture_output=True, text=True, timeout=60)
             return done.returncode, len((home / "runs").read_text().splitlines()), done.stdout, done.stderr
 
     def test_a_refused_download_is_asked_for_again(self):
         status, runs, out, err = self.bootstrap(REFUSED, REFUSED)
         self.assertEqual((status, runs), (0, 3), err)
-        self.assertTrue(out.strip().endswith(f"/sysroot/{TRIPLET}"), out)
+        self.assertIn(f"/sysroot/{self.triplet}\n", out)
 
     def test_one_that_stays_refused_ends_the_run_and_is_named(self):
         status, runs, _, err = self.bootstrap(*[REFUSED] * 5)
@@ -76,6 +85,15 @@ mkdir -p "{home}/sysroot/{TRIPLET}/lib/pkgconfig\"""")):
 
     def test_nothing_is_repeated_when_all_is_well(self):
         self.assertEqual(self.bootstrap()[:2], (0, 1))
+
+    def test_stdout_is_the_scripts_own(self):
+        self.assertNotIn("Building", self.bootstrap(REFUSED)[2])
+
+
+class AndroidCase(IosCase):
+    script = ["android-bootstrap-sysroot.sh", "arm64-v8a"]
+    sysroot = "UC_ANDROID_SYSROOT"
+    triplet = "arm64-android"
 
 
 if __name__ == "__main__":

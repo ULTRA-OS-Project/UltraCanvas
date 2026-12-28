@@ -457,12 +457,16 @@ wrong one) with the provider's `authStep` `Password`
 **Confirming the e-mail and phone; account recovery** (the `AccountRecovery`
 capability). `UltraIMAccountProfile` also says what the service says:
 `emailVerified` (the link e-mailed there was opened) / `phoneVerified` (the
-code texted there came back), `recoveryAvailable`, `phoneCodesAvailable`
-and `recoveryEnabled`. A changed address gets a link that confirms it when
+code texted there came back), `recoveryAvailable`, `phoneCodesAvailable`,
+`emailLinkFailed` and `phoneCodeFailed` (the last link for this address, the
+last code for this number, could not be sent: there is none to wait for) and
+`recoveryEnabled`. A changed address gets a link that confirms it when
 opened, a changed number a code: `UltraIM_VerifyContact(provider,
 UltraIMContactChannel::Phone, code, cb)` sends the code back,
 `UltraIM_ResendContactCode(provider, channel, cb)` asks for another link or
-code. `UltraIM_SetRecoveryEnabled(provider, on, cb)` turns recovery on (the
+code, and fails when it could not be sent. After a sign-in, or a changed
+address or number, a `ProfileChange` event says that `emailLinkFailed` or
+`phoneCodeFailed` is set: fetch the profile again. `UltraIM_SetRecoveryEnabled(provider, on, cb)` turns recovery on (the
 address confirmed) or off. On a computer without the account,
 `UltraIM_StartRecovery(provider, server, address, cb)` has a link e-mailed
 to the account's address - the `UltraIMRecoveryChallenge` looks the same for
@@ -509,7 +513,7 @@ spare key).
 |---|---|---|
 | `UltraIM_RemoveDevice(provider, device, eraseHistory, cb)` | the main device | the device is off the account: sent nothing more, and told so when it connects. `eraseHistory` asks it to delete its chats |
 | `UltraIM_LeaveDevice(provider, eraseHistory, cb)` | a linked device | it signs itself out. The account is then on it no more - an `AccountGone` event, `errorText` saying why |
-| `UltraIM_LogOutDevice(provider, device, code, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent. `UltraIMDevice::isLoggedOut` then. Where the owner has it confirmed by an authenticator (`logOutByCode`), `code` is what it shows now and `Ok` says the device is logged out; `NeedsInput` asks for the code, `AuthFailed` says it was wrong |
+| `UltraIM_LogOutDevice(provider, device, code, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent, `PluginError` that it could not be (nothing changes then). `UltraIMDevice::isLoggedOut` once confirmed. Where the owner has it confirmed by an authenticator (`logOutByCode`), `code` is what it shows now and `Ok` says the device is logged out; `NeedsInput` asks for the code, `AuthFailed` says it was wrong |
 | `UltraIM_LetDeviceBackIn(provider, device, cb)` | the main device | undoes a logout |
 | `UltraIM_AskBackIn(provider, code, cb)` | a main device that was logged out | asks to be let back in, confirmed the same way (`UltraIMDeviceSafety::isLoggedOutHere`) - with `code`, at once |
 | `UltraIM_StartLogOutCodeSetup(provider, outOtpAuthUri)` | the main device | a logout is to be confirmed by an authenticator's code instead of the e-mailed link: answers the `otpauth://` link of a new key, to show as a QR code. Nothing changes yet |

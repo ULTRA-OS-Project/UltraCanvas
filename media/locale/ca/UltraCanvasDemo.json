@@ -1016,9 +1016,7 @@
   "Byte Columns + Values": "Columnes de bytes + valors",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "Columnes de bytes en lloc d'un regle de bits, un marge de desplaçament hexadecimal i subcamps dibuixats dins del seu pare (Type of Service es divideix en DSCP i ECN, Flags en R/DF/MF). Els valors dels camps vénen de l'aplicació amfitriona; el giny no descodifica res ell mateix. Ratolí: passeu per sobre per veure el desplaçament, la longitud i el valor.",
   "C": "C",
-  "C++ Header": "Capçalera C++",
   "C++ header, included by other units": "Capçalera C++, inclosa per altres unitats",
-  "C++ Source": "Font C++",
   "C++ Syntax (Dark Theme)": "Sintaxi C++ (tema fosc)",
   "C++ Syntax Highlighting": "Ressaltat de sintaxi C++",
   "C++ translation unit, compiled by the build": "Unitat de traducció C++, compilada per la compilació",
@@ -1940,7 +1938,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Ha canviat el mode de grau: aquí els enllaços no són dirigits, de manera que Incoming/Outgoing divideixen cada parell segons l'ordre en què es va declarar.",
   "Delay & reverb": "Retard i reverberació",
   "Delay ms": "Retard ms",
-  "Delete (Del)": "Suprimeix (Supr)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Suprimeix - No hi ha res seleccionat. Feu clic primer en un node o en un enllaç i després a Suprimeix.",
   "Delete the selected item permanently?": "Voleu suprimir permanentment l'element seleccionat?",
   "Delete {n} clip on {0}, gap": {

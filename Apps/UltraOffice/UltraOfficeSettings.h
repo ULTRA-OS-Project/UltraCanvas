@@ -6,6 +6,7 @@
 // with Save(). No window or display is needed, so the model is tested on its
 // own (Tests/UltraOfficeSettingsTest.cpp).
 //
+// Version: 0.9.0 - how the tabs look: one of the framework's designs (UltraCanvasTabDesign)
 // Version: 0.8.0 - spelling in a document: on or off, apart from the spreadsheets'
 // Version: 0.7.0 - misspelled words corrected as they are entered
 // Version: 0.6.0 - spelling in a spreadsheet: on or off, the dictionary, automatic detection
@@ -19,13 +20,14 @@
 //                  Saving (format, autosave, recovery copies, interval), Documents (font, size, page,
 //                  navigator, fit and width share), Spreadsheets (gridlines), Presentations (slide size,
 //                  which monitor the show goes to, presenter view)
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "UltraOfficeHost.h"   // SaveFormat
 
 #include "UltraCanvasAppSettings.h"
+#include "UltraCanvasTabDesign.h"
 
 #include <string>
 #include <vector>
@@ -109,6 +111,13 @@ public:
     void SetPanelState(OfficeKind kind, const std::string& state);
     int GetPanelWidth(OfficeKind kind) const;
     void SetPanelWidth(OfficeKind kind, int width);
+
+    // ===== TAB STYLE =====
+    // How the tabs of the open files look; the window's strip follows a
+    // change at once.
+    static constexpr UltraCanvas::TabDesign kDefaultTabDesign = UltraCanvas::TabDesign::LineBelow;
+    UltraCanvas::TabDesign GetTabDesign() const;
+    void SetTabDesign(UltraCanvas::TabDesign design);
 
     // ===== SAVING =====
     SaveFormat GetSaveFormat() const;

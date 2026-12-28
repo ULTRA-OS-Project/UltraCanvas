@@ -1019,7 +1019,9 @@ jobs:
       # of the libraries the binary cache restores too, which the build never
       # fetches - without building anything. Best effort: an outage now must
       # not fail a build that may download nothing; only a complete fetch is
-      # saved, so a failed one is tried again by the next run.
+      # saved, so a failed one is tried again by the next run - the script
+      # reads vcpkg's log for that, since vcpkg calls a fetch with a source
+      # missing a success.
       - name: Download the bundled libraries' sources (macOS)
         if: runner.os == 'macOS' && steps.vcpkg-assets.outputs.cache-hit != 'true'
         id: vcpkg-fetch
@@ -3126,12 +3128,12 @@ jobs:
             LabelSelectionTest MediaViewerLoadingTest MediaViewerPathMenuTest MediaViewerPhoneLayoutTest MediaViewerSwipeTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
             PopupOwnWindowTest RichTextEditElementTest SessionLockTest
-            TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
+            TabDesignTest TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
             TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest
             TextAreaMarkdownCaretLineTest TextAreaMarkdownCheckboxTest
             TextAreaMarkdownInlineFormatTest TextAreaMarkdownListToggleTest
-            TextAreaMarkdownSelectionTest TextAreaMarkerTest
+            TextAreaMarkdownSelectionTest TextAreaMarkerTest TextAreaResizeWrapTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
             TextInputSpellCheckTest
             TextAreaSyntaxStateTest TextAreaUndoStepsTest
@@ -4264,6 +4266,37 @@ jobs:
           else
             scripts/upload-sdk-website.sh sdk-release "$VERSION"
           fi
+
+  # ===== THE ANDROID APPLICATIONS ON THE RELEASE =====
+  # Started once the release exists, as a run of the Android workflow, which
+  # builds UltraAlbum, MobilePC and ChatCube from the version's commit, signs
+  # them with the project's key and attaches them to the release
+  # (android-build.yml, publish-apks). A
+  # run of its own, so a failing Android build turns that run red, not the
+  # release. Without the key (the secrets ANDROID_KEYSTORE and
+  # ANDROID_KEYSTORE_PASSWORD) nothing is started and the job says so. A
+  # release of picked rows adds its rows and nothing else.
+  release-apks:
+    name: Start the release's Android build
+    needs: publish-sdk
+    if: ${{ !(inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Start it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAVE_KEY: ${{ secrets.ANDROID_KEYSTORE != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          SHA: ${{ inputs.sha || github.sha }}
+        run: |
+          if [ "$HAVE_KEY" != true ]; then
+            echo "::notice::ANDROID_KEYSTORE / ANDROID_KEYSTORE_PASSWORD are not set - no Android APKs on this release (UltraCanvas/OS/Android/packaging/README.md, Signing)"
+            exit 0
+          fi
+          gh workflow run android-build.yml --repo "${{ github.repository }}" --ref main \
+            -f release=true -f sha="$SHA"
 
   # ===== ANDROID BACKEND CHECK =====
   # Separate job, not a matrix row (investigation §5): there is no

@@ -1,11 +1,13 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
-// Version: 0.3.72 - sounds: someone calling rings and the caller hears the calling tone until the call is
+// Version: 0.3.73 - sounds: someone calling rings and the caller hears the calling tone until the call is
 //                   answered or over, a call that ended and a message sent are heard too (ChatCubeSounds,
 //                   each event's sound chosen in Settings); someone calling brings the window to the front
 //                   and shows a notification with Accept and Decline while ChatCube is not in front
 //                   (AnnounceCall), a missed call leaves one; the microphone, speaker and camera chosen in
 //                   Settings are the calls' (ApplyCallSettings)
+// Version: 0.3.72 - the status line says when the e-mail with the address's link, or the SMS with the phone
+//                   number's code, could not be sent, which the sign-in asks the relay for (OnProfileChanged)
 // Version: 0.3.71 - a file larger than the relay takes goes through the owner's ULTRA OS Cloud; when it cannot, a
 //                   question says why and leads to the settings page or the store
 // Version: 0.3.70 - a device that was linked asks "Copy your chats to this device?" - everything, the last 30
@@ -200,7 +202,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -3600,6 +3602,21 @@ void ChatCubeWindow::RefreshMyPicture() {
             picture->SetPicturePath(show ? p.picturePath : std::string());
         }
         UpdateMePage();
+    });
+}
+
+void ChatCubeWindow::OnProfileChanged() {
+    profileWindow_->ConnectionChanged();    // Edit profile, when open, reads it again
+    UltraIM_FetchAccountProfile(providerId_, [this](const UltraIMResult& r, const UltraIMAccountProfile& p) {
+        if (!r) return;
+        const bool noLink = p.recoveryAvailable && p.emailLinkFailed;
+        const bool noCode = p.phoneCodesAvailable && p.phoneCodeFailed;
+        if (noLink && noCode)
+            SetStatus(Tr("Neither the e-mail nor the SMS that confirms your profile could be sent - Edit profile sends them again."));
+        else if (noLink)
+            SetStatus(Tr("The e-mail with the link for your address could not be sent - Edit profile sends it again."));
+        else if (noCode)
+            SetStatus(Tr("The SMS with the code for your phone number could not be sent - Edit profile sends it again."));
     });
 }
 
@@ -9837,9 +9854,8 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
         hooks.leaveDevice = [this, told](bool erase, std::function<void(const std::string&)> done) {
             UltraIM_LeaveDevice(providerId_, erase, told(done));
         };
-        hooks.logOutDevice = [this, told](const std::string& deviceId, const std::string& code,
-                                          std::function<void(const std::string&)> done) {
-            UltraIM_LogOutDevice(providerId_, deviceId, code, told(done));
+        hooks.logOutDevice = [this](const std::string& deviceId, const std::string& code, UltraIMResultCallback done) {
+            UltraIM_LogOutDevice(providerId_, deviceId, code, std::move(done));
         };
         hooks.startLogOutCode = [this](std::string& link) {
             const UltraIMResult r = UltraIM_StartLogOutCodeSetup(providerId_, link);
@@ -9855,8 +9871,8 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
                                              std::function<void(const std::string&)> done) {
             UltraIM_LetDeviceBackIn(providerId_, deviceId, told(done));
         };
-        hooks.askBackIn = [this, told](const std::string& code, std::function<void(const std::string&)> done) {
-            UltraIM_AskBackIn(providerId_, code, told(done));
+        hooks.askBackIn = [this](const std::string& code, UltraIMResultCallback done) {
+            UltraIM_AskBackIn(providerId_, code, std::move(done));
         };
         hooks.makeSpareKey = [this](const std::string& deviceId,
                                     std::function<void(const std::string&, std::vector<std::string>)> done) {
@@ -10299,6 +10315,9 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             break;
         case UltraIMEventType::AccountGone:
             if (e.providerId == providerId_) OnAccountGone(e.errorText);
+            break;
+        case UltraIMEventType::ProfileChange:
+            if (e.providerId == providerId_) OnProfileChanged();
             break;
         case UltraIMEventType::AuthStepChange:
             if (telegram) UpdateTelegramForm();

@@ -67,6 +67,7 @@ void StoreWindow::Enqueue(Job job) {
         job.country = BuyerCountryNow(settings_.country);
         job.ref = settings_.ReferralFor(job.appId, Today());
         job.via = settings_.LastReferral(Today());
+        job.promote = settings_.AdClickFor(job.appId, Today());
     }
     if (job.showInQueue) {
         QueueEntry entry;
@@ -294,7 +295,7 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
                 // then the account's. The token goes with the checkout alone.
                 const std::string buyer = CheckoutToken(catalog->paymentUrl);
                 const auto started = StartCheckout(catalog->paymentUrl, job.appId, settings_.CodeInForce(Today()),
-                                                   buyer.empty() ? http : UltraNetHttpCall(buyer), job.country, job.ref, job.via);
+                                                   buyer.empty() ? http : UltraNetHttpCall(buyer), job.country, job.ref, job.via, job.promote);
                 if (!started) return fail(started.error);
                 order = started.Value();
                 remember({order.orderId, order.secret, job.appId, order.amount, order.currency, order.checkoutUrl, Today()});
@@ -412,6 +413,7 @@ void StoreWindow::JobFinished(uint64_t jobId, JobResult result) {
     if (result.haveInstalled) SetInstalled(std::move(result.installed));
     if (result.haveLicences) licences_ = std::move(result.licences);
     SetStatus(result.message, !result.ok);
+    if (result.ok && job && job->kind == JobKind::Install) AdInstalled(job->appId);
     if (!result.ok && job && job->kind != JobKind::Reload && !cancelRunning_) Alert(job->title + ": " + result.message);
     cancelRunning_ = false;
     RebuildQueuePanel();

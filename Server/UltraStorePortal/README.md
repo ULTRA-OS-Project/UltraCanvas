@@ -28,8 +28,9 @@ project that is, in one place, what a store like Google Play is in two:
 - **advertising** (UltraAds, its first phase) - a publisher promotes an app,
   whose own card then appears marked *Sponsored* in the store's search, its
   lists and beside similar apps; paid per click from a prepaid balance,
-  chosen from what is on the page and never from who is looking
-  (*Advertising*). Off until it is switched on;
+  chosen from what is on the page and never from who is looking - and
+  somebody without a shop places a direct ad, which the operator confirms
+  before it runs (*Advertising*). Off until it is switched on;
 - the **feedback board** (UltraFeedback) - error reports, feature wishes,
   proposals and programming inquiries about every ULTRA OS app and
   library, the public board with its votes, and the team's side of it, as
@@ -79,7 +80,12 @@ that can be changed, Stripe first (*Payment providers*); 0.24.0 keeps the
 files of the cloud storage, in Cloudflare R2 or any storage like it
 (*Cloud storage*, *The files*); 0.25.0 lets a file of it go to somebody
 without an account, for ChatCube's large files (*A file for somebody
-else*); *What comes next* names the rest.
+else*); 0.26.0 takes direct ads, confirmed by the operator, and invites to
+publish and to advertise on every shop's pages (*Direct ads*, *The two
+invitations*); 0.27.0 lets new products and their advertisements wait for
+the operator, tells the team's applications what waits (*What waits for the
+operator*) and holds an advertising policy prepared; *What comes next*
+names the rest.
 
 ## Decisions
 
@@ -93,7 +99,7 @@ else*); *What comes next* names the rest.
 | Which database? | **MySQL in production** (decided 2026-11-20; MySQL 8.0 is what the tests run on, MariaDB speaks the same driver), SQLite for tests and development only. PostgreSQL works as well; the tests run on all three in CI. |
 | Who sells? | **The store, through a payment provider that can be changed** (decided 2026-12-23): Stripe now, Skrill Quick Checkout (Paysafe) kept beside it, each behind one interface (`billing/providers/`, *Payment providers*). The buyer pays on the provider's page, the store never sees a card, and only the provider's signed server-to-server report pays an order. The buyer client's protocol is kept like the catalog's format: `POST /v1/checkout`, the order polled with its secret, the `ULIC1` licence, the signed link (`Apps/UltraStore/core/Purchase.cpp`). |
 | Where do packages live? | **Private until published.** An upload goes into the package store under its SHA-256, which no web server serves; the publish lays the packages of *published* releases out beside the catalog. A build in review is reachable by the reviewer alone. |
-| What is reviewed? | **Every publisher once, every release each time.** A listing edit of an app that is already public is live at once - see *What comes next*. |
+| What is reviewed? | **Every publisher once, every release of an app each time, a new product of the shops once** (decided 2026-12-27; a switch on the review queue turns the products' look off), **every direct ad, and a product's advertisement whenever its card changes.** A listing edit of an app or a product that is already public is live at once - see *What comes next*. |
 
 ## The addresses
 
@@ -113,12 +119,12 @@ else*); *What comes next* names the rest.
 | `/.well-known/openid-configuration`, `/oauth/…` | the OpenID Connect provider, at the account's host (*One sign-in for every service*) |
 | `/v1/me/recovery-keys`, `/v1/recovery-keys/<id>` | the account's own JSON service, at the account's host: the recovery keys the applications leave with an account (*Recovery keys*) |
 | `/sso/callback` | where the account sends a person back to the store, with two hosts |
-| `/promote/…`, `/console/apps/<app id>/promote/`, `/operator/promote/` | advertising: a publisher's campaigns and balance, the *Promote* page of a listing, the operator's prices and stops; `/promote/go/<token>/` a click on an advertisement, `/promote/why/<token>/` who paid for it and why it was shown (*Advertising*) |
+| `/promote/…`, `/console/apps/<app id>/promote/`, `/operator/promote/` | advertising: a publisher's campaigns and balance, the *Promote* page of a listing, the operator's prices and stops; `/promote/go/<token>/` a click on an advertisement, `/promote/why/<token>/` who paid for it and why it was shown (*Advertising*); `/promote/places/` the places and their prices, `/promote/advertise/` a direct ad, `/operator/promote/ads/` *Ads to confirm* (*Direct ads*) |
 | `/console/…` | the developer console |
 | `/account/signin/code/`, `/account/two-factor/` | the second step of a sign-in for an account with two-factor sign-in, and the page that sets it up (*The operator's staff*) |
 | `/operator/…` | the operator's pages (staff only; what one may change there is the role's) |
 | `/admin/` | Django's admin site: every record as it is (staff only); `/admin/login/` is the account's sign-in |
-| `/v1/operators/signin`, `…/signout`, `…/me` | the team's applications signing an operator in (*The operator's staff*) |
+| `/v1/operators/signin`, `…/signout`, `…/me`, `…/waiting` | the team's applications signing an operator in, and what waits for one (*The operator's staff*, *What waits for the operator*) |
 | `/v1/…` | the JSON service (below) |
 | `/feedback/v1/…`, `/feedback/healthz` | the feedback board's JSON service, for the UltraFeedback applications (*Feedback*) |
 | `/news/`, `/news/<slug>/`, `/news/feed.atom`, `/news/v1/posts` | ULTRA OS News: the posts, one post, the Atom feed and the JSON service the desktop's widget reads; `/operator/news/` where the staff write them (*ULTRA OS News*) |
@@ -1117,10 +1123,25 @@ paid with the transfer's reference, which is refused empty. An affiliate's
 own page makes that one affiliate's payout for what is due today, for the
 one who is leaving.
 
-**A text message** is one POST to `ULTRASTORE_PORTAL_TEXT_GATEWAY_URL`
-(`to`, `text`; the bearer token `TEXT_GATEWAY_TOKEN`). Without it the store
-cannot send one: the affiliate's page says so, and the operator confirms the
-number at the review.
+**A text message** goes through [BudgetSMS](https://www.budgetsms.net)
+(0.29.0; before, through a gateway of the operator's own, `TEXT_GATEWAY_URL`,
+which is not read any more): one GET with the account - `BUDGETSMS_USERNAME`,
+`BUDGETSMS_USERID` and `BUDGETSMS_HANDLE`, as its control panel shows them -
+and the sender, `BUDGETSMS_FROM`. Without the account the store cannot send
+one: the affiliate's page says so, and the operator confirms the number at
+the review. BudgetSMS answers `OK <id>` or `ERR <code>`; the log has either,
+the id because BudgetSMS asks for it when a text did not arrive. `ERR 1002`
+is a wrong username, userid or handle, `ERR 1004` a server whose IP address
+the account does not allow (add it to the account), `ERR 1001` an account
+without enough credit. Try the account from the server first: `testsms`
+answers as `sendsms` does, but sends nothing and costs nothing:
+
+```bash
+curl -G "https://api.budgetsms.net/testsms/" \
+  --data-urlencode "username=USERNAME" --data-urlencode "userid=USERID" \
+  --data-urlencode "handle=HANDLE" --data-urlencode "from=UltraStore" \
+  --data-urlencode "to=49612345678" --data-urlencode "msg=Hello from UltraStore"
+```
 
 **The timers.** Daily, `ultrastore-portal affiliates maintain` lifts blocks
 whose time is over, approves what is due and sets its holdback aside,
@@ -1172,11 +1193,21 @@ pages and the basket), `web/shops_console.py` (the merchant's side) and
   store's. The catalog the native store reads carries software only
   (`App.objects.public().software()`); the app pages and `/v1/apps` list
   software only; a product's page is in its shop.
-- **Published by the merchant, not reviewed.** A product is live once its
-  merchant publishes it from the console with what it needs (a summary, a
+- **Looked at once, then the merchant's** (decided 2026-12-27; until
+  0.27.0 nobody looked). A product has what it needs (a summary, a
   description, a cover, its department or genre, a price or free, the
-  file or the tracks, stock above zero); the operator suspends a product
-  as an app. *Take down* leaves its buyers what they bought.
+  file or the tracks, stock above zero) and its merchant presses *Send to
+  the store*: it then waits on the review queue (`/operator/products/<id>/`,
+  for whoever holds `review.decide`), where the operator sees what a buyer
+  would see and releases it or asks for a change with a reason, which is
+  mailed. A decision names the version that was on the operator's page:
+  changed since, it is not decided. Released, it is its merchant's: edits,
+  *Take down* and *Publish* again need no second look, and the operator
+  suspends a product as an app. *Take down* leaves its buyers what they
+  bought. **The switch** *Look at new products first* on the review queue
+  turns the look off (`shops.review`); what waited then goes live when its
+  merchant publishes it. What was in a shop before 0.27.0 counts as
+  released.
 - **The basket** is kept in the session by a key; its lines group by
   seller, each seller's delivery is the dearest line's delivery price,
   waived from the lowest free-delivery threshold among the lines. A trade
@@ -1219,7 +1250,7 @@ pages and the basket), `web/shops_console.py` (the merchant's side) and
   `shops/constants.py` (`market-home`, `market-search`,
   `market-department`, `market-product` and their counterparts; seeded
   not open in `promote/migrations/0002` and `0004`); the operator opens
-  them as the store's. An order from the basket counts back to the click
+  them on `/operator/promote/`, one by one or a shop's together. An order from the basket counts back to the click
   on its product's advertisement as an app's order does.
 - **The merchant's console**: *Products in the shops* lists them by shop;
   *List a product* names the kind and the id; the product's page edits the
@@ -1244,7 +1275,10 @@ console** around them (*The console*, below). A publisher promotes one of
 its apps - or, since 0.14.0, a merchant one of its products in the shops
 (*The shops*); the listing's own card then appears, marked *Sponsored*,
 where the page calls for it, in the shop the listing is sold in and in no
-other; the publisher pays when someone clicks.
+other; the publisher pays when someone clicks. Since 0.26.0 somebody who
+lists nothing here advertises too, with **a direct ad** (*Direct ads*,
+below), and every shop's pages say how to publish there and how to
+advertise (*The two invitations*).
 
 **Switched off unless switched on.** `ULTRASTORE_PORTAL_PROMOTE=1` turns
 advertising on. Without it there is no *Promote* button, none of its pages
@@ -1338,52 +1372,140 @@ fields of *Promote*:
   not reach the apps, their listings or releases. (There is still no page
   to invite a person: a membership with a role is made in the admin site.)
 - **The advertising policy.** A document with versions, written by the
-  operator in the admin site (*Policy versions*) and shown at
-  `/promote/policy/`. Once one is in force a publisher accepts it where it
-  starts or changes a campaign, and a new version makes every campaign wait
-  until its publisher accepts that one. **None is seeded**: what the store
-  refuses to advertise is the owner's to write, not the code's.
+  operator at `/operator/promote/policy/` and shown at `/promote/policy/`.
+  Once one is in force a publisher accepts it where it starts or changes a
+  campaign, and a new version makes every campaign wait until its publisher
+  accepts that one. **A text is prepared** (`promote/policy_text.py`: what
+  an ad must be, what is not advertised, the page behind it, who looks, how
+  ads are chosen, what is charged, what happens to one that breaks it) and
+  stands in the form until the first version is in force. **It is not in
+  force by itself**: what the store refuses to advertise is the owner's to
+  decide, and no lawyer has read the text. While none is in force, the
+  review queue and the Advertising page say so. The text says what the code
+  does, so a change to one is a change to the other; it does not say
+  whether an unused balance is paid back, which is not decided.
+- **A product's advertisement waits for the operator** (0.27.0,
+  `promote/listing_ads.py`). An app's was reviewed with its releases; a
+  product is its merchant's to change at any time, so its card is looked at
+  under *Ads to confirm*, beside the direct ads, before it is first shown.
+  **What was confirmed is what is shown**: a new name, summary, cover or
+  maker waits again, and the ad is not shown meanwhile. The price, the
+  budget, the days and the places change without another look. The campaigns
+  for products made before 0.27.0 wait as well.
 - **The library** (`/promote/library/`, `GET /v1/promote/library`, linked
   from every page's foot): every advertisement that runs or ran in the last
   twelve months, for anyone - what is promoted, who pays, from when to when,
   where, and for which searches. What a campaign excludes is its own
   business and is not listed.
-- **Not this one again** on every advertisement: remembered in the browser
+- **Hide this ad** on every advertisement: remembered in the browser
   (`localStorage`) and nowhere else. The store is not told, so it cannot
   know who hid what; the page leaves the card out.
 
-**The operator's page** (`/operator/promote/`): the placements with how
-many advertisements each holds, the least a click costs there and open or
-switched off; every campaign with *Stop* (the reason is the publisher's to
+### Direct ads
+
+An advertisement that promotes no listing (0.26.0, `promote/direct.py`):
+the advertiser's own picture (1200 x 440), headline (50 characters), a
+line of text (80) and an address, which may be a website outside the
+store. **The advertiser needs no shop**: whoever has an account gives a
+name and a mail address with the first ad and is an *advertiser*
+(`Publisher.advertiser_only`) - in good standing for advertising and
+nothing else. None of a publisher's pages opens to it, no page of the
+store shows it, and the catalog does not name it. Becoming a publisher
+later is the application every publisher makes, with the same account,
+balance and ads.
+
+- **Somebody looks first.** An app's listing was looked at when it came into
+  the store; a direct ad was not, so it waits. *Ads to confirm*
+  (`/operator/promote/ads/`, for whoever holds `programmes.manage`; the
+  number waiting is in the operator's menu and on the review queue) shows
+  its card, who sends it, where it leads, the shops, the days, the budget,
+  and what the portal could tell: whose website it is, a price in the
+  headline, the picture's shape, the policy, the advertiser's earlier ads.
+  The operator confirms it, asks for a change or refuses it - the last two
+  with a reason, which is mailed.
+- **Then it runs by itself**: from its first day until its last, while
+  there is a balance.
+- **What was confirmed is what is shown.** A new picture, headline, text or
+  address, or one more shop, waits for the operator again, and the ad is
+  not shown meanwhile; the budget, the days and fewer shops change at once.
+  A decision names the version that was on the operator's page: changed
+  since, it is not decided. A link on a page somebody still has open leads
+  nowhere, and is not charged, once the ad waits, is stopped or refused.
+- **Where**: the Sponsored row of a front page and the top of a list, in
+  every shop it is ticked for, in all of a shop's lists or in chosen ones.
+  **Never among a search's results and never beside a listing**: there an
+  advertisement has to answer what the page is about, and this one has no
+  listing to answer with. One of an advertiser's to a page.
+- **What it may not be**: a price or a rating in the headline (the page it
+  leads to changes, the headline does not), an address that is not https,
+  names a number or a port, or hides its host behind an `@`. The card
+  always names the website. **The portal never opens the address itself**:
+  whether a page is what it says is a person's to judge, and a server that
+  fetches what a stranger typed fetches from inside its own network. So
+  the portal does not notice a page that changes after it was confirmed:
+  a report or a look does, and *Stop* takes the ad off at once.
+- **Clicks** are charged as every other. Nothing is handed to the website
+  about who clicked, and no order is counted back.
+- **An advertiser's account closes** once its ads have ended (a
+  publisher's owner hands the publisher over first, as before); erased,
+  its row keeps the receipts and loses the name, the address and the
+  website.
+
+### The two invitations
+
+Two offers, kept apart on every page (`web/take_part.py`):
+
+- **Publish or sell here** - dashed, in the shop's colour, in the words of
+  what that shop takes in: *Publish your app*, *Sell your products*,
+  *Release your music* and so on. The last card of the front page's newest
+  row and of a list of up to two pages, and a panel at the foot of every
+  front page. Not among a search's results. It is the store's own, so it
+  is there with advertising switched off too.
+- **Advertise with UltraAds** - solid and neutral, the same in every shop,
+  for somebody who need not sell anything here: *Your ad here* where a
+  place in a front page's Sponsored row is not taken, a strip under a list
+  (*Be seen in Home and kitchen*) with the least a click costs, and a panel
+  beside the other one. Only with advertising switched on, and the card
+  and the strip only where the operator opened the place.
+
+The design is
+[`UltraAdsDesignProposal.md`](../../Docs/Research/UltraAdsDesignProposal.md)
+§4.3's third kind, with the owner's decisions of 2026-12-27.
+
+**The operator's page** (`/operator/promote/`): the placements by shop,
+with how many advertisements each holds, the least a click costs there and
+open or switched off - a shop that was never open is opened there, all its
+places together or one by one; a place no page shows yet (`games-search`,
+`trade-suppliers`) is not; every campaign with *Stop* (the reason is the publisher's to
 read) and *Let it run*; a voucher into a publisher's balance; the recent
 clicks with *Did not count - credit*; revenue by place and by day; the
-advertising policy in force; and the settings
+advertising policy in force and the page that writes the next; and the settings
 (one advertisement per so many results, the days an order counts back, the
 burst rule, the ceiling for a new publisher, the threshold under which a
 country is folded into "other" in a report). Every action is a row in the
 audit log. **The floors in the table are starting values, not decided
 prices.**
 
-**For a store's client that draws its own pages** (the native store, the
-web store - neither uses it yet):
+**For a store's client that draws its own pages** (the native store, since
+0.27.0; the web store does not use it yet). The catalog names it as
+`promote_url` while advertising is switched on:
 
 | | |
 |---|---|
-| `POST /v1/promote/decide` | `{placement, count?, results?, context: {q, category, listing, os, country}, seen: [campaign ids]}` → `{ads: [{token, kind, id, name, campaign, label, payer: {id, name}, why: [...], why_url}]}`. Asked **without saying who asks**: a request with an `Authorization` header is refused, and nothing reads a session. `seen` is how a device keeps one advertisement from being shown forty times, without the server learning who saw what |
+| `POST /v1/promote/decide` | `{placement, count?, results?, context: {q, category, listing, os, country}, seen: [campaign ids], skip: [app ids]}` → `{ads: [{token, kind, id, name, campaign, label, payer: {id, name}, why: [...], why_url}]}`. With `"direct": true` a direct ad may be among them: `kind` is `direct`, its card is in `card` - `{headline, text, domain, picture: {url, width, height}, open_url}` - and a click opens `open_url`, which counts it; without it a client that cannot draw one never gets one. Asked **without saying who asks**: a request with an `Authorization` header is refused, and nothing reads a session. `seen` is how a device keeps one advertisement from being shown forty times, without the server learning who saw what; `skip` names the apps a short list on the page shows already, which are not advertised above it |
 | `POST /v1/promote/events` | `{events: [{token, type: shown \| clicked \| installed}]}` → `{accepted}` |
 | `GET /v1/promote/why/<token>` | who paid, and what it matched |
 | `POST /v1/checkout` | takes `promote`, the token of the advertisement last clicked, beside `code` |
 
-Placements: `store-search`, `store-category`, `store-home`, `store-detail`.
+Placements: `store-search`, `store-category`, `store-home`, `store-detail`
+for the app store, `games-home` and `games-genre` for the games shop, the
+other shops' in `shops/constants.py`.
 The pages the portal draws itself ask the same function in the same request.
 
-**Not built yet.** The native store and the web store showing
-advertisements (the catalog names no `promote_url` until one of them reads
-it). Of the console: several listings in one campaign (ad groups), brand
-and display banners with their review queue, fixed slots booked from a
+**Not built yet.** The web store showing advertisements. Of the console: several listings in one campaign (ad groups), banners
+in other shapes than a card, fixed slots booked from a
 calendar, invoices (they wait for the store's tax invoices), a monthly
-summary by mail, how full each placement is. Every shop but the app store - their placements are listed
-and cannot be opened; an order refunded later is not taken out of a report;
+summary by mail, how full each placement is. An order refunded later is not taken out of a report;
 the page a browser is on is not kept from showing the same advertisement
 often (only a client that sends `seen` is).
 
@@ -1798,6 +1920,7 @@ has one:
 | `POST /v1/operators/signin` | `{email, password, totp?, recovery_code?}` → `{token, hours, operator}`. 401 `bad_credentials` (also an address that is not confirmed or an account that is closed); 403 `forbidden` for an account that is not an operator's; 401 `two_factor_required` when the code is missing or wrong; 429 `too_many` after ten tries in a quarter of an hour |
 | `POST /v1/operators/signout` | `Authorization: Bearer <token>` → `{signed_out}`: the session is over on every machine; `false` for a token that is no session or one already over. UltraFeedback Admin's *Sign out* calls it |
 | `GET /v1/operators/me` | `Authorization: Bearer <token>` → `{id, email, name, role, permissions, two_factor}` |
+| `GET /v1/operators/waiting` | `Authorization: Bearer <token>` → `{count, url, groups: [{kind, name, count, oldest, yours, url, items: [{id, title, by, since, url}]}], notices: [{kind, text, url}]}` (*What waits for the operator*) |
 
 The token is 32 random bytes, kept as its hash, and names the account and
 nothing else: it is good for `OPERATOR_SESSION_HOURS` (12), until it is
@@ -1808,6 +1931,31 @@ team calls (*Feedback*). Only an operator signs in this way; everybody
 else signs in to a service through the provider, where no application sees
 a password (*One sign-in for every service*). The daily `accounts
 maintain` removes the sessions a month after they were over.
+
+
+### What waits for the operator
+
+`waiting.py` gathers in one place what somebody of the staff has to look at,
+for the review queue's menu and for an application that warns
+(`GET /v1/operators/waiting`, 0.27.0):
+
+| `kind` | What waits | Whose it is (`yours`) |
+|---|---|---|
+| `ads` | direct ads, and the advertisements of products | `programmes.manage` |
+| `apps` | releases of apps sent for review | `review.decide` |
+| `products` | new products of the shops | `review.decide` |
+| `publishers` | publishers who applied | `review.decide` |
+| `affiliates` | affiliates who applied, with the programme switched on | `programmes.manage` |
+| `reports` | problems somebody reported | `reports.handle` |
+
+Every role reads all of it; `yours` says what the role may decide, so an
+application warns a person of their own. An entry's `id` stays the same
+while it waits and is another when it is sent again: an application that
+remembers the ids it told of tells of each once. `url` is the portal's page
+where it is decided - nothing is decided over the JSON service. `notices`
+are what no entry stands for: advertising switched on with no policy in
+force. **UltraStoreAdmin** (`Apps/UltraStoreAdmin`, its *Waiting* page)
+asks every five minutes.
 
 ## What is where on disk
 
@@ -1891,7 +2039,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `SELLER_NAME`, `SELLER_ADDRESS`, `SELLER_VAT_ID`, `SELLER_COUNTRY` | the store as the seller on every invoice: its name, its address (lines separated by `\|`), its VAT id, its country (two letters). Until all four are set no tax is reckoned and no invoice written |
 | `INVOICE_PREFIX` | what stands before an invoice's year and number (`UO-` gives `UO-2026-000001`) |
 | `AFFILIATES`, `AFFILIATE_BASE_PERCENT` (5), `AFFILIATE_SUPER_PERCENT` (10), `AFFILIATE_LINK_DAYS` (90), `AFFILIATE_APPROVAL_DAYS` (30), `AFFILIATE_WINBACK_MONTHS` (6), `AFFILIATE_WINBACK_DAYS` (14), `AFFILIATE_HOLDBACK_PERCENT` (5), `AFFILIATE_HOLDBACK_MONTHS` (6), `AFFILIATE_PAYOUT_MINIMUM` (25.00) | the affiliate programme on (`1`); the base commission in percent of the net price, out of the store's fee (so not above it); the superaffiliate's share of a commission; the days a link counts, for its product and for binding a new customer; the days a commission waits; the months without a payment after which a customer can be won back, and the days after a link in which they must buy; the share of an approved commission held back (0 to 50; 0 holds nothing), for how many months from the sale; the balance from which a currency is paid out, a smaller one being carried |
-| `TEXT_GATEWAY_URL`, `TEXT_GATEWAY_TOKEN` | where a text message is sent (an https address taking `to` and `text`) and its bearer token; unset, the operator confirms an affiliate's phone number |
+| `BUDGETSMS_USERNAME`, `BUDGETSMS_USERID`, `BUDGETSMS_HANDLE`, `BUDGETSMS_FROM` (`UltraStore`) | the BudgetSMS account a text message goes through, all three or none, and its sender: up to 11 letters and digits, or up to 16 digits; without the account the operator confirms an affiliate's phone number |
 | `PAYOUT_HOLD_DAYS` (30), `PAYOUT_MINIMUM` (0.01) | the days a sale waits before its share can be paid out, and the least a payout is made for |
 | `STORE_FEE_PERCENT` (15) | the store's fee: the percentage of what a buyer pays that the store keeps, from 0 to under 100 with at most two decimals; the rest is the publisher's share. Written on each payment, so a change applies to later sales |
 | `RESTRICTED_SECRET`, `RESTRICTED_TTL` (600) | a buyer's download link: nginx's secret and its seconds |
@@ -1924,10 +2072,13 @@ ultrastore_portal/
   affiliates/      UltraAffiliates: models.py (AffiliateProfile, Boost, Click, OrderVisit, Binding, Attribution,
                    Commission, Holdback, AffiliatePayout, Sanction), services.py (the rules), texts.py (a text message)
   promote/         advertising: UltraAds, phase 1
-    models.py      Placement, Campaign, Balance, LedgerEntry, TopUp, DayCount, Click, Attribution,
+    models.py      Placement, Campaign, CampaignReview, DirectAd, Balance, LedgerEntry, TopUp, DayCount, Click, Attribution,
                    Keyword, PlacementBid, TermCount, PolicyVersion, PolicyAcceptance
     decide.py      which advertisement goes where: from the page, never from the person
     services.py    campaigns, the balance, counting and charging a click, an order counted back, reports
+    direct.py      direct ads: what one may be, who sends it, the operator's decision, what the portal could tell
+    listing_ads.py a product's advertisement: what waits, what was confirmed, the operator's decision
+    policy_text.py the advertising policy as it is prepared
     management/commands/promote.py   cleanup, voucher, placements
   store/           the records and the rules
     models.py      Publisher, PublisherMember, TermsVersion, App, Screenshot, Release, Package,
@@ -1958,11 +2109,14 @@ ultrastore_portal/
   feedback/        UltraFeedback: models.py (Product, Item, Entry, Vote, Follow, Seen, Attachment, Reply, Preference),
                    services.py (the board's rules), constants.py (kinds, statuses, the seed lists), mail.py,
                    products.json, reply_texts.json, mail_texts.json
-  web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, news.py, storage.py, forms.py,
+  web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, direct_ads.py (the form of a
+                   direct ad, the places and prices, Ads to confirm), take_part.py (the invitations to publish and to
+                   advertise), news.py, storage.py, forms.py,
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
+  waiting.py       what waits for the operator, for the pages and the team's application
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
                    recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
-                   operators.py (the team's applications signing in), news.py (ULTRA OS News, under /news/), storage.py (cloud storage)
+                   operators.py (the team's applications signing in, and what waits), news.py (ULTRA OS News, under /news/), storage.py (cloud storage)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)
@@ -1998,12 +2152,14 @@ In the order the store needs it:
    purchases and the licences hung on the person, for the store to show
    and to fetch on another machine. Until then a purchase made in the app
    is reached by its order's secret alone.
-4. **Review of listing changes.** Today an edit to a public app's listing is
-   live at once; only releases are reviewed.
-5. **Advertising, its next steps**: the native store and the web store
-   showing advertisements (and `promote_url` in the catalog); a daily timer
-   for `promote cleanup`; the rest of the console - ad groups, banners with
-   their review, fixed slots. Paying into a balance and invoices wait for
+4. **Review of listing changes.** Today an edit to a public listing, an
+   app's or a product's, is live at once; an app's releases, a product's
+   first appearance and the card of a product's advertisement are looked at.
+5. **Advertising, its next steps**: the web store showing advertisements;
+   whether an unused balance is paid back, and the policy saying so; the
+   policy read by a lawyer; a daily timer
+   for `promote cleanup`; the rest of the console - ad groups, banners in
+   other shapes, fixed slots. Paying into a balance and invoices wait for
    step 2.
 6. **The shops, their next steps** (*The shops*): the native store and
    `UltraAccountCore` reading `/v1/products`; a buyer's library on the

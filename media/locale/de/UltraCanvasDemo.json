@@ -1016,9 +1016,7 @@
   "Byte Columns + Values": "Byte-Spalten + Werte",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "Byte-Spalten statt eines Bit-Lineals, eine hexadezimale Offset-Leiste und Unterfelder, die innerhalb ihres Elternfelds gezeichnet werden (Type of Service teilt sich in DSCP und ECN, Flags in R/DF/MF). Feldwerte kommen von der Host-Anwendung - das Widget selbst dekodiert nichts. Maus: Überfahren zeigt Offset, Länge und Wert.",
   "C": "M",
-  "C++ Header": "C++-Header",
   "C++ header, included by other units": "C++-Header, von anderen Einheiten eingebunden",
-  "C++ Source": "C++-Quelltext",
   "C++ Syntax (Dark Theme)": "C++-Syntax (dunkles Design)",
   "C++ Syntax Highlighting": "C++-Syntaxhervorhebung",
   "C++ translation unit, compiled by the build": "C++-Übersetzungseinheit, vom Build kompiliert",
@@ -1940,7 +1938,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Gradmodus geändert - Verknüpfungen sind hier ungerichtet, daher teilen Eingehend/Ausgehend jedes Paar nach der Reihenfolge, in der es angegeben wurde.",
   "Delay & reverb": "Verzögerung & Hall",
   "Delay ms": "Verzögerung ms",
-  "Delete (Del)": "Löschen (Entf)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Löschen - nichts ausgewählt. Klicken Sie zuerst auf einen Knoten oder eine Verknüpfung, dann auf Löschen.",
   "Delete the selected item permanently?": "Das ausgewählte Element endgültig löschen?",
   "Delete {n} clip on {0}, gap": {

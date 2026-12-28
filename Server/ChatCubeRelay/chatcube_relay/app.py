@@ -41,6 +41,10 @@ from .store import GROUP_PREFIX, Store, hash_token, normalize_email, normalize_p
 
 log = logging.getLogger("chatcube_relay")
 
+# How long a client that asked for a link or a code waits for whether it went
+# out: ChatCube gives up on an answer after 30 seconds.
+SEND_WAIT_SECONDS = 20
+
 # Plausible, not proven: an address is proven by the mail that reaches it.
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 # International form: "+" and 7 to 15 digits (E.164), spaces, dashes and
@@ -584,7 +588,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     #
     # The e-mail address is confirmed by a link the relay e-mails to it - at
     # registration (ChatCube sends the address right after its first sign-in)
-    # and whenever it changes; the phone number by a code sent by SMS. A user
+    # and whenever it changes; the phone number by a code sent by SMS. The
+    # owner is told when either could not be sent. A user
     # with a confirmed address can turn recovery on: the relay then keeps a
     # copy of their key, encrypted with its recovery key (README: "Account
     # recovery"). On another computer, ChatCube asks for a recovery by that
@@ -617,8 +622,39 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             store.note_send(key)
         return False
 
-    def send_confirmation(request: Request, user_id: str, email: str) -> bool:
-        """A link that confirms `email` for `user_id`, e-mailed to it."""
+    async def went_out(send, ended=None) -> bool:
+        """Runs `send`, which hands a link or a code to its server, on a
+        worker thread. Whether it went out, which is waited for (send_later
+        answers first): who asks is the owner, on a device of theirs, and
+        would look for a message that never comes. One that takes longer than
+        SEND_WAIT_SECONDS counts as on its way; `ended`, when given, is told
+        how it ends all the same."""
+        sending = asyncio.get_running_loop().run_in_executor(None, send)
+        if ended:
+            sending.add_done_callback(lambda done: ended(done.result()))
+        await asyncio.wait({sending}, timeout=SEND_WAIT_SECONDS)
+        return sending.result() if sending.done() else True
+
+    # The newest link or code on its way, by its owner and channel: how one
+    # before it ends says nothing any more.
+    confirming: dict[tuple[str, str], object] = {}
+
+    async def confirm_by(user_id: str, channel: str, address: str, send) -> bool:
+        """Sends the link or the code that confirms `address`. Whether it went
+        out (went_out); how it ends is kept, for the next look at the
+        profile."""
+        this = confirming[user_id, channel] = object()
+
+        def ended(sent: bool) -> None:
+            if confirming.get((user_id, channel)) is this:
+                del confirming[user_id, channel]
+                store.note_confirmation(user_id, channel, address, sent)
+
+        return await went_out(send, ended)
+
+    async def send_confirmation(request: Request, user_id: str, email: str) -> bool:
+        """A link that confirms `email` for `user_id`, e-mailed to it. Whether
+        it went out (confirm_by)."""
         if not notifier.can_email:
             return False
         if rate_limited((f"confirm:{user_id}", settings.sends_per_hour)):
@@ -627,15 +663,16 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         store.put_link(token, "confirm", user_id, email, settings.confirm_link_ttl_seconds)
         link = f"{public_base(request)}/confirm-email?token={token}"
         hours = settings.confirm_link_ttl_seconds // 3600
-        send_later(lambda: notifier.send_email(
+        return await confirm_by(user_id, "email", email, lambda: notifier.send_email(
             email, "ChatCube: confirm your e-mail address",
             "Please confirm that this e-mail address belongs to your ChatCube ID - open this link:\n\n"
             f"{link}\n\nIt works for {hours} hours. With the address confirmed, you can turn on recovery in "
             "ChatCube's Edit profile window and get your ID back by e-mail if you lose your computer.\n\n"
             "If you did not add this address to a ChatCube ID, ignore this message - nothing happens."))
-        return True
 
-    def send_phone_code(user_id: str, phone: str) -> bool:
+    async def send_phone_code(user_id: str, phone: str) -> bool:
+        """A code texted to `phone`, the number `user_id` has now. Whether it
+        went out (confirm_by)."""
         if not notifier.can_sms:
             return False
         limit_key = f"verify:{user_id}:phone"
@@ -644,10 +681,9 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         code = new_code()
         store.put_code(limit_key, code, settings.code_ttl_seconds)
         minutes = settings.code_ttl_seconds // 60
-        send_later(lambda: notifier.send_sms(
+        return await confirm_by(user_id, "phone", phone, lambda: notifier.send_sms(
             normalize_phone(phone),
             f"ChatCube code {code} - confirms this phone number for your ChatCube ID ({minutes} min)."))
-        return True
 
     def own_profile(user_id: str, sent: list[str] | None = None) -> dict[str, Any]:
         c = store.get_contacts(user_id)
@@ -658,6 +694,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 "emergency_logout": "code" if by_code else "email",
                 "authenticator_available": logout_code_offered(),
                 "recovery_available": recovery_offered(), "phone_codes_available": notifier.can_sms,
+                "email_link_failed": c.email_link_failed and not c.email_verified,
+                "phone_code_failed": c.phone_code_failed and not c.phone_verified,
                 "recovery_enabled": store.get_escrow(user_id) is not None,
                 "share_last_seen": store.shares_last_seen(user_id),
                 "sent": sent or []}
@@ -679,12 +717,13 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 store.note_seen(user_id)
         sent: list[str] = []
         if body.email is not None or body.phone is not None:
-            # A changed address gets a confirmation link, a changed number a code.
-            for channel in store.set_contacts(user_id, body.email, body.phone):
-                if channel == "email" and send_confirmation(request, user_id, body.email or ""):
-                    sent.append("email")
-                elif channel == "phone" and send_phone_code(user_id, body.phone or ""):
-                    sent.append("phone")
+            # A changed address gets a confirmation link, a changed number a
+            # code - at once, so that both are waited for as long as one.
+            changed = store.set_contacts(user_id, body.email, body.phone)
+            went_out = await asyncio.gather(*(
+                send_confirmation(request, user_id, body.email or "") if channel == "email"
+                else send_phone_code(user_id, body.phone or "") for channel in changed))
+            sent = [channel for channel, out in zip(changed, went_out) if out]
         return own_profile(user_id, sent)
 
     @app.post("/v1/profile/verify")
@@ -707,9 +746,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             raise error(404, "not_set", "There is no address to confirm")
         if contacts.email_verified if email else contacts.phone_verified:
             return own_profile(user_id)
-        sent = send_confirmation(request, user_id, address) if email else send_phone_code(user_id, address)
-        if not sent:
+        if not (notifier.can_email if email else notifier.can_sms):
             raise error(503, "not_configured", "This relay cannot send to that channel")
+        if email and not await send_confirmation(request, user_id, address):
+            raise error(503, "not_sent", "The e-mail with the link could not be sent - check the address, "
+                                         "or try again later")
+        if not email and not await send_phone_code(user_id, address):
+            raise error(503, "not_sent", "The SMS with the code could not be sent - check the phone number, "
+                                         "or try again later")
         return own_profile(user_id, [body.channel])
 
     @app.get("/confirm-email", response_class=HTMLResponse)
@@ -1078,12 +1122,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
         what, by = device_label(user_id, device), device_label(user_id, session.device)
         email = contacts.email
-        send_later(lambda: notifier.send_email(
+        if not await went_out(lambda: notifier.send_email(
             email, "ChatCube: log a device out",
             f"Someone - you, we hope - asked at {when}, on {by}, to log {what} out of your ChatCube ID.\n\n"
             f"To log it out, open this link and confirm:\n\n{link}\n\n"
             f"It works for {minutes} minutes, once. If this was not you, ignore this message - and look at "
-            "your devices in ChatCube (Settings > Networks > Devices): one of them asked."))
+            "your devices in ChatCube (Settings > Networks > Devices): one of them asked.")):
+            raise error(503, "not_sent", "The e-mail with the link could not be sent, so the device is not logged "
+                                         "out. Try again later")
         return {"status": "pending", "expires_in": settings.logout_link_ttl_seconds}
 
     @app.get("/logout-device", response_class=HTMLResponse)
@@ -1174,12 +1220,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
         what = device_label(user_id, device)
         email = contacts.email
-        send_later(lambda: notifier.send_email(
+        if not await went_out(lambda: notifier.send_email(
             email, "ChatCube: let a device back in",
             f"Someone - you, we hope - asked at {when}, on {what}, to let it back into your ChatCube ID. It was "
             f"logged out.\n\nTo let it back in, open this link and confirm:\n\n{link}\n\n"
             f"It works for {minutes} minutes, once. If you logged that device out because it is lost or stolen, "
-            "do NOT confirm: whoever has it asked."))
+            "do NOT confirm: whoever has it asked.")):
+            raise error(503, "not_sent", "The e-mail with the link could not be sent, so the device is still logged "
+                                         "out. Try again later")
         return {"status": "pending", "expires_in": settings.logout_link_ttl_seconds}
 
     def back_in_link(token: str):

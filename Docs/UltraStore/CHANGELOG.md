@@ -1,3 +1,58 @@
+#### 2026-12-28 *0.1.54*
+- **The store portal texts an affiliate's code through BudgetSMS** (portal
+  0.29.0). The operator sets the account in
+  `ULTRASTORE_PORTAL_BUDGETSMS_USERNAME`, `_USERID` and `_HANDLE`; `_FROM` is
+  the sender the text shows (`UltraStore`). They take the place of
+  `ULTRASTORE_PORTAL_TEXT_GATEWAY_URL` and `_TOKEN`, which are not read any
+  more. A text BudgetSMS refused says so on the affiliate's page, and the
+  reason is in the portal's log.
+
+#### 2026-12-28 *0.1.53*
+- **UltraStore shows advertisements.** *Sponsored* tiles on Discover, in a
+  search's results, in a category's list and at the foot of an app's page: an
+  app by its own card, a direct ad by a picture, a headline and the website it
+  leads to. Each is marked, *Why this ad?* says who pays and why it is there,
+  and *Hide this ad* puts it away for good - remembered on your machine, the
+  store is not told. What is shown is chosen from the page alone, asked
+  without saying who asks. An app you have already is not advertised to you.
+- **The portal's `POST /v1/promote/decide` takes `skip`**, the apps a short
+  list on the page shows already, so that the place goes to another one.
+- **Every shop invites to publish in it, and to advertise in it** (portal
+  0.26.0). Two offers, kept apart. *Publish or sell here* is a dashed card in
+  the shop's colour and in its own words - *Publish your app*, *Sell your
+  products*, *Release your music* - at the end of a list and at the foot of the
+  front page. *Advertise with UltraAds* is there while advertising is switched
+  on: *Your ad here* where a place in a front page's Sponsored row is not
+  taken, a line under a list with the least a click costs, and a panel at the
+  foot of the front page.
+- **Direct ads: somebody without a shop advertises.** An own picture, headline,
+  text and link - to any website - for the front pages and the lists of the
+  shops one ticks, never among search results. The operator looks at each one
+  under *Ads to confirm* and confirms it, asks for a change or refuses it;
+  confirmed, it appears by itself from its first day while there is a balance.
+  A new picture, text or address waits again.
+- **The operator opens the shops' places for advertisements** on the
+  Advertising page, a whole shop at once or one by one; until now the pages
+  offered no way to. A game's advertisement appears in the games shop as well.
+- An advertisement's *Not this one again* reads *Hide this ad*, and an app's
+  icon no longer stands away from the edge of its card.
+- **A new product is looked at once** (portal 0.27.0). A merchant sends a new
+  product to the store; the operator sees on the review queue what a buyer
+  would see and releases it, or asks for a change with a reason. Released, it
+  is its merchant's: edits, *Take down* and *Publish* need no second look. The
+  switch *Look at new products first* on the review queue turns this off. What
+  is in a shop today stays there.
+- **The advertisement of a product waits for the operator too**, under *Ads to
+  confirm* beside the direct ads. A new name, summary, cover or maker waits
+  again; the price does not. An app's advertisement needs no second look, its
+  releases are reviewed.
+- **An advertising policy is prepared**, and the operator reads, changes and
+  puts it in force at *Advertising*, *Policy*. Until then the review queue says
+  that none is in force. From then on nobody advertises without accepting it.
+- **The portal tells the team's applications what waits**
+  (`GET /v1/operators/waiting`): ads, releases of apps, products, publishers,
+  affiliates and reports. UltraStoreAdmin warns from it.
+
 #### 2026-12-28 *0.1.52*
 - **The cloud storage hands a file to somebody without an account** (portal
   0.25.0), for ChatCube's large files. ChatCube encrypts the file before it

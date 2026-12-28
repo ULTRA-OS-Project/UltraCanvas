@@ -1,7 +1,7 @@
 // Apps/UltraPaint/UltraPaintAdjustPanel.cpp
 // UltraPaint's Adjust panel. See UltraPaintAdjustPanel.h.
-// Version: 1.0.0
-// Last Modified: 2026-12-16
+// Version: 1.1.0
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraPaintAdjustPanel.h"
@@ -699,7 +699,29 @@ void UltraPaintAdjustPanel::ResetControls() {
 
 void UltraPaintAdjustPanel::ExpandSection(const std::string& sectionId) {
     for (Section& section : sectionList)
-        if (section.id == sectionId) section.panel->SetExpanded(true);
+        if (section.id == sectionId) {
+            section.panel->SetExpanded(true);
+            // Its place is known once the panel is laid out: Arrange scrolls.
+            revealSection = sectionId;
+            InvalidateLayout();
+        }
+}
+
+void UltraPaintAdjustPanel::Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) {
+    UltraCanvasContainer::Arrange(finalRect, ctx);
+    if (revealSection.empty() || !sections || !IsVisible()) return;
+    const int view = static_cast<int>(sections->GetContentArea().height);
+    if (view <= 0) return;   // not laid out yet: the next pass
+    for (const Section& section : sectionList) {
+        if (section.id != revealSection) continue;
+        const Rect2Df place = section.panel->GetBounds();
+        const int top = static_cast<int>(place.y);
+        const int at = sections->GetVerticalScrollPosition();
+        // A section wholly in view stays where it is; any other starts at the
+        // top, so a tall one is seen from its title on.
+        if (top < at || top + static_cast<int>(place.height) > at + view) sections->ScrollToVertical(std::max(0, top));
+    }
+    revealSection.clear();
 }
 
 std::vector<std::string> UltraPaintAdjustPanel::OpenSections() const {

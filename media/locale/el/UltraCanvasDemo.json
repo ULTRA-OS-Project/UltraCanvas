@@ -1016,9 +1016,7 @@
   "Byte Columns + Values": "Στήλες byte + τιμές",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "Στήλες byte αντί για χάρακα bit, ένα περιθώριο δεκαεξαδικής μετατόπισης και υποπεδία σχεδιασμένα μέσα στο γονικό τους (το Type of Service χωρίζεται σε DSCP και ECN, τα Flags σε R/DF/MF). Οι τιμές των πεδίων έρχονται από την εφαρμογή-ξενιστή - το γραφικό στοιχείο δεν αποκωδικοποιεί τίποτα μόνο του. Ποντίκι: τοποθετήστε τον δείκτη για να δείτε μετατόπιση, μήκος και τιμή.",
   "C": "Κ",
-  "C++ Header": "Κεφαλίδα C++",
   "C++ header, included by other units": "Κεφαλίδα C++, συμπεριλαμβάνεται από άλλες μονάδες",
-  "C++ Source": "Πηγαίος κώδικας C++",
   "C++ Syntax (Dark Theme)": "Σύνταξη C++ (σκούρο θέμα)",
   "C++ Syntax Highlighting": "Επισήμανση σύνταξης C++",
   "C++ translation unit, compiled by the build": "Μονάδα μετάφρασης C++, μεταγλωττίζεται από τη δόμηση",
@@ -1940,7 +1938,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Η λειτουργία βαθμού άλλαξε - οι σύνδεσμοι εδώ είναι μη κατευθυνόμενοι, οπότε τα Incoming/Outgoing χωρίζουν κάθε ζεύγος με τη σειρά που δηλώθηκε.",
   "Delay & reverb": "Καθυστέρηση & αντήχηση",
   "Delay ms": "Καθυστέρηση ms",
-  "Delete (Del)": "Διαγραφή (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Διαγραφή - Δεν έχει επιλεγεί τίποτα. Κάντε πρώτα κλικ σε έναν κόμβο ή σύνδεσμο και μετά Delete.",
   "Delete the selected item permanently?": "Οριστική διαγραφή του επιλεγμένου στοιχείου;",
   "Delete {n} clip on {0}, gap": {

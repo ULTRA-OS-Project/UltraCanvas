@@ -19,6 +19,7 @@
   "Choose more": "En choisir d'autres",
   "Choose photos": "Choisir des photos",
   "Days": "Jours",
+  "Favourite": "Favori",
   "No access to your photos": "Pas d'accès à vos photos",
   "No photos here": "Aucune photo ici",
   "No photos yet": "Pas encore de photos",
@@ -27,10 +28,16 @@
   "Reading your photos": "Lecture de vos photos",
   "See your photos here": "Voyez vos photos ici",
   "Select": "Sélectionner",
+  "Select at most 1 photo at a time.": {
+    "one": "Sélectionnez au plus {n} photo à la fois.",
+    "other": "Sélectionnez au plus {n} photos à la fois."
+  },
+  "That did not work for the selected photos.": "Cela n’a pas fonctionné pour les photos sélectionnées.",
   "The photos and videos you take appear here.": "Les photos et vidéos que vous prenez apparaissent ici.",
   "This photo cannot be opened. Its file may be gone.": "Impossible d'ouvrir cette photo. Son fichier n'existe peut-être plus.",
   "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum ne peut pas encore lire les photos de cet appareil.",
   "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum n'est pas autorisé à lire les photos et vidéos de cet appareil : il n'y a donc rien à afficher.",
   "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum affiche les photos et vidéos de cet appareil. Elles y restent : rien n'est envoyé.",
+  "Unfavourite": "Retirer des favoris",
   "You have not chosen any photos for UltraAlbum.": "Vous n'avez choisi aucune photo pour UltraAlbum."
 }
