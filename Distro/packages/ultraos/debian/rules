@@ -56,6 +56,7 @@ override_dh_auto_install:
 	install -Dm644 -t debian/ultraos-session/usr/share/themes/ULTRA-OS/labwc session/theme/themerc
 	install -Dm644 -t debian/ultraos-session/usr/share/xdg-desktop-portal session/portals/ultraos-portals.conf
 	install -Dm644 -t debian/ultraos-session/usr/share/applications session/ultraos-mimeapps.list
+	install -Dm644 -t debian/ultraos-session/usr/share/ultraos-session/applications session/applications/*.desktop
 	# --- the sign-in screen ---
 	install -Dm755 -t debian/ultraos-greeter/usr/libexec/ultraos session/libexec/greeter session/libexec/greeter-sessions
 	install -Dm644 -t debian/ultraos-greeter/etc/greetd branding/greeter/ultraos.toml

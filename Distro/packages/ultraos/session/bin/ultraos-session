@@ -29,6 +29,10 @@ export XDG_SESSION_DESKTOP=ultraos
 export DESKTOP_SESSION=ultraos
 export XDG_SESSION_TYPE=wayland
 
+# Programs that came along with others and are none to a person, and the
+# terminal by its plain name: entries here are read before the system's.
+export XDG_DATA_DIRS="/usr/share/ultraos-session:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+
 # --- toolkits that still choose X11 unless told -------------------------------
 export MOZ_ENABLE_WAYLAND="${MOZ_ENABLE_WAYLAND:-1}"
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
