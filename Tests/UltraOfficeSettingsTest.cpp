@@ -68,6 +68,7 @@ int main() {
         Check(s.GetSlideSize() == SlideSizeChoice::Widescreen && s.GetShowOnSecondScreen() && s.GetPresenterView(),
               "16:9 slides, the show on the second monitor with the presenter view");
         Check(s.GetToolLayout() == ToolLayout::Panels && !s.GetToolRail(), "the tools in panels at the left, no rail");
+        Check(s.GetTabDesign() == TabDesign::LineBelow, "a line below the open tab");
         Check(s.GetPanelState(OfficeKind::Document).empty() && s.GetPanelWidth(OfficeKind::Spreadsheet) == 286,
               "no panels kept yet; the column 286 px wide");
     }
@@ -104,6 +105,7 @@ int main() {
         s.SetPresenterView(false);
         s.SetToolLayout(ToolLayout::Toolbar);
         s.SetToolRail(true);
+        s.SetTabDesign(TabDesign::Boxes);
         s.SetPanelState(OfficeKind::Document, "order=font,clipboard;open=font;rail=0");
         s.SetPanelState(OfficeKind::Presentation, "order=slide;open=;rail=0");
         s.SetPanelWidth(OfficeKind::Spreadsheet, 330);
@@ -136,6 +138,7 @@ int main() {
               "the slides and the monitors");
         Check(s.GetRecentCount() == 4 && s.GetRecentFiles().size() == 4, "the recent files' count");
         Check(s.GetToolLayout() == ToolLayout::Toolbar && s.GetToolRail(), "the tools: the toolbar, the rail");
+        Check(s.GetTabDesign() == TabDesign::Boxes, "how the tabs look");
         Check(s.GetPanelState(OfficeKind::Document) == "order=font,clipboard;open=font;rail=0" &&
                   s.GetPanelState(OfficeKind::Presentation) == "order=slide;open=;rail=0" &&
                   s.GetPanelState(OfficeKind::Spreadsheet).empty(),
@@ -193,6 +196,7 @@ int main() {
         s.ClearRecentFiles();
         Check(s.GetRecentFiles().empty(), "the recent files cleared");
         s.SetOpenFiles({"/tmp/still.odt"});
+        s.SetTabDesign(TabDesign::Rounded);
         s.RestoreDefaults();
         Check(s.GetAuthorName().empty() && s.GetTheme() == ThemeChoice::System && s.GetSaveFormat() == SaveFormat::OfficeOpenXml &&
                   s.GetDocumentFit() == DocumentFit::PageWidth && s.GetShowGridlines() && !s.GetAutosave() &&
@@ -200,6 +204,7 @@ int main() {
               "every setting back to its default");
         Check(s.GetOpenFiles() == std::vector<std::string>{"/tmp/still.odt"}, "...the files to reopen are no setting");
         Check(s.GetToolLayout() == ToolLayout::Panels && !s.GetToolRail(), "...the tools back in panels");
+        Check(s.GetTabDesign() == OfficeSettings::kDefaultTabDesign, "...the tabs as they looked at first");
         Check(!s.GetPanelState(OfficeKind::Document).empty(), "...the panels' order kept, as the recent files are");
     }
 

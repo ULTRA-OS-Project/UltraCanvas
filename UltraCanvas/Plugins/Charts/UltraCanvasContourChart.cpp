@@ -4,6 +4,7 @@
 // Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasContourChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasTooltipManager.h"
 
 #include <algorithm>
@@ -33,14 +34,7 @@ namespace UltraCanvas {
             if (std::isnan(v)) return "NaN";
             if (v == std::numeric_limits<double>::infinity())  return "inf";
             if (v == -std::numeric_limits<double>::infinity()) return "-inf";
-            char buf[64];
-            std::snprintf(buf, sizeof(buf), "%.*f", std::clamp(decimals, 0, 12), v);
-            // Avoid "-0.00" for values that round to zero.
-            std::string s(buf);
-            if (s.find_first_not_of("-0.") == std::string::npos && s[0] == '-') {
-                s.erase(s.begin());
-            }
-            return s;
+            return ChartNumber(v, std::clamp(decimals, 0, 12));
         }
 
         // Cumulative arc length along a screen polyline.

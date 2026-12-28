@@ -68,7 +68,6 @@
   "Save the recording as": "Зберігати запис як",
   "saved": "збережено",
   "Saved as {0}": "Збережено як {0}",
-  "Screen {0}: {1} × {2} px (key {0})": "Екран {0}: {1} × {2} px (клавіша {0})",
   "Scroll to zoom, drag to move, double-click to fit": "Прокручування — масштаб, перетягування — зсув, подвійне клацання — за розміром вікна",
   "Settings for .{0}": "Налаштування для .{0}",
   "settings page|Saving": "Збереження",
@@ -130,6 +129,7 @@
   "Window: the window you click": "Вікно: вікно, яке ви клацнете",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Якщо обидва параметри вимкнено, знімок лише показується у вікні, де решту роблять «Зберегти як» і «Копіювати». «Зберегти як» завжди пропонує будь-який тип і будь-яку папку, незалежно від цих налаштувань.",
   "Write every picture to the folder below": "Записувати кожне зображення до папки нижче",
+  "{0} (key {1})": "{0} (клавіша {1})",
   "{0} recorded": "Записано: {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

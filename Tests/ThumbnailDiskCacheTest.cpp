@@ -198,12 +198,12 @@ void TestGeometryIsPartOfTheIdentity() {
     const fs::path picture = g_root / "sizes.png";
     WriteFile(picture, "one picture");
 
-    const std::vector<uint8_t> small = Blob(64, 0x11);
+    const std::vector<uint8_t> smallOne = Blob(64, 0x11);
     const std::vector<uint8_t> large = Blob(256, 0x22);
-    StoreMadeNow(RequestFor(picture, 64, 64), small);
+    StoreMadeNow(RequestFor(picture, 64, 64), smallOne);
     StoreMadeNow(RequestFor(picture, 256, 256), large);
 
-    Check(ThumbnailDiskCache::Load(RequestFor(picture, 64, 64)) == small,
+    Check(ThumbnailDiskCache::Load(RequestFor(picture, 64, 64)) == smallOne,
           "the small tile serves the small thumbnail");
     Check(ThumbnailDiskCache::Load(RequestFor(picture, 256, 256)) == large,
           "the big tile serves the big one");

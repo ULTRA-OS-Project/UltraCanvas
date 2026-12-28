@@ -2,6 +2,7 @@
 // OAuth app registration (explicit + environment), the per-provider OAuth
 // configs, sign-in and refresh through injected hooks, token expiry handling,
 // and the service refreshing an expired token before a call.
+// Version: 0.3.0 - one renewal for several threads; no network is no refused sign-in
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
@@ -11,10 +12,15 @@
 #include <UltraCloud/UltraCloudGoogleDrive.h>
 #include <UltraCloud/UltraCloudOneDrive.h>
 
+#include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
+#include <mutex>
 #include <string>
+#include <thread>
+#include <vector>
 
 using namespace UltraCloud;
 namespace fs = std::filesystem;
@@ -220,6 +226,78 @@ TEST(service_refreshes_expired_token_and_stores_it) {
     // Second call: still fresh, no refresh.
     REQUIRE(service.List(a.accountId, "/", entries));
     REQUIRE_EQ(refreshes, 1);
+}
+
+TEST(service_renews_a_token_once_for_two_threads) {
+    // Many services change the refresh token with every renewal and end the
+    // sign-in when an old one is shown again: of two calls that find the token
+    // expired at the same moment, one renews it and the other takes that.
+    OAuthApp app; app.clientId = "id";
+    SetOAuthApp("onedrive", app);
+    std::atomic<int> refreshes{0}, spentTwice{0};
+    OAuthHooks hooks;
+    hooks.refresh = [&](const UltraNetOAuth2Config&, const std::string& spent, UltraNetOAuth2Token& out) {
+        ++refreshes;
+        if (spent != "r1") ++spentTwice;
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        out.accessToken = "fresh"; out.refreshToken = "r2"; out.expiresInSeconds = 3600;
+        return Ok();
+    };
+    std::atomic<int> fresh{0};
+    HttpFn fake = [&fresh](const UltraNetHttpRequest& req, UltraNetResponse& resp) {
+        if (req.headers.Get("Authorization") == "Bearer fresh") ++fresh;
+        resp.statusCode = 200;
+        const std::string body = R"({"value":[]})";
+        resp.body.assign(body.begin(), body.end());
+        return Ok();
+    };
+    RegisterProvider(std::make_shared<OneDriveProvider>(fake, hooks));
+    AccountStore accounts;
+    REQUIRE(accounts.Open("uctest-oauth-two-threads", ":memory:"));
+    struct Guarded : MemorySecretStore {       // (the one of the tests is for one thread)
+        mutable std::mutex one;
+        bool Store(const std::string& id, const Credentials& c) override { std::lock_guard<std::mutex> l(one); return MemorySecretStore::Store(id, c); }
+        bool Retrieve(const std::string& id, Credentials& c) const override { std::lock_guard<std::mutex> l(one); return MemorySecretStore::Retrieve(id, c); }
+    } secrets;
+    CloudService service(accounts, secrets);
+    Account a; a.providerId = "onedrive"; a.username = "erika@outlook.com";
+    Credentials stale; stale.token = "stale"; stale.refreshToken = "r1"; stale.tokenExpiresAt = 1;
+    REQUIRE(service.AddAccount(a, stale, /*verify=*/false));
+
+    std::atomic<int> listed{0};
+    std::vector<std::thread> threads;
+    for (int i = 0; i < 4; ++i)
+        threads.emplace_back([&] { std::vector<Entry> entries; if (service.List(a.accountId, "/", entries)) ++listed; });
+    for (auto& t : threads) t.join();
+    REQUIRE_EQ(listed.load(), 4);
+    REQUIRE_EQ(refreshes.load(), 1);
+    REQUIRE_EQ(spentTwice.load(), 0);
+    REQUIRE_EQ(fresh.load(), 4);
+    RegisterProvider(std::make_shared<OneDriveProvider>());
+}
+
+TEST(a_token_not_renewed_for_want_of_a_network_is_no_refused_sign_in) {
+    OAuthApp app; app.clientId = "id";
+    SetOAuthApp("onedrive", app);
+    UltraNetResult answer;
+    OAuthHooks hooks;
+    hooks.refresh = [&answer](const UltraNetOAuth2Config&, const std::string&, UltraNetOAuth2Token&) { return answer; };
+    OneDriveProvider drive(nullptr, hooks);
+    const auto codeFor = [&](UltraNetResultCode code, int status) {
+        answer = UltraNetResult::Error(code, "why");
+        answer.httpStatus = status;
+        Credentials c; c.refreshToken = "r";
+        const Result r = drive.RefreshCredentials(Account{}, c);
+        REQUIRE_EQ(c.refreshToken, std::string("r"));
+        return r.code;
+    };
+    REQUIRE(codeFor(UltraNetResultCode::HostNotFound, 0) == ResultCode::Network);
+    REQUIRE(codeFor(UltraNetResultCode::Timeout, 0) == ResultCode::Network);
+    REQUIRE(codeFor(UltraNetResultCode::Cancelled, 0) == ResultCode::Cancelled);
+    REQUIRE(codeFor(UltraNetResultCode::AuthenticationFailed, 502) == ResultCode::Server);   // a page, not an answer
+    REQUIRE(codeFor(UltraNetResultCode::AuthenticationFailed, 429) == ResultCode::RateLimited);
+    REQUIRE(codeFor(UltraNetResultCode::AuthenticationFailed, 400) == ResultCode::AuthFailed);
+    REQUIRE(codeFor(UltraNetResultCode::AuthenticationFailed, 0) == ResultCode::AuthFailed);
 }
 
 TEST(service_sign_in_fills_account_from_provider) {

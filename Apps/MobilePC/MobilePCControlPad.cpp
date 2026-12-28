@@ -1,8 +1,8 @@
 // Apps/MobilePC/MobilePCControlPad.cpp
 // The phone's control pad: built from UltraCanvas elements, its touchpad a
 // container that passes the fingers on to the desktop's touchpad.
-// Version: 0.1.0
-// Last Modified: 2026-11-24
+// Version: 0.1.1
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "MobilePCControlPad.h"
@@ -85,6 +85,19 @@ namespace MobilePC {
 
     // ===== THE PAD =====
 
+    MobilePCControlPad::~MobilePCControlPad() {
+        if (themeHandler) UltraCanvasTheme::RemoveChangeHandler(themeHandler);
+    }
+
+    void MobilePCControlPad::ApplyLook() {
+        const ThemeRoles& roles = UltraCanvasTheme::Current().roles;
+        window->SetBackgroundColor(roles.ground);
+        touchpad->SetBackgroundColor(roles.well);
+        touchpad->SetBorders(1.0f, roles.line, 14.0f);
+        hint->SetTextColor(roles.inkMuted);
+        window->RequestRedraw();
+    }
+
     bool MobilePCControlPad::Create() {
         WindowConfig config;
         config.title = "MobilePC " MOBILEPC_VERSION;
@@ -94,8 +107,6 @@ namespace MobilePC {
         window = UltraCanvasAndroidDesktop::Get().CreatePhoneWindow(config);
         if (!window) return false;
 
-        const ThemeRoles& roles = UltraCanvasTheme::Current().roles;
-        window->SetBackgroundColor(roles.ground);
         window->layout.SetFlexColumn().SetFlexGap(10);
         window->SetPadding(14);
 
@@ -123,14 +134,11 @@ namespace MobilePC {
 
         touchpad = std::make_shared<MobilePCTouchpad>("PadTouchpad");
         touchpad->layoutItem.SetFlexGrow(1);
-        touchpad->SetBackgroundColor(roles.well);
-        touchpad->SetBorders(1.0f, roles.line, 14.0f);
         touchpad->layout.SetFlexColumn().SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
-        auto hint = std::make_shared<UltraCanvasLabel>(
+        hint = std::make_shared<UltraCanvasLabel>(
                 "PadHint", Tr("Move one finger to move the pointer. Tap to click, tap with two fingers for "
                               "the right button, move two fingers to scroll."));
         hint->SetAlignment(TextAlignment::Center);
-        hint->SetTextColor(roles.inkMuted);
         hint->SetWrap(TextWrap::WrapWord);
         hint->SetMargin(0, 24, 0, 24);
         touchpad->AddChild(hint);
@@ -149,6 +157,8 @@ namespace MobilePC {
         bottom->AddChild(right);
         window->AddChild(bottom);
 
+        ApplyLook();
+        themeHandler = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { ApplyLook(); });
         window->Show();
         ShowOutput(UltraCanvasAndroidDesktop::Get().GetDesktopOutput() ==
                    UltraCanvasAndroidDesktop::Output::External);

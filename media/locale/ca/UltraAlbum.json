@@ -19,6 +19,7 @@
   "Choose more": "Tria'n més",
   "Choose photos": "Tria fotos",
   "Days": "Dies",
+  "Favourite": "Preferida",
   "No access to your photos": "Sense accés a les teves fotos",
   "No photos here": "No hi ha fotos aquí",
   "No photos yet": "Encara no hi ha fotos",
@@ -27,10 +28,16 @@
   "Reading your photos": "S'estan llegint les teves fotos",
   "See your photos here": "Mira les teves fotos aquí",
   "Select": "Selecciona",
+  "Select at most 1 photo at a time.": {
+    "one": "Selecciona com a màxim {n} foto alhora.",
+    "other": "Selecciona com a màxim {n} fotos alhora."
+  },
+  "That did not work for the selected photos.": "No ha funcionat amb les fotos seleccionades.",
   "The photos and videos you take appear here.": "Les fotos i els vídeos que facis apareixen aquí.",
   "This photo cannot be opened. Its file may be gone.": "Aquesta foto no es pot obrir. Potser el fitxer ja no hi és.",
   "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum encara no pot llegir les fotos d'aquest dispositiu.",
   "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum no té permís per llegir les fotos i els vídeos d'aquest dispositiu, de manera que no hi ha res per mostrar.",
   "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum mostra les fotos i els vídeos d'aquest dispositiu. S'hi queden: no es puja res.",
+  "Unfavourite": "Treu de preferides",
   "You have not chosen any photos for UltraAlbum.": "No has triat cap foto per a UltraAlbum."
 }

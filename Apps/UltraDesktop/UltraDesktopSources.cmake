@@ -44,7 +44,8 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopVolumePanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWeatherPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetBoard.cpp
-    ${ULTRADESKTOP_UI_DIR}/UltraDesktopClockFace.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopToolbarClock.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopClockSettings.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopCountries.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopCurrencies.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopNewsSources.cpp

@@ -390,7 +390,7 @@ void UltraDesktopAppStarter::Open(UltraCanvasWindowBase* over) {
     status_->SetTextColor(Roles().inkMuted);
     status_->layoutItem.SetFlexShrink(0.0f);
     head->AddChild(status_);
-    // The launcher's settings (UOS-Settings > Launcher > Display), at the
+    // The launcher's settings (UOS-Settings > Apps > Apps window), at the
     // head's right end: a gear, drawn in the text colour.
     if (hooks_.openSettings) {
         settingsButton_ = std::make_shared<UltraCanvasButton>("appsSettings", 0, 0, 28, 28, "");

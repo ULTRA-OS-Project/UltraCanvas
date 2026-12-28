@@ -2,6 +2,8 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
+// Version: 0.2.5 - TestCodeNotSent: an e-mail and an SMS the relay could not send are in the profile, told by an
+//                  event, and an error when asked for again
 // Version: 0.2.4 - TestRelayOutOfReach: started with no relay to reach, the chats are there, the local network
 //                  stays through every try again, and what was written goes once the relay is back
 // Version: 0.2.3 - TestCallOtherDevices: one account on two ChatCubes - the other stops ringing
@@ -44,7 +46,7 @@
 // Version: 0.1.3 - the relay's port probed free, three tries
 // Version: 0.1.2 - the plaintext check on the sealed bytes
 // Version: 0.1.1 - TestRelayRedirect: the relay behind a redirector
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -323,6 +325,10 @@ void TestStoreSearch() {
         CHECK(UltraDb_RegisterConnection(config));
         CHECK(UltraDb_Exec("store-search-raw", "DROP TABLE links"));
         CHECK(UltraDb_Exec("store-search-raw", "DROP INDEX messages_by_type"));
+        // (Nor a place for each message: schema 9.)
+        CHECK(UltraDb_Exec("store-search-raw", "DROP INDEX messages_by_place"));
+        CHECK(UltraDb_Exec("store-search-raw", "DROP INDEX messages_by_place_all"));
+        CHECK(UltraDb_Exec("store-search-raw", "ALTER TABLE messages DROP COLUMN ord"));
         CHECK(UltraDb_Exec("store-search-raw", "DROP TABLE deleted"));
         CHECK(UltraDb_Exec("store-search-raw", "ALTER TABLE messages DROP COLUMN edited"));
         for (const char* column : {"messages DROP COLUMN edited_ms", "messages DROP COLUMN file_hash",
@@ -330,9 +336,10 @@ void TestStoreSearch() {
                                    "contacts DROP COLUMN verified_ms",
                                    "conversations DROP COLUMN request"})
             CHECK(UltraDb_Exec("store-search-raw", std::string("ALTER TABLE ") + column));
-        for (const char* table : {"rosters", "prekeys", "peers", "sessions", "message_keys"})
+        for (const char* table : {"rosters", "prekeys", "peers", "sessions", "message_keys", "cloud_files"})
             CHECK(UltraDb_Exec("store-search-raw", std::string("DROP TABLE ") + table));
-        CHECK(UltraDb_Exec("store-search-raw", "ALTER TABLE outbox DROP COLUMN sent_ms"));
+        for (const char* column : {"sent_ms", "list_seq", "list_upto"})
+            CHECK(UltraDb_Exec("store-search-raw", std::string("ALTER TABLE outbox DROP COLUMN ") + column));
         CHECK(UltraDb_Exec("store-search-raw", "DELETE FROM ultradb_schema_version WHERE version >= 3"));
         UltraDb_CloseConnection("store-search-raw");
     }
@@ -1386,6 +1393,68 @@ int ApproveRecovery(const std::string& relayUrl, const std::string& link) {
     return SendLinkForm(relayUrl + "/recover", link);
 }
 
+// The address's link and the phone's code when the relay cannot send them: the
+// sign-in tells it by an event, the profile has it, asking again fails - and
+// once they go out again, none of that is left. A folder where the relay's outbox file should
+// be is what it cannot write to: so before TestRecovery fills that file.
+void TestCodeNotSent(const std::string& relayUrl, const fs::path& base) {
+    const fs::path outbox = base / "outbox.jsonl";
+    std::error_code ec;
+    CHECK(!fs::exists(outbox) && fs::create_directory(outbox, ec));
+    Events events;
+    DirectProvider nora("nora");
+    UltraIMConfig config;
+    config.dataDirectory = UltraCanvas::PathToUtf8(base / "nora");
+    CHECK(nora.Initialize(config, events.Sink()));
+    UltraIMCredentials create;
+    create.loginType = UltraIMLoginType::KeyPair;
+    create.server = relayUrl;
+    create.createAccount = true;
+    create.displayName = "Nora";
+    create.email = "nora@example.org";
+    create.phoneNumber = "+49 151 9999 0001";
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { nora.SignIn(create, cb); }, r) && r);
+    const auto told = [](const UltraIMEvent& e) { return e.type == UltraIMEventType::ProfileChange; };
+    CHECK(events.WaitFor(told));
+    UltraIMAccountProfile profile = FetchProfile(nora);
+    CHECK(profile.phoneCodesAvailable && profile.phoneCodeFailed && !profile.phoneVerified);
+    CHECK(profile.recoveryAvailable && profile.emailLinkFailed && !profile.emailVerified);
+    const auto again = [&](UltraIMContactChannel channel) {
+        return WaitResult([&](UltraIMResultCallback cb) { nora.ResendContactCode(channel, cb); }, r);
+    };
+    for (UltraIMContactChannel channel : {UltraIMContactChannel::Email, UltraIMContactChannel::Phone}) {
+        CHECK(again(channel) && !r && r.code == UltraIMResultCode::InvalidArgument);
+        CHECK(r.message.find("could not be sent") != std::string::npos);
+    }
+    // Another number, saved: taken, and told again that no code came of it.
+    events.Clear();
+    profile.phoneNumber = "+49 151 9999 0002";
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { nora.UpdateAccountProfile(profile, cb); }, r) && r);
+    CHECK(events.WaitFor(told));
+    CHECK(FetchProfile(nora).phoneCodeFailed);
+    // The relay can send again: the code first - the link still is not there,
+    // which the next save tells.
+    CHECK(fs::remove(outbox, ec));
+    events.Clear();
+    CHECK(again(UltraIMContactChannel::Phone) && r);
+    CHECK(OutboxCode(outbox, "phone", "+4915199990002", 1).size() == 6);
+    profile = FetchProfile(nora);
+    CHECK(profile.phoneCodesAvailable && !profile.phoneCodeFailed && profile.emailLinkFailed);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { nora.UpdateAccountProfile(profile, cb); }, r) && r);
+    CHECK(events.WaitFor(told));
+    CHECK(again(UltraIMContactChannel::Email) && r);
+    CHECK(OutboxLink(outbox, "nora@example.org", 1).find("/confirm-email?token=") != std::string::npos);
+    profile = FetchProfile(nora);
+    CHECK(!profile.phoneCodeFailed && !profile.emailLinkFailed);
+    // A save after that has nothing to tell.
+    events.Clear();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { nora.UpdateAccountProfile(profile, cb); }, r) && r);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    CHECK(!events.Any(told));
+    nora.Shutdown();
+}
+
 // Confirming the e-mail (the link the relay e-mails) and the phone (the code
 // it texts), recovery on, and the ID brought back on a computer that never
 // had it - by the link the relay e-mails, approved on its page.
@@ -2417,6 +2486,7 @@ void TestEndToEnd() {
 
     alice->Shutdown();
     bob->Shutdown();
+    TestCodeNotSent(relay.url, base);
     TestRecovery(relay.url, base);
     UltraRtc_Shutdown();
     relay.Stop();

@@ -123,7 +123,7 @@ def categories(request):
 
 @require_GET
 def publisher(request, slug: str):
-    found = Publisher.objects.filter(slug=slug, state=Publisher.APPROVED).first()
+    found = Publisher.objects.filter(slug=slug, state=Publisher.APPROVED, advertiser_only=False).first()
     if found is None:
         return error(404, "no_such_publisher", "The store has no publisher with this id")
     return answer({"id": found.slug, "name": found.name, "url": found.website, "description": found.description,

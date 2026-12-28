@@ -510,10 +510,10 @@ fs::path TempDir() {
 void TestCompoundFileWriter() {
     std::cout << "\n=== UCCompoundFileWriter ===\n";
     UCCompoundFileWriter writer;
-    std::vector<uint8_t> small(300), big(70000);
-    for (size_t i = 0; i < small.size(); ++i) small[i] = static_cast<uint8_t>(i * 7);
+    std::vector<uint8_t> smallOne(300), big(70000);
+    for (size_t i = 0; i < smallOne.size(); ++i) smallOne[i] = static_cast<uint8_t>(i * 7);
     for (size_t i = 0; i < big.size(); ++i) big[i] = static_cast<uint8_t>(i * 13 + 1);
-    Check(writer.AddStream("Small", small) && writer.AddStream("Big", big) &&
+    Check(writer.AddStream("Small", smallOne) && writer.AddStream("Big", big) &&
               writer.AddStream("Store/Inner/Deep", {1, 2, 3}) && writer.AddStream("Empty", {}),
           "streams and nested storages are accepted");
     Check(!writer.AddStream("Store", {1}), "a stream cannot take a storage's name");
@@ -521,7 +521,7 @@ void TestCompoundFileWriter() {
     UCCompoundFileReader reader;
     std::vector<uint8_t> back;
     Check(reader.OpenFromMemory(writer.Build()), "the reader opens what it builds");
-    Check(reader.ReadStream("Small", back) && back == small, "a mini-stream stream reads back");
+    Check(reader.ReadStream("Small", back) && back == smallOne, "a mini-stream stream reads back");
     Check(reader.ReadStream("Big", back) && back == big, "a sector stream reads back");
     Check(reader.HasStream("Empty"), "an empty stream is listed");
     const std::vector<std::string> names = reader.StreamNames();

@@ -44,8 +44,14 @@ class ShopCase(PortalCase):
         product = Product(app=app, shop=SHOP_OF[kind], **facts)
         product.save()
         if publish:
-            self.assertEqual(services.publish(product, None), [])
+            self.go_live(product)
         return product
+
+    def go_live(self, product: Product) -> None:
+        """Sent by its merchant and released by the operator."""
+        self.assertEqual(services.publish(product, None), [])
+        released = services.decide(product, self.operator, services.RELEASE, version=product.version)
+        product.published_at, product.submitted_at, product.confirmed_at = released.published_at, None, released.confirmed_at
 
     def pay_basket(self) -> Checkout:
         checkout = Checkout.objects.order_by("-id").first()
@@ -178,7 +184,9 @@ class MarketTests(ShopCase):
         self.assertEqual(product.images.count(), 1)
         self.post("/console/products/org.acme.lamp/publish/")
         product.refresh_from_db()
-        self.assertIsNotNone(product.published_at)
+        self.assertEqual((product.published_at, product.waiting), (None, True))   # the operator looks at a new one first (test_waiting.py)
+        self.assertContains(self.client.get("/console/products/"), "Waits for the store")
+        services.decide(product, self.operator, services.RELEASE, version=product.version)
         self.assertContains(self.client.get("/console/products/"), "Published")
         self.assertContains(self.client.get("/market/p/org.acme.lamp/"), "AL-2")
         self.post("/console/products/org.acme.lamp/unpublish/")
@@ -273,10 +281,10 @@ class MusicTests(ShopCase):
         self.assertEqual(services.problems_of(album), ["at least one track or episode"])
         Track.objects.create(product=album, position=1, title="Harbour", duration_seconds=200, file=blob("1.flac"))
         Track.objects.create(product=album, position=2, title="Tide", duration_seconds=260, file=blob("2.flac"))
-        self.assertEqual(services.publish(album, None), [])
+        self.go_live(album)
         show = self.make_product(self.acme, "podcast", "org.acme.show", "The Show", genre="talk", creator="Acme", publish=False)
         Track.objects.create(product=show, position=1, title="Episode 1", duration_seconds=1800, file=blob("e1.mp3"))
-        self.assertEqual(services.publish(show, None), [])
+        self.go_live(show)
         home = self.client.get("/music/")
         self.assertContains(home, "Charts")
         self.assertContains(home, "Podcasts")
@@ -382,12 +390,16 @@ class AdsTests(ShopCase):
         self.make_release(self.app)
 
     def promote(self, listing, places):
+        from ultrastore_portal.promote import listing_ads
         from ultrastore_portal.promote import services as ads
         from ultrastore_portal.promote.models import Campaign, LedgerEntry, Placement
         app = getattr(listing, "app", listing)   # a product's listing is its App row
         ads.credit(app.publisher, LedgerEntry.VOUCHER, D("20.00"), "test", self.operator)
         made = Campaign(publisher=app.publisher, app=app, name=app.name, daily_budget=D("5.00"))
-        return ads.save_campaign(made, list(Placement.objects.filter(key__in=places)), None)
+        made = ads.save_campaign(made, list(Placement.objects.filter(key__in=places)), None)
+        if made.look is not None:   # a product's: the operator confirms it (test_waiting.py)
+            listing_ads.decide(made.look, self.operator, listing_ads.CONFIRM, version=made.look.version)
+        return made
 
     def test_a_products_advertisement_stays_in_its_shop(self):
         from ultrastore_portal.promote import services as ads

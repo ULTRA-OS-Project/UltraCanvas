@@ -24,6 +24,7 @@ back key).
 | Matrix end-to-end encryption | yes, with cargo | no: vodozemac has no Android cross-build yet (`ULTRAIM_MATRIX_E2EE` is off); encrypted rooms say they cannot be read |
 | Video calls | VP8 through FFmpeg | sound only: FFmpeg is not in the Android sysroot |
 | Finding people on the local network | the mDNS plug-in | not yet: it is an UltraNet module, and none is loaded on Android |
+| Files over 64 MB (the ULTRA OS Cloud) | sent and fetched | fetched; sending them is not yet: the sign-in in the browser is to come |
 | One copy at a time | `UltraCanvasSingleInstance` | the activity's `singleTask` launch mode |
 | Microphone, camera | the system asks by itself | asked for at the first recording or call (`HaveMediaPermission`) |
 | Layout | side by side, one column on a narrow window | one column (the compact layout, below 640 logical px wide), with the phone's pages and sheets |
@@ -62,7 +63,9 @@ adb install ChatCube-x86_64.apk
 
 `arm64-v8a` in place of `x86_64` for a phone. CI does all of this on
 `main` and uploads `ChatCube-arm64-v8a` and `ChatCube-x86_64`
-(debug-signed APKs); a pull request labelled `ci:emulator` builds
+(signed with the project's key, so they install over each other); each GitHub
+release carries the phone's as `ChatCube-Android-arm64.apk`
+(`UltraCanvas/OS/Android/packaging/README.md`, *Signing*). A pull request labelled `ci:emulator` builds
 `ChatCube-x86_64` and runs it on the emulator.
 
 ## Tried on the emulator

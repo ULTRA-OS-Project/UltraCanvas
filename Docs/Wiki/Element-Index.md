@@ -23,7 +23,7 @@ All 220 element classes, A-Z, with their group and header.
 | [`SmartHomeSensorDisplay`](Elements/SmartHomeSensorDisplay.md) | [Module widgets — Smart Home](Groups/Module-widgets-Smart-Home.md) | `SmartHome/ui/UltraCanvasSmartHomeDeviceControl.h` | 0 own, 8 inherited |
 | [`SmartHomeThermostatControl`](Elements/SmartHomeThermostatControl.md) | [Module widgets — Smart Home](Groups/Module-widgets-Smart-Home.md) | `SmartHome/ui/UltraCanvasSmartHomeDeviceControl.h` | 1 own, 8 inherited |
 | [`UltraCanvasAdjacencyDiagram`](Elements/UltraCanvasAdjacencyDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasAdjacencyDiagram.h` | 4 own, 5 inherited |
-| [`UltraCanvasAlbum`](Elements/UltraCanvasAlbum.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasAlbum.h` | 12 own, 8 inherited |
+| [`UltraCanvasAlbum`](Elements/UltraCanvasAlbum.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasAlbum.h` | 13 own, 8 inherited |
 | [`UltraCanvasApplicationBase`](Elements/UltraCanvasApplicationBase.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasApplication.h` | 7 own, 0 inherited |
 | [`UltraCanvasArcDiagram`](Elements/UltraCanvasArcDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasArcDiagram.h` | 4 own, 5 inherited |
 | [`UltraCanvasAreaChartElement`](Elements/UltraCanvasAreaChartElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasSpecificChartElements.h` | 0 own, 6 inherited |

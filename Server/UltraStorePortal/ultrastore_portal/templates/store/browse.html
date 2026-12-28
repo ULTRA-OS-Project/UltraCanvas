@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load portal_take_part %}
 {% block title %}{% if q %}"{{ q }}"{% elif category_name %}{{ category_name }}{% else %}All apps{% endif %} - UltraStore{% endblock %}
 {% block content %}
 <h1>{% if q %}Results for "{{ q }}"{% elif category_name %}{{ category_name }}{% else %}All apps{% endif %}</h1>
@@ -25,7 +26,7 @@
 
 {% if page.object_list %}
   {# The advertisements first, each marked; then the results, in the order the store gives them to everyone. #}
-  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for ad in ads %}<div class="col">{% include "_ad_card.html" %}</div>{% endfor %}{% for app in page %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}</div>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for ad in ads %}<div class="col">{% include "_ad_card.html" %}</div>{% endfor %}{% for app in page %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}{% publish_card take page=page q=q %}</div>
   {% if page.has_other_pages %}
   <div class="d-flex flex-wrap align-items-center justify-content-center gap-3 mt-4">
     {% if page.has_previous %}<a class="btn btn-outline-secondary btn-sm" href="?{{ query }}{% if query %}&amp;{% endif %}page={{ page.previous_page_number }}">Previous</a>{% endif %}
@@ -35,5 +36,7 @@
   {% endif %}
 {% else %}
   <div class="empty">Nothing here yet.{% if q %} Try another word.{% endif %}</div>
+  {% if not q %}<div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3 mt-1">{% publish_card take %}</div>{% endif %}
 {% endif %}
+{% advertise_strip "store" category q=q %}
 {% endblock %}

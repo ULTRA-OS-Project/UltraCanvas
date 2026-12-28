@@ -68,7 +68,6 @@
   "Save the recording as": "שמירת ההקלטה בתור",
   "saved": "נשמר",
   "Saved as {0}": "נשמר בשם {0}",
-  "Screen {0}: {1} × {2} px (key {0})": "מסך {0}: {1} × {2} px (מקש {0})",
   "Scroll to zoom, drag to move, double-click to fit": "גללו כדי להגדיל, גררו כדי להזיז, לחצו פעמיים כדי להתאים",
   "Settings for .{0}": "הגדרות עבור .{0}",
   "settings page|Saving": "שמירה",
@@ -130,6 +129,7 @@
   "Window: the window you click": "חלון: החלון שלוחצים עליו",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "כששתי האפשרויות כבויות, לכידה מוצגת רק בחלון, ושם שמירה בשם והעתקה עושות את השאר. שמירה בשם תמיד מציעה כל סוג וכל תיקייה, בלי קשר למה שמוגדר כאן.",
   "Write every picture to the folder below": "כתיבת כל תמונה לתיקייה שלמטה",
+  "{0} (key {1})": "{0} (מקש {1})",
   "{0} recorded": "הוקלט: {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

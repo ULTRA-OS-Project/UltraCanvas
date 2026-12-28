@@ -107,7 +107,10 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   and like the centered **Scan sub folder** button the folder display shows
   when nothing in the folder matches — scans the current folder and everything
   under it for names containing the text (case-insensitive, up to 20 000
-  matches).
+  matches). What was typed comes before the button: its words are shown only
+  while they and the whole text fit the field, and turn into an icon where
+  they do not - in a narrow window, with a long text, or in a language with
+  longer words.
   The scan runs on a worker thread and its matches appear **while it walks**,
   in batches, so the window stays usable and results can be opened before it
   finishes; the status bar counts matches and scanned folders as they come in.
@@ -422,7 +425,9 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
     reply, or a cloud service's HTTP status), the likely cause, the last
     steps and the diagnostics chain; its *Message log* tab lists every step
     of every connection the way an FTP client does
-    (`12:03:04  Response: 227 Entering Passive Mode (...)`). *Copy* takes
+    (`12:03:04  Response: 227 Entering Passive Mode (...)`). Both are in
+    the user's language; what a server or service sent, the commands and
+    libcurl's words stay as they came. *Copy* takes
     the tab on show for a mail to whoever runs the server; passwords never
     appear (`PASS ********`). A folder that could not be listed keeps its
     error on the status line. The log is in memory only (the last 200
@@ -715,7 +720,9 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   order mark, so Excel opens non-ASCII names correctly. The semicolon is
   what a spreadsheet set up for a decimal comma expects (German Excel opens
   the file with a double-click); one set up for `,` asks for the separator
-  in its import dialog.
+  in its import dialog. All of these texts are in the user's language - the
+  column names, *Type*'s words, the counts, the proposed file names - while
+  the dates keep the form shown here in every language.
 - **Extras > Open prompt** (in the file context menu's Extras submenu):
   starts the operating system's command line program
   in the folder of the active tab, detached from UltraFiler (closing the file
@@ -779,7 +786,7 @@ the first time the new version runs.
 |---|---|
 | Display > Display mode | Whether UltraFiler is light or dark: **As the system says** (the default) follows the desktop - and UOS-Settings' Look page - and switches with it while UltraFiler runs; **Light mode** and **Dark mode** keep it in that look whatever the desktop says, with the desktop's accent colour, fonts and high contrast still applied. The change shows at once, in the main window and in an open settings window. Stored as `display.mode` (`system` / `light` / `dark`) |
 | Display > Treeview | The folder tree's colours: the row background of the drive entries and the highlight of the selected folder, each picked with `UltraCanvasColorPicker`. And its width: **Auto** (the default) fits the tree to the rows it shows, 10 px wider than the longest, and fits it again as branches open and close and drives come and go - up to 600 px, never squeezing the file display below its minimum, and following the window as it is resized; **Fixed width** keeps it at the pixels set beside it (100–600, 280 to start with). Dragging the divider still resizes the tree for the moment |
-| Display > Tab style | How the window's tab strip draws its tabs: **Modern** (the default since 1.71.0), each tab a capsule floating in a blue-grey strip, the open one white with a blue outline and the others plain text until the pointer is over them; **Simple modern**, flat tabs with a blue line under the open one; or **Classic**, the rounded tabs joined to the page that every release before 1.71.0 drew. The choice dresses every tab strip UltraFiler shows - the window's own, the History and Favorites views' and the Connection log window's - and shows at once on the open window; the tabs behave the same under all three |
+| Display > Tab style | How the window's tab strip draws its tabs, picked from the framework's designs (`UltraCanvasTabDesign`), each shown by an example strip: **Filled capsule**, the open tab a capsule in the accent colour; **Outlined capsule** (the default; "Modern" until 1.107.59), the open one white with an accent outline and the others plain text until the pointer is over them; **Boxes**, every tab outlined and the open one tinted; **Line below** (was "Simple modern"), flat tabs with an accent line under the open one; **Line above**, the same with the line over it; or **Rounded tabs** (was "Classic"), joined to the page. A settings file with one of the three old names keeps its look. The choice dresses every tab strip UltraFiler shows - the window's own, the History and Favorites views' and the Connection log window's - and shows at once on the open window; the tabs behave the same under all of them |
 | Display > New tab | **Display options** — what the **"+"** at the end of the tab strip opens: **Show current folder** (the default), **Show Home folder**, or **Show Computer** (the Computer page, with the Home folder behind it in the tab). Only the "+" follows this; a tab opened on a named folder — the containing folder of a search result, an entry of the History or Favorites view — still opens on that folder |
 | Display > Home folder | What the Home folder shows, in the folder tree and the file display alike: **Show all content**, or **Show only predefined folders** (Desktop, Documents, Downloads, Music, Pictures, Videos, resolved through the platform). Defaults: curated on Windows — a profile there carries a dozen system folders — show all on Linux and macOS |
 | Display > Files | **Show hidden files** — whether the file displays list what the platform calls hidden: a dot name everywhere, the hidden attribute on Windows (`NTUSER.DAT`, the profile junctions), the hidden flag on macOS. Off by default, as every file manager ships. It is what each folder display *starts* with: one display can still be switched on its own (its **Display > Hidden files** context-menu entry, or the Home folder's **Show hidden files** button) without changing the setting. Showing hidden files also shows the Home folder whole, whatever *Display > Home folder* says; the folder tree leaves hidden folders out either way |

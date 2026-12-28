@@ -240,6 +240,10 @@ ENUM_RE = re.compile(r"\benum\s+(?:class\s+|struct\s+)?(?:[A-Za-z_]\w*\s*)?(?::\
 ENUMERATOR_RE = re.compile(r"(?:^|[{,\s])([A-Za-z_]\w*)\s*(?==|,|\}|$)", re.MULTILINE)
 DECL_RE = re.compile(r"(?:^|[^\w:.>])(?P<type>[A-Za-z_][\w:<>]*(?:\s*[*&]+)?)\s+"
                      r"(?P<name>[A-Za-z_]\w*)\s*(?P<after>\(|=|;|\{|,|\[)")
+# A declaration whose type ends in a template's `>`, which leaves DECL_RE no
+# word before the name: `std::vector<std::pair<int, const Tile*>> near;`. The
+# `>` stands against the type (`a > near` is a comparison, `p->near` a member).
+TEMPLATE_DECL_RE = re.compile(r"[\w>*&)\]]>\s*[*&]*\s*(?P<name>[A-Za-z_]\w*)\s*(?P<after>\(|=|;|\{|,|\[)")
 UNDEF_RE = re.compile(r"^\s*#\s*undef\s+([A-Za-z_]\w*)", re.MULTILINE)
 PUSH_MACRO_RE = re.compile(r'^\s*#\s*pragma\s+push_macro\s*\(\s*"([A-Za-z_]\w*)"\s*\)', re.MULTILINE)
 
@@ -459,14 +463,13 @@ def object_macro_check_text(text: str, names: set[str], path: Path, prefix: str,
         for e in ENUMERATOR_RE.finditer(code, a, b):
             if e.group(1) in names and line_of(code, e.start(1)) not in exempt:
                 findings.append(Finding(path, line_of(code, e.start(1)), f"{prefix}-enumerator", e.group(1)))
-    for m in DECL_RE.finditer(code):
-        name = m.group("name")
-        if name not in names or any(a <= m.start("name") < b for a, b in spans):
-            continue
-        if declared_type_word(m) is None:
-            continue
-        line = line_of(code, m.start("name"))
-        if line not in exempt:
+    declared = {m.start("name"): m.group("name") for m in DECL_RE.finditer(code)
+                if m.group("name") in names and declared_type_word(m) is not None}
+    declared.update((m.start("name"), m.group("name")) for m in TEMPLATE_DECL_RE.finditer(code)
+                    if m.group("name") in names)
+    for at, name in declared.items():
+        line = line_of(code, at)
+        if line not in exempt and not any(a <= at < b for a, b in spans):
             findings.append(Finding(path, line, f"{prefix}-declaration", name))
     findings.sort(key=lambda f: (f.line, f.kind))
     return findings
@@ -538,13 +541,16 @@ SlideHandle HandleAt(double x, double y) {
     if (near(l, t)) return SlideHandle::TopLeft;
     return farEnd + nearby;
 }
+std::vector<std::pair<int, const Tile*>> near;
+bool Closer(const Tile* t) { return t->near == 0 || x > near; }
 """
 WIN32_MACRO_SELF_TEST_EXPECT = {("win32-macro-undef", "near", 2),
                                 ("win32-macro-enumerator", "IN", 3), ("win32-macro-enumerator", "OUT", 3),
                                 ("win32-macro-declaration", "far", 5),
                                 ("win32-macro-declaration", "interface", 7),
                                 ("win32-macro-declaration", "near", 12),
-                                ("win32-macro-declaration", "far", 13)}
+                                ("win32-macro-declaration", "far", 13),
+                                ("win32-macro-declaration", "near", 17)}
 
 
 # ---------------------------------------------------------------------------

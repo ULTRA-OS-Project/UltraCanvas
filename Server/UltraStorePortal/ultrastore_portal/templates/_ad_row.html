@@ -1,0 +1,8 @@
+{% load portal_take_part %}{# Paid, and said so: a row of its own, never among the editor's picks. `row_shop` and `row_page` name the placement; where one of its places is open, the row says so - once the page has something of its own to show (`hero`). #}
+{% open_place row_shop row_page ads as place %}
+{% if ads or place and hero %}
+<section class="ad-row">
+  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Sponsored</h2><span class="text-secondary">paid, and marked as such</span></div>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for ad in ads %}<div class="col">{% include "_ad_card.html" %}</div>{% endfor %}{% advertise_card place %}</div>
+</section>
+{% endif %}

@@ -11,6 +11,12 @@
 // second start hands over add a tab rather than a window. The class also
 // holds the registry of open windows - File > New Window still opens one -
 // and the application exits with the last of them.
+// Version: 2.14.0 - StyleTabStrip: the tab strip in the design of Settings > Display > Tab style
+// Version: 2.13.0 - AimMagnifier: the glass has the pointer's whole pixel at its centre
+// Version: 2.12.0 - zoomBar: the zoom buttons at the right end of the status bar
+// Version: 2.11.0 - ToolAction: the main toolbar's buttons that go with the active tool
+//                  (RebuildToolActions); CmdFlip mirrors the selection, CmdSwapColours, CmdDefaultColours
+// Version: 2.10.0 - ShowStartTab: the tab strip's "+" shows the start page in a tab; LiftPreview
 // Version: 2.9.0 - the Adjust panel (UltraPaintAdjustPanel) in the right panel's place: CmdAdjust,
 //                  its preview, Apply and Reset, its histogram; CmdCurves and CmdColourToAlpha are gone
 // Version: 2.8.0 - ApplyLook: what the window styled by hand follows a change of the look
@@ -65,7 +71,7 @@
 // Version: 1.1.2 - ScheduleLayerPanelRebuild: the layer list is rebuilt after the event that changed it
 // Version: 1.1.1 - ToolIconPath / MenuIconPath: the palette's 28 px and the menus' 16 px icons
 // Version: 1.1.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -157,6 +163,8 @@ private:
     // The Adjust panel's open sections into the settings file.
     void RememberAdjustSections();
     void BuildStatusBar();
+    void StyleTabStrip();  // the image tabs in the design chosen in the settings
+    void StyleZoomBar();   // the zoom buttons in the look in force, on the status bar's ground
     // What this window styled by hand, in the look in force: called when the
     // theme changes (the desktop's look, or Settings > Display > Theme).
     void ApplyLook();
@@ -172,7 +180,7 @@ private:
     // ----- documents in tabs -----
     // One open image: its document and the surface that shows it (each tab
     // keeps its own zoom and scroll). `document` and `surface` below are the
-    // active tab's.
+    // active tab's. The start page's tab (ShowStartTab) has neither.
     struct DocumentTab {
         std::shared_ptr<UCRasterDocument> document;
         std::shared_ptr<UltraCanvasPaintSurface> surface;
@@ -191,9 +199,14 @@ private:
     // The start page: what the window shows while no image is open (at the
     // start, and once the last tab has closed) - Create new bitmap, Paste
     // image and Clipboard history, one under the other in the middle of the
-    // canvas area. `document` and `surface` are null while it shows.
+    // canvas area. `document` and `surface` are null while it shows. With
+    // images open it is a tab of its own, under the strip.
     void BuildStartPage();
     void ShowStartPage(bool show);
+    // The strip's "+": the start page in a tab, the one already there or a
+    // new one. The image made, pasted or opened from it takes that tab.
+    void ShowStartTab();
+    bool IsStartTab(int index) const;
     // The images copied last (the clipboard history's 20 newest), as
     // thumbnails to pick one from: it opens as a new image.
     void CmdClipboardHistory();
@@ -377,9 +390,15 @@ private:
     void CmdPasteLastImage();
     void CmdDelete();
     void CmdFill(bool foreground);
+    void CmdSwapColours();
+    void CmdDefaultColours();   // black on white
     void CmdScaleImage();
     void CmdCanvasSize();
     void CmdCropToSelection();
+    // Mirrors what is selected - on the active layer, in its place - or the
+    // whole image when nothing is.
+    void CmdFlip(bool horizontal);
+    void CmdRotate90(bool clockwise);
     void CmdFlatten();
     void CmdLayerAdd();
     void CmdLayerDuplicate();
@@ -405,6 +424,13 @@ private:
     // ----- tools -----
     void SelectTool(PaintToolId id);
     void RebuildToolOptions();
+    // The end of the main toolbar is the active tool's: the commands that go
+    // with it (UltraPaintWindow.cpp: ToolActionIds). Rebuild puts the tool's
+    // buttons there; Update greys the ones with nothing to work on, and names
+    // the mirror buttons after what they mirror.
+    void BuildToolActions();
+    void RebuildToolActions();
+    void UpdateToolActions();
     void RebuildLayerPanel();
     // Rebuilds the layer list once the current event has been handled: the
     // request usually comes from a widget in that list (a row's button or
@@ -490,6 +516,9 @@ private:
     // Follows the pointer: the view, and the corner when the pointer comes
     // near. `view` is the pointer in the surface's own coordinates.
     void UpdateMagnifier(double imageX, double imageY, const Point2Di& view);
+    // Turns the glass on the image pixel the point is in: that whole pixel at
+    // its centre, so the crosshair's diagonals meet the pixel's corners.
+    void AimMagnifier(double imageX, double imageY);
     // Moves the glass to `corner` (0 top-left, 1 top-right, 2 bottom-left,
     // 3 bottom-right) of the canvas.
     void PlaceMagnifier(int corner);
@@ -511,6 +540,9 @@ private:
     // Shows the open adjustment again on the image as it is now, once the
     // current event has been handled.
     void SchedulePreviewRefresh();
+    // The image on show is about to be left for another tab: its layer gets
+    // its own pixels back. The preview goes on on the next image shown.
+    void LiftPreview();
 #endif
 
     // ----- the Adjust panel -----
@@ -533,12 +565,13 @@ private:
     std::shared_ptr<UltraCanvasWindow>         window;
     std::shared_ptr<UltraCanvasMenu>           menuBar;
     std::shared_ptr<UltraCanvasToolbar>        toolbar;
+    std::shared_ptr<UltraCanvasToolbar>        zoomBar;          // the zoom buttons, at the status bar's right end
     std::shared_ptr<UltraCanvasContainer>      body;          // palette | surface | right panel
     std::shared_ptr<UltraCanvasToolbar>        palette;
     std::shared_ptr<UltraCanvasContainer>      canvasColumn;  // the tab strip over the pages
     std::shared_ptr<UltraCanvasTabbedContainer> tabStrip;
     std::shared_ptr<UltraCanvasContainer>      tabPages;      // the tabs' surfaces, the glass, the text editor
-    std::shared_ptr<UltraCanvasContainer>      startPage;     // in place of the strip and pages while no image is open
+    std::shared_ptr<UltraCanvasContainer>      startPage;     // in place of the pages while no image is on show
     std::vector<std::shared_ptr<DocumentTab>>  documentTabs;  // in the strip's order
     int activeTab = -1;
     int surfaceSerial = 0;                                    // names each tab's surface
@@ -572,6 +605,17 @@ private:
     int                                        themeHandler = 0;   // UltraCanvasTheme::AddChangeHandler's id
     std::shared_ptr<UltraCanvasLabel>          statusPos, statusZoom, statusSize, statusHint;
     std::shared_ptr<UltraCanvasButton>         undoButton, redoButton;
+    // A command a tool can put on the main toolbar, and what it works on.
+    struct ToolAction {
+        enum class Needs { Nothing, Image, Selection, TextLayer };
+        std::string id;             // as ToolActionIds names it
+        std::string iconPath;
+        std::string tooltip;
+        Needs needs = Needs::Image;
+        std::function<void()> run;
+    };
+    std::vector<ToolAction>                    toolActions;       // every one of them
+    std::vector<std::string>                   shownToolActions;  // the ids on the toolbar, "|" a separator
     // The palette's slots, one per tool group (UltraPaintWindow.cpp:
     // PaletteGroups), top to bottom.
     std::vector<std::shared_ptr<UltraCanvasToolGroupButton>> toolSlots;

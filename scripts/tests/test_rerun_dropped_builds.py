@@ -17,6 +17,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
+from urllib.parse import parse_qs
 
 import test_build_result as status_step
 
@@ -116,6 +117,109 @@ class Decide(unittest.TestCase):
         self.assertEqual(self.decide(push, branch=[newer], pulls=[]), "give up")
 
 
+RELEASER = "github-actions[bot]"
+
+
+def release(run_id=200, attempt=1, status="completed", conclusion="failure", **more):
+    """A release build, as changelog-fold.yml's dispatch of build.yml is listed."""
+    actor = more.pop("actor", RELEASER)
+    return dict(run(run_id, attempt, status, conclusion, event="workflow_dispatch", branch="main",
+                    title=more.pop("title", "Build"), **more), actor={"login": actor})
+
+
+def push(run_id, status="completed", conclusion="success"):
+    return dict(run(run_id, 1, status, conclusion, event="push", branch="main"),
+                actor={"login": "someone"})
+
+
+def jobs(macos="success", publish="skipped", **others):
+    """The jobs of a release build; "dropped" is one GitHub never started."""
+    named = {"build (ubuntu-22.04, Release)": "success", "build (macos-15, Release)": macos,
+             "Publish the SDKs and UltraCanvasStart as release assets": publish, **others}
+    return [{"name": name, "conclusion": "cancelled" if c == "dropped" else c,
+             "runner_id": 0 if c in ("dropped", "skipped") else 7,
+             "steps": [] if c in ("dropped", "skipped") else [{"name": "x"}]}
+            for name, c in named.items()]
+
+
+DROPPED_MAC, RELEASED = jobs("dropped"), jobs(publish="success")
+
+
+class Releases(unittest.TestCase):
+    """Release builds send no event, so the script finds the dropped ones."""
+
+    def choose(self, *runs_and_jobs):
+        """The id of the release build to repeat."""
+        found = rerun.release_to_repeat([r for r, _ in runs_and_jobs],
+                                        lambda r: {q["id"]: j for q, j in runs_and_jobs}[r["id"]], NOW)
+        return found and found[0]["id"]
+
+    def test_one_that_only_lost_jobs_is_chosen(self):
+        self.assertEqual(self.choose((release(), DROPPED_MAC)), 200)
+
+    def test_one_that_really_failed_is_not(self):
+        for bad in (jobs("failure"), jobs("timed_out"), jobs(publish="failure"),
+                    jobs("dropped", **{"build (windows-latest, Release)": "failure"}),
+                    # Cancelled by hand after it had started.
+                    jobs("cancelled"), []):
+            self.assertIsNone(self.choose((release(), bad)))
+        self.assertIsNone(self.choose((release(conclusion="cancelled"), DROPPED_MAC)))
+
+    def test_what_is_no_release_build_is_left_to_its_status(self):
+        for other in (push(200, conclusion="failure"),
+                      release(actor="someone"),                 # a validation run by hand
+                      release(title="Build - macos-intel (release)"),
+                      dict(run(200, 1), actor={"login": RELEASER})):
+            self.assertIsNone(self.choose((other, DROPPED_MAC)))
+
+    def test_none_is_repeated_once_a_later_build_has_published(self):
+        for later in (release(201, conclusion="success"), push(201)):
+            self.assertIsNone(self.choose((release(), DROPPED_MAC), (later, RELEASED)))
+        # The website upload failed; the release is out.
+        self.assertIsNone(self.choose((release(), DROPPED_MAC), (
+            release(201), jobs(publish="success", **{"Upload the SDKs to the UltraOS website": "failure"}))))
+
+    def test_a_later_build_that_published_nothing_does_not_count(self):
+        # The gate skipped its rows: green, and no release.
+        for later in (push(201), release(201, conclusion="success")):
+            self.assertEqual(self.choose((release(), DROPPED_MAC), (later, jobs("skipped"))), 200)
+        self.assertEqual(self.choose((release(), DROPPED_MAC), (release(201), jobs("failure"))), 200)
+
+    def test_only_the_newest_dropped_one_is_repeated(self):
+        self.assertEqual(self.choose((release(), DROPPED_MAC), (release(201), DROPPED_MAC)), 201)
+        # ... also while it is going again, whatever the older one's turn.
+        again = release(201, 2, "in_progress", None)
+        self.assertIsNone(self.choose((release(), DROPPED_MAC), (again, [])))
+
+    def test_a_first_attempt_that_is_going_holds_nothing_up(self):
+        going = release(201, 1, "in_progress", None)
+        self.assertEqual(self.choose((release(), DROPPED_MAC), (going, [])), 200)
+
+    def test_an_old_one_is_forgotten(self):
+        self.assertIsNone(self.choose((release(updated=ago(49 * 60)), DROPPED_MAC)))
+
+    def test_a_push_that_may_release_the_same_version_goes_first(self):
+        def held(*later):
+            found = rerun.release_to_repeat([release(), *later], lambda r: DROPPED_MAC, NOW)
+            return rerun.decide_release(found[0], found[2], WAITS, NOW)[0]
+        going = push(202, "in_progress", None)
+        self.assertEqual(held(going), "wait")
+        self.assertEqual(held(push(202, "queued", None)), "wait")
+        # A newer version's release build lies between: the push has its number.
+        self.assertEqual(held(going, release(201, 1, "in_progress", None)), "rerun")
+        self.assertEqual(held(going, release(201, conclusion="cancelled")), "wait")
+
+    def test_it_has_the_waits_of_the_others(self):
+        for attempt, wait in enumerate(WAITS, 1):
+            with self.subTest(attempt=attempt):
+                ended = lambda minutes: release(attempt=attempt, updated=ago(minutes))
+                self.assertEqual(rerun.decide_release(ended(wait), None, WAITS, NOW)[0], "rerun")
+                if wait:
+                    self.assertEqual(rerun.decide_release(ended(wait - 1), None, WAITS, NOW)[0], "wait")
+        self.assertEqual(rerun.decide_release(release(attempt=6, updated=ago(600)), None, WAITS, NOW)[0],
+                         "leave")
+
+
 class Waiting(unittest.TestCase):
     def test_reads_the_attempt_the_jobs_and_the_time(self):
         self.assertEqual(rerun.waiting(run(), [mark()]), (2, "build (macos-15, Release)", ago(30)))
@@ -134,8 +238,9 @@ class FakeGitHub:
     """Answers rerun.gh() from lists of runs, pull requests and statuses, and
     keeps what is posted."""
 
-    def __init__(self, runs, pulls=(), statuses=None):
+    def __init__(self, runs, pulls=(), statuses=None, jobs=None):
         self.runs, self.pulls, self.statuses = {r["id"]: r for r in runs}, list(pulls), statuses or {}
+        self.jobs = jobs or {}
         self.posted, self.refuse = [], False
 
     def __call__(self, *args):
@@ -149,10 +254,14 @@ class FakeGitHub:
         path, _, query = args[0].partition("?")
         if path.endswith("/workflows/build.yml/runs"):
             wanted = [r for r in self.runs.values()
-                      if ("status=failure" not in query or r["conclusion"] == "failure")]
+                      if ("status=failure" not in query or r["conclusion"] == "failure")
+                      and parse_qs(query).get("branch", [r["head_branch"]]) == [r["head_branch"]]]
             return {"workflow_runs": wanted}
         if m := re.fullmatch(rf"repos/{REPO}/actions/runs/(\d+)", path):
             return self.runs[int(m.group(1))]
+        if m := re.fullmatch(rf"repos/{REPO}/actions/runs/(\d+)/attempts/(\d+)/jobs", path):
+            assert self.runs[int(m.group(1))]["run_attempt"] == int(m.group(2))
+            return {"jobs": self.jobs.get(int(m.group(1)), [])}
         if m := re.fullmatch(rf"repos/{REPO}/commits/(\w+)/status", path):
             return {"statuses": self.statuses.get(m.group(1), [])}
         if path == f"repos/{REPO}/pulls":
@@ -200,14 +309,29 @@ class Sweep(unittest.TestCase):
         self.assertEqual(gh.posted, [])
 
     def test_a_failed_run_without_the_waiting_status_is_never_touched(self):
-        # A build that really failed, and a release build, whose commit has
-        # no "Build result" at all.
+        # A build that really failed, and a dispatch by hand whose commit has
+        # no "Build result" yet.
         failed = run(200, 1, sha="b" * 40)
-        release = run(201, 1, event="workflow_dispatch", branch="main", sha="c" * 40, title="Build")
-        gh = FakeGitHub([failed, release], [pull(sha="b" * 40)],
+        by_hand = release(201, sha="c" * 40, actor="someone")
+        gh = FakeGitHub([failed, by_hand], [pull(sha="b" * 40)],
                         {"b" * 40: [mark(200, 1, state="failure",
-                                         description="The Build run ended: failure")]})
+                                         description="The Build run ended: failure")]},
+                        {200: jobs("failure"), 201: DROPPED_MAC})
         self.assertIn("No build is waiting", sweep(gh))
+        self.assertEqual(gh.posted, [])
+
+    def test_a_dropped_release_build_is_re_run_without_a_status(self):
+        gh = FakeGitHub([release(sha="c" * 40), run()], [pull()], {"a" * 40: [mark()]},
+                        {200: DROPPED_MAC})
+        out = sweep(gh)
+        self.assertIn("GitHub never started build (macos-15, Release)): rerun", out)
+        # The pull request's build that waits is re-run as well.
+        self.assertEqual(gh.reruns(), [f"repos/{REPO}/actions/runs/{n}/rerun-failed-jobs" for n in (200, 100)])
+        self.assertEqual(len(gh.set()), 1)
+
+    def test_a_dry_run_does_not_re_run_a_release_build(self):
+        gh = FakeGitHub([release()], jobs={200: DROPPED_MAC})
+        self.assertIn("rerun", sweep(gh, NOW, "--dry-run"))
         self.assertEqual(gh.posted, [])
 
     def test_a_push_main_has_moved_past_ends_red(self):

@@ -1,5 +1,13 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.29 - UltraIMDeviceSafety::isNotListedHere: the account is on this device, which is none of its devices;
+//                   UltraIMRecoveryChallenge::linkSent
+// Version: 0.1.28 - UltraIMAccountProfile::emailLinkFailed, phoneCodeFailed: the link for the e-mail address, the
+//                   code for the phone number, could not be sent; the ProfileChange event
+// Version: 0.1.27 - IUltraIMFileStore, UltraIMFileStoreState, UltraIMStoredFile, UltraIMTransferWatch: a storage
+//                   the application has for files too large for a network's own way
+// Version: 0.1.13 - the history from another device of the account: UltraIMHistoryScope, UltraIMHistoryState, the
+//                   HistoryChange event
 // Version: 0.1.12 - UltraIMDeviceSafety: logOutByCode, canSetLogOutCode (a logout confirmed by an authenticator's code)
 // Version: 0.1.26 - a device removed, signed out or logged out, and the spare key: UltraIMDevice::isLoggedOut,
 //                   loggedOutMs and keepsSpareKey; UltraIMDeviceSafety; UltraIMSpareKeyCallback; the AccountGone
@@ -43,7 +51,7 @@
 // Version: 0.1.2 - UltraIMAccountProfile (name, e-mail, phone), UltraIMSignInProtection, credentials.email
 // Version: 0.1.1 - UltraIMSharedCredentialsCallback: credentials one provider's service keeps for another
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -422,11 +430,15 @@ struct UltraIMAccountProfile {
     // opened) and the number (the code sent to it came back,
     // UltraIM_VerifyContact), whether the service offers recovery at all
     // (and can text the phone a code), and whether this account has it on
-    // (UltraIM_SetRecoveryEnabled).
+    // (UltraIM_SetRecoveryEnabled). emailLinkFailed, phoneCodeFailed: the
+    // last link for this address, the last code for this number, could not be
+    // sent, so there is none to wait for.
     bool emailVerified = false;
     bool phoneVerified = false;
     bool recoveryAvailable = false;
     bool phoneCodesAvailable = false;
+    bool emailLinkFailed = false;
+    bool phoneCodeFailed = false;
     bool recoveryEnabled = false;
     // The owner's profile picture: a square picture file (UTF-8 path, JPEG,
     // PNG or WebP) that the contacts see beside the name, "" for none.
@@ -461,6 +473,11 @@ enum class UltraIMContactChannel { Email, Phone };
 struct UltraIMRecoveryChallenge {
     std::string recoveryId;         // what FinishRecovery names
     int         expiresInSeconds = 0;
+    // The service knows that this device has the account (the device showed
+    // it: UltraIMDeviceSafety::isNotListedHere), and the link is on its way -
+    // also with recovery off. False: a service that does not say whether the
+    // address is an account's, or one that knows no such proof.
+    bool        linkSent = false;
 };
 struct UltraIMRecoveryAnswer {
     std::string server;             // the same service StartRecovery asked
@@ -512,6 +529,12 @@ struct UltraIMDeviceSafety {
     // more, and keeps what it has. A linked device is let back in on the
     // main device; the main device asks for it itself (UltraIM_AskBackIn).
     bool        isLoggedOutHere = false;
+    // The account and its chats are on this device, but the account's main
+    // device is another one and this one is none of its devices: it is not
+    // let in. Then, and as on a device without the account, it is recovered
+    // here (UltraIM_StartRecovery: this becomes the main device) or this
+    // device is linked (UltraIM_StartDeviceLink). The chats stay either way.
+    bool        isNotListedHere = false;
     // The spare key: a copy of the account's key that only a passphrase
     // opens, kept by one linked device, which becomes the main device with
     // it (UltraIM_BecomeMainDevice) should the main device be lost.
@@ -519,6 +542,36 @@ struct UltraIMDeviceSafety {
     int64_t     spareKeyMadeMs = 0;
     std::string spareKeyDeviceId;       // main device: the device that keeps it ("" none)
     std::string spareKeyPendingId;      // main device: the device one is on its way to ("" none)
+};
+
+// The history from another device of the account. A device that was linked
+// has the messages written since; the ones from before are on the devices
+// that were there, and one of those gives them to it - directly, device to
+// device, when both are running (UltraIM_RequestHistory). The service keeps
+// no history, and this does not change that.
+//   Recent      the last 30 days
+//   Everything  all of it
+//   Nothing     none (UltraIM_RequestHistory: called off)
+enum class UltraIMHistoryScope { Nothing, Recent, Everything };
+
+// Where that stands (UltraIM_GetHistoryState; a HistoryChange event says
+// that it changed).
+struct UltraIMHistoryState {
+    bool                supported = false;  // this account is on another device that could give it
+    UltraIMHistoryScope scope = UltraIMHistoryScope::Nothing;     // what was asked for (Nothing: none of it)
+    bool                finished = false;   // all of that is here
+    // Not finished, and no other device of the account can be reached now:
+    // it goes on by itself when one is running (`deviceId`: the one it came
+    // from so far, "" when none did).
+    bool                waiting = false;
+    // A device that was away for longer than its service keeps a message
+    // fetches what it missed from another device, by itself: that is going
+    // on (and `waiting` says when no device is there to give it).
+    bool                catchingUp = false;
+    std::string         deviceId;
+    int                 chatsTotal = 0;     // 0 until the other device has said which chats it has
+    int                 chatsDone = 0;
+    int                 messages = 0;       // messages brought so far
 };
 
 // Linking a device to the account: begun on the new device
@@ -731,9 +784,14 @@ enum class UltraIMEventType {
                             // fetch them again; contactId names a device that was just linked ("" otherwise);
                             // errorText, when not empty, is something to tell the owner (a spare key the
                             // other device did not take)
-    AccountGone             // the account is on this device no more: it was removed on the main device,
+    HistoryChange,          // the history from another device (UltraIM_GetHistoryState): conversationId names
+                            // a conversation that got older messages - fetch them again; "" says that where
+                            // it stands changed (begun, waiting, finished)
+    AccountGone,            // the account is on this device no more: it was removed on the main device,
                             // replaced as the main device, or signed itself out. errorText says which, as
                             // a sentence; the application is back at its first page
+    ProfileChange           // the service says something new of the account's profile (emailLinkFailed,
+                            // phoneCodeFailed): fetch it again
 };
 
 struct UltraIMEvent {
@@ -799,6 +857,57 @@ struct UltraIMResult {
     static UltraIMResult Error(UltraIMResultCode code, const std::string& message) {
         return {code, false, message};
     }
+};
+
+// ============================================================================
+// A STORAGE FOR LARGE FILES
+// A file too large for a network's own way of sending can wait in an online
+// storage until the other side fetches it. The application has the storage
+// and the account in it (ChatCube: the owner's ULTRA OS Cloud), a provider
+// only this interface (UltraIM_SetFileStore, UltraIM_GetFileStore) - and it
+// encrypts what it stores: the storage sees bytes under a name of chance.
+// ============================================================================
+
+struct UltraIMFileStoreState {
+    bool    isReady = false;            // the owner has an account in it, and uses it for this
+    int64_t largestFileBytes = 0;       // the largest file it takes for somebody else (0: none)
+};
+
+// How somebody else gets at a stored file: which storage has it - the same
+// name in every application, "ultraos" - and the word it is fetched by.
+struct UltraIMStoredFile {
+    std::string store;
+    std::string share;
+};
+
+// Called from the thread the transfer runs on.
+struct UltraIMTransferWatch {
+    std::function<void(int64_t doneBytes, int64_t totalBytes)> onProgress;
+    std::function<bool()> isStopped;    // true ends the transfer (InvalidState)
+};
+
+// Everything but State waits for the network: called from a thread that may.
+// A failure's message is for the owner to read, in their language. Worth
+// another try later: NetworkError, Timeout, RateLimited; the others are not.
+class IUltraIMFileStore {
+public:
+    virtual ~IUltraIMFileStore() = default;
+
+    virtual UltraIMFileStoreState State() = 0;
+    // The file under this name - letters, digits, "-" - in the place of one
+    // that has it. PermissionDenied: the owner's account does not allow it (its
+    // size, or no room); NotAuthenticated: they have to sign in again.
+    virtual UltraIMResult Put(const std::string& localPath, const std::string& name,
+                              const UltraIMTransferWatch& watch, UltraIMStoredFile& stored) = 0;
+    // A file somebody stored, with no account of the owner's. What is at
+    // `localPath` already is the beginning of it, from an earlier try that
+    // did not get through, and is gone on with; a failure leaves what came.
+    // NotFound: it was deleted there. Unsupported: a storage unknown here.
+    virtual UltraIMResult Fetch(const UltraIMStoredFile& stored, const std::string& localPath, int64_t expectedBytes,
+                                const UltraIMTransferWatch& watch) = 0;
+    // Ok also when there is none of this name. Asked for whether the storage
+    // is ready or not: what is stored has to go also when nothing new is.
+    virtual UltraIMResult Remove(const std::string& name) = 0;
 };
 
 // ============================================================================

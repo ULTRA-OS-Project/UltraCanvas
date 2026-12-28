@@ -601,6 +601,7 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | UltraCharMap | Every character of a font, to insert or copy | core |
 | QRreader | The QR code in a picture, read and its link opened | core (`UltraCanvasQRCode`) |
 | UltraAccount | The one ULTRA OS account | UltraNet |
+| UltraAffiliates | The store's affiliate programme: links, QR codes, numbers, payouts | UltraNet (through UltraAccount), Charts |
 | UltraFeedback | Error reports, wishes and proposals to the team | UltraNet (through UltraAccount) |
 | SmartHomeCenter | Every room and device of the home in one window | SmartHome |
 | MobilePC | An Android phone as a desktop computer on a TV or monitor | core (Android back end) |

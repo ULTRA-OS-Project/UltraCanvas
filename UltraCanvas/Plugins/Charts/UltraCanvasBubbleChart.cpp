@@ -6,6 +6,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasBubbleChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasLabelPlacement.h"
 #include <algorithm>
 #include <cmath>
@@ -484,9 +485,7 @@ Color UltraCanvasBubbleChartElement::PickContrastTextColor(const Color& backgrou
 }
 
 std::string UltraCanvasBubbleChartElement::FormatValue(double value) const {
-    std::ostringstream ss;
-    ss << std::fixed << std::setprecision(valueDecimals) << value;
-    return ss.str() + valueSuffix;
+    return ChartNumber(value, valueDecimals) + valueSuffix;
 }
 
 // =============================================================================

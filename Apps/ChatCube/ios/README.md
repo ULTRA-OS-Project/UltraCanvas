@@ -2,7 +2,9 @@
 
 **Status: written, and set up to be built and run by CI (the iOS build,
 `.github/workflows/ios-build.yml`), but not yet built with Xcode or run on an
-iPad.** The workflow runs on `main`, and on a branch when started by hand.
+iPad.** The workflow runs on `main` when iOS-only code changes, on a pull
+request labelled `ci:ios`, and on a branch when started by hand. A change to
+ChatCube alone does not start it: ask for a run before publishing the app.
 Each run builds `ChatCube.app` for devices and for the simulator, then starts
 it on an iPad simulator, where it must still be running and drawing 40
 seconds later, and then on an iPhone simulator, where the same is checked.
@@ -28,6 +30,7 @@ diagnostic text.
 | Matrix end-to-end encryption | yes, with cargo | no: vodozemac (Rust) has no iOS cross-build yet (`ULTRAIM_MATRIX_E2EE` is off); encrypted rooms say they cannot be read |
 | Video calls | VP8 through FFmpeg | sound only: FFmpeg is not in the iOS sysroot |
 | Finding people on the local network | the mDNS plug-in | not yet: it is an UltraNet module, and iOS loads none |
+| Files over 64 MB (the ULTRA OS Cloud) | sent and fetched | fetched; sending them is not yet: the sign-in in the browser is to come |
 | A direct connection on the same network | silent | iOS asks first, once (`NSLocalNetworkUsageDescription`) |
 | One copy at a time | `UltraCanvasSingleInstance` | the system keeps one |
 | Microphone, camera | the system asks by itself | the same: iOS asks the first time, with the shared Info.plist's usage strings |

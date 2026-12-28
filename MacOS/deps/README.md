@@ -95,7 +95,15 @@ CI also keeps every library's source in vcpkg's asset cache
 library builds it from that copy, so its home site being down - as
 download.gnome.org was for glib on 2026-10-08 - no longer fails the build.
 `UC_VCPKG_ONLY_DOWNLOADS=1 scripts/macos-deps.sh` fetches the sources without
-building anything, which is how CI fills it.
+building anything, which is how CI fills it; it fails and names the libraries
+when a source is missing, so an incomplete cache is never kept.
+Three libraries have one address only, `gitlab.freedesktop.org`, which refuses
+build machines from time to time: pixman, freetype and fontconfig.
+`scripts/macos-deps.sh` runs `scripts/vcpkg_seed_gnu_sources.py` before vcpkg,
+which fetches them from GitHub - the same file byte for byte, or it is not
+used, since the port's SHA512 decides - and the GNU archives from other GNU
+mirrors when their own servers fail. vcpkg asks the original address for what
+is still missing.
 The iOS build (`ios-build.yml`) reads the same copy: its libraries come from
 the same vcpkg commit.
 Fetching vcpkg itself (the pinned commit, then the tool its bootstrap

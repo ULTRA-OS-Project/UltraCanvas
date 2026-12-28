@@ -45,6 +45,10 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.28.0 - DesktopScreenInfo::widthMillimetres and heightMillimetres, DiagonalInches and Dpi:
+//                  how large the monitor is; pixelWidth and pixelHeight, its resolution
+// Version: 1.27.0 - DesktopScreenInfo::model and builtIn: what the monitor is called on its case
+//                  ("DELL U2720Q"), and whether it is the computer's own panel
 // Version: 1.26.0 - DesktopScreenInfo::name: the monitor's name where the system gives one, for what
 //                  is kept per monitor
 // Version: 1.25.0 - DesktopNoticeKind: a notice says whether its count is the publisher's own or a
@@ -170,12 +174,47 @@ namespace UltraCanvas {
         // Windows; empty where the platform names none. Not compared by ==,
         // which asks whether two entries are the same place on the screen.
         std::string name;
+        // What the monitor calls itself ("DELL U2720Q", "LG HDR 4K") - the
+        // name on its case and in its own menu, for a person who has to tell
+        // two apart; `name` is the socket it hangs on. From its EDID on X11
+        // and Windows, the compositor's word on Wayland, the display's name
+        // in System Settings on macOS. Empty where the monitor does not say:
+        // a laptop's panel seldom does (`builtIn`, and
+        // UltraCanvasHardwareInfo::GetComputerModelName, name that one), nor
+        // does a virtual machine's or a remote session's screen. Two of the
+        // same model carry the same one. Not compared by ==.
+        std::string model;
+        // The computer's own panel - a laptop's, a tablet's, an all-in-one's -
+        // where the platform tells; false for a monitor on a cable. Not
+        // compared by ==.
+        bool builtIn = false;
         // Capture pixels per unit of this rectangle: 1 where it is in
         // pixels already (X11, Wayland, Windows), the display's backing
         // scale on macOS - 2 on a Retina display. x * scale, y * scale,
         // width * scale and height * scale are the monitor in the pixels
         // CaptureScreenImage and CaptureScreenArea count.
         float scale = 1.0f;
+        // The resolution the monitor shows, in its own pixels: 3840 x 2160
+        // also where the rectangle above is smaller because the system
+        // enlarges everything (macOS' points, a Wayland output with a
+        // scale). Not compared by ==.
+        int pixelWidth = 0;
+        int pixelHeight = 0;
+        // How large the picture is on the desk, as the monitor reports it in
+        // its EDID, turned with the picture where the monitor stands
+        // upright. 0 where the size is not known: a projector has none, a
+        // remote session's or a virtual machine's screen seldom one, and a
+        // television that sends its aspect ratio in place of a size (160 x
+        // 90) is not believed. Not compared by ==.
+        int widthMillimetres = 0;
+        int heightMillimetres = 0;
+        // The size monitors are sold by - 27.0 for 597 x 336 mm - and the
+        // real pixels per inch: 163 for 3840 x 2160 on it. 0 where the size
+        // is not known. Not the DPI the system scales its windows by (96,
+        // 120, 144 on Windows), which is a person's choice and says nothing
+        // about the monitor.
+        double DiagonalInches() const;
+        double Dpi() const;
         bool operator==(const DesktopScreenInfo& other) const {
             return x == other.x && y == other.y && width == other.width && height == other.height &&
                    primary == other.primary && scale == other.scale;
