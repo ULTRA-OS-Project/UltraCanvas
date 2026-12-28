@@ -55,7 +55,8 @@ gets the same interface over one request at a time. See
 And the **Ultra AI Pool** (`UltraAIPool.h`, `UltraAI_Pool`): a computer lends
 its local models, or an AI API it may use, to universities and schools that
 cannot pay for AI. `PoolClient` joins a pool and reads what is connected and
-where; `PoolShare` answers the questions while the computer is not needed. See
+where; `PoolShare` answers the questions while the computer is not needed, and
+never while its owner uses an AI (`UltraAIOwnUse.h`). See
 [`../Docs/Modules/UltraAI/Pool.md`](../Docs/Modules/UltraAI/Pool.md).
 
 ### Text recognition for UltraCanvas applications
@@ -198,7 +199,7 @@ UltraAI/
 ├── pool/                          # UltraAI_Pool: this computer as a donor of an Ultra AI Pool
 ├── ui/                            # UltraAI_UI: the "Get a local model" dialog every application shows, and UltraAI as FileLoader's text recognizer and speech transcriber (in-tree, on the UltraCanvas core)
 ├── adapters/
-│   ├── _shared/                   # Credentials, error mapping, retry, transport seam (HTTP/SSE/byte stream/WebSocket), base64, multipart, job polling, cassettes
+│   ├── _shared/                   # Credentials, error mapping, retry, transport seam (HTTP/SSE/byte stream/WebSocket), base64, multipart, job polling, cassettes, the mark that the owner uses an AI
 │   ├── mock/                      # In-process mocks for every capability
 │   ├── anthropic/                 # Anthropic Messages API (ITextLLM)
 │   ├── openai/                    # OpenAI Chat Completions + embeddings (also self-hosted compatibles)
@@ -293,8 +294,8 @@ cmake -S UltraAI -B build \
 | Offline translator (`UltraAIMarianTranslator.h`: small translation models on the module's own engine; German, English, French, Portuguese, Russian, Spanish) | Prototype (opt-in — no language detection, no du / Sie; `OfflineTranslation.md` has what it gets wrong) |
 | Agents (`UltraAIAgent.h`: the model ↔ tool loop over any `ITextLLM`; tools as C++ handlers with `ToolArguments`, permission and after-call hooks, progress events, streaming, turn limits, cancellation, `RunAsync`, conversations, subagents) | Complete (v0.1 — tools run one at a time; no built-in tools) |
 | Batches (`UltraAIBatch.h`: `ITextBatch` submit / get / cancel / results, `RunBatch`; Anthropic Message Batches, OpenAI Batch API, one-at-a-time fallback for every other provider) | Complete (v0.1 — chat requests only) |
-| Ultra AI Pool (`UltraAIPool.h`: joining, capacity and map, the worker that answers with a local model or an AI API; the server is `Server/UltraAIPool`) | Complete (v0.1 — chat in text, one question at a time) |
-| Unit tests | Complete (21 test programs, all passing) |
+| Ultra AI Pool (`UltraAIPool.h`: joining, capacity and map, the worker that answers with a local model or an AI API and gives way to the owner's own use of AI; the server is `Server/UltraAIPool`) | Complete (v0.2 — chat in text, one question at a time) |
+| Unit tests | Complete (24 test programs, all passing) |
 | UltraVault credential lookup | Live — `apiKeyVaultRef` resolves through the UltraVault module (memory + encrypted-file backends; on by default in-tree) |
 
 ---

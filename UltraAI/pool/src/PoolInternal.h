@@ -1,8 +1,10 @@
 // UltraAI/pool/src/PoolInternal.h
 // Shared by the pool's client and its worker: the JSON exchange with the
-// server and reading what it answers without trusting its shape.
+// server and reading what it answers without trusting its shape; and the
+// look at an Ollama that others than UltraAI use.
+// Version: 0.2.0 - OllamaWatch
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 
@@ -10,9 +12,12 @@
 
 #include <nlohmann/json.hpp>
 
+#include <chrono>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace UltraAI {
@@ -69,6 +74,36 @@ Error RefusalOf(int statusCode, const std::string& body);
 
 // One exchange. `outStatus` is the HTTP status, 0 when there was none.
 Error Exchange(ITransport& transport, const TransportRequest& request, json& out, int* outStatus = nullptr);
+
+// Whether somebody uses the Ollama of this computer without UltraAI: its
+// list of loaded models (GET /api/ps) says until when it keeps each, and
+// that moves with every answer. So a model being loaded is seen at once and
+// a question to a loaded one when its answer ends. Asks every two seconds,
+// every fifteen where there is no Ollama.
+class OllamaWatch {
+public:
+    using Clock = std::chrono::steady_clock;
+    // Port 11434, or the one OLLAMA_HOST names.
+    static std::string Address();
+
+    OllamaWatch(std::shared_ptr<ITransport> transport, std::string address)
+        : transport_(std::move(transport)), address_(std::move(address)) {}
+    // `ours`: the worker itself uses this Ollama or did moments ago; what has
+    // changed then says nothing.
+    void Look(Clock::time_point now, bool ours);
+    // Used by others less than `seconds` ago.
+    bool UsedWithin(Clock::time_point now, double seconds) const {
+        return used_ && now - *used_ < std::chrono::duration<double>(seconds);
+    }
+
+private:
+    std::shared_ptr<ITransport> transport_;
+    std::string address_;
+    Clock::time_point next_{};
+    std::optional<Clock::time_point> used_;
+    bool known_ = false;                        // `until_` is of the last look
+    std::map<std::string, std::string> until_;  // model -> expires_at
+};
 
 } // namespace pool_detail
 } // namespace UltraAI
