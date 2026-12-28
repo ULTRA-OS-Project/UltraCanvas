@@ -53,5 +53,8 @@ std::string UpperFirst(std::string text);
 // A reason ("the vault is locked") as a sentence of its own: a capital first
 // letter and, where it has none yet, the language's full stop.
 std::string AsSentence(const std::string& text);
+// A sentence without its full stop, for the middle of another one ("(the
+// message could not be downloaded: {0}. Update tries again.)").
+std::string WithoutFullStop(std::string text);
 
 } // namespace UltraMail

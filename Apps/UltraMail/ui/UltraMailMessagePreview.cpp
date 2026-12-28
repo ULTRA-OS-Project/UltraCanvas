@@ -103,6 +103,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailMessagePreview.h"
 #include "UltraMailStorage.h"
+#include "UltraMailDateText.h"
 #include "UltraMailSyncEngine.h"   // CachedBodyPath
 #include "UltraMailHeaderText.h"
 #include "UltraMailTrace.h"
@@ -357,22 +358,6 @@ std::string JoinAddresses(const std::vector<std::string>& v) {
 }
 
 } // namespace
-
-std::string FormatShortDate(int64_t epoch) {
-    if (epoch <= 0) return "";
-    std::time_t t = static_cast<std::time_t>(epoch);
-    // In the reader's own time: a message sent at 23:30 yesterday evening
-    // was not sent "today" because it is already tomorrow in Greenwich.
-    std::tm tm{};
-#if defined(_WIN32)
-    localtime_s(&tm, &t);
-#else
-    localtime_r(&t, &tm);
-#endif
-    char buf[32];
-    std::strftime(buf, sizeof buf, "%b %d, %Y %H:%M", &tm);
-    return buf;
-}
 
 std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
     root_ = CreateContainer("messagePreview", 0, 0, 0, 0);

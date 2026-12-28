@@ -222,6 +222,8 @@ std::shared_ptr<UltraCanvasContainer> ContactsView::Build() {
     sidebar_->layout.SetFlexColumn()
                     .SetFlexGap(Theme::kInnerGap)
                     .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    // As wide as "Add group" needs in the language shown.
+    Theme::FitToLabel(sidebar_, kSidebarW);
     root_->AddChild(sidebar_);
     sidebar_->layoutItem.SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 

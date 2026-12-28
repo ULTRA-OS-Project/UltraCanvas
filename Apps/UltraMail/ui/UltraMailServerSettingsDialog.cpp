@@ -45,6 +45,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <memory>
 
@@ -54,6 +55,7 @@ namespace UltraMail {
 
 namespace {
 constexpr float kLabelWidth  = 100.0f;
+constexpr float kPadding     = 20.0f;
 constexpr float kPortWidth   = 54.0f;
 constexpr float kSecWidth    = 104.0f;
 
@@ -193,7 +195,7 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     dialog->layout.SetFlexColumn()
                   .SetFlexGap(Theme::kGap)
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    dialog->SetPadding(20);
+    dialog->SetPadding(kPadding);
     Theme::SetFill(dialog, Theme::CardBackground);
 
     auto content = CreateContainer("srvForm", 0, 0, 0, 0);
@@ -591,7 +593,12 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     status->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
     dialog->AddChild(content);
-    Theme::FitCaptions(*captions, kLabelWidth);
+    const float captionWidth = Theme::FitCaptions(*captions, kLabelWidth);
+    float width = static_cast<float>(config.width);
+    if (foldersBox)
+        width = std::max(width, 2 * kPadding + captionWidth + Theme::kInnerGap + Theme::NaturalWidth(*foldersBox) + 2.0f);
+    const float more = Theme::FitDialogHeader(header, width - 2 * kPadding);
+    dialog->SetWindowSize(static_cast<int>(std::ceil(width)), config.height + static_cast<int>(std::ceil(more)));
     content->layoutItem.SetFlexGrow(1);
 
     // ===== BUTTON ROW =====

@@ -77,6 +77,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailMailView.h"
 #include "UltraMailStorage.h"
+#include "UltraMailDateText.h"
 #include "UltraMailHeaderText.h"
 #include "UltraMailBodyText.h"
 
@@ -143,34 +144,6 @@ constexpr unsigned int kPrefetchDelayMs = 120;
 const char* kFolderNodePrefix  = "f::";
 const char* kAccountNodePrefix  = "acct::";
 const char* kTreeRootId         = "mailboxesRoot";
-
-// The list's date column, the way mail clients shorten it: the time for
-// today, "Sep 09" for this year, "Jan 14, 2025" for anything older. In local
-// time, as "today" is everywhere else (LocalStore::StartOfToday, the account
-// bar's New today): in UTC a message from late last evening showed a time of
-// day as if it were today's, east of Greenwich, and today's early mail a
-// date, west of it.
-std::string FormatListDate(int64_t epoch) {
-    if (epoch <= 0) return "";
-    std::time_t t = static_cast<std::time_t>(epoch);
-    std::time_t now = std::time(nullptr);
-    std::tm tm{}, tmNow{};
-#if defined(_WIN32)
-    localtime_s(&tm, &t);
-    localtime_s(&tmNow, &now);
-#else
-    localtime_r(&t, &tm);
-    localtime_r(&now, &tmNow);
-#endif
-    char buf[32];
-    if (tm.tm_year == tmNow.tm_year && tm.tm_yday == tmNow.tm_yday)
-        std::strftime(buf, sizeof buf, "%H:%M", &tm);
-    else if (tm.tm_year == tmNow.tm_year)
-        std::strftime(buf, sizeof buf, "%b %d", &tm);
-    else
-        std::strftime(buf, sizeof buf, "%b %d, %Y", &tm);
-    return buf;
-}
 
 // A stable ordering for a folder list: the inbox first, then the special-use
 // roles in a familiar order, then everything else by name.

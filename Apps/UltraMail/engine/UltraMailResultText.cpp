@@ -48,6 +48,11 @@ std::string UpperFirst(std::string text) {
         const uint32_t c = CapitalOf((uint32_t(first & 0x1F) << 6) | (static_cast<unsigned char>(text[1]) & 0x3F));
         text[0] = static_cast<char>(0xC0 | (c >> 6));
         text[1] = static_cast<char>(0x80 | (c & 0x3F));
+    } else if (first == 0xE1 && text.size() > 2) {   // U+1E00 - U+1EFF: Vietnamese, capital and small in pairs
+        const uint32_t c = 0x1000u | (static_cast<unsigned char>(text[1]) & 0x3Fu) << 6
+                         | (static_cast<unsigned char>(text[2]) & 0x3Fu);
+        if (c >= 0x1E00 && c <= 0x1EFF && (c < 0x1E96 || c > 0x1E9F))
+            text[2] = static_cast<char>(static_cast<unsigned char>(text[2]) & 0xFEu);
     }
     return text;
 }
@@ -63,84 +68,95 @@ std::string AsSentence(const std::string& text) {
     return UltraCanvas::LocalisationDetail::Substitute(TrC("sentence", "{0}."), { UpperFirst(text) });
 }
 
-
+std::string WithoutFullStop(std::string text) {
+    for (std::string_view end : { ".", "\xE3\x80\x82", "\xE0\xA5\xA4" })
+        if (text.size() >= end.size() && text.compare(text.size() - end.size(), end.size(), end) == 0) {
+            text.erase(text.size() - end.size());
+            break;
+        }
+    return text;
+}
 
 std::string FriendlyMessage(const UltraNetResult& result, const std::string& server) {
     // The account's own server gets the advice that goes with an account: its
     // password, its address and port on the settings page. Anything else gets
     // the fact alone - there is no settings page for it.
     const bool mail = server == kMailServer;
-    const std::string The = UpperFirst(server);
+    // The finished sentence gets the capital, not the server's name: another
+    // language may start with a different word.
     switch (result.code) {
         case UltraNetResultCode::HostNotFound:
             return mail ? Tr("The mail server could not be found. Check the server address and "
                              "your internet connection.")
-                        : TrF("{0} could not be found. Check your internet connection.", The);
+                        : UpperFirst(TrF("{0} could not be found. Check your internet connection.", server));
         case UltraNetResultCode::ConnectionRefused:
             return mail ? Tr("The mail server refused the connection. Check the server address "
                              "and port for this account.")
-                        : TrF("{0} refused the connection.", The);
+                        : UpperFirst(TrF("{0} refused the connection.", server));
         case UltraNetResultCode::ConnectionReset:
             return mail ? Tr("The mail server closed the connection unexpectedly.")
-                        : TrF("{0} closed the connection unexpectedly.", The);
+                        : UpperFirst(TrF("{0} closed the connection unexpectedly.", server));
         case UltraNetResultCode::ConnectionTimeout:
         case UltraNetResultCode::Timeout:
             return mail ? Tr("The mail server did not respond in time.")
-                        : TrF("{0} did not respond in time.", The);
+                        : UpperFirst(TrF("{0} did not respond in time.", server));
         case UltraNetResultCode::TlsHandshakeFailed:
             return mail ? Tr("A secure connection to the mail server could not be established.")
-                        : TrF("A secure connection to {0} could not be established.", server);
+                        : UpperFirst(TrF("A secure connection to {0} could not be established.", server));
         case UltraNetResultCode::TlsCertificateInvalid:
             return mail ? Tr("The security certificate of the mail server is not valid, so the "
                              "connection was not trusted.")
-                        : TrF("The security certificate of {0} is not valid, so the "
-                              "connection was not trusted.", server);
+                        : UpperFirst(TrF("The security certificate of {0} is not valid, so the "
+                              "connection was not trusted.", server));
         case UltraNetResultCode::TlsCertificateExpired:
             return mail ? Tr("The security certificate of the mail server has expired, so the "
                              "connection was not trusted.")
-                        : TrF("The security certificate of {0} has expired, so the "
-                              "connection was not trusted.", server);
+                        : UpperFirst(TrF("The security certificate of {0} has expired, so the "
+                              "connection was not trusted.", server));
         case UltraNetResultCode::TlsPublicKeyMismatch:
             return mail ? Tr("The mail server did not present the security key it was trusted "
                              "with, so the connection was not trusted.")
-                        : TrF("{0} did not present the security key it was trusted with, so the "
-                              "connection was not trusted.", The);
+                        : UpperFirst(TrF("{0} did not present the security key it was trusted with, so the "
+                              "connection was not trusted.", server));
         case UltraNetResultCode::AuthenticationRequired:
             return mail ? Tr("The mail server asked for a sign-in. Add the password for "
                              "this account.")
-                        : TrF("{0} asked for a sign-in.", The);
+                        : UpperFirst(TrF("{0} asked for a sign-in.", server));
         case UltraNetResultCode::AuthenticationFailed:
             return mail ? Tr("Sign-in was rejected. Check the e-mail address and password "
                              "for this account.")
-                        : TrF("{0} rejected the sign-in.", The);
+                        : UpperFirst(TrF("{0} rejected the sign-in.", server));
         case UltraNetResultCode::AccessDenied:
             return mail ? Tr("The mail server denied access to this account.")
-                        : TrF("{0} denied access.", The);
+                        : UpperFirst(TrF("{0} denied access.", server));
         case UltraNetResultCode::InvalidUrl:
         case UltraNetResultCode::UnsupportedScheme:
             return mail ? Tr("The server address for this account is not valid.")
-                        : TrF("The address of {0} is not valid.", server);
+                        : UpperFirst(TrF("The address of {0} is not valid.", server));
         case UltraNetResultCode::PluginNotFound:
             return mail ? Tr("The mail protocol plug-in is not installed, so UltraMail "
                              "cannot reach the server.")
-                        : TrF("The protocol plug-in is not installed, so UltraMail cannot reach "
-                              "{0}.", server);
+                        : UpperFirst(TrF("The protocol plug-in is not installed, so UltraMail cannot reach "
+                              "{0}.", server));
         case UltraNetResultCode::PluginError:
             return Tr("The protocol plug-in reported a problem.");
         case UltraNetResultCode::SendFailed:
             return mail ? Tr("The message could not be handed to the mail server.")
-                        : TrF("The request could not be sent to {0}.", server);
+                        : UpperFirst(TrF("The request could not be sent to {0}.", server));
         case UltraNetResultCode::ReceiveFailed:
             return mail ? Tr("The reply from the mail server could not be read.")
-                        : TrF("The reply from {0} could not be read.", server);
+                        : UpperFirst(TrF("The reply from {0} could not be read.", server));
         case UltraNetResultCode::HttpError:
-            return result.httpStatus > 0
-                       ? TrF("{0} answered with an error (HTTP {1}).", mail ? Tr("The mail server") : The,
-                             std::to_string(result.httpStatus))
-                       : TrF("{0} answered with an error.", mail ? Tr("The mail server") : The);
+            if (mail)
+                return result.httpStatus > 0
+                           ? TrF("The mail server answered with an error (HTTP {0}).", std::to_string(result.httpStatus))
+                           : Tr("The mail server answered with an error.");
+            return UpperFirst(result.httpStatus > 0
+                                  ? TrF("{0} answered with an error (HTTP {1}).", server, std::to_string(result.httpStatus))
+                                  : TrF("{0} answered with an error.", server));
         case UltraNetResultCode::NotFound:
             return mail ? Tr("The mail server reported that the item no longer exists.")
-                        : TrF("{0} reported that the item no longer exists.", The);
+                        : UpperFirst(TrF("{0} reported that the item no longer exists.", server));
         case UltraNetResultCode::Cancelled:
             return Tr("The operation was cancelled.");
         default:

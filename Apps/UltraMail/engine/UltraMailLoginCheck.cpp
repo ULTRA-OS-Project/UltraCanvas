@@ -12,6 +12,8 @@
 
 namespace UltraMail {
 
+using UltraCanvas::Tr;
+
 UltraNetMailOptions LoginCheck::OptionsFor(const MailServerSettings& incoming,
                                            const UltraNetCredentials& credentials) {
     UltraNetMailOptions opts;
@@ -29,7 +31,7 @@ UltraNetResult LoginCheck::Incoming(IMailboxProtocolPlugin& mailbox,
                                     const UltraNetCredentials& credentials) {
     if (!incoming.Valid())
         return UltraNetResult::Error(UltraNetResultCode::InvalidUrl,
-                                     UltraCanvas::Tr("the incoming server and port must be given"));
+                                     Tr("the incoming server and port must be given"));
     std::vector<UltraNetMailFolder> folders;
     return mailbox.ListFolders(AutoDiscovery::IncomingServerUrl(incoming), folders,
                                OptionsFor(incoming, credentials));

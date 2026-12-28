@@ -42,7 +42,10 @@ std::shared_ptr<UltraCanvasModalDialog> WaitDialog::Show(
     dialog->SetPadding(20);
     Theme::SetFill(dialog, Theme::CardBackground);
 
-    dialog->AddChild(Theme::MakeDialogHeader("waitHeader", icon, title, text, 64.0f));
+    auto header = Theme::MakeDialogHeader("waitHeader", icon, title, text, 64.0f);
+    dialog->AddChild(header);
+    const float more = Theme::FitDialogHeader(header, config.width - 40.0f);
+    dialog->SetWindowSize(config.width, config.height + static_cast<int>(std::ceil(more)));
 
     // Something is happening, even while nothing changes on screen. It turns
     // until the dialog closes, and goes with it.

@@ -656,7 +656,7 @@ void UltraMailApp::FinishStartup() {
         else if (which == "account" && !accounts_.empty())
             HandleAccountSettings(accounts_.front().accountId);
         else if (which == "security" && !accounts_.empty())
-            ShowSecurityDialog(accounts_.front().accountId, parent, std::string(), "Cancel", nullptr);
+            ShowSecurityDialog(accounts_.front().accountId, parent, std::string(), Tr("Cancel"), nullptr);
         else if (which == "security-new" && !accounts_.empty())   // as at the end of adding an account
             ShowSecurityDialog(accounts_.front().accountId, parent,
                                Tr("Optional: sign and encrypt mail from this account. You can do this later in "
@@ -1064,17 +1064,29 @@ void UltraMailApp::NoteConnection(const std::string& accountId, ConnectionState 
 }
 
 namespace {
+// Why a check or a download failed, as a sentence in the reader's language: the
+// one for the network's result, or the reason the engine gave.
+std::string ReasonOf(const SyncOutcome& outcome) {
+    if (outcome.code == UltraNetResultCode::Unknown || outcome.code == UltraNetResultCode::Ok)
+        return AsSentence(outcome.message);
+    UltraNetResult result;
+    result.code = outcome.code;
+    result.message = outcome.message;
+    return AsSentence(FriendlyMessage(result));
+}
+
+// For an alert: that sentence, and under "Connection details" the network's own
+// words and the connection chain - what a provider's support asks for.
+std::string FailureDetails(const SyncOutcome& outcome) {
+    const std::string reason = ReasonOf(outcome);
+    std::string technical = outcome.diagnostics;
+    if (!outcome.message.empty() && AsSentence(outcome.message) != reason)
+        technical = outcome.message + (technical.empty() ? "" : "\n" + technical);
+    return WithDiagnostics(reason, technical);
+}
+
 std::string ClockTime(std::time_t t) {
-    if (t == 0) return Tr("not yet");
-    std::tm local{};
-#ifdef _WIN32
-    localtime_s(&local, &t);
-#else
-    localtime_r(&t, &local);
-#endif
-    char buf[16];
-    std::strftime(buf, sizeof buf, "%H:%M", &local);
-    return buf;
+    return t == 0 ? Tr("not yet") : UltraCanvas::UltraLocalisation::FormatTime(t);
 }
 } // namespace
 
@@ -1860,7 +1872,7 @@ void UltraMailApp::RunMailboxAction(
                             }))
                         AlertError(window_ ? window_.get() : nullptr,
                                    failure,
-                                   WithDiagnostics(outcome.message, outcome.diagnostics));
+                                   FailureDetails(outcome));
                     return;
                 }
                 Refresh();
@@ -1939,7 +1951,7 @@ void UltraMailApp::FetchMissingBody(const MessageEnvelope& env) {
                 return;
             }
             mailView_.ShowBodyNote(env, TrF("(the message could not be downloaded: {0}. Update tries again.)",
-                                                 outcome.message));
+                                                 WithoutFullStop(ReasonOf(outcome))));
         });
     if (started) mailView_.ShowBodyNote(env, note);
     else bodyFetchInFlight_.erase(key);
@@ -1975,7 +1987,7 @@ void UltraMailApp::PrefetchNext() {
                     mailView_.BodyArrived(env);   // shown, if it was opened meanwhile
                 } else {
                     mailView_.ShowBodyNote(env, TrF("(the message could not be downloaded: {0}. Update tries again.)",
-                                                 outcome.message));
+                                                 WithoutFullStop(ReasonOf(outcome))));
                 }
                 prefetch_.End(static_cast<bool>(outcome), NowMonotonicSec());
                 PrefetchNext();
@@ -2612,15 +2624,14 @@ std::string UltraMailApp::SmimeSummary(const std::string& accountId) const {
     if (!info.issuer.empty()) text += TrF(", from {0}", info.issuer);
     if (info.validUntil > 0) {
         const std::time_t until = static_cast<std::time_t>(info.validUntil);
-        char date[32] = {};
         std::tm parts{};
 #if defined(_WIN32)
         gmtime_s(&parts, &until);
 #else
         gmtime_r(&until, &parts);
 #endif
-        std::strftime(date, sizeof date, "%Y-%m-%d", &parts);
-        text += TrF(", valid until {0}", date);
+        text += TrF(", valid until {0}", UltraCanvas::UltraLocalisation::FormatDate(
+                                             parts, UltraCanvas::UltraLocalisation::DateStyle::Medium));
     }
     return text;
 }
@@ -3863,11 +3874,11 @@ bool UltraMailApp::SyncFolder(const std::string& accountId, const std::string& f
                     UpdateBusyIndicator();
                 }
                 if (!outcome) {
-                    accountError_[accountId] = TrF("Could not fetch mail for {0}: {1}", who, outcome.message);
+                    accountError_[accountId] = TrF("Could not fetch mail for {0}: {1}", who, ReasonOf(outcome));
                     NoteConnection(accountId, outcome.NetworkUnreachable()
                                                   ? ConnectionState::Unreachable
                                                   : ConnectionState::Failed,
-                                   outcome.message);
+                                   ReasonOf(outcome));
                     if (last || accountId == selectedAccount_) ShowAccountStatus();
                     // Opening a folder is a passive refresh: a server it cannot
                     // reach right after boot is the network not being up yet,
@@ -3890,7 +3901,7 @@ bool UltraMailApp::SyncFolder(const std::string& accountId, const std::string& f
                     if (syncErrorReported_.insert(accountId).second) {
                         AlertError(window_ ? window_.get() : nullptr,
                                    TrF("That folder could not be fetched for {0}.", who),
-                                   WithDiagnostics(outcome.message, outcome.diagnostics));
+                                   FailureDetails(outcome));
                     }
                     return;
                 }
@@ -4075,11 +4086,11 @@ void UltraMailApp::SyncAccounts(const std::vector<ScheduledAccount>& targets,
                 // broke off has arrived all the same.
                 AnnounceNewMail(aid, outcome);
                 if (!outcome) {
-                    accountError_[aid] = TrF("Could not fetch mail for {0}: {1}", who, outcome.message);
+                    accountError_[aid] = TrF("Could not fetch mail for {0}: {1}", who, ReasonOf(outcome));
                     NoteConnection(aid, outcome.NetworkUnreachable()
                                             ? ConnectionState::Unreachable
                                             : ConnectionState::Failed,
-                                   outcome.message);
+                                   ReasonOf(outcome));
                     if (last || aid == selectedAccount_) ShowAccountStatus();
                     // A dead OAuth sign-in offers Retry → re-sign-in (which
                     // re-syncs the account), but only when the user asked — a
@@ -4113,7 +4124,7 @@ void UltraMailApp::SyncAccounts(const std::vector<ScheduledAccount>& targets,
                     if (userInitiated || firstReport) {
                         AlertError(window_ ? window_.get() : nullptr,
                                    TrF("New mail could not be fetched for {0}.", who),
-                                   WithDiagnostics(outcome.message, outcome.diagnostics));
+                                   FailureDetails(outcome));
                     }
                     return;
                 }
@@ -4592,7 +4603,7 @@ void UltraMailApp::ImportMessageFiles(const std::string& accountId, const std::s
         const UltraNetResult ready = copies->prepare(accountId, where);
         for (const auto& path : paths) {
             const std::string name = PathToUtf8(PathFromUtf8(path).filename());
-            if (!ready) { failures.push_back(name + ": " + ready.message); continue; }
+            if (!ready) { failures.push_back(name + ": " + FriendlyMessage(ready)); continue; }
             // Read through the file loader, as every file the user picks is.
             auto loaded = UltraCanvas::UltraCanvasFileLoader::LoadFile(path, /*autoDecompress=*/false);
             if (!loaded.success) { failures.push_back(name + ": " + loaded.error); continue; }
@@ -4602,7 +4613,7 @@ void UltraMailApp::ImportMessageFiles(const std::string& accountId, const std::s
             const UltraNetResult added = copies->MailboxFor(where).AppendMessage(
                 where.serverUrl, folder, raw, UltraNetMailFlags::Seen, where.options);
             if (added) ++imported;
-            else failures.push_back(name + ": " + added.message);
+            else failures.push_back(name + ": " + FriendlyMessage(added));
         }
         auto* app = UltraCanvas::UltraCanvasApplicationBase::GetCurrent();
         if (!app) return;

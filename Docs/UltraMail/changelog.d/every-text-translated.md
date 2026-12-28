@@ -1,0 +1,2 @@
+- **Every text of UltraMail is shown in the chosen language.** Labels such as *New email*, *Contacts* and *Display name*, the dialogs, the address book, the outbox, the alerts, the tooltips and the reasons UltraMail gives when something fails were English in every language. All of them are translated into the 29 languages UltraMail comes in.
+- **The captions in front of a dialog's fields are as wide as their widest word.** A longer word than the English one is no longer cut off, in Account Settings, the address book, a new message and the password and signature dialogs.

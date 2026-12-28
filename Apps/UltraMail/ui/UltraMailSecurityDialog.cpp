@@ -17,7 +17,11 @@
 #include "UltraCanvasSegmentedControl.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
+#include <utility>
+#include <vector>
 
 using namespace UltraCanvas;
 
@@ -26,6 +30,7 @@ namespace UltraMail {
 namespace {
 
 constexpr float kLabelWidth = 110.0f;
+constexpr float kPadding    = 20.0f;
 
 std::shared_ptr<UltraCanvasContainer> Row(const std::string& id, const std::string& text,
                                           const std::shared_ptr<UltraCanvasContainer>& column,
@@ -75,7 +80,7 @@ void SecurityDialog::Show(UltraCanvasWindowBase* parent, Options options) {
     dialog->layout.SetFlexColumn()
                   .SetFlexGap(Theme::kGap)
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    dialog->SetPadding(20);
+    dialog->SetPadding(kPadding);
     Theme::SetFill(dialog, Theme::CardBackground);
 
     auto content = CreateContainer("secForm", 0, 0, 0, 0);
@@ -83,14 +88,17 @@ void SecurityDialog::Show(UltraCanvasWindowBase* parent, Options options) {
                    .SetFlexGap(8)
                    .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     Theme::Captions captions;
-    content->AddChild(Theme::MakeDialogHeader(
+    // Rows whose field is a text of its own, which may take several lines.
+    std::vector<std::pair<std::shared_ptr<UltraCanvasContainer>, std::shared_ptr<UltraCanvasLabel>>> wrapped;
+    auto header = Theme::MakeDialogHeader(
         "secHeader", "lock", Tr("Mail security"),
         TrF("How {0} signs and encrypts mail, and how its new messages start - "
             "each one can still be changed as it is written.", options.email),
-        32.0f));
+        32.0f);
+    content->AddChild(header);
+    std::shared_ptr<UltraCanvasLabel> intro;
     if (hasIntro) {
-        auto intro = Note("secIntro", options.intro);
-        intro->SetElementSize(Size2Df(0, 36.0f));
+        intro = Note("secIntro", options.intro);
         content->AddChild(intro);
         intro->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     }
@@ -178,11 +186,13 @@ void SecurityDialog::Show(UltraCanvasWindowBase* parent, Options options) {
             auto note = Note("secPgpNone", Tr("Not available: GnuPG is not installed, or this UltraMail is built "
                                               "without it"));
             row->AddChild(note);
+            wrapped.push_back({ row, note });
             note->layoutItem.SetFlexGrow(1);
         } else if (options.openPgpKeys.empty()) {
             auto note = Note("secPgpNoKey", TrF("No secret key in your GnuPG keyring - make one with "
                                                 "gpg --quick-generate-key {0}", options.email));
             row->AddChild(note);
+            wrapped.push_back({ row, note });
             note->layoutItem.SetFlexGrow(1);
         } else {
             keyBox = CreateDropdown("secPgpKey", 0, 0, 0, Theme::kControlHeight);
@@ -213,6 +223,7 @@ void SecurityDialog::Show(UltraCanvasWindowBase* parent, Options options) {
             method->AddSegment(state->methods[i]);
             if (state->methods[i] == options.current.method) chosen = static_cast<int>(i) + 1;
         }
+        Theme::FitToLabel(method, 90.0f * (state->methods.size() + 1));
         method->SetSelectedIndex(chosen);
         method->SetTooltip(Tr("How a new message, reply or forward from this account starts out"));
         row->AddChild(method);
@@ -220,6 +231,7 @@ void SecurityDialog::Show(UltraCanvasWindowBase* parent, Options options) {
         auto box = [&row](const std::string& id, const std::string& text, bool checked, const std::string& tip) {
             auto b = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, 90.0f, Theme::kControlHeight, text);
             b->SetFontSize(Theme::SizeBody());
+            Theme::FitToLabel(b, 90);
             b->SetChecked(checked);
             b->SetTooltip(tip);
             row->AddChild(b);
@@ -239,11 +251,28 @@ void SecurityDialog::Show(UltraCanvasWindowBase* parent, Options options) {
         auto row = Row("secDefault", Tr("New messages"), content, captions);
         auto note = Note("secDefaultNone", Tr("Neither S/MIME nor OpenPGP is available in this UltraMail"));
         row->AddChild(note);
+        wrapped.push_back({ row, note });
         note->layoutItem.SetFlexGrow(1);
     }
 
     dialog->AddChild(content);
-    Theme::FitCaptions(captions, kLabelWidth);
+    // Wide enough for the row that starts a new message, tall enough for the
+    // texts, whatever the language.
+    const float captionWidth = Theme::FitCaptions(captions, kLabelWidth);
+    float width = static_cast<float>(config.width);
+    if (state->method && state->sign && state->encrypt)
+        width = std::max(width, 2 * kPadding + captionWidth + 3 * Theme::kInnerGap
+                                + std::max(90.0f * (state->methods.size() + 1), Theme::NaturalWidth(*state->method))
+                                + std::max(90.0f, Theme::NaturalWidth(*state->sign))
+                                + std::max(90.0f, Theme::NaturalWidth(*state->encrypt)) + 2.0f);
+    const float formWidth = width - 2 * kPadding;
+    float more = Theme::FitDialogHeader(header, formWidth) + Theme::FitWrapped(intro, formWidth, 36.0f);
+    for (const auto& [row, note] : wrapped) {
+        const float lines = Theme::FitWrapped(note, formWidth - captionWidth - Theme::kInnerGap, Theme::kControlHeight);
+        row->SetElementSize(Size2Df(0, Theme::kControlHeight + lines));
+        more += lines;
+    }
+    dialog->SetWindowSize(static_cast<int>(std::ceil(width)), config.height + static_cast<int>(std::ceil(more)));
     content->layoutItem.SetFlexGrow(1);
 
     auto buttonRow = CreateContainer("secButtons", 0, 0, 0, Theme::kToolbarHeight);

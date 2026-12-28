@@ -60,6 +60,7 @@ set(ULTRAMAIL_ENGINE_SOURCES
     engine/UltraMailOpenPgp.cpp
     engine/UltraMailSecureKeys.cpp
     engine/UltraMailResultText.cpp
+    engine/UltraMailDateText.cpp
 )
 
 add_library(UltraMailEngine STATIC ${ULTRAMAIL_ENGINE_SOURCES})

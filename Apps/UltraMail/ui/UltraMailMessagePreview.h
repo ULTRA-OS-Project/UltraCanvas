@@ -82,9 +82,6 @@
 
 namespace UltraMail {
 
-// "Jan 14, 2026 14:02" for an epoch second (UTC); empty for 0.
-std::string FormatShortDate(int64_t epoch);
-
 class MessagePreview {
 public:
     ~MessagePreview() { alive_->store(false); }

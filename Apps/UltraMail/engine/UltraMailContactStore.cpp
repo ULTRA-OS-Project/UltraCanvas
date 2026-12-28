@@ -15,6 +15,8 @@
 
 namespace UltraMail {
 
+using UltraCanvas::Tr;
+
 namespace {
 
 void FillContactRow(const UltraDbRow& row, Contact& c) {
@@ -226,7 +228,7 @@ UltraDbResult ContactStore::ReplaceChildren(UltraDbHandle tx, int64_t contactId,
 UltraDbResult ContactStore::Save(Contact& c) {
     if (c.displayName.empty())
         return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
-                                    UltraCanvas::Tr("contact display name is required"));
+                                    Tr("contact display name is required"));
 
     UltraDbResult beginErr;
     UltraDbHandle tx = UltraDb_Begin(connection_, &beginErr);
@@ -239,7 +241,7 @@ UltraDbResult ContactStore::SaveAll(std::vector<Contact>& contacts) {
     for (const auto& c : contacts)
         if (c.displayName.empty())
             return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
-                                        UltraCanvas::Tr("contact display name is required"));
+                                        Tr("contact display name is required"));
     if (contacts.empty()) return UltraDbResult::Ok();
 
     UltraDbResult beginErr;
@@ -317,7 +319,7 @@ UltraDbResult ContactStore::Get(int64_t id, Contact& out) const {
         std::string("SELECT ") + kContactCols + " FROM contacts WHERE id=?", { id }, rs);
     if (!q) return q;
     if (rs.Empty())
-        return UltraDbResult::Error(UltraDbResultCode::NotFound, UltraCanvas::Tr("contact not found"));
+        return UltraDbResult::Error(UltraDbResultCode::NotFound, Tr("contact not found"));
     FillContactRow(rs.Row(0), out);
     return LoadChildren(out);
 }
@@ -425,7 +427,7 @@ UltraDbResult ContactStore::ListGroups(std::vector<GroupCount>& out) const {
 UltraDbResult ContactStore::AddGroup(const std::string& name) {
     if (name.empty())
         return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
-                                    UltraCanvas::Tr("a group needs a name"));
+                                    Tr("a group needs a name"));
     const std::string lower = LowerAscii(name);
     for (ContactSection s : { ContactSection::Family, ContactSection::Friends,
                               ContactSection::Work, ContactSection::Leisure,

@@ -18,6 +18,8 @@
 
 namespace UltraMail {
 
+using UltraCanvas::Tr;
+
 namespace {
 
 int64_t NowSeconds() {
@@ -193,7 +195,7 @@ std::string FeedPublisher::Notify(const MailNotification& notification) {
     n.summary = notification.summary;
     n.body = notification.body;
     n.icon = notification.iconPath;
-    n.actions = {{"default", UltraCanvas::Tr("Open")}};
+    n.actions = {{"default", Tr("Open")}};
     n.launch = notification.launch;
     UltraCanvas::JSONValue body = UltraMessage::MakeSystemNotification(n);
     body.Set("accountId", notification.accountId);

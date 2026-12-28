@@ -28,6 +28,8 @@
 #include "UltraCanvasButton.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 
 using namespace UltraCanvas;
@@ -40,6 +42,9 @@ constexpr int   kWidth      = 420;
 constexpr int   kHeight     = 320;   // the form with the guide closed
 // The guide's info area: tall enough for most of it at once, and it scrolls.
 constexpr int   kGuideHeight = 320;
+constexpr float kPadding    = 20.0f;
+constexpr float kFormWidth  = kWidth - 2 * kPadding;
+constexpr float kHintHeight = 30.0f;   // two lines of advice
 } // namespace
 
 void AccountWizard::Show(UltraCanvasWindowBase* parent,
@@ -61,7 +66,7 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     dialog->layout.SetFlexColumn()
                   .SetFlexGap(Theme::kGap)
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    dialog->SetPadding(20);
+    dialog->SetPadding(kPadding);
     Theme::SetFill(dialog, Theme::CardBackground);
 
     // ===== CONTENT: intro + labelled input rows =====
@@ -114,7 +119,7 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     // Provider-specific advice that follows the address as it is typed: Gmail
     // and Outlook sign in through the browser (OAuth2) when the password is
     // left empty; they, Yahoo and iCloud need an app password otherwise.
-    auto hint = Theme::MakeLine("wizHint", "", 30, Theme::SizeBody(), Theme::TextSecondary);
+    auto hint = Theme::MakeLine("wizHint", "", kHintHeight, Theme::SizeBody(), Theme::TextSecondary);
     hint->SetWrap(TextWrap::WrapWord);
     content->AddChild(hint);
     hint->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
@@ -130,6 +135,7 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     auto guideLabel = Theme::MakeLine("wizGuideLabel", Tr("How to set up an iCloud mail account"),
                                       Theme::kControlHeight, Theme::SizeBody(),
                                       Theme::TextPrimary);
+    guideLabel->SetWrap(TextWrap::WrapWord);
     guideRow->AddChild(guideLabel);
     guideLabel->layoutItem.SetFlexGrow(1);
     auto guideBtn = CreateButton("wizGuideBtn", 0, 0, 90, Theme::kControlHeight, Tr("Show info"));
@@ -161,16 +167,25 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     auto* guideBtnRaw = guideBtn.get();
     auto* guideRaw    = guide.get();
     auto* guideRowRaw = guideRow.get();
-    auto setGuideOpen = [dlg, guideBtnRaw, guideRaw](bool open) {
+    // What the texts of the language shown take over the height the form was
+    // made for: the header's, the guide row's, and the advice under the fields.
+    struct Extra { float header = 0.0f, guide = 0.0f, hint = 0.0f; };
+    auto extra = std::make_shared<Extra>();
+    auto fitWindow = [dlg, guideRaw, extra]() {
+        const float more = extra->header + extra->guide + extra->hint
+                         + (guideRaw->IsVisible() ? kGuideHeight + Theme::kInnerGap : 0.0f);
+        dlg->SetWindowSize(kWidth, kHeight + static_cast<int>(std::ceil(more)));
+    };
+    auto setGuideOpen = [fitWindow, guideBtnRaw, guideRaw](bool open) {
         if (guideRaw->IsVisible() == open) return;
         guideRaw->SetVisible(open);
         guideBtnRaw->SetText(open ? Tr("Hide info") : Tr("Show info"));
-        dlg->SetWindowSize(kWidth, open ? kHeight + kGuideHeight + static_cast<int>(Theme::kInnerGap)
-                                        : kHeight);
+        fitWindow();
     };
     guideBtn->onClick = [setGuideOpen, guideRaw]() { setGuideOpen(!guideRaw->IsVisible()); };
 
-    email->onTextChanged = [hint, password, passRow, guideRowRaw, setGuideOpen](const std::string& text) {
+    email->onTextChanged = [hint, password, passRow, guideRowRaw, setGuideOpen, fitWindow, extra](
+                               const std::string& text) {
         // The guide is offered for iCloud addresses and for domains no preset
         // knows (an own domain on iCloud+); typing a Gmail address closes it.
         const bool offerGuide = OffersICloudSetupGuide(text);
@@ -221,10 +236,21 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
             hint->SetText("");
             password->SetPlaceholder(Tr("Your password"));
         }
+        const float more = Theme::FitWrapped(hint, kFormWidth, kHintHeight);
+        if (more != extra->hint) {
+            extra->hint = more;
+            fitWindow();
+        }
     };
 
     dialog->AddChild(content);
     Theme::FitCaptions(captions, kLabelWidth);
+    extra->header = Theme::FitDialogHeader(header, kFormWidth);
+    // Beside its button, the guide's line may need two.
+    extra->guide = Theme::FitWrapped(guideLabel, kFormWidth - Theme::kInnerGap
+                                     - std::max(90.0f, Theme::NaturalWidth(*guideBtn)), Theme::kControlHeight);
+    guideRow->SetElementSize(Size2Df(0, Theme::kControlHeight + extra->guide));
+    fitWindow();
     content->layoutItem.SetFlexGrow(1);
 
     // ===== BUTTON ROW: Continue / Cancel =====

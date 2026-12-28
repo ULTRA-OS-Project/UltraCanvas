@@ -26,6 +26,7 @@
 #include <vector>
 
 using UltraCanvas::Tr;
+using UltraCanvas::TrC;
 using UltraCanvas::TrF;
 
 namespace UltraMail {
@@ -49,7 +50,7 @@ std::string ICloudSetupGuide() {
     const DiscoveryResult icloud = AutoDiscovery::FromPresets("someone@icloud.com");
     auto security = [](MailSecurity s) {
         return s == MailSecurity::SslTls ? std::string("SSL/TLS")
-             : s == MailSecurity::StartTls ? std::string("STARTTLS") : Tr("none");
+             : s == MailSecurity::StartTls ? std::string("STARTTLS") : TrC("connection security", "none");
     };
     const std::string incoming = TrF("{0}, port {1}, {2}", "**" + icloud.imap.host + "**",
         "**" + std::to_string(icloud.imap.port) + "**", security(icloud.imap.security));

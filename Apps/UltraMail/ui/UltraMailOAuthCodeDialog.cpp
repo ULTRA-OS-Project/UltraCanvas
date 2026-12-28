@@ -20,6 +20,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cctype>
+#include <cmath>
 #include <memory>
 
 using namespace UltraCanvas;
@@ -90,6 +91,8 @@ void OAuthCodeDialog::Show(UltraCanvasWindowBase* parent,
 
     dialog->AddChild(content);
     Theme::FitCaptions({ label }, 60.0f);
+    const float more = Theme::FitDialogHeader(header, config.width - 40.0f);
+    dialog->SetWindowSize(config.width, config.height + static_cast<int>(std::ceil(more)));
     content->layoutItem.SetFlexGrow(1);
 
     // ===== BUTTON ROW =====

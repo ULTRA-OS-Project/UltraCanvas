@@ -273,6 +273,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
         Theme::StyleSegmented(secureMethod_);
         secureMethod_->AddSegment(Tr("Off"));
         for (const std::string& m : methods) secureMethod_->AddSegment(m);
+        Theme::FitToLabel(secureMethod_, 90.0f * (methods.size() + 1));
         secureMethod_->SetTooltip(Tr("Sign and encrypt the message with S/MIME (a certificate) or "
                                   "OpenPGP (a key in GnuPG)"));
         int chosen = 0;
@@ -285,6 +286,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
                               const std::string& tip) {
             auto box = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, 90.0f, Theme::kControlHeight, text);
             box->SetFontSize(Theme::SizeBody());
+            Theme::FitToLabel(box, 90);
             box->SetChecked(checked);
             box->SetTooltip(tip);
             row->AddChild(box);
@@ -360,6 +362,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     }
     mode_->AddSegment(Tr("Plain text"), Theme::MailIcon("plain-text"));
     mode_->AddSegment(Tr("Formatted"), Theme::MailIcon("formatted"));
+    Theme::FitToLabel(mode_, 200);
     mode_->SetTooltip(Tr("Plain text, or formatted text (sent as HTML with a plain-text version)"));
     mode_->onSegmentSelected = [this](int segment) {
         if (!switchingMode_) SetFormatted(segment == 1);

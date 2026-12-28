@@ -206,6 +206,7 @@ FormatBar FormatBar::Build(const Options& options) {
     size->AddItem(Tr("Default"), "");
     for (int pt : kSizes) size->AddItem(std::to_string(pt), std::to_string(pt));
     Theme::StyleDropdown(size);
+    Theme::FitToLabel(size, 72);   // "Default" in the language shown
     size->SetSelectedIndex(0, /*runNotifications=*/false);
     size->SetTooltip(Tr("Size of the selected text, in points"));
     size->onSelectionChanged = [editor](int, const DropdownItem& item) {

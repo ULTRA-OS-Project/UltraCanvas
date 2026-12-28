@@ -13,7 +13,7 @@
 #include "UltraMailTheme.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
-#include <cctype>
+#include <algorithm>
 #include <string>
 
 using namespace UltraCanvas;
@@ -189,6 +189,11 @@ void OutboxView::SetItems(const std::vector<OutboxItem>& items, bool sending,
     if (selectRow >= 0) list_->GetSelection()->Select(selectRow);
     else if (!items_.empty()) list_->GetSelection()->Select(0);
     list_->RequestRedraw();
+
+    // "Tries" is a short word in English only.
+    constexpr int kTriesColumn = 3;
+    if (IRenderContext* ctx = list_->GetRenderContext(); ctx && !list_->ColumnsUserAdjusted())
+        list_->SetColumnWidth(kTriesColumn, std::max(44, list_->MeasureHeaderWidth(ctx, kTriesColumn)));
 
     UpdateSummary();
     UpdateButtons();

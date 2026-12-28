@@ -18,6 +18,7 @@ set(ULTRAMAIL_TEST_SOURCES
     test_prefetch.cpp
     test_workers.cpp
     test_messagesort.cpp
+    test_datetext.cpp
     test_foldernames.cpp
     test_syncengine.cpp
     test_discovery.cpp

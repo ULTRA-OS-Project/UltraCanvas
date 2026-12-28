@@ -26,10 +26,9 @@ bool Newer(const MessageEnvelope& a, const MessageEnvelope& b) {
     return a.uid > b.uid;
 }
 
+// Empty when the message names no sender.
 std::string SenderOf(const MessageEnvelope& m) {
-    if (!m.fromName.empty()) return m.fromName;
-    if (!m.fromAddr.empty()) return m.fromAddr;
-    return Tr("an unknown sender");
+    return m.fromName.empty() ? m.fromAddr : m.fromName;
 }
 
 std::string SubjectOf(const MessageEnvelope& m) {
@@ -95,7 +94,8 @@ NewMailText FormatNewMail(const NewMailSummary& summary, const std::string& acco
     if (summary.count <= 0) return text;
     if (summary.count == 1 && !summary.latest.empty()) {
         const MessageEnvelope& m = summary.latest.front();
-        text.summary = TrF("New mail from {0}", SenderOf(m));
+        const std::string sender = SenderOf(m);
+        text.summary = sender.empty() ? Tr("New mail from an unknown sender") : TrF("New mail from {0}", sender);
         text.body = SubjectOf(m);
         if (!accountLabel.empty()) text.body += "\n" + TrF("to {0}", accountLabel);
         return text;
@@ -105,7 +105,8 @@ NewMailText FormatNewMail(const NewMailSummary& summary, const std::string& acco
         : TrF(TrN("{n} new message for {0}", "{n} new messages for {0}", summary.count), accountLabel);
     for (const auto& m : summary.latest) {
         if (!text.body.empty()) text.body += "\n";
-        text.body += SenderOf(m) + ": " + SubjectOf(m);
+        const std::string sender = SenderOf(m);
+        text.body += (sender.empty() ? Tr("Unknown sender") : sender) + ": " + SubjectOf(m);
     }
     const int named = static_cast<int>(summary.latest.size());
     if (summary.count > named) text.body += "\n" + TrN("and {n} more", "and {n} more", summary.count - named);

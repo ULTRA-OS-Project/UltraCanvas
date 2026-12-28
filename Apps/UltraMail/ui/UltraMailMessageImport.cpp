@@ -16,6 +16,9 @@
 
 namespace UltraMail {
 
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+
 namespace {
 
 std::string LowerExtension(const std::string& name) {
@@ -109,20 +112,20 @@ bool MessageFileToRfc822(const std::string& fileName, const std::vector<uint8_t>
         UltraCanvas::UCOutlookMessage msg;
         std::string why;
         if (!msg.LoadFromMemory(bytes, why)) {
-            error = UltraCanvas::TrF("It is not an Outlook message ({0}).", why);
+            error = TrF("It is not an Outlook message ({0}).", why);
             return false;
         }
         raw = OutlookToRfc822(msg);
         return true;
     }
     if (ext != "eml" && ext != "emlx") {
-        error = UltraCanvas::Tr("UltraMail imports .eml, .emlx and .msg files.");
+        error = Tr("UltraMail imports .eml, .emlx and .msg files.");
         return false;
     }
     std::string text(bytes.begin(), bytes.end());
     if (ext == "emlx") text = MessageOfEmlx(text);
     if (!LooksLikeMessage(text)) {
-        error = UltraCanvas::Tr("It holds no e-mail message.");
+        error = Tr("It holds no e-mail message.");
         return false;
     }
     raw = std::move(text);

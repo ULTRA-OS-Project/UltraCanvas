@@ -20,14 +20,16 @@
 
 namespace UltraMail {
 
+using UltraCanvas::Tr;   // by its bare name, which scripts/extract_ui_strings.py collects
+
 // What one prompt asks for, and in which words.
 struct PassphrasePrompt {
-    std::string title = UltraCanvas::Tr("Primary Password");       // the dialog's window title
-    std::string heading = UltraCanvas::Tr("Unlock UltraMail");
-    std::string text = UltraCanvas::Tr("Enter your Primary Password.");
-    std::string fieldLabel = UltraCanvas::Tr("Password");
-    std::string placeholder = UltraCanvas::Tr("Your Primary Password");
-    std::string okLabel = UltraCanvas::Tr("Unlock");
+    std::string title = Tr("Primary Password");       // the dialog's window title
+    std::string heading = Tr("Unlock UltraMail");
+    std::string text = Tr("Enter your Primary Password.");
+    std::string fieldLabel = Tr("Password");
+    std::string placeholder = Tr("Your Primary Password");
+    std::string okLabel = Tr("Unlock");
     std::string okIcon = "unlock";
     // A second field that must match the first: for choosing a new password,
     // where a typo would become the one password that cannot be recovered.

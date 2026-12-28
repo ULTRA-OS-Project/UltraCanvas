@@ -26,6 +26,8 @@
 
 namespace UltraMail {
 
+using UltraCanvas::Tr;   // by its bare name, which scripts/extract_ui_strings.py collects
+
 class SecurityDialog {
 public:
     struct Options {
@@ -51,7 +53,7 @@ public:
         // Save: the new defaults. Cancel (or `cancelLabel`, "Skip" at the end
         // of adding an account) or the window closed: nothing, then onClosed.
         std::function<void(const AccountSecurity&)> onSave;
-        std::string cancelLabel = UltraCanvas::Tr("Cancel");
+        std::string cancelLabel = Tr("Cancel");
         // After the dialog is gone, whichever way it closed.
         std::function<void()> onClosed;
     };

@@ -174,8 +174,10 @@ void SignatureDialog::Show(UltraCanvasWindowBase* parent, const std::string& ema
 
     auto state = std::make_shared<EditorState>();
 
-    dialog->AddChild(Theme::MakeDialogHeader("sigHeader", "signature", Tr("Signature"),
-        TrF("Added below what you write in new messages from {0}.", email), 18.0f));
+    auto header = Theme::MakeDialogHeader("sigHeader", "signature", Tr("Signature"),
+        TrF("Added below what you write in new messages from {0}.", email), 18.0f);
+    dialog->AddChild(header);
+    Theme::FitDialogHeader(header, config.width - 40.0f);   // the editor below gives the room
 
     // ----- Kind: None | Plain text | HTML -----
     auto kindRow = MakeRow("sigKindRow", Theme::kInnerGap);
@@ -187,6 +189,7 @@ void SignatureDialog::Show(UltraCanvasWindowBase* parent, const std::string& ema
     kind->AddSegment(TrC("signature", "None"));
     kind->AddSegment(Tr("Plain text"));
     kind->AddSegment("HTML");
+    Theme::FitToLabel(kind, 270);
     kindRow->AddChild(kind);
     dialog->AddChild(kindRow);
     Theme::FitCaptions({ kindLabel }, kLabelWidth);
@@ -273,6 +276,8 @@ void SignatureDialog::Show(UltraCanvasWindowBase* parent, const std::string& ema
         "sigOnReplies", 0, 0, 400, Theme::kControlHeight,
         Tr("Add the signature to replies and forwards too"));
     onReplies->SetFontSize(Theme::SizeBody());
+    Theme::FitToLabel(onReplies, 400);
+    onReplies->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
     onReplies->SetChecked(current.onReplies);
     dialog->AddChild(onReplies);
     state->onReplies = onReplies.get();
